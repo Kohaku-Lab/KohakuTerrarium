@@ -12,6 +12,8 @@ from kohakuterrarium.laboratory._internal.transport.inproc import InProcTranspor
 from kohakuterrarium.laboratory.adapters import (
     StudioCatalogAdapter,
     StudioIdentityAdapter,
+    StudioManageHostAdapter,
+    StudioManageLink,
     TeamNotesEar,
     TeamNotesLink,
     TerrariumBroadcastAdapter,
@@ -79,6 +81,7 @@ class HostNode:
             self.laboratory,
             self.session_dir / "mirror",
             is_here=lambda session_id: self.service.is_here(graph_id=session_id),
+            clock_ahead=self.laboratory.clock_ahead,
         )
         self._shelf = MessageShelf(self.session_dir / HOST_SHELF)
         self.service.messages.keep_on(self._shelf.line("typed"))
@@ -89,11 +92,13 @@ class HostNode:
         # What creatures here send to other machines.
         self._senders: tuple[Any, ...] = ()
         wires = self._output_wires()
+        self.managers = StudioManageHostAdapter(self.laboratory)
         self._adapters: tuple[Any, ...] = (
             StudioIdentityAdapter(self.laboratory),
             StudioCatalogAdapter(self.laboratory, is_host=True),
             TerrariumGroupHostAdapter(self.service.group, self.laboratory),
             TeamNotesEar(self.laboratory, self.service.team_sync.wake),
+            self.managers,
             wires,
         )
         if engine is not None:
@@ -101,7 +106,8 @@ class HostNode:
             group = TerrariumGroupAdapter(engine, self.laboratory)
             notes = TeamNotesLink(engine, self.laboratory)
             self._senders = (channels, wires, group)
-            self._adapters += (channels, group, notes)
+            link = StudioManageLink(engine, self.laboratory)
+            self._adapters += (channels, group, notes, link)
         # What brings in the parts of sessions that machines recorded alone.
         self.parts: PartsProtocol | None = None
         self._on_join = on_join
@@ -140,6 +146,11 @@ class HostNode:
     def is_limited(self) -> bool:
         """Whether the creatures were made for a limited account."""
         return self.engine.limits is not None
+
+    @property
+    def acts_for_host(self) -> bool:
+        """Whether the creatures are those of whoever runs this KT."""
+        return self.engine.host_resources and self.engine.limits is None
 
     def set_rights(self, host_resources: bool, limits: Limits | None) -> None:
         """Change what the creatures may use, also for those that run."""
@@ -185,8 +196,10 @@ class HostNode:
         Again before the first worker joins: another process may have added to it.
         """
         self.laboratory.blocked.keep_on(self._shelf.line("blocked"))
+        self.record.renamed_channels.keep_on(self._shelf.line("renames"))
         self.record.deleted_channels.keep_on(self._shelf.line("channels"))
         self.record.removed_creatures.keep_on(self._shelf.line("creatures"))
+        self.record.line_limits.keep_on(self._shelf.line("limits"))
         self.record.heirs.keep_on(self._shelf.line("heirs"))
 
     async def stop(self) -> None:

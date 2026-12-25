@@ -10,6 +10,12 @@ from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 _SCREENS = ("cli", "tui", "ktui")
 
 
+def guards_on_screen(io_mode: str | None) -> dict[str, Any]:
+    """What a new creature starts with here, by plugin; nothing without a screen."""
+    defaults = gate_defaults() if io_mode in _SCREENS else {}
+    return defaults.get("plugin") or {}
+
+
 class TerminalApprovals:
     """The approvals of one ``kt run``; without a screen they change nothing.
 
@@ -35,4 +41,4 @@ class TerminalApprovals:
             await self.apply(engine, sorted(members))
 
 
-__all__ = ["TerminalApprovals"]
+__all__ = ["TerminalApprovals", "guards_on_screen"]

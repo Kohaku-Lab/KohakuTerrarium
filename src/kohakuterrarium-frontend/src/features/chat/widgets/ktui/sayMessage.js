@@ -18,7 +18,7 @@ export async function sayToChat(chat, text, t, send = null) {
     return false
   }
   try {
-    await (typeof send === "function" ? send(message) : chat.send(message))
+    await (typeof send === "function" ? send(message) : chat.send(message, { beside: true }))
     return true
   } catch (err) {
     ElMessage.error(err?.message || String(err))

@@ -1,5 +1,6 @@
 /** The Gems of this account over HTTP. */
 
+import { zoneHere } from "@/features/gems/model/clock"
 import api from "@/platform/api/api"
 
 const one = (id, rest = "") => `/gems/${encodeURIComponent(id)}${rest}`
@@ -14,8 +15,12 @@ export const symbolPicture = (id, key) =>
 export const gemsAPI = {
   list: () => data(api.get("/gems")),
   options: () => data(api.get("/gems/options")),
+  /** `{measured, rhythms: {day: {tokens, usd}}}`: about what a month uses with `model`, of a
+      new one without `gem`; `usd` is null where it is not paid by use. */
+  month: (params) => data(api.get("/gems/options/month", { params })),
   get: (id) => data(api.get(one(id))),
-  create: (values) => data(api.post("/gems", values)),
+  /** Its day follows the clock of this device. */
+  create: (values) => data(api.post("/gems", { ...values, page_zone: zoneHere() })),
   change: (id, values) => data(api.patch(one(id), values)),
   remove: (id) => data(api.delete(one(id))),
   /** `{session_id, creature_id}` of the session to talk to it in. */
@@ -25,6 +30,8 @@ export const gemsAPI = {
   rest: (id, values = {}) => data(api.post(one(id, "/rest"), values)),
   /** `{entries, more}`, newest first; `before` is the `seq` of the last one known. */
   diary: (id, params = {}) => data(api.get(one(id, "/diary"), { params })),
+  /** `{days, tokens}` with its cost: its own session and those it started. */
+  used: (id) => data(api.get(one(id, "/used"))),
   work: (id) => data(api.get(one(id, "/work"))),
   addWork: (id, values) => data(api.post(one(id, "/work"), values)),
   changeWork: (id, item, values) =>

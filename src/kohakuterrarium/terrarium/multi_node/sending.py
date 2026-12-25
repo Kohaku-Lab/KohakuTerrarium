@@ -18,6 +18,7 @@ from kohakuterrarium.laboratory.delivery.shelf import ShelfLine
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -61,6 +62,9 @@ class Message:
     typed_at: float = field(default_factory=time.time)
     number: int | None = None
     waited: bool = False
+    # How often it was written down, and how many of those outlast a power cut.
+    written: int = 0
+    secured: int = 0
     asked_at: float | None = None
     answer: Any = None
     failure: Exception | None = None
@@ -113,6 +117,9 @@ class MessagesToWorkers:
         is_missed: Callable[[Target], bool] = lambda _target: False,
         retry: float | None = None,
     ) -> None:
+        # Called when a message begins to wait, is another one or waits no more.
+        self.on_change: list[Callable[[], None]] = []
+        self.on_arrived: list[Callable[[Message], None]] = []
         self.renew: Callable[[CommandAuthority], CommandAuthority | None] | None = None
         self._line: ShelfLine | None = None
         self._sender = sender
@@ -126,7 +133,12 @@ class MessagesToWorkers:
             pack=lambda _target, message: message.to_data(),
             unpack=_unpacked,
             retry_seconds=retry,
+            on_change=self._tell,
         )
+
+    def _tell(self) -> None:
+        for tell in tuple(self.on_change):
+            tell()
 
     def keep_on(self, line: ShelfLine) -> None:
         """Keep messages on ``line``; those there go on at the first use."""
@@ -146,12 +158,26 @@ class MessagesToWorkers:
     def keep(self, message: Message) -> None:
         """Have a message on disk before it is sent, or again after a change."""
         self.restore()
+        if message.waited:
+            self._tell()
         if self._line is None:
             return
+        message.written += 1
         if message.number is None:
             message.number = self._line.put(message.to_data())
         else:
             self._line.change(message.number, message.to_data())
+
+    async def secure(self, message: Message) -> None:
+        """Return once a message that was kept outlasts a power cut.
+
+        Whoever is told that it waits, or was sent, is told after this.
+        """
+        written = message.written
+        if self._line is None or message.secured >= written:
+            return
+        await asyncio.to_thread(self._line.secure)
+        message.secured = max(message.secured, written)
 
     def settle(self, message: Message) -> None:
         """Take a message that was only kept off the disk: it need not be sent."""
@@ -159,10 +185,22 @@ class MessagesToWorkers:
             self._line.take_off(message.number)
 
     def put(self, message: Message) -> asyncio.Future[Delivery]:
-        """Send behind the messages before; the future says how the first try went."""
+        """Send behind the messages before; the future says how the first try went.
+
+        A message is told to wait once it outlasts a power cut.
+        """
         if message.number is None:
             self.keep(message)
-        return self._held.put(message.target, message, message.number)
+        first = self._held.put(message.target, message, message.number)
+        return asyncio.ensure_future(self._answer(message, first))
+
+    async def _answer(
+        self, message: Message, first: asyncio.Future[Delivery]
+    ) -> Delivery:
+        how = await first
+        if how is Delivery.HELD:
+            await self.secure(message)
+        return how
 
     def has_waiting(self, target: Target) -> bool:
         self.restore()
@@ -209,7 +247,7 @@ class MessagesToWorkers:
             message.answer = await while_heard(self._sender, node, trying)
         except (RequestAbortedError, NodeLostError):
             return self._wait(message, ask=True)
-        except (KeyError, ServiceNotAvailableError) as exc:
+        except (KeyError, NodeOperationError, ServiceNotAvailableError) as exc:
             if message.waited or self._is_missed(message.target):
                 return self._wait(message)
             message.failure = exc
@@ -220,6 +258,8 @@ class MessagesToWorkers:
         except Exception as exc:
             message.failure = exc
         else:
+            for tell in tuple(self.on_arrived):
+                tell(message)
             return Delivery.ARRIVED
         return Delivery.LOST
 
@@ -261,7 +301,7 @@ class MessagesToWorkers:
             message.asked_at = None
         return Delivery.HELD
 
-    def _give_up(self, target: Target, message: Message) -> bool:
+    async def _give_up(self, target: Target, message: Message) -> bool:
         logger.warning(
             "a message that waited for its machine is given up",
             target=str(target),

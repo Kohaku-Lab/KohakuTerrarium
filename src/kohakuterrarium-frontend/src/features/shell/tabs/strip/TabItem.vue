@@ -1,26 +1,32 @@
 <template>
-  <div class="group h-8 flex items-center gap-1.5 pl-3 pr-1.5 kt-text-body border-r border-warm-200 dark:border-warm-700 cursor-pointer select-none shrink-0" :class="active ? 'bg-[var(--kt-shell-tab-active)] dark:bg-warm-950 text-warm-800 dark:text-warm-200 border-b-2 border-b-iolite' : 'text-warm-600 dark:text-warm-500 hover:bg-warm-300/40 dark:hover:bg-warm-800/40'" :data-tab-id="tab.id" :style="tabStyle" @pointerdown="onPointerDown" @click="activate" @mousedown.middle.prevent="onMiddleClick" @contextmenu.prevent="onContextMenu">
-    <GemIcon v-if="gemTab" :tab-id="gemTab" class="-mx-0.5 shrink-0" />
-    <LookPair v-else-if="faces.length" :creatures="faces" class="-mx-0.5" />
-    <span v-else :class="[iconClass, isDashboard ? 'text-iolite' : '']" class="kt-text-body shrink-0" />
-    <InlineName v-if="isSession" class="truncate max-w-32" :value="sessionLabel" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @editing="editingName = $event" />
-    <span v-else class="truncate max-w-32">{{ label }}</span>
-    <span v-if="tab.kind === 'inspector'">· {{ t("shell.tab.suffix.watch") }}</span>
-    <span v-else-if="talksToGem">· {{ t("shell.tab.suffix.talk") }}</span>
-    <span v-if="badge" class="kt-text-body font-bold" :title="badge === '!' ? t('shell.tab.waiting') : t('shell.tab.finished')">{{ badge }}</span>
-    <button class="i-carbon-renew ml-1 hover-only-action hover:text-iolite" :title="t('shell.tab.refreshTip')" @click.stop="onRefresh" />
-    <button v-if="!isDashboard" :disabled="editingName" class="i-carbon-close hover-only-action hover:text-warm-700" :title="t('shell.tab.closeTab')" @click.stop="close" />
+  <div class="group h-8 [@media(pointer:coarse)]:h-11 flex items-center gap-1.5 pl-3 pr-1.5 kt-text-body border-r border-warm-200 dark:border-warm-700 cursor-pointer select-none shrink-0" :class="active ? 'bg-[var(--kt-shell-tab-active)] dark:bg-warm-950 text-warm-800 dark:text-warm-200 border-b-2 border-b-iolite' : 'text-warm-600 dark:text-warm-500 hover:bg-warm-300/40 dark:hover:bg-warm-800/40'" :data-tab-id="tab.id" :style="tabStyle" @pointerdown="onPointerDown" @pointermove="hold.onPointerMove" @pointerup="hold.onPointerUp" @pointercancel="hold.onPointerCancel" @click="activate" @mousedown.middle.prevent="onMiddleClick" @contextmenu.prevent="onContextMenu">
+    <div ref="tabEl" role="tab" class="kt-tab-name h-full min-w-0 flex items-center gap-1.5" :tabindex="active ? 0 : -1" :aria-selected="active" @keydown.self="onTabKey">
+      <GemIcon v-if="gemTab" :tab-id="gemTab" class="-mx-0.5 shrink-0" />
+      <LookPair v-else-if="faces.length" :creatures="faces" class="-mx-0.5" />
+      <span v-else :class="[iconClass, isDashboard ? 'text-iolite' : '']" class="kt-text-body shrink-0" />
+      <InlineName v-if="isSession" class="truncate max-w-32" :title="sessionLabel" :value="sessionLabel" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @editing="editingName = $event" />
+      <span v-else class="truncate max-w-32">{{ label }}</span>
+      <span v-if="tab.kind === 'inspector'">· {{ t("shell.tab.suffix.watch") }}</span>
+      <span v-else-if="talksToGem">· {{ t("shell.tab.suffix.talk") }}</span>
+      <span v-if="badge === 'asks'" class="kt-text-body shrink-0" :class="ASKS_SIGN" role="img" :title="t('shell.tab.waiting')" :aria-label="t('shell.tab.waiting')" data-test="tab-asks" />
+      <span v-else-if="badge" class="kt-text-body font-bold" role="img" :title="t('shell.tab.finished')">●</span>
+    </div>
+    <span class="shrink-0 flex items-center gap-1.5 ml-1 [@media(pointer:coarse)]:gap-7 [@media(pointer:coarse)]:mx-3" :class="isDashboard && !active ? '[@media(pointer:coarse)]:hidden' : ''">
+      <button class="i-carbon-renew hover-only-action hover:text-iolite" :class="active ? '' : '[@media(pointer:coarse)]:hidden'" :tabindex="active ? 0 : -1" :title="t('shell.tab.refreshTip')" :aria-label="`${t('shell.tab.refreshTip')}: ${heardAs}`" @click.stop="onRefresh" />
+      <button v-if="!isDashboard" :disabled="editingName" :tabindex="active ? 0 : -1" class="i-carbon-close hover-only-action hover:text-warm-700" :title="t('shell.tab.closeTab')" :aria-label="`${t('shell.tab.closeTab')}: ${heardAs}`" @click.stop="close" />
+    </span>
   </div>
 
   <TabContextMenu v-if="menuOpen" :tab="tab" :position="menuPos" :index="tabIndex" :total="totalTabs" @close="menuOpen = false" @refresh="onRefresh" @close-tab="$emit('close')" @close-left="closeLeft" @close-right="closeRight" @close-others="closeOthers" @close-all="closeAll" />
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
 
 import LookPair from "@/features/looks/figure/LookPair.vue"
-import { looksShown } from "@/features/looks/store/shown"
+import { facesShown } from "@/features/looks/store/shown"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { ASKS_SIGN } from "@/design/signs"
 import InlineName from "@/design/InlineName.vue"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import TabContextMenu from "@/features/shell/tabs/strip/TabContextMenu.vue"
@@ -36,8 +42,11 @@ import { GemIcon } from "@/features/gems/lazy"
 import { attentionForScope, subscribeAttention } from "@/features/attention/store/attention"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { asksOf } from "@/features/shell/waiting/asks"
+import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { popoutWindowsSupported } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useLongPress } from "@/platform/navigation/useLongPress"
 
 const { t } = useI18n()
 
@@ -55,6 +64,7 @@ const emit = defineEmits(["activate", "close"])
 
 const tabs = useTabsStore()
 const editingName = ref(false)
+const tabEl = ref(null)
 const isSession = computed(() => ["attach", "inspector", "session-viewer"].includes(props.tab.kind))
 const sessionTitle = useSessionTitle({
   target: () => (isSession.value && props.tab.kind !== "session-viewer" ? props.tab.target : null),
@@ -66,7 +76,7 @@ const talksToGem = computed(() => isSession.value && sessionTitle.keptBy.value?.
 const gemTab = computed(() => (props.tab.kind === "gem" ? props.tab.id : talksToGem.value ? `gem:${sessionTitle.keptBy.value.id}` : ""))
 // The chat of a session shows who is in it.
 const faces = computed(() => {
-  if (props.tab.kind !== "attach" || !looksShown.value) return []
+  if (props.tab.kind !== "attach" || !facesShown.value) return []
   const row = useConversationsStore().rows.find((one) => one.runtime_id === props.tab.target)
   return (row?.creatures || []).filter((one) => one.look)
 })
@@ -77,13 +87,33 @@ function blockEditingPointer(event) {
 }
 function activate() {
   if (editingName.value) return
-  if (drag.consumeClick()) return
+  if (drag.consumeClick() || held) return
   emit("activate")
 }
 function close() {
   if (!editingName.value) emit("close")
 }
+/** The keys on the tab itself: Enter opens it, Delete closes it and goes to the one shown then. */
+async function onTabKey(event) {
+  if (event.ctrlKey || event.altKey || event.metaKey) return
+  const opens = event.key === "Enter" || event.key === " "
+  if (!opens && (event.key !== "Delete" || isDashboard.value)) return
+  event.preventDefault()
+  if (opens) return emit("activate")
+  const strip = tabEl.value.closest('[role="tablist"]')
+  close()
+  await nextTick()
+  strip?.querySelector('[role="tab"][aria-selected="true"]')?.focus()
+}
+// A held finger is the right-click of a touch screen; the click that ends it opens nothing.
+let held = false
+const hold = useLongPress((event) => {
+  held = true
+  if (!props.dragging) void onContextMenu(event)
+})
 function onPointerDown(event) {
+  held = false
+  if (event.pointerType === "touch") hold.onPointerDown(event)
   if (editingName.value) {
     blockEditingPointer(event)
     return
@@ -96,6 +126,7 @@ function onPointerDown(event) {
   })
 }
 const prefs = useAttentionPrefs()
+const waiting = useWaiting()
 const drag = useSplitDrag()
 const tabStyle = computed(() => {
   const style = {}
@@ -118,8 +149,9 @@ const badge = computed(() => {
   attentionTick.value
   if (props.tab.kind !== "attach") return ""
   const summary = attentionForScope(props.tab.target)
-  if (summary.pending && prefs.state.inputRequiredBadge) return "!"
-  if (summary.completed && prefs.state.completionBadge) return "●"
+  // The page follows a session once it was opened; of the others the server says who waits.
+  if (asksOf(waiting.items.value, props.tab.target, props.tab.target).length && prefs.state.inputRequiredBadge) return "asks"
+  if (summary.completed && prefs.state.completionBadge) return "done"
   return ""
 })
 const menuOpen = ref(false)
@@ -206,6 +238,7 @@ const iconClass = computed(
       "saved-sessions": "i-carbon-recently-viewed",
       pearls: "i-carbon-paint-brush",
       pearl: "i-carbon-paint-brush",
+      waiting: "i-carbon-help",
       "studio-editor": "i-carbon-tool-box",
       catalog: "i-carbon-catalog",
       extensions: "i-carbon-catalog",
@@ -223,4 +256,5 @@ const iconClass = computed(
 
 const sessionLabel = computed(() => sessionTitle.name.value || "session")
 const label = computed(() => tabTitle(props.tab, t))
+const heardAs = computed(() => (isSession.value ? sessionLabel.value : label.value))
 </script>

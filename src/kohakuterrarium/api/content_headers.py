@@ -1,14 +1,7 @@
 """Response headers for serving files whose content the app does not control."""
 
-_DOCUMENT_TYPES = frozenset(
-    {
-        "text/html",
-        "application/xhtml+xml",
-        "image/svg+xml",
-        "text/xml",
-        "application/xml",
-    }
-)
+# A browser may open every kind of XML as a document, feeds included.
+_DOCUMENTS = ("html", "xml", "xsl", "xslt")
 
 
 def untrusted_content_headers(media_type: str) -> dict[str, str]:
@@ -18,6 +11,7 @@ def untrusted_content_headers(media_type: str) -> dict[str, str]:
     declared, never sniffed into another one.
     """
     headers = {"X-Content-Type-Options": "nosniff"}
-    if media_type.split(";", 1)[0].strip().lower() in _DOCUMENT_TYPES:
+    kind = media_type.split(";", 1)[0].strip().lower()
+    if kind.endswith(_DOCUMENTS):
         headers["Content-Security-Policy"] = "sandbox; script-src 'none'"
     return headers

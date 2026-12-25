@@ -5,6 +5,7 @@ recipe populates one graph with all configured creatures. Per-creature behavior
 is implemented by the sibling ``creature_*.py`` modules.
 """
 
+import asyncio
 from contextlib import suppress
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -21,6 +22,7 @@ from kohakuterrarium.studio.node.sessions.here import (
     ask_here,
     creatures_here,
     directory_of,
+    is_coming_here,
     is_creature_here,
     is_session_here,
     listings_here,
@@ -29,9 +31,16 @@ from kohakuterrarium.studio.node.sessions.here import (
     session_of_creature,
     successor_here,
 )
-from kohakuterrarium.studio.persistence.one_resume import one_resume
+from kohakuterrarium.studio.node.sessions.stopping import leave_closed
+from kohakuterrarium.studio.persistence.given_names import give_name
+from kohakuterrarium.studio.persistence.one_resume import one_end, one_resume
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import remote_meta, remote_terrarium
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
+from kohakuterrarium.studio.sessions.cluster.statuses import (
+    filled,
+    statuses_elsewhere,
+)
 from kohakuterrarium.studio.sessions.handles import (  # noqa: F401 — re-exports
     Session,
     SessionListing,
@@ -46,7 +55,9 @@ from kohakuterrarium.studio.sessions.module_defaults import (
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
     free_in_team,
     of_team,
+    keep_suggested_name,
     mark_name_chosen,
+    name_team,
     persist_session_name,
     rename_remote_creature,
     rename_remote_session,
@@ -62,6 +73,11 @@ from kohakuterrarium.studio.sessions.registry import (  # noqa: F401 — re-expo
     stores_for,
 )
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
+from kohakuterrarium.studio.sessions.started_elsewhere import (
+    learn_start,
+    saved_there,
+    started_as,
+)
 from kohakuterrarium.studio.sessions.stop import remote as _stop
 from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,  # noqa: F401 — re-export
@@ -111,6 +127,7 @@ async def start_creature(
     watched: bool = False,
     comes_back: bool = True,
     name_suggested: bool = False,
+    sent: str = "",
 ) -> Session:
     """Create and start a standalone creature.  Returns a Session handle.
 
@@ -126,7 +143,8 @@ async def start_creature(
     remote worker, package references resolve against that worker's
     installed packages. Filesystem paths must be worker-side absolute
     paths; host-local files can first be copied via
-    ``POST /api/nodes/{node_id}/deploy/creature``.
+    ``POST /api/nodes/{node_id}/deploy/creature``. ``sent`` is the folder there
+    that was sent for this creature; a limited account may read it.
     """
     if on_node == "_host":
         if not runs_here(service):
@@ -165,34 +183,15 @@ async def start_creature(
             on_node=on_node,
             name=name.strip() if name and name.strip() else None,
             defaults=defaults,
+            deployed=sent,
         )
     sid = info.graph_id
     if defaults and not info.prepared:
         await _start_added(service, info.creature_id, defaults, on_node)
-    remote_session_path = ""
-    conversation_id = ""
-    host = getattr(service, "_host", None)
-    if host is not None:
-        try:
-            response = await host.request(
-                to_node=on_node,
-                namespace="terrarium.session",
-                type="stores",
-                body={"session_id": sid},
-                timeout=30.0,
-            )
-            stores = response.get("stores") if isinstance(response, dict) else None
-            if isinstance(stores, list) and stores:
-                remote_session_path = str(stores[0].get("path") or "")
-                conversation_id = str(stores[0].get("conversation_id") or "")
-        except Exception as exc:
-            logger.warning(
-                "Failed to discover remote session store",
-                session_id=sid,
-                error=str(exc),
-            )
+    remote_session_path, conversation_id = await saved_there(service, on_node, sid)
+    called = started_as(service, sid, info.name)
     meta_for(service)[sid] = {
-        "name": info.name,
+        "name": called,
         "config_path": config_path or "",
         "pwd": pwd or "",
         "created_at": now_iso(),
@@ -211,8 +210,11 @@ async def start_creature(
         # a live status fetch; older workers omit the field.
         "capabilities": normalize_capabilities(getattr(info, "capabilities", None)),
     }
-    if name and not name_suggested:
-        await mark_name_chosen(service, sid, on_node)
+    renamed = called != info.name
+    if name or renamed:
+        typed = renamed or not name_suggested
+        note = mark_name_chosen if typed else keep_suggested_name
+        await note(service, sid, on_node)
     logger.info(
         "Remote creature session started",
         session_id=sid,
@@ -222,7 +224,7 @@ async def start_creature(
     # Session and creature home-node fields must agree for routing and site UI.
     return Session(
         session_id=sid,
-        name=info.name,
+        name=called,
         creatures=[
             {
                 "creature_id": info.creature_id,
@@ -353,22 +355,24 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
     session exists; staleness gets reconciled when the controller
     fans out a ``service.list_creatures()`` round-trip.
 
-    Cross-node clusters are FOLDED post-walk: when
-    ``service._cluster_links`` records a pair of remote sids as
-    cross-connected, the two per-spawn listings collapse into ONE
-    listing addressed by the lex-smallest sid (matching the cluster
-    id used by the runtime-graph snapshot fold). This is the studio-
+    Cross-node clusters are FOLDED post-walk: when the service has a
+    pair of remote sids as cross-connected, the two per-spawn listings
+    collapse into ONE listing addressed by the lex-smallest sid (matching
+    the cluster id used by the runtime-graph snapshot fold), also while
+    the machine of that one is away. This is the studio-
     tier equivalent of the ``session_coord.apply_merge`` fold of one engine —
     without it the user sees two rail entries after a cross-node connect.
+
+    A session that is still being resumed is not listed: creatures of it are missing.
     """
     meta_registry = meta_for(service)
-    out = listings_here(service)
+    out, coming = listings_here(service)
     seen = {listing.session_id for listing in out}
     for sid in list(meta_registry.keys()):
         meta = meta_registry.get(sid)
         if meta is None or sid in seen or not meta.get("on_node"):
             continue
-        if remote_meta.is_away(service, meta):
+        if remote_meta.is_missing(service, sid, meta):
             continue
         out.append(
             SessionListing(
@@ -380,8 +384,14 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
             )
         )
     listings = cluster_fold.fold_session_listings(out, service)
+    if coming:
+        listings = [
+            one
+            for one in listings
+            if coming.isdisjoint(session_scope(service, one.session_id))
+        ]
     record = record_of(service)
-    if not record.left and not record.returns.failed:
+    if not (record.left or record.returns.failed or record.returns.had):
         return listings
     return [
         replace(
@@ -393,61 +403,66 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
     ]
 
 
+def is_coming(service: "TerrariumService", session_id: str) -> bool:
+    """Whether a part of a session on this computer is still being resumed."""
+    return any(
+        is_coming_here(service, one) for one in session_scope(service, session_id)
+    )
+
+
 def get_session(service: "TerrariumService", session_id: str) -> Session:
     """Return a full :class:`Session` handle for a graph_id.
 
     Raises :class:`KeyError` if the session does not exist.  Remote
     sessions (created via ``start_creature(... on_node=...)``) are
     looked up in ``_meta`` and re-synthesised from there since the
-    controller has no engine handle to walk.
+    controller has no engine handle to walk. A team has the id of its first session,
+    also while the machine of that one is away, and is where
+    :func:`cluster_fold.home_member` is.
     """
     # Cluster sessions are addressed through their primary member.
     session_id = cluster_fold.sid_to_primary(service).get(session_id, session_id)
-    meta_registry = meta_for(service)
-    if is_session_here(service, session_id):
-        session = session_here(service, session_id)
-        team = cluster_fold.fold_session_creatures(service, session_id, meta_registry)
-        if team is not None:
-            session.creatures = team
-        return session
-    meta = meta_registry.get(session_id)
-    if meta is not None and meta.get("on_node"):
-        home = meta.get("on_node", "_host") or "_host"
-        if remote_meta.is_away(service, meta):
-            raise KeyError(f"machine {home!r} is not connected")
-        # A cluster Session exposes every member creature while preserving each
-        # creature's home node.
-        clustered = cluster_fold.fold_session_creatures(
-            service, session_id, meta_registry
-        )
-        if clustered is not None:
-            return Session(
-                session_id=session_id,
-                name=meta.get("name", session_id),
-                creatures=clustered,
-                channels=[],
-                has_root=False,
-                pwd=meta.get("pwd", ""),
-                created_at=meta.get("created_at", ""),
-                config_path=meta.get("config_path", ""),
-                home_node=home,
-            )
-        return Session(
+    known = meta_for(service)
+    place = cluster_fold.home_member(service, session_id)
+    # Each creature of a cluster keeps its own home node.
+    team = cluster_fold.fold_session_creatures(service, session_id, known)
+    if is_session_here(service, place):
+        session = session_here(service, place)
+        if place == session_id and team is None:
+            return session
+        return replace(
+            session,
             session_id=session_id,
-            name=meta.get("name", session_id),
-            creatures=cluster_fold.worker_creatures(service, session_id, meta),
-            channels=[],
-            # Root presence is a recipe property rather than a privilege flag.
-            has_root=bool(meta.get("has_root", False)),
-            pwd=meta.get("pwd", ""),
-            created_at=meta.get("created_at", ""),
-            config_path=meta.get("config_path", ""),
-            home_node=home,
+            name=_team_name(service, session_id),
+            creatures=team or session.creatures,
         )
-    if (away := record_of(service).holder(session_id)) is not None:
-        raise KeyError(f"machine {away!r} is not connected")
-    # Non-primary cluster IDs were normalized above, so this ID is unknown.
-    raise KeyError(f"session {session_id!r} not found")
+    meta = known.get(place)
+    if meta is None or not meta.get("on_node"):
+        if (away := record_of(service).holder(session_id)) is not None:
+            raise KeyError(f"machine {away!r} is not connected")
+        raise KeyError(f"session {session_id!r} not found")
+    if remote_meta.is_missing(service, place, meta):
+        raise remote_meta.missing_error(service, place, meta)
+    return Session(
+        session_id=session_id,
+        name=_team_name(service, session_id),
+        creatures=team or cluster_fold.worker_creatures(service, place, meta),
+        channels=[],
+        # Root presence is a recipe property rather than a privilege flag.
+        has_root=bool(meta.get("has_root", False)),
+        pwd=meta.get("pwd", ""),
+        created_at=meta.get("created_at", ""),
+        config_path=meta.get("config_path", ""),
+        home_node=meta["on_node"],
+    )
+
+
+def _team_name(service: "TerrariumService", session_id: str) -> str:
+    """What a session with its team is called."""
+    named = cluster_fold.naming_member(service, session_id)
+    if is_session_here(service, named):
+        return session_here(service, named).name
+    return (meta_for(service).get(named) or {}).get("name") or session_id
 
 
 def update_remote_creature_model_meta(
@@ -482,13 +497,10 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
     populates the cluster's channels by querying each member graph
     (B10 — cluster-folded sessions reported 0 channels).
 
-    It has the creatures whose machine is away too, see :func:`absent_rows`. When
-    that of ``session_id`` is, the session is the rest of its team.
+    It has the creatures whose machine is away too, see :func:`absent_rows`.
     """
-    session_id = _reachable_part(service, session_id)
-    session = await _present_session(service, session_id)
-    absent = cluster_fold.absent_members(service, session_id)
-    session.creatures = with_root([*session.creatures, *absent])
+    session = await _team_session(service, session_id)
+    session.creatures = with_root(session.creatures)
     return session
 
 
@@ -522,65 +534,45 @@ def away_session(service: "TerrariumService", session_id: str) -> Session:
     )
 
 
-def _reachable_part(service: "TerrariumService", session_id: str) -> str:
-    """``session_id``, or a part of its team that runs while its machine is away."""
-    record = record_of(service)
-    if record.holder(session_id) is None:
-        return session_id
-    known = meta_for(service)
-    there = (
-        one
-        for one in sorted(record.team_of(service, session_id))
-        if record.holder(one) is None
-        and (one in known or is_session_here(service, one))
-    )
-    return next(there, session_id)
-
-
-async def _present_session(service: "TerrariumService", session_id: str) -> Session:
+async def _team_session(service: "TerrariumService", session_id: str) -> Session:
     if is_session_here(service, session_id) and session_scope(service, session_id) == {
         session_id
     }:
-        return session_here(service, session_id)
-    await refresh_remote_creature_meta(service, session_id)
+        session = session_here(service, session_id)
+        absent = cluster_fold.absent_members(service, session_id)
+        session.creatures = [*session.creatures, *absent]
+        return session
+    _, statuses = await asyncio.gather(
+        refresh_remote_creature_meta(service, session_id),
+        statuses_elsewhere(service, session_scope(service, session_id)),
+    )
+    # Both of one moment, so that a machine that returns meanwhile is in one of them.
     sess = get_session(service, session_id)
-    # Multi-node clusters have no shared host environment, so channel discovery
-    # fans out across members and deduplicates by name.
-    primary = cluster_fold.sid_to_primary(service).get(session_id, session_id)
-    groups = cluster_fold.cluster_groups(service)
-    member_sids = groups.get(primary, {primary})
-    channels: list[dict] = []
-    seen: set[str] = set()
-    for sid in sorted(member_sids):
-        try:
-            chs = await service.list_channels(sid)
-        except (KeyError, Exception):  # noqa: BLE001 — best-effort union
-            continue
-        for ch in chs or ():
-            name = getattr(ch, "name", None) or (
-                ch.get("name") if isinstance(ch, dict) else None
-            )
-            if not name or name in seen:
-                continue
-            seen.add(name)
-            if isinstance(ch, dict):
-                channels.append(ch)
-            else:
-                channels.append(channel_row(ch))
-    if channels:
-        sess.channels = channels
+    absent = cluster_fold.absent_members(service, session_id)
+    present = [filled(row, statuses.get(row["creature_id"])) for row in sess.creatures]
+    sess.creatures = [*present, *absent]
+    # Multi-node clusters have no shared host environment; the service joins what
+    # their members have.
+    with suppress(Exception):
+        if channels := await service.list_channels(sess.session_id):
+            sess.channels = [channel_row(one) for one in channels]
     return sess
 
 
 async def rename_session(
     service: "TerrariumService", session_id: str, name: str
 ) -> Session:
-    """Change the display name of a session; a creature alone in it takes it too.
+    """Change the display name of a session; its creatures keep theirs.
 
-    One that is just being resumed gets the name once it runs.
+    One that a machine is just getting gets the name once it runs there.
     """
-    async with one_resume(*_being_resumed(service, session_id)):
-        return await _rename_session_now(service, session_id, name)
+
+    async def rename() -> Session:
+        async with one_resume(*_being_resumed(service, session_id)):
+            return await _rename_session_now(service, session_id, name)
+
+    soon = Session(session_id=session_id, name=(name or "").strip())
+    return await give_name(session_id, soon.name, rename(), soon)
 
 
 async def _rename_session_now(
@@ -589,31 +581,43 @@ async def _rename_session_now(
     name = (name or "").strip()
     if not name:
         raise ValueError("name must not be empty")
-    if is_session_here(service, session_id):
+    part = cluster_fold.naming_member(service, session_id)
+    if is_session_here(service, part):
         renamed = await ask_here(
             service,
             "sessions.rename",
-            session_id=session_id,
+            session_id=part,
             name=name,
-            **of_team(service, graph_id=session_id),
         )
-        return Session(**renamed)
-    await rename_remote_session(service, session_id, name)
-    return get_session(service, session_id)
+        await name_team(service, part, name)
+        if session_scope(service, part) == {part}:
+            return Session(**renamed)
+        return get_session(service, part)
+    await learn_start(service, part)
+    await rename_remote_session(service, part, name)
+    await name_team(service, part, name)
+    return get_session(service, part)
 
 
 async def rename_creature(
     service: "TerrariumService", creature_id: str, name: str
 ) -> dict:
-    """Rename a creature and return its status; a solo one's session goes with it.
+    """Rename a creature and return its status.
+
+    A session it is alone in goes with it while that is called like the creature.
 
     The name of its machine follows when a teammate on another one has it already. One
-    whose session is just being resumed gets the name once it runs.
+    whose session a machine is just getting gets the name once it runs there.
     """
-    async with one_resume(
-        *_being_resumed(service, _missed_graph(service, creature_id))
-    ):
-        return await _rename_creature_now(service, creature_id, name)
+
+    async def rename() -> dict:
+        async with one_resume(
+            *_being_resumed(service, _missed_graph(service, creature_id))
+        ):
+            return await _rename_creature_now(service, creature_id, name)
+
+    soon = {"creature_id": creature_id, "name": (name or "").strip()}
+    return await give_name(creature_id, soon["name"], rename(), soon)
 
 
 async def _rename_creature_now(
@@ -629,6 +633,24 @@ async def _rename_creature_now(
             **of_team(service, creature_id=creature_id),
         )
     return await rename_remote_creature(service, creature_id, name)
+
+
+async def set_look(
+    service: "TerrariumService", creature_id: str, look: str
+) -> dict[str, str]:
+    """Show a creature of any machine with another look, from now on."""
+    asked = {"creature_id": creature_id, "look": look}
+    async with one_resume(
+        *_being_resumed(service, _missed_graph(service, creature_id))
+    ):
+        if is_creature_here(service, creature_id):
+            return await ask_here(service, "sessions.set_look", **asked)
+        given = await service.node_call(
+            "sessions.set_look", asked, creature=creature_id
+        )
+        # The host gives nobody else in the team this look.
+        await service.list_creatures()
+        return given
 
 
 async def stop_session(
@@ -672,9 +694,22 @@ def keep_session(service: "TerrariumService", session_id: str) -> bool:
 async def _stop_session(
     service, session_id: str, *, end_conversation: bool
 ) -> list[dict[str, str]]:
-    """Stop a session with its team, once none of it is being resumed any more."""
-    async with one_resume(*_being_resumed(service, session_id)):
-        return await _stop_now(service, session_id, end_conversation=end_conversation)
+    """Stop a session with its team; what of it is just being resumed gives way."""
+    how = "ended" if end_conversation else "stopped"
+    files = _files_elsewhere(service, session_id)
+    async with one_end(*files, how=how) as gave_way:
+        try:
+            return await _stop_now(
+                service, session_id, end_conversation=end_conversation
+            )
+        except KeyError:
+            if not gave_way:
+                raise
+            # Nothing of it ran yet.
+            await asyncio.to_thread(leave_closed, files, ended=end_conversation)
+            returns = record_of(service).returns
+            returns.settle_graphs({normalize_session_stem(path) for path in files})
+            return []
 
 
 def _missed_graph(service, creature_id: str) -> str:
@@ -684,9 +719,27 @@ def _missed_graph(service, creature_id: str) -> str:
     return record_of(service).returns.graph_of(creature_id)
 
 
+def _keeps_copies(service) -> bool:
+    """Whether it has the sessions of other machines as files here."""
+    is_host = isinstance(service, MultiNodeTerrariumService)
+    return is_host and service.mirror is not None
+
+
+def _files_elsewhere(service, session_id: str) -> list[Path]:
+    """The files here of the session and its team, but for those that run here."""
+    if not _keeps_copies(service):
+        return []
+    team = record_of(service).team_of(service, session_id)
+    return [
+        service.mirror.path_of(one)
+        for one in sorted(team)
+        if not is_session_here(service, one)
+    ]
+
+
 def _being_resumed(service, session_id: str) -> list[Path]:
     """The files of the session and its team that a machine is just getting."""
-    if not isinstance(service, MultiNodeTerrariumService):
+    if not _keeps_copies(service):
         return []
     team = record_of(service).team_of(service, session_id)
     return [
@@ -697,6 +750,7 @@ def _being_resumed(service, session_id: str) -> list[Path]:
 async def _stop_now(
     service, session_id: str, *, end_conversation: bool
 ) -> list[dict[str, str]]:
+    await learn_start(service, session_id)
     team = session_scope(service, session_id)
     if runs_here(service) and not (
         _is_partly_away(service, session_id)
@@ -727,20 +781,27 @@ async def _stop_now(
 
 
 def _is_partly_away(service, session_id: str) -> bool:
-    """Whether a part of the session's team is on a machine that is away."""
+    """Whether a part of the session's team is on a machine that is away, or on one that
+    was started again and does not run it yet."""
     if not isinstance(service, MultiNodeTerrariumService):
         return False
-    team = record_of(service).team_of(service, session_id)
-    return bool(absent_sessions(service, team))
+    record = record_of(service)
+    return any(map(record.worker_of, record.team_of(service, session_id)))
 
 
 async def apply_recipe_to_session(
-    service: "TerrariumService", session_id: str, *, config_path: str
+    service: "TerrariumService",
+    session_id: str,
+    *,
+    config_path: str,
+    watched: bool = False,
 ) -> list[str]:
     """Add a recipe's channels and creatures to a session; returns the new ids.
 
+    ``watched`` as in :func:`add_creature`.
     Sessions on other machines take no recipe.
     """
+    session_id = cluster_fold.home_member(service, session_id)
     if is_session_here(service, session_id):
         return await ask_here(
             service,
@@ -748,6 +809,7 @@ async def apply_recipe_to_session(
             session_id=session_id,
             config_path=config_path,
             apart=ids_taken(service),
+            watched=watched,
         )
     if (meta_for(service).get(session_id) or {}).get("on_node"):
         raise InvalidRequestError(
@@ -764,6 +826,7 @@ async def add_creature(
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
+    sent: str = "",
 ) -> str:
     """Hot-plug a creature into an existing session.  Returns creature_id.
 
@@ -779,8 +842,10 @@ async def add_creature(
 
     The creature joins the session's member group, so it stays in the
     session until removed. ``is_privileged`` None makes it privileged, as any
-    creature the user adds.
+    creature the user adds. ``sent`` as in :func:`start_creature`. A team gets it at
+    its :func:`cluster_fold.home_member`.
     """
+    session_id = cluster_fold.home_member(service, session_id)
     if is_session_here(service, session_id):
         if directory_of(service) is not None:
             config = stringify_paths(asdict(config))
@@ -817,6 +882,7 @@ async def add_creature(
             pwd=session_pwd(service, session_id),
             enroll=True,
             defaults=defaults,
+            deployed=sent,
         )
     if defaults and not info.prepared:
         await _start_added(
@@ -845,9 +911,8 @@ def list_creatures(service: "TerrariumService", session_id: str) -> list[dict]:
     # Remote-spawn metadata supplies the listing when no local graph exists.
     meta = meta_for(service).get(session_id)
     if meta is not None and meta.get("on_node"):
-        home = meta.get("on_node", "_host") or "_host"
-        if remote_meta.is_away(service, meta):
-            raise KeyError(f"machine {home!r} is not connected")
+        if remote_meta.is_missing(service, session_id, meta):
+            raise remote_meta.missing_error(service, session_id, meta)
         return cluster_fold.worker_creatures(service, session_id, meta)
     raise KeyError(f"session {session_id!r} not found")
 
@@ -869,6 +934,7 @@ async def remove_creature(
         if unheard_creature(service, creature_id, session_id) is not None:
             return await service.remove_creature(creature_id, subtree=subtree)
     team = session_scope(service, session_id)
+    session_id = cluster_fold.home_member(service, session_id)
     is_here = is_session_here(service, session_id)
     on_host = session_of_creature(service, creature_id) in team
     if not on_host:

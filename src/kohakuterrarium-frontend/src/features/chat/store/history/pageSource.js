@@ -1,4 +1,4 @@
-import { mergeRawRecords } from "./projection"
+import { mergeRawRecords, physicalKey } from "./projection"
 
 export function createHistoryPageSource({
   fetchPage,
@@ -8,6 +8,8 @@ export function createHistoryPageSource({
   getMutationGeneration,
   pageSize = 400,
   onResetRequired,
+  // How many records may be held, as `{ most, keep }`, or null for all.
+  room = () => null,
 }) {
   let generation = 0
   let headSequence = 0
@@ -15,12 +17,16 @@ export function createHistoryPageSource({
   let inFlight = 0
   let window = null
   let suffix = []
+  // Records before which older ones can be asked for: `{ key, before }`, oldest first.
+  let edges = []
   let metadata = null
   let suffixFence = null
   let resetRequired = false
   // The window came from the snapshot fallback for an empty event stream.
   let snapshotFallback = false
   const cache = new Map()
+  // The whole range with the cached older page in front: `{ page, suffix, records }`.
+  let longer = null
   const pendingOlder = new Map()
 
   function capture() {
@@ -40,8 +46,10 @@ export function createHistoryPageSource({
     resetRequired = false
     snapshotFallback = false
     suffix = []
+    edges = []
     metadata = null
     suffixFence = null
+    longer = null
     cache.clear()
     pendingOlder.clear()
     return { discarded: false }
@@ -89,8 +97,34 @@ export function createHistoryPageSource({
       resetRequired: false,
     }
   }
+  /** Where the records of a page begin. */
+  function edgeOf(records, page) {
+    const key = physicalKey(records[0])
+    return key != null && page.before != null ? [{ key, before: page.before }] : []
+  }
+  /** Drop the oldest records once there are more than `room` allows. */
+  function letGo() {
+    const { most, keep } = room() || {}
+    if (!most || suffix.length <= most) return
+    const places = new Map(suffix.map((record, index) => [physicalKey(record), index]))
+    const last = suffix.length - keep
+    const at = edges.findLastIndex(({ key }) => places.get(key) > 0 && places.get(key) <= last)
+    if (at < 0) return
+    edges = edges.slice(at)
+    suffix = suffix.slice(places.get(edges[0].key))
+    window.before = edges[0].before
+    window.hasOlder = true
+    longer = null
+    cache.clear()
+  }
   function applied(head = false) {
     return { discarded: false, applied: true, records: [...suffix], head, ...metadata }
+  }
+  /** All records with the cached `page` in front; the same list for as long as both stay. */
+  function longerWith(page) {
+    if (longer?.page !== page || longer.suffix !== suffix)
+      longer = { page, suffix, records: mergeRawRecords(page.records, suffix) }
+    return longer.records
   }
   const source = {
     getWindow: () => (window ? { ...window } : null),
@@ -125,6 +159,7 @@ export function createHistoryPageSource({
         snapshotFallback = true
       }
       suffix = result.records
+      edges = edgeOf(result.records, result.page)
       suffixFence = result.fence
       metadata = { payload: result.payload, fetchedAt: result.fetchedAt }
       setWindow(result.page)
@@ -132,7 +167,8 @@ export function createHistoryPageSource({
     },
     // ``live`` reads an older page while the head keeps changing under a
     // running turn: live changes do not invalidate records that precede them.
-    async prefetchOlder({ live = false } = {}) {
+    // ``until`` reads on, as one page, to the one with a record of which it is true.
+    async prefetchOlder({ live = false, until = null } = {}) {
       const strict = !live
       if (strict && window && isCurrent(suffixFence, false) && !isCurrent(suffixFence)) {
         const refreshed = await source.refreshHead()
@@ -145,14 +181,18 @@ export function createHistoryPageSource({
       const pendingKey = `${live}:${before}`
       if (pendingOlder.has(pendingKey)) return pendingOlder.get(pendingKey)
       const promise = (async () => {
-        const result = await request(
-          { before, history_id: window.historyId, stream: window.stream },
-          undefined,
-          strict,
-        )
-        if (result.discarded) return result
-        if (result.legacy) return invalidate()
-        cache.set(before, result)
+        let result = null
+        const pages = []
+        do {
+          const asked = result?.page.before ?? before
+          const { historyId, stream } = window
+          const options = { before: asked, history_id: historyId, stream }
+          result = await request(options, undefined, strict)
+          if (result.discarded) return result
+          if (result.legacy) return invalidate()
+          pages.unshift(result.records)
+        } while (until && result.page.has_older && !result.records.some(until))
+        cache.set(before, { ...result, records: mergeRawRecords(pages.flat(), []) })
         return { discarded: false, cached: true, boundary: before }
       })()
       pendingOlder.set(pendingKey, promise)
@@ -161,6 +201,12 @@ export function createHistoryPageSource({
       } finally {
         if (pendingOlder.get(pendingKey) === promise) pendingOlder.delete(pendingKey)
       }
+    },
+    /** What `materializeCachedOlder` is going to give, or null while no older page waits. */
+    peekCachedOlder() {
+      const cached = cache.get(window?.before)
+      if (!cached || !isCurrent(cached.fence, false)) return null
+      return { records: longerWith(cached), stream: window.stream, ...metadata }
     },
     materializeCachedOlder(beforeApply, { live = false } = {}) {
       const cached = cache.get(window?.before)
@@ -173,11 +219,15 @@ export function createHistoryPageSource({
         return { discarded: true, merged: false }
       beforeApply?.()
       cache.delete(window.before)
-      suffix = mergeRawRecords(cached.records, suffix)
+      suffix = longerWith(cached)
+      longer = null
+      edges.unshift(...edgeOf(cached.records, cached.page))
       window.before = cached.page.before
       window.hasOlder = !!cached.page.has_older
       return {
         ...applied(),
+        // Not a copy: work that was done ahead knows the list by itself.
+        records: suffix,
         merged: true,
         before: window.before,
         hasOlder: window.hasOlder,
@@ -207,6 +257,7 @@ export function createHistoryPageSource({
       const promise = (async () => {
         let after = window.after
         let records = []
+        const found = []
         let result
         for (let pageCount = 0; pageCount < 32; pageCount++) {
           result = await request({
@@ -218,6 +269,7 @@ export function createHistoryPageSource({
             return { discarded: true, resetRequired: result.resetRequired }
           if (result.legacy) return invalidate()
           records = mergeRawRecords(records, result.records)
+          found.push(...edgeOf(result.records, result.page))
           const next = result.page.after ?? after
           if (!result.page.has_newer) {
             after = next
@@ -227,10 +279,12 @@ export function createHistoryPageSource({
           after = next
         }
         suffix = mergeRawRecords(suffix, records)
+        edges.push(...found)
         suffixFence = result.fence
         window.after = after
         window.hasNewer = !!result.page.has_newer
         metadata = { payload: result.payload, fetchedAt: result.fetchedAt }
+        letGo()
         return applied(true)
       })()
       pendingHead = promise

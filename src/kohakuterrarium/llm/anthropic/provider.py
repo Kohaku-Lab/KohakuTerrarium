@@ -9,10 +9,13 @@ from functools import partial
 from typing import Any, AsyncIterator
 
 from kohakuterrarium.llm.anthropic.binding import (
+    THINKING_BLOCK_TYPES,
     is_binding_refusal,
     tolerate_stale_thinking,
+    with_beta,
 )
 from kohakuterrarium.llm.anthropic.format import (
+    ADDED_TOOLS_BETA,
     ANTHROPIC_KNOWN_BODY_FIELDS,
     INTERNAL_EXTRA_KEYS,
     KT_CONTENT_KEY,
@@ -36,8 +39,13 @@ from kohakuterrarium.llm.anthropic.images import (
     prepare_anthropic_images,
     prepare_anthropic_request,
 )
-from kohakuterrarium.llm.anthropic.models import fit_thinking, model_accepts_sampling
+from kohakuterrarium.llm.anthropic.models import (
+    fit_thinking,
+    model_accepts_sampling,
+    takes_system_between,
+)
 from kohakuterrarium.llm.anthropic.outcome import TRUNCATED, ensure_usable
+from kohakuterrarium.llm.cache_lifetime import anthropic_lifetime, anthropic_promise
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -48,28 +56,58 @@ from kohakuterrarium.llm.base import (
     ToolSchema,
 )
 from kohakuterrarium.llm.client_slot import ClientSlot, SdkClientMixin
+from kohakuterrarium.llm.endpoint import is_near, near_patience
 from kohakuterrarium.llm.openai.sanitize import log_request_shape, strip_surrogates
 from kohakuterrarium.llm.recovery.errors import (
     RetryPolicy,
-    backoff_delay,
     classify_openai_error,
+    retry_delay,
 )
 from kohakuterrarium.llm.responses.ws_options import request_max_bytes
+from kohakuterrarium.llm.room import room_of
+from kohakuterrarium.llm.served import Served
 from kohakuterrarium.llm.stream.closing import closed_after
+from kohakuterrarium.llm.stream.foreign import FirstWords
 from kohakuterrarium.llm.stream.replay import ReplayFilter
+from kohakuterrarium.llm.stream.signs import Sign, sign_hooks, tell_sign
 from kohakuterrarium.llm.stream.tool_progress import ToolCallProgress
 from kohakuterrarium.llm.stream.segments import inject_anthropic_segments
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import sdk_client
 
 AsyncAnthropic = deferred("anthropic:AsyncAnthropic")
 Omit = deferred("anthropic:Omit")
+Timeout = deferred("anthropic:Timeout")
 HAS_ANTHROPIC = importlib.util.find_spec("anthropic") is not None
 
 logger = get_logger(__name__)
 
 ANTHROPIC_BASE_URL = "https://api.anthropic.com"
+
+# Some servers refuse an answer limit that has no room beside the prompt.
+_SHORTEST_ANSWER = 512
+
+
+def _answer_limit(request: dict[str, Any], room: int) -> int:
+    """The tokens an answer to ``request`` may have in a context of ``room`` tokens."""
+    parts = [request.get(part) for part in ("system", "messages", "tools")]
+    left = room - _text_bytes(parts) // 3
+    return min(request["max_tokens"], max(_SHORTEST_ANSWER, left))
+
+
+def _text_bytes(value: Any) -> int:
+    """The size of all text in ``value``, without the data of pictures."""
+    match value:
+        case str():
+            return len(value.encode("utf-8", "replace"))
+        case list():
+            return sum(map(_text_bytes, value))
+        case dict():
+            kept = {key: one for key, one in value.items() if key != "data"}
+            return sum(len(key) + _text_bytes(one) for key, one in kept.items())
+    return 0
 
 
 class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
@@ -119,12 +157,15 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
         self._request_max_bytes = request_max_bytes(
             self.extra_body, ANTHROPIC_REQUEST_BYTES
         )
-        self._retry_policy = RetryPolicy.from_value(retry_policy)
+        self._retry_policy = RetryPolicy.from_value(
+            {"max_retries": max_retries} if retry_policy is None else retry_policy
+        )
         self._api_key = api_key
         self.base_url = base_url or ANTHROPIC_BASE_URL
         self._timeout = timeout
         self._extra_headers = dict(extra_headers or {})
-        self._max_retries = max_retries
+        # The SDK does not retry on its own; the policy above does.
+        self._max_retries = 0
         self._service_tier = service_tier
         self._last_usage: dict[str, int] = {}
         self._last_tool_calls: list[NativeToolCall] = []
@@ -146,6 +187,19 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             auth_as_bearer=self.auth_as_bearer,
         )
 
+    def cache_lifetime(self) -> float:
+        return anthropic_lifetime(self.extra_body)
+
+    def cache_promise(self) -> float | None:
+        if not is_anthropic_api_endpoint(self.base_url):
+            return None
+        return anthropic_promise(self.config.model, self.extra_body)
+
+    def _can_add_tools(self) -> bool:
+        return is_anthropic_api_endpoint(self.base_url) and takes_system_between(
+            self.config.model
+        )
+
     def _new_client(self) -> Any:
         """Build an SDK client for the current key and auth shape."""
         default_headers = dict(self._extra_headers)
@@ -155,10 +209,23 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             api_key=None if self.auth_as_bearer else self._api_key,
             auth_token=self._api_key if self.auth_as_bearer else None,
             base_url=self.base_url,
-            timeout=self._timeout,
+            timeout=self._patience(),
             max_retries=self._max_retries,
             default_headers=default_headers,
+            http_client=sdk_client(
+                "anthropic", timeout=self._timeout, event_hooks=sign_hooks()
+            ),
         )
+
+    def _patience(self) -> Any:
+        """How long the client waits for the next words of an answer."""
+        if not is_near(self.base_url):
+            return self._timeout
+        return near_patience(Timeout, self._timeout)
+
+    async def learn_room(self) -> Served | None:
+        root = self.base_url.rstrip("/").removesuffix("/v1")
+        return await self._ask_room(f"{root}/v1", self._api_key)
 
     def stop_retrying(self) -> None:
         super().stop_retrying()
@@ -212,6 +279,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             clone._credential_provider = credential_provider
             if hasattr(self, "_credential_env"):
                 clone._credential_env = self._credential_env
+        clone.told_window = self.told_window
         if hasattr(self, "_profile_max_context"):
             clone._profile_max_context = self._profile_max_context
         return clone
@@ -282,7 +350,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
                     and attempt < self._retry_policy.max_retries
                 ):
                     attempt += 1
-                    delay = backoff_delay(attempt, self._retry_policy)
+                    delay = retry_delay(exc, attempt, self._retry_policy)
                     logger.warning(
                         "provider_retry",
                         attempt=attempt,
@@ -309,7 +377,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
         **kwargs: Any,
     ) -> AsyncIterator[str]:
         self._last_tool_calls = []
-        self._last_usage = {}
+        self._begin_usage()
         self._last_assistant_extra_fields = {}
 
         create_kwargs = await asyncio.to_thread(
@@ -334,9 +402,11 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
         stop_reason = ""
         stop_details = None
         progress = ToolCallProgress()
+        first, came = FirstWords(stream), False
 
         async with closed_after(stream):
             async for event in stream:
+                came = True
                 event_type = getattr(event, "type", "")
                 if event_type == "message_start":
                     msg = getattr(event, "message", None)
@@ -349,6 +419,8 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
                     blocks[idx] = normalise_started_block(
                         block_to_dict(getattr(event, "content_block", None))
                     )
+                    if blocks[idx].get("type") in THINKING_BLOCK_TYPES:
+                        tell_sign(Sign.THINKS)
                     continue
                 if event_type == "content_block_delta":
                     idx = int(getattr(event, "index", len(blocks)))
@@ -375,6 +447,8 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
                         self._last_usage = merge_usage(self._last_usage, usage)
                     continue
 
+        if not came:
+            first.check()
         content_blocks = ordered_blocks(blocks)
         self._answer_cut = stop_reason in TRUNCATED
         ensure_usable(
@@ -427,7 +501,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
                     and attempt < self._retry_policy.max_retries
                 ):
                     attempt += 1
-                    delay = backoff_delay(attempt, self._retry_policy)
+                    delay = retry_delay(exc, attempt, self._retry_policy)
                     logger.warning(
                         "provider_retry",
                         attempt=attempt,
@@ -445,7 +519,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
         **kwargs: Any,
     ) -> ChatResponse:
         self._last_tool_calls = []
-        self._last_usage = {}
+        self._begin_usage()
         self._last_assistant_extra_fields = {}
 
         create_kwargs = await asyncio.to_thread(
@@ -574,6 +648,9 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
         if tools:
             create_kwargs["tools"] = anthropic_tools(tools)
 
+        if (room := room_of(self)).small:
+            create_kwargs["max_tokens"] = _answer_limit(create_kwargs, room.tokens)
+
         merged_extra = {**self.extra_body}
         merged_extra.update(kwargs.get("extra_body") or {})
         disable_cache = bool(merged_extra.get("disable_prompt_caching"))
@@ -596,6 +673,10 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             )
         if merged_extra:
             create_kwargs["extra_body"] = merged_extra
+        if any(m["role"] == "system" for m in create_kwargs["messages"]):
+            create_kwargs = with_beta(
+                create_kwargs, self._extra_headers, ADDED_TOOLS_BETA
+            )
         if create_kwargs["model"] == self._stale_thinking_model:
             create_kwargs = tolerate_stale_thinking(create_kwargs, self._extra_headers)
         create_kwargs, self._last_request_measure = prepare_anthropic_request(

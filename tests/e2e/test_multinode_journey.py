@@ -32,6 +32,7 @@ do NOT add more test functions.
 """
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -39,10 +40,12 @@ import os
 import re
 import traceback
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
 import pytest
+from websockets.exceptions import ConnectionClosed
 
 from tests.e2e._lab_harness import (
     OP_TIMEOUT,
@@ -51,6 +54,7 @@ from tests.e2e._lab_harness import (
     install_scripted_llm,
 )
 from kohakuterrarium.api.deps import get_service_legacy as get_service
+from kohakuterrarium.looks import choice
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.search import search as memory_search
@@ -68,6 +72,7 @@ _REFUSED = [
     "400 PUT /api/sessions/graph/creatures/alpha/native-tool-options",
     "409 POST /api/sessions/graph/creatures/alpha/messages/0/edit",
     "404 POST /api/sessions/graph/creatures/alpha/tasks/nonexistent/stop",
+    "400 POST /api/sessions/active/graph/creatures/alpha/look",
     "404 DELETE /api/sessions/active/agents/bravo",
     "404 DELETE /api/sessions/active/graph",
 ]
@@ -94,6 +99,7 @@ def _write_creature_config(
     *,
     subagents: list[str] | None = None,
     extra_tools: list[str] | None = None,
+    plugins: list[str] | None = None,
 ) -> Path:
     """Write a realistic on-disk creature config dir."""
     cdir = root / f"creature_{name}"
@@ -116,8 +122,19 @@ def _write_creature_config(
         text += "subagents:\n"
         for sa in subagents:
             text += f"  - name: {sa}\n    type: builtin\n"
+    if plugins:
+        text += "plugins:\n" + "".join(f"  - name: {one}\n" for one in plugins)
     (cdir / "config.yaml").write_text(text, encoding="utf-8")
     return cdir
+
+
+async def _teams(host) -> list[set[str]]:
+    """The ids of the creatures of each session that the graph page draws."""
+    drawn = await asyncio.wait_for(
+        host.http.get("/api/runtime/graph"), timeout=OP_TIMEOUT
+    )
+    graphs = drawn.json()["graphs"]
+    return [{one["creature_id"] for one in graph["creatures"]} for graph in graphs]
 
 
 async def _drain_chat(ws, message: str, *, idle: float = 4.0, hard: float = 30.0):
@@ -128,7 +145,9 @@ async def _drain_chat(ws, message: str, *, idle: float = 4.0, hard: float = 30.0
     channel_message, subagent_*, idle, error, ....  Behavior asserts
     can then key on specific frame types.
     """
-    await ws.send(json.dumps({"type": "input", "content": message}))
+    # A refusal closes the socket by itself; what it said still waits to be read.
+    with contextlib.suppress(ConnectionClosed):
+        await ws.send(json.dumps({"type": "input", "content": message}))
     chunks: list[str] = []
     frames: list[dict] = []
     loop = asyncio.get_event_loop()
@@ -136,7 +155,7 @@ async def _drain_chat(ws, message: str, *, idle: float = 4.0, hard: float = 30.0
     while loop.time() < deadline:
         try:
             raw = await asyncio.wait_for(ws.recv(), timeout=idle)
-        except asyncio.TimeoutError:
+        except (asyncio.TimeoutError, ConnectionClosed):
             break
         try:
             frame = json.loads(raw)
@@ -402,6 +421,7 @@ class TestMultinodeJourney:
             "alpha",
             "You are alpha.",
             extra_tools=["send_message"],
+            plugins=["browser"],
         )
         cfg_bravo = _write_creature_config(tmp_path, "bravo", "You are bravo.")
         bugs = _BugLog()
@@ -756,6 +776,11 @@ async def _drive_journey(
                 bool(sess_creature.get("llm_name")),
                 f"creature dict: {sess_creature!r}",
             )
+            bugs.check(
+                "3a the page hears which screens a worker's creature has",
+                sess_creature.get("screens") == ["browser"],
+                f"creature dict: {sess_creature!r}",
+            )
             model_str = str(sess_creature.get("model") or "")
             bugs.check(
                 "B3: session GET creature model contains configured 'gpt-4'",
@@ -959,10 +984,21 @@ async def _drive_journey(
             ),
             timeout=OP_TIMEOUT,
         )
+        # Written before the page knows: it sends that again once it came back.
+        early = {"type": "input", "content": "hi", "event_id": "early"}
+        answers = []
         try:
-            await asyncio.wait_for(page.wait_closed(), OP_TIMEOUT)
-        except asyncio.TimeoutError:
+            await page.send(json.dumps({**early, "target": b_name}))
+            async with asyncio.timeout(OP_TIMEOUT):
+                async for frame in page:
+                    answers.append(json.loads(frame))
+        except (asyncio.TimeoutError, ConnectionClosed):
             pass
+    bugs.check(
+        "9 what is written to the part that has just come is not refused",
+        not [one for one in answers if one.get("type") == "error"],
+        str(answers),
+    )
     bugs.check(
         "9 an open chat is told that the session got a part on another machine",
         (page.close_code, page.close_reason) == (1012, "team changed"),
@@ -2094,6 +2130,36 @@ async def _drive_journey(
             f"{rr.status_code} {rr.text[:400]}",
         )
 
+    # === 26a.Drives. Each creature of the graph gets a Drive through the one
+    # session, whichever machine it is on, and it can be opened and paused there.
+    async with bugs.step("26a drives of a graph on two machines"):
+        at = f"/api/sessions/{graph_a}/drives"
+        for creature in (a_id, b_id):
+            body = {
+                "kind": "goal",
+                "title": f"for {creature}",
+                "assignee_creature_id": creature,
+                "spec": {"objective": "Count the jars", "autonomy": "manual"},
+            }
+            rr = await asyncio.wait_for(host.http.post(at, json=body), OP_TIMEOUT)
+            bugs.check(f"a drive for {creature}", rr.status_code == 200, rr.text[:400])
+            if rr.status_code != 200:
+                continue
+            made = rr.json()
+            asked = {"target_status": "paused", "expected_revision": made["revision"]}
+            rr = await asyncio.wait_for(
+                host.http.post(f"{at}/{made['drive_id']}/transition", json=asked),
+                OP_TIMEOUT,
+            )
+            bugs.check(f"{creature}'s is paused", rr.status_code == 200, rr.text[:400])
+            rr = await asyncio.wait_for(host.http.get(at), OP_TIMEOUT)
+            kept = {row["drive_id"]: row["status"] for row in rr.json()["drives"]}
+            bugs.check(
+                f"{creature}'s is listed as paused",
+                kept.get(made["drive_id"]) == "paused",
+                str(kept),
+            )
+
     # === 26a.B7. With alpha→bravo cross-node output wire active,
     # drive an alpha turn — the wire fires on finalisation.  Bravo is not in
     # w1's own engine: the emission goes over the host, without a warning
@@ -2233,6 +2299,15 @@ async def _drive_journey(
 
     # === 27. user removes a wire (creature → channel) via the wire DELETE ==
     async with bugs.step("27 delete creature → channel wire"):
+        # alpha hears bravo on ch2: that holds the two together without this wire.
+        hears = await asyncio.wait_for(
+            host.http.post(
+                f"/api/sessions/topology/{graph_a}/creatures/{a_id}/wire",
+                json={"channel": "ch2", "direction": "listen"},
+            ),
+            timeout=OP_TIMEOUT,
+        )
+        bugs.check("27 alpha hears ch2", hears.status_code == 200, hears.text[:300])
         dd = await asyncio.wait_for(
             host.http.request(
                 "DELETE",
@@ -2245,6 +2320,12 @@ async def _drive_journey(
             "27 delete alpha → ch1 wire 200",
             dd.status_code == 200,
             f"{dd.status_code} {dd.text[:400]}",
+        )
+        teams = await _teams(host)
+        bugs.check(
+            "27 the two stay together by ch2",
+            any({a_id, b_id} <= team for team in teams),
+            repr(teams),
         )
 
     # === 27b. A privileged creature sends without a send wire =====
@@ -2918,18 +2999,27 @@ async def _drive_journey(
     # === 29c3c. A creature starts another one on the other worker ===
     async with bugs.step("29c3c group_add_node on w2, removed by the user"):
         lead = w1.engine.get_creature(a_id)
-        made = await asyncio.wait_for(
-            lead.agent.registry.get_tool("group_add_node").execute(
-                {
-                    "config_path": str(cfg_alpha),
-                    "name": "delta",
-                    "machine": "w2",
-                    "task": "look around on w2",
-                },
-                context=lead.agent.executor._build_tool_context(),
-            ),
-            timeout=OP_TIMEOUT * 3,
+
+        async def spawn(**args):
+            # Of the looks that are free the first is given, not any of them.
+            with patch.object(choice, "random", SimpleNamespace(choice=min)):
+                return await asyncio.wait_for(
+                    lead.agent.registry.get_tool("group_add_node").execute(
+                        {"config_path": str(cfg_alpha), **args},
+                        context=lead.agent.executor._build_tool_context(),
+                    ),
+                    timeout=OP_TIMEOUT * 3,
+                )
+
+        # alpha looks as w2 would have delta look if it knew only its own creatures.
+        on_w2 = [c.look for c in w2.engine.list_creatures()]
+        with patch.object(choice, "random", SimpleNamespace(choice=min)):
+            first = choice.pick((), (), on_w2)
+        await host.http.post(
+            f"/api/sessions/active/{graph_a}/creatures/{a_id}/look",
+            json={"look": first},
         )
+        made = await spawn(name="delta", machine="w2", task="look around on w2")
         bugs.check("group_add_node starts delta on w2", not made.error, made.error)
         if not made.error:
             delta_id = json.loads(made.output)["creature_id"]
@@ -2944,6 +3034,20 @@ async def _drive_journey(
                 "delta is drawn below alpha in one graph",
                 a_id in drawn and drawn[delta_id]["parent_creature_id"] == a_id,
                 repr(teams)[:600],
+            )
+            beside = json.loads((await spawn(name="echo")).output)["creature_id"]
+            worn = [
+                w1.engine.get_creature(a_id).look,
+                delta.look,
+                w1.engine.get_creature(beside).look,
+            ]
+            bugs.check(
+                "nobody in a team of two machines looks like another",
+                len(set(worn)) == 3 and all(worn),
+                repr(worn),
+            )
+            await host.http.delete(
+                f"/api/sessions/active/{lead.graph_id}/creatures/{beside}"
             )
             for _ in range(50):
                 read = str(delta.agent.controller.conversation.to_messages())
@@ -2983,7 +3087,8 @@ async def _drive_journey(
             f"{rr.status_code} {rr.text[:300]}",
         )
 
-    # === 29c5. The user renames alpha; its machine and the graph follow ===
+    # === 29c5. The user renames alpha and gives it another look; its machine
+    # and the graph follow ===
     async with bugs.step("29c5 rename a creature on a worker"):
         by_id = f"/api/sessions/active/agents/{a_id}/rename"
         in_session = f"/api/sessions/active/{graph_a}/creatures/{a_id}/rename"
@@ -3009,6 +3114,25 @@ async def _drive_journey(
                 f"{rr.status_code} {rr.text[:300]} graph={shown} {by_name.text}",
             )
 
+        in_session = f"/api/sessions/active/{graph_a}/creatures/{a_id}/look"
+        refused = await host.http.post(in_session, json={"look": "nobody"})
+        rr = await host.http.post(in_session, json={"look": "kohaku"})
+        graphs = (await host.http.get("/api/runtime/graph")).json()["graphs"]
+        shown = [
+            c["look"]
+            for graph in graphs
+            for c in graph["creatures"]
+            if c["creature_id"] == a_id
+        ]
+        bugs.check(
+            "29c5 alpha has the look the user chose on its machine and here",
+            refused.status_code == 400
+            and rr.status_code == 200
+            and w1.engine.get_creature(a_id).look == "kohaku"
+            and shown == ["kohaku"],
+            f"{refused.text[:300]} {rr.status_code} {rr.text[:300]} graph={shown}",
+        )
+
     # === 29d. /disconnect via unified topology endpoint ==========
     async with bugs.step("29d unified /disconnect alpha → bravo"):
         rr = await asyncio.wait_for(
@@ -3022,6 +3146,25 @@ async def _drive_journey(
             "29d unified /disconnect returns 200",
             rr.status_code == 200,
             f"{rr.status_code} {rr.text[:400]}",
+        )
+        teams = await _teams(host)
+        bugs.check(
+            "29d without a line between them they are two sessions",
+            not any({a_id, b_id} <= team for team in teams),
+            repr(teams),
+        )
+        rr = await asyncio.wait_for(
+            host.http.post(
+                f"/api/sessions/topology/{graph_a}/connect",
+                json={"sender": a_id, "receiver": b_id, "channel": "ch1"},
+            ),
+            timeout=OP_TIMEOUT,
+        )
+        teams = await _teams(host)
+        bugs.check(
+            "29d connected again they are one",
+            rr.status_code == 200 and any({a_id, b_id} <= team for team in teams),
+            f"{rr.status_code} {rr.text[:300]} {teams!r}",
         )
 
     # === 29e. session list shows our session with persisted state =
@@ -3541,8 +3684,9 @@ async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
             if not asked and graph_id in str((args, kwargs)):
                 asked.append(asyncio.create_task(host.http.delete(url, timeout=60)))
                 # A deletion ends the building; a stop waits for it.
-                never = asyncio.wait_for(asyncio.Event().wait(), 30)
-                await (never if ends else asyncio.sleep(0.5))
+                if ends:
+                    await asyncio.wait_for(asyncio.Event().wait(), 30)
+                await asyncio.sleep(0.5)
             return await adopt(*args, **kwargs)
 
         return patch.object(Terrarium, "adopt_session", built)

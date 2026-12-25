@@ -13,7 +13,8 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
     parse_slash_command,
 )
-from kohakuterrarium.utils.logging import get_logger, restore_logging, suppress_logging
+from kohakuterrarium.session.command_answers import keep_answer
+from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -23,17 +24,18 @@ class TUIInput(BaseInputModule):
 
     # Textual exclusively owns terminal input/output while this module is active.
     _supports_raw_io = False
+    surface = "tui"
     supports_busy_commands = True
 
     def __init__(
         self,
         session_key: str | None = None,
-        prompt: str = "You: ",
+        prompt: str | None = None,
         **options: Any,
     ):
         super().__init__()
         self._session_key = session_key
-        self._prompt = prompt
+        self._prompt = prompt or "You: "
         self._tui: TUISession | None = None
         self._app_task: asyncio.Task | None = None
         self._exit_requested = False
@@ -159,7 +161,9 @@ class TUIInput(BaseInputModule):
     ) -> None:
         text = result.error or result.output
         if self._tui and text:
-            self._tui.add_system_notice(text, command=name, error=bool(result.error))
+            self._tui.add_system_notice(
+                text, command=f"/{name}", error=bool(result.error)
+            )
 
     @property
     def exit_requested(self) -> bool:
@@ -179,9 +183,6 @@ class TUIInput(BaseInputModule):
         if terrarium_tabs:
             self._tui.set_terrarium_tabs(terrarium_tabs)
 
-        # The TUI owns the terminal while session output retains framework logs.
-        suppress_logging()
-
         await self._tui.start(self._prompt)
         self._app_task = asyncio.create_task(self._tui.run_app())
         await self._tui.wait_ready()
@@ -191,7 +192,7 @@ class TUIInput(BaseInputModule):
         logger.debug("TUI input started", session_key=self._session_key)
 
     async def _on_stop(self) -> None:
-        """Stop the Textual application and restore stderr logging."""
+        """Stop the Textual application."""
         if self._tui:
             self._tui.stop()
         if self._app_task and not self._app_task.done():
@@ -201,7 +202,6 @@ class TUIInput(BaseInputModule):
             except (asyncio.CancelledError, Exception):
                 pass
 
-        restore_logging()
         logger.debug("TUI input stopped")
 
     async def get_input(self) -> TriggerEvent | None:
@@ -237,12 +237,16 @@ class TUIInput(BaseInputModule):
                 )
                 result = await self.try_user_command(text)
                 if result is not None:
+                    agent = getattr(self._user_command_context, "agent", None)
+                    keep_answer(agent, text, result)
                     if result.error:
                         self._tui.add_system_notice(
-                            result.error, command=cmd_name, error=True
+                            result.error, command=f"/{cmd_name}", error=True
                         )
                     elif result.output and result.consumed:
-                        self._tui.add_system_notice(result.output, command=cmd_name)
+                        self._tui.add_system_notice(
+                            result.output, command=f"/{cmd_name}"
+                        )
                     if self._exit_requested:
                         return None
                     if result.consumed:

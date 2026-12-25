@@ -26,8 +26,6 @@ DEFAULT_REPEAT_REFUSALS = 10
 
 # Call-control arguments that do not change what the tool does.
 _CONTROL_KEYS = frozenset({"run_in_background", "allow_concurrent", "_tool_call_id"})
-# Events produced by the agent's own work; every other event opens a new turn.
-_SAME_TURN_EVENTS = frozenset({EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT})
 _ERROR_PREVIEW_CHARS = 200
 
 
@@ -57,11 +55,12 @@ class RepeatGuardPlugin(BasePlugin):
     """Blocks a call that keeps failing and ends a turn that repeats refused calls."""
 
     name = "repeat_guard"
+    listed = False
     description = (
         "Stops a tool call that keeps failing the same way with the same arguments, "
         "and ends a turn that keeps repeating a refused call."
     )
-    # After sandbox / budget, before permgate asks the user about a doomed call.
+    # Before permgate asks the user about a call that cannot succeed.
     priority = 10
 
     @classmethod
@@ -135,7 +134,8 @@ class RepeatGuardPlugin(BasePlugin):
         self._pending.clear()
 
     async def on_event(self, event: Any) -> None:
-        if event is not None and getattr(event, "type", None) not in _SAME_TURN_EVENTS:
+        # Results of the agent's own work belong to the turn; every other event opens one.
+        if event is not None and event.type != EventType.TOOL_COMPLETE:
             self._reset()
             self._refused.clear()
 
@@ -151,13 +151,15 @@ class RepeatGuardPlugin(BasePlugin):
         if times < limit:
             return None
         self._refused.clear()
+        why = call.error.partition("\n")[0]
         return StopTurn(
-            f"the same call was refused {times} times ({call.name})",
+            f"the same call was refused {times} times ({call.name})"
+            + (f": {why}" if why else ""),
             parts={
                 "code": "repeat_refused",
                 "count": times,
                 "tool": call.name,
-                "why": call.error,
+                "why": why,
             },
         )
 

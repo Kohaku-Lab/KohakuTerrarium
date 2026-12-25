@@ -12,6 +12,7 @@ import asyncio
 from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
 from kohakuterrarium.core.agent.turn.requests import (
     INPUT_TYPES,
     attach_request_slips,
@@ -20,9 +21,12 @@ from kohakuterrarium.core.controller.context import (
     format_events_for_context,
     message_slips,
 )
+from kohakuterrarium.core.conversation.sent_prompt import PROMPT
 from kohakuterrarium.core.conversation.slips import slips_after_drop, slips_metadata
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.given.unseen import picture_place, picture_text
 from kohakuterrarium.core.metrics_hook import metrics
+from kohakuterrarium.core.slips.model import Slip
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.external.types import ExternalInput
 from kohakuterrarium.llm.message import (
@@ -31,6 +35,7 @@ from kohakuterrarium.llm.message import (
     TextPart,
     normalize_content_parts,
 )
+from kohakuterrarium.llm.recovery.refusal import refusal_of, stated_refusal
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.utils.logging import get_logger
 
@@ -51,6 +56,10 @@ class ExternalTurnMixin:
         self._external_turn_active = False
         self._external_interrupt_task: asyncio.Task | None = None
         self._steer_task: asyncio.Task | None = None
+        # Placed with a turn that failed or ended before the harness took it.
+        self._unread_slips: list[Slip] = []
+        # What a turn that a plugin stopped before it began was to say.
+        self._unasked: list[ExternalInput] = []
 
     def _external_input(self, event: TriggerEvent) -> ExternalInput | None:
         """Translate one KT event into harness input; ``None`` when it carries nothing."""
@@ -67,9 +76,7 @@ class ExternalTurnMixin:
         parts = normalize_content_parts(content)
         if isinstance(parts, list):
             images = tuple(p for p in parts if isinstance(p, ImagePart))
-            text = render_content_text(
-                [p for p in parts if not isinstance(p, ImagePart)]
-            )
+            text = render_content_text([self._opened_there(p) for p in parts])
         else:
             images = ()
             text = render_content_text(content)
@@ -77,9 +84,7 @@ class ExternalTurnMixin:
             text = f"{answered}\n{text}"
         if note:
             text = f"{text}\n{note}"
-        if images and not self.supports("images"):
-            text = f"{text}\n{IMAGE_OMITTED}" if text else IMAGE_OMITTED
-            images = ()
+        images = images if self.supports("images") else ()
         if not text and not images:
             return None
         return ExternalInput(
@@ -91,6 +96,18 @@ class ExternalTurnMixin:
             sender=str(ctx.get("sender") or ""),
             metadata=dict(ctx),
         )
+
+    def _opened_there(self, part: Any) -> TextPart:
+        """What the harness reads for a part: files, and pictures it does not take, by
+        their place on this machine."""
+        if isinstance(part, FilePart):
+            return TextPart(text=self.controller.given.named(part))
+        if not isinstance(part, ImagePart):
+            return part
+        if self.supports("images"):
+            return TextPart(text="")
+        place = picture_place(part, self.session_store)
+        return TextPart(text=picture_text(part, place) if place else IMAGE_OMITTED)
 
     def _external_inputs(self, events: list[TriggerEvent]) -> list[ExternalInput]:
         inputs = []
@@ -107,7 +124,15 @@ class ExternalTurnMixin:
         """Put what waits for the model in front of the turn's first input."""
         if not inputs:
             return inputs
-        slips = [slip.text for slip in self.place_slips()]
+        record = self._sent_prompt(self._system_message())
+        prompt_id = record.id if record is not None else ""
+        again = [
+            slip
+            for slip in self._unread_slips
+            if slip.source != PROMPT or slip.meta.get("of") == prompt_id
+        ]
+        self._unread_slips = [*again, *self.place_slips()]
+        slips = [slip.text for slip in self._unread_slips]
         if not slips:
             return inputs
         first = inputs[0]
@@ -121,7 +146,7 @@ class ExternalTurnMixin:
             return
         slips = message_slips(events, content)
         if not self.supports("images") and isinstance(content, list):
-            kept = [not isinstance(p, (ImagePart, FilePart)) for p in content]
+            kept = [not isinstance(p, ImagePart) for p in content]
             slips = slips_after_drop(slips, kept)
             content = [part for part, keep in zip(content, kept) if keep]
             content = content or [TextPart(text=IMAGE_OMITTED)]
@@ -136,14 +161,16 @@ class ExternalTurnMixin:
         if text:
             controller.conversation.append("assistant", text)
 
-    async def _process_batch_with_controller(self, events: list, controller) -> None:
-        """Run one harness turn for the batch; finalize it like a controller turn."""
+    async def _process_batch_with_controller(
+        self, events: list, controller
+    ) -> TurnEnding:
+        """Run one harness turn for the batch in place of the controller's rounds."""
         primary = events[0]
-        self._clear_rerun_execution_error(primary)
-        self._prepare_processing_cycle(primary, controller)
         inputs = self._external_inputs(events)
         self._mirror_user_message(controller, events)
+        self._events_told = True
         await self.refresh_kept_notes()
+        self.settle_system_prompt()
         inputs = self._with_slips(inputs)
         await self.output_router.emit(
             OutputEvent(
@@ -153,26 +180,28 @@ class ExternalTurnMixin:
         )
         if primary.type.startswith("drive_"):
             self._notify_drive_turn(primary)
-        if any(env.withdrawn for env in getattr(self, "_active_event_run", None) or []):
-            self._interrupt_active_turn()
         self.host._begin_turn()
+        self.executor.begin_answer()
+        stopped, failure = False, ""
         turn_task = asyncio.create_task(self._drive_external_turn(inputs))
         self._processing_task = turn_task
         try:
             await turn_task
         except asyncio.CancelledError:
             logger.info("External turn cancelled")
-            self.output_router.notify_activity(
-                "interrupt", "[system] Processing interrupted"
-            )
+            stopped = True
         except Exception as e:
             error_type = type(e).__name__
+            failure = f"{error_type}: {e}"
             self._record_rerun_execution_error(primary, e)
             logger.error("External turn error", error_type=error_type, error=str(e))
+            metadata = {"error_type": error_type, "error": str(e)}
+            if stated_refusal(e):
+                refusal = replace(refusal_of(e, self.llm), again=True)
+                metadata["refusal"] = refusal.to_dict()
+                failure = refusal.plain()
             self.output_router.notify_activity(
-                "processing_error",
-                f"[{error_type}] {e}",
-                metadata={"error_type": error_type, "error": str(e)},
+                "processing_error", f"[{error_type}] {e}", metadata=metadata
             )
             metrics.observe_error("controller")
         finally:
@@ -181,19 +210,29 @@ class ExternalTurnMixin:
         self._last_turn_text = [self.host.turn_text] if self.host.turn_text else []
         self._mirror_assistant_message(controller)
         await self._save_harness_state()
-        if self._interrupt_requested and not any(
-            env.withdrawn for env in getattr(self, "_active_event_run", None) or []
-        ):
-            primary.context["interrupted_by_user"] = True
-            self.output_router.notify_activity(
-                "interrupt", "[system] Processing interrupted"
-            )
-        await self._finalize_processing(primary, controller, list(self._last_turn_text))
+        if stopped := self._note_stopped(primary, stopped):
+            self._tell_interrupted()
+        if self._turn_stopped:
+            primary.context["turn_stopped"] = self._turn_stopped
+        self._check_termination(self._last_turn_text)
+        return TurnEnding(
+            self.host.turn_text,
+            failure=failure or self.host.turn_error,
+            stopped=stopped,
+        )
 
     async def _drive_external_turn(self, inputs: list[ExternalInput]) -> None:
         await self._ensure_harness_ready()
         await self._apply_pending_model()
+        self.open_system_prompt()
+        await self._prompt_taken()
+        if not self._running:
+            raise asyncio.CancelledError
         if not inputs or self._interrupt_requested:
+            return
+        inputs, self._unasked = [*self._unasked, *inputs], []
+        if await self._stopped_by_plugin():
+            self._unasked = inputs
             return
         self._tell_new_conversation()
         self._external_turn_active = True
@@ -201,6 +240,7 @@ class ExternalTurnMixin:
             self._steer_task = asyncio.create_task(self._steer_loop())
         try:
             await self.run_turn(inputs)
+            self._unread_slips = []
         finally:
             self._external_turn_active = False
             steer_task, self._steer_task = self._steer_task, None
@@ -209,8 +249,11 @@ class ExternalTurnMixin:
                 await asyncio.gather(steer_task, return_exceptions=True)
 
     async def _steer_loop(self) -> None:
-        """Hand input that arrives during the turn to ``steer``."""
+        """Hand input that arrives during the turn to ``steer``, unless its message
+        was sent alone: then what waits opens the next turn."""
         inbox = self._event_inbox
+        if self._active_event_run and self._active_event_run[0].alone:
+            return
         while True:
             claimed = self._claim_foldable()
             if not claimed:

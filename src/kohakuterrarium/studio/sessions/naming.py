@@ -49,6 +49,8 @@ def persist_session_name(
     store = getattr(engine, "_session_stores", {}).get(session_id)
     if store is None:
         store = stores_for(service).get(session_id)
+    if store is None:
+        store = getattr(engine, "_restoring_stores", {}).get(session_id)
     if store is None or getattr(store, "_readonly", False):
         return
     try:
@@ -57,11 +59,31 @@ def persist_session_name(
         logger.warning("session name persist failed", error=str(exc))
 
 
+async def name_team(service: "TerrariumService", session_id: str, name: str) -> None:
+    """Call the other machines' parts of a session's team as a person called it."""
+    names = getattr(service, "team_names", None)
+    if names is not None:
+        await names.give(session_id, name)
+
+
 async def mark_name_chosen(
     service: "TerrariumService", session_id: str, node: str
 ) -> None:
     """Note on its machine that a person gave a session the name it has."""
-    args = {"session_id": session_id}
+    await _note_name(service, session_id, node)
+
+
+async def keep_suggested_name(
+    service: "TerrariumService", session_id: str, node: str
+) -> None:
+    """Write the name a session has, which nobody typed, into its file on a worker."""
+    await _note_name(service, session_id, node, chosen=False)
+
+
+async def _note_name(
+    service: "TerrariumService", session_id: str, node: str, **said: bool
+) -> None:
+    args = {"session_id": session_id, **said}
     try:
         if node == HOST_NODE:
             await ask_here(service, "sessions.name_chosen", **args)
@@ -96,11 +118,9 @@ def _teammates(service: "TerrariumService", graph_id: str) -> set[str]:
     return record_of(service).team_of(service, graph_id) - {graph_id}
 
 
-def of_team(
-    service: "TerrariumService", *, graph_id: str = "", creature_id: str = ""
-) -> dict[str, bool]:
+def of_team(service: "TerrariumService", *, creature_id: str) -> dict[str, bool]:
     """What a rename tells a machine about a team that goes on on other ones."""
-    graph_id = graph_id or _graph_of(service, creature_id)
+    graph_id = _graph_of(service, creature_id)
     return {"in_team": True} if _teammates(service, graph_id) else {}
 
 
@@ -158,9 +178,10 @@ async def rename_remote_creature(
     session_id = status["graph_id"]
     alone = not team and sum(info.graph_id == session_id for info in known) == 1
     if (meta := meta_registry.get(session_id)) is not None:
+        alike = meta.get("name") in (None, "", own_name(meta))
         if meta.get("creature_id") == creature_id:
             meta["creature_name"] = name
-        if alone:
+        if alone and alike:
             meta["name"] = name
     return {**status, "home_node": home_lookup.get(creature_id, "")}
 
@@ -168,20 +189,19 @@ async def rename_remote_creature(
 async def rename_remote_session(
     service: "TerrariumService", session_id: str, name: str
 ) -> None:
-    """Rename a session on its machine; a creature alone in it takes the name too."""
+    """Rename a session on its machine; its creatures keep their names."""
     meta = meta_for(service).get(session_id)
     if meta is None:
         raise KeyError(f"session {session_id!r} not found")
     node = meta["on_node"]
     if node in service.connected_nodes():
-        args = {"session_id": session_id, "name": name}
-        args |= of_team(service, graph_id=session_id)
+        # On an older KT the creature keeps its name only with ``in_team``.
+        args = {"session_id": session_id, "name": name, "in_team": True}
         try:
             await service.node_call("sessions.rename", args, node=node)
         except NodeOperationError:
             logger.info("the machine keeps the session's name", node=node)
-        else:
-            await service.list_creatures()
+    meta["creature_name"] = own_name(meta)
     meta["name"] = name
 
 

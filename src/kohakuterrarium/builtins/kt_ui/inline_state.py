@@ -14,13 +14,12 @@ import json
 import re
 from typing import Any
 
-from kohakuterrarium.builtins.kt_ui.markup import (
-    MarkupError,
-    convert_block,
-    split_message,
-)
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+convert_block = deferred("kohakuterrarium.builtins.kt_ui.markup:convert_block")
+split_message = deferred("kohakuterrarium.builtins.kt_ui.markup:split_message")
 
 logger = get_logger(__name__)
 
@@ -99,6 +98,8 @@ class InlineUiStates:
         self._keys: dict[tuple[int, int, str], frozenset[str]] = {}
         self._restored_from: int | None = None
         self._tasks: set[asyncio.Task] = set()
+        # Sends the newest state of a client to the outputs, the session among them.
+        self.sending_state: asyncio.Task | None = None
 
     def bind_agent(self, agent: Any) -> None:
         self.agent = agent
@@ -147,7 +148,7 @@ class InlineUiStates:
         if _json_size(merged) > MAX_STATE_BYTES:
             return "dropped"
         self._states[key] = merged
-        self._schedule(
+        self.sending_state = self._schedule(
             self._router.emit_widget(
                 OutputEvent(
                     type=INLINE_UI_STATE,
@@ -172,11 +173,7 @@ class InlineUiStates:
             for found, source in block_ids(text):
                 if found != block:
                     continue
-                try:
-                    spec = convert_block(source)
-                except MarkupError:
-                    return None
-                names = frozenset((spec.get("state") or {}).keys())
+                names = frozenset(convert_block(source).get("state") or {})
                 if len(self._keys) >= MAX_CACHED_BLOCKS:
                     self._keys.pop(next(iter(self._keys)))
                 self._keys[key] = names
@@ -242,10 +239,11 @@ class InlineUiStates:
         """Take in the states the session has got from elsewhere with the next use."""
         self._restored_from = None
 
-    def _schedule(self, coro: Any) -> None:
+    def _schedule(self, coro: Any) -> asyncio.Task:
         task = asyncio.get_running_loop().create_task(coro)
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+        return task
 
 
 __all__ = [

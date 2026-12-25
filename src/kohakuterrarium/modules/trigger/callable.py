@@ -43,7 +43,7 @@ class CallableTriggerTool(BaseTool):
     @property
     def description(self) -> str:
         base = self._cls.setup_description or self._cls.__doc__ or ""
-        return f"**Trigger**: {base.strip()}"
+        return base.strip()
 
     @property
     def execution_mode(self) -> ExecutionMode:
@@ -62,9 +62,7 @@ class CallableTriggerTool(BaseTool):
     _NAME_ARG_SCHEMA: Any = {
         "type": "string",
         "description": (
-            "Optional stable id for the installed trigger. If omitted, an "
-            "auto-generated id like `trigger_<hex>` is returned. Pick a "
-            "memorable name if you may need to `stop_task` it later."
+            "A name of its own to remove it by; left out, the answer names one"
         ),
     }
 
@@ -86,7 +84,7 @@ class CallableTriggerTool(BaseTool):
         schema = self._cls.setup_param_schema or {}
         props = schema.get("properties", {}) if isinstance(schema, dict) else {}
         required = set(schema.get("required", []) if isinstance(schema, dict) else [])
-        lines = [f"# {self.tool_name}", "", f"**Trigger tool.** {doc}", ""]
+        lines = [f"# {self.tool_name}", "", doc, ""]
         if props:
             lines.append("## Parameters")
             lines.append("")
@@ -163,12 +161,8 @@ class CallableTriggerTool(BaseTool):
             tool_name=self.tool_name,
         )
 
-        summary = _format_setup_summary(args)
         return ToolResult(
-            output=(
-                f"Trigger `{self.tool_name}` correctly set up and running in the "
-                f"background with {summary}. trigger_id={trigger_id}"
-            ),
+            output=f"Set, id {trigger_id}. delete_trigger with it ends it.",
             exit_code=0,
             metadata={
                 "trigger_id": trigger_id,
@@ -182,17 +176,3 @@ class CallableTriggerTool(BaseTool):
         return {
             name for name in required if name not in args or args[name] in (None, "")
         }
-
-
-def _format_setup_summary(args: dict[str, Any]) -> str:
-    """Render setup arguments as a concise confirmation summary."""
-    if not args:
-        return "no parameters"
-    parts: list[str] = []
-    for k, v in args.items():
-        if isinstance(v, str):
-            preview = v if len(v) <= 60 else v[:57] + "…"
-            parts.append(f"{k}={preview!r}")
-        else:
-            parts.append(f"{k}={v!r}")
-    return ", ".join(parts)

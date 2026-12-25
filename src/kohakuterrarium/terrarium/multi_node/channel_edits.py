@@ -12,7 +12,7 @@ from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.deleted_channels import DeletedChannel
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts
 from kohakuterrarium.terrarium.multi_node.group.settle import settle
-from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.record import changing_teams, record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
 
@@ -44,7 +44,7 @@ async def remove_channel(
 ) -> TopologyDelta:
     """Remove the channel; parts that only it held together are apart afterwards."""
     record = record_of(service)
-    async with service._cluster_lock():
+    async with changing_teams(service):
         team = record.team_of(service, graph_id)
         absent = team - graph_homes(service).keys() - {graph_id}
         whole = await gather_parts(service, team) if absent else []
@@ -58,7 +58,7 @@ async def remove_channel(
         )
         if deltas:
             note_deleted(service, graph_id, name, whole, absent)
-        if not members:
+        if len(members) < 2:
             if failed:
                 raise failed[0]
             return deltas[0]
@@ -162,7 +162,7 @@ async def _drop(service: "MultiNodeTerrariumService", note: DeletedChannel) -> b
             if bridge.channel == name
             and graph_id in (bridge.hearer[1], bridge.sender[1])
         }
-        if members:
+        if len(members) > 1:
             before = [_with_channel(part, name, note.users) for part in parts]
             await settle(service, before, delta.new_graph_ids)
     return True

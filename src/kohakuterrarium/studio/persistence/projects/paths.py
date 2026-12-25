@@ -12,12 +12,15 @@ import os
 import posixpath
 import re
 
+from kohakuterrarium.utils.moved import now_at
+
 LOCAL_NODE = ""
 LOCAL_WINDOWS = os.name == "nt"
 
 _LOCAL_NODE_ALIASES = ("", "_host")
 _DRIVE_ROOT = re.compile(r"^[A-Za-z]:$")
 _DRIVE_PREFIX = re.compile(r"^[A-Za-z]:")
+_DRIVE_FOLDER = re.compile(r"^[A-Za-z]:[\\/]")
 
 
 def normalize_node(node: str | None) -> str:
@@ -34,27 +37,31 @@ def public_node(node: str) -> str | None:
 def is_windows_path(path: str, node: str, windows: bool | None = None) -> bool:
     """Whether ``path`` follows Windows rules.
 
-    Local paths follow this host's platform; a remote worker's path is judged
-    by its shape (drive letter or leading backslash). ``windows`` forces it.
+    On Windows every local path does. A remote worker's path is judged by its shape
+    (drive letter or leading backslash), and so is a local one elsewhere, which may
+    have come from Windows. ``windows`` forces it.
     """
     if windows is not None:
         return windows
+    if node == LOCAL_NODE and LOCAL_WINDOWS:
+        return True
     if node == LOCAL_NODE:
-        return LOCAL_WINDOWS
+        return bool(_DRIVE_FOLDER.match(path)) or path.startswith("\\\\")
     return bool(_DRIVE_PREFIX.match(path)) or path.startswith("\\")
 
 
 def clean_path(path: str, node: str, windows: bool | None = None) -> str:
     """Return the display form of a project folder.
 
-    Local paths are user-expanded. Trailing separators are stripped while a
-    root (``/``, ``C:\\``) is kept. Windows paths use ``\\`` throughout.
+    Local paths are user-expanded, and followed to where KT was moved. Trailing
+    separators are stripped while a root (``/``, ``C:\\``) is kept. Windows paths
+    use ``\\`` throughout.
     """
     text = str(path or "").strip()
     if not text:
         return ""
     if node == LOCAL_NODE:
-        text = os.path.expanduser(text)
+        text = now_at(os.path.expanduser(text))
     if is_windows_path(text, node, windows):
         text = text.replace("/", "\\")
         stripped = text.rstrip("\\")

@@ -1,7 +1,6 @@
 """Model recovery status delivery through the real controller output path."""
 
 import asyncio
-from collections import deque
 from types import SimpleNamespace
 
 import pytest
@@ -9,8 +8,8 @@ import pytest
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.recovery.status import (
-    observe_model_recovery,
     notify_model_recovery,
+    observe_model_recovery,
 )
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
@@ -18,7 +17,7 @@ from kohakuterrarium.studio.node.attach.event_stream import (
     StreamOutput,
     session_info_frame,
 )
-from tests.unit.llm.openai.test_ws import Ev, MESSAGES, completed
+from tests.helpers.response_socket import MESSAGES, Ev, completed
 from tests.unit.llm.responses.test_ws_recovery import provider  # noqa: F401
 
 pytestmark = pytest.mark.real_llm_provider
@@ -26,13 +25,12 @@ pytestmark = pytest.mark.real_llm_provider
 
 async def test_controller_recovery_is_transient_and_preserves_text(provider):
     queue = asyncio.Queue()
-    log = deque()
     controller = Controller(provider, ControllerConfig(), registry=Registry())
     output = StreamOutput(
-        "worker", queue, log, agent=SimpleNamespace(_turn_index=4, _branch_id=2)
+        "worker", queue, agent=SimpleNamespace(_turn_index=4, _branch_id=2)
     )
     controller.output_router = OutputRouter(output)
-    provider._client.responses.connection.scripts = [
+    provider._client.connection.scripts = [
         [Ev(type="response.created"), ConnectionError("lost")],
         [
             Ev(type="response.created"),
@@ -53,16 +51,14 @@ async def test_controller_recovery_is_transient_and_preserves_text(provider):
     assert all(frame["type"] != "activity" for frame in frames)
     assert controller._last_assistant_content == "answer"
     assert events
-    assert not log
 
 
 async def test_attach_snapshot_and_end_clear_recovery_without_history():
     queue = asyncio.Queue()
-    log = deque()
     agent = SimpleNamespace(
         _turn_index=4, _branch_id=2, config=SimpleNamespace(model="m")
     )
-    output = StreamOutput("worker", queue, log, agent=agent)
+    output = StreamOutput("worker", queue, agent=agent)
     agent.output_router = OutputRouter(output)
     creature = SimpleNamespace(agent=agent, name="worker")
     payload = {
@@ -76,7 +72,6 @@ async def test_attach_snapshot_and_end_clear_recovery_without_history():
     )
     snapshot = session_info_frame(creature)["model_recovery"]
     assert snapshot == {**payload, "turn_index": 4, "branch_id": 2}
-    assert not log
     await agent.output_router.on_processing_end()
     assert session_info_frame(creature)["model_recovery"]["phase"] is None
 
@@ -97,7 +92,7 @@ async def test_child_tasks_do_not_inherit_controller_recovery_observer():
 async def test_controller_interrupt_closes_stream_in_the_owning_task(provider):
     controller = Controller(provider, ControllerConfig(), registry=Registry())
     controller._interrupted = True
-    connection = provider._client.responses.connection
+    connection = provider._client.connection
     connection.scripts = [[Ev(type="response.output_text.delta", delta="partial")]]
     _ = [event async for event in controller._run_text_completion(MESSAGES)]
     assert connection.closed

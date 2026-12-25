@@ -16,8 +16,11 @@ from kohakuterrarium.llm.codex.auth import (
     refresh_subscription_tokens,
 )
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
+from kohakuterrarium.llm.media.made import Told, nobody
 from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.llm.recovery.service import answer_of
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 logger = get_logger(__name__)
 
@@ -29,7 +32,17 @@ IMAGEGEN_REQUEST_ID_HEADER = "x-codex-imagegen-request-id"
 
 
 class CodexImageError(RuntimeError):
-    """An image request the backend refused or could not complete."""
+    """An image request the backend refused or could not complete.
+
+    ``status_code`` and ``body`` are those of its answer, if there was one.
+    """
+
+    def __init__(
+        self, message: str, status_code: int | None = None, body: Any = None
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.body = body
 
 
 def image_request(
@@ -100,15 +113,16 @@ class CodexImageClient:
         model: str = IMAGE_MODEL,
         transparent_background: bool = False,
         gif: dict[str, int] | None = None,
+        told: Told = nobody,
     ) -> list[ImagePart]:
-        """Create images from ``prompt``."""
+        """Create images from ``prompt``; ``told`` gets the answer they came in."""
         body = image_request(
             _required_prompt(prompt),
             model=model,
             transparent_background=transparent_background,
             gif=gif,
         )
-        return await self._post("images/generations", body, "image generation")
+        return await self._post("images/generations", body, "image generation", told)
 
     async def edit(
         self,
@@ -118,6 +132,7 @@ class CodexImageClient:
         model: str = IMAGE_MODEL,
         transparent_background: bool = False,
         gif: dict[str, int] | None = None,
+        told: Told = nobody,
     ) -> list[ImagePart]:
         """Edit ``images`` (``data:`` or ``https:`` URLs, at most five)."""
         if not 1 <= len(images) <= MAX_EDIT_IMAGES:
@@ -129,13 +144,13 @@ class CodexImageClient:
             gif=gif,
             images=images,
         )
-        return await self._post("images/edits", body, "image edit")
+        return await self._post("images/edits", body, "image edit", told)
 
     async def _post(
-        self, path: str, body: dict[str, Any], operation: str
+        self, path: str, body: dict[str, Any], operation: str, told: Told
     ) -> list[ImagePart]:
         tokens = None if self.api_key else await valid_subscription_tokens()
-        async with httpx.AsyncClient(
+        async with async_client(
             timeout=self.timeout, transport=self.transport, follow_redirects=False
         ) as client:
             response = await self._send(client, path, body, tokens)
@@ -143,8 +158,12 @@ class CodexImageClient:
                 tokens = await refresh_subscription_tokens(tokens)
                 response = await self._send(client, path, body, tokens)
         if response.status_code >= 400:
-            raise CodexImageError(_failure(operation, response))
-        return _image_parts(operation, response)
+            raise CodexImageError(
+                _failure(operation, response),
+                response.status_code,
+                answer_of(response).body,
+            )
+        return _image_parts(operation, response, told)
 
     async def _send(
         self,
@@ -189,7 +208,9 @@ def _failure(operation: str, response: httpx.Response) -> str:
     return f"{text} [imagegen request {request_id}]" if request_id else text
 
 
-def _image_parts(operation: str, response: httpx.Response) -> list[ImagePart]:
+def _image_parts(
+    operation: str, response: httpx.Response, told: Told
+) -> list[ImagePart]:
     try:
         data = response.json()
     except ValueError as exc:
@@ -212,4 +233,5 @@ def _image_parts(operation: str, response: httpx.Response) -> list[ImagePart]:
     ]
     if not parts:
         raise CodexImageError(f"{operation} returned no image")
+    told(data)
     return parts

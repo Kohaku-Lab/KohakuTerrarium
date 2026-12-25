@@ -15,8 +15,8 @@ import kohakuterrarium.terrarium.wiring.wiring as _wiring
 from kohakuterrarium.core.agent.tools.gate import one_prompt_refresh
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.external.types import is_guest
-from kohakuterrarium.looks import pick
 from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
@@ -24,6 +24,8 @@ from kohakuterrarium.terrarium.creature.host import (
     apply_creature_name,
     build_creature,
 )
+from kohakuterrarium.terrarium.creature.kept_inputs import run_detached, run_kept
+from kohakuterrarium.terrarium.creature.looks import first_look
 from kohakuterrarium.terrarium.creature.naming import claim_record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.spawn.budget import (
@@ -32,11 +34,14 @@ from kohakuterrarium.terrarium.spawn.budget import (
     privileged_by_default,
     restore,
 )
+from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
     from kohakuterrarium.terrarium.graph.topology import GraphTopology
 
+
+bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 
 # What the new creature is given, or how to tell from the one that was built.
 CreatureSettings = Mapping[str, Any] | Callable[[Creature], Mapping[str, Any]]
@@ -68,13 +73,16 @@ async def add_creature(
     identity_reserved: bool = False,
     admit: Callable[[], None] | None = None,
     settings: CreatureSettings | None = None,
+    look: str = "",
 ) -> Creature:
     """Build, insert, optionally start, persist, and checkpoint one creature.
 
     ``admit`` raises to refuse the creature; it runs in the loop step that
     inserts it. ``creator`` stands for a parent that lives on another machine.
-    ``settings`` are only recorded here.
+    ``settings`` are only recorded here. ``look`` is worn unless the config names one.
     """
+    if is_wanting():
+        await asyncio.to_thread(bring_back)
     creature = _prepare_creature(
         engine,
         config,
@@ -129,8 +137,9 @@ async def add_creature(
     if claimed_identity:
         await engine._recipe_identities.release_exact(creature.creature_id)
     creature.graph_id = gid
+    engine.arrivals.reached(gid)
     if not creature.look and not is_guest(creature):
-        creature.look = _look_for(engine, gid)
+        creature.look = first_look(engine, creature, gid, look)
     if parent_creature_id is not None:
         creature.parent_creature_id = parent_creature_id
     if is_privileged is None:
@@ -141,6 +150,11 @@ async def add_creature(
         _topo.link_parent(
             engine._topology, creature.creature_id, creature.parent_creature_id
         )
+    if gid not in engine._environments:
+        engine._environments[gid] = Environment(env_id=f"env_{gid}")
+    graph_env = engine._environments[gid]
+    _channels.bind_creature_to_environment(creature, graph_env)
+    _channels.register_engine_handle(graph_env, engine)
     if generation is not None:
         restore(creature, generation)
     else:
@@ -150,15 +164,12 @@ async def add_creature(
     for other in engine._creatures.values():
         if getattr(other, "parent_creature_id", None) == creature.creature_id:
             _topo.link_parent(engine._topology, other.creature_id, creature.creature_id)
-    if gid not in engine._environments:
-        engine._environments[gid] = Environment(env_id=f"env_{gid}")
-    graph_env = engine._environments[gid]
-    _channels.bind_creature_to_environment(creature, graph_env)
-    _channels.register_engine_handle(graph_env, engine)
     engine._creatures[creature.creature_id] = creature
+    engine._runtime_prompt.follow(creature)
     creature.on_turn = partial(_tell_turn, engine)
     _share_attendance(engine, creature)
     _share_answerers(engine, creature)
+    _take_answers(engine, creature)
     _wiring.install_output_wiring_resolver(engine)
 
     minted = None
@@ -220,15 +231,6 @@ def expect_settings(creature: Creature, settings: CreatureSettings) -> None:
     creature.unsettled = dict(found) if any(found.values()) else None
 
 
-def _look_for(engine: "Terrarium", graph_id: str) -> str:
-    """A look for a new creature of a graph."""
-    members = engine._topology.graphs[graph_id].creature_ids
-    near, elsewhere = [], []
-    for creature_id, creature in engine._creatures.items():
-        (near if creature_id in members else elsewhere).append(creature.look)
-    return pick(near, engine.looks_taken(), elsewhere)
-
-
 def _tell_turn(engine: "Terrarium", creature: Creature, is_processing: bool) -> None:
     """Emit that a turn of ``creature`` began, waits for the user, goes on or ended."""
     engine._emit(
@@ -269,6 +271,19 @@ def _share_answerers(engine: "Terrarium", creature: Creature) -> None:
         router.ask_from_afar(
             lambda: any(answers(creature) for answers in tuple(engine._answerers))
         )
+
+
+def _take_answers(engine: "Terrarium", creature: Creature) -> None:
+    """An answer nobody waits for is a message, which also wakes the creature."""
+    router = getattr(creature.agent, "output_router", None)
+    if not isinstance(router, OutputRouter):
+        return
+
+    def deliver(message: str, input_id: str) -> None:
+        entry = {"id": input_id, "content": message}
+        run_detached(run_kept(creature, [entry], partial(engine.wake, creature)))
+
+    router.widgets.questions.deliver = deliver
 
 
 def _prepare_creature(

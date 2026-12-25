@@ -12,6 +12,7 @@ import sys
 import pytest
 
 from kohakuterrarium.cli import shims
+from kohakuterrarium.cli.install import shims as command
 
 NAMES = ("kt", "kt-ui", "kt-cli", "kt-tui", "kt-link")
 OLD = ("C:/Old/python.exe", "C:/Old/bootstrap")
@@ -28,7 +29,8 @@ def bin_dir(tmp_path, monkeypatch):
     def use(**install):
         fixed = {"system": "Windows", "bundle": False, "path_env": str(folder)}
         plan = build(target_dir=folder, **fixed | install)
-        monkeypatch.setattr(shims, "build_plan", lambda **_options: plan)
+        for module in (shims, command):
+            monkeypatch.setattr(module, "build_plan", lambda **_options: plan)
         return plan
 
     folder = tmp_path / "bin"
@@ -63,13 +65,15 @@ def test_links_are_set_once_and_taken_out_again(bin_dir, tmp_path):
     scripts.mkdir()
     for name in NAMES:
         (scripts / name).write_text("#!/bin/sh\n")
-    plan = bin_dir(system="Linux", scripts_dir=scripts, executable="py")
-    assert "not installed" in shims.shims_summary()
+    # As in a virtual environment, whose interpreter is a link.
+    (scripts / "python").symlink_to(sys.executable)
+    plan = bin_dir(system="Linux", executable=str(scripts / "python"))
+    assert "not installed" in command.shims_summary()
     for _again in range(2):
         shims.apply_plan(plan)
         assert bin_dir.names() == sorted(NAMES)
-    assert "on PATH" in shims.shims_summary()
-    shims.shims_uninstall()
+    assert "on PATH" in command.shims_summary()
+    command.shims_uninstall()
     assert bin_dir.names() == []
 
 
@@ -94,9 +98,9 @@ def test_a_command_of_the_user_is_never_touched(bin_dir):
     own.write_text(MINE, encoding="utf-8")
     plan = bin_dir(system="Linux", bundle=True, executable="/A/KT")
     said = shims.apply_plan(plan)
-    assert any("skip kt:" in line for line in said)
+    assert any(str(own) in line and "stays" in line for line in said)
     shims.refresh_installed_shims()
-    shims.shims_uninstall()
+    command.shims_uninstall()
     assert bin_dir.names() == ["kt"] and own.read_text(encoding="utf-8") == MINE
 
 

@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.pages.frame import HEAD, ListDetail
 from kohakuterrarium.builtins.ktui.pages.work.detail import (
+    FarQuestion,
     Detail,
     Gone,
     Media,
@@ -30,7 +31,7 @@ from kohakuterrarium.builtins.ktui.pages.work.memory import (
     NoteDetail,
 )
 from kohakuterrarium.builtins.ktui.pages.work.output import JobDetail
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -161,6 +162,10 @@ class WorkPage:
                 found = shell.interactions.find(rest)
                 if found is not None:
                     return Question(shell, found)
+            case "far":
+                there = shell.elsewhere.find(rest)
+                if there is not None:
+                    return FarQuestion(shell, there)
             case "trace" if entry is not None:
                 trace = entry.view.traces.get(job_id)
                 if trace is not None:
@@ -194,7 +199,7 @@ class WorkPage:
     # -- keys -----------------------------------------------------------
 
     def can(self) -> frozenset[str]:
-        """What the keys do with the entry the list is on: ``read`` ``answer`` ``menu``
+        """What the keys do with the entry the list is on: ``read`` ``answer`` ``go_on`` ``menu``
         ``stop`` ``stop_holder`` ``background`` ``chat`` ``pause`` ``resume`` ``edit``
         ``new_goal`` ``scroll``.
         """
@@ -204,7 +209,10 @@ class WorkPage:
         reading = self.frame.reading
         can.add("scroll" if reading else "read")
         if reading and kind == "ask":
-            can.add("answer")
+            can |= {"answer"} if self.shell.interactions.find(rest) else set()
+        elif reading and kind == "far":
+            there = self.shell.elsewhere.find(rest)
+            can |= {"go_on" if there.cut_off else "answer"} if there else set()
         elif reading and kind in ("drive", *NOTE_KINDS):
             can.add("menu")
         if kind in NOTE_KINDS:
@@ -295,6 +303,8 @@ class WorkPage:
         kind, _, rest = self.at.partition(":")
         if "read" in can:
             self._inside()
+        elif kind == "far" and can & {"answer", "go_on"}:
+            self._start(shell.elsewhere.go(shell.elsewhere.find(rest)))
         elif "answer" in can:
             shell.interactions.open(shell.interactions.find(rest))
         elif "menu" in can and kind in NOTE_KINDS:
@@ -312,7 +322,7 @@ class WorkPage:
             await coro
         except Exception as exc:
             logger.warning("Work page action failed", error=str(exc))
-            self.shell.app.notify(one_line(str(exc), 90), "error")
+            self.shell.app.notify(one_line(reason_of(exc), 300), "error")
         self.drives.again()
         self.shell.refresh()
 

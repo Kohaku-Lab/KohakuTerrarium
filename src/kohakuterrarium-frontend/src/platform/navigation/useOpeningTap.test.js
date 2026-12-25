@@ -42,6 +42,20 @@ it("does not close by the tap that opened it", async () => {
   expect(wrapper.emitted("close")).toBeUndefined()
 })
 
+it("takes no click from lifting the finger whose long press opened it", async () => {
+  window.dispatchEvent(new Event("pointerdown"))
+  vi.advanceTimersByTime(700)
+  const { pressed, press } = open(AppSheet)
+  vi.advanceTimersByTime(900)
+  tap()
+  await press()
+  expect(pressed).not.toHaveBeenCalled()
+  window.dispatchEvent(new Event("pointerdown"))
+  tap()
+  await press()
+  expect(pressed).toHaveBeenCalledOnce()
+})
+
 it("takes clicks at once when no tap opened it", async () => {
   tap()
   vi.advanceTimersByTime(1000)

@@ -24,18 +24,22 @@ export function pageTheme(doc) {
 const themeWatchers = new Set()
 let themeObserver = null
 
+// Made apart from its first watcher, which it would keep.
+function observeTheme(doc) {
+  let shown = pageTheme(doc)
+  const observer = new MutationObserver(() => {
+    if (pageTheme(doc) === shown) return
+    shown = pageTheme(doc)
+    for (const watcher of [...themeWatchers]) watcher()
+  })
+  observer.observe(doc.documentElement, { attributeFilter: ["class"] })
+  return observer
+}
+
 /** Call ``fn`` whenever ``doc`` changes between light and dark; returns the way to stop. */
 export function watchPageTheme(doc, fn) {
   if (!doc?.documentElement || typeof MutationObserver === "undefined") return () => {}
-  if (!themeObserver) {
-    let shown = pageTheme(doc)
-    themeObserver = new MutationObserver(() => {
-      if (pageTheme(doc) === shown) return
-      shown = pageTheme(doc)
-      for (const watcher of [...themeWatchers]) watcher()
-    })
-    themeObserver.observe(doc.documentElement, { attributeFilter: ["class"] })
-  }
+  themeObserver ??= observeTheme(doc)
   themeWatchers.add(fn)
   return () => {
     themeWatchers.delete(fn)
@@ -100,37 +104,94 @@ export async function renderMermaid(source, doc = null) {
   }
 }
 
-/** Fill every ``.kt-mermaid`` placeholder under ``root`` that has no diagram yet. */
-export function hydrateMermaid(root) {
+/** The words in a diagram, each once, for who does not see it. */
+function wordsIn(el) {
+  const texts = [...el.querySelectorAll(".nodeLabel, .edgeLabel, text")].map((one) =>
+    one.textContent.trim().replace(/\s+/g, " "),
+  )
+  return [...new Set(texts)].filter(Boolean).join(", ").slice(0, 400)
+}
+
+/** Makes a drawn diagram what opens large by a click or a key; `name` says what kind of thing it is. */
+function makeButton(el, name) {
+  el.setAttribute("role", "button")
+  el.setAttribute("tabindex", "0")
+  el.setAttribute("aria-label", [name, wordsIn(el)].filter(Boolean).join(": "))
+}
+
+function place(el, svg, name) {
+  el.innerHTML = svg
+  el.setAttribute("data-state", "done")
+  makeButton(el, name)
+}
+
+function drawInto(el, name) {
+  if (el.hasAttribute("data-state")) return
+  el.setAttribute("data-state", "loading")
+  renderMermaid(el.getAttribute("data-source") || "", el.ownerDocument)
+    .then((svg) => {
+      if (!el.isConnected) return
+      place(el, svg, name)
+    })
+    .catch(() => {
+      if (el.isConnected) el.setAttribute("data-state", "error")
+    })
+}
+
+/** Far above and below the view a diagram of a conversation stays as its source. */
+const NEAR = "800px 0px"
+const names = new WeakMap()
+let nearing = null
+
+/** Draw the diagram of `el` once a reader is near it, which takes a phone a tenth of a second each. */
+function drawWhenNear(el, name) {
+  names.set(el, name)
+  nearing ??= new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting && target.isConnected) continue
+        nearing.unobserve(target)
+        if (isIntersecting) drawInto(target, names.get(target))
+      }
+    },
+    { rootMargin: NEAR, scrollMargin: NEAR },
+  )
+  nearing.observe(el)
+}
+
+/** The rows of a conversation; anything else, such as a document that is printed, is drawn whole. */
+const inConversation = (el) =>
+  typeof IntersectionObserver !== "undefined" &&
+  el.ownerDocument === document &&
+  el.closest("[data-message-key]")
+
+/**
+ * Fill every ``.kt-mermaid`` placeholder under ``root`` that has no diagram yet, in a
+ * conversation when it comes near the view; `name` is the word for one.
+ */
+export function hydrateMermaid(root, name = "") {
   if (!root?.querySelectorAll) return
   const doc = root.ownerDocument || null
   const theme = pageTheme(doc)
+  for (const el of root.querySelectorAll('.kt-mermaid[data-state="done"]:not([role])'))
+    makeButton(el, name)
   for (const el of root.querySelectorAll(".kt-mermaid:not([data-state])")) {
     const source = el.getAttribute("data-source") || ""
     const cached = cachedMermaid(source, theme)
     if (cached) {
-      el.innerHTML = cached
-      el.setAttribute("data-state", "done")
+      place(el, cached, name)
       continue
     }
-    el.setAttribute("data-state", "loading")
-    renderMermaid(source, doc)
-      .then((svg) => {
-        if (!el.isConnected) return
-        el.innerHTML = svg
-        el.setAttribute("data-state", "done")
-      })
-      .catch(() => {
-        if (el.isConnected) el.setAttribute("data-state", "error")
-      })
+    if (inConversation(el)) drawWhenNear(el, name)
+    else drawInto(el, name)
   }
 }
 
 /** Draw every diagram under ``root`` again in the page's theme; the old one stays until then. */
-export function redrawMermaid(root) {
+export function redrawMermaid(root, name) {
   if (!root?.querySelectorAll) return
   for (const el of root.querySelectorAll(".kt-mermaid[data-state]")) {
     el.removeAttribute("data-state")
   }
-  hydrateMermaid(root)
+  hydrateMermaid(root, name)
 }

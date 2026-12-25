@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
-from kohakuterrarium.llm.cost import COST_FIELDS
+from kohakuterrarium.llm.cost import COST_FIELDS, is_unpriced, made_media
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
 from kohakuterrarium.session.store.events.tally import (
@@ -67,9 +67,9 @@ def cost_notes(record: dict[str, Any]) -> dict[str, float]:
 
 
 def _cost_of(record: dict[str, Any]) -> dict[str, Any]:
-    """The cost of ``record``; ``None`` dollars when none of its tokens has a price."""
+    """The cost of ``record``; ``None`` dollars when nothing of it has a price."""
     cost, notes = _as_float(record.get("cost_usd")), cost_notes(record)
-    unknown = not cost and notes["unpriced_tokens"]
+    unknown = not cost and is_unpriced(notes)
     return {"cost_usd": None if unknown else cost, **notes}
 
 
@@ -131,6 +131,7 @@ def _usage_has_value(usage: dict[str, Any]) -> bool:
         or usage.get("tokens_cached")
         or usage.get("total_tokens")
         or usage.get("cost_usd") is not None
+        or made_media(usage)
     )
 
 
@@ -580,6 +581,13 @@ def subagent_total_usage(events: list[dict]) -> dict[str, Any]:
     for usage in [*latest.values(), *anonymous]:
         _add_usage(total, usage)
     return total
+
+
+def own_usage(store: SessionStore, agent: str) -> dict[str, Any]:
+    """What a creature used itself, without its sub-agents."""
+    events = Usage.of(store, agent).events
+    own = [event for event in events if not _is_subagent_token_event(event)]
+    return creature_total_usage(own, store.list_turn_rollups(agent))
 
 
 def usage_totals(usage: dict[str, Any]) -> dict[str, Any]:

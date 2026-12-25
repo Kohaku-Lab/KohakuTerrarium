@@ -18,7 +18,8 @@ from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
 from kohakuterrarium.api.remote_access.opening import Check, Entrance, Opening, Timing
 from kohakuterrarium.api.remote_access.pages.pages import ForeignPages, website_of
-from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
+from kohakuterrarium.api.remote_access.pairing.desk import shown
+from kohakuterrarium.api.remote_access.pairing.desks import PairingDesks
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
 from kohakuterrarium.api.remote_access.pairing.qr import qr_path
 from kohakuterrarium.api.remote_access.ways.base import Way, WayError
@@ -52,9 +53,10 @@ class RemoteAccess:
     ) -> None:
         folder = config_path() / "remote-access"
         self.folder = folder
-        self.desk = PairingDesk(self._note_change)
+        self.desks = PairingDesks(self._note_change)
+        self.desk = self.desks.main
         self.devices = DeviceStore(folder / "devices.json")
-        self.connections = Connections(self._note_change)
+        self.connections = Connections(self._note_change, self.devices.ids)
         self._app = app
         self._given_ways = ways
         self.public = public or PublicRequests(AppState({"auth_config": AuthConfig()}))
@@ -62,7 +64,7 @@ class RemoteAccess:
         self.pages = ForeignPages(self.devices, self.public, self._note_change)
         self.agents = Agents(folder, self._note_change, keeper)
         self._phones = Devices(
-            folder / "reopen.json", self.desk, self.devices, self.connections
+            folder / "reopen.json", self.desks, self.devices, self.connections
         )
         self._timing = timing
         self._check = check
@@ -89,6 +91,11 @@ class RemoteAccess:
     def is_open(self) -> bool:
         """Whether somebody comes in here, or may again without anybody's help."""
         return any(audience.is_open for audience in self._audiences)
+
+    @property
+    def open_at(self) -> str | None:
+        """The address where devices come in now."""
+        return self._phones.origin if self._phones.state == "open" else None
 
     async def open(self, way_id: str, audience: Audience | None = None) -> None:
         """Open a way for the user's devices, or for ``audience``.
@@ -157,17 +164,20 @@ class RemoteAccess:
 
     def _other_program(self, way: Way) -> str | None:
         """The command that stops the other program at the address of a way in use."""
-        in_use = any(
-            opening.way is way
-            and (opening.state != "closed" or opening.reason == "ngrok_refused")
-            for audience in self._audiences
-            if (opening := audience.opening)
+        openings = (audience.opening for audience in self._audiences)
+        in_use = (
+            one
+            for one in openings
+            if one is not None
+            and one.way is way
+            and (one.state != "closed" or one.reason == "ngrok_refused")
         )
-        stop = with_home("kt mcp-serve stop")
-        return stop if in_use and self._is_shared(way) else None
+        opening = next(in_use, None)
+        shared = opening is not None and opening.is_shared()
+        return with_home("kt mcp-serve stop") if shared else None
 
     def _entrance(self, opening: Opening) -> Entrance:
-        gate = EntranceGate(self._app, self.desk, self.devices, self.connections)
+        gate = EntranceGate(self._app, self.desks, self.devices, self.connections)
         door = self.agents.door(gate, lambda: self.agents in opening.audiences)
         return Entrance(gate, door)
 
@@ -305,6 +315,7 @@ class RemoteAccess:
                     "id": device.id,
                     "name": device.name,
                     "place": device.place,
+                    "owner": device.owner,
                     "page": website_of(device),
                     "added_at": device.added_at,
                     "used_at": device.used_at,
@@ -363,6 +374,7 @@ class RemoteAccess:
         if self._qr is None or self._qr[0] != link:
             self._qr = (link, qr_path(link))
         return {
+            "text": shown(code),
             "link": link,
             "qr": self._qr[1],
             "seconds_left": self.desk.seconds_left(),

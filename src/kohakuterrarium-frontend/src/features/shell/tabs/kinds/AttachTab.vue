@@ -24,27 +24,32 @@ import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from "vue"
 import { ElMessage } from "element-plus"
 
 import { useSessionMachine } from "@/features/cluster/away/useSessionMachine"
+import { forgetSaved } from "@/features/history/list/deletion/forgetSaved"
 import { followed, isDemo } from "@/features/setup/state"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
-import { loadSessionShell } from "@/features/shell/touch/lazyParts"
+import { loadSessionShell } from "@/features/session/loadShell"
 import ConfirmStopDialog from "@/features/shell/tabs/kinds/ConfirmStopDialog.vue"
 import { followJoined } from "@/features/shell/tabs/kinds/followJoined"
 import { useArtifactDetector } from "@/features/canvas/store/useArtifactDetector"
 import { useDensity } from "@/platform/device/useDensity"
+import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { provideScope } from "@/platform/scope/useScope"
 import { useTouchBack } from "@/features/shell/touch/navigation/useTouchBack"
 import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 import { createChangePoller, sessionKind } from "@/platform/ws/serverChanges/poller"
+import { followKinds, useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const MachineNotice = lazyView(() => import("@/features/cluster/away/MachineNotice.vue"), { prefetch: false })
 const SessionShellV2 = lazyView(loadSessionShell, { prefetch: false })
@@ -57,7 +62,7 @@ const instances = useInstancesStore()
 const conversations = useConversationsStore()
 
 // Provide the scope for every per-instance store before resolving any
-// of them. ChatPanel + descendants will inject this scope and land on
+// of them. The chat and its descendants inject this scope and land on
 // the per-attach Pinia store rather than the legacy singleton — so two
 // attach tabs for two creatures of the same config (e.g. two
 // ``general`` instances) don't share state, WS, or messages.
@@ -97,6 +102,8 @@ const waits = computed(() => loading.value || Boolean(followed.value?.returning 
 const gone = ref(false)
 /** Whether nothing is saved of it any more; null until the server was asked. */
 const unsaved = ref(null)
+// The host and login the session was there with since this tab opened, "" before.
+let thereWith = ""
 const confirmStop = ref(false)
 let refreshTimer = null
 let disposed = false
@@ -118,6 +125,7 @@ const { machine, removed, sessionName, savedRow } = useSessionMachine(
   () => target.value,
   () => loadedInstance.value,
   () => gone.value,
+  () => props.tab.saved_name,
 )
 
 const instance = computed(() => {
@@ -139,6 +147,7 @@ async function loadInstance() {
   const id = target.value
   if (!id || disposed) return
   loading.value = true
+  const asked = getRuntimeScope()
   try {
     const loaded = await instances.fetchOne(id)
     if (disposed) return
@@ -149,10 +158,11 @@ async function loadInstance() {
       // What was shown stays readable while the session's machine is away.
       if (!machine.value) loadedInstance.value = null
       else if (!machine.value.silent && !loadedInstance.value) await showAsKnownLast(id)
-      if (!machine.value && unsaved.value === null) unsaved.value = await isUnsaved()
+      if (!machine.value && unsaved.value === null) await lookForSaved()
       return
     }
     unsaved.value = null
+    foundWith(asked)
     if (loaded.id !== id && !_matchesInstance(loaded, id)) {
       followJoined(props.tab, loadedInstance.value, loaded)
       return
@@ -190,15 +200,41 @@ async function showAsKnownLast(id) {
   chat.initForInstance(known, { initialTab: props.tab.initialTab || null })
 }
 
-async function isUnsaved() {
+/** Remember the login that found the session, unless another one came while it was `asked`. */
+function foundWith(asked) {
+  if (asked === getRuntimeScope()) thereWith = asked
+}
+
+/** Whether something is saved under `name`; null when the server does not tell. */
+async function isSaved(name) {
+  const asked = getRuntimeScope()
   try {
-    await sessionAPI.describeDeletion(sessionName.value)
-    return false
+    await sessionAPI.describeDeletion(name)
+    foundWith(asked)
+    return true
   } catch (err) {
-    // Another failure tells nothing.
-    return err?.response?.status === 404 ? true : null
+    return err?.response?.status === 404 ? false : null
   }
 }
+
+/** Ask whether anything is saved of a session that does not run; one deleted elsewhere takes its tab along. */
+async function lookForSaved() {
+  const name = props.tab.saved_name || sessionName.value
+  const called = title.value || props.tab.config_name
+  let saved = await isSaved(name)
+  if (saved === false) {
+    // A server that knows this login no more says the same.
+    await useAuthStore().check()
+    const same = !thereWith || thereWith === getRuntimeScope()
+    saved = same ? await isSaved(name) : null
+  }
+  const nothing = saved === null ? null : !saved
+  if (disposed || !gone.value) return
+  unsaved.value = nothing
+  const wasHere = thereWith === getRuntimeScope() && !removed.value
+  if (nothing && wasHere && (await forgetSaved([name]))) ElMessage.info(t("sessions.deletedNamed", { name: called }))
+}
+useServerChanged(["saved_sessions"], () => gone.value && !machine.value && !loading.value && lookForSaved())
 
 function retry() {
   unsaved.value = null
@@ -209,10 +245,12 @@ function retry() {
 async function resumeSaved() {
   loading.value = true
   try {
-    await conversations.resume(savedRow.value)
-    await loadInstance()
+    const id = await conversations.resume(savedRow.value)
+    const loaded = id && id !== target.value ? await instances.fetchOne(id) : null
+    if (loaded && !_matchesInstance(loaded, target.value)) followJoined(props.tab, null, loaded)
+    else await loadInstance()
   } catch (err) {
-    ElMessage.error(t("sessions.resumeFailed", { message: err?.response?.data?.detail || err?.message || String(err) }))
+    tellNotResumed(t, err)
   } finally {
     loading.value = false
   }
@@ -237,10 +275,16 @@ function markVisibleConversationRead() {
   for (const tab of chat.visibleTabs || []) chat.markAttentionRead(tab)
 }
 
-/** Messages may have been typed or taken back on another device meanwhile. */
-function reviewWaiting() {
-  if ((chat.awayMachine || Object.keys(chat.awayByTab).length) && document.visibilityState !== "hidden") void chat._reviewWaiting()
-}
+// Messages and answers for a machine that is away may be given or taken back on another device.
+let stopHeld = null
+watch(
+  () => Boolean(chat.awayMachine || Object.keys(chat.awayByTab).length),
+  (away) => {
+    stopHeld?.()
+    stopHeld = away ? followKinds(["held"], () => void chat._reviewWaiting()) : null
+  },
+  { immediate: true },
+)
 
 watch([isActiveAttachTab, () => chat.activeTab, () => chat.secondTab, () => chat.secondTabShown], markVisibleConversationRead, { immediate: true })
 watchEffect(() => {
@@ -250,7 +294,6 @@ watchEffect(() => {
 onMounted(async () => {
   window.addEventListener("focus", markVisibleConversationRead)
   document.addEventListener("visibilitychange", markVisibleConversationRead)
-  document.addEventListener("visibilitychange", reviewWaiting)
   await loadInstance()
   if (disposed) return
   refreshTimer = createChangePoller(
@@ -269,7 +312,7 @@ onUnmounted(() => {
   disposed = true
   window.removeEventListener("focus", markVisibleConversationRead)
   document.removeEventListener("visibilitychange", markVisibleConversationRead)
-  document.removeEventListener("visibilitychange", reviewWaiting)
+  stopHeld?.()
   if (refreshTimer) {
     refreshTimer.stop()
     refreshTimer = null

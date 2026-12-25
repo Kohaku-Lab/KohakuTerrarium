@@ -618,13 +618,15 @@ class TestApiCreatureJourney:
             edit_events = client.get(
                 f"/api/sessions/{session_id}/creatures/{creature_id}/history"
             ).json()["events"]
-            [picture, *others] = next(
+            [picture, text, attached] = next(
                 event
                 for event in edit_events
                 if event.get("type") == "user_message"
                 and event.get("request_id") == "m1b-e2e-edit"
             )["content"]
-            assert others == replacement_parts[1:]
+            assert text == replacement_parts[1]
+            assert attached["file"]["name"] == "kept.txt"
+            assert client.get(attached["file"]["path"]).content == b"e2e bytes"
             assert picture["meta"] == {"source_name": "kept.png"}
             assert client.get(picture["image_url"]["url"]).content == b"a"
             assert (
@@ -999,7 +1001,11 @@ class TestApiCreatureJourney:
             (p["saved"], p["session_count"], p["running_count"]) for p in found
         ] == [(False, 1, 1)]
         project = found[0]
-        assert saved["project"] == {"id": project["id"], "name": project["name"]}
+        assert saved["project"] == {
+            "id": project["id"],
+            "name": project["name"],
+            "above": "",
+        }
         resp = client.patch(
             f"/api/projects/{project['id']}", json={"name": "Journey", "pinned": True}
         )
@@ -1127,11 +1133,24 @@ class TestApiCreatureJourney:
         ]
         assert [(e["block"], e["state"]) for e in recorded] == [(block, {"tip": 18})]
 
+        # The answer to a command typed into the conversation stays in the session;
+        # that of a button, which types nothing, does not.
+        commands = f"/api/sessions/{session_id}/creatures/{creature_id}/command"
+        typed = {"command": "status", "args": "", "typed": "/status"}
+        answer = client.post(commands, json=typed).json()
+        assert "answer_id" not in client.post(commands, json={"command": "tool"}).json()
+
         # Stop the live session first — on Windows the SQLite handle
         # must be released before resume re-opens the same file.
         resp = client.delete(f"/api/sessions/active/{session_id}")
         assert resp.status_code == 200
         assert client.get("/api/sessions/active").json() == []
+        kept = client.get(f"/api/sessions/{saved_name}/history/alice").json()["events"]
+        assert [
+            (e["command"], e["detail"], e["answer_id"])
+            for e in kept
+            if e["type"] == "activity:command_result"
+        ] == [("/status", answer["output"], answer["answer_id"])]
 
         # Another writer (for example a CLI) holds the session file: resume
         # answers 409 Conflict, leaves no half-started session, and works

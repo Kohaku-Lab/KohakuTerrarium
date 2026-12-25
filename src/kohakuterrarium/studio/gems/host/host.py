@@ -17,7 +17,7 @@ from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.folder import (
     GemFolder,
 )
-from kohakuterrarium.studio.gems.record.model import Gem, GemState
+from kohakuterrarium.studio.gems.record.model import Gem, GemState, keeper_of
 from kohakuterrarium.studio.gems.record.refusals import (
     ELSEWHERE,
     NEEDS_NAME,
@@ -30,6 +30,7 @@ from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.catalog import projects
+from kohakuterrarium.studio.sessions.live.tracking import keep, release
 from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.gitview.process import GitViewError
@@ -40,6 +41,8 @@ logger = get_logger(__name__)
 
 ABOUT = ("name", "creature", "model", "look", "purpose", "looks_after")
 NAME_CHARS = 60
+# All of them wake when a server starts; each session that loads takes the loop.
+LOAD_AT_ONCE = 2
 
 
 def _in_git(folder: str) -> bool:
@@ -67,16 +70,22 @@ class GemHost:
         self._elsewhere: dict[str, Gem] = {}
         self._broken: set[Path] = set()
         self._lock = asyncio.Lock()
+        self._loading = asyncio.Semaphore(LOAD_AT_ONCE)
 
     async def start(self) -> None:
         letters.register(self.engine, self)
         self.engine.looks_taken = self._looks
+        self.engine.look_chosen = self._look_chosen
         await self.tend()
 
     async def tend(self) -> None:
         """Let every saved Gem live that does not live yet."""
         async with self._lock:
-            for path in await asyncio.to_thread(self._saved):
+            saved = await asyncio.to_thread(self._saved)
+            for gem in self._elsewhere.values():
+                release(gem.state.session_path)
+            self._elsewhere = {}
+            for path in saved:
                 if path not in {gem.folder.path for gem in self._living.values()}:
                     self._wake_up(path)
 
@@ -84,6 +93,7 @@ class GemHost:
         """End every life in this process; another one may go on with them."""
         letters.unregister(self.engine, self)
         self.engine.looks_taken = tuple
+        self.engine.look_chosen = lambda _id, _look: None
         async with self._lock:
             living, self._living = list(self._living.values()), {}
             for gem in living:
@@ -97,51 +107,81 @@ class GemHost:
         folder = GemFolder(path)
         gem = folder.load()
         if gem is None:
-            if path not in self._broken:
-                self._broken.add(path)
-                logger.error("The file of a Gems cannot be read", path=str(path))
-            return None
+            return self._not_read(path)
         try:
             folder.lock.acquire()
         except FileLockBusy:
             self._elsewhere[gem.id] = gem
+            if gem.state.session_path:
+                keep(gem.state.session_path, keeper_of(gem))
             return None
         self._elsewhere.pop(gem.id, None)
+        # The one that held the lock may have written until it let go.
+        gem = folder.load()
+        if gem is None:
+            folder.lock.release()
+            return self._not_read(path)
         if not self._has_look(gem.look):
             gem.look = pick([], self._looks())
             folder.save(gem)
         if gem.id in self._living:
             gem.id = self._free_id(gem.id)
-        living = LivingGem(self.service, folder, gem, self._reach, self._clock)
+        try:
+            living = LivingGem(
+                self.service, folder, gem, self._reach, self._clock, self._loading
+            )
+        except OSError:
+            folder.lock.release()
+            return self._not_read(path)
         self._living[gem.id] = living
         living.session.claim()
         living.start()
         logger.info("A Gems lives", gem=gem.name)
         return living
 
+    def _not_read(self, path: Path) -> None:
+        """Say it once; :meth:`tend` tries again."""
+        if path not in self._broken:
+            self._broken.add(path)
+            logger.error("The file of a Gems cannot be read", path=str(path))
+
     # Asking
 
     def living(self) -> list[LivingGem]:
         return list(self._living.values())
+
+    def asks(self) -> list[str]:
+        """None: a Gems asks in its session."""
+        return []
 
     def elsewhere(self) -> list[Gem]:
         """Gems that another process lets live."""
         return list(self._elsewhere.values())
 
     def get(self, gem_id: str) -> LivingGem:
-        """A living Gem by its id or its name."""
-        for gem in self._living.values():
-            if gem_id == gem.gem.id or gem_id.casefold() == gem.name.casefold():
-                return gem
+        """A living Gem by its id, else by its name."""
+        if gem_id in self._living:
+            return self._living[gem_id]
         if gem_id in self._elsewhere:
             raise ConflictError(ELSEWHERE)
+        name = gem_id.casefold()
+        for gem in self._living.values():
+            if gem.name.casefold() == name:
+                return gem
+        if name in self._names_elsewhere():
+            raise ConflictError(ELSEWHERE)
         raise NotFoundError(NO_GEM.format(name=gem_id))
+
+    def _names_elsewhere(self) -> set[str]:
+        return {gem.name.casefold() for gem in self._elsewhere.values()}
 
     # Changing
 
     async def create(self, values: dict[str, Any]) -> LivingGem:
         """A new Gem; it wakes at once."""
         gem = Gem(id="", name="")
+        # Another KT may have made one of this name since.
+        await self.tend()
         async with self._lock:
             self._describe(gem, values)
             gem.id = self._free_id(gem.name)
@@ -176,6 +216,9 @@ class GemHost:
 
     async def remove(self, gem_id: str) -> None:
         """Remove a Gem with its list and diary; every session stays."""
+        if gem_id in self._elsewhere:
+            # The process that let it live may have ended since.
+            await self.tend()
         living = self.get(gem_id)
         async with self._lock:
             await living.stop()
@@ -204,16 +247,16 @@ class GemHost:
         for living in self._living.values():
             if living.gem is not gem and living.name.casefold() == name.casefold():
                 raise ConflictError(TAKEN.format(name=name))
+        if name.casefold() in self._names_elsewhere():
+            raise ConflictError(TAKEN.format(name=name))
         if name.casefold() != gem.name.casefold() and name.casefold() in {
             taken.casefold() for taken in letters.names(self.engine)
         }:
             raise ConflictError(TAKEN_BY_OTHERS.format(name=name))
         if about.get("creature") and self._reach.refuses(about["creature"]):
             raise InvalidRequestError(f"{about['creature']!r} cannot be used")
-        if about.get("look") and not self._has_look(about["look"]):
-            made = [f"{one['id']} ({one['name']})" for one in self._made.all()]
-            known = ", ".join([*own_looks(), *made])
-            raise InvalidRequestError(f"There is no look {about['look']!r}: {known}")
+        if about.get("look"):
+            self._made.check(about["look"])
         settings = GemSettings.from_dict(gem.settings.to_dict())
         settings.change(values.get("settings") or {})
         for key, value in about.items():
@@ -222,6 +265,12 @@ class GemHost:
 
     def _has_look(self, look: str) -> bool:
         return look in own_looks() or self._made.has(look)
+
+    def _look_chosen(self, creature_id: str, look: str) -> None:
+        """Keep the look the user chose for the creature of a Gems as that of the Gems."""
+        for living in self.living():
+            if living.gem.state.creature_id == creature_id:
+                self.change(living.gem.id, {"look": look})
 
     def _looks(self) -> list[str]:
         return [living.gem.look for living in self._living.values()]

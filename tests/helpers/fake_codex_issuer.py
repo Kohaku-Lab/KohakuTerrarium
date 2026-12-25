@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, parse_qsl, urlsplit
 from kohakuterrarium.llm.codex import auth
 from kohakuterrarium.llm.codex.sign_in import browser
 from tests.helpers.local_http import LocalHTTPServer
+from tests.helpers.ports import free_ports
 
 
 class FakeIssuer:
@@ -33,6 +34,8 @@ class FakeIssuer:
                 "expires_in": 3600,
             },
         )
+        # How many renewals from now on find the server out of order.
+        self.down = 0
         self.user_code: tuple[int, Any] = (
             200,
             {"device_auth_id": "device", "user_code": "ABCD-1234", "interval": "1"},
@@ -45,6 +48,9 @@ class FakeIssuer:
         self.requests.append((path, body))
         match path:
             case "/oauth/token":
+                if self.down:
+                    self.down -= 1
+                    return 503, {}
                 return self.token
             case "/api/accounts/deviceauth/usercode":
                 return self.user_code
@@ -69,22 +75,6 @@ class _Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *args: Any) -> None:
         pass
-
-
-def free_port() -> int:
-    return free_ports(1)[0]
-
-
-def free_ports(count: int) -> tuple[int, ...]:
-    """Different ports of this computer that nobody uses."""
-    taken = [socket.socket() for _ in range(count)]
-    try:
-        for s in taken:
-            s.bind(("127.0.0.1", 0))
-        return tuple(s.getsockname()[1] for s in taken)
-    finally:
-        for s in taken:
-            s.close()
 
 
 @contextmanager

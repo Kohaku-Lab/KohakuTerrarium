@@ -1,6 +1,7 @@
 """Built-in and plugin-defined conditions for ending agent execution."""
 
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -52,7 +53,7 @@ def termination_config(limits: Any) -> "TerminationConfig":
         example = "termination: {max_turns: 20}"
         raise ConfigError(wrong_kind("termination", limits, A_MAPPING, example))
     stated = {key: value for key, value in (limits or {}).items() if value is not None}
-    for key in ("max_turns", "max_duration", "idle_timeout"):
+    for key in ("max_turns", "max_tokens", "max_duration", "idle_timeout"):
         if not is_number(stated.get(key, 0)):
             example = f"{key}: 20"
             wrong = wrong_kind(f"termination.{key}", stated[key], A_NUMBER, example)
@@ -75,9 +76,10 @@ class TerminationConfig:
     """Configure optional conditions where any match terminates the run."""
 
     max_turns: int = 0
+    # Input and output of every model call, with sub-agents and compaction.
     max_tokens: int = 0
     max_duration: float = 0  # seconds, without waits for a person's answer
-    idle_timeout: float = 0
+    idle_timeout: float = 0  # seconds in which the creature only waits
     keywords: list[str] = field(default_factory=list)
 
 
@@ -91,6 +93,10 @@ class TerminationChecker:
         self._last_activity: float = 0.0
         self._terminated: bool = False
         self._reason: str = ""
+        self._parts: dict[str, Any] = {}
+        self._tokens = 0
+        # Tokens reported so far by each running sub-agent.
+        self._job_tokens: dict[str, int] = {}
         self._plugin_manager: "PluginManager | None" = None
         # Agent-supplied references keep checker evaluation independent of Agent.
         self._scratchpad_ref: "Scratchpad | None" = None
@@ -131,6 +137,9 @@ class TerminationChecker:
         self._turn_count = 0
         self._terminated = False
         self._reason = ""
+        self._parts = {}
+        self._tokens = 0
+        self._job_tokens = {}
         self._recent_tool_results = []
         logger.debug("Termination checker started", config=str(self.config))
 
@@ -143,6 +152,44 @@ class TerminationChecker:
         """Record any activity (resets idle timer)."""
         self._last_activity = self._clock.spent
 
+    def count_tokens(self, used: Mapping[str, Any]) -> None:
+        """Count one model call of the creature itself."""
+        self._tokens += _tokens_of(used)
+
+    def count_job_tokens(self, job_id: str, used: Mapping[str, Any]) -> None:
+        """Count what the sub-agent ``job_id`` has used; ``used`` is its running total."""
+        total = _tokens_of(used)
+        before = self._job_tokens.get(job_id, 0)
+        # A sub-agent that is continued counts from zero again.
+        self._tokens += total - before if total >= before else total
+        self._job_tokens[job_id] = total
+
+    def tokens_used_up(self) -> bool:
+        """Whether the model calls since the start have reached ``max_tokens``."""
+        if self._terminated or not 0 < self.config.max_tokens <= self._tokens:
+            return self._terminated
+        limit = self.config.max_tokens
+        reason = f"Max tokens reached ({self._tokens} of {limit})"
+        return self._end(reason, code="max_tokens", count=self._tokens, limit=limit)
+
+    def idle_too_long(self) -> bool:
+        """Whether nothing has happened for ``idle_timeout`` seconds."""
+        if self._terminated or self.config.idle_timeout <= 0:
+            return self._terminated
+        idle = self._clock.spent - self._last_activity
+        if idle < self.config.idle_timeout:
+            return False
+        seconds = self.config.idle_timeout
+        reason = f"Idle timeout ({idle:.1f}s)"
+        return self._end(reason, code="idle_timeout", seconds=seconds)
+
+    def _end(self, reason: str, **parts: Any) -> bool:
+        self._terminated = True
+        self._reason = reason
+        self._parts = parts
+        logger.info("Termination: %s", reason)
+        return True
+
     def should_terminate(self, last_output: str = "") -> bool:
         """Return whether a built-in condition or plugin vote stops the run.
 
@@ -153,43 +200,32 @@ class TerminationChecker:
             return True
 
         if self.config.max_turns > 0 and self._turn_count >= self.config.max_turns:
-            self._terminated = True
-            self._reason = f"Max turns reached ({self._turn_count})"
-            logger.info("Termination: %s", self._reason)
+            reason = f"Max turns reached ({self._turn_count})"
+            return self._end(reason, code="max_turns", count=self._turn_count)
+
+        if self.tokens_used_up():
             return True
 
         if self.config.max_duration > 0:
             elapsed = self.elapsed
             if elapsed >= self.config.max_duration:
-                self._terminated = True
-                self._reason = f"Max duration reached ({elapsed:.1f}s)"
-                logger.info("Termination: %s", self._reason)
-                return True
+                reason = f"Max duration reached ({elapsed:.1f}s)"
+                seconds = self.config.max_duration
+                return self._end(reason, code="max_duration", seconds=seconds)
 
-        if self.config.idle_timeout > 0:
-            idle_time = self._clock.spent - self._last_activity
-            if idle_time >= self.config.idle_timeout:
-                self._terminated = True
-                self._reason = f"Idle timeout ({idle_time:.1f}s)"
-                logger.info("Termination: %s", self._reason)
-                return True
+        if self.idle_too_long():
+            return True
 
         if self.config.keywords and last_output:
             for keyword in self.config.keywords:
                 if keyword in last_output:
-                    self._terminated = True
-                    self._reason = f"Keyword detected: {keyword}"
-                    logger.info("Termination: %s", self._reason)
-                    return True
+                    reason = f"Keyword detected: {keyword}"
+                    return self._end(reason, code="keyword", keyword=keyword)
 
         if self._plugin_manager is not None:
             decision = self._run_plugin_checkers(last_output)
             if decision is not None and decision.should_stop:
-                reason = decision.reason or "Plugin vetoed continuation"
-                self._terminated = True
-                self._reason = reason
-                logger.info("Termination: %s", self._reason)
-                return True
+                return self._end(decision.reason or "Plugin vetoed continuation")
 
         return False
 
@@ -246,13 +282,17 @@ class TerminationChecker:
 
     def force_terminate(self, reason: str) -> None:
         """Terminate immediately with an externally supplied reason."""
-        self._terminated = True
-        self._reason = reason
+        self._end(reason)
 
     @property
     def reason(self) -> str:
         """Return the termination reason, or an empty string while active."""
         return self._reason
+
+    @property
+    def reason_parts(self) -> dict[str, Any]:
+        """The reason as a ``code`` with its figures, for pages that translate it."""
+        return dict(self._parts)
 
     @property
     def turn_count(self) -> int:
@@ -284,3 +324,7 @@ class TerminationChecker:
             except Exception:  # pragma: no cover - broken plugins count as inactive
                 return False
         return False
+
+
+def _tokens_of(used: Mapping[str, Any]) -> int:
+    return sum(int(used.get(k) or 0) for k in ("prompt_tokens", "completion_tokens"))

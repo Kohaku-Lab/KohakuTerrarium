@@ -2,7 +2,7 @@
   <!-- The creature's pending proposal for one view, the confirmed change with its Undo, or why a change was undone. -->
   <div v-if="proposal || undoable || view.notice" class="card px-3 py-2 flex flex-col gap-1.5 kt-text-caption" role="status" data-test="view-proposal">
     <div v-if="proposal" class="flex flex-wrap items-center gap-2">
-      <div class="i-carbon-magic-wand text-iolite" />
+      <div :class="ASKS_SIGN" />
       <span class="font-medium">{{ proposal.title }}:</span>
       <span class="font-mono">{{ proposal.from }} → {{ proposal.to }}</span>
       <span class="flex-1" />
@@ -33,6 +33,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import { applyProposal, cancelProposal, dismissApplied, undoApplied, undoAvailable } from "./viewController.js"
 import { useI18n } from "@/platform/i18n/i18n"
 

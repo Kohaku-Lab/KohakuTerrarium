@@ -161,9 +161,11 @@ export function useFinds(startSession) {
 
   return {
     groups,
-    looking: computed(() =>
-      asked.value.text ? sessions.looking.value || pearls.looking.value : !sessions.known.value,
-    ),
+    looking: computed(() => {
+      if (!asked.value.text) return !sessions.known.value
+      const more = sessions.reading.value && !sessions.found.value.length
+      return sessions.looking.value || pearls.looking.value || more
+    }),
     failed: computed(() => sessions.failed.value || pearls.failed.value),
   }
 }

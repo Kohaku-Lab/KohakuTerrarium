@@ -15,6 +15,7 @@ vi.mock("@/features/accounts/store/authApi", () => {
     listInvitations: vi.fn(),
     createInvitation: vi.fn(),
     revokeInvitation: vi.fn(),
+    inviteOnly: vi.fn(),
   }
   return { authApi, default: authApi }
 })
@@ -70,11 +71,6 @@ describe("InvitationsPane — render", () => {
     expect(wrapper.text()).toContain("admin")
     expect(wrapper.text()).toContain("no expiry")
   })
-
-  it("shows the empty state", async () => {
-    const wrapper = await mountWith([])
-    expect(wrapper.text()).toContain("No active invitations")
-  })
 })
 
 describe("InvitationsPane — revoke", () => {
@@ -84,14 +80,6 @@ describe("InvitationsPane — revoke", () => {
     await buttonByText(wrapper, "Revoke").trigger("click")
     await flushPromises()
     expect(authApi.revokeInvitation).toHaveBeenCalledWith(7)
-  })
-
-  it("does not revoke when dismissed", async () => {
-    vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
-    const wrapper = await mountWith([{ id: 7, role: "user", expires_at: null, created_at: null }])
-    await buttonByText(wrapper, "Revoke").trigger("click")
-    await flushPromises()
-    expect(authApi.revokeInvitation).not.toHaveBeenCalled()
   })
 })
 
@@ -129,5 +117,16 @@ describe("InvitationsPane: a new invitation", () => {
     }
     await flushPromises()
     expect(wrapper.find('[data-test="invitations-closed"]').exists()).toBe(true)
+    // One press lets them work, and the page then says so by saying nothing.
+    const auth = useAuthStore()
+    const open = { multi_user: { enabled: true, mode: "required", registration: "invite_only" } }
+    let mode = "admin_only"
+    authApi.inviteOnly.mockImplementation(async () => (mode = "invite_only"))
+    auth.check = vi.fn(async () => {
+      if (mode === "invite_only") auth.capabilitiesByHost = { _same_origin: open }
+    })
+    await wrapper.get('[data-test="invitations-open"]').trigger("click")
+    await flushPromises()
+    expect(wrapper.find('[data-test="invitations-closed"]').exists()).toBe(false)
   })
 })

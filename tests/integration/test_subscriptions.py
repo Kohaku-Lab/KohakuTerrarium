@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.llm.codex import rate_limits
 from kohakuterrarium.llm.grok.auth import XAI_HOST
 from kohakuterrarium.llm.profiles import login_consent
@@ -29,10 +30,13 @@ from tests.helpers.fake_grok import FILES, VIDEO, FakeGrok, fake_grok
 pytestmark = [pytest.mark.timeout(60), pytest.mark.real_llm_provider]
 
 SETTINGS = "/api/settings"
+# What xAI takes for a second of its standard video model.
+PER_SECOND = 0.08
 CREATURE = """\
 name: painter
 system_prompt: "You draw what is asked."
 retry_policy: {base_delay: 0, jitter: 0}
+outage: {first_wait: 0.05}
 input: {type: none}
 output: {type: stdout}
 """
@@ -139,6 +143,26 @@ def _turn(ws, message: str) -> str:
                 return text
 
 
+def _made(client: TestClient, where: str) -> dict:
+    """The pictures and videos of the session as the Cost section gets them."""
+    session = where.split("/")[1]
+    answer = client.get(
+        f"/api/sessions/{session}/summary", params={"only": "subagents"}
+    )
+    assert answer.status_code == 200, answer.text
+    return answer.json()["totals"]["subagents"]
+
+
+def _refusal(ws, message: str) -> dict:
+    """What the page is told of a turn that the service refuses."""
+    ws.send_json({"type": "input", "content": message})
+    while True:
+        frame = ws.receive_json()
+        if refusal := frame.get("refusal"):
+            return refusal
+        assert frame.get("type") != "processing_end", "the turn was not refused"
+
+
 def _saved_login() -> dict:
     return json.loads((config_dir() / "codex-auth.json").read_text(encoding="utf-8"))
 
@@ -151,7 +175,10 @@ def _renews_to(chatgpt: FakeChatGPT, access: str) -> None:
 
 
 def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
-    client: TestClient, chatgpt: FakeChatGPT, tmp_path: Path
+    client: TestClient,
+    chatgpt: FakeChatGPT,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     assert client.get(f"{SETTINGS}/codex-status").json() == {"authenticated": False}
     usage = client.get(f"{SETTINGS}/codex-usage").json()
@@ -214,9 +241,9 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
         _renews_to(chatgpt, "second")
         chatgpt.turns = [
             calls("image_gen", prompt="a red fish"),
-            says("Here is the fish."),
+            [*says("It is drawn.", "commentary"), *says("Here is the fish.")],
         ]
-        assert _turn(ws, "draw a fish") == "Here is the fish."
+        assert _turn(ws, "draw a fish") == "It is drawn.\n\nHere is the fish."
         assert (_saved_login()["access_token"], _saved_login()["refresh_token"]) == (
             "second",
             "r-second",
@@ -233,10 +260,32 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
             says("Now it is blue."),
         ]
         assert _turn(ws, "make it blue") == "Now it is blue."
+        # The socket only took what is new; HTTP gets each message as it came.
+        (_, added), (way, whole) = chatgpt.asked[-2:]
+        assert added["previous_response_id"] and "It is drawn." not in str(added)
+        assert way == "http"
+        assert [
+            (item["phase"], item["content"][0]["text"])
+            for item in whole["input"]
+            if item.get("role") == "assistant"
+        ] == [
+            ("final_answer", "Good morning."),
+            ("commentary", "It is drawn."),
+            ("final_answer", "Here is the fish."),
+        ]
         (made, first), (edited, second) = chatgpt.requests
         assert (made, first["prompt"]) == ("generations", "a red fish")
         assert (edited, second["prompt"]) == ("edits", "now blue")
         assert "data:image/png;base64," in json.dumps(second)
+        # Both are counted, with what they cost by API; the plan pays them.
+        made = _made(client, where)
+        assert (made["pictures"], made["covered_media"], made["unpriced_media"]) == (
+            2,
+            2,
+            0,
+        )
+        by_tokens = 2 * (100 * 5 + 1000 * 30) / 1_000_000
+        assert made["covered_usd"] == made["cost_usd"] == pytest.approx(by_tokens)
 
         # A search whose login ends after the model asked for it.
         def asks_for_a_search():
@@ -286,6 +335,33 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
         assert "2. [example.com](https://example.com/gills)" in result
         assert "3. [" not in result
 
+        # The login has to be renewed while its server is down: the turn waits.
+        _renews_to(chatgpt, "after the wait")
+        chatgpt.issuer.down = 6
+        chatgpt.turns = [says("Here again.")]
+        assert _turn(ws, "still there?") == "Here again."
+        assert chatgpt.issuer.down == 0
+
+        # It is refused for good: the page leads to the sign-in, not to a wait.
+        chatgpt.good = set()
+        chatgpt.issuer.token = (400, {"error": "invalid_grant"})
+        # The page hears that the turn can go on long before its next look.
+        monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 3600.0)
+        session = where.split("/")[1]
+        with client.websocket_connect("/ws/changes") as news:
+            news.send_json({"watch": [f"session:{session}"]})
+            assert news.receive_json()["type"] == "watching"
+            asked = len(chatgpt.issuer.requests)
+            refusal = _refusal(ws, "and now?")
+            assert (refusal["kind"], refusal["service"]) == ("expired", "ChatGPT")
+            assert "note" not in refusal and "said" not in refusal
+            assert len(chatgpt.issuer.requests) == asked + 1
+            cut_off = False
+            while not cut_off:
+                assert news.receive_json()["type"] == "changed"
+                open_now = client.get(f"/api/sessions/active/{session}").json()
+                cut_off = open_now["creatures"][0]["turn"].get("cut_off")
+
     # The usage page is down: what the last answers said is shown in its place.
     chatgpt.usage = None
     usage = client.get(f"{SETTINGS}/codex-usage").json()
@@ -294,8 +370,6 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
     assert [s["primary"]["used_percent"] for s in usage["snapshots"]] == [61.5, 7.0]
 
     # Nothing renews the login any more: the chat says what to do.
-    chatgpt.good = set()
-    chatgpt.issuer.token = (400, {"error": "invalid_grant"})
     login = config_dir() / "codex-auth.json"
     login.write_text(json.dumps({**_saved_login(), "expires_at": 1}), encoding="utf-8")
     assert client.get(f"{SETTINGS}/codex-status").json()["expired"] is True
@@ -406,11 +480,17 @@ def test_grok_with_the_login_of_its_command_until_that_cannot_renew_it(
         assert client.get(video).content == VIDEO
         assert (FILES, "/video.mp4", "") in [r[:3] for r in grok.requests]
 
+        # The dollars that xAI names, and five seconds by its list.
+        made = _made(client, where)
+        assert (made["pictures"], made["videos"], made["covered_media"]) == (2, 1, 3)
+        assert made["covered_usd"] == pytest.approx(2 * 0.04 + 5 * PER_SECOND)
+
         # What xAI refuses to film is said to the creature.
         grok.video = [{"status": "failed", "error": {"code": "moderated"}}]
         grok.turns = [("video_gen", {"prompt": "no"}), "It was refused."]
         assert _turn(ws, "and this") == "It was refused."
         assert "code=moderated" in json.dumps(grok.chats[-1]["messages"][-1])
+        assert _made(client, where)["videos"] == 1
 
         # The command has no newer login: the one of OpenCode takes over.
         grok.good = {"open"}

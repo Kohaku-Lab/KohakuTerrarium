@@ -28,6 +28,7 @@ collapsed tail.
 from collections.abc import Callable
 from typing import Literal
 
+from rich.cells import cell_len
 from rich.text import Text
 
 from kohakuterrarium.builtins.cli_rich.creature_status import (
@@ -35,20 +36,19 @@ from kohakuterrarium.builtins.cli_rich.creature_status import (
     CreatureStatus,
     StatusState,
 )
+from kohakuterrarium.builtins.ktui.words import say
 
 _GLYPH: dict[StatusState, str] = {
     "working": "●",
     "idle": "○",
-    "waiting": "⚠",
-    "failed": "✗",
+    "waiting": "?",
     "stopped": "■",
 }
 
 _STYLE: dict[StatusState, str] = {
     "working": "bold green",
-    "idle": "dim",
+    "idle": "#4C9989",
     "waiting": "bold yellow",
-    "failed": "bold red",
     "stopped": "dim white",
 }
 
@@ -120,7 +120,7 @@ def _partition(
         - every ``waiting`` and ``working`` creature
 
     Collapse-eligible (when budget runs out):
-        - ``idle`` first, then ``stopped`` / ``failed``
+        - ``idle`` first, then ``stopped``
 
     Returns ``(visible, collapsed_idle_count, collapsed_stopped_count)``.
     ``visible`` preserves the input order EXCEPT the focused creature
@@ -217,12 +217,14 @@ class RosterWidget:
         if n == 0:
             return Text("")
         seps = (n - 1) * len(_SLOT_SEP)
+        idle = f"+{dropped_idle} {say('idle')}"
+        stopped = f"+{dropped_stopped} {say('stopped')}"
         tail_pieces: list[str] = []
         if dropped_idle:
-            tail_pieces.append(f"+{dropped_idle} idle")
+            tail_pieces.append(idle)
         if dropped_stopped:
-            tail_pieces.append(f"+{dropped_stopped} stopped")
-        tail_width = sum(len(p) for p in tail_pieces) + (
+            tail_pieces.append(stopped)
+        tail_width = sum(cell_len(p) for p in tail_pieces) + (
             (len(tail_pieces) - 1) * len(_SLOT_SEP) if tail_pieces else 0
         )
         if tail_pieces:
@@ -236,10 +238,10 @@ class RosterWidget:
             out.append(_render_slot(status, status.creature_id == focus_id, per_slot))
         if dropped_idle:
             out.append(_SLOT_SEP)
-            out.append(f"+{dropped_idle} idle", style="dim")
+            out.append(idle, style="dim")
         if dropped_stopped:
             out.append(_SLOT_SEP)
-            out.append(f"+{dropped_stopped} stopped", style="dim red")
+            out.append(stopped, style="dim red")
         return out
 
 

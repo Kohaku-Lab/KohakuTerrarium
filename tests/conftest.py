@@ -22,6 +22,7 @@ import ipaddress
 import logging
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -104,6 +105,7 @@ from kohakuterrarium.utils import user_path  # noqa: E402
 from kohakuterrarium.utils.logging import disable_stderr_logging
 from kohakuterrarium.utils.process_job import join_own_job  # noqa: E402
 from tests.helpers import resume_shadow, windows_runs  # noqa: E402
+from tests.helpers.closed_ports import ask_once  # noqa: E402
 from tests.helpers.browser_site import enforce_browser  # noqa: E402
 from tests.helpers.fake_winreg import FakeWinreg  # noqa: E402
 
@@ -167,9 +169,25 @@ if sys.platform == "win32":
 
     def _proactor_connect_audited(self, conn, address):
         _network_audit("socket.connect", (conn, address))
+        _ask_this_computer_once(conn, address)
         return _proactor_connect(self, conn, address)
 
     asyncio.IocpProactor.connect = _proactor_connect_audited
+
+    def _ask_this_computer_once(sock, address):
+        if isinstance(address, tuple) and _is_loopback(address[0]):
+            ask_once(sock)
+
+    def _connect(self, address):
+        _ask_this_computer_once(self, address)
+        return super(socket.socket, self).connect(address)
+
+    def _connect_ex(self, address):
+        _ask_this_computer_once(self, address)
+        return super(socket.socket, self).connect_ex(address)
+
+    socket.socket.connect = _connect
+    socket.socket.connect_ex = _connect_ex
 
 _REAL_CONFIG_SNAPSHOT: dict[str, real_config_guard.Stamp] | None = None
 
@@ -233,13 +251,6 @@ def pytest_xdist_auto_num_workers(config):
     return max(0, min(count, MAX_TEST_WORKERS))
 
 
-def pytest_collection_modifyitems(config, items):
-    """Run the e2e tier as one serial group; its journeys share real clusters."""
-    for item in items:
-        if Path(str(item.path)).is_relative_to(_E2E_DIR):
-            item.add_marker(pytest.mark.xdist_group("e2e"))
-
-
 @pytest.fixture(autouse=True)
 def isolate_global_state():
     """Snapshot every module-global registry used by the framework.
@@ -260,8 +271,7 @@ def isolate_global_state():
         from kohakuterrarium.api import deps
 
         snapshots["deps._service"] = deps._service
-        snapshots["deps._engine_legacy"] = deps._engine_legacy
-        snapshots["deps._engine_legacy_warned"] = set(deps._engine_legacy_warned)
+        snapshots["deps._node"] = deps._node
     except Exception:
         pass
 
@@ -294,8 +304,7 @@ def isolate_global_state():
         from kohakuterrarium.api import deps
 
         deps._service = snapshots.get("deps._service")
-        deps._engine_legacy = snapshots.get("deps._engine_legacy")
-        deps._engine_legacy_warned = snapshots.get("deps._engine_legacy_warned", set())
+        deps._node = snapshots.get("deps._node")
     except Exception:
         pass
 
@@ -360,6 +369,21 @@ def pytest_configure(config):
 
 
 @pytest.fixture(autouse=True)
+def _environment_as_before():
+    """Take back the variables that the code under test gave its own process.
+
+    ``monkeypatch.delenv`` of a name that is not set takes back nothing that is set later.
+    """
+    before = dict(os.environ)
+    yield
+    for name in os.environ.keys() - before.keys():
+        del os.environ[name]
+    for name, value in before.items():
+        if os.environ.get(name) != value:
+            os.environ[name] = value
+
+
+@pytest.fixture(autouse=True)
 def _logging_as_before():
     """Undo the logging that a test which ran a command left on.
 
@@ -382,13 +406,16 @@ def _fresh_model_registry():
     """Isolate the models.dev registry cache around every test.
 
     A cached success or failure from one test must not change what another
-    test (unit or integration) sees from ``load_index``.
+    test (unit or integration) sees from ``load_index``. Nor does the default model
+    that the host of a worker lent it.
     """
     from kohakuterrarium.llm import model_registry
+    from kohakuterrarium.llm.presets.store import set_remote_default
 
     model_registry.reset()
     yield
     model_registry.reset()
+    set_remote_default("")
 
 
 @pytest.fixture(autouse=True)

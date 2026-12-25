@@ -1,14 +1,20 @@
 """What a worker's creatures and their plugins keep reaches the controller's copy."""
 
+import asyncio
 import os
+import sqlite3
+import sys
 from contextlib import closing
+from datetime import date
 from types import SimpleNamespace
 
+import psutil
 import pytest
 
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.modules.plugin.base import PluginContext
+from kohakuterrarium.session import left_open, sync
 from kohakuterrarium.session.state_sync.values import MOST_BYTES, digest
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
@@ -93,6 +99,30 @@ async def test_a_row_comes_as_it_was_kept_and_only_its_last_value(tmp_path, at_h
         mirror.close()
 
 
+async def test_a_conversation_never_comes_without_how_far_it_goes(tmp_path):
+    """Its machine may end at any moment; a resume would read twice what is in both."""
+
+    def reaches(copy):
+        said = copy.load_conversation("alice") or []
+        return len(said), copy.state.get("alice:snapshot_event_id", 0)
+
+    async with laboratory("w1") as (host, worker):
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        async with running(tmp_path, worker) as (store, _):
+            said = []
+            for number in range(1, 4):
+                said.append({"role": "user", "content": f"{number} " + "x" * 9000})
+                store.save_branch_snapshot("alice", said, branch=None, watermark=number)
+                seen = None
+                async with asyncio.timeout(20):
+                    while seen != (number, number):
+                        copy = mirror.store_for("s1")
+                        seen = await copy.run(reaches, copy)
+                        assert seen[0] == seen[1]
+                        await asyncio.sleep(0.005)
+        mirror.close()
+
+
 async def test_every_row_goes_but_those_that_belong_to_one_file(tmp_path, at_host):
     """However a row is written, and also one that no part of KT names yet."""
     async with laboratory("w1") as (host, worker):
@@ -134,8 +164,8 @@ async def test_every_row_goes_but_those_that_belong_to_one_file(tmp_path, at_hos
 
 def test_every_table_is_sent_or_made_from_what_is_sent():
     """A new table needs a way into the copy, or a session comes back without it."""
-    sent = {"meta", "events", "channels", "subagents", "state"}
-    made_from_events = {"event_paths", "conversation", "messages", "turn_rollup"}
+    sent = {"meta", "events", "channels", "subagents", "state", "messages"}
+    made_from_events = {"event_paths", "conversation", "turn_rollup"}
     assert set(TABLE_NAMES) == sent | made_from_events | {"jobs"}
 
 
@@ -163,7 +193,9 @@ async def test_a_message_passes_a_large_row(tmp_path, at_host):
 
 
 @pytest.mark.parametrize(
-    "stays", [object, lambda: "x" * MOST_BYTES], ids=["no plain value", "too large"]
+    "stays",
+    [lambda: date(2026, 1, 1), lambda: "x" * MOST_BYTES],
+    ids=["no plain value", "too large"],
 )
 async def test_what_cannot_be_sent_is_told_and_keeps_nothing_else(
     tmp_path, at_host, caplog, stays
@@ -255,3 +287,87 @@ async def test_only_rows_for_a_copy_of_its_own_session_are_kept(
         mirror.close()
     with closing(SessionStore(path)) as store:
         assert "mine" not in [store.state.get(key) for key in store.state.keys()]
+
+
+def _is_open(path) -> bool:
+    """Whether a store has the file; Windows renames none that is open."""
+    if sys.platform != "win32":
+        return str(path) in {one.path for one in psutil.Process().open_files()}
+    try:
+        os.rename(path, path)
+    except PermissionError:
+        return True
+    return False
+
+
+def _fill(path, on: bool) -> None:
+    """Have the disk of a session file be full, or have room again."""
+    with closing(sqlite3.connect(path, isolation_level=None)) as db:
+        rows = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        for (name,) in rows.fetchall():
+            if name.startswith("sqlite_"):
+                continue
+            db.execute(
+                f'CREATE TRIGGER "full_{name}" BEFORE INSERT ON "{name}" '
+                "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
+                if on
+                else f'DROP TRIGGER "full_{name}"'
+            )
+
+
+async def test_a_copy_is_open_only_while_something_comes(tmp_path, monkeypatch):
+    """Else a server holds the files and a thread of every session a worker ever had.
+
+    Nothing is lost when the disk is full: not of a copy that cannot be opened again or
+    made then, and not of one that opens and cannot be written.
+    """
+    monkeypatch.setattr(left_open, "UNUSED_SECONDS", 0.3)
+    path = tmp_path / "mirror" / "s1.kohakutr"
+
+    class NoRoom(SessionStore):
+        def __init__(self, *_args, **_more):
+            raise sqlite3.OperationalError("disk I/O error")
+
+    def said() -> list[str]:
+        if not path.exists() or not path.stat().st_size:
+            return []
+        with closing(SessionStore.open_readonly(path)) as copy:
+            events = copy.get_events("alice")
+            return [one["content"] for one in events if one["type"] == "text"]
+
+    async def arrives(*words: str) -> None:
+        await wait_until(lambda: said() == [*words], timeout=20)
+        await wait_until(lambda: not _is_open(path), timeout=15)
+
+    async with laboratory("w1") as (host, worker):
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        # What an earlier try on a full disk left.
+        path.parent.mkdir()
+        path.touch()
+        with monkeypatch.context() as full:
+            full.setattr(sync, "SessionStore", NoRoom)
+            async with running(tmp_path, worker) as (store, _):
+                store.append_event("alice", "text", {"content": "first"})
+                await asyncio.sleep(1.5)
+                assert said() == []
+                full.undo()
+                await arrives("first")
+                store.append_event("alice", "text", {"content": "second"})
+                await arrives("first", "second")
+
+                full.setattr(sync, "SessionStore", NoRoom)
+                store.append_event("alice", "text", {"content": "third"})
+                store.append_event("alice", "text", {"content": "fourth"})
+                await asyncio.sleep(0.5)
+                assert said() == ["first", "second"]
+                full.undo()
+                await arrives("first", "second", "third", "fourth")
+
+                _fill(path, True)
+                store.append_event("alice", "text", {"content": "fifth"})
+                await wait_until(lambda: _is_open(path))
+                await asyncio.sleep(0.6)
+                assert _is_open(path) and len(said()) == 4
+                _fill(path, False)
+                await arrives("first", "second", "third", "fourth", "fifth")
+        mirror.close()

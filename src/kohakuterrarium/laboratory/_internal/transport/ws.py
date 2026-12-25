@@ -2,7 +2,6 @@
 
 import asyncio
 import ipaddress
-import time
 
 from websockets.asyncio.client import (
     ClientConnection as _WSClientConnection,
@@ -18,13 +17,17 @@ from websockets.exceptions import (
     InvalidURI,
 )
 
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
     ConnectionClosed,
     ConnectionRefused,
     Server,
 )
+from kohakuterrarium.utils.clock import awake
 from kohakuterrarium.utils.logging import get_logger
+
+to_socket = deferred("kohakuterrarium.utils.outside.sockets:to_socket")
 
 _log = get_logger(__name__)
 
@@ -73,7 +76,7 @@ class _Heard:
     heard_at = 0.0
 
     def data_received(self, data: bytes) -> None:
-        self.heard_at = time.monotonic()
+        self.heard_at = awake()
         super().data_received(data)
 
 
@@ -131,12 +134,12 @@ class WebSocketConnection:
 
     async def _next_message(self):
         while True:
-            left = self.heard_at + SILENCE_SECONDS - time.monotonic()
+            left = self.heard_at + SILENCE_SECONDS - awake()
             # Messages that wait here are taken even after a long silence.
             try:
                 return await asyncio.wait_for(self._ws.recv(), max(left, 1.0))
             except asyncio.TimeoutError:
-                if self.heard_at + SILENCE_SECONDS <= time.monotonic():
+                if self.heard_at + SILENCE_SECONDS <= awake():
                     raise ConnectionClosed(
                         f"{self._name}: nothing heard for {SILENCE_SECONDS:g} s"
                     ) from None
@@ -268,9 +271,9 @@ class WebSocketTransport:
             ws = await _ws_connect(
                 addr,
                 max_size=LAB_WS_MAX_SIZE,
-                create_connection=_HeardByClient,
                 ping_interval=PING_SECONDS,
                 ping_timeout=None,
+                **await to_socket(addr, _HeardByClient),
             )
         except (OSError, InvalidURI, InvalidHandshake) as exc:
             _log.debug("ws connect failed", addr=addr, error=str(exc))

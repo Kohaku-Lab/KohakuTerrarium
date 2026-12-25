@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING
 from kohakutui.ui import Card, Confirm, Node, Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.format import one_line
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.look import tell_look
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.llm.profiles.resolve import load_backends
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.sign_in.browser import has_browser
@@ -24,6 +25,7 @@ from kohakuterrarium.studio.identity.api_keys import (
     set_key,
 )
 from kohakuterrarium.studio.identity.codex.oauth import get_status, login_async
+from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -105,6 +107,11 @@ class SignIn:
             return False
         if signs_in_with_browser(backend):
             return await self._codex()
+        if program := PROGRAMS.get(name):
+            way = "{name} has a sign-in of its own: run {command} in a terminal"
+            told = say(way, name=program.name, command=program.sign_in)
+            self.shell.app.notify(told, "info")
+            return False
         if not any(row["provider"] == name for row in list_keys_payload()):
             self.shell.app.notify(
                 say("{name} keeps its own sign-in: KT stores no key for it", name=name),
@@ -141,6 +148,7 @@ class SignIn:
             return False
         if key.strip():
             shell.app.notify(say("{provider}: key saved", provider=provider), "success")
+            shell.spawn(tell_look(shell, provider))
             return True
         if get_existing_key(provider):
             # the stored key is gone, but the environment still provides one
@@ -200,7 +208,10 @@ class SignIn:
             except Exception as exc:
                 logger.warning("ktui sign-in failed", error=str(exc))
                 shell.app.notify(
-                    say("codex: not signed in · {why}", why=one_line(str(exc), 90)),
+                    say(
+                        "codex: not signed in · {why}",
+                        why=one_line(reason_of(exc), 300),
+                    ),
                     "error",
                 )
                 return False

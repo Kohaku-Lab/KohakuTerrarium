@@ -10,6 +10,8 @@ from kohakuterrarium.utils.page_links import links_as_words
 
 # A text longer than this many messages is sent as its beginning and a file.
 LONGEST = 5
+# For the end of a code block that goes on in the next message.
+_FENCE_ROOM = 10
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
 
@@ -21,13 +23,19 @@ def outgoing(
     files: list[str] | None = None,
     quiet: bool = False,
     reply_to: str = "",
+    last: str = "",
+    last_at: float = 0,
     whole: Path | None = None,
+    begun: str = "",
 ) -> list[Outgoing]:
     """The messages for ``text``; the files come with the last one.
 
     The first one answers the message ``reply_to``. An app without files gets their names.
+    ``last`` and ``last_at`` are those of :class:`Outgoing`.
 
     ``whole`` is where a text that is too long is written, to be sent as a file.
+    ``begun`` is shown there already: a first message that begins with it is not cut
+    before its end.
     """
     attached, missing = [], []
     for name in files or []:
@@ -42,7 +50,7 @@ def outgoing(
         else:
             attached.append(path)
     text = "\n".join([links_as_words(text), *missing]).strip()
-    parts = split_text(text, app.text_limit)
+    parts = split_text(text, app.text_limit, begun)
     if len(parts) > LONGEST and whole is not None and FILES in app.can:
         whole.parent.mkdir(parents=True, exist_ok=True)
         whole.write_text(text, encoding="utf-8")
@@ -59,6 +67,8 @@ def outgoing(
             speaker=speaker,
             files=load,
             quiet=quiet or number < len(texts),
+            last=last,
+            last_at=last_at,
         )
         for number, (text, load) in enumerate(zip(texts, files_of, strict=True), 1)
     ]
@@ -80,14 +90,19 @@ def _loads(app: ChatApp, files: list[Path]) -> list[tuple[Path, ...]]:
     return loads
 
 
-def split_text(text: str, limit: int) -> list[str]:
+def split_text(text: str, limit: int, begun: str = "") -> list[str]:
     """Parts of at most ``limit`` characters, cut between paragraphs where possible.
 
     A code block that is too long is closed in one part and opened again in the next.
+    The first part holds all of ``begun`` when the text begins with it.
     """
+    text = text.strip()
     parts: list[str] = []
+    if begun and len(text) > limit and text.startswith(begun):
+        first, text = _cut_behind(text, len(begun), limit)
+        parts.append(first)
     current = ""
-    for block in _blocks(text.strip()):
+    for block in _blocks(text):
         if len((current + block).strip()) <= limit:
             current += block
             continue
@@ -95,6 +110,24 @@ def split_text(text: str, limit: int) -> list[str]:
         *full, current = _cut_block(block, limit)
         parts += full
     return [part.strip("\n") for part in [*parts, current] if part.strip()]
+
+
+def _cut_behind(text: str, begun: int, limit: int) -> tuple[str, str]:
+    """A first part with at least ``begun`` characters of ``text``, and the rest."""
+    room = text[begun : limit - _FENCE_ROOM]
+    found = (room.rfind(mark) for mark in ("\n\n", "\n", " "))
+    at = begun + next((one for one in found if one >= 0), len(room))
+    first, rest = text[:at], text[at:].removeprefix(" ").lstrip("\n")
+    opening = ""
+    for line in first.splitlines():
+        mark = _FENCE.match(line)
+        if opening and _closes(line, _FENCE.match(opening).group(1)):
+            opening = ""
+        elif mark and not opening:
+            opening = line
+    if not opening:
+        return first, rest
+    return f"{first.rstrip()}\n{_FENCE.match(opening).group(1)}", f"{opening}\n{rest}"
 
 
 def _blocks(text: str) -> list[str]:

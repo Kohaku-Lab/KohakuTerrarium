@@ -121,6 +121,10 @@ async def test_every_action(files, folders):
     assert (read["content"], read["language"]) == ("hello", "plaintext")
     tree = (await files.get("tree", root=str(folders.work))).json()
     assert [child["name"] for child in tree["children"]] == ["a"]
+    listed = (await files.get("browse", path=str(folders.work))).json()
+    assert [one["name"] for one in listed["directories"]] == ["a"]
+    assert listed["parent"] == str(folders.work.parent)
+    assert (await files.get("browse")).json()["roots"]
 
     renamed = await files.post("rename", old_path=str(note), new_path=str(moved))
     assert renamed.json() == {"success": True} and moved.read_text() == "hello"
@@ -239,7 +243,7 @@ async def test_a_file_of_the_conversation_is_read_where_the_creature_runs(
     outside = {"path": str(folders.other / "x.txt"), **at}
     for what in ("read", "raw"):
         answer = await client.get(f"/files/{what}", params=outside)
-        assert (answer.status_code, answer.json()["code"]) == (403, "outside")
+        assert answer.is_success and "x" in answer.text
         stranger = {"path": "page.html", **at, "creature": "bob"}
         answer = await client.get(f"/files/{what}", params=stranger)
         assert (answer.status_code, answer.json()["code"]) == (404, "not_running")
@@ -282,7 +286,12 @@ async def test_a_limited_account_works_in_its_folders_there(files, folders):
         assert mine.status_code == 200, mine.text
         raw = await files.get("raw", path=str(folders.work / "a.txt"))
         assert raw.content == b"mine"
+        for path in ({}, {"path": str(folders.work)}):
+            listed = (await files.get("browse", **path)).json()
+            assert [one["path"] for one in listed["roots"]] == [str(folders.work)]
+            assert listed["parent"] is None
         for answer in (
+            await files.get("browse", path=str(folders.other)),
             await files.get("tree", root=str(folders.other)),
             await files.get("space", path=str(folders.other)),
             await files.upload(folders.other / "b", b"x"),
@@ -297,7 +306,7 @@ async def test_a_file_an_outside_agent_names_is_read_with_the_viewers_rights(
     files, folders
 ):
     (folders.work / "report.md").write_text("done", encoding="utf-8")
-    (folders.other / "secret.md").write_text("no", encoding="utf-8")
+    (folders.other / "secret.md").write_text("told", encoding="utf-8")
     alice = files.linked.engine.get_creature("alice")
     alice.build_pwd = str(folders.work)
     seat = await files.linked.service.seat_guest(
@@ -310,8 +319,8 @@ async def test_a_file_an_outside_agent_names_is_read_with_the_viewers_rights(
         return await files.client.get("/files/read", params=params)
 
     assert (await look("report.md")).json()["content"] == "done"
-    outside = await look(str(folders.other / "secret.md"))
-    assert outside.status_code == 403
+    elsewhere = await look(str(folders.other / "secret.md"))
+    assert elsewhere.json()["content"] == "told"
     if files.linked.node == WORKER:
         authority = CommandAuthority(
             "user:1", False, {WORKER: OpenFolders((str(folders.other),))}
@@ -365,10 +374,11 @@ async def test_a_machine_that_is_too_old_says_what_to_do(files, folders, monkeyp
             monkeypatch.delitem(known, name)
     for answer in (
         await files.get("tree", root=str(folders.work)),
+        await files.get("browse"),
         await files.upload(folders.work / "a", b"x"),
     ):
         assert (answer.status_code, answer.json()["code"]) == (409, "remote")
-        assert "Update KohakuTerrarium on w1" in answer.json()["detail"]
+        assert "on machine 'w1' is too old" in answer.json()["detail"]
 
 
 @pytest.mark.parametrize("files", ["worker"], indirect=True)

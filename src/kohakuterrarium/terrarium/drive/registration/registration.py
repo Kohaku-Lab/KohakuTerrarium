@@ -63,11 +63,16 @@ _VERIFIER_MODES = frozenset({"none", "actor", "extension", "two_party"})
 # Compatibility treats a missing marker differently from an explicit null value.
 _MISSING = object()
 
-_GENERIC_PROMPT = (
-    "Generic drives carry an opaque instruction spec. Pursue the instruction, "
-    "report material progress with evidence, and propose completion or failure "
-    "for verification rather than asserting a terminal outcome yourself."
-)
+_GENERIC_PROMPT = "Its spec is an instruction: do what it says."
+
+
+@dataclass(frozen=True)
+class SpentBudget:
+    """A budget of a Drive that is used up: ``turns``, ``tool_calls`` or ``time``."""
+
+    what: str
+    used: float
+    limit: float
 
 
 @dataclass(frozen=True)
@@ -87,6 +92,7 @@ class Readiness:
     a plain ``Readiness(ready=False)`` is unambiguously "never deliver".
     ``next_check_at`` says when to ask again after a refusal; without it the
     drive is asked about every few seconds, unless ``drive_only`` marks the role.
+    ``spent`` names the budget whose end is the reason of a refusal.
     """
 
     ready: bool
@@ -94,6 +100,7 @@ class Readiness:
     next_check_at: datetime | None = None
     re_arm: bool = False
     initial: bool = False
+    spent: SpentBudget | None = None
 
 
 @dataclass(frozen=True)
@@ -111,6 +118,8 @@ class VerificationResult:
 
     approved: bool
     reason: str | None = None
+    # Not refused: the proposal waits until the user approves it.
+    awaits_user: bool = False
 
 
 @runtime_checkable
@@ -385,7 +394,7 @@ class GenericDriveRegistration:
     name = "generic"
     kind = "generic"
     schema_version = 1
-    description = "Opaque-spec drive with manual terminal proposals."
+    description = "Does what you write in it until the creature reports it done."
 
     def __init__(self, *, spec_max_bytes: int | None = None) -> None:
         # Without an explicit cap, runtime configuration remains authoritative;

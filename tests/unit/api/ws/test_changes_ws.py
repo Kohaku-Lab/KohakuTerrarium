@@ -19,8 +19,9 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.push.push import Push
 from kohakuterrarium.api.ws import changes as changes_mod
-from kohakuterrarium.api.ws.changes import Kind
+from kohakuterrarium.api.ws.changes import Caller, Kind
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.utils.file.look import once
 
@@ -59,26 +60,36 @@ def lists(monkeypatch):
         {
             "fast": lists.kind("fast"),
             "slow": lists.kind("slow", beats=3),
-            "one": lists.kind("one", of_session=True),
+            "one": lists.kind("one", of_one=True),
         },
     )
     return lists
 
 
 @pytest.fixture
-def client(lists):
+def client(lists, tmp_path):
     set_service(None)
     app = FastAPI()
     app.state.auth_config = AuthConfig()
+    app.state.push = Push(app, tmp_path)
     app.include_router(changes_mod.router)
     with TestClient(app) as client:
         yield client
     set_service(None)
 
 
+def _told(ws) -> dict:
+    """The next message that says something, without its stamps; a slow computer sends
+    signs of life first."""
+    while (frame := ws.receive_json())["type"] == "alive":
+        continue
+    assert set(frame.pop("stamps")) == set(frame["kinds"])
+    return frame
+
+
 def _watch(ws, *names):
     ws.send_json({"watch": list(names)})
-    return ws.receive_json()
+    return _told(ws)
 
 
 class TestWatching:
@@ -94,7 +105,7 @@ class TestWatching:
         with client.websocket_connect(URL) as ws:
             for text in ("not json", "[]", '{"watch": "fast"}'):
                 ws.send_text(text)
-                assert ws.receive_json() == {"type": "watching", "kinds": []}
+                assert _told(ws) == {"type": "watching", "kinds": []}
             assert _watch(ws, "fast")["kinds"] == ["fast"]
 
     def test_the_number_of_kinds_is_capped(self, client, lists, monkeypatch):
@@ -112,6 +123,20 @@ class TestChanges:
             assert ws.receive_json() == {"type": "alive"}
         assert lists.reads.count("fast") > lists.reads.count("slow") > 1
 
+    def test_a_page_nobody_sees_has_its_lists_read_seldom(
+        self, client, lists, monkeypatch
+    ):
+        monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.5)
+        reads = {}
+        for quiet in (False, True):
+            with client.websocket_connect(URL) as ws:
+                lists.reads.clear()
+                ws.send_json({"watch": ["fast"], "quiet": quiet})
+                assert _told(ws)["kinds"] == ["fast"]
+                assert ws.receive_json() == {"type": "alive"}
+                reads[quiet] = lists.reads.count("fast")
+        assert reads[True] * 2 < reads[False]
+
     def test_many_changes_within_a_beat_are_one_message(
         self, client, lists, monkeypatch
     ):
@@ -123,7 +148,7 @@ class TestChanges:
                 lists.values["fast"] += 1
                 time.sleep(0.002)
             # The list itself is not in it.
-            assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
+            assert _told(ws) == {"type": "changed", "kinds": ["fast"]}
             assert ws.receive_json() == {"type": "alive"}
 
     def test_a_list_that_starts_failing_is_reported_once(
@@ -134,7 +159,7 @@ class TestChanges:
         with client.websocket_connect(URL) as ws:
             _watch(ws, "one:g1")
             lists.values["one:g1"] = HTTPException(404, "gone")
-            assert ws.receive_json() == {"type": "changed", "kinds": ["one:g1"]}
+            assert _told(ws) == {"type": "changed", "kinds": ["one:g1"]}
             assert ws.receive_json() == {"type": "alive"}
 
     def test_a_list_that_cannot_be_read_is_reported_until_it_can(self, client, lists):
@@ -142,7 +167,7 @@ class TestChanges:
             _watch(ws, "fast")
             lists.values["fast"] = RuntimeError("worker gone")
             for _ in range(3):
-                assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
+                assert _told(ws) == {"type": "changed", "kinds": ["fast"]}
 
     def test_a_change_made_before_a_kind_is_added_again_is_not_lost(
         self, client, lists, monkeypatch
@@ -152,7 +177,7 @@ class TestChanges:
             _watch(ws, "fast")
             lists.values["fast"] = 1
             assert _watch(ws, "fast", "slow")["kinds"] == ["fast", "slow"]
-            assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
+            assert _told(ws) == {"type": "changed", "kinds": ["fast"]}
 
     def test_a_reading_that_hangs_holds_up_no_other_kind(
         self, client, lists, monkeypatch
@@ -163,11 +188,27 @@ class TestChanges:
         with client.websocket_connect(URL) as ws:
             assert _watch(ws, "slow", "fast") == {"type": "watching", "kinds": ["fast"]}
             lists.values["fast"] = 1
-            assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
+            assert _told(ws) == {"type": "changed", "kinds": ["fast"]}
             assert ws.receive_json() == {"type": "alive"}
             assert lists.reads.count("slow") == 1
             lists.held.clear()
-            assert ws.receive_json() == {"type": "watching", "kinds": ["slow", "fast"]}
+            assert _told(ws) == {"type": "watching", "kinds": ["slow", "fast"]}
+
+    def test_after_a_gap_a_stamp_says_whether_a_list_is_the_same(self, client, lists):
+        lists.values["one:g1"] = RuntimeError("worker gone")
+
+        def stamps() -> dict:
+            with client.websocket_connect(URL) as ws:
+                ws.send_json({"watch": ["fast", "slow", "one:g1"]})
+                return ws.receive_json()["stamps"]
+
+        before = stamps()
+        lists.values["fast"] = 1
+        after = stamps()
+        assert after["slow"] == before["slow"]
+        assert after["fast"] != before["fast"]
+        # Of one that cannot be read nobody knows.
+        assert after["one:g1"] != before["one:g1"]
 
 
 class TestNews:
@@ -191,7 +232,7 @@ class TestNews:
                 time.sleep(0.01)
             lists.held.clear()
             # Nobody looked at the other list, which has nothing to do with sessions.
-            assert ws.receive_json() == {"type": "changed", "kinds": ["slow"]}
+            assert _told(ws) == {"type": "changed", "kinds": ["slow"]}
             assert lists.reads.count("slow") < 5 and lists.reads.count("fast") == 1
         assert time.monotonic() - began < 15
         assert directory.on_change == directory.on_start == []
@@ -251,7 +292,7 @@ class TestEveryKind:
             assert made.status_code == 200, made.text
             session_id = made.json()["session_id"]
             names = [
-                f"{name}:{session_id}" if kind.of_session else name
+                f"{name}:{session_id}" if kind.of_one else name
                 for name, kind in changes_mod.KINDS.items()
             ]
             with alice.websocket_connect(URL) as ws:
@@ -287,8 +328,8 @@ class TestRemoteAccess:
                 _watch(other, "remote_access")
                 client.portal.call(app.state.remote_access.close)
                 changed = {"type": "changed", "kinds": ["remote_access"]}
-                assert page.receive_json() == changed
-                assert other.receive_json() == changed
+                assert _told(page) == changed
+                assert _told(other) == changed
 
 
 @pytest.fixture
@@ -318,7 +359,7 @@ class TestAccounts:
                 session_id = made.json()["session_id"]
                 heard = set()
                 while heard != set(kinds):
-                    frame = hers.receive_json()
+                    frame = _told(hers)
                     assert frame["type"] == "changed", (frame, heard)
                     assert session_id not in str(frame)
                     heard |= set(frame["kinds"])
@@ -343,7 +384,7 @@ async def test_readings_of_one_beat_share_one_look_and_the_next_beat_looks_again
         return 0
 
     monkeypatch.setattr(changes_mod, "KINDS", {"a": Kind(read), "b": Kind(read)})
-    watch = changes_mod.Watch(None, lambda: None)
+    watch = changes_mod.Watch(Caller(None, None, None, ()), lambda: None)
     watch.choose(["a", "b"])
     await watch.settle()
     assert answers == [1, 1]

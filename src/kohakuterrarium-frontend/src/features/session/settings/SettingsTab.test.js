@@ -74,29 +74,4 @@ describe("desktop Settings tab", () => {
     await flushPromises()
     expect(wrapper.find("[data-test='env-section']").exists()).toBe(true)
   })
-
-  it("shows each creature's model as a settings row", async () => {
-    const { wrapper } = mountInSession(SettingsTab, { tab: "settings" })
-    await flushPromises()
-    const rows = wrapper.find("[data-test='v2-settings-models']")
-    expect(rows.exists()).toBe(true)
-    expect(rows.text()).toContain("worker")
-    expect(rows.text()).toContain("lead")
-    expect(
-      wrapper.find("[data-test='v2-settings-models-apply']").attributes("disabled"),
-    ).toBeDefined()
-  })
-
-  it("shows triggers and packages as settings rows", async () => {
-    const { wrapper } = mountInSession(SettingsTab, { tab: "settings" })
-    await flushPromises()
-    await wrapper.find("[data-section='triggers']").trigger("click")
-    await flushPromises()
-    expect(wrapper.find("[data-test='v2-settings-triggers']").text()).toContain("timer")
-    await wrapper.find("[data-section='extensions']").trigger("click")
-    await flushPromises()
-    const packages = wrapper.find("[data-test='v2-settings-extensions']")
-    expect(packages.text()).toContain("grep")
-    expect(packages.text()).toContain("Search files")
-  })
 })

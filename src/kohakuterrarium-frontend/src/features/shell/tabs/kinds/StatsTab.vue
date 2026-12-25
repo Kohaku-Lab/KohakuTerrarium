@@ -1,47 +1,40 @@
 <template>
-  <div class="h-full overflow-y-auto bg-warm-50 dark:bg-warm-950">
-    <div class="max-w-5xl mx-auto py-4 sm:py-6 px-4 sm:px-6 space-y-6">
+  <div class="kt-tap kt-v2 kt-v2-canvas kt-pane h-full overflow-y-auto">
+    <div class="max-w-5xl mx-auto px-6 py-5 tight:p-4 flex flex-col gap-5">
       <!-- Header -->
-      <header class="flex items-end justify-between">
-        <div>
-          <h1 v-if="!isCompact" class="text-2xl font-bold text-warm-800 dark:text-warm-200">{{ t("shell.stats.title") }}</h1>
-          <p class="kt-text-body text-warm-500 mt-1">{{ t("shell.stats.subtitle") }}</p>
-        </div>
-        <button class="shrink-0 whitespace-nowrap kt-text-body px-3 py-1.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite text-warm-600 dark:text-warm-400 flex items-center gap-1.5" :disabled="loading" @click="refreshAll">
-          <span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" />
-          {{ t("shell.stats.refresh") }}
-        </button>
+      <header class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <h1 v-if="!isCompact" class="flex-1 m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ t("shell.stats.title") }}</h1>
+        <KButton size="sm" icon="i-carbon-renew" class="tight:order-last" :class="isCompact ? 'order-last' : ''" :disabled="refreshing" @click="refreshAll">{{ t("shell.stats.refresh") }}</KButton>
+        <p class="m-0 basis-full kt-text-body text-warm-500">{{ t("shell.stats.subtitle") }}</p>
       </header>
 
       <!-- ── Storage ─────────────────────────────────────── -->
-      <section class="card p-5">
+      <section class="kt-v2-card p-5 tight:p-4">
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.storage") }}</h2>
-        <div v-if="diskLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
-        <div v-else class="grid grid-cols-2 lg:grid-cols-3 gap-4">
-          <Metric :label="t('shell.stats.savedSessions')" :value="String(disk.count ?? 0)" />
-          <Metric :label="t('shell.stats.sessionData')" :value="formatBytes(disk.session_bytes ?? 0)" />
-          <Metric :label="t('shell.stats.generatedMedia')" :value="formatBytes(disk.artifacts_bytes ?? 0)" />
-          <Metric :label="t('shell.stats.totalOnDisk')" :value="formatBytes(disk.total_bytes ?? 0)" />
-          <Metric :label="t('shell.stats.oldest')" :value="formatRelative(disk.oldest_at)" />
-          <Metric :label="t('shell.stats.newest')" :value="formatRelative(disk.newest_at)" />
+        <div class="grid grid-cols-4 lt-lg:grid-cols-2 narrow:grid-cols-2 gap-4">
+          <Metric :label="t('shell.stats.savedSessions')" :value="sessionStatsLoading ? SOON : String(sessionStats.count ?? 0)" />
+          <Metric :label="t('shell.stats.sessionData')" :value="diskLoading ? SOON : formatBytes(disk.session_bytes ?? 0)" />
+          <Metric v-if="disk.old_bytes" :label="t('shell.stats.oldFiles')" :value="formatBytes(disk.old_bytes)" />
+          <Metric v-if="disk.search_bytes" :label="t('shell.stats.searchIndexes')" :value="formatBytes(disk.search_bytes)" />
+          <Metric :label="t('shell.stats.generatedMedia')" :value="diskLoading ? SOON : formatBytes(disk.artifacts_bytes ?? 0)" />
+          <Metric :label="t('shell.stats.totalOnDisk')" :value="diskLoading ? SOON : formatBytes(disk.total_bytes ?? 0)" />
+          <Metric :label="t('shell.stats.oldest')" :value="diskLoading ? SOON : formatRelative(disk.oldest_at)" />
+          <Metric :label="t('shell.stats.newest')" :value="diskLoading ? SOON : formatRelative(disk.newest_at)" />
         </div>
-        <div v-if="disk.session_dir" class="kt-text-micro font-mono text-warm-400 mt-3 truncate" :title="disk.session_dir">
-          {{ disk.session_dir }}
-        </div>
+        <PathText v-if="disk.session_dir" class="kt-text-micro font-mono text-warm-400 mt-3" :path="disk.session_dir" />
       </section>
 
       <!-- ── Sessions overview ────────────────────────── -->
-      <section class="card p-5">
+      <section class="kt-v2-card p-5 tight:p-4">
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.sessionsOverview") }}</h2>
-        <div v-if="sessionStatsLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
-        <template v-else>
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" data-test="stats-recency">
-            <Metric :label="t('shell.stats.last24h')" :value="String(sessionStats.by_recency?.['1d'] ?? 0)" />
-            <Metric :label="t('shell.stats.last7d')" :value="String(activeWithin('1d', '7d'))" />
-            <Metric :label="t('shell.stats.last30d')" :value="String(activeWithin('1d', '7d', '30d'))" />
-            <Metric :label="t('shell.stats.older')" :value="String(sessionStats.by_recency?.['older'] ?? 0)" />
-          </div>
-          <div class="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-6 kt-text-caption">
+        <div class="grid grid-cols-4 lt-lg:grid-cols-2 narrow:grid-cols-2 gap-4" data-test="stats-recency">
+          <Metric :label="t('shell.stats.last24h')" :value="sessionStatsLoading ? SOON : String(sessionStats.by_recency?.['1d'] ?? 0)" />
+          <Metric :label="t('shell.stats.last7d')" :value="sessionStatsLoading ? SOON : String(activeWithin('1d', '7d'))" />
+          <Metric :label="t('shell.stats.last30d')" :value="sessionStatsLoading ? SOON : String(activeWithin('1d', '7d', '30d'))" />
+          <Metric :label="t('shell.stats.older')" :value="sessionStatsLoading ? SOON : String(sessionStats.by_recency?.['older'] ?? 0)" />
+        </div>
+        <template v-if="!sessionStatsLoading">
+          <div class="mt-5 grid grid-cols-3 lt-lg:grid-cols-1 narrow:grid-cols-1 gap-6 kt-text-caption">
             <div>
               <div class="kt-text-micro uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.byType") }}</div>
               <ul v-if="hasAny(sessionStats.by_config_type)" class="space-y-1">
@@ -50,7 +43,7 @@
                   <span class="font-mono text-warm-500">{{ n }}</span>
                 </li>
               </ul>
-              <div v-else class="text-warm-400 italic">{{ t("shell.stats.noData") }}</div>
+              <div v-else class="text-warm-500">{{ t("shell.stats.noData") }}</div>
             </div>
             <div>
               <div class="kt-text-micro uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.byStatus") }}</div>
@@ -60,7 +53,7 @@
                   <span class="font-mono text-warm-500">{{ n }}</span>
                 </li>
               </ul>
-              <div v-else class="text-warm-400 italic">{{ t("shell.stats.noData") }}</div>
+              <div v-else class="text-warm-500">{{ t("shell.stats.noData") }}</div>
             </div>
             <div>
               <div class="kt-text-micro uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.topAgents") }}</div>
@@ -70,17 +63,17 @@
                   <span class="font-mono text-warm-500">{{ n }}</span>
                 </li>
               </ul>
-              <div v-else class="text-warm-400 italic">{{ t("shell.stats.noData") }}</div>
+              <div v-else class="text-warm-500">{{ t("shell.stats.noData") }}</div>
             </div>
           </div>
-          <div v-if="sessionStats.average_age_seconds != null" class="kt-text-micro text-warm-400 mt-4">{{ t("shell.stats.averageAge", { age: formatDuration(sessionStats.average_age_seconds) }) }}</div>
+          <div v-if="sessionStats.average_age_seconds != null" class="kt-text-micro text-warm-500 mt-4">{{ t("shell.stats.averageAge", { age: spanText(sessionStats.average_age_seconds, locale, 2) }) }}</div>
         </template>
       </section>
 
       <!-- ── Live activity ─────────────────────────────── -->
-      <section class="card p-5">
+      <section class="kt-v2-card p-5 tight:p-4">
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.liveActivity") }}</h2>
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-4 lt-lg:grid-cols-2 narrow:grid-cols-2 gap-4">
           <Metric :label="t('shell.stats.running')" :value="String(running)" />
           <Metric :label="t('shell.stats.creatures')" :value="String(creatureCount)" />
           <Metric :label="t('shell.stats.terrariums')" :value="String(terrariumCount)" />
@@ -89,28 +82,27 @@
       </section>
 
       <!-- ── Workspace ─────────────────────────────── -->
-      <section class="card p-5">
+      <section class="kt-v2-card p-5 tight:p-4">
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.workspace") }}</h2>
-        <div v-if="workspaceLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
-        <div v-else class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Metric :label="t('shell.stats.localCreatures')" :value="String(workspace.creatures)" />
-          <Metric :label="t('shell.stats.localTerrariums')" :value="String(workspace.terrariums)" />
-          <Metric :label="t('shell.stats.presets')" :value="String(workspace.profiles ?? '?')" />
-          <Metric :label="t('shell.stats.backends')" :value="String(workspace.backends ?? '?')" />
+        <div class="grid grid-cols-4 lt-lg:grid-cols-2 narrow:grid-cols-2 gap-4">
+          <Metric :label="t('shell.stats.localCreatures')" :value="workspaceLoading ? SOON : String(workspace.creatures)" />
+          <Metric :label="t('shell.stats.localTerrariums')" :value="workspaceLoading ? SOON : String(workspace.terrariums)" />
+          <Metric :label="t('shell.stats.presets')" :value="workspaceLoading ? SOON : String(workspace.profiles ?? '?')" />
+          <Metric :label="t('shell.stats.backends')" :value="workspaceLoading ? SOON : String(workspace.backends ?? '?')" />
         </div>
       </section>
 
       <!-- ── Providers ─────────────────────────────── -->
-      <section class="card p-5">
+      <section class="kt-v2-card p-5 tight:p-4">
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.providers") }}</h2>
-        <div v-if="providersLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
-        <div v-else-if="providers.length === 0" class="text-warm-400 italic kt-text-body py-2">{{ t("shell.stats.noProviders") }}</div>
+        <div v-if="providersLoading" class="text-warm-500 kt-text-body">{{ t("shell.stats.loading") }}</div>
+        <div v-else-if="providers.length === 0" class="text-warm-500 kt-text-body py-2">{{ t("shell.stats.noProviders") }}</div>
         <ul v-else class="space-y-1.5 kt-text-body">
-          <li v-for="p in providers" :key="p.name" :data-test="`stats-provider-${p.name}`" class="flex items-center gap-3 py-1 border-b border-warm-100 dark:border-warm-800/50 last:border-b-0">
-            <span class="w-2 h-2 rounded-full" :class="dotForState(p.state)" />
-            <span class="font-medium text-warm-700 dark:text-warm-300 w-40 truncate">{{ p.name }}</span>
-            <span class="kt-text-caption text-warm-500">{{ stateLabel(p.state) }}</span>
-            <span v-if="p.detail" class="kt-text-caption text-warm-400 ml-auto truncate max-w-md">
+          <li v-for="p in providers" :key="p.name" :data-test="`stats-provider-${p.name}`" class="kt-v2-line flex flex-wrap items-center gap-x-3 py-1.5 border-b last:border-b-0">
+            <span class="shrink-0 w-2 h-2 rounded-full" :class="dotForState(p.state)" />
+            <span class="font-medium text-warm-700 dark:text-warm-300 w-40 tight:w-auto tight:flex-1 min-w-0 truncate">{{ p.name }}</span>
+            <span class="shrink-0 kt-text-caption text-warm-500">{{ stateLabel(p.state) }}</span>
+            <span v-if="p.detail" class="min-w-0 max-w-md ml-auto tight:ml-0 tight:pl-5 tight:basis-full truncate kt-text-caption text-warm-500">
               {{ p.detail }}
             </span>
           </li>
@@ -118,31 +110,31 @@
       </section>
 
       <!-- ── MCP servers ─────────────────────────────── -->
-      <section class="card p-5">
+      <section class="kt-v2-card p-5 tight:p-4">
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.mcpServers") }}</h2>
-        <div v-if="mcpLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
-        <div v-else-if="mcp.length === 0" class="text-warm-400 italic kt-text-body py-2">{{ t("shell.stats.noMcp") }}</div>
+        <div v-if="mcpLoading" class="text-warm-500 kt-text-body">{{ t("shell.stats.loading") }}</div>
+        <div v-else-if="mcp.length === 0" class="text-warm-500 kt-text-body py-2">{{ t("shell.stats.noMcp") }}</div>
         <ul v-else class="space-y-1 kt-text-body">
-          <li v-for="m in mcp" :key="m.name" class="flex items-center gap-3 py-0.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-warm-400" />
-            <span class="font-medium text-warm-700 dark:text-warm-300 w-40 truncate">{{ m.name }}</span>
+          <li v-for="m in mcp" :key="m.name" class="flex flex-wrap items-center gap-x-3 py-0.5">
+            <span class="shrink-0 w-2 h-2 rounded-full bg-warm-400" />
+            <span class="font-medium text-warm-700 dark:text-warm-300 w-40 tight:w-auto tight:flex-1 min-w-0 truncate">{{ m.name }}</span>
             <span class="kt-text-caption text-warm-500">{{ m.transport ?? "—" }}</span>
-            <span v-if="m.url || m.command" class="kt-text-caption text-warm-400 ml-auto font-mono truncate max-w-md">
+            <span v-if="m.url || m.command" class="min-w-0 max-w-md ml-auto tight:ml-0 tight:pl-5 tight:basis-full truncate font-mono kt-text-caption text-warm-500">
               {{ m.url ?? m.command }}
             </span>
           </li>
         </ul>
-        <div class="kt-text-micro text-warm-400 mt-3 italic">{{ t("shell.stats.mcpNote") }}</div>
+        <div class="kt-text-micro text-warm-500 mt-3">{{ t("shell.stats.mcpNote") }}</div>
       </section>
 
       <!-- ── System ─────────────────────────────── -->
-      <section class="card p-5">
+      <section class="kt-v2-card p-5 tight:p-4">
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.system") }}</h2>
-        <dl v-if="serverInfo" class="grid grid-cols-[140px_1fr] gap-y-1 kt-text-body">
+        <dl v-if="serverInfo" class="grid grid-cols-[140px_minmax(0,1fr)] tight:grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1 kt-text-body">
           <dt class="text-warm-500">{{ t("shell.stats.platform") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">{{ serverInfo.platform ?? "—" }}</dd>
           <dt class="text-warm-500">{{ t("shell.stats.workingDir") }}</dt>
-          <dd class="font-mono kt-text-caption truncate" :title="serverInfo.cwd">{{ serverInfo.cwd ?? "—" }}</dd>
+          <dd class="min-w-0 font-mono kt-text-caption"><PathText :path="serverInfo.cwd ?? '—'" /></dd>
           <template v-if="serverInfo.python">
             <dt class="text-warm-500">Python</dt>
             <dd class="text-warm-700 dark:text-warm-300">{{ serverInfo.python }}</dd>
@@ -152,16 +144,17 @@
             <dd class="text-warm-700 dark:text-warm-300 font-mono">{{ serverInfo.version }}</dd>
           </template>
         </dl>
-        <div v-else class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
+        <div v-else class="text-warm-500 kt-text-body">{{ t("shell.stats.loading") }}</div>
       </section>
 
       <!-- ── Process metrics: live throughput ────── -->
-      <section class="card p-5">
-        <div class="flex items-baseline justify-between mb-3">
+      <section class="kt-v2-card p-5 tight:p-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-3">
           <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.liveThroughput") }}</h2>
-          <span class="kt-text-micro text-warm-400">{{ t("shell.stats.liveThroughputCaveat") }}</span>
+          <span class="kt-text-micro text-warm-500">{{ t("shell.stats.liveThroughputCaveat") }}</span>
         </div>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <p v-if="metrics.not_counted?.length" class="m-0 mb-3 kt-text-caption text-warm-500" data-test="stats-not-counted">{{ t("shell.stats.notCounted", { machines: nameList(metrics.not_counted.map((node) => machineName(node, t))) }) }}</p>
+        <div class="grid grid-cols-4 lt-lg:grid-cols-2 narrow:grid-cols-2 gap-x-6 gap-y-4">
           <ThroughputRow :label="t('shell.stats.llmCalls')" :rate="rateFor('llm')" :series="metrics.rates?.llm" />
           <ThroughputRow :label="t('shell.stats.toolCalls')" :rate="rateFor('tool')" :series="metrics.rates?.tool" />
           <ThroughputRow :label="t('shell.stats.subagents')" :rate="rateFor('subagent')" :series="metrics.rates?.subagent" />
@@ -170,12 +163,12 @@
       </section>
 
       <!-- ── Process metrics: latency (p50 / p95 over 5 min) ────── -->
-      <section class="card p-5">
-        <div class="flex items-baseline justify-between mb-3">
+      <section class="kt-v2-card p-5 tight:p-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-3">
           <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.latency") }}</h2>
-          <span class="kt-text-micro text-warm-400">{{ t("shell.stats.latencyWindow") }}</span>
+          <span class="kt-text-micro text-warm-500">{{ t("shell.stats.latencyWindow") }}</span>
         </div>
-        <div v-if="latencyRows.length === 0" class="text-warm-400 italic kt-text-caption py-3">{{ t("shell.stats.latencyEmpty") }}</div>
+        <div v-if="latencyRows.length === 0" class="text-warm-500 kt-text-caption py-3">{{ t("shell.stats.latencyEmpty") }}</div>
         <div v-else class="overflow-x-auto">
           <table class="w-full kt-text-caption min-w-[480px]">
             <thead>
@@ -188,7 +181,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in latencyRows" :key="`${row.kind}|${row.label}`" class="border-t border-warm-100 dark:border-warm-800/50">
+              <tr v-for="row in latencyRows" :key="`${row.kind}|${row.label}`" class="kt-v2-line border-t">
                 <td class="pl-1 py-1 text-warm-500 uppercase kt-text-micro tracking-wider">{{ t(`shell.stats.kindOf.${row.kind}`) }}</td>
                 <td class="font-mono truncate text-warm-700 dark:text-warm-300" :title="row.label">{{ row.label }}</td>
                 <td class="text-right text-warm-500 font-mono">{{ row.n }}</td>
@@ -201,12 +194,12 @@
       </section>
 
       <!-- ── Process metrics: tokens ────── -->
-      <section class="card p-5">
-        <div class="flex items-baseline justify-between mb-3">
+      <section class="kt-v2-card p-5 tight:p-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-3">
           <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.tokens") }}</h2>
-          <span class="kt-text-micro text-warm-400">{{ t("shell.stats.tokensSinceUptime", { uptime: fmtUptime(metrics.uptime_s) }) }}</span>
+          <span class="kt-text-micro text-warm-500">{{ t("shell.stats.tokensSinceUptime", { uptime: uptime ? spanText(uptime, locale) : "—" }) }}</span>
         </div>
-        <div v-if="tokenRows.length === 0" class="text-warm-400 italic kt-text-caption py-3">{{ t("shell.stats.tokensEmpty") }}</div>
+        <div v-if="tokenRows.length === 0" class="text-warm-500 kt-text-caption py-3">{{ t("shell.stats.tokensEmpty") }}</div>
         <div v-else class="overflow-x-auto">
           <table class="w-full kt-text-caption min-w-[480px]">
             <thead>
@@ -219,7 +212,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in tokenRows" :key="row.label" class="border-t border-warm-100 dark:border-warm-800/50">
+              <tr v-for="row in tokenRows" :key="row.label" class="kt-v2-line border-t">
                 <td class="pl-1 py-1 font-mono text-warm-700 dark:text-warm-300 truncate">{{ row.label }}</td>
                 <td class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatNum(row.prompt) }}</td>
                 <td class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatNum(row.completion) }}</td>
@@ -236,10 +229,10 @@
       </section>
 
       <!-- ── Process metrics: errors ────── -->
-      <section v-if="errorRows.length > 0" class="card p-5">
-        <div class="flex items-baseline justify-between mb-3">
+      <section v-if="errorRows.length > 0" class="kt-v2-card p-5 tight:p-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-3">
           <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.errorsTitle") }}</h2>
-          <span class="kt-text-micro text-warm-400">{{ t("shell.stats.errorsAccumulated") }}</span>
+          <span class="kt-text-micro text-warm-500">{{ t("shell.stats.errorsAccumulated") }}</span>
         </div>
         <div class="flex flex-wrap gap-2">
           <div v-for="row in errorRows" :key="row.source" class="flex items-baseline gap-1.5 px-2 py-1 rounded bg-coral/10 dark:bg-coral/15 text-coral-shadow dark:text-coral-light kt-text-caption">
@@ -255,8 +248,11 @@
 <script setup>
 import { computed, h, onMounted, onUnmounted, ref } from "vue"
 
+import KButton from "@/design/ActionButton.vue"
 import Metric from "@/design/Metric.vue"
+import PathText from "@/design/PathText.vue"
 import Sparkline from "@/design/Sparkline.vue"
+import { machineName } from "@/features/cluster/machineName"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { configAPI, settingsAPI, statsAPI } from "@/platform/api/api"
 import { costIn, sumCosts } from "@/platform/cost/cost"
@@ -264,9 +260,16 @@ import CostAmount from "@/platform/cost/CostAmount.vue"
 import CostShort from "@/platform/cost/CostShort.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
-import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
+import { nameList } from "@/platform/i18n/nameList"
+import { spanText } from "@/platform/time/spanText"
+import { useNow } from "@/platform/time/useNow"
+import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
-const { t } = useI18n()
+const LOOK_MS = 5000
+/** In the place of a number that is not read yet. */
+const SOON = "…"
+
+const { t, locale } = useI18n()
 const { isCompact } = useDensity()
 
 // Inline row component for the throughput strip — keeps the scroll
@@ -277,7 +280,7 @@ const ThroughputRow = (props) =>
     h("div", { class: "flex items-baseline justify-between" }, [h("span", { class: "kt-text-micro uppercase tracking-wider text-warm-500" }, props.label), h("span", { class: "font-mono kt-text-body text-warm-800 dark:text-warm-200" }, props.rate.toFixed(0) + "/m")]),
     h(Sparkline, {
       values: props.series ?? [],
-      width: 160,
+      width: 220,
       height: 22,
       strokeColor: props.strokeColor,
       fillColor: props.strokeColor,
@@ -294,7 +297,6 @@ const disk = ref({})
 const diskLoading = ref(true)
 
 async function loadDisk() {
-  diskLoading.value = true
   try {
     disk.value = await statsAPI.diskUsage()
   } catch {
@@ -323,7 +325,6 @@ function savedStatus(status) {
 }
 
 async function loadSessionStats() {
-  sessionStatsLoading.value = true
   try {
     sessionStats.value = await statsAPI.sessionStats()
   } catch {
@@ -338,7 +339,6 @@ const workspace = ref({ creatures: 0, terrariums: 0 })
 const workspaceLoading = ref(true)
 
 async function loadWorkspace() {
-  workspaceLoading.value = true
   try {
     const [creatures, terrariums, profiles, backends] = await Promise.all([configAPI.listCreatures().catch(() => []), configAPI.listTerrariums().catch(() => []), settingsAPI.getProfiles().catch(() => null), settingsAPI.getBackends().catch(() => null)])
     workspace.value = {
@@ -437,13 +437,19 @@ const terrariumCount = computed(() => instances.list.filter((i) => i.type === "t
 
 // ── Process metrics ─────────────────────────────────────────────
 const metrics = ref({})
+const metricsAt = ref(0)
+const now = useNow(LOOK_MS)
+const uptime = computed(() => metrics.value.uptime_s && Math.floor(metrics.value.uptime_s + Math.max(0, now.value - metricsAt.value) / 1000))
 
 async function loadMetrics() {
   try {
     metrics.value = await statsAPI.metrics()
+    metricsAt.value = Date.now()
+    return true
   } catch {
     // Soft-fail — keep stale data if a poll fails so the UI doesn't
     // flicker between numbers and "Loading…" on a transient blip.
+    return false
   }
 }
 
@@ -486,28 +492,22 @@ const latencyRows = computed(() => {
 const tokenRows = computed(() => {
   const tokens = metrics.value?.counters?.tokens_total || {}
   const grouped = {}
+  const rowOf = (provider, model) => (grouped[`${provider}/${model}`] ??= { label: `${provider}/${model}`, prompt: 0, completion: 0, cache_read: 0, cache_write: 0 })
   for (const [labels, count] of Object.entries(tokens)) {
     const [provider, model, kind] = labels.split("|")
-    const key = `${provider}/${model}`
-    grouped[key] = grouped[key] || {
-      label: key,
-      prompt: 0,
-      completion: 0,
-      cache_read: 0,
-      cache_write: 0,
-    }
-    if (kind in grouped[key]) grouped[key][kind] = count
+    const row = rowOf(provider, model)
+    if (kind in row) row[kind] = count
   }
   const costs = {}
   for (const [labels, value] of Object.entries(metrics.value?.counters?.cost_total || {})) {
     const [provider, model, field] = labels.split("|")
-    const key = `${provider}/${model}`
+    const key = rowOf(provider, model).label
     costs[key] = { ...costs[key], [field]: value }
   }
   for (const row of Object.values(grouped)) {
     row.cost = costIn(costs[row.label], row.prompt + row.completion)
     // Without any known price there is no amount to show.
-    if (row.cost.unpriced_tokens && !row.cost.cost_usd) row.cost.cost_usd = null
+    if ((row.cost.unpriced_tokens || row.cost.unpriced_media) && !row.cost.cost_usd) row.cost.cost_usd = null
   }
   return Object.values(grouped).sort((a, b) => b.prompt + b.completion - (a.prompt + a.completion))
 })
@@ -528,38 +528,25 @@ function fmtMs(ms) {
   return `${(ms / 1000).toFixed(2)}s`
 }
 
-function fmtUptime(seconds) {
-  if (!seconds) return "—"
-  if (seconds < 60) return `${seconds}s`
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`
-  return `${Math.floor(seconds / 86400)}d`
-}
-
 // ── Lifecycle ───────────────────────────────────────────────────
-const loading = computed(() => diskLoading.value || providersLoading.value || mcpLoading.value || sessionStatsLoading.value || workspaceLoading.value)
+const refreshing = ref(false)
 
-let refreshTimer = null
+const pollers = [createChangePoller("metrics", loadMetrics, LOOK_MS), createChangePoller("open_sessions", loadSessionStats, LOOK_MS)]
 
 async function refreshAll() {
-  await Promise.all([loadDisk(), loadSessionStats(), loadProviders(), loadMcp(), loadWorkspace(), loadServerInfo(), loadMetrics(), instances.fetchAll()])
+  refreshing.value = true
+  await Promise.all([loadDisk(), loadSessionStats(), loadProviders(), loadMcp(), loadWorkspace(), loadServerInfo(), loadMetrics(), instances.fetchAll()]).finally(() => (refreshing.value = false))
 }
 
 onMounted(() => {
   refreshAll()
-  // Auto-refresh: process metrics + instances + sessionStats every
-  // 5 s. Disk is pure stat — refresh on the same cadence so the
-  // numbers stay live without a manual click. The async tick body
-  // makes the interval skip overlaps while a slow round is pending,
-  // and pauses entirely while the tab is hidden.
-  refreshTimer = createVisibilityInterval(async () => {
-    await Promise.all([instances.fetchAll(), loadSessionStats(), loadMetrics()])
-  }, 5000)
-  refreshTimer.start()
+  instances.startPolling()
+  for (const poller of pollers) poller.start()
 })
 
 onUnmounted(() => {
-  if (refreshTimer) refreshTimer.stop()
+  instances.stopPolling()
+  for (const poller of pollers) poller.stop()
 })
 
 // ── Formatting helpers ──────────────────────────────────────────
@@ -588,16 +575,6 @@ function formatRelative(ts) {
   if (h < 24) return t("shell.stats.hoursAgo", { n: h })
   const d = Math.floor(h / 24)
   return t("shell.stats.daysAgo", { n: d })
-}
-
-function formatDuration(seconds) {
-  if (!seconds) return "0s"
-  const m = Math.floor(seconds / 60)
-  if (m < 60) return `${m}m`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h`
-  const d = Math.floor(h / 24)
-  return `${d}d ${h % 24}h`
 }
 
 function dotForState(state) {

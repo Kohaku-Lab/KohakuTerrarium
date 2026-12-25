@@ -3,7 +3,10 @@
 from types import SimpleNamespace
 
 import kohakuterrarium as kt
+from kohakuterrarium.builtins.ktui.asks import Asks
+from kohakuterrarium.builtins.ktui.gone import Gone
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
+from kohakuterrarium.builtins.ktui.kept import Kept
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, Place
 from kohakuterrarium.builtins.ktui.models.book import ModelBook
 from kohakuterrarium.builtins.ktui.models.items import model_id
@@ -150,8 +153,11 @@ class Shell:
         )
         self.forms = SimpleNamespace(is_open=False, ask=self._ask)
         self.config = KtuiConfig(theme="terminal")
+        self.kept = Kept(self)
         self.settings = Settings(self)
         self.entries = {}
+        self.gone = Gone(self)
+        self.asks = Asks(self)
         self.focus_id = "alice"
         self.models = ModelBook(self, lambda: self.page.models_changed())
         self.page = SettingsPage(self)
@@ -192,7 +198,7 @@ class Shell:
         while self.tasks:
             await self.tasks.pop(0)
 
-    async def panel(self, picker):
+    async def panel(self, picker, on_open=None):
         self.menus.append([item["value"] for item in picker.items])
         return self.choices.pop(0)
 
@@ -203,7 +209,7 @@ class Shell:
         self.form = (title, fields)
         while self.answers:
             values = {f["name"]: f["value"] for f in fields} | self.answers.pop(0)
-            wrong = await save(values)
+            wrong = await save(values) if save is not None else {}
             if not wrong:
                 return values
             self.wrong.append(wrong)

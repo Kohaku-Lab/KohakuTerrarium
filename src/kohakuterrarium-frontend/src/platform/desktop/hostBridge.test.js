@@ -21,9 +21,7 @@ import {
   repairRuntime,
   restartBackend,
   patchShellSettings,
-  pickFilesNative,
   pickFolderNative,
-  saveFileNative,
   getSummonShortcut,
   openOverlayWindow,
   setSummonShortcut,
@@ -185,17 +183,6 @@ describe("hostBridge", () => {
     expect(await openExternalViaHost("https://example.test")).toBe(false)
   })
 
-  it("only counts an exact true as success", async () => {
-    window.pywebview = { api: { open_external: async () => "yes" } }
-    expect(await openExternalViaHost("https://example.test")).toBe(false)
-  })
-
-  it("does not call a method the shell lacks", async () => {
-    window.pywebview = { api: {} }
-    expect(hostSupports("open_external")).toBe(false)
-    expect(await openExternalViaHost("https://example.test")).toBe(false)
-  })
-
   it("shows notifications and reads or changes autostart through the shell", async () => {
     const api = {
       show_notification: vi.fn(async () => true),
@@ -271,6 +258,7 @@ describe("hostBridge", () => {
     expect(await setAttentionState({ waiting: 2.9, failed: -4, running: 1 })).toBe(true)
     expect(api.set_attention_state).toHaveBeenCalledWith({
       waiting: 2,
+      held: true,
       failed: 0,
       running: 1,
       finished: 0,
@@ -382,24 +370,18 @@ describe("hostBridge", () => {
   it("shows native dialogs through Tauri only and tells cancel from unsupported", async () => {
     expect(nativeDialogsSupported()).toBe(false)
     expect(await pickFolderNative({ title: "x" })).toBeUndefined()
-    expect(await pickFilesNative()).toBeUndefined()
-    expect(await saveFileNative()).toBeUndefined()
     window.pywebview = { api: { pick_folder: async () => "/p" } }
     expect(nativeDialogsSupported()).toBe(false)
     delete window.pywebview
 
-    const answers = { pick_folder: "C:\\a", pick_files: ["C:\\b", "C:\\c"], save_file: null }
+    const answers = { pick_folder: "C:\\a" }
     const invoke = vi.fn(async (name) => answers[name])
     window.__TAURI_INTERNALS__ = { invoke }
     expect(nativeDialogsSupported()).toBe(true)
     expect(await pickFolderNative({ title: "Pick" })).toBe("C:\\a")
     expect(invoke).toHaveBeenLastCalledWith("pick_folder", { args: [{ title: "Pick" }] })
-    expect(await pickFilesNative({ filters: [] })).toEqual(["C:\\b", "C:\\c"])
-    expect(await saveFileNative({ fileName: "x.json" })).toBeNull()
     answers.pick_folder = null
-    answers.pick_files = null
     expect(await pickFolderNative()).toBeNull()
-    expect(await pickFilesNative()).toEqual([])
 
     window.__TAURI_INTERNALS__ = {
       invoke: async () => {
@@ -407,8 +389,6 @@ describe("hostBridge", () => {
       },
     }
     expect(await pickFolderNative()).toBeUndefined()
-    expect(await pickFilesNative()).toBeUndefined()
-    expect(await saveFileNative()).toBeUndefined()
   })
 
   it("controls the backend, repairs the runtime and exports diagnostics through Tauri only", async () => {

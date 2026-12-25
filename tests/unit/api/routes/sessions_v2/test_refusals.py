@@ -41,11 +41,23 @@ BODY = {
     "status": "paused",
     "creature_id": "alice",
 }
-ASKED = {"path": ".", "stream": "events", "ref": "r", "history_id": "h", "q": "x"}
+ASKED = {
+    "path": ".",
+    "stream": "events",
+    "ref": "r",
+    "history_id": "h",
+    "q": "x",
+    "name": "x",
+}
 BODY_OF = {
+    "PUT asking": {"choice": "ask"},
     "POST chat": {"message": "x"},
     "POST pearls": {"kind": "doc", "content": "x"},
     "POST pearls/{pearl_id}/versions": {"based_on": "v", "content": "x"},
+    "POST shell-lines": {"id": "line-one", "line": "x"},
+    "POST memory/take-over": {"folder": "x"},
+    "POST active/look": {"look": "coral"},
+    "POST input/answers": {"answers": [{"event_id": "e", "action_id": "ok"}]},
     "POST undo": {"changes": [{"id": "c", "path": "x", "hunks": []}]},
 }
 MUTATIONS = {
@@ -61,6 +73,7 @@ OF_THEIR_OWN = {
     "GET input",
     "POST input",
     "DELETE input/{event_id}",
+    "DELETE input/answers/{event_id}",
     "GET undone",
     "POST undo",
     "POST go-on",
@@ -151,7 +164,11 @@ async def test_a_creature_that_is_not_there(ask):
         200: {"GET wiring/sinks"},
         400: {"POST topology/wire", "DELETE topology/wire"},
     }
-    nothing_asked = {"GET input", "DELETE input/{event_id}"}
+    nothing_asked = {
+        "GET input",
+        "DELETE input/{event_id}",
+        "DELETE input/answers/{event_id}",
+    }
     assert {
         route: status
         for route, status in statuses.items()
@@ -185,6 +202,7 @@ async def test_a_value_that_cannot_be_used(ask):
         "PATCH scratchpad",
         "POST active/rename",
         "POST command",
+        "POST memory/take-over",
         "POST model",
         "POST modules/{module_type}/{name}/toggle",
         "POST topology/wire",

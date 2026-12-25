@@ -7,7 +7,7 @@
       <SessionIdentityCard v-if="detail.name" :session-name="detail.name" />
       <!-- Header card: timestamps + lineage + status -->
       <div class="card p-4 flex flex-col gap-2">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 kt-text-caption">
+        <div class="grid grid-cols-2 tight:grid-cols-1 gap-3 kt-text-caption">
           <Field :label="t('sessionViewer.overview.started')" :value="formatDate(summary.created_at)" />
           <Field :label="t('sessionViewer.overview.lastActive')" :value="formatDate(summary.last_active)" />
           <Field :label="t('sessionViewer.overview.status')">
@@ -18,7 +18,7 @@
         <div v-if="lineageDescription" class="kt-text-caption text-warm-600 dark:text-warm-400">
           <span class="text-warm-400 mr-1">{{ t("sessionViewer.overview.lineage") }}:</span> {{ lineageDescription }}
         </div>
-        <MergedSessions class="lg:hidden" />
+        <MergedSessions class="!hidden lt-lg:!flex narrow:!flex" />
       </div>
 
       <!-- Counts -->
@@ -53,9 +53,9 @@
       <div v-if="summary.hot_turns && summary.hot_turns.length" class="card p-4 flex flex-col gap-2">
         <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.hotTurns") }}</div>
         <div class="grid grid-cols-1 gap-1.5">
-          <button v-for="ht in summary.hot_turns" :key="`${ht.agent}:${ht.turn_index}`" class="text-left flex items-center gap-2 kt-text-body px-2 py-1.5 rounded hover:bg-warm-100 dark:hover:bg-warm-800" @click="openTurn(ht)">
+          <button v-for="ht in summary.hot_turns" :key="`${ht.agent}:${ht.turn_index}`" class="text-left flex items-center gap-2 kt-text-body -mx-2 px-2 py-1.5 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800" @click="openTurn(ht)">
             <span class="font-mono text-warm-500 w-12 shrink-0">#{{ ht.turn_index }}</span>
-            <span class="font-mono text-warm-400 w-20 shrink-0 truncate">{{ ht.agent }}</span>
+            <span class="font-mono text-warm-400 w-20 shrink-0 truncate">{{ detail.labelOf(ht.agent) }}</span>
             <span class="text-warm-700 dark:text-warm-300">{{ ht.cost_usd != null ? `$${Number(ht.cost_usd).toFixed(3)}` : t("sessionViewer.tokens.count", { n: formatTokens((Number(ht.tokens_in) || 0) + (Number(ht.tokens_out) || 0)) }) }}</span>
           </button>
         </div>
@@ -70,12 +70,14 @@
           </el-button>
           <template #dropdown>
             <el-dropdown-menu>
+              <el-dropdown-item command="file">{{ t("sessionViewer.export.file") }}</el-dropdown-item>
               <el-dropdown-item command="md">{{ t("sessionViewer.export.markdown") }}</el-dropdown-item>
               <el-dropdown-item command="html">{{ t("sessionViewer.export.html") }}</el-dropdown-item>
               <el-dropdown-item command="jsonl">{{ t("sessionViewer.export.jsonl") }}</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
+        <el-button v-if="canGive() && detail.name" size="small" plain data-test="overview-give" @click="onGive"><span class="i-carbon-share mr-1" />{{ t("give.action") }}</el-button>
       </div>
 
       <!-- Errors / compactions index -->
@@ -95,21 +97,25 @@
 </template>
 
 <script setup>
-import { computed, h } from "vue"
+import { computed, h, inject } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import { formatTokens } from "@/design/format/usage"
+import { plainLine } from "@/features/chat/message/plainText"
+import { canGive, giveSession } from "@/features/accounts/giving/giveCopy"
+import { exportSession } from "@/features/history/list/exports"
 import MergedSessions from "@/features/history/viewer/MergedSessions.vue"
 import SessionIdentityCard from "@/features/history/viewer/tabs/SessionIdentityCard.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { sessionAPI } from "@/platform/api/api"
+import { SAVED_SESSION_TITLE } from "@/features/shell/store/useSavedSessionTitle"
 import { costIn, hasCost } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
-import { downloadUrl } from "@/platform/links/imageLightbox"
 
 const { t } = useI18n()
 const detail = useSessionDetailStore()
+const title = inject(SAVED_SESSION_TITLE, null)
 const router = useRouter()
 const route = useRoute()
 
@@ -122,7 +128,8 @@ const lineageDescription = computed(() => {
   if (!lin || typeof lin !== "object") return ""
   const fork = lin.fork
   if (fork && fork.parent_session_id) {
-    const shown = { parent: fork.parent_session_id, at: fork.fork_turn }
+    const original = detail.tree?.nodes?.find((node) => node.is_parent_stub)
+    const shown = { parent: plainLine(original?.title) || fork.parent_session_id, at: fork.fork_turn }
     return t(fork.fork_turn == null ? "sessionViewer.overview.lineageFrom" : "sessionViewer.overview.lineageForkedFrom", shown)
   }
   return ""
@@ -153,13 +160,6 @@ function formatDate(iso) {
   }
 }
 
-function formatTokens(n) {
-  const v = Number(n || 0)
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2)}M`
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k`
-  return v.toString()
-}
-
 function openTurn(ht) {
   if (!ht || ht.turn_index == null) return
   detail.setTab("trace")
@@ -170,7 +170,11 @@ function openTurn(ht) {
 
 function onExport(format) {
   if (!detail.name) return
-  downloadUrl(sessionAPI.exportUrl(detail.name, format), `${detail.name}.${format}`)
+  exportSession(detail.name, `export-${format}`)
+}
+
+function onGive() {
+  giveSession(title?.value || detail.name, detail.name)
 }
 
 // Inline tiny presentational components.

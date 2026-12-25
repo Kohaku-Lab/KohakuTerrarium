@@ -3,9 +3,19 @@
 import os
 import time
 
+import pytest
+
+from kohakuterrarium.builtins.ktui import sessions
 from kohakuterrarium.builtins.ktui.palette.rank import found
-from kohakuterrarium.builtins.ktui.sessions import recent_sessions, saved_sessions
+from kohakuterrarium.builtins.ktui.saved_there import entry_of
+from kohakuterrarium.builtins.ktui.sessions import (
+    recent_sessions,
+    saved_name,
+    saved_sessions,
+    without,
+)
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.projects import mark_sessions
 
 
 def _session(folder, name, messages=(), meta=None, age=0.0):
@@ -50,13 +60,52 @@ def test_a_session_says_what_it_is_about_who_and_how_far_then_when(
     assert (none.name, none.about) == ("s-none", "coder · nothing said yet")
     assert none.action == str(empty)
 
+    # each is found by what the list calls it, and by its file
+    called = {"Limiter Bug": "s-old", new.name: "s-new", mid.name: "s-mid"}
+    assert {said: saved_name(said) for said in called} == called
+    assert saved_name("s-none") == "s-none" and saved_name("fix it") == ""
+
     # words said in it find a session whose name does not have them
     assert found([new, mid, old, none], "window.py") == [old]
-    assert recent_sessions()[2] == {
-        "label": "Limiter bug",
-        "detail": "coder · 2 turns · 2h ago",
-        "value": old.action,
-    }
+
+    # Pinned ones stand first, those put away last; words still find them.
+    mark_sessions(["s-old"], {"pinned": True})
+    mark_sessions(["s-new", "s-mid"], {"hidden": True})
+    shown = [(entry.action, entry.apart) for entry in saved_sessions()]
+    assert shown == [
+        (old.action, False),
+        (none.action, False),
+        (new.action, True),
+        (mid.action, True),
+    ]
+    assert [entry.action for entry in found(saved_sessions(), "cache")] == [mid.action]
+    assert new.action not in {entry.action for entry in found(saved_sessions(), "")}
+
+
+def test_a_team_and_a_long_name_are_found_as_the_list_shows_them(monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    team = [{"on_node": "_host", "sid": "s-a"}, {"on_node": "w1", "sid": "s-b"}]
+    both = {"name": "Limiter bug", "cluster_members": team}
+    _session(tmp_path, "s-a", meta=both)
+    _session(tmp_path, "s-b", meta=both, age=60)
+    _session(tmp_path, "s-long", [("user", "why does the limiter drop calls " * 4)])
+
+    called = [entry.name for entry in saved_sessions()]
+    assert len(called) == 2
+    assert {saved_name(name) for name in called} == {"s-a", "s-long"}
+
+
+def test_a_session_of_long_ago_is_found_by_its_words(monkeypatch, tmp_path):
+    """The list had the newest sixty: the others could not be reached from ktui."""
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    monkeypatch.setattr(sessions, "RECENT", 2)
+    said = ("a walrus", "a limiter", "the weather")
+    paths = [
+        _session(tmp_path, f"s-{age}", [("user", text)], age=age * 60)
+        for age, text in enumerate(said)
+    ]
+    assert [e.action for e in found(saved_sessions(), "weather")] == [str(paths[2])]
+    assert len(recent_sessions()) == 2
 
 
 def test_no_folder_and_an_unreadable_file(monkeypatch, tmp_path):
@@ -96,3 +145,23 @@ def test_a_converted_session_is_listed_once_by_its_new_file(monkeypatch, tmp_pat
     entries = {entry.name: entry.action for entry in saved_sessions()}
     assert entries.pop("nameless").endswith("nameless.kohakutr-v4")
     assert entries == {"Now": str(new)} and old.exists()
+    # who goes on with it since before it was converted is not offered it again
+    left = without(str(old), saved_sessions())
+    assert [entry.name for entry in left] == ["nameless"]
+
+
+HERE, FAR = {"name": "a", "node_id": ""}, {"name": "b", "node_id": "desk"}
+
+
+@pytest.mark.parametrize(
+    "row, about",
+    [
+        ({"creatures": ["a", "b", "c", "d"]}, "a, b, c +1 · 2 turns"),
+        ({"parts": [HERE, FAR]}, "2 turns · partly on desk"),
+        ({"parts": [FAR]}, "2 turns · on desk"),
+        ({"given": {"by": "mika"}}, "from mika · 2 turns"),
+    ],
+)
+def test_a_session_of_a_server_says_who_is_in_it_where_and_from_whom(row, about):
+    given = {"name": "s", "title": "Labels", "turn_count": 2, **row}
+    assert entry_of(given).about == about

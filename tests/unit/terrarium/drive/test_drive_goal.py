@@ -13,6 +13,7 @@ import pytest
 from kohakuterrarium.terrarium.drive import goal as goal_mod
 from kohakuterrarium.terrarium.drive.errors import (
     DriveConflictError,
+    DrivePermissionError,
     DriveTransitionError,
 )
 from kohakuterrarium.terrarium.drive.goal import GoalDriveRegistration
@@ -94,6 +95,23 @@ def _record(**spec):
 
 class TestGoalRegistration:
 
+    @pytest.mark.parametrize(
+        ("before", "given", "kept"),
+        [
+            (None, {}, "continue_when_ready"),
+            (None, {"autonomy": "manual"}, "manual"),
+            # A change that leaves it out does not turn a goal into the other kind.
+            ({"autonomy": "manual"}, {}, "manual"),
+            ({"autonomy": "continue_when_ready"}, {}, "continue_when_ready"),
+            # Stored before the field was written down: one turn per wake.
+            ({}, {}, "manual"),
+            ({}, {"autonomy": "continue_when_ready"}, "continue_when_ready"),
+        ],
+    )
+    def test_a_stored_goal_says_whether_it_goes_on(self, before, given, kept):
+        spec = GoalDriveRegistration().fill_spec({"objective": "x", **given}, before)
+        assert spec == {"objective": "x", "autonomy": kept}
+
     def test_readiness_honors_autonomy(self):
         reg = GoalDriveRegistration()
         manual = reg.readiness(_record(autonomy="manual"), {}, None)
@@ -125,7 +143,7 @@ class TestGoalRegistration:
         assert proj.event_type == "drive_ready"
         assert "Goal ID: goal-test01" in proj.prompt_override
         assert "fix auth race" in proj.prompt_override
-        assert "do not call drive_status or group_drive" in proj.prompt_override
+        assert "Propose completion" in proj.prompt_override
         assert proj.context["kind"] == "goal"
 
     def test_verify_user_confirm_requires_user_actor(self):
@@ -216,8 +234,6 @@ class TestPausedGoalCompletion:
     @pytest.mark.parametrize(
         ("policy", "proposer", "evidence"),
         [
-            ("user_confirm", WORKER, {"done": True}),
-            ("user_confirm", ADMIN, {"done": True}),
             ("verifier", USER, {}),
         ],
     )
@@ -251,6 +267,27 @@ class TestPausedGoalCompletion:
         assert await h.manager.get_drive(record.drive_id) == paused
         assert await h.manager.list_deliveries(record.drive_id) == before
         assert h.sink.delivered == []
+
+    @pytest.mark.parametrize("proposer", [WORKER, ADMIN])
+    async def test_a_proposal_waits_for_the_user_and_nobody_else(self, proposer):
+        h = build_manager(snapshot=make_snapshot(GoalDriveRegistration()))
+        spec = {"objective": "finish", "completion_policy": "user_confirm"}
+        record = await h.manager.create_drive(
+            creature_request(kind="goal", spec=spec), actor=WORKER, graph_id="g1"
+        )
+        proposal = await h.manager.propose_transition(
+            record.drive_id, DriveStatus.COMPLETED, actor=proposer, is_privileged=True
+        )
+        assert h.manager.pending_proposal_id(record) == proposal.proposal_id
+        with pytest.raises(DrivePermissionError):
+            await h.manager.approve_proposal(
+                proposal.proposal_id, actor=ADMIN, is_privileged=True
+            )
+        assert await h.manager.get_drive(record.drive_id) == record
+        done = await h.manager.approve_proposal(
+            proposal.proposal_id, actor=USER, is_privileged=True
+        )
+        assert done.status is DriveStatus.COMPLETED
 
     @pytest.mark.parametrize(
         ("kind", "target"),

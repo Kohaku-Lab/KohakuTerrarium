@@ -12,7 +12,8 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import model as am
 from kohakuterrarium import Agent, Terrarium
-from kohakuterrarium.core.compact.manager import CompactConfig
+from kohakuterrarium.core.compact.config import CompactConfig
+from kohakuterrarium.core.compact.manager import CompactManager
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
 from kohakuterrarium.core.agent.history.selection import (
@@ -76,7 +77,7 @@ async def test_go_session_header_survives_model_switches(
 
     def capturing_client(**options):
         client = httpx.AsyncClient(transport=httpx.MockTransport(capture))
-        return AsyncOpenAI(**options, http_client=client)
+        return AsyncOpenAI(**{**options, "http_client": client})
 
     monkeypatch.setattr(
         "kohakuterrarium.llm.openai.provider.AsyncOpenAI", capturing_client
@@ -213,23 +214,12 @@ def _build_agent(
     # from its ``llm`` attribute at spawn time.
     a.subagent_manager = types.SimpleNamespace(llm=a.llm)
     if has_compact:
-        a.compact_manager = types.SimpleNamespace(
-            _llm=a.llm,
-            config=CompactConfig(max_tokens=8000, threshold=0.8),
-        )
+        a.compact_manager = CompactManager(CompactConfig(max_tokens=8000))
     else:
         a.compact_manager = None
     a.output_router = _Router()
-    a.config = types.SimpleNamespace(
-        name="alice",
-        llm_profile=llm_profile,
-        model=llm_model,
-        provider="",
-        variation_selections={},
-    )
-    a._llm_selector = None
-    a._llm_is_given = False
-    a._llm_identifier = ""
+    a.config = AgentConfig(name="alice", llm_profile=llm_profile, model=llm_model)
+    a._init_model_state(None)
     a.session_store = None
     a._new_llm = new_llm
     return a
@@ -255,7 +245,7 @@ class TestSwitchModel:
         assert before.model == after.model == agent.llm.model
         assert before.selected_variations == {"reasoning": "medium", "context": "500k"}
         assert after.selected_variations == {"reasoning": "high", "context": "500k"}
-        assert ctx.model == "prev"
+        assert ctx.model == agent.llm.model
 
     def test_unknown_profile_raises(self, monkeypatch):
         monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: None)
@@ -374,7 +364,7 @@ class TestContextSelectionRoundTrip:
                 "codex/gpt-6-astra@context=272k",
                 272_000,
             ),
-            ("codex/gpt-5.6-sol@1m", "codex/gpt-5.6-sol@context=1m", 1_000_000),
+            ("codex/gpt-6-sol@1m", "codex/gpt-6-sol@context=1m", 1_000_000),
         ],
     )
     def test_switch_persist_and_restore_keep_the_number(

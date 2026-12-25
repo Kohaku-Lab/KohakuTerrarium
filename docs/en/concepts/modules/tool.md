@@ -68,8 +68,8 @@ Execution modes:
 
 Parallelism is split from execution mode. Multiple direct tools can still
 start in the same turn. Tools marked concurrency-safe run fully in parallel;
-tools marked unsafe are serialized behind one shared lock so destructive file
-or shell operations do not race each other.
+direct calls of tools marked unsafe run in the order of the answer, so an edit is
+done before the test run written after it. A call in the background holds back none.
 
 ### Cancellation and settlement
 
@@ -105,9 +105,12 @@ controller notification disabled do not require a feedback turn.
 Cancellation is cooperative and does not undo external side effects. A tool
 that does not return or finish cancellation can therefore continue to block
 those history operations. After an interrupted direct tool call, the next turn
-also waits until its result can be paired with the call; a subsequent interrupt
-can withdraw that waiting turn. If result settlement fails, new turns fail closed
-rather than sending an incomplete exchange. This contract does not promise
+also waits until its result can be paired with the call, for five seconds at
+most: a tool that has not ended by then is answered for ("may still run"), so the
+creature goes on and only the job stays listed as running. The same holds for a call
+that is stopped alone: the turn goes on without it. What such a job still returns is
+kept with the job and not told to the creature again. A subsequent interrupt
+can withdraw that waiting turn. This contract does not promise
 crash-safe execution or exactly-once external side effects.
 
 ## How we implement it

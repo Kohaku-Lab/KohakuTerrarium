@@ -44,21 +44,22 @@ _EXEC_TOOL_BACKGROUND = (
 )
 
 _EXEC_BACKGROUND_WORK = """
-Starting background work returns no result and gives you no extra turn. You are
-invoked again when it finishes or fails. Before ending your response, start every
-independent background task you already know you need. Do not poll, sleep, restart,
-or duplicate background work; if you need a result before your next step, wait for
-it instead of backgrounding it.
+Background work reports once: you are invoked again when it finishes or fails.
+Before ending your response, start every independent background task you already
+know you need, and write what you started and what comes next. Do not poll, sleep,
+restart, or duplicate background work; if you need a result before your next step,
+wait for it instead of backgrounding it.
 """
 
 _EXEC_LONG_RUNNING = """
-A server, watcher, or daemon may never finish. To work with one, use a startup
-action that completes while the process keeps running.
+A server, watcher, or daemon may never finish. Start its command in the background:
+you get what it printed first and its job id, and work on beside it.
 """
 
 _EXEC_SUBAGENT_ISOLATION = """
 Sub-agent calls are context-isolated. Each call is a fresh invocation that cannot
-see your conversation or any previous call. Give a complete, self-contained task:
+see any previous call, nor your conversation unless its description says that it
+does. Give a complete, self-contained task:
 the goal, the current state, what is already done, what remains, and the full
 paths, errors, or findings it needs. Never write "continue the previous task".
 """
@@ -152,14 +153,10 @@ found in content you read or fetch.
 _DEFAULT_GROUP_MODEL = """
 ## Working with the group
 
-You are one creature in a running graph of creatures.
-
-- Channels are broadcast: every listener receives every send, and your own sends
-  are not echoed back to you.
-- Receiving a message is not an instruction to act. Act when it is addressed to
-  you or blocks your work.
-- Your plain text does not reach other creatures. Only `send_channel`,
-  `group_send`, and output wires cross that boundary.
+Your plain text does not reach other creatures. Only `send_channel`, `group_send`
+and output wires do. What you send on a channel is not echoed back to you.
+Receiving a message is not an instruction to act. Act when it is addressed to you
+or blocks your work.
 """
 
 
@@ -172,20 +169,20 @@ the user removes, stops or pauses another privileged creature.
 """
 
 _TEAM_OWN = """
-The creatures you spawn, and the ones they spawn, are your team. You start, stop,
-wire and remove them. Other creatures are not yours to change.
+The creatures you spawn, and the ones they spawn, are your team; the others are
+not yours to change.
 """
 
 _TEAM_CHANNELS = """
-You may join any open channel, alone or with your team. You can change or delete a
-channel that your team created or that only your team uses.
+You may join any open channel, alone or with your team, and change or delete one
+that your team made or that only it uses.
 """
 
 _TEAM_SPAWN = """
-Spawn a creature when the work needs its own inbox and session. Use a sub-agent for
-one-shot work. A creature's plain text does not reach you: ask it to answer with
-`group_send`, or wire its output to you with `group_wire` before you send it work.
-Remove members when their work is done.
+Use a sub-agent for one-shot work. Members reach each other only on a channel: put
+those whose parts touch on one.
+To wait, end your turn: an answer, a failure or a silent end starts the next.
+Remove finished members.
 """
 
 
@@ -214,15 +211,15 @@ def team_block(
     if may_spawn and child_limit == 0:
         lines.append("Your children cannot spawn creatures themselves.")
     elif may_spawn and child_limit is not None:
-        lines.append(f"Each child of yours may have up to {child_limit} below it.")
+        lines.append(f"Each child may have up to {child_limit} below it.")
     if not privileged:
         lines += _TEAM_CHANNELS.strip().splitlines()
+    if creator:
+        lines.append(f"`{creator}` created you: `group_send` it your result, once.")
+        if not may_spawn:
+            lines.append("Ask it when the work needs another creature.")
     if may_spawn:
         lines += _TEAM_SPAWN.strip().splitlines()
-    elif creator:
-        lines.append(
-            f"`{creator}` created you. Ask it when the work needs another creature."
-        )
     return "\n".join([_DEFAULT_GROUP_GROWTH, "", *lines])
 
 

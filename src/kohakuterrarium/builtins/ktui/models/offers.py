@@ -77,9 +77,10 @@ def _saved(row: dict[str, Any]) -> str:
 
 def notice_item(provider: str, text: str) -> dict[str, Any]:
     """The one line of a provider that gives no list; choosing it asks again."""
+    why, *answered = text.split("\n")
     return {
-        "label": text,
-        "detail": say("enter asks again"),
+        "label": why,
+        "detail": " · ".join([*answered, say("enter asks again")]),
         "value": f"{AGAIN}{provider}",
         "group": group_of(provider),
     }

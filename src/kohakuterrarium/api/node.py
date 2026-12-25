@@ -1,10 +1,12 @@
 """Build the node of this computer that one account, or the whole server, works in."""
 
+import asyncio
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any
 
+import kohakuterrarium.builtins.plugins.permgate.asking as asking
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium import __version__
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
@@ -20,8 +22,10 @@ from kohakuterrarium.laboratory.node.apart.order import NodeOrder, Rights
 from kohakuterrarium.laboratory.node.host import HostNode
 from kohakuterrarium.laboratory.node.settings import runs_separate
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.studio.manage.afar.host import ManagedAfar
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.sessions.known import keep_facts
+from kohakuterrarium.studio.sessions.cluster.host_settings import SettingsForAll
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.saved_teams import SavedTeams
 from kohakuterrarium.studio.sessions.cluster.team_names import TeamNames
@@ -37,20 +41,34 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_level_name
 
+open_saved = deferred(
+    "kohakuterrarium.api.routes.persistence.resume.managers:open_saved"
+)
+bring_for_manager = deferred(
+    "kohakuterrarium.api.routes.catalog.bring:bring_for_manager"
+)
 was_doing = deferred("kohakuterrarium.studio.node.ended:was_doing")
 
 operations.load()
 
 
 async def take_in(service: MultiNodeTerrariumService, node_id: str) -> None:
-    """Learn what a worker that joined runs, and resume what running teams miss of it and
-    what it ran when both machines went down.
-    """
+    """Learn what a worker that joined runs, and resume what ended with its process."""
+    await service.host_settings.tell(node_id)
     await learn_sessions(service, node_id)
     if not auto_resume_enabled():
         record_of(service).returns.cut_off.clear()
     await bring_members_back(service, node_id)
     await bring_sessions_back(service, node_id)
+    if (managers := service.group.managers) is not None:
+        managers.is_back(node_id)
+
+
+async def while_there(service: MultiNodeTerrariumService, node_id: str) -> None:
+    """What is done for a worker for as long as it is connected."""
+    await asyncio.gather(
+        keep_trying(service, node_id), service.host_settings.follow(node_id)
+    )
 
 
 def make_node(
@@ -84,7 +102,7 @@ def make_node(
             was_doing=partial(was_doing, session_dir),
             version=__version__,
             on_join=take_in,
-            while_there=keep_trying,
+            while_there=while_there,
         )
         keep_facts(node.service)
     else:
@@ -101,8 +119,12 @@ def make_node(
             session_dir,
             version=__version__,
             on_join=take_in,
-            while_there=keep_trying,
+            while_there=while_there,
         )
+    account = asking.account_file(session_dir)
+    node.service.host_settings = SettingsForAll(
+        node.service, lambda: asking.host_file() if node.acts_for_host else account
+    )
     refuse_deleted(node.service)
     machines = KnownMachines(node.service, Path(session_dir))
     machines.expect()
@@ -112,6 +134,9 @@ def make_node(
     node.parts = PartKeeper(node.service, node.mirror)
     node.service.group.learn = partial(learn_sessions, node.service)
     node.service.group.stop_session = partial(stop_returned, node.service)
+    managed = ManagedAfar(node.service, open_saved, bring_for_manager)
+    node.service.group.managers = managed
+    node.managers.answer, node.mirror.on_event = managed.answer, managed.happened
     # The metadata is found through the service, which the Terrarium cannot import.
     node.service.set_runtime_graph_meta_lookup(partial(get_session_meta, node.service))
     return node

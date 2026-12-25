@@ -66,6 +66,7 @@ def test_switching_moves_the_keys_and_back(vault, address):
     assert client.get("/api/app/secret-store").json() == {
         **before,
         "backend": "MemoryKeyring",
+        "locked_by": "",
     }
     on = client.post("/api/app/secret-store", json={"mode": "keychain"}).json()
     assert (on["mode"], on["active"], on["moved"]) == ("keychain", True, 1)
@@ -89,6 +90,19 @@ def test_without_a_keychain_the_switch_is_a_conflict():
         assert "no system keychain" in response.json()["detail"]
     finally:
         keyring.set_keyring(previous)
+
+
+def test_the_environment_decides_and_no_key_moves(vault, monkeypatch):
+    api_keys.save_api_key("openai", "sk-route-secret")
+    monkeypatch.setenv("KT_SECRET_STORE", "file")
+    client = _client()
+    assert client.get("/api/app/secret-store").json()["locked_by"] == "KT_SECRET_STORE"
+    answer = client.post("/api/app/secret-store", json={"mode": "keychain"})
+    assert answer.status_code == 409 and "KT_SECRET_STORE" in answer.json()["detail"]
+    assert vault.items == {} and api_keys.get_api_key("openai") == "sk-route-secret"
+    # A value that means nothing decides nothing.
+    monkeypatch.setenv("KT_SECRET_STORE", "cloud")
+    assert client.get("/api/app/secret-store").json()["locked_by"] == ""
 
 
 def test_an_unknown_mode_is_a_conflict(vault):

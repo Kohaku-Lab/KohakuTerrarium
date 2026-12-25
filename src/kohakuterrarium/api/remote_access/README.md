@@ -24,13 +24,14 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 | `entrance/gate.py` | every request: right address, paired device, own page; then the app |
 | `entrance/listener.py` | the socket; when it stops, the way closes |
 | `entrance/connections.py` | what a device has open, so removing it ends that |
-| `pairing/` | code, number and answer (`desk.py`), stored devices (`devices.py`), the page an unpaired device gets, a small JSON body (`body.py`), a code as a picture (`qr.py`) |
+| `pairing/` | code, number and answer (`desk.py`), the desks of the accounts (`desks.py`), stored devices with their owner (`devices.py`), the page an unpaired device gets, a small JSON body (`body.py`), a code as a picture (`qr.py`) |
 | `pages/` | pages of other websites on KT's own port: which are foreign (`rule.py`), what they get (`gate.py`), their code (`desk.py`) and link (`link.py`), all of it together (`pages.py`) |
 | `check/outside.py` | KT asks its own address unpaired; the gate signs its refusal |
 | `ways/` | how an address leads to the entrance: `home.py`, `cloudflare/`, `ngrok.py`, listed in `all.py`; `tunneled.py` is what the tunnels share, `download.py` gets a way's program after the user agreed |
 | `ways/setup/` | what a fixed address needs once: log in and choose a name, or paste a key |
 | `serving/tunnel/` (outside this package) | the tunnel programs: fingerprints, start, end with KT |
 | `routes.py` | `/api/remote-access`, for whoever runs this KT (`require_operator`), from anywhere |
+| `own_phones.py` | `/api/remote-access/mine`, for an account that does not run this KT: its own phones and nothing else |
 | `control.py` | the same routes for `kt serve tunnel`, signed with a key file in the config folder, from this computer only |
 
 ## Rules the code keeps
@@ -67,7 +68,12 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 - The agents' door answers its own few paths (`agents/paths.py`) and only while agents are an
   audience of that address; everything else is the gate's. A token or key of an agent opens no
   route of KT. While an address is open for agents only, a paired device is a stranger there.
-- An agent is allowed at the computer, for one address. A stranger can make a question appear in
+- Who may let a device, page or agent in (`rules.py`, `may_answer`): somebody at the computer, a
+  paired device or page, or an administrator who signed in, each only if they may use the switch.
+  Everybody else with an account lets in phones of their own (`own_phones.py`,
+  `/api/remote-access/mine`): the code and the question are theirs, so the phone is, and it
+  is removed with the account. A device is no proof of an account; it logs in besides.
+- An agent is allowed once, for one address. A stranger can make a question appear in
   the list; it comes forward by itself only while the user expects an agent. No more than ten
   wait, and the bodies of their requests are short.
 - The question names the site the browser goes back to, which nobody can make up, beside the name

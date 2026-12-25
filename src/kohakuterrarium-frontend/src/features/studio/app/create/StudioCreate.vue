@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col overflow-hidden" data-test="studio-create">
-    <header class="kt-v2-line border-b shrink-0 h-12 flex items-center gap-2 px-4">
-      <button type="button" class="h-8 px-2 rounded-lg flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" data-test="create-back" @click="goStudio({ view: 'overview' })"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
+    <header class="kt-v2-line border-b shrink-0 h-12 [@media(pointer:coarse)]:h-14 flex items-center gap-2 px-4">
+      <button type="button" class="h-8 px-2 rounded-lg flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800" data-test="create-back" @click="goStudio({ view: 'overview' })"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
       <span class="text-warm-400">/</span>
       <h1 class="kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h1>
     </header>
@@ -9,16 +9,17 @@
     <div class="flex-1 min-h-0 flex">
       <div class="flex-1 min-w-0 overflow-y-auto">
         <div class="max-w-2xl mx-auto px-6 py-6 flex flex-col gap-6">
+          <LimitedCodeNote v-if="kindSel && !isCreature" />
           <section v-if="!kindSel" data-test="create-kinds">
             <h2 :class="H2">{{ t("studioApp.create.what") }}</h2>
             <div class="grid gap-2 sm:grid-cols-2">
-              <button type="button" class="kt-v2-card p-3 text-left hover:border-iolite/60" data-test="create-kind-creatures" @click="pickKind('creatures')">
+              <button v-if="!into" type="button" class="kt-v2-card p-3 flex flex-col text-left hover:border-iolite/60" data-test="create-kind-creatures" @click="pickKind('creatures')">
                 <span class="flex items-center gap-2"
                   ><span :class="CREATURE_ICON" class="text-iolite" /><span class="kt-text-body font-semibold">{{ t("studioApp.overview.creature") }}</span></span
                 >
                 <span class="block kt-text-caption text-warm-500 mt-1">{{ t("studioApp.overview.creatureHint") }}</span>
               </button>
-              <button v-for="k in MODULE_KINDS" :key="k.kind" type="button" class="kt-v2-card p-3 text-left hover:border-iolite/60" :data-test="`create-kind-${k.kind}`" @click="pickKind(k.kind)">
+              <button v-for="k in MODULE_KINDS" :key="k.kind" type="button" class="kt-v2-card p-3 flex flex-col text-left hover:border-iolite/60" :data-test="`create-kind-${k.kind}`" @click="pickKind(k.kind)">
                 <span class="flex items-center gap-2"
                   ><span :class="[k.icon, k.accent]" /><span class="kt-text-body font-semibold">{{ t(`studioApp.kind.${k.kind}.title`) }}</span></span
                 >
@@ -34,7 +35,7 @@
                 <button v-if="!kind" type="button" class="kt-text-body text-iolite hover:underline" data-test="create-change-kind" @click="kindSel = null">{{ t("studioApp.create.changeKind") }}</button>
               </div>
               <div v-if="isCreature" class="kt-v2-edge flex rounded-lg border overflow-hidden kt-text-caption w-fit mb-3" role="radiogroup">
-                <button v-for="m in MODES" :key="m" type="button" role="radio" :aria-checked="modeSel === m" class="h-7 px-3" :class="modeSel === m ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`create-mode-${m}`" @click="modeSel = m">{{ t(`studioApp.create.mode.${m}`) }}</button>
+                <button v-for="m in MODES" :key="m" type="button" role="radio" :aria-checked="modeSel === m" class="h-7 px-3" :class="modeSel === m ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :data-test="`create-mode-${m}`" @click="modeSel = m">{{ t(`studioApp.create.mode.${m}`) }}</button>
               </div>
               <div v-if="modeSel === 'starter'" class="flex flex-col gap-1.5" role="radiogroup">
                 <button v-for="s in starters" :key="s.id" type="button" role="radio" :aria-checked="starterSel === s.id" class="kt-v2-b border rounded-lg px-3 py-2 text-left flex items-start gap-2.5 transition-colors" :class="starterSel === s.id ? 'border-iolite bg-iolite/8' : 'kt-v2-line hover:border-iolite/50'" :data-test="`create-starter-${s.id}`" @click="starterSel = s.id">
@@ -63,17 +64,17 @@
                   <textarea v-model="purpose" rows="3" :class="INPUT" class="!h-auto py-2 resize-y" :placeholder="t('studioApp.create.purposeHint')" data-test="create-purpose" />
                 </label>
                 <label class="flex flex-col gap-1">
-                  <span :class="LABEL">{{ t("studioApp.create.description") }}</span>
-                  <input v-model="description" :class="INPUT" data-test="create-description" />
-                </label>
-                <label class="flex flex-col gap-1">
                   <span :class="LABEL">{{ t("studioApp.create.model") }}</span>
                   <select v-model="model" :class="INPUT" data-test="create-model">
                     <option value="">{{ t("studioApp.create.defaultModel") }}</option>
-                    <option v-for="m in models" :key="m.name" :value="m.name">{{ m.name }}{{ m.model && m.model !== m.name ? ` · ${m.model}` : "" }}</option>
+                    <option v-for="m in models" :key="modelSelector(m)" :value="modelSelector(m)">{{ m.name }}{{ m.provider ? ` · ${m.provider_title || m.provider}` : "" }}</option>
                   </select>
                 </label>
               </template>
+              <label v-if="isDescribed" class="flex flex-col gap-1">
+                <span :class="LABEL">{{ t("studioApp.create.purpose") }}</span>
+                <input v-model="purpose" :class="INPUT" :placeholder="t('studio.module.form.descriptionHint')" data-test="create-purpose" />
+              </label>
               <div v-if="!isCreature" class="flex flex-col gap-1" data-test="create-plug">
                 <span :class="LABEL">{{ t("studioApp.create.plugInto") }}</span>
                 <p v-if="!ws.creatures.length" class="kt-text-caption text-warm-500">{{ t("studioApp.create.noCreatures") }}</p>
@@ -91,7 +92,7 @@
           </template>
         </div>
       </div>
-      <CreatePreview v-if="kindSel" class="w-[44%] max-w-[640px] shrink-0" :files="preview.files" :wiring="wiring" :loading="preview.loading" :error="preview.error" :note="previewNote" />
+      <CreatePreview v-if="kindSel" class="w-[44%] max-w-[640px] shrink-0" :files="preview.files" :loading="preview.loading" :error="preview.error" :note="previewNote" />
     </div>
   </div>
 </template>
@@ -101,7 +102,10 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import ConfigPicker from "@/features/session/add/ConfigPicker.vue"
 import CreatePreview from "@/features/studio/app/create/CreatePreview.vue"
-import { CREATURE_ICON, MODULE_KINDS, wiringSnippet } from "@/features/studio/app/studioKinds"
+import { modelSelector, usableFirst } from "@/features/studio/creature/modelChoice"
+import LimitedCodeNote from "@/features/studio/common/LimitedCodeNote.vue"
+import { toOwnProject } from "@/features/studio/app/ownProject"
+import { CREATURE_ICON, MODULE_KINDS } from "@/features/studio/app/studioKinds"
 import { goStudio } from "@/features/studio/app/useStudioRoute"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { catalogAPI, creatureAPI, moduleAPI, starterAPI } from "@/features/studio/api/api"
@@ -117,6 +121,8 @@ const props = defineProps({
   kind: { type: String, default: null },
   starter: { type: String, default: null },
   mode: { type: String, default: "starter" },
+  /** The creature that a new module is for. */
+  into: { type: String, default: "" },
 })
 
 const H2 = "kt-text-body font-semibold text-warm-800 dark:text-warm-100 mb-2"
@@ -124,7 +130,7 @@ const LABEL = "kt-text-body font-medium text-warm-600 dark:text-warm-300"
 const INPUT = "kt-v2-edge h-8 px-2.5 rounded-lg border bg-[var(--v2-card)] kt-text-body text-warm-800 dark:text-warm-100 outline-none focus:border-iolite"
 const MODES = ["starter", "extend", "fork"]
 const MODULE_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/
-const CREATURE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/
+const CREATURE_NAME = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_.-]*$/u
 const PREVIEW_DELAY_MS = 250
 
 const { t, starterText } = useI18n()
@@ -138,15 +144,17 @@ const sourceRef = ref("")
 const name = ref("")
 const nameTouched = ref(false)
 const purpose = ref("")
-const description = ref("")
 const model = ref("")
 const models = ref([])
 const plugInto = ref([])
+const forCreature = () => (ws.creatures.some((c) => c.name === props.into) ? [props.into] : [])
 const creating = ref(false)
 const createError = ref("")
-const preview = ref({ files: [], entry: null, loading: false, error: "" })
+const preview = ref({ files: [], loading: false, error: "" })
 
 const isCreature = computed(() => kindSel.value === "creatures")
+/** The model reads what these are for before it uses one. */
+const isDescribed = computed(() => ["tools", "subagents"].includes(kindSel.value))
 const noun = computed(() => (kindSel.value ? t(`studioApp.kind.${kindSel.value}.noun`) : ""))
 const title = computed(() => (kindSel.value ? t("studioApp.create.title", { noun: noun.value }) : t("studioApp.nav.new")))
 const existing = computed(() => {
@@ -161,7 +169,6 @@ const nameError = computed(() => {
 })
 const sourceReady = computed(() => modeSel.value === "starter" || !isCreature.value || !!sourceRef.value)
 const canCreate = computed(() => !!name.value && !nameError.value && sourceReady.value && !creating.value)
-const wiring = computed(() => (isCreature.value ? "" : wiringSnippet(kindSel.value, name.value, preview.value.entry)))
 const previewNote = computed(() => {
   if (isCreature.value && modeSel.value === "fork") return sourceRef.value ? t("studioApp.create.forkNote", { source: sourceRef.value, name: name.value || "…" }) : t("studioApp.create.pickSource")
   if (isCreature.value && modeSel.value === "extend" && !sourceRef.value) return t("studioApp.create.pickSource")
@@ -193,7 +200,7 @@ function pickKind(kind) {
 watch(
   kindSel,
   (kind) => {
-    plugInto.value = []
+    plugInto.value = forCreature()
     if (kind !== "creatures") modeSel.value = "starter"
     if (!nameTouched.value) name.value = suggestName(kind)
     loadStarters(kind)
@@ -203,6 +210,11 @@ watch(
 watch(name, (v, prev) => {
   if (prev !== undefined && v !== suggestName(kindSel.value)) nameTouched.value = true
 })
+
+/** What is said of a new creature: its purpose is its description too, on one line. */
+const about = () => ({ purpose: purpose.value, description: purpose.value.trim().replace(/\s+/g, " "), model: model.value })
+
+const moduleAbout = () => (isDescribed.value && purpose.value.trim() ? { description: about().description } : {})
 
 let timer = null
 let request = 0
@@ -214,25 +226,25 @@ function schedulePreview() {
 async function refreshPreview() {
   const id = ++request
   if (!kindSel.value || !name.value || nameError.value || previewNote.value) {
-    preview.value = { files: [], entry: null, loading: false, error: "" }
+    preview.value = { files: [], loading: false, error: "" }
     return
   }
   const body = { kind: kindSel.value, name: name.value }
   if (isCreature.value) {
-    Object.assign(body, { purpose: purpose.value, description: description.value, model: model.value })
+    Object.assign(body, about())
     if (modeSel.value === "extend") body.base_config = sourceRef.value
     else body.id = starterSel.value
-  } else body.id = starterSel.value
+  } else Object.assign(body, { id: starterSel.value }, moduleAbout())
   preview.value = { ...preview.value, loading: true, error: "" }
   try {
     const res = await starterAPI.preview(body)
-    if (id === request) preview.value = { files: res.files || [], entry: res.entry || null, loading: false, error: "" }
+    if (id === request) preview.value = { files: res.files || [], loading: false, error: "" }
   } catch (err) {
-    if (id === request) preview.value = { files: [], entry: null, loading: false, error: err?.message || String(err) }
+    if (id === request) preview.value = { files: [], loading: false, error: err?.message || String(err) }
   }
 }
 
-watch([kindSel, modeSel, starterSel, sourceRef, name, purpose, description, model], schedulePreview, { immediate: true })
+watch([kindSel, modeSel, starterSel, sourceRef, name, purpose, model], schedulePreview, { immediate: true })
 
 async function create() {
   if (!canCreate.value) return
@@ -243,7 +255,7 @@ async function create() {
       const body = { name: name.value }
       if (modeSel.value === "fork") body.fork_from = sourceRef.value
       else {
-        Object.assign(body, { purpose: purpose.value, description: description.value, model: model.value })
+        Object.assign(body, about())
         if (modeSel.value === "extend") body.base_config = sourceRef.value
         else body.starter = starterSel.value
       }
@@ -251,7 +263,7 @@ async function create() {
       await ws.refresh()
       goStudio({ view: "creature", name: name.value })
     } else {
-      await moduleAPI.scaffold(kindSel.value, { name: name.value, template: starterSel.value, plug_into: plugInto.value })
+      await moduleAPI.scaffold(kindSel.value, { name: name.value, template: starterSel.value, plug_into: plugInto.value, ...moduleAbout() })
       await ws.refresh()
       goStudio({ view: "module", kind: kindSel.value, name: name.value })
     }
@@ -264,7 +276,13 @@ async function create() {
 
 onMounted(async () => {
   try {
-    models.value = await catalogAPI.models()
+    if (!props.into) await toOwnProject(ws)
+    if (!nameTouched.value) name.value = suggestName(kindSel.value)
+  } catch (err) {
+    createError.value = err?.message || String(err)
+  }
+  try {
+    models.value = usableFirst(await catalogAPI.models())
   } catch {
     models.value = []
   }

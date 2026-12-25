@@ -1,7 +1,8 @@
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useChatStore } from "./chat.js"
+import { _replayEvents, useChatStore } from "./chat.js"
+import { answerGiven } from "@/features/questions/answerGiven"
 import { terrariumAPI } from "@/platform/api/api"
 
 const ALICE = {
@@ -95,9 +96,15 @@ it("holds what is said before the first connection and sends it once, in order",
   await chat.send("three", { tab: "alice" })
   open()
   await vi.waitFor(() => expect(carried(last())).toEqual(["one", "two", "three"]))
-  // From here on a lost connection is told.
+  // Also after a connection that worked; until the next one it can be taken back.
   lose()
-  await expect(chat.send("four", { tab: "alice" })).rejects.toThrow("not connected")
+  await chat.send("four", { tab: "alice" })
+  await chat.send("five", { tab: "alice" })
+  const waiting = queue().slice(-2)
+  expect(waiting).toMatchObject([{ content: "four", awaitsLink: true }, { content: "five" }])
+  expect(await chat.cancelQueuedMessage("alice", waiting[1].eventId)).toBe(true)
+  open()
+  await vi.waitFor(() => expect(carried(last()).at(-1)).toBe("four"))
 })
 
 describe("a message whose connection ends before the server answers it", () => {
@@ -119,6 +126,57 @@ describe("a message whose connection ends before the server answers it", () => {
     lose()
     open()
     expect(carried(last())).toEqual(["two"])
+  })
+
+  it("goes over another one when its own never says anything", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}")),
+    )
+    const [mute] = sockets
+    await chat.send("one")
+    expect(carried(mute)).toEqual(["one"])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(last()).not.toBe(mute)
+    open()
+    expect(carried(last())).toEqual(["one"])
+  })
+
+  it("waits no more once the history has it, though the server's word for it was lost", async () => {
+    lose()
+    await chat.send("one")
+    expect(queue()).toMatchObject([{ content: "one", awaitsLink: true }])
+    const [{ eventId }] = queue()
+    open()
+    // The answer comes while the page reads the history, and the connection ends before it is shown.
+    chat._heldFramesByTab.alice = []
+    const answer = { type: "user_input", source: "alice", content: "one", event_id: eventId }
+    last().onmessage({ data: JSON.stringify(answer) })
+    lose()
+    chat.messagesByTab.alice = [{ id: "u1", role: "user", content: "one", eventId }]
+    open()
+    expect(queue()).toEqual([])
+    expect(carried(last())).toEqual([])
+  })
+
+  it("waits no more once the history says a question took it for its answer", async () => {
+    lose()
+    await chat.send("the amber one")
+    const [{ eventId }] = queue()
+    const ask = { type: "widget", turn_index: 1, branch_id: 1, widget_id: "q_1-1" }
+    const spec = { question_id: "q_1", number: 1, title: "Which colour?", wait: true }
+    const close = { reason: "replied", action_id: "submit", values: { text: "the amber one" } }
+    chat.messagesByTab.alice = _replayEvents(
+      [],
+      [
+        { type: "user_message", turn_index: 1, branch_id: 1, content: "ask me", event_id: 1 },
+        { ...ask, event_id: 2, interactive: true, renderer: "kt.ask_text", spec },
+        { ...ask, ...close, type: "widget_close", event_id: 3, input_id: eventId },
+      ],
+    ).messages
+    open()
+    expect(queue()).toEqual([])
+    expect(carried(last())).toEqual([])
   })
 
   it("stands as not sent when it is too large, and is not tried again by itself", async () => {
@@ -225,5 +283,184 @@ describe("a message whose page is closed before the server answers it", () => {
     openAgain()
     open()
     await vi.waitFor(() => expect(queue()).toMatchObject([{ content: "look", unsent: true }]))
+  })
+})
+
+describe("a change of a queued message whose connection is gone", () => {
+  const waits = (...ids) => ({
+    type: "activity",
+    source: "alice",
+    activity_type: "event_queue",
+    waiting: ids.map((id) => ({ id, kind: "user", preview: "hello", editable: true })),
+  })
+  const tell = (message) => last().onmessage({ data: JSON.stringify(message) })
+  const asked = (type) =>
+    last()
+      .send.mock.calls.map(([frame]) => JSON.parse(frame))
+      .filter((frame) => frame.type === type)
+  /** The connection is back and says what waits at the server. */
+  function back(...ids) {
+    last().readyState = 1
+    tell(waits(...ids))
+    last().onopen()
+  }
+  async function queued() {
+    chat.processingByTab = { alice: true }
+    await chat.send("hello")
+    const { eventId } = queue()[0]
+    tell({ type: "input_queued", source: "alice", event_id: eventId })
+    tell(waits(eventId))
+    return eventId
+  }
+  /** What `promise` has come to by the time it is asked, "open" before that. */
+  function ends(promise) {
+    let end = "open"
+    promise.then((value) => (end = value))
+    return async () => {
+      await vi.advanceTimersByTimeAsync(0)
+      return end
+    }
+  }
+
+  it("is asked for once there is a connection, and the row stays until then", async () => {
+    const id = await queued()
+    lose()
+    const outcome = ends(chat.cancelQueuedMessage("alice", id))
+    expect(queue()).toMatchObject([{ content: "hello", cancelling: true }])
+    back(id)
+    expect(asked("input_cancel")).toHaveLength(1)
+    expect(await outcome()).toBe("open")
+    tell({ type: "input_cancel_ack", source: "alice", event_id: id, status: "cancelled" })
+    expect(await outcome()).toBe(true)
+    expect(queue()).toEqual([])
+  })
+
+  it("is told as made when only the answer was lost", async () => {
+    const id = await queued()
+    const outcome = ends(chat.cancelQueuedMessage("alice", id))
+    lose()
+    back()
+    expect(await outcome()).toBe(true)
+    expect(queue()).toEqual([])
+  })
+
+  it.each([
+    ["input_cancel", (id) => chat.cancelQueuedMessage("alice", id)],
+    ["input_edit", (id) => chat.editQueuedMessage("alice", id, "hello again")],
+  ])("is told as too late when the message was said meanwhile: %s", async (type, change) => {
+    const id = await queued()
+    lose()
+    const outcome = ends(change(id))
+    last().readyState = 1
+    const said = { activity_type: "user_input_injected", content: "hello", event_id: id }
+    tell({ type: "activity", source: "alice", ...said })
+    back()
+    expect(asked(type)).toEqual([])
+    expect(await outcome()).toBe(false)
+  })
+})
+
+describe("an answer given without a connection", () => {
+  const GREEN = { repliedActionId: "submit", repliedValues: { text: "Green" } }
+  const question = () => ({
+    id: "w1",
+    role: "ui_event",
+    eventId: "ev_1",
+    interactive: true,
+    payload: { prompt: "Which colour?" },
+  })
+  const answers = (socket) =>
+    socket.send.mock.calls
+      .map(([frame]) => JSON.parse(frame))
+      .filter((frame) => frame.type === "ui_reply")
+  /** Answer in the session of `ALICE` while nothing is connected. */
+  const answerWithoutConnection = () => {
+    chat.initForInstance(ALICE)
+    chat.messagesByTab.alice = [question()]
+    expect(chat.submitUIReply("alice", "ev_1", "submit", { text: "Green" })).toBe(true)
+    expect(chat.answersOut).toMatchObject({ ev_1: { tab: "alice", ended: false } })
+  }
+  const historyHas = (message) =>
+    vi.spyOn(chat, "_loadHistory").mockImplementation(async () => {
+      chat.messagesByTab.alice = message ? [message] : []
+      return true
+    })
+  async function connected() {
+    open()
+    await vi.waitFor(() => expect(chat._historyLoaded).toBe(true))
+  }
+  const ack = (status) => {
+    const frame = { type: "ui_reply_ack", source: "alice", event_id: "ev_1", status }
+    last().onmessage({ data: JSON.stringify(frame) })
+  }
+
+  afterEach(() => vi.restoreAllMocks())
+
+  describe.each([
+    ["the page stays open", () => {}],
+    ["the page is closed and opened again", openAgain],
+  ])("when %s", (_, meanwhile) => {
+    it.each([
+      ["is sent when the question is open", {}, 1, false],
+      ["is not sent twice when it had arrived", { replied: true, ...GREEN }, 0, false],
+      [
+        "is not sent when another answer counted",
+        { replied: true, repliedActionId: "no" },
+        0,
+        true,
+      ],
+      ["is not sent when the question is withdrawn", { cancelled: true }, 0, true],
+    ])("%s", async (_, state, times, ended) => {
+      answerWithoutConnection()
+      meanwhile()
+      historyHas({ ...question(), ...state })
+      await connected()
+      expect(answers(last())).toHaveLength(times)
+      expect(chat.answersOut).toEqual(ended ? { ev_1: expect.objectContaining({ ended }) } : {})
+    })
+  })
+
+  it("that nobody waits for any more is told until the user closes it", async () => {
+    answerWithoutConnection()
+    openAgain()
+    // The question is older than the part of the history that is read.
+    historyHas(null)
+    await connected()
+    expect(answers(last())).toMatchObject([{ target: "alice", values: { text: "Green" } }])
+    ack("unknown")
+    const told = { ev_1: { ended: true, about: "Which colour?", ...GREEN } }
+    expect(chat.answersOut).toMatchObject(told)
+
+    openAgain()
+    expect(chat.answersOut).toMatchObject(told)
+    historyHas(null)
+    await connected()
+    expect(answers(last())).toEqual([])
+    chat.takeAnswerBack("ev_1")
+    openAgain()
+    expect(chat.answersOut).toEqual({})
+  })
+
+  it.each([
+    ["submit", { text: "Green" }, {}, "Green"],
+    ["submit", { selected: ["b"] }, { options: [{ id: "b", label: "Blue" }] }, "Blue"],
+    ["allow", {}, { options: [{ id: "allow", label: "Allow once" }] }, "Allow once"],
+    ["save", { name: "Ada", age: 7 }, {}, "Ada"],
+    ["submit", {}, {}, "your answer"],
+  ])("is named as the user said it: %s %j", (action, values, payload, words) => {
+    const said = (key) => (key === "question.yourAnswer" ? "your answer" : key)
+    const answer = { repliedActionId: action, repliedValues: values }
+    expect(answerGiven(payload, answer, said)).toBe(words)
+  })
+
+  it("is forgotten by the device once the server has it", async () => {
+    answerWithoutConnection()
+    historyHas(question())
+    await connected()
+    ack("accepted")
+    openAgain()
+    historyHas(question())
+    await connected()
+    expect(answers(last())).toEqual([])
   })
 })

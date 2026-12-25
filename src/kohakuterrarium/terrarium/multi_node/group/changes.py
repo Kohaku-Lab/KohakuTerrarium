@@ -11,6 +11,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
+from kohakuterrarium.laboratory._internal.protocol import too_old
 from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
 from kohakuterrarium.terrarium.multi_node.channel_edits import note_deleted
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
@@ -187,9 +188,14 @@ class ClusterChanges:
         self, graph_id: str, name: str, **settings: Any
     ) -> dict[str, Any]:
         part = self._part_of(self._gctx.caller.creature_id)
-        return await self._ask(
+        done = await self._ask(
             part, "create_channel", graph_id=graph_id, name=name, **settings
         )
+        # A creature may be wired to it in the same call.
+        part["channels"].append(
+            {"name": name, **settings, "listeners": [], "senders": []}
+        )
+        return done
 
     async def update_channel(
         self, _graph_id: str, name: str, **settings: Any
@@ -384,10 +390,6 @@ class ClusterChanges:
             raise MachineLostError(lost(machine)) from exc
 
 
-def too_old(machine: str) -> str:
-    return f"KohakuTerrarium on machine {machine!r} is too old to do this"
-
-
 def lost(machine: str) -> str:
     return (
         f"machine {machine!r} stopped answering, so it is not known whether this was "
@@ -412,4 +414,4 @@ def _kind(settled: Settled) -> str:
     return "split" if len(settled.groups) > 1 else "nothing"
 
 
-__all__ = ["ClusterChanges", "MachineLostError", "absence", "lost", "too_old"]
+__all__ = ["ClusterChanges", "MachineLostError", "absence", "lost"]

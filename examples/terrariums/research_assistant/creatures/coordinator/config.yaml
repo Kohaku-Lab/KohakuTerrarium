@@ -1,8 +1,7 @@
+# `tools:` adds to what is inherited. With no_inherit and no list the coordinator can
+# only take notes and talk to the others, so it hands the searching out.
 base_config: "@kt-biome/creatures/general"
+no_inherit: [tools, subagents]
 
 name: coordinator
 system_prompt_file: prompts/system.md
-
-tools:
-  - { name: memory, type: builtin }
-  - { name: send_message, type: builtin }

@@ -10,8 +10,10 @@ class Listening:
         self._last: dict[int, int] = {}
 
     def note(self, window: int) -> None:
-        if part := self._api.listens(window):
-            self._last[window] = part
+        # while a menu is open, a part of the window below it listens
+        for one in {window, self._api.main_of(window)}:
+            if part := self._api.listens(one):
+                self._last[one] = part
 
     def again(self, window: int) -> bool:
         """Let the last part listen once more if none does now; ``False`` when it is
@@ -19,4 +21,7 @@ class Listening:
         self.note(window)
         if self._api.listens(window) or window not in self._last:
             return True
-        return self._api.let_listen(window, self._last[window])
+        # a program may hand the keys on to a part of its own choice
+        return self._api.let_listen(window, self._last[window]) or bool(
+            self._api.listens(window)
+        )

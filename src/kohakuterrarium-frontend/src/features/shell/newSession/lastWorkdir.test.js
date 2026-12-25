@@ -6,8 +6,10 @@ vi.mock("@/platform/api/api", () => ({ settingsAPI }))
 
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
-import { _resetUIPrefsForTests, ensureUIPrefsLoaded } from "@/platform/prefs/uiPrefs"
+import { _resetUIPrefsForTests, ensureUIPrefsLoaded, keepPrefsOn } from "@/platform/prefs/uiPrefs"
 import { lastWorkdir, rememberWorkdir } from "./lastWorkdir"
+
+keepPrefsOn(settingsAPI)
 
 beforeEach(() => {
   vi.useRealTimers()
@@ -56,18 +58,5 @@ describe("lastWorkdir", () => {
     settingsAPI.getUIPrefs.mockResolvedValue({ values })
     await ensureUIPrefsLoaded()
     expect(lastWorkdir("_host")).toBe("/work/app")
-  })
-
-  it("ignores a stored value that is not a map of paths", () => {
-    rememberWorkdir("_host", "/work/app")
-    const key = localStorage.key(0)
-    for (const bad of ['"text"', "[1]", "null", "{", '{"_host":5}']) {
-      localStorage.setItem(key, bad)
-      _resetUIPrefsForTests()
-      expect(lastWorkdir("_host")).toBe("")
-    }
-    localStorage.setItem(key, '"text"')
-    rememberWorkdir("_host", "/again")
-    expect(lastWorkdir("_host")).toBe("/again")
   })
 })

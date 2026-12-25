@@ -2,17 +2,19 @@
 
 import asyncio
 from contextlib import suppress
+from functools import partial
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.persistence.open_sessions import (
+from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     build_open_session_rows,
     cluster_groups,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, WorkspaceMoveError
@@ -27,9 +29,11 @@ from kohakuterrarium.studio.persistence.projects.ops import build_view, live_loc
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class MoveSession(BaseModel):
@@ -61,13 +65,23 @@ def _resolve(service, folder, name, project_id, user_id, facts):
     return row, index, root
 
 
-def _move_stopped(path, index, pwd):
+def _move_stopped(path, index, pwd, node):
     store = SessionStore(path, writer_lock=True)
     try:
         move.clear_saved_error(store)
-        move.move_saved(store, index, pwd)
+        move.move_saved(store, index, pwd, here=not node)
     finally:
         store.close(update_status=False)
+
+
+async def _target_elsewhere(
+    service: TerrariumService, work: WorkFolders, path: str, node: str
+) -> str:
+    """The folder of a project on a worker, checked there."""
+    if node not in getattr(service, "connected_nodes", tuple)():
+        raise WorkspaceMoveError("machine_away", f"{node!r} is not connected")
+    pwd = await work.check(path, service=service, node=node)
+    return await service.node_call("sessions.move_target", {"pwd": pwd}, node=node)
 
 
 @router.put("/{session_name}/project")
@@ -95,30 +109,39 @@ async def move_session(
         await live_facts(service),
     )
     runtime_id = row.get("runtime_id") if row else None
-    if runtime_id:
-        with suppress(SessionNotLiveError):
-            await ask_live(service, "sessions.clear_move_error", runtime_id)
     saved_name = (row.get("saved_name") if row else None) or session_name
     path = resolve_session_path_in(saved_name, session_dir)
-    indexed = index.get(path.name) if path else None
+    # Of a stopped team the part moves whose folder is that of the session.
+    indexed = index.home_of(normalize_session_stem(path)) if path else None
+    if indexed and not runtime_id:
+        saved_name = indexed["name"]
+        path = resolve_session_path_in(saved_name, session_dir)
     source_node = normalize_node((row or indexed or {}).get("node_id"))
     if runtime_id and len(cluster_groups(service).get(runtime_id, ())) > 1:
         move.require_movable("mixed_node_unsupported")
-    if source_node:
-        move.require_movable("remote_node_unsupported")
     if root.node != source_node:
         raise WorkspaceMoveError(
             "cross_node_move", "The target project is on a different node"
         )
-    pwd = move.validate_target(await work.check(root.path))
-    if runtime_id or await _is_running(service, saved_name):
+    if source_node:
+        pwd = await _target_elsewhere(service, work, root.path, source_node)
+    else:
+        pwd = move.validate_target(await work.check(root.path))
+    state = None
+    if runtime_id and source_node:
+        ask = partial(service.node_call, node=source_node)
+        await ask("sessions.clear_move_error", {"name": runtime_id})
+        state = await ask("sessions.move", {"name": runtime_id, "pwd": pwd})
+        if not state["pending"]:
+            meta_for(service)[runtime_id]["pwd"] = pwd
+    elif runtime_id or await _is_running(service, saved_name):
+        asked = runtime_id or saved_name
+        with suppress(SessionNotLiveError):
+            await ask_live(service, "sessions.clear_move_error", asked)
         state = await ask_live(
-            service,
-            "sessions.move",
-            runtime_id or saved_name,
-            pwd=pwd,
-            session_dir=str(session_dir),
+            service, "sessions.move", asked, pwd=pwd, session_dir=str(session_dir)
         )
+    if state is not None:
         return JSONResponse(
             {
                 "pwd": pwd,
@@ -130,7 +153,7 @@ async def move_session(
         )
     if path is None:
         raise NotFoundError("Session not found")
-    await asyncio.to_thread(_move_stopped, path, index, pwd)
+    await asyncio.to_thread(_move_stopped, path, index, pwd, source_node)
     return {
         "pwd": pwd,
         "project": root.ref(),

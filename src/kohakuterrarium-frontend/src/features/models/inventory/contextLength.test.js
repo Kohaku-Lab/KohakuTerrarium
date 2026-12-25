@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  CONTEXT_SUGGESTIONS,
-  contextSuggestions,
-  contextText,
-  exceedsWindow,
-  formatContext,
-  parseContext,
-  takeContext,
-  withContext,
-} from "./contextLength"
+import { contextText, exceedsWindow, parseContext, takeContext, withContext } from "./contextLength"
 
 describe("parseContext", () => {
   it("reads plain counts and k / m suffixes in any case", () => {
@@ -49,16 +40,6 @@ describe("parseContext", () => {
 })
 
 describe("formatContext and contextText", () => {
-  it("labels lengths compactly", () => {
-    expect(formatContext(1000000)).toBe("1M")
-    expect(formatContext(1500000)).toBe("1.5M")
-    expect(formatContext(272000)).toBe("272k")
-    expect(formatContext(131072)).toBe("131.1k")
-    expect(formatContext(512)).toBe("512")
-    expect(formatContext(null)).toBe("")
-    expect(formatContext(0)).toBe("")
-  })
-
   it("echoes a length in a form that parses back to the same number", () => {
     for (const n of [1000000, 1500000, 272000, 131072, 1234000, 999]) {
       expect(parseContext(contextText(n))).toBe(n)
@@ -82,14 +63,6 @@ describe("exceedsWindow", () => {
   })
 })
 
-describe("contextSuggestions", () => {
-  it("adds the model window to the common lengths, sorted and unique", () => {
-    expect(contextSuggestions(null)).toEqual(CONTEXT_SUGGESTIONS)
-    expect(contextSuggestions(128000)).toEqual([128000, 200000, 272000, 400000, 1000000])
-    expect(contextSuggestions(1000000)).toEqual([200000, 272000, 400000, 1000000])
-  })
-})
-
 describe("takeContext and withContext", () => {
   it("splits context= from the variation selections", () => {
     expect(takeContext({ reasoning: "high", context: "500k" }, { reasoning: {} })).toEqual({
@@ -108,13 +81,6 @@ describe("takeContext and withContext", () => {
       selections: { context: "1m" },
       context: "",
     })
-  })
-
-  it("appends context=<n> as a plain integer after any variations", () => {
-    expect(withContext("codex/gpt-6-sol", "500k")).toBe("codex/gpt-6-sol@context=500000")
-    expect(withContext("codex/gpt-6-sol@reasoning=high", 1500000)).toBe(
-      "codex/gpt-6-sol@reasoning=high,context=1500000",
-    )
   })
 
   it("leaves the selector alone for a blank or invalid length", () => {

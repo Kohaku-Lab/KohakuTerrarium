@@ -4,7 +4,6 @@ import json
 import subprocess
 import sys
 import textwrap
-import time
 
 import pytest
 
@@ -39,6 +38,7 @@ def test_write_run_records_each_state_and_keeps_the_turn(store):
         "last_beat": 100.0,
         "ended_at": None,
         "boot_id": rs.BOOT_ID,
+        "boot_at": rs.BOOT_AT,
     }
     rs.write_run(store, "alice", rs.ACTIVE, now=105.0)
     idle = rs.write_run(store, "alice", rs.IDLE, now=110.0)
@@ -131,9 +131,12 @@ def test_tracker_beats_at_most_every_interval_and_only_inside_a_turn(
     clock = [1000.0]
     monkeypatch.setattr(rs.time, "monotonic", lambda: clock[0])
     writes = []
-    tracker = rs.RunTracker(
-        store, "alice", lambda fn, *a, **k: writes.append(a[2]) or fn(*a, **k)
-    )
+
+    def submit(write, *args, **kwargs):
+        write(*args, **kwargs)
+        writes.append(rs.read_run(store, "alice")["state"])
+
+    tracker = rs.RunTracker(store, "alice", submit)
     tracker.touch()
     assert writes == []
     tracker.turn_started(turn_id=1)
@@ -195,7 +198,7 @@ async def test_session_output_keeps_the_shutdown_record_through_teardown(store):
 
 
 _CHILD = textwrap.dedent("""
-    import sys, time
+    import sys
     import kohakuterrarium.session.run_state as rs
     from kohakuterrarium.session.store import SessionStore
     store = SessionStore(sys.argv[1])
@@ -209,24 +212,20 @@ _CHILD = textwrap.dedent("""
     """)
 
 
-@pytest.mark.parametrize("kill_after", [0.6, 1.2])
-def test_a_hard_killed_writer_never_loses_an_acknowledged_record(tmp_path, kill_after):
+@pytest.mark.parametrize("records", [1, 300])
+def test_a_hard_killed_writer_never_loses_an_acknowledged_record(tmp_path, records):
     path = str(tmp_path / "kill.kohakutr")
     proc = subprocess.Popen(
         [sys.executable, "-c", _CHILD, path], stdout=subprocess.PIPE, text=True
     )
     acked = 0
-    deadline = time.monotonic() + kill_after
-    while time.monotonic() < deadline:
-        line = proc.stdout.readline()
-        if line.strip().isdigit():
-            acked = int(line)
-    proc.kill()
-    proc.wait()
     for line in proc.stdout:
         if line.strip().isdigit():
             acked = int(line)
-    assert acked > 0
+        if acked == records:
+            proc.kill()
+    proc.wait()
+    assert acked >= records
     store = SessionStore(path)
     try:
         record = rs.read_run(store, "alice")

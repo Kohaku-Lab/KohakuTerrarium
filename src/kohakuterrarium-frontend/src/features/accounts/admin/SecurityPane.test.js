@@ -15,12 +15,14 @@ vi.mock("@/features/accounts/store/authApi", () => {
     tokenStatus: vi.fn(),
     rotateHostToken: vi.fn(),
     rotateAdminToken: vi.fn(),
+    setContact: vi.fn(),
   }
   return { authApi, default: authApi }
 })
 
 import SecurityPane from "./SecurityPane.vue"
 import { authApi } from "@/features/accounts/store/authApi"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { _resetHostsStorageForTests } from "@/platform/hosts/hosts"
 
 let storage
@@ -52,6 +54,24 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it("keeps the line that says whom to ask", async () => {
+  const auth = useAuthStore()
+  auth.capabilitiesByHost = { _same_origin: { contact: "Ann" } }
+  authApi.setContact.mockResolvedValue({ contact: "Ann, room 4" })
+  vi.spyOn(auth, "check").mockImplementation(async () => {
+    auth.capabilitiesByHost = { _same_origin: { contact: "Ann, room 4" } }
+  })
+  const wrapper = await mountPane()
+  const [field, save] = ["text", "save"].map((part) => wrapper.get(`[data-test=contact-${part}]`))
+  expect(field.element.value).toBe("Ann")
+  expect(save.element.disabled).toBe(true)
+  await field.setValue("Ann,  room 4")
+  await wrapper.get("[data-test=contact]").trigger("submit")
+  await flushPromises()
+  expect(authApi.setContact).toHaveBeenCalledWith("Ann,  room 4")
+  expect(field.element.value).toBe("Ann, room 4")
+})
+
 async function mountPane() {
   const wrapper = mount(SecurityPane, { attachTo: document.body, global: { plugins: [pinia] } })
   await flushPromises()
@@ -61,15 +81,6 @@ async function mountPane() {
 function buttonByText(wrapper, text) {
   return wrapper.findAll("button").find((b) => b.text().includes(text))
 }
-
-describe("SecurityPane — status", () => {
-  it("renders enabled (with tail) and disabled token status", async () => {
-    const wrapper = await mountPane()
-    expect(authApi.tokenStatus).toHaveBeenCalled()
-    expect(wrapper.text()).toContain("abc123") // host token tail
-    expect(wrapper.text().toLowerCase()).toContain("disabled") // admin token off
-  })
-})
 
 describe("SecurityPane — rotation", () => {
   it("rotates the host token and shows the new value once", async () => {

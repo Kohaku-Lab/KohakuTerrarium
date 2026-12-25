@@ -24,9 +24,9 @@ Concept primer: [agent as a Python object](../concepts/python-native/agent-as-py
 | Read its log | A session's **Debug** page | `kt serve logs` |
 | Start it whenever you log in | Settings → **Startup** → **Start at login**, also from a phone | `kt serve at-login on` |
 | Start it with the machine (Linux) | | `kt service install` |
-| Use it from other devices | Settings → **Use from outside** | `kt serve tunnel` |
-| [Run creatures in the server instead of a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Creature runtime** → **Where creatures run** | `kt config node set process same` |
-| With their own process: restart the creatures, not the page | Settings → **Creature runtime** → **Restart the creatures** | |
+| Use it from other devices | Settings → **Phone and remote** | `kt serve tunnel` |
+| [Run creatures in the server instead of a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Behaviour** → **Advanced** → **Where creatures run** | `kt config node set process same` |
+| With their own process: restart the creatures, not the page | Settings → **Behaviour** → **Restart the creatures** | |
 
 ## Which one do I want?
 
@@ -48,8 +48,13 @@ kt web --log-level DEBUG
 ```
 
 - Default host `127.0.0.1`, port `8001` (the next free one if it is taken).
+- When a KT of yours runs on this computer already, `kt web` says where and opens its page
+  instead of starting a second one. `kt web --port 8002` starts another one beside it, and so
+  do `--host` and `--dev`. Without a terminal, as a service, it always starts a server.
 - `--dev` starts without a built page; run `npm run dev --prefix src/kohakuterrarium-frontend` separately for HMR. [Other devices](use-from-outside.md) get the last built page, so build once before you open KT to them.
-- Runs until Ctrl+C.
+- In a terminal it says where the page is, who can reach it and where its log is.
+  `--log-level` shows the log there instead.
+- Runs until Ctrl+C, which saves the sessions first.
 
 From source, `kt web` starts only once the page is built:
 
@@ -133,6 +138,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 ```
 
 - `loop_stack` is where the loop is stuck; the last entry is the running code.
+- `held_by` names the tool, plugin, trigger, input or output of a package that is running; `unknown` when none is.
 - `busy_threads` lists other threads that are running. They slow the loop down when they use a lot of CPU.
 - `gc_pause_ms` is the longest garbage collection during the stall.
 - `stalls_not_logged` counts stalls left out since the previous record.
@@ -141,17 +147,19 @@ A stall that goes on is logged again every 10 seconds, and `Event loop responds 
 
 Records contain file names, line numbers, function names, thread names and durations. They never contain messages, arguments or keys. Include them when you report a frozen server.
 
-`KT_LOOP_STALL_MS` sets the threshold (`0` turns the watch off) and `KT_LOOP_STALL_LOG_SECONDS` the shortest time between records. The watch uses about 0.2% of one CPU core.
+Code of a package that never gives the loop back is ended, so that the other sessions go on: after 60 seconds while it runs, after 10 minutes while it stands in one call such as `time.sleep`. Its call fails with an error that names the line; the creature keeps working. A call into the system that never returns cannot be ended, only named here. `KT_LOOP_END_SECONDS` sets the 60 seconds (a waiting call gets ten times as long), `0` ends nothing. `kt run` and `kt resume` do the same.
+
+`KT_LOOP_STALL_MS` sets the threshold (`0` turns the watch off) and `KT_LOOP_STALL_LOG_SECONDS` the shortest time between records. The watch uses about 0.1% of one CPU core.
 
 ## Creatures in a process of their own
 
 The server only answers pages, and the creatures of each account run in a process beside it, unless [`node.process: same`](../reference/configuration.md#node-process-nodejson) puts everything into the server:
 
 - **It is busy.** A creature that blocks its process for more than 3 seconds shows as busy. Lists show what was known last, and messages are read after the step.
-- **It ends.** KT starts it again and opens its sessions. A turn that was cut off is marked, and goes on only when you press **Continue** (or send a message). A message that was queued behind it is sent. A session that was still starting comes back with the settings it was started with; if the start had not yet reached its creatures, nothing of it is left.
+- **It ends.** KT starts it again and opens its sessions. A turn that was cut off is marked, and goes on only when you press **Continue** (or send a message). It is in **For you to decide** until then, a team as one row, and **Continue** there has all of its creatures go on; you get one notification, however many sessions it was. A message that was queued behind it is sent. A session that was still starting comes back with the settings it was started with; if the start had not yet reached its creatures, nothing of it is left.
 - **It ends three times in a row while the same session works, starts or is opened.** That session stays closed until you open it, and then shows messages that were still queued as **not sent**; the others come back.
 - **It ends three times within ten minutes without such a session.** It is stopped, and KT starts it again after 10 minutes, then after an hour, then every hour, until it runs for ten minutes. The page says when it tries next; **Start again** does it at once. Saved sessions stay listed, and the server's log says what the process was doing each time, such as the session or the Gems it brought back.
-- **You restart it** in Settings (Creature runtime → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
+- **You restart it** in Settings (Behaviour → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
 
 With [accounts](authentication.md), the process of an account ends after 15 minutes in which nobody needed it ([`idle_minutes`](../reference/configuration.md#node-process-nodejson)), which frees its memory. The next page or request of the account starts it again, with its sessions as they were. It does not end while something in it goes on or may wake up by itself:
 

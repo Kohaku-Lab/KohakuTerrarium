@@ -42,9 +42,13 @@ The conversation is split conceptually into two zones:
 
 Flow:
 
-1. After every turn, the compact manager checks
-   `prompt_tokens >= threshold * max_tokens`.
-2. If yes, it emits a `compact_start` activity event and spawns a
+1. After every answer and at the end of a turn, the compact manager compares
+   the size of the next request with `threshold * max_tokens`. The size is what
+   the provider counted for the last request plus an estimate of what was added
+   since, or an estimate of everything when the history was changed. A request
+   larger than the window, and one that the provider refused for its length,
+   waits for a compaction.
+2. If it is due, it emits a `compact_start` activity event and spawns a
    background `asyncio.Task`.
 3. The task:
    - snapshots the compact zone,
@@ -66,9 +70,41 @@ Flow:
    the new summary in front of the current live zone. It does not wait for
    the current controller turn to end. A changed prefix aborts the attempt
    instead of overwriting newer history.
-6. The manager emits `compact_complete`, flushes queued session events,
-   and persists the compacted checkpoint. Completion reports the in-memory
+6. The manager emits `compact_complete` and persists the compacted
+   checkpoint behind all session events that were queued before. Completion reports the in-memory
    result, not a guarantee that persistence has finished.
+
+### Asked from the cache, or from the text
+
+The creature's own model can write the summary in two ways. `from_cache.py` asks for it
+behind the messages and the tool list of the last request, byte for byte, because a
+provider's cache only holds from the beginning. The message names the last one to
+summarize, what the user said last in that part, and the first ones that stay. The other
+way sends the older part as text to a fresh conversation, which no cache knows.
+
+`cheaper_from_cache` takes the first way when all of this holds; otherwise the text goes out:
+
+- the last request went to this model, and its cache is still there: for the time the
+  provider promises, five minutes where it names none,
+- the provider reported cached tokens for it, and the conversation still begins with it,
+- request and summary fit into the window,
+- it costs less at the listed prices. Without a known price a cached token counts as half.
+
+An answer that calls a tool, is cut off, is too long or has no sections of a summary is not
+used, and the text goes out then. After that, or when the cache did not have the
+conversation, this model is asked from the text until the creature starts anew.
+
+### The one while idle
+
+`core/compact/idle/` begins the same compaction with another aim. Three things differ:
+
+- **The request.** It is only ever asked from the cache: when that fails, the text does not
+  go out in its place.
+- **The size.** It goes down to half of the tokens from which on the setting applies, and
+  the summary takes at most a sixteenth of the conversation: both are paid for. Where the
+  prompt, the tools and the summary alone take that much, a quarter of the setting is kept
+  of the latest messages.
+- **The end.** A failure is told in its row and not as an error, since nobody waits for it.
 
 ## Invariants preserved
 
@@ -86,10 +122,19 @@ Flow:
   for word, under `### Carried Over`. The list takes at most a quarter of the
   room of a summary, and newer text holds over it. A value that the first
   summary after it leaves out is not covered; notes are for those.
+- **The user's own words stay.** Behind the summary stand the user's messages and
+  answers to questions word for word, under `### What The User Wrote`. The newest
+  come first when the room is short: it is as large as that of the carried facts,
+  and a message of more than 2,000 characters keeps its beginning and its end.
+  Later rounds take the list along.
 - **What the summarizer reads.** A tool result of more than 500 characters is
-  shortened to its beginning and its end. Behind the messages stands that the
+  shortened to its beginning and its end, and named with its tool and file or
+  command. Behind the messages stands that the
   conversation goes on, with the beginning of what the same turn says next, so
   that an answered question is not called open.
+- **One that came to nothing is not repeated at once.** The next automatic one
+  waits for the cooldown, twice as long after each further failure and ten
+  minutes at most. `/compact` and a request refused for its length do not wait.
 - **Opt-out per creature.** `compact.enabled: false` disables automatic
   triggers while leaving the explicit `/compact` command available.
 
@@ -112,29 +157,32 @@ that contains the edited message is never kept.
 When an output router is configured, every dispatched attempt emits
 `compact_start` followed by one terminal: `compact_complete` or
 `compact_skipped`. Cancellation before the task first runs still emits
-`compact_skipped` and releases that task's single-flight
-lease. Once `compact_complete` has been emitted, cancellation or a flush
+`compact_skipped` and lets the next one begin. Once `compact_complete` has been emitted, cancellation or a flush
 failure must not emit a second terminal or relabel the applied summary as
 skipped. The task remains active through its post-completion work.
 
 `CompactManager.cancel()` cancels and waits for the task it observed. Its
-cleanup cannot release a successor task's lease. It does not roll back an
+cleanup leaves a successor alone. It does not roll back an
 already-applied summary or promise to finish an interrupted checkpoint.
 
 The `round` field is a successful-compaction ordinal, not a unique attempt
 ID: skipped attempts do not increment the counter, so a retry can use the
 same number. The one-terminal rule applies per dispatched attempt. A
-`too_short` pre-check can report `compact_skipped` without dispatching a
-new task or emitting `compact_start`.
+conversation too short to compact dispatches none and emits nothing. When KT
+is killed during a compaction, the log has a `compact_start` without an end;
+the conversation is as before it, and the history page says
+`compacting: false`.
 
 ## Where it lives in the code
 
-- `src/kohakuterrarium/core/compact/manager.py`: `CompactManager` with the
-  start/pending/done state machine.
+- `src/kohakuterrarium/core/compact/manager.py`: `CompactManager`,
+  which decides when, and `round.py` beside it: one compaction from start to
+  end. The README there has the life of one in a table. `idle/` watches for the
+  moment before the cache runs out and works out whether it is cheaper.
 - `src/kohakuterrarium/core/agent/assembly.py`: `_init_compact_manager()` wires
   the manager into the agent on `start()`.
-- `src/kohakuterrarium/core/controller/controller.py`: the post-turn hook that
-  asks the manager to consider compaction.
+- `src/kohakuterrarium/core/controller/controller.py`: notes the size
+  that the provider counted for each request.
 - `src/kohakuterrarium/builtins/user_commands/compact.py`: `/compact`
   for manual trigger.
 

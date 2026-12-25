@@ -93,6 +93,11 @@ class DiscordInputModule(BaseInputModule):
                 f"Discord token not provided. Set {token_env} or pass token."
             )
 
+        # An id from the environment arrives as text.
+        channel_ids = [int(channel) for channel in channel_ids or ()]
+        readonly_channel_ids = [int(channel) for channel in readonly_channel_ids or ()]
+        if 0 in channel_ids:
+            logger.error("No Discord channel: set DISCORD_CHANNEL_ID")
         self.channel_ids = channel_ids
         self.readonly_channel_ids = readonly_channel_ids
         self.history_limit = history_limit

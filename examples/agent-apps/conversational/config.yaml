@@ -1,70 +1,45 @@
-# Conversational Agent Configuration
-# A Neuro-sama style streaming conversational agent
+# A creature to talk with: custom input, custom output that speaks while it writes.
+#
+#   kt run examples/agent-apps/conversational
+#
+# As it stands you type instead of speaking, and the answer is typed out at the pace
+# of speech, so it runs without a microphone. For your voice, take the second
+# `input:` block. For real sound, write a TTSModule like the one in custom/output.py.
 
 name: conversational
 version: "1.0"
-description: Interactive streaming conversational agent with ASR input and TTS output
+description: Talks with you, sentence by sentence
 
-# It runs on your default model; `--llm NAME` picks another one.
-controller:
-  temperature: 0.8
-
-# System prompt (loaded from file)
 system_prompt_file: system.md
 
-# Input module - Real-time Whisper ASR with VAD
-# Requires: pip install openai-whisper sounddevice numpy torch and FFmpeg
 input:
   type: custom
-  module: ./custom/input.py
-  class: WhisperInput
-  # Whisper model: tiny, base, small, medium, large, large-v3
-  model: small
-  # Device: cuda or cpu (cuda uses fp16 for speed)
-  device: cuda
-  # Language: auto, en, ja, etc.
-  language: auto
-  # Silero VAD threshold (0.0-1.0)
-  vad_threshold: 0.5
-  # Minimum silence to end utterance (ms)
-  min_silence_ms: 500
-  # Minimum speech duration to process (ms)
-  min_speech_ms: 250
+  module: ./custom/console_asr.py
+  class: ConsoleASR
 
-# Output configuration
+# input:
+#   # pip install openai-whisper sounddevice numpy torch, and FFmpeg
+#   type: custom
+#   module: ./custom/whisper_asr.py
+#   class: WhisperInput
+#   model: small            # tiny, base, small, medium, large-v3
+#   device: cuda            # or cpu
+#   language: auto          # or en, ja, ...
+#   vad_threshold: 0.5      # how sure Silero must be that somebody speaks
+#   min_speech_ms: 250      # shorter sounds are ignored
+#   min_silence_ms: 500     # a pause this long ends what you say
+
 output:
   type: custom
   module: ./custom/output.py
   class: StreamingTTS
 
-# Tools available to controller
 tools:
-  - name: read
-    type: builtin
-  - name: write
-    type: builtin
-  - name: glob
-    type: builtin
-  - name: grep
-    type: builtin
-  - name: tree
-    type: builtin
-  - name: web_search
-    type: builtin
-  - name: web_fetch
-    type: builtin
-  - name: memory
-    type: builtin
+  - { name: web_search, type: builtin }
+  - { name: web_fetch, type: builtin }
+  - { name: read, type: builtin }
 
-# Sub-agents
 subagents:
-  # Memory read/write agents
-  - name: memory_read
-    type: builtin
-  - name: memory_write
-    type: builtin
-
-  # Research agent for looking up information
   - name: research
     type: custom
     description: Look up information in local files and on the web
@@ -72,19 +47,6 @@ subagents:
     tools: [web_search, web_fetch, read]
     max_turns: 12
 
-  # Critic for reviewing responses
-  - name: critic
-    type: builtin
-
-  # Memory writer - handles long-term memory updates
-  - name: memory_writer
-    type: custom
-    description: Update long-term memory
-    prompt_file: memory_writer.md
-    tools:
-      - write
-    max_turns: 2
-
-# Memory configuration
+# What it notes with `where: kept` it still knows in the next conversation.
 memory:
-  path: ./memory
+  folder: creature

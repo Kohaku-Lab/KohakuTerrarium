@@ -1,6 +1,5 @@
 """The output of a command that may write without an end: only its newest part is kept."""
 
-import codecs
 import ctypes
 import os
 import struct
@@ -10,6 +9,7 @@ from ctypes import wintypes
 from typing import Any
 
 from kohakuterrarium.core.jobs.output import LINES
+from kohakuterrarium.utils.command_output import OutputDecoder
 
 if sys.platform == "win32":
     import msvcrt
@@ -19,6 +19,32 @@ FILE_BYTES = 4_000_000
 
 # Orders to a file system of Windows: leave out empty parts, and empty this part.
 _SET_SPARSE, _SET_ZERO = 0x900C4, 0x980C8
+
+
+class NewestText:
+    """The newest part of a text that grows without an end."""
+
+    def __init__(self) -> None:
+        self._kept = ""
+        # How long the whole text is, in characters.
+        self.end = 0
+
+    def add(self, text: str) -> None:
+        self.end += len(text)
+        self._kept = "".join(
+            (self._kept + text)[-KEPT_BYTES:].splitlines(keepends=True)[-LINES:]
+        )
+
+    def skip(self, count: int) -> None:
+        """So much of the text is not known."""
+        self.end += count
+        self._kept = ""
+
+    def since(self, after: int | None) -> tuple[int, str]:
+        """The kept text from ``after`` on (None: all of it), and where it begins."""
+        first = self.end - len(self._kept)
+        start = first if after is None else min(max(after, first), self.end)
+        return start, self._kept[start - first :]
 
 
 class NewestOutput:
@@ -44,35 +70,31 @@ class NewestOutput:
         self._at = 0
         # Up to here the file is empty (Windows).
         self._freed = 0
-        self._decoder = _new_decoder()
-        self._kept = ""
-        # Where the kept text ends in all that was written, in characters.
-        self._end = 0
+        self._decoder = OutputDecoder()
+        self.text = NewestText()
 
     def started(self) -> None:
         """The command has the file: no other program gets it from here."""
         os.close(self.writer)
 
-    def read(self) -> bool:
-        """Take in what was written; whether that was more than is kept of it."""
+    def read(self, ended: bool = False) -> bool:
+        """Take in what was written, to the last byte when the command ``ended``; whether
+        that was more than is kept of it."""
         size = os.fstat(self._file.fileno()).st_size
         skipped = max(0, size - self._at - KEPT_BYTES)
         if skipped:
             self._at += skipped
-            self._end += skipped
-            self._decoder, self._kept = _new_decoder(), ""
+            self.text.skip(skipped)
+            self._decoder = OutputDecoder()
         self._file.seek(self._at)
         new = self._file.read(max(0, size - self._at))
         self._at += len(new)
         if self._at - self._freed >= FILE_BYTES:
             self._free()
-        text = self._decoder.decode(new)
+        text = self._decoder.decode(new, ended)
         if skipped:
             text = text[text.find("\n") + 1 :]
-        self._end += len(text)
-        self._kept = "".join(
-            (self._kept + text)[-KEPT_BYTES:].splitlines(keepends=True)[-LINES:]
-        )
+        self.text.add(text)
         return bool(skipped)
 
     def _free(self) -> None:
@@ -86,18 +108,12 @@ class NewestOutput:
             self._at = 0
 
     def since(self, after: int | None) -> tuple[int, str]:
-        """The kept text from ``after`` on (None: all of it), and where it begins."""
-        first = self._end - len(self._kept)
-        start = first if after is None else min(max(after, first), self._end)
-        return start, self._kept[start - first :]
+        """As :meth:`NewestText.since` has it."""
+        return self.text.since(after)
 
     def close(self) -> None:
         """Let go of the file; the kept text stays."""
         self._file.close()
-
-
-def _new_decoder() -> codecs.IncrementalDecoder:
-    return codecs.getincrementaldecoder("utf-8")(errors="replace")
 
 
 def _order(file: Any, order: int, about: bytes = b"") -> None:

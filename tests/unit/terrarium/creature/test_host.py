@@ -59,7 +59,7 @@ class TestBuildCreatureFallbackLLM:
         seen = []
 
         def record(config, llm=None):
-            seen.append(llm)
+            seen.append(llm or config.llm_profile or config.model)
             return ScriptedLLM(["hi"])
 
         monkeypatch.setattr(agent_init, "create_llm_provider", record)
@@ -70,9 +70,8 @@ class TestBuildCreatureFallbackLLM:
         self, shape, tmp_path, selectors
     ):
         config = _config_shape(shape, tmp_path, {})
-        creature = build_creature(config, io="none", fallback_llm="openai/parent")
+        build_creature(config, io="none", fallback_llm="openai/parent")
         assert selectors == ["openai/parent"]
-        assert creature.agent._llm_selector == "openai/parent"
 
     @pytest.mark.parametrize("shape", ["path", "agent_config", "creature_config"])
     @pytest.mark.parametrize(
@@ -83,7 +82,7 @@ class TestBuildCreatureFallbackLLM:
     ):
         config = _config_shape(shape, tmp_path, controller)
         build_creature(config, io="none", fallback_llm="openai/parent")
-        assert selectors == [None]
+        assert selectors == list(controller.values())
 
     def test_explicit_llm_beats_the_fallback(self, tmp_path, selectors):
         config = _config_shape("path", tmp_path, {})

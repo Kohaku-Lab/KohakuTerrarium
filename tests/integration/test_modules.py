@@ -31,7 +31,6 @@ import json
 import re
 import shutil
 import time
-from collections import deque
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
@@ -44,7 +43,7 @@ from PIL import Image
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
-from kohakuterrarium.builtins.kt_ui.markup import check_block
+from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.plugins.apps.plugin import AppsPlugin
 from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
 from kohakuterrarium.builtins.plugins.persistent.hint import INSTRUCTIONS
@@ -94,7 +93,7 @@ from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import (
     SubAgentConfig,
 )
-from kohakuterrarium.modules.subagent.runtime_builders import fork_tool_context
+from kohakuterrarium.modules.subagent.executor import ChildExecutor
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.modules.trigger.callable import CallableTriggerTool
 from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
@@ -117,13 +116,8 @@ from kohakuterrarium.modules.user_command.base import (
 )
 from kohakuterrarium.parsing import (
     AssistantImageEvent,
-    BlockEndEvent,
-    BlockStartEvent,
-    CommandEvent,
     OutputCallEvent,
-    SubAgentCallEvent,
     TextEvent,
-    ToolCallEvent,
 )
 from kohakuterrarium.skills.registry import Skill
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
@@ -923,10 +917,10 @@ class TestModulesIntegration:
             def services(build=agent.executor._build_tool_context) -> dict:
                 return build().runtime_services
 
-            fork = SimpleNamespace(config=SimpleNamespace(name="fork"))
+            fork = ChildExecutor("fork", agent.executor, forked=True)
             for build in (
                 agent.executor._build_tool_context,
-                fork_tool_context(agent.executor._build_tool_context, fork),
+                fork._build_tool_context,
             ):
                 assert services(build)["network_policy"] is policy
                 assert services(build)["write_policy"] is writes
@@ -1088,14 +1082,13 @@ class TestModulesIntegration:
                     "[add_schedule/]",
                     match="install a schedule",
                 ),
-                ScriptEntry("schedule installed", match="trigger_id="),
+                ScriptEntry("schedule installed", match="Set, id "),
             ]
         )
         # Register the universal CallableTriggerTool for SchedulerTrigger
         # exactly as the bootstrap layer exposes setup-able triggers.
         sched_tool = CallableTriggerTool(SchedulerTrigger)
         assert sched_tool.tool_name == "add_schedule"
-        assert sched_tool.description.startswith("**Trigger**:")
         agent.registry.register_tool(sched_tool)
         agent.executor.register_tool(sched_tool)
 
@@ -1154,32 +1147,15 @@ class TestModulesIntegration:
             new_id = next(iter(new_ids))
             installed = agent.trigger_manager._triggers[new_id]
             assert isinstance(installed, SchedulerTrigger)
-            # Bracket-format args arrive as strings; the tool forwards them
-            # verbatim into the trigger constructor.
-            assert installed.every_minutes == "30"
+            # A number of a text call arrives as a number.
+            assert installed.every_minutes == 30
             assert installed.prompt == "cron tick"
 
             # The installed scheduler's resume-dict round-trips back to an
             # equivalent trigger — the contract session persistence relies on.
             resumed = SchedulerTrigger.from_resume_dict(installed.to_resume_dict())
-            assert resumed.every_minutes == "30"
+            assert resumed.every_minutes == 30
             assert resumed.prompt == "cron tick"
-
-            # ── SchedulerTrigger clock math: each mode computes a positive
-            # wait that lands within its window. These are pure functions
-            # the scheduler's wait_for_trigger relies on. ──
-            every = SchedulerTrigger(every_minutes=30, prompt="p")
-            wait_every = every._seconds_until_next()
-            # Next 30-min slot is at most 30 minutes away, strictly future.
-            assert 0 < wait_every <= 30 * 60
-            hourly = SchedulerTrigger(hourly_at=15, prompt="p")
-            wait_hourly = hourly._seconds_until_next()
-            assert 0 < wait_hourly <= 60 * 60
-            daily = SchedulerTrigger(daily_at="03:30", prompt="p")
-            wait_daily = daily._seconds_until_next()
-            assert 0 < wait_daily <= 24 * 60 * 60
-            # No mode set → 60s fallback.
-            assert SchedulerTrigger(prompt="p")._seconds_until_next() == 60
 
             # ── CallableTriggerTool error surface (real ToolContext) ──
             # Build the tool's parameter schema — the adapter injects an
@@ -1192,7 +1168,7 @@ class TestModulesIntegration:
             # Full documentation renders the trigger-tool header + params.
             full_doc = sched_tool.get_full_documentation()
             assert "# add_schedule" in full_doc
-            assert "**Trigger tool.**" in full_doc
+            assert "delete_trigger" in full_doc
             assert "- `prompt` (string) (required)" in full_doc
 
             # Calling _execute with no ToolContext → clean error result.
@@ -1206,6 +1182,11 @@ class TestModulesIntegration:
                 working_dir=agent.config.agent_path,
                 agent=agent,
             )
+            none = await sched_tool._execute(
+                {"daily_at": "09:00", "days": ["funday"], "prompt": "p"},
+                context=tool_ctx,
+            )
+            assert "'funday' is no day" in none.error
             missing = await sched_tool._execute({"every_minutes": 5}, context=tool_ctx)
             assert missing.exit_code == 1
             assert "Missing required arg(s)" in missing.error
@@ -1213,7 +1194,12 @@ class TestModulesIntegration:
             # A valid call through _execute installs a real trigger and
             # returns a confirmation carrying the trigger id.
             ok = await sched_tool._execute(
-                {"name": "explicit-id", "every_minutes": 10, "prompt": "ten-min tick"},
+                {
+                    "name": "explicit-id",
+                    "every_minutes": 10,
+                    "days": ["mon", "5"],
+                    "prompt": "ten-min tick",
+                },
                 context=tool_ctx,
             )
             assert ok.exit_code == 0
@@ -1221,6 +1207,7 @@ class TestModulesIntegration:
             assert "explicit-id" in ok.output
             installed2 = agent.trigger_manager._triggers["explicit-id"]
             assert isinstance(installed2, SchedulerTrigger)
+            assert installed2.days == ["mon", 5]
             # Re-using a trigger_id that's already registered → error result.
             dup = await sched_tool._execute(
                 {"name": "explicit-id", "every_minutes": 10, "prompt": "dup"},
@@ -1279,10 +1266,7 @@ class TestModulesIntegration:
         )
         agent.attach_session_store(store)
         assert "worker" in agent.subagent_manager.list_subagents()
-        # The registered config is retrievable + projects a SubAgentInfo.
         assert agent.subagent_manager.get_config("worker") is worker_cfg
-        info = agent.subagent_manager.get_subagent_info("worker")
-        assert info is not None and info.description == "Background worker sub-agent."
 
         await agent.start()
         try:
@@ -1299,9 +1283,9 @@ class TestModulesIntegration:
             )
 
             # The sub-agent ran its own loop and produced a result.
-            results = list(agent.subagent_manager._results.values())
-            assert len(results) == 1
-            sa_result = results[0]
+            persisted = store.list_subagent_runs(parent="modules_agent", name="worker")
+            ((first_job_id, run),) = [(row["job_id"], row["run"]) for row in persisted]
+            sa_result = agent.subagent_manager.get_result(first_job_id)
             assert sa_result.success is True
             assert "logs look healthy" in sa_result.output
 
@@ -1315,15 +1299,11 @@ class TestModulesIntegration:
             last = agent.controller.conversation.get_last_assistant_message()
             assert last is not None
             assert "worker finished" in last.get_text_content()
-            first_job_id = next(iter(agent.subagent_manager._results))
-            persisted = store.list_subagent_runs(parent="modules_agent", name="worker")
-            assert [(row["run"], row["job_id"]) for row in persisted] == [
-                (0, first_job_id)
-            ]
-            assert (
-                store.load_subagent_conversation("modules_agent", "worker", 0)
-                is not None
+            assert run == 0
+            saved = await store.run(
+                store.load_subagent_conversation, "modules_agent", "worker", run
             )
+            assert "logs look healthy" in saved
 
             # ── Programmatic spawn path (background=False) ──
             # The same SubAgentManager also drives a direct spawn: the
@@ -1346,11 +1326,6 @@ class TestModulesIntegration:
             # ── Error path: spawning an unregistered sub-agent ──
             with pytest.raises(ValueError, match="not registered"):
                 await agent.subagent_manager.spawn("ghost", "noop")
-
-            # Cleanup drops the finished job's bookkeeping but keeps results.
-            agent.subagent_manager.cleanup(job_id)
-            assert job_id not in agent.subagent_manager._tasks
-            assert agent.subagent_manager.get_result(job_id) is direct_result
 
             # ── A task names a file as nobody could open it ──
             # The creature saw where it is; the sub-agent opens it with its first
@@ -1400,7 +1375,7 @@ class TestModulesIntegration:
             assert "the right one" in str(reader_llm.call_log[1][-1]["content"])
             cards = [
                 row["task"]
-                for row in store.get_events("modules_agent")
+                for row in await store.run(store.get_events, "modules_agent")
                 if row["type"] == "subagent_call"
             ]
             assert cards[-1] == task
@@ -1410,6 +1385,41 @@ class TestModulesIntegration:
             )
             assert agent.subagent_manager.get_result(fine) is not None
             assert "Known files" not in str(reader_llm.call_log[-1][1]["content"])
+            # The record names the call of each step, so that two overlapping ones
+            # keep their own ends.
+            (tmp_path / "other.py").write_text("another one\n", encoding="utf-8")
+            reader_llm.script = [
+                ScriptEntry(
+                    "[/read]@@path=src/deep dir/设计.py\n[read/]"
+                    "[/read]@@path=other.py\n[read/]",
+                    match="Read both",
+                ),
+                ScriptEntry("read it"),
+            ]
+            both = await agent.subagent_manager.spawn(
+                "reader", "Read both.", background=False
+            )
+            await agent._session_output.drain()
+            steps = [
+                row
+                for row in await store.run(store.get_events, "modules_agent")
+                if row["type"] == "subagent_tool" and row["job_id"] == both
+            ]
+            asked = {
+                row["call"]: row["detail"]
+                for row in steps
+                if row["activity"] == "tool_start"
+            }
+            ends = {
+                row["call"]: row["detail"]
+                for row in steps
+                if row["activity"] == "tool_done"
+            }
+            assert len(asked) == 2 and set(asked) == set(ends)
+            assert all(
+                ("other.py" in asked[call]) is ("another one" in detail)
+                for call, detail in ends.items()
+            )
             # What a user types to it while it runs is explained the same way.
             typed = await agent.subagent_manager.spawn("reader", "Wait.")
             agent.subagent_manager.get_live_subagent(typed).push_message("See 设计.py")
@@ -1472,7 +1482,9 @@ class TestModulesIntegration:
                     {"url": f"data:image/png;base64,{inline}", "detail": "high"}
                 ]
                 saved = json.loads(
-                    store.load_subagent_conversation("modules_agent", name, 0)
+                    await store.run(
+                        store.load_subagent_conversation, "modules_agent", name, 0
+                    )
                 )
                 # The model gets the pixels; the session keeps the reference.
                 reference = (tmp_path / f"{label}.png").as_uri()
@@ -1765,18 +1777,16 @@ class TestModulesIntegration:
         finally:
             await agent.stop()
 
-    async def test_output_router_state_machine_routes_parse_events(self):
-        """output protocol — the :class:`OutputRouter` state machine
+    async def test_output_router_routes_parse_events(self):
+        """output protocol — the :class:`OutputRouter`
         routes every :class:`ParseEvent` variant to the correct sink:
         plain text → default output, ``[/output_<name>]`` blocks → the
-        named output module, tool/subagent/command blocks suppress raw
-        text while open, secondary outputs receive a copy of ALL text,
+        named output module, secondary outputs receive a copy of ALL text,
         an unknown output target degrades to the default output, and
         the typed-event ``emit()`` bus fans activity + processing
         events.
 
-        Mirrors: ``modules/output/router/parsing.py.route``, the
-        ``OutputState`` suppression machine, and ``OutputRouter.emit``
+        Mirrors: ``modules/output/router/parsing.py.route`` and ``OutputRouter.emit``
         that ``core/agent_*`` drives during a turn.
         """
         default = OutputRecorder()
@@ -1793,29 +1803,7 @@ class TestModulesIntegration:
             # 1. Plain text in NORMAL state -> default output.
             await router.route(TextEvent("hello "))
 
-            # 2. A tool block opens: raw text inside is suppressed from
-            #    the default output (suppress_tool_blocks defaults True).
-            assert router.state.name == "NORMAL"
-            await router.route(BlockStartEvent(block_type="tool"))
-            assert router.state.name == "TOOL_BLOCK"
-            await router.route(TextEvent("@@msg=ignored"))
-            await router.route(
-                ToolCallEvent(name="recorder", args={"msg": "ignored"}, raw="")
-            )
-            await router.route(BlockEndEvent(block_type="tool"))
-
-            # 3. Back to NORMAL -> text flows to default again.
             await router.route(TextEvent("world"))
-
-            # 4. A SUB-AGENT block: raw text inside is suppressed from the
-            #    default output, the structured SubAgentCallEvent queues.
-            await router.route(BlockStartEvent(block_type="subagent"))
-            assert router.state.name == "SUBAGENT_BLOCK"
-            await router.route(TextEvent("delegate this"))
-            await router.route(
-                SubAgentCallEvent(name="explore", args={"task": "scan"}, raw="")
-            )
-            await router.route(BlockEndEvent(block_type="subagent"))
 
             # 5. An explicit named-output block routes to that module.
             await router.route(
@@ -1828,35 +1816,17 @@ class TestModulesIntegration:
                 OutputCallEvent(target="nowhere", content="orphaned content", raw="")
             )
 
-            # 7. A command block: text inside is fully swallowed.
-            await router.route(BlockStartEvent(block_type="command"))
-            assert router.state.name == "COMMAND_BLOCK"
-            await router.route(TextEvent("##info recorder##"))
-            await router.route(CommandEvent(command="info", args="recorder", raw=""))
-            await router.route(BlockEndEvent(block_type="command"))
-
             await router.flush()
 
-            # Default output saw ONLY the NORMAL-state text — not the
-            # tool-block body, not the subagent-block body, not the
-            # command-block body.
             assert default.stream_text == "hello world"
             # The unknown-target content fell through to the default
             # output's write() path with an ``[output_<target>]`` prefix.
             assert default.writes == ["[output_nowhere] orphaned content"]
-            # Secondary outputs receive a COPY of every text chunk,
-            # regardless of suppression state — they're observers.
-            assert secondary.stream_text == (
-                "hello @@msg=ignoredworlddelegate this##info recorder##"
-            )
+            # Secondary outputs receive a COPY of every text chunk.
+            assert secondary.stream_text == "hello world"
             # The named output received exactly the routed block.
             assert side_channel.writes == ["for the side channel"]
-            # The router queued the structured tool + subagent + command
-            # events for the caller (the agent) to dispatch.
-            assert [e.name for e in router.pending_tool_calls] == ["recorder"]
-            assert [e.name for e in router.pending_subagent_calls] == ["explore"]
-            assert [c.command for c in router.pending_commands] == ["info"]
-            # And tracked BOTH completed named-outputs for controller
+            # And the router tracked BOTH completed named-outputs for controller
             # feedback — the real "side" target plus the degraded one.
             completed = router.get_and_clear_completed_outputs()
             assert len(completed) == 2
@@ -1882,15 +1852,10 @@ class TestModulesIntegration:
             # Secondary saw the activity event too.
             assert "tool_start" in secondary.activity_types()
 
-            # 9. reset() clears pending state + returns to NORMAL.
-            await router.route(BlockStartEvent(block_type="tool"))
-            router.reset()
-            assert router.state.name == "NORMAL"
-
             # 10. An AssistantImageEvent fans to the default + every
             #     secondary output's on_assistant_image hook. OutputRecorder
             #     inherits the BaseOutputModule no-op, so we just prove the
-            #     route() dispatch doesn't raise and stays in NORMAL.
+            #     route() dispatch doesn't raise.
             await router.route(
                 AssistantImageEvent(
                     url="https://img.example/cat.png",
@@ -1900,9 +1865,8 @@ class TestModulesIntegration:
                     revised_prompt="a cat",
                 )
             )
-            assert router.state.name == "NORMAL"
 
-            # 11. emit("text") drives the text state machine — the chunk
+            # 11. emit("text") streams the text: the chunk
             #     lands on the default output's stream and the secondary's.
             default.clear_all()
             secondary.clear_all()
@@ -1937,8 +1901,7 @@ class TestModulesIntegration:
             # Calling it again with nothing pending returns None.
             assert router.get_output_feedback() is None
 
-            # 13. pending_outputs / completed_outputs property accessors.
-            assert router.pending_outputs == []
+            # 13. completed_outputs accessor.
             assert router.completed_outputs == []
 
             # 14. Widgets: no attached output renders kt.ui until a web
@@ -1948,7 +1911,7 @@ class TestModulesIntegration:
             with pytest.raises(RendererUnavailable):
                 await router.widgets.open("kt.ui", {})
             web_frames = asyncio.Queue()
-            web = StreamOutput("modules_agent", web_frames, [])
+            web = StreamOutput("modules_agent", web_frames)
             router.add_secondary(web)
             web.set_client_renderers({"kt.ui": 1})
             assert router.ui_renderers() == {"kt.ui": 1}
@@ -2059,7 +2022,7 @@ class TestModulesIntegration:
             # kt.confirm widget, answers with widget_msg, and sees the close;
             # the plain recorder keeps receiving the legacy-typed event.
             web_q: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("web", web_q, deque(maxlen=20))
+            web = StreamOutput("web", web_q)
             ibus.add_secondary(web)
             web_agent = SimpleNamespace(output_router=ibus)
             acks: list[dict] = []
@@ -2517,7 +2480,7 @@ class TestModulesIntegration:
             assert "canvas" in agent.registry.list_tools()
             assert "Full-page apps" not in agent.get_system_prompt(), "no client yet"
             web_q: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("web", web_q, deque(maxlen=20), agent)
+            web = StreamOutput("web", web_q, agent=agent)
             agent.output_router.add_secondary(web)
             web.set_client_renderers({"kt.app": 1})
             assert "Full-page apps" in agent.get_system_prompt()
@@ -2592,7 +2555,7 @@ class TestModulesIntegration:
             await agent.add_plugin(ViewPlugin())
             assert "adjust_view" not in agent.get_system_prompt(), "no client yet"
             view_q: asyncio.Queue = asyncio.Queue()
-            view_web = StreamOutput("web", view_q, deque(maxlen=50), agent)
+            view_web = StreamOutput("web", view_q, agent=agent)
             agent.output_router.add_secondary(view_web)
             view_web.set_client_renderers({"kt.view": 1})
             assert "adjust_view" in agent.get_system_prompt()
@@ -2978,7 +2941,6 @@ class TestModulesIntegration:
             service = LocalTerrariumService(engine)
 
             assert "goal" in agent.list_user_commands()
-            assert "durable Goal" in agent._controller_config.system_prompt
             assert {
                 "drive_create",
                 "drive_status",
@@ -3004,10 +2966,14 @@ class TestModulesIntegration:
             }
             cmd = agent.list_user_commands()["goal"]
 
-            # /goal set through the resolved command object. It immediately
-            # wakes the assigned creature once; autonomy defaults to manual.
+            typo = UserCommandContext(agent=agent, extra=dict(extra))
+            for mistyped in ("lsit", "puase goal-1"):
+                assert not (await cmd.execute(mistyped, typo)).success
+
+            # /goal through the resolved command object, without an action: the words
+            # are the goal. The assigned creature goes on with it by itself.
             set_res = await cmd.execute(
-                "set Fix the auth race",
+                "Fix the auth race",
                 UserCommandContext(agent=agent, extra=dict(extra)),
             )
             assert set_res.success, set_res.error
@@ -3020,18 +2986,15 @@ class TestModulesIntegration:
             assert len(drives) == 1
             drive_id = drives[0].record.drive_id
             assert drives[0].record.owner.format() == "user:alice"
-            assert drives[0].record.spec["autonomy"] == "manual"
 
-            # The drive_ready delivered and settled as an ordinary turn.
+            # Each turn settles as an ordinary one, and the next follows it unasked.
             for _ in range(200):
                 deliveries = await service.list_drive_deliveries(drive_id)
-                if any(d.state == "acknowledged" for d in deliveries):
+                ended = [d for d in deliveries if d.state == "acknowledged"]
+                if len(ended) >= 2:
                     break
                 await asyncio.sleep(0.03)
-            deliveries = await service.list_drive_deliveries(drive_id)
-            assert any(d.state in ("admitted", "acknowledged") for d in deliveries), [
-                d.state for d in deliveries
-            ]
+            assert [d.reason for d in ended][1:] == ["ready"], ended
 
             # /goal complete: user-authoritative completion (self_propose).
             comp = await cmd.execute(
@@ -3088,11 +3051,10 @@ class TestModulesIntegration:
             )
             assert cont_final.record.status is DriveStatus.ACTIVE  # never completed
 
-            # Disabling the plugin removes /goal AND its prompt prose together
-            # (R1-23), but leaves the Drive + registration intact.
+            # Disabling the plugin removes /goal, but leaves the Drive and its
+            # registration intact.
             agent.plugins.disable("goal")
             assert "goal" not in agent.list_user_commands()
-            assert "durable Goal" not in agent._controller_config.system_prompt
             still = await service.get_drive(drive_id, actor=alice, is_privileged=True)
             assert still is not None
             # The goal registration is still enabled: a new goal is creatable.
@@ -3305,15 +3267,13 @@ class TestModulesIntegration:
             '<number label="People" bind="people"/>\n'
             '<stat label="Each">{fmt(each, 2)}</stat>\n</ui>'
         )
-        broken = '<ui><stat label="Each"/><slider bind="ghost"/></ui>'
+        broken = '<ui><tree/><stat label="Each" value="40"/></ui>'
+        # written in another way than the documentation says, and drawn all the same
         accordion = (
             '<ui title="Example"><accordion items={[{title:"One",content:"First"},'
             '{title:"Two",content:"Second"}]}/></ui>'
         )
-        corrected = (
-            '<ui><accordion title="One"><text>First</text></accordion>'
-            '<accordion title="Two"><text>Second</text></accordion></ui>'
-        )
+        corrected = '<ui><tree items={["One", "Two"]}/></ui>'
         reply = (
             f"Here you go:\n\n{good}\n\nAnd a second view:\n{broken}\n"
             f"\nDetails:\n{accordion}\n"
@@ -3331,7 +3291,7 @@ class TestModulesIntegration:
             assert "### Inline components" not in agent.get_system_prompt()
 
             frames: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("modules_agent", frames, deque(maxlen=50), agent)
+            web = StreamOutput("modules_agent", frames, agent=agent)
             agent.output_router.add_secondary(web)
             web.set_client_renderers({"kt.ui": 1})
             prompt = agent.get_system_prompt()
@@ -3351,7 +3311,7 @@ class TestModulesIntegration:
             await agent.add_plugin(AppsPlugin())
             web.set_client_renderers({"kt.ui": 1, "kt.app": 1})
             prompt = agent.get_system_prompt()
-            assert "When inline UI is not enough, use `canvas`: a full page" in prompt
+            assert "When inline UI is not enough, make a page too" in prompt
             assert "stays inline as `html`" in prompt
             assert "→ `html` (a sandboxed frame" in prompt
 
@@ -3362,26 +3322,14 @@ class TestModulesIntegration:
             await agent._process_event(create_user_input_event("and now?"))
             request = " ".join(str(m.get("content")) for m in agent.llm.call_log[-1])
             assert "[inline UI]" in request and "- block 2:" in request
-            assert "root.children[0].value: is required" in request
-            assert "'ghost' is not a key of 'state'" in request
-            assert "- block 3:" in request
-            assert "root.items: unknown prop for accordion" in request
-            assert "root.title: is required" in request
             repair = request.split("[inline UI]", 1)[1]
-            assert (
-                "- `accordion`: title*: text; open: bool; date: text; children"
-                in repair
-            )
-            assert "<text>" in repair and "</accordion>" in repair
-            assert "- `chart`" not in repair and "- `number`" not in repair
-            assert "- block 1:" not in request
+            assert "- `tree`: items*:" in repair and "e.g. <tree items=" in repair
+            assert "- `stat`" not in repair and "- `accordion`" not in repair
+            assert "- block 1:" not in request and "- block 3:" not in request
             last = agent.controller.conversation.get_last_assistant_message()
             assert last.get_text_content() == corrected
-            root = check_block(last.get_text_content()).spec["root"]
-            assert [
-                (node["title"], node["children"][0]["value"])
-                for node in root["children"]
-            ] == [("One", "First"), ("Two", "Second")]
+            root = convert_block(last.get_text_content())["root"]
+            assert root == {"type": "tree", "items": ["One", "Two"]}
             stored = " ".join(
                 m.get_text_content()
                 for m in agent.controller.conversation.get_messages()
@@ -3549,7 +3497,9 @@ class TestModulesIntegration:
 
             index = anna.agent.controller.conversation.find_last_user_index()
             assert await anna.agent.edit_and_rerun(index, "thank you")
-            texts = [r.text for r in await plugin._ctx.conversation()]
-            assert "thank you" in texts and "thanks" not in texts
-            edited = (await plugin._ctx.conversation())[-2]
-            assert (edited.text, edited.source) == ("thank you", "cli")
+            said = {r.text: r for r in await plugin._ctx.conversation()}
+            assert "thanks" not in said
+            assert (said["thank you"].kind, said["thank you"].source) == (
+                "message",
+                "cli",
+            )

@@ -17,10 +17,5 @@ export function keepWork(key, name, entry) {
   const { [name]: before, ...others } = readLocalJsonPref(key, null) || {}
   if (!before && !entry) return true
   const all = entry ? { ...others, [name]: entry } : others
-  try {
-    writeLocalJsonPref(key, Object.keys(all).length ? all : null)
-    return true
-  } catch {
-    return false
-  }
+  return writeLocalJsonPref(key, Object.keys(all).length ? all : null)
 }

@@ -4,6 +4,7 @@ import hashlib
 from difflib import SequenceMatcher, unified_diff
 from typing import Any
 
+from kohakuterrarium.utils.file.closest import not_there
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -30,17 +31,22 @@ def text_path(kind: str, digest: str) -> str:
     return f"{folder}/{digest}.{suffix}"
 
 
+def write_text(store: Any, kind: str, text: str) -> str:
+    """Write ``text`` as an artifact of ``store`` and return its path."""
+    path = text_path(kind, text_digest(text))
+    store.write_artifact(path, text.encode("utf-8"))
+    return path
+
+
 def keep_text(store: Any, kind: str, text: str) -> str:
     """Write ``text`` as an artifact; returns its path, empty when it is not kept."""
     if store is None or not hasattr(store, "write_artifact"):
         return ""
-    path = text_path(kind, text_digest(text))
     try:
-        store.write_artifact(path, text.encode("utf-8"))
+        return write_text(store, kind, text)
     except Exception as e:
         logger.warning("Pearl content not stored", error=str(e))
         return ""
-    return path
 
 
 def apply_edits(text: str, edits: Any) -> str:
@@ -55,9 +61,8 @@ def apply_edits(text: str, edits: Any) -> str:
             raise EditError(f"edits[{index}] needs a non-empty 'find' and a 'replace'")
         count = text.count(find)
         if count == 0:
-            raise EditError(
-                f"edits[{index}] 'find' not found; it must match the current text exactly"
-            )
+            why = not_there(text, find, "'find'", "the current text")
+            raise EditError(f"edits[{index}] {why}")
         if count > 1:
             raise EditError(
                 f"edits[{index}] 'find' matches {count} places; add surrounding "
@@ -127,6 +132,7 @@ __all__ = [
     "carry_edits",
     "changes_between",
     "keep_text",
+    "write_text",
     "text_digest",
     "text_path",
 ]

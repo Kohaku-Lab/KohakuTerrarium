@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
-from kohakuterrarium.terrarium.multi_node.group.settle import change_one_machine
+from kohakuterrarium.terrarium.multi_node.group.settle import change_and_settle
 from kohakuterrarium.terrarium.multi_node.replication import (
     drop_cluster_link,
     ensure_channel_replicated,
@@ -56,9 +56,9 @@ async def wire_from_elsewhere(
         await ensure_channel_replicated(
             service, home, here, channel, direction=direction
         )
-        await change_one_machine(
+        await change_and_settle(
             service,
-            (creature_id, *await _members(service, home, here)),
+            (creature_id, *await members_of(service, home, here)),
             partial(
                 service.service_for(home).wire_creature,
                 here,
@@ -101,11 +101,12 @@ async def _channels(
     return found
 
 
-async def _members(
+async def members_of(
     service: "MultiNodeTerrariumService", node: str, graph_id: str
 ) -> list[str]:
+    """The ids of the creatures that a graph has on one machine."""
     listed = await service.service_for(node).list_creatures()
     return [one.creature_id for one in listed if one.graph_id == graph_id]
 
 
-__all__ = ["wire_from_elsewhere"]
+__all__ = ["members_of", "wire_from_elsewhere"]

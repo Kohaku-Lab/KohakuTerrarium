@@ -27,7 +27,8 @@ import CreaturePicker from "@/features/session/settings/CreaturePicker.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { useSectionLoad, useSectionTarget } from "@/features/session/settings/useSectionTarget"
+import { useSectionTarget } from "@/features/session/settings/useSectionTarget"
+import { useSectionLoad } from "@/design/settings/useSectionLoad"
 import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { dateText } from "@/platform/time/dateText"
@@ -46,7 +47,7 @@ const nameOf = (tr) => triggerName(say, tr.trigger_id, tr.trigger_type)
 /** What a trigger is, where its name does not say it. */
 function kindOf(tr) {
   const kind = triggerKind(say, tr.trigger_type)
-  return kind === nameOf(tr) ? "" : kind
+  return nameOf(tr).startsWith(kind) ? "" : kind
 }
 
 function formatTs(ts) {

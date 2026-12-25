@@ -122,12 +122,19 @@ class SessionCaptureMixin:
             return BrowserResult(self._redact(text, tab), meta, data, mime)
 
     async def evaluate(
-        self, expression: str, *, ref: str | None = None, tab_id: str | None = None
+        self,
+        expression: str,
+        *,
+        ref: str | None = None,
+        max_chars: int = EVAL_MAX_CHARS,
+        tab_id: str | None = None,
     ) -> BrowserResult:
         """Run JavaScript in the page (with the ``ref`` element as argument); JSON result.
 
+        The text shows ``max_chars`` of the result, ``whole`` is all of it.
+
         A thrown error or a stale ``ref`` comes back as text with ``is_error``;
-        a script that runs past the action timeout raises ``BrowserTimeoutError``.
+        a script that runs past the time for loading a page raises ``BrowserTimeoutError``.
         """
         if not isinstance(expression, str) or not expression.strip():
             raise ActionSpecError("expression must be non-empty JavaScript")
@@ -138,8 +145,9 @@ class SessionCaptureMixin:
             problem = await self._ref_problem(tab, op, ref, "Script not run")
             if problem is not None:
                 return problem
-            timeout = self.options.action_timeout_s
-            failed = False
+            # a script may wait for the page, like the loading of one
+            timeout = max(self.options.action_timeout_s, self.options.nav_timeout_s)
+            failed, whole = False, None
             try:
                 value = await self._call(
                     tab,
@@ -148,6 +156,7 @@ class SessionCaptureMixin:
                     "the script",
                 )
                 body = json_text(value)
+                whole = value if isinstance(value, str) else body
             except (BrowserTimeoutError, TimeoutError):
                 raise BrowserTimeoutError(
                     f"the script did not finish within {timeout:g} s"
@@ -158,9 +167,9 @@ class SessionCaptureMixin:
                 failed = True
                 body = f"The script threw: {self._detail(exc.detail or str(exc), tab)}"
             body = self._redact(body, tab)
-            if len(body) > EVAL_MAX_CHARS:
-                cut = len(body) - EVAL_MAX_CHARS
-                body = body[:EVAL_MAX_CHARS] + f"\n… {cut} more characters cut"
+            if len(body) > max_chars:
+                cut = len(body) - max_chars
+                body = body[:max_chars] + f"\n… {cut} more characters"
             url = tab.page.url
             text = fmt.join_sections(
                 self._header(tab, url),
@@ -168,7 +177,11 @@ class SessionCaptureMixin:
                 self._notes(op, None),
             )
             meta = self._meta(tab, None)
-            return BrowserResult(self._redact(text, tab), meta, is_error=failed)
+            if whole is not None:
+                whole = self._redact(whole, tab)
+            return BrowserResult(
+                self._redact(text, tab), meta, is_error=failed, whole=whole
+            )
 
 
 def json_text(value: Any) -> str:

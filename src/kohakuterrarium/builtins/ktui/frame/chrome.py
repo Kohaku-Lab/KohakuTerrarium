@@ -12,6 +12,7 @@ width whatever runs. All exist in every mode but only full screen draws them, so
 unchanged. What the user makes of the columns' widths is saved in ``ktui.json``.
 """
 
+import asyncio
 from typing import TYPE_CHECKING
 
 from kohakutui import Event
@@ -38,11 +39,14 @@ from kohakuterrarium.builtins.ktui.pages.graph.graph import GRAPH
 from kohakuterrarium.builtins.ktui.pages.pages import Pages
 from kohakuterrarium.builtins.ktui.pages.settings.settings import SETTINGS
 from kohakuterrarium.builtins.ktui.pages.work.work import WORK
+from kohakuterrarium.builtins.ktui.room.rooms import Rooms
 from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
+# the room of a badge that is not there: a call or a turn that starts moves no tab
+NO_BADGE = " "
 PAGE_TABS = (
     (CHAT, "Chat"),
     (GRAPH, "Graph"),
@@ -60,6 +64,8 @@ class Chrome:
         self.rail = Rail(shell)
         self.side = Side(shell)
         self.live = LiveRow(shell.app)
+        self.rooms = Rooms(shell)
+        self._following: asyncio.Task | None = None
         self.pages = Pages(shell, self.drives, self.logs)
         self.tabs: Node | None = None
         self.page = CHAT
@@ -83,6 +89,7 @@ class Chrome:
         self.tabs = self.shell.app.head.add(strip)
         self.lay_out()
         self.refresh()
+        self._following = self.shell.spawn(self.rooms.follow())
 
     # -- columns --------------------------------------------------------
 
@@ -122,6 +129,8 @@ class Chrome:
 
     def release(self) -> None:
         self.logs.give_back()
+        if self._following is not None:
+            self._following.cancel()
         self.drives.close()
 
     # -- state ----------------------------------------------------------
@@ -139,7 +148,14 @@ class Chrome:
         full = shell.mode == "fullscreen"
         if self.tabs is None or not shell.entries:
             return
-        self.live.keep(full, data.at_work(shell, full))
+        panes = self._panels(shell.size[0]) if self.page == CHAT else {}
+        beside = full and not panes.get(SIDE, {"collapsed": True})["collapsed"]
+        if self.channel is not None:
+            self.channel.refresh()
+            others = data.at_work_in(shell, self.channel.name)
+        else:
+            others = data.at_work(shell, full and not beside)
+        self.live.keep(full or (self.channel is not None and bool(others)), others)
         self.lay_out()
         if not full:
             return
@@ -151,22 +167,26 @@ class Chrome:
             self.pages.refresh()
             return
         columns = shell.size[0]
-        rail = self._panels(columns).get(RAIL)
-        self.rail.refresh(columns, rail["width"] if rail else columns)
+        rail = panes.get(RAIL)
+        self.rail.refresh(columns, rail["width"] if rail else columns, beside)
         self.side.refresh()
 
     def _page_tabs(self) -> list[dict]:
         shell, entries = self.shell, self.shell.entries
         unread = sum(e.view.unread for e in entries.values())
-        unread += sum(c.unread for c in self.channels.values())
+        unread += self.rooms.all_unread()
         # what the hidden live row would say
         working = "⚙" if entries and shell.is_busy(shell.focused) else None
         warnings = self.logs.unseen
         running = sum(len(e.view.jobs) for e in entries.values())
         badges = {
-            WORK: str(running) if running and self.page != WORK else None,
-            CHAT: (str(unread) if unread else working) if self.page != CHAT else None,
-            DEBUG: str(warnings) if warnings and self.page != DEBUG else None,
+            WORK: str(running) if running and self.page != WORK else NO_BADGE,
+            CHAT: (
+                (str(unread) if unread else working or NO_BADGE)
+                if self.page != CHAT
+                else NO_BADGE
+            ),
+            DEBUG: str(warnings) if warnings and self.page != DEBUG else NO_BADGE,
         }
         return [
             {"label": say(label), "value": value, "badge": badges.get(value)}
@@ -375,15 +395,12 @@ class Chrome:
         self.channel = None
         return True
 
-    def channel_changed(self, tab: ChannelView) -> None:
-        self.refresh()
-
     async def submit(self, text: str) -> bool:
         """Composer text: to the shown channel (True), else the caller sends it."""
         self.to_chat()
         if self.channel is None:
             return False
-        await self.channel.send(text)
+        self.shell.spawn(self.channel.send(text))
         return True
 
     # -- keys -----------------------------------------------------------

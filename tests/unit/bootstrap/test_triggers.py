@@ -3,6 +3,7 @@
 import textwrap
 
 import pytest
+import yaml
 
 from kohakuterrarium.bootstrap.triggers import create_trigger, init_triggers
 from kohakuterrarium.core.agent import Agent
@@ -31,6 +32,46 @@ class TestCreateTriggerBuiltin:
         assert isinstance(t, ChannelTrigger)
         assert t.channel_name == "chan1"
         assert t.filter_sender == "alice"
+
+
+@pytest.mark.parametrize(
+    ("written", "at"),
+    [
+        ("{daily_at: '09:00'}", {"daily_at": "09:00"}),
+        # YAML makes a number of this one.
+        ("{daily_at: 10:30}", {"daily_at": "10:30"}),
+        ("{hourly_at: 0}", {"hourly_at": 0}),
+        ("{every_minutes: 30}", {"every_minutes": 30}),
+        (
+            "{daily_at: '09:00', days: [last, Thursday, 5, mon, 5]}",
+            {"daily_at": "09:00", "days": ["mon", "thu", 5, "last"]},
+        ),
+        ("{hourly_at: 0, days: 31}", {"hourly_at": 0, "days": [31]}),
+        ("{days: [mon]}", "one of daily_at"),
+        ("{daily_at: '09:00', days: [funday]}", "'funday' is no day; name weekdays"),
+        ("{daily_at: '09:00', days: [32]}", "32 is no day"),
+        ("{daily_at: '09:00', days: []}", "no day is named"),
+        ("{}", "one of daily_at"),
+        ("{daily_at: '09:00', hourly_at: 5}", "one of daily_at"),
+        ("{daily_at: '25:00'}", "00:00 to 23:59"),
+        ("{daily_at: morning}", "00:00 to 23:59"),
+        ("{hourly_at: 60}", "0 to 59"),
+        ("{every_minutes: 0}", "1 to 1440"),
+        ("{every_minutes: true}", "1 to 1440"),
+    ],
+)
+def test_a_schedule_of_a_config(written, at):
+    """A wrong time must be told, not end the trigger while it runs."""
+    entry = TriggerConfig(
+        type="schedule", options=yaml.safe_load(written), prompt="Look"
+    )
+    if isinstance(at, str):
+        with pytest.raises(ConfigError, match=at):
+            create_trigger(entry, session=None, loader=None)
+        return
+    made = create_trigger(entry, session=None, loader=None).to_resume_dict()
+    given = {key: value for key, value in made.items() if value is not None}
+    assert given == {**at, "prompt": "Look"}
 
 
 # ── create_trigger: custom ──────────────────────────────────────
@@ -64,20 +105,39 @@ class TestCreateTriggerCustom:
 # ── init_triggers ───────────────────────────────────────────────
 
 
-class TestInitTriggers:
+def _registered(*entries):
+    async def proc(evt):
+        pass
 
-    def test_auto_id_when_no_name(self):
-        async def proc(evt):
-            pass
+    manager = TriggerManager(proc)
+    config = AgentConfig(name="a", triggers=list(entries))
+    init_triggers(config, manager, session=None, loader=None)
+    return {info.trigger_id: info.trigger_type for info in manager.list()}
 
-        mgr = TriggerManager(proc)
-        cfg = AgentConfig(
-            name="a",
-            triggers=[TriggerConfig(type="timer", options={"interval": 60})],
-        )
-        init_triggers(cfg, mgr, session=None, loader=None)
-        # The auto-id is built as ``timer_builtin`` (no class_name).
-        assert "timer_builtin" in mgr._triggers
+
+def _timer(name=None):
+    return TriggerConfig(type="timer", name=name)
+
+
+def test_every_trigger_without_a_name_runs_under_an_id_of_its_own():
+    context = TriggerConfig(type="context")
+    ids = _registered(_timer(), context, _timer(), _timer("tick"), _timer(), context)
+    assert list(ids) == [
+        "timer_builtin",
+        "context_builtin",
+        "timer_builtin_2",
+        "tick",
+        "timer_builtin_3",
+        "context_builtin_2",
+    ]
+
+
+def test_a_name_that_somebody_gave_is_never_taken_or_changed(caplog):
+    ids = _registered(_timer(), _timer(), _timer("timer_builtin_2"))
+    assert list(ids) == ["timer_builtin", "timer_builtin_3", "timer_builtin_2"]
+    assert "timer_builtin_2" not in caplog.text
+    ids = _registered(_timer("tick"), TriggerConfig(type="context", name="tick"))
+    assert ids == {"tick": "ContextUpdateTrigger"} and "'tick'" in caplog.text
 
 
 # ── strict mode ─────────────────────────────────────────────────

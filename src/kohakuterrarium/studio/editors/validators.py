@@ -5,11 +5,22 @@ configuration continues to use the core dataclass system, so fields and defaults
 must remain aligned with ``kohakuterrarium/core/config/types.py``.
 """
 
-from typing import Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 from kohakuterrarium.core.config.check.creature import needs_more
+from kohakuterrarium.core.config.mcp_shapes import server_entries
+
+
+def _server_list(value: Any) -> Any:
+    return value if (listed := server_entries(value)) is None else listed
 
 
 class _ConfigIn(BaseModel):
@@ -36,7 +47,7 @@ class InputConfigIn(_ConfigIn):
     type: str = "cli"
     module: str | None = None
     class_name: str | None = None
-    prompt: str = "> "
+    prompt: str | None = None
     options: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -115,6 +126,7 @@ class AgentConfigIn(_ConfigIn):
     # Without a name a creature has that of its folder.
     name: str | None = None
     version: str = "1.0"
+    look: str = ""
     base_config: str | None = None
 
     llm_profile: str = ""
@@ -125,9 +137,9 @@ class AgentConfigIn(_ConfigIn):
     auth_mode: str = ""
     api_key_env: str = ""
     base_url: str = ""
-    temperature: float = 0.7
+    temperature: float | None = None
     max_tokens: int | None = None
-    reasoning_effort: str = "medium"
+    reasoning_effort: str | None = None
     service_tier: str | None = None
     extra_body: dict[str, Any] = Field(default_factory=dict)
 
@@ -156,7 +168,10 @@ class AgentConfigIn(_ConfigIn):
     termination: dict[str, Any] | None = None
     tool_format: str | dict = "bracket"
     session_key: str | None = None
-    mcp_servers: list[dict[str, Any]] = Field(default_factory=list)
+    # Also as the README of a server gives them for other programs.
+    mcp_servers: Annotated[list[dict[str, Any]], BeforeValidator(_server_list)] = Field(
+        default_factory=list
+    )
     plugins: list[dict[str, Any] | str] = Field(default_factory=list)
     memory: dict[str, Any] | bool = Field(default_factory=dict)
     history: dict[str, Any] = Field(default_factory=dict)

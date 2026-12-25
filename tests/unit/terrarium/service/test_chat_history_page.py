@@ -44,6 +44,7 @@ def _fake_engine(store):
         _direct_job_meta={"job-x": 1},
         subagent_manager=SimpleNamespace(get_running_jobs=lambda: []),
         executor=SimpleNamespace(get_running_jobs=lambda: []),
+        output_router=OutputRouter(OutputRecorder()),
     )
     creature = SimpleNamespace(agent=agent, graph_id="g", name="ag")
     return SimpleNamespace(
@@ -59,7 +60,7 @@ async def test_a_page_says_which_job_the_waiting_calls_wait_for(store):
     service = LocalTerrariumService(engine)
     assert "waits" not in await service.chat_history_page("ag", stream="events")
     waits = {"edit_1": {"id": "bash_9", "tool": "bash", "about": "npm run dev"}}
-    engine.get_creature("ag").agent.executor.lock_waits = lambda: waits
+    engine.get_creature("ag").agent.executor.call_waits = lambda: waits
     page = await service.chat_history_page("ag", stream="events")
     assert page["waits"] == waits
 
@@ -194,10 +195,10 @@ async def test_a_head_read_and_the_later_frames_make_one_whole_reply(store):
     engine = _fake_engine(store)
     agent = engine.get_creature("ag").agent
     agent._turn_index, agent._branch_id = 1, 1
-    router = OutputRouter(OutputRecorder())
+    router = agent.output_router
     queue: asyncio.Queue = asyncio.Queue()
     # The viewer is attached before the session output, as after a store swap.
-    router.add_secondary(StreamOutput("ag", queue, [], agent=agent))
+    router.add_secondary(StreamOutput("ag", queue, agent=agent))
     agent._session_output = SessionOutput("ag", store, agent)
     router.add_secondary(agent._session_output, first=True)
     service = LocalTerrariumService(engine)

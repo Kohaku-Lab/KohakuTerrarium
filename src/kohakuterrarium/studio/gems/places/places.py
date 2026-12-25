@@ -1,12 +1,14 @@
 """How a Gem is spoken to from chat apps, and what of its life is told there."""
 
 import asyncio
-import base64
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.core.agent.observability import open_text
+from kohakuterrarium.core.given.part import part_of
+from kohakuterrarium.core.given.unseen import agent_sees
 from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.studio.chat.conversation import (
@@ -15,17 +17,16 @@ from kohakuterrarium.studio.chat.conversation import (
     Said,
     TurnOver,
 )
-from kohakuterrarium.studio.chat.door import ChatDoor
+from kohakuterrarium.studio.chat.door import ChatDoor, Held
 from kohakuterrarium.studio.chat.record import MINE, Heard, Link, Place
 from kohakuterrarium.studio.gems.places.deeds import carry_out
-from kohakuterrarium.studio.gems.places.pictures import sees, symbol_parts
+from kohakuterrarium.studio.gems.places.pictures import symbol_parts
 from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
-from kohakuterrarium.studio.gems.talk.ways import way_of, ways_page
+from kohakuterrarium.studio.gems.talk.ways import way_name, way_of, ways_page
 from kohakuterrarium.studio.manage.caller import Outcome, Post, Reach
 from kohakuterrarium.studio.manage.letters import LETTER_CHARS
 from kohakuterrarium.terrarium.session.event_copy import comparable_event
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.media_types import media_type
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.gems.host.gem import LivingGem
@@ -35,11 +36,18 @@ logger = get_logger(__name__)
 # A message older than this is given with its time.
 LATE_S = 300
 LOOK_AGAIN_S = 3600
-MAX_PICTURE = 5 * 1024 * 1024
 AGAIN = "!again"
+# How often a place gets more of an answer that is being written.
+WRITES_EVERY_S = 0.6
 # Events after which the conversation is read on.
 TELLING = frozenset(
-    {"user_input", "user_input_injected", "assistant_message", "processing_end"}
+    {
+        "user_input",
+        "user_input_injected",
+        "text_chunk",
+        "assistant_message",
+        "processing_end",
+    }
 )
 GO_ON = (
     "[KT] The answer to the last message was cut off, so its writer waits for it. "
@@ -73,6 +81,13 @@ class GemPlaces:
         self._last_ts = 0.0
         # The events read last that carry that time, without their numbers.
         self._last: list[dict[str, Any]] = []
+        # Shows an answer while it is written, and whether the log has more by now.
+        self._along: asyncio.Task | None = None
+        self._is_behind = False
+
+    @property
+    def figure(self) -> str:
+        return self._gem.gem.look
 
     # Life
 
@@ -90,7 +105,7 @@ class GemPlaces:
         task, self._task = self._task, None
         if task is None:
             return
-        tasks = [task, *self._turns]
+        tasks = [task, *self._turns, *([self._along] if self._along else [])]
         for one in tasks:
             one.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -124,6 +139,7 @@ class GemPlaces:
             times = [self._clock.now() + LOOK_AGAIN_S]
             try:
                 await self._read_on()
+                self._write_along()
                 self._tell_wait()
                 times += self._tell_results()
             except Exception:  # noqa: BLE001 - the next look may do better
@@ -133,6 +149,7 @@ class GemPlaces:
     async def _read_on(self) -> None:
         """Hand everything said since the last time to the door."""
         async with self._reading:
+            self._is_behind = False
             creature = self._gem.session.creature
             store = creature.agent.session_store if creature is not None else None
             self._listen(store)
@@ -166,6 +183,34 @@ class GemPlaces:
                 position.update(self._conversation.settled, path=path)
                 self.door.record.save()
 
+    def _write_along(self) -> None:
+        """Show answers while they are written, as long as a turn is for the user."""
+        wanted = self._conversation is not None and self._conversation.with_user
+        if wanted and self.door.readers():
+            if self._along is None or self._along.done():
+                self._along = asyncio.create_task(self._show_answers())
+        elif self._along is not None:
+            self._along.cancel()
+            self._along = None
+
+    async def _show_answers(self) -> None:
+        """A text that two looks have found growing is worth to be shown."""
+        before = ""
+        while True:
+            await asyncio.sleep(WRITES_EVERY_S)
+            text = self._written()
+            if before and text != before and text.startswith(before):
+                self.door.writes(text)
+            before = text
+
+    def _written(self) -> str:
+        creature = self._gem.session.creature
+        if creature is None or self._is_behind or self._reading.locked():
+            return ""
+        text = self._conversation.written(open_text(creature.agent))
+        # The reaction says it already.
+        return "" if self._put and _bare(text) == self._put else text
+
     def _not_read(
         self, events: list[dict[str, Any]], after: float
     ) -> list[dict[str, Any]]:
@@ -191,6 +236,7 @@ class GemPlaces:
             return
         if isinstance(found, TurnOver):
             self._put = ""
+            self.door.wrote()
             if found.stopped and not live:
                 self.door.inbox.cut()
             else:
@@ -261,6 +307,7 @@ class GemPlaces:
 
     def _heard_event(self, _key: str, event: dict[str, Any]) -> None:
         if event.get("type") in TELLING:
+            self._is_behind = True
             self._loop.call_soon_threadsafe(self._changed.set)
 
     # Results
@@ -280,6 +327,8 @@ class GemPlaces:
         now, later = self._clock.now(), []
         for result in self._gem.folder.results:
             if result["id"] not in waiting:
+                continue
+            if self._gem.desk.is_over(result):
                 continue
             if result["ring_at"] > now:
                 later.append(result)
@@ -308,7 +357,7 @@ class GemPlaces:
         if heard not in self.door.record.heard:
             return True
         heard.handed = True
-        key, content = heard.key, self._content(heard, creature.agent)
+        key, content = heard.key, self._content(place, heard, creature.agent)
         if heard.begun:
             key, content = f"{key}{AGAIN}{heard.tries}", GO_ON
         way = way_of(self.door, place)
@@ -337,7 +386,7 @@ class GemPlaces:
 
     def _letter(self, place: Place, heard: Heard) -> None:
         place.has_read(heard.messages[-1]["id"])
-        lines = [
+        lines = [*self._came_late(place)] + [
             f"{message['author']}{' (to you)' if message['to_bot'] else ''}: "
             f"{self._words(message)}"
             for message in heard.messages
@@ -366,14 +415,16 @@ class GemPlaces:
             if (place := self.door.record.place(key)) is not None:
                 self.door.inbox.show_typing(place, self._gem.is_busy)
 
-    def _content(self, heard: Heard, agent: Any) -> str | list[dict[str, Any]]:
+    def _content(
+        self, place: Place, heard: Heard, agent: Any
+    ) -> str | list[dict[str, Any]]:
         """The user's messages as one, with pictures and files attached."""
-        seeing = sees(agent)
-        text = "\n".join(
-            words
-            for message in heard.messages
-            if (words := self._words(message, seeing=seeing))
-        )
+        seeing = agent_sees(agent)
+        words = [self._words(message, seeing=seeing) for message in heard.messages]
+        # A command of KT stands alone.
+        said = "".join(words[:1])
+        late = [] if heard.begun or said.startswith("/") else self._came_late(place)
+        text = "\n".join(filter(None, [*late, *words]))
         symbols = [one for message in heard.messages for one in _symbols(message)]
         shown = symbol_parts(agent, symbols)
         paths = [
@@ -384,7 +435,11 @@ class GemPlaces:
         ]
         if not (paths or shown):
             return text
-        return [{"type": "text", "text": text}, *shown, *map(_part, paths)]
+        return [
+            {"type": "text", "text": text},
+            *shown,
+            *(part_of(path).to_dict() for path in paths),
+        ]
 
     def _words(self, message: dict[str, Any], *, seeing: bool = False) -> str:
         """``seeing``: the pictures of its emoji and stickers are shown as well."""
@@ -399,8 +454,38 @@ class GemPlaces:
         text = "\n".join(words)
         if self._clock.now() - message["at"] < LATE_S:
             return text
-        moment = local(message["at"], zone_of(self._gem.gem.settings.timezone))
-        return f"[{moment:%a %H:%M}] {text}"
+        return f"[{self._moment(message['at'])}] {text}"
+
+    def _came_late(self, place: Place) -> list[str]:
+        """What the creature wrote in ``place`` was read only now; said once."""
+        since, place.came_late = place.came_late, 0
+        if held := self.door.held(place):
+            place.held_told = True
+            return [f"[{self._held_words(held)}]"]
+        if not since:
+            return []
+        when = self._moment(since)
+        return [f"[What you wrote here since {when} could not be sent before now.]"]
+
+    def tell_held(self) -> list[str]:
+        """What it wrote and waits in KT, by place; each one is said once."""
+        lines = []
+        for place in self.door.record.places:
+            held = self.door.held(place)
+            if held is not None and not place.held_told:
+                place.held_told = True
+                name = way_name(self.door, place)
+                lines.append(f"\n{name}: {self._held_words(held)}")
+        return lines
+
+    def _held_words(self, held: Held) -> str:
+        return (
+            f"What you wrote there since {self._moment(held.since)} waits in KT "
+            f"({held.count}) and is sent as soon as that is possible. {held.problem.text}"
+        )
+
+    def _moment(self, at: float) -> str:
+        return f"{local(at, zone_of(self._gem.gem.settings.timezone)):%a %H:%M}"
 
     def _saw_results(self) -> None:
         """Who writes in a place has seen the results that were sent there."""
@@ -469,21 +554,6 @@ def _bare(emoji: str) -> str:
 
 def _source(result: dict[str, Any]) -> str:
     return f"result:{result['id']}"
-
-
-def _part(path: Path) -> dict[str, Any]:
-    """A picture as the model sees it, any other file by its path."""
-    mime = media_type(path)
-    if mime not in ("image/png", "image/jpeg", "image/gif", "image/webp") or (
-        path.stat().st_size > MAX_PICTURE
-    ):
-        return {"type": "file", "file": {"path": str(path), "name": path.name}}
-    data = base64.b64encode(path.read_bytes()).decode("ascii")
-    return {
-        "type": "image_url",
-        "image_url": {"url": f"data:{mime};base64,{data}", "detail": "low"},
-        "meta": {"source_type": "attachment", "source_name": path.name},
-    }
 
 
 __all__ = ["GemPlaces"]

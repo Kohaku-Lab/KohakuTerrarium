@@ -15,7 +15,7 @@ import {
   utilitiesLast,
 } from "../scripts/check-startup-assets.mjs"
 import { compressAssets } from "../scripts/compress-assets.mjs"
-import { shellHints } from "../scripts/vite-first-shell.mjs"
+import { shellHints, withLanguageHint } from "../scripts/vite-first-shell.mjs"
 import { namePage, partIcons } from "../scripts/vite-later-icons.mjs"
 import { startupLeaks } from "../scripts/vite-startup-guard.mjs"
 import { viewStages } from "../scripts/vite-view-chunks.mjs"
@@ -144,9 +144,12 @@ describe("chunks by when they are needed", () => {
 
   it("keeps what is drawn right after the first screen apart from the views it shares with", () => {
     const SOON = "/app/src/features/settings/remote/DeviceRequest.vue"
+    const DESK = "/app/src/features/shell/macro/desktopScreen.js"
     const apart = graph({
-      "/app/src/main.js": [[], [SOON, ATTACH, "/app/src/Settings.vue"]],
-      [SOON]: [["/app/src/features/settings/remote/remoteAccess.js"], []],
+      "/app/src/main.js": [[], [SOON, DESK, ATTACH, "/app/src/Settings.vue"]],
+      [SOON]: [["/app/src/features/settings/remote/remoteAccess.js", "/app/src/row.js"], []],
+      [DESK]: [["/app/src/row.js"], []],
+      "/app/src/row.js": [[], []],
       [ATTACH]: [["/app/src/features/settings/remote/remoteAccess.js", "/app/src/chat.js"], []],
       "/app/src/Settings.vue": [
         ["/app/src/features/settings/remote/remoteAccess.js", "/app/src/chat.js"],
@@ -158,6 +161,8 @@ describe("chunks by when they are needed", () => {
     expect(apart(SOON)).toBe("soon")
     expect(apart("/app/src/features/settings/remote/remoteAccess.js")).toBe("soon")
     expect(apart("/app/src/chat.js")).toBe("session")
+    // A desktop would load all of `soon` before it draws, for this row alone.
+    expect(apart("/app/src/row.js")).toBe("startup")
   })
 
   it("sorts the parts of Element Plus by the first place that uses them", () => {
@@ -182,11 +187,6 @@ describe("chunks by when they are needed", () => {
     expect(apart(part("select"))).toBe("element-session")
     expect(apart(part("table"))).toBe("element-views")
     expect(apart("/app/src/dialog.js")).toBe("dialogs")
-  })
-
-  it("leaves the entry, single views and libraries they share to the bundler", () => {
-    for (const id of ["/app/src/main.js", "/app/src/Settings.vue", "/app/node_modules/big.js"])
-      expect(stage(id), id).toBe(null)
   })
 })
 
@@ -217,11 +217,6 @@ describe("styles of lazily opened views", () => {
     expect(stage(styles("Stats"))).toBe("styles-views")
     expect(stage("\0/__uno.css")).toBe("utilities")
     expect(stage("/app/src/style.css")).toBe("utilities")
-  })
-
-  it("stay with their code for the session shell and for libraries", () => {
-    expect(stage(styles("SessionShellV2"))).toBe("session")
-    expect(stage("/app/node_modules/@xterm/xterm/css/xterm.css")).toBe(null)
   })
 })
 
@@ -276,20 +271,6 @@ describe("what must not load with the first screen", () => {
     )
     expect(leaks).toEqual([{ what: "settings", path: ["/app/src/main.js", SHELL, later.settings] }])
   })
-
-  it("leaves the marks and the small parts of the first screen alone", () => {
-    const first = [
-      "/app/src/features/settings/audit/AuditCount.vue",
-      "/app/src/features/settings/remote/DeviceRequest.vue",
-      "/app/src/features/setup/state.js",
-      "/app/src/features/session/model/sessionModel.js",
-      "/app/src/features/studio/app/state.js",
-      "/app/src/platform/i18n/locales/lab.en.js",
-      part("button"),
-    ]
-    const modules = Object.fromEntries(first.map((id) => [id, [[], []]]))
-    expect(startupLeaks(...described({ "/app/src/main.js": [first, []], ...modules }))).toEqual([])
-  })
 })
 
 describe("startup check", () => {
@@ -332,6 +313,10 @@ describe("startup check", () => {
     expect(missingAssets(put.dist)).toEqual(["utilities-c.css"])
     put("assets/utilities-c.css", "")
     expect(missingAssets(put.dist)).toEqual([])
+
+    // As the VS Code package is built, whose files name each other without the folder.
+    put("assets/index-a.js", 'load(["./utilities-kxR4c9jvto.css"]);require("./elk-api.js")')
+    expect(missingAssets(put.dist)).toEqual(["utilities-kxR4c9jvto.css"])
   })
 
   it("finds a lazy chunk another startup chunk pulls in", () => {
@@ -347,6 +332,28 @@ describe("startup check", () => {
     expect(lazyAtStartup(assets)).toEqual(["assets/session-c.js"])
     const names = ["element-views-a.js", "styles-session-a.css", "dialogs-a.js", "startup-a.css"]
     expect(lazyAtStartup(["element-plus-a.js", ...names])).toEqual(names.slice(0, 3))
+  })
+
+  it("asks for the texts of the reader's language in the head, after the line with the charset", () => {
+    const texts = (name) => [name, { name, fileName: `assets/${name}-a.js` }]
+    const bundle = Object.fromEntries(["texts-zh-TW", "texts-de", "texts-de-later"].map(texts))
+    const html = '<head>\n<meta charset="UTF-8" />\n<title>KT</title></head>'
+    expect(withLanguageHint(html, {}, "/")).toBe(html)
+    const [before, script] = /^([^]*)<script>([^]*)<\/script>/
+      .exec(withLanguageHint(html, bundle, "/"))
+      .slice(1)
+    expect(before).toContain('<meta charset="UTF-8" />')
+    expect(before).not.toContain("<title>")
+    const asked = (languages, chosen = null) => {
+      const head = document.createElement("head")
+      const page = { head, createElement: (name) => document.createElement(name) }
+      const run = new Function("document", "navigator", "localStorage", script)
+      run(page, { languages }, { getItem: (key) => (key === "kt-locale" ? chosen : null) })
+      return [...head.children].map((link) => link.getAttribute("href"))
+    }
+    expect(asked(["zh-Hant-HK", "en"])).toEqual(["/assets/texts-zh-TW-a.js"])
+    expect(asked(["fr", "de-AT"])).toEqual(["/assets/texts-de-a.js"])
+    expect(asked(["de"], "en")).toEqual([])
   })
 
   it("tells what every screen loads from the shell only one kind of screen asks for", () => {

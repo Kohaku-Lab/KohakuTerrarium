@@ -7,8 +7,12 @@ import asyncio
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.absence import absence_of
+from kohakuterrarium.builtins.ktui.guests import guest_of
+from kohakuterrarium.builtins.ktui.tool_bodies import of_this_computer
 from kohakuterrarium.builtins.ktui.user_command import UserCommand
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
     inject_typed,
@@ -25,12 +29,16 @@ SHOWN_AFTER = 0.4
 
 
 def _show_waiting(
-    turn: asyncio.Task, target: "Entry", pending_id: str, content: Any
+    turn: asyncio.Task, target: "Entry", pending_id: str, content: Any, remote: bool
 ) -> None:
-    """Shows a message in the queue when no turn has begun with it."""
+    """Shows a message in the queue when no turn has begun with it, or when a server
+    (``remote``) does not have it yet."""
     command = isinstance(content, str) and content.startswith("/")
-    if not turn.done() and not command:
-        target.output.hold(pending_id, content)
+    if turn.done() or command:
+        return
+    target.output.hold(pending_id, of_this_computer(content) if remote else content)
+    if remote:
+        target.view.mark_sent(pending_id, False)
 
 
 class ShellInput:
@@ -63,7 +71,8 @@ class ShellInput:
             text, now = str(value.get("text", "")), bool(value.get("now"))
         else:
             text, now = str(value or ""), False
-        text = self.composing.submitted(text)
+        self.interactions.enter_pressed(sent=True)
+        self.composing.submitted()
         self.history.add(text)
         if await self.messages.submit_edit(text):
             return
@@ -115,13 +124,19 @@ class ShellInput:
     def send(
         self, target: "Entry", text: str, now: bool = False, typed: str = ""
     ) -> None:
-        """Sends a message; while the agent works it is queued (``now``: interrupt first).
+        """Sends a message; while the agent works it is queued (``now``: the turn makes
+        way for it, and what is queued goes on waiting).
         ``typed`` is what stood in the input box."""
-        if self.setup.hold(target, text):
+        try:
+            if self.setup.hold(target, text):
+                return
+            content = self.composing.content(text, target)
+        except OSError as exc:
+            self.app.notify(say("not sent: {why}", why=exc), "error")
+            self.composing.set_text(typed or text)
             return
         if target is self.focused and self.mode == "fullscreen":
             self.app.scroll_to(top=False)
-        content = self.composing.content(text, target)
         self.deliver(target, text, content, now, typed=typed or text)
 
     def back_to_input(self, text: str) -> None:
@@ -164,8 +179,8 @@ class ShellInput:
                 del self._typed[old]
         if busy:
             if now:
-                target.agent.interrupt(send_now=True)
-            target.view.queue(pending_id, text)
+                target.agent.interrupt(send_now=pending_id)
+            target.view.queue(pending_id, text, len(carried(content).get("files", ())))
         cid = target.creature.creature_id
         self._sending[cid] = self._sending.get(cid, 0) + 1
         waits = True
@@ -188,11 +203,19 @@ class ShellInput:
         self._turns.add(turn)
         # a session file that is locked holds the turn up for some seconds
         late = asyncio.get_running_loop().call_later(
-            SHOWN_AFTER, _show_waiting, turn, target, pending_id, content
+            SHOWN_AFTER, _show_waiting, turn, target, pending_id, content, remote
         )
 
         def _sent(task: asyncio.Task) -> None:
             self._turns.discard(task)
+            if remote:
+                target.view.mark_sent(pending_id)
+                if pending_id in self._typed and absence_of(target.creature):
+                    # it waits at the server until the machine is back
+                    target.output.hold(pending_id, of_this_computer(content))
+            if guest_of(target.creature):
+                # whether it heard that, now and not at the next look
+                self.spawn(self.engine.session.follow_members())
             answered()
 
         turn.add_done_callback(_sent)
@@ -201,6 +224,12 @@ class ShellInput:
     async def show_help(self) -> None:
         """``?``, F1 or ``/keys``: every key, in a list at the input."""
         await self.keys.help()
+
+    def _send_queued(self) -> None:
+        """The newest queued message goes now and alone; the others go on waiting."""
+        if pending_id := self.focused.view.last_queued:
+            self.focused.agent.interrupt(send_now=pending_id)
+            self.refresh()
 
     def _unqueue(self) -> None:
         entry = self.focused

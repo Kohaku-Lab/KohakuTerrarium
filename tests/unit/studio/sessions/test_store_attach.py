@@ -61,7 +61,7 @@ class TestStaleClosedStoreSelfHeal:
         monkeypatch.setattr(
             store_attach._index_hooks,
             "attach",
-            lambda sid, store, sess_dir: None,
+            lambda sid, store: None,
         )
         monkeypatch.setattr(
             store_attach._manifest,
@@ -104,7 +104,7 @@ class TestStaleClosedStoreSelfHeal:
         monkeypatch.setattr(
             store_attach._index_hooks,
             "attach",
-            lambda sid, store, sess_dir: None,
+            lambda sid, store: None,
         )
         monkeypatch.setattr(
             store_attach._manifest,

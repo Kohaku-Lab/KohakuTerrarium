@@ -7,8 +7,6 @@ vi.mock("@/features/drives/store/driveSettingsApi", () => {
   const fakeAPI = {
     status: vi.fn(),
     getConfig: vi.fn(),
-    runtimeStatus: vi.fn(),
-    validate: vi.fn(),
     save: vi.fn(),
     apply: vi.fn(),
   }
@@ -29,14 +27,6 @@ function _runtime(overrides = {}) {
     metadata_max_bytes: 4096,
     evidence_max_bytes: 16384,
     retry: { max_attempts: 5, initial_backoff_s: 2, max_backoff_s: 300, jitter: 0.1 },
-    retention: {
-      terminal_days: 90,
-      acknowledged_delivery_days: 30,
-      superseded_delivery_days: 7,
-      dead_letter_days: 90,
-      progress_max_count: 500,
-      progress_max_age_days: 90,
-    },
     ...overrides,
   }
 }
@@ -65,13 +55,12 @@ function _reg(name, extra = {}) {
   }
 }
 
-/** Resolve status/getConfig/runtimeStatus with sensible defaults. */
+/** Resolve status/getConfig with sensible defaults. */
 function mockLoad({
   registrations = [_reg("generic")],
   settings = _settings(),
   revision = "rev1",
   parseError = null,
-  runtime = { enabled: false },
 } = {}) {
   driveSettingsAPI.status.mockResolvedValue({
     node: "_host",
@@ -81,7 +70,6 @@ function mockLoad({
     registrations,
   })
   driveSettingsAPI.getConfig.mockResolvedValue({ settings, revision })
-  driveSettingsAPI.runtimeStatus.mockResolvedValue(runtime)
 }
 
 beforeEach(() => {
@@ -90,18 +78,6 @@ beforeEach(() => {
 })
 
 describe("driveSettings store", () => {
-  it("load populates registrations, draft, runtime status", async () => {
-    mockLoad({ revision: "abc123", runtime: { enabled: true, counts: { active: 2 } } })
-    const store = useDriveSettingsStore()
-    await store.load()
-    expect(store.registrations).toHaveLength(1)
-    expect(store.draft).not.toBeNull()
-    expect(store.loaded).not.toBeNull()
-    expect(store.savedRevision).toBe("abc123")
-    expect(store.runtimeStatus.enabled).toBe(true)
-    expect(store.dirty).toBe(false)
-  })
-
   it("load with parse_error keeps a usable default draft", async () => {
     driveSettingsAPI.status.mockResolvedValue({
       node: "_host",
@@ -113,26 +89,12 @@ describe("driveSettings store", () => {
     driveSettingsAPI.getConfig.mockRejectedValue({
       response: { status: 400, data: { detail: "malformed" } },
     })
-    driveSettingsAPI.runtimeStatus.mockResolvedValue({ enabled: false })
     const store = useDriveSettingsStore()
     await store.load()
     expect(store.parseError).toContain("boolean")
     expect(store.draft).not.toBeNull()
     expect(store.draft.runtime.enabled).toBe(false)
     expect(store.dirty).toBe(false)
-  })
-
-  it("dirty flips on draft mutation and resets on discard", async () => {
-    mockLoad()
-    const store = useDriveSettingsStore()
-    await store.load()
-    expect(store.dirty).toBe(false)
-    store.setRuntimeEnabled(true)
-    expect(store.dirty).toBe(true)
-    expect(store.runtimeEnabled).toBe(true)
-    store.reset()
-    expect(store.dirty).toBe(false)
-    expect(store.runtimeEnabled).toBe(false)
   })
 
   it("toggleRegistration creates a draft entry and registrationView reflects it", async () => {
@@ -175,185 +137,90 @@ describe("driveSettings store", () => {
     expect(byName.broken.displayState).toBe("load-error")
   })
 
-  it("setRegistrationOption merges into the draft options", async () => {
-    mockLoad()
-    const store = useDriveSettingsStore()
-    await store.load()
-    store.toggleRegistration("generic", true)
-    store.setRegistrationOption("generic", "foo", "bar")
-    store.setRegistrationOption("generic", "baz", 3)
-    expect(store.draft.registrations.generic.options).toEqual({ foo: "bar", baz: 3 })
-  })
-
-  it("validate returns ok, and captures a 400 message", async () => {
-    mockLoad()
-    const store = useDriveSettingsStore()
-    await store.load()
-    driveSettingsAPI.validate.mockResolvedValue({ ok: true })
-    expect(await store.validate()).toEqual({ ok: true })
-    expect(store.validationError).toBeNull()
-
-    driveSettingsAPI.validate.mockRejectedValue({
-      response: { status: 400, data: { detail: "bad runtime" } },
+  /** The server as it is: it keeps what is saved and refuses a revision that is not its own. */
+  function machine() {
+    const kept = { settings: _settings(), revision: "v1", applied: [] }
+    const known = () => ({ settings_revision: kept.revision, registrations: [_reg("generic")] })
+    driveSettingsAPI.status.mockImplementation(async () => known())
+    driveSettingsAPI.getConfig.mockImplementation(async () => structuredClone(kept))
+    driveSettingsAPI.save.mockImplementation(async (settings, { expectedRevision }) => {
+      if (expectedRevision !== kept.revision) throw { response: { status: 409, data: {} } }
+      if (settings.runtime.dispatcher_concurrency > 99)
+        throw { response: { status: 400, data: { detail: "too many" } } }
+      kept.settings = JSON.parse(JSON.stringify(settings))
+      kept.revision += "+"
+      return { revision: kept.revision }
     })
-    const res = await store.validate()
-    expect(res.ok).toBe(false)
-    expect(store.validationError).toBe("bad runtime")
-  })
+    driveSettingsAPI.apply.mockImplementation(async () => {
+      kept.applied.push(kept.revision)
+      return { result: "applied_live", warnings: [] }
+    })
+    return kept
+  }
 
-  it("save success updates baseline and clears dirty", async () => {
-    mockLoad({ revision: "old" })
+  it("commit saves a change and has what runs take it", async () => {
+    const kept = machine()
     const store = useDriveSettingsStore()
     await store.load()
+    expect(await store.commit()).toBe("")
     store.setRuntimeEnabled(true)
-    expect(store.dirty).toBe(true)
-    driveSettingsAPI.save.mockResolvedValue({
-      ok: true,
-      revision: "new",
-      durability: "file_only",
-    })
-    driveSettingsAPI.status.mockResolvedValue({
-      node: "_host",
-      settings_revision: "new",
-      parse_error: null,
-      runtime: _runtime({ enabled: true }),
-      registrations: [_reg("generic")],
-    })
-    const res = await store.save()
-    expect(res.ok).toBe(true)
-    expect(store.savedRevision).toBe("new")
-    expect(store.dirty).toBe(false)
-    expect(store.saveDurability).toBe("file_only")
-    expect(res.durability).toBe("file_only")
-    expect(driveSettingsAPI.save).toHaveBeenCalledWith(store.draft, {
-      expectedRevision: "old",
-      expectedExists: true,
-      node: "_host",
-    })
-  })
-
-  it("save 409 refetches server copy into conflict without clobbering the draft", async () => {
-    mockLoad({ revision: "v1" })
-    const store = useDriveSettingsStore()
-    await store.load()
-    store.setRuntimeEnabled(true)
-    driveSettingsAPI.save.mockRejectedValue({
-      response: { status: 409, data: { detail: "changed on disk" } },
-    })
-    const serverSettings = _settings({ generic: { enabled: true, options: {} } }, { enabled: true })
-    driveSettingsAPI.getConfig.mockResolvedValue({ settings: serverSettings, revision: "v2" })
-    driveSettingsAPI.status.mockResolvedValue({
-      node: "_host",
-      settings_revision: "v2",
-      parse_error: null,
-      runtime: serverSettings.runtime,
-      registrations: [_reg("generic", { enabled: true })],
-    })
-    const res = await store.save()
-    expect(res.conflict).toBe(true)
-    expect(store.conflict).not.toBeNull()
-    expect(store.conflict.serverRevision).toBe("v2")
-    // draft edits are preserved
-    expect(store.draft.runtime.enabled).toBe(true)
-    expect(store.dirty).toBe(true)
-  })
-
-  it("adoptServerConflict makes the server copy the new baseline", async () => {
-    mockLoad({ revision: "v1" })
-    const store = useDriveSettingsStore()
-    await store.load()
-    store.conflict = {
-      message: "x",
-      serverSettings: _settings({}, { enabled: true, dispatcher_concurrency: 9 }),
-      serverRevision: "v2",
-      serverRegistrations: [_reg("generic")],
-    }
-    store.adoptServerConflict()
-    expect(store.conflict).toBeNull()
-    expect(store.savedRevision).toBe("v2")
-    expect(store.draft.runtime.dispatcher_concurrency).toBe(9)
-    expect(store.dirty).toBe(false)
-  })
-
-  it("apply surfaces applied_live / restart_required and rejects on error", async () => {
-    mockLoad()
-    const store = useDriveSettingsStore()
-    await store.load()
-    driveSettingsAPI.apply.mockResolvedValue({
-      result: "restart_required",
-      warnings: ["needs restart"],
-      desired_revision: "d",
-      running_revision: "r",
-    })
-    driveSettingsAPI.runtimeStatus.mockResolvedValue({ enabled: true })
-    const res = await store.apply()
-    expect(res.result).toBe("restart_required")
-    expect(store.applyResult.warnings).toContain("needs restart")
-
-    driveSettingsAPI.apply.mockRejectedValue({
-      response: { status: 403, data: { detail: "forbidden" } },
-    })
-    const res2 = await store.apply()
-    expect(res2.result).toBe("rejected")
-    expect(store.applyResult.warnings[0]).toBe("forbidden")
-  })
-
-  it("pendingDisables lists registrations disabled in the draft but enabled on disk", async () => {
-    mockLoad({
-      registrations: [_reg("generic", { enabled: true }), _reg("goal", { enabled: true })],
-      settings: _settings({
-        generic: { enabled: true, options: {} },
-        goal: { enabled: true, options: {} },
-      }),
-    })
-    const store = useDriveSettingsStore()
-    await store.load()
-    store.toggleRegistration("goal", false)
-    expect(store.pendingDisables).toEqual(["goal"])
-  })
-
-  // ── R1-36: a dismissed conflict must not become a silent overwrite ─────
-  it("keeps the original expected revision on 409 and refuses save after dismiss", async () => {
-    mockLoad({ revision: "v1" })
-    const store = useDriveSettingsStore()
-    await store.load()
-    store.setRuntimeEnabled(true) // dirty
-    driveSettingsAPI.save.mockRejectedValueOnce({
-      response: { status: 409, data: { detail: "changed on disk" } },
-    })
-    const serverSettings = _settings({}, { enabled: true, dispatcher_concurrency: 9 })
-    driveSettingsAPI.getConfig.mockResolvedValue({ settings: serverSettings, revision: "v2" })
-    driveSettingsAPI.status.mockResolvedValue({
-      node: "_host",
-      settings_revision: "v2",
-      parse_error: null,
-      runtime: serverSettings.runtime,
-      registrations: [_reg("generic")],
-    })
-    const first = await store.save()
-    expect(first.conflict).toBe(true)
-    expect(store.staleConflict).toBe(true)
-    // The expected revision must stay pinned to what the draft was loaded
-    // against — never advanced to the server's v2.
-    expect(store.savedRevision).toBe("v1")
-    expect(store.canSave).toBe(false)
-
-    // Operator dismisses the banner rather than adopting.
-    store.conflict = null
-    expect(store.canSave).toBe(false)
-    driveSettingsAPI.save.mockClear()
-    const second = await store.save()
-    expect(second.ok).toBe(false)
-    expect(second.conflict).toBe(true)
-    // The write endpoint was NOT hit again — no stale overwrite with v2.
-    expect(driveSettingsAPI.save).not.toHaveBeenCalled()
-
-    // Only adopting (or reloading) resolves the latch and re-enables save.
-    store.adoptServerConflict()
-    expect(store.staleConflict).toBe(false)
-    expect(store.savedRevision).toBe("v2")
+    expect(await store.commit()).toBe("done")
+    expect(kept.settings.runtime.enabled).toBe(true)
+    expect(kept.applied).toEqual([kept.revision])
+    expect([store.dirty, store.applied.result]).toEqual([false, "applied_live"])
+    driveSettingsAPI.apply.mockRejectedValue({ response: { data: { detail: "forbidden" } } })
     store.setRuntimeEnabled(false)
-    expect(store.canSave).toBe(true)
+    await store.commit()
+    expect(store.applied).toEqual({ result: "rejected", warnings: ["forbidden"] })
+  })
+
+  it("commit never writes over what somebody else saved, and shows theirs", async () => {
+    const kept = machine()
+    const store = useDriveSettingsStore()
+    await store.load()
+    kept.settings = _settings({}, { dispatcher_concurrency: 9 })
+    kept.revision = "theirs"
+    store.setRuntimeEnabled(true)
+    expect(await store.commit()).toBe("changed")
+    expect(kept.settings.runtime).toMatchObject({ enabled: false, dispatcher_concurrency: 9 })
+    expect(store.draft).toEqual(kept.settings)
+    expect(kept.applied).toEqual([])
+    store.setRuntimeEnabled(true)
+    expect(await store.commit()).toBe("done")
+    expect(kept.settings.runtime).toMatchObject({ enabled: true, dispatcher_concurrency: 9 })
+  })
+
+  it("commit goes back to the stored values when they are refused, and says why", async () => {
+    const kept = machine()
+    const store = useDriveSettingsStore()
+    await store.load()
+    store.draft.runtime.dispatcher_concurrency = 100
+    expect(await store.commit()).toBe("refused")
+    expect([store.refused, store.dirty]).toEqual(["too many", false])
+    expect(store.draft).toEqual(kept.settings)
+  })
+
+  it("commit takes along a change that is made while it saves", async () => {
+    const kept = machine()
+    const store = useDriveSettingsStore()
+    await store.load()
+    store.setRuntimeEnabled(true)
+    const first = store.commit()
+    store.draft.runtime.dispatcher_concurrency = 6
+    expect(await store.commit()).toBe("")
+    expect(await first).toBe("done")
+    expect(kept.settings.runtime.dispatcher_concurrency).toBe(6)
+    expect(kept.applied).toEqual([kept.revision])
+  })
+
+  it("Drives and their kinds never contradict each other", async () => {
+    machine()
+    const store = useDriveSettingsStore()
+    await store.load()
+    store.setRuntimeEnabled(true)
+    expect(store.draft.registrations.generic.enabled).toBe(true)
+    store.toggleRegistration("generic", false)
+    expect(store.runtimeEnabled).toBe(false)
   })
 
   // ── R1-37: a transient read failure must not expose saveable defaults ──
@@ -369,7 +236,6 @@ describe("driveSettings store", () => {
     driveSettingsAPI.getConfig.mockRejectedValue({
       response: { status: 500, data: { detail: "boom" } },
     })
-    driveSettingsAPI.runtimeStatus.mockResolvedValue({ enabled: false })
     const store = useDriveSettingsStore()
     await store.load()
     // No repair-defaults over a valid-but-unreachable remote config.
@@ -390,13 +256,27 @@ describe("driveSettings store", () => {
     driveSettingsAPI.getConfig.mockRejectedValue({
       response: { status: 400, data: { detail: "malformed yaml" } },
     })
-    driveSettingsAPI.runtimeStatus.mockResolvedValue({ enabled: false })
     const store = useDriveSettingsStore()
     await store.load()
     expect(store.draft).not.toBeNull()
     expect(store.draft.runtime.enabled).toBe(false)
     // The 400 detail surfaces as the parse error so the operator knows why.
     expect(store.parseError).toContain("malformed")
+  })
+
+  it("shows the machine chosen last when an earlier one answers after it", async () => {
+    mockLoad()
+    const store = useDriveSettingsStore()
+    let late
+    const slow = new Promise((done) => (late = done))
+    driveSettingsAPI.getConfig.mockImplementation((node) =>
+      node === "slow" ? slow : Promise.resolve({ settings: _settings(), revision: node }),
+    )
+    const first = store.setNode("slow")
+    await store.setNode("quick")
+    late({ settings: _settings({}, { enabled: true }), revision: "slow" })
+    await first
+    expect([store.savedRevision, store.runtimeEnabled]).toEqual(["quick", false])
   })
 
   it("setNode reloads for a different node", async () => {

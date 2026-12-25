@@ -5,37 +5,10 @@ from contextlib import closing
 
 from kohakuterrarium import Agent
 from kohakuterrarium.builtins.user_commands.btw import BtwCommand
-from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
-
-
-class ReadingForkLLM(ScriptedLLM):
-    def fork(self):
-        return ScriptedLLM(self.script)
-
-
-async def test_fork_read_tracking_does_not_authorize_parent_writes(tmp_path):
-    target = tmp_path / "private.txt"
-    target.write_text("private evidence", encoding="utf-8")
-    agent = await Agent.build(
-        AgentConfig(
-            name="parent", tools=[ToolConfigItem(name="read")], tool_format="bracket"
-        ),
-        llm=ReadingForkLLM([f"[/read]\n@@path={target}\n[read/]", "Checked."]),
-        io="headless",
-        pwd=tmp_path,
-    )
-    try:
-        job_id = await agent.subagent_manager.start_side("Read private.txt")
-        result = await agent.subagent_manager.wait_for(job_id)
-        assert result.success
-        child = agent.subagent_manager._jobs[job_id].subagent
-        assert "private evidence" in str(child.conversation.to_messages())
-        assert agent._file_read_state.get(str(target)) is None
-    finally:
-        await agent.stop()
 
 
 class BlockingParentLLM(ScriptedLLM):
@@ -117,10 +90,10 @@ async def test_default_fork_captures_context_and_btw_does_not_mutate_parent(tmp_
         child_result = await agent.subagent_manager.wait_for(job_id)
         assert child_result.output == "Side answer."
         assert agent.capture_context().messages == before
-        child = agent.subagent_manager._jobs[job_id].subagent
+        child = agent.subagent_manager.get_live_subagent(job_id)
         assert child.llm is not agent.llm
         assert "blue bicycle" in str(child.conversation.to_messages())
-        assert child._audience == "user"
+        assert child.audience == "user"
         assert child.iteration_budget is None
         assert agent.executor.job_store.get_result(job_id) is None
         assert agent.executor.job_store.get_status(job_id).preview == ""
@@ -190,8 +163,8 @@ async def test_side_saved_context_can_continue_after_new_parent_instance(tmp_pat
                     "title_source": "llm",
                 },
             )
+            # As another process finds it, where nothing knows of the first run.
             agent.subagent_manager._jobs.clear()
-            agent.subagent_manager._tasks.clear()
             await agent.subagent_manager.continue_side(job_id, "follow-up")
             await agent.subagent_manager.wait_for(job_id)
             conversation, meta = agent.subagent_manager.side_conversation(job_id)

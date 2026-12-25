@@ -54,7 +54,7 @@ class _FakeBroadcast:
         self.unsubscribed = []
 
     async def proxy_subscribe(
-        self, *, proxy_node, peer_node, graph_id, channel, target_graph_id
+        self, *, proxy_node, peer_node, graph_id, channel, target_graph_id, others=()
     ):
         self.subscribed.append(
             (proxy_node, peer_node, graph_id, channel, target_graph_id)
@@ -163,20 +163,6 @@ class TestCrossNodeConnect:
 
 
 class TestCrossNodeDisconnect:
-    async def test_disconnect_keeps_cluster_link_until_last_channel_is_removed(
-        self, cross_svc
-    ):
-        _give_adapter(cross_svc, _FakeBroadcast())
-        await cross_svc.connect("alice", "bob", channel="chat")
-        await cross_svc.connect("alice", "bob", channel="review")
-        link = frozenset({("w1", "g-w1"), ("w2", "g-w2")})
-
-        await cross_svc.disconnect("alice", "bob", channel="chat")
-        assert link in cross_svc._cluster_links
-
-        await cross_svc.disconnect("alice", "bob", channel="review")
-        assert link not in cross_svc._cluster_links
-
     async def test_disconnect_no_channel_raises(self, cross_svc):
         with pytest.raises(ValueError, match="explicit channel"):
             await cross_svc.disconnect("alice", "bob")

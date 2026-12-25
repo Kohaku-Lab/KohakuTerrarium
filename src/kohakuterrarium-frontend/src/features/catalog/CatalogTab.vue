@@ -1,51 +1,53 @@
 <template>
-  <div class="kt-tap h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
+  <div class="kt-tap kt-pane h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
     <!-- Header row: tab toggle + search + actions -->
-    <div class="flex items-center gap-2 px-3 pt-3 shrink-0 flex-wrap">
-      <Segments v-model="activeTab" :options="tabs" test-id="library" />
+    <div class="flex items-center gap-2 px-3 tight:px-4 pt-3 shrink-0 flex-wrap">
+      <Segments v-model="activeTab" :options="tabs" :label="t('lab.library.title')" test-id="library" />
 
-      <div class="relative flex-1 min-w-[12rem] max-sm:basis-[calc(100%-6.5rem)]">
+      <div class="relative flex-1 min-w-[12rem] tight:basis-[calc(100%-6.5rem)] tight:order-1">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search kt-text-body text-warm-400 pointer-events-none" aria-hidden="true" />
         <input v-model="query" type="search" data-control="library.search" class="input-field !pl-7 !py-1 !kt-text-body" :placeholder="searchPlaceholder" />
       </div>
 
-      <button type="button" class="btn-icon !w-7 !h-7" :title="t('library.refresh')" :disabled="loading" @click="onRefresh">
+      <button type="button" class="btn-icon tight:order-1 !w-7 !h-7" :title="t('library.refresh')" :disabled="loading" @click="onRefresh">
         <span class="i-carbon-renew kt-text-body" :class="{ 'kohaku-pulse': loading }" />
       </button>
 
-      <button v-if="auth.mayChangeHost && activeTab === 'installed'" type="button" class="btn-secondary max-sm:order-1 !py-1 !px-2 !kt-text-body" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
+      <SitePicker v-if="activeTab !== 'modules'" v-model="machine" :label="t('library.machine')" execution-target data-test="library-machine" />
+
+      <button v-if="auth.mayChangeHost && activeTab === 'installed' && !elsewhere" type="button" class="btn-secondary tight:order-2 !py-1 !px-2 !kt-text-body" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
         <span class="i-carbon-renew kt-text-body mr-1" :class="{ 'kohaku-pulse': updatingAll }" />
         {{ t("library.updateAll") }}
       </button>
 
-      <button v-if="auth.mayChangeHost" type="button" class="btn-secondary max-sm:order-1 !py-1 !px-2 !kt-text-body" :title="t('library.fromSource.hint')" data-control="library.from-source" @click="installFromSourceOpen = true">
+      <button v-if="auth.mayChangeHost" type="button" class="btn-secondary tight:order-2 !py-1 !px-2 !kt-text-body" :title="t('library.fromSource.hint')" data-control="library.from-source" @click="installFromSourceOpen = true">
         <span class="i-carbon-add kt-text-body mr-1" />
         {{ t("library.fromSource") }}
       </button>
 
-      <button v-if="auth.mayChangeHost" type="button" class="btn-icon !w-7 !h-7" :title="t('library.sources')" @click="sourcesOpen = true">
+      <button v-if="auth.mayChangeHost" type="button" class="btn-icon tight:order-1 !w-7 !h-7" :title="t('library.sources')" @click="sourcesOpen = true">
         <span class="i-carbon-settings kt-text-body" />
       </button>
     </div>
 
     <!-- Tags (browse-tab only) -->
-    <ChoiceRow v-if="activeTab === 'browse' && allTags.length" :model-value="activeTag || ''" :options="[{ id: '', label: t('library.allTags') }, ...allTags.map((tag) => ({ id: tag, label: tag }))]" class="shrink-0 mt-0.5 px-3 [@media(pointer:fine)]:flex-wrap [@media(pointer:fine)]:!gap-1.5" test-id="library-tag" @update:model-value="activeTag = $event === activeTag ? null : $event || null" />
+    <ChoiceRow v-if="activeTab === 'browse' && allTags.length" :model-value="activeTag || ''" :options="[{ id: '', label: t('library.allTags') }, ...allTags.map((tag) => ({ id: tag, label: tag }))]" class="shrink-0 mt-0.5 px-3 tight:px-4 [@media(pointer:fine)]:flex-wrap [@media(pointer:fine)]:!gap-1.5" test-id="library-tag" @update:model-value="activeTag = $event === activeTag ? null : $event || null" />
 
     <!-- Status / error banner -->
-    <div v-if="errorText" class="mx-3 mt-2 rounded border border-coral/40 px-3 py-2 kt-text-caption text-coral shrink-0 flex items-center gap-3">
+    <div v-if="errorText" class="mx-3 tight:mx-4 mt-2 rounded border border-coral/40 px-3 py-2 kt-text-caption text-coral shrink-0 flex items-center gap-3">
       <span class="flex-1 min-w-0">{{ errorText }}</span>
       <button type="button" class="kt-tap-around shrink-0 font-medium hover:underline disabled:opacity-50" :disabled="loading" data-test="library-retry" @click="onRefresh">{{ t("common.retry") }}</button>
     </div>
-    <div v-else-if="activeTab === 'browse' && marketplace.unanswered.length" class="mx-3 mt-2 rounded border border-amber/40 bg-amber/10 px-3 py-1.5 kt-text-caption text-amber-shadow dark:text-amber-light shrink-0 flex items-center gap-3" data-test="library-unanswered">
+    <div v-else-if="activeTab === 'browse' && marketplace.unanswered.length" class="mx-3 tight:mx-4 mt-2 rounded border border-amber/40 bg-amber/10 px-3 py-1.5 kt-text-caption text-amber-shadow dark:text-amber-light shrink-0 flex items-center gap-3" data-test="library-unanswered">
       <span class="flex-1 min-w-0 [overflow-wrap:anywhere]" :title="marketplace.unanswered.map((source) => source.error).join('\n')">{{ silentText }}</span>
       <button type="button" class="kt-tap-around shrink-0 font-medium hover:underline disabled:opacity-50" :disabled="loading" data-test="library-retry" @click="onRefresh">{{ t("common.retry") }}</button>
     </div>
 
     <!-- Content -->
-    <div class="flex-1 overflow-y-auto p-3">
+    <div class="flex-1 overflow-y-auto p-3 tight:px-4">
       <LibraryModules v-if="activeTab === 'modules'" ref="modulesEl" :query="query" @count="moduleCount = $event" />
       <!-- Loading skeleton (only when truly empty) -->
-      <div v-else-if="loading && currentList.length === 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+      <div v-else-if="loading && currentList.length === 0" class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 tight:grid-cols-1 gap-2">
         <div v-for="i in 6" :key="i" class="card p-3 animate-pulse flex flex-col gap-2">
           <div class="flex gap-2">
             <div class="w-9 h-9 rounded-lg bg-warm-200 dark:bg-warm-800" />
@@ -72,8 +74,8 @@
       </div>
 
       <!-- Browse: card grid -->
-      <div v-else-if="activeTab === 'browse'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
+      <div v-else-if="activeTab === 'browse'" class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 tight:grid-cols-1 gap-2">
+        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :about="about(pkg)" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
       </div>
 
       <!-- Installed: section header + accordion (one row per package,
@@ -85,21 +87,22 @@
           {{ t("library.installedTitle") }}
           <span class="kt-text-caption font-normal text-warm-500"> ({{ currentList.length }}) </span>
         </h2>
-        <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" @open-studio="onOpenStudio" />
+        <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" :elsewhere="elsewhere" :fresh="fresh" @run="toRun = $event" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" @open-studio="onOpenStudio" />
       </div>
     </div>
 
     <!-- Status footer -->
-    <div v-if="activeTab === 'browse' || activeTab === 'installed'" class="flex items-center justify-between kt-text-caption text-warm-500 px-3 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
+    <div v-if="activeTab === 'browse' || activeTab === 'installed'" class="flex items-center justify-between kt-text-caption text-warm-500 px-3 tight:px-4 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
       <span>
         {{ activeTab === "browse" ? t("library.shown.browse", { shown: currentList.length, total: marketplace.packages.length }) : t("library.shown.installed", { shown: currentList.length, total: installed.length }) }}
       </span>
       <span v-if="marketplace.lastFetched">{{ t("library.refreshed", { time: relativeTime(marketplace.lastFetched, locale) }) }}</span>
     </div>
 
-    <InstallConfirmModal :open="installOpen" :pkg="pendingInstall" @close="installOpen = false" @installed="onInstalled" />
-    <InstallFromSourceModal :open="installFromSourceOpen" @close="installFromSourceOpen = false" @installed="onSourceInstalled" />
+    <InstallConfirmModal :open="installOpen" :pkg="pendingInstall" :on-node="target" @close="installOpen = false" @installed="onInstalled" />
+    <InstallFromSourceModal :open="installFromSourceOpen" :on-node="target" @close="installFromSourceOpen = false" @installed="onSourceInstalled" />
     <SourceListSettings :open="sourcesOpen" @close="sourcesOpen = false" />
+    <NewSessionDialog v-if="toRun" :mode="toRun.mode" :initial-config="toRun.config" @close="toRun = null" />
     <PackageFilesDrawer v-model="filesOpen" :package-name="filesTarget" />
   </div>
 </template>
@@ -117,30 +120,45 @@ import InstalledPackagesAccordion from "@/features/catalog/InstalledPackagesAcco
 import LibraryModules from "@/features/catalog/LibraryModules.vue"
 import SourceListSettings from "@/features/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
+import SitePicker from "@/features/cluster/SitePicker.vue"
+import { tellDone, tellUpdated, tellUpdatedAll } from "@/features/catalog/newer/updateTold"
 import { packageName } from "@/features/catalog/packageName"
+import { usersOf } from "@/features/catalog/packageUse"
+import { updateFor } from "@/features/catalog/updates"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
+import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
+import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
-import { useStudioWorkspace } from "@/features/shell/rail/useOpenStudio"
-import { packagesAPI, registryAPI } from "@/platform/api/api"
+import { openWorkspace } from "@/features/shell/rail/studioDoor"
+import { packagesAPI, registryAPI, runtimeGraphAPI } from "@/platform/api/api"
+import { saidOfUpdate } from "@/features/chat/message/row/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { relativeTime } from "@/platform/time/relativeTime"
 
 // ``tabRequest`` counts how often ``initialTab`` was asked for again.
-const props = defineProps({ initialTab: { type: String, default: "browse" }, tabRequest: { type: Number, default: 0 } })
+// ``initialMachine`` is the machine whose packages are shown first, this one without.
+const props = defineProps({ initialTab: { type: String, default: "browse" }, initialMachine: { type: String, default: "" }, tabRequest: { type: Number, default: 0 } })
 
 const emit = defineEmits(["view"])
 
-const { t, locale } = useI18n()
+const { t, locale, describe } = useI18n()
 const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
-const { openWorkspace } = useStudioWorkspace()
 
+// The machine that the packages are on. The picker says "" when it left.
+const THIS_MACHINE = "_host"
+const machine = ref(props.initialMachine || THIS_MACHINE)
+const target = computed(() => machine.value || THIS_MACHINE)
+const elsewhere = computed(() => target.value !== THIS_MACHINE)
 const activeTab = ref(["browse", "installed", "modules"].includes(props.initialTab) ? props.initialTab : "browse")
 watch(
   () => props.tabRequest,
-  () => (activeTab.value = props.initialTab),
+  () => {
+    activeTab.value = props.initialTab
+    machine.value = props.initialMachine || THIS_MACHINE
+  },
 )
 watch(activeTab, (view) => emit("view", view))
 const modulesEl = ref(null)
@@ -153,6 +171,8 @@ const installFromSourceOpen = ref(false)
 const pendingInstall = ref(null)
 const filesOpen = ref(false)
 const filesTarget = ref("")
+const fresh = ref("")
+const toRun = ref(null)
 
 // Installed-packages list — one row per kt package (NOT per
 // creature/terrarium) so the Installed tab can render each package
@@ -191,18 +211,19 @@ const silentText = computed(() => {
 // ``kt install --name X`` decouples them).
 const installedByName = computed(() => {
   const found = new Map()
-  for (const p of installed.value) {
+  for (const p of installed.value.filter((one) => !one.missing)) {
     if (p.manifest_name) found.set(p.manifest_name, p)
   }
-  for (const p of installed.value) {
+  for (const p of installed.value.filter((one) => !one.missing)) {
     if (p.name) found.set(p.name, p)
   }
   return found
 })
-// "Update all" target list: non-editable packages.  ``registryAPI.updateAll``
-// already filters out non-git internally, so we just exclude editable
-// here.  Empty list → button is disabled.
-const gitInstalled = computed(() => installed.value.filter((p) => !p.editable))
+// What "Update all" has to do; without any the button is disabled.
+/** What an entry of the marketplace says it is for; an installed package may say it in more languages. */
+const about = (pkg) => describe([pkg, installedByName.value.get(pkg.name)].find((one) => one?.description_i18n?.[locale.value]) || pkg)
+
+const gitInstalled = computed(() => installed.value.filter((p) => p.updates))
 
 const searchPlaceholder = computed(() => {
   if (activeTab.value === "modules") return moduleCount.value ? t("library.search.modulesN", { n: moduleCount.value }) : t("library.search.modules")
@@ -212,12 +233,12 @@ const searchPlaceholder = computed(() => {
 
 const currentList = computed(() => {
   if (activeTab.value === "browse") {
-    return marketplace.search({ query: query.value, tag: activeTag.value })
+    return marketplace.search({ query: query.value, tag: activeTag.value, describe: about })
   }
   const q = query.value.trim().toLowerCase()
   return installed.value.filter((pkg) => {
     if (!q) return true
-    return (packageName(pkg, t) || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
+    return `${packageName(pkg, t)} ${describe(pkg)}`.toLowerCase().includes(q)
   })
 })
 
@@ -246,12 +267,16 @@ function clearFilters() {
 // Bound store getter passed to the accordion so it can flag
 // "update available" per-row without importing the store itself.
 const marketplaceByName = (name) => marketplace.byName(name)
+/** The entry of the marketplace for an installed package, which may have another name here. */
+const listedAs = (pkg) => marketplaceByName(pkg.name) || marketplaceByName(pkg.manifest_name)
 
 async function loadInstalled() {
+  const onNode = target.value
   installedLoading.value = true
   installedError.value = ""
   try {
-    const data = await packagesAPI.list()
+    const data = await packagesAPI.list({ onNode })
+    if (onNode !== target.value) return
     if (Array.isArray(data)) {
       installed.value = data
     } else if (data && typeof data === "object") {
@@ -264,10 +289,11 @@ async function loadInstalled() {
       installed.value = []
     }
   } catch (err) {
+    if (onNode !== target.value) return
     installedError.value = err?.response?.data?.detail || err?.message || String(err)
     installed.value = []
   } finally {
-    installedLoading.value = false
+    if (onNode === target.value) installedLoading.value = false
   }
 }
 
@@ -290,21 +316,28 @@ function onInstall(pkg) {
   installOpen.value = true
 }
 
-async function onInstalled() {
+async function onInstalled(done) {
+  fresh.value = done?.name || ""
   await loadInstalled()
   activeTab.value = "installed"
 }
 
-async function onSourceInstalled() {
-  installFromSourceOpen.value = false
-  await loadInstalled()
-  activeTab.value = "installed"
+// The dialog stays while it has something to tell.
+async function onSourceInstalled(done) {
+  if (!done.notes?.length) installFromSourceOpen.value = false
+  await onInstalled(done)
 }
 
 async function onUninstall(pkg) {
+  const { graphs = [] } = await runtimeGraphAPI.snapshot().catch(() => ({}))
+  const { running, needing } = usersOf(pkg, installed.value, graphs, target.value)
+  const lines = [t("library.uninstall.ask", { name: pkg.name })]
+  if (running.length) lines.push(t("library.uninstall.running", { names: running.join(", ") }))
+  if (needing.length) lines.push(t("library.uninstall.needed", { names: needing.join(", ") }))
   try {
-    await ElMessageBox.confirm(t("library.uninstall.ask", { name: pkg.name }), t("library.confirm"), {
+    await ElMessageBox.confirm(lines.join("\n"), t("library.confirm"), {
       type: "warning",
+      customStyle: { whiteSpace: "pre-line" },
       confirmButtonText: t("library.uninstall"),
       cancelButtonText: t("library.cancel"),
     })
@@ -312,9 +345,9 @@ async function onUninstall(pkg) {
     return
   }
   try {
-    await registryAPI.uninstall(pkg.name)
-    ElMessage.success(t("library.uninstall.done", { name: pkg.name }))
+    const { notes } = await registryAPI.uninstall(pkg.name, { onNode: target.value })
     await loadInstalled()
+    tellDone(t, t("library.uninstall.done", { name: pkg.name }), notes)
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
   }
@@ -325,12 +358,17 @@ async function onUpdate(pkg) {
   next.add(pkg.name)
   updatingSet.value = next
   try {
-    const r = await registryAPI.update(pkg.name)
-    if (r?.status === "newest") ElMessage.info(t("library.update.newest", { name: pkg.name }))
-    else ElMessage.success([t("library.update.done", { name: pkg.name }), ...(r?.message || "").split("\n").slice(1)].join(" · "))
+    const onNode = target.value
+    // A copied one has no address to ask, but the marketplace may have it. One that was
+    // asked for by its version stays at it until it is installed without.
+    const asks = pkg.updates === false || (pkg.pinned && updateFor(pkg, listedAs(pkg)))
+    const listed = asks && !pkg.lacks?.length ? listedAs(pkg) : null
+    const r = listed ? await marketplaceAPI.install({ spec: `@${listed.name}`, name: pkg.name, onNode }) : await registryAPI.update(pkg.name, { onNode })
     await loadInstalled()
+    tellUpdated(t, pkg.name, r)
   } catch (err) {
-    ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
+    const message = saidOfUpdate(t, err?.response?.data?.detail || err?.message || String(err))
+    ElMessage.error({ message, customClass: "whitespace-pre-line" })
   } finally {
     const cleared = new Set(updatingSet.value)
     cleared.delete(pkg.name)
@@ -343,8 +381,7 @@ async function onUpdateAll() {
   updatingAll.value = true
   try {
     const r = await registryAPI.updateAll()
-    const lines = (r.messages || []).join("\n")
-    await ElMessageBox.alert(lines || t("library.updateAll.nothing"), t("library.updateAll.result", { updated: r.updated || 0, skipped: r.skipped || 0 }), { confirmButtonText: t("library.close") }).catch(() => {})
+    await tellUpdatedAll(t, r)
     await loadInstalled()
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
@@ -387,6 +424,10 @@ watch(
 
 onMounted(() => {
   marketplace.fetch().catch(() => {})
+  loadInstalled()
+})
+watch(target, () => {
+  installed.value = []
   loadInstalled()
 })
 useServerChanged(["packages"], loadInstalled)

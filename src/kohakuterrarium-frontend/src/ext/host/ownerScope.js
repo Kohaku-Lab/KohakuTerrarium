@@ -10,7 +10,7 @@
 import { computed } from "vue"
 
 import { injectScope } from "@/platform/scope/useScope"
-import { useChatStore } from "@/features/chat/store/chat"
+import { chatStoreOf, loadChatStores } from "@/features/chat/store/chatStores"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useInstancesStore } from "@/features/shell/store/instances"
 
@@ -18,18 +18,19 @@ export function useOwnerScope() {
   const scope = injectScope()
   if (!scope) return computed(() => ({ sessionId: "", creatureId: "", away: "" }))
   const instances = useInstancesStore()
-  const chat = useChatStore(scope)
+  void loadChatStores().catch(() => {})
   return computed(() => {
+    const chat = chatStoreOf(scope)
     const match = (it) => it && (it.id === scope || it.graph_id === scope)
     const instance = match(instances.current)
       ? instances.current
       : instances.list.find(match) || null
     const creatures = instance?.creatures || []
-    const creatureId = chat.terrariumTarget || (creatures.length === 1 ? creatures[0].name : "")
+    const creatureId = chat?.terrariumTarget || (creatures.length === 1 ? creatures[0].name : "")
     return {
       sessionId: instance?.graph_id || instance?.id || scope,
       creatureId: creatureId || "",
-      away: chat.machineAwayAt?.(tabKeyFor(creatureId, chat._rootSourceName)) || "",
+      away: chat?.machineAwayAt?.(tabKeyFor(creatureId, chat._rootSourceName)) || "",
     }
   })
 }

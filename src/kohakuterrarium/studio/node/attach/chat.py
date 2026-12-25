@@ -15,19 +15,21 @@ from kohakuterrarium.core.ways import KT, SIDES
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.modules.output.event import UIReply
+from kohakuterrarium.session.store.records.rooms import DECISION
 from kohakuterrarium.studio.node.attach.event_stream import (
     StreamOutput,
-    get_event_log,
     session_info_frame,
 )
 from kohakuterrarium.studio.node.attach.input_ops import (
     CONFIRMS_INPUT,
     INPUT_TAKEN,
+    KNOWS_CONTENT,
     _handle_pending_op,
     _normalize_input_content,
     _process_input,
     _resolve_target,
     addressed_name,
+    answers_before,
 )
 from kohakuterrarium.studio.node.attach.widget_frames import (
     WIDGET_CLIENT_FRAMES,
@@ -35,11 +37,13 @@ from kohakuterrarium.studio.node.attach.widget_frames import (
     handle_widget_frame,
 )
 from kohakuterrarium.studio.node.find import find_addressed
+from kohakuterrarium.studio.node.sessions.changing.reloading import reloaded
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
     NoClient,
     run_detached,
+    run_input,
 )
 from kohakuterrarium.terrarium.creature.typed_input import (
     is_typed_command,
@@ -57,6 +61,9 @@ logger = get_logger(__name__)
 
 # Sent inputs remembered so their broadcast copy is not shown to the sender twice.
 MAX_OWN_INPUTS = 512
+
+# How long an input waits for a session that is being loaded again, in seconds.
+_RELOAD_SECONDS = 10.0
 
 # The confirmed inputs, each by its creature and the id its client gave it.
 _taken = SeenMessages()
@@ -110,14 +117,14 @@ def _handle_ui_reply(
     action_id = data.get("action_id", "")
     values = data.get("values") or {}
     user = data.get("user")
-    ts = data.get("ts") or time.time()
+    ts = data.get("ts")
 
     reply = UIReply(
         event_id=event_id,
         action_id=action_id,
         values=values if isinstance(values, dict) else {},
         user=user if isinstance(user, str) else None,
-        timestamp=float(ts) if isinstance(ts, (int, float)) else time.time(),
+        timestamp=float(ts) if isinstance(ts, (int, float)) else 0.0,
     )
 
     try:
@@ -172,6 +179,7 @@ def _channel_frame(channel: str, message: Any) -> dict[str, Any]:
         "source": "channel",
         "channel": channel,
         **message.fields(),
+        "decided": bool(message.metadata.get(DECISION)),
         "timestamp": ts.isoformat() if hasattr(ts, "isoformat") else str(ts),
         "ts": ts.timestamp() if hasattr(ts, "timestamp") else time.time(),
     }
@@ -197,8 +205,9 @@ class ChatConnection:
         self._agent = creature.agent
         self._session_id = session_id
         self._authority = authority
-        self._log = get_event_log(f"{session_id}:{creature.creature_id}")
         self._own_inputs: set[str] = set()
+        # Ends once the last input is on disk.
+        self._taking: asyncio.Task[Any] | None = None
         self._name = addressed_name(creature, called)
         # Frames made while the client is introduced follow its introduction.
         self._sink = HeldFrames(port)
@@ -208,11 +217,10 @@ class ChatConnection:
         # One object, by which a channel knows the callback again.
         self._deliver = self._put_channel_message
         self._watching: asyncio.Task | None = None
+        self._replaced = asyncio.Event()
 
     def _new_output(self, name: str, agent: Any) -> StreamOutput:
-        return StreamOutput(
-            name, self._sink, self._log, agent=agent, own_inputs=self._own_inputs
-        )
+        return StreamOutput(name, self._sink, agent=agent, own_inputs=self._own_inputs)
 
     def open(self) -> None:
         """Connect the outputs and send the client what it needs to begin."""
@@ -333,45 +341,77 @@ class ChatConnection:
             self._follow_graph()
 
     def _follow_graph(self) -> None:
+        if self._in_place() not in (None, self._creature):
+            self._replaced.set()
         for sibling in self._sync_siblings():
             self._introduce(sibling, self._sink)
         self._sync_channels(self._sink)
 
+    def _in_place(self) -> Any:
+        """The creature that has the id of this one in the engine now."""
+        return self._engine._creatures.get(self._creature.creature_id)
+
     async def serve(self) -> None:
-        """Handle the client's frames until it leaves.
+        """Handle the client's frames until it leaves or its session is loaded again.
 
         Input runs in tasks of its own, so that the replies a running turn waits
         for still arrive.
         """
+        receiving = asyncio.create_task(self._receive())
+        replaced = asyncio.create_task(self._replaced.wait())
+        try:
+            await asyncio.wait(
+                {receiving, replaced}, return_when=asyncio.FIRST_COMPLETED
+            )
+            if receiving.done():
+                await receiving
+        finally:
+            receiving.cancel()
+            replaced.cancel()
+            await asyncio.wait({receiving, replaced})
+
+    async def _receive(self) -> None:
         while True:
-            self.handle(await self._port.receive())
+            frame = await self._port.receive()
+            await reloaded(self._engine, self._creature.graph_id)
+            await self._engine.until_restored(self._creature)
+            if self._in_place() is not self._creature and await self._comes_again():
+                # Not confirmed, so it is sent on to the creature that came.
+                return
+            self.handle(frame)
+
+    async def _comes_again(self) -> bool:
+        """Whether the creature that was unloaded is loaded again soon."""
+        try:
+            await asyncio.wait_for(self._replaced.wait(), _RELOAD_SECONDS)
+        except TimeoutError:
+            return False
+        return True
 
     def handle(self, data: dict[str, Any]) -> None:
         """Act on one frame of the client."""
         kind = data.get("type")
         if kind == "input":
             self._handle_input(data)
-        elif kind == "ui_reply":
-            _handle_ui_reply(
-                data, self._engine, self._creature, self._session_id, self._sink
-            )
-        elif kind in WIDGET_CLIENT_FRAMES:
-            outputs = {id(agent): module for agent, module in self._siblings.values()}
-            _handle_widget_frame(
-                data,
-                kind,
-                self._engine,
-                self._creature,
-                self._session_id,
-                {id(self._agent): self._output, **outputs},
-                self._sink,
-            )
+        elif kind == "ui_reply" or kind in WIDGET_CLIENT_FRAMES:
+            self._handle_answer(data, self._sink)
         elif kind in ("input_edit", "input_cancel"):
             _handle_pending_op(
                 data, kind, self._engine, self._creature, self._session_id, self._sink
             )
         elif kind == "input_send":
             self._send_unsent(data)
+
+    def _handle_answer(self, data: dict[str, Any], sink: FrameSink) -> None:
+        """Act on an answer to a question or on what a widget says."""
+        place = self._engine, self._creature, self._session_id
+        kind = data["type"]
+        if kind == "ui_reply":
+            _handle_ui_reply(data, *place, sink)
+            return
+        outputs = {id(agent): module for agent, module in self._siblings.values()}
+        outputs[id(self._agent)] = self._output
+        _handle_widget_frame(data, kind, *place, outputs, sink)
 
     def _refuse(self, source: str, text: str, **fields: Any) -> None:
         self._sink.put_nowait(
@@ -391,9 +431,11 @@ class ChatConnection:
             return
         key = (self._creature.creature_id, sent_as)
         if key in _taken:
-            self._confirm(sent_as)
+            self._taking = run_detached(self._confirm_again(sent_as))
             return
         with _taken.taking(key):
+            for answer in answers_before(data):
+                self._handle_answer(answer, NoClient())
             if not self._take_input(data):
                 self._confirm(sent_as)
 
@@ -416,6 +458,15 @@ class ChatConnection:
 
     def _confirm(self, sent_as: str) -> None:
         self._port.put_nowait({"type": INPUT_TAKEN, "id": sent_as})
+
+    async def _confirm_again(self, sent_as: str) -> None:
+        await KeptInput(self._creature, "").is_there()
+        self._confirm(sent_as)
+
+    async def answered(self) -> None:
+        """Return once the last input is on disk."""
+        if self._taking is not None:
+            await asyncio.wait({self._taking})
 
     def _take_input(self, data: dict[str, Any]) -> bool:
         """Start an input; False when there is nothing to start or it is refused."""
@@ -478,8 +529,8 @@ class ChatConnection:
         if len(self._own_inputs) >= MAX_OWN_INPUTS:
             self._own_inputs.clear()
         self._own_inputs.add(pending_id)
-        self._log.append(shown)
-        self._sink.put_nowait(shown)
+        if data.get(KNOWS_CONTENT) and isinstance(content, list):
+            shown = {key: shown[key] for key in shown if key != "content"}
         viewing = data.get("viewing")
         viewing = viewing if isinstance(viewing, dict) else None
         way = {"name": KT, "by": data["by"]} if data.get("by") in SIDES else None
@@ -514,13 +565,23 @@ class ChatConnection:
                 kept.entry["viewing"] = viewing
             if way is not None:
                 kept.entry["way"] = way
-        run_detached(self._run_input(kept, content, run))
+        self._taking = run_detached(kept.take())
+        run_input(target, self._run_input(kept, self._taking, shown, content, run))
 
     async def _run_input(
-        self, kept: KeptInput, content: Any, run: Callable[[Any], Awaitable[bool]]
+        self,
+        kept: KeptInput,
+        taking: asyncio.Task[bool],
+        shown: dict[str, Any],
+        content: Any,
+        run: Callable[[Any], Awaitable[bool]],
     ) -> None:
-        """Confirm an input once it is on disk, then run it, unless it was here before."""
-        is_new = await kept.take()
+        """Answer an input once it is on disk, then run it, unless it was here before.
+
+        The client takes ``shown`` as the answer that it was sent.
+        """
+        is_new = await taking
+        self._sink.put_nowait(shown)
         if kept.sent_as:
             self._confirm(kept.sent_as)
         if kept.entry is not None:
@@ -570,7 +631,12 @@ async def take_input(
     authority: dict[str, Any],
     frame: dict[str, Any],
 ) -> None:
-    """Take an input whose client or connection is gone, unless it is here already."""
+    """Take an input whose client or connection is gone, unless it is here already.
+
+    One for a session that is being resumed waits until its file takes it. It is on
+    disk when this returns.
+    """
+    await service.engine.until_restored(creature_id)
     connection = ChatConnection(
         service,
         NoClient(),
@@ -581,6 +647,7 @@ async def take_input(
     )
     connection._sink.release()
     connection.handle(frame)
+    await connection.answered()
 
 
 __all__ = ["ChatConnection", "HeldFrames", "attach_chat", "take_input"]

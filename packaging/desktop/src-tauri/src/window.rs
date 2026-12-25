@@ -1,12 +1,12 @@
 //! The single main window and its navigation policy.
 
 use tauri::webview::{Color, PageLoadEvent};
-use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
-use tauri_plugin_opener::OpenerExt;
+use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::backend::Backend;
 use crate::material::{self, Material};
 use crate::navigation::{is_backend_resource, is_internal, is_openable, RETURN_TO_APP};
+use crate::os::image;
 use crate::popout;
 use crate::settings::ShellSettings;
 use crate::smoke;
@@ -98,7 +98,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
                 return true;
             }
             if is_openable(url.as_str()) {
-                let _ = navigation.opener().open_url(url.as_str(), None::<&str>);
+                image::open(&navigation, url.as_str());
             }
             false
         })
@@ -140,14 +140,61 @@ pub fn create(app: &App) -> tauri::Result<()> {
     #[cfg(windows)]
     crate::page_drop::listen(&window)?;
     material::apply(&window, material);
+    if hidden {
+        page_is_seen(&window, false);
+    }
     Ok(())
+}
+
+/// Tell the page whether its window is on the screen: a page nobody sees draws nothing and
+/// asks less. WebView2 follows a minimized window by itself, not a hidden one.
+#[cfg_attr(not(windows), allow(unused_variables))]
+fn page_is_seen(window: &WebviewWindow, seen: bool) {
+    #[cfg(windows)]
+    let _ = window.with_webview(move |webview| {
+        // SAFETY: the controller belongs to this live view, on the thread that made it.
+        let _ = unsafe { webview.controller().SetIsVisible(seen) };
+    });
+}
+
+/// Take `window` off the screen; the app goes on in the tray.
+pub fn hide(window: &WebviewWindow) {
+    let _ = window.hide();
+    page_is_seen(window, false);
+}
+
+/// Bring `window` to the front, from wherever it is.
+pub fn show(window: &WebviewWindow) {
+    page_is_seen(window, true);
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+/// Every size of the app icon for the title bar and the taskbar, which would otherwise
+/// scale a single one.
+#[cfg(target_os = "linux")]
+pub fn use_icons_of_every_size() {
+    use gtk::gdk_pixbuf::Pixbuf;
+    const SIZES: [&[u8]; 7] = [
+        include_bytes!("../../../icons/hicolor/16x16.png"),
+        include_bytes!("../../../icons/hicolor/22x22.png"),
+        include_bytes!("../../../icons/hicolor/24x24.png"),
+        include_bytes!("../../../icons/hicolor/32x32.png"),
+        include_bytes!("../../../icons/hicolor/48x48.png"),
+        include_bytes!("../../../icons/hicolor/64x64.png"),
+        include_bytes!("../../../icons/hicolor/128x128.png"),
+    ];
+    let icons: Vec<Pixbuf> = SIZES
+        .iter()
+        .filter_map(|png| Pixbuf::from_read(std::io::Cursor::new(*png)).ok())
+        .collect();
+    gtk::Window::set_default_icon_list(&icons);
 }
 
 pub fn focus(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
+        show(&window);
     }
 }
 

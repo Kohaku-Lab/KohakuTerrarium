@@ -1,20 +1,22 @@
 """Tell the host which graphs its node process runs, as soon as that changes."""
 
 import asyncio
-from collections.abc import Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabLink, LabNode
-from kohakuterrarium.terrarium.creature.model_names import model_names_read
+from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.events import EngineEvent
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.service.dto import creature_to_info
 from kohakuterrarium.terrarium.service.wire import (
     pack_creature_info,
     pack_graph_topology,
 )
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -34,6 +36,11 @@ About = Callable[[], dict[str, Any]]
 
 def _nothing() -> dict[str, Any]:
     return {}
+
+
+async def _hear(events: AsyncIterator[EngineEvent], changed: asyncio.Event) -> None:
+    async for _ in events:
+        changed.set()
 
 
 class DirectoryReporter:
@@ -69,21 +76,24 @@ class DirectoryReporter:
             await asyncio.gather(self._following, return_exceptions=True)
 
     async def _follow(self) -> None:
-        events = aiter(self._engine.subscribe())
-        waiting = asyncio.ensure_future(anext(events))
+        changed = asyncio.Event()
+        hearing = asyncio.create_task(_hear(self._engine.subscribe(), changed))
         try:
             while True:
-                done, _ = await asyncio.wait({waiting}, timeout=LOOK_SECONDS)
-                if done:
-                    waiting = asyncio.ensure_future(anext(events))
+                try:
+                    await asyncio.wait_for(changed.wait(), LOOK_SECONDS)
                     await asyncio.sleep(SETTLE_SECONDS)
+                except asyncio.TimeoutError:
+                    pass
+                # One report covers every change up to here, however many there were.
+                changed.clear()
                 try:
                     await self.report()
                 except Exception:
                     logger.exception("the host was not told what runs here")
         finally:
-            waiting.cancel()
-            await asyncio.gather(waiting, return_exceptions=True)
+            hearing.cancel()
+            await asyncio.gather(hearing, return_exceptions=True)
 
     async def report(self) -> None:
         """Send the graphs that differ from what the host knows.
@@ -100,7 +110,8 @@ class DirectoryReporter:
             if not link:
                 return
             full = link != self._link
-            now = await self._read({} if full else self._told)
+            with one_look():
+                now = await self._read({} if full else self._told)
             about = self._about()
             changed: dict[str, Any] = {
                 graph_id: one
@@ -124,7 +135,7 @@ class DirectoryReporter:
         """Every graph; one that did not change is the entry of ``told`` itself."""
         packed: dict[str, list[dict[str, Any]]] = {}
         found = {}
-        async with model_names_read(self._engine.list_creatures()):
+        async with status_read(self._engine.list_creatures()):
             for info in map(creature_to_info, self._engine.list_creatures()):
                 packed.setdefault(info.graph_id, []).append(pack_creature_info(info))
             for graph in self._engine.list_graphs():

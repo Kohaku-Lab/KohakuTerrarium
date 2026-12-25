@@ -36,8 +36,9 @@ async def install_drive_runtime(
     """Install or refresh Drive tools and prompt state on an agent.
 
     ``privileged`` adds the tools that manage the drives of the whole graph.
-    With ``creature_id`` the agent's user turns also resume the drives a user
-    interrupt paused for that creature.
+    With ``creature_id`` a user interrupt pauses the drives of that creature that go on
+    by themselves, the agent's user turns resume those, its other turns end the pause
+    of idle ones, and it is not compacted while idle shortly before a drive goes on.
     """
     add_tool = getattr(agent, "add_tool", None)
     if not callable(add_tool):
@@ -52,8 +53,15 @@ async def install_drive_runtime(
         await _install_prompt_plugin(agent, snapshot)
     plugins = getattr(agent, "plugins", None)
     plugin = plugins.get_plugin(_PROMPT_PLUGIN_NAME) if plugins is not None else None
-    if creature_id is not None and hasattr(plugin, "set_user_turn_callback"):
-        plugin.set_user_turn_callback(partial(runtime.on_user_turn, creature_id))
+    if creature_id is not None and hasattr(plugin, "set_turn_callbacks"):
+        plugin.set_turn_callbacks(
+            partial(runtime.on_user_turn, creature_id),
+            partial(runtime.on_other_turn, creature_id),
+            partial(runtime.on_stopped_by_user, creature_id),
+        )
+    idle = getattr(agent, "idle_compaction", None)
+    if creature_id is not None and idle is not None:
+        idle.wakes["drives"] = partial(runtime.next_turn_at, creature_id)
 
 
 async def _install_prompt_plugin(

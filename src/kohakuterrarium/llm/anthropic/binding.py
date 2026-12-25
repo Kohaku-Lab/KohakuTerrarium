@@ -32,20 +32,24 @@ def tolerate_stale_thinking(
         }
     if "block_binding" in thinking:
         return create_kwargs
-    headers = dict(create_kwargs.get("extra_headers") or {})
-    merged = {k.lower(): v for k, v in {**default_headers, **headers}.items()}
-    headers = {k: v for k, v in headers.items() if k.lower() != BETA_HEADER}
-    headers[BETA_HEADER] = ",".join(
-        filter(None, (merged.get(BETA_HEADER), BINDING_BETA))
-    )
     return {
-        **create_kwargs,
+        **with_beta(create_kwargs, default_headers, BINDING_BETA),
         "thinking": {
             **thinking,
             "block_binding": {"prefix_mismatch_behavior": "drop_block"},
         },
-        "extra_headers": headers,
     }
+
+
+def with_beta(
+    create_kwargs: dict[str, Any], default_headers: dict[str, str], beta: str
+) -> dict[str, Any]:
+    """Request arguments that also name ``beta`` in the header of beta features."""
+    headers = dict(create_kwargs.get("extra_headers") or {})
+    merged = {k.lower(): v for k, v in {**default_headers, **headers}.items()}
+    headers = {k: v for k, v in headers.items() if k.lower() != BETA_HEADER}
+    headers[BETA_HEADER] = ",".join(filter(None, (merged.get(BETA_HEADER), beta)))
+    return {**create_kwargs, "extra_headers": headers}
 
 
 def _without_thinking(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:

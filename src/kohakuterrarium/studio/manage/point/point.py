@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import replace
 from difflib import get_close_matches
@@ -11,6 +12,7 @@ from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Outcome, Reach
+from kohakuterrarium.studio.manage.know import guide
 from kohakuterrarium.studio.manage.know.settings.entry import Entry, Here
 from kohakuterrarium.studio.manage.know.settings.show import ENTRIES, visible
 from kohakuterrarium.studio.manage.point.controls import (
@@ -41,10 +43,11 @@ More for a step, seldom needed: "unless", a control or a list of them: when one 
 the control of the step is not, it is left out. "done", what ends it, when it is not what
 stands behind the name: click, filled, gone (something was chosen and it went away), next (a button on the note)."""
 _SHOW = (
-    "## The user has KT open now\n\nWhen they ask how to do something, show it before you "
-    "answer: call kt_point with steps, each a control of these and a text of yours in "
-    "{language}, which calls the control what stands on it (the words in quotes behind "
-    "its name), one for each thing they press or fill in, until what they want "
+    "## The user has KT open now\n\nWhen they want something here, or ask how to do it, "
+    "and kt_set does not do it, only they can press it: do not describe it or offer to do "
+    "it, show it before you answer. Call kt_point with steps, each a control of these and "
+    "a text of yours in {language}, which calls the control what stands on it (the words "
+    "in quotes behind its name), one for each thing they press or fill in, until what they want "
     "works and not only to the first save. It frames them one after the other in their "
     "page, across parts of it too. Then one sentence that it is there is enough; "
     "without the call nothing is marked, so do not say it is."
@@ -74,6 +77,16 @@ _NOT_OPEN = (
     "[words]({link}). In ktui, a terminal or a chat app a link does not open the page; "
     "there say the steps in words, with the names the page has."
 )
+
+
+_NOTHING_YET = "Nothing is marked yet: call kt_point again with all steps"
+
+_LINKED = re.compile(r"/\?open=([\w/-]*\w)")
+_BESIDE = (
+    "Your link opens the place, but the user has KT open: kt_point frames the very control "
+    "for them. There: {names}."
+)
+_BESIDE_MOST = 12
 
 
 def _is_there(here: Here, control: Control) -> bool:
@@ -112,9 +125,22 @@ def _steps(here: Here, given: Any) -> list[dict[str, Any]]:
     steps: list[dict[str, Any]] = []
     for number, step in enumerate(given, 1):
         if isinstance(step, Mapping):
-            step = {**step, "control": _whose(str(step.get("control") or ""), steps)}
+            name = _with_colon(str(step.get("control") or ""))
+            step = {**step, "control": _whose(name, steps)}
         steps.append(_step(here, number, step))
     return steps
+
+
+def _with_colon(name: str) -> str:
+    """``way.open.home`` as ``way.open:home``, when there is such a control."""
+    if name in controls():
+        return name
+    fitting = [
+        one for one in controls() if one.endswith(":") and name.startswith(one[:-1])
+    ]
+    one = max(fitting, key=len, default="")
+    behind = name[len(one) :] if one and name[len(one) - 1 :][:1] == "." else ""
+    return one + behind if behind else name
 
 
 def _whose(name: str, before: list[dict[str, Any]]) -> str:
@@ -181,13 +207,18 @@ def _named(here: Here, number: int, name: Any) -> Control:
     name = str(name or "")
     parts = _parts(here) if name.startswith(SETTING) else {}
     control = parts.get(name) if parts else control_of(name)
+    if control is None and (whose := controls().get(f"{name.rstrip(':')}:")):
+        raise InvalidRequestError(
+            f"Step {number}: {whose.name} needs a name behind it, written "
+            f"{whose.name}NAME. {whose.what}"
+        )
     if control is None:
         known = [*parts, *(c.name for c in controls().values())]
         near = get_close_matches(name, known, 4, 0.4)
         hint = f" Near it: {', '.join(near)}." if near else ""
         raise InvalidRequestError(
             f"Step {number}: there is no control {name!r}.{hint} "
-            "kt_look(at='page') lists them; one that ends with ':' needs a name behind it"
+            "kt_look(at='page') lists them"
         )
     if not _is_there(here, control):
         raise InvalidRequestError(
@@ -200,17 +231,20 @@ def _named(here: Here, number: int, name: Any) -> Control:
 async def point(service: Any, reach: Reach, args: dict[str, Any]) -> Outcome:
     """Show the user where to do something, in the page they have open."""
     here = Here(service, reach)
-    steps = await asyncio.to_thread(_steps, here, args.get("steps"))
+    try:
+        steps = await asyncio.to_thread(_steps, here, args.get("steps"))
+    except InvalidRequestError as exc:
+        raise InvalidRequestError(f"{str(exc).rstrip('.')}. {_NOTHING_YET}") from exc
     pages = pages_of(as_engine(service))
     page = pages.front()
-    guide = await pages.show(steps)
-    if guide.shown:
+    shown = await pages.show(steps)
+    if shown.shown:
         text = _SHOWN if page.visible else _BEHIND
         text += await asyncio.to_thread(_missing, here, steps)
     else:
-        text = _NOT_OPEN.format(link=_link(guide))
+        text = _NOT_OPEN.format(link=_link(shown))
     words = [step["text"] for step in steps]
-    did = {"do": "point", "text": words[0], "steps": words, "shown": guide.shown}
+    did = {"do": "point", "text": words[0], "steps": words, "shown": shown.shown}
     return Outcome(text, did=did)
 
 
@@ -224,6 +258,12 @@ def _link(guide: Guide) -> str:
 def has_page(service: Any) -> bool:
     """Whether the user has a page of KT open."""
     return service is not None and pages_of(as_engine(service)).front() is not None
+
+
+def page_language(service: Any) -> str:
+    """The language of the page the user has open; empty without one."""
+    page = service and pages_of(as_engine(service)).front()
+    return page.language if page else ""
 
 
 async def ways_to_show(here: Here, entries: list[Entry]) -> str:
@@ -270,23 +310,87 @@ def _quoted(words: str | None) -> str:
     return f' "{plain}"' if plain else ""
 
 
-async def look_at_page(service: Any, reach: Reach) -> str:
-    """The page the user has open, and every control that can be shown."""
+_OTHERS = (
+    "Controls of the other parts, by name. kt_look(at='page', search=WORDS) says what those "
+    "are that fit."
+)
+_NONE_FIT = "No control fits {search!r}; all of them:"
+
+
+async def look_at_page(service: Any, reach: Reach, search: str = "") -> str:
+    """The page the user has open, and every control that can be shown.
+
+    Those of the part they look at, or those that fit ``search``, are told in full.
+    """
     here = Here(service, reach)
     pages = pages_of(as_engine(service))
     page = pages.front()
     how = _in_language(_HOW, page)
     in_view, words = await page.look() if page else (None, {})
     lines = [*_open_page(page, in_view, words), *_last(pages.last_guide()), "", how]
-    place = ""
-    for control in controls().values():
-        if not await asyncio.to_thread(_is_there, here, control):
-            continue
+    there = [
+        control
+        for control in controls().values()
+        if await asyncio.to_thread(_is_there, here, control)
+    ]
+    if search:
+        full = [one for one in there if _fits(one, words, guide.subjects(search))]
+        if full:
+            return "\n".join([*lines, *_by_place(full, words)])
+        lines += ["", _NONE_FIT.format(search=search)]
+        full = []
+    else:
+        full = [one for one in there if page and _is_near(page.place, one.place)]
+    rest: dict[str, list[str]] = {}
+    for control in there:
+        if control not in full:
+            rest.setdefault(control.place, []).append(control.name)
+    lines += [*_by_place(full, words), "", _OTHERS]
+    lines += [f"/?open={place}: {', '.join(names)}" for place, names in rest.items()]
+    return "\n".join(lines)
+
+
+def _by_place(shown: list[Control], words: Mapping[str, str]) -> list[str]:
+    lines, place = [], ""
+    for control in shown:
         if control.place != place:
             place = control.place
             lines += ["", f"/?open={place}"]
         lines.append(_line(control, words))
-    return "\n".join(lines)
+    return lines
+
+
+def _fits(control: Control, words: Mapping[str, str], wanted: list[str]) -> bool:
+    said = " ".join((control.name, control.place, control.what))
+    said = f"{said} {words.get(control.name, '')}".lower()
+    return any(word in said for word in wanted)
+
+
+def _is_near(open_at: str, place: str) -> bool:
+    """Whether ``place`` is the part of the page ``open_at``, or one inside or around it."""
+    if not open_at:
+        return False
+    return f"{place}/".startswith(f"{open_at}/") or f"{open_at}/".startswith(
+        f"{place}/"
+    )
+
+
+def beside_a_link(service: Any, text: str) -> str:
+    """The controls that ``text`` only gives a link to, when a page could frame them."""
+    if "/?open=" not in text or not has_page(service):
+        return ""
+    last = pages_of(as_engine(service)).last_guide()
+    if last is not None and last.shown and not last.ended:
+        return ""
+    names = [
+        control.name
+        for place in dict.fromkeys(_LINKED.findall(text))
+        for control in controls().values()
+        if control.name != SETTING and f"{control.place}/".startswith(f"{place}/")
+    ]
+    if not names:
+        return ""
+    return _BESIDE.format(names=", ".join(names[:_BESIDE_MOST]))
 
 
 def _open_page(
@@ -324,4 +428,11 @@ def _last(guide: Guide | None) -> list[str]:
     return [f"The last guide you showed: {state}"]
 
 
-__all__ = ["has_page", "look_at_page", "point", "ways_to_show"]
+__all__ = [
+    "beside_a_link",
+    "has_page",
+    "look_at_page",
+    "page_language",
+    "point",
+    "ways_to_show",
+]

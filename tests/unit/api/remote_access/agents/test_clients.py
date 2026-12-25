@@ -101,8 +101,7 @@ async def test_an_identity_is_never_read_from_the_users_network(monkeypatch, fou
     monkeypatch.setattr(httpx, "AsyncClient", lambda **_: pytest.fail("asked"))
     for name in ("HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"):
         monkeypatch.delenv(name, raising=False)
-    clients = "kohakuterrarium.api.remote_access.agents.signin.clients"
-    monkeypatch.setattr(f"{clients}.getproxies", dict)
+    monkeypatch.setattr("kohakuterrarium.api.internet_only.proxy_for", lambda url: "")
     with pytest.raises(NoDocumentError, match="not on the internet"):
         await fetch_document(URL)
 

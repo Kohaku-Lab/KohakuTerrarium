@@ -95,6 +95,9 @@ class AgentStore:
                 for a in self._agents.values()
             ]
 
+    def ids(self) -> list[str]:
+        return [agent.id for agent in self.all()]
+
     def get(self, agent_id: str) -> Agent | None:
         return next((a for a in self.all() if a.id == agent_id), None)
 

@@ -1,6 +1,7 @@
 """What the pages and the palette list, read from the shell: running tools, sub-agents, the
 graph and drives. Plain data (tree items, rows)."""
 
+import asyncio
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -33,34 +34,75 @@ def graph_of(shell: "KtuiShell") -> Any:
 def jobs(shell: "KtuiShell") -> list[dict]:
     """Running tools of every creature, as tree items (enter: Stop / Background)."""
     out = []
-    now = time.monotonic()
     many = len(shell.entries) > 1
     for cid, entry in shell.entries.items():
         for job in entry.view.jobs.values():
             if job.kind != "tool":
                 continue
             where = f" · {entry.view.name}" if many else ""
-            waits = f" · {job.where}" if job.waiting_for or job.asks else ""
+            waits = f" · {job.where}" if job.waits else ""
             out.append(
                 {
                     "label": job.name,
                     "icon": "⏵" if job.background else "⚙",
                     "tone": "info",
-                    "detail": f"{duration(now - job.started)}{waits}{where}",
+                    "detail": f"{duration(job.so_far())}{waits}{where}",
                     "value": f"job:{cid}:{job.job_id}",
                 }
             )
     return out
 
 
+def members(shell: "KtuiShell", channel: str) -> set[str]:
+    """The ids of the creatures that hear a channel or send to it."""
+    graph = graph_of(shell)
+    if graph is None:
+        return set()
+    edges = (*graph.listen_edges.items(), *graph.send_edges.items())
+    return {cid for cid, names in edges if channel in names}
+
+
+def works_in(shell: "KtuiShell", channel: str) -> bool:
+    """Whether a creature of a channel works."""
+    there = members(shell, channel)
+    return any(cid in there and shell.is_busy(e) for cid, e in shell.entries.items())
+
+
+def at_work_in(shell: "KtuiShell", channel: str) -> str:
+    """Who of a channel waits for the user, and who works."""
+    there = members(shell, channel)
+    asking = {id(p.view) for p in shell.interactions.items}
+    waits, works = [], []
+    for cid, entry in shell.entries.items():
+        if cid not in there:
+            continue
+        if id(entry.view) in asking:
+            waits.append(entry.view.name)
+        elif shell.is_busy(entry):
+            works.append(entry.view.name)
+    said = []
+    if waits:
+        said.append(say("waiting for your answer: {names}", names=", ".join(waits)))
+    if works:
+        said.append(say("working: {names}", names=", ".join(works)))
+    return " · ".join(said)
+
+
 def at_work(shell: "KtuiShell", everything: bool) -> str:
     """What the live row says beside the turn: how many calls run (``everything``), and what
     the calls of the creature on screen wait for."""
     entry = shell.entries.get(shell.focus_id)
-    waits = [j for j in entry.view.jobs.values() if j.holder] if entry else []
-    calls = [j for e in shell.entries.values() for j in e.view.jobs.values()]
+    here = list(entry.view.jobs.values()) if entry else []
+    if away := next((job for job in here if job.away), None):
+        return away.where
+    waits = [j for j in here if j.holder]
+    calls = [
+        j for e in shell.entries.values() for j in e.view.jobs.values() if not j.away
+    ]
     running = sum(not j.asks for j in calls) - len(waits)
     said = [say("{running} running", running=running)] if everything and running else []
+    if any(job.asks for job in here):
+        said.insert(0, say("waiting for your answer"))
     if waits:
         behind = sum(1 for j in waits if j.holder == waits[0].holder)
         said.append(
@@ -113,6 +155,13 @@ class Drives:
             return
         self._at = time.monotonic()
         self._task = self.shell.spawn(self._read(on_change))
+
+    async def fresh(self) -> None:
+        """Returns once ``rows`` is what the service says now."""
+        self.again()
+        self.poll(self.shell.refresh)
+        if self._task is not None:
+            await asyncio.wait({self._task})
 
     async def _read(self, on_change: Any) -> None:
         # a failure is shown where drives are, never raised (it would land in the transcript)

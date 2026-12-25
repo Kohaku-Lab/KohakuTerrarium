@@ -1,7 +1,6 @@
 """The desks that are kept, in every place that was ever used here, and whose they are."""
 
 import asyncio
-import json
 from collections.abc import Collection, Iterable
 from dataclasses import replace
 from pathlib import Path
@@ -11,7 +10,11 @@ from kohakuterrarium.computer.linux.names import desk_name
 from kohakuterrarium.computer.places.known import known_places
 from kohakuterrarium.computer.places.protocol import Desk, DeskInfo, Place
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.file.atomic import read_json, write_json
+from kohakuterrarium.utils.file.atomic import (
+    read_json,
+    read_json_to_change,
+    write_json,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -23,26 +26,16 @@ def _used_path() -> Path:
 
 def used_places() -> list[Place]:
     """The places where a desk was opened once; asking others costs time for nothing."""
-    try:
-        used = json.loads(_used_path().read_text("utf-8"))
-    except (OSError, ValueError):
-        return []
+    used = read_json(_used_path()) or []
     return [place for name, place in known_places().items() if name in used]
 
 
 def note_used(place_id: str) -> None:
     """Remember that ``place_id`` may keep desks from now on."""
     path = _used_path()
-    try:
-        used = json.loads(path.read_text("utf-8"))
-    except (OSError, ValueError):
-        used = []
-    if place_id in used:
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    draft = path.with_suffix(".tmp")
-    draft.write_text(json.dumps([*used, place_id]), encoding="utf-8")
-    draft.replace(path)
+    used = read_json_to_change(path) or []
+    if place_id not in used:
+        write_json(path, [*used, place_id])
 
 
 def _owner_path(name: str) -> Path:

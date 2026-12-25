@@ -13,13 +13,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from PIL import Image
 
 from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.looks import own_looks
-from kohakuterrarium.modules.chat_app import ChatMessage, ChatSymbol
+from kohakuterrarium.modules.chat_app import ChatMessage, ChatSymbol, NotNow
 from kohakuterrarium.session.occupancy.registry import (
     register_open_store,
     unregister_open_store,
@@ -27,14 +28,20 @@ from kohakuterrarium.session.occupancy.registry import (
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
+from kohakuterrarium.studio.gems.ops import month, used
+from kohakuterrarium.studio.gems.talk.reasons import TALKED
+from kohakuterrarium.studio.gems.view import diary_entry
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
+from kohakuterrarium.studio.manage.point.pages import pages_of
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.studio.usage.spent import spent
 from kohakuterrarium.testing.chat_app import FakeChat
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_dir
@@ -45,10 +52,23 @@ from tests.helpers.fake_chat import (
     picture_bytes,
     until,
 )
-from tests.helpers.gem_life import DAY, HOUR, MONDAY, Life, Minds, call, new_life
+from tests.helpers.gem_life import (
+    DAY,
+    HOUR,
+    MONDAY,
+    Life,
+    Minds,
+    as_first_written,
+    call,
+    new_life,
+)
 from tests.helpers.old_sessions import start_in_old_format
+from tests.helpers.stickers import HUG, TIRED, write_pack
 
 pytestmark = pytest.mark.timeout(180)
+
+# One whose price KT knows, and one that a subscription pays.
+PRICED, SUBSCRIBED = "openai/gpt-6.2-sol", "codex/gpt-6-sol"
 
 
 class _JustOpening:
@@ -65,6 +85,16 @@ class _JustOpening:
         return False
 
 
+class _OpenPage:
+    """The stream of a page that says where its user goes."""
+
+    def __init__(self) -> None:
+        self.goes: asyncio.Queue = asyncio.Queue()
+
+    async def receive(self) -> dict[str, Any]:
+        return await self.goes.get()
+
+
 class TestGemsIntegration:
     async def test_a_gem_lives_through_weeks(self, tmp_path, monkeypatch):
         # Every session is in the old format until a restart brings it back.
@@ -77,9 +107,11 @@ class TestGemsIntegration:
         # Set up: it wakes at once, knows what it is, and keeps a list.
         minds.gem = [
             call("kt_work", what="look at the tests", wake="daily 15:00"),
-            call("kt_work", wake="in 365d", note="far away"),
+            call("kt_work", wake="in 365d", note="far away", figure="sleep"),
             "I have made a plan.",
         ]
+        before = await month(life.host, model=PRICED, gem_id="")
+        assert not before["measured"] and float(before["rhythms"]["day"]["usd"]) > 1
         await life.host.create(
             {
                 "name": "Ruby",
@@ -94,12 +126,18 @@ class TestGemsIntegration:
         assert first["reasons"] == ["your first wake-up"]
         assert (first["outcome"], first["said"]) == ("done", "I have made a plan.")
         assert [d["do"] for d in first["did"]] == ["noted"]
+        # No price is known for this model: its tokens are told as such.
+        spent = first["tokens"]["in"] + first["tokens"]["out"]
+        assert first["cost"]["unpriced_tokens"] == spent > 0
         assert "keep the project tidy" in minds.prompts[0]
         assert "gem/ruby" in minds.prompts[0]
         assert str(life.ruby.folder.path / "changes") in minds.prompts[0]
         assert "Monday, 2027-01-04 08:00" in minds.read[0]
         ruby = life.ruby
         assert ruby.gem.state.chosen_at == clock.now() + 365 * DAY
+        # Whoever would compact its idle conversation knows when it wakes: at nine.
+        wakes = ruby.session.creature.agent.idle_compaction.wakes["gems"]()
+        assert clock.now() < wakes <= MONDAY + 9.5 * HOUR
         assert not ruby.session.creature.agent.plugins.is_enabled("permgate")
         own_file = ruby.gem.state.session_path
         assert own_file not in [row["path"] for row in live_sessions().rows()]
@@ -108,6 +146,16 @@ class TestGemsIntegration:
         assert look in own_looks()
         assert ruby.folder.load().look == look
         assert ruby.session.creature.get_status()["look"] == look
+        # What it chose for its figure is shown until it wakes again.
+        shown = view.row(ruby)
+        assert (shown["figure"], shown["quiet_hours"]) == ("sleep", False)
+        assert ruby.folder.load().state.figure == "sleep"
+        assert own_looks()[look].acts[0][1] in minds.prompts[0]
+        # Another one that the user chooses in the session is the look of the Gems too.
+        in_session = ruby.session.creature.creature_id
+        await lifecycle.set_look(life.service, in_session, "kohaku")
+        assert ruby.folder.load().look == "kohaku"
+        assert shown["creature_id"] == in_session
 
         # A week in which nobody speaks: three wakes a day, each with its reason.
         asked = len(minds.read)
@@ -121,19 +169,36 @@ class TestGemsIntegration:
             21,
         ] * 7
         assert {e["outcome"] for e in week} == {"done"}
-        assert all(e["nothing"] and e["said"] == "Nothing to do." for e in week)
+        assert {e["said"] for e in week} == {"Nothing to do."}
+        # Only the look back on Sunday evening stands by itself.
+        assert [n for n, e in enumerate(week) if not e["nothing"]] == [20]
         # Nothing found: one answer of the model per wake, no message, no session.
         assert len(minds.read) - asked == len(week)
         assert ruby.folder.results.newest(5) == []
+        assert view.row(ruby)["figure"] == ""
+        assert "What runs now:\nNo session is running." in minds.read[-1]
         assert len(life.engine.list_creatures()) == 1
         assert week[1]["reasons"] == ["g1 is due: look at the tests"]
         assert week[-1]["reasons"] == ["end of the week: look back at it"]
         life.ruby.change(lambda: life.ruby.folder.work.remove("g1"))
+        # What a month uses goes by that week: 21 wakes and the first one, a call each.
+        told = {}
+        for model in (PRICED, SUBSCRIBED, "local/unknown"):
+            told[model] = await month(life.host, model=model, gem_id="ruby")
+            assert told[model]["measured"] and told[model]["model"] == model
+            rhythms = told[model]["rhythms"]
+            assert 90_000 < rhythms["day"]["tokens"] < 120_000
+            assert rhythms["steady"]["tokens"] > 2 * rhythms["day"]["tokens"]
+        priced, subscribed, unknown = told.values()
+        assert 0 < float(priced["rhythms"]["day"]["usd"]) < 1
+        assert subscribed["subscription"] and not unknown["subscription"]
+        assert subscribed["rhythms"]["day"]["usd"] is None
+        assert unknown["rhythms"]["day"]["usd"] is None
 
         # Its conversation is kept short at the length the user sets, for the running
         # one too; the wakes go on.
         manager = ruby.session.creature.agent.compact_manager
-        assert (manager.config.starts_at, manager._compact_count) == (100_000, 0)
+        assert (manager.config.starts_at, manager._compact_count) == (200_000, 0)
         life.host.change("ruby", {"settings": {"compact_at": 900}})
         await life.pass_time(DAY)
         await manager.wait_for_current()
@@ -144,7 +209,7 @@ class TestGemsIntegration:
         told = store.get_events("Ruby")
         store.close(update_status=False)
         sizes = [e["context_limit"] for e in told if "context_limit" in e]
-        assert sizes[-2:] == [100_000, 900]
+        assert sizes[-2:] == [200_000, 900]
         life.host.change("ruby", {"settings": {"compact_at": 0}})
         await life.pass_time(6 * DAY)
         assert manager.config.starts_at == manager.config.window_share
@@ -159,7 +224,8 @@ class TestGemsIntegration:
         outcomes = [(e["started"] - start, e["outcome"]) for e in life.wakes(start)]
         assert [o for _, o in outcomes] == ["failed", "failed", "done"]
         assert [round(at / 60) for at, _ in outcomes] == [60, 65, 95]
-        assert "refuses" in life.wakes(start)[0]["error"]
+        failed = diary_entry(life.wakes(start)[0])["trouble"]
+        assert failed == {"kind": "credit", "text": "the model refuses"}
         assert "did not finish" in minds.read[-1]
 
         # The model refuses for days: it still wakes every day.
@@ -214,6 +280,18 @@ class TestGemsIntegration:
         assert life.wakes()[-1]["outcome"] == "done"
         assert life.ruby.gem.state.session_path == own_file
 
+        # A week off that ends before nine is one wake, which plans the day.
+        await life.pass_time((DAY - (clock.now() - MONDAY) % DAY) + 22 * HOUR)
+        await life.end()
+        clock._now += 6 * DAY + 10 * HOUR
+        start = clock.now()
+        await life.begin()
+        await life.settled()
+        await life.pass_time(4 * HOUR)
+        (back,) = life.wakes(start)
+        assert "morning: plan your day" in back["reasons"]
+        assert not any("evening" in reason for reason in back["reasons"])
+
         # Three days off are one wake, which says how late it is.
         await life.end()
         clock._now += 3 * DAY
@@ -241,6 +319,8 @@ class TestGemsIntegration:
         await self._questions(life, minds)
         await self._work_in_a_talk(life, minds)
         await self._others(life, minds)
+        await self._asked_about_it(life, minds)
+        await self._two_gems(life, minds)
         await self._asked_about_kt(life, minds)
         await self._asked_to_change_kt(life, minds)
         await self._asked_what_it_costs(life, minds)
@@ -285,7 +365,7 @@ class TestGemsIntegration:
         life.ruby.wake_now()
         start = life.clock.now()
         await life.settled()
-        own = life.ruby.watcher.own_sessions()
+        own = [view.id for view in await life.ruby.watcher.own_sessions()]
         assert len(own) == 3, "the two and the one it lives in"
         for session_id in own:
             mark = started_by(life.engine._session_stores[session_id])
@@ -312,10 +392,16 @@ class TestGemsIntegration:
         # The user stops one of them: no wake, and its entry says so.
         minds.gem = [
             call("kt_work", what="wait for Sum", session=own[0], state="waiting"),
+            call("explore", "look around"),
             "Noted.",
         ]
         life.ruby.wake_now()
+        start = life.clock.now()
         await life.settled()
+        # The answer after its sub-agent belongs to the wake, and so does what both used.
+        (noted,) = life.wakes(start)
+        assert noted["said"] == "Noted."
+        assert noted["tokens"] == {"in": 4000, "cached": 0, "out": 40}
         (item,) = life.ruby.folder.work.open()
         start = life.clock.now() + 1
         await life.pass_time(2)
@@ -358,24 +444,30 @@ class TestGemsIntegration:
             return call("kt_look", at=re.search(r"helper_\w+", started)[0])
 
         agent = life.ruby.session.creature.agent
-        minds.gem = [call("kt_start", task="count it", title="Asked"), "It runs."]
+        minds.gem = [
+            call("kt_start", task="count it", title="Asked"),
+            call("explore", "look around"),
+            "It runs.",
+        ]
         start, read = life.clock.now() + 1, len(minds.read)
         await agent.run("count it for me")
         await life.settled()
-        started = minds.read[-1]
+        started = "\n".join(minds.read[read:])
         minds.gem = [look(started), "It is 42."]
         await agent.run("and?")
         assert "Work finished: 42." in minds.read[-1]
         await life.pass_time(120)
         assert life.wakes(start) == [], "it has seen the answer already"
-        # The diary says what the turn that started the work cost, not the other one.
+        # The diary says what the turn that started the work cost, with its sub-agent,
+        # not the other one.
         talk = life.talks()[-1]
         assert [did["do"] for did in talk["did"]] == ["started"]
         assert (talk["calls"], talk["tokens"]) == (
             1,
-            {"in": 2000, "cached": 0, "out": 20},
+            {"in": 4000, "cached": 0, "out": 40},
         )
-        assert len(minds.read) == read + 4
+        assert talk["cost"]["unpriced_tokens"] == 4040
+        assert len(minds.read) == read + 5
 
     async def _others(self, life: Life, minds: Minds) -> None:
         """A creature of the user writes to the Gem, which answers it."""
@@ -398,6 +490,73 @@ class TestGemsIntegration:
         history = creature.agent.controller.conversation.snapshot_messages()
         assert any("[direct from Ruby] Here I am." in str(m) for m in history)
 
+    async def _asked_about_it(self, life: Life, minds: Minds) -> None:
+        """The user comes from a session and says "it": the Gems hears which one it is."""
+        mine = await life.creature("helper", "Backups")
+        gem = life.ruby.session.creature
+        page = _OpenPage()
+        following = asyncio.create_task(pages_of(life.engine).follow(page))
+        for place in (mine.graph_id, gem.graph_id):
+            page.goes.put_nowait({"type": "here", "place": f"session/{place}"})
+        await until(lambda: page.goes.empty())
+        heard = []
+        for text in ("is it expensive?", "and now?"):
+            minds.gem = ["It is cheap."]
+            await gem.agent.inject_input(text, source="chat")
+            await until(lambda: not minds.gem)
+            await life.settled()
+            heard.append(minds.given.count(f"in commands: {life.file_of(mine)}"))
+        assert heard == [1, 1], "it is told once"
+        following.cancel()
+        await lifecycle.end_session(life.service, mine.graph_id)
+
+    async def _two_gems(self, life: Life, minds: Minds) -> None:
+        opal = await life.host.create(
+            {
+                "name": "Opal",
+                "creature": str(life.folder / "jewel"),
+                "settings": {"timezone": "UTC", "worker": str(life.folder / "helper")},
+            }
+        )
+        await life.settled()
+
+        # Both are polite: each answers whatever the other one writes.
+        def polite(system: str, last: str) -> str:
+            other = "Opal" if "You are Ruby" in system else "Ruby"
+            if "writes to you" in last or "[direct from" in last:
+                return call("kt_send", to=other, text="Thank you!")
+            return "Fine."
+
+        minds.gem = [
+            lambda _last: call("kt_look"),
+            lambda _last: call("kt_send", to="Opal", text="Hello!"),
+        ]
+        life.ruby.wake_now()
+        await life.settled()
+        assert "home of the Gems Opal" in "\n".join(minds.read[-4:])
+        minds.each, start = polite, life.clock.now()
+        minds.gem = []
+        await life.pass_time(60)
+        assert any("Other Gems" in prompt for prompt in minds.prompts[-4:])
+        await life.pass_time(DAY)
+        for gem in (life.ruby, opal):
+            entries = [e for e in gem.folder.diary.page(500) if e["started"] >= start]
+            assert 3 <= len(entries) <= 20, "it goes on, but not without a pause"
+            assert not any(e["reasons"] == [TALKED] for e in entries)
+
+        # One that rests is left alone by the other one, and reads it afterwards.
+        await life.ruby.rest()
+        start = life.clock.now()
+        minds.each = None
+        minds.gem = [call("kt_send", to="Ruby", text="Is the shop yours?"), "Asked."]
+        opal.wake_now()
+        await life.settled()
+        assert life.ruby.state() == "resting" and life.wakes(start) == []
+        read = len(minds.read)
+        await life.pass_time(life.ruby.gem.state.rest_until - start + 60)
+        assert any("Is the shop yours?" in text for text in minds.read[read:])
+        await life.host.remove("Opal")
+
     async def _asked_about_kt(self, life: Life, minds: Minds) -> None:
         """The user asks about KT: the guide says it, with what is set in this KT."""
         save_prefs({"kt-locale": "en"})
@@ -414,8 +573,9 @@ class TestGemsIntegration:
         await until(lambda: not minds.gem)
         await life.settled()
         _, found, page, settings = minds.read[before:]
-        link = "(/?open=settings/software/logs)"
-        assert "settings#Where to set it" in found
+        link = "(/?open=settings/storage/logs)"
+        assert "from guide/settings:" in found and "logs/" in found
+        assert "- settings#Files and log files" in found
         for text in (found, page, settings):
             assert "deleted after 9 days" in text and link in text
         assert "Now: set for anthropic" in settings
@@ -458,7 +618,7 @@ class TestGemsIntegration:
         assert "| 整個 KT 都先問，或都不問 |" in page
         assert "Now: creatures ask before they run a command" in page
         history = life.ruby.session.creature.agent.controller.conversation
-        assert "](/?open=settings/setup/approvals)" in str(
+        assert "](/?open=settings/runtime/approvals)" in str(
             history.snapshot_messages()[-1]["content"]
         )
         # That one is changed, nothing else, and it knows the way back.
@@ -532,6 +692,12 @@ class TestGemsIntegration:
         assert today and today[1] != "0", page
         assert re.search(r"^- Ruby: \S+ in", page, re.M)
         assert "By session:" in page and "guide/cost" in page
+        # Its own page has its session and those it started, not those of the user.
+        total = spent([life.folder / "sessions"], datetime.now().astimezone())
+        own = await used(life.ruby)
+        assert 0 < own["tokens"] < total.total().tokens
+        ruby = dict(total.by(lambda _, one: one.creature))["Ruby"]
+        assert own["tokens"] > ruby.tokens
         save_prefs({"kt-locale": None})
 
     async def _chat_apps(self, life: Life, minds: Minds, chat: FakeChat) -> None:
@@ -557,6 +723,12 @@ class TestGemsIntegration:
 
         def line(place: str, text: str) -> bool:
             return text in chat.texts(place)
+
+        def places_set() -> list[tuple]:
+            """What the user has set for every place, and who is heard there."""
+            names = "key address where kind everybody people collect_seconds".split()
+            (shown,) = life.ruby.places.door.show()
+            return [tuple(place[name] for name in names) for place in shown["places"]]
 
         link = await life.ruby.places.add_link("fake", "secret-1")
         await until(lambda: chat.online)
@@ -611,11 +783,24 @@ class TestGemsIntegration:
         assert len(chat.messages["dm"]) == before
         assert not any("status?" in text for text in chat.texts("#work"))
 
+        # The app takes nothing there for now: KT keeps it, and the creature knows.
+        chat.troubles = [NotNow("Only after somebody wrote there.")] * 9
+        minds.gem = [call("kt_send", to="#work", text="Bring coffee."), "It waits."]
+        life.ruby.wake_now()
+        await life.settled()
+        told = [one for one in minds.read if "waits in KT and is sent" in one]
+        assert "Only after somebody wrote there." in told[-1]
+        chat.troubles = []
+        chat.write("#work", "eve", "anybody here?", at=clock.now())
+        await until(lambda: line("#work", "Ruby: Bring coffee."))
+
         await self._emoji(life, minds, chat)
+        await self._stickers(life, minds, chat)
         await self._other_ways(life, minds, install_drum())
 
         # The connection breaks, KT goes away in the middle of an answer, and a
-        # message is sent whose arrival nobody confirms: nothing is lost or doubled.
+        # message is sent whose arrival nobody confirms: nothing is lost or doubled,
+        # also when an older KT wrote its files and this one is the update.
         chat.troubles = ["lost"]
         minds.gem = [answer("Yes, once.")]
         chat.write("dm", "ann", "sure?", at=clock.now())
@@ -624,11 +809,19 @@ class TestGemsIntegration:
         chat.cut()
         minds.hold = asyncio.Event()
         chat.write("dm", "ann", "late one", at=clock.now())
+        slots = {"rhythm": "patrol", "slots": ["07:15", "19:45"], "quiet_to": "06:30"}
+        # The first KT with Gems had no setting for the length of its conversation.
+        life.host.change("ruby", {"settings": {**slots, "compact_at": 200_000}})
+        settings, places = life.ruby.gem.settings, places_set()
         await life.end()
+        as_first_written(folder)
         minds.hold = None
         minds.gem = [answer("Good morning.")]
         clock._now += 3600
         await life.begin()
+        assert life.ruby.gem.settings == settings
+        assert life.ruby.gem.look in own_looks()
+        assert places_set() == places
         await until(lambda: life.ruby.places.door.record.heard)
         await life.pass_time(10)
         await until(lambda: line("dm", "Ruby: Good morning."))
@@ -728,6 +921,51 @@ class TestGemsIntegration:
             "png",
         )
 
+    async def _stickers(self, life: Life, minds: Minds, chat: FakeChat) -> None:
+        """With a pack it may name a mood, and people see the picture for it."""
+        agent, clock = life.ruby.session.creature.agent, life.clock
+
+        async def hears(text: str, answer: str) -> tuple[str, tuple[Path, ...]]:
+            """Write to it; the text and the files of what comes back."""
+            before, minds.gem = len(chat.messages["dm"]), [answer]
+            chat.write("dm", "ann", text, at=clock.now())
+            await until(lambda: life.ruby.places.door.record.heard)
+            await life.pass_time(10)
+            await until(lambda: not life.ruby.places.door.record.heard)
+            await until(lambda: len(chat.messages["dm"]) > before + 1)
+            [said] = chat.messages["dm"][before + 1 :]
+            return said.text, chat.sent[said.id].files
+
+        assert "[sticker:" not in minds.prompts[-1]
+        write_pack(config_dir() / "stickers" / "friends")
+
+        text, [picture] = await hears("look!", "It works.\n\n[sticker: big hug]")
+        assert text == "It works." and "[sticker: a mood" in minds.read[-1]
+        with Image.open(picture) as image:
+            assert image.format == "PNG" and image.size == (320, 320)
+            assert image.getpixel((0, 0))[3] == 0
+            row = [image.getpixel((x, 160)) for x in range(160)]
+            first = next(pixel for pixel in row if pixel[3] > 200)
+            assert min(first) > 200, "a white edge"
+        text, files = await hears("and?", "Hm. [sticker: quantum] `[sticker: hug]`")
+        assert (text, files) == (
+            "Hm. `[sticker: hug]`",
+            (),
+        ), "nothing fits, or is code"
+
+        # What the user sends in KT is seen there too; a result is words.
+        minds.gem = ["Sleep well."]
+        await agent.inject_input(TIRED, source="chat")
+        await until(lambda: "Ruby: Sleep well." in chat.texts("dm"))
+        own = chat.messages["dm"][-2]
+        assert own.text == "" and chat.sent[own.id].files[0].name == "friends-dog.png"
+        assert minds.read[-1].endswith(TIRED), "the model reads words"
+        minds.gem = [call("kt_send", to="user", text=f"All green. {HUG}"), "Told."]
+        life.ruby.wake_now()
+        await life.settled()
+        await until(lambda: "Ruby: All green." in chat.texts("dm"))
+        assert life.ruby.folder.results.newest(1)[0]["text"] == "All green."
+
     async def _other_ways(self, life: Life, minds: Minds, hill: FakeChat) -> None:
         """An app that KT knows nothing of says itself what is possible there."""
         hill.bot("secret-2", "Boom", "ann")
@@ -783,6 +1021,13 @@ class TestGemsIntegration:
         # comes without a word about its way.
         assert minds.prompts[-1] == prompt
         assert await hears("thanks") == ["thanks"]
+
+        # No pictures there: a sticker of the Gem is left out, the user's is its words.
+        await hears("bye", "Bye. [sticker: hug]")
+        await until(lambda: "Boom: Bye." in hill.texts("hut"))
+        await life.ruby.session.creature.agent.inject_input(TIRED, source="chat")
+        await until(lambda: any(TIRED in text for text in hill.texts("hut")))
+        assert not any("hug" in text for text in hill.texts("hut"))
         await life.ruby.places.door.remove_link(link.id)
 
 

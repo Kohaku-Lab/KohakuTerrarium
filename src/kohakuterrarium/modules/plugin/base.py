@@ -3,25 +3,27 @@
 Hooks run linearly by priority; callbacks observe lifecycle events without nesting.
 """
 
+import asyncio
 import json
 import re
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
+from kohakuterrarium.errors import PluginBlockError as PluginBlockError
+from kohakuterrarium.llm.cost import no_cost, selector_of, uncounted_for
 from kohakuterrarium.llm.profiles.background import BackgroundModel
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
+from kohakuterrarium.llm.room import Room, room_of
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
-from kohakuterrarium.modules.plugin.creature import CreatureInfo
+from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
 from kohakuterrarium.modules.plugin.option_validation import (
     validate_plugin_options,
 )
 from kohakuterrarium.modules.plugin.usage import record_usage
-from kohakuterrarium.plugins_context import (
-    spawn_child_agent as _default_spawn_child_agent_helper,
-)
 from kohakuterrarium.session.history.conversation_log import ConversationRecord
 from kohakuterrarium.session.store.records.plugin_state import (
     PLUGIN_STATE_PREFIX,
@@ -32,6 +34,7 @@ from kohakuterrarium.utils.project_key import project_key
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
+    from kohakuterrarium.modules.subagent.config import SubAgentConfig
     from kohakuterrarium.core.compact.manager import CompactManager
     from kohakuterrarium.core.controller.controller import Controller
     from kohakuterrarium.core.registry import Registry
@@ -43,12 +46,6 @@ if TYPE_CHECKING:
 
 
 logger = get_logger(__name__)
-
-
-class PluginBlockError(Exception):
-    """Block a tool or sub-agent call and expose the reason as its result."""
-
-    refused = True
 
 
 class PluginLockedError(ValueError):
@@ -88,7 +85,10 @@ _SHARED_STATE = "plugin_session_state"
 
 
 class PluginContext:
-    """Expose host runtime state and safe helper operations to a loaded plugin."""
+    """Expose host runtime state and safe helper operations to a loaded plugin.
+
+    ``working_dir``, ``model`` and ``session_id`` are those the creature has now.
+    """
 
     def __init__(
         self,
@@ -101,13 +101,14 @@ class PluginContext:
         _spawn_child_agent_helper: Callable[..., Any] | None = None,
     ) -> None:
         self.agent_name = agent_name
-        self.working_dir = working_dir if working_dir is not None else Path.cwd()
-        self.session_id = session_id
-        self.model = model
+        self._working_dir = working_dir if working_dir is not None else Path.cwd()
+        self._session_id = session_id
+        self._model = model
         self._host_agent = _host_agent
         self._plugin_name = _plugin_name
-        self._spawn_child_agent_helper = (
-            _spawn_child_agent_helper or _default_spawn_child_agent_helper
+        # A running agent brings its own, so that every context of it has one.
+        self._spawn_child_agent_helper = _spawn_child_agent_helper or getattr(
+            _host_agent, "spawn_for_plugin", None
         )
 
     def __repr__(self) -> str:
@@ -116,6 +117,42 @@ class PluginContext:
             f"session_id={self.session_id!r}, model={self.model!r}, "
             f"plugin={self._plugin_name!r})"
         )
+
+    def scoped(self, plugin_name: str) -> "PluginContext":
+        """This context as ``plugin_name`` has it, with the state of that plugin."""
+        return PluginContext(
+            agent_name=self.agent_name,
+            working_dir=self._working_dir,
+            session_id=self._session_id,
+            model=self._model,
+            _host_agent=self._host_agent,
+            _plugin_name=plugin_name,
+            _spawn_child_agent_helper=self._spawn_child_agent_helper,
+        )
+
+    @property
+    def working_dir(self) -> Path:
+        """The folder the creature works in."""
+        executor = getattr(self._host_agent, "executor", None)
+        now = getattr(executor, "_working_dir", None)
+        return Path(now) if isinstance(now, (str, Path)) else self._working_dir
+
+    @property
+    def model(self) -> str:
+        """The id of the model that the creature uses."""
+        now = getattr(getattr(self._host_agent, "llm", None), "model", "")
+        return now if now and isinstance(now, str) else self._model
+
+    @property
+    def session_id(self) -> str:
+        """The id of the saved session, empty while nothing is saved."""
+        if self._session_id or self.session_store is None:
+            return self._session_id
+        try:
+            return str(self.session_store.session_id)
+        except Exception as exc:  # noqa: BLE001 - a session that is being closed
+            logger.debug("The session has no id now", error=str(exc))
+            return ""
 
     @property
     def host_agent(self) -> "Agent | None":
@@ -131,6 +168,12 @@ class PluginContext:
         if llm is None:
             return ModelIdentity(model=self.model or None)
         return model_identity_for(llm)
+
+    @property
+    def room(self) -> Room:
+        """The context of the model, which tells how much a plugin may add to it."""
+        llm = getattr(self.controller, "llm", None)
+        return room_of(llm or getattr(self._host_agent, "llm", None))
 
     @property
     def session_store(self) -> "SessionStore | None":
@@ -261,7 +304,11 @@ class PluginContext:
         return getattr(router, "widgets", None)
 
     def inject_message_before_llm(self, role: str, content: str | list) -> None:
-        """Queue a message before pre-call hooks so every plugin observes it."""
+        """Put a message into the next request only, beside its newest message.
+
+        Every ``pre_llm_call`` hook sees it. With the role ``system`` most providers
+        read it as part of the system prompt, which their cache then does not know.
+        """
         controller = self.controller
         if controller is None:
             return
@@ -274,7 +321,9 @@ class PluginContext:
     def pin_message(self, key: str, role: str, content: str | list) -> bool:
         """Pin a message right after the system prompt; compaction keeps it.
 
-        Replaces an existing pin with the same key. Returns False when the
+        In a conversation that is under way the model hears of the text beside its
+        newest message, and it stands behind the prompt from the next build of that
+        on. Replaces an existing pin with the same key. Returns False when the
         context is not bound to an agent.
         """
         agent = self._host_agent
@@ -352,6 +401,19 @@ class PluginContext:
             self._save_state(row, value)
         elif (state := self._shared_state) is not None:
             state[row] = value
+        self._tell_other_machines()
+
+    def _tell_other_machines(self) -> None:
+        """Have the parts of the team on other machines ask what changed here."""
+        environment = getattr(self._host_agent, "environment", None)
+        host = getattr(getattr(environment, "team_notes", None), "host", None)
+        if host is None:
+            return
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        host.changed()
 
     async def conversation(self) -> list[ConversationRecord]:
         """What happened on the creature's current branch, oldest first.
@@ -362,6 +424,11 @@ class PluginContext:
         read = getattr(self._host_agent, "conversation_records", None)
         return await read() if read is not None else []
 
+    async def memory(self) -> list[MemoryNote]:
+        """The notes the creature has now, the kept and the shared ones too."""
+        read = getattr(self._host_agent, "memory_notes", None)
+        return await read() if read is not None else []
+
     @property
     def creature(self) -> CreatureInfo:
         """The creature this plugin runs in: its name, config and project."""
@@ -370,6 +437,26 @@ class PluginContext:
             return describe()
         name, folder = self.agent_name, self.working_dir
         return CreatureInfo(name, name, project_key(folder), folder, name)
+
+    async def cost(self) -> dict[str, float]:
+        """What the creature and its sub-agents cost in this session so far, in the shape
+        of ``llm.cost``; in a sub-agent what this run of it cost."""
+        read = getattr(self._host_agent, "whole_cost", None)
+        return await read() if read is not None else no_cost()
+
+    @property
+    def uncounted(self) -> tuple[str, str]:
+        """The model of the creature and why money for it cannot be counted, see
+        :func:`~kohakuterrarium.llm.cost.uncounted_for`; empty when it can."""
+        llm = getattr(self._host_agent, "llm", None)
+        why = uncounted_for(llm) if llm is not None else ""
+        return (selector_of(llm), why) if why else ("", "")
+
+    def tell_user(self, note: dict[str, Any]) -> None:
+        """Show ``note``, of a kind in ``session.file_note``, as a line of the session."""
+        manager = getattr(self._host_agent, "plugins", None)
+        if manager is not None and manager.tell_note is not None:
+            manager.tell_note(note, manager.get_plugin(self._plugin_name))
 
     def data_dir(self) -> Path:
         """A folder of the plugin's own that outlives sessions, one per account."""
@@ -397,27 +484,58 @@ class PluginContext:
         role: str = "child",
     ) -> "Agent":
         """Build a child agent attached to the host session under the plugin role."""
-        helper = self._spawn_child_agent_helper
-        return helper(self, config_path_or_dict, role)
+        if self._spawn_child_agent_helper is None:
+            raise RuntimeError("A child agent needs a plugin of a running agent.")
+        return self._spawn_child_agent_helper(self, config_path_or_dict, role)
 
 
 class BasePlugin(UIOwnerMixin):
     """Provide no-op hooks, declarative gating, and runtime option handling."""
 
     name: str = "unnamed"
+    # What its package says of it in other languages, by language.
+    description_i18n: dict[str, str] = {}
+    # The same of each option: its label, doc and values, by language.
+    option_words: dict[str, dict[str, dict[str, Any]]] = {}
     priority: int = 50
     inherit_fork_policy: bool = False
+    # Whether the user is told of every call that went on because its check failed.
+    guards_calls: bool = False
+    # Whether a call is refused then, and does not go on.
+    refuses_unchecked: bool = False
     # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
     runs_code: bool | None = None
     # Whether a parent's default plugins give each sub-agent an instance of its own.
     copied_to_subagents: bool = True
+    # Options that the creature's own instance holds for its sub-agents too, so a copy
+    # goes without them.
+    kept_by_creature: frozenset[str] = frozenset()
+    # In a sub-agent, whether its runtime services go before those of the creature,
+    # which it is given in the context.
+    joins_services: bool = False
+    # False while it is on only because it is on by default.
+    chosen: bool = True
 
     # An empty applicability filter enables the plugin for every context.
     applies_to: dict[str, list[str]] = {}
     # Renderer ids whose attach or detach changes get_prompt_content.
     prompt_renderers: frozenset[str] = frozenset()
+    # How lists of plugins show it: an entry of its own, not at all (``False``), or the
+    # name of a group of plugins that are one entry with a switch for each.
+    listed: bool | str = True
+    # Its place among the switches of that entry, the lowest first.
+    group_order: int = 0
+    # Where the settings page has what this plugin needs: ``section`` or ``section/card``;
+    # a section that a package adds is ``ext:<package>/<section>``.
+    settings_at: str = ""
     # Names ``<doc_prefix>:<topic>`` that ``info`` resolves through doc_topic.
     doc_prefix: str = ""
+
+    def __new__(cls, *args: Any, **kwargs: Any) -> "BasePlugin":
+        """Make a plugin whole also when its own ``__init__`` does not call this one."""
+        plugin = super().__new__(cls)
+        BasePlugin.__init__(plugin)
+        return plugin
 
     def __init__(self) -> None:
         # Compile once because applicability is evaluated for every hook.
@@ -434,6 +552,10 @@ class BasePlugin(UIOwnerMixin):
                 )
         # Runtime option mutation is validated before derived state is refreshed.
         self.options: dict[str, Any] = {}
+        # Why a guard cannot check anything at all, set by whoever made it.
+        self.fault: Exception | None = None
+        # Keeps for the user that this guard failed, and gives the error that refuses.
+        self.report_failure: Callable[..., PluginBlockError] | None = None
 
     def fork_tool_policy(self) -> Callable[..., Any]:
         """Return a validation-only pre-tool hook for one sub-agent run.
@@ -449,6 +571,11 @@ class BasePlugin(UIOwnerMixin):
         """Return the schema used to validate and render runtime options."""
         return {}
 
+    @classmethod
+    def current_options(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """``values`` in today's names; override it to read an option of before."""
+        return dict(values)
+
     def _options_dict(self) -> dict[str, Any]:
         """Return an option store even for subclasses that skip base initialization."""
         opts = getattr(self, "options", None)
@@ -462,13 +589,20 @@ class BasePlugin(UIOwnerMixin):
         return dict(self._options_dict())
 
     def set_options(self, values: dict[str, Any]) -> dict[str, Any]:
-        """Validate and merge option overrides before refreshing derived state."""
+        """Validate and merge option overrides before refreshing derived state.
+
+        An emptied option, ``None``, is at its default again.
+        """
         schema = type(self).option_schema()
         cleaned = validate_plugin_options(
-            getattr(self, "name", "?"), values or {}, schema or {}
+            getattr(self, "name", "?"),
+            self.current_options(values or {}),
+            schema or {},
         )
         opts = self._options_dict()
         for key, value in cleaned.items():
+            if value is None:
+                value = deepcopy((schema[key] or {}).get("default"))
             opts[key] = value
         try:
             self.refresh_options()
@@ -482,8 +616,31 @@ class BasePlugin(UIOwnerMixin):
         return self.get_options()
 
     def turned_on_by_hand(self) -> None:
-        """A user switched this plugin on in a running creature; ``on_load`` follows."""
+        """A user switched this plugin on in a running creature, also when it was on;
+        ``on_load`` follows when it was not loaded."""
         return None
+
+    def turned_off_by_hand(self) -> None:
+        """A user switched this plugin off in a running creature, also when it was off."""
+        return None
+
+    def is_kept_on_by_hand(self) -> bool:
+        """Whether a creature that this one spawns has this plugin on by the user's hand
+        too."""
+        return False
+
+    def standing(self) -> str:
+        """What a page says beside this plugin of its state now: a key that it has
+        words for, or nothing."""
+        return ""
+
+    def gaps(self) -> list[dict[str, Any]]:
+        """What this plugin guards and yet cannot hold back, shown beside its switch.
+
+        Each has ``what``, a key that pages have words for, and the ``names`` it is about.
+        One with ``first`` is shown without being asked for.
+        """
+        return []
 
     def keeps_awake(self) -> bool:
         """Whether something of this plugin would be missed or lost if KT ended the
@@ -517,6 +674,12 @@ class BasePlugin(UIOwnerMixin):
         """Why the host may not spawn a creature working in ``path``, or ``None``."""
         return None
 
+    def lets_more_through(self, options: dict[str, Any]) -> bool:
+        """Whether a plugin with ``guards_calls`` would let more calls through with all
+        of ``options`` than it does now. One that cannot tell says so of every change.
+        """
+        return options != self.get_options()
+
     def refresh_options(self) -> None:
         """Re-derive internal state after validated option changes."""
         return None
@@ -533,8 +696,18 @@ class BasePlugin(UIOwnerMixin):
                 return False
         return True
 
-    def get_prompt_content(self, context: PluginContext) -> str | None:
-        """Return optional runtime prompt prose collected in plugin priority order."""
+    def get_prompt_content(self, context: PluginContext) -> str | dict[str, str] | None:
+        """Return the plugin's part of the system prompt, or ``None``.
+
+        A dict holds several parts by name, each with a heading of its own: of those
+        only the ones that changed are told again.
+
+        KT asks before each model request. When the text differs from the one the
+        model has, the new one is told beside the newest message, and the prompt
+        itself has it from its next build on. Return the same text while nothing
+        changed; what differs with every request goes to
+        ``PluginContext.inject_message_before_llm``.
+        """
         return None
 
     def presentation_contribution(self, context: PluginContext) -> str | None:
@@ -584,6 +757,17 @@ class BasePlugin(UIOwnerMixin):
         """
         return []
 
+    def contribute_subagents(self, folders: "list[Path]") -> "list[SubAgentConfig]":
+        """Return sub-agents that the agent has while this plugin is enabled.
+
+        ``folders`` are those of the project the agent works in, the root of its
+        repository first and the working folder last; none when its config sets
+        ``project_subagents: false``. Asked in a thread before every model request, so
+        it may read files and should be quick. A sub-agent of the config or of the
+        project with the same name goes first; tools the agent lacks are left out.
+        """
+        return []
+
     def contribute_termination_check(
         self,
     ) -> "Callable[[Any], Any] | None":
@@ -611,7 +795,11 @@ class BasePlugin(UIOwnerMixin):
         """
 
     async def pre_llm_call(self, messages: list[dict], **kwargs) -> list[dict] | None:
-        """Optionally transform messages before a model call."""
+        """Optionally transform messages before a model call.
+
+        Add text behind the newest message: what stands before older ones takes
+        them out of the provider's cache whenever it changes.
+        """
         return None
 
     async def post_llm_call(
@@ -647,11 +835,23 @@ class BasePlugin(UIOwnerMixin):
         """
         return None
 
+    async def on_request(self) -> StopTurn | None:
+        """Called before each request to the model, those of sub-agents too.
+
+        A :class:`~kohakuterrarium.modules.plugin.calls.StopTurn` ends the turn instead,
+        and with it the sub-agent that was about to ask.
+        """
+
+    def allow_more(self) -> bool:
+        """The user lets the creature go on beyond a limit that ended its turn; whether
+        this plugin has such a limit and raised it."""
+        return False
+
     async def on_agent_start(self) -> None:
         """Called after agent.start() completes."""
 
     async def on_agent_stop(self) -> None:
-        """Called before agent.stop() begins."""
+        """Called when agent.stop() has ended the running turn, before on_unload."""
 
     async def on_event(self, event: Any) -> None:
         """Called on incoming trigger event. Observation only."""

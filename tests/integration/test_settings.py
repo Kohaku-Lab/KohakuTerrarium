@@ -3,6 +3,7 @@
 Through the HTTP API and the ``kt`` command on one configuration folder.
 """
 
+import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -67,7 +68,21 @@ def test_a_provider_from_its_key_to_every_setting_that_it_leaves_without_a_model
         _done(client.post(f"{SETTINGS}/default-model", json={"name": "acme/large"}))
         _done(client.post(f"{SETTINGS}/compact-model", json={"name": "acme/small"}))
 
+    def saved() -> dict:
+        rows = _done(client.get(f"{SETTINGS}/backends"))["backends"]
+        return next(row for row in rows if row["name"] == "acme")
+
+    kept = {"name": "acme", "api_key_env": "ACME_KEY"}
+    _done(client.post(f"{SETTINGS}/backends", json=kept))
+    # The page does not show the variable of the key, so an edit there keeps it.
     _provider(client)
+    assert saved()["base_url"] == "https://acme.example/v1"
+    assert saved()["api_key_env"] == "ACME_KEY"
+    assert "reasoning_effort" not in saved()["model_fields"]
+    _done(client.post(f"{SETTINGS}/backends", json=kept | {"api_key_env": ""}))
+    _provider(client)
+    assert saved()["api_key_env"] == ""
+
     _done(client.post(f"{SETTINGS}/keys", json={"provider": "acme", "key": "k-1234"}))
     for provider, name in [("acme", "small"), ("acme", "large"), ("openai", "mine")]:
         body = {"name": name, "provider": provider, "model": "gpt-4o-mini"}
@@ -150,18 +165,18 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
         assert file in kt("config", topic, "list")
     kt("config", "path", "nothing", ends=1)
 
-    # An MCP server, asked for line by line; a mistake saves nothing.
-    typed = ("files", "stdio", "mcp-files", '["--root", "/data"]', '{"A": "1"}')
+    # An MCP server, with nothing pasted asked for line by line; a mistake saves nothing.
+    typed = ("", "files", "stdio", "mcp-files", '["--root", "/data"]', '{"A": "1"}')
     kt("config", "mcp", "add", answers=(*typed, "", "", "4.5"))
     assert servers()["files"]["args"] == ["--root", "/data"]
     kt(
         "config",
         "mcp",
         "add",
-        answers=("bad", "stdio", "x", "[1", "", "", "", ""),
+        answers=("", "bad", "stdio", "x", "[1", "", "", "", ""),
         ends=1,
     )
-    kt("config", "mcp", "add", answers=("bad", "carrier-pigeon"), ends=1)
+    kt("config", "mcp", "add", answers=("", "bad", "carrier-pigeon"), ends=1)
     assert set(servers()) == {"files"}
     # Editing with empty answers keeps what was there.
     kt("config", "mcp", "edit", "files", answers=("", "", "mcp-files-2") + ("",) * 5)
@@ -230,6 +245,24 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
         rows = _done(client.get(f"{SETTINGS}/backends"))["backends"]
         assert {one["name"]: one["backend_type"] for one in rows}["any"] == kind
 
+    # A key typed here is the one that the page has.
+    kt("config", "key", "set", "acme", "k-9876")
+    rows = _done(client.get(f"{SETTINGS}/keys"))["providers"]
+    assert [row["has_key"] for row in rows if row["provider"] == "acme"] == [True]
+
+    # Defaults of the sandbox saved by another version: they stay editable.
+    old = {"env": "filtered", "tmp": "private", "syscall": "any", "network": "deny"}
+    saved = {"plugin": {"sandbox": {"options": old}}}
+    (home / "module-defaults.json").write_text(json.dumps(saved), encoding="utf-8")
+    default = f"{SETTINGS}/module-defaults/plugin/sandbox"
+    _done(client.put(default, json={"values": {"fs_read": "workspace"}}))
+    rows = _done(client.get(f"{SETTINGS}/module-defaults"))["modules"]
+    [sandbox] = [row for row in rows if row["name"] == "sandbox"]
+    own = sandbox["options"]
+    assert (own["network"], own["fs_read"]) == ("deny", "workspace")
+    assert own["syscall"] == "shell" and not {"env", "tmp"} & set(own)
+    assert "any" not in sandbox["schema"]["syscall"]["values"]
+
     # Drives: one field, and one that is wrong.
     kt("config", "drive", "set", "max_active_per_creature", "8")
     kt("config", "drive", "set", "registration:goal", "off")
@@ -240,7 +273,37 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
         "generic": True,
         "goal": False,
     }
+    kt("config", "drive", "set", "retry.max_attempts", "3")
+    kt("config", "drive", "set", "retry.jitter", "0.5")
+    for name in ("retention.max_events", "retry.often", "max_activ"):
+        kt("config", "drive", "set", name, "3", ends=1)
+    # A value that KT does not have, in the file of another version, does no harm.
+    file = home / "drive-settings.yaml"
+    written = yaml.safe_load(file.read_text("utf-8"))
+    written["runtime"]["retention"] = "soon"
+    file.write_text(yaml.safe_dump(written), encoding="utf-8")
+    now = _done(client.get(f"{SETTINGS}/drives"))
+    assert not now["parse_error"]
+    assert now["runtime"]["retry"] | {"max_attempts": 3, "jitter": 0.5} == (
+        now["runtime"]["retry"]
+    )
     assert "generic" in kt("config", "drive", "apply")
+    # Whether idle conversations are compacted: off, by the switch, by a number, and
+    # it stays when the model for compactions changes.
+    idle = f"{SETTINGS}/compact-idle"
+    assert _done(client.get(idle)) == {"tokens": 0, "default": 100_000}
+    assert "when_idle: off" in kt("config", "compaction", "show")
+    kt("config", "compaction", "set", "when_idle", "on")
+    assert _done(client.get(idle))["tokens"] == 100_000
+    assert _done(client.put(idle, json={"tokens": 150_000}))["tokens"] == 150_000
+    for wrong in ({"tokens": -1}, {"tokens": "many"}, {"tokens": True}, {}):
+        assert client.put(idle, json=wrong).status_code == 400
+    kt("config", "compaction", "set", "when_idle", "soon", ends=1)
+    kt("config", "compaction", "set", "model", "no/such", ends=1)
+    kt("config", "compaction", "set", "model", "default")
+    assert "150000" in kt("config", "compaction", "show")
+    kt("config", "compaction", "set", "when_idle", "off")
+    assert _done(client.get(idle))["tokens"] == 0
     # A file that somebody broke by hand is said, and is not written over.
     broken = home / "drive-settings.yaml"
     broken.write_text("runtime: [", encoding="utf-8")

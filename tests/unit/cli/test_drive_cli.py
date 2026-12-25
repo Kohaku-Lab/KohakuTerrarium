@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.cli import drive, main, run
+from kohakuterrarium.cli.task.given import Task
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.identity.drive_settings import settings
 from kohakuterrarium.studio.studio import Studio
@@ -143,7 +144,7 @@ def test_what_the_settings_say_is_what_a_run_starts_with(kt, tmp_path, monkeypat
     (tmp_path / "config.yaml").write_text("name: solo\n", encoding="utf-8")
 
     def drives():
-        code = run.run_agent_cli(str(tmp_path), "ERROR", session=None, task="hi")
+        code = run.run_agent_cli(str(tmp_path), "ERROR", session=None, task=Task("hi"))
         assert code == 0
         return engines[-1].drives
 
@@ -159,7 +160,8 @@ def test_what_the_settings_say_is_what_a_run_starts_with(kt, tmp_path, monkeypat
     assert settings.load_settings().runtime.max_active_per_creature == 4
     assert "generic" in kt("config", "drive", "registrations")[1]
     said = kt("config", "drive", "apply")[1]
-    assert "restart_required" in said and "generic" in said
+    assert "when it starts again" in said and "generic" in said
     change("enabled", "false")
-    assert "applied_live" in kt("config", "drive", "apply")[1]
+    said = kt("config", "drive", "apply")[1]
+    assert "Drives are off" in said and "generic" not in said
     assert drives() is None

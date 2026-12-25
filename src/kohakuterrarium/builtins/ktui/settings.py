@@ -1,28 +1,28 @@
 """ktui's and KT's settings: what they are now, and setting them. The Settings page shows them;
 inline, ``/config`` (``/settings``) lists them in one categorised picker.
 
-The same picker as ``/model``, docked at the input with a section column:
+The list is docked at the input with a section column:
 
-    display    layout, colours, tool-call detail: ←/→ changes, enter applies (remembered)
-    models     the session's model (opens /model) and the default for new sessions
-    keys       API keys per provider: enter asks for the key (typed hidden; empty removes)
-    providers  backends: enter signs in, edits or deletes; "+ add a provider"
+    display    layout, colours, tool-call detail: enter switches, or lists the options (remembered)
+    models     the session's model (opens /model), the default and the one for compaction
+    behaviour  whether creatures ask first, how many may live below one, summaries, pictures
+    providers  their keys and sign-ins: enter lists what can be done; "+ add a provider"
     your models  presets: default, edit, delete; "+ add a model"
-    spawning   how many creatures may live below one: enter opens a form
-    logs       after how many days log files are deleted: enter opens a form
     mcp        MCP servers: edit, delete; "+ add an MCP server"
+    KT itself  setup, the process of the creatures, what opens sounds and videos, log files, the
+                rest on the page
 
 Everything persists through the same functions as ``kt config`` and the web settings page
-(``config_edit.py`` holds the editors, ``sign_in.py`` asks for credentials).
+(``config_edit.py`` holds the editors, ``sign_in.py`` asks for credentials, ``kept.py``
+keeps what holds for the whole KT).
 """
 
 from collections.abc import Callable
-from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
-from kohakutui import THEMES
 from kohakutui.ui import Picker
 
+from kohakuterrarium.builtins.ktui.around.looks import TALL
 from kohakuterrarium.builtins.ktui.config import (
     LANGUAGES,
     LINKS,
@@ -30,37 +30,45 @@ from kohakuterrarium.builtins.ktui.config import (
     VERBOSITY,
 )
 from kohakuterrarium.builtins.ktui.config_edit import (
+    ADD_PROVIDER,
     mcp_rows,
     model_rows,
-    provider_rows,
 )
-from kohakuterrarium.builtins.ktui.frame.look import paint
+from kohakuterrarium.builtins.ktui.converter import used_words
+from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.frame.look import CHOICES, paint
+from kohakuterrarium.builtins.ktui.kept import (
+    ASKING,
+    IDLE,
+    LOGS,
+    MEDIA,
+    PICTURES,
+    PROCESS,
+    SPAWNING,
+    SUMMARIES,
+)
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.models.picker import ModelPicker
 from kohakuterrarium.builtins.ktui.models.sources import LocalModels, source_for
 from kohakuterrarium.builtins.ktui.pages.graph import growth
+from kohakuterrarium.builtins.ktui.pages.settings.options import parse
 from kohakuterrarium.builtins.ktui.pages.settings.rows import option_name
-from kohakuterrarium.builtins.ktui.sign_in import KEYLESS, signs_in_with_browser
-from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.sign_in import KEYLESS
+from kohakuterrarium.builtins.ktui.words import many, reason_of, say
 from kohakuterrarium.core.config.types import UNLIMITED
-from kohakuterrarium.llm.profiles.api_keys import (
-    PROVIDER_KEY_MAP,
-    get_api_key,
-)
+from kohakuterrarium.laboratory.node.settings import SAME, SEPARATE
+from kohakuterrarium.llm.profiles.api_keys import NO_KEY, get_api_key
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
-from kohakuterrarium.llm.profiles.resolve import get_default_model, load_backends
+from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio.identity.codex.oauth import get_status
 from kohakuterrarium.studio.identity.llm.default import (
     choose_compact_model,
     resolve_and_set_default,
 )
-from kohakuterrarium.studio.setup import approvals
-from kohakuterrarium.studio.setup.flow import SetupFlow
-from kohakuterrarium.terrarium.spawn.settings import (
-    SpawnSettings,
-    load_settings,
-    save_settings,
-)
+from kohakuterrarium.studio.identity.llm.backends import list_backends
+from kohakuterrarium.studio.identity.session_summary import LLM, OFF, SOURCES
+from kohakuterrarium.terrarium.spawn.settings import SpawnSettings
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.logging import get_logger
 
@@ -70,24 +78,32 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 # groups whose heading is not their name
-GROUP_NAMES = {"approvals": "asking", "keys": "API keys"}
-# the display settings with more to choose from than on and off
-OPTIONS = {
-    "renderer": RENDERERS,
-    "theme": tuple(THEMES),
-    "language": LANGUAGES,
-    "verbosity": VERBOSITY,
-    "links": LINKS,
+GROUP_NAMES = {"mcp": "MCP servers"}
+# who writes the summary of a session
+WRITERS = {
+    "llm": "the model",
+    "compaction": "the last compaction",
+    "heuristic": "the first message",
+    "off": "off",
 }
-
 # how the setting reads while no model for compaction is chosen
 OWN = "the creature's own model"
+# what else is about the whole KT: its command, its name, what it is
+AROUND = (
+    ("usage", "Usage", "all sessions, and what is left of subscriptions"),
+    ("space", "Disk space used", "by saved sessions; files that may go"),
+    ("machines", "Machines", "other computers whose creatures work with those here"),
+    ("gems", "Gems", "creatures that wake by themselves and look after your KT"),
+    ("invite", "Agents outside KT", "Claude Code, Codex and others that manage KT"),
+)
 EACH_FIRST = "how many may be alive below each one a privileged one made"
 
 
 def mask(key: str) -> str:
     if not key:
         return say("(not set)")
+    if key == NO_KEY:
+        return say("needs no key")
     return f"{key[:4]}…{key[-4:]}" if len(key) > 8 else "•" * len(key)
 
 
@@ -104,13 +120,11 @@ class Settings:
             for group in (
                 "display",
                 "models",
-                "approvals",
-                "spawning",
-                "logs",
-                "keys",
+                "behaviour",
                 "providers",
-                say("your models"),
+                "your models",
                 "mcp",
+                "KT itself",
             )
             for item in _safe(lambda: self.items_of(group), group)
         ]
@@ -122,15 +136,13 @@ class Settings:
                 return self._display_items()
             case "models":
                 return self._model_items()
-            case "approvals":
-                return [self._approvals_item()]
-            case "spawning":
-                return [_spawning_item()]
-            case "logs":
-                return [_logs_item()]
-            case "keys":
-                return self._key_items()
-        rows = {"providers": provider_rows, "your models": model_rows, "mcp": mcp_rows}
+            case "behaviour":
+                return self._behaviour_items()
+            case "KT itself":
+                return self._kt_items()
+            case "providers":
+                return self._provider_items()
+        rows = {"your models": model_rows, "mcp": mcp_rows}
         return [{**row, "group": group} for row in rows[group]()]
 
     def _display_items(self) -> list[dict]:
@@ -143,7 +155,13 @@ class Settings:
                 config.renderer,
                 say("inline · hybrid (inline, panels full screen) · fullscreen"),
             ),
-            _choice(say("Theme"), "theme", list(THEMES), config.theme, ""),
+            _choice(
+                say("Theme"),
+                "theme",
+                CHOICES,
+                config.theme,
+                say("auto follows the terminal"),
+            ),
             _choice(
                 say("Language"),
                 "language",
@@ -156,7 +174,7 @@ class Settings:
                 "verbosity",
                 VERBOSITY,
                 config.verbosity,
-                say("high lists every call open, without batching (new sessions)"),
+                say("high lists every call open, without batching"),
             ),
             _choice(
                 say("Links"),
@@ -166,6 +184,17 @@ class Settings:
                 say("osc8 clickable · text writes name (url) · applies on next start"),
             ),
         ]
+        items.append(
+            _choice(
+                say("Pictures of creatures"),
+                "pictures",
+                ["on", "off"],
+                "on" if config.pictures else "off",
+                say(
+                    "on the page Graph, in a terminal of {rows} rows or more", rows=TALL
+                ),
+            )
+        )
         labels = {
             "title": (
                 say("Window title"),
@@ -193,7 +222,7 @@ class Settings:
             default, compact = get_default_model(), get_compact_model()
         except Exception:
             default = compact = ""
-        return [
+        items = [
             {
                 "label": say("Session model"),
                 "detail": self.shell.models.called(entry.view.usage.model) or "?",
@@ -213,75 +242,131 @@ class Settings:
                 "group": "models",
             },
         ]
-
-    def _approvals_item(self) -> dict:
-        if approvals.asks():
-            label, detail, value = (
-                say("Never ask again"),
-                say("no creature asks any more"),
-                "free",
-            )
-        else:
-            label, detail, value = (
-                say("Ask again"),
-                say("in sessions started from now on"),
-                "ask",
-            )
-        value = f"approvals:{value}"
-        return {"label": label, "detail": detail, "value": value, "group": "approvals"}
-
-    def _key_items(self) -> list[dict]:
-        items = []
-        backends = load_backends()
-        names = sorted(set(backends) | set(PROVIDER_KEY_MAP))
-        for name in names:
-            backend = backends.get(name)
-            if backend is not None and backend.backend_type in KEYLESS:
-                continue
-            if signs_in_with_browser(backend):
-                known = bool(get_status()["authenticated"])
-                detail = say("signed in") if known else say("not signed in")
-                value = "login:codex"
-            else:
-                env = (backend.api_key_env if backend else "") or PROVIDER_KEY_MAP.get(
-                    name, ""
-                )
-                key = get_api_key(name)
-                known = bool(key)
-                detail = mask(key) + (f" · {env}" if env else "")
-                value = f"key:{name}"
-            items.append(
-                {
-                    "label": name,
-                    "detail": detail,
-                    "value": value,
-                    "group": "keys",
-                    "known": known,
-                }
-            )
+        if told := self.shell.kept.now(IDLE):
+            idle = _item(say("Compact while idle"), _idle(told["tokens"]), "idle:")
+            items.append({**idle, "group": "models"})
         return items
 
-    async def open(self, group: str | None = None) -> None:
-        """``/config``: every setting in one list, opened on ``group``."""
+    def _behaviour_items(self) -> list[dict]:
+        kept, items = self.shell.kept, []
+        if told := kept.now(ASKING):
+            hint = say("before they run a command or change something")
+            items.append(
+                _switch(say("Ask before changes"), "asking", told["ask"], hint)
+            )
+        if told := kept.now(SPAWNING):
+            limits = say("below each: {limits}", limits=_by_generation(told))
+            items.append(_item(say("Spawned creatures"), limits, "spawning:"))
+        if told := kept.now(SUMMARIES):
+            items.append(
+                _item(say("Session summaries"), _summaries(told), "summaries:")
+            )
+        if told := kept.now(PICTURES):
+            most = say("the newest {n} go to a Codex model", n=told["count"])
+            items.append(_item(say("Pictures"), most, "pictures:"))
+        return [{**item, "group": "behaviour"} for item in items]
+
+    def _kt_items(self) -> list[dict]:
+        kept = self.shell.kept
+        items = [
+            _item(say("Setup"), say("connect a model, take the tutorial"), "setup:")
+        ]
+        told = kept.now(PROCESS)
+        if told.get("can_separate"):
+            forced = told["from_environment"]
+            hint = (
+                say("KT_NODE_PROCESS={value} overrides this", value=forced)
+                if forced
+                else say(
+                    "a crash does not take the page down with it · from the next start"
+                )
+            )
+            separate = told["process"] == SEPARATE
+            label = say("Creatures in a process of their own")
+            items.append(_switch(label, "process", separate, hint))
+        if told := kept.now(MEDIA):
+            opens = say("Sounds and videos of every kind")
+            items.append(_item(opens, used_words(told), "converter:"))
+        if told := kept.now(LOGS):
+            items.append(_item(say("Log files"), _kept(told["keep_days"]), "logs:"))
+        items += [
+            _item(say(label), say(about), f"around:{command}")
+            for command, label, about in AROUND
+        ]
+        there = say("accounts, phone and remote, screens, updates, security check")
+        items.append(_item(say("More on the page"), there, "page:"))
+        return [{**item, "group": "KT itself"} for item in items]
+
+    def _provider_items(self) -> list[dict]:
+        """The providers, those that can be used first."""
+        items = []
+        for row in list_backends():
+            name, known = row["name"], bool(row["available"])
+            if row["backend_type"] in KEYLESS:
+                state = say("signed in") if known else say("has its own sign-in")
+            elif row["backend_type"] == "codex" and not row["base_url"]:
+                known = bool(get_status()["authenticated"])
+                state = say("signed in") if known else say("not signed in")
+            else:
+                key = get_api_key(name)
+                state = mask(key) if key or not known else say("needs no key")
+                known = known or bool(key)
+            where = row["base_url"] if known else row["api_key_env"]
+            detail = " · ".join(filter(None, (state, where)))
+            item = _item(name, detail, f"cfg:provider:{name}")
+            items.append({**item, "known": known})
+        items.sort(key=lambda item: (not item["known"], item["label"]))
+        add = _item(say("+ add a provider"), "", ADD_PROVIDER)
+        items.append({**add, "tone": "info"})
+        return [{**item, "group": "providers"} for item in items]
+
+    async def open(self, group: str | None = None, at: str = "") -> None:
+        """``/config``: every setting in one list, opened on ``group`` or on the setting
+        ``at``. After a display setting or a switch changed the list is back, on that setting.
+        """
         shell = self.shell
-        spec = Picker(
-            items=[_shown(item) for item in self.items()],
-            title=say("Settings · ←→ change · enter apply"),
-            placeholder=say("type to filter settings"),
-            sidebar=True,
-            section=say(GROUP_NAMES.get(group, group)) if group else None,
-            max_visible=10,
-        )
-        answer = await shell.panel(spec)
-        if not answer:
-            return
-        value = answer.get("value") if isinstance(answer, dict) else answer
-        choices = answer.get("choices", {}) if isinstance(answer, dict) else {}
-        kind, _, rest = str(value).partition(":")
-        if kind == "set":
-            await self.apply(rest, _option_of(rest, str(choices.get(rest, ""))))
-        else:
-            await self.act(str(value))
+        await shell.kept.load()
+        while True:
+            items = {item["value"]: item for item in self.items()}
+            spec = Picker(
+                items=[shown_item(item, at) for item in items.values()],
+                title=say("Settings"),
+                placeholder=say("type to filter settings"),
+                sidebar=True,
+                section=(
+                    say(GROUP_NAMES.get(group, group)) if group and not at else None
+                ),
+                max_visible=10,
+            )
+            value = str(await shell.panel(spec) or "")
+            kind, _, name = value.partition(":")
+            if kind == "switch":
+                await self.act(value)
+            elif kind != "set":
+                break
+            elif option := await self._option(items[value]):
+                await self.apply(name, option)
+                if name == "renderer":
+                    return
+            at, group = value, None
+        if value:
+            await self.act(value)
+
+    async def _option(self, item: dict) -> str:
+        """The new value of a display setting: the other one of two, else the one chosen in a
+        list; empty when none was."""
+        [[name, options]] = item["choices"]
+        now = item["chosen"][name]
+        if len(options) == 2:
+            return next(option for option in options if option != now)
+        rows = [
+            {"label": option_name(name, o), "value": o, "current": o == now}
+            for o in options
+        ]
+        said = " · ".join(filter(None, (item["label"], item["detail"])))
+        title = one_line(said, self.shell.size[0] - 4)
+        picker = Picker(items=rows, title=title, placeholder=" ", esc=say("back"))
+        return str(await self.shell.panel(picker) or "")
 
     async def act(self, value: str) -> None:
         """Acts on a settings entry that is not a choice (the picker and the Settings page)."""
@@ -296,83 +381,172 @@ class Settings:
                 await self._compact_model()
             case "model":
                 await self._default_model()
-            case "key":
-                await shell.sign_in.key(rest)
-            case "login":
-                await shell.sign_in.provider(rest)
-            case "approvals":
-                await self.set_approvals(rest)
+            case "switch":
+                await self.switch(rest)
             case "spawning":
                 await self.set_spawning()
+            case "summaries":
+                await self.set_summaries()
+            case "pictures":
+                await self.set_pictures()
             case "logs":
                 await self.set_logs()
+            case "idle":
+                await self.set_idle()
+            case "left":
+                await shell.gone.read(rest)
+            case "converter":
+                await shell.converter.settle()
+            case "setup":
+                await shell.setup.open()
+            case "around":
+                await shell.command(f"/{rest}")
+            case "page":
+                await self.open_page(rest)
 
-    async def set_approvals(self, choice: str) -> None:
-        """Whether creatures ask before changes, in the KT that runs this session."""
-        if getattr(self.shell.engine, "keeps_running", False):
-            path = "/api/setup/approvals"
-            await self.shell.engine.session.post(path, {"choice": choice})
+    async def switch(self, name: str) -> None:
+        """The other state of a setting that is on or off."""
+        kept, notify = self.shell.kept, self.shell.app.notify
+        if name == "asking":
+            ask = not kept.now(ASKING)["ask"]
+            await kept.save(ASKING, {"ask": ask})
+            self.shell.asks.forget()
+            await self.shell.asks.load(self.shell.focused)
+            said = (
+                say("creatures ask before they change something, in new sessions")
+                if ask
+                else say("creatures no longer ask before they change something")
+            )
         else:
-            SetupFlow().choose_approvals(choice)
-        said = {
-            "free": say("creatures no longer ask before they change something"),
-            "ask": say("creatures ask before they change something, in new sessions"),
-        }
-        self.shell.app.notify(say(said[choice]), "success")
+            separate = kept.now(PROCESS)["process"] != SEPARATE
+            await kept.save(PROCESS, {"process": SEPARATE if separate else SAME})
+            said = say("applies from the next start of KT")
+        notify(said, "success")
+
+    async def open_page(self, section: str = "") -> None:
+        """The settings of the web page."""
+        # a link names only sections of KT itself, not those of packages
+        place = f"settings/{section}" if section and ":" not in section else "settings"
+        await self.shell.kt.open_page(place)
 
     async def set_spawning(self) -> None:
-        """How many creatures may live below one, in the KT that runs this session."""
-        engine = self.shell.engine
-        remote = engine.session if getattr(engine, "keeps_running", False) else None
-        path = "/api/settings/spawn"
-        told = await remote.get(path) if remote else asdict(load_settings())
+        """How many creatures may live below one."""
+        told = self.shell.kept.now(SPAWNING)
         first = None if told["first"] == UNLIMITED else told["first"]
         fields = growth.line_fields(first, told["ratio"], say(EACH_FIRST))
         values = await self.shell.forms.ask(say("Spawned creatures"), fields)
         limits = growth.changed(fields, values) if values else {}
-        if not limits:
-            return
-        if remote:
-            told = await remote.put(path, limits)
-        else:
-            told = asdict(save_settings(limits))
-        said = _by_generation(SpawnSettings(**told))
-        self.shell.app.notify(
-            say("below each, by generation: {limits}", limits=said), "success"
-        )
+        if limits:
+            now = await self.shell.kept.save(SPAWNING, limits)
+            said = say("below each: {limits}", limits=_by_generation(now))
+            self.shell.app.notify(said, "success")
+
+    async def set_summaries(self) -> None:
+        """Who writes the one-line summaries of the sessions, how often, with which model."""
+        told = self.shell.kept.now(SUMMARIES)
+        fields = [
+            {
+                "name": "source",
+                "label": say("Written by"),
+                "control": "select",
+                "options": [{"label": say(WRITERS[s]), "value": s} for s in SOURCES],
+                "value": told["source"],
+            },
+            {
+                "name": "every_n_turns",
+                "label": say("Again after"),
+                "value": str(told["every_n_turns"]),
+                "hint": say("turns"),
+                "when": lambda values: values["source"] != OFF,
+            },
+            {
+                "name": "model",
+                "label": say("Model"),
+                "value": told["model"],
+                "hint": say("provider/model; empty: the session's own"),
+                "when": lambda values: values["source"] == LLM,
+            },
+        ]
+        numbers = {"every_n_turns": {"type": "int", "min": 1, "max": 100}}
+        now = await self._ask(say("Session summaries"), fields, SUMMARIES, numbers)
+        if now:
+            said = say("session summaries: {how}", how=_summaries(now))
+            self.shell.app.notify(said, "success")
+
+    async def set_pictures(self) -> None:
+        """How many pictures of a conversation a Codex model gets with each request."""
+        field = {
+            "name": "count",
+            "label": say("Pictures"),
+            "value": str(self.shell.kept.now(PICTURES)["count"]),
+            "hint": say("the newest ones of a conversation, with each request"),
+        }
+        numbers = {"count": {"type": "int", "min": 1}}
+        now = await self._ask(say("Pictures"), [field], PICTURES, numbers)
+        if now:
+            said = say("the newest {n} go to a Codex model", n=now["count"])
+            self.shell.app.notify(said, "success")
 
     async def set_logs(self) -> None:
-        """How long log files are kept, by the KT that runs this session."""
-        engine = self.shell.engine
-        remote = engine.session if getattr(engine, "keeps_running", False) else None
-        path = "/api/settings/logs"
-        if remote:
-            days = (await remote.get(path))["keep_days"]
-        else:
-            days = log_files.load_settings().keep_days
-        hint = say("days after its last line; 0 keeps all")
+        """How long log files are kept."""
         field = {
             "name": "keep_days",
             "label": say("Days"),
-            "value": str(days),
-            "hint": hint,
+            "value": str(self.shell.kept.now(LOGS)["keep_days"]),
+            "hint": say("days after its last line; 0 keeps all"),
         }
+        numbers = {"keep_days": {"type": "int", "min": 0}}
+        now = await self._ask(say("Log files"), [field], LOGS, numbers)
+        if now:
+            said = say("log files: {kept}", kept=_kept(now["keep_days"]))
+            self.shell.app.notify(said, "success")
+
+    async def set_idle(self) -> None:
+        """Whether idle conversations are compacted before the cache of their model runs
+        out, and from how many tokens on."""
+        told = self.shell.kept.now(IDLE)
+        field = {
+            "name": "tokens",
+            "label": say("From tokens"),
+            "value": str(told["tokens"] or told["default"]),
+            "hint": say(
+                "0 turns it off · only where that is cheaper and the provider says how "
+                "long its cache lasts"
+            ),
+        }
+        numbers = {"tokens": {"type": "int", "min": 0}}
+        now = await self._ask(say("Compact while idle"), [field], IDLE, numbers)
+        if now:
+            said = say("compact while idle: {idle}", idle=_idle(now["tokens"]))
+            self.shell.app.notify(said, "success")
+
+    async def _ask(
+        self, title: str, fields: list[dict], name: str, numbers: dict[str, dict]
+    ) -> dict | None:
+        """A form for a group of what KT keeps; the group as saved, None when cancelled.
+        ``numbers``: the fields that take one, and its bounds."""
+        saved: dict = {}
 
         async def save(values: dict[str, str]) -> dict[str, str]:
-            typed = values["keep_days"].strip()
-            if not typed.isdecimal():
-                return {"keep_days": say("is a whole number of days, or 0")}
-            told = {"keep_days": int(typed)}
-            if remote:
-                await remote.put(path, told)
-            else:
-                log_files.save_settings(told)
+            given: dict[str, Any] = {k: v.strip() for k, v in values.items()}
+            for key, spec in numbers.items():
+                if key not in given:
+                    continue
+                try:
+                    given[key] = parse({**spec, "default": None}, given[key])
+                except ValueError as exc:
+                    return {key: str(exc)}
+                if given[key] is None:
+                    return {key: say("needs a value")}
+            try:
+                saved.update(await self.shell.kept.save(name, given))
+            except (OSError, RemoteError) as exc:
+                return {fields[0]["name"]: one_line(reason_of(exc), 300)}
             return {}
 
-        values = await self.shell.forms.ask(say("Log files"), [field], save)
-        if values:
-            said = _kept(int(values["keep_days"]))
-            self.shell.app.notify(say("log files: {kept}", kept=said), "success")
+        if await self.shell.forms.ask(title, fields, save) is None:
+            return None
+        return saved
 
     async def apply(self, name: str, option: str) -> None:
         """Sets a display choice (``renderer``, ``theme``, ``verbosity``, ``links``)."""
@@ -387,9 +561,11 @@ class Settings:
             case "verbosity" if option in VERBOSITY:
                 shell.config.verbosity = option
                 shell.config.save()
+                for entry in shell.entries.values():
+                    entry.view.show_calls(**shell.config.calls)
                 shell.app.notify(
                     say(
-                        "tool calls: {option} · applies to new sessions",
+                        "tool calls: {option} · from the next one on",
                         option=option_name(name, option),
                     ),
                     "success",
@@ -400,6 +576,9 @@ class Settings:
                 shell.config.save()
                 if key == "title":
                     shell.attention.update(force=True)
+            case "pictures":
+                shell.config.pictures = option == "on"
+                shell.config.save()
             case "links" if option in LINKS:
                 shell.config.links = option
                 shell.config.save()
@@ -527,9 +706,12 @@ class Settings:
     async def choose_theme(self, name: str) -> None:
         if not name:
             current = self.shell.config.theme
-            items = [{"label": t, "value": t, "current": t == current} for t in THEMES]
+            items = [
+                {"label": option_name("theme", t), "value": t, "current": t == current}
+                for t in CHOICES
+            ]
             name = await self.shell.panel(Picker(items=items, title=say("Theme"))) or ""
-        if name not in THEMES:
+        if name not in CHOICES:
             if name:
                 self.shell.app.notify(
                     say("unknown theme {name}", name=repr(name)), "error"
@@ -538,7 +720,9 @@ class Settings:
         paint(self.shell.app, name)
         self.shell.config.theme = name
         self.shell.config.save()
-        self.shell.app.notify(say("theme: {name}", name=name), "success")
+        self.shell.app.notify(
+            say("theme: {name}", name=option_name("theme", name)), "success"
+        )
 
     def choose_language(self, language: str) -> None:
         """Everything said from now on is in ``language``."""
@@ -570,47 +754,46 @@ class Settings:
         )
 
 
-def _spawning_item() -> dict:
-    return {
-        "label": say("By generation"),
-        "detail": _by_generation(load_settings()),
-        "value": "spawning:",
-        "group": "spawning",
-    }
-
-
-def _by_generation(limits: SpawnSettings) -> str:
+def _by_generation(told: dict) -> str:
+    limits = SpawnSettings(first=told["first"], ratio=told["ratio"])
     if isinstance(limits.first, str):
         return say("no limit")
     listed = ", ".join(map(str, limits.by_generation))
     return say("{listed} for each", listed=listed) if limits.ratio == 1 else listed
 
 
-def _shown(item: dict) -> dict:
-    """The item as the picker shows it: its group and its options by name."""
-    item = {**item, "group": say(GROUP_NAMES.get(item["group"], item["group"]))}
-    if "choices" in item:
-        choices = item["choices"]
-        item["choices"] = [
-            [n, [option_name(n, o) for o in opts]] for n, opts in choices
-        ]
-        item["chosen"] = {n: option_name(n, o) for n, o in item["chosen"].items()}
-    return item
+def _summaries(told: dict) -> str:
+    """Who writes the summaries, and how often."""
+    if forced := told.get("source_override"):
+        return say("KT_SESSION_SUMMARY_SOURCE={value} overrides this", value=forced)
+    if told["source"] == OFF:
+        return say(OFF)
+    writer = say("by {writer}", writer=say(WRITERS[told["source"]]))
+    again = many(told["every_n_turns"], "after each turn", "again after {n} turns")
+    model = told["model"] if told["source"] == LLM else ""
+    return " · ".join(filter(None, (writer, model, again)))
 
 
-def _option_of(name: str, shown: str) -> str:
-    """The option of a display setting that is shown as ``shown``."""
-    options = OPTIONS.get(name, ("on", "off"))
-    return next((o for o in options if option_name(name, o) == shown), shown)
+def shown_item(item: dict, at: str = "") -> dict:
+    """The item as the picker shows it: its group by name, and its value where it has
+    options, with what there is to know about a switch. ``at``: the one the list opens on.
+    """
+    shown = {**item, "group": say(GROUP_NAMES.get(item["group"], item["group"]))}
+    shown["current"] = item["value"] == at
+    if options := shown.pop("choices", None):
+        [[name, offered]] = options
+        value = option_name(name, shown.pop("chosen")[name])
+        hint = item["detail"] if len(offered) == 2 else ""
+        shown["detail"] = " · ".join(filter(None, (value, hint)))
+    if "on" in shown:
+        state = say("on") if shown.pop("on") else say("off")
+        shown["detail"] = " · ".join(filter(None, (state, item["detail"])))
+    return shown
 
 
-def _logs_item() -> dict:
-    return {
-        "label": say("Log files"),
-        "detail": _kept(log_files.load_settings().keep_days),
-        "value": "logs:",
-        "group": "logs",
-    }
+def _idle(tokens: int) -> str:
+    """From where on idle conversations are compacted, in words."""
+    return say("from {tokens} tokens on", tokens=f"{tokens:,}") if tokens else say(OFF)
 
 
 def _kept(days: int) -> str:
@@ -622,6 +805,14 @@ def _kept(days: int) -> str:
         "deleted {n} day after their last line",
         "deleted {n} days after their last line",
     )
+
+
+def _item(label: str, detail: str, value: str) -> dict:
+    return {"label": label, "detail": detail or None, "value": value}
+
+
+def _switch(label: str, name: str, on: bool, detail: str) -> dict:
+    return {**_item(label, detail, f"switch:{name}"), "on": on}
 
 
 def _choice(label: str, name: str, options: Any, current: str, detail: str) -> dict:

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from kohakutui import Event
 from kohakutui.ui import Footer, Node, Picker, Text
 
+from kohakuterrarium.builtins.ktui.frame.data import works_in
 from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.keys.arming import SECONDS, Arm, ctrl_c, escape
 from kohakuterrarium.builtins.ktui.keys.line import key_line
@@ -55,6 +56,7 @@ class Keys:
         chrome, entry = shell.chrome, shell.focused
         on_channel = chrome.channel is not None
         working = not on_channel and shell.is_busy(entry)
+        team_works = on_channel and works_in(shell, chrome.channel.name)
         command = None if on_channel else shell.last_command(entry)
         return KeyState(
             fullscreen=shell.mode == "fullscreen",
@@ -65,14 +67,21 @@ class Keys:
             block=shell.ui_host.inside,
             picking=shell.palette.is_open,
             covered=shell.palette.covers,
+            completing=shell.composing.completing,
             opened=chrome.place() != BASE,
             draft=shell.composing.has_draft,
             editing=shell.messages.editing is not None,
+            answering=on_channel and chrome.channel.answering is not None,
             working=entry.view.name if working else "",
+            team=chrome.channel.name if on_channel and team_works else "",
             command=command.title if command else "",
             outage=not on_channel and bool(entry.view.outage),
+            more=not on_channel and entry.view.more,
+            converter=not on_channel and shell.converter.is_wanted(entry),
             chats=len(chrome.conversations()),
-            waiting=shell.interactions.answerable,
+            waiting=shell.interactions.count,
+            stopped=shell.elsewhere.here,
+            elsewhere=shell.elsewhere.count,
             queued=entry.view.cancellable,
             active=len(shell.board.segments()) if shell.mode == "inline" else 0,
             can=chrome.pages.can(),
@@ -102,6 +111,9 @@ class Keys:
             wanted["esc"] = "escape"
         if state.paging:
             wanted.update(page_bindings(state.page))
+        # with a draft the input box sends that one itself
+        if state.empty and state.queued and state.working:
+            wanted["ctrl+s"] = "send_queued"
         app = self.shell.app
         bound = self._passing
         for chord in [c for c, action in bound.items() if wanted.get(c) != action]:
@@ -114,12 +126,10 @@ class Keys:
         """The cells of the last line: the column of the chat or of a page's detail."""
         shell = self.shell
         columns = shell.size[0]
-        if shell.mode != "fullscreen":
-            return columns
         chrome = shell.chrome
-        if chrome.page != CHAT:
+        if shell.mode == "fullscreen" and chrome.page != CHAT:
             return columns - chrome.pages.beside(columns)
-        return columns - chrome.beside_chat(columns)
+        return shell.chat_columns()
 
     async def help(self) -> None:
         """The whole table in a list; choosing a key bound to one thing does that thing."""
@@ -129,6 +139,7 @@ class Keys:
             {
                 "label": say(k.show),
                 "detail": say(k.does),
+                "words": say(k.does),
                 "value": k.does,
                 "group": say(group),
             }
@@ -156,6 +167,8 @@ class Keys:
 
     def pressed(self, ev: Event) -> None:
         """Every event passes here first: another key ends the wait for a second press."""
+        if ev.kind in PRESSES and ev.kind != "keys":
+            self.shell.interactions.pressed()
         if ev.kind not in PRESSES or ev.data.get("name") == "escape":
             return
         if self.arm.clear():
@@ -166,14 +179,20 @@ class Keys:
         match action:
             case "close":
                 shell.palette.dismiss()
+            case "unanswered":
+                shell.close_dialog()
             case "out":
                 self.to_input()
             case "back":
                 shell.chrome.back()
             case "cancel_edit":
                 shell.messages.cancel_edit()
+            case "drop_answer":
+                shell.chrome.channel.drop_answer()
             case "clear":
                 shell.composing.clear()
+            case "stop" if (channel := shell.chrome.channel) is not None:
+                shell.spawn(shell.chrome.rooms.stop(channel.name))
             case "stop":
                 if command := shell.last_command(shell.focused):
                     command.stop()

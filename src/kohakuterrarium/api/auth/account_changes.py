@@ -12,10 +12,12 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.api.auth.db import open_connection
-from kohakuterrarium.api.auth.scopes import Scopes
+from kohakuterrarium.api.auth.scopes import AccountShutError, Scopes
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.open_sockets import open_sockets
+from kohakuterrarium.api.auth.unsaved_logins import unsaved_logins
 from kohakuterrarium.api.auth.users import list_users
+from kohakuterrarium.utils.file.room import StillConnection
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -35,6 +37,8 @@ class AccountChanges:
         self._app = app
         self._lock = threading.Lock()
         self._known: dict[int, User] = {}
+        # Accounts that were active again since somebody asked.
+        self._back: set[int] = set()
         # Whether one was followed since the last comparison.
         self._followed = False
         # Ends the pause of the watcher; there is one while a server runs.
@@ -49,6 +53,12 @@ class AccountChanges:
         """Take the accounts as they are, without following anything."""
         with self._lock:
             self._known = {user.id: _rights(user) for user in users}
+
+    def take_back(self) -> set[int]:
+        """The accounts that are active again since the last time this was asked."""
+        with self._lock:
+            back, self._back = self._back, set()
+            return back
 
     def compare(self, conn: sqlite3.Connection) -> bool:
         """Follow every account that differs from what is known.
@@ -70,17 +80,25 @@ class AccountChanges:
     def _apply(self, user_id: int, user: User | None) -> None:
         self._followed = True
         scopes: Scopes | None = getattr(self._app.state, "scopes", None)
-        if user is None:
-            self._known.pop(user_id, None)
-            if scopes is not None:
+        before = self._known.pop(user_id, None)
+        if user is not None:
+            self._known[user_id] = _rights(user)
+            if user.is_active and before is not None and not before.is_active:
+                self._back.add(user_id)
+        if scopes is not None:
+            if user is None or not user.is_active:
                 # Nobody is left who could stop its creatures.
                 scopes.evict(user_id)
-        else:
-            self._known[user_id] = _rights(user)
-            if scopes is not None and scopes.peek(user_id) is not None:
-                scopes.get_or_create(
-                    user_id, is_admin=user.role == "admin", limited=user.limited
-                )
+                self._back.discard(user_id)
+            elif scopes.peek(user_id) is not None:
+                # One that was shut meanwhile is followed next.
+                with contextlib.suppress(AccountShutError):
+                    scopes.get_or_create(
+                        user_id, is_admin=user.role == "admin", limited=user.limited
+                    )
+        remote = getattr(self._app.state, "remote_access", None)
+        if user is None and before is not None and remote is not None:
+            remote.devices.remove_owner(before.username)
         open_sockets(self._app).end(user_id)
 
 
@@ -99,16 +117,32 @@ class _Watch:
         return self._conn.execute("PRAGMA data_version").fetchone()[0]
 
     def look(self) -> bool:
-        """Follow what changed since the last look; whether an account did."""
+        """Follow what changed since the last look; whether an account did.
+
+        Saves the logins that waited for room on the disk.
+        """
         with self._lock:
             if self._conn is None:
                 return False
+            if isinstance(self._conn, StillConnection):
+                self._open_again()
+            if unsaved := unsaved_logins(self._conn):
+                unsaved.save(self._conn)
             version = self._version()
             if version == self._seen:
                 return False
             changed = self._changes.compare(self._conn)
             self._seen = version
             return changed
+
+    def _open_again(self) -> None:
+        """Take a connection that sees changes, once the disk has room for one."""
+        fresh = open_connection()
+        if isinstance(fresh, StillConnection):
+            fresh.close()
+            return
+        self._conn.close()
+        self._conn, self._seen = fresh, None
 
     def close(self) -> None:
         """Close the connection once a look under way has ended."""

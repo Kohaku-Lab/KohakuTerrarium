@@ -27,6 +27,8 @@ _Row = tuple[bytes, bytes]
 _LOST_ROW = ("too big", "Could not decode")
 # SQLITE_IOERR_SHORT_READ: the page would lie past the end of the file.
 _PAST_THE_END = 522
+# What SQLite says when it cannot make the file of its shared memory.
+_NO_SHARED_MEMORY = "disk I/O error"
 _VECTOR_TABLE = re.compile(r"memory_vec_\d+d\Z")
 _CHUNK_TABLE = re.compile(r"_(?:chunks|vector_chunks\d+|metadatachunks\d+)\Z")
 
@@ -44,13 +46,17 @@ class Work:
 
     def _reader(self, path: str, immutable: bool = False) -> sqlite3.Connection:
         # An order may come from another thread than the one before.
-        return sqlite3.connect(
+        db = sqlite3.connect(
             _uri(path, immutable),
             uri=True,
             timeout=self._busy,
             check_same_thread=False,
             isolation_level=None,
         )
+        if immutable or not _lacks_shared_memory(db, path):
+            return db
+        db.close()
+        return self._reader(path, immutable=True)
 
     def read(self, path: str, queries: Sequence[tuple], immutable: bool = False) -> Any:
         """The rows of each ``(sql, *values)``, all from the same moment.
@@ -82,6 +88,15 @@ class Work:
             db.execute("COMMIT")
         return done
 
+    def take_writing(self, path: str) -> None:
+        """Be the writer of ``path`` for a moment; an error when somebody else is."""
+        uri = f"{Path(path).resolve().as_uri()}?mode=rw"
+        with closing(
+            sqlite3.connect(uri, uri=True, timeout=self._busy, isolation_level=None)
+        ) as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("ROLLBACK")
+
     def data_version(self, path: str) -> int:
         """A number that is another one once somebody else has written to ``path``."""
         if path not in self._watched:
@@ -99,12 +114,13 @@ class Work:
         with closing(self._reader(path)) as db:
             return db.execute("PRAGMA quick_check(1)").fetchone()[0]
 
-    def copy(self, source: str, target: str) -> None:
+    def copy(self, source: str, target: str, immutable: bool = False) -> None:
         """Copy a database as it is at one moment, write-ahead data included.
 
         SQLite looks through the finished copy; one that is damaged is an error.
+        ``immutable`` is as in :meth:`read`.
         """
-        with closing(self._reader(source)) as reader:
+        with closing(self._reader(source, immutable)) as reader:
             with closing(sqlite3.connect(target)) as writer:
                 reader.backup(writer)
                 report = writer.execute("PRAGMA quick_check(1)").fetchone()[0]
@@ -132,6 +148,11 @@ class Work:
             db.execute(f"PRAGMA page_size = {page_size}")
             db.execute("VACUUM")
             return True
+
+    def leave_wal(self, path: str) -> None:
+        """Have a file that nobody has open work without a write-ahead log."""
+        with closing(sqlite3.connect(path, timeout=0, isolation_level=None)) as db:
+            db.execute("PRAGMA journal_mode = DELETE")
 
     def compact(self, path: str, word_tables: Sequence[str]) -> None:
         """Give back the space of deleted search rows; merge the word lists of these tables."""
@@ -203,6 +224,18 @@ def is_corruption(error: BaseException) -> bool:
 def _uri(path: str, immutable: bool) -> str:
     mode = "immutable=1" if immutable else "mode=ro"
     return f"{Path(path).resolve().as_uri()}?{mode}"
+
+
+def _lacks_shared_memory(db: sqlite3.Connection, path: str) -> bool:
+    """Whether a full disk keeps ``path``, which nobody writes to, from being opened."""
+    try:
+        db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchall()
+    except sqlite3.Error as error:
+        log = Path(f"{path}-wal")
+        return _NO_SHARED_MEMORY in str(error) and not (
+            log.exists() and log.stat().st_size
+        )
+    return False
 
 
 def _bring_into_memory(path: str) -> None:

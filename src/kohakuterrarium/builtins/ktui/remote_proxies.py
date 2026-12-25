@@ -7,7 +7,9 @@ drives (``remote_drives.py``).
 """
 
 import asyncio
-from pathlib import Path
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
@@ -15,9 +17,12 @@ from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
 from kohakuterrarium.builtins.ktui.absence import Absence, absence_in, absence_of
+from kohakuterrarium.builtins.ktui.remote_adding import RemoteAdding
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.remote_files import RemoteFiles
 from kohakuterrarium.builtins.ktui.remote_history import RemoteHistory
+from kohakuterrarium.builtins.ktui.remote_outbox import INPUT, Letter
 from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteChannel,
     RemoteInlineStates,
@@ -25,10 +30,15 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteTriggers,
     RemoteWidgets,
 )
+from kohakuterrarium.builtins.ktui.remote_shell import RemoteShellLine
 from kohakuterrarium.builtins.ktui.splits import Moved
-from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
+from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, of_this_computer
+from kohakuterrarium.builtins.ktui.turns import versions_at
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import ui_notify
+from kohakuterrarium.session.machines.holder import HOST_NODE
+from kohakuterrarium.skills.registry import Skill, SkillRegistry
+from kohakuterrarium.terrarium.graph.topology import Attendance
 from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.language import system_language
@@ -37,9 +47,6 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote import RemoteSession
 
 logger = get_logger(__name__)
-
-# What a server calls itself among the machines of its sessions.
-HOST_NODE = "_host"
 
 NOT_HERE = "not available while attached to a server (use the web UI)"
 
@@ -70,6 +77,8 @@ class CommandResult:
     data: Any = None
     consumed: bool = True
     success: bool = True
+    # Under which the server tells all who watch of it.
+    answer_id: str = ""
 
 
 class _Running:
@@ -105,23 +114,29 @@ class RemoteRouter:
 
     @property
     def away_at(self) -> str:
-        """The machine of the creature while that is away: it gets no answer now."""
-        agent = self.agent
-        away = absence_of(agent.session.creatures.get(agent.creature_id))
+        """The machine of the creature while that is away: it gets an answer later."""
+        away = self.agent.absence
         return away.machine if away is not None else ""
 
     def submit_reply_with_status(self, reply: Any) -> tuple[bool, str]:
-        if text := (reply.values or {}).get("text"):
+        text = (reply.values or {}).get("text")
+        if text:
             self.agent.session.typed_answers[reply.event_id] = str(text)
-        self.agent.session.send_frame(
-            {
-                "type": "ui_reply",
-                "event_id": reply.event_id,
-                "action_id": reply.action_id,
-                "values": dict(reply.values or {}),
-                "target": self.agent.config.name,
-            }
-        )
+        frame = {
+            "type": "ui_reply",
+            "event_id": reply.event_id,
+            "action_id": reply.action_id,
+            "values": dict(reply.values or {}),
+            "target": self.agent.config.name,
+            # by this the server knows an answer that comes a second time
+            "ts": time.time(),
+        }
+        if (away := self.agent.absence) is not None:
+            # the socket reaches only who is there; the server keeps this one
+            later = self.agent.answer_later(frame, str(text or ""), away)
+            self.agent.session.spawn(later)
+            return True, "waits"
+        self.agent.session.send_frame(frame, str(text or ""))
         return True, "sent"
 
 
@@ -161,8 +176,17 @@ class RemoteWorkspace:
 
 
 def in_turn(info: dict) -> bool:
-    """Whether a creature of the server's list is in a turn."""
-    return (info.get("turn") or {}).get("state") in ("running", "waiting")
+    """Whether a creature of the server's list is in a turn; nobody knows that of one whose
+    machine is away."""
+    return absence_in(info) is None and (info.get("turn") or {}).get("state") in (
+        "running",
+        "waiting",
+    )
+
+
+def _config_notes(info: dict) -> list[str]:
+    """What the config of a creature says in vain; an older server names nothing."""
+    return [str(note.get("text", "")) for note in info.get("config_notes") or []]
 
 
 class RemoteAgent:
@@ -174,15 +198,20 @@ class RemoteAgent:
         )
         self.llm_name = str(info.get("llm_name", "") or "")
         self.access: dict[str, Any] = _access(info)
+        self.config_notes = _config_notes(info)
+        self.standing = list(info.get("standing") or [])
         self.pwd = str(info.get("pwd", "") or "")
         self._running = bool(info.get("running", True))
         self.processing = in_turn(info)
         self.output_router = RemoteRouter(self)
         self.workspace = RemoteWorkspace(self)
         self.outage = RemoteOutage(self)
+        self.files = RemoteFiles(self)
         self.executor = SimpleNamespace(_working_dir=self.pwd)
         # the history last read from the server, for message actions and versions
         self.session_store = RemoteHistory()
+        # what was said up to this frame was drawn from it
+        self.shown_up_to = 0
         # the version chosen per turn, as last read from the server with the history
         self._branch_view: dict[int, int] = {}
         self.input = SimpleNamespace(_user_commands={})
@@ -197,12 +226,20 @@ class RemoteAgent:
         # the turn the server is on (from its frames), for <ui> block state
         self._turn_index: int | None = None
         self._branch_id: int | None = None
+        # the turn and version that began last
+        self._begun: tuple[int, int] | None = None
+        # commands and re-runs from here that go on
+        self._from_here = 0
         self._commands: dict[str, Any] = {}
+        self.skills = SkillRegistry()
 
     def update(self, info: dict) -> None:
+        self.config.name = str(info.get("name") or self.config.name)
         self.config.model = str(info.get("model", "") or self.config.model)
         self.llm_name = str(info.get("llm_name", "") or self.llm_name)
         self.access = _access(info)
+        self.config_notes = _config_notes(info)
+        self.standing = list(info.get("standing") or [])
         self.pwd = str(info.get("pwd", "") or self.pwd)
         self.executor._working_dir = self.pwd
         self._running = bool(info.get("running", self._running))
@@ -210,17 +247,47 @@ class RemoteAgent:
     def _path(self, tail: str) -> str:
         return f"/api/sessions/{self.session.session_id}/creatures/{self.creature_id}/{tail}"
 
+    @property
+    def absence(self) -> Absence | None:
+        """Set while its machine is away."""
+        return absence_of(self.session.creatures.get(self.creature_id))
+
     def llm_identifier(self) -> str:
         return self.llm_name or self.config.model
+
+    @property
+    def on_the_way(self) -> set[str]:
+        """The messages from here that the server is not known to have."""
+        return self.session.outbox.messages
+
+    @contextmanager
+    def _asked_here(self) -> Iterator[None]:
+        """A turn that is answered again while this lasts was asked for here."""
+        self._from_here += 1
+        try:
+            yield
+        finally:
+            self._from_here -= 1
+
+    def begins(self, turn: int, branch: int) -> bool:
+        """Notes that this version of a turn begins; whether another client has a turn
+        answered again that was answered before."""
+        begun, self._begun = self._begun, (turn, branch)
+        if self._from_here or begun == (turn, branch):
+            return False
+        last = begun[0] if begun else self.session_store.last_turn
+        return turn <= last and branch not in versions_at(self, turn)[0]
 
     # -- talking --------------------------------------------------------
 
     async def inject_input(
         self, content: Any, source: str = "cli", pending_id: str | None = None
     ) -> None:
+        """Sends a message; returns once the server has it."""
         if isinstance(content, list):
             # attachments travel as content-part dicts
             content = [p.to_dict() if hasattr(p, "to_dict") else p for p in content]
+        typed = content if isinstance(content, str) else _text_in(content)
         frame = {
             "type": "input",
             "content": content,
@@ -229,28 +296,88 @@ class RemoteAgent:
         }
         if pending_id:
             frame["event_id"] = pending_id
-        away = absence_of(self.session.creatures.get(self.creature_id))
-        if away is None:
-            self.session.send_frame(frame)
+        if (away := self.absence) is None:
+            bring = RemoteFiles.needed(content)
+            letter = self.session.send_frame(frame, typed, ready=not bring)
+            if bring:
+                self.session.spawn(self._bring(letter))
+            await letter.answered.wait()
             return
         # the socket reaches only who is there; the server keeps this one
         body = {"content": content, "event_id": pending_id or uuid4().hex, "by": "ktui"}
-        self.session.spawn(self._send_later(body, away.machine))
+        self.session.spawn(self._send_later(body, typed, away))
 
-    async def _send_later(self, body: dict[str, Any], machine: str) -> None:
-        if (await self.session.post(self._path("input"), body)).get("waiting"):
-            self.session.input_waits(machine)
+    def shell_line(self, line: str) -> RemoteShellLine:
+        """A ``!`` command, to run where the creature is."""
+        return RemoteShellLine(self, line)
 
-    def interrupt(self, *, send_now: bool = False) -> None:
-        body = {"send_now": True} if send_now else None
-        self.session.spawn(self.session.post(self._path("interrupt"), body))
+    async def _bring(self, letter: Letter) -> None:
+        """Has the files of a message where the creature is, then lets it go."""
+        try:
+            sent = letter.frame["content"]
+            content = await self.files.brought(sent)
+        except (OSError, RemoteError):
+            self._not_sent(letter.frame.get("event_id"))
+            raise
+        letter.frame["content"] = content
+        letter.shown = of_this_computer(sent, content)
+        self.session.outbox.release(letter)
+
+    def _not_sent(self, pending_id: Any) -> None:
+        self.session.outbox.answer(INPUT, pending_id)
+        self.session.on_refused(str(pending_id or ""))
+
+    async def _send_later(
+        self, body: dict[str, Any], typed: str, away: Absence
+    ) -> None:
+        try:
+            body["content"] = await self.files.brought(body["content"])
+            sent = await self.session.post_surely(self._path("input"), body, typed)
+        except (OSError, RemoteError):
+            self._not_sent(body["event_id"])
+            raise
+        if sent.get("waiting"):
+            self.session.input_waits(away.machine, away.why if away.failed else "")
+
+    async def answer_later(
+        self, frame: dict[str, Any], typed: str, away: Absence
+    ) -> None:
+        """Gives the server an answer for the machine that is away."""
+        session, body = self.session, {"answers": [frame]}
+        settled = {"event_id": frame["event_id"]}
+        try:
+            sent = await session.post_surely(self._path("input/answers"), body, typed)
+        except RemoteError:
+            session.answer_settled({**settled, "status": "unknown"})
+            raise
+        session.answer_settled(settled)
+        if sent.get("waiting"):
+            session.answer_waits(away.machine, away.why if away.failed else "")
+
+    def interrupt(self, *, send_now: bool | str = False) -> None:
+        self.session.spawn(self._stop({"send_now": send_now} if send_now else None))
+
+    async def _stop(self, body: dict | None) -> None:
+        with self.session.line.doing(say("the stop is on its way")):
+            await self.session.post(self._path("interrupt"), body)
 
     def cancel_pending(self, pending_id: str) -> bool:
-        if absence_of(self.session.creatures.get(self.creature_id)) is not None:
+        outbox = self.session.outbox
+        if outbox.take_back(pending_id):
+            return True
+        # the server may have it or not; it does not get it again
+        outbox.answer(INPUT, pending_id)
+        if self.absence is not None:
             path = self._path(f"input/{pending_id}")
             self.session.spawn(self.session.delete(path))
             return True
-        self.session.send_frame({"type": "input_cancel", "event_id": pending_id})
+        self.session.send_frame(
+            {
+                "type": "input_cancel",
+                "event_id": pending_id,
+                "target": self.config.name,
+            }
+        )
         return True
 
     def _cancel_job(self, job_id: str, name: str = "") -> None:
@@ -259,6 +386,10 @@ class RemoteAgent:
     def _promote_handle(self, job_id: str) -> bool:
         self.session.spawn(self.session.post(self._path(f"promote/{job_id}")))
         return True
+
+    def allow_more(self) -> None:
+        """Have it go on beyond the limit that ended its turn."""
+        self.session.spawn(self.session.post(self._path("go-on"), {"more": True}))
 
     async def set_working_dir(self, path: str) -> None:
         body = await self.session.put(self._path("working-dir"), {"path": path})
@@ -285,9 +416,9 @@ class RemoteAgent:
     ) -> None:
         body = self._branch_body(turn_index, branch_view)
         body["on_busy"] = on_busy
-        _raise_failed(
-            await self.session.post(self._path("regenerate"), body, timeout=None)
-        )
+        path = self._path("regenerate")
+        with self._asked_here():
+            _raise_failed(await self.session.post(path, body, timeout=None))
 
     async def edit_and_rerun(
         self,
@@ -303,11 +434,13 @@ class RemoteAgent:
             "on_busy": on_busy,
             **self._branch_body(turn_index, branch_view),
         }
-        _raise_failed(
-            await self.session.post(
-                self._path(f"messages/{msg_idx}/edit"), body, timeout=None
-            )
-        )
+        path = self._path(f"messages/{msg_idx}/edit")
+        with self._asked_here():
+            _raise_failed(await self.session.post(path, body, timeout=None))
+
+    async def reached(self) -> bool:
+        """Whether the server answers now."""
+        return await self.session.reached()
 
     async def refresh_events(self) -> None:
         """What came to the history (after a re-run or a version switch)."""
@@ -358,15 +491,22 @@ class RemoteAgent:
     def _take_memory(self, body: dict[str, Any]) -> None:
         self.remote_memory = {
             "notes": list(body.get("notes") or []),
+            "gone": list(body.get("gone") or []),
             "kept": body.get("kept"),
             "team": bool(body.get("team")),
         }
 
-    async def change_note(self, change: dict[str, Any]) -> dict | None:
-        """Save, move or delete a note; returns the newer one that stopped it."""
+    async def change_note(self, change: dict[str, Any]) -> dict[str, Any]:
+        """Save, move or delete a note; ``conflict`` has the newer one that stopped it."""
         body = await self.session.put(self._path("memory"), change)
         self._take_memory(body or {})
-        return (body or {}).get("conflict")
+        return body or {}
+
+    async def earlier_texts(self, name: str, where: str) -> list[dict[str, Any]]:
+        """What a note said before, the newest text first."""
+        path = self._path("memory/earlier")
+        body = await self.session.get(path, name=name, where=where)
+        return (body or {}).get("texts") or []
 
     # -- commands -------------------------------------------------------
 
@@ -382,25 +522,46 @@ class RemoteAgent:
             for c in commands
             if c.get("name")
         }
+        self.skills = SkillRegistry()
+        for one in (body or {}).get("skills") or []:
+            about = Skill(str(one["name"]), str(one.get("description") or ""), "")
+            about.enabled = bool(one.get("enabled"))
+            about.user_invocable = one.get("user_invocable") is not False
+            self.skills.add(about)
+
+    def _is_skill(self, name: str) -> bool:
+        """Whether ``/name`` is a skill and no command, which would go before it."""
+        taken = {alias for c in self._commands.values() for alias in c.aliases}
+        skill = self.skills.get(name)
+        return bool(skill and skill.enabled) and name not in {*self._commands, *taken}
 
     def list_user_commands(self) -> dict[str, Any]:
         return dict(self._commands)
 
-    async def _try_slash_command_text(self, text: str) -> CommandResult | None:
+    async def type_command(self, text: str) -> CommandResult | None:
+        """Run a line typed into the conversation, whose answer stays in the session."""
+        return await self._try_slash_command_text(text, typed=True)
+
+    async def _try_slash_command_text(
+        self, text: str, typed: bool = False
+    ) -> CommandResult | None:
         name, _, args = text.strip().lstrip("/").partition(" ")
         if not name:
             return None
         if name in ("model", "llm") and args.strip():
             return await self._switch_model(args.strip())
+        if self._is_skill(name):
+            # the server puts the instructions in place of the line
+            return CommandResult(output=text.strip(), consumed=False)
+        asked = {
+            "command": name,
+            "args": args.strip(),
+            "language": system_language(),
+            "typed": text.strip() if typed else "",
+        }
         try:
-            body = await self.session.post(
-                self._path("command"),
-                {
-                    "command": name,
-                    "args": args.strip(),
-                    "language": system_language(),
-                },
-            )
+            with self._asked_here():
+                body = await self.session.post(self._path("command"), asked)
         except Exception as exc:
             return CommandResult(error=str(exc), success=False)
         body = body or {}
@@ -413,6 +574,7 @@ class RemoteAgent:
             error=body.get("error") or None,
             data=body.get("data"),
             success=bool(body.get("success", True)),
+            answer_id=str(body.get("answer_id") or ""),
         )
 
     async def _switch_model(self, selector: str) -> CommandResult:
@@ -437,20 +599,42 @@ class RemoteAgent:
 class RemoteCreature:
     def __init__(self, session: "RemoteSession", info: dict):
         self.creature_id = str(info.get("creature_id") or info.get("agent_id") or "")
-        self.name = str(info.get("name", ""))
+        self._named(info)
         self._session = session
-        self._home = str(info.get("home_node") or HOST_NODE)
+        # the machine it runs on
+        self.home = str(info.get("home_node") or HOST_NODE)
         self.agent = RemoteAgent(session, info)
         self._wiring(info)
 
     def update(self, info: dict) -> None:
+        self._named(info)
         self.agent.update(info)
         self._wiring(info)
+
+    def _named(self, info: dict) -> None:
+        self.name = str(info.get("name", ""))
+        # what it was called before; its frames under way may still say so
+        self.former_names = tuple(info.get("former_names") or ())
+
+    @property
+    def config_notes(self) -> list[str]:
+        return self.agent.config_notes
 
     @property
     def graph_id(self) -> str:
         """The attached session, whose graph spans every machine of the team."""
         return self._session.session_id
+
+    async def read_media(self, url: str) -> bytes | None:
+        return await self._session.read_media(url)
+
+    async def inline_media(self, url: str) -> str:
+        return await self._session.inline_media(url)
+
+    async def questions_since(self) -> dict[str, dict[str, str]]:
+        """What became of the work that the open proposals of the session hand in."""
+        path = f"/api/sessions/{self._session.session_id}/questions/since"
+        return (await self._session.get(path))["since"]
 
     def media_place(self) -> MediaPlace:
         """Where the pictures of this creature are, seen from this computer."""
@@ -460,7 +644,7 @@ class RemoteCreature:
             server=server,
             conversation=self.home_graph,
             speaker=self.creature_id,
-            elsewhere=not here or self._home != HOST_NODE,
+            elsewhere=not here or self.home != HOST_NODE,
         )
 
     def _wiring(self, info: dict) -> None:
@@ -469,6 +653,7 @@ class RemoteCreature:
         self.listen_channels = list(info.get("listen_channels") or [])
         self.send_channels = list(info.get("send_channels") or [])
         self.is_privileged = bool(info.get("is_privileged"))
+        self.look = str(info.get("look") or "")
         # whose chat is shown first
         self.is_root = bool(info.get("is_root"))
         self.parent_creature_id = info.get("parent_creature_id")
@@ -478,6 +663,14 @@ class RemoteCreature:
         self.absence = absence_in(info)
         # how many may live below it; None from a server that does not say
         self.growth = info.get("spawn")
+
+    @property
+    def hearing(self) -> tuple:
+        """Of an agent outside KT: whether it hears a message now, and what it has not read."""
+        facts = self.guest or {}
+        return tuple(
+            facts.get(k) for k in ("waiting", "works", "deaf_since", "unheard")
+        )
 
     def left(self, away: Absence | None) -> None:
         """Its session does not run in the server now: it is ``away``, or stopped."""
@@ -543,6 +736,8 @@ class RemoteEngine:
                 direct=bool(c.get("direct", False)),
                 creator=c.get("creator"),
                 closed=bool(c.get("closed", False)),
+                former=tuple(c.get("former_names") or ()),
+                attendance=[Attendance(**line) for line in c.get("attendance") or []],
             )
             for c in session.channels
         }
@@ -585,18 +780,9 @@ class RemoteEngine:
         )
         await self.session.refresh_creatures()
 
-    async def add_creature(
-        self, config: Any, *, name: str | None = None, **_: Any
-    ) -> SimpleNamespace:
-        """A creature from a config path or ``@pkg/...`` ref, added in the server."""
-        path = str(config)
-        label = name or Path(path).stem
-        body = await self.session.post(
-            f"/api/sessions/active/{self.session.session_id}/creatures",
-            {"name": label, "config_path": path, "watched": True},
-        )
-        await self.session.refresh_creatures()
-        return SimpleNamespace(name=label, creature_id=(body or {}).get("creature_id"))
+    @property
+    def adding(self) -> RemoteAdding:
+        return RemoteAdding(self.session)
 
     async def remove_creature(
         self, cid: str, *, subtree: bool = False, **_: Any
@@ -607,51 +793,11 @@ class RemoteEngine:
         await self.session.refresh_creatures()
         return (body or {}).get("waiting") or []
 
-    async def guests(self) -> dict[str, Any]:
-        """The agents outside KT that were invited (``guests``) and the invitations nobody
-        used yet (``invitations``): into this session, and to manage KT (``whole_kt``).
-        ``manageable`` says whether the server lets anybody manage it from outside."""
-        listed = await self.session.get(
-            f"/api/sessions/{self.session.session_id}/guests"
-        )
-        guests, invitations = [*listed["guests"]], [*listed["invitations"]]
-        try:
-            managing = await self.session.get("/api/symbionts")
-        except RemoteError as exc:
-            # A laboratory host, or a server from before there were any.
-            if exc.status not in (404, 409):
-                raise
-            managing = None
-        for one in (managing or {}).get("symbionts", ()):
-            if not one["left"]:
-                guests.append({**one, "guest_id": one["id"], "whole_kt": True})
-        for one in (managing or {}).get("invitations", ()):
-            invitations.append({**one, "whole_kt": True})
-        return {
-            "guests": guests,
-            "invitations": invitations,
-            "manageable": managing is not None,
-        }
-
-    async def invite_guest(self, privileged: bool) -> dict[str, Any]:
-        """A one-time ``code`` and the ``text`` for the agent; the server gives it out only here."""
-        return await self.session.post(
-            f"/api/sessions/{self.session.session_id}/guests/invitations",
-            {"privileged": privileged, "at": self.session.base_url},
-        )
-
-    async def invite_manager(self) -> dict[str, Any]:
-        """As :meth:`invite_guest`, for one that manages the whole KT."""
-        return await self.session.post(
-            "/api/symbionts/invitations", {"at": self.session.base_url}
-        )
-
-    async def remove_manager(self, guest_id: str) -> None:
-        await self.session.delete(f"/api/symbionts/{guest_id}")
-
-    async def remove_guest(self, guest_id: str) -> None:
-        await self.session.delete(
-            f"/api/sessions/{self.session.session_id}/guests/{guest_id}"
+    async def set_look(self, cid: str, look: str) -> None:
+        """Another picture for a creature."""
+        await self.session.post(
+            f"/api/sessions/active/{self.session.session_id}/creatures/{cid}/look",
+            {"look": look},
         )
         await self.session.refresh_creatures()
 
@@ -693,13 +839,25 @@ class RemoteEngine:
         direction: str,
         *,
         enabled: bool = True,
+        join: bool = False,
     ) -> None:
         """``TerrariumService.wire_creature`` through the server's route."""
-        path = f"/api/sessions/topology/{self.session.session_id}/creatures/{cid}/wire"
         body = {"channel": channel, "direction": direction}
-        call = self.session.post if enabled else self.session.delete
-        await call(path, body)
+        if join:
+            there = self.moved.get(cid)
+            own = there.session_id if there else self.session.session_id
+            path = f"/api/sessions/topology/{graph_id}/merge/{own}"
+            await self.session.post(path, params={**body, "creature": cid})
+        else:
+            here = f"/api/sessions/topology/{self.session.session_id}"
+            call = self.session.post if enabled else self.session.delete
+            await call(f"{here}/creatures/{cid}/wire", body)
         await self.session.refresh_creatures()
+
+
+def _text_in(content: list[dict]) -> str:
+    """The words of a message with attachments."""
+    return "\n".join(str(p["text"]) for p in content if p.get("type") == "text")
 
 
 def _access(info: dict) -> dict[str, Any]:

@@ -4,6 +4,7 @@ A host and a worker over real WebSockets, driven through the routes of the serve
 """
 
 import asyncio
+import os
 import shutil
 import time
 from pathlib import Path
@@ -15,7 +16,8 @@ from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.session.machines import given_to
+from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
+from kohakuterrarium.session.machines.holder import given_to
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.store import SessionStore
@@ -284,11 +286,13 @@ async def test_a_worker_keeps_the_pictures_that_a_fork_here_may_show(
         source = SessionStore(str(mirror))
         source.fork(str(one.sessions / "again.kohakutr"), at_event_id=1).close()
         source.close(update_status=False)
-        # The same when only the worker has the files.
-        shutil.move(artifacts_folder(mirror), tmp_path / "aside")
+        # The same when only the worker has the file. Its folder stays, for what the
+        # worker still sends.
+        picture = artifacts_folder(mirror) / PICTURE
+        shutil.move(picture, tmp_path / "aside.png")
         about = (await one.http.get(f"/sessions/{sid}/deletion")).json()
         assert (about["files"], about["shown_elsewhere"]) == (1, True)
-        shutil.move(tmp_path / "aside", artifacts_folder(mirror))
+        shutil.copy(tmp_path / "aside.png", picture)
         answer = await one.http.delete(f"/sessions/{sid}?artifacts=true")
         assert answer.json()["artifacts"] == "kept"
         assert not there.exists() and not mirror.exists()
@@ -327,7 +331,8 @@ async def test_a_worker_that_cannot_do_it_is_asked_again(
 async def test_an_older_worker_deletes_it_by_its_files(
     tmp_path, monkeypatch, scripted, artifacts
 ):
-    """Also the copies sent there before, and nothing of other sessions."""
+    """Also the copies sent there before, and nothing of other sessions; a file that
+    is still read there goes a moment later."""
     async with host_and_worker(tmp_path, monkeypatch, older=True) as one:
         sid, there, mirror = await _session_with_picture(one)
         resumed = tmp_path / "config" / "resume"
@@ -339,8 +344,23 @@ async def test_an_older_worker_deletes_it_by_its_files(
             path.write_bytes(b"")
             (artifacts_folder(path) / PICTURE).parent.mkdir(parents=True)
             (artifacts_folder(path) / PICTURE).write_bytes(b"cat!")
+        read = SessionStore.open_readonly(str(there))
+        delete, asked = TerrariumFilesAdapter._op_delete, []
+
+        async def deleted_while_read(self, body):
+            if body["path"] != f"sessions/{there.name}":
+                return await delete(self, body)
+            asked.append(body["path"])
+            try:
+                return await delete(self, body)
+            finally:
+                read.close(update_status=False)
+
+        monkeypatch.setattr(TerrariumFilesAdapter, "_op_delete", deleted_while_read)
         answer = await one.http.delete(f"/sessions/{sid}?artifacts={artifacts}")
         assert (answer.json()["node"], answer.json()["node_waits"]) == ("w1", False)
+        # Windows does not let go of a file that is read; elsewhere it goes at once.
+        assert len(asked) == (2 if os.name == "nt" else 1)
         assert waiting_copies(one.sessions) == []
         assert not one.engine.list_graphs()
         for path in (there, *copies):
@@ -447,6 +467,18 @@ def test_a_converted_session_is_counted_and_deleted_as_one(tmp_path):
     done = delete_saved("s", tmp_path, artifacts=True)
     assert {*done.files} >= {old, new} and done.artifacts == "deleted"
     assert not [*tmp_path.glob("s.*artifacts")]
+
+
+def test_what_was_kept_of_screens_goes_with_the_session(tmp_path):
+    """Nobody made these pictures on purpose, so none is left behind without the tick."""
+    store = SessionStore(tmp_path / "s.kohakutr.v4")
+    store.init_meta("s", "agent", "", "", ["alice"])
+    store.write_artifact("screens/a.jpg", b"a page")
+    store.write_artifact("generated_images/cat.png", b"cat")
+    folder = store.artifacts_dir
+    store.close()
+    delete_saved("s", tmp_path, artifacts=False)
+    assert [file.name for file in folder.rglob("*.*")] == ["cat.png"]
 
 
 async def test_a_worker_keeps_the_pictures_of_a_copy_it_converted(

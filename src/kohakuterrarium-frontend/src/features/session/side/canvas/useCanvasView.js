@@ -9,6 +9,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import { canGive, givePearl } from "@/features/accounts/giving/giveCopy"
 import { pointingAttachment } from "@/features/canvas/pointing/pointing"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { canvasPicture } from "@/features/session/model/files/conversationFiles"
@@ -66,6 +67,7 @@ export function useCanvasView() {
     () =>
       !!ctx &&
       !!active.value?.pearl &&
+      active.value.pearl.kind !== "video" &&
       !editing.value &&
       !(comparing.value && older.value) &&
       canvas.isLive.value,
@@ -145,7 +147,12 @@ export function useCanvasView() {
           icon: "i-carbon-folder-add",
           label: t("pearl.saveToFolder"),
         },
-      { id: "copy", icon: "i-carbon-copy", label: t("pearl.copy") },
+      entry.pearl?.kind !== "video" && {
+        id: "copy",
+        icon: "i-carbon-copy",
+        label: t("pearl.copy"),
+      },
+      !!entry.pearl && canGive() && { id: "give", icon: "i-carbon-share", label: t("give.action") },
       !!entry.pearl &&
         (canvas.isLive.value || !!canvas.alone) && {
           id: "delete",
@@ -202,11 +209,19 @@ export function useCanvasView() {
     if (id === "alone") return canvas.openAlone(active.value.pearl)
     if (id === "session") return canvas.alone.openSession()
     if (id === "delete") return remove(active.value.pearl)
+    if (id === "give") return give(active.value.pearl)
     try {
       await download()
     } catch (error) {
       ElMessage.error(t("pearl.loadFailed", { error: error?.message || String(error) }))
     }
+  }
+
+  /** Give another person a copy of `pearl`, which is reached by the names it is saved under. */
+  function give({ scope, pearl_id: pearl, title }) {
+    givePearl(title || t("pearl.name"), async () =>
+      scope.pearl ? scope : { ...(await pearlsAPI.savedAs(scope)), pearl },
+    )
   }
 
   /** Why something about `pearl` failed, for a sentence that says what did. */
@@ -239,10 +254,16 @@ export function useCanvasView() {
     return pearlsAPI.blob(scope, pearl_id, version.value.version_id)
   }
 
+  /** The open version as a file, with the pictures a page takes from the folder. */
+  function openFile(pearl) {
+    const from = canvas.filesScope?.() || pearl.scope
+    return pearlFile(pearl, version.value, { from, shown: viewer.value?.pictures?.() })
+  }
+
   async function download() {
     const { pearl, local } = active.value
     if (pearl) {
-      const { name, blob } = await pearlFile(pearl, version.value)
+      const { name, blob } = await openFile(pearl)
       return saveBlob(blob, name)
     }
     const blob =
@@ -256,7 +277,7 @@ export function useCanvasView() {
   async function saveToFolder() {
     const { pearl } = active.value
     try {
-      const { name, blob } = await pearlFile(pearl, version.value)
+      const { name, blob } = await openFile(pearl)
       const { path } = await filesAPI.saveNew(canvas.filesScope?.() || pearl.scope, name, blob)
       ElMessage.success(t("pearl.savedAs", { path }))
     } catch (error) {
@@ -287,7 +308,7 @@ export function useCanvasView() {
   async function copy() {
     const { pearl, local } = active.value
     if (pearl?.kind === "image") return copyImage(pearlBlob())
-    if (pearl) return copyText(await (await pearlBlob()).text())
+    if (pearl) return copyText(pearlBlob().then((blob) => blob.text()))
     if (local.type === "image")
       return copyImage(fetch(canvasPicture(ctx, local)).then((response) => response.blob()))
     return copyText(local.content)

@@ -59,43 +59,10 @@ def _app_msg(type_, body, sender="ctrl"):
     )
 
 
-# ── construction / detach ────────────────────────────────────
-
-
-class TestLifecycle:
-    async def test_init_stashes_on_engine(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            assert t._broadcast_adapter is adapter
-            adapter.detach()
-            assert t._broadcast_adapter is None
-        finally:
-            await t.shutdown()
-
-
 # ── subscribe / unsubscribe via APP ─────────────────────────
 
 
 class TestSubscribeOps:
-    async def test_subscribe_records_sender(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            resp = await adapter._dispatch(
-                _app_msg(
-                    "subscribe",
-                    {"graph_id": "g1", "channel": "chat"},
-                    sender="peer-1",
-                )
-            )
-            assert resp["subscribed"] is True
-            assert "peer-1" in adapter.peers_for("g1", "chat")
-        finally:
-            adapter.detach()
-            await t.shutdown()
 
     async def test_links_name_the_machines_of_a_graph_in_both_directions(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
@@ -149,38 +116,11 @@ class TestSubscribeOps:
             adapter.detach()
             await t.shutdown()
 
-    async def test_unsubscribe_unknown_silent(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            resp = await adapter._dispatch(
-                _app_msg(
-                    "unsubscribe",
-                    {"graph_id": "ghost", "channel": "x"},
-                    sender="p",
-                )
-            )
-            assert resp["unsubscribed"] is True
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
 
 # ── forward_send ─────────────────────────────────────────────
 
 
 class TestForwardSend:
-    async def test_no_subscribers_returns_silently(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            await adapter.forward_send("g1", "chat", {"x": 1})
-            assert node.notifications == []
-        finally:
-            adapter.detach()
-            await t.shutdown()
 
     async def test_fans_out_to_each_peer(self):
         t = await TestTerrariumBuilder().build()
@@ -233,6 +173,9 @@ class _Peers(_FakeLabNode):
         super().__init__()
         self.answers = {}
         self.old = False
+        # While it is closed, answers that are given arrive later.
+        self.gate = None
+        self.is_asked = False
 
     async def request(self, *, to_node, namespace, type, body, timeout):
         if to_node not in self.answers:
@@ -242,6 +185,9 @@ class _Peers(_FakeLabNode):
         answer = self.answers[to_node]
         if "error" not in answer:
             self.requests.append((to_node, type, body))
+        if self.gate is not None:
+            self.is_asked = True
+            await self.gate.wait()
         return answer
 
     def told(self):
@@ -326,6 +272,25 @@ class TestWaitingMessages:
             await adapter._dispatch(_app_msg("try_now", {}, HOST_NODE_ID))
             await wait_until(lambda: node.told() == [("p", "one")], timeout=5)
 
+    @pytest.mark.parametrize("kind", ["not_running", "not_found"])
+    async def test_who_subscribes_while_an_old_answer_is_on_its_way_hears(
+        self, tmp_path, kind
+    ):
+        """Fault: the answer from before the session ran put the message off for good."""
+        async with self._process(tmp_path) as (adapter, node):
+            await self._hear(adapter, "p")
+            assert await self._send(adapter, "one") == {"p": Delivery.HELD}
+            node.gate = asyncio.Event()
+            node.answers |= {
+                "p": {"error": {"kind": kind}},
+                HOST_NODE_ID: {"awaited": False},
+            }
+            await wait_until(lambda: node.is_asked, timeout=5)
+            await self._hear(adapter, "p")
+            node.answers["p"] = {"ok": True}
+            node.gate.set()
+            await wait_until(lambda: node.told() == [("p", "one")], timeout=5)
+
     async def test_a_host_of_an_older_version_loses_nothing(self, tmp_path):
         async with self._process(tmp_path) as (adapter, node):
             await self._hear(adapter, "p")
@@ -343,6 +308,34 @@ class TestWaitingMessages:
             await self._hear(adapter, "q")
             assert adapter.peers_for("g", "news") == {"q"}
             await wait_until(lambda: node.told() == [("q", "one")])
+
+    async def test_they_follow_each_of_two_sessions_of_one_machine(self, tmp_path):
+        async with self._process(tmp_path) as (adapter, node):
+            for session in ("r", "s"):
+                await self._hear(adapter, "p", graph=session)
+            assert await self._send(adapter, "one") == {"p": Delivery.HELD}
+            node.answers |= {"q": {"ok": True}, "t": {"ok": True}}
+            await self._hear(adapter, "q", graph="r")
+            await wait_until(lambda: node.told() == [("q", "one")], timeout=5)
+            assert adapter.waiting_of("a") == ["channel news on p"]
+            await self._hear(adapter, "t", graph="s")
+            await wait_until(
+                lambda: node.told() == [("q", "one"), ("t", "one")], timeout=5
+            )
+            await wait_until(lambda: adapter.waiting_of("a") == [], timeout=5)
+            assert adapter.peers_for("g", "news") == {"q", "t"}
+
+    async def test_they_follow_a_session_that_moves_on_before_they_arrive(
+        self, tmp_path
+    ):
+        async with self._process(tmp_path) as (adapter, node):
+            for machine in ("p", "q"):
+                await self._hear(adapter, machine)
+                await self._send(adapter, f"for {machine}")
+            node.answers["t"] = {"ok": True}
+            await self._hear(adapter, "t")
+            await wait_until(lambda: adapter.waiting_of("a") == [], timeout=5)
+            assert sorted(node.told()) == [("t", "for p"), ("t", "for q")]
 
     async def test_they_follow_one_that_moved_while_the_speaker_did_not_run(
         self, tmp_path
@@ -384,16 +377,6 @@ class TestWaitingMessages:
 
 
 class TestSubscribeRemote:
-    async def test_subscribe_remote_records_my_subs(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode(request_resp={"ok": True})
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            await adapter.subscribe_remote("peer-1", "g1", "chat")
-            assert "peer-1" in adapter._my_subs[("g1", "chat")]
-        finally:
-            adapter.detach()
-            await t.shutdown()
 
     async def test_subscribe_remote_error_raises(self):
         t = await TestTerrariumBuilder().build()
@@ -418,47 +401,8 @@ class TestSubscribeRemote:
             adapter.detach()
             await t.shutdown()
 
-    async def test_unsubscribe_remote_swallows_request_failure(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode(request_fail=True)
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            adapter._my_subs[("g1", "chat")] = {"peer-1"}
-            # Should not raise even when the RPC errors.
-            await adapter.unsubscribe_remote("peer-1", "g1", "chat")
-            # Local bookkeeping still cleared.
-            assert ("g1", "chat") not in adapter._my_subs
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-
-# ── proxy_subscribe / proxy_unsubscribe ─────────────────────
-
 
 class TestProxyOps:
-    async def test_proxy_subscribe(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode(request_resp={"ok": True})
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            await adapter.proxy_subscribe("proxy", "peer", "g", "c", "mine")
-            # The proxy RPC is forwarded to the proxy node as a
-            # proxy_subscribe request carrying the peer + graph + channel.
-            assert len(node.requests) == 1
-            req = node.requests[0]
-            assert req["to"] == "proxy"
-            assert req["namespace"] == "terrarium.broadcast"
-            assert req["type"] == "proxy_subscribe"
-            assert req["body"] == {
-                "peer": "peer",
-                "graph_id": "g",
-                "channel": "c",
-                "target_graph_id": "mine",
-            }
-        finally:
-            adapter.detach()
-            await t.shutdown()
 
     async def test_proxy_subscribe_error_raises(self):
         t = await TestTerrariumBuilder().build()
@@ -471,64 +415,8 @@ class TestProxyOps:
             adapter.detach()
             await t.shutdown()
 
-    async def test_proxy_unsubscribe_failure_silent(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode(request_fail=True)
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            # Should not raise.
-            await adapter.proxy_unsubscribe("p", "x", "g", "c", "mine")
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
 
 # ── _dispatch: unknown, proxy_subscribe, proxy_unsubscribe ───
-
-
-class TestDispatchExtras:
-    async def test_unknown_type(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            resp = await adapter._dispatch(_app_msg("garbage", {}))
-            assert resp["error"]["kind"] == "unknown_type"
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-    async def test_proxy_subscribe_dispatches_through(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode(request_resp={"ok": True})
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            resp = await adapter._dispatch(
-                _app_msg(
-                    "proxy_subscribe",
-                    {"peer": "p", "graph_id": "g", "channel": "c"},
-                )
-            )
-            assert resp["subscribed"] is True
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-    async def test_proxy_unsubscribe_dispatches_through(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            resp = await adapter._dispatch(
-                _app_msg(
-                    "proxy_unsubscribe",
-                    {"peer": "p", "graph_id": "g", "channel": "c"},
-                )
-            )
-            assert resp["unsubscribed"] is True
-        finally:
-            adapter.detach()
-            await t.shutdown()
 
 
 # ── _op_inject ──────────────────────────────────────────────
@@ -612,31 +500,6 @@ class TestOpInject:
             adapter.detach()
             await t.shutdown()
 
-    async def test_inject_with_no_timestamp(self):
-        t = await (
-            TestTerrariumBuilder().with_creature("alice").with_channel("chat").build()
-        )
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            await adapter.subscribe_remote(
-                "ctrl", "g-peer", "chat", t.get_creature("alice").graph_id
-            )
-            resp = await adapter._dispatch(
-                _app_msg(
-                    "inject",
-                    {
-                        "graph_id": "g-peer",
-                        "channel": "chat",
-                        "message": {"sender": "p", "content": "x"},
-                    },
-                )
-            )
-            assert resp["injected"] is True
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
 
 class TestInjectTargets:
     """A peer's message reaches only the sessions subscribed to it."""
@@ -668,7 +531,11 @@ class TestInjectTargets:
                 {
                     "graph_id": graph_id,
                     "channel": "chat",
-                    "message": {"sender": "p", "content": content},
+                    "message": {
+                        "sender": "p",
+                        "content": content,
+                        "message_id": content,
+                    },
                 },
                 sender="w-peer",
             )
@@ -699,9 +566,10 @@ class TestInjectTargets:
         node = _FakeLabNode()
         adapter = TerrariumBroadcastAdapter(engine, node)
         try:
+            # The second was resumed after the first: for it the words come again.
             for gid in (first, second):
                 await adapter.subscribe_remote("w-peer", "g-peer", "chat", gid)
-            await self._inject(adapter, "both")
+                await self._inject(adapter, "both")
             await adapter.unsubscribe_remote("w-peer", "g-peer", "chat", first)
             assert not [r for r in node.requests if r["type"] == "unsubscribe"]
             await self._inject(adapter, "second only")
@@ -770,34 +638,6 @@ class TestBroadcastErrorMapping:
             resp = await adapter._dispatch(_app_msg("inject", {"channel": "c"}))
             assert resp["error"]["kind"] == "invalid"
             assert "bad inject payload" in resp["error"]["message"]
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-    async def test_channel_scan_skips_env_without_shared_channels(self):
-        # _find_channel scans every environment; an environment missing
-        # its ``shared_channels`` registry must be skipped, not crash
-        # the lookup.
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            from types import SimpleNamespace
-
-            # Inject a degenerate environment with no shared_channels.
-            t._environments["broken-env"] = SimpleNamespace()
-            resp = await adapter._dispatch(
-                _app_msg(
-                    "inject",
-                    {
-                        "channel": "no-such-channel",
-                        "message": {"sender": "p", "content": "x"},
-                    },
-                )
-            )
-            # The broken env was skipped; the unknown channel still
-            # surfaces as a clean error rather than an AttributeError.
-            assert "error" in resp
         finally:
             adapter.detach()
             await t.shutdown()

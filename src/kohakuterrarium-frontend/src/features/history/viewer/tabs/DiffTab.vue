@@ -1,14 +1,21 @@
 <template>
-  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 max-sm:px-0">
+  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 tight:px-0">
     <!-- Picker row -->
     <div class="flex flex-wrap items-center gap-2 kt-text-caption">
       <span class="text-warm-400">{{ t("sessionViewer.diff.pickOther") }}:</span>
-      <el-select v-model="otherName" filterable size="small" :placeholder="t('sessionViewer.diff.pickOther')" :loading="listLoading" style="min-width: 220px">
-        <el-option v-for="s in otherChoices" :key="s.name" :value="s.name" :label="s.name" />
+      <el-select v-model="otherName" :aria-label="t('sessionViewer.diff.pickOther')" filterable remote :remote-method="find" size="small" :placeholder="t('sessionViewer.diff.pickOther')" :loading="listLoading" class="flex-1 min-w-56 max-w-md" data-test="diff-other" @visible-change="(open) => open && find('')">
+        <el-option-group v-for="group in choices" :key="group.title" :label="group.title">
+          <el-option v-for="s in group.sessions" :key="s.name" :value="s.name" :label="s.label">
+            <span class="flex items-baseline gap-3"
+              ><span class="flex-1 min-w-0 truncate">{{ s.label }}</span
+              ><span class="shrink-0 kt-text-caption text-warm-500">{{ s.when }}</span></span
+            >
+          </el-option>
+        </el-option-group>
       </el-select>
       <span v-if="agents.length > 1" class="text-warm-400 ml-2">{{ t("sessionViewer.diff.agent") }}:</span>
       <el-select v-if="agents.length > 1" v-model="agent" size="small" clearable style="width: 140px">
-        <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
+        <el-option v-for="a in agents" :key="a" :value="a" :label="detail.labelOf(a)" />
       </el-select>
       <el-button size="small" type="primary" :loading="loading" :disabled="!otherName" @click="run">{{ t("sessionViewer.diff.run") }}</el-button>
     </div>
@@ -21,10 +28,10 @@
 
       <div v-else class="flex flex-col gap-3">
         <!-- Summary -->
-        <div class="card p-3 grid grid-cols-2 sm:grid-cols-4 gap-3 kt-text-caption">
+        <div class="card p-3 grid grid-cols-4 tight:grid-cols-2 gap-3 kt-text-caption">
           <Stat :label="t('sessionViewer.diff.shared')" :value="String(result.shared_prefix_length)" />
-          <Stat :label="`${result.a.session_name}`" :value="t('sessionViewer.diff.messages', { n: result.a.total_messages })" />
-          <Stat :label="`${result.b.session_name}`" :value="t('sessionViewer.diff.messages', { n: result.b.total_messages })" />
+          <Stat :label="shownName" :value="t('sessionViewer.diff.messages', { n: result.a.total_messages })" />
+          <Stat :label="otherLabel" :value="t('sessionViewer.diff.messages', { n: result.b.total_messages })" />
           <Stat :label="t('sessionViewer.diff.changed')" :value="result.identical ? '0' : `${result.a_only.length}+${result.b_only.length}`" />
         </div>
 
@@ -33,7 +40,7 @@
         <!-- A only -->
         <div v-if="result.a_only.length" class="card p-3 flex flex-col gap-2">
           <div class="kt-text-micro uppercase tracking-wider text-aquamarine">
-            {{ t("sessionViewer.diff.added") }} <span class="text-warm-400">({{ result.a.session_name }})</span>
+            {{ t("sessionViewer.diff.added") }} <span class="text-warm-400">({{ shownName }})</span>
           </div>
           <DiffList :rows="result.a_only" tone="add" />
         </div>
@@ -41,7 +48,7 @@
         <!-- B only -->
         <div v-if="result.b_only.length" class="card p-3 flex flex-col gap-2">
           <div class="kt-text-micro uppercase tracking-wider text-coral-shadow dark:text-coral-light">
-            {{ t("sessionViewer.diff.removed") }} <span class="text-warm-400">({{ result.b.session_name }})</span>
+            {{ t("sessionViewer.diff.removed") }} <span class="text-warm-400">({{ otherLabel }})</span>
           </div>
           <DiffList :rows="result.b_only" tone="remove" />
         </div>
@@ -51,9 +58,12 @@
 </template>
 
 <script setup>
-import { computed, h, ref, watch } from "vue"
+import { computed, h, inject, ref, unref, watch } from "vue"
 
+import { plainLine } from "@/features/chat/message/plainText"
+import { historyRow, whenLabel } from "@/features/history/list/historyRows"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { SAVED_SESSION_TITLE } from "@/features/shell/store/useSavedSessionTitle"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -69,17 +79,52 @@ const error = ref("")
 const result = ref(null)
 
 const agents = computed(() => detail.agents || [])
-const otherChoices = computed(() => sessionsList.value.filter((s) => s.name !== detail.name))
+const title = inject(SAVED_SESSION_TITLE, "")
+const shownName = computed(() => unref(title) || detail.name)
+const typed = ref("")
 
-async function loadList() {
+/** What this session was forked from and its own forks: most often the one to compare with. */
+const related = computed(() =>
+  (detail.tree?.nodes || [])
+    .filter((node) => node.name && (node.is_parent_stub || node.is_child_stub))
+    .map((node) => {
+      const at = node.fork_turn == null ? "" : t("sessionViewer.tree.atTurn", { n: node.fork_turn })
+      const parent = Boolean(node.is_parent_stub)
+      return { name: node.name, label: plainLine(node.title) || node.label || node.name, when: parent ? t("sessionViewer.tree.parent") : at, kind: parent ? "parent" : "child" }
+    }),
+)
+const choices = computed(() => {
+  const wanted = typed.value.toLowerCase()
+  const near = related.value.filter((one) => one.label.toLowerCase().includes(wanted))
+  const shown = new Set([detail.name, ...near.map((one) => one.name)])
+  return [
+    { title: t("sessionViewer.tree.parent"), sessions: near.filter((one) => one.kind === "parent") },
+    { title: t("sessionViewer.tree.child"), sessions: near.filter((one) => one.kind === "child") },
+    { title: t("sessionViewer.diff.others"), sessions: sessionsList.value.filter((one) => !shown.has(one.name)) },
+  ].filter((group) => group.sessions.length)
+})
+// The name of the compared one stays when the list no longer has it.
+const otherLabel = ref("")
+watch(otherName, (name) => {
+  const all = choices.value.flatMap((group) => group.sessions)
+  const one = all.find((one) => one.name === name)
+  // A fork is often called as what it was forked from.
+  otherLabel.value = one ? [one.when, one.label].filter(Boolean).join(" · ") : name
+})
+
+let asked = 0
+async function find(words) {
+  const mine = ++asked
+  typed.value = words.trim()
   listLoading.value = true
   try {
-    const data = await sessionAPI.list({ limit: 200 })
-    sessionsList.value = (data.sessions || []).filter((s) => !s.damage)
+    const data = await sessionAPI.list({ limit: 50, search: typed.value })
+    if (mine !== asked) return
+    sessionsList.value = (data.sessions || []).filter((s) => !s.damage).map((s) => ({ name: s.name, label: historyRow(s).label, when: whenLabel(s.last_active, t) }))
   } catch (e) {
-    error.value = `${t("sessionViewer.diff.failed")}: ${e?.message || e}`
+    if (mine === asked) error.value = `${t("sessionViewer.diff.failed")}: ${e?.message || e}`
   } finally {
-    listLoading.value = false
+    if (mine === asked) listLoading.value = false
   }
 }
 
@@ -102,7 +147,18 @@ watch(
   () => {
     result.value = null
     error.value = ""
-    if (!sessionsList.value.length) loadList()
+    otherName.value = ""
+  },
+  { immediate: true },
+)
+// A fork is compared with what it was forked from, and a session with its only fork.
+watch(
+  related,
+  (near) => {
+    const first = near.find((one) => one.kind === "parent") || (near.length === 1 ? near[0] : null)
+    if (otherName.value || !first) return
+    otherName.value = first.name
+    run()
   },
   { immediate: true },
 )

@@ -1,4 +1,4 @@
-/** Files on disk the user may delete: of deleted sessions, and old ones of upgraded sessions. */
+/** Files on disk the user may delete: of deleted sessions, old ones of upgraded sessions, and of KT itself. */
 
 import api from "@/platform/api/api"
 import { SLOW_READ_TIMEOUT_MS } from "@/platform/api/apiDeadlines"
@@ -19,3 +19,6 @@ export const leftFilesAPI = filesAt("/sessions/left-files")
 
 /** What an older KT needs of sessions that go on in a newer file; `kept` are `{id, name, reason}`. */
 export const oldFilesAPI = filesAt("/sessions/old-files")
+
+/** What KT itself no longer uses; `kept` are ids. */
+export const oldCopiesAPI = filesAt("/app/old-copies")

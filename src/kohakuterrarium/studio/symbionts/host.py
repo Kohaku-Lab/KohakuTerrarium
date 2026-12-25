@@ -93,6 +93,10 @@ class SymbiontHost:
         """Those who are here and can be written to."""
         return [one for one in self._seated.values() if one.is_here]
 
+    def asks(self) -> list[str]:
+        seated = self._seated.values()
+        return [entry["id"] for one in seated for entry in one.questions.open()]
+
     def past(self) -> list[tuple[SymbiontFolder, Symbiont]]:
         return list(self._past.values())
 
@@ -142,6 +146,7 @@ class SymbiontHost:
             one = self._seated.pop(symbiont_id, None)
             if one is None:
                 return
+            one.questions.cancel_all()
             one.symbiont.state.left = True
             one.folder.timeline.append({"at": self._clock.now(), "kind": "left"})
             await one.stop()

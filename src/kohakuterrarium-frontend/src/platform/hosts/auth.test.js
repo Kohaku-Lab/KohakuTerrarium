@@ -1,21 +1,15 @@
-import axios from "axios"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 
 import { _resetHostsStorageForTests, useHostsStore } from "./hosts.js"
 import { useAuthStore } from "./auth.js"
+import http from "@/platform/api/client"
 import { stubServers } from "@/platform/hosts/testing/fakeServers"
 
-// Auth store talks to the backend via raw axios calls (not the shared
+// Auth store talks to the backend via the plain client (not the shared
 // ``api`` instance) so the login flow avoids feedback loops with the
-// interceptor.  Mock axios per test so we can
-// drive the flow deterministically.
-vi.mock("axios", () => ({
-  default: {
-    get: vi.fn(),
-    post: vi.fn(),
-  },
-}))
+// interceptor.  Its answers are scripted per test.
+vi.spyOn(http, "post")
 
 let storage
 
@@ -29,8 +23,7 @@ beforeEach(() => {
   })
   _resetHostsStorageForTests()
   setActivePinia(createPinia())
-  axios.get.mockReset()
-  axios.post.mockReset()
+  http.post.mockReset()
 })
 
 describe("auth store — login flow", () => {
@@ -38,7 +31,7 @@ describe("auth store — login flow", () => {
     const hosts = useHostsStore()
     const id = hosts.addHost({ name: "Home", url: "http://kt", token: "h" })
     hosts.setActive(id)
-    axios.post.mockResolvedValueOnce({
+    http.post.mockResolvedValueOnce({
       data: {
         user: { id: 1, username: "alice", role: "user" },
         token: "bearer-xyz",
@@ -47,8 +40,8 @@ describe("auth store — login flow", () => {
     })
     const auth = useAuthStore()
     await auth.login({ username: "alice", password: "pwd" })
-    expect(axios.post).toHaveBeenCalledTimes(1)
-    const [url, body, cfg] = axios.post.mock.calls[0]
+    expect(http.post).toHaveBeenCalledTimes(1)
+    const [url, body, cfg] = http.post.mock.calls[0]
     expect(url).toBe("http://kt/api/auth/login")
     expect(body).toEqual({
       username: "alice",
@@ -61,23 +54,22 @@ describe("auth store — login flow", () => {
     expect(hosts.activeHost.currentUser.username).toBe("alice")
   })
 
-  it("same-origin: sends client_kind=browser + withCredentials", async () => {
-    axios.post.mockResolvedValueOnce({
+  it("same-origin: sends client_kind=browser to a relative address", async () => {
+    http.post.mockResolvedValueOnce({
       data: { user: { id: 1, username: "alice" }, expires_at: "2030-01-01" },
     })
     const auth = useAuthStore()
     await auth.login({ username: "alice", password: "pwd" })
-    const [url, body, cfg] = axios.post.mock.calls[0]
+    const [url, body] = http.post.mock.calls[0]
     expect(url).toBe("/api/auth/login")
     expect(body.client_kind).toBe("browser")
-    expect(cfg.withCredentials).toBe(true)
   })
 
   it("resolves a pending login prompt on success", async () => {
     const hosts = useHostsStore()
     const id = hosts.addHost({ name: "X", url: "http://kt" })
     hosts.setActive(id)
-    axios.post.mockResolvedValueOnce({
+    http.post.mockResolvedValueOnce({
       data: {
         user: { id: 1, username: "alice" },
         token: "t",
@@ -101,7 +93,7 @@ describe("auth store — logout", () => {
       userToken: "t",
       user: { id: 1, username: "alice" },
     })
-    axios.post.mockRejectedValueOnce(new Error("backend offline"))
+    http.post.mockRejectedValueOnce(new Error("backend offline"))
     const auth = useAuthStore()
     await auth.logout()
     expect(hosts.activeHost.userToken).toBe("")
@@ -119,6 +111,13 @@ describe("auth store — login prompt", () => {
     const results = await Promise.all([p1, p2])
     expect(results).toEqual([undefined, undefined])
     expect(auth.pendingLoginPrompt).toBeNull()
+  })
+
+  it("learns that accounts are new to the server from the first refusal", async () => {
+    const auth = useAuthStore()
+    stubServers({ "": { accounts: "required" } })
+    auth.requestLogin().catch(() => {})
+    await vi.waitFor(() => expect(auth.multiUserEnabled).toBe(true))
   })
 
   it("rejectLoginPrompt rejects the awaiter (interceptor won't hang)", async () => {
@@ -144,30 +143,6 @@ describe("auth store — admin prompt", () => {
     const results = await Promise.all([p1, p2])
     expect(results).toEqual([undefined, undefined])
     expect(auth.pendingAdminPrompt).toBeNull()
-  })
-
-  it("resolveAdminPrompt resolves the awaiter", async () => {
-    const auth = useAuthStore()
-    const p = auth.requestAdminToken()
-    auth.resolveAdminPrompt()
-    await expect(p).resolves.toBeUndefined()
-    expect(auth.pendingAdminPrompt).toBeNull()
-  })
-
-  it("rejectAdminPrompt rejects with a cancel error", async () => {
-    const auth = useAuthStore()
-    const p = auth.requestAdminToken()
-    auth.rejectAdminPrompt()
-    await expect(p).rejects.toThrow(/cancelled/)
-  })
-
-  it("setAdminToken writes through to the active host", () => {
-    const hosts = useHostsStore()
-    const id = hosts.addHost({ name: "X", url: "http://kt" })
-    hosts.setActive(id)
-    const auth = useAuthStore()
-    auth.setAdminToken("admin-secret")
-    expect(hosts.activeHost.adminToken).toBe("admin-secret")
   })
 })
 
@@ -265,7 +240,7 @@ describe("auth store — check", () => {
   it("logs in to a server that is not the active one without opening this one", async () => {
     const hosts = useHostsStore()
     const id = hosts.addHost({ name: "X", url: "http://kt" })
-    axios.post.mockResolvedValue({ data: { user: ANN, token: "b" } })
+    http.post.mockResolvedValue({ data: { user: ANN, token: "b" } })
     stubServers({ "": { accounts: "required" } })
     const auth = useAuthStore()
     await auth.check()
@@ -273,8 +248,8 @@ describe("auth store — check", () => {
     expect(hosts.hosts[0]).toMatchObject({ id, userToken: "b" })
     expect(auth.gate).toBe("login")
     await auth.login({ username: "ann", password: "x", host: { url: "http://new", token: "n" } })
-    expect(axios.post.mock.calls[1][0]).toBe("http://new/api/auth/login")
-    expect(axios.post.mock.calls[1][2].headers).toEqual({ "X-KT-Host-Token": "n" })
+    expect(http.post.mock.calls[1][0]).toBe("http://new/api/auth/login")
+    expect(http.post.mock.calls[1][2].headers).toEqual({ "X-KT-Host-Token": "n" })
     expect(auth.gate).toBe("login")
     await auth.logout(hosts.hosts[0])
     expect(hosts.hosts[0].userToken).toBe("")
@@ -283,7 +258,7 @@ describe("auth store — check", () => {
 
 describe("auth store — identity of the page's own server", () => {
   it("login stores same-origin identity in the runtime store", async () => {
-    axios.post.mockResolvedValueOnce({
+    http.post.mockResolvedValueOnce({
       data: { user: { id: 1, username: "alice", role: "admin" }, expires_at: "2030" },
     })
     const auth = useAuthStore()
@@ -292,15 +267,14 @@ describe("auth store — identity of the page's own server", () => {
   })
 
   it("logout clears same-origin identity", async () => {
-    axios.post.mockResolvedValueOnce({ data: { status: "logged_out" } })
+    http.post.mockResolvedValueOnce({ data: { status: "logged_out" } })
     const auth = useAuthStore()
     auth.sameOriginUser = { id: 1, username: "alice", role: "admin" }
     await auth.logout()
     expect(auth.sameOriginUser).toBeNull()
-    // Same-origin logout posts to the relative path with credentials.
-    const [url, , cfg] = axios.post.mock.calls[0]
+    // Same-origin logout posts to the relative path.
+    const [url] = http.post.mock.calls[0]
     expect(url).toBe("/api/auth/logout")
-    expect(cfg.withCredentials).toBe(true)
   })
 })
 

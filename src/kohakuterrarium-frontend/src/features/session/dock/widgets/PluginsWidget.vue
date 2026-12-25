@@ -13,14 +13,18 @@
       <div class="flex-1 min-h-0 overflow-y-auto pb-2">
         <div v-if="!groups.length && !loading && !away" class="px-3 py-4 text-center kt-text-caption text-warm-400">{{ t("widget.plugins.empty") }}</div>
         <section v-for="g in groups" :key="g.type" class="mt-1">
-          <div class="px-3 py-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ typeLabel(g.type) }} · {{ g.items.length }}</div>
-          <div v-for="m in g.items" :key="`${m.type}:${m.name}`" class="flex items-center gap-2 px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800/60">
-            <div class="min-w-0 flex-1">
-              <div class="kt-text-body text-warm-800 dark:text-warm-100 truncate font-mono">{{ m.name }}</div>
-              <div v-if="m.description" class="kt-text-caption text-warm-500" :class="mode === 'side' ? '' : 'truncate'">{{ m.description }}</div>
+          <div class="px-3 py-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ typeLabel(g.type) }} · {{ moduleEntries(g.items).length }}</div>
+          <div v-for="entry in moduleEntries(g.items)" :key="entry.key">
+            <ModuleGroupHead v-if="entry.group" :entry="entry" narrow class="px-3 pt-1.5" />
+            <div v-for="m in entry.modules" :key="`${m.type}:${m.name}`" class="flex items-center gap-2 px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/60" :class="entry.group && 'pl-6'">
+              <div class="min-w-0 flex-1">
+                <div class="kt-text-body text-warm-800 dark:text-warm-100 truncate" :class="entry.group ? '' : 'font-mono'">{{ partName(m, it) }}</div>
+                <div v-if="m.enabled && standingText(m, it)" class="kt-text-caption text-warm-600 dark:text-warm-300" data-test="standing">{{ standingText(m, it) }}</div>
+                <div v-if="descriptionOf(m)" class="kt-text-caption text-warm-500" :class="mode === 'side' ? '' : 'truncate'">{{ descriptionOf(m) }}</div>
+              </div>
+              <span v-if="m.priority != null" class="kt-text-micro text-warm-500 font-mono shrink-0">p{{ m.priority }}</span>
+              <el-switch :aria-label="partName(m, it)" v-if="m.enabled === true || m.enabled === false" :model-value="m.enabled" size="small" :loading="toggling === `${m.type}:${m.name}`" @change="toggle(m)" />
             </div>
-            <span v-if="m.priority != null" class="kt-text-micro text-warm-500 font-mono shrink-0">p{{ m.priority }}</span>
-            <el-switch v-if="m.enabled === true || m.enabled === false" :model-value="m.enabled" size="small" :loading="toggling === `${m.type}:${m.name}`" @change="toggle(m)" />
           </div>
         </section>
       </div>
@@ -35,6 +39,9 @@ import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { focusedCreature, moduleGroups } from "@/features/session/model/widgets/widgetData"
+import ModuleGroupHead from "@/features/settings/modules/ModuleGroupHead.vue"
+import { moduleEntries, partName, standingText } from "@/features/settings/modules/moduleEntries"
+import { moduleDescription } from "@/features/settings/modules/modulePresentation"
 import { moduleAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -43,7 +50,8 @@ defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
 const t = useV2T()
-const { t: it } = useI18n()
+const { t: it, describe } = useI18n()
+const descriptionOf = (module) => moduleDescription(module, it, describe)
 const modules = ref([])
 const loading = ref(false)
 const error = ref("")
@@ -85,12 +93,13 @@ async function toggle(m) {
   const key = `${m.type}:${m.name}`
   toggling.value = key
   error.value = ""
-  m.enabled = !m.enabled
+  const wanted = !m.enabled
+  m.enabled = wanted
   try {
-    await moduleAPI.toggle(ctx.sessionId.value, target.value, m.type, m.name)
+    await moduleAPI.toggle(ctx.sessionId.value, target.value, m.type, m.name, wanted)
     await load()
   } catch (err) {
-    m.enabled = !m.enabled
+    m.enabled = !wanted
     error.value = err?.response?.data?.detail || err?.message || String(err)
   } finally {
     toggling.value = ""

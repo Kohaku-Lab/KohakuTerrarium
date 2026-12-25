@@ -7,7 +7,7 @@ import { reactive, ref, watch } from "vue"
 
 import { madeText, placeKey, placesOf } from "@/features/chat/tools/change/changeHunks"
 import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
-import { fullPath, pathKey } from "@/features/session/touch/files/changes"
+import { fullPath, pathKey } from "@/features/session/model/files/paths"
 import { terrariumAPI } from "@/platform/api/api"
 
 const sameFile = (one, other) => pathKey(fullPath("", one)) === pathKey(fullPath("", other))

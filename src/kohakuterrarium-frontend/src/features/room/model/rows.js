@@ -1,5 +1,7 @@
 /** What the page reads from the rows of a channel (see `chat/store/channelRow.js`). */
 
+import { rowText } from "@/features/chat/message/answers"
+import { splitMentions } from "@/features/chat/markdown/mentions"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { splitMarkup } from "@/features/chat/widgets/ktui/markup"
 import { dateLanguage, dateText } from "@/platform/time/dateText"
@@ -135,7 +137,8 @@ const withoutTable = (text) =>
     ? text.replace(/\|(?:\s*:?-+:?\s*(?:\||$))+/gm, "|").replace(/(?:\s*\|)+\s*/g, "  ")
     : text
 
-const plain = (text) =>
+/** `text` on one line, without the marks of Markdown. */
+export const plain = (text) =>
   withoutTable(text)
     .replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, "$1")
     .replace(/(^|\s)(?:[-*] \[[ xX]\]|#{1,6})(?=\s)/g, "$1")
@@ -159,6 +162,99 @@ const hasText = (row) =>
 export function answerTo(rows, id) {
   const asked = rows.findIndex((row) => row.role === "trigger" && row.messageId === id)
   return (asked >= 0 && rows.slice(asked).find(hasText)) || null
+}
+
+/**
+ * Of those who answered `row` in their own chat, who was meant by it and said nothing in the
+ * channel: the names it calls, whom it answers, or everyone when the user wrote it to nobody.
+ */
+export function answeredApart(row, rows, names) {
+  const answered = row.answeredBy || []
+  if (!answered.length) return []
+  const called = splitMentions(textOf(row), names).filter((piece) => piece.name && !piece.me)
+  const meant = new Set(called.map((piece) => piece.name))
+  if (row.quote?.sender_id) meant.add(row.quote.sender)
+  const toAll = !meant.size && isMine(row)
+  const id = messageId(row)
+  const here = new Set(rows.filter((one) => one.replyTo === id).map((one) => one.sender))
+  return answered.filter((name) => (toAll || meant.has(name)) && !here.has(name))
+}
+
+const squeezed = (text) => plain(text).replace(/\s+/g, "")
+const PROBE_CHARS = 40
+
+/**
+ * The first characters of a found `text` by which its place is known again, without spaces. The
+ * search writes the name of the `tool` before the words of a call or a result.
+ */
+export function probeOf(text, tool = "") {
+  const words = String(text || "")
+  const from = tool && words.startsWith(`${tool}: `) ? tool.length + 2 : 0
+  return squeezed(words.slice(from)).slice(0, PROBE_CHARS)
+}
+
+const shownOf = (value) => (typeof value === "string" ? value : JSON.stringify(value ?? ""))
+
+/** How much of a call the found `text` tells, 0 to 1: its result, or the values it was called with. */
+function shareOf({ args, result }, { tool, text }) {
+  const probe = probeOf(text, tool)
+  if (probe && squeezed(shownOf(result)).includes(probe)) return 1
+  const said = squeezed(text)
+  const values = Object.values(args || {}).map((value) => probeOf(shownOf(value)))
+  return values.filter((value) => said.includes(value)).length / (values.length || 1)
+}
+
+/** The call of `tool` in `row` that `text` tells most of, `{ call, share }`; without a call share -1. */
+export function callOf(row, { tool, text }) {
+  let best = { call: null, share: -1 }
+  for (const call of row.parts || []) {
+    if (call.type !== "tool" || call.name !== tool) continue
+    const share = shareOf(call, { tool, text })
+    if (share > best.share) best = { call, share }
+  }
+  return best
+}
+
+/** The turn of each row; one without a number belongs to the turn that goes on below it. */
+function turnsOf(rows) {
+  const turns = rows.map((row) => row.turnIndex)
+  for (let at = turns.length - 2; at >= 0; at--) turns[at] ??= turns[at + 1]
+  return turns
+}
+
+/** What a row says; a trigger shows its name and has what it brought folded in. */
+const textsOf = (row) => [rowText(row) || textOf(row), row.triggerContent || ""]
+
+/**
+ * Where turn `turn` says `text` or calls `tool`, else where that turn begins, or null. `rows` are
+ * a creature's own chat; with `more` above them, a turn whose beginning is not there is not
+ * settled yet. Rows of a history without turn numbers are found by their text alone.
+ */
+export function saidAt(rows, { turn, text, tool = "" }, more = false) {
+  const numbered = turn != null && rows.some((row) => row.turnIndex != null)
+  const among = numbered ? rows.filter((row) => row.turnIndex === turn) : rows
+  const probe = probeOf(text, tool)
+  const share = (row) => callOf(row, { tool, text }).share
+  const says = (row) =>
+    tool ? share(row) === 1 : textsOf(row).some((said) => squeezed(said).includes(probe))
+  const turns = numbered ? turnsOf(rows) : []
+  const found = probe && rows.find((row, at) => (!numbered || turns[at] === turn) && says(row))
+  if (found || !numbered) return found || null
+  if (more && !rows.some((row) => row.turnIndex != null && row.turnIndex < turn)) return null
+  const calling = tool ? among.filter((row) => share(row) >= 0) : []
+  return calling.sort((a, b) => share(b) - share(a))[0] || among[0] || null
+}
+
+/** Tells of a record of the saved history whether it is before what `saidAt` looks for, or is it. */
+export function reaches({ turn, text, tool = "" }) {
+  const probe = probeOf(text, tool)
+  return (record) => {
+    if (turn != null && record.turn_index > 0) return record.turn_index < turn
+    if (!probe) return false
+    if (!tool) return squeezed(shownOf(record.content)).includes(probe)
+    const { name, args, output: result } = record
+    return callOf({ parts: [{ type: "tool", name, args, result }] }, { tool, text }).share === 1
+  }
 }
 
 /** The row of `rows` with message id `id`, or null. */

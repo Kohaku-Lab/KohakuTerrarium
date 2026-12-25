@@ -82,6 +82,7 @@ class TestMemory:
         agent.scratchpad.set("cursor", "5")
         assert memory.agent_memory(agent) == {
             "notes": [],
+            "gone": [],
             "kept": None,
             "team": False,
         }
@@ -98,7 +99,8 @@ class TestMemory:
         assert memory.agent_memory(agent)["kept"] is None, "nothing read yet"
         saved = await change(agent, "build", "uv", "", KEPT)
         path = str(agent.kept_notes.place.path)
-        assert saved["kept"] == {"kind": "project", "name": "work", "path": path}
+        where = {"kind": "project", "name": "work", "path": path}
+        assert saved["kept"] == {**where, "unread": []}
         await change(agent, "plan", "one")
         found = (await memory.read_memory(agent))["notes"]
         assert [(n["name"], n["where"]) for n in found] == [
@@ -110,6 +112,13 @@ class TestMemory:
 
         moved = await change(agent, "plan", "one", found[0]["change_id"], KEPT)
         assert [n["where"] for n in moved["notes"]] == ["kept", "kept"]
+        base = moved["notes"][0]["change_id"]
+        back = await change(agent, "plan", "one", base)
+        assert [(n["name"], n["where"]) for n in back["notes"]] == [
+            ("plan", "session"),
+            ("build", "kept"),
+        ]
+        moved = await change(agent, "plan", "one", back["notes"][0]["change_id"], KEPT)
         await change(agent, "plan", None, moved["notes"][0]["change_id"], KEPT)
         assert [n["name"] for n in memory.agent_memory(agent)["notes"]] == ["build"]
 

@@ -343,6 +343,11 @@ class Composer:
                 return
             # Normalize clipboard line endings before display and submission.
             data = data.replace("\r\n", "\n").replace("\r", "\n")
+            if self._picker_captures_input and self._picker_captures_input():
+                # What is open has the keys, so it gets what is pasted too.
+                if self._picker_text:
+                    self._picker_text(data)
+                return
             buf = event.current_buffer
             if should_placeholderize(data):
                 token = self._paste_store.stash(data)
@@ -472,6 +477,18 @@ class Composer:
                 return
             if self._picker_text:
                 self._picker_text(data)
+
+        # With an empty box a digit answers the question above it; else it is text.
+        for digit in "123456789":
+
+            @kb.add(digit, filter=Condition(lambda: not self.text_area.text))
+            def _digit(event, digit=digit):
+                if not _picker(digit):
+                    captured = self._picker_captures_input
+                    if captured and captured():
+                        _overlay_char(event)
+                    else:
+                        event.current_buffer.insert_text(digit)
 
         @kb.add("c-r")
         def _ctrl_r(event):

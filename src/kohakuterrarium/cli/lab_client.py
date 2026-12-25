@@ -14,7 +14,7 @@ import os
 import platform
 import signal
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -22,9 +22,10 @@ from typing import Any
 from kohakuterrarium import __version__
 from kohakuterrarium.cli._config_layers import load_layered_config
 from kohakuterrarium.cli.login_service import login_note
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.worker_address import address_meant
 from kohakuterrarium.laboratory import ClientConfig
-from kohakuterrarium.laboratory._internal.client import ClientConnector
+from kohakuterrarium.laboratory._internal.client import ClientConnector, LinkChange
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters import (
     StudioCatalogAdapter,
@@ -41,6 +42,8 @@ from kohakuterrarium.llm.profiles.api_keys import (
     clear_api_key_resolver,
     register_api_key_resolver,
 )
+from kohakuterrarium.llm.presets.store import set_remote_default
+from kohakuterrarium.llm.profiles import compact_idle
 from kohakuterrarium.llm.profiles.compact_model import follow_host
 from kohakuterrarium.llm.codex.auth import (
     clear_codex_lender,
@@ -48,21 +51,26 @@ from kohakuterrarium.llm.codex.auth import (
     register_codex_lender,
     register_codex_resolver,
 )
+from kohakuterrarium.packages.installed.newer import keep_looking
 from kohakuterrarium.serving.at_login.here import RunningHere, set_worker
+from kohakuterrarium.serving.ending import end_process_soon
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
+from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.studio.node import operations
+from kohakuterrarium.studio.sessions.summary.tracking import track as track_summaries
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.utils.config_dir import config_path, speaks_from
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.process_limits import lift_process_limits
 
 logger = get_logger(__name__)
 
@@ -72,17 +80,18 @@ def _lacks_settings(args: argparse.Namespace) -> bool:
     missing = [
         flag
         for flag, value in (
-            ("--host (or KT_HOST_URL)", args.host),
-            ("--token (or KT_HOST_TOKEN)", args.token),
-            ("--name (or KT_CLIENT_NAME)", args.name),
+            (("host", "KT_HOST_URL"), args.host),
+            (("token", "KT_HOST_TOKEN"), args.token),
+            (("name", "KT_CLIENT_NAME"), args.name),
         )
         if not value
     ]
     if missing:
-        print(
-            "lab-client: missing required configuration: " + ", ".join(missing),
-            file=sys.stderr,
+        names = ", ".join(
+            say("--{name} (or {variable})", name=name, variable=variable)
+            for name, variable in missing
         )
+        print(say("This worker lacks: {names}", names=names), file=sys.stderr)
     return bool(missing)
 
 
@@ -118,8 +127,7 @@ def lab_client_cli(args: argparse.Namespace) -> int:
         args.session_dir = cfg.get("session_dir") or ""
     if args.heartbeat_interval == 5.0 and cfg.get("heartbeat_interval"):
         args.heartbeat_interval = float(cfg["heartbeat_interval"])
-    if args.log_level == "INFO" and cfg.get("log_level"):
-        args.log_level = cfg["log_level"]
+    args.log_level = args.log_level or cfg.get("log_level") or ""
 
     # Set the config home before any configuration consumer first resolves it.
     if args.home_dir:
@@ -128,24 +136,27 @@ def lab_client_cli(args: argparse.Namespace) -> int:
     if _lacks_settings(args):
         return 2
     set_worker(RunningHere(config_path(), _settings_to_keep(args), environment))
+    # A person at a terminal gets the lines of :func:`_tell`.
+    args.log_level = args.log_level or ("WARNING" if sys.stderr.isatty() else "INFO")
 
     # The logger may initialize before this command sets the environment, so
     # install stderr logging explicitly rather than relying on KT_LOG_STDERR.
     os.environ.setdefault("KT_LOG_STDERR", "1")
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
     tune_server_interpreter()
     set_level(args.log_level)
     enable_stderr_logging(args.log_level)
     undo = speaks_from("worker")
     try:
-        asyncio.run(_run_worker(args))
+        asyncio.run(_run_process(args))
         return 0
     except KeyboardInterrupt:
-        print("\nworker interrupted, exiting.")
+        print(f"\n{say('The worker is stopped.')}")
         return 0
     except Exception as e:
-        print(f"lab-client failed: {e}", file=sys.stderr)
+        stopped = say("The worker stopped: {reason}", reason=reason(e))
+        print(stopped, file=sys.stderr)
         return 1
     finally:
         undo()
@@ -166,13 +177,17 @@ async def running_worker(
     *,
     session_dir: str | None = None,
     drive_kwargs: dict[str, Any] | None = None,
+    on_change: Callable[[LinkChange, str], None] = lambda _change, _reason: None,
 ) -> AsyncIterator[RunningWorker]:
     """A worker of the host that ``config`` names, connected while the block runs.
 
     ``drive_kwargs`` are the engine's Drive settings, else those of this machine.
     """
     client = ClientConnector(
-        config, WebSocketTransport(), framework_version=__version__
+        config,
+        WebSocketTransport(),
+        framework_version=__version__,
+        on_change=on_change,
     )
     # Drive settings are node-local; invalid or disabled settings resolve to a
     # Drive-disabled engine rather than preventing worker startup.
@@ -180,6 +195,7 @@ async def running_worker(
     if drive_kwargs is None:
         drive_kwargs = _drive_settings.resolve_drive_kwargs()
     engine = Terrarium(served=True, **drive_kwargs)
+    engine._runtime_prompt.attach()
     # The runtime adapter needs the attacher at construction time so newly
     # spawned creatures persist locally and mirror events to the controller.
     session_attacher = WorkerSessionAttacher(
@@ -196,6 +212,8 @@ async def running_worker(
     # intentionally isolated OAuth store.
     register_codex_resolver(identity_cache.sync_codex_tokens)
     register_codex_lender(identity_cache.renew_codex_tokens)
+    # What its creatures use counts from the first turn on; the host asks for it.
+    get_aggregator()
     # Preserve the host-local attach event shape across the Lab boundary.
     operations.load()
     parts = NodeParts(
@@ -209,9 +227,12 @@ async def running_worker(
         client,
         session_attacher=session_attacher,
         prepare_model=parts.runtime.prepare_model,
-        prepare_compactions=parts.runtime.prepare_compactions,
+        prepare_shared_models=parts.runtime.prepare_shared_models,
     )
     follow_host(parts.runtime.host_compact_model)
+    compact_idle.follow_host(parts.runtime.host_compact_when_idle)
+    session_summary.follow_host(parts.runtime.host_summary_settings)
+    track_summaries(engine)
     StudioCatalogAdapter(client)
     # Identity remains node-local because OAuth tokens and provider credentials
     # may be process- or machine-specific.
@@ -240,11 +261,60 @@ async def running_worker(
         except Exception:  # pragma: no cover - defensive
             pass
         follow_host(None)
+        session_summary.follow_host(None)
+        set_remote_default("")
         await parts.end_streams()
         await client.stop()
         parts.close()
         session_attacher.shelf.close()
         await engine.shutdown()
+
+
+def _tell(host: str, change: LinkChange, why: str, *, first: bool) -> None:
+    """Say at the terminal what happened to the connection to ``host``."""
+    match change:
+        case LinkChange.LOST:
+            lost = "The connection to {host} is lost. What runs here goes on."
+            text = say(lost, host=host)
+        case LinkChange.NOT_YET:
+            said = f"{why[:1].upper()}{why[1:]}".rstrip(".。 ")
+            again = "{reason}. KT tries again until it works; Ctrl+C stops."
+            text = say(again, reason=said)
+        case LinkChange.CONNECTED if not first:
+            text = say("Connected to {host} again.", host=host)
+        case _:
+            return
+    print(text, file=sys.stderr, flush=True)
+
+
+async def _work(
+    args: argparse.Namespace, config: ClientConfig, joined: asyncio.Event
+) -> None:
+    """Connect to the host and serve it until this is cancelled."""
+
+    def on_change(change: LinkChange, reason: str) -> None:
+        _tell(args.host, change, reason, first=not joined.is_set())
+        if change is LinkChange.CONNECTED:
+            joined.set()
+
+    session_dir = args.session_dir or None
+    async with running_worker(config, session_dir=session_dir, on_change=on_change):
+        # ``name`` is reserved by LogRecord, so the context uses client_name.
+        logger.info("lab-client connected", client_name=args.name, host=args.host)
+        there = "Worker '{name}' is connected to {host}."
+        print(say(there, name=args.name, host=args.host), flush=True)
+        if sys.stdout.isatty() and (note := login_note(args.name, bool(args.home_dir))):
+            print(note)
+        # For as long as it serves: what is newer than the packages of this machine.
+        await keep_looking()
+
+
+async def _run_process(args: argparse.Namespace) -> None:
+    """The worker and the end of its process."""
+    try:
+        await _run_worker(args)
+    finally:
+        end_process_soon()
 
 
 async def _run_worker(args: argparse.Namespace) -> None:
@@ -286,29 +356,32 @@ async def _run_worker(args: argparse.Namespace) -> None:
 
     if meant := address_meant(args.host):
         print(
-            f"Nothing listens at {args.host}. If this is the computer of the host, "
-            f"use --host {meant}",
+            say(
+                "Nothing listens at {address}. If this is the computer of the host, use "
+                "--host {meant}",
+                address=args.host,
+                meant=meant,
+            ),
             file=sys.stderr,
         )
     watchdog = LoopWatchdog()
     watchdog.start()
+    joined = asyncio.Event()
+    work = asyncio.create_task(_work(args, config, joined))
+    stop = asyncio.create_task(stop_event.wait())
     try:
-        async with running_worker(config, session_dir=args.session_dir or None):
-            # ``name`` is reserved by LogRecord, so the context uses client_name.
-            logger.info("lab-client connected", client_name=args.name, host=args.host)
-            print(f"lab-client {args.name!r} connected to {args.host}")
-            if sys.stdout.isatty() and (
-                note := login_note(args.name, bool(args.home_dir))
-            ):
-                print(note)
-            try:
-                await stop_event.wait()
-            except (asyncio.CancelledError, KeyboardInterrupt):
-                # Some platforms still surface Ctrl+C directly; defer it so
-                # cleanup can await.
-                pass
+        await asyncio.wait({work, stop}, return_when=asyncio.FIRST_COMPLETED)
+    except asyncio.CancelledError:
+        # Ctrl+C on some platforms; a worker that has joined leaves in order below.
+        if not joined.is_set():
+            raise
     finally:
+        stop.cancel()
+        work.cancel()
+        await asyncio.wait({work})
         watchdog.stop()
+    if not work.cancelled():
+        work.result()
 
 
 __all__ = ["RunningWorker", "lab_client_cli", "running_worker"]

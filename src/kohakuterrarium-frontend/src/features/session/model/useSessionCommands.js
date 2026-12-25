@@ -1,7 +1,7 @@
 /**
  * What the keyboard and the command palette can do in the v2 session that
  * takes the keyboard: go to a session tab (Ctrl+1 to Ctrl+6 in tab order),
- * open a tool or an extension panel, and open the server logs. The commands
+ * open a tool or an extension panel, invite an outside agent, and open the server logs. The commands
  * exist only while such a session is on screen.
  */
 
@@ -50,7 +50,17 @@ export function useSessionCommands(ctx, { phone }) {
       shortcut: phone.value ? "" : `Ctrl+${i + 1}`,
       handler: () => ctx.setTab(tab.id),
     }))
-    if (phone.value) return tabs
+    const invite = {
+      id: "invite",
+      label: t("command.invite"),
+      icon: "i-carbon-partnership",
+      keywords: "claude code codex agent symbiont",
+      handler: () => {
+        ctx.setTab("chat")
+        ctx.openAdd("guest")
+      },
+    }
+    if (phone.value) return [...tabs, invite]
     const tools = TOOLS.filter((tool) => access.isOpen(tool.id)).map((tool) => ({
       id: `tool:${tool.id}`,
       label: t("command.tool", { name: t(`${tool.target}.${tool.id}.title`) }),
@@ -69,7 +79,7 @@ export function useSessionCommands(ctx, { phone }) {
       icon: "i-carbon-catalog",
       handler: openLogs,
     }
-    return [...tabs, ...tools, ...panels, ...(access.isOpen("logs") ? [logs] : [])]
+    return [...tabs, invite, ...tools, ...panels, ...(access.isOpen("logs") ? [logs] : [])]
   })
 
   watch(

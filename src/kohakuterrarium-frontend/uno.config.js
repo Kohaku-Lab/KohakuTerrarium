@@ -43,6 +43,31 @@ const TEXT = {
   h1: 1.3,
 }
 
+// `narrow:` and `tight:` are a phone, or a page in a pane of little width: the nearest
+// element with `kt-pane` tells the width.
+const ROOM = { narrow: "48rem", tight: "40rem" }
+const roomVariant = {
+  name: "kt-room",
+  match(matcher) {
+    const [, name, rest] = matcher.match(/^(narrow|tight):(.+)$/) || []
+    if (!name) return matcher
+    const within = (parent, parentOrder) => ({
+      matcher: rest,
+      handle: (input, next) =>
+        next({
+          ...input,
+          parent: `${input.parent ? `${input.parent} $$ ` : ""}${parent}`,
+          parentOrder,
+        }),
+    })
+    const order = name === "tight" ? 2 : 1
+    return [
+      within("@media (max-width: 767.9px)", 3000 + order),
+      within(`@container pane (max-width: ${ROOM[name]})`, 3010 + order),
+    ]
+  },
+}
+
 export default defineConfig({
   layers: { text: -2 },
   // Extensions use them too.
@@ -90,7 +115,9 @@ export default defineConfig({
       },
     },
   ],
+  variants: [roomVariant],
   rules: [
+    ["kt-pane", { container: "pane / inline-size" }],
     [
       new RegExp(`^kt-text-(${Object.keys(TEXT).join("|")})$`),
       ([, role]) => ({ "font-size": `var(--kt-fs-${role})`, "line-height": TEXT[role] }),
@@ -190,11 +217,16 @@ export default defineConfig({
     "btn-primary":
       "px-4 py-2 rounded-lg bg-iolite text-white hover:bg-iolite-shadow transition-colors font-medium kt-text-body border-none",
     "btn-secondary":
-      "px-4 py-2 rounded-lg bg-warm-100 dark:bg-warm-800 text-warm-700 dark:text-warm-300 hover:bg-warm-200 dark:hover:bg-warm-700 transition-colors font-medium kt-text-body border border-warm-200/50 dark:border-warm-700/50",
+      "px-4 py-2 rounded-lg bg-warm-100 dark:bg-warm-800 text-warm-700 dark:text-warm-300 hover:bg-warm-200 dark:hover:bg-warm-700 transition-colors font-medium kt-text-body border border-warm-300/60 dark:border-warm-700/50",
     "btn-ghost":
       "px-2.5 py-1 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-700/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
     "btn-icon":
       "inline-flex items-center justify-center w-8 h-8 rounded-lg text-warm-600 dark:text-warm-400 hover:bg-warm-200/60 hover:text-warm-700 dark:hover:bg-warm-700/40 dark:hover:text-warm-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
+    // Drawn 1 px over the line it stands on, without moving what is beside it.
+    "round-left": "relative -left-px",
+    "round-right": "relative left-px",
+    // An icon that points to the right, alone in its button.
+    "points-right": "translate-x-px",
     "gem-badge": "inline-flex items-center px-2 py-0.5 rounded-full kt-text-caption font-medium",
     chip: "inline-flex items-center px-2 h-6 rounded-full kt-text-caption leading-none border border-solid transition-colors cursor-pointer",
     "chip-warm":

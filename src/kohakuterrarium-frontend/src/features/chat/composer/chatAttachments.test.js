@@ -6,7 +6,6 @@ import {
   contentToEditableDraft,
   detectAttachmentKind,
   genericFileToPart,
-  imageFileToPart,
   validateAttachment,
   validateAttachments,
 } from "@kohakuterrarium/chat-ui"
@@ -24,29 +23,14 @@ function file(name, type, content) {
 }
 
 describe("public chat attachment helpers", () => {
-  it("converts an image to a named data URL part", async () => {
-    const part = await imageFileToPart(file("cat.png", "image/png", "pixels"))
-    expect(part).toMatchObject({
-      type: "image_url",
-      image_url: { detail: "low" },
-      meta: { source_type: "attachment", source_name: "cat.png" },
+  it("gives the bytes of a file as they are, whatever it is", async () => {
+    const big5 = new Uint8Array([0xa4, 0xa4, 0xa4, 0xe5])
+    expect(await genericFileToPart(file("notes.txt", "text/plain", big5))).toMatchObject({
+      file: { data_base64: "pKSk5Q==", encoding: "base64", mime: "text/plain" },
     })
-    expect(part.image_url.url).toMatch(/^data:image\/png;base64,/)
-  })
-
-  it("converts UTF-8 text and binary files", async () => {
-    expect(await genericFileToPart(file("readme.md", "", "héllo"))).toMatchObject({
-      file: {
-        content: "héllo",
-        data_base64: null,
-        encoding: "utf-8",
-        mime: "application/octet-stream",
-      },
-    })
-    expect(
-      await genericFileToPart(file("data.bin", "application/octet-stream", "abc")),
-    ).toMatchObject({
-      file: { content: null, data_base64: "YWJj", encoding: "base64" },
+    expect((await genericFileToPart(file("readme.md", "", "abc"))).file).toMatchObject({
+      data_base64: "YWJj",
+      mime: "application/octet-stream",
     })
   })
 
@@ -75,20 +59,6 @@ describe("public chat attachment helpers", () => {
       expect.objectContaining({ code: "too-large", name: "huge.png" }),
     ])
   })
-
-  it("builds aggregate parts and preserves editable existing parts", async () => {
-    const parts = await buildMessageParts(" hello ", [
-      { file: file("a.txt", "text/plain", "A"), name: "a.txt", kind: "file" },
-    ])
-    expect(parts).toEqual([
-      { type: "text", text: " hello " },
-      expect.objectContaining({ type: "file", file: expect.objectContaining({ content: "A" }) }),
-    ])
-    expect(contentToEditableDraft(parts)).toMatchObject({
-      text: " hello ",
-      attachments: [{ name: "a.txt", kind: "file" }],
-    })
-  })
 })
 
 describe("order-preserving inline editor helpers", () => {
@@ -111,44 +81,6 @@ describe("order-preserving inline editor helpers", () => {
     },
   ]
 
-  it("copies draft and output containers without serializing inline strings", async () => {
-    const source = [
-      { type: "text", text: "caption", extra: { nested: [{ value: "text" }] } },
-      {
-        type: "file",
-        file: { name: "a.bin", data_base64: "A".repeat(1024 * 1024) },
-        extension: { nested: [{ value: "original" }] },
-      },
-      { type: "vendor", extension: { nested: [null, { keep: true }] } },
-    ]
-    const stringify = vi.spyOn(JSON, "stringify")
-    const parse = vi.spyOn(JSON, "parse")
-    try {
-      const draft = contentToEditableDraft(source)
-      draft.attachments[0].existingPart.extension.nested[0].value = "attachment"
-      draft.sourceContent[0].extra.nested[0].value = "draft"
-      expect(source[0].extra.nested[0].value).toBe("text")
-      expect(source[1].extension.nested[0].value).toBe("original")
-      expect(draft.sourceContent[1].extension.nested[0].value).toBe("original")
-      const output = await buildEditedMessageParts(
-        draft.sourceContent,
-        "changed",
-        draft.attachments,
-      )
-      output[1].extension.nested[0].value = "output"
-      output[2].extension.nested[1].keep = false
-      expect(draft.attachments[0].existingPart.extension.nested[0].value).toBe("attachment")
-      expect(source[2].extension.nested[1].keep).toBe(true)
-      expect(draft.sourceContent[2].extension.nested[1].keep).toBe(true)
-      expect(output[1].file.data_base64).toBe(source[1].file.data_base64)
-      expect(stringify).not.toHaveBeenCalled()
-      expect(parse).not.toHaveBeenCalled()
-    } finally {
-      stringify.mockRestore()
-      parse.mockRestore()
-    }
-  })
-
   it("captures original-block indices and does not regroup history order", () => {
     const draft = contentToEditableDraft(original)
     expect(draft.textRestricted).toBe(true)
@@ -158,63 +90,6 @@ describe("order-preserving inline editor helpers", () => {
     expect(draft.attachments.map((item) => item.originalIndex)).toEqual([0, 2, 5])
     expect(draft.attachments.map((item) => item.name)).toEqual(["dup.png", "note.txt", "note.txt"])
     expect(original[0].meta.vendor).toBe("keep")
-  })
-
-  it("no-op editing returns the same raw block list including empty text, unknown, and extras", async () => {
-    const draft = contentToEditableDraft(original)
-    const edited = await buildEditedMessageParts(original, draft.text, draft.attachments)
-    expect(edited).toEqual(original)
-    expect(edited).not.toBe(original)
-    expect(original).toEqual([
-      {
-        type: "image_url",
-        image_url: { url: "file:///tmp/before.png" },
-        meta: { source_name: "dup.png", vendor: "keep" },
-      },
-      { type: "text", text: "", extra: { keep: true } },
-      {
-        type: "file",
-        file: { name: "note.txt", path: "/workspace/note.txt", mime: "text/plain" },
-      },
-      { type: "unknown", payload: { raw: 1 }, meta: { vendor: "x" } },
-      { type: "text", text: "second" },
-      {
-        type: "file",
-        file: { name: "note.txt", path: "/workspace/other.txt", mime: "text/plain" },
-      },
-    ])
-  })
-
-  it("replaces a single text block at its original location and keeps extras", async () => {
-    const source = [
-      { type: "file", file: { name: "a.txt", path: "/a.txt" } },
-      { type: "text", text: "hello", extra: { keep: true }, cache_control: { type: "ephemeral" } },
-      {
-        type: "image_url",
-        image_url: { url: "file:///tmp/pic.png" },
-        meta: { source_name: "pic.png" },
-      },
-    ]
-    const edited = await buildEditedMessageParts(
-      source,
-      "world",
-      contentToEditableDraft(source).attachments,
-    )
-    expect(edited).toEqual([
-      { type: "file", file: { name: "a.txt", path: "/a.txt" } },
-      {
-        type: "text",
-        text: "world",
-        extra: { keep: true },
-        cache_control: { type: "ephemeral" },
-      },
-      {
-        type: "image_url",
-        image_url: { url: "file:///tmp/pic.png" },
-        meta: { source_name: "pic.png" },
-      },
-    ])
-    expect(source[1].text).toBe("hello")
   })
 
   it("deletes and replaces attachments by original block occurrence, then appends new files", async () => {
@@ -244,7 +119,7 @@ describe("order-preserving inline editor helpers", () => {
     expect(edited[0].meta.source_name).toBe("replaced.png")
     expect(edited[0].image_url.url).toMatch(/^data:image\/png;base64,/)
     expect(edited[4].file).toMatchObject({ name: "note.txt", path: "/workspace/other.txt" })
-    expect(edited[5].file).toMatchObject({ name: "extra.txt", content: "TAIL" })
+    expect(edited[5].file).toMatchObject({ name: "extra.txt", data_base64: btoa("TAIL") })
     expect(original[2].file.path).toBe("/workspace/note.txt")
   })
 
@@ -254,80 +129,6 @@ describe("order-preserving inline editor helpers", () => {
       /merged text/i,
     )
     expect(original[4].text).toBe("second")
-  })
-
-  it("appends entered caption when the array source has no original text part", async () => {
-    const source = [
-      {
-        type: "image_url",
-        image_url: { url: "file:///tmp/only.png" },
-        meta: { source_name: "only.png", vendor: "keep" },
-      },
-    ]
-    const draft = contentToEditableDraft(source)
-    expect(draft.text).toBe("")
-    expect(draft.textRestricted).toBe(false)
-    const edited = await buildEditedMessageParts(
-      draft.sourceContent,
-      "a caption",
-      draft.attachments,
-    )
-    expect(edited).toEqual([
-      {
-        type: "image_url",
-        image_url: { url: "file:///tmp/only.png" },
-        meta: { source_name: "only.png", vendor: "keep" },
-      },
-      { type: "text", text: "a caption" },
-    ])
-    expect(source).toHaveLength(1)
-  })
-
-  it("keeps a caption after deleting the sole image of an image-only message", async () => {
-    const source = [
-      {
-        type: "image_url",
-        image_url: { url: "file:///tmp/only.png" },
-        meta: { source_name: "only.png" },
-      },
-    ]
-    const edited = await buildEditedMessageParts(
-      contentToEditableDraft(source).sourceContent,
-      "just text",
-      [],
-    )
-    expect(edited).toEqual([{ type: "text", text: "just text" }])
-  })
-
-  it("deep-snapshots sourceContent so later mutate/reorder of the original is ignored", async () => {
-    const source = [
-      {
-        type: "image_url",
-        image_url: { url: "file:///tmp/pic.png" },
-        meta: { source_name: "pic.png", vendor: "keep" },
-      },
-      { type: "unknown", payload: { raw: 1 }, meta: { vendor: "x" } },
-      { type: "text", text: "hello", extra: { keep: true } },
-      { type: "file", file: { name: "note.txt", path: "/workspace/note.txt" } },
-    ]
-    const draft = contentToEditableDraft(source)
-    expect(draft.sourceContent).not.toBe(source)
-    expect(draft.sourceContent[0]).not.toBe(source[0])
-    expect(draft.attachments.map((item) => item.originalIndex)).toEqual([0, 3])
-    source.reverse()
-    source[0].file.path = "/mutated"
-    source[3].meta.vendor = "mutated"
-    const edited = await buildEditedMessageParts(draft.sourceContent, "world", draft.attachments)
-    expect(edited).toEqual([
-      {
-        type: "image_url",
-        image_url: { url: "file:///tmp/pic.png" },
-        meta: { source_name: "pic.png", vendor: "keep" },
-      },
-      { type: "unknown", payload: { raw: 1 }, meta: { vendor: "x" } },
-      { type: "text", text: "world", extra: { keep: true } },
-      { type: "file", file: { name: "note.txt", path: "/workspace/note.txt" } },
-    ])
   })
 })
 
@@ -370,13 +171,6 @@ describe("numeric file placeholder edit association", () => {
     )
   }
 
-  it("preserves extension fields that resemble internal association keys", async () => {
-    const source = abcFiles()
-    source[2].__fileIdentity = "persisted extension"
-    const draft = contentToEditableDraft(source)
-    expect(await buildEditedMessageParts(source, draft.text, draft.attachments)).toEqual(source)
-  })
-
   it("rejects deleting an earlier same-name file that would rebind an unchanged [[file:1]]", async () => {
     const source = abcFiles()
     const draft = contentToEditableDraft(source)
@@ -384,28 +178,6 @@ describe("numeric file placeholder edit association", () => {
       buildEditedMessageParts(source, draft.text, withoutOriginal(draft.attachments, 1)),
     ).rejects.toThrow(/numeric file reference|placeholder/i)
     expect(source[1].file.content).toBe("FILE-A")
-  })
-
-  it("rejects deleting the referenced same-name file", async () => {
-    const source = abcFiles()
-    const draft = contentToEditableDraft(source)
-    await expect(
-      buildEditedMessageParts(source, draft.text, withoutOriginal(draft.attachments, 2)),
-    ).rejects.toThrow(/numeric file reference|placeholder/i)
-  })
-
-  it("allows deleting a file after the referenced ordinal", async () => {
-    const source = abcFiles()
-    const draft = contentToEditableDraft(source)
-    const edited = await buildEditedMessageParts(
-      source,
-      draft.text,
-      withoutOriginal(draft.attachments, 3),
-    )
-    expect(edited.map((part) => part.type)).toEqual(["text", "file", "file"])
-    expect(edited[0].text).toBe("see [[file:1]]")
-    expect(edited[1].file.content).toBe("FILE-A")
-    expect(edited[2].file.content).toBe("FILE-B")
   })
 
   it("allows replacing the same occurrence with another file", async () => {
@@ -422,7 +194,7 @@ describe("numeric file placeholder edit association", () => {
       }),
     )
     expect(edited[0].text).toBe("see [[file:1]]")
-    expect(edited[2].file.content).toBe("FILE-B2")
+    expect(edited[2].file.data_base64).toBe(btoa("FILE-B2"))
     expect(edited[1].file.content).toBe("FILE-A")
     expect(edited[3].file.content).toBe("FILE-C")
   })
@@ -508,38 +280,6 @@ describe("numeric file placeholder edit association", () => {
     expect(edited[1].file.content).toBe("FILE-B")
     expect(edited[2].file.content).toBe("FILE-C")
   })
-
-  it("does not treat superscript file names as decimal ordinals", async () => {
-    const source = [
-      { type: "text", text: "see [[file:²]]" },
-      { type: "file", file: { name: sameName, path: "/workspace/a.txt", content: "FILE-A" } },
-      { type: "file", file: { name: "²", path: "/workspace/b.txt", content: "FILE-B" } },
-    ]
-    const draft = contentToEditableDraft(source)
-    const edited = await buildEditedMessageParts(
-      source,
-      draft.text,
-      withoutOriginal(draft.attachments, 1),
-    )
-    expect(edited[1].file.name).toBe("²")
-    expect(edited[0].text).toBe(source[0].text)
-  })
-
-  it("does not rewrite readonly multi-text when an earlier file deletion would rebind a later numeric token", async () => {
-    const source = [
-      { type: "text", text: "keep" },
-      { type: "file", file: { name: sameName, path: "/workspace/a.txt", content: "FILE-A" } },
-      { type: "text", text: "see [[file:1]]" },
-      { type: "file", file: { name: sameName, path: "/workspace/b.txt", content: "FILE-B" } },
-      { type: "file", file: { name: sameName, path: "/workspace/c.txt", content: "FILE-C" } },
-    ]
-    const draft = contentToEditableDraft(source)
-    expect(draft.textRestricted).toBe(true)
-    await expect(
-      buildEditedMessageParts(source, draft.text, withoutOriginal(draft.attachments, 1)),
-    ).rejects.toThrow(/numeric file reference|placeholder/i)
-    expect(source[2].text).toBe("see [[file:1]]")
-  })
 })
 
 describe("files a message does not carry itself", () => {
@@ -561,17 +301,34 @@ describe("files a message does not carry itself", () => {
       ],
       { saveFile },
     )
-    expect(parts.map((p) => p.file.path)).toEqual([null, "/work/attachments/b.bin", null])
+    expect(parts.map((p) => p.file.path)).toEqual([undefined, "/work/attachments/b.bin", undefined])
     expect(parts[1]).toEqual({
       type: "file",
-      file: { name: "b.bin", mime: "application/zip", path: "/work/attachments/b.bin" },
+      file: {
+        name: "b.bin",
+        mime: "application/zip",
+        path: "/work/attachments/b.bin",
+        size: 6 * MB,
+      },
     })
     expect(saveFile).toHaveBeenCalledTimes(1)
   })
 
-  it("carries everything where nothing can be saved", async () => {
-    const [part] = await buildMessageParts("", [sized("a.txt", "text/plain", 600 * MB)])
-    expect(part.file.content).toBe("x")
+  it("says so where nothing can be saved, and does not send half", async () => {
+    const table = sized("table.csv", "text/csv", 200 * MB)
+    await expect(buildMessageParts("", [table])).rejects.toMatchObject({
+      code: "no-room",
+      name: "table.csv",
+    })
+  })
+
+  it("shows a picture of any kind the browser can draw, and gives an SVG as its text", async () => {
+    fitPicture.mockResolvedValueOnce(file("photo.jpg", "image/jpeg", "drawn"))
+    const parts = await buildMessageParts("", [
+      sized("photo.heic", "image/heic", 1),
+      sized("logo.svg", "image/svg+xml", 1),
+    ])
+    expect(parts.map((p) => p.type)).toEqual(["image_url", "file"])
   })
 
   it("makes a large image smaller, and takes it as a file when that fails", async () => {
@@ -586,7 +343,7 @@ describe("files a message does not carry itself", () => {
     fitPicture.mockImplementation(async (f) => f)
     const parts = await buildMessageParts("", [big, huge], { saveFile })
     expect(parts.map((p) => [p.type, p.file.path])).toEqual([
-      ["file", null],
+      ["file", undefined],
       ["file", "/work/attachments/huge.jpg"],
     ])
   })

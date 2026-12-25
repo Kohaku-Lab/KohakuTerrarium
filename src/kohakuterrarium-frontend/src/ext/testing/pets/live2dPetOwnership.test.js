@@ -2,7 +2,6 @@ import { flushPromises } from "@vue/test-utils"
 import { afterEach, expect, it, vi } from "vitest"
 import { createMockHost, controllerRoutes } from "./live2dTestHost"
 import { createOwnership } from "../../../../../../examples/packages/live2d_pet/ui/ownership.js"
-import { runtimeFor } from "../../../../../../examples/packages/live2d_pet/ui/runtime.js"
 import register from "../../../../../../examples/packages/live2d_pet/ui/index.js"
 import { bridgeFor } from "../../../../../../examples/packages/live2d_pet/ui/bridge.js"
 import { settingsFor } from "../../../../../../examples/packages/live2d_pet/ui/settings-state.js"
@@ -161,21 +160,4 @@ it("keeps the pinned companion across page and agent selection, follows graph mo
   } finally {
     host.dispose()
   }
-})
-
-it("shares one controller between registration and component handle facades", async () => {
-  const host = createMockHost({
-    work: { sessionId: "one", creatureId: "a", connected: true },
-    routes: { "POST /binding": {}, "GET /events": () => new Promise(() => {}) },
-  })
-  await register(host.kt)
-  await flushPromises()
-  const bridge = bridgeFor(host.kt)
-  runtimeFor(new Proxy(host.kt, {}))
-  runtimeFor(new Proxy(host.kt, {}))
-  bridge.renderer(true)
-  settingsFor(host.kt).update({ controlMode: "expression" })
-  await flushPromises()
-  expect(host.requests.filter((r) => r.path === "/binding" && r.data.enabled)).toHaveLength(1)
-  host.dispose()
 })

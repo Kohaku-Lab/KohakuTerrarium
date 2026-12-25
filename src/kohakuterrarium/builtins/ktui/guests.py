@@ -1,17 +1,22 @@
-"""Agents outside KT (``/invite``, ``i`` on the Graph page): invite one into the session or to
-manage the whole KT, see who was invited, take one out. They come in through the KT server.
+"""Agents outside KT (``/invite``, ``i`` on the Graph page): who is here, where and what each did
+last; write to one, take one out, invite one into the session or to manage the whole KT. They
+come in through the KT server.
 """
 
 import asyncio
-import time
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from kohakutui.ui import Card, Picker
+from kohakutui.ui import Card, Picker, Prompt
 
+from kohakuterrarium.builtins.ktui.around.moving import offer_server
+from kohakuterrarium.builtins.ktui.asked.card import shown_message
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.outside import Outside
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.studio.symbionts.messages import last_deed
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -22,11 +27,12 @@ logger = get_logger(__name__)
 MARK = "◇"
 # while the text to give away is shown, whether it was used is read this often (seconds)
 LOOKS_EVERY = 2.0
-INVITED = "invited (enter: remove)"
+# How much of the record of one that manages KT its card shows.
+RECORD_ROWS, RECORD_WIDTH = 5, 160
+HERE = "here (enter: look, write, take out)"
+INVITED = "invitations (enter: take back)"
 NO_SERVER = (
-    "An agent outside KT joins through a KT server, and this session runs in ktui itself.\n\n"
-    "Start one there with `kt ui --daemon <creature>`. A saved session can be opened in the web "
-    "page of `kt serve`; `kt attach` then shows it here."
+    "An agent outside KT joins through the KT server. Let this session go on there?"
 )
 KINDS = (
     {
@@ -42,6 +48,12 @@ KINDS = (
         "group": "invite an agent",
     },
 )
+THIS_SESSION = {
+    "label": "Into this session",
+    "detail": "it goes on in the KT server for that",
+    "value": "invite:server",
+    "group": "invite an agent",
+}
 WHOLE_KT = {
     "label": "The whole KT",
     "detail": "manages KT from outside: starts sessions, talks with every creature",
@@ -50,57 +62,131 @@ WHOLE_KT = {
 }
 
 
+LATER = (
+    "{name} has not been listening since {since} and reads this when it looks again."
+)
+NOW = "To have it read now, tell it in its own program: read KT."
+LATER_BUSY = "{name} has been busy since {since} and reads this when it is done."
+
+
 def guest_of(creature: Any) -> dict[str, Any] | None:
     """Last contact and whether it waits, for a creature whose agent runs outside KT."""
-    return getattr(creature, "guest", None)
+    if hasattr(creature, "guest"):
+        return creature.guest
+    return creature.agent.presence() if is_guest(creature) else None
 
 
 def presence(guest: dict[str, Any]) -> str:
-    """In a few words: whether a message reaches it at once."""
+    """In a few words: whether a message reaches it at once, else since when not."""
     if guest.get("waiting"):
         return say("waits for messages")
-    minutes = int((time.time() - (guest.get("last_seen") or time.time())) / 60)
-    return (
-        say("seen {minutes}m ago", minutes=minutes) if minutes else say("seen just now")
-    )
+    said = "busy since {since}" if guest.get("works") else "not listening since {since}"
+    return say(said, since=_since(guest))
+
+
+def _since(guest: dict[str, Any]) -> str:
+    since = datetime.fromtimestamp(guest.get("deaf_since") or guest["last_seen"])
+    today = since.date() == datetime.now().date()
+    return f"{since:%H:%M}" if today else f"{since:%Y-%m-%d %H:%M}"
+
+
+def reads_later(guest: dict[str, Any], name: str) -> str:
+    """When it reads what it was just sent; empty while it listens."""
+    if guest.get("waiting"):
+        return ""
+    said = LATER_BUSY if guest.get("works") else LATER
+    return say(said, name=name, since=_since(guest))
+
+
+def unheard_words(creature: Any) -> str:
+    """:func:`reads_later` for a creature that has words of the user it has not read, and
+    what the user can do."""
+    guest = guest_of(creature)
+    if not guest or not guest.get("unheard"):
+        return ""
+    said = reads_later(guest, creature.name)
+    return said if not said or guest.get("works") else f"{said} {say(NOW)}"
 
 
 class Guests:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
+        self.calls = Outside(shell.kt)
 
     async def open(self) -> None:
         """The kinds of invitation, then who was invited."""
         shell = self.shell
-        if not getattr(shell.engine, "keeps_running", False):
-            close = [{"id": "close", "label": say("Close")}]
-            title = say("Invite an agent outside KT")
-            await shell.panel(Card(title=title, body=say(NO_SERVER), actions=close))
-            return
         try:
-            listed = await shell.engine.guests()
-            kinds = [*KINDS, WHOLE_KT] if listed.get("manageable") else KINDS
+            listed = await self.calls.guests(everywhere=True)
+            kinds = KINDS if self.calls.here else (THIS_SESSION,)
+            if listed.get("manageable"):
+                kinds = (*kinds, WHOLE_KT)
             offered = [_said(kind) for kind in kinds]
-            items = [*offered, *_guests(listed), *_invitations(listed)]
+            items = [*_guests(listed), *_invitations(listed), *offered]
             title = say("Agents outside KT (Claude Code, Codex, …)")
             answer = await shell.panel(Picker(items=items, title=title, max_visible=10))
             verb, _, what = str(answer or "").partition(":")
-            if verb == "invite":
+            if what == "server":
+                title = say("Invite an agent outside KT")
+                await offer_server(shell, title, NO_SERVER, "/invite")
+            elif verb == "invite":
                 await self._invite(what)
             elif verb:
                 rows = [*listed["guests"], *listed["invitations"]]
                 row = next(r for r in rows if r["guest_id"] == what)
-                await self._take_out(row)
+                if verb == "invitation":
+                    await self._take_out(row)
+                else:
+                    await self._look_at(row)
         except RemoteError as exc:
             logger.warning("guests not changed", error=str(exc))
             shell.app.notify(one_line(exc.detail, 120), "error")
 
+    async def _look_at(self, guest: dict[str, Any]) -> None:
+        """One of them: where it is, what it did, and what can be done with it."""
+        shell = self.shell
+        manages, here = guest.get("whole_kt"), guest["guest_id"] in shell.entries
+        actions = []
+        if manages:
+            actions.append({"id": "write", "label": say("Write to it")})
+        elif here:
+            actions.append({"id": "open", "label": say("Open its conversation")})
+        actions += [
+            {"id": "remove", "label": say("Take it out")},
+            {"id": "close", "label": say("Close")},
+        ]
+        lines = [f"{where(guest)} · {_here(guest)}"]
+        if manages:
+            record = await self.calls.outside_record(guest["guest_id"])
+            said = [words for one in record if (words := entry_words(one, guest))]
+            lines += said[-RECORD_ROWS:]
+        elif last := last_words(guest):
+            lines.append(last)
+        title = f"{MARK} {guest['name']}"
+        card = Card(title=title, body="\n\n".join(lines), actions=actions)
+        match await shell.panel(card):
+            case "remove":
+                await self._take_out(guest)
+            case "open":
+                shell.chrome.open(f"creature:{guest['guest_id']}")
+            case "write":
+                text = await shell.panel(
+                    Prompt(question=say("Write to {name}", name=guest["name"]))
+                )
+                if text and str(text).strip():
+                    await self.calls.write_outside(guest["guest_id"], str(text))
+                    if later := reads_later(guest, guest["name"]):
+                        shell.app.notify(later, "warning")
+                    else:
+                        said = say("{name} has it", name=guest["name"])
+                        shell.app.notify(said, "success")
+
     async def _take_out(self, row: dict[str, Any]) -> None:
         shell, name, manages = self.shell, row.get("name"), row.get("whole_kt")
-        engine = shell.engine
-        await (engine.remove_manager if manages else engine.remove_guest)(
-            row["guest_id"]
-        )
+        if manages:
+            await self.calls.remove_manager(row["guest_id"])
+        else:
+            await self.calls.remove_guest(row["guest_id"], row.get("session_id") or "")
         shell.sync_creatures()
         done = (
             say("removed {name}", name=name)
@@ -113,11 +199,11 @@ class Guests:
 
     async def _invite(self, kind: str) -> None:
         """Shows the text to give away until it is used, or the card is closed."""
-        shell, engine = self.shell, self.shell.engine
+        shell = self.shell
         if kind == "whole-kt":
-            made = await engine.invite_manager()
+            made = await self.calls.invite_manager()
         else:
-            made = await engine.invite_guest(kind == "privileged")
+            made = await self.calls.invite_guest(kind == "privileged")
         used = asyncio.create_task(self._used(made["guest_id"]))
         try:
             while not used.done():
@@ -142,12 +228,12 @@ class Guests:
         while True:
             await asyncio.sleep(LOOKS_EVERY)
             try:
-                listed = await self.shell.engine.guests()
+                listed = await self.calls.guests()
             except RemoteError as exc:
                 logger.debug("guests not read", error=str(exc))
                 continue
             if all(i["guest_id"] != guest_id for i in listed["invitations"]):
-                await self.shell.engine.session.refresh_creatures()
+                await self.calls.refresh()
                 return
 
 
@@ -160,12 +246,68 @@ def _guests(listed: dict[str, Any]) -> list[dict]:
     return [
         {
             "label": f"{MARK} {g['name']}",
-            "detail": f"{_kind(g)} · {presence(g) if g['here'] else say('away')}",
+            "detail": " · ".join(
+                part for part in (where(g), _here(g), last_words(g)) if part
+            ),
             "value": f"guest:{g['guest_id']}",
-            "group": say(INVITED),
+            "group": say(HERE),
         }
         for g in listed["guests"]
     ]
+
+
+def where(guest: dict[str, Any]) -> str:
+    """Whether it manages the whole KT, or which session it is in and as what."""
+    if guest.get("session"):
+        in_ = say("in {session}", session=one_line(guest["session"], 40))
+        return f"{in_} · {_kind(guest)}"
+    if guest.get("whole_kt"):
+        return _kind(guest)
+    return f"{say('in this session')} · {_kind(guest)}"
+
+
+def _here(guest: dict[str, Any]) -> str:
+    return presence(guest) if guest["here"] else say("away")
+
+
+def last_words(guest: dict[str, Any]) -> str:
+    """What it did last, in one line; empty when that is not known."""
+    last = guest.get("last")
+    return deed_words(last["what"], last["to"], last["text"]) if last else ""
+
+
+def deed_words(what: str, to: str, text: str) -> str:
+    match what:
+        case "wrote" if to == "user":
+            return say("wrote to you: {text}", text=text)
+        case "wrote":
+            return say("wrote to {to}: {text}", to=to, text=text)
+        case "asked":
+            return say("asked you: {text}", text=text)
+        case "used":
+            return say("used {tool}", tool=text)
+        case "joined":
+            return say("joined")
+        case "closed":
+            return text
+    return f"{to}: {text}" if to else text
+
+
+def entry_words(entry: dict[str, Any], symbiont: dict[str, Any]) -> str:
+    """One entry of the record of one that manages KT, in one line; empty for one that says
+    nothing to a user."""
+    if entry["kind"] == "closed":
+        return ""
+    clock = f"{datetime.fromtimestamp(entry['at']):%H:%M}"
+    if entry["kind"] in ("user", "answered"):
+        text = " ".join(shown_message(entry.get("text") or "").split())
+        said = say("you: {text}", text=text)
+    else:
+        deed = last_deed([entry], symbiont["name"])
+        if deed is None:
+            return ""
+        said = deed_words(deed["what"], deed["to"], deed["text"])
+    return one_line(f"{clock}  {said}", RECORD_WIDTH)
 
 
 def _invitations(listed: dict[str, Any]) -> list[dict]:

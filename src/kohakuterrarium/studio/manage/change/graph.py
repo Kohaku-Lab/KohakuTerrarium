@@ -1,112 +1,93 @@
 """Changes of the graph of a session: creatures, channels and wires."""
 
-import asyncio
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.studio.manage.caller import Reach
-from kohakuterrarium.studio.manage.catalog import find_startable
-from kohakuterrarium.studio.manage.change.arguments import text_of
-from kohakuterrarium.studio.manage.targets import Target
-from kohakuterrarium.studio.node.find import find_addressed
-from kohakuterrarium.studio.node.sessions import wiring
+from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.studio.manage.afar.brought import brought_to
+from kohakuterrarium.studio.manage.change.subject import Action, Subject
+from kohakuterrarium.studio.node.sessions.here import is_session_here
 from kohakuterrarium.studio.sessions import lifecycle, topology
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.config import CreatureConfig
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.tools.across import later_text
 
 
-async def add_creature(
-    service: Any, reach: Reach, target: Target, args: dict[str, Any]
-) -> str:
-    kind = await asyncio.to_thread(find_startable, text_of(args, "with"), reach)
-    if kind.is_team:
-        raise InvalidRequestError(f"{kind.name} is a team; kt_start starts it")
-    name = text_of(args, "name", required=False) or kind.name
-    folder = session_pwd(service, target.session_id)
-    config = CreatureConfig(
-        name=name,
-        config_data={"name": name, "base_config": kind.ref},
-        base_dir=Path(folder) if folder else Path.cwd(),
-        listen_channels=_names(args, "listen"),
-        send_channels=_names(args, "send"),
-    )
-    await lifecycle.add_creature(service, target.session_id, config)
-    return f"{name} has joined {target.name}. Write to it to give it work."
+async def add_creature(service: Any, subject: Subject, args: dict[str, Any]) -> str:
+    """Start a creature beside the one that is named, on the machine of that one."""
+    name, graph_id = args["name"], subject.graph_id
+    channels = {way: args[way] for way in ("listen", "send")}
+    if is_session_here(service, graph_id):
+        folder = session_pwd(service, graph_id)
+        config = CreatureConfig(
+            name=name,
+            config_data={"name": name, "base_config": args["ref"]},
+            base_dir=Path(folder) if folder else Path.cwd(),
+            listen_channels=channels["listen"],
+            send_channels=channels["send"],
+        )
+        await lifecycle.add_creature(service, graph_id, config)
+    else:
+        place = await brought_to(service, graph_homes(service)[graph_id], args["ref"])
+        config = CreatureConfig(
+            name=name,
+            config_data={"name": name, "base_config": place.config},
+            base_dir=Path.cwd(),
+        )
+        added = await lifecycle.add_creature(
+            service, graph_id, config, sent=place.folder
+        )
+        for way, names in channels.items():
+            for channel in names:
+                await topology.wire_creature(service, graph_id, added, channel, way)
+    return f"{name} has joined {subject.session}. Write to it to give it work."
 
 
-async def remove_creature(
-    service: Any, reach: Reach, target: Target, args: dict[str, Any]
-) -> str:
-    creature = target.creature
-    everyone = bool(args.get("with_its_team"))
+async def remove_creature(service: Any, subject: Subject, args: dict[str, Any]) -> str:
     waiting = await lifecycle.remove_creature(
-        service, target.session_id, creature.creature_id, subtree=everyone
+        service,
+        subject.session_id,
+        subject.creature_id,
+        subtree=bool(args.get("with_its_team")),
     )
-    said = f"{creature.name} has left {target.name}."
+    said = f"{subject.creature} has left {subject.session}."
     return f"{said} {later}" if (later := later_text(waiting or ())) else said
 
 
-async def channel(
-    service: Any, reach: Reach, target: Target, args: dict[str, Any]
-) -> str:
-    """Create or remove a channel, or let a creature listen or send on one."""
-    name = text_of(args, "name").lstrip("#")
-    do = text_of(args, "do", required=False) or "create"
-    if do == "remove":
-        await topology.remove_channel(service, target.session_id, name)
+async def channel(service: Any, subject: Subject, args: dict[str, Any]) -> str:
+    """Create or remove a channel, or let creatures listen or send on one."""
+    name, session_id = args["name"], subject.session_id
+    if args["do"] == "remove":
+        await topology.remove_channel(service, session_id, name)
         return f"#{name} is gone. If the graph fell apart, kt_look shows its parts."
-    if do != "create":
-        raise InvalidRequestError("args.do is 'create' or 'remove'")
-    known = {
-        c["name"] for c in await topology.list_channels(service, target.session_id)
-    }
+    known = {c["name"] for c in await topology.list_channels(service, session_id)}
     if name not in known:
-        about = text_of(args, "description", required=False)
-        await topology.add_channel(service, target.session_id, name, description=about)
-    for direction in ("listen", "send"):
-        for member in _names(args, direction):
-            creature = _member(service, target.session_id, member)
-            await topology.wire_creature(
-                service, target.session_id, creature.creature_id, name, direction
-            )
-    return f"#{name} is ready in {target.name}."
+        await topology.add_channel(
+            service, session_id, name, description=args["description"]
+        )
+    for way in ("listen", "send"):
+        for creature_id, graph_id in args[way]:
+            await topology.wire_creature(service, graph_id, creature_id, name, way)
+    return f"#{name} is ready in {subject.session}."
 
 
-async def wire(service: Any, reach: Reach, target: Target, args: dict[str, Any]) -> str:
+async def wire(service: Any, subject: Subject, args: dict[str, Any]) -> str:
     """Pass each answer of a creature on to another one, or stop doing that."""
-    source = target.creature
-    to = text_of(args, "to")
+    source, to = subject.creature_id, args["to"]
     if not args.get("remove"):
-        await wiring.wire_output(service, source.creature_id, to)
-        return f"Every answer of {source.name} now goes to {to}."
-    receiver = _member(service, target.session_id, to)
-    edges = wiring.list_output_wiring(service, source.creature_id)
-    names = (receiver.name, receiver.creature_id, to)
-    found = [edge["id"] for edge in edges if edge.get("to") in names]
+        await service.wire_output(source, to)
+        return f"Every answer of {subject.creature} now goes to {to}."
+    edges = await service.list_output_wiring(source)
+    found = [edge["id"] for edge in edges if edge.get("to") in args["known_as"]]
     if not found:
-        raise NotFoundError(f"{source.name} has no wire to {to}")
+        raise NotFoundError(f"{subject.creature} has no wire to {to}")
     for edge_id in found:
-        await wiring.unwire_output(service, source.creature_id, edge_id)
-    return f"Answers of {source.name} no longer go to {to}."
+        await service.unwire_output(source, edge_id)
+    return f"Answers of {subject.creature} no longer go to {to}."
 
 
-def _names(args: dict[str, Any], key: str) -> list[str]:
-    value = args.get(key) or []
-    if isinstance(value, str):
-        value = [value]
-    return [str(name).lstrip("#") for name in value]
-
-
-def _member(service: Any, session_id: str, name: str) -> Any:
-    try:
-        return find_addressed(service, session_id, name)
-    except KeyError as exc:
-        raise NotFoundError(f"No creature {name!r} in this session") from exc
-
-
-ACTIONS = {
+ACTIONS: dict[str, Action] = {
     "add_creature": add_creature,
     "remove_creature": remove_creature,
     "channel": channel,

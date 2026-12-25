@@ -4,61 +4,49 @@ The component list is generated from ``kt_ui/components.py`` so the prompt
 cannot drift from what the validator accepts.
 """
 
-from kohakuterrarium.builtins.kt_ui.components import COMPONENTS, Prop
-from kohakuterrarium.builtins.kt_ui.markup_lex import RAW_CHILD, TEXT_CHILD
+from kohakuterrarium.builtins.kt_ui.components import COMPONENTS, ICONS, Prop
+from kohakuterrarium.builtins.kt_ui.markup.lex import RAW_CHILD, TEXT_CHILD
 
+TONES = COMPONENTS["badge"].props["tone"].choices
 _INTRO = """### Inline components
 
-This chat draws UI components that you write directly in your reply. Use them in your normal answers whenever the content has shape, so the user sees it instead of reading it:
-- comparing options, items or versions → `table` (`sortable`, `filter`, column formats for money, percentages and dates)
-- numbers, shares and trends → `chart`; a trend beside a figure → `stat` with `trend`; a level against a limit → `chart kind="gauge"`
-- structure, flow, architecture, steps, sequences → `diagram` (Mermaid source), in place of ASCII art or a Mermaid code block
-- key figures and results → `stat`, `kv`, `badge`
-- warnings, tips and key takeaways → `callout`; a cited passage → `quote`
-- a procedure, a plan or where a task stands → `steps`; a history or schedule → `timeline`
-- progress toward a goal → `progress`
-- file trees and hierarchies → `tree`
-- optional detail the user may open → `accordion`
-- alternatives or several views of one thing → `tabs`
-- what-if values and estimates → `slider` or `number` with `let` values
-- formulas and equations → `math` (LaTeX)
-- links to docs, sources and tools → `link`; a command or value to paste → `copy`
-- screenshots and image sets → `gallery`; small markers → `icon`
-- options with trade-offs → `compare` (pros, cons, verdict)
-- practice and self-checks → `quiz`; a time box → `timer`; a score the user gives → `rating`
-- next steps the user can pick → `button send="…"`; a click sends that text as the user's next message
+This chat draws UI components that you write directly in your reply. Use one where the user reads the answer faster from it than from a sentence:
+- options, items or versions to compare → `table` (`sortable`, `filter`, column formats for money, percentages and dates); with trade-offs → `compare`
+- how numbers differ or change → `chart`; one figure asked for → `stat`, with `trend` when its course matters; a level against a limit → `chart kind="gauge"`
+- structure, flow, architecture, sequences → `diagram` (Mermaid source), in place of ASCII art or a Mermaid code block
+- facts by name → `kv`; what must not be missed before acting → `callout`
+- a procedure or where a task stands → `steps`; a history or schedule → `timeline`; how far → `progress`; file trees → `tree`
+- what proves the answer instead of being it → `accordion`; several views of one thing → `tabs`
+- what-if values → `slider` or `number` with `let` values
+- formulas → `math` (LaTeX); a cited passage → `quote`; a source → `link`; a command to paste → `copy`; image sets → `gallery`
+- practice → `quiz`; a time box → `timer`; a score the user gives → `rating`
+- a next step the user can pick → `button send="…"`; a click sends that text as the user's next message
+Before you send, check: the first thing they see answers the question. Each component answers a question they have, and each fact stands once, in the component or in the prose. Only what was asked for; a one-line answer stays a line. Headings name the thing, and a tone says a state.
 Mix components with Markdown prose; one reply can hold several `<ui>` blocks."""
-_HTML_LINE = "- a custom visual the components cannot express, such as a styled illustration, an SVG drawing or a one-off widget → `html` (a sandboxed frame with no network: inline every script, style and image)"
-_MIX_LINE = (
-    "Mix components with Markdown prose; one reply can hold several `<ui>` blocks."
-)
+_HTML_LINE = "- a custom visual the components cannot express, such as an SVG drawing or a one-off control → `html` (a sandboxed frame with no network: inline every script, style and image)"
+_CHECK_LINE = "Before you send, check: "
 
 _SYNTAX = """#### Writing a block
-- A block starts with `<ui>` at the start of a line and ends with `</ui>`. Root attributes: `title="…"`, `layout="page"` for a wide view.
+- A block starts with `<ui>` at the start of a line. End every block with `</ui>` on a line of its own before you go on with Markdown. Root attributes: `title="…"`, `layout="page"` for a wide view.
 - `<state a={1} b="x"/>` declares values that inputs change; `<let total={a * 2}/>` declares computed values. Both go directly inside `<ui>`.
 - Attributes: `name="text"` (may contain `{expr}`), `name={expr}` (a number, `[list]`, `{key: value}` object, or an expression over state), or a bare `name` for true.
-- Text between tags is content: `<text>Markdown with {expr}</text>`, `<stat label="Each">{fmt(each, 2)}</stat>`, `<button send="…">Label</button>`. `code`, `diagram`, `math`, `copy` and `html` take raw text. Write `{{` for a literal brace.
-- List components take their entries as attributes, never as child tags: `items={[…]}` (`steps`, `timeline`, `tree`, `gallery`, `compare`, `list`), `fields={[…]}` (`kv`), `columns={[…]}` and `rows={[…]}` (`table`), `options={[…]}` (`select`, `radio`, `quiz`).
-- `src` is a file path in your working directory: a picture for `image` and `gallery`; CSV, TSV or JSON for `table` and `chart`, in place of `rows` or `series`.
-- Several top-level components stack vertically."""
+- Text between tags is content: `<text>Markdown with {expr}</text>`, `<stat label="Each">{fmt(each, 2)}</stat>`, `<button send="…">Label</button>`. `code`, `diagram`, `math`, `copy` and `html` take raw text; close `<html>` too.
+- Lists are attributes: `items={[…]}`, `fields={[…]}`, `rows={[…]}`, `options={[…]}`.
+- `src` is a file path in your working directory: a picture for `image` and `gallery`; CSV, TSV or JSON for `table` and `chart`, in place of `rows` or `series`."""
 
 _EXPRESSIONS = """#### Expressions
-Numbers, strings, `true false null`, `[lists]`, `{key: value}`; names from state, `let` and `each` (`index` too); `.key` and `[i]`; `+ - * / % **`, comparisons, `and or not`, `a ? b : c`. Functions: round floor ceil abs min max sum avg len pow sqrt clamp fmt pct range join keys values str num. `fmt(x, 2)` adds thousands separators; `pct(0.25)` is `25%`."""
+Numbers, strings, lists, objects; names from state, `let` and `each` (`index` too); `.key` and `[i]`; `+ - * / % **`, comparisons, `and or not`, `a ? b : c`. Functions: round floor ceil abs min max sum avg len pow sqrt clamp fmt pct range join keys values str num. `range(5).map(i => i * rate)` makes a list; `fmt(x, 2)` groups thousands; `pct(0.25)` is `25%`."""
 
 _EXAMPLE = """#### Example
 <ui title="Plan cost">
 <state seats={8} plan="team"/>
 <let price={plan == "team" ? 29 : 49}/>
+<stat label="Monthly">${fmt(seats * price)}</stat>
 <grid columns={2}>
   <slider label="Seats" bind="seats" min={1} max={50}/>
   <radio label="Plan" bind="plan" options={["team", "business"]}/>
 </grid>
-<stat label="Monthly">${fmt(seats * price)}</stat>
-<chart kind="bar" labels={["Team", "Business"]} series={[{name: "per month", data: [seats * 29, seats * 49]}]}/>
-<diagram>
-graph LR
-  Seats --> Price --> Invoice
-</diagram>
+<table columns={["plan", {key: "seat", label: "Per seat", format: "currency"}]} rows={[["Team", 29], ["Business", 49]]}/>
 <button send="Go with the {plan} plan for {seats} seats">Choose this</button>
 </ui>"""
 
@@ -83,12 +71,16 @@ _NODE_ITEM_HINTS = {
 _HIDDEN = {"button": {"send", "message", "data"}, "form": {"send", "message", "data"}}
 
 
-def _prop_text(component: str, name: str, prop: Prop) -> str | None:
+def _prop_text(component: str, name: str, prop: Prop, brief: bool) -> str | None:
     if name in _HIDDEN.get(component, ()):
         return None
     if prop.kind in ("children", "tabs", "child"):
         return None
-    if prop.kind == "enum":
+    if prop.choices == ICONS and component != "icon":
+        shown = "a name of `icon`"
+    elif prop.choices == TONES and brief:
+        shown = "TONE"
+    elif prop.kind == "enum":
         shown = "|".join(prop.choices)
     elif prop.kind in ("int", "num") and prop.low is not None:
         shown = f"{prop.low:g}-{prop.high:g}" if prop.high is not None else "num"
@@ -147,7 +139,7 @@ EXAMPLES = {
     "progress": '<progress label="Migrated" value={34} max={50}/>\n<progress label="Coverage" value={0.82} max={1} style="ring" tone="success"/>',
     "tree": '<tree items={[{label: "src", open: true, children: ["main.py", {label: "utils", children: ["io.py"]}]}, "README.md"]}/>',
     "image": '<image src="out/plot.png" alt="Loss curve" width={480}/>',
-    "html": '<html title="Badge" height={120}>\n<style>.b{font:600 20px system-ui;padding:12px;border-radius:12px;background:linear-gradient(90deg,#8ec5fc,#e0c3fc)}</style>\n<div class="b">Level 3 unlocked</div>\n</html>',
+    "html": '<html title="Angle of the ramp" height={120}>\n<svg viewBox="0 0 200 60" fill="none" stroke="var(--kt-accent-text)"><path d="M10 50H190L190 20Z"/></svg>\n</html>',
     "math": "<math display>\\int_0^1 x^2\\,dx = \\tfrac{1}{3}</math>",
     "link": '<link href="https://docs.python.org/3/library/asyncio.html">asyncio docs</link>',
     "icon": '<stack direction="row" gap="sm"><icon name="check"/><text>Tests pass</text></stack>',
@@ -161,13 +153,14 @@ EXAMPLES = {
 }
 
 
-def component_line(name: str) -> str:
-    """One reference line for a component: its props, text child and children."""
+def component_line(name: str, brief: bool = False) -> str:
+    """One reference line for a component: its props, text child and children. ``brief``
+    names the tones instead of listing them."""
     component = COMPONENTS[name]
     parts = [
         text
         for key, prop in component.props.items()
-        if (text := _prop_text(name, key, prop)) is not None
+        if (text := _prop_text(name, key, prop, brief)) is not None
     ]
     if name in ("button", "form"):
         parts.append("send: text sent as the user's message")
@@ -183,10 +176,9 @@ def component_line(name: str) -> str:
     return f"- `{name}`" + (": " + "; ".join(parts) if parts else "")
 
 
-def component_lines(names: list[str] | None = None) -> list[str]:
-    """Reference lines for ``names`` (every component by default), in spec order."""
-    wanted = set(COMPONENTS) if names is None else set(names)
-    return [component_line(name) for name in COMPONENTS if name in wanted]
+def component_lines(names: list[str]) -> list[str]:
+    """Brief reference lines for ``names``, in spec order."""
+    return [component_line(name, brief=True) for name in COMPONENTS if name in names]
 
 
 def component_doc(name: str) -> str | None:
@@ -214,8 +206,8 @@ def inline_ui_section(on_demand: bool = True, html: bool = True) -> str:
     shown = [n for n in COMPONENTS if html or n != "html"]
     inline = [n for n in shown if not (on_demand and n in ON_DEMAND)]
     components = (
-        "#### Components (* required; every component also takes `visible`)\n"
-        + "\n".join(component_lines(inline))
+        "#### Components (* required; every component also takes `visible`; "
+        f"TONE is {'|'.join(TONES)})\n" + "\n".join(component_lines(inline))
     )
     if on_demand:
         names = ", ".join(f"`{n}`" for n in shown if n in ON_DEMAND)
@@ -224,11 +216,16 @@ def inline_ui_section(on_demand: bool = True, html: bool = True) -> str:
             "a conversation, call `info` with `ui:<name>` for its props and an "
             "example."
         )
-    intro = _INTRO.replace(_MIX_LINE, (_HTML_LINE + "\n" if html else "") + _MIX_LINE)
+    intro = (
+        _INTRO.replace(_CHECK_LINE, f"{_HTML_LINE}\n{_CHECK_LINE}") if html else _INTRO
+    )
     syntax = (
         _SYNTAX
         if html
-        else _SYNTAX.replace("`math`, `copy` and `html`", "`math` and `copy`")
+        else _SYNTAX.replace(
+            "`math`, `copy` and `html` take raw text; close `<html>` too",
+            "`math` and `copy` take raw text",
+        )
     )
     return "\n\n".join([intro, syntax, components, _EXPRESSIONS, _EXAMPLE])
 

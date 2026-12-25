@@ -7,6 +7,7 @@ const openTab = vi.hoisted(() => vi.fn())
 
 vi.mock("@/platform/api/api", () => ({
   configAPI: {
+    beforeStart: vi.fn(),
     getServerInfo: vi.fn(),
     listCreatures: vi.fn(),
     listTerrariums: vi.fn(),
@@ -17,7 +18,9 @@ vi.mock("@/platform/api/api", () => ({
 vi.mock("@/features/shell/tabs/store/tabs", () => ({
   useTabsStore: () => ({ createSession, openTab }),
 }))
-vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (k) => k }) }))
+vi.mock("@/platform/i18n/i18n", () => ({
+  useI18n: () => ({ t: (k) => k, describe: (row) => row.description }),
+}))
 vi.mock("@/features/shell/newSession/randomName", () => ({
   randomNameFor: (kind) => `random-${kind}`,
 }))
@@ -63,6 +66,7 @@ beforeEach(() => {
   localStorage.clear()
   _resetUIPrefsForTests()
   setActivePinia(createPinia())
+  configAPI.beforeStart.mockReset().mockResolvedValue({ description: "", wakes_at: null })
   configAPI.getServerInfo.mockReset().mockResolvedValue({ cwd: "/host" })
   configAPI.listCreatures.mockReset().mockResolvedValue([row("general")])
   configAPI.listTerrariums.mockReset().mockResolvedValue([row("swe_team", "terrariums")])
@@ -110,29 +114,21 @@ describe("NewSessionDialog: creature", () => {
     w.unmount()
   })
 
-  it("stays where it is when the user picks to open nothing", async () => {
-    const w = mount(NewSessionDialog, {
-      props: { initialConfig: "/my/creature" },
-      attachTo: document.body,
+  it("asks only for name, machine and folder of a given creature, and starts it when submitted", async () => {
+    configAPI.beforeStart.mockResolvedValue({
+      description: "Put the CSV files there.",
+      wakes_at: 1,
     })
-    await flushPromises()
-    await w.find('[data-test="new-open-none"]').trigger("click")
-    await submit(w).trigger("click")
-    await flushPromises()
-    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ attachMode: "none" }))
-    expect(w.emitted("started")).toEqual([[{ id: "sid", opened: false }]])
-    w.unmount()
-  })
-
-  it("prefills configuration, name and chat opening without starting until submitted", async () => {
     const w = mount(NewSessionDialog, {
       props: { initialConfig: "/my/creature", initialName: "alice", initialAttachMode: "chat" },
       attachTo: document.body,
     })
     await flushPromises()
     expect(createSession).not.toHaveBeenCalled()
-    expect(configInput(w).element.value).toBe("/my/creature")
-    expect(w.find('[data-test="new-open-chat"]').attributes("aria-checked")).toBe("true")
+    expect(w.text()).toContain("Put the CSV files there.")
+    expect(w.text()).toContain("lab.new.wakes")
+    expect(configInput(w).exists()).toBe(false)
+    expect(w.find('[data-test="new-open-chat"]').exists()).toBe(false)
     await submit(w).trigger("click")
     await flushPromises()
     expect(createSession).toHaveBeenCalledWith(
@@ -443,6 +439,37 @@ describe("NewSessionDialog: what was started last", () => {
     await w.find('[data-testid="site"]').setValue("worker-2")
     await flushPromises()
     expect(pwdInput(w).element.value).toBe("/default/worker-2")
+    w.unmount()
+  })
+
+  it("begins where the last session worked, wherever that one was started", async () => {
+    let w = await open()
+    await start(w, "/work/app")
+    w.unmount()
+
+    const answer = deferred()
+    configAPI.getServerInfo.mockReturnValue(answer.promise)
+    w = await open()
+    expect(pwdInput(w).element.value).toBe("/work/app")
+    answer.resolve({ cwd: "/host", last_workdir: "/work/from-the-terminal" })
+    await flushPromises()
+    expect(pwdInput(w).element.value).toBe("/work/from-the-terminal")
+    w.unmount()
+  })
+
+  it("lets a path replace the folder that arrives while the field is in use", async () => {
+    const host = deferred()
+    configAPI.getServerInfo.mockReturnValue(host.promise)
+    const w = mount(NewSessionDialog, { attachTo: document.body })
+    const field = pwdInput(w).element
+    field.focus()
+    host.resolve({ cwd: "/host" })
+    await flushPromises()
+    expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe("/host")
+    field.setRangeText("/pasted", field.selectionStart, field.selectionEnd, "end")
+    await pwdInput(w).trigger("input")
+    expect(field.value).toBe("/pasted")
+    expect(field.selectionStart).toBe(field.selectionEnd)
     w.unmount()
   })
 

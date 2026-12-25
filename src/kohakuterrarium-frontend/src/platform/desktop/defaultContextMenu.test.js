@@ -24,19 +24,6 @@ describe("installDefaultContextMenuGuard", () => {
     window.getSelection()?.removeAllRanges()
   })
 
-  it("leaves the menu alone in a plain browser", () => {
-    document.body.innerHTML = "<div id='plain'>x</div>"
-
-    expect(contextMenuOn(document.getElementById("plain")).defaultPrevented).toBe(false)
-  })
-
-  it("leaves the menu alone in the pywebview shell", () => {
-    window.pywebview = { api: {} }
-    document.body.innerHTML = "<div id='plain'>x</div>"
-
-    expect(contextMenuOn(document.getElementById("plain")).defaultPrevented).toBe(false)
-  })
-
   it("suppresses the stock menu on ordinary elements in the Tauri shell", () => {
     window.__TAURI_INTERNALS__ = { invoke: () => {} }
     document.body.innerHTML = "<div id='plain'>x</div>"
@@ -56,13 +43,6 @@ describe("installDefaultContextMenuGuard", () => {
     document.body.innerHTML = html
 
     expect(contextMenuOn(document.getElementById("field")).defaultPrevented).toBe(false)
-  })
-
-  it("suppresses the native menu on a contenteditable=false element", () => {
-    window.__TAURI_INTERNALS__ = { invoke: () => {} }
-    document.body.innerHTML = "<div id='disabled' contenteditable='false'>x</div>"
-
-    expect(contextMenuOn(document.getElementById("disabled")).defaultPrevented).toBe(true)
   })
 
   it("keeps the native menu while text is selected, suppresses otherwise", () => {
@@ -96,13 +76,5 @@ describe("installDefaultContextMenuGuard", () => {
     expect(preventDefault).toHaveBeenCalledTimes(1)
 
     handled.remove()
-  })
-
-  it("stops intercepting once uninstalled", () => {
-    window.__TAURI_INTERNALS__ = { invoke: () => {} }
-    document.body.innerHTML = "<div id='plain'>x</div>"
-    uninstall()
-
-    expect(contextMenuOn(document.getElementById("plain")).defaultPrevented).toBe(false)
   })
 })

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import AuthGate from "@/features/accounts/auth/AuthGate.vue"
 import { HOSTS_KEY, useHostsStore } from "@/platform/hosts/hosts"
 import { useAuthStore } from "@/platform/hosts/auth"
+import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
 import { stubServers } from "@/platform/hosts/testing/fakeServers"
 
 const reload = vi.fn()
@@ -48,6 +49,19 @@ it("leaves a page alone whose server wants nothing", async () => {
   expect(reload).not.toHaveBeenCalled()
 })
 
+it("asks again who is there once the server is back, as accounts may be off by then", async () => {
+  const servers = { "": { accounts: "required", users: { cookie: { id: 2, username: "ben" } } } }
+  stubServers(servers)
+  await open()
+  expect(useAuthStore().currentUser.username).toBe("ben")
+  servers[""] = {}
+  window.dispatchEvent(new Event(SERVER_BACK))
+  await flushPromises()
+  expect(useAuthStore().currentUser).toBe(null)
+  expect(useAuthStore().multiUserEnabled).toBe(false)
+  expect(card().exists()).toBe(false)
+})
+
 it("asks for the token at the start and loads the page again with the right one", async () => {
   stubServers({ "": { token: "t" } })
   await open()
@@ -58,6 +72,15 @@ it("asks for the token at the start and loads the page again with the right one"
   expect(reload).not.toHaveBeenCalled()
   await giveToken("t")
   expect(card().exists()).toBe(false)
+  expect(reload).toHaveBeenCalledOnce()
+})
+
+it("begins again when another page of the browser logged out", async () => {
+  stubServers({ "": {} })
+  await open()
+  const forgotten = JSON.stringify({ host: "", at: Date.now() })
+  const event = { key: "kt.unsent.forgotten", newValue: forgotten }
+  window.dispatchEvent(new StorageEvent("storage", event))
   expect(reload).toHaveBeenCalledOnce()
 })
 
@@ -178,4 +201,44 @@ it("says when the page is refused, and does not wait for a key that does not wor
   await vi.advanceTimersByTimeAsync(4000)
   await flushPromises()
   expect(card().find("[data-test=page-code]").exists()).toBe(true)
+})
+
+it("begins the page again when another server is chosen", async () => {
+  stubServers({ "": {}, "http://far": {} })
+  const hosts = useHostsStore()
+  const far = hosts.addHost({ name: "Far", url: "http://far" })
+  await open()
+  expect(reload).not.toHaveBeenCalled()
+  hosts.setActive(far)
+  await flushPromises()
+  expect(reload).toHaveBeenCalledTimes(1)
+})
+
+it("shows nothing of the last account to the next one, and all of it to the same one", async () => {
+  const [ann, bob] = [
+    { id: 1, username: "ann" },
+    { id: 2, username: "bob" },
+  ]
+  stubServers({ "": { accounts: "required", users: { a: ann, b: bob } } })
+  const hosts = useHostsStore()
+  const signIn = async (user) => {
+    useAuthStore().sameOriginUser = user
+    await flushPromises()
+  }
+  await open()
+  await signIn(ann)
+  localStorage.setItem("kt.tabs.state", '{"tabs":[]}')
+  localStorage.setItem("kt.newSession.draft", "a secret plan")
+  localStorage.setItem("kt.chat.draft.s1.alice", "another one")
+  await signIn(null)
+  await signIn(ann)
+  expect(reload).not.toHaveBeenCalled()
+  expect(localStorage.getItem("kt.newSession.draft")).toBe("a secret plan")
+  await signIn(null)
+  await signIn(bob)
+  expect(reload).toHaveBeenCalledTimes(1)
+  expect(localStorage.getItem("kt.newSession.draft")).toBeNull()
+  expect(localStorage.getItem("kt.chat.draft.s1.alice")).toBeNull()
+  expect(localStorage.getItem("kt.tabs.state")).toBeNull()
+  expect(hosts.isSameOrigin).toBe(true)
 })

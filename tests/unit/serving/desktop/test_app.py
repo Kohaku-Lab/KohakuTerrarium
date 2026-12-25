@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import time
+import webbrowser
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
@@ -153,6 +154,8 @@ def test_a_window_opens_the_server_it_started_and_ends_it(window, servers, tmp_p
         "get_desktop_capabilities",
         "request_desktop_attention",
         "open_external",
+        "save_picture",
+        "open_picture_window",
         "set_closing_question",
         "quit_app",
     }
@@ -328,7 +331,7 @@ def test_without_a_native_window_the_app_opens_in_the_browser(monkeypatch, capsy
 
     monkeypatch.setattr(desktop, "native_window_available", lambda: False)
     monkeypatch.setattr(desktop.threading, "Timer", timer)
-    monkeypatch.setattr(desktop.webbrowser, "open", opened.append)
+    monkeypatch.setattr(webbrowser, "open", opened.append)
     monkeypatch.setattr(web, "run_web_server", lambda **options: served.append(options))
     assert desktop.launch_desktop_app(port=8123, log_level="ERROR") is None
     assert [(one["host"], one["port"], one["dev"]) for one in served] == [

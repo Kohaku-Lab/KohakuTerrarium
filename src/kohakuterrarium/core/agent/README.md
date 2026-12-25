@@ -14,16 +14,28 @@ agent/
 ├── construct.py           AgentConstructMixin   Agent.build / Agent.from_path
 ├── extensions.py          AgentExtensionsMixin  add_tool / add_plugin at runtime
 ├── startup.py             AgentStartupMixin     start(), module wiring, MCP, compaction, plugins
-├── session.py             AgentSessionMixin     attach_session_store, session_info, prompt, state
+├── session.py             AgentSessionMixin     attach_session_store, session_info, prompt edits, state
 ├── lifecycle.py           AgentLifecycleMixin   stop / pause / resume / hold_turns
 ├── restore_hold.py        plugin state while the saved session is not attached yet
+├── shutdown.py            the deadline of a stop and the report of it
+├── given.py               checks of tools and plugins a program hands in
+├── missing_folder.py      tells that the working folder is not there
+├── missing_keys.py        secrets a saved session names and this computer lacks
 ├── model.py               AgentModelMixin       switch_model, llm_identifier
+├── model_name.py          the canonical name of the model that is asked for
+├── model_room.py          the context the model's server gives, and what is less there
 ├── observability.py       session-info + observer wiring helpers
+├── standing.py            what stands over the creature until the user acts
 ├── slips.py               AgentSlipsMixin       add_slip / withdraw_slip, placement
 ├── workspace.py           WorkspaceController   per-agent working directory
 ├── mcp.py                 MCP connections + prompt wiring
 ├── mcp_start.py           McpStart              servers connect beside the start; the first turn waits
 ├── helpers.py             attach_session_helpers
+├── prompt/                the system prompt and what the model hears of its changes
+│   ├── mixin.py           AgentPromptMixin      compose, settle before a request, build anew
+│   ├── change.py          PromptChange          the difference and its words
+│   ├── fit.py             what a prompt leaves out for a model with little context
+│   └── tools.py           the tool list that was sent, and what differs from it
 ├── turn/                  driving turns
 │   ├── run.py             AgentTurnMixin        typed run / run_stream
 │   ├── drive.py           AgentDriveMixin       run_forever, inject_input / inject_event
@@ -32,29 +44,38 @@ agent/
 │   ├── event_loop.py      AgentEventLoopMixin   single event consumer, batching, turn_input_ids
 │   ├── handlers.py        AgentHandlersMixin    event dispatch, controller loop
 │   ├── call_ends.py       AgentCallEndsMixin    reports finished calls to plugins, ends a turn for them
+│   ├── ending.py          AgentEndingMixin      ends the creature at a `termination` limit, watches `idle_timeout`
 │   ├── mid_turn.py        takes queued events into the running turn at a round boundary
-│   ├── pictures.py        pictures in waiting events become files of the session
+│   ├── inbound.py         the session record of what joins a turn
+│   ├── own_chat.py        channel messages that were answered in the creature's own chat
 │   ├── waiting.py         AgentWaitingMixin     publishes what waits for a turn
 │   ├── input.py           input polling + startup trigger
 │   ├── pre_dispatch.py    pre-dispatch plugin chain
 │   ├── budget_recovery.py provider recovery hooks
 │   ├── startup_output.py  startup-trigger output coordinates
-│   └── output_wiring.py   turn-end output wiring
+│   └── output_wiring.py   turn-end output wiring, TurnEnding
 ├── tools/                 tools as the agent sees them
 │   ├── dispatch.py        AgentToolsMixin       tool / sub-agent dispatch, completion
-│   ├── runtime_tools.py   runtime tool registration
+│   ├── told.py            what the model is told of its jobs, and the record of it
+│   ├── runtime_tools.py   the end of background jobs, token usage, command results
+│   ├── enablement.py      AgentToolEnablementMixin  turn a tool off or on
 │   ├── gate.py            AgentToolGateMixin
 │   ├── options.py         ToolOptions
 │   ├── native_tools.py    NativeToolOptions
 │   ├── plugin_tools.py    AgentPluginToolsMixin
+│   ├── project_subagents.py AgentProjectSubagentsMixin  sub-agents of the folder and of plugins
 │   ├── plugin_options.py  PluginOptions
 │   └── metrics.py         tool metrics
 └── history/               conversation history
     ├── messages.py        AgentMessagesMixin    edit / regenerate / rewind
     ├── message_history.py replay and branch history
     ├── beside.py          prepares a history change away from the event loop
+    ├── clear_way.py       AgentClearWayMixin    stops what is in the way of an edit
+    ├── carry.py           what a new branch repeats of the one it replaces
+    ├── last_answer.py     the conversation before the last answer of a turn
     ├── raw_history.py     raw history protocol
     ├── selection.py       model / plugin selection tracking
+    ├── settings.py        the settings a session keeps, for a copy of it
     └── compact.py         AgentCompactMixin     compaction + resume state
 ```
 
@@ -64,8 +85,14 @@ Runtime prompt refreshes compose the generated base, owner-managed sections
 (including MCP and graph context), and public `update_system_prompt()` appends.
 Updating an owner replaces its section without duplicating it. A public
 `replace=True` replaces the whole prompt and clears existing sections/appends;
-subsequent owner updates and appends compose with that replacement. Both the
-active conversation and the configuration used for new controllers stay in sync.
+subsequent owner updates and appends compose with that replacement.
+
+A prompt that a request has carried stays byte for byte, with its pins and tool list.
+The system message keeps a record of it (`core/conversation/sent_prompt.py`), and
+`settle_system_prompt()` puts what changed since into a slip of the source `prompt`
+beside the newest message. What the model was told is read from the conversation
+itself, so it is right after a rewind, on a branch and in a resumed session.
+`renew_system_prompt()` drops the record; the next request then carries a new prompt.
 
 ## Rules
 
@@ -82,6 +109,63 @@ active conversation and the configuration used for new controllers stay in sync.
    that uses a name (`startup.init_plugins`, `turn.input.asyncio.sleep`), not
    the facade.
 
+## The life of a turn
+
+An event is in the queue (`core/event_inbox.py`) from the moment it is produced. It leaves
+it when a turn opens or between two rounds, and never enters running text.
+
+| Step | What happens | When it is stopped or breaks here |
+| ---- | ------------ | --------------------------------- |
+| queued (`post_event`, `run`) | whoever wants to wait gets a future; an event that joins the running turn has none | taken back, or `rejected` when the creature stops |
+| claimed (`_run_event_consumer`) | the oldest event, alone when it keeps its own turn, else with all that may share one; the state of the turn before is forgotten | from here on a stop is a stop of this turn |
+| waits for stopped tools | at most `STOP_WAIT_S`; what arrives joins | the turn still opens, so that its messages are kept |
+| opens (`_begin_batch`) | written to the session, shown, told to plugins; what arrives joins | stopped: no model is asked. Broken: the events go into the conversation |
+| rounds (`_run_controller_loop`) | a model call, its tools at the same time, their results, then the queue | half an answer stays; each call gets a result from its finalizer; what no request carried goes into the conversation |
+| ends (`_finalize_processing`) | usage, `on_turn_end`, output wires, `processing_end`, compaction, for every turn however it ended | the later steps are taken all the same |
+| told (`_resolve_run`) | all futures of the run: `ok`, or `interrupted` when it was cut short | `error`, or `interrupted` when the consumer itself ends |
+
+`TurnEnding` (`turn/output_wiring.py`) carries how a turn ended from the rounds to those
+who are told. It is `stopped` whoever cut it short; `interrupted_by_user` in the context of
+its first event says that the user did, which plugins and Drives need to know.
+
+### States
+
+A creature is in one of these. Each arrow is the only way between the two.
+
+| State | What holds in it | Leaves it |
+| ----- | ---------------- | --------- |
+| idle | the consumer is parked, `_consumer_quiescent` is set, no active run | an event → opening; `pause` → paused; `stop` → stopping |
+| paused | `_consumer_resume` is cleared, the inbox fills | `resume` → idle or opening; `stop` → stopping |
+| opening | `_active_event_run` is set, the turn lock is taken, no model was asked | waiting for the model; interrupt → ending |
+| waiting for the model | `_processing_task` runs a request, nothing came back yet | first piece → streaming; fault that passes → outage; other fault, interrupt → ending |
+| streaming | pieces go to the outputs; calls written as text start at once, native calls when the stream ends | end with calls → tools; end without → between rounds; fault → outage or ending; interrupt → ending, with what was said |
+| tools | the collector owns the direct calls (`settlement_owner`); a call may move to the background and is answered by "runs in background" | all answered → between rounds; interrupt → ending, each call goes to a finalizer |
+| between rounds | results are in the conversation, then what waits in the queue joins; compaction may be due | something to read → waiting for the model; nothing → ending; a limit, a plugin → ending |
+| compaction | runs beside the turn and swaps the messages at a round boundary; only a full context makes the turn wait for it | → where it was |
+| outage | the turn is alive and waits at the `OutageDesk`; limits stand still | service back, model switched, user message, button → waiting for the model; interrupt → ending |
+| ending | usage, `on_turn_end`, wires, `processing_end`; the futures are resolved last | → idle, or → opening when something waits |
+| stopping | background sub-agents and jobs are ended, then the running turn, then the consumer; only then `on_agent_stop`, `on_unload`, triggers and outputs | → stopped |
+| stopped | nothing runs, events are refused | `start` → idle |
+| resumed | built from the session; `RestoreHold` keeps turns back until the session is attached | → idle; what was cut off opens a turn that says so |
+
+Who stops what: `interrupt()` stops the turn and its direct calls, never background jobs. A
+request that is no longer waited for (`run(timeout=...)`, its caller cancelled) stops the
+turn it is in; what others said in that turn opens the next one, and a turn that is all
+theirs goes on. `stop()` stops everything.
+
+### The end of a call
+
+A direct call ends in `_wait_handles`, one whose turn was stopped in its finalizer, one in
+the background in `_on_bg_complete`. All three read the result with `ending_of()`
+(`core/jobs/ending.py`), and `_tell_ended` tells the plugins, the outputs, the counters and
+the termination checkers of that one `Ending`. The model is told by the same: in the answer
+to its call, or for a background call as the event that `Ending.event()` makes of it.
+
+An external creature replaces the rounds and nothing else. A sub-agent has rounds of its own
+(`modules/subagent/base.py`) with the same rules: the calls of one answer run together, it
+waits at the desk of its creature, its queue is read between rounds, and every result, also
+of a run that was stopped or failed, carries what it had said.
+
 ## While the model's service does not answer
 
 `_run_controller_loop` (`turn/handlers.py`) asks `agent.outage`, an `OutageDesk`
@@ -94,6 +178,10 @@ creature's new model. A service that says it returns only after more than six ho
 turn; the error carries the time as `returns_at`. The limits of `core/termination.py` and the
 idle time of `run_until_settled` stand still with `OutageDesk.waits`. A request that is only
 sent again begins no new round, so the tries leave nothing in the session.
+
+A request without an answer yet is not such a wait. `agent.silence`, a `SilenceDesk`
+(`core/silence.py`), tells the output `service_silence` when one has been out for 20 seconds, its
+own or that of a sub-agent, and again when the service gives a sign or begins to answer.
 
 ## Constructor order
 

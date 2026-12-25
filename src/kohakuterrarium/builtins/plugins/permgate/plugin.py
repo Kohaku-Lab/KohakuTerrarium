@@ -9,15 +9,19 @@ from typing import Any, Callable
 from uuid import uuid4
 
 import kohakuterrarium.builtins.plugins.permgate.asking as asking
+import kohakuterrarium.builtins.plugins.permgate.own_word as own_word
 import kohakuterrarium.builtins.plugins.permgate.refusal as refusal
 import kohakuterrarium.builtins.plugins.permgate.remembered as remembered
 from kohakuterrarium.builtins.plugins.permgate.arguments import (
     describe_args,
     shown_args,
 )
-from kohakuterrarium.builtins.plugins.permgate.inherit import child_options
+from kohakuterrarium.builtins.plugins.permgate.inherit import asks_less, child_options
+from kohakuterrarium.builtins.plugins.permgate.ordered import is_ordered
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.calls import call_key
+from kohakuterrarium.modules.output.questions.deeds import approval_question
 from kohakuterrarium.modules.output.widgets.legacy import nobody_answered
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -35,7 +39,7 @@ from kohakuterrarium.utils.tool_names import (
 logger = get_logger(__name__)
 
 _NEVER_ASK = {
-    "id": "never_ask",
+    "id": asking.NEVER_ASK,
     "label": "Allow everything, never ask again",
     "description": "no creature asks any more; Settings turns it back on",
     "style": "secondary",
@@ -53,17 +57,32 @@ def _only_reads(tool: Any, args: dict | None) -> bool:
         return False
 
 
+def _explained(tool: Any, args: dict, context: Any) -> dict:
+    """``args`` with what ``tool`` can say of them to the user."""
+    if not isinstance(tool, BaseTool):
+        return args
+    try:
+        return tool.explained(args, context)
+    except Exception as e:
+        logger.warning("A tool cannot explain its call", error=str(e))
+        return args
+
+
+def _allowed_as(tool: Any, name: str) -> str:
+    """What an "Always allow" about ``name`` holds for when ``tool`` asks."""
+    pattern = getattr(tool, "allowed_as", "")
+    return pattern if pattern and remembered.covers([pattern], name) else name
+
+
 class PermGatePlugin(BasePlugin):
     """Block risky tool calls until the user explicitly approves."""
 
     name = "permgate"
-    description = (
-        "Pause tool execution and ask the user to approve via a confirm "
-        "dialog. Default config gates every tool with a never-timeout "
-        "wait — configure ``gated_tools`` / ``allowlist`` to scope it."
-    )
+    listed = False
+    description = "Asks you before a tool runs, and waits for your answer."
     priority = 100  # Approval sees the arguments after earlier plugins rewrite them.
     inherit_fork_policy = True
+    guards_calls = True
     copied_to_subagents = False  # Only the parent has an output to ask on.
 
     @classmethod
@@ -73,19 +92,13 @@ class PermGatePlugin(BasePlugin):
                 "type": "list",
                 "item_type": "string",
                 "default": [],
-                "doc": (
-                    "Tool names that require approval. Empty list = gate "
-                    'every tool. Use ``"*"`` to match all tools.'
-                ),
+                "doc": "Tools you are asked about. Empty = every tool but ask.",
             },
             "allowlist": {
                 "type": "list",
                 "item_type": "string",
                 "default": [],
-                "doc": (
-                    "Tools that never require approval, even if listed in "
-                    "gated_tools."
-                ),
+                "doc": "Tools you are never asked about, also when listed above.",
             },
             "skip_unchanging": {
                 "type": "bool",
@@ -100,10 +113,7 @@ class PermGatePlugin(BasePlugin):
                 "type": "float",
                 "default": None,
                 "min": 0,
-                "doc": (
-                    "Seconds to wait for the user. Null = wait forever "
-                    "(default — humans walk away from keyboards)."
-                ),
+                "doc": "Seconds to wait for your answer. Empty = as long as it takes.",
             },
             "surface": {
                 "type": "enum",
@@ -134,7 +144,8 @@ class PermGatePlugin(BasePlugin):
         # What "Always allow" let through where no session can keep it.
         self._session_approvals: set[str] = set()
         self._context: PluginContext | None = None
-        self._turned_on_by_hand = False
+        # What the user chose by hand before the gate was loaded.
+        self._chosen = ""
 
     def fork_tool_policy(self) -> Callable[..., Any]:
         """Gate a sub-agent with live options and the approvals of the session."""
@@ -158,6 +169,10 @@ class PermGatePlugin(BasePlugin):
         """This gate's options, with what the child's own gate asks about added."""
         return child_options(self.options, configured if active else None)
 
+    def lets_more_through(self, options: dict[str, Any]) -> bool:
+        """Whether some call would run unasked that this gate asks about now."""
+        return asks_less(self.options, options)
+
     def refresh_options(self) -> None:
         """Re-derive cached fields from :attr:`options`."""
         self._gated = current_tool_names(self.options.get("gated_tools") or [])
@@ -169,13 +184,28 @@ class PermGatePlugin(BasePlugin):
         self._surface = surface if surface in ("modal", "chat") else "modal"
 
     def turned_on_by_hand(self) -> None:
-        self._turned_on_by_hand = True
+        self._choose(asking.ASK)
+
+    def turned_off_by_hand(self) -> None:
+        self._choose(asking.FREE)
+
+    def is_kept_on_by_hand(self) -> bool:
+        return self._context is not None and own_word.read(self._context)[0] == (
+            asking.ASK
+        )
+
+    def _choose(self, word: str) -> None:
+        """This creature asks, or goes ahead, whatever holds for the others."""
+        if self._context is None:
+            self._chosen = word
+        else:
+            asking.say_for_one(self._context, word)
 
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
-        if self._turned_on_by_hand:
-            self._turned_on_by_hand = False
-            asking.turned_on_by_hand(asking.file_for(context))
+        if self._chosen:
+            asking.say_for_one(context, self._chosen)
+            self._chosen = ""
         host = context.host_agent
         if host is not None and getattr(host, "output_router", None) is None:
             logger.warning(
@@ -186,7 +216,11 @@ class PermGatePlugin(BasePlugin):
             )
 
     def _gates_tool(
-        self, tool_name: str, tool: Any = None, args: dict | None = None
+        self,
+        tool_name: str,
+        tool: Any = None,
+        args: dict | None = None,
+        context: Any = None,
     ) -> bool:
         """Return whether a tool, or its call with ``args``, requires approval.
 
@@ -200,42 +234,62 @@ class PermGatePlugin(BasePlugin):
             return True
         if self._gated and "*" not in self._gated:
             return False
+        if is_ordered(tool, args, context):
+            return False
+        known = tool or get_builtin_tool(tool_name)
+        if getattr(known, "asks_the_user", False):
+            return False
         if not self._skip_unchanging:
             return True
         if _only_reads(tool, args):
             return False
-        tool = tool or get_builtin_tool(tool_name)
-        return not getattr(tool, "changes_nothing", False)
+        return not getattr(known, "changes_nothing", False)
 
     def _asks_about(
-        self, tool_name: str, tool: Any = None, args: dict | None = None
+        self,
+        tool_name: str,
+        tool: Any = None,
+        args: dict | None = None,
+        context: Any = None,
     ) -> bool:
         """Whether this call needs an answer that nobody has given yet."""
-        if not tool_name or not self._gates_tool(tool_name, tool, args):
-            return False
-        if tool_name in self._session_approvals:
+        if not tool_name or not self._gates_tool(tool_name, tool, args, context):
             return False
         ctx = self._context
-        if ctx is None:
-            return True
-        return tool_name not in remembered.allowed_tools(ctx) and not asking.is_off(
-            asking.file_for(ctx)
-        )
+        saved = remembered.allowed_tools(ctx) if ctx is not None else ()
+        if remembered.covers((*self._session_approvals, *saved), tool_name):
+            return False
+        return ctx is None or not asking.never_asks(ctx)
 
     def _asked_name(
-        self, args: dict, *, tool_name: str = "", tool: Any = None, **_: Any
+        self,
+        args: dict,
+        *,
+        tool_name: str = "",
+        tool: Any = None,
+        context: Any = None,
+        **_: Any,
     ) -> str | None:
         """The tool to ask about before this call: its own, or one it stands for."""
         name = current_tool_name(tool_name)
-        if self._asks_about(name, tool, args):
+        if self._asks_about(name, tool, args, context):
             return name
         others = tool.stands_for(args) if isinstance(tool, BaseTool) else ()
         return next((other for other in others if self._asks_about(other)), None)
 
-    def _always_allow(self, tool_name: str) -> None:
-        """Remember ``tool_name`` for every creature and sub-agent of the session."""
-        if not remembered.allow(self._context, tool_name):
-            self._session_approvals.add(tool_name)
+    def _always_allow(self, allowed: str) -> None:
+        """Remember a tool or a pattern for every creature and sub-agent of the session."""
+        if not remembered.allow(self._context, allowed):
+            self._session_approvals.add(allowed)
+
+    def _was_allowed(self, tool_name: str, args: dict, cwd: str) -> bool:
+        """Whether the user said yes to exactly this call on a card of ``ask``."""
+        router = getattr(self._context.host_agent, "output_router", None)
+        questions = getattr(getattr(router, "widgets", None), "questions", None)
+        if questions is None:
+            return False
+        name = current_tool_name(tool_name)
+        return questions.take_grant(name, call_key(name, args, cwd), cwd)
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
         """Gate the tool call on user consent."""
@@ -248,10 +302,17 @@ class PermGatePlugin(BasePlugin):
             # Lifecycle races must not block tools before a host can render consent.
             return None
 
+        tool, context = kwargs.get("tool"), kwargs.get("context")
+        cwd = str(getattr(context, "working_dir", "") or "")
+        if self._was_allowed(kwargs.get("tool_name") or tool_name, args, cwd):
+            return None
+
         subagent = kwargs.get("subagent")
-        asker = f" (sub-agent {subagent})" if subagent else ""
-        shown = shown_args(args)
-        event_id = f"permgate_{uuid4().hex[:12]}"
+        shown = shown_args(_explained(tool, args, context))
+        asked = {"tool": tool_name, "args": shown, "subagent": subagent}
+        always = _allowed_as(tool, tool_name)
+        in_folder = getattr(tool, "runs_in_folder", True)
+        event_id = f"{asking.EVENT_PREFIX}{uuid4().hex[:12]}"
         choice_file = asking.file_for(ctx)
         event = OutputEvent(
             type="confirm",
@@ -260,13 +321,14 @@ class PermGatePlugin(BasePlugin):
             id=event_id,
             timeout_s=self._timeout_s,
             payload={
-                "prompt": f"Allow tool: {tool_name}?{asker}",
+                "prompt": approval_question(asked),
                 "detail": describe_args(shown),
                 "tool": tool_name,
+                "always": always,
                 "subagent": subagent or "",
                 "job_id": str(kwargs.get("job_id") or ""),
                 "args": shown,
-                "cwd": str(getattr(kwargs.get("context"), "working_dir", "") or ""),
+                "cwd": cwd if in_folder else "",
                 "truncated": any("size" in arg for arg in shown),
                 "options": [
                     {
@@ -277,7 +339,7 @@ class PermGatePlugin(BasePlugin):
                     {
                         "id": "allow_session",
                         "label": "Always allow",
-                        "description": f"{tool_name}, in this session",
+                        "description": f"{always}, in this session",
                         "style": "secondary",
                     },
                     {
@@ -293,7 +355,11 @@ class PermGatePlugin(BasePlugin):
 
         try:
             router = getattr(ctx.host_agent, "output_router", None)
-            with asking.on_screen(event_id, choice_file, router):
+
+            def still_asks() -> bool:
+                return self._asked_name(args, **kwargs) is not None
+
+            with asking.on_screen(event_id, still_asks, router):
                 reply = await ctx.emit_and_wait(event, timeout_s=self._timeout_s)
         except Exception as e:
             # Approval failures are fail-closed so tools never execute implicitly.
@@ -304,10 +370,11 @@ class PermGatePlugin(BasePlugin):
         action = reply.action_id
 
         if action == "allow_session":
-            self._always_allow(tool_name)
+            self._always_allow(always)
+            asking.let_through()
             return None
-        if action == "never_ask" and choice_file is not None:
-            asking.turn_off(choice_file)
+        if action == asking.NEVER_ASK and choice_file is not None:
+            asking.never_ask_again(ctx, choice_file)
             return None
         if action == "allow_once":
             return None

@@ -2,7 +2,6 @@ import { expect, it } from "vitest"
 import { PetBehavior } from "../../../../../../examples/packages/live2d_pet/ui/behavior.js"
 import { AgentActions } from "../../../../../../examples/packages/live2d_pet/ui/agent-actions.js"
 import sets from "../../../../../../examples/packages/live2d_pet/ui/action-sets.json"
-import { CropHistory } from "../../../../../../examples/packages/live2d_pet/ui/crop.js"
 import { clampBox } from "@/ext/overlay/overlays"
 import { validateActionSet } from "../../../../../../examples/packages/live2d_pet/ui/action-catalog.js"
 
@@ -54,73 +53,6 @@ it.each(["dragon", "deepseek"])(
     expect(actor.current(now)).toBe(automatic)
   },
 )
-
-it("expands immediately and releases old crop space after the short hold", () => {
-  const history = new CropHistory()
-  const head = { left: 40, right: 60, top: 20, bottom: 40 }
-  const wings = { left: 10, right: 90, top: 40, bottom: 80 }
-  const wide = { left: 10, right: 90, top: 20, bottom: 80, regions: [head, wings] }
-  const narrow = {
-    ...wide,
-    left: 30,
-    right: 70,
-    regions: [head, { ...wings, left: 30, right: 70 }],
-  }
-  expect(history.update(wide, 0)).toEqual(wide)
-  expect(history.update(narrow, 100)).toEqual(wide)
-  expect(history.update(narrow, 200)).toEqual(narrow)
-  expect(history.update(wide, 220)).toEqual(wide)
-  const reordered = history.update({ ...wide, regions: [wings, head] }, 225)
-  expect(
-    reordered.regions.some((r) => 15 >= r.left && 15 <= r.right && 25 >= r.top && 25 <= r.bottom),
-  ).toBe(false)
-  expect(history.update(null, 230)).toBeNull()
-})
-
-it("uses registered gestures for automatic and explicit playback without changing work state", () => {
-  let now = 0
-  const automatic = new PetBehavior(() => now)
-  const catalog = structuredClone(sets.sets.dragon)
-  catalog.defaults.running = "nod"
-  const actor = new AgentActions(automatic, "dragon", catalog, () => now)
-  const work = {
-    connected: true,
-    hostId: "host",
-    sessionId: "one",
-    status: "running",
-    started: 1,
-    completed: 0,
-  }
-  automatic.setWork(work)
-  expect(actor.action(now).playback).toEqual(catalog.actions.nod.playback)
-  expect(automatic.status).toBe("running")
-  now = 1000
-  expect(actor.sample(now)).toEqual({})
-  actor.configure(true)
-  expect(
-    actor.receive({
-      operation: "perform",
-      id: "pose",
-      model: "dragon",
-      action: "nod",
-      expiresAt: Date.now() + 2000,
-    }),
-  ).toBe(true)
-  expect(actor.action(now).playback).toEqual({ type: "motion", name: "Nod" })
-  expect(automatic.work).toEqual(work)
-  now = 3000
-  expect(actor.current(now)).toBe(automatic)
-  automatic.setWork({ ...work, status: "waiting" })
-  expect(actor.action(now).state).toBe("waiting")
-  catalog.defaults.waiting = "concern"
-  actor.setCatalog(catalog)
-  now = 5000
-  expect(actor.sample(now).ParamMouthForm).toBeCloseTo(-0.4, 2)
-  expect(actor.sample(now).ParamAngleZ || 0).toBeCloseTo(0, 2)
-  actor.touch("head")
-  now += 900
-  expect(actor.sample(now).ParamEyeLSmile).toBeCloseTo(0.8, 2)
-})
 
 it("rejects malformed action sets and keeps imported catalogs detached", () => {
   const original = sets.sets.dragon

@@ -1,25 +1,24 @@
 """What a manager can start, and the folders it can start it in."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.catalog.packages.scan import (
     scan_creatures_in_dirs,
     scan_terrariums_in_dirs,
 )
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.projects import build_view
-from kohakuterrarium.studio.persistence.session_index import (
-    SessionIndex,
-    get_session_index_default,
-)
+from kohakuterrarium.studio.persistence.session_index import SessionIndex
+from kohakuterrarium.studio.persistence.session_index.current import current_index
 from kohakuterrarium.studio.persistence.session_index.joined import (
     JoinedIndex,
     as_one_index,
 )
-from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 
 OWN_KIND = Path(__file__).resolve().parent.parent / "gems" / "creature"
 TEAM_FILES = ("terrarium.yaml", "terrarium.yml")
@@ -48,7 +47,10 @@ def startables() -> list[Startable]:
 def find_startable(name: str, reach: Reach) -> Startable:
     """The creature or team ``name``: a name of the catalog, a ref or a folder."""
     known = startables()
-    for fits in (lambda s: s.ref == name, lambda s: s.name == name):
+    for fits in (
+        lambda s: name in (s.ref, s.ref.removeprefix("@")),
+        lambda s: s.name == name,
+    ):
         found = [entry for entry in known if fits(entry)]
         if len(found) > 1:
             refs = ", ".join(entry.ref for entry in found)
@@ -68,30 +70,55 @@ def saved_sessions(reach: Reach) -> SessionIndex | JoinedIndex:
     """The saved sessions of the account as they are now (requires blocking)."""
     found = []
     for folder in reach.session_dirs:
-        index = get_session_index_default(folder)
-        reconcile_guarded(folder, index, full_rescan=False)
-        found.append((index, None))
+        found.append((current_index(folder), None))
     return as_one_index(*found)
 
 
-def projects(reach: Reach) -> list[dict[str, Any]]:
-    """The projects of the account, latest first (requires blocking)."""
-    view = build_view(saved_sessions(reach), user_id=reach.user_id, strict=False)
+def projects(
+    reach: Reach, live: Iterable[tuple[str, str]] = ()
+) -> list[dict[str, Any]]:
+    """The projects of the account, latest first (requires blocking).
+
+    ``live`` holds machine and folder of sessions that run elsewhere.
+    """
+    index = saved_sessions(reach)
+    view = build_view(index, user_id=reach.user_id, live=live, strict=False)
     return view.projects()
 
 
-def find_folder(project: str, reach: Reach) -> str:
-    """The folder of a project, by its name, its id or its path."""
-    for row in projects(reach):
-        if project in (row["name"], row["id"], row["path"]):
-            return row["path"]
+def find_folder(
+    project: str,
+    reach: Reach,
+    machine: str = "",
+    live: Iterable[tuple[str, str]] = (),
+) -> tuple[str, str]:
+    """The folder of a project, by its name, its id or its path, and its machine.
+
+    ``machine`` leaves only the projects of that one. A folder of another machine is
+    given back unseen. ``live`` as for :func:`projects`.
+    """
+    named = [
+        (row["path"], row["node"] or HOST_NODE)
+        for row in projects(reach, live)
+        if project in (row["name"], row["id"], row["path"])
+    ]
+    named = [one for one in named if machine in ("", one[1])]
+    if named:
+        return min(named, key=lambda one: one[1] != HOST_NODE)
+    if machine not in ("", HOST_NODE):
+        if PurePosixPath(project).is_absolute() or PureWindowsPath(project).drive:
+            return project, machine
+        raise InvalidRequestError(
+            f"There is no project {project!r} on {machine}; a folder needs its full "
+            "path there"
+        )
     folder = Path(project).expanduser()
     if reach.refuses(project) or not folder.is_absolute() or not folder.is_dir():
         raise InvalidRequestError(
             f"There is no project or folder {project!r}. kt_look at='projects' "
             "lists the projects; a folder needs its full path"
         )
-    return str(folder)
+    return str(folder), HOST_NODE
 
 
 __all__ = [

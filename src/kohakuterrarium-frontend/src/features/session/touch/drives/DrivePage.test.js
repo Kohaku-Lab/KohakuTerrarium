@@ -9,6 +9,7 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
 
 import DriveList from "./DriveList.vue"
 import DrivePage from "./DrivePage.vue"
+import { creatureNames } from "@/features/session/model/creatureNames"
 import { assigneeName, driveSteps, driveTroubles } from "./driveModel"
 import { mountInSession, PHONE_INSTANCE } from "@/features/session/testing/phoneHost"
 import { useDrivesStore } from "@/features/drives/store/drives"
@@ -79,8 +80,11 @@ describe("driveSteps", () => {
 })
 
 it("names the creature that has a drive and what is wrong with it", () => {
-  expect(assigneeName(drive(), INSTANCE.creatures)).toBe("worker")
-  expect(assigneeName(drive({ assignee_creature_id: "gone" }), INSTANCE.creatures)).toBe("gone")
+  const left = { creature_id: "gone", name: "helper", ts: 5, joined: false }
+  const names = creatureNames({ ...INSTANCE, channels: [{ name: "work", attendance: [left] }] })
+  expect(assigneeName(drive(), names)).toBe("worker")
+  expect(assigneeName(drive({ assignee_creature_id: "gone" }), names)).toBe("helper")
+  expect(assigneeName(drive({ assignee_creature_id: "unknown" }), names)).toBe("unknown")
   expect(
     driveTroubles(drive({ assignment_state: "orphaned", availability: "registration_disabled" }), {
       deadLetter: true,
@@ -111,6 +115,17 @@ describe("the drive screens", () => {
     expect(wrapper.text()).not.toContain("w1")
     await tap(wrapper, "drive-d1")
     expect(ctx.side.value).toEqual({ kind: "drive", payload: { driveId: "d1" } })
+  })
+
+  it("says why a drive stands in the words of the page", async () => {
+    store.records = { d1: drive({ status: "paused", status_reason: "resume_unresolved_assignee" }) }
+    const { wrapper } = mountInSession(DrivePage, {
+      props: { payload: { driveId: "d1" } },
+      instance: INSTANCE,
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain("did not come back")
+    expect(wrapper.text()).not.toContain("resume_unresolved_assignee")
   })
 
   it("gives the drive to a creature picked by name and notes progress", async () => {

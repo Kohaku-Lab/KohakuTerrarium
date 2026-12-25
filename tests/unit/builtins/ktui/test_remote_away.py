@@ -10,6 +10,7 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.deps import get_service, get_service_factory
 from kohakuterrarium.api.routes import lab_status
+from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.sessions_v2 import active, topology
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     chat,
@@ -26,6 +27,8 @@ from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.ktui.remote_errors import NotRunning
 from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+from kohakuterrarium.modules.output.questions.model import version_id
 from kohakuterrarium.studio.sessions import lifecycle
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
@@ -84,7 +87,15 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         # The team is one graph, seen from any of its creatures.
         team = session.engine.get_graph(shown.graph_id)
         assert set(team.creature_ids) == {lead.creature_id, far.creature_id}
+
+        async def calls():
+            counters = (await read_metrics(one.service))["counters"]
+            return sum(counters.get("llm_calls_total", {}).values())
+
+        before = await calls()
         assert (await far.run("where are you", timeout=5)).ok
+        # Creatures here and there run in one process, whose numbers count once.
+        assert await calls() == before + 1
         at = f"/api/sessions/{lead.graph_id}/creatures"
         renamed = await http.post(
             f"/api/sessions/active/agents/{far.creature_id}/rename",
@@ -95,8 +106,19 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         async def page(of):
             return await http.get(f"{at}/{of}/history", params={"shared_paths": True})
 
+        question = OutputEvent(
+            type="ask_text",
+            id=version_id("q_c01055", 1),
+            interactive=True,
+            payload={"prompt": "Which colour?", "wait": True},
+        )
+        asking = asyncio.create_task(far.agent.output_router.emit_and_wait(question))
+        ends = far.agent.session_store.event_ends
+        begun = ends()
+        await wait_until(lambda: ends() != begun)
         live = (await page("distant")).json()
-        written = far.agent.session_store.event_ends()
+        assert (await read_metrics(one.service))["not_counted"] == []
+        written = ends()
         copy = one.service.mirror.store_for(there.session_id)
         await wait_until(lambda: copy.event_ends() == written)
 
@@ -126,6 +148,18 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         await session.engine.start(far.creature_id)
         assert not absence_of(shown).stop_waits
 
+        # A question it asked before is answered at once, and no terminal asks it again.
+        assert (await read_metrics(one.service))["not_counted"] == ["w1"]
+        reply = UIReply(question.id, "submit", {"text": "green"})
+        shown.agent.output_router.submit_reply_with_status(reply)
+        await asyncio.gather(*session._tasks)
+        assert told.pop() == "w1 gets the answer once it is back"
+        [answer] = (await http.get(f"{at}/far/input")).json()["answers"]
+        assert (answer["event_id"], answer["machine"]) == (question.id, "w1")
+        await late.history(unseen)
+        assert unseen.agent.session_store.answered == {question.id}
+        assert not asking.done()
+
         await shown.agent.inject_input("hello", pending_id="m1")
         await wait_until(lambda: any("not on w1 yet" in text for text in told))
         await shown.agent.inject_input("never mind", pending_id="m2")
@@ -146,6 +180,8 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         await session.refresh_creatures()
         assert absence_of(shown) is None
         await wait_until(lambda: shown.agent.remote_env is not None)
+        assert (await asyncio.wait_for(asking, 10)).values == {"text": "green"}
+        assert (await http.get(f"{at}/far/input")).json()["answers"] == []
 
 
 async def test_a_session_on_an_absent_machine_says_where_it_is(tmp_path, monkeypatch):
@@ -182,7 +218,7 @@ async def test_a_session_on_an_absent_machine_says_where_it_is(tmp_path, monkeyp
         await terminal.open()
         assert [c.name for c in terminal.creatures.values()] == ["far"]
         await open_one.refresh_creatures()
-        assert _marks(shown) == {("●", "attention", "idle")}
+        assert _marks(shown) == {("○", "running", "idle")}
 
 
 async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
@@ -196,7 +232,7 @@ async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
         await one.service.list_creatures()
-        monkeypatch.setattr(servers, "_client", lambda _url: _kept_open(http))
+        monkeypatch.setattr(servers, "client_of", lambda _url: _kept_open(http))
         await one.leave()
         error, later = await servers.stop_session("http://kt", far.session_id)
         assert error is None and "on w1 stops once it is back" in later
@@ -213,7 +249,7 @@ async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
         attached.http = http
         shown = RemoteCreature(attached, {"creature_id": "far", "name": "far"})
         attached.creatures["far"] = shown
-        assert _marks(shown) == {("●", "attention", "idle")}
+        assert _marks(shown) == {("○", "running", "idle")}
         said = []
         attached.on_state = lambda _level, text: said.append(text)
         for _ in range(2):
@@ -221,4 +257,4 @@ async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
                 await attached.refresh_creatures()
         assert said == ["this session does not run in the server now"]
         assert not attached.running
-        assert _marks(shown) == {("○", "muted", "stopped")}
+        assert _marks(shown) == {("●", "muted", "stopped")}

@@ -4,7 +4,8 @@
  * Works on lines that run to the right. Pure.
  */
 
-import { INSIDE, LANE, near, tidy, turnBox } from "@/features/graph/model/layout/route/way"
+import { INSIDE, near } from "@/features/graph/model/layout/route/stretch"
+import { LANE, tidy, turnBox } from "@/features/graph/model/layout/route/way"
 
 const ROUNDS = 6
 /** How far a line that turns around something keeps off it where there is room without end. */

@@ -14,7 +14,10 @@
       </div>
     </div>
 
-    <p v-if="auth.registrationMode === 'admin_only'" class="kt-text-caption text-amber-shadow dark:text-amber" data-test="invitations-closed">{{ t("admin.invitations.closed") }}</p>
+    <div v-if="auth.registrationMode === 'admin_only'" class="flex flex-wrap items-center gap-2 kt-text-caption text-amber-shadow dark:text-amber" data-test="invitations-closed">
+      {{ t("admin.invitations.closed") }}
+      <el-button size="small" data-test="invitations-open" @click="letIn">{{ t("admin.invitations.letIn") }}</el-button>
+    </div>
 
     <!-- One-time link display -->
     <div v-if="createdLink" class="card p-3 border-l-3 border-l-amber flex flex-col gap-2">
@@ -81,7 +84,7 @@
       <div class="flex flex-col gap-2 kt-text-body">
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("admin.invitations.role") }}</label>
-          <el-select v-model="form.role" size="small" class="w-full">
+          <el-select :aria-label="t('admin.invitations.role')" v-model="form.role" size="small" class="w-full">
             <el-option value="user" :label="t('kinds.user')" />
             <el-option value="admin" :label="t('kinds.admin')" />
           </el-select>
@@ -103,7 +106,7 @@
         </el-button>
       </template>
     </el-dialog>
-    <InvitationSheet v-if="chosen" :invitation="chosen" :name="nameOf(chosen)" :about="[`${t('admin.invitations.created')}: ${formatTs(chosen.created_at)}`, expiry(chosen)]" @close="chosenId = null" @revoke="revokeChosen" />
+    <InvitationSheet v-if="chosen" :invitation="chosen" :name="nameOf(chosen)" :about="[fact('created', formatTs(chosen.created_at)), expiry(chosen)]" @close="chosenId = null" @revoke="revokeChosen" />
   </div>
 </template>
 
@@ -117,6 +120,7 @@ import { kindForm, kindRequest } from "@/features/accounts/admin/accountKind"
 import AccountRow from "@/features/accounts/admin/touch/AccountRow.vue"
 import InvitationSheet from "@/features/accounts/admin/touch/InvitationSheet.vue"
 import { useAdminStore } from "@/features/accounts/store/admin"
+import { authApi } from "@/features/accounts/store/authApi"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
@@ -137,7 +141,8 @@ const { compact } = useShellKind()
 const chosenId = ref(null)
 const chosen = computed(() => admin.invitations.find((row) => row.id === chosenId.value))
 const nameOf = (row) => t("admin.invitations.name", { id: row.id })
-const expiry = (row) => `${t("admin.invitations.expiresAt")}: ${row.expires_at ? formatTs(row.expires_at) : t("admin.invitations.noExpiry")}`
+const fact = (key, value) => t("common.fact", { label: t(`admin.invitations.${key}`), value })
+const expiry = (row) => fact("expiresAt", row.expires_at ? formatTs(row.expires_at) : t("admin.invitations.noExpiry"))
 
 const createOpen = ref(false)
 const createBusy = ref(false)
@@ -174,6 +179,15 @@ async function onCreate() {
     createError.value = refusalText(e, t)
   } finally {
     createBusy.value = false
+  }
+}
+
+async function letIn() {
+  try {
+    await authApi.inviteOnly()
+    await auth.check()
+  } catch (e) {
+    ElMessage.error(refusalText(e, t))
   }
 }
 

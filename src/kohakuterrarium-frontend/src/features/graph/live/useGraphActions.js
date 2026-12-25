@@ -4,7 +4,10 @@
  * call refreshes the live snapshot and reports failures as toasts.
  */
 
+import { askName } from "@/design/dialog/askName"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
+import { channelMessageId, idFor, placeOf, sendUnder } from "@/features/chat/store/sentAgain"
+import { channelNodeId } from "@/features/graph/model/data/model"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
@@ -12,7 +15,7 @@ import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
-import { sessionAPI, terrariumAPI, wiringAPI } from "@/platform/api/api"
+import { agentAPI, sessionAPI, terrariumAPI, wiringAPI } from "@/platform/api/api"
 import { unansweredFrom } from "@/platform/api/refusals"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -134,15 +137,13 @@ export function useGraphActions(view) {
   async function setMembership(creature, channelName, from, to) {
     if (mustWait(creature)) return null
     const has = (mode, dir) => mode === "both" || mode === dir
+    const only = (one, other) =>
+      ["listen", "send"].filter((dir) => has(one, dir) && !has(other, dir))
+    const at = [creature.sessionId, creature.id, channelName]
     return run(t("graph.toast.connectFailed"), async () => {
-      for (const dir of ["listen", "send"]) {
-        const before = has(from, dir)
-        const after = has(to, dir)
-        if (before === after) continue
-        if (after)
-          await terrariumAPI.wireCreature(creature.sessionId, creature.id, channelName, dir)
-        else await terrariumAPI.unwireCreature(creature.sessionId, creature.id, channelName, dir)
-      }
+      // Added first, so it never leaves the channel, and its session, on the way.
+      for (const dir of only(to, from)) await terrariumAPI.wireCreature(...at, dir)
+      for (const dir of only(from, to)) await terrariumAPI.unwireCreature(...at, dir)
       return true
     })
   }
@@ -206,6 +207,24 @@ export function useGraphActions(view) {
     run(t("graph.toast.updateFailed"), () =>
       terrariumAPI.updateChannel(ch.sessionId, ch.name, changes),
     )
+  async function renameCreature(c) {
+    if (mustWait(c)) return null
+    const name = await askName(t, c.name, t("graph.quickAdd.name"))
+    if (!name) return null
+    return run(t("graph.toast.actionFailed"), () => agentAPI.renameWithin(c.sessionId, c.id, name))
+  }
+
+  async function renameChannel(ch) {
+    if (mustWait(unattended(ch.sessionId))) return null
+    const name = await askName(t, ch.name, t("graph.quickAdd.channelName"))
+    if (!name) return null
+    return run(t("graph.toast.actionFailed"), async () => {
+      const done = await terrariumAPI.renameChannel(ch.sessionId, ch.name, name)
+      const now = done?.name || name
+      view.renameNode?.(ch.id, channelNodeId(ch.sessionId, now))
+    })
+  }
+
   const removeChannel = async (ch) =>
     !mustWait(unattended(ch.sessionId)) &&
     run(t("graph.toast.removeFailed"), () => terrariumAPI.removeChannel(ch.sessionId, ch.name))
@@ -270,7 +289,11 @@ export function useGraphActions(view) {
 
   function postToChannel(channel, content) {
     return run(t("graph.toast.sendFailed"), async () => {
-      const sent = await terrariumAPI.sendToChannel(channel.sessionId, channel.name, content)
+      const place = placeOf(channel.sessionId, `ch:${channel.name}`)
+      const id = idFor(place, content, channelMessageId)
+      const post = () =>
+        terrariumAPI.sendToChannel(channel.sessionId, channel.name, content, "human", null, id)
+      const sent = await sendUnder(id, place, content, post)
       noteDelivery(sent)
       return sent
     })
@@ -296,6 +319,8 @@ export function useGraphActions(view) {
     setSpawnBudget,
     updateChannel,
     removeChannel,
+    renameCreature,
+    renameChannel,
     interrupt,
     start,
     stop,

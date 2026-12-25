@@ -42,6 +42,6 @@ def test_one_conversation_full_of_pictures_leaves_room_for_the_others():
 
 def test_with_nothing_at_all_the_list_still_has_a_row_to_be_on():
     here = _shell()
-    here.interactions = SimpleNamespace(items=[])
+    here.interactions = here.elsewhere = SimpleNamespace(items=[], cut_off=[])
     ((_, entries),) = groups(here, [])
     assert [e.action for e in entries] == ["none:"]

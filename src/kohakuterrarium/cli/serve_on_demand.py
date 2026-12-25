@@ -11,17 +11,19 @@ import httpx
 from kohakuterrarium.cli.serve import (
     _apply_host_layered_config,
     _current_runtime,
+    _is_recorded,
     _load_state,
     _remove_runtime_files,
     _save_state,
     _spawn_server_process,
     _wait_until_bound,
-    _write_started_state,
     explain_mismatch,
     log_path,
     loopback_url,
     start_lock,
 )
+from kohakuterrarium.cli.serve_unrecorded import address_without_record
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.llm.scripted_server import require_scripted_server
 from kohakuterrarium.utils.process_identity import Match, is_running
 
@@ -74,15 +76,18 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
         pid = _spawn_server_process(
             args.host, args.port, False, "INFO", idle_exit=idle_exit
         )
-        _write_started_state(
-            pid=pid, host=args.host, port=args.port, dev=False, log_level="INFO"
+        recorded = _is_recorded(
+            pid, host=args.host, port=args.port, dev=False, log_level="INFO"
         )
+        if not recorded and (url := address_without_record(pid)):
+            return {**_running({"url": url}), "started": True}
         # marked as started on demand (``kt serve start`` / ``status`` say it stops itself)
         _save_state({**_load_state(), "idle_exit": idle_exit})
         status = _wait_until_bound(pid, timeout=60.0)
         if status == "dead":
             _remove_runtime_files()
-            raise RuntimeError(f"the KT server did not start (log: {log_path()})")
+            failed = "The KT server did not start. Its log: {path}"
+            raise RuntimeError(say(failed, path=log_path()))
         found = _running(_load_state())
         if not found["url"]:
             found["url"] = loopback_url(f"http://{args.host}:{args.port}")
@@ -93,7 +98,8 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
             if not is_running(pid):
                 break
             time.sleep(0.5)
-        raise RuntimeError(f"the KT server is not answering (log: {log_path()})")
+        silent = "The KT server does not answer. Its log: {path}"
+        raise RuntimeError(say(silent, path=log_path()))
 
 
 __all__ = ["ON_DEMAND_IDLE_EXIT", "ensure_server"]

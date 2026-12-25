@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 
-import { branchOf, canSend, draftOf, emptyDraft, freeName } from "@/features/gems/model/draft"
+import { branchOf, draftOf, emptyDraft, freeName } from "@/features/gems/model/draft"
 
 it("proposes a gem no other Gem is called after", () => {
   expect(freeName()).toBe("Opal")
@@ -32,10 +32,4 @@ it("sends only what the setup edits, as copies", () => {
   draft.settings.slots.push("10:00")
   draft.looks_after.push("/b")
   expect([gem.settings.slots, gem.looks_after]).toEqual([["09:00"], ["/a"]])
-})
-
-it("starts with a name only", () => {
-  const draft = emptyDraft((k) => k)
-  expect(canSend(draft)).toBe(true)
-  expect(canSend({ ...draft, name: " " })).toBe(false)
 })

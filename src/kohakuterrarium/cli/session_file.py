@@ -1,9 +1,10 @@
 """Which session file a command of ``kt`` means."""
 
 import os
+import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.session.repair.words import ROWS
@@ -11,19 +12,43 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.math_threads import import_numpy
+
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.persistence.listed.rows import Row
 
 FILES = "kohakuterrarium.session.files"
+ROWS_OF = "kohakuterrarium.studio.persistence.listed.rows"
 current_file = deferred("kohakuterrarium.session.resume.target:current_file")
-listed_files = deferred("kohakuterrarium.session.resume.joined:listed_files")
 is_session_file_name = deferred(f"{FILES}:is_session_file_name")
-newest_sessions = deferred(f"{FILES}:newest_sessions")
 normalize_session_stem = deferred(f"{FILES}:normalize_session_stem")
 read_session_meta = deferred(
     "kohakuterrarium.session.readonly.metadata:read_session_meta"
 )
-
+by_last_use = deferred(f"{ROWS_OF}:by_last_use")
+last_use = deferred(f"{ROWS_OF}:last_use")
+listed = deferred(f"{ROWS_OF}:listed")
+row_in = deferred(f"{ROWS_OF}:row_in")
+saved_files = deferred(f"{ROWS_OF}:saved_files")
+files_here = deferred(f"{ROWS_OF}:files_here")
+said_open_in = deferred("kohakuterrarium.session.open_elsewhere:said_open_in")
 read_entry_from_disk = deferred(
     "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
+)
+is_studios = deferred(
+    "kohakuterrarium.studio.persistence.session_index.only:is_studios"
+)
+
+by_marks = deferred("kohakuterrarium.studio.persistence.listed.marked:by_marks")
+session_marks = deferred(
+    "kohakuterrarium.studio.persistence.projects.marks:session_marks"
+)
+CurrentEntries = deferred(
+    "kohakuterrarium.studio.persistence.session_index.current:CurrentEntries"
+)
+
+find_said = deferred(
+    "kohakuterrarium.studio.persistence.session_index.said.finding:find_said"
 )
 
 logger = get_logger(__name__)
@@ -35,10 +60,14 @@ def session_dir() -> Path:
     return coerce_fs_path(explicit) if explicit else config_dir() / "sessions"
 
 
-def resolve_session(query: str | None, last: bool = False) -> Path | None:
+def resolve_session(
+    query: str | None, last: bool = False, *, elsewhere: bool = False
+) -> Path | None:
     """The session file that ``query`` means; the user picks when it means several.
 
-    It is a path, a file name, a title, or a part of either; None lists the recent ones.
+    It is a path, a file name, a title, a part of either, or words that were said in it;
+    None lists the recent ones.
+    With ``elsewhere`` also the sessions that a worker has, by the copies kept here.
     """
     if query and (Path(query).is_file() or is_session_file_name(query)):
         file = current_file(query)
@@ -52,34 +81,57 @@ def resolve_session(query: str | None, last: bool = False) -> Path | None:
     if not session_root.exists():
         return None
 
-    sessions = newest_sessions(session_root)
+    import_numpy()
+    sessions = (saved_files if elsewhere else files_here)(session_root)
 
     if not sessions:
         return None
 
     if last:
-        return sessions[0]
+        mine = (file for file in by_last_use(sessions) if not _is_studios(file))
+        return next(mine, None)
 
     if not query:
-        shown = list(listed_files(sessions, sessions, 10))
+        known = CurrentEntries(session_root)
+        found = by_marks(by_last_use(sessions, known.last_active), known)
+        shown = listed(found.seen or found.away, sessions, 10)
         print(say("Recent sessions:"))
-        query = _asked(shown, "Number [1-{count}], or a title: ")
+        aside = len(listed(found.away, sessions)) if found.seen and found.away else 0
+        query = _asked(shown, "Number or title (Enter: 1): ", aside)
         if not query or query.isdigit():
-            return _numbered(shown, query)
+            return _numbered(shown, query or "1") if query is not None else None
 
     matches = _meant(query, sessions)
-    if len(matches) > 1:
-        matches = list(listed_files(matches, sessions, 10))
     if len(matches) < 2:
         return next(iter(matches), None)
-    print(say("Several sessions fit '{query}':", query=query))
-    return _numbered(matches, _asked(matches, "Number [1-{count}]: "))
+    rows = listed(by_last_use(matches), sessions, 10)
+    if len(rows) < 2:
+        return rows[0].path
+    print(say("Several sessions match '{query}':", query=query))
+    return _numbered(rows, _asked(rows, "Number [1-{count}]: ") or "")
 
 
 def none_fits(query: str) -> bool:
-    """Whether no saved session is called like ``query``, in its name or its title."""
+    """Whether no saved session is called like ``query`` or has its words."""
     root = session_dir()
-    return not (root.exists() and _meant(query, newest_sessions(root)))
+    return not (root.exists() and _meant(query, saved_files(root)))
+
+
+def row_of(file: Path) -> "Row | None":
+    """Where the saved session at ``file`` is; None for a file that is elsewhere."""
+    root = session_dir()
+    return row_in(root, file) if root.exists() else None
+
+
+def called(row: "Row") -> str:
+    """What a sentence calls a session: the title of its first part that has one, short,
+    or its name."""
+    return _title_of(row) or normalize_session_stem(row.path)
+
+
+def _title_of(row: "Row") -> str:
+    title = next(filter(None, map(shown_title, row.parts)), "")
+    return title if len(title) <= 60 else title[:59] + "…"
 
 
 def shown_title(file: Path) -> str:
@@ -91,54 +143,93 @@ def shown_title(file: Path) -> str:
 
 
 def _meant(query: str, sessions: list[Path]) -> list[Path]:
-    """The sessions called ``query``, else those with it in their name or title.
+    """The sessions called ``query``, else those with it in their name or title, else those
+    in which each of its words was said.
 
-    One without a title is found by what the lists show in its place.
+    One without a title is found by what the lists show in its place, and one that Studio
+    began only by its name.
     """
     names = {file: normalize_session_stem(file) for file in sessions}
     if called := [file for file in sessions if names[file] == query]:
         return called
-    wanted = query.strip().casefold()
-    titles = {file: str(_meta(file).get("name") or "") for file in sessions}
+    wanted, entries = query.strip().casefold(), CurrentEntries(session_dir())
+    sessions = list(entries.of_user(sessions))
+    found = {file: entries.of(file) for file in sessions}
+    titles = {file: entry.title if entry else "" for file, entry in found.items()}
     if called := [f for f in sessions if titles[f].strip().casefold() == wanted]:
         return called
-    if found := [
+    if part := [
         f for f in sessions if query in names[f] or wanted in titles[f].casefold()
     ]:
-        return found
+        return part
     wanted = wanted.removesuffix("…")
-    shown = {file: shown_title(file).casefold() for file in sessions}
+    shown = {
+        file: " ".join(entry.shown.split()).casefold() if entry else ""
+        for file, entry in found.items()
+    }
     called = [file for file in sessions if shown[file] == wanted]
-    return called or [file for file in sessions if wanted in shown[file]]
+    called = called or [file for file in sessions if wanted in shown[file]]
+    return called or _said(wanted, sessions)
 
 
-def _asked(files: list[Path], question: str) -> str:
-    """What the user answers below the numbered ``files``; "" without an answer."""
-    for number, file in enumerate(files, 1):
-        print(f"  {number}. {_described(file)}")
+def _is_studios(file: Path) -> bool:
+    """Whether Studio began the session, to raise a creature."""
+    entry = read_entry_from_disk(file)
+    return entry is not None and is_studios(entry.to_dict())
+
+
+def _said(query: str, sessions: list[Path]) -> list[Path]:
+    """Those of ``sessions`` in which each word of ``query`` was said."""
+    parts, told = {}, False
+    for found in find_said(session_dir(), query):
+        parts = found.parts
+        if found.unread and not told:
+            told = True
+            line = "Reading what was said in the sessions, once. Left: {count}"
+            print(say(line, count=found.unread), file=sys.stderr)
+    return [file for file in sessions if file.name in parts]
+
+
+def _asked(rows: "list[Row]", question: str, aside: int = 0) -> str | None:
+    """What the user answers below the numbered ``rows``; None for who leaves.
+
+    ``aside`` is how many hidden ones are not among them.
+    """
+    marks = session_marks(strict=False)
+    for number, row in enumerate(rows, 1):
+        flags = (("pinned", marks.pinned), ("hidden", marks.hidden))
+        on = [say(flag) for flag, names in flags if not names.isdisjoint(row.names)]
+        print(f"  {number}. {_described(row, on)}")
+    if aside:
+        print(say("  Hidden: {count}. A word of its title finds one.", count=aside))
     print()
     try:
-        return input(say(question, count=len(files))).strip()
+        return input(say(question, count=len(rows))).strip()
     except (EOFError, KeyboardInterrupt):
-        return ""
+        return None
 
 
-def _numbered(files: list[Path], answer: str) -> Path | None:
-    if answer.isdecimal() and 1 <= int(answer) <= len(files):
-        return files[int(answer) - 1]
+def _numbered(rows: "list[Row]", answer: str) -> Path | None:
+    if answer.isdecimal() and 1 <= int(answer) <= len(rows):
+        return rows[int(answer) - 1].path
     return None
 
 
-def _described(file: Path) -> str:
-    """Title, file, time, what the session was started with, and whether it is damaged."""
-    meta = _meta(file)
+def _described(row: "Row", marks: list[str]) -> str:
+    """Title, file, time, what the session was started with, its marks, whether it is
+    damaged, and the other machines that have it."""
+    file, meta = row.path, _meta(row.path)
     source = Path(meta.get("config_path") or "").name
-    used = time.strftime("%Y-%m-%d %H:%M", time.localtime(file.stat().st_mtime))
-    title = shown_title(file)
-    title = title if len(title) <= 60 else title[:59] + "…"
+    at = max(last_use(part) for part in row.parts)
+    used = time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
+    title = _title_of(row)
     damage = getattr(read_entry_from_disk(file), "damage", "")
     said = say(ROWS[damage]) if damage else ""
-    about = (title, normalize_session_stem(file), used, source, said)
+    machine = ", ".join(row.machines)
+    where = say("on {machine}", machine=machine) if machine else ""
+    opened = said_open_in(row.here) if row.here is not None else ""
+    names = (title, normalize_session_stem(file), used, source)
+    about = (*names, *marks, said, opened, where)
     return "  ".join(str(part) for part in about if part)
 
 

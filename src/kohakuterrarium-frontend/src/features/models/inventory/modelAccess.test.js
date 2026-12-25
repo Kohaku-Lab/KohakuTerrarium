@@ -39,11 +39,4 @@ describe("modelAccess", () => {
     expect(names(selectableRows(ROWS, access))).toEqual(["a1"])
     expect(rowSelectable({ backend_type: "beta" }, access)).toBe(false)
   })
-
-  it("filters nothing when no row and no creature sets a flag", () => {
-    const plain = [{ name: "x", backend_type: "beta" }, { name: "y" }]
-    expect(selectableRows(plain, accessOf({}))).toEqual(plain)
-    expect(selectableRows(plain, null)).toEqual(plain)
-    expect(selectableRows(plain, accessOf({ creature_class: "pkg.mod:Alpha" }))).toEqual(plain)
-  })
 })

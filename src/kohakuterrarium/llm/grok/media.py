@@ -9,7 +9,18 @@ from urllib.parse import urlparse
 import httpx
 
 from kohakuterrarium.errors import LLMNotConfiguredError
-from kohakuterrarium.llm.grok.auth import GROK_CLI_SOURCE, GrokToken, GrokTokens
+from kohakuterrarium.llm.grok.auth import (
+    GROK_CLI_SOURCE,
+    GrokAuthError,
+    GrokToken,
+    GrokTokens,
+)
+from kohakuterrarium.llm.profiles.companies import info
+from kohakuterrarium.llm.recovery.service import service_refusal, told_of
+from kohakuterrarium.utils.outside.clients import async_client
+from kohakuterrarium.utils.refusal import Refusal
+
+PROVIDER = "grok-subscription"
 
 
 class GrokMediaError(RuntimeError):
@@ -24,6 +35,7 @@ class GrokMediaError(RuntimeError):
         request_id: str | None = None,
     ) -> None:
         self.status_code = status_code
+        self.body = {"message": _safe_error_field(code)} if code else None
         detail = f"HTTP {status_code}" if status_code is not None else "transport error"
         safe_code = _safe_error_field(code)
         safe_request_id = _safe_error_field(request_id)
@@ -39,6 +51,19 @@ class GrokMediaError(RuntimeError):
         if self.status_code is None:
             return isinstance(self.__cause__, httpx.TransportError)
         return self.status_code in (408, 429) or self.status_code >= 500
+
+
+def said_no(exc: Exception) -> str:
+    """The text of a failed request: what it means, then what KT knows of it."""
+    grok = info(PROVIDER).name
+    if isinstance(exc, GrokAuthError):
+        refusal = Refusal("sign_in", grok, PROVIDER)
+    else:
+        refusal = service_refusal(exc, grok, PROVIDER, signed_in=True)
+    if refusal is None and getattr(exc, "status_code", 0) is None:
+        refusal = Refusal("away", grok, PROVIDER)
+    told = told_of(refusal, exc)
+    return f"{told}\n{exc}" if isinstance(exc, GrokMediaError) and refusal else told
 
 
 @dataclass(frozen=True)
@@ -66,7 +91,7 @@ class GrokMediaClient:
     @asynccontextmanager
     async def request_session(self) -> AsyncIterator["GrokMediaClient"]:
         """Yield an isolated client reused for one generation workflow."""
-        async with httpx.AsyncClient(
+        async with async_client(
             timeout=self.timeout,
             transport=self.transport,
             follow_redirects=False,
@@ -140,7 +165,7 @@ class GrokMediaClient:
         try:
             if self._client is not None:
                 return await self._download_bytes(self._client, url, max_bytes)
-            async with httpx.AsyncClient(
+            async with async_client(
                 timeout=self.timeout,
                 transport=self.transport,
                 follow_redirects=False,
@@ -195,7 +220,7 @@ class GrokMediaClient:
         kwargs = {"json": payload} if payload is not None else {}
         if self._client is not None:
             return await self._client.request(method, url, headers=headers, **kwargs)
-        async with httpx.AsyncClient(
+        async with async_client(
             timeout=self.timeout,
             transport=self.transport,
             follow_redirects=False,
@@ -242,4 +267,4 @@ def _safe_error_field(value: str | None) -> str | None:
     return safe or None
 
 
-__all__ = ["GrokMediaClient", "GrokMediaError", "GrokMediaResponse"]
+__all__ = ["GrokMediaClient", "GrokMediaError", "GrokMediaResponse", "said_no"]

@@ -6,7 +6,7 @@ neither of them imports the other (they both import from here).
 
 The module picker mirrors the runtime configurable-modules surface
 that the Vue ``ModulesPanel`` and the TUI ``ModulesModal`` already
-expose: per-type tabs (``Plugins`` / ``Native tools`` / ``Tools``),
+expose: per-type tabs (``Plugins`` / ``Native tools`` / ``Tools`` / ``Sub-agents``),
 a navigable list with an on/off column for plugins and tools plus each
 tool's origin label, and an edit form whose fields are derived from each module's
 ``option_schema``. Every operation routes through the same agent
@@ -23,8 +23,9 @@ TAB_LABELS = {
     "plugin": "Plugins",
     "native_tool": "Native tools",
     "tool": "Tools",
+    "subagent": "Sub-agents",
 }
-DEFAULT_TAB_ORDER: list[str] = ["plugin", "native_tool", "tool"]
+DEFAULT_TAB_ORDER: list[str] = ["plugin", "native_tool", "tool", "subagent"]
 
 
 @dataclass
@@ -39,6 +40,8 @@ class ModuleEntry:
     enabled: bool | None = None
     priority: int | None = None
     origin: str = ""
+    # its name in the list, when it is a part of an entry
+    called: str = ""
 
 
 @dataclass

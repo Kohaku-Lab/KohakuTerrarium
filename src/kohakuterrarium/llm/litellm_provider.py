@@ -15,16 +15,24 @@ from kohakuterrarium.llm.base import (
     ToolSchema,
 )
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
+from kohakuterrarium.llm.media.played import SOUND
 from kohakuterrarium.llm.openai.helpers import (
     delta_field,
     delta_field_present,
+    delta_thinks,
+    extract_usage,
     merge_reasoning_detail_stream,
+    move_tool_result_recordings,
     pack_reasoning_fields,
 )
 from kohakuterrarium.llm.openai.outcome import ChatOutcome
-from kohakuterrarium.llm.openai.sanitize import strip_internal_message_fields
+from kohakuterrarium.llm.openai.sanitize import (
+    chat_recordings,
+    strip_internal_message_fields,
+)
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.stream.segments import TurnSegmentsBuilder
+from kohakuterrarium.llm.stream.signs import Sign, tell_sign
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -34,6 +42,7 @@ class LiteLLMProvider(BaseLLMProvider):
     """Provider adapter for LiteLLM's provider/model routing interface."""
 
     provider_name: str = "litellm"
+    plays = frozenset({SOUND})
 
     def __init__(
         self,
@@ -81,6 +90,7 @@ class LiteLLMProvider(BaseLLMProvider):
             self._build_params, messages, tools=tools, stream=True, **kwargs
         )
         self._last_tool_calls = []
+        self._begin_usage()
         self._last_assistant_extra_fields = {}
         outcome = ChatOutcome()
         segments = TurnSegmentsBuilder()
@@ -97,10 +107,14 @@ class LiteLLMProvider(BaseLLMProvider):
 
             async with closed_after(response):
                 async for chunk in response:
+                    if used := delta_field(chunk, "usage"):
+                        self._last_usage = extract_usage(used)
                     delta = chunk.choices[0].delta if chunk.choices else None
                     if delta is None:
                         continue
                     outcome.consume(chunk.choices[0], delta)
+                    if delta_thinks(delta):
+                        tell_sign(Sign.THINKS)
 
                     if delta_field_present(delta, "reasoning_content"):
                         reasoning_text_seen = True
@@ -201,13 +215,7 @@ class LiteLLMProvider(BaseLLMProvider):
             content = message.content or ""
             finish_reason = response.choices[0].finish_reason or "stop"
 
-            usage = {}
-            if hasattr(response, "usage") and response.usage:
-                usage = {
-                    "prompt_tokens": response.usage.prompt_tokens or 0,
-                    "completion_tokens": response.usage.completion_tokens or 0,
-                    "total_tokens": response.usage.total_tokens or 0,
-                }
+            usage = extract_usage(delta_field(response, "usage"))
             self._last_usage = usage
             outcome = ChatOutcome()
             outcome.consume(response.choices[0], message)
@@ -284,12 +292,16 @@ class LiteLLMProvider(BaseLLMProvider):
         params: dict[str, Any] = {
             "model": self.config.model,
             "messages": strip_internal_message_fields(
-                resolve_message_image_urls(messages)
+                chat_recordings(
+                    move_tool_result_recordings(resolve_message_image_urls(messages))
+                )
             ),
             "temperature": kwargs.get("temperature", self.config.temperature),
             "stream": stream,
             "drop_params": True,
         }
+        if stream:
+            params["stream_options"] = {"include_usage": True}
 
         if self._api_key:
             params["api_key"] = self._api_key

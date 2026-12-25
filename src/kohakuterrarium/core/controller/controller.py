@@ -1,15 +1,10 @@
 """LLM conversation orchestration for queued, multimodal agent events."""
 
 import asyncio
-import base64
-import hashlib
-import os
-import re
-import tempfile
+from collections import deque
 from contextlib import aclosing
-from copy import deepcopy
 from dataclasses import dataclass, field
-from pathlib import Path
+from functools import partial
 from typing import TYPE_CHECKING, Any, AsyncIterator, Awaitable, Callable
 
 if TYPE_CHECKING:
@@ -22,7 +17,12 @@ from kohakuterrarium.commands.read import (
     ReadCommand,
     WaitCommand,
 )
-from kohakuterrarium.core.compact.window import context_head, record_prompt_usage
+from kohakuterrarium.core.compact.window import (
+    answer_room,
+    note_request,
+    record_prompt_usage,
+    sent_tokens,
+)
 from kohakuterrarium.core.controller.metrics import time_llm_call
 from kohakuterrarium.core.controller.drafts import CallReports
 from kohakuterrarium.core.controller.recovery import chat_with_recovery
@@ -41,6 +41,7 @@ from kohakuterrarium.core.conversation.conversation import (
     ConversationConfig,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.controller.beside import message_marks
 from kohakuterrarium.core.controller.context import (
     format_events_for_context,
     message_origin_metadata,
@@ -48,26 +49,33 @@ from kohakuterrarium.core.controller.context import (
     split_results,
     tool_feedback_metadata,
 )
+from kohakuterrarium.core.given.reader import GivenFiles
+from kohakuterrarium.core.given.unseen import without_pictures
 from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.controller.inline_upload import materialize_upload
-from kohakuterrarium.core.jobs.job import JobResult, JobStatus, JobStore
+from kohakuterrarium.core.jobs.job import (
+    JobResult,
+    JobStatus,
+    JobStore,
+    not_named,
+    still_running,
+)
 from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.core.conversation.sanitize import _is_empty_content
-from kohakuterrarium.core.conversation.slips import slips_metadata
-from kohakuterrarium.core.pointing import is_pointing, pointing_text
+from kohakuterrarium.core.conversation.slips import beside_newest, slips_metadata
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
+from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import materialize_image_part
-from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.core.tools.settle import body_arguments, settled_call
 from kohakuterrarium.llm.base import LLMProvider
+from kohakuterrarium.llm.media.played import as_taken, within_request
 from kohakuterrarium.llm.message import (
     ContentPart,
-    FilePart,
     ImagePart,
+    Message,
     TextPart,
-    content_part_from_dict,
 )
+from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.llm.stream.tool_progress import (
     ToolCallProgress,
     observe_tool_call_progress,
@@ -91,42 +99,12 @@ from kohakuterrarium.parsing import (
     ToolCallEvent,
 )
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
+from kohakuterrarium.utils.clock import elapsed
+from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import fault_text
 
 logger = get_logger(__name__)
-# A larger attached file is named with its path, not read into the message.
-ATTACHMENT_READ_BYTES = 10 * 1024 * 1024
-_FILE_PLACEHOLDER_RE = re.compile(r"\[\[file:(?P<ref>[^\]]+)\]\]")
-
-
-def _file_size(path: str) -> int:
-    try:
-        return os.path.getsize(path)
-    except OSError:
-        return 0
-
-
-def _file_part_from_item(item: Any) -> FilePart | None:
-    if isinstance(item, FilePart):
-        return item
-    if isinstance(item, dict) and item.get("type") == "file":
-        return content_part_from_dict(item)
-    return None
-
-
-def _file_ref_index(
-    ref: str, n: int, names: dict[str, list[int]], paths: dict[str, list[int]]
-) -> int | None:
-    if ref.isdecimal():
-        digits = "".join(str(int(digit)) for digit in ref).lstrip("0") or "0"
-        if len(digits) > len(str(n)):
-            return None
-        idx = int(digits)
-        return idx if idx < n else None
-    hits = list(dict.fromkeys([*names.get(ref, ()), *paths.get(ref, ())]))
-    if len(hits) > 1:
-        raise InvalidRequestError(f"Ambiguous file reference: {ref}")
-    return hits[0] if hits else None
 
 
 def _schema_allowed(
@@ -150,7 +128,6 @@ class ControllerConfig:
     # threshold; with ample context the controller keeps full results so it
     # can reference what it read without re-running tools.
     elide_tool_results: bool = True
-    batch_stackable_events: bool = True
     max_messages: int = 50
     ephemeral: bool = False
     known_outputs: set[str] = field(default_factory=set)
@@ -190,10 +167,6 @@ class ControllerContext:
         """Get tool info."""
         return self.registry.get_tool_info(tool_name)
 
-    def get_subagent_info(self, subagent_name: str) -> str | None:
-        """Get sub-agent info (placeholder)."""
-        return None
-
 
 class Controller:
     """Run queued events through an LLM and dispatch parsed actions."""
@@ -210,6 +183,7 @@ class Controller:
         self.config = config or ControllerConfig()
         self.executor = executor
         self.registry = registry or Registry()
+        self.limits = current_limits()
 
         # Conversation history (with limits from config)
         conv_config = ConversationConfig(
@@ -222,19 +196,18 @@ class Controller:
 
         # Token usage tracking
         self._last_usage: dict[str, int] = {}
+        # The jobs the conversation lists as running, and the message before that list.
+        self._jobs_told: set[str] = set()
+        self._jobs_told_after: Any = None
 
         # The parent agent attaches this after construction so generated binary
         # content shares the graph's session lifecycle.
         self.session_store: Any = None
 
-        # Controller-owned upload copies and every path authorized for this session.
-        self._inline_temp_dir: Any = None
-        self._inline_file_cache: dict[str, str] = {}
-        self._inline_file_paths: set[str] = set()
+        self.given = GivenFiles(self)
 
-        # Event queue
-        self._event_queue: asyncio.Queue[TriggerEvent] = asyncio.Queue()
-        self._pending_events: list[TriggerEvent] = []
+        # What the next model call reads.
+        self._events: deque[TriggerEvent] = deque()
 
         # Parser state is rebuilt lazily because tools and sub-agents may be
         # registered after controller construction.
@@ -247,13 +220,44 @@ class Controller:
         # The agent injects optional collaborators after all modules are built.
         self.plugins: Any = None
 
+        # Makes what reads an attached file for a creature that has no read tool.
+        self.make_file_reader: Callable[[], Any] | None = None
+
         # Post-LLM rewrites use the same router as streamed output so attached
         # consumers observe a coherent assistant turn.
         self.output_router: Any = None
+        # Whose displays decide which tools have a place to show; that router when None.
+        self.shown_on: Any = None
+        # What plugins made of the last answer; None when they left it as it was.
+        self.rewritten_answer: str | None = None
+        # The session whose pictures the messages name; the own one when None.
+        self.media_session_path: str | None = None
         # Called before each LLM request so deferred prompt refreshes land between calls.
         self.before_llm_request: Callable[[], Awaitable[None]] | None = None
+        # Opens a request at the ``SilenceDesk`` of the creature, given the provider.
+        self.asks: Callable[[Any], Any] | None = None
+        # Called once the messages of a request are settled, after any compaction.
+        self.before_send: Callable[[], None] | None = None
+        # Hears of each message with the ends of jobs that joins the conversation.
+        self.record_told: Callable[..., None] | None = None
+        # The tool list of the next request; without it, that of the visible catalog.
+        self.request_tools: Callable[[], list[ToolSchema]] | None = None
         # Awaited before each LLM request so a context over the window is compacted.
         self.fit_context: Callable[[], Awaitable[None]] | None = None
+        # The tool list of the request that is under way.
+        self._sent_tools: list[ToolSchema] = []
+        # Makes that request anew, for a model that refused a recording in it.
+        self._remake: Callable[[], Awaitable[list[dict[str, Any]]]] | None = None
+        # The estimated size of the last request to a model whose server told its context.
+        self.sent_tokens = 0
+        # When it went out and to which model, on a clock that nobody sets.
+        self.elapsed: Callable[[], float] = elapsed
+        self.sent_at: float | None = None
+        self.sent_to: Any = None
+        # The marks of the messages that request had, see ``message_marks``.
+        self.sent_marks: list[int] = []
+        # The tools in it that run at the provider.
+        self.sent_native: list[Any] = []
         self._measured_prompt: Any = None
         # Capture the Message returned by append, not a later conversation tail.
         self._completed_assistant_message = None
@@ -265,12 +269,12 @@ class Controller:
         # the conversation holds the text that came before it.
         self.model_fault: Exception | None = None
         self.answer_broke_off = False
+        # The text of the answer that is being written.
+        self._open_answer = ""
         # The length of the conversation when a request without any answer is sent
         # again as it was: its round has begun already.
         self.round_begun_at: int | None = None
         self._message_origin: dict[str, Any] | None = None
-        # Path guidance belongs to the whole user turn, including tool rounds.
-        self._skill_path_hint: str | None = None
 
         # Job store (shared with executor if provided)
         if executor:
@@ -296,6 +300,11 @@ class Controller:
         # Setup system prompt
         self._setup_system_prompt()
 
+    def _settled(self, event: Any) -> Any:
+        """A call of the model as its tool takes it."""
+        folder = self.executor.working_folder if self.executor else None
+        return settled_call(event, self.registry, folder)
+
     def _get_parser(self) -> StreamParser:
         """Build a parser from the registry's current callable surface."""
         known_tools = self.registry.callable_names()
@@ -317,27 +326,53 @@ class Controller:
         )
         return StreamParser(self._parser_config)
 
+    def words_of(self, answer: str) -> str:
+        """``answer`` without the calls and commands that a text format writes in it."""
+        if self._is_native_mode:
+            return answer
+        parser = self._get_parser()
+        events = [*parser.feed(answer), *parser.flush()]
+        return "".join(event.text for event in events if isinstance(event, TextEvent))
+
     @property
     def _is_native_mode(self) -> bool:
         """Check if using native API tool calling."""
         return self.config.tool_format == "native"
 
-    def _get_tool_visibility(self) -> ToolVisibility | None:
+    def tool_visibility(self) -> ToolVisibility | None:
         """Collect plugin restrictions and renderer availability for this request."""
         return visible_catalog(
             self.registry,
             getattr(self, "plugins", None),
-            getattr(self, "output_router", None),
+            self.shown_on or getattr(self, "output_router", None),
         )
 
-    def _get_native_tool_schemas(self) -> "list[ToolSchema]":
-        """Build callable schemas, applying the visible tool catalog."""
-        schemas = build_tool_schemas(
+    def registered_tool_schemas(self) -> "list[ToolSchema]":
+        """The schemas of every registered tool and sub-agent, hidden ones included."""
+        return build_tool_schemas(
             self.registry,
             tool_doc_mode=self.config.tool_doc_mode,
             background_jobs=self.config.background_jobs,
         )
-        visibility = self._get_tool_visibility()
+
+    def live_tool_schemas(self) -> "list[ToolSchema]":
+        """The schemas of what the model may call now; empty for a text format."""
+        return self._get_native_tool_schemas() if self._is_native_mode else []
+
+    def _request_schemas(self) -> "list[ToolSchema]":
+        """The schemas the next request carries; empty for a text format."""
+        if self.request_tools is not None:
+            return self.request_tools()
+        return self.live_tool_schemas()
+
+    def renew_request_tools(self) -> None:
+        """Give the request under way the tools of a prompt built anew."""
+        self._sent_tools[:] = self._request_schemas()
+
+    def _get_native_tool_schemas(self) -> "list[ToolSchema]":
+        """Build callable schemas, applying the visible tool catalog."""
+        schemas = self.registered_tool_schemas()
+        visibility = self.tool_visibility()
         if visibility is None:
             return schemas
         subagent_names = set(self.registry.list_subagents())
@@ -352,7 +387,7 @@ class Controller:
         wire-format built-in tool specs. See
         :func:`build_provider_native_tools`."""
         tools = build_provider_native_tools(self.registry)
-        visibility = self._get_tool_visibility()
+        visibility = self.tool_visibility()
         if visibility is None:
             return tools
         return [tool for tool in tools if visibility.allows_tool(tool.tool_name)]
@@ -372,65 +407,29 @@ class Controller:
         self.conversation.append("system", full_prompt)
 
     async def push_event(self, event: TriggerEvent) -> None:
-        """
-        Push an event to the controller queue.
-
-        Args:
-            event: Trigger event to process
-        """
-        await self._event_queue.put(event)
-        logger.debug("Event pushed", event_type=event.type)
+        """Give the next model call ``event`` to read."""
+        self.push_event_sync(event)
 
     def push_event_sync(self, event: TriggerEvent) -> None:
         """Push event synchronously (for callbacks)."""
-        self._event_queue.put_nowait(event)
+        self._events.append(event)
+        logger.debug("Event pushed", event_type=event.type)
 
-    async def _collect_events(self) -> list[TriggerEvent]:
-        """Collect and batch pending events."""
-        events: list[TriggerEvent] = []
-
-        # First, use any pending events from previous run
-        if self._pending_events:
-            events.extend(self._pending_events)
-            self._pending_events.clear()
-
-        # Get first event from queue if we don't have any yet
-        if not events:
-            if self._event_queue.empty():
-                # No events at all, will block until one arrives
-                first = await self._event_queue.get()
-                events.append(first)
-            else:
-                # Get first event non-blocking
-                events.append(self._event_queue.get_nowait())
-
-        # Collect additional stackable events (non-blocking)
-        if self.config.batch_stackable_events:
-            while not self._event_queue.empty():
-                try:
-                    event = self._event_queue.get_nowait()
-                    if event.stackable and events and events[-1].stackable:
-                        events.append(event)
-                    else:
-                        # Non-stackable, save for next run
-                        self._pending_events.append(event)
-                        break
-                except asyncio.QueueEmpty:
-                    break
-
+    def _collect_events(self) -> list[TriggerEvent]:
+        """Take the oldest event, with the ones behind it that share its message."""
+        if not self._events:
+            return []
+        events = [self._events.popleft()]
+        while self._events and events[-1].stackable and self._events[0].stackable:
+            events.append(self._events.popleft())
         return events
-
-    def _format_events_for_context(
-        self, events: list[TriggerEvent]
-    ) -> "str | list[ContentPart]":
-        return format_events_for_context(events)
 
     def _build_turn_context(
         self, events: list[TriggerEvent]
     ) -> tuple[str | list[ContentPart], str]:
         """Build user content; combined_text is only for empty-input detection."""
-        job = self.job_store.format_context() if self.config.include_job_status else ""
-        content = self._format_events_for_context(events)
+        job = self._job_list(events) if self.config.include_job_status else ""
+        content = format_events_for_context(events)
         if isinstance(content, str):
             combined = "\n\n".join([job, content] if job else [content])
             return combined, combined
@@ -438,18 +437,49 @@ class Controller:
         combined = "\n\n".join(p.text for p in parts if isinstance(p, TextPart))
         return parts, combined
 
+    def _job_list(self, events: list[TriggerEvent]) -> str:
+        """The running jobs, where the conversation does not name each of them yet.
+
+        Whoever says something new gets the list as it is then, without those that
+        a result behind the newest answer names.
+        """
+        jobs = self.job_store.under_way()
+        running = {job.job_id for job in jobs}
+        messages = self.conversation.get_messages()
+        kept = any(message is self._jobs_told_after for message in reversed(messages))
+        if (
+            running <= self._jobs_told
+            and kept
+            and all(event.type == EventType.TOOL_COMPLETE for event in events)
+        ):
+            return ""
+        self._jobs_told = running
+        self._jobs_told_after = messages[-1] if messages else None
+        return still_running(not_named(jobs, messages))
+
     def _chat_with_recovery(
         self, messages: list[dict], **kwargs: Any
     ) -> AsyncIterator[str]:
-        """Bind this controller's output router to its model request."""
-        kwargs["media_session_path"] = getattr(self.session_store, "path", None)
+        """Bind this controller's output router and limits to its model request."""
+        kwargs["limits"] = self.limits
+        kwargs["media_session_path"] = self.media_session_path or getattr(
+            self.session_store, "path", None
+        )
         kwargs.setdefault("reports", CallReports(self.output_router, self.registry))
+        kwargs["remake"] = self._remake
+        kwargs["asks"] = self.asks and partial(self.asks, self.llm)
         return chat_with_recovery(self.llm, self.output_router, messages, **kwargs)
 
     async def _note_fault(self, content: str, exc: Exception) -> None:
         """Keep what an answer said before the request failed with ``exc``."""
-        self.model_fault = exc
+        self.model_fault, self._open_answer = exc, ""
         self.answer_broke_off = await record_incomplete_assistant(self, content, exc)
+
+    def keep_stopped_answer(self) -> None:
+        """Keep what an answer said before the turn was stopped."""
+        said, self._open_answer = self._open_answer, ""
+        if said.strip():
+            self.conversation.append("assistant", said)
 
     async def _run_native_completion(
         self, messages: list[dict], tool_schemas: "list[ToolSchema]"
@@ -464,7 +494,7 @@ class Controller:
         """
         assistant_content = ""
 
-        provider_native_tools = self._get_provider_native_tools()
+        self.sent_native = provider_native_tools = self._get_provider_native_tools()
 
         with time_llm_call(self.llm) as _t:
             try:
@@ -481,6 +511,7 @@ class Controller:
                             _t.status = "interrupted"
                             break
                         assistant_content += chunk
+                        self._open_answer = assistant_content
                         if chunk:
                             yield TextEvent(text=chunk)
             except Exception as exc:
@@ -513,41 +544,32 @@ class Controller:
         append_kwargs: dict = {"extra_fields": extra_fields}
         pending_native_events: list[ParseEvent] = []
 
-        if native_calls:
-            tool_calls_data = []
-            known_subagents = set(self.registry.list_subagents())
-            for tc in native_calls:
-                tool_calls_data.append(
-                    {
-                        "id": tc.id,
-                        "type": "function",
-                        "function": {"name": tc.name, "arguments": tc.arguments},
-                    }
-                )
-                logger.info(
-                    "Native tool call",
-                    tool_name=tc.name,
-                    tool_args=tc.arguments[:100],
-                )
-                name, call_args = self.registry.current_call(
-                    tc.name, {**tc.parsed_arguments(), "_tool_call_id": tc.id}
-                )
-                if tc.name in known_subagents:
-                    pending_native_events.append(
-                        SubAgentCallEvent(
-                            name=tc.name, args=call_args, raw=tc.arguments
-                        )
-                    )
-                else:
-                    pending_native_events.append(
-                        ToolCallEvent(name=name, args=call_args, raw=tc.arguments)
-                    )
-            append_kwargs["tool_calls"] = tool_calls_data
+        calls, append_kwargs["extra_fields"] = read_native_calls(
+            native_calls, self.conversation, self.registry, extra_fields
+        )
+        known_subagents = set(self.registry.list_subagents())
+        for call in calls:
+            logger.info(
+                "Native tool call",
+                tool_name=call.name,
+                tool_args=call.arguments[:100],
+            )
+            kind = SubAgentCallEvent if call.name in known_subagents else ToolCallEvent
+            event = kind(
+                name=call.name,
+                args={**call.args, "_tool_call_id": call.id},
+                raw=call.arguments,
+                fault=call.fault,
+            )
+            pending_native_events.append(self._settled(event))
+        if calls:
+            append_kwargs["tool_calls"] = [call.announced() for call in calls]
 
         # Record the provider's complete call announcement before dispatching any
         # execution event. Background handlers may append a tool placeholder as
         # soon as the event is yielded, and provider protocols require that result
         # to follow the assistant message which introduced its tool_call_id.
+        self._open_answer = ""
         self._completed_assistant_message = self.conversation.append(
             "assistant", final_content, **append_kwargs
         )
@@ -599,7 +621,7 @@ class Controller:
         progress, calls = ToolCallProgress(), 0
         assistant_content = ""
 
-        provider_native_tools = self._get_provider_native_tools()
+        self.sent_native = provider_native_tools = self._get_provider_native_tools()
 
         with time_llm_call(self.llm) as _t:
             try:
@@ -616,6 +638,7 @@ class Controller:
                             _t.status = "interrupted"
                             break
                         assistant_content += chunk
+                        self._open_answer = assistant_content
 
                         for event in self._parser.feed(chunk):
                             if isinstance(event, CommandEvent):
@@ -627,7 +650,9 @@ class Controller:
                             elif isinstance(event, ToolCallEvent):
                                 calls += 1
                                 reports.finish()
-                                yield decode_tool_call(event, self.registry)
+                                yield self._settled(event)
+                            elif isinstance(event, SubAgentCallEvent):
+                                yield self._settled(event)
                             else:
                                 yield event
                         await self._report_open_call(reports, progress, calls)
@@ -643,8 +668,8 @@ class Controller:
                     text, result_event = await self._execute_command_inline(event)
                     assistant_content += text
                     yield result_event
-                elif isinstance(event, ToolCallEvent):
-                    yield decode_tool_call(event, self.registry)
+                elif isinstance(event, ToolCallEvent | SubAgentCallEvent):
+                    yield self._settled(event)
                 else:
                     yield event
 
@@ -695,212 +720,39 @@ class Controller:
                 total_tokens=usage.get("total_tokens", 0),
             )
 
-    async def _materialize_inline_file(self, part: FilePart) -> str | None:
-        """Materialize and authorize one inline upload for the live session."""
-        if part.data_base64 is not None:
-            raw = base64.b64decode(part.data_base64)
-        elif part.content is not None:
-            raw = part.content.encode("utf-8")
-        else:
-            return None
-
-        name = part.name or "attachment"
-        cache_key = f"{hashlib.sha256(raw).hexdigest()}:{name}"
-        if self._inline_temp_dir is None:
-            self._inline_temp_dir = tempfile.TemporaryDirectory(
-                prefix="kohakuterrarium-attachments-"
-            )
-        path = materialize_upload(
-            raw,
-            name,
-            self._inline_temp_dir.name,
-            self._inline_file_cache.get(cache_key),
-        )
-        self._inline_file_cache[cache_key] = path
-        self._inline_file_paths.add(path)
-
-        guard = getattr(self.executor, "_path_guard", None) if self.executor else None
-        if guard is not None and hasattr(guard, "allow_session_path"):
-            guard.allow_session_path(path)
-        return path
-
-    def cleanup_inline_files(self) -> None:
-        """Revoke and remove every controller-owned live-session attachment."""
-        guard = getattr(self.executor, "_path_guard", None) if self.executor else None
-        if guard is not None and hasattr(guard, "revoke_session_path"):
-            for path in self._inline_file_paths:
-                guard.revoke_session_path(path)
-        self._inline_file_cache.clear()
-        self._inline_file_paths.clear()
-        if self._inline_temp_dir is not None:
-            self._inline_temp_dir.cleanup()
-            self._inline_temp_dir = None
-
-    async def _resolve_file_part(self, part: FilePart) -> list[ContentPart]:
-        """Resolve a custom file part using the internal read tool."""
-        if is_pointing(part):
-            return [TextPart(text=pointing_text(part.content))]
-        temp_path: str | None = None
-        path = part.path
-        if (part.is_inline or part.data_base64 is not None) and not path:
-            temp_path = await self._materialize_inline_file(part)
-            path = temp_path
-        elif part.content is not None and not path:
-            label = part.name or part.path or "uploaded file"
-            return [TextPart(text=f"File: {label}\n{part.content}")]
-
-        if not path:
-            return [TextPart(text="[File reference missing path/content]")]
-
-        label = part.name or Path(path).name
-        size = await asyncio.to_thread(_file_size, path)
-        if size > ATTACHMENT_READ_BYTES:
-            megabytes = size / (1024 * 1024)
-            return [
-                TextPart(
-                    text=f"Attached file: {label}\nPath: {path}\n"
-                    f"Size: {megabytes:.0f} MB, not shown here; read the parts you need."
-                )
-            ]
-
-        tool = self.registry.get_tool("read") if self.registry else None
-        if tool is None:
-            from kohakuterrarium.builtins.tools.files.read import ReadTool
-
-            tool = ReadTool()
-        if self.executor:
-            context = self.executor._build_tool_context()
-        else:
-            return [
-                TextPart(
-                    text=f"[Unable to resolve file without executor context: {path}]"
-                )
-            ]
-
-        result = await tool.execute({"path": path}, context=context)
-        if result.error:
-            return [
-                TextPart(
-                    text=f"[File read failed: {label}: {result.error}]\nPath: {path}"
-                )
-            ]
-        resolved = (
-            [TextPart(text=result.output)]
-            if isinstance(result.output, str)
-            else result.output
-        )
-        if temp_path:
-            return [
-                TextPart(text=f"Attached file: {label}\nPath: {temp_path}"),
-                *resolved,
-            ]
-        return resolved
-
-    async def _resolve_message_files(
-        self, messages: list[dict[str, Any]]
+    async def _request(
+        self, injected: list[Any], tool_schemas: "list[ToolSchema]"
     ) -> list[dict[str, Any]]:
-        """Resolve custom file parts in messages before provider send."""
-        resolved_messages: list[dict[str, Any]] = []
-        for msg in messages:
-            content = msg.get("content")
-            if not isinstance(content, list):
-                resolved_messages.append(msg)
-                continue
+        """The messages to send, with what plugins and others add to this request."""
+        messages = beside_newest(await self.request_messages(), injected)
+        if not self.plugins:
+            return messages
+        return await self.plugins.run_pre_hooks(
+            "pre_llm_call",
+            messages,
+            model=getattr(self.llm, "model", ""),
+            tools=tool_schemas if self._is_native_mode else None,
+        )
 
-            file_parts: list[FilePart] = []
-            file_idx_at: dict[int, int] = {}
-            name_hits: dict[str, list[int]] = {}
-            path_hits: dict[str, list[int]] = {}
-            for i, item in enumerate(content):
-                fp = _file_part_from_item(item)
-                if fp is None:
-                    continue
-                idx = len(file_parts)
-                file_parts.append(fp)
-                file_idx_at[i] = idx
-                if fp.name:
-                    name_hits.setdefault(fp.name, []).append(idx)
-                if fp.path:
-                    path_hits.setdefault(fp.path, []).append(idx)
-            if not file_parts:
-                resolved_messages.append(msg)
-                continue
-
-            ref_index: dict[str, int | None] = {}
-            referenced: set[int] = set()
-            for item in content:
-                if isinstance(item, TextPart):
-                    text = item.text
-                elif isinstance(item, dict) and item.get("type") == "text":
-                    text = item.get("text") or ""
-                else:
-                    continue
-                for match in _FILE_PLACEHOLDER_RE.finditer(text):
-                    ref = match.group("ref")
-                    if ref not in ref_index:
-                        ref_index[ref] = _file_ref_index(
-                            ref, len(file_parts), name_hits, path_hits
-                        )
-                    hit = ref_index[ref]
-                    if hit is not None:
-                        referenced.add(hit)
-
-            resolved_by_idx: dict[int, list[ContentPart]] = {}
-            for idx, fp in enumerate(file_parts):
-                resolved_by_idx[idx] = await self._resolve_file_part(fp)
-
-            resolved_parts: list[ContentPart | dict[str, Any]] = []
-            for i, item in enumerate(content):
-                if i in file_idx_at:
-                    idx = file_idx_at[i]
-                    if idx not in referenced:
-                        resolved_parts.extend(resolved_by_idx[idx])
-                    continue
-                if isinstance(item, ImagePart):
-                    resolved_parts.append(item)
-                    continue
-                if isinstance(item, dict) and item.get("type") == "image_url":
-                    resolved_parts.append(deepcopy(item))
-                    continue
-                if isinstance(item, TextPart):
-                    text = item.text
-                elif isinstance(item, dict) and item.get("type") == "text":
-                    text = item.get("text") or ""
-                else:
-                    continue
-                original_part = item.to_dict() if isinstance(item, TextPart) else item
-                if not _FILE_PLACEHOLDER_RE.search(text):
-                    resolved_parts.append(deepcopy(original_part))
-                    continue
-                pos = 0
-                for match in _FILE_PLACEHOLDER_RE.finditer(text):
-                    if match.start() > pos:
-                        resolved_parts.append(
-                            {
-                                **deepcopy(original_part),
-                                "text": text[pos : match.start()],
-                            }
-                        )
-                    hit = ref_index.get(match.group("ref"))
-                    if hit is None:
-                        resolved_parts.append(
-                            {**deepcopy(original_part), "text": match.group(0)}
-                        )
-                    else:
-                        resolved_parts.extend(resolved_by_idx[hit])
-                    pos = match.end()
-                if pos < len(text):
-                    resolved_parts.append(
-                        {**deepcopy(original_part), "text": text[pos:]}
-                    )
-
-            resolved_msg = dict(msg)
-            resolved_msg["content"] = [
-                part if isinstance(part, dict) else part.to_dict()
-                for part in resolved_parts
-            ]
-            resolved_messages.append(resolved_msg)
-        return resolved_messages
+    async def request_messages(self) -> list[dict[str, Any]]:
+        """The conversation as the present model gets it: with its pins, texts that fit
+        its context, and each given file, picture and recording as that or as what stands
+        for it. The results of its answer get the room that this leaves."""
+        await self.given.fit(self.conversation.get_messages())
+        if self.executor is not None:
+            self.executor.answer_room = answer_room(self)
+        messages = self.pinned.apply(
+            self.conversation.to_messages(
+                slips=True, known_names=self.registry.known_names()
+            )
+        )
+        messages = await self.given.resolved(messages)
+        senses = senses_of(self.llm)
+        messages = as_taken(messages, senses.played, pictures=senses.pictures)
+        messages = within_request(messages)
+        if senses.pictures:
+            return messages
+        return await asyncio.to_thread(without_pictures, messages, self.session_store)
 
     async def run_once(self) -> AsyncIterator[ParseEvent]:
         """
@@ -912,55 +764,45 @@ class Controller:
             ParseEvents as they are detected in the LLM output
         """
         self.model_fault, self.answer_broke_off = None, False
+        self._open_answer, self.rewritten_answer = "", None
         if not await self._take_events():
             return
 
         if self.before_llm_request is not None:
             await self.before_llm_request()
+        await self.given.settle(self.conversation.get_messages())
         if self.fit_context is not None:
             await self.fit_context()
-        prompt_head = context_head(self.conversation)
-        messages = self.pinned.apply(self.conversation.to_messages(slips=True))
-        messages = await self._resolve_message_files(messages)
+        if self.before_send is not None:
+            self.before_send()
+        note_request(self)
+        # They belong to this request only, so they stand beside its newest message.
+        injected, self._pending_injections = self._pending_injections, []
+        tool_schemas = self._sent_tools = list(self._request_schemas())
+        self._remake = partial(self._request, injected, tool_schemas)
+        messages = await self._remake()
+        self.sent_marks = message_marks(messages)
 
-        # Insert after the system block and pins so plugin context is early
-        # while remaining visible to every pre-LLM hook.
-        injected = self._pending_injections
-        self._pending_injections = []
-        if self._skill_path_hint:
-            # A fresh dict prevents a pre-hook from mutating the turn snapshot.
-            injected = [{"role": "user", "content": self._skill_path_hint}, *injected]
-        if injected:
-            insert_idx = self.pinned.context_end(messages)
-            messages = (
-                list(messages[:insert_idx])
-                + list(injected)
-                + list(messages[insert_idx:])
-            )
-
-        # Plugin pre-hook: transform messages before LLM call
-        if self.plugins:
-            messages = await self.plugins.run_pre_hooks(
-                "pre_llm_call",
-                messages,
-                model=getattr(self.llm, "model", ""),
-                tools=self._get_native_tool_schemas() if self._is_native_mode else None,
-            )
-
+        self.sent_tokens = sent_tokens(self.llm, messages, tool_schemas)
         logger.info("Generating response...")
         self._last_usage = {}
 
         await begin_assistant(self)
 
         if self._is_native_mode:
-            tool_schemas = self._get_native_tool_schemas()
-            async for event in self._run_native_completion(messages, tool_schemas):
-                yield event
+            native = self._run_native_completion(messages, tool_schemas)
+            async with aclosing(native) as events:
+                async for event in events:
+                    yield event
         else:
-            async for event in self._run_text_completion(messages):
-                yield event
-            self._log_token_usage()
+            try:
+                async with aclosing(self._run_text_completion(messages)) as events:
+                    async for event in events:
+                        yield event
+            finally:
+                self._log_token_usage()
             structured = self._collect_structured_assistant_parts()
+            self._open_answer = self._last_assistant_content
             for part in structured:
                 if isinstance(part, ImagePart):
                     yield AssistantImageEvent(
@@ -970,6 +812,7 @@ class Controller:
                         source_name=part.source_name,
                         revised_prompt=getattr(part, "revised_prompt", None),
                     )
+            self._open_answer = ""
             self._completed_assistant_message = self.conversation.append(
                 "assistant",
                 _merge_text_and_parts(self._last_assistant_content, structured),
@@ -978,9 +821,7 @@ class Controller:
                 ),
             )
 
-        record_prompt_usage(
-            self, prompt_head, self._completed_assistant_message, self._last_usage
-        )
+        record_prompt_usage(self, self._completed_assistant_message, self._last_usage)
 
         # Post hooks run after conversation append because rewrites must update
         # the canonical assistant message rather than only the streamed copy.
@@ -988,14 +829,18 @@ class Controller:
             await run_post_llm_call_chain(self, messages)
         await end_assistant(self)
 
-    async def take_pending_events(self) -> None:
-        """Put events that wait for the next round into the conversation now."""
-        if self.has_pending_events():
+    async def take_left_events(self, but_for: frozenset[int] = frozenset()) -> None:
+        """Put all events that no request took into the conversation.
+
+        Events whose ``id()`` is in ``but_for`` are dropped.
+        """
+        self._events = deque(one for one in self._events if id(one) not in but_for)
+        while self.has_pending_events():
             await self._take_events()
 
     async def _take_events(self) -> bool:
         """Collect the pending events into the conversation; false for none."""
-        events = await self._collect_events()
+        events = self._collect_events()
         if not events:
             return False
 
@@ -1004,7 +849,7 @@ class Controller:
         origin = message_origin_metadata(self)
         results, others = split_results(events)
         # Results that came with something else are a message of their own.
-        said = self._format_events_for_context(others) if results and others else ""
+        said = format_events_for_context(others) if results and others else ""
         apart = not _is_empty_content(said)
         user_content, combined_text = self._build_turn_context(
             results if apart else events
@@ -1024,11 +869,12 @@ class Controller:
         if skip_empty:
             return True
         if apart:
-            self.conversation.append(
+            told = self.conversation.append(
                 "user",
                 user_content,
                 metadata={"origin_known": False, **tool_feedback_metadata(results)},
             )
+            self._record_results(told, results, ahead=True)
             events, user_content = others, said
         msg = self.conversation.append(
             "user",
@@ -1040,7 +886,24 @@ class Controller:
         if all(e.type == EventType.TOOL_COMPLETE for e in events):
             msg.metadata.update(tool_feedback_metadata(events))
         msg.metadata.update(origin)
+        if results and not apart:
+            self._record_results(msg, results)
         return True
+
+    def _record_results(
+        self, message: Message, results: list[TriggerEvent], *, ahead: bool = False
+    ) -> None:
+        if self.record_told is None:
+            return
+        # The results of one round of calls in the text come as one event.
+        named = [event.context for event in results if "jobs" in event.context]
+        jobs = [e.job_id for e in results if e.job_id and "jobs" not in e.context]
+        self.record_told(
+            message,
+            jobs=[*jobs, *(job for one in named for job in one["jobs"])],
+            running=[job for one in named for job in one.get("running", ())],
+            ahead=ahead,
+        )
 
     def register_command(
         self, command_name: str, cmd: Command, override: bool = False
@@ -1056,15 +919,15 @@ class Controller:
             return CommandResult(error=f"Unknown command: {event.command}")
 
         logger.info("Executing command: %s", event.command)
-        result = await command.execute(event.args, self._context)
+        try:
+            result = await command.execute(event.args, self._context)
+        except Exception as exc:
+            logger.warning("Command failed", command=event.command, exc_info=True)
+            return CommandResult(error=fault_text(exc))
         logger.debug(
             "Command result", command=event.command, has_content=bool(result.content)
         )
         return result
-
-    def register_job(self, status: JobStatus) -> None:
-        """Register a job status (for external tracking)."""
-        self.job_store.register(status)
 
     def get_job_status(self, job_id: str) -> JobStatus | None:
         """Get job status."""
@@ -1072,7 +935,7 @@ class Controller:
 
     def has_pending_events(self) -> bool:
         """Check if there are pending events."""
-        return not self._event_queue.empty() or len(self._pending_events) > 0
+        return bool(self._events)
 
     def flush(self) -> None:
         """
@@ -1081,33 +944,9 @@ class Controller:
         Used in ephemeral mode after completing an interaction.
         """
         self.conversation.clear(keep_system=True)
-        self._skill_path_hint = None
         logger.debug("Controller flushed (ephemeral mode)")
 
     @property
     def is_ephemeral(self) -> bool:
         """Check if controller is in ephemeral mode."""
         return self.config.ephemeral
-
-    async def run_loop(
-        self,
-        on_text: Any | None = None,
-        on_tool: Any | None = None,
-        on_subagent: Any | None = None,
-    ) -> None:
-        """
-        Run continuous controller loop.
-
-        Args:
-            on_text: Callback for text events
-            on_tool: Callback for tool call events
-            on_subagent: Callback for sub-agent call events
-        """
-        while True:
-            async for event in self.run_once():
-                if isinstance(event, TextEvent) and on_text:
-                    on_text(event.text)
-                elif isinstance(event, ToolCallEvent) and on_tool:
-                    await on_tool(event)
-                elif isinstance(event, SubAgentCallEvent) and on_subagent:
-                    await on_subagent(event)

@@ -6,15 +6,16 @@ from unittest.mock import Mock
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
+from kohakuterrarium.builtins.ktui.remote import RemoteSession
+from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import leave_unsent, left_waiting
 from kohakuterrarium.terrarium.creature import kept_inputs
 
 
-@pytest.mark.parametrize("now, told", [(True, [{"send_now": True}]), (False, [])])
-async def test_only_send_now_interrupts_and_says_so(now, told):
+@pytest.mark.parametrize("now", [True, False])
+async def test_only_send_now_interrupts_and_names_its_message(now):
     interrupts, sent, queued = [], [], []
 
     async def inject_input(content, source, pending_id):
@@ -26,7 +27,7 @@ async def test_only_send_now_interrupts_and_says_so(now, told):
     )
     target = SimpleNamespace(
         agent=agent,
-        view=SimpleNamespace(queue=lambda pid, text: queued.append((text, pid))),
+        view=SimpleNamespace(queue=lambda pid, text, files: queued.append((text, pid))),
         creature=SimpleNamespace(creature_id="c", agent=agent),
     )
     turns = []
@@ -46,8 +47,8 @@ async def test_only_send_now_interrupts_and_says_so(now, told):
     )
     ShellInput.deliver(shell, target, "B", "B", now)
     await turns[0]
-    assert interrupts == told
     assert sent == queued and sent[0][0] == "B"
+    assert interrupts == ([{"send_now": sent[0][1]}] if now else [])
 
 
 async def test_an_attached_session_tells_the_server():
@@ -57,13 +58,14 @@ async def test_an_attached_session_tells_the_server():
         calls.append((path.rsplit("/", 1)[-1], body))
 
     turns = []
-    session = SimpleNamespace(session_id="s1", post=post, spawn=turns.append)
-    agent = SimpleNamespace(session=session, _path=lambda tail: f"/api/{tail}")
-    RemoteAgent.interrupt(agent)
-    RemoteAgent.interrupt(agent, send_now=True)
+    session = RemoteSession("http://kt", "s1")
+    session.post, session.spawn = post, turns.append
+    agent = RemoteCreature(session, {"creature_id": "c", "name": "c"}).agent
+    agent.interrupt()
+    agent.interrupt(send_now="p1")
     for turn in turns:
         await turn
-    assert calls == [("interrupt", None), ("interrupt", {"send_now": True})]
+    assert calls == [("interrupt", None), ("interrupt", {"send_now": "p1"})]
 
 
 def test_ctrl_x_puts_a_message_that_was_not_sent_back_into_the_input():

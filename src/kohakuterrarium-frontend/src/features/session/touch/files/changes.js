@@ -13,33 +13,9 @@ import { parsePatch, replacementHunk } from "@/design/diff/diffLines"
 import { startsTurn } from "@/features/chat/message/answers"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { toolPath } from "@/features/session/model/workspace/touchedFiles"
+import { fullPath, pathBelow, pathKey } from "@/features/session/model/files/paths"
 
 const WRITE_TOOLS = new Set(["write", "edit", "multi_edit"])
-const ABSOLUTE = /^(?:[\\/]|[A-Za-z]:[\\/])/
-
-/** `path` as seen from the folder `base`: absolute, "/" between parts, no "." or "..". */
-export function fullPath(base, path) {
-  const joined = ABSOLUTE.test(path) || !base ? path : `${base.replace(/[\\/]+$/, "")}/${path}`
-  const text = joined.replace(/\\/g, "/")
-  const lead = /^\/{0,2}/.exec(text)[0]
-  const parts = []
-  for (const part of text.slice(lead.length).split("/")) {
-    if (part === "..") parts.pop()
-    else if (part && part !== ".") parts.push(part)
-  }
-  return lead + parts.join("/")
-}
-
-/** Equal for two spellings of one file; Windows paths compare without case. */
-export function pathKey(path) {
-  return /^(?:[A-Za-z]:|\/\/)/.test(path) ? path.toLowerCase() : path
-}
-
-/** `path` below the folder `base`, or `path` itself when it is elsewhere. */
-export function pathBelow(base, path) {
-  const root = base && `${fullPath("", base).replace(/\/$/, "")}/`
-  return root && pathKey(path).startsWith(pathKey(root)) ? path.slice(root.length) : path
-}
 
 const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1)
 const folderOf = (path) => path.slice(0, Math.max(0, path.lastIndexOf("/")))

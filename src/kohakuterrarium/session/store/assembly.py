@@ -16,16 +16,28 @@ from kohakuterrarium.session.store.joined.store import JoinedNamesMixin
 from kohakuterrarium.session.store.lifecycle.affinity import StoreAffinityMixin
 from kohakuterrarium.session.store.lifecycle.handle import StoreHandleMixin
 from kohakuterrarium.session.store.lifecycle.resources import StoreResourceMixin
+from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
+    detect_format_version,
+)
 from kohakuterrarium.session.store.meta import StoreMetaMixin
 from kohakuterrarium.session.store.records.channels import ChannelRecordsMixin
 from kohakuterrarium.session.store.records.conversation import (
     ConversationRecordsMixin,
 )
+from kohakuterrarium.session.store.records.conversation_rows import (
+    ConversationRowsMixin,
+)
+from kohakuterrarium.session.store.records.guests import GuestRecordsMixin
 from kohakuterrarium.session.store.records.jobs import JobRecordsMixin
+from kohakuterrarium.session.store.records.pearls import PearlChangesMixin
+from kohakuterrarium.session.store.records.questions import QuestionRecordsMixin
 from kohakuterrarium.session.store.records.resume_point import open_point
+from kohakuterrarium.session.store.records.rooms import RoomRecordsMixin
 from kohakuterrarium.session.store.records.state_rows import StateRowsMixin
 from kohakuterrarium.session.store.records.subagents import SubagentRecordsMixin
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
+from kohakuterrarium.utils.file.computer import disk_full
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -39,10 +51,15 @@ class SessionStore(
     EventReadMixin,
     EventDigestMixin,
     ConversationRecordsMixin,
+    ConversationRowsMixin,
     ChannelRecordsMixin,
+    RoomRecordsMixin,
     SubagentRecordsMixin,
     StateRowsMixin,
     JobRecordsMixin,
+    QuestionRecordsMixin,
+    GuestRecordsMixin,
+    PearlChangesMixin,
     StoreMetaMixin,
     JoinedNamesMixin,
     StoreDerivedMixin,
@@ -63,19 +80,23 @@ class SessionStore(
         flush_every_n_seconds: float | None = None,
         writer_lock: bool = False,
         read_only: bool = False,
+        snapshot: bool = False,
         table_policy: Mapping[str, TablePolicy] | None = None,
     ) -> None:
         self._init_affinity()
         self._init_handle(
             path,
             read_only=read_only,
+            snapshot=snapshot,
             writer_lock=writer_lock,
             table_policy=table_policy,
         )
         self._init_events(flush_every_n_events, flush_every_n_seconds)
         self._init_digest()
         self._init_conversation()
+        self._init_conversation_rows()
         self._init_channels()
+        self._init_rooms()
         self._init_subagents()
         self._init_state_rows()
         self._init_joined()
@@ -96,6 +117,7 @@ class SessionStore(
         self._restore_event_counters()
         if self._join_names():
             self._restore_event_counters()
+        self._begin_pearls_by_others()
         self._restore_channel_counters()
         self._restore_subagent_counters()
 
@@ -107,9 +129,28 @@ class SessionStore(
             )
 
     @classmethod
-    def open_readonly(cls, path: "str | Path") -> "SessionStore":
-        """Open an existing session read-only: no writes, no sidecars on close.
+    def open_readonly(
+        cls, path: "str | Path", *, snapshot: bool = False
+    ) -> "SessionStore":
+        """Open an existing session read-only: no writes, and it stays as recent.
 
-        Listing and viewer consumers use this mode to preserve recency.
+        ``snapshot`` is for a read that is over at once, of many files: it leaves no
+        ``-wal`` and ``-shm`` beside a file at rest, and sees no writer that starts.
         """
-        return cls(path, read_only=True)
+        return cls(path, read_only=True, snapshot=snapshot)
+
+    @classmethod
+    def open_to_read(cls, path: "str | Path") -> "SessionStore":
+        """Open an existing session for a view of it.
+
+        A file of an older format stays as it is, for the KT that wrote it. One of the
+        present format keeps what the view had to work out, unless the disk is full.
+        """
+        if detect_format_version(path) < FORMAT_VERSION:
+            return cls(path, read_only=True)
+        try:
+            return cls(path)
+        except Exception as exc:
+            if disk_full(exc) is None:
+                raise
+            return cls(path, read_only=True, snapshot=True)

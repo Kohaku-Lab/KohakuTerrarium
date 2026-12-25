@@ -5,7 +5,9 @@ soft cap.  Nothing here imports from the marketplace module — the
 dependency arrow goes one way only (marketplace ← marketplace_types).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from kohakuterrarium.utils.secrets import hide_logins
 
 # ──────────────────────────────────────────────────────────────────
 # Typed errors
@@ -65,6 +67,7 @@ class MarketplaceEntry:
     homepage: str = ""
     source_url: str = ""
     source_alias: str = ""
+    description_i18n: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -77,3 +80,7 @@ class MarketplaceSource:
 
     def to_dict(self) -> dict[str, str]:
         return {"alias": self.alias, "url": self.url, "added": self.added}
+
+    def shown(self) -> dict[str, str]:
+        """The source as a page or a terminal shows it: without the login to it."""
+        return self.to_dict() | {"url": hide_logins(self.url)}

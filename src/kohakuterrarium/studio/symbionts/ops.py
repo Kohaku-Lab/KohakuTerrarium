@@ -2,9 +2,11 @@
 
 from typing import Any
 
+from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
 from kohakuterrarium.studio.manage.hosts import Hosts
 from kohakuterrarium.studio.symbionts import view
 from kohakuterrarium.studio.symbionts.host import SymbiontHost
+from kohakuterrarium.studio.symbionts.questions import shown_folder
 
 hosts = Hosts("symbionts", SymbiontHost)
 
@@ -63,7 +65,26 @@ async def work(host: SymbiontHost, *, symbiont_id: str) -> list[dict[str, Any]]:
 async def user_says(
     host: SymbiontHost, *, symbiont_id: str, text: str
 ) -> dict[str, Any]:
-    return host.get(symbiont_id).user_says(text)
+    return await host.get(symbiont_id).user_says(text)
+
+
+@hosts.op("user_answers")
+async def user_answers(
+    host: SymbiontHost,
+    *,
+    symbiont_id: str,
+    question: str,
+    action: str,
+    values: dict[str, Any],
+) -> dict[str, Any]:
+    return host.get(symbiont_id).user_answers(question, action, values)
+
+
+@hosts.op("shown_file")
+async def shown_file(host: SymbiontHost, *, symbiont_id: str, path: str) -> str:
+    """Where the copy of a file that was shown with a question lies."""
+    folder, _symbiont = host.find(symbiont_id)
+    return str(resolve_artifact_file(shown_folder(folder), path))
 
 
 @hosts.op("user_read")

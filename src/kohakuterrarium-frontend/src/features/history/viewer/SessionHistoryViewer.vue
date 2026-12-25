@@ -14,28 +14,12 @@
           <pre class="m-0 pb-3 kt-text-code whitespace-pre-wrap break-words font-mono">{{ entry.text }}</pre>
         </details>
       </div>
-      <ReadingChat :key="viewerInstance.id" :scope="viewerInstance.id" class="flex-1" />
+      <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :folder-of="folderOf" class="flex-1" />
     </template>
   </div>
   <div v-else class="h-full min-h-0 flex flex-col overflow-hidden">
     <div class="flex-1 min-h-0 overflow-hidden px-3 py-3">
       <div class="h-full min-h-0 flex flex-col gap-3 lg:gap-4">
-        <div class="flex items-center gap-3 shrink-0">
-          <div class="min-w-0">
-            <div class="font-medium text-warm-800 dark:text-warm-200 truncate">{{ title || sessionName }}</div>
-            <div class="text-secondary kt-text-caption">{{ t("sessionViewer.conv.title") }}</div>
-          </div>
-        </div>
-
-        <div class="shrink-0 card p-2.5 lg:p-3">
-          <div class="kt-text-micro uppercase tracking-wider text-warm-400 mb-2 px-1">{{ t("sessionViewer.conv.targets") }}</div>
-          <div class="flex gap-2 overflow-x-auto lg:grid lg:grid-cols-1 lg:gap-1 lg:overflow-visible">
-            <button v-for="tab in chat.tabs" :key="tab" class="text-left px-3 py-2 rounded-lg border transition-colors whitespace-nowrap lg:w-full" :class="chat.activeTab === tab ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800'" @click="selectTab(tab)">
-              <span class="font-medium text-warm-800 dark:text-warm-200">{{ tabLabel(tab) }}</span>
-            </button>
-          </div>
-        </div>
-
         <div v-if="activeReasoningEntries.length" class="shrink-0 card p-3">
           <button class="flex items-center gap-2 kt-text-body font-medium text-iolite dark:text-iolite-light" @click="showReasoning = !showReasoning">
             <span class="i-carbon-chevron-down transition-transform" :class="{ 'rotate-180': showReasoning }" />
@@ -58,7 +42,7 @@
             <button class="btn-secondary" @click="loadSession">{{ t("common.retry") }}</button>
           </div>
           <div v-else class="h-full min-h-0 overflow-hidden">
-            <ChatPanel :instance="viewerInstance" :read-only="true" :empty-title="t('sessionViewer.conv.empty')" :empty-subtitle="t('sessionViewer.conv.emptyHint')" />
+            <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :folder-of="folderOf" :home-of="homeOf" />
           </div>
         </div>
       </div>
@@ -67,35 +51,53 @@
 </template>
 
 <script setup>
-import ChatPanel from "@/features/chat/panel/ChatPanel.vue"
+import { provideScreenLink } from "@/features/chat/tools/screen/screenLink"
+import SavedConversation from "@/features/chat/column/SavedConversation.vue"
 import { useChatStore } from "@/features/chat/store/chat"
-import ReadingChat from "@/features/history/viewer/touch/ReadingChat.vue"
+import { provideQuestionHost } from "@/features/questions/questionHost"
+import { useClusterStore } from "@/features/cluster/store/cluster"
+import { provideContinueApart } from "@/features/history/apart/useContinueApart"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { SAVED_SESSION_TITLE } from "@/features/shell/store/useSavedSessionTitle"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useGemsStore } from "@/features/gems/store/gems"
+import { useStickerMarks } from "@/features/stickers/useStickerMarks"
+import { CREATURE_NAMES_KEY } from "@/features/chat/message/row/senderScope"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
+import { openImageLightbox } from "@/platform/links/imageLightbox"
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const detail = useSessionDetailStore()
+provideQuestionHost({ reading: true })
+provide(
+  CREATURE_NAMES_KEY,
+  computed(() => new Map(Object.entries(detail.names))),
+)
 
 const sessionName = computed(() => detail.name)
-const title = inject(SAVED_SESSION_TITLE, "")
+/** The chat store the saved messages are loaded into. */
+const scope = computed(() => `session:${sessionName.value}`)
 
 const conversations = useConversationsStore()
 /** The machine of each creature, as far as it is known. */
 const homes = computed(() => Object.fromEntries(detail.parts.flatMap((part) => part.agents.map((agent) => [agent, part.node_id]))))
-const home = computed(() => conversations.rows.find((row) => row.saved_name === sessionName.value)?.node_id || "")
+const listed = computed(() => conversations.rows.find((row) => row.saved_name === sessionName.value))
+const home = computed(() => listed.value?.node_id || "")
+const cluster = useClusterStore()
+// A copy goes on where the first is.
+provideContinueApart(() => {
+  const nodes = [detail.origin || home.value, ...detail.parts.map((part) => part.node_id)]
+  return nodes.every(cluster.isThere) ? sessionName.value : ""
+})
+const gems = useGemsStore()
+useStickerMarks(() => {
+  const keeper = listed.value?.kept_by
+  return keeper?.kind === "gem" ? gems.gems.find((gem) => gem.id === keeper.id) || {} : null
+})
 
-// ChatPanel scopes its store by ``props.instance.id`` (see
-// ``useChatStore`` factory). The viewer renders ``<ChatPanel
-// :instance="viewerInstance">`` with ``id = "session:<name>"``, so the
-// viewer's own writes (``loadTarget`` → ``messagesByTab[tab]``) MUST go
-// into that SAME scope or ChatPanel's reads come up empty and the
-// transcript renders blank.
 const _chatStoreRef = shallowRef(null)
 const chat = new Proxy(
   {},
@@ -117,10 +119,12 @@ watch(
   sessionName,
   (name) => {
     if (!name) return
-    _chatStoreRef.value = useChatStore(`session:${name}`)
+    _chatStoreRef.value = useChatStore(scope.value)
   },
   { immediate: true },
 )
+// Nothing runs here: a card shows what was kept of the screen, large.
+provideScreenLink({ open: (_, kept) => kept && openImageLightbox(kept), pathOf: () => "", named: (place) => place })
 const loading = ref(false)
 const error = ref("")
 const viewerMeta = ref(null)
@@ -128,23 +132,19 @@ const historyTargets = ref([])
 const showReasoning = ref(false)
 const activeReasoningEntries = computed(() => (chat.messagesByTab?.[chat.activeTab] || []).flatMap((message, messageIndex) => (message._fallbackReasoning || []).map((entry) => ({ messageIndex, ...entry }))))
 
-const viewerInstance = computed(() => {
-  const meta = viewerMeta.value || {}
-  const configType = meta.config_type === "terrarium" ? "terrarium" : "creature"
-  return {
-    id: `session:${sessionName.value}`,
-    type: configType,
-    config_name: meta.terrarium_name || sessionName.value,
-    creatures: (meta.agents || []).filter((name) => name !== "root").map((name) => ({ name, status: "idle", home_node: homes.value[name] || home.value })),
-    channels: historyTargets.value.filter((target) => target.startsWith("ch:")).map((target) => ({ name: target.slice(3), type: "broadcast" })),
-  }
-})
+/** The folder a creature worked in, as the session was saved. */
+function folderOf(creature) {
+  const saved = viewerMeta.value?.live_graph_manifest?.creatures || []
+  const one = saved.find((entry) => [entry.name, entry.creature_id].includes(creature))
+  return one?.pwd || viewerMeta.value?.pwd || ""
+}
+const homeOf = (creature) => ((viewerMeta.value?.agents || []).includes(creature) ? homes.value[creature] || home.value : "")
 
 function resetViewer() {
   showReasoning.value = false
   chat._cleanup()
-  chat._instanceId = `session:${sessionName.value}`
-  chat._instanceType = viewerInstance.value.type
+  chat._instanceId = scope.value
+  chat._instanceType = viewerMeta.value?.config_type === "terrarium" ? "terrarium" : "creature"
   chat.tabs = []
   chat.messagesByTab = {}
   chat.tokenUsage = {}
@@ -166,7 +166,8 @@ function ensureTabs(tabs) {
   // Nothing runs here that could answer again.
   chat.capabilitiesByTab = Object.fromEntries(tabs.map((tab) => [tab, { history_edit: false }]))
   chat.messagesByTab = Object.fromEntries(tabs.map((tab) => [tab, chat.messagesByTab[tab] || []]))
-  if (!chat.activeTab || !tabs.includes(chat.activeTab)) chat.activeTab = tabs[0] || null
+  const wanted = [chat.landing?.tab, chat.activeTab, tabs[0]]
+  chat.activeTab = wanted.find((tab) => tabs.includes(tab)) || null
 }
 
 async function loadTarget(tab) {
@@ -201,11 +202,7 @@ async function loadSession() {
   }
 }
 
-function selectTab(tab) {
-  chat.activeTab = tab
-}
-
-// The tabs of the conversation itself choose a target too.
+// The tabs of the conversation choose whose is read.
 watch(
   () => chat.activeTab,
   async (tab) => {
@@ -218,12 +215,6 @@ watch(
   },
 )
 
-function tabLabel(tab) {
-  if (tab === "root") return t("common.rootAgent")
-  if (tab.startsWith("ch:")) return `# ${tab.slice(3)}`
-  return tab
-}
-
 watch(
   sessionName,
   (name) => {
@@ -234,13 +225,32 @@ watch(
   { immediate: true },
 )
 
+// Find names the creature whose conversation is read while this one is kept.
+watch(
+  () => chat.landing?.tab,
+  (tab) => tab && !loading.value && chat.tabs.includes(tab) && (chat.activeTab = tab),
+)
+let left = false
+onDeactivated(() => {
+  left = true
+  // Who left before it was there has it read once they come back.
+  loadSequence += 1
+})
+onActivated(() => {
+  if (!left) return
+  left = false
+  if (loading.value || error.value) return void loadSession()
+  // What was said since is added at the end.
+  if (chat.historyPageByTab?.[chat.activeTab]?.historyId) chat.refreshHistoryHead(chat.activeTab).catch(() => {})
+})
+
 // Live-session refresh signal (UXI-01): repull the active target's
 // history so new conversation appears without a full reset. Only bumps
 // for a live inspector; a saved session never fires this.
 watch(
   () => detail.reloadKey,
   () => {
-    if (chat.activeTab) loadTarget(chat.activeTab).catch(() => {})
+    if (chat.activeTab && !left) loadTarget(chat.activeTab).catch(() => {})
   },
 )
 

@@ -232,11 +232,11 @@ class TestMigrationLockTimeouts:
         def slow_complete(sidecar_path, *, timeout_s=None):
             calls["n"] += 1
             started = time.monotonic()
-            while time.monotonic() - started < 0.1:
+            while time.monotonic() - started < 0.6:
                 time.sleep(0.005)
             return True
 
-        monkeypatch.setattr(migration, "_MIGRATE_LOCK_TIMEOUT_S", 0.02)
+        monkeypatch.setattr(migration, "_MIGRATE_LOCK_TIMEOUT_S", 0.5)
         monkeypatch.setattr(migration, "_MIGRATE_POLL_S", 0.01)
         monkeypatch.setattr(migration, "_sidecar_is_complete", slow_complete)
         try:

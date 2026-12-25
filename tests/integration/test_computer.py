@@ -10,12 +10,19 @@ computer made of plain values.
 
 import asyncio
 import json
+from itertools import pairwise
 
 from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import READY, Words
 from kohakuterrarium.computer.settings import save_settings
 from kohakuterrarium.computer.steps import beside, run
+from kohakuterrarium.core.conversation.old_pictures import (
+    BLOCK,
+    LEFT_OUT,
+    LOOKS_KEPT,
+    SCREEN_SOURCE,
+)
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
@@ -25,6 +32,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import LLMSeam, patch_factories
 from tests.helpers.fake_android import fake_android_place, use_fake_android
 from tests.helpers.fake_computer import FakePlace
+from tests.helpers.recordings import desk_sound
 
 LIMIT_S = 30.0
 CONFIG = """\
@@ -76,12 +84,19 @@ class Painter(ScriptedLLM):
         return found
 
 
+def _pictures(message: dict) -> list[dict]:
+    content = message["content"]
+    parts = content if isinstance(content, list) else []
+    return [part for part in parts if part["type"] == "image_url"]
+
+
 class TestComputerIntegration:
     async def test_a_creature_works_and_the_user_takes_over(
         self, tmp_path, monkeypatch
     ):
         """no place, no tools → the user chooses one → look → a list with a dialog →
-        a stop, and the second list of that answer not done → clicks on read words, one
+        a recording of what a key plays, whole and cut off → a stop, and the second list of
+        that answer not done → clicks on read words, one
         that stands there twice, a repeat, an interrupt in the middle of one → the user takes over,
         the call waits and says so, the user draws and gives back → an old point is
         refused → the engine stops and the desk stays → a resumed session finds it."""
@@ -164,6 +179,23 @@ class TestComputerIntegration:
         assert text.startswith("8 steps done in") and pictures == 2
         assert place.desktop.kinds() == ["drag", "key", "type", "key"]
 
+        # A model that does not hear gets how long and loud it is, and its spectrogram;
+        # a list that stops gives what there is by then.
+        place.desktop.plays = desk_sound
+        listen = {"do": "listen", "seconds": 2}
+        play = [listen, {"do": "key", "keys": "space"}]
+        ((text, pictures),) = await turn([("computer_do", {"steps": play})])
+        assert text.startswith("2 steps done") and pictures == 2
+        assert "2.00 s" in text and "LUFS" in text
+        assert place.desktop.kinds()[-1] == "key"
+        place.desktop.plays_on = True
+        vain = {"do": "check", "that": {"window": "Export"}, "timeout": 0.05}
+        ((text, pictures),) = await turn([("computer_do", {"steps": [listen, vain]})])
+        assert text.startswith("Stopped at step 2") and pictures == 2
+        assert "1.00 s" in text
+        (kept,) = (tmp_path / "sessions").glob("**/given_files")
+        assert len(list(kept.iterdir())) == 2
+
         # The first list stops, so the second, written without knowing, is not done.
         place.desktop.steps.clear()
         stopping = [{"do": "check", "that": {"window": "Export"}, "timeout": 0.05}]
@@ -237,6 +269,10 @@ class TestComputerIntegration:
             raise AssertionError("the stream ended")
 
         assert creature.get_status()["screens"] == [place.id]
+        # They unmute the desk, hear what plays, and mute it.
+        await stream.send({"type": "sound", "on": True})
+        assert any((await until(lambda frame: frame["type"] == "sound"))["pcm"])
+        await stream.send({"type": "sound", "on": False})
         click = {"do": "click", "x": 300, "y": 20}
         await stream.send({"type": "input", "step": click})
         await until(lambda frame: frame.get("in_passing"))
@@ -265,6 +301,32 @@ class TestComputerIntegration:
             "waiting_for_tool": "",
             "waiting_for_about": "",
         }
+
+        # A list written before the user worked is for another screen: one that waited,
+        place.desktop.steps.clear()
+        await stream.send({"type": "take"})
+        await until(lambda frame: frame.get("holder") == "user")
+        late = [("computer_do", {"steps": [{"do": "type", "text": "late"}]})]
+        scroll = {"do": "scroll", "x": 200, "y": 200, "dy": 1}
+        working = asyncio.create_task(turn(late))
+        await until(lambda frame: frame.get("waiting"))
+        await stream.send({"type": "input", "step": stroke})
+        await stream.send({"type": "give_back"})
+        ((text, pictures),) = await working
+        assert "nothing was done, go on from the screen" in text and pictures == 1
+        assert place.desktop.kinds() == ["drag"]
+        ((text, _),) = await turn(late)
+        assert text.startswith("1 step done")
+        # and one that came when they were done, also behind a look of the same answer.
+        # Scrolling alone changes nothing.
+        for step, done in ((stroke, False), (scroll, True)):
+            await stream.send({"type": "take"})
+            await stream.send({"type": "input", "step": step})
+            await until(lambda frame: frame.get("holder") == "user")
+            await stream.send({"type": "give_back"})
+            await until(lambda frame: frame.get("holder") == "creature")
+            _, (text, _) = await turn([("computer_look", {}), *late])
+            assert text.startswith("1 step done") is done
         await stream.aclose()
 
         # The screen changed at the point the model still believes in.
@@ -289,6 +351,29 @@ class TestComputerIntegration:
             llm, agent = again, creature.agent
             text, pictures = (await turn([("computer_look", {})]))[-1]
             assert pictures == 1 and place.desktop is before
+
+            # After many looks the old pictures leave the requests, seldom and together,
+            # so that nearly every request begins like the one before it.
+            first = len(llm.call_log)
+            await turn(*([("computer_look", {})] for _ in range(2 * BLOCK)))
+            requests = [
+                [
+                    part
+                    for message in request
+                    for part in _pictures(message)
+                    if part["meta"]["source_type"] == SCREEN_SOURCE
+                ]
+                for request in llm.call_log[first:]
+            ]
+            assert max(map(len, requests)) <= BLOCK + LOOKS_KEPT
+            assert len(requests[-1]) >= LOOKS_KEPT
+            again = [now[: len(old)] != old for old, now in pairwise(requests)]
+            assert 1 <= sum(again) <= 3
+            left = sum(text.count(LEFT_OUT) for text, _ in llm.results())
+            assert left and left % BLOCK == 0
+            saved = agent.controller.conversation.snapshot_messages()
+            kept = sum(len(_pictures(message)) for message in saved)
+            assert kept == left + len(requests[-1])
         finally:
             await later.shutdown()
 
@@ -525,7 +610,9 @@ class TestComputerIntegration:
             text, pictures = creature.agent.llm.results()[-1]
             assert pictures == 1, text
             session = creature.agent.plugins.get_plugin("computer").session()
-            assert len(place.screens) - seen <= 1
+            # the picture for the conversation is taken over a connection of its own
+            left = [screen for screen in place.screens[seen:] if not screen.closed]
+            assert len(left) <= 1
             return place.desktops[place.desk_id(session.desk)]
 
         def session_id(creature) -> str:

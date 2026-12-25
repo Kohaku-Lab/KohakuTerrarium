@@ -1,29 +1,23 @@
 ---
-title: Programmatic Drive
-summary: 从 Python 直接驱动持久承诺运行时——显式引擎配置、自服务工具、propose/verify 完成、sidecar 持久化文件与 resume，且不依赖 Studio。
+title: 从 Python 使用驱力
+summary: 在 Python 程序里直接使用驱力（Drive）：打开它、创建和管理、提议完成、存在哪里、怎么恢复。不需要 Studio。
 tags:
   - guides
   - drive
   - programmatic
 ---
 
-# Programmatic Drive
+# 从 Python 使用驱力
 
-面向从 Python 直接驱动 [Drive 运行时](../concepts/multi-agent/drive.md)
-的读者。这是低层、不经 Studio 的路径：你用显式的 Drive 参数构建一个
-`Terrarium`，并通过引擎的 `TerrariumService` 创建和管理 Drive。这里没有
-任何东西会读 `~/.kohakuterrarium` 或向 Studio 要什么——被托管的界面
-（[`kt`](../reference/cli.md)、web、TUI）坐在这条路径*之上*，从
-[Drive 设置](../reference/configuration.md)解析出同样的显式参数。
+这一页给想在 Python 里直接使用[驱力](../concepts/multi-agent/drive.md)（Drive）的人。你自己创建一个 `Terrarium`，把驱力的设置当成参数传进去，再通过引擎的 `TerrariumService` 创建和管理。这里不会读 `~/.kohakuterrarium`，也用不到 Studio。[`kt`](../reference/cli.md)、网页和 TUI 下面用的是同一套东西，只是参数从[配置文件](../reference/configuration.md)来。
 
-如果你只想要概念，先读
-[概念 / Drive](../concepts/multi-agent/drive.md)。如果你想要 `/goal`，那是
-建在这里一切之上的一个组合——见 [Goal](goal.md)。
+只想知道驱力是什么，先读[概念：驱力](../concepts/multi-agent/drive.md)。想用 `/goal`，看[驱力与 /goal](goal.md)，它就是用这一页的东西做成的。
 
-## 引擎的运行时
+<a id="引擎的运行时"></a>
 
-每个 `Terrarium` 都有 Drive 运行时，带 `generic` 与 `goal` 两种。
-`drive_config` 调整它，`drive_registrations` 选择种类：
+## 打开和设置
+
+每个 `Terrarium` 都能用驱力，一开始就有 `generic` 和 `goal` 两种。`drive_config` 调整设置，`drive_registrations` 决定有哪几种：
 
 ```python
 import asyncio
@@ -37,7 +31,7 @@ from kohakuterrarium.terrarium.drive.config import (
 
 async def main():
     async with Terrarium(
-        session_dir="runs/",                       # autosession：Drive 会持久化
+        session_dir="runs/",                       # 会话自动存档，驱力也会保存下来
         drive_config=DriveRuntimeConfig(max_active_per_creature=2),
         drive_registrations=default_registrations(),  # generic 与 goal，和不写时相同
     ) as engine:
@@ -47,42 +41,35 @@ async def main():
 asyncio.run(main())
 ```
 
-- **`DriveRuntimeConfig(enabled=False)` 去掉运行时**：没有 manager、tools、
-  prompt 或分发器，`engine.drives` 为 `None`。
-- 运行时启用时，**空的 `drive_registrations=[]` 是错误**。引擎绝不扫描包：
-  包带来的种类是你传入的实例。
-- 注册项在任何生物启动之前会被冲突检查（`name` 重复或 `kind` 冲突都是
-  硬错误）。
-- 每个便捷构造函数都转发这同样的三个参数：
+- **`DriveRuntimeConfig(enabled=False)`** 会整个关掉：没有工具、没有提示词、不会发出任何东西，`engine.drives` 是 `None`。
+- 开着的时候，**`drive_registrations=[]` 是错的**。引擎不会去找包里有什么：要用包带来的种类，就把它的实例传进来。
+- 启动任何生物之前会先检查，`name` 重复或 `kind` 冲突都直接报错。
+- 其他创建引擎的写法也都接受这三个参数：
 
 ```python
+drives = {
+    "drive_config": DriveRuntimeConfig(max_active_per_creature=2),
+    "drive_registrations": default_registrations(),
+}
 engine = await Terrarium.from_recipe(
-    "team.yaml",
-    drive_config=drive_config,
-    drive_registrations=registrations,
+    "@kt-biome/terrariums/swe_team", session="runs/run.kohakutr", **drives
 )
-engine = await Terrarium.resume(
-    "run.kohakutr",
-    drive_config=drive_config,
-    drive_registrations=registrations,
-)
+await engine.shutdown()
+
+engine = await Terrarium.resume("runs/run.kohakutr", **drives)
 ```
 
-recipe 对象不变——recipe 从不携带 Drive 字段（见
-[recipe 只管图结构](terrariums.md)）。把同一个 recipe 应用到两个引擎上
-可能得到不同的 Drive 能力，因为不同的是引擎参数，而不是 recipe。
+配方里没有驱力的字段（见[配方只管图的结构](terrariums.md)）。同一份配方放进两个引擎，能用的驱力可能不同，因为那是引擎的参数决定的。
 
-`DriveRuntimeConfig` 是调度器 / 重试 / 保留 / 载荷限制所在之处；每个字段
-及其默认值都在 [配置参考](../reference/configuration.md)里。
+调度、重试和内容大小的限制都在 `DriveRuntimeConfig`，每个字段和默认值见[配置文件](../reference/configuration.md)。
 
-## 创建与管理 Drive
+<a id="创建与管理-drive"></a>
 
-记录通过一个 `TerrariumService` 创建与管理。对于嵌入式调用者，那就是
-`LocalTerrariumService(engine)`。这个界面就是 Studio 所用的界面，所以你的
-代码和被托管的 UI 共享同一套行为和同一套类型化错误。
+## 创建与管理
 
-每次变更都携带一个由你从自己受信上下文提供的 **actor**；manager 在每次
-调用上重新检查授权，所以持有一个 service 对象本身从来不是权限。
+创建和管理都通过 `TerrariumService`。在自己的程序里，就是 `LocalTerrariumService(engine)`。Studio 用的也是它，所以行为和错误都一样。
+
+每次变更都要说是谁做的，也就是 **actor**，由你的程序提供。每次调用都会检查它有没有权限，光是拿着 service 对象不代表什么都能做。
 
 ```python
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -108,41 +95,36 @@ view = await service.create_drive(
     ),
     graph_id=worker.graph_id,
     actor=operator,
-    operator=True,          # 经审计的图权限提升（见下）
+    operator=True,          # 以管理者的身份对整个图操作，会留下记录（见下面）
 )
 drive_id = view.record.drive_id
 ```
 
-`create_drive`（以及每次变更）返回一个 **`DriveView`**：`record`、它的
-`assignee_creature_id` / `assignment_state`、派生的 `availability` 与
-`durability`，以及一个按 actor 限定的 `allowed_actions` 元组，好让 UI
-不用猜就能渲染出感知权限的控件。
+`create_drive` 和每一次变更都返回 **`DriveView`**。里面有 `record`、指派给谁（`assignee_creature_id`、`assignment_state`）、现在能不能用（`availability`）、会不会留下来（`durability`），以及这个 actor 能做的事（`allowed_actions`），做界面时照着它显示按钮就好。
 
-### actor、所有权与 operator 标志
+<a id="actor所有权与-operator-标志"></a>
 
-- 由调用者拥有的 **生物 scope** 的 Drive 不需要提升——那是任何
-  生物（以及下文的自服务工具）的基线能力。
-- 创建一个 **graph scope** 的 Drive、指派给另一只生物、或转移所有权
-  都是图权限操作。一个普通的 `user:` actor 不持有它；受信的嵌入式调用者
-  传 `operator=True`，manager 把它当作一次显式的、经审计的提升——绝不当
-  作生物特权。
-- 指派 **不是** 所有权。被指派了一个由别人拥有的 Drive 的生物可以
-  读它、报告进度、在它停下时让它继续、并*提议*完成，但不能改写、取消、
-  重新指派或退休它。
+### actor、拥有者和 operator
 
-### 读、更新、转换
+- 驱力的范围是**一只生物**、而且属于调用的人时，不需要额外的权限。每只生物都做得到，下面的工具也是这样。
+- 范围是**整个图**、指派给另一只生物，或把驱力交给别人，都需要图的权限。一般的 `user:` actor 没有。你的程序可以传 `operator=True` 来取得，每次都会留下记录；它不会让任何生物变成特权。
+- 指派**不等于**拥有。驱力属于别人时，被指派的生物可以读它、回报进度、在它停下时让它继续、*提议*完成；不能修改、取消、改派或移除它。
+
+<a id="读更新转换"></a>
+
+### 读取、更新、改变状态
 
 ```python
 from kohakuterrarium.terrarium.drive.requests import DrivePatch
 
-# 读
+# 读取
 view = await service.get_drive(drive_id, actor=operator)
 views = await service.list_drives(
     actor=operator,
     statuses=frozenset({DriveStatus.ACTIVE, DriveStatus.WAITING}),
 )
 
-# CAS 更新——expected_revision 必须匹配，否则抛 DriveConflictError
+# 更新：expected_revision 必须是最新的，否则抛出 DriveConflictError
 view = await service.update_drive(
     drive_id,
     DrivePatch(priority=5),
@@ -150,30 +132,29 @@ view = await service.update_drive(
     actor=operator,
 )
 
-# 非终态的控制转换
+# 改变状态（还没结束的那些状态）
 await service.transition_drive(
     drive_id, DriveStatus.PAUSED,
     expected_revision=view.record.revision, actor=operator,
 )
-await service.wake_drive(drive_id, actor=operator)     # 立刻给一个回合；也会恢复或重新开始它
+await service.wake_drive(drive_id, actor=operator)     # 马上给它一轮；停下或结束的也会重新开始
 
-# 仅追加的进度（不递增 revision）
+# 进度只会往后加（revision 不变）
 await service.report_drive_progress(
     drive_id, summary="rollout at 40%", evidence={"pct": 40}, actor=operator,
 )
 ```
 
-每次正式变更都取 `expected_revision`（乐观并发）和一个可选的
-`idempotency_key`。陈旧的 revision 抛 `DriveConflictError`；用同一个幂等键
-配不同的载荷抛 `DriveIdempotencyConflictError`。`report_drive_progress`
-是仅追加的例外，不取 `expected_revision`。
+每次变更都要带 `expected_revision`，也可以带 `idempotency_key`。别人已经先改过时会抛出 `DriveConflictError`；同一个 `idempotency_key` 用在不同的内容上会抛出 `DriveIdempotencyConflictError`。只有 `report_drive_progress` 不需要 `expected_revision`，因为它只会往后加。
 
-## Propose / verify 完成
+<a id="propose--verify-完成"></a>
 
-一只生物（或一个 operator）**不**直接写终态。完成与失败走一个
-**提议**，好让注册项校验器和任何必需的验证器先跑：
+## 提议完成，再验证
+
+生物和 operator 都**不能**直接把驱力标成完成或失败。它们只能**提议**，等该检查的都检查过了才算：
 
 ```python
+view = await service.get_drive(drive_id, actor=operator)   # 唤醒时 revision 变了
 result = await service.propose_drive_transition(
     drive_id, DriveStatus.COMPLETED,
     evidence={"tests": "green", "run": "ci#4821"},
@@ -182,93 +163,76 @@ result = await service.propose_drive_transition(
 )
 
 if isinstance(result, dict) and result.get("pending"):
-    # 一个必需的验证器 / 两方审批在等待
+    # 还在等验证，或等另一方同意
     final = await service.approve_drive_proposal(
         result["proposal_id"], actor=operator, operator=True,
     )
 else:
-    final = result          # 一个 DriveView：提议被直接接受了
+    final = result          # 一个 DriveView：提议直接被接受了
 ```
 
-验证器模式是注册项的决定。`generic` kind 直接接受一个被授权的提议。其他
-kind 可以要求一个具名验证器、一个特定的审批 actor 类别，或一个不同的
-两方审批者——而一个缺失的必需验证器 **fail closed（失败即拒）**，绝不
-放行。Terrarium 从不判断目标是否真的达成；它只应用一个被授权、被验证的
-提议所赢得的转换。
+要不要验证，由这种驱力自己决定。`generic` 会直接接受有权限的提议。其他种类可以要求某个验证器、某一类 actor 同意，或由另一方同意。需要的验证器不在时，一律**拒绝**，不会放行。引擎不判断目标是不是真的达成了，只看提议有没有权限、有没有通过验证。
 
-## 自服务工具（面向生物）
+<a id="自服务工具面向生物"></a>
 
-一个启用了 Drive 的 Terrarium 向它托管的 **每只** 生物注入五个通用
-Drive 工具，外加一个特权工具。这些是 LLM 调用的；它们从工具上下文解析
-actor，并在每次调用上强制 owner / scope / ACL 与注册可用性，所以它们在
-非特权生物上也是安全的（工具存在不是授权）。
+## 生物自己用的工具
 
-| 工具 | 作用范围 | 它做什么 |
+打开驱力之后，引擎里**每只**生物都有五个工具，特权生物再多一个。模型调用它们时，KT 知道是哪只生物，每次都检查权限，所以给一般生物也没有问题。
+
+| 工具 | 谁有 | 做什么 |
 |---|---|---|
-| `drive_create` | 每只生物 | 创建一个 **你拥有的** Drive，scope 到你并指派给你。 |
-| `drive_status` | 每只生物 | 列出你的与你底下生物的 Drive，或按 `drive_id` 取一个。 |
-| `drive_update` | 每只生物 | CAS 更新一个你拥有的 Drive。 |
-| `drive_report` | 每只生物 | 向一个拥有或被指派的 Drive 追加进度 / 证据。 |
-| `drive_transition` | 每只生物 | 设置你的或你底下生物的 Drive 的状态；让指派给你的 Drive 继续、等待或标为卡住；提议完成。 |
-| `group_drive` | 仅特权节点 | 创建图拥有的 Drive；在图内 assign / reassign / unassign、转移所有权、唤醒、退休、修复或重放死信。 |
+| `drive_create` | 每只生物 | 创建一个**自己的**驱力，范围是自己，也指派给自己。 |
+| `drive_status` | 每只生物 | 列出自己和下面生物的驱力，或用 `drive_id` 看其中一个。 |
+| `drive_update` | 每只生物 | 修改自己的驱力。 |
+| `drive_report` | 每只生物 | 在自己的、或指派给自己的驱力上回报进度和证据。 |
+| `drive_transition` | 每只生物 | 改变自己或下面生物的驱力的状态；让指派给自己的继续、等待或标成卡住；提议完成。 |
+| `group_drive` | 只有特权生物 | 创建属于整个图的驱力；在图里指派、改派、取消指派、换拥有者、唤醒、移除、修复，或重送没送成的。 |
 
-`group_drive` 是 [特权节点](../concepts/multi-agent/privileged-node.md)的
-图管理界面——一个由特权节点生成的 worker 不会收到它。运行时启用时，引擎
-还注入一段有界的 prompt（通用 Drive 契约加上每个*已启用*注册项的散文，
-按名称排序）；它从不把当前 Drive 记录塞进 prompt——那些通过事件和
-`drive_status` 到来。
+`group_drive` 用来管理整个图，只有[特权生物](../concepts/multi-agent/privileged-node.md)有；特权生物派生出来的生物没有。打开驱力时，系统提示词会多一小段，说明驱力是什么，以及每一种该怎么用。目前有哪些驱力不写在提示词里，生物从送来的事件和 `drive_status` 知道。
 
-## 你能倚靠（和不能倚靠）的投递
+<a id="你能倚靠和不能倚靠的投递"></a>
 
-一个 Drive 作为普通的 `TriggerEvent`（`drive_ready` / `drive_resume` /
-`drive_recovery`）成为工作，经由公共生物入口投递，并像任何回合一样
-落定。保证是 **至少一次**，在逻辑上按 delivery ID、revision、lifecycle
-epoch、assignment ID 和 readiness generation 去重。
+## 什么时候送到，会不会重复
 
-**没有恰好一次保证。** 如果一个有副作用的工具绝不能重复施加，就给它自己
-的幂等键——投递上下文正是为此暴露了 `delivery_id`。在一次被打断的尝试
-之后，生物会收到一个恢复事件，说先前的一次尝试*可能*已经跑了它的
-副作用，要在重复之前校正；它绝不会被告知盲目重放。见
-[概念 / Drive 的投递一节](../concepts/multi-agent/drive.md)。
+驱力要生物做事时，会发出一般的 `TriggerEvent`（`drive_ready`、`drive_resume`、`drive_recovery`），就像用户说了一句话，生物做完一轮。每件事**至少送到一次**；同一件事重复送到时，KT 会认出来。
 
-## 持久化与 sidecar 文件
+**但是不保证只做一次。** 有些工具绝对不能重复运行，这时请自己加上防重复的键，事件里的 `delivery_id` 就是给你这样用的。做到一半被打断时，生物之后会收到一个事件，告诉它上一次*可能*已经做了一部分，先确认再继续，不会叫它盲目重做。见[概念：驱力](../concepts/multi-agent/drive.md)。
 
-持久性取决于图的设置，创建结果会用 `view.durability`（`"persistent"` 或
-`"ephemeral"`）报告它：
+<a id="持久化与-sidecar-文件"></a>
 
-| 设置 | 持久性 |
+## 存在哪里
+
+会不会留下来，要看图的设置。创建之后看 `view.durability`，是 `"persistent"` 或 `"ephemeral"`：
+
+| 设置 | 会不会留下来 |
 |---|---|
-| `Terrarium(session_dir=...)` / 附着了 session store | **persistent** —— 进程重启后可 resume |
-| 无 session 且无 `drive_store` | **ephemeral** —— 挺过生物停止，挺不过引擎关停 |
-| `Terrarium(drive_store=...)` | **persistent**，独立于对话 session |
+| `Terrarium(session_dir=...)`，或接上了会话 | **persistent**：程序重新启动后还在 |
+| 没有会话，也没有 `drive_store` | **ephemeral**：生物停止后还在，引擎关闭就没了 |
+| `Terrarium(drive_store=...)` | **persistent**，和对话的会话分开存 |
 
-当附着了 session 时，Drive 仓库 **不** 写进 `.kohakutr` 文件。它活在一个
-与 session 配对的 **sidecar** 里：
+有会话时，驱力**不**写在 `.kohakutr` 文件里，而是写在旁边的另一个文件：
 
 ```text
-runs/run.kohakutr          <- 对话、事件、记忆（KohakuVault）
-runs/run.kohakutr.drives   <- Drive 仓库（它自己的 SQLite 数据库）
+runs/run.kohakutr          <- 对话、事件、记忆
+runs/run.kohakutr.drives   <- 驱力
 ```
 
-两个要规划的后果：
+所以有两件事要知道：
 
-- **一个持久 Drive 随它的 sidecar 一起走。** 如果你复制或移动一个 session
-  并想要它的 Drive，就把 `<name>.kohakutr.drives` 和 `<name>.kohakutr`
-  一起复制。裸的 `.kohakutr` 不携带任何 Drive 状态。
-- **fork 一个 session 不会 fork 它的 Drive。** fork 只复制 `.kohakutr`，
-  所以它在构造上就带着零个 Drive 出生——这避免两个分支变更同一份承诺。
-  合并与分裂通过行拷贝钩子显式携带 Drive。
+- **搬会话时，两个文件要一起搬。** 只复制 `<name>.kohakutr`，驱力就不会跟着过去；`<name>.kohakutr.drives` 也要复制。
+- **会话的分支没有驱力。** 分支只复制 `.kohakutr`，这样两个分支就不会抢着做同一件事。图合并或分开时，驱力会跟着走。
 
-在无法解析出持久后端时请求持久化会在引擎构建时失败
-（`DrivePersistenceRequiredError`），而不是在一个 Drive 已经活跃之后。
+你要求留下来、但没有地方可以存时，创建引擎就会失败（`DrivePersistenceRequiredError`），不会等到驱力已经在跑了才出错。
 
-## Resume 与校正
+<a id="resume-与校正"></a>
 
-`Terrarium.resume(...)` 取和构造函数 **相同的** 显式 Drive 参数，打开
-已持久化的 Drive 状态（从 sidecar），并校正它。它从不重新应用「recipe
-Drive 种子」，因为根本没有那种东西——recipe 从不创建 Drive。
+## 恢复
+
+`Terrarium.resume(...)` 接受和创建时**一样的**驱力参数，打开存下的驱力，再和现在的图对一遍。配方不会创建驱力，所以恢复时也不会多出新的。
 
 ```python
+await engine.shutdown()        # 一个文件同时只能由一个引擎开着
+
 engine = await Terrarium.resume(
     "runs/run.kohakutr",
     drive_config=DriveRuntimeConfig(enabled=True),
@@ -276,36 +240,22 @@ engine = await Terrarium.resume(
 )
 ```
 
-resume 时，在生物通过 [恢复屏障](../concepts/multi-agent/drive.md)
-之前不投递任何 Drive：conversation / 记忆 / 插件 / session 状态
-已恢复、Drive 仓库已附着、拓扑已重放、生物已启动、其启动 trigger
-已落定。只有到那时管理器才校正指派并重新引入仍然当前的 Drive——干净停止
-用 `drive_resume`，半途被打断的尝试用 `drive_recovery`（带「可能已执行
-副作用」的警告）。
+恢复时，要等[生物完全准备好](../concepts/multi-agent/drive.md)才会发出驱力的事件：对话、记忆、插件和会话都还原了，图也接好了，生物启动了，启动时的触发器也做完了。这之后才核对指派、继续送：上次好好停下的用 `drive_resume`，做到一半被打断的用 `drive_recovery`，并提醒它可能已经做了一部分。
 
-如果一个被 resume 的 Drive 的注册项在这个引擎上未启用，记录 **不** 被
-删除或降级：它变为不可投递，带一个派生可用性 `registration_disabled` /
-`registration_unavailable` / `registration_incompatible`，保持可检视，并在
-一个兼容的注册项被启用的那一刻校正。见
-[概念 / Drive：当注册项被禁用](../concepts/multi-agent/drive.md)。
+这个引擎没有打开某一种驱力时，存下的**不会**删掉。它只是暂时不送，`availability` 会写 `registration_disabled`、`registration_unavailable` 或 `registration_incompatible`，仍然看得到；打开兼容的那一种之后就会继续。见[概念：驱力](../concepts/multi-agent/drive.md)。
 
-## Terrarium 不会做什么
+<a id="terrarium-不会做什么"></a>
 
-- **对一个 Drive 推理。** 引擎回答确定性问题（revision 是否当前？受指派者
-  运行中吗？`not_before` 过去了吗？）。它从不判断目标是否达成、计划好不好、
-  或生物接下来该做什么。
-- **自己完成一个 Drive。** 预算和错误可以 pause 或 block 一个 Drive；没有
-  东西会悄悄把它标为完成。`completed` 需要一个被授权、被验证的提议。
-- **回滚副作用。** 取消一个 Drive 阻止未来的投递；它不会撤销先前回合已
-  执行的效果。
+## 引擎不会做的事
+
+- **不替生物想。** 引擎只回答有确定答案的问题：这是不是最新的 revision？被指派的生物在运行吗？`not_before` 过了吗？目标有没有达成、计划好不好、下一步做什么，它都不判断。
+- **不会自己把驱力标成完成。** 额度用完或出错时，它可能暂停或卡住；要变成 `completed`，一定要有权限、通过验证的提议。
+- **不会还原已经做过的事。** 取消驱力只是以后不再送，先前几轮做的事还在。
 
 ## 延伸阅读
 
-- [Drive 概念](../concepts/multi-agent/drive.md)：这套 API 背后的模型。
-- [Goal](goal.md)：`/goal` 作为 Drive 之上的选用组合。
-- [配置参考](../reference/configuration.md)：`DriveRuntimeConfig` 字段、
-  `drive-settings.yaml` 与 `drive_registrations:` manifest 槽位。
-- [Terrariums](terrariums.md)：托管 Drive 运行时的引擎。
-- 内置的 Goal 组合（`kohakuterrarium.terrarium.drive.goal` +
-  `kohakuterrarium.builtins.plugins.goal`）：一个完全建在这套公共界面上的
-  Goal 注册项 + 插件。
+- [概念：驱力](../concepts/multi-agent/drive.md)：背后的想法。
+- [驱力与 /goal](goal.md)：用驱力做成的 `/goal`。
+- [配置文件](../reference/configuration.md)：`DriveRuntimeConfig` 的字段、`drive-settings.yaml`，以及包 manifest 的 `drive_registrations:`。
+- [生态瓶](terrariums.md)：运行这一切的引擎。
+- `kohakuterrarium.terrarium.drive.goal` 和 `kohakuterrarium.builtins.plugins.goal`：`/goal` 的代码，完全用这一页的界面写成，可以拿来参考。

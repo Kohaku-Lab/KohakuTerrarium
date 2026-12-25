@@ -18,7 +18,13 @@ from kohakuterrarium.launcher.downloader import (
     extract_tarball,
     fetch_and_extract,
 )
-from kohakuterrarium.launcher.feeds import FeedError, ReleaseTarget, resolve_feed
+from kohakuterrarium.launcher.feeds import (
+    FeedError,
+    OtherPythonError,
+    ReleaseTarget,
+    newest_version,
+    resolve_feed,
+)
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import (
@@ -28,28 +34,36 @@ from kohakuterrarium.launcher.paths import (
     package_releases_dir,
     runtime_dir,
     site_packages_dir,
+    version_dir,
     versions_dir,
 )
 from kohakuterrarium.launcher.tree_ops import (
     TreeOpError,
     clear_active_pointer,
-    gc_old_versions,
+    compile_release,
+    highest_runnable,
     partial_dir_for,
     promote_partial,
     read_active_pointer,
     read_manifest,
     remove_partial,
     revert_active_pointer,
+    runs_here,
     smoke_test_tree,
     sweep_stale_partials,
     write_active_pointer,
 )
+from kohakuterrarium.launcher.trouble import words
+from kohakuterrarium.launcher.trouble.kinds import OF_THE_COMPUTER, trouble_of
 from kohakuterrarium.launcher.versions import is_newer, version_key
 
 
 @dataclass
 class UpdateResult:
-    """Describe the outcome and launch implications of an update operation."""
+    """Describe the outcome and launch implications of an update operation.
+
+    ``trouble`` is the sentence of ``trouble.words`` that tells a person of the ``error``.
+    """
 
     ok: bool
     version: str | None = None
@@ -57,6 +71,11 @@ class UpdateResult:
     error: str | None = None
     restart_required: bool = False
     skipped_reason: str | None = None
+    trouble: str = ""
+
+
+def _failed(error: BaseException, text: str = "") -> UpdateResult:
+    return UpdateResult(ok=False, error=text or str(error), trouble=trouble_of(error))
 
 
 # Progress reporting must not change the outcome of an update operation.
@@ -76,6 +95,58 @@ def _safe_progress(cb: ProgressCallback, phase: str, percent: float, msg: str) -
         cb(phase, percent, msg)
     except Exception as e:  # pragma: no cover - callback isolation
         get_logger().debug("progress callback raised: %s", e)
+
+
+# Where the bar stands when a release is unpacked, and while one is downloaded before.
+UNPACKED = 95.0
+DOWNLOAD_FROM = 5.0
+DOWNLOADED = 60.0
+
+MEGABYTE = 1_000_000
+
+
+def _unpacking(
+    version: str, cb: ProgressCallback, start: float
+) -> Callable[[int, int], None]:
+    """Moves the bar from ``start`` to ``UNPACKED`` as far as an archive is unpacked."""
+    message = words.say(words.UNPACKING, version=version)
+    shown = start - 1
+
+    def unpacked(done: int, total: int) -> None:
+        nonlocal shown
+        percent = start + (UNPACKED - start) * done / max(total, 1)
+        if percent - shown >= 1:
+            shown = percent
+            _safe_progress(cb, "extract", percent, message)
+
+    return unpacked
+
+
+def _downloading(version: str, cb: ProgressCallback) -> Callable[[int, int], None]:
+    """Moves the bar from ``DOWNLOAD_FROM`` to ``DOWNLOADED``, megabyte by megabyte."""
+    shown = -1
+
+    def downloaded(done: int, total: int) -> None:
+        nonlocal shown
+        now = done // MEGABYTE
+        if now == shown and done != total:
+            return
+        shown = now
+        part = done / total if total else 0.5
+        size = f"{now} / {total // MEGABYTE} MB" if total else f"{now} MB"
+        message = words.say(words.DOWNLOADING, version=version, size=size)
+        percent = DOWNLOAD_FROM + (DOWNLOADED - DOWNLOAD_FROM) * part
+        _safe_progress(cb, "download", percent, message)
+
+    return downloaded
+
+
+def _unpack(tarball: Path, partial: Path, version: str, cb: ProgressCallback) -> None:
+    """Unpack the release that came with the app; the bar moves with it."""
+    unpacked = _unpacking(version, cb, 0.0)
+    unpacked(0, 1)
+    extract_tarball(tarball, partial, progress=unpacked)
+    _safe_progress(cb, "smoke", UNPACKED, words.say(words.TRYING))
 
 
 def _pick_bundled_tarball(root: Path | None = None) -> Path | None:
@@ -125,29 +196,27 @@ def _install_from_bundled(progress: ProgressCallback) -> UpdateResult:
             ok=False, error="no bundled release tarball found in the briefcase shell"
         )
     version = _bundled_version_from_filename(tarball)
-    _safe_progress(progress, "extract", 20.0, f"Unpacking bundled {version}")
     partial = partial_dir_for(version)
     if partial.exists():
         shutil.rmtree(partial, ignore_errors=True)
     try:
-        extract_tarball(tarball, partial)
+        _unpack(tarball, partial, version, progress)
     except DownloadError as e:
         remove_partial(version)
-        return UpdateResult(ok=False, error=f"bundled extract failed: {e}")
-    _safe_progress(progress, "smoke", 70.0, "Smoke testing")
+        return _failed(e, f"bundled extract failed: {e}")
     try:
         smoke_test_tree(partial)
     except TreeOpError as e:
         remove_partial(version)
-        return UpdateResult(ok=False, error=f"bundled smoke failed: {e}")
+        return _failed(e, f"bundled smoke failed: {e}")
     try:
         final = promote_partial(version)
     except TreeOpError as e:
         remove_partial(version)
-        return UpdateResult(ok=False, error=str(e))
+        return _failed(e)
     write_active_pointer(version, build_id="bundled")
     log.info("runner: bundled first_install promoted %s", final)
-    _safe_progress(progress, "done", 100.0, f"Installed {version}")
+    _safe_progress(progress, "done", 100.0, words.say(words.INSTALLED, version=version))
     return UpdateResult(ok=True, version=version, build_id="bundled")
 
 
@@ -156,40 +225,56 @@ def _install_from_feed(
     progress: ProgressCallback,
     *,
     is_update: bool,
+    ahead: bool = False,
 ) -> UpdateResult:
     """Resolve and install a feed release unless an update is current.
 
-    First installation always proceeds. Update mode returns a successful
-    ``up-to-date`` result when the resolved version is already active, or is not
-    newer than it unless the user pinned a version.
+    First installation always proceeds, and so does an update when the active release
+    is for another Python, for which a pin that cannot be met is passed over. Otherwise
+    an update returns a successful ``up-to-date`` result when the resolved version is
+    already active, or is not newer than it unless the user pinned a version.
+    ``ahead`` as :func:`run_update` takes it.
     """
-    _safe_progress(progress, "resolve", 5.0, "Checking for updates")
+    _safe_progress(progress, "resolve", 0.0, words.say(words.CHECKING))
+    current = read_active_pointer()
+    usable = current is not None and runs_here(version_dir(current.version))
+    # What was newest some day answers no one who asks now.
+    asked = is_update and usable
     try:
-        target = resolve_feed(cfg)
+        try:
+            target = resolve_feed(cfg, force_refresh=asked)
+        except OtherPythonError:
+            if usable or not cfg.pinned_version:
+                raise
+            other = replace(cfg, pinned_version=None)
+            target = resolve_feed(other, force_refresh=asked)
+    except OtherPythonError as e:
+        return _failed(e)
     except FeedError as e:
-        return UpdateResult(ok=False, error=f"feed resolution failed: {e}")
+        return _failed(e, f"feed resolution failed: {e}")
 
-    if is_update:
-        current = read_active_pointer()
-        stale = current is not None and (
-            current.version == target.version
-            or (
-                not cfg.pinned_version and not is_newer(target.version, current.version)
-            )
+    if is_update and usable:
+        stale = current.version == target.version or (
+            not cfg.pinned_version and not is_newer(target.version, current.version)
         )
         if stale:
-            _safe_progress(progress, "done", 100.0, f"Already on {target.version}")
+            _safe_progress(
+                progress,
+                "done",
+                100.0,
+                words.say(words.INSTALLED, version=target.version),
+            )
             return UpdateResult(
                 ok=True,
                 version=target.version,
                 skipped_reason="up-to-date",
             )
 
-    return _download_smoke_swap(target, progress)
+    return _download_smoke_swap(target, progress, ahead=ahead)
 
 
 def _download_smoke_swap(
-    target: ReleaseTarget, progress: ProgressCallback
+    target: ReleaseTarget, progress: ProgressCallback, *, ahead: bool = False
 ) -> UpdateResult:
     """Download, validate, promote, and activate a release target."""
     log = get_logger()
@@ -198,13 +283,14 @@ def _download_smoke_swap(
     cache_dir.mkdir(parents=True, exist_ok=True)
     tarball = cache_dir / Path(target.url).name
 
-    def _dl_progress(done: int, total: int) -> None:
-        pct = (done * 60.0 / total + 10.0) if total > 0 else 35.0
-        _safe_progress(progress, "download", pct, f"{done // 1024} KiB")
-
     try:
         fetch_and_extract(
-            target.url, target.sha256, tarball, partial, progress=_dl_progress
+            target.url,
+            target.sha256,
+            tarball,
+            partial,
+            progress=_downloading(target.version, progress),
+            unpacking=_unpacking(target.version, progress, DOWNLOADED),
         )
     except DownloadError as e:
         remove_partial(target.version)
@@ -213,28 +299,32 @@ def _download_smoke_swap(
                 tarball.unlink()
             except OSError:
                 pass
-        return UpdateResult(ok=False, error=str(e))
+        return _failed(e)
 
-    _safe_progress(progress, "smoke", 80.0, "Smoke testing")
+    _safe_progress(progress, "smoke", UNPACKED, words.say(words.TRYING))
     try:
         smoke_test_tree(partial)
     except TreeOpError as e:
         remove_partial(target.version)
-        return UpdateResult(ok=False, error=f"smoke failed: {e}")
+        return _failed(e, f"smoke failed: {e}")
 
     try:
         final = promote_partial(target.version)
     except TreeOpError as e:
         remove_partial(target.version)
-        return UpdateResult(ok=False, error=str(e))
+        return _failed(e)
 
+    if ahead:
+        compile_release(final)
     write_active_pointer(target.version, target.build_id)
     log.info("runner: promoted %s (build %s)", final, target.build_id)
     try:
         tarball.unlink()
     except OSError:
         pass
-    _safe_progress(progress, "done", 100.0, f"Installed {target.version}")
+    _safe_progress(
+        progress, "done", 100.0, words.say(words.INSTALLED, version=target.version)
+    )
     return UpdateResult(
         ok=True,
         version=target.version,
@@ -256,6 +346,8 @@ def _first_install_locked(progress: ProgressCallback) -> UpdateResult:
             cfg.runtime.last_check_error = None
             _settings.save(cfg)
             return result
+        if result.trouble in OF_THE_COMPUTER:
+            return result
         get_logger().warning(
             "runner: bundled first_install failed (%s); falling through to feed",
             result.error,
@@ -276,6 +368,9 @@ def _first_install_locked(progress: ProgressCallback) -> UpdateResult:
 def adopt_newer_bundle(progress: ProgressCallback | None = None) -> UpdateResult:
     """Activate the bundled release when it is newer than the active one.
 
+    An active release for another Python gives way to the highest version this Python
+    runs, bundled or installed.
+
     An installed shell carries a release; a runtime left by an earlier install
     must not hold the app on an older one.
     """
@@ -285,7 +380,11 @@ def adopt_newer_bundle(progress: ProgressCallback | None = None) -> UpdateResult
     if tarball is None or active is None:
         return UpdateResult(ok=True, skipped_reason="nothing-to-adopt")
     version = _bundled_version_from_filename(tarball)
-    if not is_newer(version, active.version):
+    if not runs_here(version_dir(active.version)):
+        active = highest_runnable()
+        if active is not None and not is_newer(version, active.version):
+            write_active_pointer(active.version, active.build_id)
+    if active is not None and not is_newer(version, active.version):
         return UpdateResult(ok=True, skipped_reason="active-is-current")
     try:
         with UpdateLock(lock_path()):
@@ -297,7 +396,9 @@ def adopt_newer_bundle(progress: ProgressCallback | None = None) -> UpdateResult
                 _settings.save(cfg)
             return result
     except LockBusy as e:
-        return UpdateResult(ok=False, error=f"another update is in progress: {e}")
+        return _failed(e, f"another update is in progress: {e}")
+    except OSError as e:
+        return _failed(e)
 
 
 def package_release(
@@ -316,7 +417,7 @@ def package_release(
     if tarball is None:
         raise TreeOpError(f"the package {package.package} brings no release")
     final = package_releases_dir() / _bundled_version_from_filename(tarball)
-    if site_packages_dir(final).is_dir() and not fresh:
+    if site_packages_dir(final).is_dir() and runs_here(final) and not fresh:
         return final
     try:
         with UpdateLock(lock_path()):
@@ -332,9 +433,7 @@ def _unpack_package_release(
     """Put ``tarball`` in place as ``final``; only the version before it stays too."""
     partial = final.with_name(f"{final.name}.partial")
     shutil.rmtree(partial, ignore_errors=True)
-    _safe_progress(progress, "extract", 20.0, f"Unpacking {final.name}")
-    extract_tarball(tarball, partial)
-    _safe_progress(progress, "smoke", 80.0, "Smoke testing")
+    _unpack(tarball, partial, final.name, progress)
     smoke_test_tree(partial)
     before = sorted(
         (tree for tree in final.parent.iterdir() if tree not in (final, partial)),
@@ -344,7 +443,9 @@ def _unpack_package_release(
     for tree in [final, *before[1:]]:
         shutil.rmtree(tree, ignore_errors=True)
     partial.replace(final)
-    _safe_progress(progress, "done", 100.0, f"Installed {final.name}")
+    _safe_progress(
+        progress, "done", 100.0, words.say(words.INSTALLED, version=final.name)
+    )
 
 
 def package_channel(cfg: _settings.AppSettings, tree: Path) -> _settings.AppSettings:
@@ -363,7 +464,8 @@ def newer_than_package(
     """
     tree = package_release(package)
     cfg = package_channel(_settings.load(), tree)
-    newest = resolve_feed(cfg, force_refresh=force_refresh).version
+    # a package brings the Python its release needs
+    newest = newest_version(cfg, force_refresh=force_refresh)
     running = str(read_manifest(tree).get("version") or "")
     return newest if is_newer(newest, running) else None
 
@@ -379,31 +481,30 @@ def first_install(progress: ProgressCallback | None = None) -> UpdateResult:
         with UpdateLock(lock_path()):
             return _first_install_locked(progress)
     except LockBusy as e:
-        return UpdateResult(ok=False, error=f"another update is in progress: {e}")
+        return _failed(e, f"another update is in progress: {e}")
+    except OSError as e:
+        return _failed(e)
 
 
-def run_update(progress: ProgressCallback | None = None) -> UpdateResult:
-    """Install a newer release from the active feed and persist the result."""
+def run_update(
+    progress: ProgressCallback | None = None, *, ahead: bool = False
+) -> UpdateResult:
+    """Install a newer release from the active feed and persist the result.
+
+    ``ahead`` is for a release that starts later, while the present one runs: it is
+    compiled too.
+    """
     progress = progress or _noop_progress
     cfg = _settings.load()
     try:
         with UpdateLock(lock_path()):
             sweep_stale_partials()
-            result = _install_from_feed(cfg, progress, is_update=True)
+            result = _install_from_feed(cfg, progress, is_update=True, ahead=ahead)
             cfg.runtime.last_check_at = _iso_now()
             if result.ok and result.skipped_reason is None:
                 cfg.runtime.active_version = result.version
                 cfg.runtime.active_build_id = result.build_id
                 cfg.runtime.last_check_error = None
-                # Collection runs only after activation so the live release is retained.
-                ptr = read_active_pointer()
-                installed = []
-                if ptr is not None:
-                    installed.append(ptr.version)
-                gc_old_versions(
-                    keep=cfg.update.keep_versions,
-                    always_keep=set(installed),
-                )
             elif not result.ok:
                 cfg.runtime.last_check_error = result.error
             else:
@@ -411,7 +512,9 @@ def run_update(progress: ProgressCallback | None = None) -> UpdateResult:
             _settings.save(cfg)
             return result
     except LockBusy as e:
-        return UpdateResult(ok=False, error=f"another update is in progress: {e}")
+        return _failed(e, f"another update is in progress: {e}")
+    except OSError as e:
+        return _failed(e)
 
 
 def maybe_update(progress: ProgressCallback | None = None) -> UpdateResult:
@@ -431,7 +534,7 @@ def rollback() -> UpdateResult:
             try:
                 prev = revert_active_pointer()
             except TreeOpError as e:
-                return UpdateResult(ok=False, error=str(e))
+                return _failed(e)
             cfg = _settings.load()
             cfg.runtime.active_version = prev.version
             cfg.runtime.active_build_id = prev.build_id
@@ -444,7 +547,9 @@ def rollback() -> UpdateResult:
                 restart_required=True,
             )
     except LockBusy as e:
-        return UpdateResult(ok=False, error=f"another update is in progress: {e}")
+        return _failed(e, f"another update is in progress: {e}")
+    except OSError as e:
+        return _failed(e)
 
 
 def reset(progress: ProgressCallback | None = None) -> UpdateResult:
@@ -458,7 +563,9 @@ def reset(progress: ProgressCallback | None = None) -> UpdateResult:
                 shutil.rmtree(root, ignore_errors=True)
             return _first_install_locked(progress)
     except LockBusy as e:
-        return UpdateResult(ok=False, error=f"another update is in progress: {e}")
+        return _failed(e, f"another update is in progress: {e}")
+    except OSError as e:
+        return _failed(e)
 
 
 def probe_only() -> UpdateResult:
@@ -469,7 +576,7 @@ def probe_only() -> UpdateResult:
     try:
         target = resolve_feed(cfg, force_refresh=True)
     except FeedError as e:
-        return UpdateResult(ok=False, error=str(e))
+        return _failed(e)
     current = read_active_pointer()
     skipped = "up-to-date" if current and current.version == target.version else None
     return UpdateResult(
@@ -485,7 +592,7 @@ def _probe_package(package: PackageInstall) -> UpdateResult:
         newer = newer_than_package(package, force_refresh=True)
         running = str(read_manifest(package_release(package)).get("version") or "")
     except (FeedError, TreeOpError) as e:
-        return UpdateResult(ok=False, error=str(e))
+        return _failed(e)
     return UpdateResult(
         ok=True,
         version=newer or running,

@@ -2,9 +2,14 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, astuple, dataclass, replace
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import AgentConfig
+from kohakuterrarium.core.config.saved import saved_agent_config
+from kohakuterrarium.core.config.secrets.fields import Place
+from kohakuterrarium.core.config.secrets.home import filled_config
+from kohakuterrarium.core.config.secrets.marks import put_back
 from kohakuterrarium.core.config.serde import pack_agent_config, unpack_agent_config
 from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.errors import (
@@ -13,7 +18,11 @@ from kohakuterrarium.errors import (
     GraphManifestVersionError,
     SessionNotResumableError,
 )
+from kohakuterrarium.session.machines.holder import NODE_KEY
+from kohakuterrarium.session.moved import followed_meta
+from kohakuterrarium.session.own.parts import saved_parts, vouch
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.team.steps import note_step
 from kohakuterrarium.session.vault.io import read_values
 from kohakuterrarium.terrarium.creature.naming import (
     first_name,
@@ -28,11 +37,14 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     is_legacy_direct_channel,
 )
+from kohakuterrarium.utils.limits import limits_of
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 MANIFEST_KEY = "live_graph_manifest"
+# The names of creatures that left the graph, by id.
+LEFT_KEY = "left_creatures"
 MANIFEST_KIND = "kohakuterrarium.live_graph"
 MANIFEST_VERSION = 1
 
@@ -71,8 +83,13 @@ class ManifestCreature:
     output_log_size: int | None = None
 
     def unpack_config(self) -> AgentConfig:
-        """Recreate the resolved agent config stored in this record."""
-        return unpack_agent_config(self.config_snapshot)
+        """The agent config stored in this record, with its secrets (blocking)."""
+        return saved_agent_config(self.filled_config()[0])
+
+    def filled_config(self) -> tuple[dict[str, Any], dict[Place, str]]:
+        """The stored config with its secrets, and the marks of those that are
+        nowhere (blocking)."""
+        return filled_config(self.config_snapshot, self.config_ref)
 
 
 @dataclass(frozen=True)
@@ -458,33 +475,20 @@ def parse_manifest(raw: object) -> GraphManifest:
 
 def manifest_to_dict(manifest: GraphManifest) -> dict[str, Any]:
     """Serialize a manifest to canonical primitive metadata."""
-    canonical = parse_manifest(
-        {
-            "kind": manifest.kind,
-            "version": manifest.version,
-            "revision": manifest.revision,
-            "max_creatures": manifest.max_creatures,
-            "graph_id": manifest.graph_id,
-            "creatures": [_creature_dict(creature) for creature in manifest.creatures],
-            "channels": [_channel_dict(channel) for channel in manifest.channels],
-            "listen": [list(edge) for edge in manifest.listen],
-            "send": [list(edge) for edge in manifest.send],
-        }
-    )
+    return _as_dict(parse_manifest(_as_dict(manifest)))
+
+
+def _as_dict(manifest: GraphManifest) -> dict[str, Any]:
     return {
-        "kind": canonical.kind,
-        "version": canonical.version,
-        "revision": canonical.revision,
-        "graph_id": canonical.graph_id,
-        "creatures": [_creature_dict(creature) for creature in canonical.creatures],
-        "channels": [_channel_dict(channel) for channel in canonical.channels],
-        "listen": [list(edge) for edge in canonical.listen],
-        "send": [list(edge) for edge in canonical.send],
-        **(
-            {"max_creatures": canonical.max_creatures}
-            if canonical.max_creatures
-            else {}
-        ),
+        "kind": manifest.kind,
+        "version": manifest.version,
+        "revision": manifest.revision,
+        "graph_id": manifest.graph_id,
+        "creatures": [_creature_dict(creature) for creature in manifest.creatures],
+        "channels": [_channel_dict(channel) for channel in manifest.channels],
+        "listen": [list(edge) for edge in manifest.listen],
+        "send": [list(edge) for edge in manifest.send],
+        **({"max_creatures": manifest.max_creatures} if manifest.max_creatures else {}),
     }
 
 
@@ -502,12 +506,19 @@ def _capture_config(creature: Any) -> dict[str, Any]:
         selector = getattr(agent, "_llm_spec", None)
         if isinstance(selector, str) and selector.strip():
             snapshot["llm_profile"] = selector.strip()
+            snapshot["llm_is_picked"] = True
         stable_name = getattr(creature, "config_name", "")
         if stable_name:
             snapshot["name"] = stable_name
         limits = getattr(creature, "spawn", None)
         if isinstance(limits, SpawnConfig):
             snapshot["spawn"] = asdict(limits)
+        missing = getattr(agent, "missing_keys", None)
+        if missing is not None:
+            snapshot = put_back(snapshot, missing.marks)
+        left_out = getattr(agent, "left_out", None)
+        if left_out is not None:
+            snapshot = left_out.saved_config(snapshot)
         creature.config_snapshot = snapshot
     try:
         unpack_agent_config(snapshot)
@@ -555,6 +566,7 @@ def capture_manifest(
         if parent_id not in residents:
             parent_id = None
         snapshot = _capture_config(creature)
+        left_out = getattr(getattr(creature, "agent", None), "left_out", None)
         creatures.append(
             {
                 "creature_id": creature_id,
@@ -567,7 +579,7 @@ def capture_manifest(
                 or str(snapshot.get("name", "")),
                 "config_ref": getattr(creature, "config_ref", None)
                 or getattr(creature, "source_ref", None),
-                "pwd": build_pwd,
+                "pwd": left_out.folder(build_pwd) if left_out else build_pwd,
                 "is_privileged": creature.is_privileged,
                 "parent_creature_id": parent_id,
                 "member_group": graph.member_groups.get(creature_id),
@@ -631,8 +643,9 @@ def _store_path(store: Any) -> str:
 def _stored_manifest(store: Any) -> Mapping[str, Any]:
     """The part of the store's metadata that holds the manifest."""
     if isinstance(store, SessionStore):
-        rows = read_values(store.meta, [MANIFEST_KEY], what="meta key")
-        return store.joined.meta(dict(rows))
+        keys = [MANIFEST_KEY, NODE_KEY]
+        rows = read_values(store.meta, keys, what="meta key")
+        return followed_meta(store.joined.meta(dict(rows)))
     return store.load_meta() if hasattr(store, "load_meta") else store.meta
 
 
@@ -651,8 +664,8 @@ def _raw_from_store(store: Any) -> tuple[bool, object]:
 
 
 def unpack_creature_config(creature: ManifestCreature) -> AgentConfig:
-    """Unpack one manifest creature's authoritative resolved config."""
-    return unpack_agent_config(creature.config_snapshot)
+    """One manifest creature's config as it is saved: with marks for its secrets."""
+    return saved_agent_config(creature.config_snapshot)
 
 
 def load_manifest(store: "SessionStore") -> GraphManifest | None:
@@ -663,16 +676,22 @@ def load_manifest(store: "SessionStore") -> GraphManifest | None:
     return parse_manifest(raw)
 
 
-def with_creature_ids(manifest: GraphManifest, ids: Mapping[str, str]) -> GraphManifest:
+def with_creature_ids(
+    manifest: GraphManifest,
+    ids: Mapping[str, str],
+    names: Mapping[str, str] = MappingProxyType({}),
+) -> GraphManifest:
     """The same graph with each saved creature id replaced by ``ids[saved id]``.
 
     Records stay under the creatures' names. Output wiring that says a replaced
-    id follows it, unless the id is also what its creature is called.
+    id follows it, unless the id is also what its creature is called; ``names`` says
+    that of creatures in ``ids`` that are not in this graph.
     """
     changed = {old: new for old, new in ids.items() if old != new}
     if not changed:
         return manifest
-    shown = {c.creature_id: c.display_name or c.name for c in manifest.creatures}
+    shown = dict(names)
+    shown |= {c.creature_id: c.display_name or c.name for c in manifest.creatures}
     wired = {old: new for old, new in changed.items() if shown[old] != old}
     return replace(
         manifest,
@@ -750,7 +769,9 @@ def save_display_name(store: "SessionStore", creature_id: str, name: str) -> Non
         (_shown_as(item, name) if item.creature_id == creature_id else item)
         for item in manifest.creatures
     )
-    save_manifest(store, replace(manifest, creatures=creatures))
+    renamed = replace(manifest, creatures=creatures)
+    note_step(store, manifest.graph_id, _as_dict(renamed), _as_dict(manifest))
+    save_manifest(store, renamed)
 
 
 def save_manifest(store: "SessionStore", manifest: GraphManifest) -> None:
@@ -776,14 +797,55 @@ def checkpoint_graph(engine: "Terrarium", graph_id: str) -> GraphManifest | None
     previous = load_manifest(store) if raw is not None else None
     revision = previous.revision + 1 if previous is not None else 1
     manifest = capture_manifest(engine, graph_id, revision=revision)
+    if previous is not None:
+        _remember_left(store, previous, manifest)
+    before = None if previous is None else _as_dict(previous)
+    note_step(store, graph_id, _as_dict(manifest), before)
+    _seal_live(engine, store, manifest)
     save_manifest(store, manifest)
     return manifest
+
+
+def drop_manifest(store: "SessionStore", graph_id: str) -> None:
+    """Take the graph record of a graph without creatures out of its session."""
+    previous = store.meta.get(MANIFEST_KEY)
+    if isinstance(previous, Mapping):
+        note_step(store, graph_id, None, previous)
+    store.meta[MANIFEST_KEY] = None
+
+
+def _seal_live(
+    engine: "Terrarium", store: "SessionStore", manifest: GraphManifest
+) -> None:
+    """Have the session say of all that its creatures run now that it is known here."""
+    for item in manifest.creatures:
+        agent = getattr(engine.get_creature(item.creature_id), "agent", None)
+        left = getattr(agent, "left_out", None)
+        out = left.fingerprints if left is not None else frozenset()
+        meta = {"config_snapshot": item.config_snapshot, "pwd": item.pwd}
+        parts = [one for one in saved_parts(meta) if one.fingerprint not in out]
+        vouch(store, parts, limited=limits_of(agent) is not None)
+
+
+def _remember_left(
+    store: "SessionStore", before: GraphManifest, now: GraphManifest
+) -> None:
+    """Keep the names of the creatures that are no longer in the graph."""
+    there = {one.creature_id for one in now.creatures}
+    left = {
+        one.creature_id: one.display_name or one.name
+        for one in before.creatures
+        if one.creature_id not in there
+    }
+    if left:
+        store.meta[LEFT_KEY] = {**(store.meta.get(LEFT_KEY) or {}), **left}
 
 
 __all__ = [
     "ChannelManifest",
     "CreatureManifest",
     "GraphManifest",
+    "LEFT_KEY",
     "MANIFEST_KEY",
     "MANIFEST_KIND",
     "MANIFEST_VERSION",
@@ -791,6 +853,7 @@ __all__ = [
     "ManifestCreature",
     "capture_manifest",
     "checkpoint_graph",
+    "drop_manifest",
     "load_manifest",
     "manifest_to_dict",
     "parse_manifest",

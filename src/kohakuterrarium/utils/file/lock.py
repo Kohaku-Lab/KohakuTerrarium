@@ -29,11 +29,14 @@ import time
 from pathlib import Path
 from typing import IO
 
+from kohakuterrarium.utils.file.atomic import patiently
 from kohakuterrarium.utils.process_name import process_name
 
 # Byte 0 is the locked anchor; the pid line lives at this offset so the
 # (Windows-mandatory) lock never overlaps the pid payload.
 _PID_OFFSET = 1
+# How often, and how far apart, a lock is tried again that others only look at.
+_LOOKS, _LOOK_SECONDS = 100, 0.002
 
 
 class FileLockBusy(RuntimeError):
@@ -95,7 +98,7 @@ class FileLock:
         if self._fh is not None:
             return True
         try:
-            with open(self.path, "rb", buffering=0) as fh:
+            with patiently(lambda: open(self.path, "rb", buffering=0)) as fh:
                 return self._is_locked(fh)
         except FileNotFoundError:
             return False
@@ -112,7 +115,7 @@ class FileLock:
         fh, self._idle = self._idle, None
         if fh is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            fh = open(self.path, "ab+")
+            fh = patiently(lambda: open(self.path, "ab+"))
         try:
             self._acquire(fh)
         except FileLockBusy as exc:
@@ -135,9 +138,9 @@ class FileLock:
         try:
             fh.seek(0)
             fh.truncate()
-            fh.write(b"\n")  # anchor byte (offset 0)
-            fh.write(f"{os.getpid()}\n{time.time()}\n{process_name()}\n".encode())
-            fh.flush()
+            holder = f"{os.getpid()}\n{time.time()}\n{process_name()}\n"
+            # Past the buffer, which a full disk would leave for ``close`` to fail with.
+            os.write(fh.fileno(), b"\n" + holder.encode())
         except OSError:
             pass
 
@@ -202,10 +205,20 @@ class FileLock:
         else:
             import fcntl
 
-            try:
-                fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError as e:
-                raise FileLockBusy(str(e)) from e
+            for _ in range(_LOOKS):
+                try:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return
+                except OSError as e:
+                    busy = e
+                # Who only looks (``is_taken``) shares it, for a moment.
+                try:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_SH | fcntl.LOCK_NB)
+                except OSError:
+                    break
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                time.sleep(_LOOK_SECONDS)
+            raise FileLockBusy(str(busy)) from busy
 
     @staticmethod
     def _is_locked(fh: IO[bytes]) -> bool:

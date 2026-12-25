@@ -1,17 +1,20 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.plugins.budget.plugin`."""
 
+from collections.abc import Awaitable
+
 import pytest
 
 from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
 from kohakuterrarium.core.budget import AlarmState
-from kohakuterrarium.modules.plugin.base import PluginBlockError
+from kohakuterrarium.llm.cost import no_cost
+from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
 
 
 class TestBudgetAlarmInjection:
     async def test_inserts_alarms_after_all_leading_system_messages(self):
-        plugin = BudgetPlugin()
-        plugin._pending = [("turn", AlarmState.SOFT)]
+        plugin = BudgetPlugin(turn_budget=[1, 9])
+        await plugin.post_llm_call([], "", {})
         messages = [
             {"role": "system", "content": "framework"},
             {"role": "system", "content": "creature"},
@@ -27,9 +30,9 @@ class TestBudgetAlarmInjection:
             "user",
         ]
         assert result[:2] == messages[:2]
-        assert result[2]["content"].startswith("[budget soft]")
+        assert result[2]["content"].startswith("[budget] 1 of 9 ")
         assert result[3:] == messages[2:]
-        assert plugin._pending == []
+        assert await plugin.pre_llm_call(messages) is None
 
 
 class TestBudgetReconfigure:
@@ -70,7 +73,7 @@ class TestBudgetReconfigure:
         plugin.set_options({"turn_budget": {"hard": 1}})
         messages = await plugin.pre_llm_call([])
         assert len(messages) == 1
-        assert "[budget hard]" in messages[0]["content"]
+        assert "tools have stopped" in messages[0]["content"]
         assert plugin.budgets.turn.pending_transitions == []
         assert await plugin.pre_llm_call([]) is None
 
@@ -106,3 +109,75 @@ class TestBudgetReconfigure:
             plugin.set_options(changes)
         assert plugin.get_options() == options
         assert plugin.budgets.snapshot() == before
+
+
+def _of_creature(plugin: BudgetPlugin, cost: dict, states: dict) -> Awaitable[None]:
+    """Load the plugin into a creature whose session has cost ``cost``."""
+
+    class Context(PluginContext):
+        uncounted = ("", "")
+
+        async def cost(self) -> dict:
+            return {**no_cost(), **cost}
+
+        def get_state(self, key: str):
+            return states.get(key)
+
+        def set_state(self, key: str, value) -> None:
+            states[key] = value
+
+    return plugin.on_load(Context())
+
+
+class TestMoney:
+    @pytest.mark.parametrize(
+        ("option", "reminds", "stops"),
+        [
+            (None, False, False),
+            ({}, False, False),
+            ({"hard": 0}, False, False),
+            ([0, 0], False, False),
+            ({"soft": 1}, True, False),
+            ({"hard": 5}, False, True),
+            ([4, 5], False, True),
+            ({"soft": 4.0, "hard": 5.0}, False, True),
+            ({"soft": 4.0, "hard": 5.13}, True, False),
+        ],
+    )
+    async def test_what_an_option_does_at_five_dollars_and_twelve_cents(
+        self, option, reminds, stops
+    ):
+        """A limit that is not set must not stop anybody, one that is set must."""
+        plugin = BudgetPlugin(cost_budget=option)
+        await _of_creature(plugin, {"cost_usd": 6.12, "covered_usd": 1}, {})
+        stop = await plugin.on_request()
+        assert (stop is not None) is stops
+        # No request follows a stop, so there is nobody to remind.
+        if stop is None:
+            read = await plugin.pre_llm_call([]) or []
+            assert any("$5.12" in row["content"] for row in read) is reminds
+        assert plugin.allow_more() is stops
+
+    @pytest.mark.parametrize(
+        ("used", "limit"), [(5.0, 10.0), (5.12, 10.0), (10.0, 15.0), (23.4, 25.0)]
+    )
+    async def test_more_reaches_above_what_is_used_and_is_kept(self, used, limit):
+        """One press must be enough, however far the last request went past the limit."""
+        cost, states = {"cost_usd": used}, {}
+        plugin = BudgetPlugin(cost_budget={"soft": 4, "hard": 5})
+        await _of_creature(plugin, cost, states)
+        offered = float((await plugin.on_request()).parts["more"])
+        assert 5 + offered == limit
+        assert plugin.allow_more()
+        assert await plugin.on_request() is None
+
+        resumed = BudgetPlugin(cost_budget={"soft": 4, "hard": 5})
+        await _of_creature(resumed, cost, states)
+        assert await resumed.on_request() is None
+        cost["cost_usd"] = limit
+        assert await resumed.on_request() is not None
+
+        # Another limit is meant as it is written.
+        changed = BudgetPlugin(cost_budget={"hard": used})
+        await _of_creature(changed, cost, states)
+        assert await changed.on_request() is not None

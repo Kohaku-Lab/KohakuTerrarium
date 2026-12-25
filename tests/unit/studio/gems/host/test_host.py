@@ -1,6 +1,7 @@
 """``studio/gems/host/host.py``."""
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -9,7 +10,9 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
 )
+from kohakuterrarium.studio.chat.record import ChatRecord, Link
 from kohakuterrarium.studio.gems import view
+from kohakuterrarium.studio.gems.host import session
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.manage.caller import Reach
 
@@ -38,11 +41,34 @@ async def test_a_wrong_description_makes_nothing(life, ruby, tmp_path):
     assert [p.name for p in ruby.folder.path.parent.iterdir()] == ["ruby"]
 
 
+async def test_one_whose_bots_cannot_be_read_waits_and_keeps_them(
+    life, ruby, monkeypatch
+):
+    door, read = ruby.folder.path / "chat" / "door.json", Path.open
+    await life.end()
+    record = ChatRecord.load(door)
+    record.links.append(Link("a", "discord"))
+    record.save()
+
+    def held(self, *args, **kwargs):
+        if self == door:
+            raise PermissionError(13, "in use", str(self))
+        return read(self, *args, **kwargs)
+
+    with monkeypatch.context() as while_held:
+        while_held.setattr(Path, "open", held)
+        await life.begin()
+        assert life.host.living() == [] == life.host.elsewhere()
+    await life.host.tend()
+    assert [link.id for link in life.ruby.places.door.record.links] == ["a"]
+
+
 async def test_a_result_rings_only_where_the_user_wants_it(life, ruby):
     assert view.row(ruby)["ringing"] == []
     ruby.folder.results.add("done", now=ruby.now(), settings=ruby.gem.settings)
     now = ruby.now()
-    assert view.row(ruby)["ringing"] == [{"id": "r1", "at": now, "text": "done"}]
+    due = {"id": "r1", "at": now, "ring_at": now, "text": "done"}
+    assert view.row(ruby)["ringing"] == [due]
     life.host.change("ruby", {"settings": {"app_notices": False}})
     assert view.row(ruby)["ringing"] == []
     assert view.row(ruby)["unopened_results"] == 1
@@ -89,7 +115,7 @@ async def test_a_change_holds_at_once_and_is_stored(life, ruby):
     assert ruby.next().at == MONDAY + 12 * HOUR
     assert ruby.folder.load().name == "Rubin"
     await life.pass_time(2 * 3600)
-    assert "You are Rubin, a Gems" in life.minds.prompts[-1]
+    assert "You are Rubin, a Gems" in life.minds.read[-1]
 
 
 async def test_one_process_at_a_time_lets_it_live(life, ruby):
@@ -101,10 +127,60 @@ async def test_one_process_at_a_time_lets_it_live(life, ruby):
     assert [gem.name for gem in second.elsewhere()] == ["Ruby"]
     with pytest.raises(ConflictError):
         second.get("ruby")
+    with pytest.raises(ConflictError):
+        await second.create({"name": "ruby"})
+    # What is said of Ruby, now Opal, never reaches another one that is called Ruby.
+    life.host.change("ruby", {"name": "Opal"})
+    other = await second.create({"name": "Ruby"})
+    await life.settled()
+    for name in ("ruby", "opal"):
+        with pytest.raises(ConflictError):
+            second.get(name)
+    with pytest.raises(ConflictError):
+        await second.remove("ruby")
+    assert second.get("ruby-2") is second.get("RUBY") is other
+    await second.remove("ruby-2")
+
     await life.host.stop()
     await second.tend()
-    assert [g.name for g in second.living()] == ["Ruby"] and not second.elsewhere()
+    assert [g.name for g in second.living()] == ["Opal"] and not second.elsewhere()
+    await life.host.tend()
+    assert [gem.name for gem in life.host.elsewhere()] == ["Opal"]
+    await second.remove("Opal")
+    await life.host.tend()
+    assert life.host.elsewhere() == []
     await second.stop()
+
+
+async def test_after_a_start_a_few_load_at_a_time_and_a_slow_one_holds_up_nobody(
+    life, tmp_path, monkeypatch
+):
+    names = ["Agate", "Beryl", "Onyx", "Opal"]
+    for name in names:
+        await life.host.create({"name": name, "creature": str(tmp_path / "jewel")})
+    await life.settled()
+    await life.end()
+    resume, begun, loading, most = session.resume_session, [], set(), 0
+    others_are_in = asyncio.Event()
+
+    async def watched(service, path, **options):
+        nonlocal most
+        begun.append(path)
+        loading.add(path)
+        most = max(most, len(loading))
+        if len(begun) == 1:
+            await asyncio.wait_for(others_are_in.wait(), 20)
+        found = await resume(service, path, **options)
+        loading.discard(path)
+        if len(begun) == len(names) and len(loading) == 1:
+            others_are_in.set()
+        return found
+
+    monkeypatch.setattr(session, "resume_session", watched)
+    await life.begin()
+    await life.settled()
+    assert len(set(begun)) == len(names) and most == 2
+    assert all(gem.session.creature.is_running for gem in life.host.living())
 
 
 async def test_a_gem_from_before_the_accounts_lives_beside_one_of_the_same_name(

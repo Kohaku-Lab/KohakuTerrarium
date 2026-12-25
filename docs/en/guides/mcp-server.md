@@ -42,7 +42,7 @@ cd ./my-project
 kt mcp-serve start
 ```
 
-This opens a temporary address at Cloudflare, registers the folder as a workspace, waits until the address answers, and prints the full URL to paste. The first time, KT asks whether it may download `cloudflared`, Cloudflare's program, from GitHub, and checks its fingerprint; without a terminal, agree to it with `--download`. A `cloudflared` that is installed already is used as it is.
+This opens a temporary address at Cloudflare, registers the folder as a workspace, waits until the address answers, and prints the full URL to paste. The first time, KT downloads `cloudflared`, Cloudflare's program, from GitHub and checks its fingerprint. A `cloudflared` that is installed already is used as it is.
 
 The URL looks like `https://four-random-words-here.trycloudflare.com/mcp/<secret>`. **Address and secret are new at every start**, also after `kt mcp-serve restart`, and when `cloudflared` has to start again by itself. Then replace the URL in ChatGPT; `kt mcp-serve url` shows the present one. Cloudflare does not promise that such an address keeps working.
 
@@ -91,7 +91,7 @@ These steps use ngrok, whose free plan gives every account one fixed address. Wi
    kt mcp-serve url
    ```
 
-   `start` is ready when it prints `public=True`; otherwise see [Troubleshooting](#troubleshooting). The URL looks like `https://your-name.ngrok-free.dev/mcp/<secret>`.
+   `start` is ready when it prints `reachable from outside: yes`; otherwise see [Troubleshooting](#troubleshooting). The URL looks like `https://your-name.ngrok-free.dev/mcp/<secret>`.
 
 Then add it as described under [In ChatGPT](#in-chatgpt).
 
@@ -233,7 +233,7 @@ When the endpoint configuration is corrupt, `setup`, `start`, `status`, `url` an
 
 ### Local readiness and public readiness
 
-`start` waits up to 30 seconds by default, with a temporary address up to 120, because its name takes some seconds to become known; use `--wait` to choose 1–120 seconds. For example:
+`start` returns as soon as the public address answers. If a fixed address does not answer, it returns after a few failed checks: after some seconds in `external` mode, after about 15 seconds with a tunnel program that KT starts, because the program has to connect first, and earlier if that program ends several times. It then says that the service runs on this computer but the address does not answer yet; the service keeps running and keeps checking. Without `--wait` it never waits longer than 30 seconds, or 120 with a temporary address, whose name takes some seconds to become known. With `--wait`, 1–120 seconds, it waits that whole time for the address. For example:
 
 ```powershell
 kt mcp-serve start --wait 60
@@ -249,7 +249,7 @@ Readiness-related fields in `status --json`:
 | `state` | `starting`: starting up; `ready`: listening locally and the latest public check passed; `offline`: running locally, but the public check failed or the tunnel is not running; `degraded`: running, but the local management channel is unhealthy, see `management`; `failed`: startup or runtime error, see `error`; `stopped`: not running; `unresponsive`: the process still holds the instance lock, but its runtime status has not been updated for more than 30 seconds or cannot be read |
 | `local_ready` / `public_ready` | Whether the local listener is ready / whether the latest public check passed. In `openai` mode the second one says whether `tunnel-client` reaches this server and OpenAI answers it |
 | `tunnel_state` | In the managed modes, all but `external`: `starting`, `connecting`, `online`, `reconnecting` or `stopped`; always `external` in `external` mode |
-| `public_checked_at` | Unix timestamp (seconds) of the latest public check. After a passing check it is repeated roughly every 10 seconds; after a failing one, roughly every 2 seconds |
+| `public_checked_at` | Unix timestamp (seconds) of the latest public check. After a passing check it is repeated roughly every 10 seconds; after a failing one, roughly every 2 seconds, and every half second in the first 15 seconds of a tunnel program |
 | `public_origin` | The public address at present; `null` while a temporary one is not known yet, and in `openai` mode |
 | `address_changed` | Only with a temporary address: whether it was replaced since the start |
 | `address_shared` | Whether the page of the same KT folder has this address open too, see [One address, two programs](#one-address-two-programs) |
@@ -262,7 +262,7 @@ If the supervisor has not taken over the instance when the wait expires, the sta
 
 ### One address, two programs
 
-The page of KT ([Use from outside](use-from-outside.md)) and `kt mcp-serve` can be set up with the same fixed address: your own domain at Cloudflare, an ngrok address or a tunnel at OpenAI. Both start all the same, and each says so as long as the other one is there: `start` and `status` here, and the page under **Settings → Use from outside**. They look only at the same KT folder, and a change shows within a few seconds.
+The page of KT ([Use from outside](use-from-outside.md)) and `kt mcp-serve` can be set up with the same fixed address: your own domain at Cloudflare, an ngrok address or a tunnel at OpenAI. Both start all the same, and each says so as long as the other one is there: `start` and `status` here, and the page under **Settings → Phone and remote**. They look only at the same KT folder, and a change shows within a few seconds.
 
 - **Cloudflare and OpenAI** can send each request to either of the two, so an agent may meet folders or a sign-in it does not expect, and the check of the address can fail now and then.
 - **ngrok** leads the address to one of them. The other one is refused until the first one stops.
@@ -643,7 +643,7 @@ Configuration options belong to **`setup`**, not `start`:
 | Command | Main options |
 | --- | --- |
 | `setup` | `--mode`, `--origin`, `--port`, `--config`, `--ngrok-bin`, `--ngrok-config`, `--cloudflared-bin`, `--cloudflare-tunnel-id`, `--cloudflare-credentials`, `--tunnel-client-bin`, `--openai-tunnel-id`, `--openai-key-file`, `--probe-proxy`, `--clear-probe-proxy`, `--clear-config`, `--clear-ngrok-config`, `--non-interactive` |
-| `start` / `restart` | `--wait`, which only controls the startup wait; `--download`, to get `cloudflared` for a temporary address without being asked; `start` also `--temporary`. Configuration options are not accepted |
+| `start` / `restart` | `--wait`, which only controls the startup wait; `start` also `--temporary`. Configuration options are not accepted |
 | `url` | `--configured`, to get the URL the next start will use. In `openai` mode it names the tunnel to choose instead |
 | `rotate` | No dedicated options; replaces the secret while the service is stopped, keeping other settings |
 | `workspace add NAME PATH` / `workspace list` / `workspace remove NAME` | `remove` accepts `--force` |

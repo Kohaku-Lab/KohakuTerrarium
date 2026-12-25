@@ -82,11 +82,14 @@ class _Node:
 @pytest.mark.parametrize("read", [_every_read, _asked_by_the_host])
 async def test_no_status_reads_settings_on_the_event_loop(service, monkeypatch, read):
     set_default_model("openrouter/mimo-v2.6-pro")
-    (config_dir() / "llm_profiles.yaml").write_text("{}", encoding="utf-8")
+    profiles = config_dir() / "llm_profiles.yaml"
+    profiles.write_text("{}", encoding="utf-8")
     readers, parse = [], ParsedFile.read
 
     def observed(self, path):
-        readers.append(threading.get_ident())
+        # A prompt that is made anew meanwhile reads settings of its own.
+        if path == profiles:
+            readers.append(threading.get_ident())
         return parse(self, path)
 
     monkeypatch.setattr(ParsedFile, "read", observed)
@@ -106,7 +109,7 @@ async def test_a_listing_looks_equal_requests_up_once(service, monkeypatch):
     assert asked == [{}]
     service.engine.get_creature("c1").agent._llm_selector = "anthropic/claude-opus-4.7"
     assert await _names(service) == {"", "anthropic/claude-opus-4.7"}
-    assert asked == [{}, {}, {"llm": "anthropic/claude-opus-4.7"}]
+    assert asked == [{}, {}, {"picked": "anthropic/claude-opus-4.7"}]
 
 
 @pytest.mark.parametrize("by_hand", [False, True])

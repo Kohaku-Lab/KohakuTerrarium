@@ -3,18 +3,27 @@
 from collections.abc import Mapping
 from typing import Any
 
+from kohakuterrarium.session.store.identity import CACHE_KEY
+
+MODEL_SELECTION_STATE_KEY = "model_selection"
+
 # The end of the key ``<creature>:<setting>`` in the state of a session.
 SETTINGS = (
-    "model_selection",
+    MODEL_SELECTION_STATE_KEY,
     "llm_profile",
     "plugin_selection",
     "plugins_known",
+    "plugins_by_default",
     "disabled_tools",
     "prompt_edits",
     "native_tool_options",
     "tool_options",
     "plugin_options",
+    CACHE_KEY,
 )
+
+# Those of them that hold the options of tools and plugins.
+OPTION_ROWS = ("native_tool_options", "tool_options", "plugin_options")
 
 
 def keep_setting(store: Any, key: str, value: Any) -> None:
@@ -50,4 +59,4 @@ def keep_settings(store: Any, saved: Any) -> None:
                 store.state[f"{name}:{setting}"] = settings[setting]
 
 
-__all__ = ["SETTINGS", "keep_setting", "keep_settings", "saved_settings"]
+__all__ = ["OPTION_ROWS", "SETTINGS", "keep_setting", "keep_settings", "saved_settings"]

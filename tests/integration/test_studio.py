@@ -70,7 +70,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
-from kohakuterrarium.session.unanswered import cut_short
+from kohakuterrarium.session.machines.unanswered import cut_short
 from kohakuterrarium.session.resume.images import (
     MissingResumeImagesError,
     inspect_resume_images,
@@ -508,8 +508,8 @@ class TestStudioIntegration:
             assert {"max_turns", "timeout", "can_modify"} <= {
                 p["name"] for p in sub_schema["params"]
             }
-            plug_schema = studio.catalog.introspect.builtin_schema("plugins")
-            assert [p["name"] for p in plug_schema["params"]] == ["priority"]
+            plug_schema = studio.catalog.introspect.plugin_schema("permgate")
+            assert "gated_tools" in plug_schema["schema"]
             # introspect: a custom-schema AST-parse of the workspace tool
             # we authored — picks up the BaseTool subclass __init__.
             tool_src = (workspace_root / scaffolded_mod["path"]).read_text(
@@ -661,7 +661,7 @@ class TestStudioIntegration:
             entry = next(e for e in saved if e["name"] == saved_stem)
             assert entry["config_type"] == "agent"
             assert entry["agents"] == ["scout"]
-            assert entry["preview"] == "ping two"
+            assert entry["preview"] == "ping one"
 
             saved_path = studio.persistence.resolve_path(saved_stem)
             assert saved_path is not None and saved_path.exists()
@@ -1128,7 +1128,7 @@ class TestStudioIntegration:
                 match="start the sleeper",
             ),
             ScriptEntry("Rerunning the sleeper.", match="were killed"),
-            ScriptEntry("Continuing the task.", match="server restarted"),
+            ScriptEntry("Continuing the task.", match="runs you, restarted"),
             "OK",
         ]
         workspace_root = isolated_paths["tmp_path"] / "workspace"
@@ -1304,10 +1304,11 @@ class TestStudioIntegration:
                 if replies and replies[-1] == "Rerunning the sleeper.":
                     break
                 await asyncio.sleep(0.05)
+            # Told beside the message, so that it stands in the log and not in the chat.
             nudges = [
-                m["content"]
-                for m in history["messages"]
-                if m["role"] == "user" and "were killed" in str(m["content"])
+                str(e)
+                for e in history["events"]
+                if e["type"] == "slip" and "were killed" in str(e)
             ]
             assert len(nudges) == 1
             assert "tool `bash` (command=" in nudges[0]
@@ -1546,9 +1547,10 @@ class TestStudioIntegration:
             assert any(p["name"] == "sandbox" for p in plugins)
             assert any(p["name"] == "goal" and p["enabled"] for p in plugins)
             assert any(p["name"] == "drive_runtime" and p["enabled"] for p in plugins)
-            # The UI plugins, computer, repeat_guard and persistent are on by
-            # default; policy plugins are off.
+            # The UI plugins, browser, computer, repeat_guard and persistent are on
+            # by default; policy plugins are off.
             on_by_default = {
+                "browser",
                 "computer",
                 "goal",
                 "drive_runtime",
@@ -1605,6 +1607,7 @@ class TestStudioIntegration:
                 "creator": None,
                 "closed": False,
                 "attendance": [],
+                "former_names": [],
             }
             from kohakuterrarium.studio.sessions import topology as _topology
 
@@ -1752,6 +1755,10 @@ class TestStudioIntegration:
                 "covered_usd": 0,
                 "covered_tokens": 0,
                 "unpriced_tokens": 1370,
+                "pictures": 0,
+                "videos": 0,
+                "covered_media": 0,
+                "unpriced_media": 0,
             }
             assert by_name["worker"]["context_tokens"] == 800
             assert by_name["lead"]["token_usage"]["total"] == 0

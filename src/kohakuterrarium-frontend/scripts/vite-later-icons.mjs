@@ -2,10 +2,12 @@
  * Vite plugin that keeps the icons the first screen does not draw out of its stylesheet.
  *
  * Every icon is a picture inside the utilities sheet. Those whose class no script of the
- * first screen names go to a sheet `icons-…`. `index.html` names it as one that is needed
- * later, right before the utilities, and `platform/pageVersion/laterIcons.js` loads it.
- * Scripts that name the utilities get the name of the smaller sheet.
+ * first screen names go to a sheet `icons-…`. `index.html` only names it, right before the
+ * utilities, and `platform/pageVersion/laterIcons.js` loads it. Scripts that name the
+ * utilities get the name of the smaller sheet.
  */
+
+import { posix } from "node:path"
 
 import { filesOf } from "./vite-first-shell.mjs"
 import { FIRST_SCREEN } from "./vite-view-chunks.mjs"
@@ -56,7 +58,7 @@ function firstCode(bundle) {
 export function namePage(html, old, first, later) {
   const link = new RegExp(`<link[^>]*href="([^"]*)${old}"[^>]*>`)
   return html.replace(link, (tag, base) => {
-    const hint = `<link rel="prefetch" as="style" crossorigin data-later href="${base}${later}">`
+    const hint = `<link rel="later" crossorigin data-later href="${base}${later}">`
     return `${hint}\n    ${tag.replace(old, first)}`
   })
 }
@@ -78,8 +80,10 @@ export function laterIcons() {
         const names = [put("utilities.css", first), put("icons.css", later)]
         page.source = namePage(String(page.source), old, ...names)
         if (!page.source.includes(names[1])) this.error(`index.html does not name ${old}`)
+        // With a base of its own a script names a sheet without its folder.
+        const [was, now] = [old, names[0]].map((name) => posix.basename(name))
         for (const one of Object.values(bundle))
-          if (one.type === "chunk") one.code = one.code.replaceAll(old, names[0])
+          if (one.type === "chunk") one.code = one.code.replaceAll(was, now)
         delete bundle[old]
       },
     },

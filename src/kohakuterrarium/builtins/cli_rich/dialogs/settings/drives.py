@@ -9,7 +9,7 @@ Save and Apply are deliberately distinct (design §8.6, §12.2): **Save** persis
 validated config to the file; **Apply** attempts to apply it to the live engine
 and reports ``applied_live`` / ``restart_required`` / ``rejected`` honestly — a
 save never implies the running runtime changed. Advanced fields (byte budgets,
-retry backoff, retention) stay editable via ``kt config`` / direct YAML and are
+retry backoff) stay editable via ``kt config`` / direct YAML and are
 intentionally not surfaced here, matching the overlay's other tabs.
 """
 
@@ -19,6 +19,15 @@ from typing import Any, Callable
 from rich.console import Group, RenderableType
 from rich.text import Text
 
+from kohakuterrarium.builtins.cli_rich.dialogs.drive.settings_words import (
+    BROKEN,
+    CHANGED_ELSEWHERE,
+    INT_FIELDS,
+    OUTCOMES,
+    SAVED,
+    SAVED_LOOSELY,
+)
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.studio.identity.drive_settings.settings import (
     RegistrationSetting,
     apply_runtime,
@@ -34,18 +43,17 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_INT_FIELDS: list[tuple[str, str]] = [
-    ("Max active / creature", "max_active_per_creature"),
-    ("Max pending / graph", "max_pending_per_graph"),
-    ("Max consecutive drive turns", "max_consecutive_drive_turns"),
-    ("Dispatcher concurrency", "dispatcher_concurrency"),
-]
-
 _APPLY_STYLE = {
     "applied_live": "green",
     "restart_required": "yellow",
     "rejected": "bright_red",
 }
+
+
+def _value(runtime: dict[str, Any], key: str) -> Any:
+    if key == "retry.max_attempts":
+        return (runtime.get("retry") or {}).get("max_attempts", 0)
+    return runtime.get(key, 0)
 
 
 class DriveSettingsSection:
@@ -67,7 +75,7 @@ class DriveSettingsSection:
             self._settings = load_settings()
         except DriveValidationError as exc:
             self._settings = None
-            self.flash = f"settings file invalid: {exc}"
+            self.flash = say("The settings file is not right: {why}", why=exc)
         self._status = settings_status()
         self._build_rows()
         self.editing = False
@@ -84,39 +92,29 @@ class DriveSettingsSection:
     def _build_rows(self) -> None:
         rows: list[dict[str, Any]] = []
         runtime = self._runtime_values()
-        rows.append({"type": "header", "label": "Runtime"})
+        rows.append({"type": "header", "label": "Drives"})
         rows.append(
             {
                 "type": "toggle",
                 "key": "enabled",
-                "label": "Runtime enabled",
+                "label": "drives",
                 "value": bool(runtime.get("enabled", False)),
             }
         )
-        for label, key in _INT_FIELDS:
+        for label, key in INT_FIELDS:
             rows.append(
                 {
                     "type": "int",
                     "key": key,
                     "label": label,
-                    "value": runtime.get(key, 0),
+                    "value": _value(runtime, key),
                 }
             )
-        rows.append(
-            {
-                "type": "int",
-                "key": "retry.max_attempts",
-                "label": "Retry max attempts",
-                "value": (runtime.get("retry") or {}).get("max_attempts", 0),
-            }
-        )
-        rows.append({"type": "header", "label": "Registrations"})
+        rows.append({"type": "header", "label": "Kinds of drives"})
         for reg in self._status.get("registrations", []):
             rows.append({"type": "registration", **reg})
-        rows.append({"type": "action", "id": "save", "label": "Save to file"})
-        rows.append(
-            {"type": "action", "id": "apply", "label": "Apply to running engine"}
-        )
+        rows.append({"type": "action", "id": "save", "label": "Save"})
+        rows.append({"type": "action", "id": "apply", "label": "Use it now"})
         self._rows = rows
 
     def _runtime_values(self) -> dict[str, Any]:
@@ -221,17 +219,17 @@ class DriveSettingsSection:
         try:
             row["value"] = int(self._edit_buffer) if self._edit_buffer else 0
         except ValueError:
-            self.flash = "not a number"
+            self.flash = say("a number is needed here")
         self._edit_buffer = ""
 
     def _save(self) -> None:
         if self._settings is None:
-            self.flash = "cannot save over an invalid settings file; fix it first"
+            self.flash = say(BROKEN)
             return
         try:
             new_settings = self._collect_settings()
         except (ValueError, DriveValidationError) as exc:
-            self.flash = f"invalid: {exc}"
+            self.flash = say("not saved: {why}", why=exc)
             return
         try:
             saved = save_settings(
@@ -240,18 +238,16 @@ class DriveSettingsSection:
                 expected_exists=self._settings.revision is not None,
             )
         except DriveSettingsConflictError:
-            self.flash = "settings changed on disk — reloaded, re-apply your edits"
+            self.flash = say(CHANGED_ELSEWHERE)
             self.reload()
             return
         except DriveValidationError as exc:
-            self.flash = f"invalid: {exc}"
+            self.flash = say("not saved: {why}", why=exc)
             return
         self._settings = saved.settings
         self.apply_result = None
-        self.flash = (
-            "saved (not yet applied; WARNING: file-only durability)"
-            if saved.durability.value == "file_only"
-            else "saved (not yet applied to the running engine)"
+        self.flash = say(
+            SAVED_LOOSELY if saved.durability.value == "file_only" else SAVED
         )
         self.reload()
 
@@ -263,7 +259,7 @@ class DriveSettingsSection:
             logger.warning("drive settings apply failed", error=str(exc))
             self.apply_result = {"result": "rejected", "warnings": [str(exc)]}
         result = (self.apply_result or {}).get("result", "rejected")
-        self.flash = f"apply: {result}"
+        self.flash = say(OUTCOMES.get(result, result))
 
     def _collect_settings(self) -> Any:
         runtime = self._settings.runtime
@@ -294,7 +290,8 @@ class DriveSettingsSection:
     def render_body(self) -> RenderableType:
         if self.parse_error:
             return Text(
-                f"  settings file error: {self.parse_error}", style="bright_red"
+                f"  {say('The settings file is not right: {why}', why=self.parse_error)}",
+                style="bright_red",
             )
         out: list[RenderableType] = []
         for i, row in enumerate(self._rows):
@@ -310,17 +307,19 @@ def _render_setting_row(
 ) -> Text:
     kind = row["type"]
     if kind == "header":
-        return Text(f"  {row['label']}", style="bold magenta")
+        return Text(f"  {say(row['label'])}", style="bold magenta")
     line = Text()
     line.append(
         "  › " if selected else "    ", style="bold bright_cyan" if selected else "dim"
     )
     if kind == "toggle":
-        line.append(f"{row['label']}: ", style="bold" if selected else "")
+        line.append(f"{say(row['label'])}: ", style="bold" if selected else "")
         on = row["value"]
-        line.append("[on]" if on else "[off]", style="green" if on else "bright_black")
+        line.append(
+            f"[{say('on' if on else 'off')}]", style="green" if on else "bright_black"
+        )
     elif kind == "int":
-        line.append(f"{row['label']}: ", style="bold" if selected else "")
+        line.append(f"{say(row['label'])}: ", style="bold" if selected else "")
         if selected and section.editing:
             line.append(section._edit_buffer or "", style="cyan")
             line.append("█", style="cyan")
@@ -329,7 +328,7 @@ def _render_setting_row(
     elif kind == "registration":
         enabled = row.get("enabled", False)
         line.append(
-            "[on] " if enabled else "[off]",
+            f"[{say('on' if enabled else 'off')}]",
             style="green" if enabled else "bright_black",
         )
         line.append(f" {row['name']}", style="bold" if selected else "")
@@ -338,13 +337,13 @@ def _render_setting_row(
         if source:
             line.append(f"  {source}", style="dim")
         if row.get("conflict"):
-            line.append("  [conflict]", style="bright_red")
+            line.append(f"  [{say('given twice')}]", style="bright_red")
         if row.get("error"):
-            line.append("  [load error]", style="bright_red")
+            line.append(f"  [{say('could not be loaded')}]", style="bright_red")
         elif enabled and row.get("loaded"):
-            line.append("  [loaded]", style="green")
+            line.append(f"  [{say('loaded')}]", style="green")
     elif kind == "action":
-        line.append(row["label"], style="bold green" if selected else "green")
+        line.append(say(row["label"]), style="bold green" if selected else "green")
     return line
 
 
@@ -352,14 +351,14 @@ def _render_apply_result(result: dict[str, Any]) -> RenderableType:
     outcome = result.get("result", "rejected")
     style = _APPLY_STYLE.get(outcome, "white")
     rows: list[RenderableType] = [
-        Text(f"  apply result: {outcome}", style=f"bold {style}"),
+        Text(f"  {say(OUTCOMES.get(outcome, outcome))}", style=f"bold {style}"),
     ]
     running = result.get("running_revision")
     desired = result.get("desired_revision")
     if running is not None or desired is not None:
         rows.append(
             Text(
-                f"    desired={_short(desired)}  running={_short(running)}",
+                f"    {say('saved')}: {_short(desired)}  {say('in use')}: {_short(running)}",
                 style="dim",
             )
         )

@@ -36,7 +36,7 @@
       </el-table-column>
       <el-table-column :label="t('admin.users.role')" width="130">
         <template #default="{ row }">
-          <el-select :model-value="row.role" size="small" @change="(v) => onRole(row, v)">
+          <el-select :aria-label="`${t('admin.users.role')}: ${row.username}`" :model-value="row.role" size="small" @change="(v) => onRole(row, v)">
             <el-option value="user" :label="t('kinds.user')" />
             <el-option value="admin" :label="t('kinds.admin')" />
           </el-select>
@@ -53,7 +53,7 @@
       </el-table-column>
       <el-table-column :label="t('admin.users.active')" width="70">
         <template #default="{ row }">
-          <el-switch :model-value="row.is_active" @change="(v) => onActive(row, v)" />
+          <el-switch :aria-label="`${t('admin.users.active')}: ${row.username}`" :model-value="row.is_active" @change="(v) => onActive(row, v)" />
         </template>
       </el-table-column>
       <el-table-column :label="t('admin.users.created')" width="180">
@@ -66,11 +66,16 @@
           <span class="kt-text-caption text-warm-400">{{ formatTs(row.last_login_at) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.users.actions')" width="90" align="right" fixed="right">
+      <el-table-column :label="t('admin.users.actions')" width="130" align="right" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" text type="danger" @click="onDelete(row)">
-            {{ t("admin.users.delete") }}
-          </el-button>
+          <div class="flex items-center justify-end">
+            <el-button v-if="row.id !== selfId" size="small" text :title="t('admin.users.newPassword')" :aria-label="t('admin.users.newPassword')" :data-test="`user-password-${row.username}`" @click="onPassword(row)">
+              <span class="i-carbon-password kt-text-body" />
+            </el-button>
+            <el-button size="small" text type="danger" @click="onDelete(row)">
+              {{ t("admin.users.delete") }}
+            </el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -80,15 +85,15 @@
       <div class="flex flex-col gap-2 kt-text-body">
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("admin.users.username") }}</label>
-          <input v-model="form.username" type="text" autocomplete="off" class="input-field font-mono" data-control="account.name" />
+          <input :aria-label="t('admin.users.username')" v-model="form.username" type="text" autocomplete="off" class="input-field font-mono" data-control="account.name" />
         </div>
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("admin.users.password") }}</label>
-          <input v-model="form.password" type="password" autocomplete="new-password" class="input-field font-mono" data-control="account.password" />
+          <input :aria-label="t('admin.users.password')" v-model="form.password" type="password" autocomplete="new-password" class="input-field font-mono" data-control="account.password" />
         </div>
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("admin.users.role") }}</label>
-          <el-select v-model="form.role" size="small" class="w-full">
+          <el-select :aria-label="t('admin.users.role')" v-model="form.role" size="small" class="w-full">
             <el-option value="user" :label="t('kinds.user')" />
             <el-option value="admin" :label="t('kinds.admin')" />
           </el-select>
@@ -105,7 +110,7 @@
     </el-dialog>
 
     <KindDialog :account="edited" @close="edited = null" />
-    <UserSheet v-if="chosen" :user="chosen" :about="[said('admin.users.created', chosen.created_at), said('admin.users.lastLogin', chosen.last_login_at)]" @close="chosenId = null" @role="(role) => onRole(chosen, role)" @access="leaveSheet((user) => (edited = user))" @delete="leaveSheet(onDelete)" />
+    <UserSheet v-if="chosen" :user="chosen" :about="[said('admin.users.created', chosen.created_at), said('admin.users.lastLogin', chosen.last_login_at)]" @close="chosenId = null" @role="(role) => onRole(chosen, role)" :own="chosen.id === selfId" @access="leaveSheet((user) => (edited = user))" @password="leaveSheet(onPassword)" @delete="leaveSheet(onDelete)" />
   </div>
 </template>
 
@@ -191,6 +196,23 @@ async function onActive(row, isActive) {
   }
 }
 
+/** For somebody who forgot theirs; one's own is changed in Settings, Account. */
+async function onPassword(row) {
+  let password
+  try {
+    const said = await ElMessageBox.prompt(t("admin.users.newPasswordAsk", { username: row.username }), t("admin.users.newPassword"), { confirmButtonText: t("common.save"), cancelButtonText: t("common.cancel"), inputPattern: /\S/, inputErrorMessage: " ", inputPlaceholder: t("admin.users.password") })
+    password = said.value
+  } catch {
+    return
+  }
+  try {
+    await admin.patchUser(row.id, { password })
+    ElMessage.success(t("admin.users.newPasswordSet", { username: row.username }))
+  } catch (e) {
+    ElMessage.error(refusalText(e, t))
+  }
+}
+
 async function onDelete(row) {
   try {
     await ElMessageBox.confirm(t("admin.users.deleteConfirm", { username: row.username }), t("admin.users.delete"), { type: "warning", confirmButtonText: t("admin.users.delete"), cancelButtonText: t("common.cancel") })
@@ -213,7 +235,7 @@ async function reload() {
   }
 }
 
-const said = (label, value) => `${t(label)}: ${formatTs(value)}`
+const said = (label, value) => t("common.fact", { label: t(label), value: formatTs(value) })
 
 /** Closes the sheet and goes on with its account. */
 function leaveSheet(next) {

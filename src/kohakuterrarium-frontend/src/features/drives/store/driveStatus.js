@@ -16,9 +16,20 @@ const STATUS_DISPLAY = {
   failed: { icon: "i-carbon-close-filled", tone: "bad" },
   cancelled: { icon: "i-carbon-subtract-alt", tone: "neutral" },
   retired: { icon: "i-carbon-archive", tone: "neutral" },
+  // An active one that has no turn now: see `standingOf`.
+  stopped: { icon: "i-carbon-stop-outline", tone: "warn" },
+  resting: { icon: "i-carbon-time", tone: "info" },
 }
 
-export const DRIVE_STATUSES = Object.keys(STATUS_DISPLAY)
+/** What a list of drives can be narrowed to; one that rests counts as active. */
+export const DRIVE_STATUSES = Object.keys(STATUS_DISPLAY).filter((status) => status !== "resting")
+
+/** How `record` stands: its status, or "stopped" or "resting" for an active one without a turn now. */
+export function standingOf(record) {
+  if (record?.status !== "active") return record?.status
+  if (record.stopped) return "stopped"
+  return Date.parse(record.goes_on_at || "") > Date.now() ? "resting" : "active"
+}
 
 /** The statuses a drive can be moved to by hand from each status. */
 const MOVES = {
@@ -91,10 +102,4 @@ export function parseActor(actor) {
   const idx = actor.indexOf(":")
   if (idx < 0) return { kind: "", identity: actor }
   return { kind: actor.slice(0, idx), identity: actor.slice(idx + 1) }
-}
-
-/** Short human owner/assignee label. */
-export function actorLabel(actor) {
-  const { identity } = parseActor(actor)
-  return identity || "—"
 }

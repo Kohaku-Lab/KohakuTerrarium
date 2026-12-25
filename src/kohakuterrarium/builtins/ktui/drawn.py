@@ -10,14 +10,31 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.skills.user_slash import typed_line
 
 Call = tuple[str, tuple]
 
 # replies that begin and end alike are one: a part may be missing where a connection was lost
 ENDS = 24
-STARTS = {"tool_start": "tool", "subagent_start": "subagent"}
-ENDED = {"tool_end": "tool", "subagent_end": "subagent"}
-NOTICES = {"notice", "error", "image", "media", "compact_end", "line", "open_question"}
+STARTS = {
+    "tool_start": "tool",
+    "subagent_start": "subagent",
+    "tool_runs": "tool",
+    "subagent_runs": "subagent",
+}
+JOB_ENDS = {"tool_end": "tool", "subagent_end": "subagent"}
+NOTICES = {
+    "notice",
+    "error",
+    "image",
+    "given",
+    "media",
+    "compact_end",
+    "line",
+    "open_question",
+}
+# drawn as it happens and from the history with times that differ a little
+TIMED = {"turn_took"}
 
 
 @dataclass
@@ -109,7 +126,7 @@ class Drawn:
         for call in calls:
             other = _other(*call)
             came[other] += 1
-            again = call[0] in NOTICES and came[other] > self._others[other]
+            again = call[0] in NOTICES | TIMED and came[other] > self._others[other]
             if again or other not in self._others:
                 left.append(call)
         return left
@@ -135,8 +152,8 @@ class Drawn:
 
 def _said(method: str, args: tuple) -> tuple[str, str] | None:
     if method == "user_message":
-        # commands are shown, and no history has them
-        own = args[0].startswith(("/", "!"))
+        # commands are shown, and no history has them; of a skill it has the instructions
+        own = typed_line(args[0]).startswith(("/", "!"))
         return None if own else ("user", _plain(args[0]))
     if method == "text":
         return "text", _plain(args[0])
@@ -148,8 +165,10 @@ def _said(method: str, args: tuple) -> tuple[str, str] | None:
 def _other(method: str, args: tuple) -> tuple | None:
     if method in STARTS:
         return STARTS[method], "start", args[0]
-    if method in ENDED:
-        return ENDED[method], "end", args[0]
+    if method in JOB_ENDS:
+        return JOB_ENDS[method], "end", args[0]
+    if method in TIMED:
+        return (method,)
     return (method, str(args[0])) if method in NOTICES else None
 
 

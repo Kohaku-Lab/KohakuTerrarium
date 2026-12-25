@@ -36,12 +36,6 @@ export function extractTextPreview(content, limit = DEFAULT_LIMIT) {
   return String(content).slice(0, limit)
 }
 
-/** True if any part of ``content`` is a non-text attachment. */
-export function hasMultimodalParts(content) {
-  if (!Array.isArray(content)) return false
-  return content.some((p) => p && typeof p === "object" && p.type && p.type !== "text")
-}
-
 /** List the non-text attachments for a content payload. */
 export function listAttachments(content) {
   if (!Array.isArray(content)) return []

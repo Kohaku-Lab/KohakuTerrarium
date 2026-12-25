@@ -13,6 +13,7 @@ from typing import Any
 from kohakuterrarium.builtins.ktui.format import args_preview, one_line, tokens
 from kohakuterrarium.builtins.ktui.frame.look import colourless
 from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.session.given import WRITTEN_BY
 
 # events that say little alone: consecutive ones are one row
 SMALL = {
@@ -180,7 +181,8 @@ def _event(kind: str, event: dict) -> Record:
     match kind:
         case "user_message":
             text = _text(get("content"))
-            return replace(made, kind=say("you"), text=_short(text), body=text)
+            who = get(WRITTEN_BY) or say("you")
+            return replace(made, kind=who, text=_short(text), body=text)
         case "assistant_message":
             message = get("message") if isinstance(get("message"), dict) else {}
             text = _text(message.get("content"))

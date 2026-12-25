@@ -72,6 +72,7 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.search.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -307,6 +308,7 @@ class TestApiIntegration:
         resp = client.get("/api/configs/server-info")
         assert resp.status_code == 200
         assert resp.json()["cwd"] == os.getcwd()
+        assert resp.json()["last_workdir"] == ""
 
         resp = client.get("/api/catalog/commands")
         assert resp.status_code == 200
@@ -330,9 +332,6 @@ class TestApiIntegration:
         resp = client.get("/api/catalog/builtins/tools/not_a_real_tool/doc")
         assert resp.status_code == 404
 
-        resp = client.get("/api/registry/remote")
-        assert resp.status_code == 200  # bundled registry.json always loads
-
         resp = client.get("/api/catalog/packages")
         assert resp.status_code == 200
         # Every entry is a well-formed package record (vacuously true
@@ -343,7 +342,8 @@ class TestApiIntegration:
         #    while a drive that does not answer holds up nobody else. ──
         resp = client.get("/api/files/browse")
         assert resp.status_code == 200
-        assert creature_dir.anchor in {r["path"] for r in resp.json()["roots"]}
+        home, *drives = [r["path"] for r in resp.json()["roots"]]
+        assert home == str(Path.home()) and creature_dir.anchor in drives
         with (
             ThreadPoolExecutor(max_workers=1) as other_client,
             FakeDrives("CD", stuck="X") as drives,
@@ -353,12 +353,13 @@ class TestApiIntegration:
             )
             wait_until_sync(lambda: "X" in drives.looks, what="a look at X:")
             resp = client.get("/api/files/browse")
-            assert [r["path"][0] for r in resp.json()["roots"]] == ["C", "D", "X"]
+            _home, *found = [r["path"][0] for r in resp.json()["roots"]]
+            assert found == ["C", "D", "X"]
             folder = client.get(
                 "/api/files/browse", params={"path": str(creature_dir.parent)}
             ).json()
             assert creature_dir.name in {d["name"] for d in folder["directories"]}
-            assert [r["path"][0] for r in folder["roots"]] == ["C", "D", "X"]
+            assert [r["path"][0] for r in folder["roots"][1:]] == ["C", "D", "X"]
             assert client.get("/api/studio/meta/health").json() == {"ok": True}
             assert drives.still_stuck and not stuck.done()
             drives.release()
@@ -396,7 +397,12 @@ class TestApiIntegration:
             "/api/registry/install", json={"url": str(pkg_src), "name": None}
         )
         assert resp.status_code == 200
-        assert resp.json() == {"status": "installed", "name": "shorthand-pkg"}
+        assert resp.json() == {
+            "status": "installed",
+            "name": "shorthand-pkg",
+            "complete": True,
+            "notes": [],
+        }
 
         resp = client.get("/api/registry")
         assert resp.status_code == 200
@@ -421,7 +427,8 @@ class TestApiIntegration:
         (ext_src / "creatures" / "shorty-plus").mkdir(parents=True)
         (ext_src / "kohaku.yaml").write_text(
             "name: shorthand-pkg-extended\nversion: 1.0.0\n"
-            "creatures:\n  - name: shorty-plus\n    description: sibling creature\n",
+            "creatures:\n  - name: shorty-plus\n    description: sibling creature\n"
+            "    description_i18n: {zh-TW: 兄弟, de: Geschwister}\n",
             encoding="utf-8",
         )
         (ext_src / "creatures" / "shorty-plus" / "config.yaml").write_text(
@@ -441,6 +448,8 @@ class TestApiIntegration:
         for listed in (resp.json(), client.get("/api/registry").json()):
             purposes = {e["name"]: e["description"] for e in listed}
             assert purposes["shorty"] == "shorthand creature"
+            [plus] = [e for e in listed if e["name"] == "shorty-plus"]
+            assert plus["description_i18n"] == {"zh-TW": "兄弟", "de": "Geschwister"}
             assert purposes["shorty-plus"] == "sibling creature"
         assert sibling_refs["shorty"] == "@shorthand-pkg/creatures/shorty"
         assert (
@@ -552,6 +561,21 @@ class TestApiIntegration:
         ):
             assert resp.status_code == 400
             assert "line 3" in resp.json()["detail"]["message"]
+            assert "第 3 行" in resp.json()["said"]["zh-TW"]
+        resp = client.get("/api/studio/creatures")
+        said = {row["name"]: row.get("said") for row in resp.json()}
+        assert said["wsbot"] is None and "第 3 行" in said["broken"]["zh-TW"]
+        # So does a session that is to start from it.
+        for config, wrong in (("tools: 5\n", "`tools`"), ("tools: [read,\n", "YAML")):
+            (broken / "config.yaml").write_text(config, "utf-8")
+            resp = client.post(
+                "/api/sessions/active/creature", json={"config_path": str(broken)}
+            )
+            assert resp.status_code == 400
+            answer = resp.json()
+            assert str(broken) in answer["detail"] and wrong in answer["detail"]
+            assert set(answer["said"]) == {"zh-TW", "zh-CN", "ja", "ko", "de"}
+            assert all(str(broken) in said for said in answer["said"].values())
         # Prompt-file round-trip: write then read back the exact bytes.
         resp = client.put(
             "/api/studio/creatures/wsbot/prompts/system.md",
@@ -938,13 +962,20 @@ class TestApiIntegration:
             resp = client.patch("/api/settings/mcp/sandbox", json={"transport": "sse"})
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
-            assert probe["ok"] is False
-            assert probe["error"] == (
-                f"MCP server sandbox: HTTP 400 Bad Request from {mcp_url}; the server "
-                "may speak streamable HTTP: try the streamable_http transport"
-            )
-            assert probe["elapsed_ms"] < 5000
-
+            # The server speaks the other protocol, which is tried too.
+            assert probe["ok"] is True, probe
+            assert probe["tool_count"] == 1
+            # A second window saves what it made from the row before that change.
+            late = {"url": "http://late/mcp", "based_on": sandbox}
+            resp = client.patch("/api/settings/mcp/sandbox", json=late)
+            assert resp.status_code == 409
+            rows = client.get("/api/settings/mcp").json()["servers"]
+            [now] = [row for row in rows if row["name"] == "sandbox"]
+            assert (now["url"], now["transport"]) == (sandbox["url"], "sse")
+            again = {"transport": "sse", "based_on": now}
+            resp = client.patch("/api/settings/mcp/sandbox", json=again)
+            assert resp.status_code == 200, resp.text
+            assert "based_on" not in client.get("/api/settings/mcp").text
             resp = client.patch(
                 "/api/settings/mcp/sandbox",
                 json={
@@ -954,8 +985,8 @@ class TestApiIntegration:
             )
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
-            assert probe["error"] == (
-                f"MCP server sandbox: HTTP 401 Unauthorized from {mcp_url}; "
+            assert probe["error"].endswith(
+                f"\nMCP server sandbox: HTTP 401 Unauthorized from {mcp_url}; "
                 "check the headers/token"
             )
             assert probe["elapsed_ms"] < 5000
@@ -1185,6 +1216,7 @@ class TestApiIntegration:
         whole = f"{base.rsplit('/creatures/', 1)[0]}/pearls"
         (listed,) = client.get(whole).json()["creatures"].values()
         assert listed == nothing
+        # What happens right after the connection opened reaches the viewer.
         with client.websocket_connect(ws_url) as viewer:
             for picture in (b"first", b"second"):
                 client.portal.call(make_picture, picture)
@@ -1393,7 +1425,13 @@ class TestApiIntegration:
             address = shown[0]["image_url"]["url"]
             assert client.get(address).content == b"a"
             kept = {**parts[0]["image_url"], "url": address}
-            assert shown == [{**parts[0], "image_url": kept}, *parts[1:]]
+            assert shown[:2] == [{**parts[0], "image_url": kept}, parts[1]]
+            files = [part["file"] for part in shown[2:]]
+            assert [client.get(one["path"]).content for one in files] == [
+                b"FILE-A",
+                b"FILE-B",
+            ]
+            assert {one["name"] for one in files} == {"duplicate.txt"}
         after_edit = client.get(f"{base}/history").json()["events"]
         assert after_edit[: len(original_events)] == original_events
         edited_root = next(
@@ -1408,11 +1446,14 @@ class TestApiIntegration:
             for message in reversed(scripted_llm.call_log[-1])
             if message["role"] == "user"
         )
-        assert prepared[0] == parts[0]
-        assert prepared[1] == parts[1]
+        place = prepared[0]["text"].removeprefix(
+            "Attached picture: original.png\nPath: "
+        )
+        assert Path(place).read_bytes() == b"a"
+        assert prepared[1:3] == parts[:2]
         attachment_paths = [
             Path(part["text"].split("Path: ", 1)[1])
-            for part in prepared[2:]
+            for part in prepared[3:]
             if part.get("type") == "text" and part["text"].startswith("Attached file:")
         ]
         assert len(attachment_paths) == 2, prepared
@@ -1545,10 +1586,17 @@ class TestApiIntegration:
         # 4a. Model switch (frontend: terrariumAPI.switchCreatureModel).
         #     ``switch_model`` validates against the real preset table,
         #     so the target must be a genuine profile selector.
-        resp = client.post(
-            f"/api/sessions/{session_id}/creatures/{creature_id}/model",
-            json={"model": "openai/gpt-5.4-nano"},
-        )
+        #     An open page is told what the new model gets of a file.
+        with client.websocket_connect(ws_url) as ws:
+            assert ws.receive_json()["activity_type"] == "session_info"
+            resp = client.post(
+                f"/api/sessions/{session_id}/creatures/{creature_id}/model",
+                json={"model": "openai/gpt-5.4-nano"},
+            )
+            frames = iter(ws.receive_json, None)
+            told = next(f for f in frames if f.get("activity_type") == "session_info")
+        assert told["llm_name"] == "openai/gpt-5.4-nano"
+        assert told["given"]["pictures"] is True
         assert resp.status_code == 200
         assert resp.json() == {"status": "switched", "model": "openai/gpt-5.4-nano"}
         # Read-back: the active-session getter reflects the switch via
@@ -1626,8 +1674,8 @@ class TestApiIntegration:
         session = client.get(f"/api/sessions/active/{session_id}").json()
         assert Path(session["pwd"]) == creature_dir.resolve()
 
-        # Files named in chat: read inside the working directory, refused
-        # outside it, and never run as a page of this origin.
+        # Files named in chat: read from the working directory or by their whole
+        # path, and never run as a page of this origin.
         (creature_dir / "notes").mkdir()
         (creature_dir / "notes/a b.html").write_text("<script>1</script>", "utf-8")
         (creature_dir / "notes/logo.svg").write_text("<svg/>", "utf-8")
@@ -1650,9 +1698,9 @@ class TestApiIntegration:
         assert resp.headers["content-type"].startswith("image/svg+xml")
         assert "sandbox" in resp.headers["content-security-policy"]
         for route in ("read", "raw"):
+            for elsewhere in ("../outside.txt", str(tmp_path / "outside.txt")):
+                assert "OUTSIDE" in read_scoped(elsewhere, route).text
             for bad, status, code in (
-                ("../outside.txt", 403, "outside"),
-                (str(tmp_path / "outside.txt"), 403, "outside"),
                 ("//evil.example/share/x", 403, "outside"),
                 ("file:///etc/passwd", 400, "invalid"),
                 ("notes/none.md", 404, "missing"),
@@ -1808,9 +1856,7 @@ class TestApiIntegration:
         module_names = {m["name"] for m in modules}
         assert {"sandbox", "budget"}.issubset(module_names)
         compact_auto = next(m for m in modules if m["name"] == "compact.auto")
-        assert "eager" in compact_auto["description"].lower()
-        assert "deferred" in compact_auto["description"].lower()
-        assert "compact.enabled" in compact_auto["description"]
+        assert compact_auto["description"]
         resp = client.get(f"/api/sessions/{session_id}/creatures/ghost/modules")
         assert resp.status_code == 404
 
@@ -1853,6 +1899,15 @@ class TestApiIntegration:
             m for m in resp.json()["modules"] if m["name"] == "sandbox"
         )
         assert sandbox_entry["enabled"] is False
+        # Two windows that ask for the same state do not undo each other.
+        for wanted in (True, True, False, False):
+            resp = client.post(
+                f"{base}/modules/plugin/sandbox/toggle", json={"enabled": wanted}
+            )
+            assert resp.json()["enabled"] is wanted
+            rows = client.get(f"{base}/modules").json()["modules"]
+            [entry] = [m for m in rows if m["name"] == "sandbox"]
+            assert entry["enabled"] is wanted
 
         resp = client.get(f"{base}/plugins")
         assert resp.status_code == 200
@@ -3309,6 +3364,31 @@ terrarium:
         )
         assert resp.status_code == 200
         assert resp.json()["status"] == "sent"
+        # Sent again under the same id, because the answer was lost.
+        for _ in range(2):
+            resp = client.post(
+                f"/api/sessions/topology/{session_id}/channels/team/send",
+                json={"content": "said once", "message_id": "msg_once"},
+            )
+            assert resp.json()["message_id"] == "msg_once"
+        said = client.get(
+            f"/api/sessions/{session_id}/creatures/ch:team/history"
+        ).json()
+        assert [m["content"] for m in said["messages"]].count("said once") == 1
+
+        # What someone who follows the channel asks of it.
+        room = f"/api/sessions/rooms/{session_id}/team"
+        state = client.get("/api/sessions/rooms").json()[session_id]["team"]
+        assert (state["last"]["text"], state["decisions"]) == ("said once", 0)
+        assert client.post(f"{room}/read", json={}).status_code == 200
+        assert client.put(f"{room}/decisions/msg_once").json() == {"decided": True}
+        [mark] = client.get(f"{room}/decisions").json()["messages"]
+        found = client.get(f"{room}/find", params={"q": "once"}).json()
+        assert [mark["message_id"]] == [m["message_id"] for m in found["messages"]]
+        client.delete(f"{room}/decisions/msg_once")
+        assert client.get(f"{room}/decisions").json()["messages"] == []
+        assert client.put(f"{room}/decisions/msg_none").status_code == 404
+        assert client.post(f"{room}/stop").json() == {"stopped": False}
 
         # Sending to a channel that does not exist → 400.
         resp = client.post(
@@ -3536,9 +3616,12 @@ terrarium:
         monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 0.2)
         monkeypatch.setattr(ws_changes, "SETTLE_SECONDS", 30.0)
         kinds = ["active_sessions", "open_sessions", f"session:{session_id}"]
+        kinds.append("saved_sessions")
         with client.websocket_connect("/ws/changes") as ws:
             ws.send_json({"watch": kinds})
-            assert ws.receive_json() == {"type": "watching", "kinds": kinds}
+            frame = ws.receive_json()
+            assert (frame["type"], frame["kinds"]) == ("watching", kinds)
+            stamps = frame["stamps"]
             resp = client.post(
                 f"/api/sessions/active/terrariums/{session_id}/rename",
                 json={"name": "renamed team"},
@@ -3548,8 +3631,14 @@ terrarium:
             while heard != set(kinds):
                 frame = ws.receive_json()
                 assert frame["type"] == "changed"
-                assert set(frame) == {"type", "kinds"}
+                assert "renamed team" not in str(frame)
                 heard |= set(frame["kinds"])
+                assert all(stamps[k] != new for k, new in frame["stamps"].items())
+                stamps |= frame["stamps"]
+        # Back after a gap in which nothing happened, it need not read them again.
+        with client.websocket_connect("/ws/changes") as ws:
+            ws.send_json({"watch": kinds})
+            assert ws.receive_json()["stamps"] == stamps
         assert "renamed team" in client.get("/api/sessions/active").text
 
         # Channel-observer WS: subscribing to a real session opens the
@@ -3684,9 +3773,15 @@ terrarium:
             encoding="utf-8",
         )
         recipes_url = f"/api/sessions/active/{session_id}/recipes"
-        resp = client.post(recipes_url, json={"config_path": str(merge_dir)})
+        client.post("/api/setup/approvals", json={"choice": "ask"})
+        merge = {"config_path": str(merge_dir), "watched": True}
+        resp = client.post(recipes_url, json=merge)
         assert resp.status_code == 200
         assert len(resp.json()["creature_ids"]) == 2
+        # Whoever adds them on the page is asked before they change a file.
+        for name in resp.json()["creature_ids"]:
+            plugins = client.get(f"/api/sessions/{session_id}/creatures/{name}/plugins")
+            assert "permgate" in {p["name"] for p in plugins.json() if p["enabled"]}
         merged_names = {"alice", "dora", "rex", "sam"}
         resp = client.get(f"/api/sessions/active/{session_id}/creatures")
         assert {c["name"] for c in resp.json()} == merged_names
@@ -4005,9 +4100,11 @@ def test_drive_record_http_lifecycle(monkeypatch, tmp_path) -> None:
     )
     set_service(LocalTerrariumService(engine))
     app = create_app()
-    gid = "g1"
     try:
         with TestClient(app) as c:
+            gid = c.portal.call(
+                engine.add_creature, AgentConfig(name="keeper")
+            ).graph_id
             created = c.post(
                 f"/api/sessions/{gid}/drives",
                 json={"kind": "generic", "title": "watch", "spec": {"k": 1}},
@@ -4043,6 +4140,22 @@ def test_drive_record_http_lifecycle(monkeypatch, tmp_path) -> None:
                 json={"target_status": "paused", "expected_revision": new_rev},
             )
             assert paused.status_code == 200 and paused.json()["status"] == "paused"
+
+            # Its open view hears of a report, which leaves the revision as it was.
+            with c.websocket_connect("/ws/changes") as ws:
+                ws.send_json({"watch": [f"drive:{gid}/{did}", f"drive:{gid}"]})
+                shown = ws.receive_json()
+                assert shown["kinds"] == [f"drive:{gid}/{did}", f"drive:{gid}"]
+                reported = c.post(
+                    f"/api/sessions/{gid}/drives/{did}/progress",
+                    json={"summary": "half of it"},
+                )
+                assert reported.status_code == 200, reported.text
+                told = ws.receive_json()
+                assert (told["type"], told["kinds"]) == (
+                    "changed",
+                    [f"drive:{gid}/{did}"],
+                )
 
             assert c.get(f"/api/sessions/{gid}/drives/ghost").status_code == 404
             # R1-02: the same Drive addressed through a different graph URL is

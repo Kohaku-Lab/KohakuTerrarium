@@ -1,6 +1,6 @@
 """The account, connected machines, the software and its files."""
 
-from datetime import datetime
+import platform
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -8,8 +8,12 @@ from urllib.parse import urlsplit
 from kohakuterrarium import __version__
 from kohakuterrarium.launcher import settings as launcher
 from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.old_copies import find_old_copies
 from kohakuterrarium.launcher.package_install import package_install
+from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.identity.llm.default import get_default
+from kohakuterrarium.studio.manage.afar import link
+from kohakuterrarium.studio.manage.clock import minute
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
     NOTHING,
@@ -19,8 +23,10 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     setting,
 )
 from kohakuterrarium.studio.manage.know.settings.write import running, system
+from kohakuterrarium.studio.manage.views import sessions
 from kohakuterrarium.studio.persistence.leftovers import find_leftovers
 from kohakuterrarium.studio.persistence.old_files import find_old_files
+from kohakuterrarium.studio.persistence.store import disk_usage_of
 from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_path
@@ -35,6 +41,15 @@ def _account(here: Here) -> str:
         return "accounts are off; whoever reaches this KT uses it"
     kind = "administrator" if here.runs_host else "user"
     return f"{accounts['name']}, {kind}"
+
+
+def _people(here: Here) -> str:
+    accounts = here.server.get("accounts")
+    if accounts is None:
+        return NOT_KNOWN
+    if not accounts["on"]:
+        return "accounts are off"
+    return f"accounts are on; there are {accounts['count']}"
 
 
 # Why the address for other machines is not open, by the reason of the switch.
@@ -92,15 +107,21 @@ def _has_machines(here: Here) -> bool:
     return bool(lab.get("takes") or lab.get("away"))
 
 
-def machines(here: Here) -> list[str]:
+async def machines(here: Here) -> list[str]:
     """This computer and every other one, a line each."""
     lab = here.server.get("machines")
     if lab is None:
         return [f"This computer. Others: {NOT_KNOWN}."]
     lines = [f"This computer: KT {__version__}"]
+    take = await link.machines(as_engine(here.service)) if lab["connected"] else []
     for row in lab["connected"]:
         private = "" if row["private"] else ", connection not encrypted"
-        lines.append(f"{row['name']}: connected, KT {row['version']}{private}")
+        takes = (
+            ", takes sessions of kt_start and of kt_change's action move"
+            if row["name"] in take
+            else ""
+        )
+        lines.append(f"{row['name']}: connected, KT {row['version']}{private}{takes}")
     lines += [f"{name}: away" for name in lab["away"]]
     if here.runs_host:
         lines.append(f"Let other machines join: {_joining(here)}.")
@@ -132,7 +153,7 @@ def _updates(here: Here) -> str:
     pinned = f", stays on {chosen.pinned_version}" if chosen.pinned_version else ""
     return (
         f"at start: {chosen.update.mode}, channel {chosen.channel}, "
-        f"from {source}{pinned}"
+        f"from {source}{pinned}, older versions kept: {chosen.update.keep_versions}"
     )
 
 
@@ -149,6 +170,11 @@ def _folders(here: Here) -> str:
     )
 
 
+def _space(here: Here) -> str:
+    used = disk_usage_of(here.reach.session_dirs)
+    return f"{used['total_bytes'] / 1e6:,.0f} MB in {used['count']} sessions"
+
+
 def _left_files(here: Here) -> str:
     left = find_leftovers(here.reach.session_dirs)
     files = sum(len(one.files) for one in left)
@@ -159,6 +185,8 @@ def _left_files(here: Here) -> str:
             f"; old files of {old} sessions that go on in a new one, "
             "which only KT 2.x needs, and KT to repair a damaged session"
         )
+    if copies := len(find_old_copies()):
+        said += f"; {copies} older releases or library folders KT can do without"
     return said
 
 
@@ -173,10 +201,20 @@ def _first_model(here: Here) -> str:
     return f"nothing answers yet (default model: {get_default() or 'none'})"
 
 
-def _asks(here: Here) -> str:
+async def _asks(here: Here) -> str:
+    said = "creatures do not ask"
     if approvals.asks():
-        return "creatures ask before they run a command or change something"
-    return "creatures do not ask"
+        said = "creatures ask before they run a command or change something"
+    waiting = [
+        f"[{view.title}](/?open=session/{view.id}) for {question.tool}"
+        for view in (await sessions(here.service) if here.service else ())
+        for one in view.members
+        for question in one.questions
+        if question.is_approval
+    ]
+    return (
+        f"{said}; now these wait for a yes: {', '.join(waiting)}" if waiting else said
+    )
 
 
 def _tutorial(here: Here) -> str:
@@ -193,7 +231,7 @@ def _config_files(here: Here) -> list[str]:
     found = sorted(p for p in Path(config_path()).glob("*") if p.is_file())
     kinds = (".json", ".yaml", ".yml", ".toml")
     return [
-        f"{p.name}, changed {datetime.fromtimestamp(p.stat().st_mtime):%Y-%m-%d %H:%M}"
+        f"{p.name}, changed {minute(p.stat().st_mtime)}"
         for p in found
         if p.suffix in kinds
     ]
@@ -228,6 +266,24 @@ ENTRIES = (
     ),
     setting(
         "account",
+        "people",
+        "Whether several people use this KT, each with an account and a login of their "
+        "own; what an account may do is chosen when it is made.",
+        _people,
+        "authentication",
+        words=(
+            "accounts",
+            "login",
+            "several people",
+            "family",
+            "team",
+            "administrator",
+        ),
+        matters_in=("use-from-outside",),
+        by_user=ACCESS,
+    ),
+    setting(
+        "providers",
         "usage",
         "What is left of a Codex or Grok subscription.",
         lambda here: "kt_look at='usage' asks the provider",
@@ -281,7 +337,8 @@ ENTRIES = (
     setting(
         "software",
         "updates",
-        "Whether KT looks for updates by itself, from which channel or mirror.",
+        "Whether KT looks for updates by itself, from which channel or mirror, and how many "
+        "older versions stay to go back to.",
         _updates,
         "app-update",
         words=("automatic", "beta", "mirror"),
@@ -290,24 +347,34 @@ ENTRIES = (
     ),
     setting(
         "software",
+        "details",
+        "What this installation is and runs on, its log to read, and both to send along "
+        "with a report of a problem.",
+        lambda here: f"Python {platform.python_version()} on {platform.platform()}",
+        "settings",
+        words=("diagnostics", "problem", "bug", "report"),
+        by_user=NOTHING,
+    ),
+    setting(
+        "storage",
         "logs",
-        "After how many days KT deletes its log files.",
+        "After how many days KT deletes its log files. kt_look at='log' reads them.",
         _logs,
         "settings",
         words=("log", "disk"),
         write=running.LOGS,
     ),
     setting(
-        "software",
-        "details",
-        "Where KT keeps its files, and what it runs on.",
+        "storage",
+        "folders",
+        "Where KT keeps its files.",
         _folders,
         "settings",
         words=("folder", "path", "where are my sessions"),
         by_user=NOTHING,
     ),
     setting(
-        "setup",
+        "providers",
         "first-model",
         "The guided way to connect a first model.",
         _first_model,
@@ -317,12 +384,13 @@ ENTRIES = (
         by_user=ACCESS,
     ),
     setting(
-        "setup",
+        "runtime",
         "approvals",
         "Whether creatures ask before they run a command or change a file: one switch for "
         "every command and every file, in all sessions.",
         _asks,
         "asking-before-changes",
+        more=running.go_on_without_asking,
         words=("ask", "approval", "permission", "allow", "permgate", "every change"),
         write=running.APPROVALS,
     ),
@@ -339,9 +407,21 @@ ENTRIES = (
     ),
     setting(
         "storage",
+        "disk-space",
+        "What saved sessions take on the disk, and how much of it are old files, search "
+        "indexes, pictures and videos.",
+        _space,
+        "sessions",
+        words=("disk", "space", "size", "large", "full"),
+        by_user=NOTHING,
+        cards=("people-space",),
+    ),
+    setting(
+        "storage",
         "left-files",
         "Files that stayed on the computer KT runs on when their session was deleted, "
-        "and old files of upgraded sessions.",
+        "old files of upgraded sessions, and older releases of KT, some of them kept to go "
+        "back to after an update.",
         _left_files,
         "sessions",
         host=False,

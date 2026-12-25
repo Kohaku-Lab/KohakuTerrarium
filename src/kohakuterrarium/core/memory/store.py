@@ -1,5 +1,6 @@
 """The notes of one session: every change, folded for the branch that is live."""
 
+import time
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -23,6 +24,8 @@ logger = get_logger(__name__)
 # Tools whose result is text written outside this machine.
 OUTSIDE_TOOLS = frozenset({"web_fetch", "web_search", "mcp_call", "mcp_read_resource"})
 OUTSIDE_PREFIX = "browser_"
+# How many changes of files are known, the newest ones.
+_FILES_KNOWN = 200
 _TOLD = "told:"
 
 
@@ -39,11 +42,25 @@ def replace_once(note: NoteChange, old: str, new: str) -> str:
 
 
 class NoteConflict(Exception):
-    """The note changed after the writer last saw it; ``current`` is what it says."""
+    """The writer has not seen what the note says now, which is ``current``.
 
-    def __init__(self, current: NoteChange) -> None:
+    ``was_read`` says whether the writer has read an earlier text of it.
+    """
+
+    def __init__(self, current: NoteChange, was_read: bool = True) -> None:
         super().__init__(f"Note '{current.name}' was changed since you last saw it")
         self.current = current
+        self.was_read = was_read
+
+
+@dataclass(frozen=True, slots=True)
+class FileChanged:
+    """A file the creature, or a sub-agent of it, changed in a turn."""
+
+    path: str
+    turn: int
+    branch: int
+    at: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +90,7 @@ class Notes:
         self._agents: list[ref[Any]] = []
         self._host: NotesHost | None = None
         self._outside: Pair | None = None
+        self._files: dict[tuple[str, Pair], FileChanged] = {}
 
     def bind(self, agent: Any, host: NotesHost) -> None:
         """Connect the notes to an agent whose creature writes them."""
@@ -127,6 +145,15 @@ class Notes:
         return {
             name: change for name, change in state.items() if change.text is not None
         }
+
+    def history(self) -> dict[str, list[NoteChange]]:
+        """Every change that counts on the live branch by note, the oldest first."""
+        pairs = self._path()
+        found: dict[str, list[NoteChange]] = {}
+        for change in self._changes:
+            if change.pair is None or pairs is None or change.pair in pairs:
+                found.setdefault(change.name, []).append(change)
+        return found
 
     def get(self, name: str) -> NoteChange | None:
         """The note ``name`` on the live branch."""
@@ -295,15 +322,56 @@ class Notes:
         now = self.now()
         return now is not None and self._outside == now
 
+    # -- the work beside the notes ---------------------------------------
+
+    def turns(self) -> list[int] | None:
+        """The turns of the live branch, or None without one conversation to follow."""
+        pairs = self._path()
+        return None if pairs is None else sorted({turn for turn, _ in pairs})
+
+    def file_changed(self, path: str) -> None:
+        """Note that this turn changed the file at ``path``."""
+        if (now := self.now()) is not None:
+            self._know_file(FileChanged(path, *now, time.time()))
+
+    def _know_file(self, change: FileChanged) -> None:
+        key = (change.path, (change.turn, change.branch))
+        self._files.pop(key, None)
+        self._files[key] = change
+        if len(self._files) > _FILES_KNOWN:
+            self._files.pop(next(iter(self._files)))
+
+    def changed_files(self) -> list[FileChanged]:
+        """The files changed on the live branch, the last one last."""
+        pairs = self._path()
+        return [
+            change
+            for (_, pair), change in self._files.items()
+            if pairs is None or pair in pairs
+        ]
+
+    def saved_files(self) -> list[list[Any]]:
+        """The changes of files as a session stores them."""
+        return [[f.path, f.turn, f.branch, f.at] for f in self._files.values()]
+
+    def load_files(self, saved: Iterable[Iterable[Any]]) -> None:
+        """Take in what :meth:`saved_files` gave."""
+        for row in saved:
+            self._know_file(FileChanged(*row))
+
+    # --------------------------------------------------------------------
+
     def _check_seen(self, name: str, by: str, base: str | None) -> None:
         current = self.get(name)
         if current is None:
             return
         stale = base is not None and base != current.id
         if stale or (by == CREATURE and not self.has_seen(current)):
+            earlier = (c for c in self._changes if c.name == name and c is not current)
+            was_read = any(self.has_seen(change) for change in earlier)
             if by == CREATURE:
                 self.mark_seen([current], self.now())
-            raise NoteConflict(current)
+            raise NoteConflict(current, was_read)
 
     def _add(
         self,

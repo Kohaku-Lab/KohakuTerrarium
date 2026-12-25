@@ -6,7 +6,7 @@ import MembersPanel from "@/features/room/members/MembersPanel.vue"
 
 vi.mock("@/features/room/members/MemberList.vue", () => ({ default: { template: "<div />" } }))
 vi.mock("@/features/session/model/sessionContext", () => ({
-  useSessionV2: () => ({ chat: {}, instance: { value: {} } }),
+  useSessionV2: () => ({ chat: {}, instance: { value: {} }, sessionId: { value: "g1" } }),
 }))
 vi.mock("@/features/room/model/useRoomMembers", () => ({
   useRoomMembers: () => ({ about: { value: "" } }),
@@ -34,10 +34,4 @@ it("is as wide as its left edge is dragged, also the next time, and a double cli
   expect(panel(open()).style.width).toBe("350px")
   await grip.trigger("dblclick")
   expect(panel(wrapper).style.width).toBe("240px")
-})
-
-it("takes the width of a pinned window it stands in", () => {
-  const wrapper = open({ inside: true })
-  expect(panel(wrapper).style.width).toBe("")
-  expect(wrapper.find("[data-test=channel-members-grip]").exists()).toBe(false)
 })

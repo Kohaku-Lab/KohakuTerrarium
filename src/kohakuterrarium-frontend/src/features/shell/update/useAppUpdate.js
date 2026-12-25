@@ -25,18 +25,28 @@ export function useAppUpdate() {
     feedUrl: "",
     pinned: null,
     updateMode: "notify-on-launch",
+    checkCacheHours: 24,
+    keepVersions: 1,
   })
   const state = reactive({
     active: null,
     installed: [],
     launcher_install: false,
+    container: false,
     package: null,
     platform: null,
     py_abi: null,
     last_check_at: null,
     last_check_error: null,
   })
-  const probe = reactive({ latest: null, updateAvailable: null, releases: [], checkedAt: null })
+  const probe = reactive({
+    latest: null,
+    updateAvailable: null,
+    reinstall: null,
+    site: "",
+    releases: [],
+    checkedAt: null,
+  })
   const busy = ref(false)
   const loaded = ref(false)
   const error = ref("")
@@ -51,10 +61,13 @@ export function useAppUpdate() {
     () => managed.value && !busy.value && !progress.running && previous.value !== null,
   )
 
-  // unmanaged: neither the launcher nor a package manager; unknown: not probed yet.
+  // unmanaged: neither the launcher nor a package manager, `container` when KT runs in one;
+  // unknown: not probed yet; reinstall: the newest release needs a Python that only a new
+  // installation brings.
   const status = computed(() => {
-    if (!managed.value && !state.package) return "unmanaged"
+    if (!managed.value && !state.package) return state.container ? "container" : "unmanaged"
     if (probe.updateAvailable === null) return "unknown"
+    if (probe.reinstall) return "reinstall"
     return probe.updateAvailable ? "available" : "current"
   })
   const checkedAt = computed(() => probe.checkedAt || state.last_check_at || null)
@@ -67,12 +80,15 @@ export function useAppUpdate() {
     form.feedUrl = feed.url || ""
     form.pinned = payload.pinned_version || null
     form.updateMode = payload.update?.mode || "notify-on-launch"
+    form.checkCacheHours = payload.update?.["check-cache-hours"] || 24
+    form.keepVersions = payload.update?.["keep-versions"] || 1
   }
 
   function applyState(payload) {
     state.active = payload.active || null
     state.installed = payload.installed || []
     state.launcher_install = !!payload.launcher_install
+    state.container = !!payload.container
     state.package = payload.package || null
     state.platform = payload.platform || null
     state.py_abi = payload.py_abi || null
@@ -96,6 +112,8 @@ export function useAppUpdate() {
     const data = await appUpdateAPI.probeFeed()
     probe.latest = data.latest_version || null
     probe.updateAvailable = data.update_available ?? null
+    probe.reinstall = data.reinstall || null
+    probe.site = data.site || ""
     probe.releases = data.releases || []
     probe.checkedAt = new Date().toISOString()
   }
@@ -137,7 +155,11 @@ export function useAppUpdate() {
         },
         channel: form.channel,
         pinned_version: form.pinned || null,
-        update: { mode: form.updateMode, "check-cache-hours": 24, "keep-versions": 3 },
+        update: {
+          mode: form.updateMode,
+          "check-cache-hours": form.checkCacheHours,
+          "keep-versions": form.keepVersions,
+        },
       })
       applySettings(echoed)
       await probeFeed()

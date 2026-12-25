@@ -38,7 +38,9 @@ PLUGIN_HOOKS: list[dict] = [
         "group": "llm",
         "args_signature": ", messages: list[dict], **kwargs",
         "return_hint": " -> list[dict] | None",
-        "description": "Before an LLM call. Return modified messages or None.",
+        "description": (
+            "Before an LLM call. Return modified messages or None. Add at the end."
+        ),
     },
     {
         "name": "post_llm_call",
@@ -87,6 +89,16 @@ PLUGIN_HOOKS: list[dict] = [
         "description": (
             "After every tool or sub-agent call, refused ones included. "
             "Return StopTurn(reason) to end the turn."
+        ),
+    },
+    {
+        "name": "on_request",
+        "group": "llm",
+        "args_signature": "",
+        "return_hint": " -> object | None",
+        "description": (
+            "Before each request to the model, those of sub-agents too. "
+            "Return StopTurn(reason) to end the turn instead."
         ),
     },
     {

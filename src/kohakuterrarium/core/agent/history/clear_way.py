@@ -11,7 +11,8 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.core.agent.lifecycle import wait_for_turn_completion
-from kohakuterrarium.core.event_inbox import TurnOutcome
+from kohakuterrarium.core.events import EventType
+from kohakuterrarium.core.jobs.job import running_jobs
 from kohakuterrarium.errors import HistoryMutationConflictError
 from kohakuterrarium.utils.logging import get_logger
 
@@ -19,7 +20,6 @@ logger = get_logger(__name__)
 
 _SETTLE_TIMEOUT_S = 10.0
 _COMPACT_SPLICE_TIMEOUT_S = 30.0
-_WAIT_TIMEOUT_S = 600.0
 _MAX_CLEAR_PASSES = 3
 _QUIESCENT_TIMEOUT_S = 10.0
 
@@ -35,12 +35,8 @@ class AgentClearWayMixin:
         )
         name = meta.get("name")
         if not name:
-            status = None
-            for candidate in self._running_job_statuses():
-                if candidate.job_id == job_id:
-                    status = candidate
-                    break
-            name = status.type_name if status is not None else kind
+            running = {job.job_id: job.type_name for job in running_jobs(self)}
+            name = running.get(job_id, kind)
         return {
             "job_id": job_id,
             "name": name,
@@ -48,24 +44,13 @@ class AgentClearWayMixin:
             "turn_index": getattr(self, "_job_spawn_turn", {}).get(job_id),
         }
 
-    def _running_job_statuses(self) -> list[Any]:
-        statuses: list[Any] = []
-        executor = getattr(self, "executor", None)
-        if executor is not None:
-            statuses.extend(executor.get_running_jobs())
-        manager = getattr(self, "subagent_manager", None)
-        if manager is not None:
-            statuses.extend(manager.get_running_jobs())
-        return statuses
-
     def _running_job_ids(self) -> set[str]:
         """Live jobs the agent can see, promoted handles included.
 
         A handle whose task is done but not yet cleared (and not
-        promoted) is not running: its result already exists, nothing
-        will deliver it late, and counting it makes the clear flow's
-        wait mode refuse with a spurious immediate ``jobs_running``."""
-        ids = {status.job_id for status in self._running_job_statuses()}
+        promoted) is not running: its result already exists and nothing
+        will deliver it late."""
+        ids = {job.job_id for job in running_jobs(self)}
         for job_id, handle in getattr(self, "_active_handles", {}).items():
             if handle.promoted or not handle.done:
                 ids.add(job_id)
@@ -131,16 +116,19 @@ class AgentClearWayMixin:
         manager = getattr(self, "compact_manager", None)
         return manager is not None and bool(getattr(manager, "is_compacting", False))
 
-    def _ensure_clearable(self) -> None:
-        """Paused / stopped agents never enter the clear flow."""
+    def _refuse_while_paused(self) -> None:
         if getattr(self, "_paused", False):
             raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is paused",
+                "The creature is paused. Start it again first.",
                 code="paused",
             )
+
+    def _ensure_clearable(self) -> None:
+        """Paused / stopped agents never enter the clear flow."""
+        self._refuse_while_paused()
         if not getattr(self, "_running", True):
             raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is not running",
+                "The creature is stopped. Start it again first.",
                 code="not_running",
             )
 
@@ -177,39 +165,27 @@ class AgentClearWayMixin:
         """Wait until the consumer parks on the hold with nothing drained.
 
         A pause surfacing mid-wait answers ``paused`` — the user paused the
-        agent and must resume it before the mutation can continue."""
-        if getattr(self, "_paused", False):
-            self._release_consumer_hold()
-            raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is paused",
-                code="paused",
-            )
-        quiescent = getattr(self, "_consumer_quiescent", None)
-        if quiescent is None:
-            return
+        agent and must resume it before the mutation can continue. Whoever holds
+        the consumer releases it when this raises."""
+        self._refuse_while_paused()
+        quiescent = self._consumer_quiescent
         if quiescent.is_set():
             return
         wait_task = asyncio.ensure_future(quiescent.wait())
         hold_task = asyncio.ensure_future(hold.wait())
         try:
             done, _ = await asyncio.wait(
-                {wait_task, hold_task}, timeout=_QUIESCENT_TIMEOUT_S
+                {wait_task, hold_task},
+                timeout=_QUIESCENT_TIMEOUT_S,
+                return_when=asyncio.FIRST_COMPLETED,
             )
         finally:
             for task in (wait_task, hold_task):
                 if not task.done():
                     task.cancel()
-        if getattr(self, "_paused", False):
-            self._release_consumer_hold()
-            raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is paused",
-                code="paused",
-            )
-        if hold_task in done:
+        self._refuse_while_paused()
+        if done:
             return
-        if wait_task in done and await wait_task:
-            return
-        self._release_consumer_hold()
         raise HistoryMutationConflictError(
             "The previous turn is still finishing; retry after it stops",
             code="turn_finishing",
@@ -251,10 +227,7 @@ class AgentClearWayMixin:
         arrive over several callback hops and still need the marker."""
         self._cleared_job_ids.update(job_ids)
         for env in self._event_inbox.remove_where(self._is_cleared_job_event):
-            if env.future is not None and not env.future.done():
-                env.future.set_result(
-                    TurnOutcome(status="cancelled", was_primary=False)
-                )
+            env.resolve("cancelled")
         for job_id in job_ids:
             info = self._job_info(job_id)
             self._cancel_job(job_id, info["name"])
@@ -276,17 +249,14 @@ class AgentClearWayMixin:
         for env in self._event_inbox.remove_where(
             lambda ev: self._is_discarded_notification(ev, target_turn_index)
         ):
-            if env.future is not None and not env.future.done():
-                env.future.set_result(
-                    TurnOutcome(status="cancelled", was_primary=False)
-                )
+            env.resolve("cancelled")
             job_id = getattr(env.event, "job_id", None)
             if job_id:
                 self._cleared_job_ids.discard(job_id)
 
     def _is_discarded_notification(self, event: Any, target_turn_index: int) -> bool:
         """Match a queued notification whose spawned turn is discarded."""
-        if event.type not in ("tool_complete", "subagent_output"):
+        if event.type != EventType.TOOL_COMPLETE:
             return False
         context = getattr(event, "context", None) or {}
         spawn_turn = context.get("spawned_in_turn")
@@ -297,7 +267,7 @@ class AgentClearWayMixin:
 
     def _is_cleared_job_event(self, event: Any) -> bool:
         """Match queued completion notifications of cleared jobs."""
-        if event.type not in ("tool_complete", "subagent_output"):
+        if event.type != EventType.TOOL_COMPLETE:
             return False
         job_id = getattr(event, "job_id", None) or (event.context or {}).get(
             "job_id", ""
@@ -305,19 +275,10 @@ class AgentClearWayMixin:
         return job_id in getattr(self, "_cleared_job_ids", set())
 
     async def _await_jobs_settled(
-        self, job_ids: set[str], *, timeout_s: float | None = _SETTLE_TIMEOUT_S
+        self, job_ids: set[str], *, timeout_s: float = _SETTLE_TIMEOUT_S
     ) -> None:
-        """Wait until every job task finishes or leaves tracking.
-
-        ``timeout_s`` bounds the wait; the clear flow's ``wait`` mode uses
-        ``_WAIT_TIMEOUT_S`` (10 min) so a stateful or interactive job can
-        only stall the mutation for that long before the user gets the
-        decision dialog again."""
-        deadline = (
-            asyncio.get_running_loop().time() + timeout_s
-            if timeout_s is not None
-            else None
-        )
+        """Wait at most ``timeout_s`` until every job task ends or leaves tracking."""
+        deadline = asyncio.get_running_loop().time() + timeout_s
         while True:
             tasks = []
             executor = getattr(self, "executor", None)
@@ -327,17 +288,13 @@ class AgentClearWayMixin:
                 if executor is not None:
                     task = executor._tasks.get(job_id)
                 if task is None and manager is not None:
-                    task = manager._tasks.get(job_id)
+                    task = manager.get_task(job_id)
                 if task is not None and not task.done():
                     tasks.append(task)
             if not tasks:
                 return
-            remaining = (
-                deadline - asyncio.get_running_loop().time()
-                if deadline is not None
-                else None
-            )
-            if remaining is not None and remaining <= 0:
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
                 logger.warning(
                     "Cleared jobs did not settle in time",
                     job_ids=sorted(job_ids),
@@ -353,7 +310,7 @@ class AgentClearWayMixin:
         in_flight = self._turn_in_flight()
         if not in_flight:
             return
-        self.interrupt()
+        self.interrupt(by_user=False)
         if (
             completion is not None
             or getattr(self, "_turn_completion", None) is not None
@@ -372,29 +329,20 @@ class AgentClearWayMixin:
         ``interrupt_settling``, so the clear flow must wait them out."""
         if not getattr(self, "_interrupt_finalizers", ()):
             return
-        wakeup = getattr(self, "_interrupt_fence_wakeup", None)
+        wakeup = self._interrupt_fence_wakeup
         deadline = asyncio.get_running_loop().time() + _SETTLE_TIMEOUT_S
         while self._interrupt_finalizers:
-            error = getattr(self, "_interrupt_finalizer_error", None)
-            if error:
-                raise HistoryMutationConflictError(
-                    "Interrupted job settlement failed while clearing the way",
-                    code="interrupt_settling",
-                )
             remaining = deadline - asyncio.get_running_loop().time()
             if remaining <= 0:
                 raise HistoryMutationConflictError(
                     "Interrupted job settlement failed while clearing the way",
                     code="interrupt_settling",
                 )
-            if wakeup is not None:
-                wakeup.clear()
-                try:
-                    await asyncio.wait_for(wakeup.wait(), timeout=remaining)
-                except asyncio.TimeoutError:
-                    pass
-            else:
-                await asyncio.sleep(min(remaining, 0.05))
+            wakeup.clear()
+            try:
+                await asyncio.wait_for(wakeup.wait(), timeout=remaining)
+            except asyncio.TimeoutError:
+                pass
 
     async def _settle_compaction(self) -> None:
         """Cancel a running compaction round; wait only for an active splice.
@@ -406,22 +354,14 @@ class AgentClearWayMixin:
         that one, bounded; a splice that outlives the bound refuses with
         ``compaction_running`` (the default reject behaviour)."""
         manager = getattr(self, "compact_manager", None)
-        if manager is None or not manager.is_compacting:
+        if manager is None or await manager.cancel_compaction():
             return
-        if not getattr(manager, "_splicing", False):
-            try:
-                await manager.cancel_compaction()
-                return
-            except HistoryMutationConflictError as exc:
-                if exc.code != "compaction_finishing":
-                    raise
-                # The splice started between the check and the cancel.
         try:
             await asyncio.wait_for(
                 manager.wait_for_current(), timeout=_COMPACT_SPLICE_TIMEOUT_S
             )
         except asyncio.TimeoutError as exc:
             raise HistoryMutationConflictError(
-                "Cannot change conversation history while compaction is running",
+                "The conversation is being compacted. Try again once that is done.",
                 code="compaction_running",
             ) from exc

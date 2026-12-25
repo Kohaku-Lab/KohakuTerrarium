@@ -1,0 +1,135 @@
+"""Which saved sessions somebody keeps for itself, as a Gem and Studio do."""
+
+import os
+from collections.abc import Collection
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.session.files import lasting_path, name_with_version, session_key
+from kohakuterrarium.session.readonly.view import SessionReadView
+from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.session.vault.read import wal_path
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.raising.record import Records
+from kohakuterrarium.studio.sessions.live.tracking import (
+    GENERATION,
+    STUDIO,
+    kept_by,
+    kept_files,
+)
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.look import file_key, stat_of
+
+Generations = deferred("kohakuterrarium.studio.raising.generations:Generations")
+
+# What a file said about its start, and the state of the file then.
+_read: dict[str, tuple[tuple, Any]] = {}
+
+
+def _started_by(path: Path, key: str) -> Any:
+    """``started_by`` of a session, whose file is opened again only when it changed."""
+    state = _state(path)
+    known = _read.get(key)
+    if known is None or known[0] != state:
+        with SessionReadView(current_file(path)) as reader:
+            known = state, reader.get("meta", "started_by")
+        _read[key] = known
+    return known[1]
+
+
+def _state(path: Path) -> tuple:
+    """What the disk tells of the session's file in every format there may be."""
+    bare = lasting_path(path)
+    newer = range(2, FORMAT_VERSION + 1)
+    names = [bare, *(name_with_version(bare, version) for version in newer)]
+    return tuple(
+        found and (found.st_ino, found.st_size, found.st_mtime_ns)
+        for file in map(Path, names)
+        for found in (stat_of(file), stat_of(wal_path(file)))
+    )
+
+
+def kept_names(
+    session_dir: str | Path, *, but: Collection[str] = ()
+) -> dict[str, dict[str, str]]:
+    """The saved name of each kept session in the folder, and who keeps it.
+
+    The sessions whose ``session_key`` is in ``but`` are left out unopened.
+    """
+    names = {
+        name: {"kind": STUDIO, "id": folder}
+        for name, folder in raised_now(session_dir, but=but).items()
+    }
+    here = file_key(session_dir)
+    for path, by in kept_files():
+        key = session_key(path)
+        name = normalize_session_stem(path)
+        # The records of Studio know a creature by the name it has now.
+        if name in names or key in but or os.path.dirname(key) != here:
+            continue
+        keeper: dict[str, str] | None = by
+        try:
+            keeper = kept_by(path, _started_by(path, key), key=key)
+        except Exception:  # noqa: BLE001 - it is just being loaded, by its keeper
+            pass
+        if keeper is not None:
+            names[name] = keeper
+    return names
+
+
+def raised_now(session_dir: str | Path, *, but: Collection[str] = ()) -> dict[str, str]:
+    """The sessions in the folder that Studio goes on with, and the creature's folder."""
+    return {
+        normalize_session_stem(Path(path)): folder
+        for path, folder in Records.at(session_dir).sessions().items()
+        if session_key(path) not in but
+    }
+
+
+def call_by_creature(session_dir: str | Path, rows: list[dict[str, Any]]) -> None:
+    """Call the sessions that Studio keeps by the creature each is about.
+
+    ``kept_by`` gets the folder the creature has now, ``called`` says by which name to
+    show the one that speaks there, be it the keeper or the creature itself, and the
+    session is called so too unless it was given a title. In one of a comparison
+    ``generation`` tells which generation of the creature speaks.
+    """
+    own = [row for row in rows if (row["kept_by"] or {}).get("kind") == STUDIO]
+    if not own:
+        return
+    records = Records.at(session_dir)
+    folders = {
+        normalize_session_stem(Path(path)): folder
+        for path, folder in records.sessions().items()
+    }
+    for row in own:
+        folder = folders.get(row["saved_name"]) or row["kept_by"]["id"]
+        if not folder:
+            continue
+        raised = records.now(folder)
+        compared = row["kept_by"].get(GENERATION)
+        row["kept_by"] = {"kind": STUDIO, "id": raised.folder}
+        if compared:
+            row[GENERATION] = Generations(Path(raised.folder)).told(compared)
+        names = [str(one["name"]) for one in row["creatures"]]
+        leads = [one["name"] for one in row["creatures"] if one.get("is_privileged")]
+        speaks = next(iter(leads or names), "")
+        row["called"] = {speaks: raised.called} if speaks else {}
+        if row["title"] in ("", *names):
+            row["title"] = raised.called
+
+
+def raised_in(made: dict[str, str] | None, now: str | None) -> dict[str, Any] | None:
+    """The creature Studio raised in a session: ``creature``, ``folder``, ``part``, ``now``.
+
+    ``now`` is its folder when Studio goes on with this very session.
+    """
+    if not made:
+        return None
+    folder = now or made["folder"]
+    name, part = Path(folder).name, made["part"]
+    return {"creature": name, "folder": folder, "part": part, "now": bool(now)}
+
+
+__all__ = ["call_by_creature", "kept_names", "raised_in", "raised_now"]

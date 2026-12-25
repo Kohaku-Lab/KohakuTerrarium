@@ -11,7 +11,7 @@ import secrets
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from fastapi import Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 import kohakuterrarium.api.auth.invitations as invitations_db
@@ -20,12 +20,15 @@ import kohakuterrarium.api.auth.tokens as tokens_db
 import kohakuterrarium.api.auth.users as users_db
 from kohakuterrarium import __version__
 from kohakuterrarium.api.auth.account_changes import account_changes
+from kohakuterrarium.api.auth.account_space import account_space
 from kohakuterrarium.api.auth.caller import is_at_the_computer
+from kohakuterrarium.api.auth.carry_over import carry_over
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import (
     SESSION_COOKIE_NAME,
+    asking_of,
     get_auth_config,
     get_current_user,
     get_optional_user,
@@ -36,6 +39,8 @@ from kohakuterrarium.api.auth.first_admin import COMMAND, needs_admin
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.invitations import Invitation
 from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
+from kohakuterrarium.api.auth.login_tries import login_tries
+from kohakuterrarium.api.auth.logins import Asking, begin_login, end_program
 from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.page_mark import page_of
 from kohakuterrarium.api.auth.models import User
@@ -44,13 +49,15 @@ from kohakuterrarium.api.auth.named_folders import (
     checked_folders,
     open_folders,
 )
+from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils.config_dir import for_strangers, own_home
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 
 _CAPABILITIES_SCHEMA = 1
@@ -194,6 +201,7 @@ class AdminUserPatchRequest(BaseModel):
     is_active: bool | None = None
     kind: Kind | None = None
     folders: list[str] | None = None
+    password: str | None = Field(default=None, min_length=1)
 
 
 class PasswordChangeRequest(BaseModel):
@@ -228,7 +236,7 @@ def _named_folders(entries: list[str]) -> list[str]:
         raise HTTPException(400, detail) from exc
 
 
-def _name_refused(exc: users_db.UserError, username: str) -> HTTPException:
+def name_refused(exc: users_db.UserError, username: str) -> HTTPException:
     """The answer to a user name that is taken or not allowed."""
     taken = isinstance(exc, users_db.UsernameInUseError)
     detail = {
@@ -275,37 +283,30 @@ def _set_session_cookie(
     response.headers["X-Session-Expires"] = expires_at
 
 
-# Auto-minted client tokens remain distinguishable from user-named credentials.
-_AUTO_API_TOKEN_NAME = "auto:web-login"
-
-
-def _maybe_mint_api_token(
+def start_session(
     conn,
+    request: Request,
+    response: Response,
     user: User,
     client_kind: str,
-) -> str:
-    """Mint a one-time plaintext bearer only for API-style clients.
-
-    Existing rows cannot be reused because their plaintext is never stored. Browser
-    clients rely on the same-origin session cookie instead.
-    """
-    if client_kind != "api":
-        return ""
-    plaintext, _ = tokens_db.create_token(conn, user.id, _AUTO_API_TOKEN_NAME)
-    return plaintext
-
-
-def _start_session(
-    conn, response: Response, user: User, client_kind: str, cfg: AuthConfig
+    cfg: AuthConfig,
 ) -> dict[str, object]:
-    """Log ``user`` in: the cookie on ``response``, and what the answer says."""
-    session_id, expires_at = sessions_db.create_session(
-        conn, user.id, expire_hours=cfg.session_expire_hours
+    """Log ``user`` in: the cookie on ``response``, and what the answer says.
+
+    A client of the kind ``api`` gets a token of its own beside the cookie.
+    """
+    login, bearer = begin_login(
+        conn,
+        user.id,
+        request.headers.get("user-agent", "")[:300],
+        expire_hours=cfg.session_expire_hours,
+        with_token=client_kind == "api",
     )
-    users_db.touch_last_login(conn, user.id)
-    bearer = _maybe_mint_api_token(conn, user, client_kind)
-    _set_session_cookie(response, session_id, expires_at)
-    payload: dict[str, object] = {"user": _user_public(user), "expires_at": expires_at}
+    _set_session_cookie(response, login.session_id, login.expires_at)
+    payload: dict[str, object] = {
+        "user": _user_public(user),
+        "expires_at": login.expires_at,
+    }
     if bearer:
         payload["token"] = bearer
     return payload
@@ -351,6 +352,7 @@ def _registration_allowed_or_raise(
 @router.post("/register")
 def register(
     req: RegisterRequest,
+    request: Request,
     response: Response,
     auth_config: AuthConfig = Depends(get_auth_config),
 ) -> dict[str, object]:
@@ -393,7 +395,7 @@ def register(
                 bcrypt_rounds=auth_config.bcrypt_rounds,
             )
         except (users_db.UsernameInUseError, users_db.InvalidUsernameError) as e:
-            raise _name_refused(e, req.username) from e
+            raise name_refused(e, req.username) from e
 
         if invite_token:
             # Only one concurrent registration can satisfy the claim predicate.
@@ -409,7 +411,9 @@ def register(
                     },
                 )
 
-        return _start_session(conn, response, user, req.client_kind, auth_config)
+        return start_session(
+            conn, request, response, user, req.client_kind, auth_config
+        )
 
 
 @router.post("/first-admin")
@@ -443,10 +447,13 @@ def make_first_admin(
                 only_first_admin=True,
             )
         except (users_db.UsernameInUseError, users_db.InvalidUsernameError) as e:
-            raise _name_refused(e, req.username) from e
+            raise name_refused(e, req.username) from e
         except users_db.AdminExistsError as e:
             raise HTTPException(404, _HAS_ADMIN) from e
-        answer = _start_session(conn, response, user, req.client_kind, auth_config)
+        carry_over(auth_config)
+        answer = start_session(
+            conn, request, response, user, req.client_kind, auth_config
+        )
     account_changes(request.app).look_soon()
     return answer
 
@@ -454,10 +461,15 @@ def make_first_admin(
 @router.post("/login")
 def login(
     req: LoginRequest,
+    request: Request,
     response: Response,
     auth_config: AuthConfig = Depends(get_auth_config),
 ) -> dict[str, object]:
-    """Verify credentials and start a session."""
+    """Verify credentials and start a session.
+
+    After several wrong passwords for a name the next try has to wait; until then
+    the answer is 429 and says how long.
+    """
     if not auth_config.multi_user_enabled:
         raise HTTPException(
             status_code=400,
@@ -466,8 +478,25 @@ def login(
                 "message": "user accounts are not enabled on this host",
             },
         )
+    tries = login_tries(request.app)
+    if wait := tries.begin(req.username):
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "error": "login_wait",
+                "message": "too many wrong passwords for this name; "
+                f"the next try is possible in {wait} s",
+                "wait_seconds": wait,
+            },
+            headers={"Retry-After": str(wait)},
+        )
     with connection() as conn:
-        user = users_db.verify_user_password(conn, req.username, req.password)
+        try:
+            user = users_db.verify_user_password(conn, req.username, req.password)
+        except users_db.UserInactiveError as exc:
+            tries.succeeded(req.username)
+            detail = {"error": "account_off", "message": str(exc)}
+            raise HTTPException(403, detail) from exc
         if user is None:
             # Return one generic credential failure so username validity is not revealed.
             raise HTTPException(
@@ -475,20 +504,31 @@ def login(
                 detail={
                     "error": "invalid_credentials",
                     "message": "invalid username or password",
+                    "wait_seconds": tries.seconds_left(req.username),
                 },
             )
-        return _start_session(conn, response, user, req.client_kind, auth_config)
+        tries.succeeded(req.username)
+        return start_session(
+            conn, request, response, user, req.client_kind, auth_config
+        )
 
 
 @router.post("/logout")
 def logout(
-    response: Response,
-    session_id: str | None = Cookie(default=None, alias=SESSION_COOKIE_NAME),
+    request: Request, response: Response, asking: Asking = Depends(asking_of)
 ) -> dict[str, object]:
-    """Delete the current session and clear the cookie idempotently."""
-    if session_id:
-        with connection() as conn:
-            sessions_db.delete_session(conn, session_id)
+    """End the login that asks, also what it has open, and clear the cookie.
+
+    A token that the user made stays; one that a program got by logging in goes.
+    """
+    ended = bool(asking.session_id)
+    with connection() as conn:
+        if asking.session_id:
+            sessions_db.delete_session(conn, asking.session_id)
+        if asking.token:
+            ended = end_program(conn, asking.token) or ended
+    if ended:
+        open_sockets(request.app).end_login(asking.login)
     response.delete_cookie(SESSION_COOKIE_NAME, path="/")
     return {"status": "logged_out"}
 
@@ -517,28 +557,6 @@ def access(
     if user is None or not paths.limited:
         return {"limited": False, "folders": []}
     return {"limited": True, "folders": open_folders(paths, user)}
-
-
-@router.post("/me/password")
-def change_my_password(
-    req: PasswordChangeRequest,
-    user: User = Depends(get_current_user),
-    auth_config: AuthConfig = Depends(get_auth_config),
-) -> dict[str, str]:
-    with connection() as conn:
-        # Possession of the current credential is required before replacement.
-        verified = users_db.verify_user_password(
-            conn, user.username, req.current_password
-        )
-        if verified is None:
-            raise HTTPException(
-                status_code=401,
-                detail={"error": "invalid_credentials"},
-            )
-        users_db.set_password(
-            conn, user.id, req.new_password, bcrypt_rounds=auth_config.bcrypt_rounds
-        )
-    return {"status": "ok"}
 
 
 # Per-user API token management.
@@ -608,6 +626,7 @@ def create_socket_ticket(
         admin_token=holds_admin_token(request),
         device=device_of(request.scope),
         page=page_of(request.scope),
+        login=asking_of(request).login,
     )
     return {"ticket": ticket, "expires_in": TICKET_SECONDS}
 
@@ -620,6 +639,15 @@ def admin_list_users(
     with connection() as conn:
         all_users = users_db.list_users(conn)
     return {"users": [_user_public(u) for u in all_users]}
+
+
+@router.get("/users/space")
+def admin_account_space(user: User = Depends(get_current_user)) -> dict[str, object]:
+    """What KT keeps for each account on the disk, deleted ones included; reads every folder."""
+    _require_admin(user)
+    with connection() as conn:
+        names = {one.id: one.username for one in users_db.list_users(conn)}
+    return account_space(names)
 
 
 @router.post("/users")
@@ -642,7 +670,7 @@ def admin_create_user(
                 bcrypt_rounds=auth_config.bcrypt_rounds,
             )
         except (users_db.UsernameInUseError, users_db.InvalidUsernameError) as e:
-            raise _name_refused(e, req.username) from e
+            raise name_refused(e, req.username) from e
     return {"user": _user_public(created)}
 
 
@@ -652,11 +680,14 @@ def admin_patch_user(
     req: AdminUserPatchRequest,
     request: Request,
     actor: User = Depends(get_current_user),
+    auth_config: AuthConfig = Depends(get_auth_config),
 ) -> dict[str, object]:
     """Change an account; its running creatures follow at once.
 
-    Creatures of an account that becomes limited stop. Their sessions stay saved. Its
-    open connections end, terminals with them, and come back with the new rights.
+    Creatures of an account that becomes limited or inactive stop. Their sessions stay
+    saved, and those that ran come back when it is active again. Its open connections
+    end, terminals with them, and come back with the new rights. With a new password
+    its browsers have to log in again.
     """
     _require_admin(actor)
     folders = _named_folders(req.folders) if req.folders is not None else None
@@ -684,8 +715,12 @@ def admin_patch_user(
             if not req.is_active:
                 # Disabled users must lose all existing session access immediately.
                 sessions_db.delete_user_sessions(conn, user_id)
+        if req.password is not None:
+            rounds = auth_config.bcrypt_rounds
+            users_db.set_password(conn, user_id, req.password, bcrypt_rounds=rounds)
+            sessions_db.delete_user_sessions(conn, user_id)
         updated = users_db.get_user_by_id(conn, user_id)
-    if updated != target:
+    if updated != target or req.password is not None:
         account_changes(request.app).apply(user_id, updated)
     return {"user": _user_public(updated)}  # type: ignore[arg-type]
 
@@ -776,7 +811,7 @@ def admin_revoke_invitation(
 # Administrative host and admin token rotation.
 
 
-def _change_auth(request_app, **changes: object) -> None:
+def change_auth(request_app, **changes: object) -> None:
     """Persist auth settings and replace the live auth snapshot.
 
     CLI and API share one writer. Unsupported TOML shapes become an explicit client
@@ -806,7 +841,7 @@ def _change_auth(request_app, **changes: object) -> None:
 def _rotate_token_in_config(field: str, request_app) -> str:
     """Store a generated token as ``field`` and require it from now on."""
     new_token = secrets.token_hex(32)
-    _change_auth(request_app, **{field: new_token})
+    change_auth(request_app, **{field: new_token})
     return new_token
 
 
@@ -880,7 +915,7 @@ def admin_set_registration(
 ) -> dict[str, str]:
     """Choose who may make an account, from the next request on."""
     _require_admin(actor)
-    _change_auth(request.app, registration=req.mode)
+    change_auth(request.app, registration=req.mode)
     logger.info("auth: registration changed", mode=req.mode)
     return {"mode": req.mode}
 

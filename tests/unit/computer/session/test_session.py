@@ -20,9 +20,10 @@ from kohakuterrarium.computer.places.protocol import (
     Desk,
     PlaceState,
 )
-from kohakuterrarium.computer.session import control as control_module
 from kohakuterrarium.computer.session.session import ComputerSession
 from kohakuterrarium.computer.steps import run
+from kohakuterrarium.screen import control as control_module
+from kohakuterrarium.utils.policies import FolderLimits
 from tests.helpers.fake_computer import FakePlace
 
 CLICK = [{"do": "click", "x": 50, "y": 50}]
@@ -41,7 +42,9 @@ def place():
 
 @pytest.fixture
 def session(place):
-    return ComputerSession(place, Desk("s1", "alice"))
+    session = ComputerSession(place, Desk("s1", "alice"))
+    session.round = 1
+    return session
 
 
 async def test_an_old_point_is_refused_where_the_screen_changed(place, session):
@@ -54,6 +57,17 @@ async def test_an_old_point_is_refused_where_the_screen_changed(place, session):
     session.round += 1
     assert (await session.do(CLICK)).report.stopped == ""
     assert place.desktop.kinds() == ["click"]
+
+
+async def test_what_the_screen_says_of_itself_is_told_after_steps_only_when_new(
+    place, session
+):
+    await session.look()
+    place.screens[-1].note = "it is slow"
+    assert (await session.do(CLICK)).look.note == "it is slow"
+    session.round += 1
+    assert (await session.do(CLICK)).look.note == ""
+    assert (await session.look()).note == "it is slow"
 
 
 async def test_a_change_elsewhere_does_not_stop_a_click(place, session):
@@ -92,6 +106,20 @@ async def test_after_a_stop_the_other_lists_of_that_answer_are_not_done(place, s
     assert (await session.do(CLICK)).report.done == 1
 
 
+async def test_where_nobody_counts_answers_no_call_is_held_back_for_ever(
+    place, session
+):
+    """An agent outside KT has the tools without its answers being counted."""
+    session.round = 0
+    bad = [{"do": "check", "that": {"file": "/none"}, "timeout": 0.01}]
+    assert (await session.do(bad)).report.stopped
+    assert (await session.do(CLICK)).report.done == 1
+    session.control.use("click")
+    session.control.give_back()
+    assert (await session.do(CLICK)).report.stopped
+    assert (await session.do(CLICK)).report.done == 1
+
+
 async def test_a_list_with_a_fault_does_nothing_and_blocks_nothing(place, session):
     with pytest.raises(ComputerError):
         await session.do([*CLICK, {"do": "jump"}])
@@ -106,7 +134,7 @@ async def test_the_user_stops_a_list_and_the_next_call_waits(place, session):
     await session.look()
     place.desktop.on["click"] = take
     done = await session.do([*CLICK, {"do": "key", "keys": "a"}])
-    assert done.report.stopped == "the user took over the screen"
+    assert "the user took over the screen" in done.report.stopped
     assert place.desktop.kinds() == ["click"]
     looking = asyncio.create_task(session.look())
     await asyncio.sleep(0.05)
@@ -251,3 +279,17 @@ async def test_a_window_is_shown_by_a_part_of_its_title(place, session):
     assert look.region == (0, 10, 100, 80)
     with pytest.raises(ComputerError, match="open windows: Krita - painting"):
         await session.look(window="gimp")
+
+
+async def test_the_desk_starts_again_when_its_programs_may_reach_something_else(
+    place, session
+):
+    await session.look()
+    session.limits = FolderLimits(rules="other rules for programs of this computer")
+    assert "started again" not in (await session.look()).note
+    session.limits = FolderLimits(network=False)
+    session.round += 1
+    assert "started again" in (await session.look()).note
+    assert not place.opened[-1].online
+    session.round += 1
+    assert "started again" not in (await session.look()).note

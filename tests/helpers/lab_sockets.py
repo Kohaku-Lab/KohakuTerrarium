@@ -9,6 +9,8 @@ from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
+from kohakuterrarium.terrarium.service.node.link import pack_error
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 
 TOKEN = "lab-token"
 
@@ -47,6 +49,24 @@ async def join(
     client = connector(host, name, token, **settings)
     await client.start()
     return client
+
+
+def make_older(worker: ClientConnector, *unknown: str) -> None:
+    """Have a worker know no request type or node operation of these names."""
+
+    def knowing_less(handler):
+        async def answer(message):
+            if message.type in unknown:
+                return {"error": {"kind": "unknown_type", "message": message.type}}
+            if message.type == "call" and message.body["name"] in unknown:
+                error = NodeOperationError("this node has no such operation")
+                return {"failure": pack_error(error)}
+            return await handler(message)
+
+        return answer
+
+    services = worker._app_extensions
+    services.update({name: knowing_less(one) for name, one in services.items()})
 
 
 @asynccontextmanager

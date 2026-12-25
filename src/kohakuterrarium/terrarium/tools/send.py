@@ -24,9 +24,12 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.session.store.records.rooms import DECISION
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.graph.ownership import channel_users
-from kohakuterrarium.terrarium.tools.across import link_of
+from kohakuterrarium.terrarium.spawn.answer import HAS_RESULT, note_answer, note_said
+from kohakuterrarium.terrarium.tools.across import host_link, link_of
 from kohakuterrarium.terrarium.tools.common import (
     HOST_SILENT,
     err,
@@ -97,12 +100,14 @@ class GroupSendTool(BaseTool):
             if group_hooks.write_outside(gctx.engine, gctx.caller, to_id, message):
                 return ok({"delivered": True, "to": to_id})
             link = link_of(gctx)
+            if link is None and (way := host_link(gctx)) and way.reaches_managers:
+                link = way
             if link is not None:
                 said = explained(gctx.caller, message, machine=link.machine)
                 sent = await link.send(gctx.caller, to_id, said)
                 if sent.refusal:
                     return err(_with_outside(gctx, sent.refusal))
-                return ok(sent.to_dict())
+                return ok({**sent.to_dict(), **_answered(gctx, to_id, to_id)})
             return err(_with_outside(gctx, target_error.error or ""))
         if target.creature_id == gctx.caller.creature_id:
             return err("group_send cannot target the caller itself")
@@ -113,6 +118,7 @@ class GroupSendTool(BaseTool):
             return err(refusal)
         said = explained(gctx.caller, message, to=target)
         deliver_direct(gctx.caller, target, said, "group_send")
+        await until_kept(target.agent)
         # Generate a tracking id for the model's reference; the
         # underlying TriggerEvent doesn't carry one of its own.
         message_id = f"direct_{uuid.uuid4().hex[:12]}"
@@ -121,8 +127,16 @@ class GroupSendTool(BaseTool):
                 "delivered": True,
                 "to": target.creature_id,
                 "message_id": message_id,
+                **_answered(gctx, target.creature_id, target.name),
             }
         )
+
+
+def _answered(gctx: GroupContext, reached: str, name: str) -> dict[str, str]:
+    """What the sender is told when its message is the answer that was waited for."""
+    if not note_answer(gctx.engine, gctx.caller, reached):
+        return {}
+    return {"note": HAS_RESULT.format(creator=name)}
 
 
 async def _reach_elsewhere(gctx: GroupContext, channel: str) -> ToolResult | None:
@@ -172,6 +186,7 @@ class SendChannelTool(BaseTool):
                 "message": {"type": "string"},
                 "metadata": {"type": "object"},
                 "reply_to": {"type": "string"},
+                "decision": {"type": "boolean"},
             },
             "required": ["channel", "message"],
         }
@@ -249,23 +264,32 @@ class SendChannelTool(BaseTool):
         if ch is None:
             return err(f"channel {channel_name!r} not registered live")
         metadata = args.get("metadata") or {}
+        metadata = dict(metadata) if isinstance(metadata, dict) else {}
+        if args.get("decision") in (True, "true"):
+            metadata[DECISION] = True
         reply_to = args.get("reply_to") or None
         msg = ChannelMessage(
             sender=gctx.caller.name,
             sender_id=gctx.caller.creature_id,
             content=message,
-            metadata=metadata if isinstance(metadata, dict) else {},
+            metadata=metadata,
             reply_to=reply_to,
         )
+        hears = {cid for cid, on in graph.listen_edges.items() if channel_name in on}
+        note_said(gctx.engine, gctx.caller, hears)
         sent = await send_and_confirm(ch, msg)
         result = {
             "channel": channel_name,
-            "caller_graph_id": gctx.graph.graph_id,
             **sent.to_dict(),
         }
         if sent.held_for:
             result["note"] = (
                 "These machines are away. The message waits until they are back; "
                 "you are told if nobody listens there by then."
+            )
+        elif gctx.caller.creature_id not in hears:
+            result["note"] = (
+                "You do not listen on it, so answers do not reach you: action `wire` "
+                "of group_channel puts you on it."
             )
         return ok(result)

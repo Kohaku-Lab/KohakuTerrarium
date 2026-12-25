@@ -14,6 +14,7 @@
  * - `setTab(id)`: switches session tab; per-session, remembered locally.
  *   Phones have no Workspace tab: picking it there is ignored.
  * - `showConversation(tabKey)`: opens a conversation of the session in its chat.
+ * - `leaveConversation(tabKey)`: the first of the other conversations takes its place on screen.
  * - `debugView`: the view the Debug tab shows (events, logs, prompt, trace).
  * - `openSettings(section)`: the Settings tab on one of its sections, for the
  *   creature of the active conversation (`settingsRequest` counts these).
@@ -34,30 +35,35 @@
  * - `openHere(payload)`: a shown Workspace opens a file named in its chat itself;
  *   null elsewhere. It answers whether it did; `payload` as for `openSide("file")`.
  * - `column`: chat-column state that outlives one mounted column (Chat and
- *   Workspace each mount their own): composer attachments, per-conversation
- *   scroll offsets (kept with the chat store, so they also survive the shell
+ *   Workspace each mount their own): the attachments of the open conversation,
+ *   per-conversation scroll offsets (kept with the chat store, so they also survive the shell
  *   remounting on a session switch) and the shown column's `actions`
- *   ({compact, clear, insert(text), focus, composer}) for what lies over it.
+ *   ({compact, clear, insert(text), focus, toEnd, composer}) for what lies over it.
  * - `secondColumn`: the same for the conversation beside the active one;
  *   `secondFocused` says whether that one was used last (Esc stops its turn).
  */
 
-import { computed, inject, provide, ref, shallowRef, watch } from "vue"
+import { computed, inject, provide, ref, shallowRef } from "vue"
 
 import { agentAPI, terrariumAPI } from "@/platform/api/api"
 import { besideEditor } from "@/platform/hosts/besideEditor"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { markDirectOpen } from "@/features/settings/store/settingsNav"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { chatViewState } from "@/features/chat/transcript/chatRenderWindow"
+import { askForLook, hasLook } from "@/features/looks/choose/asked"
+import { provideLookByName } from "@/features/looks/figure/lookByName"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 import { createUndo } from "./changes/undo"
+import { composerFiles, followEarlyFiles, hasComposerFiles } from "./composerFiles"
 import { openInEditor } from "./editor/openInEditor"
 import { createViewing } from "./files/reference/viewing"
 import { pinnedSide, setPinnedWindow } from "./pinnedWindow"
 import { visibleChannels } from "./sessionChannels"
 import { SESSION_TABS, sessionTabs } from "./sessionModel"
+import { conversationOptions } from "./creatures"
 import { createLayers } from "@/features/session/touch/model/layers"
 
 const KEY = Symbol("kt-session-v2")
@@ -87,12 +93,12 @@ export function createSessionV2({
   const settingsSection = ref("")
   const settingsRequest = ref(0)
   const column = {
-    attachments: shallowRef([]),
+    attachments: composerFiles(chat, () => chat.activeTab),
     scrollPositions: chatViewState(chat).scrollPositions,
     actions: shallowRef(null),
   }
   const secondColumn = {
-    attachments: shallowRef([]),
+    attachments: composerFiles(chat, () => chat.secondTab),
     scrollPositions: column.scrollPositions,
     actions: shallowRef(null),
   }
@@ -101,27 +107,34 @@ export function createSessionV2({
   const sessionId = computed(
     () => instance.value?.graph_id || instance.value?.id || instanceId.value,
   )
+  // What an agent outside KT writes to the user counts as unread elsewhere.
+  watch(
+    () =>
+      conversationOptions(instance.value, chat._rootSourceName)
+        .filter((one) => one.guest)
+        .map((one) => one.key),
+    (keys) => (chat.guestTabs = keys),
+    { immediate: true },
+  )
   const undo = createUndo({ instance, chat, sessionId })
   const openHere = shallowRef(null)
-  registerUnsaved(
-    "attachments",
-    () => column.attachments.value.length + secondColumn.attachments.value.length > 0,
-  )
-  // Attachments go along when the two conversations change places.
-  watch(
-    () => [chat.activeTab, chat.secondTab],
-    ([active, second], [wasActive, wasSecond]) => {
-      if (!active || !second || active !== wasSecond || second !== wasActive) return
-      const kept = column.attachments.value
-      column.attachments.value = secondColumn.attachments.value
-      secondColumn.attachments.value = kept
-    },
-  )
+  registerUnsaved("attachments", () => hasComposerFiles(chat))
+  followEarlyFiles(chat)
 
   function retargetSide(payload) {
     if (phone.value) over.retargetSide(payload)
     else beside.value = { ...beside.value, payload }
   }
+  // A channel seen beside the chat may get another name in any window.
+  watch(
+    () => instance.value?.channels,
+    (channels) => {
+      const key = side.value?.kind === "peek" ? side.value.payload.key : ""
+      if (!key.startsWith("ch:") || channels?.some((one) => `ch:${one.name}` === key)) return
+      const now = channels?.find((one) => one.former_names?.includes(key.slice(3)))
+      if (now) retargetSide({ ...side.value.payload, key: `ch:${now.name}` })
+    },
+  )
 
   function setTab(id) {
     if (!sessionTabs(phone.value).some((s) => s.id === id)) return
@@ -152,13 +165,13 @@ export function createSessionV2({
     sessionId,
     canRenameChannel(channel) {
       const current = instance.value
-      const local = !current?.home_node || current.home_node === "_host"
+      const home = current?.home_node
+      const homes = [home, ...(current?.creatures || []).map((c) => c.home_node || home)]
       return (
         !!current &&
         current.state !== "paused" &&
         current.is_live !== false &&
-        local &&
-        (current.creatures || []).every((c) => !c.home_node || c.home_node === "_host") &&
+        homes.some(useClusterStore().isThere) &&
         visibleChannels(current).some((c) => c.name === channel?.name)
       )
     },
@@ -202,6 +215,11 @@ export function createSessionV2({
         !!(creature?.creature_id || creature?.id || (current.type === "creature" && current.id))
       )
     },
+    canChangeLook(creature) {
+      return hasLook(creature) && this.canRenameCreature(creature)
+    },
+    /** Lets the user choose another look for a creature. */
+    changeLook: (creature) => askForLook(sessionId.value, creature),
     async renameCreature(creature, name) {
       const current = instance.value
       const scope = getRuntimeScope()
@@ -253,6 +271,13 @@ export function createSessionV2({
     settingsRequest,
     setTab,
     showConversation: (tabKey) => chat.openTab(tabKey),
+    leaveConversation(tabKey) {
+      if (chat.secondTab === tabKey) chat.closeSecondTab()
+      if (chat.activeTab !== tabKey) return
+      const others = conversationOptions(instance.value, chat._rootSourceName)
+      const next = others.find((one) => one.key !== tabKey)
+      if (next) chat.openTab(next.key)
+    },
     stop,
     openSettings(section) {
       settingsSection.value = section
@@ -300,6 +325,8 @@ export function createSessionV2({
 
 export function provideSessionV2(ctx) {
   provide(KEY, ctx)
+  const creatures = () => ctx.instance.value?.creatures || []
+  provideLookByName((name) => creatures().find((one) => one.name === name)?.look || "")
   return ctx
 }
 

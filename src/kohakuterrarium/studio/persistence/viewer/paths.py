@@ -7,15 +7,21 @@ explicit directory and prefers the highest available format version.
 
 import os
 from dataclasses import dataclass
+from fnmatch import fnmatch
+from functools import cached_property, partial
+from glob import escape
 from pathlib import Path
 
 from kohakuterrarium.session.files import (
     is_session_file_name,
     normalize_session_stem,
+    stem_of_name,
     version_in_name,
 )
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.repair.check import looks_broken
+from kohakuterrarium.utils.file.look import once
+from kohakuterrarium.utils.file.names import names_in, names_starting
 
 # Path -> size and time of a file when it was looked at, and what was found.
 _judged: dict[str, tuple[tuple[int, int], bool]] = {}
@@ -29,9 +35,24 @@ class FoundFile:
     ``-wal`` file lies beside it, so the newest data may be there.
     """
 
-    path: Path
+    folder: str
+    name: str
     stat: os.stat_result | None
     in_use: bool
+
+    @cached_property
+    def place(self) -> str:
+        return os.path.join(self.folder, self.name)
+
+    @cached_property
+    def path(self) -> Path:
+        return Path(self.place)
+
+
+def listing_folder(path: str | Path) -> Path:
+    """The session folder that lists a file, also one of its copies of other machines."""
+    folder = Path(path).parent
+    return folder.parent if folder.name == MIRROR_FOLDER else folder
 
 
 def scan_session_files(session_dir: Path) -> list[FoundFile]:
@@ -52,7 +73,7 @@ def scan_session_files(session_dir: Path) -> list[FoundFile]:
         with os.scandir(d) as entries:
             listed = {entry.name: entry for entry in entries}
         found.extend(
-            FoundFile(Path(entry.path), _stat(entry), f"{name}-wal" in listed)
+            FoundFile(str(d), name, _stat(entry), f"{name}-wal" in listed)
             for name, entry in listed.items()
             if is_session_file_name(name)
         )
@@ -83,11 +104,13 @@ def resolve_session_path(
     if not session_dir.exists() or Path(session_name).name != session_name:
         return None
 
+    begun = names_starting(session_dir, session_name)
     for ending in (".kohakutr", ".kt"):
         versions = [
-            path
-            for path in session_dir.glob(f"{session_name}{ending}[.-]v*")
-            if version_in_name(path)
+            session_dir / name
+            for name in begun
+            if fnmatch(name, f"{escape(session_name)}{ending}[.-]v*")
+            and version_in_name(Path(name))
         ]
         if versions:
             return max(versions, key=version_in_name)
@@ -95,11 +118,7 @@ def resolve_session_path(
         if candidate.exists():
             return candidate
 
-    matches = [
-        p
-        for p in all_session_files(session_dir)
-        if normalize_session_stem(p) == session_name
-    ]
+    matches = all_versions_for_session(session_name, session_dir)
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:
@@ -120,10 +139,14 @@ def resolve_session_path(
 
 def all_versions_for_session(session_name: str, session_dir: Path) -> list[Path]:
     """Return every version and legacy file for one logical session."""
+    start = session_name.casefold()
     return [
-        p
-        for p in all_session_files(session_dir)
-        if normalize_session_stem(p) == session_name
+        folder / name
+        for folder in (session_dir, session_dir / MIRROR_FOLDER)
+        for name in once(("names", str(folder)), partial(names_in, folder))
+        if name.casefold().startswith(start)
+        and is_session_file_name(name)
+        and normalize_session_stem(Path(name)) == session_name
     ]
 
 
@@ -134,10 +157,10 @@ def session_file_groups(session_dir: Path) -> list[list[FoundFile]]:
     """
     groups: dict[str, list[FoundFile]] = {}
     for found in scan_session_files(session_dir):
-        groups.setdefault(normalize_session_stem(found.path), []).append(found)
+        groups.setdefault(stem_of_name(found.name), []).append(found)
     for group in groups.values():
         if len(group) > 1:
-            group.sort(key=lambda f: (_is_broken(f), -version_in_name(f.path)))
+            group.sort(key=lambda f: (_is_broken(f), -version_in_name(f.name)))
     return list(groups.values())
 
 
@@ -150,7 +173,7 @@ def _is_broken(found: FoundFile) -> bool:
     """:func:`looks_broken`, asked once for a file as it is now."""
     if found.in_use or found.stat is None:
         return False
-    key, now = str(found.path), (found.stat.st_size, found.stat.st_mtime_ns)
+    key, now = found.place, (found.stat.st_size, found.stat.st_mtime_ns)
     known = _judged.get(key)
     if known is None or known[0] != now:
         known = _judged[key] = (now, looks_broken(found.path))

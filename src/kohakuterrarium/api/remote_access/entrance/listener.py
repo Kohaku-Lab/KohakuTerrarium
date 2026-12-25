@@ -9,13 +9,15 @@ from contextlib import contextmanager
 import uvicorn
 from starlette.types import ASGIApp
 
+from kohakuterrarium.serving.page_socket import PageSocket
+from kohakuterrarium.serving.quiet_server import QuietServer
 from kohakuterrarium.utils.host_api import announce, withdraw
 
 _START_SECONDS = 10
 _DRAIN_SECONDS = 2
 
 
-class _Server(uvicorn.Server):
+class _Server(QuietServer):
     """A second server in the process; the first one keeps the signal handlers."""
 
     @contextmanager
@@ -34,6 +36,8 @@ def _bind(host: str, port: int) -> socket.socket:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind((host, candidate))
+            # Two programs may bind a port that nobody listens on; only one can listen.
+            sock.listen()
         except OSError:
             sock.close()
             if candidate == 0:
@@ -58,6 +62,7 @@ class Listener:
                 log_config=None,
                 proxy_headers=False,
                 server_header=False,
+                ws=PageSocket,
                 timeout_graceful_shutdown=_DRAIN_SECONDS,
             )
         )

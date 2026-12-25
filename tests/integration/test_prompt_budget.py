@@ -29,6 +29,11 @@ from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
 from kohakuterrarium.llm.tools.build import build_tool_schemas
+from kohakuterrarium.prompt.framework_hints import (
+    HINT_GROUP_MODEL,
+    get_framework_hint,
+    team_block,
+)
 from kohakuterrarium.prompt.presentation import CLOSING, HEADING, OPENING
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -40,18 +45,23 @@ MAX_STANDARD_CHARS = 16_000
 MAX_FULL_CHARS = 64_000
 
 MAX_CALLABLES = 20
-# One nested-array schema (show_card: fields + actions) legitimately needs
+# One nested-array schema (ask: options + show) legitimately needs
 # more than a flat one; the aggregate budget above is the real constraint.
 MAX_SCHEMA_CHARS = 1_500
 # A list of actions of many kinds, whose fields all stand in one item.
 MAX_LIST_SCHEMA_CHARS = 1_700
-MAX_TOOL_GUIDANCE_CHARS = 600
+MAX_TOOL_GUIDANCE_CHARS = 1100
+MAX_BROWSER_PROMPT_CHARS = 600
 MAX_WIDGET_GUIDANCE_CHARS = 900
 # ``## Presenting your answer`` with the inline-UI reference and the app part.
 # Components past the common set are named only (``info("ui:<name>")``).
 MAX_PRESENTATION_CHARS = 7_000
 # The same section when ``info`` is not callable and every component is inline.
 MAX_PRESENTATION_INLINE_CHARS = 9_000
+
+# The fixed text about the group; a creature that joins one mid-session reads it
+# beside a message, on top of the schemas of the group tools.
+MAX_GROUP_CHARS = 900
 
 BACKGROUND_CAPABLE = {"bash", "python", "web_fetch", "web_search"}
 
@@ -159,11 +169,8 @@ class TestPromptBudget:
                     ), f"{schema.name} background flag is wrong"
 
             assert any(schema.name == "bash" for schema in schemas)
-            assert "allow_concurrent=true" in prompt
-            assert (
-                "a bash call holds back other bash and edits, in the background too"
-                in prompt
-            )
+            assert "what runs in the background holds back no other call" in prompt
+            assert "allow_concurrent" not in prompt
             if "## Tool guidance" in prompt:
                 section = prompt.split("## Tool guidance", 1)[1].split("\n## ", 1)[0]
                 assert len(section) <= MAX_TOOL_GUIDANCE_CHARS
@@ -184,6 +191,17 @@ class TestPromptBudget:
             [HEADING, OPENING, inline_ui_section(False), FULL_PAGE_PART, CLOSING]
         )
         assert len(inline) <= MAX_PRESENTATION_INLINE_CHARS, len(inline)
+
+        team = team_block(
+            privileged=False,
+            may_spawn=True,
+            limit=16,
+            child_limit=8,
+            creator="lead",
+            has_team=True,
+        )
+        group = f"{get_framework_hint(HINT_GROUP_MODEL)}\n{team}"
+        assert len(group) <= MAX_GROUP_CHARS, len(group)
 
         # ── full: every usage tier inlined; the shipped default ────────
         config.tool_doc_mode = "full"
@@ -234,7 +252,7 @@ class TestPromptBudget:
             assert len(schema) <= most, (tool.tool_name, len(schema))
             assert len(tool.description) <= 160
             assert tool.prompt_contribution() is None
-        assert len(BROWSER_PROMPT) <= MAX_TOOL_GUIDANCE_CHARS
+        assert len(BROWSER_PROMPT) <= MAX_BROWSER_PROMPT_CHARS
 
     @pytest.mark.asyncio
     async def test_per_tool_full_override_costs_only_that_tool(

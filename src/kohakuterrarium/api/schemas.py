@@ -55,6 +55,7 @@ class RecipeApply(BaseModel):
     """Request body for merging a terrarium recipe into a running session."""
 
     config_path: str
+    watched: bool = False  # A person sees the session and can be asked.
 
 
 class TextPartPayload(BaseModel):
@@ -109,11 +110,16 @@ ContentPartPayload = TextPartPayload | ImagePartPayload | FilePartPayload
 
 
 class ChannelSend(BaseModel):
-    """Request body for sending a message to a channel."""
+    """Request body for sending a message to a channel.
+
+    ``message_id`` is the id the message shall have; sent again with the same one,
+    it counts once.
+    """
 
     content: str | list[ContentPartPayload]
     sender: str = "human"
     reply_to: str | None = None
+    message_id: str = ""
 
 
 class ChannelAdd(BaseModel):
@@ -163,6 +169,12 @@ class RenameRequest(BaseModel):
     """Request body for renaming a session or creature."""
 
     name: str
+
+
+class LookRequest(BaseModel):
+    """Request body for the picture of a creature."""
+
+    look: str
 
 
 class ModelSwitch(BaseModel):
@@ -234,6 +246,8 @@ class SlashCommand(BaseModel):
     command: str  # Command name excludes the leading slash.
     args: str = ""  # Unparsed argument text follows the command name.
     language: str = DEFAULT  # The answer is in this language.
+    # The line a person typed, when its answer is to stay in the session.
+    typed: str = ""
 
 
 class FileWrite(BaseModel):
@@ -279,9 +293,16 @@ class ForkMutationPayload(BaseModel):
 
 
 class ForkRequest(BaseModel):
-    """Request body for ``POST /sessions/{id}/fork``."""
+    """Request body for ``POST /sessions/{id}/fork``.
 
-    at_event_id: int
+    ``at_turn`` stands for the last event of that turn of ``agent``, in the version
+    ``branch`` when it has several.
+    """
+
+    at_event_id: int | None = None
+    at_turn: int | None = None
+    agent: str | None = None
+    branch: int | None = None
     mutate: ForkMutationPayload | None = None
     name: str | None = None
 
@@ -292,3 +313,12 @@ class ForkResponse(BaseModel):
     session_id: str
     fork_point: int
     path: str
+    # What the new session is opened by.
+    name: str
+    # The machine it goes on at; empty for this computer.
+    on_node: str = ""
+    # Who was in the team at that place, or may have been, and is not in the branch,
+    # for the first session does not know enough of them.
+    missing: list[str] = Field(default_factory=list)
+    # The machines whose files of the team are gone.
+    machines_missing: list[str] = Field(default_factory=list)

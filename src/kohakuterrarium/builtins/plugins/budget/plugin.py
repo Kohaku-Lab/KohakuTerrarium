@@ -1,29 +1,52 @@
 """Track runtime budgets and gate work after configured hard limits.
 
-Turn, walltime, and tool-call axes are optional. The plugin owns accounting,
+Turn, walltime, tool-call and cost axes are optional. The plugin owns accounting,
 alarm injection, and tool or sub-agent blocking without host-level budget state.
+What the session has cost is KT's own record of it, so it is right after a resume.
 """
 
 import math
 import time
 from typing import Any
 
+from kohakuterrarium.builtins.plugins.budget.command import MoreCommand
+from kohakuterrarium.builtins.plugins.budget.money import (
+    default_uncounted,
+    dollars,
+    next_step,
+    reached,
+    without_price,
+)
 from kohakuterrarium.core.budget import AlarmState, BudgetAxis, BudgetSet
+from kohakuterrarium.core.conversation.slips import beside_newest
+from kohakuterrarium.llm.cost import no_cost, paid_usd
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
     PluginContext,
 )
+from kohakuterrarium.modules.plugin.calls import StopTurn
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
+from kohakuterrarium.session.file_note import MONEY_NOT_COUNTED
+
+_UNITS = {"turn": "model calls", "walltime": "seconds", "tool_call": "tool calls"}
+_AXES = (*_UNITS, "cost")
+_OPTIONS = tuple(f"{name}_budget" for name in _AXES)
+_HARD = frozenset({AlarmState.HARD, AlarmState.CRASH})
+# The saved states: what the user allowed beyond the limit, and which notes were shown.
+_MORE, _TOLD = "cost_more", "cost_told"
 
 
 class BudgetPlugin(BasePlugin):
     """Self-contained multi-axis runtime budget enforcement."""
 
     name = "budget"
-    description = "Limits turns, tool calls and time: a reminder first, then the end."
+    description = (
+        "Limits turns, tool calls, time and money: a reminder first, then the end."
+    )
     # Budget gates run before most user plugins to prevent downstream side effects.
     priority = 5
+    kept_by_creature = frozenset({"cost_budget"})
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
@@ -31,26 +54,34 @@ class BudgetPlugin(BasePlugin):
             "turn_budget": {
                 "type": "dict",
                 "default": None,
+                "placeholder": '{"soft": 30, "hard": 50}',
                 "doc": (
-                    "Turn budget as ``{soft: N, hard: M}``; without hard "
-                    "nothing is blocked, only reminded. YAML may also use the list shape "
-                    "``[soft, hard]``; the UI uses the object form."
+                    "Model calls: {soft: N, hard: M}. At soft the creature is "
+                    "reminded, at hard its tools end. Without hard it is reminded "
+                    "every N."
                 ),
             },
             "walltime_budget": {
                 "type": "dict",
                 "default": None,
-                "doc": (
-                    "Seconds spent in model calls — ``{soft, hard}`` or "
-                    "null to disable."
-                ),
+                "placeholder": '{"soft": 30, "hard": 50}',
+                "doc": "Seconds spent in model calls: {soft: N, hard: M}.",
             },
             "tool_call_budget": {
                 "type": "dict",
                 "default": None,
+                "placeholder": '{"soft": 30, "hard": 50}',
+                "doc": "Tool calls: {soft: N, hard: M}.",
+            },
+            "cost_budget": {
+                "type": "dict",
+                "default": None,
+                "placeholder": '{"soft": 4, "hard": 5}',
                 "doc": (
-                    "Cumulative tool-call budget — ``{soft, hard}`` or "
-                    "null to disable."
+                    "US dollars that the session costs, sub-agents included: "
+                    "{soft: N, hard: M}. At soft the creature is reminded, at hard its "
+                    "turn ends and the user can let it go on. Tokens without a known "
+                    "price or paid by a subscription are not counted."
                 ),
             },
         }
@@ -61,6 +92,7 @@ class BudgetPlugin(BasePlugin):
         turn_budget: Any = None,
         walltime_budget: Any = None,
         tool_call_budget: Any = None,
+        cost_budget: Any = None,
         options: dict[str, Any] | None = None,
     ) -> None:
         super().__init__()
@@ -72,25 +104,32 @@ class BudgetPlugin(BasePlugin):
             opts["walltime_budget"] = walltime_budget
         if tool_call_budget is not None and "tool_call_budget" not in opts:
             opts["tool_call_budget"] = tool_call_budget
-        self.options = {
-            "turn_budget": opts.get("turn_budget"),
-            "walltime_budget": opts.get("walltime_budget"),
-            "tool_call_budget": opts.get("tool_call_budget"),
-        }
+        if cost_budget is not None and "cost_budget" not in opts:
+            opts["cost_budget"] = cost_budget
+        self.options = {name: opts.get(name) for name in _OPTIONS}
         _validate_budget_options(self.options)
         self._turn_started_at: float | None = None
         self._pending: list[tuple[str, AlarmState]] = []
         self._retained_axes: dict[str, BudgetAxis] = {}
+        self._context: PluginContext | None = None
+        self._cost = no_cost()
+        # What the user allowed beyond the money limit ``_more_of``.
+        self._more = 0.0
+        self._more_of = _limits(self.options["cost_budget"])
+        self._told: list[list[str]] = []
         self.refresh_options()
 
     def refresh_options(self) -> None:
         """Update limits without losing already-accounted usage."""
-        budgets = _build_budget_set(self.options)
+        if (limits := _limits(self.options.get("cost_budget"))) != self._more_of:
+            self._more_of = limits
+            self._allow(0.0)
+        budgets = _build_budget_set(self.options, self._more)
         previous = getattr(self, "_budgets", None)
         retained = dict(self._retained_axes)
         changed: set[str] = set()
         alarms: list[tuple[str, AlarmState]] = []
-        for name in ("turn", "walltime", "tool_call"):
+        for name in _AXES:
             axis = getattr(budgets, name, None)
             old = getattr(previous, name, None)
             if axis is None:
@@ -120,7 +159,7 @@ class BudgetPlugin(BasePlugin):
         # BasePlugin logs refresh failures after mutating options. Validate
         # nested numeric values first so a failed update remains atomic.
         try:
-            _build_budget_set(candidate)
+            _build_budget_set(candidate, 0.0)
         except (TypeError, ValueError) as exc:
             raise PluginOptionError("Budget limits must be numeric") from exc
         return super().set_options(values)
@@ -139,41 +178,119 @@ class BudgetPlugin(BasePlugin):
             "configured": True,
             "axes": budgets.snapshot(),
             "hard_walled": budgets.is_hard_walled(),
+            "uncounted": without_price(self._cost) if budgets.cost else [],
         }
 
-    async def on_load(self, context: PluginContext) -> None:  # noqa: ARG002
-        return None
+    async def on_load(self, context: PluginContext) -> None:
+        self._context = context
+        saved = context.get_state(_MORE)
+        if isinstance(saved, dict) and saved.get("of") == self._more_of:
+            self._more = float(saved.get("more") or 0)
+            self.refresh_options()
+        self._told = [list(one) for one in context.get_state(_TOLD) or ()]
+
+    # ── money ────────────────────────────────────────────────────────
+
+    async def on_agent_start(self) -> None:
+        self._tell_uncounted(again=True)
+        await self._count_money()
+
+    async def on_session_attach(self) -> None:
+        await self._count_money()
+
+    async def on_request(self) -> StopTurn | None:
+        """End the turn, that of a sub-agent too, once the money is used up."""
+        await self._count_money()
+        self._tell_uncounted()
+        axis = self._reached()
+        return reached(axis, self._more_of[1]) if axis is not None else None
+
+    async def on_turn_end(self, event: Any, interrupted: bool) -> None:
+        await self._count_money()
+
+    def allow_more(self) -> bool:
+        axis = self._reached()
+        if axis is None:
+            return False
+        self._allow(self._more + next_step(axis.used, axis.hard, self._more_of[1]))
+        self.refresh_options()
+        self.ui_emit("state", self.ui_state())
+        return True
+
+    def contribute_user_commands(self) -> dict[str, Any]:
+        return {"more": MoreCommand()}
+
+    def gaps(self) -> list[dict[str, Any]]:
+        """That money is not counted for the model it runs, or a new creature would."""
+        if self._budgets is None or self._budgets.cost is None:
+            return []
+        context = self._context
+        model, why = context.uncounted if context is not None else default_uncounted()
+        if not why:
+            return []
+        return [{"what": f"cost_{why}", "names": [model], "first": True}]
+
+    async def _count_money(self) -> None:
+        if self._context is None or self._budgets is None or self._budgets.cost is None:
+            return
+        self._cost = await self._context.cost()
+        self._budgets.spend(paid_usd(self._cost))
+        self._pending.extend(self._budgets.drain_alarms())
+        self.ui_emit("state", self.ui_state())
+
+    def _reached(self) -> BudgetAxis | None:
+        """The money axis once its limit is reached."""
+        axis = self._budgets.cost if self._budgets is not None else None
+        return axis if axis is not None and axis.last_alarm in _HARD else None
+
+    def _allow(self, more: float) -> None:
+        self._more = more
+        if self._context is not None:
+            self._context.set_state(_MORE, {"more": more, "of": self._more_of})
+
+    def _tell_uncounted(self, again: bool = False) -> None:
+        """Say once in the session which money is not counted, for its model ``again``."""
+        if self._context is None or self._budgets is None or self._budgets.cost is None:
+            return
+        model, why = self._context.uncounted
+        notes = [[model, why]] if why else []
+        known = {one[1] for one in (*self._told, *notes)}
+        notes += [["", one] for one in without_price(self._cost) if one not in known]
+        fresh = [n for n in notes if n not in self._told or (again and n[0])]
+        for model, why in fresh:
+            note = {"kind": MONEY_NOT_COUNTED, "model": model, "why": why}
+            self._context.tell_user(note)
+        if fresh:
+            self._told += [note for note in fresh if note not in self._told]
+            self._context.set_state(_TOLD, self._told)
 
     def get_prompt_content(self, context: PluginContext) -> str | None:  # noqa: ARG002
         budgets = self._budgets
         if budgets is None:
             return None
-        bullets = [
-            _format_axis_bullet(axis)
+        axes = [
+            axis
             for axis in (budgets.turn, budgets.walltime, budgets.tool_call)
             if axis is not None
         ]
-        if not bullets:
+        if not axes and budgets.cost is None:
             return None
         lines = [
-            "## Operating Constraints",
+            "## Your budget",
             "",
-            "You are running with a budget across these axes. The runtime "
-            "tracks usage and injects alarms when you approach a limit.",
+            "Your work is counted, and a note tells you when it reaches a mark:",
             "",
-            *bullets,
-            "",
-            "How to behave inside a budget:",
-            "- Plan so you can wrap up by the soft wall.",
-            "- Prefer fewer, more-targeted tool calls.",
-            "- Soft-wall alarm: stop exploring and prepare the final report.",
-            *(
-                ["- Hard-wall alarm: tools will fail; reply with text only."]
-                if any("hard" in bullet for bullet in bullets)
-                else []
-            ),
-            "- Output is consumed by another agent — be terse and structured.",
+            *(_axis_line(axis) for axis in axes),
         ]
+        if budgets.cost is not None:
+            lines.append(_money_line(budgets.cost))
+        if any(axis.hard > 0 for axis in axes):
+            lines += [
+                "",
+                "Plan to be done by the reminder. After it, take only the steps the "
+                "answer needs; at the end your tools stop and you answer in text "
+                "with what you have.",
+            ]
         return "\n".join(lines)
 
     async def pre_llm_call(
@@ -190,11 +307,7 @@ class BudgetPlugin(BasePlugin):
             for axis_name, state in self._pending
         ]
         self._pending.clear()
-        original = list(messages)
-        insert_at = 0
-        while insert_at < len(original) and original[insert_at].get("role") == "system":
-            insert_at += 1
-        return original[:insert_at] + injected + original[insert_at:]
+        return beside_newest(messages, injected)
 
     async def post_llm_call(
         self,
@@ -212,10 +325,10 @@ class BudgetPlugin(BasePlugin):
         return None
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> None:
+        await self._count_money()
         if self._budgets is not None and self._budgets.is_hard_walled():
-            axis = self._budgets.exhausted_axis() or "unknown"
             raise PluginBlockError(
-                f"Budget exhausted ({axis}). Tools are no longer available; "
+                f"{_used_up(self._budgets)}\nTools are no longer available; "
                 "return your final text answer."
             )
         return None
@@ -229,45 +342,54 @@ class BudgetPlugin(BasePlugin):
     async def pre_subagent_run(self, task: str, **kwargs: Any) -> str | None:
         if self._budgets is not None and self._budgets.is_hard_walled():
             raise PluginBlockError(
-                "Budget exhausted; sub-agent dispatch disabled. "
+                f"{_used_up(self._budgets)}\nSub-agent dispatch disabled. "
                 "Return your final text answer."
             )
         return task
 
 
-def _build_budget_set(opts: dict[str, Any]) -> BudgetSet | None:
-    turn = _axis_from_option("turn", opts.get("turn_budget"))
-    walltime = _axis_from_option("walltime", opts.get("walltime_budget"))
-    tool_call = _axis_from_option("tool_call", opts.get("tool_call_budget"))
-    if turn is None and walltime is None and tool_call is None:
-        return None
-    return BudgetSet(turn=turn, walltime=walltime, tool_call=tool_call)
+def _used_up(budgets: BudgetSet) -> str:
+    """Which budget ended the work, its number, and the option that sets it."""
+    name = budgets.exhausted_axis()
+    axis = getattr(budgets, name)
+    limit = f"${dollars(axis.hard)}" if name == "cost" else f"{axis.hard:g}"
+    amount = f"{limit} {_UNITS[name]}" if name in _UNITS else limit
+    return (
+        f"Budget exhausted: the limit of {amount} is reached "
+        f"(option {name}_budget of the plugin budget)."
+    )
+
+
+def _build_budget_set(opts: dict[str, Any], more: float) -> BudgetSet | None:
+    """The axes that ``opts`` sets; the money limits are ``more`` than they say."""
+    axes = {name: _axis_from_option(name, opts.get(f"{name}_budget")) for name in _AXES}
+    if (cost := axes["cost"]) is not None and more:
+        cost.soft += more if cost.soft > 0 else 0
+        cost.hard += more if cost.hard > 0 else 0
+    return BudgetSet(**axes) if any(axes.values()) else None
+
+
+def _limits(value: Any) -> list[float]:
+    """The ``soft`` and ``hard`` that an option sets; 0 where there is none."""
+    if isinstance(value, dict):
+        soft = value.get("soft", 0)
+        hard = value.get("hard", value.get("limit", 0))
+    elif isinstance(value, (list, tuple)) and len(value) >= 2:
+        soft, hard = value[:2]
+    else:
+        return [0.0, 0.0]
+    return [max(float(soft or 0), 0.0), max(float(hard or 0), 0.0)]
 
 
 def _axis_from_option(name: str, value: Any) -> BudgetAxis | None:
-    if value is None:
+    soft, hard = _limits(value)
+    if not soft and not hard:
         return None
-    soft: float = 0.0
-    hard: float = 0.0
-    if isinstance(value, dict):
-        hard = float(value.get("hard", value.get("limit", 0)) or 0)
-        soft = float(value.get("soft", 0) or 0)
-    elif isinstance(value, (list, tuple)) and len(value) >= 2:
-        soft = float(value[0])
-        hard = float(value[1])
-    else:
-        return None
-    if hard <= 0 and soft <= 0:
-        return None
-    return BudgetAxis(name=name, soft=soft, hard=max(hard, 0.0))
+    return BudgetAxis(name=name, soft=soft, hard=hard)
 
 
 def _validate_budget_options(options: dict[str, Any]) -> None:
-    for option_name, axis_name in (
-        ("turn_budget", "turn"),
-        ("walltime_budget", "walltime"),
-        ("tool_call_budget", "tool_call"),
-    ):
+    for axis_name, option_name in zip(_AXES, _OPTIONS):
         if option_name in options:
             _reject_non_finite_axis_values(axis_name, options[option_name])
 
@@ -291,37 +413,56 @@ def _reject_non_finite_axis_values(name: str, value: Any) -> None:
             raise PluginOptionError(f"{name} budget {field} must be a finite number")
 
 
-def _format_axis_bullet(axis: BudgetAxis) -> str:
+def _axis_line(axis: BudgetAxis) -> str:
+    unit = _UNITS[axis.name]
     if axis.hard <= 0:
-        return f"- `{axis.name}`: reminder every {axis.soft:g}."
-    soft = f"soft {axis.soft:g}" if axis.soft > 0 else "no soft wall"
-    return f"- `{axis.name}`: {soft}; hard {axis.hard:g}; crash {axis.hard * 1.5:g}."
+        return f"- {unit}: a reminder every {axis.soft:g}"
+    reminder = f"a reminder at {axis.soft:g}, " if axis.soft > 0 else ""
+    return f"- {unit}: {reminder}the end at {axis.hard:g}"
+
+
+def _money_line(axis: BudgetAxis) -> str:
+    what = "- US dollars this session costs, your sub-agents included"
+    if axis.hard <= 0:
+        return f"{what}: a reminder every ${dollars(axis.soft)}"
+    reminder = f"a reminder at ${dollars(axis.soft)}, " if axis.soft > 0 else ""
+    return (
+        f"{what}: {reminder}your turn ends at ${dollars(axis.hard)}, and only the user "
+        "can let you go on"
+    )
+
+
+def _money_alarm(axis: BudgetAxis) -> str:
+    used = f"${dollars(axis.used)}"
+    if axis.hard <= 0:
+        return (
+            f"[budget] This session has cost {used} so far. Finish with a report of "
+            "what you have, unless one more step settles the task."
+        )
+    return (
+        f"[budget] This session has cost {used} of the ${dollars(axis.hard)} it may "
+        "cost. Take only the steps the answer still needs: at the limit your turn ends."
+    )
 
 
 def _format_alarm(axis_name: str, state: AlarmState, budgets: BudgetSet | None) -> str:
-    snapshot = budgets.snapshot() if budgets is not None else {}
-    axis = snapshot.get(axis_name, {})
-    used = axis.get("used", "?")
-    hard = axis.get("hard", "?")
-    if not hard:
+    axis = getattr(budgets, axis_name, None)
+    if axis_name == "cost" and axis is not None:
+        return _money_alarm(axis)
+    used = f"{axis.used:g}" if axis is not None else "?"
+    unit = _UNITS[axis_name]
+    if axis is None or axis.hard <= 0:
         return (
-            f"[budget {state.value}] Axis `{axis_name}` is at {used:g}. Finish with a "
+            f"[budget] {used} {unit} used. Finish with a "
             "report of what you have, unless one more step settles the task."
         )
+    spent = f"[budget] {used} of {axis.hard:g} {unit} used."
     match state:
         case AlarmState.SOFT:
-            instruction = "Soft wall reached. Stop exploration and start wrapping up."
+            return f"{spent} Take only the steps the answer still needs."
         case AlarmState.HARD:
-            instruction = (
-                "Hard wall reached. Do not call tools; return final text only."
-            )
-        case AlarmState.CRASH:
-            instruction = (
-                "Crash limit reached. Terminate with the best concise answer now."
+            return (
+                f"{spent} Your tools have stopped: answer in text with what you have."
             )
         case _:
-            instruction = "Budget state changed."
-    return (
-        f"[budget {state.value}] Axis `{axis_name}` is at {used}/{hard}. "
-        f"{instruction}"
-    )
+            return f"{spent} Give your answer now, short, without a tool."

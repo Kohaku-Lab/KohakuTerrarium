@@ -11,15 +11,12 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.errors import kt_error_handler
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
-from kohakuterrarium.api.routes.persistence import (
-    open_sessions,
-    projects,
-    saved,
-    workspace_move,
-)
+from kohakuterrarium.api.routes.persistence import projects, saved, workspace_move
+from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat, command
 from kohakuterrarium.builtins.plugins.sandbox.plugin import UNLOCK_ENV, SandboxPlugin
+from kohakuterrarium.core.config.foreign.parts import folder_part
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.conversation.conversation import Conversation
@@ -32,6 +29,7 @@ from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.modules.tool.function import tool
 from kohakuterrarium.session.history.replay import replay_conversation
+from kohakuterrarium.session.own.parts import vouch
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.attach.input_ops import _handle_pending_op
@@ -126,7 +124,7 @@ async def test_stopped_move_updates_listing_and_persists_notice(env):
     store = SessionStore.open_readonly(sessions / "saved.kohakutr")
     try:
         assert store.meta["pwd"] == str(b)
-        notice = f"[system] 工作目录已从 {a / 'nested'} 改为 {b}"
+        notice = workspace_notice(str(a / "nested"), str(b))
         assert "workspace_move_notice" not in store.meta
         moves = [
             event
@@ -184,7 +182,7 @@ async def test_live_move_rejects_missing_and_cross_node_destinations(env):
     [
         "sandbox_pinned",
         "external_creature_unsupported",
-        "remote_node_unsupported",
+        "machine_away",
         "mixed_node_unsupported",
         "mixed_workspace_unsupported",
     ],
@@ -200,7 +198,7 @@ async def test_stopped_ineligible_workspaces_are_unchanged(env, code):
         config.plugins = [{"name": "sandbox", "options": {"locked": True}}]
     if code == "external_creature_unsupported":
         store.state[f"alice:{HARNESS_STATE_SUFFIX}"] = {"opaque": True}
-    if code == "remote_node_unsupported":
+    if code == "machine_away":
         store.meta["on_node"] = "remote"
     if code == "mixed_node_unsupported":
         store.meta["cluster_members"] = ["_host", "remote"]
@@ -228,6 +226,9 @@ async def test_stopped_ineligible_workspaces_are_unchanged(env, code):
         )
     before = store.meta.get(MANIFEST_KEY)
     store.close(update_status=False)
+    if code == "machine_away":
+        there = {"path": "/srv/app", "node": "remote"}
+        p2 = (await client.post("/api/projects", json=there)).json()["id"]
     response = await client.put("/api/sessions/saved/project", json={"project_id": p2})
     assert response.status_code == 409, response.text
     assert response.json()["code"] == code
@@ -512,7 +513,7 @@ async def test_pending_move_survives_shutdown_and_resume(env):
         notices = [
             m.content
             for m in restored.agent.controller.conversation.get_messages()
-            if m.role == "user" and str(m.content).startswith("[system] 工作目录已从 ")
+            if m.role == "user" and str(m.content).startswith("[system] ")
         ]
         assert len(notices) == 1
         assert notices[0].endswith(str(b))
@@ -570,6 +571,7 @@ async def test_resume_settles_pending_marker_once(env, interrupted_after_event):
     store = SessionStore(path, writer_lock=True)
     try:
         target = b if interrupted_after_event else b / "missing"
+        vouch(store, [folder_part(str(target))])
         store.meta["workspace_move_pending"] = str(target)
         if interrupted_after_event:
             key, event = store.prepare_workspace_move(

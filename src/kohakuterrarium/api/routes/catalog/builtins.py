@@ -4,13 +4,17 @@ Entries merge builtins, the workspace manifest, and installed packages while
 retaining enough source and wiring metadata to construct valid config records.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+import asyncio
+
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_optional
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_models
 from kohakuterrarium.studio.catalog.builtins import (
     get_subagent_doc,
     get_tool_doc,
+    list_builtin_plugin_entries,
     list_builtin_subagent_entries,
     list_builtin_tool_entries,
     list_universal_trigger_entries,
@@ -22,13 +26,14 @@ from kohakuterrarium.studio.catalog.catalog_sources import (
 )
 from kohakuterrarium.studio.editors.plugin_hooks import PLUGIN_HOOKS
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.studio.identity.module_defaults import standings
 from kohakuterrarium.utils.deferred import deferred
 
 _list_embedding_presets = deferred(
     "kohakuterrarium.session.search.embedding:list_embedding_presets"
 )
 
-router = APIRouter()
+router = Router()
 
 
 @router.get("/tools")
@@ -102,8 +107,12 @@ async def list_triggers(
 async def list_plugins(
     ws: Workspace | None = Depends(get_workspace_optional),
 ) -> list[dict]:
-    """Plugins declared in workspace / installed packages."""
-    out: list[dict] = []
+    """Builtin + workspace + installed-package plugins."""
+    now = await asyncio.to_thread(standings)
+    out: list[dict] = [
+        {**one, "standing": now.get(one["name"], "")}
+        for one in list_builtin_plugin_entries()
+    ]
     out.extend(workspace_manifest_entries(ws, "plugins"))
     out.extend(package_entries("plugins"))
     out = dedupe_preserve_order(out)

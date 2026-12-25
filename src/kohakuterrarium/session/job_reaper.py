@@ -11,17 +11,17 @@ lists the jobs already reported, so a later restart does not report them again.
 import time
 from typing import Any
 
+from kohakuterrarium.core.slips.saved import told_in_slips
 from kohakuterrarium.session.store.events.carried import is_carried
+from kohakuterrarium.session.store.events.digest import job_of
 
 REAPED_PREFIX = "jobs:reaped:"
 ARGS_LIMIT = 120
+# In the meta of a slip: the jobs it reports.
+TOLD_JOBS = "jobs"
 
 _STARTS = {"tool_call": "tool", "subagent_call": "subagent"}
 _ENDS = ("tool_result", "subagent_result", "background_result")
-
-
-def _job_id(event: dict) -> str:
-    return str(event.get("call_id") or event.get("job_id") or "")
 
 
 def _torn_down(event: dict, shutdown_at: float | None) -> bool:
@@ -48,7 +48,7 @@ def unfinished_jobs(
         if not isinstance(event, dict):
             continue
         etype = event.get("type")
-        job_id = _job_id(event)
+        job_id = job_of(event)
         if not job_id:
             continue
         if is_carried(event) and etype in _STARTS:
@@ -107,7 +107,7 @@ def killed_jobs(
     store: Any, agent: str, since: float = 0.0, shutdown_at: float | None = None
 ) -> list[dict]:
     """Unreported jobs of ``agent`` that the last boot left unfinished (requires blocking)."""
-    done = reaped_ids(store, agent)
+    done = reaped_ids(store, agent) | told_in_slips(store, agent, TOLD_JOBS)
     return [
         job
         for job in unfinished_jobs(store.get_events(agent), since, shutdown_at)

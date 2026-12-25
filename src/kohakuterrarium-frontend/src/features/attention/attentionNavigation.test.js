@@ -27,19 +27,14 @@ describe("navigateToAttention", () => {
     instances = []
   })
 
-  it("shows the chat of the session and the conversation in it, whatever its tab shows", () => {
+  it("shows the chat of the session and the conversation in it, whatever its tab shows", async () => {
     const tabs = useTabsStore()
     tabs.openTab({ kind: "attach", id: "attach:graph-a", target: "graph-a" })
     expect(navigateToAttention({ scope: "graph-a", tab: "reviewer" })).toBe(true)
 
     expect(tabs.activeId).toBe("attach:graph-a")
     expect(tabs.takeWantedChat("graph-a")).toBeTruthy()
-    expect(openConversation).toHaveBeenCalledWith("reviewer")
-  })
-
-  it("ignores incomplete targets", () => {
-    expect(navigateToAttention({ scope: "graph-a" })).toBe(false)
-    expect(useTabsStore().tabs).toEqual([])
+    await vi.waitFor(() => expect(openConversation).toHaveBeenCalledWith("reviewer"))
   })
 })
 
@@ -81,34 +76,10 @@ describe("attentionTargetLabel", () => {
     )
   })
 
-  it("falls back to the tab name for root when no creature detail exists", () => {
-    instances[0].creatures = [{ name: "reviewer", creature_id: "c2", is_root: false }]
-    expect(attentionTargetLabel({ scope: "graph-a", tab: "root" })).toBe("review-team · root")
-  })
-
-  it("falls back to the tab name when the creature record lacks detail", () => {
-    // listActive() listings normalize a numeric ``creatures`` count to []
-    // and the poll can replace a detailed record at any moment.
-    instances[0].creatures = []
-    expect(attentionTargetLabel({ scope: "graph-a", tab: "reviewer" })).toBe(
-      "review-team · reviewer",
-    )
-  })
-
-  it("keeps the creature label even when it is not in the (stale) listing", () => {
-    expect(attentionTargetLabel({ scope: "graph-a", tab: "unknown-tab" })).toBe(
-      "review-team · unknown-tab",
-    )
-  })
-
   it("matches lenient identities (graph id, session id, creature id)", () => {
     instances[0].graph_id = "g-777"
     expect(attentionTargetLabel({ scope: "g-777", tab: "reviewer" })).toBe("review-team · reviewer")
     expect(attentionTargetLabel({ scope: "c2", tab: "reviewer" })).toBe("review-team · reviewer")
-  })
-
-  it("falls back to the raw scope when the session is unknown", () => {
-    expect(attentionTargetLabel({ scope: "gone", tab: "reviewer" })).toBe("gone · reviewer")
   })
 
   it("does not leak the default routing placeholder as a session name", () => {

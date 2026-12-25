@@ -17,14 +17,18 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-_RUNNING = "## Running Jobs"
-_ALIVE = (
-    "(These background tasks are ALIVE — results arrive automatically in later "
-    "turns. Do NOT restart or duplicate them, and do NOT treat them as failed.)"
+_RUNNING = "[Still running in background:"
+_BY_THEMSELVES = (
+    "Each result comes by itself when it ends: do not start one again and do not "
+    "take it for failed.]"
 )
-_PENDING = "## Pending Jobs"
+# The list as sessions of earlier versions have it.
+_OLD_LIST = (
+    r"## Running Jobs\n.*?do NOT treat them as failed\.\)"
+    r"(?:\n\n## Pending Jobs(?:\n- [^\n]*)+)?"
+)
 _JOB_LIST = re.compile(
-    rf"\A{_RUNNING}\n.*?{re.escape(_ALIVE)}(?:\n\n{_PENDING}(?:\n- [^\n]*)+)?\s*",
+    rf"\A(?:{re.escape(_RUNNING)}.*?{re.escape(_BY_THEMSELVES)}|{_OLD_LIST})\s*",
     re.DOTALL,
 )
 
@@ -48,6 +52,10 @@ class JobState(Enum):
     CANCELLED = "cancelled"
 
 
+# What a job waits for that asked the user something, as for an approval.
+WAITS_FOR_USER = "user"
+
+
 @dataclass
 class JobStatus:
     """Track lifecycle, output statistics, and context for one job."""
@@ -66,8 +74,10 @@ class JobStatus:
     # where the job's command writes its output while it runs; a stopped one's stays readable
     # there until ``JobStore`` lets go of the job
     output_file: Path | None = None
-    # the job that holds the lock this one waits for
+    # the job before this one that has to be done first, or ``WAITS_FOR_USER``
     waiting_for: str = ""
+    # its call was answered without it: nobody gets its result any more
+    answered: bool = False
 
     @property
     def duration(self) -> float:
@@ -101,6 +111,12 @@ class JobStatus:
             "error": self.error,
             "waiting_for": self.waiting_for,
         }
+
+    def for_the_model(self) -> str:
+        """The job in a list of those under way."""
+        after = f"after {self.duration:.0f} s" if self.is_running else "not started"
+        waits = f", waits for {self.waiting_for}" if self.waiting_for else ""
+        return f"{self.type_name} ({self.job_id}, {after}{waits})"
 
     def to_context_string(self) -> str:
         """Format job status for inclusion in controller context."""
@@ -154,6 +170,8 @@ FINAL_STATE_LABELS = {
 AGENT_STOPPED = "Agent stopped while this job was still running."
 # The error of a job that the user stopped.
 USER_STOPPED = "User manually interrupted this job."
+# The error of a job that its creature stopped with ``stop_task``.
+CREATURE_STOPPED = "The creature stopped this job."
 
 
 def failed_final_state(
@@ -193,20 +211,6 @@ class JobResult:
         """Render output to safe text for commands/logging."""
         return render_content_text(self.output)
 
-    def get_lines(self, start: int = 0, count: int | None = None) -> list[str]:
-        """Get rendered text lines with optional slicing."""
-        lines = self.get_text_output().split("\n")
-        if count is None:
-            return lines[start:]
-        return lines[start : start + count]
-
-    def truncated(self, max_chars: int = 1000) -> str:
-        """Get truncated rendered text output."""
-        text = self.get_text_output()
-        if len(text) <= max_chars:
-            return text
-        return text[:max_chars] + f"\n... ({len(text) - max_chars} more chars)"
-
 
 def generate_job_id(prefix: str = "job") -> str:
     """Generate a unique job ID."""
@@ -225,6 +229,25 @@ def running_jobs(agent: Any) -> list["JobStatus"]:
         for status in (listing() if callable(listing) else None) or ():
             found.setdefault(status.job_id, status)
     return list(found.values())
+
+
+def still_running(jobs: "list[JobStatus]") -> str:
+    """What the model is told of jobs under way; "" without any."""
+    if not jobs:
+        return ""
+    names = ", ".join(job.for_the_model() for job in jobs)
+    return f"{_RUNNING} {names}. {_BY_THEMSELVES}"
+
+
+def not_named(jobs: "list[JobStatus]", messages: list[Any]) -> "list[JobStatus]":
+    """Those of ``jobs`` that nothing behind the newest answer in ``messages`` names."""
+    said = []
+    for message in reversed(messages):
+        if message.role == "assistant":
+            break
+        said.append(render_content_text(message.content))
+    text = "\n".join(said)
+    return [job for job in jobs if job.job_id not in text]
 
 
 def without_job_list(text: str) -> str:
@@ -350,28 +373,10 @@ class JobStore:
         for job in self._statuses.values():
             _discard_output(job)
 
-    def format_context(self, include_completed: bool = False) -> str:
-        """Format all jobs for controller context."""
-        lines = []
-
-        running = self.get_running_jobs()
-        if running:
-            lines.append(_RUNNING)
-            for job in running:
-                lines.append(f"- {job.to_context_string()}")
-            lines.append(_ALIVE)
-
-        pending = self.get_pending_jobs()
-        if pending:
-            lines.append(f"\n{_PENDING}")
-            for job in pending:
-                lines.append(f"- {job.to_context_string()}")
-
-        if include_completed:
-            completed = self.get_completed_jobs()[-10:]
-            if completed:
-                lines.append("\n## Recent Completed Jobs")
-                for job in completed:
-                    lines.append(f"- {job.to_context_string()}")
-
-        return "\n".join(lines) if lines else ""
+    def under_way(self) -> list[JobStatus]:
+        """The jobs whose results are still to come to the model."""
+        return [
+            job
+            for job in [*self.get_running_jobs(), *self.get_pending_jobs()]
+            if not job.answered
+        ]

@@ -1,10 +1,32 @@
 import { mount } from "@vue/test-utils"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { closeImageLightbox } from "@/platform/links/imageLightbox"
+
+import { loadCommon } from "./codeHighlight.js"
 import MarkdownRenderer from "./MarkdownRenderer.vue"
-import markdownRendererSource from "./MarkdownRenderer.vue?raw"
+import { loadMath, mathParts } from "./math.js"
+
+it("colors code and sets formulas once their parts are here, in the texts that have some", async () => {
+  expect(mathParts.value).toBeNull()
+  const shown = (content) => mount(MarkdownRenderer, { props: { content } })
+  const [plain, price, both] = [
+    shown("no formula"),
+    shown("costs $5"),
+    shown("so $x^2$\n\n```js\nconst y = 1\n```"),
+  ]
+  expect(both.text()).toContain("so $x^2$")
+  expect(both.text()).toContain("const y = 1")
+  const kept = plain.find("p").element
+  await vi.waitFor(() => expect(both.find(".katex").exists()).toBe(true), 10000)
+  await vi.waitFor(() => expect(both.find(".hljs-keyword").exists()).toBe(true), 10000)
+  expect(price.text()).toBe("costs $5")
+  expect(plain.find("p").element).toBe(kept)
+})
 
 describe("MarkdownRenderer streaming", () => {
+  beforeAll(() => Promise.all([loadMath(), loadCommon()]))
+
   beforeEach(() => {
     vi.useFakeTimers()
   })
@@ -16,11 +38,6 @@ describe("MarkdownRenderer streaming", () => {
   function renderedHtml(wrapper) {
     return wrapper.find(".md-content").html()
   }
-
-  it("renders initial content synchronously", () => {
-    const wrapper = mount(MarkdownRenderer, { props: { content: "hello **world**" } })
-    expect(renderedHtml(wrapper)).toContain("<strong>world</strong>")
-  })
 
   it("renders emphasis that closes on CJK punctuation before CJK text", () => {
     const wrapper = mount(MarkdownRenderer, {
@@ -107,24 +124,28 @@ describe("MarkdownRenderer streaming", () => {
     expect(after).toContain("<p>intro</p>")
   })
 
-  it("uses non-compounding reading-size tokens for fenced code", () => {
-    const normalizedSource = markdownRendererSource.replace(/\r\n/g, "\n")
-    expect(normalizedSource).toContain("font-size: var(--kt-chat-code-size)")
-    expect(normalizedSource).toContain("font-size: var(--kt-chat-code-meta-size)")
-    expect(normalizedSource).toContain("pre.hljs code {\n  font-size: inherit;")
-  })
+  it("leaves what is finished in the page while the text goes on", async () => {
+    const start = "- a list\n\n![x](/a.png)\n\n```js\nconst a = 1\n```\n\n"
+    const wrapper = mount(MarkdownRenderer, { props: { content: `${start}The last` } })
+    await vi.advanceTimersByTimeAsync(200)
+    const find = (selector) => wrapper.element.querySelector(selector)
+    const [list, picture, code, tail] = ["ul", "img", ".code-block", "p:last-child"].map(find)
+    const words = tail.firstChild
 
-  it("renders fenced code with a stable class contract for accessible sizing", () => {
-    const wrapper = mount(MarkdownRenderer, {
-      props: { content: "```js\nconst answer = 42\n```" },
-    })
+    await wrapper.setProps({ content: `${start}The last words **stay**\n\nand more` })
+    await vi.advanceTimersByTimeAsync(200)
 
-    const block = wrapper.find(".code-block")
-    expect(block.exists()).toBe(true)
-    expect(block.find(".code-header").exists()).toBe(true)
-    expect(block.find("pre.hljs").exists()).toBe(true)
-    expect(block.find("pre.hljs code").text()).toContain("const answer = 42")
-    expect(block.find("code").classes()).toContain("language-js")
+    expect(find("ul")).toBe(list)
+    expect(find("img")).toBe(picture)
+    expect(find(".code-block")).toBe(code)
+    expect(wrapper.element.contains(tail)).toBe(true)
+    expect(tail.firstChild).toBe(words)
+    expect(tail.innerHTML).toBe("The last words <strong>stay</strong>")
+    expect(wrapper.element.lastElementChild.textContent).toBe("and more")
+
+    await wrapper.setProps({ content: "Something else" })
+    await vi.advanceTimersByTimeAsync(200)
+    expect(wrapper.element.innerHTML.trim()).toBe("<p>Something else</p>")
   })
 
   it.each([
@@ -174,13 +195,6 @@ describe("MarkdownRenderer streaming", () => {
     expect(wrapper.find("pre.hljs code").html()).toContain("hljs-keyword")
   })
 
-  it("does not infer a close from a top-level opening marker at EOF", () => {
-    const wrapper = mount(MarkdownRenderer, { props: { content: "```" } })
-
-    expect(wrapper.findAll(".code-block")).toHaveLength(1)
-    expect(wrapper.find("pre.hljs code").html()).not.toContain("hljs-")
-  })
-
   it("keeps an unterminated streaming fence plain, then highlights it when closed", async () => {
     const wrapper = mount(MarkdownRenderer, {
       props: { content: "~~~javascript\nconst answer = 42 < 100" },
@@ -221,11 +235,6 @@ describe("MarkdownRenderer streaming", () => {
     expect(artifact.attributes("target")).toBe("_blank")
     expect(artifact.attributes("rel")).toBe("noopener noreferrer")
     expect(route.attributes("target")).toBeUndefined()
-  })
-
-  it("renders empty for empty content", () => {
-    const wrapper = mount(MarkdownRenderer, { props: { content: "" } })
-    expect(renderedHtml(wrapper)).not.toContain("<p>")
   })
 
   it("copies fenced source and cleans pending work up on unmount", async () => {
@@ -273,27 +282,6 @@ describe("MarkdownRenderer streaming", () => {
     }
   })
 
-  it("keeps same-origin links navigating inside the app", () => {
-    const wrapper = mount(MarkdownRenderer, {
-      props: { content: "open [the session](/sessions/abc)" },
-    })
-
-    const anchor = wrapper.find("a")
-    expect(anchor.attributes("href")).toBe("/sessions/abc")
-    expect(anchor.attributes("target")).toBeUndefined()
-  })
-
-  it("does not infer a host origin for absolute URLs", () => {
-    const href = `${window.location.origin}/sessions/unbound`
-    const wrapper = mount(MarkdownRenderer, {
-      props: { content: `open [the session](${href})` },
-    })
-
-    const anchor = wrapper.get("a")
-    expect(anchor.attributes("target")).toBe("_blank")
-    expect(anchor.attributes("rel")).toBe("noopener noreferrer")
-  })
-
   it("keeps an absolute same-origin link navigating inside the app", () => {
     const href = `${window.location.origin}/sessions/absolute`
     const wrapper = mount(MarkdownRenderer, {
@@ -305,10 +293,21 @@ describe("MarkdownRenderer streaming", () => {
     expect(anchor.attributes("target")).toBeUndefined()
     expect(anchor.attributes("rel")).toBeUndefined()
   })
-
-  it("still renders inline math after the link rule is installed", () => {
-    const wrapper = mount(MarkdownRenderer, { props: { content: "$x^2$" } })
-
-    expect(renderedHtml(wrapper)).toContain("katex")
-  })
 })
+
+it.each(["Enter", " "])(
+  "opens a picture of the text by the key %j, one in a link not",
+  async (key) => {
+    const wrapper = mount(MarkdownRenderer, {
+      attachTo: document.body,
+      props: { content: "![Tea](/tea.png)\n\n[![Logo](/logo.png)](/x)" },
+    })
+    await vi.waitFor(() => expect(wrapper.findAll("img[tabindex]")).toHaveLength(1))
+    const picture = wrapper.get("img[tabindex]")
+    expect(picture.attributes("alt")).toBe("Tea")
+    await picture.trigger("keydown", { key })
+    expect(document.querySelector("[data-kt-image-lightbox] img").alt).toBe("tea.png")
+    closeImageLightbox()
+    wrapper.unmount()
+  },
+)

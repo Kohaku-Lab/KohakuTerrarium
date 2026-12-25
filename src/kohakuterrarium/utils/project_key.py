@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.moved import first_at, spelled
 
 git = deferred_module("kohakuterrarium.utils.gitview.process")
 find_repo = deferred("kohakuterrarium.utils.gitview.repo:find_repo")
@@ -21,16 +22,23 @@ def project_key(path: str | Path) -> str:
 
     The project is the main checkout of the Git repository around ``path``, so
     its subfolders and linked worktrees share one key. Outside a repository it
-    is the folder itself. The key can be used as a folder name.
+    is the folder itself. The key can be used as a folder name, and stays the same
+    when the project went to another computer together with KT.
     """
-    root = _project_root(Path(os.path.realpath(path)))
-    digest = hashlib.sha256(os.path.normcase(root).encode("utf-8", "surrogatepass"))
+    return key_of(project_root(path))
+
+
+def key_of(root: Path) -> str:
+    """The key of the project whose folder is ``root``."""
+    root = first_at(str(root))
+    digest = hashlib.sha256(spelled(root).encode("utf-8", "surrogatepass"))
     name = _UNSAFE.sub("-", root.name).strip("-.")[:_NAME_LENGTH] or "root"
     return f"{name}-{digest.hexdigest()[:_HASH_LENGTH]}"
 
 
-def _project_root(folder: Path) -> Path:
-    """The main checkout around ``folder``, a bare repository, or ``folder``."""
+def project_root(path: str | Path) -> Path:
+    """The main checkout around ``path``, a bare repository, or ``path`` (blocking)."""
+    folder = Path(os.path.realpath(path))
     try:
         repo = find_repo(folder)
     except (git.GitViewError, OSError):
@@ -43,4 +51,4 @@ def _project_root(folder: Path) -> Path:
     return common.parent if common.name == ".git" else common
 
 
-__all__ = ["project_key"]
+__all__ = ["key_of", "project_key", "project_root"]

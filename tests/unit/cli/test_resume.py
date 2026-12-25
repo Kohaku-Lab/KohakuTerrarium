@@ -162,8 +162,8 @@ def test_a_resume_that_failed_is_not_told_as_saved(
 
     opened.act = fail
     assert kt(monkeypatch, session, "--mode", "cli") == 1
-    said = capsys.readouterr().out
-    assert "the terminal is gone" in said and "saved" not in said
+    out, err = capsys.readouterr()
+    assert "the terminal is gone" in err and "saved" not in out + err
 
 
 class TestTheFolderIsGone:
@@ -179,8 +179,8 @@ class TestTheFolderIsGone:
     def test_a_script_is_told_how_to_name_another(
         self, session, opened, monkeypatch, capsys
     ):
-        assert kt(monkeypatch, session, "--mode", "cli") == 0
-        assert "--pwd" in capsys.readouterr().out and opened() == []
+        assert kt(monkeypatch, session, "--mode", "cli") == 1
+        assert "--pwd" in capsys.readouterr().err and opened() == []
         assert kt(monkeypatch, session, "--mode", "cli", "--pwd", self.moved) == 0
         assert self.works_in == self.moved
 

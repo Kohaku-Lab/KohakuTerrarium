@@ -5,6 +5,7 @@ own, from :class:`~kohakuterrarium.api.auth.scopes.Scopes`.
 """
 
 import os
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -16,10 +17,15 @@ from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.dependencies import (
     get_auth_config,
     get_optional_user,
+    login_required_error,
     refuse_anonymous,
 )
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.scopes import Scopes, _user_session_dir
+from kohakuterrarium.api.auth.scopes import (
+    AccountShutError,
+    Scopes,
+    _user_session_dir,
+)
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.laboratory.node.host import HostNode
@@ -27,12 +33,14 @@ from kohakuterrarium.studio.identity.drive_settings import settings as drive_set
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dirs
 from kohakuterrarium.utils.file.path import env_fs_path_text
 
 # The node of a server without accounts, and the service its requests get.
 _node: HostNode | None = None
 _service: Any = None
+# Requests ask from several threads at once.
+_making = threading.Lock()
 
 
 def _session_dir() -> str:
@@ -49,38 +57,38 @@ def _session_dir() -> str:
 
 def all_session_dirs() -> list[Path]:
     """The session folder of the server itself and that of every account."""
-    accounts = sorted((config_dir() / "users").glob("*/sessions"))
-    return [Path(_session_dir()), *accounts]
+    return saved_sessions_dirs()
 
 
 def shared_node() -> HostNode:
-    """The node of a server without accounts, made at the first call."""
+    """The node of a server without accounts, made at the first call (any thread)."""
     global _node, _service
-    if _node is None:
-        _node = make_node(_session_dir(), **drive_settings.resolve_drive_kwargs())
-        _service = _node.service
-    return _node
+    with _making:
+        if _node is None:
+            made = make_node(_session_dir(), **drive_settings.resolve_drive_kwargs())
+            _node, _service = made, made.service
+        return _node
 
 
 def set_service(service: TerrariumService | None) -> None:
     """Have a server without accounts use ``service``, or make its own again."""
     global _node, _service
-    _node = None
-    _service = service
+    with _making:
+        _node, _service = None, service
 
 
 async def stop_shared() -> None:
     """Stop what :func:`get_service_legacy` gives; the next call starts anew."""
     global _node, _service
-    node, service = _node, _service
-    if node is None:
-        if service is not None:
-            await service.engine.shutdown()
-        return
-    _node = None
-    if service is node.service:
-        _service = None
-    await node.stop()
+    with _making:
+        node, service = _node, _service
+        _node = None
+        if node is not None and service is node.service:
+            _service = None
+    if node is not None:
+        await node.stop()
+    elif service is not None:
+        await service.engine.shutdown()
 
 
 def _config_of(state: Any) -> AuthConfig:
@@ -150,7 +158,10 @@ def get_service(
     state = conn_info.app.state
     if conn_info.scope["type"] == "websocket" and has_accounts(state):
         state.scopes.visited(user.id if user is not None else None, conn_info)
-    return service_of(state, user)
+    try:
+        return service_of(state, user)
+    except AccountShutError:
+        raise login_required_error() from None
 
 
 def get_node(
@@ -174,7 +185,7 @@ def get_command_authority(
         return CommandAuthority("user:local", True)
     if user is None:
         return CommandAuthority("user:anonymous", False)
-    return CommandAuthority(f"user:{user.id}", user.role == "admin", work.by_machine())
+    return CommandAuthority(f"user:{user.id}", True, work.by_machine())
 
 
 def get_present_service(

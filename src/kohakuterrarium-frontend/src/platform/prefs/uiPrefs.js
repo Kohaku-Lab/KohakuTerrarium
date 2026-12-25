@@ -1,5 +1,3 @@
-import { settingsAPI } from "@/platform/api/api"
-
 // ── Hybrid UI-preference storage ─────────────────────────────────────
 //
 // localStorage is ALWAYS the primary store: reads are synchronous and
@@ -14,6 +12,14 @@ import { settingsAPI } from "@/platform/api/api"
 // High-frequency ephemeral state (chat input drafts, per-instance tab
 // state) must NOT go through the hybrid setters — use the local-only
 // helpers below. One keystroke must never become one HTTP request.
+
+/** The two calls that read and write the copy on the server; null until `platform/api` gives them. */
+let server = null
+
+/** Keep the copy of the preferences with `calls`: `getUIPrefs()` and `updateUIPrefs(values)`. */
+export function keepPrefsOn(calls) {
+  server = calls
+}
 
 const backendCache = new Map()
 let loadPromise = null
@@ -54,10 +60,16 @@ export function readLocalPref(key) {
   return value == null ? null : value
 }
 
+/** Keep `value` in this browser, `null` drops it; false when the browser has no room for it. */
 export function writeLocalPref(key, value) {
-  if (!hasLocalStorage()) return
-  if (value == null) localStorage.removeItem(key)
-  else localStorage.setItem(key, String(value))
+  if (!hasLocalStorage()) return false
+  try {
+    if (value == null) localStorage.removeItem(key)
+    else localStorage.setItem(key, String(value))
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function readLocalJsonPref(key, fallback) {
@@ -71,8 +83,7 @@ export function readLocalJsonPref(key, fallback) {
 }
 
 export function writeLocalJsonPref(key, value) {
-  if (value == null) writeLocalPref(key, null)
-  else writeLocalPref(key, JSON.stringify(value))
+  return writeLocalPref(key, value == null ? null : JSON.stringify(value))
 }
 
 function prefValuesEqual(a, b) {
@@ -101,7 +112,7 @@ function scheduleBackendFlush(delay = FLUSH_IDLE_MS) {
 }
 
 async function flushPendingNow() {
-  if (backendWriteDisabled || flushInFlight || pending.size === 0) return
+  if (!server || backendWriteDisabled || flushInFlight || pending.size === 0) return
   flushInFlight = true
   if (saveTimer != null) {
     clearTimeout(saveTimer)
@@ -111,7 +122,7 @@ async function flushPendingNow() {
   pending.clear()
   firstPendingAt = 0
   try {
-    const data = await settingsAPI.updateUIPrefs(values)
+    const data = await server.updateUIPrefs(values)
     const merged = data?.values || {}
     for (const [key, value] of Object.entries(merged)) backendCache.set(key, value)
     // Keys we asked the backend to delete don't come back in the
@@ -142,6 +153,14 @@ async function flushPendingNow() {
   // in `pending` (flushPendingNow no-ops when in flight) — pick them
   // up now instead of waiting for the next user action.
   if (pending.size > 0) scheduleBackendFlush()
+}
+
+/** Send none of the values that are still on their way: they are for a server this page leaves. */
+export function dropUnsentPrefs() {
+  clearTimeout(saveTimer)
+  saveTimer = null
+  pending.clear()
+  firstPendingAt = 0
 }
 
 function flushOnHide() {
@@ -196,7 +215,7 @@ export function onPrefsReplaced(listener) {
 export async function refreshPrefs() {
   await ensureUIPrefsLoaded()
   try {
-    takeEverywhere((await settingsAPI.getUIPrefs())?.values || {})
+    takeEverywhere((await server.getUIPrefs())?.values || {})
   } catch {
     /* The next change or the next start asks again. */
   }
@@ -205,8 +224,9 @@ export async function refreshPrefs() {
 export async function ensureUIPrefsLoaded(opts = {}) {
   const { timeoutMs = 0 } = opts
   shown ??= takenHere()
+  if (!server) return {}
   if (!loadPromise) {
-    loadPromise = settingsAPI
+    loadPromise = server
       .getUIPrefs()
       .then((data) => {
         const values = data?.values || {}
@@ -254,8 +274,9 @@ export async function getHybridPref(key, fallback = null, opts = {}) {
 
 export function setHybridPref(key, value, opts = {}) {
   const { json = false } = opts
-  if (json) writeLocalJsonPref(key, value)
-  else writeLocalPref(key, value)
+  const kept = json ? writeLocalJsonPref(key, value) : writeLocalPref(key, value)
+  // Without room for the new value the old one must not be read in its place.
+  if (!kept) writeLocalPref(key, null)
   if (backendWriteDisabled) {
     // Keep the in-memory cache coherent — it's the read fallback
     // when localStorage is unavailable.

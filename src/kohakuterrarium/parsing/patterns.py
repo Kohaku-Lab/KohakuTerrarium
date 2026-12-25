@@ -1,5 +1,6 @@
 """Parse structured tags and map their content into action arguments."""
 
+import html
 import re
 from dataclasses import dataclass, field
 
@@ -7,6 +8,8 @@ from kohakuterrarium.parsing.format import BRACKET_FORMAT, ToolCallFormat
 
 # Tools with non-generic body parameters need an explicit content target.
 DEFAULT_CONTENT_ARG_MAP: dict[str, str] = {
+    "ask": "text",
+    "ask_user": "question",
     "bash": "command",
     "python": "code",
     "edit": "diff",
@@ -35,8 +38,6 @@ DEFAULT_SUBAGENT_TAGS: set[str] = {"agent"}
 class ParserConfig:
     """Configure recognized actions and tool-call syntax."""
 
-    emit_block_events: bool = False
-
     # Registries populate these sets before parsing begins.
     known_tools: set[str] = field(default_factory=set)
     known_subagents: set[str] = field(
@@ -52,68 +53,17 @@ class ParserConfig:
     tool_format: ToolCallFormat = field(default_factory=lambda: BRACKET_FORMAT)
 
 
-OPENING_TAG_PATTERN = re.compile(
-    r"<([a-zA-Z_][a-zA-Z0-9_]*)"
-    r"((?:\s+[a-zA-Z_][a-zA-Z0-9_]*\s*=\s*\"[^\"]*\")*)"
-    r"\s*(/?)>"
-)
-
-ATTR_PATTERN = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*"([^"]*)"')
-
-CLOSING_TAG_PATTERN = re.compile(r"</([a-zA-Z_][a-zA-Z0-9_]*)>")
+ATTR_PATTERN = re.compile(r"""([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+# What XML can only write as an entity inside an attribute.
+_ENTITY = re.compile(r"&(?:quot|apos|lt|gt|amp);")
 
 
 def parse_attributes(attr_string: str) -> dict[str, str]:
-    """Return double-quoted attributes from an opening tag."""
-    attrs = {}
-    for match in ATTR_PATTERN.finditer(attr_string):
-        name, value = match.groups()
-        attrs[name] = value
-    return attrs
-
-
-def parse_opening_tag(tag_text: str) -> tuple[str, dict[str, str], bool] | None:
-    """Parse an XML opening tag into name, attributes, and closure state."""
-    match = OPENING_TAG_PATTERN.match(tag_text)
-    if not match:
-        return None
-
-    tag_name = match.group(1)
-    attr_string = match.group(2)
-    is_self_closing = match.group(3) == "/"
-
-    attrs = parse_attributes(attr_string) if attr_string else {}
-
-    return tag_name, attrs, is_self_closing
-
-
-def parse_closing_tag(tag_text: str) -> str | None:
-    """Return the name from a valid XML closing tag."""
-    match = CLOSING_TAG_PATTERN.match(tag_text)
-    if match:
-        return match.group(1)
-    return None
-
-
-def build_tool_args(
-    tag_name: str,
-    attributes: dict[str, str],
-    content: str,
-    content_arg_map: dict[str, str] | None = None,
-) -> dict[str, str]:
-    """Merge tag attributes with body content mapped to the tool's body argument."""
-    args = dict(attributes)
-
-    # Preserve explicit attributes when the body maps to the same argument.
-    content = content.strip()
-    if content:
-        arg_map = content_arg_map or DEFAULT_CONTENT_ARG_MAP
-        content_arg = arg_map.get(tag_name, "content")
-
-        if content_arg not in args:
-            args[content_arg] = content
-
-    return args
+    """Return the quoted attributes of an opening tag."""
+    return {
+        name: _ENTITY.sub(lambda found: html.unescape(found[0]), double or single)
+        for name, double, single in ATTR_PATTERN.findall(attr_string)
+    }
 
 
 def is_tool_tag(tag_name: str, known_tools: set[str] | None = None) -> bool:

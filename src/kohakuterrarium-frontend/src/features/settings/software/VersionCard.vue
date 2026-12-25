@@ -1,7 +1,7 @@
 <template>
-  <section data-place="version" class="kt-v2-card p-5 max-md:p-3 flex flex-col gap-4" data-test="software-version-card">
+  <section data-place="version" class="kt-v2-card p-4 flex flex-col gap-4" data-test="software-version-card">
     <div class="flex items-center gap-4 min-w-0">
-      <BrandMark class="w-14 h-14 max-md:w-11 max-md:h-11 rounded-full shrink-0" />
+      <BrandMark class="w-14 h-14 tight:w-11 tight:h-11 rounded-full shrink-0" />
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">KohakuTerrarium</h3>
@@ -14,27 +14,32 @@
       </div>
     </div>
 
-    <div class="kt-v2-line border-t pt-3 flex items-center gap-3 flex-wrap" :data-status="update.status.value">
+    <div v-if="auth.mayChangeHost" class="kt-v2-line border-t pt-3 flex items-center gap-3 flex-wrap" :data-status="update.status.value">
       <span :class="[statusIcon, statusTone]" class="kt-text-title shrink-0" />
       <div class="flex-1 min-w-48">
-        <div class="kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ statusText }}</div>
+        <div class="kt-text-body text-warm-800 dark:text-warm-100" :class="update.managed.value && 'font-medium'">{{ statusText }}</div>
         <div v-if="checkedText" class="kt-text-caption text-warm-500">{{ checkedText }}</div>
       </div>
-      <div v-if="update.managed.value && auth.mayChangeHost" class="flex items-center gap-2 flex-wrap">
+      <div v-if="update.managed.value" class="flex items-center gap-2 flex-wrap">
         <KButton v-if="update.status.value === 'available'" variant="primary" size="sm" :disabled="update.busy.value || update.progress.running" data-action="update" @click="update.startUpdate()">{{ updateLabel }}</KButton>
         <KButton size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
         <KButton v-if="update.canRollback.value" size="sm" variant="ghost" data-action="rollback" @click="update.rollBack()">{{ t("software.action.rollback", { version: update.previous.value.version }) }}</KButton>
       </div>
-      <KButton v-else-if="update.state.package && auth.mayChangeHost" size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
+      <KButton v-else-if="update.state.package" size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
     </div>
 
-    <div v-if="update.state.package" class="flex flex-col gap-2" data-package>
+    <div v-if="update.status.value === 'reinstall' && auth.mayChangeHost" class="flex flex-col gap-1" data-reinstall>
+      <p class="kt-text-caption text-warm-500">{{ t("software.reinstall.how") }}</p>
+      <a :href="update.probe.site" target="_blank" rel="noopener noreferrer" class="kt-text-caption text-iolite dark:text-iolite-light break-all">{{ update.probe.site }}</a>
+    </div>
+
+    <div v-if="update.state.package && auth.mayChangeHost" class="flex flex-col gap-2" data-package>
+      <template v-if="update.state.package.add_source">
+        <p class="kt-text-caption text-warm-500">{{ t("software.package.noSource", { manager: update.state.package.manager }) }}</p>
+        <CommandLine :command="update.state.package.add_source" data-add-source />
+      </template>
       <p class="kt-text-caption text-warm-500">{{ t("software.package.updates", { manager: update.state.package.manager }) }}</p>
-      <CommandLine :command="update.state.package.update" />
-      <p v-if="update.state.package.add_source" class="kt-text-caption text-warm-500" data-add-source>
-        {{ t("software.package.noSource", { manager: update.state.package.manager }) }}
-        <a class="text-iolite dark:text-iolite-light hover:underline" :href="update.state.package.add_source" target="_blank" rel="noopener">{{ t("software.package.addSource") }}</a>
-      </p>
+      <CommandLine :command="update.state.package.update" data-update-command />
     </div>
   </section>
 </template>
@@ -69,8 +74,8 @@ const meta = computed(() => {
   return parts
 })
 
-const statusIcon = computed(() => ({ current: "i-carbon-checkmark-filled", available: "i-carbon-upgrade", unknown: "i-carbon-help", unmanaged: "i-carbon-information" })[props.update.status.value])
-const statusTone = computed(() => ({ current: "text-aquamarine", available: "text-iolite dark:text-iolite-light" })[props.update.status.value] || "text-warm-400")
+const statusIcon = computed(() => ({ current: "i-carbon-checkmark-filled", available: "i-carbon-upgrade", reinstall: "i-carbon-upgrade", unknown: "i-carbon-help", unmanaged: "i-carbon-information", container: "i-carbon-information" })[props.update.status.value])
+const statusTone = computed(() => ({ current: "text-aquamarine", available: "text-iolite dark:text-iolite-light", reinstall: "text-iolite dark:text-iolite-light" })[props.update.status.value] || "text-warm-400")
 
 const statusText = computed(() => {
   switch (props.update.status.value) {
@@ -78,6 +83,10 @@ const statusText = computed(() => {
       return t("software.status.current")
     case "available":
       return t("software.status.available", { version: props.update.target.value })
+    case "reinstall":
+      return t("software.status.reinstall", { version: props.update.probe.reinstall })
+    case "container":
+      return t("software.status.container")
     case "unmanaged":
       return t("software.status.unmanaged")
     default:
@@ -87,7 +96,7 @@ const statusText = computed(() => {
 
 const checkedText = computed(() => {
   const at = props.update.checkedAt.value
-  if (!at || props.update.status.value === "unmanaged") return ""
+  if (!at || ["unmanaged", "container"].includes(props.update.status.value)) return ""
   const date = new Date(at)
   return Number.isNaN(date.getTime()) ? "" : t("software.status.checked", { time: dateText(date) })
 })

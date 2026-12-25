@@ -28,6 +28,10 @@ class Clock(Protocol):
 class Resident(Protocol):
     """The creature behind a door."""
 
+    @property
+    def figure(self) -> str:
+        """Its look; stickers of that one are its first choice."""
+
     async def hear(self, place: Place, heard: Heard) -> bool:
         """Take what was heard; whether that opens a turn that is told about.
 

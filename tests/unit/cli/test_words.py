@@ -7,13 +7,14 @@ from string import Formatter
 import pytest
 
 from kohakuterrarium.cli.commands import build_parser
-from kohakuterrarium.cli.gem.words import WORDS as GEM_WORDS
+from kohakuterrarium.studio.gems.words import WORDS as GEM_WORDS
 from kohakuterrarium.cli.words import HELP, LANGUAGES, WORDS, packages, say, told
 from kohakuterrarium.cli.identity import keys
 from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.llm.profiles.api_keys import get_api_key, save_api_key
 from kohakuterrarium.studio.audit.texts import TEXTS
 from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.utils.install.words import WORDS as INSTALL_WORDS
 from kohakuterrarium.utils.language import prefer
 
 # The commands somebody meets who has just installed KT, with all below them.
@@ -45,7 +46,7 @@ def _fields(text: str) -> set[str]:
 
 
 def test_every_sentence_has_its_values_in_every_language():
-    for text, others in (WORDS | GEM_WORDS).items():
+    for text, others in (WORDS | GEM_WORDS | INSTALL_WORDS).items():
         assert len(others) == len(LANGUAGES), text
         if text in HELP:
             continue
@@ -63,12 +64,21 @@ def zh():
 @pytest.mark.parametrize(
     ("reason", "words"),
     [
+        (
+            "`show_card` no longer exists and is left out; add `ask` if the creature "
+            "should ask the user",
+            ("已經不存在", "`ask`"),
+        ),
         ("No marketplace entry named 'x'", ("「x」", "kt marketplace search")),
         (
             "No marketplace entry named 'a/b' — '@a/b' looks like a "
             "package path reference (used in configs / kt run), not an install spec. "
             "To install the package, run: kt install @a",
             ("@a/b 是套件裡", "kt install @a"),
+        ),
+        (
+            "C:/x/config.yaml: `tools` must be a list, but it is the number 5",
+            ("C:/x/config.yaml: `tools` 應該是清單", "數字 5"),
         ),
         ("Something else went wrong", ("Something else went wrong",)),
     ],
@@ -84,7 +94,7 @@ def test_doctor_tells_what_is_open_in_the_language_of_the_user(zh):
     ) == set()
     approvals.choose(False)
     count, title, *_ = open_things_lines()
-    assert count == "開放的事：1"
+    assert count == "對外開放的項目：1"
     assert "不會先問" in title
 
 

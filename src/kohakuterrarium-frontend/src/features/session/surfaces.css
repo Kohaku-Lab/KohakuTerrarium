@@ -22,6 +22,8 @@
   --v2-line: #e5dfd7;
   --v2-line-strong: #cdc5ba;
   --v2-tab-hover: rgb(36 33 29 / 0.07);
+  /* The most a line of a conversation, and the message box under it, take. */
+  --kt-v2-read-width: 58rem;
 }
 html.dark {
   --v2-chrome: #1a1816;
@@ -145,8 +147,17 @@ html.dark .kt-v2 .kt-conversation-host {
   transition: background 0.15s;
 }
 .kt-v2-grip:hover::after,
+.kt-v2-grip:focus-visible::after,
 .kt-v2-grip.is-dragging::after {
   background: var(--kg-mark-iolite);
   height: 56px;
   margin-top: -28px;
+}
+/* A finger meets it beside itself too, around its middle. */
+@media (pointer: coarse) {
+  .kt-v2-grip::before {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 44px) -10px;
+  }
 }

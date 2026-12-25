@@ -1,5 +1,5 @@
 <template>
-  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :layout-ends="layoutEnds" :layout-error="layoutError" :line-words="wordsOf" connectable :fit-min-zoom="0.85" @fit="$emit('fit')" @hover="hoverId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
+  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :picture="picture" :layout-ends="layoutEnds" :layout-error="layoutError" :arranging="input.nodes.length > 0" :line-words="wordsOf" connectable :fit-min-zoom="0.85" @fit="$emit('fit')" @hover="hoverId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
     <PlaceCard v-if="card && (subject || card.request)" :view="view" :actions="actions" :at="cardAt" :subject="subject" :request="card.request" @ask="ask" @close="closeCard" @went="goTo" />
   </FlowHost>
 </template>
@@ -16,7 +16,7 @@ import FlowHubNode from "@/features/graph/views/flow/FlowHubNode.vue"
 import FlowPrivilegedNode from "@/features/graph/views/flow/FlowPrivilegedNode.vue"
 import FlowStageNode from "@/features/graph/views/flow/FlowStageNode.vue"
 import FlowHost from "@/features/graph/views/shared/FlowHost.vue"
-import { backdropElements, edgeElement } from "@/features/graph/views/shared/elements"
+import { backdropElements, edgeElement, kindsOnce } from "@/features/graph/views/shared/elements"
 import { useLines } from "@/features/graph/live/useLines"
 import { useViewLayout } from "@/features/graph/live/useViewLayout"
 import { groupTitle } from "@/features/graph/graphTheme"
@@ -65,6 +65,7 @@ const {
   layoutError,
   fitSignal,
   layoutEnds,
+  picture,
 } = useViewLayout({
   view: props.view,
   input,
@@ -136,19 +137,21 @@ const nodes = computed(() => {
 })
 
 const edges = computed(() =>
-  lines.value
-    .filter((e) => !e.layoutOnly && boxes.value.has(e.source) && boxes.value.has(e.target))
-    .map((e) =>
-      edgeElement(e, {
-        ...drawnBy(e),
-        selected: props.view.selection?.id === e.id,
-        dimmed: isDim(e.id),
-        lit: !!hoverLit.value && hoverLit.value.has(e.id),
-        label: isLabelled(e) ? flowLabel(e) : "",
-        told: !!flowLabel(e) && !isLabelled(e),
-        menu: true,
-      }),
-    ),
+  kindsOnce(
+    lines.value
+      .filter((e) => !e.layoutOnly && boxes.value.has(e.source) && boxes.value.has(e.target))
+      .map((e) =>
+        edgeElement(e, {
+          ...drawnBy(e),
+          selected: props.view.selection?.id === e.id,
+          dimmed: isDim(e.id),
+          lit: !!hoverLit.value && hoverLit.value.has(e.id),
+          label: isLabelled(e) ? flowLabel(e) : "",
+          told: !!flowLabel(e) && !isLabelled(e),
+          menu: true,
+        }),
+      ),
+  ),
 )
 
 function nameOf(id) {

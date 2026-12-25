@@ -3,12 +3,14 @@
 A session file is opened once per change of the file, and only to be read.
 """
 
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.errors import SessionNotReadyError
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.studio.persistence.session_index.entry import _max_mtime_with_wal
 from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
@@ -18,7 +20,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Bump when the rows of ``pearls_of_file`` change.
-ROWS_VERSION = 5
+ROWS_VERSION = 6
 RETRY_SECONDS = 600
 
 
@@ -47,11 +49,13 @@ def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
     placed = joined.placed(every_file=True)
     placed.sort(key=lambda one: one[1].get("last_active") or "", reverse=True)
     until = time.monotonic() + seconds
+    folders: dict[int, _Files] = {}
     known: dict[int, dict[str, Any] | None] = {}
     due: list[tuple[int, SessionIndex, Path, list[Any]]] = []
     for at, (index, row) in enumerate(placed):
-        path = index.path_of(row["filename"])
-        stamp = _stamp(path)
+        if id(index) not in folders:
+            folders[id(index)] = _Files(index.folders[0])
+        path, stamp = folders[id(index)].found(row["filename"])
         known[at] = _of_this_version(index.known_pearls(row["filename"]))
         if not row.get("damage") and not _is_current(known[at], stamp):
             due.append((at, index, path, stamp))
@@ -72,6 +76,50 @@ def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
             pearls += [{**pearl, "session": row["name"]} for pearl in found]
     pearls.sort(key=lambda pearl: pearl.get("made_at") or 0, reverse=True)
     return Shelf(pearls, sessions, len(due) - read, places)
+
+
+def pearls_in(index: SessionIndex, row: dict[str, Any]) -> list[dict[str, Any]]:
+    """The pearls of one listed session, read from its file if that changed."""
+    path = index.path_of(row["filename"])
+    stamp = _stamp(path)
+    known = _of_this_version(index.known_pearls(row["filename"]))
+    if not row.get("damage") and not _is_current(known, stamp):
+        known = _read(index, path, stamp, known) or known
+    return (known or {}).get("pearls") or []
+
+
+class _Files:
+    """The files of a session folder as one listing has them, without a look at each."""
+
+    def __init__(self, folder: Path) -> None:
+        self._folder = folder
+        # Here first, then the copies of the sessions of other machines.
+        self._parts = [_listing(folder), _listing(folder / MIRROR_FOLDER)]
+
+    def found(self, filename: str) -> tuple[Path, list[Any]]:
+        """Where a file lies, and what tells whether it changed."""
+        for part in self._parts:
+            if (entry := part.get(filename)) is None:
+                continue
+            path = Path(entry.path)
+            if filename + "-wal" in part:
+                # It is open somewhere: the listing may be behind.
+                return path, _stamp(path)
+            try:
+                stat = entry.stat()
+            except OSError:
+                break
+            return path, [ROWS_VERSION, stat.st_mtime, stat.st_size]
+        path = self._folder / filename
+        return path, _stamp(path)
+
+
+def _listing(folder: Path) -> dict[str, os.DirEntry]:
+    try:
+        with os.scandir(folder) as entries:
+            return {entry.name: entry for entry in entries}
+    except OSError:
+        return {}
 
 
 def _stamp(path: Path) -> list[Any]:
@@ -114,4 +162,4 @@ def _read(
     return record
 
 
-__all__ = ["Shelf", "collect_pearls"]
+__all__ = ["Shelf", "collect_pearls", "pearls_in"]

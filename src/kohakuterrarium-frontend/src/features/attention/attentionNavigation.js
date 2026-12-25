@@ -1,4 +1,4 @@
-import { useChatStore } from "@/features/chat/store/chat"
+import { loadChatStores } from "@/features/chat/store/chatStores"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { matchesInstance } from "@/features/shell/store/matchesInstance"
 import { useSessionNames } from "@/features/shell/store/useSessionNames"
@@ -24,7 +24,7 @@ export function openSessionScopeAt(scope, groupId, index = -1) {
 export function navigateToAttention({ scope, tab }) {
   if (!scope || !tab) return false
   openSessionScope(scope)
-  useChatStore(scope).openTab(tab)
+  void loadChatStores().then((useChatStore) => useChatStore(scope).openTab(tab))
   return true
 }
 
@@ -46,6 +46,16 @@ export function attentionTargetLabel({ scope, tab }) {
   const sessionName =
     (inst && useSessionNames().nameOf(inst.id || inst.graph_id)) ||
     (scope && scope !== "default" ? scope : "")
+  const creatureName = whoAsks({ scope, tab })
+  if (!creatureName) return sessionName
+  // A session of one creature often has its name.
+  if (creatureName === sessionName) return creatureName
+  return sessionName ? `${sessionName} · ${creatureName}` : creatureName
+}
+
+/** The name of the creature whose conversation `tab` is. */
+export function whoAsks({ scope, tab }) {
+  const inst = useInstancesStore().list.find((it) => matchesInstance(it, scope))
   const creatures = inst?.creatures || []
   // ``_tabForSource`` rewrites the privileged creature's real WS source
   // name to the tab key "root"; resolve that alias through is_root so the
@@ -58,9 +68,5 @@ export function attentionTargetLabel({ scope, tab }) {
   // shapes whose ``creatures`` normalizes to [] — a known creature can be
   // missing from the record at any moment. The edge's ``tab`` IS the
   // creature's WS source name, so it is a safe label fallback.
-  const creatureName = creature?.name || tab || ""
-  if (!creatureName) return sessionName
-  // A session of one creature often has its name.
-  if (creatureName === sessionName) return creatureName
-  return sessionName ? `${sessionName} · ${creatureName}` : creatureName
+  return useSessionNames().creatureIn(scope, creature?.name || tab || "")
 }

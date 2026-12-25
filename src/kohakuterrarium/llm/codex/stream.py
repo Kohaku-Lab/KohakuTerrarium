@@ -15,18 +15,17 @@ from kohakuterrarium.llm.codex.rate_limits import (
     UsageSnapshot,
     set_cached,
 )
-from kohakuterrarium.llm.openai.sanitize import strip_surrogates
 from kohakuterrarium.llm.openai.ws import record_ws_assistant_echo
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
-from kohakuterrarium.llm.responses.usage import responses_usage
+from kohakuterrarium.llm.responses.usage import note_usage
 from kohakuterrarium.llm.responses.ws import ResponsesWSSession
+from kohakuterrarium.llm.responses.wire import event_field
 from kohakuterrarium.llm.responses.ws_recovery import (
     ResponsesWSError,
     WSRecovery,
-    event_field,
 )
 
 FINAL_EVENTS = frozenset(
@@ -54,7 +53,7 @@ async def stream_codex_ws_turn(
         image_parts.clear()
         provider._reasoning = ResponsesReasoningCollector()
         provider._outcome = ResponsesOutcome()
-        provider._last_usage = {}
+        provider._begin_usage()
         provider._last_tool_calls = []
         provider._last_assistant_parts = []
         provider._last_assistant_extra_fields = {}
@@ -87,6 +86,7 @@ async def stream_codex_ws_turn(
         record_ws_assistant_echo(session, provider, "".join(text), echo_options)
         completed = True
     except ResponsesWSError as exc:
+        note_usage(provider, exc.raw_event)
         if exc.raw_event is not None:
             provider._outcome.ensure_usable(exc.raw_event, provider.model)
         raise
@@ -123,6 +123,8 @@ def process_codex_event(
     )
     provider._reasoning.consume(event)
     provider._outcome.consume(event)
+    if getattr(event, "type", "") in FINAL_EVENTS:
+        note_usage(provider, event)
     if validate_outcome and getattr(event, "type", "") in FINAL_EVENTS:
         provider._outcome.ensure_usable(event, provider.model)
 
@@ -136,9 +138,7 @@ def process_codex_event(
         case "response.incomplete" if validate_outcome:
             raise ResponseStreamError("response_incomplete")
         case "response.output_text.delta":
-            piece = strip_surrogates(event.delta)
-            provider._reasoning.consume_output_text(piece)
-            return piece
+            return provider._reasoning.consume_output_text(event)
         case "response.output_item.done":
             item = event.item
             itype = getattr(item, "type", "")
@@ -175,8 +175,4 @@ def process_codex_event(
                 if status == "incomplete":
                     raise ResponseStreamError("response_incomplete")
                 raise ResponseStreamError()
-            if resp:
-                u = getattr(resp, "usage", None)
-                if u:
-                    provider._last_usage = responses_usage(u)
     return None

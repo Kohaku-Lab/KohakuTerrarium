@@ -1,10 +1,12 @@
-"""Agent side of renderer gating: refresh the prompt when what it shows changes.
+"""Agent side of the tool gate: follow what is visible, and refuse what is not.
 
 ``watch_renderers`` subscribes to the output router; a renderer change that
 alters the visible tool set, or a renderer that prompt text depends on
-(``BasePlugin.prompt_renderers``, ``BaseTool.guidance_renderers``), rebuilds the system prompt at once when
-idle, or at the next LLM request while a turn is running. Tools a plugin shows
-or hides for another reason, such as a changed setting, count at the next request.
+(``BasePlugin.prompt_renderers``, ``BaseTool.guidance_renderers``), composes the
+system prompt again at once when idle, or at the next LLM request while a turn is
+running. Tools a plugin shows or hides for another reason, such as a changed
+setting, count at the next request. A call to a tool that is off or hidden does not
+run, whatever tool list the model was sent.
 """
 
 from collections.abc import Iterator
@@ -12,6 +14,10 @@ from contextlib import contextmanager
 from typing import Any
 
 from kohakuterrarium.core.tools.gate import (
+    is_subagent_visible,
+    is_tool_visible,
+    tool_turned_off_message,
+    tool_unavailable_message,
     visible_catalog,
     visible_subagent_names,
     visible_tool_names,
@@ -39,6 +45,13 @@ def one_prompt_refresh(agent: Any) -> Iterator[None]:
             apply()
 
 
+def prompt_is_stale(agent: Any) -> None:
+    """Have ``agent``'s system prompt rebuilt before its next model request."""
+    if callable(getattr(agent, "apply_pending_prompt_refresh", None)):
+        agent._prompt_refresh_pending = True
+        agent._prompt_tool_key = None
+
+
 class AgentToolGateMixin:
     """Renderer-driven prompt refresh for ``Agent``."""
 
@@ -46,13 +59,33 @@ class AgentToolGateMixin:
     # Open ``one_prompt_refresh`` blocks.
     _prompt_refresh_holds: int = 0
 
-    def _visible_catalog(self) -> ToolVisibility | None:
-        """The model-visible tool catalog for the current plugins and renderers."""
+    def _visible_catalog(self, *, aside: bool = False) -> ToolVisibility | None:
+        """The model-visible tool catalog for the current plugins and renderers.
+
+        With ``aside`` also what its context has no room to describe.
+        """
         return visible_catalog(
             self.registry,
             getattr(self, "plugins", None),
             getattr(self, "output_router", None),
+            aside=aside,
         )
+
+    def _call_refusal(self, name: str) -> str | None:
+        """Why the model may not call the tool or sub-agent ``name`` now; None if it may."""
+        name = self.registry.current_name(name)
+        visibility = self._visible_catalog(aside=True)
+        if name in self.registry.list_subagents():
+            if not self.registry.is_tool_enabled(name):
+                return tool_turned_off_message(name, "Sub-agent")
+            allowed = is_subagent_visible(name, visibility)
+        elif self.registry.get_tool(name) is not None:
+            if not self.registry.is_tool_enabled(name):
+                return tool_turned_off_message(name)
+            allowed = is_tool_visible(name, visibility)
+        else:
+            allowed = not self.was_offered(name)
+        return None if allowed else tool_unavailable_message(name)
 
     def _visible_tool_key(
         self,

@@ -4,7 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 const api = vi.hoisted(() => ({ getSessionSummary: vi.fn(), saveSessionSummary: vi.fn() }))
 const message = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ settingsAPI: api }))
-vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
+const feed = vi.hoisted(() => ({}))
+vi.mock("@/platform/ws/serverChanges/feed", () => ({
+  watchKind: (_kind, watcher) => {
+    feed.changed = watcher.changed
+    return () => {}
+  },
+}))
 vi.mock("@/platform/i18n/i18n", () => ({
   useI18n: () => ({ t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k) }),
 }))
@@ -26,12 +32,7 @@ const stubs = {
     template:
       "<input type='number' :value='modelValue' @change=\"$emit('update:modelValue', Number($event.target.value)); $emit('change')\" />",
   },
-  ElInput: {
-    props: ["modelValue"],
-    emits: ["update:modelValue", "change"],
-    template:
-      "<input :value='modelValue' @change=\"$emit('update:modelValue', $event.target.value); $emit('change')\" />",
-  },
+  ModelPick: { props: ["value", "save"], template: "<i>{{ value }}</i>" },
 }
 
 const stored = {
@@ -53,28 +54,28 @@ describe("SessionSummaryPanel", () => {
     const w = mount(SessionSummaryPanel, { global: { stubs } })
     await flushPromises()
     expect(w.find("[data-test='session-summary-override']").exists()).toBe(false)
-    await w.find("select").setValue("heuristic")
-    await flushPromises()
-    expect(api.saveSessionSummary).toHaveBeenLastCalledWith({
-      source: "heuristic",
-      every_n_turns: 5,
-      model: "",
-    })
+    const kept = (over) => ({ source: "llm", every_n_turns: 5, model: "", ...over })
     await w.find("input[type='number']").setValue("3")
     await flushPromises()
-    expect(api.saveSessionSummary).toHaveBeenLastCalledWith({
-      source: "heuristic",
-      every_n_turns: 3,
-      model: "",
-    })
-    await w.findAll("input")[1].setValue("openai/gpt-x")
+    expect(api.saveSessionSummary).toHaveBeenLastCalledWith(kept({ every_n_turns: 3 }))
+    const chosen = kept({ every_n_turns: 3, model: "openai/gpt-x" })
+    await w.findComponent(stubs.ModelPick).props("save")("openai/gpt-x")
+    expect(api.saveSessionSummary).toHaveBeenLastCalledWith(chosen)
+    await w.find("select").setValue("heuristic")
     await flushPromises()
-    expect(api.saveSessionSummary).toHaveBeenLastCalledWith({
-      source: "heuristic",
-      every_n_turns: 3,
-      model: "openai/gpt-x",
-    })
+    expect(api.saveSessionSummary).toHaveBeenLastCalledWith({ ...chosen, source: "heuristic" })
+    expect(w.find("input[type='number']").exists()).toBe(false)
     expect(message.success).toHaveBeenCalledTimes(3)
+  })
+
+  it("shows what somebody else changed", async () => {
+    const w = mount(SessionSummaryPanel, { global: { stubs } })
+    await flushPromises()
+    api.getSessionSummary.mockResolvedValue({ ...stored, every_n_turns: 9, model: "other/m" })
+    await feed.changed()
+    await flushPromises()
+    expect(w.find("input[type='number']").element.value).toBe("9")
+    expect(w.find("i").text()).toBe("other/m")
   })
 
   it("shows the environment override and reports a rejected save", async () => {
@@ -86,5 +87,6 @@ describe("SessionSummaryPanel", () => {
     await w.find("select").setValue("compaction")
     await flushPromises()
     expect(message.error).toHaveBeenCalledWith("bad value")
+    expect(w.find("select").element.value).toBe("llm")
   })
 })

@@ -11,6 +11,7 @@ import threading
 import time
 import weakref
 from collections.abc import Callable
+from concurrent.futures import Future
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,9 @@ from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.node import make_node
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
 from kohakuterrarium.utils.file.scope import FolderScope
@@ -71,11 +74,12 @@ def _stored_user(user_id: int) -> User | None:
         return None
 
 
-def is_deleted(user_id: int) -> bool:
-    """Whether there is no such account any more; not when nobody can tell."""
+def is_shut(user_id: int) -> bool:
+    """Whether the account was deleted or is not active; not when nobody can tell."""
     try:
         with connection() as conn:
-            return get_user_by_id(conn, int(user_id)) is None
+            user = get_user_by_id(conn, int(user_id))
+        return user is None or not user.is_active
     except Exception as e:
         logger.warning("an account could not be read", user_id=user_id, error=str(e))
         return False
@@ -93,6 +97,10 @@ def user_is_limited(user_id: int | None) -> bool:
         return False
     user = _stored_user(user_id)
     return user is None or user.limited
+
+
+class AccountShutError(ConflictError, LookupError):
+    """There is no node for an account that was deleted or is not active."""
 
 
 def _is_open(socket: Any) -> bool:
@@ -113,6 +121,7 @@ class Scopes:
         limits_resolver: Callable[[int | None], Limits] | None = None,
         rights_resolver: Callable[..., CommandAuthority | None] | None = None,
         folders_resolver: Callable[[int | None], Any] | None = None,
+        shut_resolver: Callable[[int], bool] | None = None,
     ) -> None:
         self._max_active = max(1, int(max_active))
         # Gives each engine a Drive configuration of its own.
@@ -127,10 +136,16 @@ class Scopes:
         self._rights_resolver = rights_resolver
         # The folders of an account for sessions that come back by themselves.
         self._folders_resolver = folders_resolver
+        # Decides whether an account gets no node any more.
+        self._shut_resolver = shut_resolver
         # The event loop the engines run in, once the app has started.
         self.loop: asyncio.AbstractEventLoop | None = None
+        # Called in that loop with the account a node was made for.
+        self.on_made: list[Callable[[int | None], None]] = []
         self._nodes: dict[str, HostNode] = {}
         self._last_used: dict[str, float] = {}
+        # The nodes that are being stopped.
+        self._stopping: set[Future] = set()
         # The WebSockets each account has opened; those that ended are dropped.
         self._sockets: dict[str, weakref.WeakSet[Any]] = {}
         # Request dependencies ask from threads.
@@ -151,6 +166,9 @@ class Scopes:
         either. Both are refreshed on every call, so a change applies to the running
         engine. The node of an account that the caller says is limited now is
         replaced, which stops its creatures.
+
+        Raises :class:`AccountShutError` instead of making one for an account that is
+        shut, also when the caller has read the account before that.
         """
         key = self._key(user_id)
         host_resources = self._host_resources_for(user_id, is_admin)
@@ -158,16 +176,21 @@ class Scopes:
         retired: HostNode | None = None
         with self._lock:
             live = self._nodes.get(key)
-            if limited and live is not None and not live.is_limited:
-                retired, live = self._take_locked(key), None
-            if live is not None:
+            replaced = bool(limited and live is not None and not live.is_limited)
+            if live is not None and not replaced:
                 # Moved to the end, so that the order breaks a tie of the clock.
                 del self._last_used[key]
                 self._last_used[key] = self._monotonic()
                 live.set_rights(host_resources, limits)
                 live.wake()
                 return live
-            if retired is None and len(self._nodes) >= self._max_active:
+            # Read under the lock of evict: a change that is written later evicts.
+            if user_id is not None and self._shut_resolver is not None:
+                if self._shut_resolver(user_id):
+                    raise AccountShutError("This account is not active.")
+            if replaced:
+                retired = self._take_locked(key)
+            elif len(self._nodes) >= self._max_active:
                 retired = self._take_oldest_idle_locked()
             node = self._nodes[key] = self._make(user_id, host_resources, limits)
             self._last_used[key] = self._monotonic()
@@ -204,12 +227,16 @@ class Scopes:
             node.service.messages.renew = partial(self._rights_resolver, user_id)
         if self.loop is not None and self.loop.is_running():
             asyncio.run_coroutine_threadsafe(node.begin(), self.loop)
+            for tell in self.on_made:
+                self.loop.call_soon_threadsafe(tell, user_id)
         return node
 
     def _stop(self, node: HostNode) -> None:
         """Stop a node in the loop its creatures run in, when that is known."""
         if self.loop is not None and self.loop.is_running():
-            asyncio.run_coroutine_threadsafe(node.stop(), self.loop)
+            stopping = asyncio.run_coroutine_threadsafe(node.stop(), self.loop)
+            self._stopping.add(stopping)
+            stopping.add_done_callback(self._stopping.discard)
             return
         try:
             loop = asyncio.get_running_loop()
@@ -217,6 +244,11 @@ class Scopes:
             asyncio.run(node.stop())
         else:
             loop.create_task(node.stop())
+
+    async def all_stopped(self) -> None:
+        """Wait for the nodes that are being stopped now."""
+        if ends := [asyncio.wrap_future(one) for one in list(self._stopping)]:
+            await asyncio.wait(ends)
 
     def _limits_for(self, user_id: int | None, limited: bool | None) -> Limits | None:
         if limited is None and self._limited_resolver is not None:
@@ -267,12 +299,16 @@ class Scopes:
             return self._nodes.get(self._key(user_id))
 
     def evict(self, user_id: int | None) -> bool:
-        """Stop the node of an account; whether it had one."""
+        """Stop the node of an account; whether it had one.
+
+        Its sessions stay in the list of what runs, for when the account has one again.
+        """
         with self._lock:
             node = self._take_locked(self._key(user_id))
         if node is None:
             return False
         self._stop(node)
+        live_sessions().let_go(node.session_dir)
         return True
 
     def evict_others(self, keep: Any) -> list[int | None]:
@@ -340,9 +376,10 @@ class Scopes:
 
 
 __all__ = [
+    "AccountShutError",
     "Scopes",
     "_user_session_dir",
-    "is_deleted",
+    "is_shut",
     "user_data_dir",
     "user_id_for_session_dir",
     "user_is_admin",

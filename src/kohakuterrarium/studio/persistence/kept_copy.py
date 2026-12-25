@@ -16,7 +16,7 @@ from kohakuterrarium.errors import (
     WorkspaceFileError,
 )
 from kohakuterrarium.session.history.records import history_detail, history_page
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.pearls.read import (
     find_version,
     pearl_lists,
@@ -24,7 +24,7 @@ from kohakuterrarium.session.pearls.read import (
     read_version,
 )
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.memory import saved_memory
+from kohakuterrarium.core.memory.saved import saved_memory
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.terrarium.multi_node.absent import missed_creature
@@ -223,7 +223,7 @@ async def copy_from(
     mirror.checkpoint(graph_id)
     path = mirror.path_of(graph_id)
     meta = await asyncio.to_thread(_meta, path)
-    key = meta and _record_key(service, node, creature_id, meta)
+    key = meta and record_key(service, node, creature_id, meta)
     return KeptCopy(path, node, graph_id, creature_id, key) if key else None
 
 
@@ -241,7 +241,7 @@ def _meta(path: Path) -> dict[str, Any] | None:
     return dict(read_session_meta(path, keys=keys)) if path.exists() else None
 
 
-def _record_key(
+def record_key(
     service: Any, node: str, creature_id: str, meta: dict[str, Any]
 ) -> str | None:
     """The name its records have in the file, whatever it is called now."""
@@ -255,4 +255,11 @@ def _record_key(
     return next((name for name in names if name in recorded), None)
 
 
-__all__ = ["KeptCopy", "copy_from", "copy_of_connected", "kept_copies", "kept_copy"]
+__all__ = [
+    "KeptCopy",
+    "copy_from",
+    "copy_of_connected",
+    "kept_copies",
+    "kept_copy",
+    "record_key",
+]

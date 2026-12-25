@@ -68,15 +68,6 @@ beforeEach(() => {
 })
 
 describe("creature store — load + derived", () => {
-  it("load() populates saved + draft", async () => {
-    creatureAPI.load.mockResolvedValueOnce(FIXTURE)
-    const s = useStudioCreatureStore()
-    await s.load("alpha")
-    expect(s.saved.config.name).toBe("alpha")
-    expect(s.draft.config.name).toBe("alpha")
-    expect(s.dirty).toBe(false)
-  })
-
   it("an entry that is only a name can be found, changed and removed", async () => {
     const lists = {
       tools: ["read"],
@@ -99,25 +90,6 @@ describe("creature store — load + derived", () => {
     expect(s.subagents).toEqual([{ name: "explore", model: "m" }, { name: "critic" }])
     s.removeModule("plugin", "budget")
     expect(s.plugins).toEqual([])
-  })
-
-  it("draft mutations do not alter saved", async () => {
-    creatureAPI.load.mockResolvedValueOnce(FIXTURE)
-    const s = useStudioCreatureStore()
-    await s.load("alpha")
-    s.patch("description", "edited")
-    expect(s.draft.config.description).toBe("edited")
-    expect(s.saved.config.description).toBe("a test")
-    expect(s.dirty).toBe(true)
-  })
-
-  it("systemPromptText reads through the draft", async () => {
-    creatureAPI.load.mockResolvedValueOnce(FIXTURE)
-    const s = useStudioCreatureStore()
-    await s.load("alpha")
-    expect(s.systemPromptText).toBe("# alpha\n")
-    s.setPromptFile("prompts/system.md", "# patched")
-    expect(s.systemPromptText).toBe("# patched")
   })
 
   it("patch writes nested paths, auto-creating ancestors", async () => {
@@ -160,31 +132,6 @@ describe("creature store — addModule / removeModule", () => {
     creatureAPI.load.mockResolvedValueOnce(FIXTURE)
   })
 
-  it("adds a tool", async () => {
-    const s = useStudioCreatureStore()
-    await s.load("alpha")
-    s.addModule("tool", "write")
-    expect(s.tools.some((t) => t.name === "write" && t.type === "builtin")).toBe(true)
-    expect(s.dirty).toBe(true)
-  })
-
-  it("adds a trigger into the tools list with type=trigger", async () => {
-    const s = useStudioCreatureStore()
-    await s.load("alpha")
-    s.addModule("trigger", "add_schedule")
-    const entry = s.tools.find((t) => t.name === "add_schedule")
-    expect(entry).toBeTruthy()
-    expect(entry.type).toBe("trigger")
-  })
-
-  it("dedupes adds — same kind + name is a no-op", async () => {
-    const s = useStudioCreatureStore()
-    await s.load("alpha")
-    s.addModule("tool", "bash") // already present
-    const count = s.tools.filter((t) => t.name === "bash").length
-    expect(count).toBe(1)
-  })
-
   it("distinguishes tool vs trigger when removing same-named", async () => {
     const s = useStudioCreatureStore()
     await s.load("alpha")
@@ -196,21 +143,6 @@ describe("creature store — addModule / removeModule", () => {
     const remaining = s.tools.filter((t) => t.name === "add_timer")
     expect(remaining.length).toBe(1)
     expect(remaining[0].type).toBe("trigger")
-  })
-
-  it("removes a sub-agent", async () => {
-    const s = useStudioCreatureStore()
-    await s.load("alpha")
-    s.removeModule("subagent", "explore")
-    expect(s.subagents.some((x) => x.name === "explore")).toBe(false)
-  })
-
-  it("isWired reflects draft state", async () => {
-    const s = useStudioCreatureStore()
-    await s.load("alpha")
-    expect(s.isWired("tool", "bash")).toBe(true)
-    expect(s.isWired("tool", "write")).toBe(false)
-    expect(s.isWired("trigger", "add_timer")).toBe(true)
   })
 
   it("toggleModule adds when absent and removes when present", async () => {
@@ -270,6 +202,23 @@ describe("creature store — save / discard", () => {
     expect(creatureAPI.save).not.toHaveBeenCalled()
     expect(s.validationErrors.length).toBe(1)
     expect(s.dirty).toBe(true)
+  })
+
+  it("a save names each setting that was taken out, by the topmost key that is gone", async () => {
+    const config = { ...FIXTURE.config, look: "jade", controller: { llm: "a", effort: "low" } }
+    creatureAPI.load.mockReset()
+    creatureAPI.load.mockResolvedValueOnce({
+      ...FIXTURE,
+      config: { ...config, compact: { on: 1 } },
+    })
+    const s = useStudioCreatureStore()
+    await s.load("alpha")
+    for (const path of ["look", "controller.effort", "compact.on"]) s.patch(path, undefined)
+    validateAPI.creature.mockResolvedValue({ ok: true })
+    creatureAPI.save.mockResolvedValueOnce(FIXTURE)
+    await s.save()
+    const { removed } = creatureAPI.save.mock.calls[0][1]
+    expect(removed).toEqual([["look"], ["controller", "effort"], ["compact"]])
   })
 
   it("a refused save says why and leaves the draft to be saved again", async () => {

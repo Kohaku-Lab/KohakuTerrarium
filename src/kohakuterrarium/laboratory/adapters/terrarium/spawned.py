@@ -33,7 +33,7 @@ async def spawn_creature(
         config.llm_profile = config.model = ""
     pwd, limits = body.get("pwd"), current_limits()
     if pwd and limits is not None and limits.refusal(pwd, "write"):
-        raise ClosedPathError(f"This folder is not open to your account: {pwd}")
+        raise ClosedPathError(f"Your account cannot use this folder: {pwd}")
     await prewarm(config)
     for selector in (body.get("llm"), body.get("fallback_llm")):
         if selector:
@@ -55,8 +55,12 @@ async def spawn_creature(
             io="hosted",
             strict=True,
             session=False,
-            settings={"plugins": body["plugins"]},
+            settings={
+                "plugins": body["plugins"],
+                "by_hand": body.get("by_hand") or [],
+            },
             _creator=Place.from_dict(body["creator"]),
+            _look=body.get("look", ""),
         )
     except BaseException:
         _drop_empty(engine, graph_id)

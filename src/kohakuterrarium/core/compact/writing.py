@@ -1,12 +1,14 @@
 """Have a model write the summary of a compaction, and count what that took."""
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
+from kohakuterrarium.llm.base import BaseLLMProvider
+from kohakuterrarium.llm.create import create_llm_from_profile_name
 from kohakuterrarium.core.compact.carry import carry_over
+from kohakuterrarium.core.compact.from_cache import FromCache
 from kohakuterrarium.core.compact.text import (
     EARLIER_SUMMARY_PREFIX,
     pieces_for_summary,
@@ -16,12 +18,18 @@ from kohakuterrarium.core.compact.text import (
 )
 from kohakuterrarium.core.conversation.slips import without_slip_text
 from kohakuterrarium.core.conversation.text_size import text_tokens
+from kohakuterrarium.core.metrics_hook import observe_usage
 from kohakuterrarium.errors import LLMError
-from kohakuterrarium.llm.cost import add_cost, call_cost, identity
+from kohakuterrarium.llm.cost import add_cost, call_cost, identity, selector_of
 from kohakuterrarium.llm.profiles.compact_model import compact_model_for
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.llm.room import room_of
+from kohakuterrarium.llm.stream.closing import closed_after
+from kohakuterrarium.llm.usage import take_lost_usage
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 
 demo = deferred_module("kohakuterrarium.llm.demo.provider")
 
@@ -59,14 +67,12 @@ class Writer:
 
 def own_writer(llm: Any, answer: int, window: int) -> Writer:
     """The creature's own model, for a context of ``window`` tokens."""
-    provider, model = identity(llm)
-    chosen = getattr(llm, "_model_identity", None)
-    name = getattr(chosen, "preset", None) or model
-    name = f"{provider}/{name}" if provider and name else name
-    return Writer(llm, name, answer, window=window)
+    # One that refuses nothing would silently leave out what is too long.
+    room = summary_input_tokens(window, answer) if room_of(llm).small else 0
+    return Writer(llm, selector_of(llm), answer, room, window)
 
 
-def chosen_writer(name: str, answer: int, window: int, own: Any) -> Writer:
+async def chosen_writer(name: str, answer: int, window: int, own: Any) -> Writer:
     """The model ``name``, for a creature with ``window`` tokens of context.
 
     A summary it breaks off is refused unless ``own``, the creature's model, is the same.
@@ -75,7 +81,9 @@ def chosen_writer(name: str, answer: int, window: int, own: Any) -> Writer:
     """
     llm = create_llm_from_profile_name(name)
     whole = identity(llm) != identity(own)
-    own_window = _count(llm, "_profile_max_context")
+    if isinstance(llm, BaseLLMProvider):
+        await llm.learn_room()
+    own_window = room_of(llm).tokens
     limit = _count(getattr(llm, "config", None), "max_tokens")
     answer = min(answer, limit) if limit else answer
     if not own_window or own_window >= window:
@@ -83,6 +91,16 @@ def chosen_writer(name: str, answer: int, window: int, own: Any) -> Writer:
     answer = min(answer, max(512, own_window // 8))
     room = summary_input_tokens(own_window, answer)
     return Writer(llm, name, answer, room, own_window, whole)
+
+
+async def chosen_model(configured: str | None, own: Any) -> str:
+    """The model that writes for a creature with the model ``own``, empty for that one.
+
+    ``configured`` is the ``compact_model`` of the creature.
+    """
+    chosen = await compact_model_for(configured)
+    same = chosen.partition("@")[0] == selector_of(own).partition("@")[0]
+    return "" if same else chosen
 
 
 def _count(holder: Any, name: str) -> int:
@@ -93,10 +111,19 @@ def _count(holder: Any, name: str) -> int:
 class SummaryWriting:
     """The writing of one summary: by the chosen model, else by the creature's own."""
 
-    def __init__(self, own: Any, answer: int, window: int) -> None:
+    def __init__(
+        self,
+        own: Any,
+        answer: int,
+        window: int,
+        find_behind: Callable[[], Awaitable[FromCache | None]] | None = None,
+    ) -> None:
         self._own = own
         self._answer = answer
         self._window = window
+        # Finds the request behind what the creature's own model has read, if that is
+        # the way for it to write.
+        self._find_behind = find_behind
         # Who wrote it, as a selector and as the API calls it.
         self.name = ""
         self.model = ""
@@ -104,7 +131,8 @@ class SummaryWriting:
         self.used: dict[str, Any] = {}
         # The chosen model that could not do it, and why.
         self.failed: dict[str, str] = {}
-        # Provider and API model of the chosen one, once it is built.
+        # The chosen one, once it is built, with its provider and API model.
+        self._chosen: Any = None
         self._tried = ("", "")
 
     async def write(self, text: str, configured: str | None) -> str:
@@ -114,25 +142,56 @@ class SummaryWriting:
         """
         chosen = ""
         if not isinstance(self._own, demo.DemoProvider):
-            chosen = await compact_model_for(configured)
+            chosen = await chosen_model(configured, self._own)
         if chosen:
             try:
                 return await self._by_chosen(chosen, text)
             except Exception as exc:
                 if self._tried[1] and self._tried == identity(self._own):
                     raise
-                self.failed = {"model": chosen, "error": _in_short(exc)}
+                refusal = refusal_of(exc, self._chosen) if self._chosen else None
+                why = refusal.plain() if refusal else _in_short(exc)
+                self.failed = {"model": chosen, "error": why}
                 logger.warning(
                     "The model for compactions failed; the creature's own writes",
                     model=chosen,
                     error=str(exc),
                 )
+        behind = None
+        try:
+            if self._find_behind is not None:
+                behind = await self._find_behind()
+            if behind is not None:
+                return await self._from_cache(behind)
+        except Exception as exc:
+            if behind is not None and behind.alone:
+                raise
+            logger.info(
+                "No summary from the cache; it is written from the text",
+                model=selector_of(self._own),
+                error=str(exc),
+                exc_info=behind is None,
+            )
         own = own_writer(self._own, self._answer, self._window)
         return await self._by(own, text)
 
+    async def _from_cache(self, behind: FromCache) -> str:
+        llm, result = behind.sibling(), ""
+        before = getattr(llm, "last_usage", None)
+        try:
+            async with closed_after(behind.answer(llm, self._answer)) as answer:
+                async for chunk in answer:
+                    result += chunk
+        finally:
+            self._count_request(llm, before)
+            if not behind.shares(llm):
+                await _close(llm)
+        self.name, self.model = selector_of(llm), identity(llm)[1]
+        return without_slip_text(result).strip()
+
     async def _by_chosen(self, name: str, text: str) -> str:
-        writer = chosen_writer(name, self._answer, self._window, self._own)
-        self._tried = identity(writer.llm)
+        writer = await chosen_writer(name, self._answer, self._window, self._own)
+        self._chosen, self._tried = writer.llm, identity(writer.llm)
         try:
             summary = await self._by(writer, text)
         finally:
@@ -196,8 +255,10 @@ class SummaryWriting:
         result = ""
         before = getattr(writer.llm, "last_usage", None)
         try:
-            async for chunk in writer.llm.chat(messages, stream=True, max_tokens=most):
-                result += chunk
+            answer = writer.llm.chat(messages, stream=True, max_tokens=most)
+            async with closed_after(answer):
+                async for chunk in answer:
+                    result += chunk
         finally:
             self._count_request(writer.llm, before)
         if getattr(writer.llm, "answer_was_cut", False) is True:
@@ -209,8 +270,13 @@ class SummaryWriting:
     def _count_request(self, llm: Any, before: Any) -> None:
         """Count what the provider reported since ``before``, its usage until then."""
         usage = getattr(llm, "last_usage", None)
-        if usage is before or not isinstance(usage, Mapping) or not usage:
-            return
+        if usage is not before and isinstance(usage, Mapping) and usage:
+            self._count(llm, usage)
+        for lost in take_lost_usage(llm):
+            self._count(llm, lost)
+
+    def _count(self, llm: Any, usage: Mapping[str, Any]) -> None:
+        observe_usage(llm, usage)
         for name in COUNTS:
             self.used[name] = self.used.get(name, 0) + int(usage.get(name) or 0)
         self.used["total_tokens"] = (
@@ -244,4 +310,10 @@ async def _close(llm: Any) -> None:
         logger.debug("summary model not closed", error=str(exc))
 
 
-__all__ = ["COUNTS", "MAX_SUMMARY_SPLITS", "SummaryWriting", "Writer"]
+__all__ = [
+    "COUNTS",
+    "MAX_SUMMARY_SPLITS",
+    "SummaryWriting",
+    "Writer",
+    "chosen_model",
+]

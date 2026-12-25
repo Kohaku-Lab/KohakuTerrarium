@@ -1,21 +1,24 @@
 <template>
-  <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" tabindex="0" @keydown="onKeydown" @dragstart="onNativeDrag" @pointerdown.capture="answered = false">
-    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => $emit('hover', node.type === 'group' ? null : node.id)" @node-mouse-leave="$emit('hover', null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
-      <template #zoom-pane><slot name="zoom" /></template>
-      <Background :pattern-color="canvasColors.grid" :gap="22" :size="1.2" />
-      <Controls position="bottom-left" :class="covered ? 'is-covered' : ''" :show-interactive="false" />
-      <MiniMap v-if="view.minimap && nodes.length > 1" position="bottom-right" pannable zoomable :node-color="minimapColor" :node-stroke-width="0" :mask-color="canvasColors.mask" />
-    </VueFlow>
-    <slot />
-    <div v-if="words.length" class="kt-graph-pull-words kt-graph-line-words" aria-hidden="true" :style="beside(pointed.point)" data-test="graph-line-words">
-      <span v-for="line in words" :key="line">{{ line }}</span>
-    </div>
-    <button v-if="view.minimap && nodes.length > 1" class="kt-graph-minimap-hide absolute z-10 w-5 h-5 flex items-center justify-center rounded bg-warm-100/90 dark:bg-warm-800/90 text-warm-500 hover:text-iolite" :title="t('graph.toolbar.hideMinimap')" @click="view.setMinimap(false)"><span class="i-carbon-close kt-text-caption" /></button>
-    <div v-if="layoutError" class="absolute top-2 left-1/2 -translate-x-1/2 kt-text-caption px-2 py-1 rounded bg-coral/15 text-coral-shadow dark:text-coral-light">{{ layoutError }}</div>
-    <div v-if="!nodes.length" class="absolute inset-0 flex flex-col items-center justify-center gap-2 kt-text-body text-warm-500 pointer-events-none">
-      <span class="i-carbon-network-3 text-3xl text-warm-400" />
-      <span>{{ t("graph.empty.title") }}</span>
-      <span class="kt-text-caption text-warm-400">{{ t("graph.empty.hint") }}</span>
+  <!-- Readers give the arrow keys to what is focused inside an application, and only to a role that takes them. -->
+  <div class="h-full w-full" role="application" :aria-label="t('keys.graph')">
+    <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" role="toolbar" tabindex="0" :aria-label="t(`graph.view.${view.view}`)" :aria-description="t('keys.graphHow')" :aria-roledescription="t('keys.graph')" @keydown="onKeydown" @focusin="onFocusin" @dragstart="onNativeDrag" @pointerdown.capture="onPress">
+      <VueFlow :id="flowId" :nodes="shownNodes" :edges="shownEdges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" disable-keyboard-a11y :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => point(node.type === 'group' ? null : node.id)" @node-mouse-leave="point(null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
+        <template #zoom-pane><slot name="zoom" /></template>
+        <Background :pattern-color="canvasColors.grid" :gap="22" :size="1.2" aria-hidden="true" />
+        <Controls position="bottom-left" :class="covered ? 'is-covered' : ''" :show-interactive="false" />
+        <MiniMap v-if="view.minimap && nodes.length > 1" position="bottom-right" pannable zoomable :node-color="minimapColor" :node-stroke-width="0" :mask-color="canvasColors.mask" aria-hidden="true" />
+      </VueFlow>
+      <slot />
+      <div v-if="words.length" class="kt-graph-pull-words kt-graph-line-words" aria-hidden="true" :style="beside(pointed.point)" data-test="graph-line-words">
+        <span v-for="line in words" :key="line">{{ line }}</span>
+      </div>
+      <button v-if="view.minimap && nodes.length > 1" class="kt-graph-minimap-hide absolute z-10 w-5 h-5 flex items-center justify-center rounded bg-warm-100/90 dark:bg-warm-800/90 text-warm-500 hover:text-iolite" :title="t('graph.toolbar.hideMinimap')" @click="view.setMinimap(false)"><span class="i-carbon-close kt-text-caption" /></button>
+      <div v-if="layoutError" class="absolute top-2 left-1/2 -translate-x-1/2 kt-text-caption px-2 py-1 rounded bg-coral/15 text-coral-shadow dark:text-coral-light">{{ layoutError }}</div>
+      <div v-if="!nodes.length && !layoutError" class="absolute inset-0 flex flex-col items-center justify-center gap-2 kt-text-body text-warm-500 pointer-events-none">
+        <span class="i-carbon-network-3 text-3xl text-warm-400" />
+        <span>{{ t(arranging ? "graph.empty.drawing" : "graph.empty.title") }}</span>
+        <span v-if="!arranging && !view.lockedSession" class="kt-text-caption text-warm-400">{{ t("graph.empty.hint") }}</span>
+      </div>
     </div>
   </div>
 </template>
@@ -33,11 +36,15 @@ import { useThemeStore } from "@/platform/theme/theme"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { useI18n } from "@/platform/i18n/i18n"
 import { GEM } from "@/design/format/colors"
+import { shownStatus } from "@/features/session/model/creatureStatus"
 import { lineNear } from "@/features/graph/model/layout/route/near"
 import { FIT_MAX, FIT_PAD, fitViewport } from "@/features/graph/model/views/fit"
+import { useElements } from "@/features/graph/views/shared/useElements"
+import { useNodeKeys } from "@/features/graph/views/shared/useNodeKeys"
 import { usePinch } from "@/features/graph/views/shared/usePinch"
 import { useTyping } from "@/features/graph/views/shared/useTyping"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
+import { moveFor } from "@/platform/device/motion"
 
 const props = defineProps({
   flowId: { type: String, required: true },
@@ -47,8 +54,12 @@ const props = defineProps({
   edges: { type: Array, required: true },
   nodeTypes: { type: Object, required: true },
   fitSignal: { type: Number, default: 0 },
+  // `{keep, back}` of useViewLayout: the picture this view is left with, for when it is chosen again.
+  picture: { type: Object, default: null },
   layoutEnds: { type: Number, default: 0 },
   layoutError: { type: String, default: "" },
+  // There is something to show; its places are not known yet.
+  arranging: { type: Boolean, default: false },
   connectable: { type: Boolean, default: false },
   // What is selected lies above the rest.
   elevate: { type: Boolean, default: true },
@@ -60,7 +71,7 @@ const emit = defineEmits(["request-delete", "quick-add", "open-chat", "focus-sea
 
 const { t } = useI18n()
 const theme = useThemeStore()
-const { fitView, getNodes, getViewport, project, screenToFlowCoordinate, setViewport, viewport } = useVueFlow(props.flowId)
+const { findEdge, findNode, fitView, getNodes, getViewport, project, screenToFlowCoordinate, setViewport, viewport } = useVueFlow(props.flowId)
 const edgeTypes = { graph: markRaw(GraphEdge) }
 
 // SVG presentation attributes cannot read CSS variables, so the warm-scale values are passed directly.
@@ -72,21 +83,33 @@ const STILL = 4
 const ZOOM = { min: 0.1, max: 2 }
 
 const rootEl = ref(null)
+const { namedNodes, namedLines, onKey, onFocusin } = useNodeKeys({ el: rootEl, view: props.view, nodes: () => props.nodes, edges: () => props.edges, lineWords: (id) => props.lineWords(id), open: (id) => emit("open-chat", id), reveal: (boxOf) => reveal(boxOf), t })
+const { shownNodes, shownEdges } = useElements({ nodes: () => namedNodes.value, edges: () => namedLines.value, findNode, findEdge })
 usePinch({ el: rootEl, getViewport, setViewport, limits: ZOOM, began: () => emit("pinch") })
 // The area of a port for a finger follows the zoom (see graph.css).
 watch([rootEl, () => viewport.value.zoom], ([el, zoom]) => el?.style.setProperty("--kt-graph-zoom", zoom))
 // Selected text around a port is not dragged when a line is pulled from it.
 const onNativeDrag = (e) => e.target.closest?.(".vue-flow__handle") && e.preventDefault()
 const canvasSize = shallowRef({ width: 0, height: 0 })
+// The corner of the zoom buttons, their margin included; they are larger for a finger.
+const zoomCorner = shallowRef({ width: 0, height: 0 })
+function measureCorner() {
+  const canvas = rootEl.value.getBoundingClientRect()
+  const buttons = rootEl.value.querySelector(".vue-flow__controls")?.getBoundingClientRect()
+  if (buttons) zoomCorner.value = { width: buttons.right - canvas.left, height: canvas.bottom - buttons.top }
+}
 const keyboard = useSoftKeyboard()
 useTyping({ el: rootEl, size: canvasSize, open: keyboard.isOpen, getViewport, setViewport })
 
 let resizeObserver = null
 let refitTimer = null
 onMounted(() => {
+  for (const icon of rootEl.value?.querySelectorAll(".vue-flow__controls svg") || []) icon.setAttribute("aria-hidden", "true")
+  if (rootEl.value && !keyboard.isOpen.value) props.view.setViewportSize(rootEl.value.clientWidth, rootEl.value.clientHeight)
   if (typeof ResizeObserver === "undefined" || !rootEl.value) return
   resizeObserver = new ResizeObserver(([entry]) => {
     canvasSize.value = { width: entry.contentRect.width, height: entry.contentRect.height }
+    measureCorner()
     // What an on-screen keyboard leaves of the canvas is for writing: nothing is arranged for it.
     if (keyboard.isOpen.value) return
     props.view.setViewportSize(entry.contentRect.width, entry.contentRect.height)
@@ -109,33 +132,51 @@ const sameViewport = (a, b) => Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 
 // A drag publishes live positions to the view store, so backdrops and edges follow it
 // and a status refresh mid-drag re-renders the node where the pointer has it.
 let drag = null
+// Where the pointer came down. A drag begins only some way from there, for a finger farther than for a mouse.
+let pressed = null
+
+function onPress(event) {
+  answered = false
+  pressed = { x: event.clientX, y: event.clientY }
+}
+
+/** How far the pointer had gone from where it took the node when the drag began, in canvas units. */
+function slipOf(event) {
+  const at = event?.touches?.[0] || event
+  const { zoom } = viewport.value
+  return pressed && at ? { x: (at.clientX - pressed.x) / zoom, y: (at.clientY - pressed.y) / zoom } : { x: 0, y: 0 }
+}
 
 function groupMembers(node) {
   const g = node.data?.group
   return g ? [...g.creatureIds, ...g.channelIds, ...(g.extraIds || [])] : []
 }
 
-function onNodeDragStart({ node }) {
+function onNodeDragStart({ node, event }) {
   const at = new Map(props.nodes.map((n) => [n.id, n.position]))
   const members = node.type === "group" ? groupMembers(node).filter((id) => at.has(id)) : []
-  drag = { id: node.id, origin: { ...node.position }, members: members.map((id) => [id, { ...at.get(id) }]) }
+  drag = { id: node.id, origin: { ...node.position }, slip: slipOf(event), members: members.map((id) => [id, { ...at.get(id) }]) }
 }
 
 function dragTargets(node) {
   if (!drag || drag.id !== node.id) return {}
-  if (!drag.members.length) return node.type === "group" ? {} : { [node.id]: { x: node.position.x, y: node.position.y } }
-  const dx = node.position.x - drag.origin.x
-  const dy = node.position.y - drag.origin.y
+  const { origin, slip } = drag
+  if (!drag.members.length) return node.type === "group" ? {} : { [node.id]: { x: node.position.x + slip.x, y: node.position.y + slip.y } }
+  const dx = node.position.x - origin.x + slip.x
+  const dy = node.position.y - origin.y + slip.y
   return Object.fromEntries(drag.members.map(([id, p]) => [id, { x: p.x + dx, y: p.y + dy }]))
 }
 
+// Where the drag has brought its nodes. Read once per step: Vue Flow then holds the places given here, not its own.
+let brought = {}
 function onNodeDrag({ node }) {
-  props.view.setDragPositions(dragTargets(node))
+  brought = dragTargets(node)
+  props.view.setDragPositions(brought)
 }
 
-function onNodeDragStop({ node }) {
-  const final = dragTargets(node)
-  if (Object.keys(final).length) props.view.rememberPositions(final)
+function onNodeDragStop() {
+  if (Object.keys(brought).length) props.view.rememberPositions(brought)
+  brought = {}
   props.view.setDragPositions(null)
   drag = null
 }
@@ -146,11 +187,65 @@ watch(
     // Fit only after Vue Flow has measured the new nodes, or the bounds are stale.
     await nextTick()
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    const moved = fit()
+    const moved = arrived ? fitAround() : arrive()
     // One that was under way before is not the one asked for.
     if (asked?.fits !== props.fitSignal) asked?.answer(moved || placesNow() !== asked.places)
   },
 )
+
+// Whether this view has shown its first picture.
+let arrived = false
+
+/** Show the picture this view was left with, else all; with a chat that is open in it. */
+function arrive() {
+  arrived = true
+  const left = props.picture?.back()
+  if (left) {
+    lastFit = left.fit
+    setViewport(left.viewport)
+  } else fit()
+  const at = left?.viewport || lastFit
+  const open = props.nodes.filter((n) => n.data?.open)
+  if (at && open.length && !open.some((n) => inPicture(n, at))) void reveal(() => frameOf(open.at(-1)), 0, at)
+  return true
+}
+onBeforeUnmount(() => arrived && props.picture?.keep({ viewport: { ...getViewport() }, fit: lastFit }))
+
+/** The opened node somebody works in: that with the focus, else the one opened last. */
+function workedIn() {
+  const open = new Map(props.nodes.filter((n) => n.data?.open).map((n) => [n.id, n]))
+  const id = document.activeElement?.closest?.(".vue-flow__node")?.dataset.id
+  return open.get(id) || open.get(Object.keys(props.view.opened).findLast((one) => open.has(one)))
+}
+
+/** Bring all into view, with an opened node no smaller than it was, as far as that is needed to read it. */
+function fitAround() {
+  const before = getViewport().zoom
+  const moved = fit()
+  const node = workedIn()
+  if (moved && node && lastFit) void reveal(() => frameOf(node), 0, lastFit, Math.min(before, REVEAL_ZOOM))
+  return moved
+}
+
+// An arrangement that takes the node somebody works in out of the picture is followed by it.
+watch(
+  () => props.nodes,
+  (now, before) => {
+    const node = arrived && !drag && workedIn()
+    const was = node && before.find((n) => n.id === node.id)
+    const at = getViewport()
+    if (was?.data?.open && inPicture(was, at) && !inPicture(node, at)) void reveal(() => frameOf(node), 0, at, Math.min(at.zoom, REVEAL_ZOOM))
+  },
+)
+
+const frameOf = ({ position, style }) => ({ ...position, width: parseFloat(style.width), height: parseFloat(style.height) })
+
+/** Whether the middle of `node` is on the canvas with the viewport `at`. */
+function inPicture(node, at) {
+  const { x, y, width, height } = frameOf(node)
+  const middle = { x: (x + width / 2) * at.zoom + at.x, y: (y + height / 2) * at.zoom + at.y }
+  return middle.x > 0 && middle.y > 0 && middle.x < rootEl.value.clientWidth && middle.y < rootEl.value.clientHeight
+}
 
 const placesNow = () => JSON.stringify(props.nodes.map((n) => [n.id, n.position]))
 // Who waits for a new arrangement: {answer, places, fits}, the last two as they were before it.
@@ -181,13 +276,13 @@ function fit() {
   const bounds = contentBounds()
   const canvas = rootEl.value?.getBoundingClientRect()
   if (!bounds || !canvas?.width) {
-    fitView({ padding: FIT_PAD, duration: 200, minZoom: props.fitMinZoom, maxZoom: FIT_MAX })
+    fitView({ padding: FIT_PAD, duration: moveFor(200), minZoom: props.fitMinZoom, maxZoom: FIT_MAX })
     return true
   }
   const map = rootEl.value.querySelector(".vue-flow__minimap")?.getBoundingClientRect()
   lastFit = fitViewport(bounds, { width: canvas.width, height: canvas.height }, map ? { width: map.width, height: map.height, right: canvas.right - map.right, bottom: canvas.bottom - map.bottom } : null, props.fitMinZoom)
   if (sameViewport(getViewport(), lastFit)) return false
-  setViewport(lastFit, { duration: 200 })
+  setViewport(lastFit, { duration: moveFor(200) })
   return true
 }
 
@@ -320,6 +415,17 @@ function lineAt({ edge, event }, step = 1) {
   return props.edges.find((e) => e.id === id)
 }
 
+let pointedNode = null
+function point(id) {
+  pointedNode = id
+  emit("hover", id)
+}
+// A node that goes away under the pointer sends no leave.
+watch(
+  () => props.nodes,
+  (nodes) => pointedNode && !nodes.some((n) => n.id === pointedNode) && point(null),
+)
+
 // The line under the pointer, and where on the canvas the pointer is.
 const pointed = shallowRef(null)
 function onEdgePoint(at) {
@@ -357,6 +463,7 @@ function onPaneContextMenu(event) {
 
 function onKeydown(e) {
   if (["INPUT", "TEXTAREA"].includes(e.target?.tagName) || e.target?.closest?.(".kt-graph-opened, .kt-graph-card")) return
+  if (onKey(e)) return
   switch (e.key) {
     case "Delete":
     case "Backspace":
@@ -372,9 +479,6 @@ function onKeydown(e) {
     case "f":
       emit("fit")
       break
-    case "Enter":
-      if (props.view.selection) emit("open-chat")
-      break
     case "/":
       e.preventDefault()
       emit("focus-search")
@@ -382,35 +486,34 @@ function onKeydown(e) {
   }
 }
 
-const MINIMAP_STATUS = { busy: GEM.aquamarine.main, idle: GEM.amber.light, paused: GEM.amber.main, stopped: "#C5BFB7", away: "#C5BFB7", error: GEM.coral.main }
+const MINIMAP_STATUS = { busy: GEM.aquamarine.main, idle: GEM.aquamarine.light, asks: GEM.amber.main, outage: GEM.amber.main, paused: GEM.amber.main, stopped: "#C5BFB7", away: "#C5BFB7", error: GEM.coral.main }
 
 function minimapColor(node) {
   const target = node.data?.target
   if (node.type === "group") return "transparent"
   if (target?.kind === "channel") return GEM.aquamarine.main
-  if (target?.kind === "creature") return MINIMAP_STATUS[target.item.status] || GEM.amber.light
+  if (target?.kind === "creature") return MINIMAP_STATUS[shownStatus(target.item)] || GEM.aquamarine.light
   return "#C5BFB7"
 }
 
 const REVEAL_PAD = 24
 const REVEAL_ZOOM = 0.85
 
-/** Bring the box `boxOf()` gives into view, large enough to read, with the smallest move; up to `beside` more at its sides where it fits. */
-async function reveal(boxOf, beside = 0) {
+/** Bring the box `boxOf()` gives into view, large enough to read, with the smallest move; up to `beside` more at its sides where it fits. `now` is the viewport it moves from, `legible` the smallest zoom to read it at. */
+async function reveal(boxOf, beside = 0, now = getViewport(), legible = REVEAL_ZOOM) {
   await nextTick()
   const box = boxOf()
   const canvas = rootEl.value?.getBoundingClientRect()
   if (!box || !canvas?.width) return
-  const now = getViewport()
   const room = Math.min((canvas.width - 2 * REVEAL_PAD) / box.width, (canvas.height - 2 * REVEAL_PAD) / box.height)
-  const zoom = Math.max(0.5, Math.min(Math.max(now.zoom, REVEAL_ZOOM), room))
+  const zoom = Math.max(0.5, Math.min(Math.max(now.zoom, legible), room))
   const along = (start, span, offset, size) => {
     // Growing around the box's own middle keeps it where the eye is.
     const at = start * now.zoom + offset + (span * (now.zoom - zoom)) / 2
     return Math.max(REVEAL_PAD, Math.min(at, size - REVEAL_PAD - span * zoom)) - start * zoom
   }
   const more = Math.max(0, Math.min(beside, ((canvas.width - 2 * REVEAL_PAD) / zoom - box.width) / 2))
-  setViewport({ x: along(box.x - more, box.width + 2 * more, now.x, canvas.width), y: along(box.y, box.height, now.y, canvas.height), zoom }, { duration: 200 })
+  return setViewport({ x: along(box.x - more, box.width + 2 * more, now.x, canvas.width), y: along(box.y, box.height, now.y, canvas.height), zoom }, { duration: moveFor(200) })
 }
 
 const size = () => ({ width: rootEl.value?.clientWidth || 0, height: rootEl.value?.clientHeight || 0 })
@@ -441,8 +544,6 @@ function beside(point, finger = false) {
 
 const anyOpen = computed(() => props.nodes.some((n) => props.view.opened[n.id]))
 
-// The corner of the zoom buttons, their margin included.
-const ZOOM_CORNER = { width: 50, height: 104 }
 /** Whether an opened node lies under the zoom buttons, which then make way for it. */
 const covered = computed(() =>
   props.nodes.some((n) => {
@@ -450,7 +551,7 @@ const covered = computed(() =>
     const { zoom } = viewport.value
     const at = placeOf(n.position)
     const [right, bottom] = [at.x + parseFloat(n.style.width) * zoom, at.y + parseFloat(n.style.height) * zoom]
-    return at.x < ZOOM_CORNER.width && right > 0 && bottom > canvasSize.value.height - ZOOM_CORNER.height && at.y < canvasSize.value.height
+    return at.x < zoomCorner.value.width && right > 0 && bottom > canvasSize.value.height - zoomCorner.value.height && at.y < canvasSize.value.height
   }),
 )
 

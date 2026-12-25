@@ -1,6 +1,7 @@
 """Serialize a selected preset and its effective transport for a laboratory worker."""
 
 from kohakuterrarium.llm.dialect import validate_api_dialect
+from kohakuterrarium.llm.profiles.backend_registry import package_backends
 from kohakuterrarium.llm.profiles.backends import effective_native_tools, load_backends
 from kohakuterrarium.llm.profiles.outage import saved_outage
 from kohakuterrarium.llm.profiles.resolve import _get_preset_definition
@@ -16,6 +17,7 @@ def profile_record(
     backend = load_backends().get(preset.provider)
     if backend is None:
         return None
+    provided = package_backends().get(backend.backend_type)
     validate_api_dialect(preset.api_dialect, backend.backend_type or "openai")
     return {
         **preset.to_dict(),
@@ -24,6 +26,7 @@ def profile_record(
             if backend.api_dialect is not None
             else {}
         ),
+        **({"backend_package": provided.package} if provided else {}),
         "name": preset.name,
         "backend_type": backend.backend_type,
         "base_url": backend.base_url,

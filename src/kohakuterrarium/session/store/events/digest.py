@@ -37,6 +37,15 @@ QUESTION_KINDS = frozenset({"ask_text", "confirm", "selection", "card"})
 QUESTION_RENDERERS = frozenset(f"kt.{kind}" for kind in QUESTION_KINDS)
 
 
+def job_of(event: dict[str, Any]) -> str:
+    """The job a recorded event is about; empty for one that is about none.
+
+    A call of a tool names it ``call_id``, everything else ``job_id``. The metadata of
+    a message names its job the same way.
+    """
+    return str(event.get("call_id") or event.get("job_id") or "")
+
+
 def _pairs(raw: Any) -> list[tuple[int, int]]:
     """The integer pairs of a recorded ``parent_branch_path``."""
     if not raw:
@@ -98,6 +107,8 @@ class EventDigest(LineageTree):
         self.apps: dict[str, int] = {}
         # Question id -> sequence of its row, while its end is not recorded.
         self.questions: dict[str, int] = {}
+        # Open question id -> the turn and branch of each of its rows.
+        self.question_places: dict[str, list[list[int]]] = {}
         # What the turns did, and where their token usage is.
         self.tally = TurnTally()
         self.dirty_pairs: set[int] = set()
@@ -168,7 +179,7 @@ class EventDigest(LineageTree):
             ids = event.get("answered") or ()
             self.answers.extend([seq, *where, str(one)] for one in ids)
         if kind in CALL_TYPES or kind in RESULT_TYPES:
-            job = str(event.get("call_id") or event.get("job_id") or "")
+            job = job_of(event)
             row = [seq, kind in RESULT_TYPES, job]
             where = [turn, branch] if paired else [None, None]
             self.jobs.append([*row, *where, eid if type(eid) is int else 0])
@@ -230,15 +241,26 @@ class EventDigest(LineageTree):
             case kind if kind in QUESTION_KINDS:
                 asks, question_id = True, event.get("ui_event_id")
             case "widget_close" | "widget_message":
-                self.questions.pop(str(event.get("widget_id")), None)
+                self._end_question(event.get("widget_id"))
                 return
             case "ui_supersede":
-                self.questions.pop(str(event.get("ui_event_id")), None)
+                self._end_question(event.get("ui_event_id"))
                 return
             case _:
                 return
-        if asks and question_id and event.get("interactive") and not is_carried(event):
-            self.questions[str(question_id)] = seq
+        if not (asks and question_id and event.get("interactive")):
+            return
+        key, place = str(question_id), [event.get("turn_index"), event.get("branch_id")]
+        if not is_carried(event):
+            self.questions[key] = seq
+            self.question_places.setdefault(key, [])
+        if key in self.question_places and all(type(n) is int for n in place):
+            if place not in self.question_places[key]:
+                self.question_places[key].append(place)
+
+    def _end_question(self, question_id: Any) -> None:
+        self.questions.pop(str(question_id), None)
+        self.question_places.pop(str(question_id), None)
 
     def pearl_seqs(self) -> list[int]:
         """Sequences of every event the pearls are read from, ascending."""
@@ -475,6 +497,10 @@ class EventDigest(LineageTree):
             "calls": self.tally.calls,
             "apps": dict(self.apps),
             "questions": dict(self.questions),
+            "question_places": {
+                key: [list(place) for place in places]
+                for key, places in self.question_places.items()
+            },
         }
 
     def pair_rows(self) -> list[list[int]]:
@@ -532,4 +558,6 @@ class EventDigest(LineageTree):
         digest.tally = TurnTally.restore(header["calls"], turns, usage)
         digest.apps = dict(header["apps"])
         digest.questions = dict(header["questions"])
+        places = header.get("question_places") or {}
+        digest.question_places = {key: list(found) for key, found in places.items()}
         return digest

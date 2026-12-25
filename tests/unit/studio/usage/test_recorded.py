@@ -7,10 +7,11 @@ import pytest
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.persistence.session_index.current import current_index
 from kohakuterrarium.studio.persistence.viewer.rollups import graph_total_usage
 from kohakuterrarium.studio.usage import recorded as reading
 from kohakuterrarium.studio.usage.recorded import recorded, recorded_in
-from kohakuterrarium.studio.usage.spent import spent, start_of_day
+from kohakuterrarium.studio.usage.spent import spent, start_of_day, used_since
 
 NOW = datetime(2026, 12, 23, 15).astimezone()
 
@@ -71,6 +72,13 @@ def test_the_sum_is_the_one_the_cost_page_shows(tmp_path):
     for name in ("cost_usd", "covered_usd", "covered_tokens", "unpriced_tokens"):
         assert sum(r.costs[name] for r in rows) == pytest.approx(shown[name] or 0)
     assert {r.creature for r in rows} == {"ann"}
+    assert {(r.what, r.tokens_in) for r in rows} == {
+        ("", 1000),
+        ("look", 70),
+        ("", 5),
+        ("compaction", 40),
+        ("", 8),
+    }
     assert {(r.model, r.tokens_in) for r in rows} >= {
         ("codex/gpt-6-sol", 1000),
         ("claude-haiku-5-5", 70),
@@ -89,6 +97,31 @@ def test_only_the_days_asked_for_and_today_alone(tmp_path):
     assert spent([tmp_path], NOW).total(start_of_day(NOW)).tokens == 1
     assert spent([tmp_path], NOW, 1).total().tokens == 1
     assert spent([tmp_path], NOW, 60).total().tokens == 1111
+
+
+def test_looking_leaves_no_file_beside_a_session(tmp_path):
+    path = _busy(tmp_path).close()
+    before = {file.name for file in tmp_path.iterdir() if path.stem in file.name}
+    assert spent([tmp_path], NOW).total().tokens
+    assert before == {
+        file.name for file in tmp_path.iterdir() if path.stem in file.name
+    }
+
+
+def test_what_studio_used_is_one_line(tmp_path):
+    for name, tokens in (("own", 5), ("try", 10), ("keep", 20)):
+        one = Written(tmp_path, name)
+        one.add("turn_token_usage", prompt_tokens=tokens)
+        if name != "own":
+            mark = {"kind": "studio", "id": "/w/creatures/tea", "call": "trial"}
+            one.store.meta["started_by"] = mark
+        one.close()
+    since = start_of_day(NOW)
+    used = used_since([(tmp_path, None)], since, NOW, 7)
+    assert used["tokens"] == 35
+    lines = [(one["name"], one["tokens"]) for one in used["sessions"]]
+    assert lines == [("", 30), ("own", 5)]
+    assert used["sessions"][0]["title"] == "Studio"
 
 
 def test_a_session_of_another_machine_counts(tmp_path):
@@ -122,23 +155,40 @@ def test_a_broken_file_is_told_and_the_others_count(tmp_path, monkeypatch):
     (tmp_path / "lost.kohakutr").write_bytes(b"\0" * 9000)
     read = reading.recorded_in
 
-    def one_fails(path):
+    def one_fails(path, index):
         if path == bad:
             raise OSError("gone")
-        return read(path)
+        return read(path, index)
 
     monkeypatch.setattr("kohakuterrarium.studio.usage.spent.recorded_in", one_fails)
     found = spent([tmp_path], NOW)
     assert found.unread == 1 and found.total().tokens == 1143
 
 
+def test_what_a_gems_used_leaves_the_rest_to_be_counted(tmp_path):
+    ruby = Written(tmp_path, "ruby")
+    ruby.store.meta["started_by"] = {"kind": "gem", "id": "ruby"}
+    ruby.add("turn_token_usage", prompt_tokens=7)
+    ruby.close()
+    other = Written(tmp_path, "other")
+    other.add("turn_token_usage", prompt_tokens=100)
+    other.close()
+    for _ in range(2):
+        assert spent([tmp_path], NOW, started_by="ruby").total().tokens_in == 7
+        assert spent([tmp_path], NOW).total().tokens_in == 107
+
+
 def test_a_file_is_read_again_only_when_it_changed(tmp_path, monkeypatch):
     path = _busy(tmp_path).close()
-    first = recorded_in(path)
-    assert recorded_in(path) is first
+    first = recorded_in(path, current_index(tmp_path))
+    close_session_index()
+    index = current_index(tmp_path)
+    with monkeypatch.context() as closed:
+        closed.setattr(SessionStore, "open_readonly", None)
+        assert recorded_in(path, index) == first
     store = SessionStore(path)
     store.append_event("ann", "turn_token_usage", {"ts": 1.0, "prompt_tokens": 2})
     store.flush()
     # The writer still has it open.
-    assert len(recorded_in(path)) == len(first) + 1
+    assert len(recorded_in(path, index).rows) == len(first.rows) + 1
     store.close()

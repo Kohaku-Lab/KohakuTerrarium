@@ -16,7 +16,11 @@ import asyncio
 import json
 from typing import Any
 
+from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.builtins.command_words.drive import last_change
 from kohakuterrarium.cli.session_file import resolve_session
+from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.cli.words.layout import facts, table
 from kohakuterrarium.studio.sessions.drives import drives as _drives
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.terrarium.drive.errors import (
@@ -27,7 +31,8 @@ from kohakuterrarium.terrarium.drive.errors import (
     DrivePermissionError,
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
-from kohakuterrarium.terrarium.drive.status_change import change_text, change_time
+from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
+from kohakuterrarium.utils.language import system_language
 
 # Local operator console: the CLI acts as the trusted node operator.
 _ACTOR = ActorRef("user", "local")
@@ -44,10 +49,11 @@ def drive_cli(args: argparse.Namespace) -> int:
     """Dispatch a ``kt drive`` subcommand (sync entry over the async body)."""
     sub = getattr(args, "drive_command", None)
     if sub is None:
-        print(
-            "Usage: kt drive --session <id> {list|show|create|assign|transition|"
+        usage = (
+            "kt drive --session <id> {list|show|create|assign|transition|"
             "deliveries|replay}"
         )
+        print(say("Usage: {usage}", usage=usage))
         return EXIT_USAGE
     return asyncio.run(_run(args, sub))
 
@@ -56,7 +62,8 @@ async def _run(args: argparse.Namespace, sub: str) -> int:
     """Resume the target session and execute one Drive operation."""
     path = resolve_session(args.session)
     if path is None:
-        print(f"Session not found: {args.session}")
+        unknown = "No session fits '{query}'. All of them: {command}"
+        print(say(unknown, query=args.session, command="kt resume"))
         return EXIT_NOT_FOUND
     studio = await Studio.resume(path)
     try:
@@ -77,16 +84,18 @@ async def _resolve_graph(service: Any, requested: str | None) -> str:
     ids = [g.graph_id for g in await service.list_graphs()]
     if requested:
         if requested not in ids:
-            raise DriveError(
-                f"graph {requested!r} not found; known graphs: {ids or 'none'}"
-            )
+            names = ", ".join(ids) or say("none")
+            unknown = "There is no graph {name}. There are: {names}"
+            raise DriveError(say(unknown, name=requested, names=names))
         return requested
     if not ids:
-        raise DriveError("resumed session has no graph to target; pass --graph <id>")
+        raise DriveError(say("This session has no graph."))
     if len(ids) > 1:
-        raise DriveError(
-            f"session spans multiple graphs {ids}; pass --graph <id> to choose one"
+        several = (
+            "There are {count} Drive graphs in this session; choose one with --graph: "
+            "{names}"
         )
+        raise DriveError(say(several, count=len(ids), names=", ".join(ids)))
     return ids[0]
 
 
@@ -94,7 +103,8 @@ async def _creature_graph(service: Any, creature_id: str) -> str:
     """The graph a creature belongs to (for creature scope + assignment target)."""
     info = await service.get_creature_info(creature_id)
     if info is None:
-        raise DriveError(f"creature {creature_id!r} not found in this session")
+        missing = "There is no creature {name} in this session."
+        raise DriveError(say(missing, name=creature_id))
     return info.graph_id
 
 
@@ -115,7 +125,7 @@ async def _dispatch(sub: str, args: argparse.Namespace, service: Any) -> int:
             return await _deliveries(args, service)
         case "replay":
             return await _replay(args, service)
-    print(f"unknown drive subcommand: {sub}")
+    print(say("There is no command '{name}' here.", name=sub))
     return EXIT_USAGE
 
 
@@ -134,7 +144,7 @@ async def _list(args: argparse.Namespace, service: Any) -> int:
     if args.json:
         print(json.dumps({"drives": rows}, indent=2, default=str))
     elif not rows:
-        print("No drives.")
+        print(say("There is no Drive in this session."))
     else:
         _print_rows(rows)
     return EXIT_OK
@@ -146,7 +156,7 @@ async def _show(args: argparse.Namespace, service: Any) -> int:
         service, args.drive_id, actor=_ACTOR, is_privileged=True
     )
     if record is None:
-        print(f"Drive not found: {args.drive_id}")
+        print(say("There is no Drive {name}.", name=args.drive_id))
         return EXIT_NOT_FOUND
     _emit(record, args.json)
     return EXIT_OK
@@ -164,7 +174,7 @@ async def _create(args: argparse.Namespace, service: Any) -> int:
     # graph scope selects a graph (explicit, or the session's sole graph).
     if args.scope == "creature":
         if not args.creature:
-            print("create --scope creature requires --creature <id>")
+            print(say("{flag} is needed.", flag="--creature"))
             return EXIT_USAGE
         body["scope_id"] = args.creature
         graph_id = await _creature_graph(service, args.creature)
@@ -174,7 +184,7 @@ async def _create(args: argparse.Namespace, service: Any) -> int:
         try:
             body["spec"] = json.loads(args.spec_json)
         except json.JSONDecodeError as exc:
-            print(f"--spec-json must be valid JSON: {exc}")
+            print(f"--spec-json: {say('This is not valid JSON: {reason}', reason=exc)}")
             return EXIT_USAGE
     record = await _drives.create_record(
         service,
@@ -191,7 +201,7 @@ async def _create(args: argparse.Namespace, service: Any) -> int:
 async def _assign(args: argparse.Namespace, service: Any) -> int:
     """Assign a Drive with optimistic revision checking."""
     if args.revision is None:
-        print(_needs_revision("assign"))
+        print(_needs_revision(args.drive_id))
         return EXIT_USAGE
     # The assignee's graph comes from the creature itself, not an arbitrary pick.
     assignee_graph_id = await _creature_graph(service, args.creature)
@@ -212,7 +222,7 @@ async def _assign(args: argparse.Namespace, service: Any) -> int:
 async def _transition(args: argparse.Namespace, service: Any) -> int:
     """Transition a Drive with optimistic revision checking."""
     if args.revision is None:
-        print(_needs_revision("transition"))
+        print(_needs_revision(args.drive_id))
         return EXIT_USAGE
     record = await _drives.transition_record(
         service,
@@ -236,13 +246,12 @@ async def _deliveries(args: argparse.Namespace, service: Any) -> int:
     if args.json:
         print(json.dumps({"deliveries": deliveries}, indent=2, default=str))
     elif not deliveries:
-        print("No deliveries.")
+        print(say("There are no deliveries."))
     else:
-        for d in deliveries:
-            print(
-                f"  {d['delivery_id']}  {d['state']:<12} {d['reason']:<16} "
-                f"attempt={d['attempt']} rev={d['drive_revision']}"
-            )
+        columns = ("delivery_id", "state", "reason", "attempt", "drive_revision")
+        head = map(say, ("id", "state", "reason", "try", "revision"))
+        rows = ([d[column] for column in columns] for d in deliveries)
+        print("\n".join(table(head, rows)))
     return EXIT_OK
 
 
@@ -265,47 +274,48 @@ def _emit(record: dict[str, Any], as_json: bool) -> None:
 
 def _print_rows(rows: list[dict[str, Any]]) -> None:
     """Print the compact Drive table."""
-    header = f"{'ID':<24} {'STATUS':<10} {'REV':>4}  {'KIND':<10} TITLE"
-    print(header)
-    print("-" * len(header))
-    for r in rows:
-        print(
-            f"{r['drive_id']:<24} {r['status']:<10} {r['revision']:>4}  "
-            f"{r['kind']:<10} {r['title']}"
-        )
+    words = Say(system_language())
+    lines = (
+        (r["drive_id"], words(standing_word(r)), r["revision"], r["kind"], r["title"])
+        for r in rows
+    )
+    head = ("id", "state", "revision", "kind", "title")
+    print("\n".join(table(map(say, head), lines)))
 
 
 def _print_detail(record: dict[str, Any]) -> None:
     """Print selected fields from a Drive record."""
-    keys = (
-        "drive_id",
-        "title",
-        "status",
-        "revision",
-        "kind",
-        "owner",
-        "assignee_creature_id",
-        "scope_type",
-        "scope_id",
-        "availability",
-        "durability",
-        "priority",
-        "allowed_actions",
+    words = Say(system_language())
+    stopped = record.get("stopped")
+    changed = record.get("status_change")
+    rows = (
+        ("id", record.get("drive_id")),
+        ("title", record.get("title")),
+        ("state", words(str(record.get("status") or record.get("state") or ""))),
+        ("last change", changed and last_change(words, changed)),
+        ("why", stopped and stop_text(stopped, words)),
+        ("last result", stopped and stopped["last"]),
+        ("revision", record.get("revision") or record.get("drive_revision")),
+        ("kind", record.get("kind")),
+        ("owner", record.get("owner")),
+        ("done by", record.get("assignee_creature_id")),
+        (("belongs to a {kind}", record.get("scope_type")), record.get("scope_id")),
+        ("priority", str(record.get("priority", ""))),
+        ("kept as", record.get("durability")),
+        ("possible now", ", ".join(record.get("allowed_actions") or [])),
     )
-    for key in keys:
-        if key in record:
-            print(f"  {key:<20} {record[key]}")
-        if key == "status" and (change := record.get("status_change")):
-            text = f"{change_text(change)}, {change_time(change)}"
-            print(f"  {'last change':<20} {text}")
+    print("\n".join(facts((_named(name), value) for name, value in rows)))
 
 
-def _needs_revision(op: str) -> str:
+def _named(name: str | tuple[str, Any]) -> str:
+    return say(name) if isinstance(name, str) else say(name[0], kind=name[1])
+
+
+def _needs_revision(drive_id: str) -> str:
     """Format guidance for a mutation missing its expected revision."""
-    return (
-        f"{op} needs --revision N; run 'kt drive --session <id> show <drive_id>' "
-        "to read the current revision"
-    )
+    missing = "{flag} is needed. The revision now is shown by: {command}"
+    show = f"kt drive --session <id> show {drive_id}"
+    return say(missing, flag="--revision", command=show)
 
 
 def _exit_for(exc: DriveError) -> int:
@@ -321,13 +331,16 @@ def _exit_for(exc: DriveError) -> int:
 
 def _error_text(exc: DriveError) -> str:
     """Format a Drive error with actionable retry guidance."""
-    if isinstance(exc, (DriveConflictError, DriveIdempotencyConflictError)):
-        return f"conflict: {exc}; refetch the record (its revision moved) and retry"
-    if isinstance(exc, DrivePermissionError):
-        return f"permission denied: {exc}"
-    if isinstance(exc, DriveNotFoundError):
-        return f"not found: {exc}"
-    return f"error: {exc}"
+    match exc:
+        case DriveConflictError() | DriveIdempotencyConflictError():
+            text = "It was changed meanwhile: {reason}. Look at it again, then repeat this."
+        case DrivePermissionError():
+            text = "This is not allowed: {reason}"
+        case DriveNotFoundError():
+            text = "Not found: {reason}"
+        case _:
+            return say("Error: {error}", error=reason(exc))
+    return say(text, reason=reason(exc))
 
 
 __all__ = ["drive_cli"]

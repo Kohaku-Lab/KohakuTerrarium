@@ -1,4 +1,4 @@
-"""Goal creation modal and graph-member helpers for the TUI drive panel."""
+"""The modal of a new drive and graph-member helpers for the TUI drive panel."""
 
 from typing import Any
 
@@ -9,9 +9,11 @@ from textual.containers import Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Input, Label
 
+from kohakuterrarium.builtins.ktui.words import say
+
 
 class GoalCreateModal(ModalScreen[str | None]):
-    """Collect the objective for a new manual goal."""
+    """Collect the objective for a new manual drive."""
 
     DEFAULT_CSS = """
     GoalCreateModal { align: center middle; }
@@ -21,7 +23,7 @@ class GoalCreateModal(ModalScreen[str | None]):
     }
     """
 
-    BINDINGS = [Binding("escape", "cancel", "Cancel")]
+    BINDINGS = [Binding("escape", "cancel", say("Cancel"))]
 
     def __init__(self, creature_label: str) -> None:
         super().__init__()
@@ -30,10 +32,12 @@ class GoalCreateModal(ModalScreen[str | None]):
     def compose(self) -> ComposeResult:
         with Vertical(id="goal-create-box"):
             yield Label(
-                f"New goal for {escape(self._creature_label)} "
-                "(manual autonomy; resume wakes the next turn)"
+                f"{escape(say('New drive for {name}', name=self._creature_label))} "
+                f"({say('goes on by itself until it is reached')})"
             )
-            yield Input(placeholder="objective…", id="goal-create-input")
+            yield Input(
+                placeholder=say("What is to be reached"), id="goal-create-input"
+            )
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         text = (event.value or "").strip()

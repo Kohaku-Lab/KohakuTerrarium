@@ -17,11 +17,11 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | 命令行 |
 |---|---|---|
-| 看版本、检查、更新 | 设置 → **软件** → **检查更新**、**更新到 …** | `kt self-update --check-only`、`kt self-update` |
-| 回到前一个版本 | 设置 → **软件** → **回滚到 …** | `kt self-update --rollback` |
-| 选择启动时怎么做 | 设置 → **软件** → **自动更新** | |
-| 选择通道 | 设置 → **软件** → **更新通道** | `kt self-update --channel <name>` |
-| 停在某个版本、使用镜像 | 设置 → **软件** → **高级** | `--pin <version>`、`--feed-url <url>` |
+| 看版本、检查、更新 | 设置 → **版本与更新** → **检查更新**、**更新到 …** | `kt self-update --check-only`、`kt self-update` |
+| 回到前一个版本 | 设置 → **版本与更新** → **回滚到 …** | `kt self-update --rollback` |
+| 选择启动时怎么做 | 设置 → **版本与更新** → **自动更新** | |
+| 选择通道 | 设置 → **版本与更新** → **要哪种版本** | `kt self-update --channel <name>` |
+| 停在某个版本、使用镜像 | 设置 → **版本与更新** → **高级** | `--pin <version>`、`--feed-url <url>` |
 | 更新窗口本身 | 设置 → **桌面应用** → [应用更新](desktop-app.md#更新) | |
 
 ## 工作方式
@@ -50,11 +50,18 @@ tags:
 
 没有自带发布版时（例如一行安装），第一次启动会下载该通道最新的发布版。没有网络时会停下，并说明首次启动需要网络。
 
+### 新版 Python
+
+每个版本是为某一版 Python 构建的，这个 Python 由桌面应用或一行安装带来。KohakuTerrarium
+只运行适合自己那版 Python 的版本。最新版本需要更新的 Python 时，更新会告诉你：直接在原来的安装上
+重新安装 KohakuTerrarium。会话、设置和包都会保留，包需要的库会在下次启动时重新安装。用系统包管理器
+（apt、dnf、brew、winget）安装时，Python 随更新一起到来。
+
 ## 更新
 
 | 入口 | 怎么用 |
 |---|---|
-| **设置 → 软件** | **检查更新**，再按 **更新到 …** |
+| **设置 → 版本与更新** | **检查更新**，再按 **更新到 …** |
 | `kt self-update` | 立刻更新 |
 | `kt self-update --check-only` | 解析并打印出最新版；有更新返回 0，已是最新返回 1 |
 | `kt self-update --dry-run` | 解析并打印出将要安装的内容 |
@@ -71,7 +78,7 @@ tags:
 | `beta` | 预发布候选 | 帮我们验证下个大版本 |
 | `nightly` | 每日自动构建 | 追前缘 / 贡献者 |
 
-在 **设置 → 软件 → 更新通道** 选择，或用 `kt self-update --channel <name>`；选择会保留。
+在 **设置 → 版本与更新 → 要哪种版本** 选择，或用 `kt self-update --channel <name>`；选择会保留。
 
 ## 版本固定
 
@@ -80,7 +87,7 @@ tags:
 - 新版本破坏了你依赖的行为，你想留时间报告 + 等修复。
 - 受管部署在多节点上统一一个已知版本。
 
-`kt self-update --pin 3.0.0` 设置；`--pin ""` 清除。**设置 → 软件 → 高级 → 固定版本** 列出该通道的版本。
+`kt self-update --pin 3.0.0` 设置；`--pin ""` 清除。**设置 → 版本与更新 → 高级 → 固定版本** 列出该通道的版本。
 
 ## 自定义 feed（镜像 / 离线服务器）
 
@@ -90,7 +97,7 @@ tags:
 - `<channel>.json` 清单放在 `<your-base-url>/<channel>.json`。
 - 清单里的 tarball URL 指向你放工件的位置（你的镜像、内网、对象存储…）。
 
-在 **设置 → 软件 → 高级 → 发布来源** 选 **自定义镜像** 并贴上 base URL，或运行：
+在 **设置 → 版本与更新 → 高级 → 发布来源** 选 **自定义镜像** 并粘贴 base URL，或运行：
 
 ```
 kt self-update --feed-url https://internal.mirror/kt --channel stable
@@ -137,7 +144,7 @@ feed 完全相同的通道 + 固定语义。
 | `notify-on-launch` | 每天检查；有新版本就跳横幅 |
 | `auto-on-launch` | 在 KohakuTerrarium 启动前先检查并安装 |
 
-在 **设置 → 软件 → 自动更新** 设置。
+在 **设置 → 版本与更新 → 自动更新** 设置。
 
 ## 回滚
 
@@ -148,7 +155,7 @@ feed 完全相同的通道 + 固定语义。
 kt self-update --rollback
 ```
 
-或在 **设置 → 软件** 按 **回滚到 …**。更新后，启动器会保留当前版本，以及最近的 `update.keep-versions` 个其他版本（默认 3），更旧的会删除。
+或在 **设置 → 版本与更新** 按 **回滚到 …**。更新后的版本成功启动一次之后，KT 会保留当前版本，以及最近启动过的 `update.keep-versions` 个其他版本（默认 1），更旧的会删除；不论更新是随应用而来、从页面下载，还是用 `kt self-update`。正在运行的、固定的，以及还有程序在使用的版本不会删除。同一处的 **保留几个旧版本** 可以改这个数字；**设置 → 文件 → KT 的旧版本** 会显示它们占用的空间，并可以删除。
 
 ## 配置文件
 
@@ -166,7 +173,7 @@ kt self-update --rollback
   "update": {
     "mode": "notify-on-launch",
     "check-cache-hours": 24,
-    "keep-versions": 3
+    "keep-versions": 1
   },
   "runtime": {
     "active-version": "3.0.1",
@@ -189,7 +196,7 @@ kt self-update --rollback
 - PyPI：只查询配置的 feed（github_releases 或 custom）
 - 任何第三方 HTTP 客户端：只用 `urllib`
 
-唯一可选的第三方依赖是 `zstandard`（用于 `.tar.zst`）。`.tar.gz` 是
+可选的第三方依赖是 `zstandard`（用于 `.tar.zst`），以及用于系统证书与 SOCKS 代理的 `truststore`、`PySocks`（见[公司与学校网络](company-networks.md)）。`.tar.gz` 是
 fallback 路径；如果你的镜像供应 `.tar.gz` 工件，没有 `zstandard` 一切
 照常运作。
 
@@ -203,14 +210,18 @@ fallback 路径；如果你的镜像供应 `.tar.gz` 工件，没有 `zstandard`
 
 | 失败 | 表现 |
 |---|---|
-| tarball sha256 不相符 | 删 partial，报「下载损毁」 |
-| 新版本冒烟测试失败 | 删 partial，活动版本不动 |
-| 解压中盘满 | 删 partial |
-| 指针文件损毁 | 启动器扫描 `versions/` 自动恢复到最新的有效版本 |
-| 清单 URL 5xx | 用 <24h 的缓存清单；否则报错 |
-| `versions/` 与 bundled-release 都缺 | 「需要网络」错误，不静默变砖 |
+| 下载的文件与 sha256 不相符 | 删掉该文件，活动版本不动 |
+| 新版本冒烟测试失败 | 删掉新版本，活动版本不动 |
+| 磁盘已满，或文件夹无法写入 | 删掉解压到一半的内容；已安装的版本照常启动 |
+| 指针文件无法读取 | 重新解压附带的发布，没有附带时下载最新版 |
+| 活动版本的文件夹不见了 | 启动这里能运行的最高版本；没有时安装附带的或最新的发布 |
+| 无法取得清单 | 用上次取得的清单；没有时更新以错误结束 |
+
+什么都无法启动时，启动器会用你系统的语言（英文、中文、日文、韩文、德文）以一句话说明原因：
+没有能运行的版本、无法下载、磁盘已满、文件夹无法写入，或另一个启动正在进行。这句话会出现在
+终端或桌面应用的加载页；两者都没有时会跳出消息框。技术细节在 `logs/launcher.log`。
 
 ## 参见
 
 - [设置参考](../reference/configuration.md)：所有设置字段
-- [CLI 参考](../reference/cli.md)：全部 `kt self-update` 标志
+- [命令行参考](../reference/cli.md)：全部 `kt self-update` 标志

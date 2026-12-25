@@ -54,7 +54,7 @@ CONFUSABLE = {
     "tree",
     "bash",
     "python",
-    "ask_user",
+    "ask",
     "search_history",
     "web_fetch",
     "web_search",
@@ -222,7 +222,10 @@ def test_every_schema_has_a_doc_and_every_doc_has_a_tool():
 
 
 # Arguments a tool offers only with one of its own options switched on.
-OPTION_GATED_ARGS = {"image_gen": {"gif"}}
+OPTION_GATED_ARGS = {
+    "image_gen": {"gif"},
+    "web_search": {"need_content", "ori_question"},
+}
 
 
 def _argument_table(name):

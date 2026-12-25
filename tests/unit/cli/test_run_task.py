@@ -2,15 +2,21 @@
 
 import asyncio
 import io
+import json
 import logging
+import socket
+import sys
+from pathlib import Path
 
 import pytest
 import yaml
 
 from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.cli import main, run
+from kohakuterrarium.core.agent.turn import run as turn_run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.manifest import load_manifest
+from kohakuterrarium.terrarium.task import rest
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 LATE = """
@@ -88,6 +94,14 @@ def test_the_answer_is_all_there_is_on_the_output(
     assert "saved. To resume:" in err and session.exists()
 
 
+def test_a_task_runs_though_its_web_search_has_no_key(creature, kt, monkeypatch):
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    search = {"name": "web_search", "options": {"backend": "deepseek"}}
+    code, out, err = kt(creature(tools=[search]), "--no-session", "--task", "say hi")
+    assert (code, out) == (0, "OK\n")
+    assert "'web_search'" in err and "kt config key set deepseek" in err
+
+
 def test_a_task_comes_from_a_file_or_the_input_too(
     creature, kt, model, monkeypatch, tmp_path
 ):
@@ -100,6 +114,29 @@ def test_a_task_comes_from_a_file_or_the_input_too(
     assert kt(folder, *file, "-")[1] == "PIPED\n"
     code, out, err = kt(folder, *file, tmp_path / "missing.md")
     assert (code, out) == (2, "") and "missing.md" in err
+
+
+@pytest.mark.parametrize("words", ["", " "])
+def test_a_file_beside_empty_words_is_no_command(
+    creature, kt, model, monkeypatch, words
+):
+    model(ScriptedLLM([ScriptEntry("READ", match="/clear")]))
+    monkeypatch.setattr("sys.stdin", io.StringIO("/clear"))
+    options = ("--no-session", "--task", words, "--task-file", "-")
+    assert kt(creature(), *options)[:2] == (0, "READ\n")
+
+
+def test_a_wait_that_is_over_names_its_option(creature, kt, model):
+    call = "[/late]\n@@run_in_background=true\n@@seconds=60\n[late/]"
+    model(ScriptedLLM([ScriptEntry(f"Started.\n{call}"), ScriptEntry("Waiting.")]))
+    tool = {"name": "late", "type": "custom", "module": "./late.py", "class": "Late"}
+    folder = creature(tool_format="bracket", tools=[tool])
+    (folder / "late.py").write_text(
+        LATE.replace("MODE", "BACKGROUND"), encoding="utf-8"
+    )
+    options = ("--no-session", "--task", "go", "--task-background-wait", "0.2")
+    code, _out, err = kt(folder, *options)
+    assert code == 124 and "--task-background-wait" in err.splitlines()[-1]
 
 
 def test_a_task_in_the_encoding_of_the_system_arrives_whole(
@@ -177,11 +214,14 @@ async def _last_forever():
 
 
 @pytest.mark.parametrize(
-    ("end", "limit", "code", "reason"),
-    [(_refuse, "60", 1, "wrong key"), (_last_forever, "0.3", 124, "")],
+    ("end", "limit", "code", "status", "reason"),
+    [
+        (_refuse, "60", 1, "error", "wrong key"),
+        (_last_forever, "0.3", 124, "timeout", ""),
+    ],
 )
 def test_a_failed_task_has_its_exit_code_and_its_session_ends_well(
-    creature, kt, model, tmp_path, caplog, end, limit, code, reason
+    creature, kt, model, tmp_path, caplog, end, limit, code, status, reason
 ):
     model(_Model(end))
     session = tmp_path / "task.kohakutr"
@@ -189,11 +229,14 @@ def test_a_failed_task_has_its_exit_code_and_its_session_ends_well(
     root.addHandler(caplog.handler)
     try:
         words = ("--session", session, "--task", "hi", "--task-timeout", limit)
+        words += ("--json",)
         ended, out, err = kt(creature(), *words)
     finally:
         root.removeHandler(caplog.handler)
     assert ended == code and "Error: " in err and reason in err
-    assert "Error" not in out
+    told = json.loads(out)
+    assert (told["exit_code"], told["status"]) == (code, status)
+    assert told["error"] in err and told["session"] == str(session)
     # Nothing is written to the store any more once it is closed.
     closed = [r for r in caplog.records if "closed" in f"{r.getMessage()}{r.__dict__}"]
     assert [r for r in closed if r.levelno >= logging.WARNING] == []
@@ -211,6 +254,7 @@ def test_a_failed_task_has_its_exit_code_and_its_session_ends_well(
         (("--task", "go", "--mode", "cli"), "drop --mode cli"),
         (("--task", "go", "--mode", "tui"), "drop --mode tui"),
         (("--task-foreground",), "--task-foreground needs --task"),
+        (("--json",), "--json needs --task"),
     ],
 )
 def test_options_that_contradict_each_other_start_nothing(
@@ -221,18 +265,11 @@ def test_options_that_contradict_each_other_start_nothing(
     assert (code, out) == (2, "") and said in err
 
 
-def test_a_task_is_for_one_creature(kt, tmp_path):
-    recipe = "terrarium:\n  name: team\n  creatures: [{name: a}]\n"
-    (tmp_path / "terrarium.yaml").write_text(recipe, encoding="utf-8")
-    code, _out, err = kt(tmp_path, "--task", "go")
-    assert code == 2 and "not a recipe" in err
-
-
 @pytest.mark.parametrize(
     ("stop", "task", "code", "stream", "words"),
     [
         (RuntimeError("no model"), True, 1, 2, "Error: no model"),
-        (RuntimeError("no model"), False, 1, 1, "Error: no model"),
+        (RuntimeError("no model"), False, 1, 2, "Error: no model"),
         (KeyboardInterrupt(), True, 130, 2, "Interrupted"),
         (KeyboardInterrupt(), False, 0, 1, "Interrupted"),
     ],
@@ -266,9 +303,52 @@ def test_creatures_and_channels_are_added_by_options(
         manifest = load_manifest(store)
     finally:
         store.close()
+    # Put together here, they stay together when a line between them is taken off.
+    [held] = {one.member_group for one in manifest.creatures}
+    assert held
     assert [member.name for member in manifest.creatures] == ["worker", "helper"]
     for edges in (manifest.listen, manifest.send):
         assert {(who.split("_")[0], channel) for who, channel in edges} == {
             ("worker", "reviews"),
             ("helper", "reviews"),
         }
+
+
+SERVER = """
+import http.server
+from pathlib import Path
+server = http.server.HTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
+Path(__file__).with_name("port").write_text(str(server.server_port))
+print("Serving", flush=True)
+server.serve_forever()
+"""
+BUILD = "import time; time.sleep(2); print('built', flush=True)"
+
+
+@pytest.mark.parametrize("beside", [False, True])
+def test_a_server_left_running_is_ended_with_the_run(
+    creature, kt, model, monkeypatch, beside
+):
+    monkeypatch.setattr(rest, "QUIET_SECONDS", 0.3)
+    monkeypatch.setattr(turn_run, "_ASK_EVERY_S", 0.1)
+    folder = creature(tool_format="bracket", tools=["bash"])
+    calls = ""
+    for name, code in (("server", SERVER), ("build", BUILD))[: 1 + beside]:
+        (folder / f"{name}.py").write_text(code, encoding="utf-8")
+        script = (folder / f"{name}.py").as_posix()
+        command = f"'{Path(sys.executable).as_posix()}' '{script}'"
+        calls += f"\n[/bash]\n@@run_in_background=true\n{command}\n[bash/]"
+    replies = [
+        ScriptEntry(f"Starting.{calls}", match="go"),
+        ScriptEntry("It is built and serves.", match="built"),
+        ScriptEntry("It is started."),
+    ]
+    model(ScriptedLLM(replies))
+    code, out, err = kt(folder, "--no-session", "--task", "go")
+    assert code == 0
+    assert out.rstrip().endswith("built and serves." if beside else "started.")
+    assert "only waiting for requests: bash" in err
+    assert "--task-background-wait inf" in err
+    port = int((folder / "port").read_text())
+    with pytest.raises(OSError):
+        socket.create_connection(("127.0.0.1", port), timeout=5).close()

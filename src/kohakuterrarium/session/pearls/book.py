@@ -10,7 +10,11 @@ from kohakuterrarium.session.pearls.read import (
     is_deleted,
     session_pearls,
 )
-from kohakuterrarium.session.pearls.record import publish_version
+from kohakuterrarium.session.pearls.record import (
+    IMAGE_TYPES,
+    PICTURES,
+    publish_version,
+)
 
 
 @dataclass(frozen=True)
@@ -26,6 +30,7 @@ class KeptVersion:
     ids: tuple[str, ...]
     creature: str
     made_by: str = "creature"
+    by: str = ""
     artifact: str = ""
     media_type: str = ""
     surface: str = "canvas"
@@ -35,6 +40,16 @@ class KeptVersion:
     @property
     def text(self) -> str:
         return self.content.decode("utf-8", errors="replace")
+
+    @property
+    def has_text(self) -> bool:
+        """Whether its content is text that a creature reads and edits."""
+        return self.kind not in PICTURES or self.media_type == IMAGE_TYPES["svg"]
+
+    @property
+    def who(self) -> str:
+        """Who made this version, as a creature reads it."""
+        return "the user" if self.made_by == "user" else self.by or self.creature
 
 
 class PearlBook:
@@ -120,6 +135,7 @@ class PearlBook:
             ids=(version["version_id"],),
             creature=self.creature,
             made_by=version["made_by"],
+            by=version.get("by") or "",
             artifact=version["artifact"],
             media_type=version["media_type"],
             surface=version.get("surface") or "canvas",
@@ -166,6 +182,7 @@ def _kept(
         ids=tuple(version["ids"]),
         creature=creature,
         made_by=version["made_by"],
+        by=version.get("by") or "",
         artifact=version["artifact"],
         media_type=version["media_type"],
         surface=pearl["surface"],

@@ -5,6 +5,7 @@ Plugin membership changes must update command and prompt inventories together.
 
 from typing import Any
 
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.user_command.aggregate import (
     CommandContribution,
     CommandProvenance,
@@ -21,16 +22,7 @@ class PluginCommandRefreshMixin:
         """Collect active user commands with provenance for collision handling."""
         out: list[Any] = []
         for plugin in self._applicable_plugins():
-            try:
-                contributed = plugin.contribute_user_commands() or {}
-            except Exception as e:
-                logger.warning(
-                    "Plugin contribute_user_commands raised",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    error=str(e),
-                    exc_info=True,
-                )
-                continue
+            contributed = self.ask(plugin, "contribute_user_commands") or {}
             origin = getattr(plugin, "name", "?")
             for name, cmd in contributed.items():
                 out.append(
@@ -45,7 +37,14 @@ class PluginCommandRefreshMixin:
 
     def mark_default_on(self, name: str) -> None:
         """Record that ``name`` is enabled only by default, not by the user's config."""
-        self._default_on.add(name)
+        self._set_default_on(name, True)
+
+    def _set_default_on(self, name: str, by_default: bool) -> None:
+        change = self._default_on.add if by_default else self._default_on.discard
+        change(name)
+        plugin = self.get_plugin(name)
+        if isinstance(plugin, BasePlugin):
+            plugin.chosen = not by_default
 
     def default_on_names(self) -> set[str]:
         """Enabled plugins that are on only by default."""
@@ -69,23 +68,22 @@ class PluginCommandRefreshMixin:
             origin = getattr(plugin, "name", "?")
             cached = cache.get(id(plugin))
             if cached is None or cached[0] is not plugin:
-                try:
-                    tools = list(plugin.contribute_tools() or [])
-                except Exception as e:
-                    logger.warning(
-                        "Plugin contribute_tools raised",
-                        plugin_name=origin,
-                        error=str(e),
-                        exc_info=True,
-                    )
-                    tools = []
-                cached = (plugin, tools)
+                cached = (plugin, list(self.ask(plugin, "contribute_tools") or []))
                 cache[id(plugin)] = cached
             out.extend((origin, tool) for tool in cached[1])
         live = {id(plugin) for plugin in self._plugins}
         for key in [key for key in cache if key not in live]:
             del cache[key]
         return out
+
+    def subagent_givers(self) -> list[Any]:
+        """The active plugins that may contribute sub-agents."""
+        none = BasePlugin.contribute_subagents
+        return [
+            plugin
+            for plugin in self._applicable_plugins()
+            if getattr(type(plugin), "contribute_subagents", none) is not none
+        ]
 
     def unregister(self, name: str) -> bool:
         """Remove same-named plugins, clear toggle state, and refresh inventories."""

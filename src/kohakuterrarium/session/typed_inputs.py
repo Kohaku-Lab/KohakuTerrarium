@@ -10,9 +10,11 @@ blocking).
 
 import time
 from collections.abc import Collection
+from operator import itemgetter
 from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.session.given_answers import left_answers
 
 TYPED_PREFIX = "typed:"
 REMEMBERED = 256
@@ -108,10 +110,12 @@ def change(store: Any, agent: str, input_id: str, content: Any) -> Any:
 def left_waiting(store: Any, agent: str) -> list[dict[str, Any]]:
     """What the last process that hosted ``agent`` took and gave to no turn, or left unsent.
 
-    Only a server notes that it hosts a session: what came later is of a terminal.
+    Answers to questions are among it, as :func:`left_answers` reads them. Only a
+    server notes that it hosts a session: what came later is of a terminal.
     """
     lifecycle = run_state.read_lifecycle(store)
-    hosted_at = lifecycle.get("hosted_at") or lifecycle.get("updated_at") or 0.0
+    owed = lifecycle.get("owed") or lifecycle
+    hosted_at = owed.get("hosted_at") or lifecycle.get("updated_at") or 0.0
     waiting = [
         one
         for one in _read(store, agent)["waiting"]
@@ -119,13 +123,17 @@ def left_waiting(store: Any, agent: str) -> list[dict[str, Any]]:
         or one["boot_id"] == lifecycle.get("boot_id")
         or one["ts"] > hosted_at
     ]
-    if not waiting:
-        return []
-    logged = {
-        event.get("pending_id")
-        for event in store.get_event_fields(agent, frozenset({"pending_id"}))
-    }
-    return [one for one in waiting if one["id"] not in logged]
+    logged = logged_ids(store, agent) if waiting else set()
+    answers, heard = left_answers(store, agent, float(hosted_at))
+    known = logged | heard | {one["id"] for one in answers}
+    left = [*(one for one in waiting if one["id"] not in known), *answers]
+    return sorted(left, key=itemgetter("ts"))
+
+
+def logged_ids(store: Any, agent: str) -> set[Any]:
+    """The ids of the queued events that the log of ``agent`` holds."""
+    fields = store.get_event_fields(agent, frozenset({"pending_id"}))
+    return {event.get("pending_id") for event in fields}
 
 
 __all__ = [
@@ -133,6 +141,7 @@ __all__ = [
     "change",
     "leave_unsent",
     "left_waiting",
+    "logged_ids",
     "settle",
     "take",
 ]

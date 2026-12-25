@@ -1,7 +1,11 @@
 """``studio/chat/delivery.py``: every message arrives once and in order."""
 
+import json
+import time
+
 import pytest
 
+from kohakuterrarium.modules.chat_app.abilities import STREAM
 from kohakuterrarium.modules.chat_app.base import (
     ChatApp,
     ChatRefused,
@@ -136,7 +140,7 @@ async def test_a_refusal_is_shown_and_goes_away(dm, chat):
     }
     dm.door.say("two", source="2")
     await _all_sent(dm)
-    assert _bot(chat) == ["Ruby: one", "Ruby: two"]
+    assert _bot(chat) == ["Ruby: one\n\ntwo"]
     assert dm.door.problem_of(place) is None
 
 
@@ -166,3 +170,180 @@ async def test_only_one_part_of_a_long_text_rings(dm, chat):
     dm.door.say("\n\n".join(["p " * 60] * 3), source="1")
     await _all_sent(dm)
     assert [m.quiet for m in chat.sent.values()] == [True, True, False]
+
+
+CLOSED = {"key": "window", "values": {"app": "Fake"}}
+
+
+async def test_what_waited_goes_out_together(dm, chat):
+    """An app may take only a few messages once somebody has written again."""
+    chat.troubles = [NotNow("Only after you wrote.", **CLOSED)] * 4
+    dm.door.say("one", source="1")
+    place = dm.door.record.places[0]
+    outcome = await dm.door.outcome(place)
+    assert "waits in KT" in outcome and "Only after you wrote." in outcome
+    dm.door.say("two", source="2")
+    dm.door.say("", source="3", files=[__file__])
+    dm.door.say("three", source="4")
+    await until(lambda: not chat.troubles or len(chat.troubles) < 3)
+    why = {"text": "Only after you wrote.", **CLOSED}
+    shown = dm.door.show()[0]["places"][0]
+    assert (shown["problem"], shown["waits"]) == (None, {"count": 4, "why": why})
+    chat.troubles = []
+    chat.opens("dm")
+    await _all_sent(dm)
+    assert _bot(chat) == ["Ruby: one\n\ntwo", "Ruby: ", "Ruby: three"]
+    assert dm.door.show()[0]["places"][0]["waits"] is None
+    assert await dm.door.outcome(place) == ""
+
+
+async def test_what_waited_outlives_kt_and_says_when_it_was_written(dm, chat):
+    chat.troubles = [NotNow()]
+    dm.door.say("old news", source="1")
+    await dm.door.outcome(dm.door.record.places[0])
+    await dm.leave()
+    outbox = dm.folder / "outbox.jsonl"
+    rows = [json.loads(line) for line in outbox.read_text("utf-8").splitlines()]
+    rows[-1]["at"] -= 7200
+    outbox.write_text("".join(json.dumps(row) + "\n" for row in rows), "utf-8")
+    await dm.enter()
+    dm.door.say("fresh", source="2")
+    await _all_sent(dm)
+    written = time.strftime("%m-%d %H:%M", time.localtime(rows[-1]["at"]))
+    assert _bot(chat) == [f"Ruby: [{written}] old news\n\nfresh"]
+
+
+async def test_one_of_several_is_refused_alone(dm, chat):
+    chat.troubles = [NotNow()]
+    dm.door.say("one", source="1")
+    place = dm.door.record.places[0]
+    await dm.door.outcome(place)
+    chat.troubles = [MessageRefused("no"), None, MessageRefused("never")]
+    dm.door.say("two", source="2")
+    assert await dm.door.outcome(place) == "dm did not take it: never"
+    await _all_sent(dm)
+    assert _bot(chat)[0] == "Ruby: one" and "two" not in str(_bot(chat))
+
+
+async def test_the_last_words_from_there_go_along(dm, chat):
+    """For an app in which an answer has to name what it answers."""
+    asked = dm.write("dm", "ann", "and?")
+    await until(lambda: len(dm.listener.heard) == 2)
+    dm.door.say("yes", source="1")
+    await _all_sent(dm)
+    sent = chat.sent[chat.messages["dm"][-1].id]
+    assert sent.last == asked.id and abs(sent.last_at - time.time()) < 60
+
+
+async def test_the_app_knows_what_else_waits(dm, chat):
+    """For one that takes a last message: whether that is worth it, and what to add."""
+    chat.troubles = [NotNow()] * 2
+    seen = []
+    take = chat.take
+
+    def taking(app, there, message):
+        seen.append((message.text, message.interim, bool(message.if_last)))
+        return take(app, there, message)
+
+    chat.take = taking
+    dm.door.say("I look.", source="1", quiet=True)
+    await until(lambda: len(seen) == 1)
+    dm.door.say("The answer.", source="2")
+    await until(lambda: len(seen) == 2)
+    dm.door.say("p " * 90, source="3")
+    await _all_sent(dm)
+    assert seen == [
+        ("I look.", True, False),
+        ("I look.\n\nThe answer.", False, False),
+        ("I look.\n\nThe answer.", False, True),
+        (("p " * 90).strip(), False, False),
+    ]
+
+
+# An answer that is seen while it is written
+
+STORY = "Once upon a time there was a jar, and in it lived a small dragon."
+
+
+@pytest.fixture
+def grows(dm, chat, monkeypatch):
+    """The app can show an answer growing; a function that writes one so far."""
+    monkeypatch.setattr(FakeChatApp, "can", FakeChatApp.can | {STREAM})
+
+    async def write(text, shown=None):
+        dm.door.writes(text)
+        shown = text if shown is None else shown
+        await until(lambda: f"Ruby: {shown}" in chat.texts("dm"))
+
+    return write
+
+
+async def test_an_answer_grows_and_is_one_message(dm, chat, grows):
+    await grows(STORY[:20])
+    await grows(STORY[:40])
+    dm.door.say("sent on the way", source="1")
+    await until(lambda: "Ruby: sent on the way" in chat.texts("dm"))
+    dm.door.say(STORY, source="2")
+    await _all_sent(dm)
+    dm.door.wrote()
+    assert _bot(chat) == [f"Ruby: {STORY}", "Ruby: sent on the way"]
+    await grows("And then it slept for a day.")
+    assert len(_bot(chat)) == 3, "the next one is a message of its own"
+
+
+async def test_an_answer_that_grows_too_long(dm, chat, grows):
+    story = " ".join(f"{STORY} ({n})" for n in range(5))
+    await grows(story[:139])
+    dm.door.writes(story[:190])
+    dm.door.say(story, source="1")
+    await _all_sent(dm)
+    parts = [text.removeprefix("Ruby: ") for text in _bot(chat)]
+    assert " ".join(parts) == story and max(map(len, parts)) <= 200
+
+
+async def test_an_answer_that_breaks_off(dm, chat, grows):
+    """The user stops it, or KT ends: what is shown is ended, not left growing."""
+    await grows(STORY[:30].strip())
+    dm.door.wrote()
+    dm.door.say("stopped", source="0")
+    ended = chat.messages["dm"][-1].id
+    await until(lambda: "Ruby: stopped" in chat.texts("dm"))
+    assert chat.sent[ended].draft, "it ended before anything came after it"
+    await grows(STORY[:20])
+    await dm.leave()
+    assert chat.sent[chat.messages["dm"][-1].id].draft
+    await dm.enter()
+    dm.door.say(STORY, source="1")
+    await _all_sent(dm)
+    assert _bot(chat)[-1] == f"Ruby: {STORY}"
+
+
+@pytest.mark.parametrize("fault", [ChatRefused("no"), ConnectionError("cut"), None])
+async def test_an_app_that_shows_no_more(dm, chat, grows, monkeypatch, fault):
+    """The whole answer arrives in any case."""
+    await grows(STORY[:20])
+
+    async def write(self, place, message, draft=""):
+        if fault:
+            raise fault
+        return ""
+
+    monkeypatch.setattr(FakeChatApp, "write", write)
+    dm.door.writes(STORY[:40])
+    dm.door.say(STORY, source="1")
+    await _all_sent(dm)
+    assert _bot(chat)[-1] == f"Ruby: {STORY}"
+
+
+async def test_nothing_grows_where_typing_is_hidden_or_something_waits(dm, chat, grows):
+    place = dm.door.record.places[0]
+    chat.troubles = [NotNow()]
+    dm.door.say("before it", source="1")
+    await dm.door.outcome(place)
+    dm.door.writes(STORY[:30])
+    dm.door.change_place(place.key, {"shows_typing": False})
+    dm.door.writes(STORY[:40])
+    chat.opens("dm")
+    dm.door.say(STORY, source="2")
+    await _all_sent(dm)
+    assert chat.grown == {}

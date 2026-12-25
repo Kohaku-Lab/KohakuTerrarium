@@ -1,6 +1,7 @@
 """Why a Gem wakes and what kept it from working, in the words of its page."""
 
 from collections.abc import Callable
+from typing import Any
 
 WHY = {
     "first": "Its first wake",
@@ -28,6 +29,12 @@ TROUBLE = {
     "away": "its model could not be reached",
     "limit": "the limit of its model is reached for now",
     "key": "its model refused the login or the key",
+    "program": "the program that runs its model cannot be started",
+    "credit": "the account of its model has no credit left",
+    "unavailable": "its model is not offered to this account",
+    "address": "what answers at the address of its model is not a model service",
+    "context": "its conversation is too long for its model",
+    "content": "its model refused to answer",
     "long": "it took too long and was stopped",
     "outside": "its turn was stopped from outside",
     "model": "KT has no model for it yet",
@@ -37,11 +44,67 @@ LINKED = {
     "connecting": "Connecting",
     "problem": "Not connected",
 }
+# What it uses in a month: whether it is measured, and whether there is a price.
+MONTH = {
+    (False, True): "About {tokens} tokens and ${usd} a month. A guess, until it has "
+    "woken a few times.",
+    (False, False): "About {tokens} tokens a month. A guess, until it has woken a few "
+    "times.",
+    (True, True): "About {tokens} tokens and ${usd} a month, by its last days.",
+    (True, False): "About {tokens} tokens a month, by its last days.",
+}
+# The same in a list, by whether there is a price.
+A_MONTH = {
+    True: "about {tokens} tokens and ${usd} a month",
+    False: "about {tokens} tokens a month",
+}
 WORDS = {
+    A_MONTH[True]: (
+        "每月約 {tokens} 個 Token、{usd} 美元",
+        "每月约 {tokens} 个 Token、{usd} 美元",
+        "月におよそ {tokens} トークン、{usd} ドル",
+        "한 달에 약 {tokens} 토큰, {usd}달러",
+        "etwa {tokens} Tokens und {usd} $ im Monat",
+    ),
+    A_MONTH[False]: (
+        "每月約 {tokens} 個 Token",
+        "每月约 {tokens} 个 Token",
+        "月におよそ {tokens} トークン",
+        "한 달에 약 {tokens} 토큰",
+        "etwa {tokens} Tokens im Monat",
+    ),
+    MONTH[False, True]: (
+        "每月約 {tokens} 個 Token、{usd} 美元。這是估計，等它醒過幾次就照實際的算。",
+        "每月约 {tokens} 个 Token、{usd} 美元。这是估计，等它醒过几次就按实际的算。",
+        "月におよそ {tokens} トークン、{usd} ドル。何度か起きるまでは目安です。",
+        "한 달에 약 {tokens} 토큰, {usd}달러. 몇 번 깨어나기 전까지는 추정치입니다.",
+        "Etwa {tokens} Tokens und {usd} $ im Monat. Geschätzt, bis es ein paar Mal wach war.",
+    ),
+    MONTH[False, False]: (
+        "每月約 {tokens} 個 Token。這是估計，等它醒過幾次就照實際的算。",
+        "每月约 {tokens} 个 Token。这是估计，等它醒过几次就按实际的算。",
+        "月におよそ {tokens} トークン。何度か起きるまでは目安です。",
+        "한 달에 약 {tokens} 토큰. 몇 번 깨어나기 전까지는 추정치입니다.",
+        "Etwa {tokens} Tokens im Monat. Geschätzt, bis es ein paar Mal wach war.",
+    ),
+    MONTH[True, True]: (
+        "照最近幾天算，每月約 {tokens} 個 Token、{usd} 美元。",
+        "按最近几天算，每月约 {tokens} 个 Token、{usd} 美元。",
+        "ここ数日の実績では、月におよそ {tokens} トークン、{usd} ドル。",
+        "최근 며칠 기준으로 한 달에 약 {tokens} 토큰, {usd}달러.",
+        "Nach den letzten Tagen etwa {tokens} Tokens und {usd} $ im Monat.",
+    ),
+    MONTH[True, False]: (
+        "照最近幾天算，每月約 {tokens} 個 Token。",
+        "按最近几天算，每月约 {tokens} 个 Token。",
+        "ここ数日の実績では、月におよそ {tokens} トークン。",
+        "최근 며칠 기준으로 한 달에 약 {tokens} 토큰.",
+        "Nach den letzten Tagen etwa {tokens} Tokens im Monat.",
+    ),
     "Its first wake": (
         "第一次醒來",
         "第一次醒来",
-        "はじめて起きた",
+        "はじめての目覚め",
         "첫 기상",
         "Zum ersten Mal wach",
     ),
@@ -83,42 +146,42 @@ WORDS = {
     "Again, because the last wake did not finish": (
         "上次沒做完，再試一次",
         "上次没做完，再试一次",
-        "前回終わらなかったのでもう一度",
+        "前回終わらなかったため、もう一度",
         "지난번에 끝내지 못해 다시",
         "Noch einmal, weil es zuletzt nicht fertig wurde",
     ),
     "Its list has open entries": (
         "清單上還有事",
         "清单上还有事",
-        "リストに残りがある",
+        "リストに残っている用件",
         "목록에 남은 일이 있음",
         "Auf der Liste steht noch etwas",
     ),
     "You put something on its list": (
         "你在清單上交代了新的事",
         "你在清单上交代了新的事",
-        "リストに新しい用件が入りました",
-        "목록에 새 일을 적어 주셨습니다",
+        "リストに新しい用件",
+        "사용자가 목록에 새 일을 추가함",
         "Du hast etwas auf seine Liste gesetzt",
     ),
     "You woke it": (
-        "你叫醒它",
         "你叫醒了它",
-        "あなたが起こした",
-        "당신이 깨움",
+        "你叫醒了它",
+        "あなたからの呼びかけ",
+        "사용자가 깨움",
         "Du hast es geweckt",
     ),
     "A session finished: {text}": (
         "工作階段做完了：{text}",
         "会话做完了：{text}",
-        "セッションが終わった：{text}",
+        "セッションの完了：{text}",
         "세션이 끝남: {text}",
         "Eine Sitzung ist fertig: {text}",
     ),
     "A session failed: {text}": (
         "工作階段失敗了：{text}",
         "会话失败了：{text}",
-        "セッションが失敗した：{text}",
+        "セッションの失敗：{text}",
         "세션 실패: {text}",
         "Eine Sitzung ist fehlgeschlagen: {text}",
     ),
@@ -132,7 +195,7 @@ WORDS = {
     "Somebody wrote in a chat": (
         "聊天軟體裡有人說話",
         "聊天软件里有人说话",
-        "チャットで誰かが書いた",
+        "チャットへの書き込み",
         "채팅에 누군가 글을 씀",
         "Jemand hat in einem Chat geschrieben",
     ),
@@ -185,6 +248,13 @@ WORDS = {
         "모델에 연결할 수 없었습니다",
         "sein Modell war nicht erreichbar",
     ),
+    "the program that runs its model cannot be started": (
+        "執行它的模型的程式無法啟動",
+        "运行它的模型的程序无法启动",
+        "モデルを動かすプログラムを起動できません",
+        "모델을 실행하는 프로그램을 시작할 수 없습니다",
+        "das Programm für sein Modell lässt sich nicht starten",
+    ),
     "the limit of its model is reached for now": (
         "模型的用量暫時到上限了",
         "模型的用量暂时到上限了",
@@ -199,19 +269,54 @@ WORDS = {
         "모델이 로그인 또는 키를 받아들이지 않았습니다",
         "sein Modell hat die Anmeldung oder den Schlüssel abgelehnt",
     ),
+    "the account of its model has no credit left": (
+        "它的模型帳號沒有餘額了",
+        "它的模型账号没有余额了",
+        "モデルのアカウントに残高がありません",
+        "모델 계정에 잔액이 없습니다",
+        "das Konto seines Modells hat kein Guthaben mehr",
+    ),
+    "its model is not offered to this account": (
+        "這個帳號不能用它的模型",
+        "这个账号不能用它的模型",
+        "このアカウントではそのモデルを使えません",
+        "이 계정에서는 그 모델을 쓸 수 없습니다",
+        "sein Modell steht diesem Konto nicht zur Verfügung",
+    ),
+    "what answers at the address of its model is not a model service": (
+        "它的模型網址上回應的不是模型服務",
+        "它的模型地址上回应的不是模型服务",
+        "モデルのアドレスで応答したのはモデルのサービスではありません",
+        "모델 주소에서 응답한 것은 모델 서비스가 아닙니다",
+        "unter der Adresse seines Modells antwortet kein Modelldienst",
+    ),
+    "its conversation is too long for its model": (
+        "對話對它的模型來說太長了",
+        "对话对它的模型来说太长了",
+        "会話がモデルには長すぎます",
+        "대화가 너무 길어 모델이 처리할 수 없습니다",
+        "sein Gespräch ist zu lang für sein Modell",
+    ),
+    "its model refused to answer": (
+        "模型拒絕回答",
+        "模型拒绝回答",
+        "モデルが回答を拒否しました",
+        "모델이 답변을 거부했습니다",
+        "sein Modell hat die Antwort verweigert",
+    ),
     "it took too long and was stopped": (
         "花太久，被停下來了",
         "花太久，被停下来了",
         "時間がかかりすぎたので止められました",
         "너무 오래 걸려 중지되었습니다",
-        "es dauerte zu lange und wurde gestoppt",
+        "es dauerte zu lange und wurde angehalten",
     ),
     "its turn was stopped from outside": (
         "那一輪從外面被停掉了",
         "那一轮从外面被停掉了",
         "外からターンが止められました",
         "외부에서 턴이 중지되었습니다",
-        "sein Zug wurde von außen gestoppt",
+        "seine Runde wurde von außen angehalten",
     ),
     "KT has no model for it yet": (
         "KT 還沒有模型給它用",
@@ -230,7 +335,7 @@ WORDS = {
     "Connecting": (
         "連接中",
         "连接中",
-        "接続中",
+        "接続しています",
         "연결 중",
         "Verbindet",
     ),
@@ -251,4 +356,19 @@ def reason(told: dict[str, str], say: Callable[..., str]) -> str:
     return say(known, text=text) if known else text
 
 
-__all__ = ["LINKED", "TROUBLE", "WHY", "WORDS", "reason"]
+def a_month(
+    told: dict[str, Any], rhythm: str, say: Callable[..., str], short: bool = False
+) -> str:
+    """What ``rhythm`` uses in a month, from the answer of ``gems.month``; ``short``:
+    without how that is known."""
+    one = told["rhythms"][rhythm]
+    paid = one["usd"] is not None
+    said = A_MONTH[paid] if short else MONTH[told["measured"], paid]
+    tokens = one["tokens"]
+    for unit, suffix in ((1_000_000, "M"), (1000, "k")):
+        if tokens >= unit:
+            return say(said, tokens=f"{tokens / unit:g}{suffix}", usd=one["usd"])
+    return say(said, tokens=tokens, usd=one["usd"])
+
+
+__all__ = ["LINKED", "MONTH", "TROUBLE", "WHY", "WORDS", "a_month", "reason"]

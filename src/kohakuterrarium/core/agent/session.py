@@ -29,8 +29,10 @@ from kohakuterrarium.core.conversation.pinned import (
     sync_with_store as sync_pinned_with_store,
 )
 from kohakuterrarium.core.known_files.record import load_known_files
-from kohakuterrarium.core.token_ledger import context_figures
-from kohakuterrarium.modules.plugin.creature import CreatureInfo
+from kohakuterrarium.core.memory.slips import start_notes
+from kohakuterrarium.core.token_ledger import context_figures, whole_cost
+from kohakuterrarium.llm.recovery.recordings import when_refused
+from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
 from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to_session
 from kohakuterrarium.session.attach.agent import (
     detach_from_session as _detach_from_session,
@@ -40,10 +42,11 @@ from kohakuterrarium.session.history.conversation_log import (
     read_conversation,
 )
 from kohakuterrarium.session.output.output import SessionOutput
+from kohakuterrarium.session.own.parts import vouch_search as _vouch_search
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.terrarium.creature.host_resources import engine_of
-from kohakuterrarium.terrarium.creature.info import creature_info
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.project_key import project_key
 
 logger = get_logger(__name__)
 
@@ -55,13 +58,11 @@ class AgentSessionMixin:
         # Session persistence (set externally via attach_session_store)
         self.session_store: Any = None
         self._session_output: Any = None
+        when_refused(self._on_recording_refused)
         self._session_attach_notice: asyncio.Task | None = None
         self._announced_store: Any = None
         self._resume_events: list[dict] | None = None
         self._resume_events_loader: Callable[[], list[dict]] | None = None
-        self._system_prompt_override: str | None = None
-        self._system_prompt_appends: list[str] = []
-        self._managed_prompt_sections: dict[str, str] = {}
 
     @property
     def _pending_resume_events(self) -> list[dict] | None:
@@ -104,6 +105,7 @@ class AgentSessionMixin:
         if self.session_store:
             if embed_cfg := history_embedding(self.config):
                 self.session_store.state["embedding_config"] = embed_cfg
+                _vouch_search(self.session_store, embed_cfg)
 
         # Get the actual model name from the LLM provider
         model = (
@@ -132,6 +134,29 @@ class AgentSessionMixin:
             },
         )
 
+    def tell_what_it_gets(self) -> None:
+        """Tell every open view the model again, with what it gets of files now.
+
+        The session does not keep it: the model is still the same.
+        """
+        told = {
+            "model": getattr(self.llm, "model", ""),
+            "llm_name": self.llm_identifier(),
+            **context_figures(self),
+        }
+        self.output_router.notify_activity(
+            "session_info", "", metadata={**told, "logged": True}
+        )
+
+    def _on_recording_refused(self, provider: tuple[str, str, str]) -> None:
+        is_at = getattr(self.llm, "is_at", None)
+        if is_at is None or not is_at(provider):
+            return
+        try:
+            self.tell_what_it_gets()
+        except Exception as error:
+            logger.warning("What the model gets was not told", error=str(error))
+
     def capture_context(self) -> ContextSnapshot:
         """Return an immutable snapshot of the current effective conversation."""
         return capture_agent_context(self)
@@ -141,7 +166,7 @@ class AgentSessionMixin:
     ) -> None:
         """Attach a SessionStore; registers a SessionOutput sink.
 
-        Wires scratchpad + plugin-hook observers so Wave B
+        Wires scratchpad + plugin-hook observers so
         ``scratchpad_write`` / ``plugin_hook_timing`` events flow.
         """
         if self.session_store is not store:
@@ -172,6 +197,8 @@ class AgentSessionMixin:
             self.output_router.add_secondary(self._session_output, first=True)
         else:
             self._session_output._capture_activity = capture_activity
+            # A session merged or split off lists what its creatures ask, too.
+            self.output_router.widgets.questions.look()
         if hasattr(self, "subagent_manager"):
             self.subagent_manager._session_store = store
             self.subagent_manager._parent_name = self.config.name
@@ -182,6 +209,10 @@ class AgentSessionMixin:
         if store is None:
             self._announced_store = None
             return
+        embedding = history_embedding(self.config)
+        if embedding and store.state.get("embedding_config") is None:
+            store.state["embedding_config"] = embedding
+            _vouch_search(store, embedding)
         sync_pinned_with_store(self, store)
         self.load_waiting_slips()
         load_known_files(self)
@@ -233,10 +264,10 @@ class AgentSessionMixin:
             self, "_system_prompt_appends", None
         ):
             persist_prompt_edits(self)
-        # Wave B: route scratchpad + plugin-hook events to the router.
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)
         self._announce_session_attach()
+        self.missing_keys.tell(self)
         logger.debug("Session store attached", agent=self.config.name)
 
     def _announce_session_attach(self) -> None:
@@ -263,11 +294,27 @@ class AgentSessionMixin:
         view = live_branch_path(self)
         return await read_beside(store, read_conversation, self.config.name, view)
 
+    async def whole_cost(self) -> dict[str, float]:
+        """What this agent and its sub-agents cost in the session, see ``llm.cost``."""
+        return await whole_cost(self)
+
+    async def memory_notes(self) -> list[MemoryNote]:
+        """The notes of the session, the team and the kept ones, as they are now."""
+        if (kept := getattr(self, "kept_notes", None)) is not None:
+            await kept.refresh()
+        notes, whole = start_notes(self)
+        return [
+            MemoryNote(n.name, n.text or "", n.where, n.at, n in whole) for n in notes
+        ]
+
     def creature_info(self) -> CreatureInfo:
         """Who this agent is in its engine, and where it works (blocking)."""
         executor = getattr(self, "executor", None)
-        return creature_info(
-            self, Path(getattr(executor, "_working_dir", None) or Path.cwd())
+        folder = Path(getattr(executor, "_working_dir", None) or Path.cwd())
+        describe = getattr(engine_of(self), "creature_info", None)
+        name = self.config.name
+        return (describe(self, folder) if describe else None) or CreatureInfo(
+            name, name, project_key(folder), folder, name
         )
 
     @property
@@ -285,14 +332,13 @@ class AgentSessionMixin:
     detach_from_session = _detach_from_session
 
     def update_system_prompt(self, content: str, replace: bool = False) -> None:
-        """Update the system prompt of a running agent.
+        """Add ``content`` to the system prompt, or let it stand instead of all of it.
 
-        Args:
-            content: New content to append (or full replacement if replace=True)
-            replace: If True, replace entire system prompt. If False, append.
+        The next request has it: a prompt that was not sent yet is changed itself.
+        After that the model is told an addition beside its newest message, while
+        ``replace`` builds the prompt anew, so that the former text is gone.
         """
-        sys_msg = self.controller.conversation.get_system_message()
-        if sys_msg is None:
+        if self.controller.conversation.get_system_message() is None:
             return
 
         if replace:
@@ -301,26 +347,12 @@ class AgentSessionMixin:
             self._system_prompt_appends = []
             if self._mcp_start is not None:
                 self._mcp_start.lists_servers = False
-            sys_msg.content = content
-        elif isinstance(sys_msg.content, str):
-            self._system_prompt_appends = [
-                *getattr(self, "_system_prompt_appends", []),
-                content,
-            ]
-            sys_msg.content += "\n\n" + content
         else:
-            return
-        self._controller_config.system_prompt = sys_msg.content
+            self._system_prompt_appends = [*self._system_prompt_appends, content]
+        self.refresh_system_prompt()
         persist_prompt_edits(self)
 
         logger.info("System prompt updated", replace=replace, added_length=len(content))
-
-    def get_system_prompt(self) -> str:
-        """Get the current system prompt text."""
-        sys_msg = self.controller.conversation.get_system_message()
-        if sys_msg and isinstance(sys_msg.content, str):
-            return sys_msg.content
-        return ""
 
     def get_state(self) -> dict[str, Any]:
         """Get agent state for monitoring."""

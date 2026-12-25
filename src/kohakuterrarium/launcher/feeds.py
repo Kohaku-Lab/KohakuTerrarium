@@ -7,18 +7,18 @@ manifests remain available during network failures.
 """
 
 import json
-import platform
-import struct
-import sys
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
 from kohakuterrarium.launcher.log import get_logger
-from kohakuterrarium.launcher.urls import allowed_url, landed_url
+from kohakuterrarium.launcher.outside.fetch import NotReachedError, opened
+from kohakuterrarium.launcher.package_install import SITE
 from kohakuterrarium.launcher.paths import manifest_cache_dir
 from kohakuterrarium.launcher.settings import AppSettings
+from kohakuterrarium.launcher.tags import current_platform_tag, current_py_abi_tag
+from kohakuterrarium.launcher.urls import allowed_url, landed_url
 
 MANIFEST_SCHEMA = 1
 USER_AGENT = "KohakuTerrarium-Launcher/1"
@@ -26,6 +26,18 @@ USER_AGENT = "KohakuTerrarium-Launcher/1"
 
 class FeedError(RuntimeError):
     """Report network, manifest, or compatibility resolution failure."""
+
+
+class OtherPythonError(FeedError):
+    """The release exists for this system, but not for the Python that runs here."""
+
+    def __init__(self, version: str) -> None:
+        super().__init__(
+            f"KohakuTerrarium {version} needs another Python than the one installed "
+            f"here. Install it from {SITE} over this one: sessions, settings and "
+            "packages stay."
+        )
+        self.version = version
 
 
 @dataclass
@@ -42,31 +54,7 @@ class ReleaseTarget:
     release_notes_url: str | None = None
 
 
-def current_platform_tag() -> str:
-    """``linux-x64`` / ``linux-arm64`` / ``macos-x64`` / ``macos-arm64`` / ``win-x64``."""
-    sysname = sys.platform
-    machine = platform.machine().lower()
-    is_arm = machine in ("arm64", "aarch64")
-    if sysname.startswith("linux"):
-        return "linux-arm64" if is_arm else "linux-x64"
-    if sysname == "darwin":
-        return "macos-arm64" if is_arm else "macos-x64"
-    if sysname == "win32":
-        # The release matrix supports only 64-bit Windows artifacts.
-        return "win-x64"
-    return f"{sysname}-{machine}"
-
-
-def current_py_abi_tag() -> str:
-    """``cp311`` / ``cp312`` / ``cp313`` / ``cp314`` — matches wheel tags."""
-    impl = "cp" if sys.implementation.name == "cpython" else sys.implementation.name
-    major, minor = sys.version_info[:2]
-    # Pointer width is intentionally absent from tags because releases are 64-bit only.
-    _ = struct.calcsize("P")
-    return f"{impl}{major}{minor}"
-
-
-def _channel_manifest_url(settings: AppSettings) -> str:
+def manifest_url(settings: AppSettings) -> str:
     """Return the configured channel manifest URL or reject an invalid feed."""
     feed = settings.feed
     channel = settings.channel
@@ -135,7 +123,7 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
     ``force_refresh`` bypasses cached content and validators.
     """
     log = get_logger()
-    url = _channel_manifest_url(settings)
+    url = manifest_url(settings)
     channel = settings.channel
     cached = None if force_refresh else _read_cached_manifest(channel)
     meta = _read_etag_meta(channel) if not force_refresh else {}
@@ -147,7 +135,7 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
         req.add_header("If-Modified-Since", meta["last_modified"])
 
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with opened(req, timeout=20) as resp:
             landed = landed_url(resp, url)
             if not allowed_url(landed):
                 raise FeedError(f"manifest fetch redirected to {landed!r}; refused")
@@ -166,12 +154,14 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
             )
             return cached
         raise FeedError(f"manifest fetch failed: HTTP {e.code} for {url}") from e
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except OSError as e:
         if cached is not None:
             log.warning(
                 "feeds: manifest fetch network error (%s); using stale cache", e
             )
             return cached
+        if isinstance(e, NotReachedError):
+            raise FeedError(str(e)) from e
         raise FeedError(f"manifest fetch network error: {e}") from e
 
     try:
@@ -193,11 +183,16 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
     return data
 
 
-def _pick_release(manifest: dict, pinned: str | None) -> dict:
+def _pick_release(manifest: dict, pinned: str | None, plat: str) -> dict:
+    """The pinned release, or the newest one that has files for ``plat``."""
     releases = manifest.get("releases") or []
     if not isinstance(releases, list) or not releases:
         raise FeedError("manifest has no releases")
     if pinned is None:
+        # the macOS files of a release can follow hours after the others
+        for rel in releases:
+            if any(art.get("platform") == plat for art in rel.get("artifacts") or []):
+                return rel
         return releases[0]
     for rel in releases:
         if rel.get("version") == pinned:
@@ -210,6 +205,8 @@ def _pick_artifact(release: dict, plat: str, abi: str) -> dict:
     for art in artifacts:
         if art.get("platform") == plat and art.get("py_abi") == abi:
             return art
+    if any(art.get("platform") == plat for art in artifacts):
+        raise OtherPythonError(str(release.get("version")))
     raise FeedError(
         f"no artifact for platform={plat!r} py_abi={abi!r} in version {release.get('version')!r}"
     )
@@ -226,24 +223,38 @@ def resolve_feed(
     plat = platform_tag or current_platform_tag()
     abi = py_abi_tag or current_py_abi_tag()
     manifest = fetch_manifest(settings, force_refresh=force_refresh)
-    release = _pick_release(manifest, settings.pinned_version)
-    artifact = _pick_artifact(release, plat, abi)
+    return pick_target(manifest, settings, platform_tag=plat, py_abi_tag=abi)
+
+
+def pick_target(
+    manifest: dict, settings: AppSettings, *, platform_tag: str, py_abi_tag: str
+) -> ReleaseTarget:
+    """What the settings ask for in ``manifest``, for a platform and a Python."""
+    release = _pick_release(manifest, settings.pinned_version, platform_tag)
+    artifact = _pick_artifact(release, platform_tag, py_abi_tag)
     return ReleaseTarget(
         version=release["version"],
         build_id=release.get("build_id") or "",
         url=artifact["url"],
         sha256=artifact["sha256"],
         size_bytes=int(artifact.get("size_bytes") or 0),
-        platform=plat,
-        py_abi=abi,
+        platform=platform_tag,
+        py_abi=py_abi_tag,
         release_notes_url=release.get("release_notes_url"),
     )
 
 
+def newest_version(settings: AppSettings, *, force_refresh: bool = False) -> str:
+    """The version the settings ask for on this system, whatever Python it was built for."""
+    manifest = fetch_manifest(settings, force_refresh=force_refresh)
+    release = _pick_release(manifest, settings.pinned_version, current_platform_tag())
+    return release["version"]
+
+
 def list_available_releases(
-    manifest: dict, *, platform_tag: str, py_abi_tag: str
+    manifest: dict, *, platform_tag: str, py_abi_tag: str | None
 ) -> list[dict]:
-    """Return JSON-ready releases compatible with the supplied runtime tags.
+    """Return JSON-ready releases for a platform and a Python, or for any Python.
 
     Manifest order is preserved, which is expected to be newest first.
     """
@@ -253,7 +264,8 @@ def list_available_releases(
             (
                 a
                 for a in (rel.get("artifacts") or [])
-                if a.get("platform") == platform_tag and a.get("py_abi") == py_abi_tag
+                if a.get("platform") == platform_tag
+                and py_abi_tag in (None, a.get("py_abi"))
             ),
             None,
         )
@@ -273,10 +285,12 @@ def list_available_releases(
 __all__ = [
     "MANIFEST_SCHEMA",
     "FeedError",
+    "OtherPythonError",
     "ReleaseTarget",
-    "current_platform_tag",
-    "current_py_abi_tag",
     "fetch_manifest",
+    "manifest_url",
+    "newest_version",
+    "pick_target",
     "resolve_feed",
     "list_available_releases",
 ]

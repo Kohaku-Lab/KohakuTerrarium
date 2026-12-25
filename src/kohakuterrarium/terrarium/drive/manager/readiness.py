@@ -7,7 +7,6 @@ The concrete manager supplies repository, configuration, registration snapshot,
 clock, event emission, dispatch, and readiness-generation state.
 """
 
-import inspect
 import json
 from datetime import datetime, timedelta
 from enum import Enum
@@ -15,6 +14,7 @@ from typing import Any
 
 from kohakuterrarium.terrarium.drive.acl import DriveOperation
 from kohakuterrarium.terrarium.drive.delivery.failure import BLOCKABLE_STATUSES
+from kohakuterrarium.terrarium.drive.delivery.pacing import idle_pause
 from kohakuterrarium.terrarium.drive.errors import (
     DriveBackpressureError,
     DriveError,
@@ -40,11 +40,14 @@ from kohakuterrarium.terrarium.drive.policy import (
 )
 from kohakuterrarium.terrarium.drive.registration.options import follows_drive_only
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
+from kohakuterrarium.terrarium.drive.standing import (
+    LIVE_DELIVERY_STATES,
+    ask_readiness,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_LIVE_DELIVERY_STATES = frozenset({"pending", "claimed", "admitted", "retry_wait"})
 _PENDING_DELIVERY_STATES = frozenset({"pending", "claimed", "retry_wait"})
 
 
@@ -61,16 +64,6 @@ class ReadinessOutcome(Enum):
     REARMED = "rearmed"
 
 
-def _accepts_turns_used(fn: Any) -> bool:
-    try:
-        params = inspect.signature(fn).parameters
-    except (TypeError, ValueError):
-        return False
-    if "turns_used" in params:
-        return True
-    return any(p.kind is p.VAR_KEYWORD for p in params.values())
-
-
 def settled_by_turn(delivery: DriveDelivery) -> bool:
     """Return whether an acknowledged delivery settled through a finished turn.
 
@@ -81,20 +74,6 @@ def settled_by_turn(delivery: DriveDelivery) -> bool:
         delivery.state == "acknowledged"
         and delivery.ack_reason != USER_INTERRUPTED_REASON
     )
-
-
-def _call_readiness(
-    registration: Any,
-    record: DriveRecord,
-    deps: dict[str, DriveStatus],
-    now: datetime,
-    turns_used: int,
-) -> Any:
-    """Call readiness while preserving compatibility with three-argument roles."""
-    fn = registration.readiness
-    if _accepts_turns_used(fn):
-        return fn(record, deps, now, turns_used=turns_used)
-    return fn(record, deps, now)
 
 
 class ManagerReadinessMixin:
@@ -131,6 +110,16 @@ class ManagerReadinessMixin:
             and request.owner == actor
         )
         return DriveOperation.CREATE_SELF if is_self else DriveOperation.CREATE_GRAPH
+
+    def _fill_spec(
+        self, kind: str, spec: dict[str, Any], before: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """The spec with what its registration writes down for fields left out."""
+        entry = self._snapshot.for_kind(kind) if self._snapshot else None
+        if entry is None or not entry.available:
+            return spec
+        fill = getattr(entry.registration, "fill_spec", None)
+        return fill(spec, before) if callable(fill) else spec
 
     def _validate_spec(self, kind: str, spec: dict[str, Any]) -> None:
         entry = self._snapshot.for_kind(kind) if self._snapshot else None
@@ -200,20 +189,24 @@ class ManagerReadinessMixin:
         return out
 
     def _wake_met(
-        self, record: DriveRecord, now: datetime, deps: dict[str, DriveStatus]
+        self,
+        record: DriveRecord,
+        now: datetime,
+        deps: dict[str, DriveStatus],
+        assignee: str,
     ) -> bool:
         """``wake_conditions_met``, noting the time when only that is missing."""
         if wake_conditions_met(record, now, deps):
             return True
         if record.not_before is not None and record.not_before > now:
-            self._dispatcher.rest.look_at(record.not_before)
+            self._dispatcher.rest.look_at(record.not_before, assignee)
         return False
 
-    def _note_refusal(self, registration: Any, verdict: Any) -> None:
+    def _note_refusal(self, registration: Any, verdict: Any, assignee: str) -> None:
         """Note when a registration that refused a drive is asked again."""
         when = getattr(verdict, "next_check_at", None)
         if when is not None:
-            self._dispatcher.rest.look_at(when)
+            self._dispatcher.rest.look_at(when, assignee)
         elif not follows_drive_only(registration.readiness):
             self._dispatcher.rest.look_soon()
 
@@ -226,7 +219,7 @@ class ManagerReadinessMixin:
         dispatch drops it.
         """
         for delivery in await self._repo.list_deliveries(drive_id):
-            if delivery.state not in _LIVE_DELIVERY_STATES:
+            if delivery.state not in LIVE_DELIVERY_STATES:
                 continue
             if (
                 revision is None
@@ -283,13 +276,14 @@ class ManagerReadinessMixin:
         if assignment is None or assignment.assignee_creature_id is None:
             return None
         deps = await self._dependency_statuses(record)
-        if not self._wake_met(record, self._clock(), deps):
+        assignee = assignment.assignee_creature_id
+        if not self._wake_met(record, self._clock(), deps, assignee):
             return None
         if await self._has_live_delivery(record.drive_id, record.revision):
             return None
         # Manual wake is the sole authorized readiness override. Creation,
         # activation, scanning, and recovery all fail closed through this gate.
-        if not manual and not await self._readiness_admits(record, deps):
+        if not manual and not await self._readiness_admits(record, deps, assignee):
             return None
         if (
             await self._pending_count(assignment.assignee_graph_id)
@@ -307,6 +301,7 @@ class ManagerReadinessMixin:
         self,
         record: DriveRecord,
         deps: dict[str, DriveStatus],
+        assignee: str,
         *,
         superseding: frozenset[str] = frozenset(),
         evaluated_at: datetime | None = None,
@@ -335,20 +330,19 @@ class ManagerReadinessMixin:
             else deliveries
         )
         considered = [d for d in source if d.delivery_id not in superseding]
-        turns_used = sum(1 for d in considered if d.state == "acknowledged")
         try:
-            verdict = _call_readiness(
+            verdict = ask_readiness(
                 registration,
                 record,
                 deps,
                 evaluated_at if evaluated_at is not None else self._clock(),
-                turns_used,
+                considered,
             )
         except Exception as exc:  # Registration failures must not admit work.
             await self._block_on_readiness_error(record, str(exc))
             return False
         if verdict is None:
-            self._note_refusal(registration, verdict)
+            self._note_refusal(registration, verdict, assignee)
             return False
         if getattr(verdict, "ready", False):
             return True
@@ -361,9 +355,9 @@ class ManagerReadinessMixin:
                 for d in considered
             )
             if not is_initial:
-                self._note_refusal(registration, verdict)
+                self._note_refusal(registration, verdict, assignee)
             return is_initial
-        self._note_refusal(registration, verdict)
+        self._note_refusal(registration, verdict, assignee)
         return False
 
     async def _recovery_admitted(
@@ -420,13 +414,14 @@ class ManagerReadinessMixin:
         if not wake_conditions_met(record, evaluated_at, deps):
             return False
         if any(
-            d.state in _LIVE_DELIVERY_STATES and d.delivery_id not in superseding
+            d.state in LIVE_DELIVERY_STATES and d.delivery_id not in superseding
             for d in deliveries
         ):
             return False
         if not await self._readiness_admits(
             record,
             deps,
+            assignment.assignee_creature_id,
             superseding=superseding,
             evaluated_at=evaluated_at,
             deliveries=deliveries,
@@ -470,7 +465,7 @@ class ManagerReadinessMixin:
             if assignment is None or assignment.assignee_creature_id is None:
                 continue
             deps = await self._dependency_statuses(record)
-            if not self._wake_met(record, now, deps):
+            if not self._wake_met(record, now, deps, assignment.assignee_creature_id):
                 continue
             entry = self._snapshot.for_kind(record.kind) if self._snapshot else None
             if (
@@ -509,7 +504,7 @@ class ManagerReadinessMixin:
                 await self._reevaluate_readiness(record)
                 continue
             deps = await self._dependency_statuses(record)
-            if self._wake_met(record, now, deps):
+            if self._wake_met(record, now, deps, assignment.assignee_creature_id):
                 await self._maybe_enqueue(record, "activated")
 
     async def _reevaluate_readiness(
@@ -536,48 +531,55 @@ class ManagerReadinessMixin:
         assignment = await self._repo.get_assignment(record.drive_id)
         if assignment is None or assignment.assignee_creature_id is None:
             return ReadinessOutcome.NOT_APPLICABLE
+        assignee = assignment.assignee_creature_id
         if await self._has_live_delivery(record.drive_id):
             # In-flight work defers continuation so resume cannot duplicate it.
             return ReadinessOutcome.DEFERRED
         deliveries = await self._repo.list_deliveries(record.drive_id)
         gen = self._current_readiness_generation(record.drive_id)
-        settled = [
+        # What was taken back before its turn neither settles nor uses a generation.
+        given = [
             d
             for d in deliveries
-            if d.readiness_generation == gen
-            and d.lifecycle_epoch == record.lifecycle_epoch
-            and settled_by_turn(d)
+            if d.lifecycle_epoch == record.lifecycle_epoch and d.state != "superseded"
+        ]
+        last = max((d.readiness_generation for d in given), default=gen)
+        settled = [
+            d for d in given if d.readiness_generation == last and settled_by_turn(d)
         ]
         if not settled:
             # Re-arm requires a settled generation.
             return ReadinessOutcome.NOT_APPLICABLE
         now = self._clock()
         deps = await self._dependency_statuses(record)
-        turns_used = sum(1 for d in deliveries if d.state == "acknowledged")
         try:
-            verdict = _call_readiness(registration, record, deps, now, turns_used)
+            verdict = ask_readiness(registration, record, deps, now, deliveries)
         except Exception as exc:  # Registration failures must not admit work.
             await self._block_on_readiness_error(record, str(exc))
             # Blocking forbids resume fallback.
             return ReadinessOutcome.DEFERRED
         if verdict is None or not getattr(verdict, "re_arm", False):
-            self._note_refusal(registration, verdict)
+            self._note_refusal(registration, verdict, assignee)
             return ReadinessOutcome.NOT_APPLICABLE
         # Once continuation is requested, every remaining gate is temporary;
         # ordinary resume would create stale work that dispatch must supersede.
+        if self.pending_proposal_id(record) is not None:
+            return ReadinessOutcome.DEFERRED
         last_ack = max(
             (d.acknowledged_at for d in settled if d.acknowledged_at is not None),
             default=None,
         )
-        cooldown = self._config.readiness_cooldown_s
+        cooldown = self._pause_of(record, assignment, deliveries)
         if (
             last_ack is not None
             and cooldown > 0
             and (now - last_ack).total_seconds() < cooldown
         ):
-            self._dispatcher.rest.look_at(last_ack + timedelta(seconds=cooldown))
+            self._dispatcher.rest.look_at(
+                last_ack + timedelta(seconds=cooldown), assignee
+            )
             return ReadinessOutcome.DEFERRED
-        if not self._wake_met(record, now, deps):
+        if not self._wake_met(record, now, deps, assignee):
             return ReadinessOutcome.DEFERRED
         if (
             await self._pending_count(assignment.assignee_graph_id)
@@ -592,6 +594,23 @@ class ManagerReadinessMixin:
         self._readiness_gen[record.drive_id] = gen + 1
         await self._enqueue_reason(record, assignment, reason)
         return ReadinessOutcome.REARMED
+
+    def rouse(self, creature_id: str) -> None:
+        """End the pause of the creature's idle drives: it has something new."""
+        self._roused[creature_id] = self._clock()
+        self._dispatcher.notify()
+
+    def _pause_of(
+        self,
+        record: DriveRecord,
+        assignment: DriveAssignment,
+        deliveries: list[DriveDelivery] | tuple[DriveDelivery, ...],
+    ) -> float:
+        """Seconds between the end of the last turn of a drive and its next one."""
+        since = self._roused.get(assignment.assignee_creature_id, self._began)
+        if record.updated_by.kind == "user":
+            since = max(since, record.updated_at)
+        return max(self._config.readiness_cooldown_s, idle_pause(deliveries, since))
 
     async def _block_on_readiness_error(self, record: DriveRecord, error: str) -> None:
         """Block a drive after a readiness failure and emit the condition.

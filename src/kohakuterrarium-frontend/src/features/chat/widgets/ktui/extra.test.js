@@ -2,17 +2,9 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("element-plus", async (importOriginal) => {
-  const real = await importOriginal()
-  return { ...real, ElMessageBox: { confirm: vi.fn() } }
-})
-
-import { ElMessageBox } from "element-plus"
-
 import { installExternalLinkGuard } from "@/platform/links/openLinks.js"
 
-import { convertMarkup } from "./markup.js"
-import { dateText } from "./runtime.js"
+import { readMarkup } from "./markup/index.js"
 import UiTimer from "./UiTimer.vue"
 import UiTree from "./UiTree.vue"
 import { validateSpec } from "./validate.js"
@@ -34,7 +26,6 @@ const stack = (...children) => ({ type: "stack", children })
 afterEach(() => {
   document.body.innerHTML = ""
   vi.restoreAllMocks()
-  ElMessageBox.confirm.mockReset()
 })
 
 describe("kt.ui html", () => {
@@ -48,7 +39,7 @@ describe("kt.ui html", () => {
     })
     await flushPromises()
     const frame = w.find('[data-test="app-frame-iframe"]')
-    expect(frame.attributes("sandbox")).toBe("allow-scripts allow-forms")
+    expect(frame.attributes("sandbox")).toBe("allow-scripts allow-forms allow-downloads")
     const srcdoc = frame.attributes("srcdoc")
     expect(srcdoc).toContain("connect-src 'none'")
     expect(srcdoc).not.toContain("https://")
@@ -59,9 +50,9 @@ describe("kt.ui html", () => {
 
   it("shows a placeholder while the html is still being written, never half a document", async () => {
     const source = "<ui><text>a</text><html><div>half"
-    const spec = convertMarkup(source, { holdOpenHtml: true })
+    const { spec } = readMarkup(source, { streaming: true })
     expect(spec.root.children[1]).toEqual({ type: "html", source: "" })
-    expect(convertMarkup(source).root.children[1].source).toBe("<div>half")
+    expect(readMarkup(source).spec.root.children[1].source).toBe("<div>half")
     const { w } = mountSpec(spec.root, {}, { streaming: true })
     await flushPromises()
     expect(w.find('[data-test="app-frame-iframe"]').exists()).toBe(false)
@@ -69,7 +60,7 @@ describe("kt.ui html", () => {
   })
 
   it("ends at its own matching close tag, so a whole document with html tags stays inside", () => {
-    const spec = convertMarkup(
+    const { spec } = readMarkup(
       "<ui><html><html><body>x</body></html></html><text>after</text></ui>",
     )
     expect(spec.root.children).toEqual([
@@ -80,16 +71,16 @@ describe("kt.ui html", () => {
 })
 
 describe("kt.ui math, link, icon, copy", () => {
-  it("renders LaTeX with KaTeX and never runs it as a template", () => {
+  it("renders LaTeX with KaTeX and never runs it as a template", async () => {
     const { w } = mountSpec({ type: "math", value: "\\frac{a}{b}", display: true })
     const math = w.find('[data-test="ktui-math"]')
     expect(math.classes()).toContain("ktui-math-display")
-    expect(math.find(".katex").exists()).toBe(true)
+    expect(math.text()).toBe("\\frac{a}{b}")
+    await vi.waitFor(() => expect(math.find(".katex").exists()).toBe(true), 10000)
   })
 
-  it("opens an outward link only after the user confirms, and refuses other schemes", async () => {
+  it("opens an outward link, and refuses other schemes", async () => {
     const open = vi.spyOn(globalThis, "open").mockImplementation(() => null)
-    ElMessageBox.confirm.mockResolvedValueOnce("confirm")
     const { w } = mountSpec(
       stack(
         { type: "link", href: "https://example.org/?q={{ q }}", label: "Docs" },
@@ -100,31 +91,18 @@ describe("kt.ui math, link, icon, copy", () => {
     const [good, bad] = w.findAll('[data-test="ktui-link"]')
     expect(good.text()).toContain("Docs")
     await good.trigger("click")
-    await flushPromises()
-    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
-      "https://example.org/?q=kt",
-      expect.any(String),
-      expect.any(Object),
-    )
     expect(open).toHaveBeenCalledWith("https://example.org/?q=kt", "_blank", "noopener,noreferrer")
     expect(bad.attributes("href")).toBeUndefined()
     await bad.trigger("click")
-    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(open).toHaveBeenCalledTimes(1)
   })
 
-  it("opens a link once, only after the confirm, under the app's external-link guard", async () => {
+  it("opens a link once under the app's external-link guard", async () => {
     const open = vi.spyOn(globalThis, "open").mockImplementation(() => null)
     const uninstall = installExternalLinkGuard()
     try {
-      ElMessageBox.confirm.mockRejectedValueOnce("cancel").mockResolvedValueOnce("confirm")
       const { w } = mountSpec({ type: "link", href: "https://example.org/", label: "Docs" })
-      const link = w.find('[data-test="ktui-link"]')
-      await link.trigger("click")
-      await flushPromises()
-      expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
-      expect(open).not.toHaveBeenCalled()
-      await link.trigger("click")
-      await flushPromises()
+      await w.find('[data-test="ktui-link"]').trigger("click")
       expect(open).toHaveBeenCalledTimes(1)
       expect(open).toHaveBeenCalledWith("https://example.org/", "_blank", "noopener,noreferrer")
     } finally {
@@ -168,22 +146,6 @@ describe("kt.ui gallery and compare", () => {
     expect(w.find('[data-test="ktui-gallery-zoom"] img').attributes("src")).toBe("/b.png")
     await w.find('[data-test="ktui-gallery-zoom"]').trigger("click")
     expect(w.find('[data-test="ktui-gallery-zoom"]').exists()).toBe(false)
-  })
-
-  it("lists pros, cons and a verdict per option", () => {
-    const { w } = mountSpec({
-      type: "compare",
-      items: [
-        { title: "A", pros: ["fast"], cons: ["big"], verdict: "pick" },
-        { title: "B", pros: [], cons: ["slow"] },
-      ],
-    })
-    const items = w.findAll(".ktui-compare-item")
-    expect(items).toHaveLength(2)
-    expect(items[0].find(".ktui-compare-pro").text()).toBe("fast")
-    expect(items[0].find(".ktui-compare-con").text()).toBe("big")
-    expect(items[0].find(".ktui-compare-verdict").text()).toBe("pick")
-    expect(items[1].find(".ktui-compare-pro").exists()).toBe(false)
   })
 })
 
@@ -321,17 +283,6 @@ describe("UI-only state for table, tree and accordion", () => {
     )
     expect(again.w.find('[data-test="ktui-tree-toggle"]').text()).toContain("▸")
     expect(again.w.find('[data-test="ktui-accordion"]').element.open).toBe(true)
-  })
-})
-
-describe("kt.ui accordion date", () => {
-  it("is written in the language of the app, and other text stays", () => {
-    const at = (date) =>
-      mountSpec({ type: "accordion", title: "Plan", date, children: [] }).w.find("summary").text()
-    expect(at("{{ '2026-12-01' }}")).toBe("Plan · Dec 1, 2026")
-    expect(at("last spring")).toBe("Plan · last spring")
-    expect(at(undefined)).toBe("Plan")
-    expect(dateText("2026-12-01", "zh-TW")).toBe("2026年12月1日")
   })
 })
 

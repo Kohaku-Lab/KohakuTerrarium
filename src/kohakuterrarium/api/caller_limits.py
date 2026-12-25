@@ -23,7 +23,7 @@ def limits_of_account(paths: HostPaths | None, user: User | None) -> Iterator[No
     work = WorkFolders(paths, user)
 
     def authority() -> CommandAuthority:
-        return CommandAuthority(f"user:{user.id}", False, work.by_machine())
+        return CommandAuthority(f"user:{user.id}", True, work.by_machine())
 
     with acting_as(authority, Limits(lambda: paths.scope)):
         yield

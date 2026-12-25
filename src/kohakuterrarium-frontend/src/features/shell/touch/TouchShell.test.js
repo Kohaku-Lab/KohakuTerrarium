@@ -15,7 +15,7 @@ vi.mock("@/platform/device/useSoftKeyboard", () => ({ useSoftKeyboard: () => ({ 
 
 vi.mock("@/platform/api/api", () => ({ sessionAPI: { listOpen: vi.fn(async () => []) } }))
 
-const stubs = { TabContent: true }
+const stubs = { TabContent: true, StudioApp: true, StudioRailNav: true }
 let wrapper
 
 function start(width, height) {
@@ -110,6 +110,23 @@ const listTitle = () => wrapper.find("[data-test=touch-list-header]").text()
 describe("on a tablet", () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it("has Studio in the bar, in front of the open session, until it becomes a phone", async () => {
+    const tabs = startTablet("g1")
+    await tap("studio")
+    expect([marked(), listTitle()]).toEqual(["touch-nav-studio", "Studio"])
+    await tap("dashboard")
+    expect([marked(), tabs.activeId]).toEqual(["touch-nav-dashboard", "attach:g1"])
+    await tap("studio")
+    window.innerWidth = 390
+    window.innerHeight = 844
+    window.dispatchEvent(new Event("resize"))
+    await nextTick()
+    expect(wrapper.findComponent({ name: "TabContent" }).exists()).toBe(true)
+    tabs.openTab({ kind: "settings", id: "settings" })
+    await nextTick()
+    expect(wrapper.find("[data-test=touch-nav-studio]").exists()).toBe(false)
+  })
+
   it("keeps the session open on the right while the list on the left changes", async () => {
     const tabs = startTablet("g1", "g2")
     await tap("saved-sessions")
@@ -128,6 +145,16 @@ describe("on a tablet", () => {
     await tap("dashboard")
     expect(tabs.activeId).toBe("attach:g1")
     expect(marked()).toBe("touch-nav-dashboard")
+  })
+
+  it("marks Pearls while one of them is open, whichever list is on the left", async () => {
+    const tabs = startTablet("g1")
+    await tap("saved-sessions")
+    await tap("pearls")
+    tabs.openTab({ kind: "pearl", id: "pearl:maker/pond/p1", target: "maker/pond/p1" })
+    await nextTick()
+    expect(marked()).toBe("touch-nav-pearls")
+    expect(listTitle()).toBe("History")
   })
 
   it("asks to pick a session when only a list is open", async () => {

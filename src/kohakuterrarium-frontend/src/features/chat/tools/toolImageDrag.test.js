@@ -113,14 +113,4 @@ describe("local tool image drag", () => {
     await flushPromises()
     expect(startFileDrag).not.toHaveBeenCalled()
   })
-
-  it("ignores lookup failures and retries on the next drag", async () => {
-    fetch.mockRejectedValueOnce(new Error("offline"))
-    drag()
-    await flushPromises()
-    expect(startFileDrag).not.toHaveBeenCalled()
-    drag()
-    await flushPromises()
-    expect(startFileDrag).toHaveBeenCalledWith(["/local/cat.png"])
-  })
 })

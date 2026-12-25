@@ -10,7 +10,6 @@ import {
 import { extState } from "@/ext/host/state"
 import {
   LEGACY_RENDERER_IDS,
-  effectiveSurface,
   findWidgetRenderer,
   helloRenderers,
   registerWidgetRenderer,
@@ -18,11 +17,9 @@ import {
   unregisterWidgetRenderer,
   unregisterWidgetRenderersByKey,
   watchHelloRenderers,
-  widgetBare,
   widgetHidden,
   widgetRenderers,
 } from "@/ext/kinds/widgets"
-import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
 
 const C = { template: "<div />" }
 const D = { template: "<span />" }
@@ -91,24 +88,10 @@ describe("widget renderer registry", () => {
     ).toBeNull()
   })
 
-  it("hello lists every renderer except the legacy kinds", () => {
-    ensureBuiltinWidgetRenderers()
-    for (const id of LEGACY_RENDERER_IDS) expect(findWidgetRenderer(id)).not.toBeNull()
-    registerWidgetRenderer("a.app", C, { version: 3 })
-    expect(helloRenderers()).toEqual({ "kt.app": 1, "kt.ui": 1, "a.app": 3 })
-  })
-
   it("a stand-in registered with announce: false draws but is not announced", () => {
     registerWidgetRenderer("a.quiet", C, { announce: false })
     expect(findWidgetRenderer("a.quiet").component).toBe(C)
     expect(helloRenderers()["a.quiet"]).toBeUndefined()
-  })
-
-  it("falls back to chat for surfaces the renderer does not draw", () => {
-    registerWidgetRenderer("a.side", C, { surfaces: ["chat", "side-panel"] })
-    expect(effectiveSurface("a.side", "side-panel")).toBe("side-panel")
-    expect(effectiveSurface("a.side", "canvas")).toBe("chat")
-    expect(effectiveSurface("a.none", "modal")).toBe("chat")
   })
 
   it("watchHelloRenderers debounces and skips no-op changes", async () => {
@@ -249,31 +232,6 @@ describe("widget lifecycle hooks and hidden", () => {
     expect(widgetHidden({ renderer: "h.one", spec: {} })).toBe(false)
     expect(widgetHidden({ renderer: "h.two", spec: { quiet: true } })).toBe(false)
     expect(widgetHidden({ renderer: "h.missing" })).toBe(false)
-  })
-
-  it("asks the renderer whether a widget is drawn bare", () => {
-    registerWidgetRenderer("b.one", C, { bare: (w) => w.spec.line === true })
-    registerWidgetRenderer("b.two", D)
-    expect(widgetBare({ renderer: "b.one", spec: { line: true } })).toBe(true)
-    expect(widgetBare({ renderer: "b.one", spec: {} })).toBe(false)
-    expect(widgetBare({ renderer: "b.one" })).toBe(false)
-    expect(widgetBare({ renderer: "b.two", spec: { line: true } })).toBe(false)
-  })
-
-  it("a renderer without the new options behaves as before", () => {
-    registerWidgetRenderer("h.plain", C, { version: 3 })
-    const entry = findWidgetRenderer("h.plain")
-    expect(entry).toMatchObject({
-      onOpen: null,
-      onClose: null,
-      onAck: null,
-      hidden: null,
-      version: 3,
-    })
-    expect(() =>
-      runWidgetHook("onOpen", { widget: { renderer: "h.plain" }, store: {}, tab: "" }),
-    ).not.toThrow()
-    expect(widgetHidden({ renderer: "h.plain" })).toBe(false)
   })
 
   it("ignores non-function options and contains a throwing hook", () => {

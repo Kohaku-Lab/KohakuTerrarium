@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.pearls.read import (
     find_version,
@@ -84,7 +84,7 @@ def _read(path: Path, read: Callable[[SessionStore, Path], _T]) -> _T:
     """Read the session at ``path`` through the store that writes it, or its file."""
     if (asked := _ask_running(path, read)) is not None:
         return asked.result()
-    store = SessionStore.open_readonly(path)
+    store = SessionStore.open_readonly(path, snapshot=True)
     try:
         return read(store, path)
     finally:
@@ -135,8 +135,10 @@ def _row(folder: Path, creature: str, pearl: dict[str, Any]) -> dict[str, Any]:
         "title": pearl["title"],
         "creature": creature,
         "latest": newest["number"],
+        "version_id": newest["version_id"],
         "made_at": newest["made_at"],
         "made_by": pearl["versions"][0].get("made_by"),
+        "by": pearl["versions"][0].get("by") or "",
         "media_type": newest.get("media_type"),
         "artifact": newest["artifact"],
         "in_chat": in_chat(pearl),

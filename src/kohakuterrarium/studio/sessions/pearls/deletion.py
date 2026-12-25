@@ -6,7 +6,7 @@ from typing import Any, NamedTuple
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.pearls.deletion import delete_saved_pearl, hide_pearl
 from kohakuterrarium.session.pearls.record import new_version_id
 from kohakuterrarium.studio.node.sessions.open_store import SessionNotLiveError
@@ -132,9 +132,7 @@ async def _delete_running(
             raise
         return _Ran(node, None, False)
     except NodeOperationError as exc:
-        raise InvalidRequestError(
-            f"{node} runs an older KohakuTerrarium that deletes no pearls."
-        ) from exc
+        raise InvalidRequestError(str(exc)) from exc
     except SessionNotLiveError:
         # It stopped meanwhile.
         return None

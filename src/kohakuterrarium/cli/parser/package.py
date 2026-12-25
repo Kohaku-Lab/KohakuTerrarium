@@ -37,7 +37,7 @@ def add_install(subparsers: Any) -> None:
         action="store_true",
         help="Use the folder where it is instead of a copy",
     )
-    parser.add_argument("--name", default=None, help="Call the package so")
+    parser.add_argument("--name", default=None, help="Use this name for the package")
     parser.add_argument(
         "--no-deps",
         action="store_true",
@@ -46,8 +46,11 @@ def add_install(subparsers: Any) -> None:
 
 
 def add_uninstall(subparsers: Any) -> None:
-    parser = subparsers.add_parser("uninstall", help="Remove an installed package")
-    parser.add_argument("name", help="Name of the package")
+    parser = subparsers.add_parser(
+        "uninstall",
+        help="Remove an installed package (KT itself: kt self-uninstall)",
+    )
+    parser.add_argument("name", nargs="?", default=None, help="Name of the package")
 
 
 def add_update(subparsers: Any) -> None:
@@ -85,7 +88,9 @@ def add_extension(subparsers: Any) -> None:
         "info", help="Show details of a specific package"
     )
     ext_info_parser.add_argument("name", help="Package name")
-    ext_new_parser = ext_sub.add_parser("new", help="Scaffold a new package")
+    ext_new_parser = ext_sub.add_parser(
+        "new", help="Make a small package that works, to change into your own"
+    )
     ext_new_parser.add_argument("name", help="Package name")
     ext_new_parser.add_argument(
         "--ui", action="store_true", help="Include dashboard UI (settings + panel)"

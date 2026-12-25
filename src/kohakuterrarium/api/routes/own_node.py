@@ -6,14 +6,18 @@ It is a process of its own or a part of this server, by the ``node.process`` set
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
+from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.deps import get_node
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.laboratory.node.apart.keeper import READY
 from kohakuterrarium.laboratory.node.apart.node import ApartNode
 from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.room import has_no_room
 
-router = APIRouter()
+router = Router()
 
 
 def node_state(node: HostNode | None) -> dict[str, Any]:
@@ -32,6 +36,13 @@ def node_state(node: HostNode | None) -> dict[str, Any]:
     }
 
 
+async def shown_state(node: HostNode | None) -> dict[str, Any]:
+    """:func:`node_state`, and whether KT can save nothing since its disk is full."""
+    folders = [config_dir(), *([Path(node.session_dir)] if node is not None else [])]
+    full = await run_in_io_executor(lambda: any(map(has_no_room, folders)))
+    return {**node_state(node), "disk_full": full}
+
+
 def _apart(node: HostNode | None = Depends(get_node)) -> ApartNode:
     if not isinstance(node, ApartNode):
         raise HTTPException(409, "The creatures run in the server itself")
@@ -41,18 +52,18 @@ def _apart(node: HostNode | None = Depends(get_node)) -> ApartNode:
 @router.get("")
 async def get_state(node: HostNode | None = Depends(get_node)) -> dict[str, Any]:
     """Whether the process that runs the creatures is ready, busy or stopped."""
-    return node_state(node)
+    return await shown_state(node)
 
 
 @router.post("/start")
 async def start(node: ApartNode = Depends(_apart)) -> dict[str, Any]:
     """Start a stopped process now, before its next try."""
     node.keeper.start()
-    return node_state(node)
+    return await shown_state(node)
 
 
 @router.post("/restart")
 async def restart(node: ApartNode = Depends(_apart)) -> dict[str, Any]:
     """Close the sessions, and bring them back in a new process."""
     await node.keeper.restart()
-    return node_state(node)
+    return await shown_state(node)

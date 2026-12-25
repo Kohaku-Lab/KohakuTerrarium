@@ -5,7 +5,11 @@ from typing import Any
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.conversation.locator import turn_opening_index
-from kohakuterrarium.core.conversation.slips import placed_slips, put_slip
+from kohakuterrarium.core.conversation.slips import (
+    mentioned,
+    placed_slips,
+    put_slip,
+)
 from kohakuterrarium.core.memory.slips import (
     block_slip,
     mark_slip,
@@ -18,12 +22,10 @@ from kohakuterrarium.core.slips.model import (
     Slip,
     slip_from_info,
 )
-from kohakuterrarium.core.slips.saved import saved_rows, slip_row, slips_key
+from kohakuterrarium.core.slips.saved import save_rows, slip_row, unread_rows
 from kohakuterrarium.core.viewing import VIEWING
 from kohakuterrarium.core.ways import WAY
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
+from kohakuterrarium.modules.plugin.repeats import Repeats
 
 
 class AgentSlipsMixin:
@@ -33,6 +35,7 @@ class AgentSlipsMixin:
         self._waiting_slips: list[Slip] = []
         # What the session holds of the waiting slips.
         self._saved_slips: list[dict[str, Any]] = []
+        self._slip_repeats = Repeats()
         # Sources of slips that the model no longer holds while the conversation
         # here still does.
         self.context_lost: set[str] = set()
@@ -95,15 +98,12 @@ class AgentSlipsMixin:
         rows = [slip_row(slip) for slip in self._waiting_slips if slip.lasting]
         if store is None or rows == self._saved_slips:
             return
-        try:
-            store.state[slips_key(self.config.name)] = rows
-            self._saved_slips = rows
-        except Exception as e:  # noqa: BLE001 - it still reaches a running agent
-            logger.warning("Waiting slips not saved", error=str(e))
+        self._saved_slips = rows
+        store.submit(save_rows, store, self.config.name, rows)
 
     def load_waiting_slips(self) -> None:
         """Let the slips wait again that ``session_store`` holds."""
-        self._saved_slips = saved_rows(self.session_store, self.config.name)
+        self._saved_slips = unread_rows(self.session_store, self.config.name)
         known = {slip.id for slip in self._waiting_slips}
         for row in self._saved_slips:
             slip = replace(
@@ -118,7 +118,8 @@ class AgentSlipsMixin:
         self._save_waiting_slips()
 
     def repeat_notes(self) -> None:
-        """Give the notes again with the next message; the context lost them."""
+        """Give everything again with the next message; the context lost it."""
+        self.renew_system_prompt()
         self.context_lost = {VIEWING, WAY}
         if block := block_slip(self):
             self.add_slip(
@@ -136,8 +137,11 @@ class AgentSlipsMixin:
 
     async def before_model_request(self) -> None:
         """Bring the system prompt up to date and place what waits for the model."""
+        await self.follow_project_subagents()
         self.follow_visible_tools()
+        self.follow_plugin_prompts()
         await self.refresh_kept_notes()
+        self.settle_system_prompt()
         self.place_slips()
 
     async def refresh_kept_notes(self) -> None:
@@ -146,15 +150,27 @@ class AgentSlipsMixin:
             await kept.refresh()
 
     def place_slips(self) -> list[Slip]:
-        """Put the waiting slips and those of the notes beside the newest message."""
+        """Put a change of the prompt, the waiting slips and those of the notes there.
+
+        They stand beside the newest message.
+        """
         messages = self.controller.conversation.get_messages()
         if not messages:
             return []
         live = self._live_pairs()
         waiting = [s for s in self._waiting_slips if s.pair is None or s.pair in live]
         self._waiting_slips = []
+        change, self._prompt_addition = self._prompt_addition, None
         # The notes need to know a waiting block of theirs before they add changes.
-        placed = [*waiting, *note_slips(self, waiting)]
+        placed = [*([change] if change else ()), *waiting, *note_slips(self, waiting)]
+        known = f"{[slip.text for slip in placed]}"
+        placed += self.output_router.widgets.questions.reminders(
+            lambda one: one in known or mentioned(messages, one)
+        )
+        for source in self._slip_repeats.seen([(s.source, s.text) for s in waiting]):
+            plugin = self.plugins and self.plugins.get_plugin(source)
+            if plugin:
+                self.plugins.repeats_itself(plugin)
         for slip in placed:
             put_slip(messages[-1].role, messages[-1].metadata, slip)
             self._record_slip(slip)

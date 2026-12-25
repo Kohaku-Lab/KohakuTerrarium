@@ -3,17 +3,28 @@ import { onBeforeUnmount, onMounted, watch } from "vue"
 import { dispatchToChannels } from "@/ext/kinds/notificationChannels"
 import {
   attentionOverview,
-  firstAttentionTarget,
+  firstFinished,
   subscribeAttention,
   subscribeAttentionEdges,
-  totalAttention,
 } from "@/features/attention/store/attention"
+import { isHeard } from "@/features/attention/heard"
+import { keptPush, pushTells } from "@/features/attention/push/kept"
 import { claim } from "@/features/attention/store/claim"
+import {
+  clearNotices,
+  onNoticeTapped,
+  readyNotices,
+  showNotice,
+} from "@/features/attention/store/noticeWorker"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
-import { useChatStore } from "@/features/chat/store/chat"
+import { chatStoreOf } from "@/features/chat/store/chatStores"
 import { showActionToast } from "@/features/attention/actionNotification"
-import { attentionTargetLabel, navigateToAttention } from "@/features/attention/attentionNavigation"
+import {
+  attentionTargetLabel,
+  navigateToAttention,
+  whoAsks,
+} from "@/features/attention/attentionNavigation"
 import {
   desktopCapabilities,
   hasDesktopHost,
@@ -23,12 +34,17 @@ import {
   setAttentionState,
   showDesktopNotification,
 } from "@/platform/desktop/hostBridge"
+import { say } from "@/platform/announce/say"
 import { inEditor, onEditor, tellEditor } from "@/platform/desktop/vscode/editor"
 import { confirmWords } from "@/features/shell/waiting/approval"
+import { openPlace, placeOf } from "@/features/shell/places/places"
+import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const AUDIO_UNLOCK_EVENT = "kt:attention-audio-unlock"
 const RUNG = "kt.attention.rung"
+/** How much of a call is said with the question whether it may run. */
+const CALL_CHARS = 200
 const FOCUS_ATTENTION_EVENT = "kt:desktop-focus-attention"
 
 export function requestAttentionAudioUnlock() {
@@ -44,21 +60,28 @@ export async function requestNotificationPermission() {
   }
 }
 
+// The browsers of phones and tablets show only the notifications of a worker.
+const byFinger = () => !!window.matchMedia?.("(pointer: coarse)").matches
+
 export function useAttentionEffects() {
   const prefs = useAttentionPrefs()
   const shell = useShellSettings()
+  const waiting = useWaiting()
   const { t } = useI18n()
   let unsubscribeEdges
   let unsubscribeAttention
   let desktopSurface = hasDesktopHost()
   let hostCapabilities = null
   let stopHostReady = () => {}
+  let stopNotices = () => {}
   let audioContext = null
   let favicons = []
   let originalFavicons = []
   let pendingDesktopAttention = false
   let lastBadge = ""
   const heard = new Set()
+  // By question: its session and what takes its notification away.
+  const rung = new Map()
   // What a message VS Code shows is about, by its number.
   const shownByEditor = new Map()
   let editorStops = []
@@ -80,7 +103,7 @@ export function useAttentionEffects() {
     if (!AudioContext) return
     try {
       audioContext ||= new AudioContext()
-      if (audioContext.state === "suspended") void audioContext.resume?.().catch(() => {})
+      if (audioContext.state !== "running") void audioContext.resume?.().catch(() => {})
     } catch {
       audioContext = null
     }
@@ -91,7 +114,7 @@ export function useAttentionEffects() {
       prefs.state.attentionSound &&
       ((kind === "waiting-input" && prefs.state.soundWaiting) ||
         (kind === "completed" && prefs.state.soundCompletion))
-    if (!enabled || !audioContext || audioContext.state === "suspended") return
+    if (!enabled || !audioContext || audioContext.state !== "running") return
     try {
       const oscillator = audioContext.createOscillator()
       const gain = audioContext.createGain()
@@ -122,10 +145,13 @@ export function useAttentionEffects() {
       return { title: event.title, body: prefs.state.notificationPreview ? event.body : "" }
     const waiting = event.kind === "waiting-input"
     const target = labelOf(event)
+    if (event.body) return { title: t("attention.notify.waitingTitle"), body: event.body }
     const title = waiting
       ? t("attention.notify.waitingTitle")
       : t("attention.notify.completedTitle")
-    const summary = event.summary && prefs.state.notificationPreview ? event.summary : ""
+    // An approval says its question in the language of the page.
+    const words = event.tool ? confirmWords(event, t).prompt : event.summary
+    const summary = (prefs.state.notificationPreview && words) || ""
     const body = waiting
       ? summary
         ? t("attention.notify.waitingBodySummary", { target, summary })
@@ -136,30 +162,71 @@ export function useAttentionEffects() {
     return { title, body }
   }
 
+  const told = (event) => {
+    const { title, body } = notificationContent(event)
+    return event.kind === "told" ? [title, body].filter(Boolean).join(": ") : body
+  }
+
+  /** A question of the conversation on screen: what is asked, how the call begins, and the answers there are. */
+  function questionHere(event) {
+    const { prompt, options } = event.tool ? confirmWords(event, t) : { options: event.options }
+    const labels = event.choices?.length ? event.choices : (options || []).map(({ label }) => label)
+    if (event.takesYes) labels.push(t("question.yes"), t("question.no"))
+    const call = (event.tool && event.detail) || ""
+    const begins = call.length > CALL_CHARS ? `${call.slice(0, CALL_CHARS)}…` : call
+    const text = [prompt || event.summary, begins].filter(Boolean).join("\n")
+    const asked = t("said.asks", { name: whoAsks(event), text })
+    return labels.length ? `${asked}\n${t("said.answers", { list: labels.join(", ") })}` : asked
+  }
+
   function show(event) {
     if (event.open) event.open()
+    else if (waiting.showQuestion(event.eventId || event.asks)) return
     else navigateToAttention(event)
   }
 
+  const mayNotify = () =>
+    prefs.state.systemNotifications &&
+    window.isSecureContext &&
+    typeof Notification !== "undefined" &&
+    Notification.permission === "granted"
+
   function notifyBrowser(event) {
-    if (
-      desktopSurface ||
-      !prefs.state.systemNotifications ||
-      !window.isSecureContext ||
-      typeof Notification === "undefined" ||
-      Notification.permission !== "granted"
-    ) {
-      return
-    }
-    if (!wanted(event)) return
+    if (desktopSurface || !mayNotify()) return
+    if (!wanted(event) || pushTells(event.wish || event.kind)) return
 
     const { title, body } = notificationContent(event)
-    const notification = new Notification(title, { body })
-    notification.onclick = () => {
-      window.focus()
-      show(event)
-      notification.close()
+    if (!byFinger()) {
+      try {
+        const notification = new Notification(title, { body })
+        notification.onclick = () => {
+          window.focus()
+          show(event)
+          notification.close()
+        }
+        keep(event, () => notification.close())
+        return
+      } catch {
+        // This browser leaves notifications to a worker.
+      }
     }
+    showNotice(title, body, event).catch((err) => console.warn("Notification not shown:", err))
+  }
+
+  /** Have the notification of a question go when that is answered, wherever that was. */
+  function keep(event, close) {
+    if (event.kind !== "waiting-input" || !event.eventId) return
+    rung.set(event.eventId, { scope: event.scope, close })
+  }
+
+  function clearAnswered() {
+    for (const [id, { scope, close }] of rung) {
+      if (!waiting.isOver(id, scope)) continue
+      rung.delete(id)
+      close()
+    }
+    if (!desktopSurface && ((mayNotify() && byFinger()) || keptPush()))
+      clearNotices(waiting.isOver).catch((err) => console.warn("Notifications not cleared:", err))
   }
 
   function notifyEditor(event) {
@@ -181,13 +248,7 @@ export function useAttentionEffects() {
       return
     }
     if (!wanted(event)) return
-    const actions = toastActions(event)
-    if (actions.length) {
-      void notifyWithActions(event, actions)
-      return
-    }
-    const { title, body } = notificationContent(event)
-    void showDesktopNotification(title, body)
+    void notifyWithActions(event, toastActions(event))
   }
 
   /** The buttons a notification may carry: answers that do not need a second look. */
@@ -203,23 +264,29 @@ export function useAttentionEffects() {
   }
 
   async function notifyWithActions(event, actions) {
-    const target = labelOf(event)
+    const plain = notificationContent(event)
+    const choose = (id) => {
+      const answered = id && chatStoreOf(event.scope)?.submitUIReply(event.tab, event.eventId, id)
+      if (!answered) show(event)
+    }
+    const close =
+      hostCapabilities.notificationActions === true &&
+      (await showActionToast(
+        actions.length ? asking(event, actions) : { ...plain, actions },
+        choose,
+      ))
+    if (close) keep(event, close)
+    else void showDesktopNotification(plain.title, plain.body)
+  }
+
+  /** The question itself as a notification with its answers. */
+  function asking(event, actions) {
     const detail = prefs.state.notificationPreview ? event.detail : ""
     const { prompt, options } = confirmWords({ ...event, options: actions }, t)
-    const shown = await showActionToast(
-      {
-        title: prompt || t("attention.notify.waitingTitle"),
-        body: [target, detail].filter(Boolean).join(" · "),
-        actions: options.map(({ id, label }) => ({ id, label })),
-      },
-      (id) => {
-        const answered = id && useChatStore(event.scope).submitUIReply(event.tab, event.eventId, id)
-        if (!answered) show(event)
-      },
-    )
-    if (!shown) {
-      const content = notificationContent(event)
-      void showDesktopNotification(content.title, content.body)
+    return {
+      title: prompt || t("attention.notify.waitingTitle"),
+      body: [labelOf(event), detail].filter(Boolean).join(" · "),
+      actions: options.map(({ id, label }) => ({ id, label })),
     }
   }
 
@@ -242,24 +309,35 @@ export function useAttentionEffects() {
   }
 
   function onEdge(event) {
-    const asks = event.kind === "waiting-input" && event.eventId
+    const asks = event.kind === "waiting-input" && Boolean(event.eventId)
     // The list of sessions and the stream of a chat can both report a question.
     if (asks && heard.has(event.eventId)) return
     if (asks) heard.add(event.eventId)
     forwardToChannels(event)
     const inactive = document.hidden || !document.hasFocus()
-    if (inactive && (!asks || claim(RUNG, event.eventId))) {
+    // The window the user is at claims it too: no other one of this browser notifies then.
+    const first = !asks || claim(RUNG, event.eventId)
+    if (inactive && first) {
       requestDesktopAttention()
       notifyBrowser(event)
       notifyDesktop(event)
       notifyEditor(event)
+    }
+    if (!inactive && (asks || !isHeard(event.scope, event.tab))) {
+      say(asks && isHeard(event.scope, event.tab) ? questionHere(event) : told(event), {
+        urgent: asks,
+      })
     }
     playSound(event.kind)
   }
 
   function publishTrayBadge() {
     if (!inEditor() && (!desktopSurface || hostCapabilities?.trayBadge !== true)) return
-    const overview = attentionOverview()
+    const overview = {
+      ...attentionOverview(),
+      waiting: waiting.count.value,
+      held: waiting.held.value,
+    }
     const key = JSON.stringify(overview)
     if (key === lastBadge) return
     lastBadge = key
@@ -267,23 +345,27 @@ export function useAttentionEffects() {
     else void setAttentionState(overview)
   }
 
+  /** What waits, also in the session on the screen; else what ended unseen. */
   function openFirstAttention() {
-    const target = firstAttentionTarget()
+    if (waiting.lead(waiting.all.value)) return
+    const target = firstFinished()
     if (target) navigateToAttention(target)
   }
 
   function updateFavicon() {
     publishTrayBadge()
     if (favicons.length === 0) return
-    const summary = totalAttention()
-    const showBadge = prefs.state.faviconBadge && (summary.pending > 0 || summary.completed > 0)
-    const label =
-      summary.pending > 0 ? "!" : summary.completed > 9 ? "9+" : String(summary.completed)
-    const badgeUrl = showBadge
-      ? faviconDataUrl(label, summary.pending > 0 ? "#dc2626" : "#2563eb")
-      : null
+    const count = waiting.count.value || attentionOverview().finished
+    const badgeUrl =
+      prefs.state.faviconBadge && count
+        ? faviconDataUrl(
+            waiting.held.value ? "?" : count > 9 ? "9+" : String(count),
+            waiting.held.value ? "#d4920a" : "#2563eb",
+          )
+        : null
     favicons.forEach((favicon, index) => {
-      favicon.href = badgeUrl ?? originalFavicons[index]
+      const href = badgeUrl ?? originalFavicons[index]
+      if (favicon.getAttribute("href") !== href) favicon.setAttribute("href", href)
     })
   }
 
@@ -296,6 +378,14 @@ export function useAttentionEffects() {
     document.addEventListener("keydown", unlockAudio)
     document.addEventListener(AUDIO_UNLOCK_EVENT, unlockAudio)
     stopHostReady = onHostReady(detectDesktopSurface)
+    stopNotices = onNoticeTapped(({ event, scope, tab, asks, page }) => {
+      // Of one that another page or the server showed, only its place is known.
+      const place = event || tab ? null : placeOf(page || "")
+      if (place) openPlace(place)
+      else show(event || { scope, tab, asks })
+    })
+    if (mayNotify() && byFinger())
+      readyNotices().catch((err) => console.warn("No notifications here:", err))
     window.addEventListener(FOCUS_ATTENTION_EVENT, openFirstAttention)
     editorStops = [
       onEditor("attend", openFirstAttention),
@@ -311,6 +401,7 @@ export function useAttentionEffects() {
     document.removeEventListener("keydown", unlockAudio)
     document.removeEventListener(AUDIO_UNLOCK_EVENT, unlockAudio)
     stopHostReady()
+    stopNotices()
     editorStops.forEach((stop) => stop())
     window.removeEventListener(FOCUS_ATTENTION_EVENT, openFirstAttention)
     favicons.forEach((favicon, index) => {
@@ -320,7 +411,8 @@ export function useAttentionEffects() {
     void audioContext?.close?.().catch(() => {})
   })
 
-  watch(() => prefs.state.faviconBadge, updateFavicon)
+  watch([() => prefs.state.faviconBadge, waiting.count, waiting.held], updateFavicon)
+  watch(waiting.all, clearAnswered)
 }
 
 function faviconDataUrl(label, color) {

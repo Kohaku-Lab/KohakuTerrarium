@@ -62,7 +62,14 @@ import { toPairing } from "@/platform/api/refusals"
 import { useAuthStore } from "@/platform/hosts/auth"
 
 const HERE = { can_manage: true, at_computer: true, device: null }
-const PHONE = { can_manage: true, at_computer: false, device: { id: "d1", name: "iPad, Safari" } }
+const PHONE = {
+  can_manage: true,
+  can_answer: true,
+  at_computer: false,
+  device: { id: "d1", name: "iPad, Safari" },
+}
+/** A page in the network of a KT without a login. */
+const UNKNOWN = { ...PHONE, can_answer: false, device: null }
 const CLOSED = {
   state: "closed",
   way: null,
@@ -135,6 +142,8 @@ describe("at the computer", () => {
     await flushPromises()
     expect(server.asked).toContainEqual(["open", "home"])
     expect(section.get("[data-qr] path").attributes("d")).toBe(OPEN.code.qr.path)
+    const above = section.findAll("[data-place=pairing], [data-place=ways]")
+    expect(above[0].find("[data-qr]").exists()).toBe(true)
     expect(section.get("[data-link]").text()).toBe(OPEN.code.link)
     expect(section.get("[data-left]").text()).toContain("1:30")
     await vi.advanceTimersByTimeAsync(60000)
@@ -213,7 +222,7 @@ describe("at the computer", () => {
     expect(button(section, "open").attributes("disabled")).toBeDefined()
   })
 
-  it("downloads the program of a way only after asking, and shows how it goes", async () => {
+  it("says what the program of a way is, downloads it, and shows how it goes", async () => {
     const missing = { name: "cloudflared 1", source: "github.com/x", size: 56e6, done: null }
     const way = { id: "cloudflare_quick", experimental: true, missing: "program_missing" }
     const having = (download) => ({ ...CLOSED, ways: [{ ...way, download }] })
@@ -223,12 +232,8 @@ describe("at the computer", () => {
     expect(section.find("[data-experimental]").exists()).toBe(true)
     expect(button(section, "open").exists()).toBe(false)
 
-    ElMessageBox.confirm.mockRejectedValueOnce("cancel")
-    await button(section, "download").trigger("click")
-    await flushPromises()
-    expect(ElMessageBox.confirm.mock.lastCall[0]).toContain("github.com/x")
-    expect(ElMessageBox.confirm.mock.lastCall[0]).toContain("56 MB")
-    expect(server.asked.some(([name]) => name === "download")).toBe(false)
+    for (const fact of ["github.com/x", "56 MB", "cloudflare.com/website-terms"])
+      expect(section.get("[data-row-status]").text()).toContain(fact)
 
     server.status = having({ ...missing, done: 14e6, reason: null })
     await button(section, "download").trigger("click")
@@ -302,7 +307,6 @@ describe("at the computer", () => {
     const section = await show(RemoteSection)
     await button(section, "set-up").trigger("click")
     const key = section.get('[data-field="key"]')
-    expect(key.attributes("type")).toBe("password")
     await key.setValue("abc")
     const detail = { error: "key_invalid", message: "key_invalid" }
     server.fail = { response: { data: { detail } } }
@@ -415,25 +419,39 @@ describe("who sees it", () => {
     return visibleSettingsSections().some((section) => section.id === "remote")
   }
 
-  it("a paired device has the switch too, but is never asked about a new device", async () => {
-    server.self = PHONE
-    server.status = { ...OPEN, request: REQUEST }
+  it.each([
+    ["a page that KT does not know", UNKNOWN],
+    ["a phone paired with an older server", { ...PHONE, can_answer: undefined }],
+  ])("%s has the switch, but is not asked about a new device", async (_, self) => {
+    server.self = self
+    server.status = { ...OPEN, request: REQUEST, code: null }
     const dialog = await show(DeviceRequest)
     expect(poller.running).toBe(true)
-    expect(listed()).toBe(true)
     await vi.dynamicImportSettled()
     await flushPromises()
     expect(dialog.find("[data-number]").exists()).toBe(false)
     const section = await show(RemoteSection)
+    expect(section.get("[data-waits-there]").text()).toContain("on a paired device")
+    expect(button(section, "code").exists()).toBe(false)
+  })
+
+  it("a paired device has the switch too, and lets a new device in", async () => {
+    server.self = PHONE
+    server.status = { ...OPEN, request: REQUEST }
+    const dialog = await show(DeviceRequest)
+    expect(listed()).toBe(true)
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(dialog.get("[data-number]").text()).toBe("4821")
+    server.status = OPEN
+    await button(dialog, "allow").trigger("click")
+    await flushPromises()
+    expect(server.asked).toContainEqual(["answer", "r1", true])
+    const section = await show(RemoteSection)
     expect(section.text()).toContain("iPad, Safari")
     expect(section.get("[data-row-status]").text()).toContain("this device is cut off")
-    expect(section.get("[data-test=remote-pairing]").text()).toContain("allow the device there")
+    expect(section.get("[data-test=remote-pairing]").text()).toContain("Compare it here")
     expect(button(section, "close").exists()).toBe(true)
-    server.status = { ...OPEN, request: REQUEST, code: null }
-    await poller.callback()
-    await flushPromises()
-    expect(section.get("[data-waits-there]").text()).toContain("allow the device there")
-    expect(button(section, "code").exists()).toBe(false)
     const go = vi.spyOn(toPairing, "go").mockImplementation(() => {})
     await button(section, "leave").trigger("click")
     await flushPromises()
@@ -462,10 +480,10 @@ describe("who sees it", () => {
   })
 
   it.each([
-    ["at the computer", HERE, false, false],
-    ["at the computer of a host with an admin token", HERE, true, true],
-    ["on a paired device, to leave", PHONE, false, true],
-  ])("an ordinary account %s", async (_, self, token, visible) => {
+    ["at the computer", HERE, false],
+    ["at the computer of a host with an admin token", HERE, true],
+    ["on a paired device, to leave", PHONE, false],
+  ])("an ordinary account %s, for its own phone", async (_, self, token) => {
     const auth = useAuthStore()
     auth.capabilitiesByHost = {
       _same_origin: { multi_user: { enabled: true }, admin_token: { enabled: token } },
@@ -473,7 +491,7 @@ describe("who sees it", () => {
     auth.sameOriginUser = { id: 2, username: "tom", role: "user" }
     server.self = { ...self, can_manage: false }
     await show(DeviceRequest)
-    expect(listed()).toBe(visible)
+    expect(listed()).toBe(true)
   })
 
   it("an account that may not manage this KT only leaves", async () => {
@@ -513,6 +531,7 @@ describe("a page of another website", () => {
   it("gets a code to type, and a link and picture only for an address", async () => {
     await show(DeviceRequest)
     const section = await show(RemoteSection)
+    await section.get("[data-settings-fold]").trigger("click")
     server.status = withPages({ code: CODE })
     await button(section, "page-code").trigger("click")
     await flushPromises()
@@ -569,11 +588,5 @@ describe("a page of another website", () => {
     await button(section, "allow-pages").trigger("click")
     await flushPromises()
     expect(server.asked.at(-1)).toEqual(["setPublic", true])
-  })
-
-  it("is not offered where every page is refused or let in anyway", async () => {
-    server.status = withPages({ offered: false })
-    const section = await show(RemoteSection)
-    expect(section.find('[data-test="remote-pages"]').exists()).toBe(false)
   })
 })

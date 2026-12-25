@@ -1,16 +1,23 @@
 """The file of a saved session as its user takes it away (blocking)."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
 from kohakuterrarium.session.repair.damage import known_damage, shows_damage
-from kohakuterrarium.session.run_sync.leave_out import discard, own_copy
+from kohakuterrarium.session.run_sync.leave_out import copy_for_others, discard
+from kohakuterrarium.session.store.records.artifacts import (
+    artifacts_folder,
+    is_incoming,
+)
 from kohakuterrarium.session.vault.read import wal_path
 from kohakuterrarium.session.vault.whole import needs_its_log
+from kohakuterrarium.studio.persistence.known_as import file_name_of, known_as
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.utils.file.beside import read_beside
+
+SESSION_SUFFIX = ".kohakutr"
 
 
 @dataclass(frozen=True)
@@ -42,8 +49,39 @@ def raw_file(path: Path) -> RawFile:
         return RawFile(path.name, read_beside(copy), copy.stat().st_size, copy)
     if needs_its_log(path):
         name = f"{normalize_session_stem(path)} (damaged session).zip"
-        return RawFile(name, _zipped([path, wal_path(path)]))
+        return RawFile(
+            name, _zipped([(one, one.name) for one in (path, wal_path(path))])
+        )
     return RawFile(path.name, read_beside(path))
+
+
+def whole_file(path: Path) -> RawFile:
+    """The session at ``path`` to give to somebody, named after its title.
+
+    With pictures or other files beside it, all of it in a zip archive; a damaged one
+    is as :func:`raw_file` has it.
+    """
+    raw = raw_file(path)
+    if raw.copy is None:
+        return raw
+    title = file_name_of(known_as(path)["title"], normalize_session_stem(path))
+    files = _files_beside(path)
+    if not files:
+        return replace(raw, name=f"{title}{SESSION_SUFFIX}")
+    raw.pieces.close()
+    pieces = _zipped([(raw.copy, path.name), *files])
+    return RawFile(f"{title}.zip", pieces, copy=raw.copy)
+
+
+def _files_beside(path: Path) -> list[tuple[Path, str]]:
+    """The pictures and files of a session, each with its place beside the session file."""
+    folder = artifacts_folder(path)
+    found = sorted(folder.rglob("*")) if folder.is_dir() else []
+    return [
+        (file, file.relative_to(folder.parent).as_posix())
+        for file in found
+        if file.is_file() and not is_incoming(file.name)
+    ]
 
 
 def _copy_of(path: Path) -> Path | None:
@@ -51,7 +89,7 @@ def _copy_of(path: Path) -> Path | None:
     if known_damage(path) or not path.stat().st_size:
         return None
     try:
-        return own_copy(path)
+        return copy_for_others(path)
     except Exception as exc:
         if not shows_damage(exc):
             raise
@@ -76,11 +114,12 @@ class _Sink:
         return taken
 
 
-def _zipped(files: list[Path]) -> Iterator[bytes]:
+def _zipped(files: list[tuple[Path, str]]) -> Iterator[bytes]:
+    """An archive of ``files``, each under the name beside it, piece by piece."""
     sink = _Sink()
     with ZipFile(sink, "w") as archive:
-        for file in files:
-            entry = ZipInfo.from_file(file, file.name)
+        for file, name in files:
+            entry = ZipInfo.from_file(file, name)
             with archive.open(entry, "w", force_zip64=True) as target:
                 for piece in read_beside(file):
                     target.write(piece)
@@ -88,4 +127,4 @@ def _zipped(files: list[Path]) -> Iterator[bytes]:
     yield sink.take()
 
 
-__all__ = ["RawFile", "raw_file"]
+__all__ = ["RawFile", "raw_file", "whole_file"]

@@ -58,6 +58,14 @@ describe("the second conversation", () => {
     expect([chat.activeTab, chat.secondTab]).toEqual(["ch:team", null])
   })
 
+  it("is not opened again for one who left the session since", () => {
+    let chat = open()
+    chat.openTab("bob")
+    chat.openSecondTab("ch:team")
+    chat = open({ ...INSTANCE, creatures: [{ name: "alice" }], channels: [{ name: "plans" }] })
+    expect([chat.tabs, chat.activeTab, chat.secondTab]).toEqual([["alice"], "alice", null])
+  })
+
   it("does not follow into another session, and goes when its own conversation closes", () => {
     const chat = open()
     chat.openTab("alice")

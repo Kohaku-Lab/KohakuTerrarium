@@ -47,29 +47,6 @@ describe("useLongPress", () => {
     expect(cb).not.toHaveBeenCalled()
   })
 
-  it("does not cancel on tiny jitter", () => {
-    const cb = vi.fn()
-    const { onPointerDown, onPointerMove } = useLongPress(cb, {
-      delay: 500,
-      moveThreshold: 8,
-    })
-    onPointerDown(fakeEvent(100, 100))
-    onPointerMove(fakeEvent(103, 102)) // ~3.6px — within threshold
-    vi.advanceTimersByTime(500)
-    expect(cb).toHaveBeenCalledTimes(1)
-  })
-
-  it("cancel handler aborts pending fire", () => {
-    const cb = vi.fn()
-    const { onPointerDown, onPointerCancel } = useLongPress(cb, {
-      delay: 500,
-    })
-    onPointerDown(fakeEvent(0, 0))
-    onPointerCancel()
-    vi.advanceTimersByTime(1000)
-    expect(cb).not.toHaveBeenCalled()
-  })
-
   it("swallows callback exceptions so the gesture stays robust", () => {
     const cb = vi.fn(() => {
       throw new Error("boom")

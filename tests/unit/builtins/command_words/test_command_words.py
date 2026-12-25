@@ -30,16 +30,27 @@ SOURCES = [
     *(ROOT / "builtins/plugins").rglob("*.py"),
     ROOT / "builtins/command_words/__init__.py",
     ROOT / "builtins/command_words/drive.py",
+    ROOT / "builtins/command_words/origins.py",
     ROOT / "builtins/command_words/outage.py",
+    ROOT / "builtins/command_words/refused.py",
+    ROOT / "builtins/command_words/refused_tools.py",
+    ROOT / "builtins/command_words/silence.py",
     ROOT / "builtins/command_words/trigger.py",
     ROOT / "builtins/command_words/turn_error.py",
     ROOT / "terrarium/engine/cli/ktui_support.py",
     ROOT / "terrarium/creature/ops.py",
+    ROOT / "terrarium/drive/standing.py",
     ROOT / "terrarium/drive/status_change.py",
     ROOT / "terrarium/engine/cli/ktui_support.py",
+    ROOT / "utils/refusal.py",
+    ROOT / "utils/outside/words.py",
+    ROOT / "launcher/outside/told.py",
     ROOT / "core/memory/render.py",
     ROOT / "core/memory/model.py",
+    ROOT / "core/compact/round.py",
 ]
+# Its one caller that speaks a language is ktui, with the words of ktui.
+SOURCES.remove(ROOT / "builtins/plugins/permgate/arguments.py")
 # Where a call names its sentences: the arguments that hold one.
 CALLS = {"say": slice(0, 1), "many": slice(1, 3), "_panel": slice(1, 2)}
 
@@ -98,7 +109,7 @@ def test_a_translation_has_the_places_of_its_sentence(language):
 
 def test_every_sentence_of_a_table_is_translated():
     chosen = [
-        *(row[1] for row in help_command._TERMINAL_KEYS if row),
+        *(row[1] for keys in help_command.EVERY_KEY for row in keys if row),
         *(text for texts in memory._DONE.values() for text in texts),
         *(text for _, text in memory._MOVES.values()),
         *(text for _, one, more in memory._STAY for text in (one, more)),
@@ -200,7 +211,9 @@ def test_gems_have_the_name_of_the_product_also_when_one_is_meant():
     ]
     files += (Path(__file__).parents[4] / "docs").rglob("*.md")
     single = re.compile(r"(?<![A-Za-z])Gem(?![A-Za-z])|kt gem(?![A-Za-z])")
-    texts = {path: _texts_of(path) for path in files}
+    # the one sentence of the command reference on the name the command had before
+    former = re.compile(r"(?:former name|旧名|舊名) `kt gem`")
+    texts = {path: [former.sub("", t) for t in _texts_of(path)] for path in files}
     assert sum(map(bool, texts.values())) > 50
     wrong = {
         f"{path}: {text[max(0, found.start() - 30) : found.end() + 30]}"

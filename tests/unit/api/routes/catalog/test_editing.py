@@ -2,6 +2,8 @@
 
 import pytest
 
+from kohakuterrarium.core.config.words import in_all_languages
+
 BAD = "%2e%2e%2fescape.md"
 
 
@@ -32,6 +34,8 @@ BAD = "%2e%2e%2fescape.md"
         ("PUT modules/tools/ghost/doc content=x", 404, "not_found"),
         ("GET modules/plugins/ghost/wiring", 404, "not_found"),
         ("POST modules/triggers/ghost/check a=1", 404, "not_found"),
+        ("POST modules/tools/ghost/try a=1", 404, "not_found"),
+        ("POST modules/tools/.bad/try a=1", 400, "invalid_name"),
         ("POST modules/tools/tool/plug creatures=['ghost']", 404, "not_found"),
         ("GET modules/tools/.bad", 400, "invalid_name"),
         ("GET modules/tools/.bad/doc", 400, "invalid_name"),
@@ -66,6 +70,16 @@ async def test_what_is_refused_says_why_and_changes_nothing(shelf, asked, status
     assert answer["detail"]["code"] == code
     after = {p: p.read_bytes() for p in shelf.home.rglob("*") if p.is_file()}
     assert after == before
+
+
+async def test_a_config_nobody_can_read_says_where_without_the_folder(shelf):
+    shelf.ws.scaffold_creature("broken", None)
+    config = shelf.root / "creatures" / "broken" / "config.yaml"
+    config.write_text("name: [", encoding="utf-8")
+    answer = await shelf.ask("GET", "/creatures/broken", 400)
+    message = answer["detail"]["message"]
+    assert message.startswith("not valid YAML at line ")
+    assert "config.yaml" not in message and in_all_languages(message)
 
 
 async def test_a_creature_from_its_starter_to_its_removal(shelf):
@@ -149,7 +163,11 @@ async def test_a_module_that_does_not_load_or_cannot_be_changed_by_a_form(shelf)
     ill = await ask("POST", "/modules/triggers/tick/check")
     assert ill["errors"][0]["code"] == "wrong_type"
 
-    await ask("POST", "/modules/tools", 201, name="tool")
+    said = 'Reads """notes""" in C:\\new and says "so"'
+    made = await ask("POST", "/modules/tools", 201, name="tool", description=said)
+    assert made["form"]["description"] == said
+    tried = await ask("POST", "/modules/tools/tool/try", args={"text": "hi"})
+    assert (tried["ok"], tried["output"]) == (True, "hi")
     file = shelf.root / "modules" / "tools" / "tool.py"
     file.write_text("# no class here\n", encoding="utf-8")
     form = {"class_name": "Tool", "tool_name": "tool", "description": "d"}

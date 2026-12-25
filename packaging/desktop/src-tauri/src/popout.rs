@@ -196,8 +196,11 @@ pub fn restore(app: &AppHandle) {
     }
 }
 
-/// Remember the open session windows for the next launch.
+/// Remember the open session windows for the next launch; those of a self-check are nobody's.
 pub fn remember(app: &AppHandle) {
+    if crate::smoke::output_path().is_some() {
+        return;
+    }
     let snapshot = app.state::<PopoutRegistry>().snapshot();
     let _ = app
         .state::<ShellSettings>()

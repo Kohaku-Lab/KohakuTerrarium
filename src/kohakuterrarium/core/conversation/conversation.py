@@ -1,6 +1,7 @@
 """Multimodal conversation history, retention, and serialization."""
 
 import json
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import datetime
 from itertools import groupby
@@ -8,25 +9,35 @@ from typing import Any
 
 from kohakuterrarium.errors import ConversationSealedError
 from kohakuterrarium.llm.message import (
+    ADDED_TOOLS_KEY,
     ContentPart,
+    FilePart,
     ImagePart,
     Message,
     MessageContent,
     MessageList,
     Role,
     TextPart,
+    content_part_from_dict,
     coalesce_user_contents,
     create_message,
     messages_to_dicts,
     normalize_content_parts,
+    says_nothing,
 )
+from kohakuterrarium.core.conversation.calls import sendable_calls
 from kohakuterrarium.core.conversation.locator import opens_reply
+from kohakuterrarium.core.conversation.old_pictures import without_old_pictures
 from kohakuterrarium.core.conversation.slips import (
     SLIPS_KEY,
     loaded_metadata,
     render_slips,
     slips_after_drop,
     slips_message,
+)
+from kohakuterrarium.core.conversation.sent_prompt import (
+    added_tools,
+    forget_sent_prompt,
 )
 from kohakuterrarium.core.conversation.sanitize import (  # noqa: F401
     _is_empty_content,
@@ -51,10 +62,12 @@ def _coalesce_notices(messages: list[dict], notices: set[int]) -> list[dict]:
     ):
         rows = list(group)
         if user and len(rows) > 1 and any(i in notices for i, _ in rows):
+            tools = [tool for _, m in rows for tool in m.get(ADDED_TOOLS_KEY) or ()]
             result.append(
                 {
                     "role": "user",
                     "content": coalesce_user_contents([m["content"] for _, m in rows]),
+                    **({ADDED_TOOLS_KEY: tools} if tools else {}),
                 }
             )
         else:
@@ -69,6 +82,16 @@ def _get_content_text_length(content: MessageContent) -> int:
     if isinstance(content, str):
         return len(content)
     return sum(len(part.text) for part in content if isinstance(part, TextPart))
+
+
+def _round_start(messages: MessageList) -> int:
+    """Where the calls stand whose results come in now; the end without any."""
+    at = len(messages)
+    while at and messages[at - 1].role == "tool":
+        at -= 1
+    if at and messages[at - 1].role == "assistant" and messages[at - 1].tool_calls:
+        return at - 1
+    return len(messages)
 
 
 @dataclass
@@ -198,9 +221,10 @@ class Conversation:
         else:
             other_messages = list(self._messages)
 
-        max_other = self.config.max_messages - len(system_messages)
+        max_other = max(1, self.config.max_messages - len(system_messages))
         if len(other_messages) > max_other:
-            other_messages = other_messages[-max_other:]
+            start = len(other_messages) - max_other
+            other_messages = other_messages[min(start, _round_start(other_messages)) :]
             logger.debug("Truncated by message count", kept=len(other_messages))
 
         self._messages = system_messages + other_messages
@@ -236,6 +260,7 @@ class Conversation:
         preserve_pending_tail: bool = False,
         include_metadata: bool = False,
         slips: bool = False,
+        known_names: Collection[str] = (),
     ) -> list[dict[str, Any]]:
         """Return provider message dictionaries with valid native tool pairs.
 
@@ -244,9 +269,12 @@ class Conversation:
         ``include_metadata`` is for session snapshots only; provider calls leave
         it disabled so internal message identity never reaches the wire.
         ``slips`` is for provider calls only; it puts the slips a message
-        carries into its text.
+        carries into its text, cuts texts there is no room for, leaves out
+        answers that say nothing and old pictures of a screen, and makes calls
+        saved with a fault sound; ``known_names`` of tools stay as they are.
         """
-        messages = normalize_tool_names(messages_to_dicts(self._messages))
+        given = [m.as_sent() for m in self._messages] if slips else self._messages
+        messages = normalize_tool_names(messages_to_dicts(given))
         if include_metadata:
             for msg, serialized in zip(self._messages, messages):
                 if msg.metadata:
@@ -255,10 +283,15 @@ class Conversation:
             messages, notices = self._with_notices(messages, slips)
             if notices:
                 messages = _coalesce_notices(messages, notices)
+        if slips:
+            messages = sendable_calls(messages, known_names)
         if self.config.sanitize_orphan_tool_calls:
             messages = self.sanitize_orphan_tool_pairs(
                 messages, preserve_pending_tail=preserve_pending_tail
             )
+        if slips:
+            messages = [m for m in messages if not says_nothing(m)]
+            messages = without_old_pictures(messages)
         return messages
 
     def _with_notices(
@@ -277,6 +310,8 @@ class Conversation:
             elif own:
                 notices.add(len(rows))
                 rows.append(slips_message(own))
+            if own and (tools := added_tools(own)):
+                rows[-1][ADDED_TOOLS_KEY] = tools
         return rows, notices
 
     def snapshot_messages(
@@ -414,6 +449,7 @@ class Conversation:
         self._history_token = object()
         if keep_system:
             self._messages = [m for m in self._messages if m.role == "system"]
+            forget_sent_prompt(self._messages)
         else:
             self._messages = []
 
@@ -460,7 +496,7 @@ class Conversation:
         for part in content:
             if isinstance(part, TextPart):
                 parts.append({"type": "text", "text": part.text})
-            elif isinstance(part, ImagePart):
+            elif isinstance(part, (ImagePart, FilePart)):
                 parts.append(part.to_dict())
         return parts
 
@@ -469,7 +505,9 @@ class Conversation:
         slips = msg.metadata.get(SLIPS_KEY)
         if not slips or not isinstance(msg.content, list):
             return msg.metadata
-        kept = [isinstance(part, (TextPart, ImagePart)) for part in msg.content]
+        kept = [
+            isinstance(part, (TextPart, ImagePart, FilePart)) for part in msg.content
+        ]
         return {**msg.metadata, SLIPS_KEY: slips_after_drop(slips, kept)}
 
     def _deserialize_content(self, content: Any) -> MessageContent:
@@ -486,8 +524,11 @@ class Conversation:
             kind = item.get("type")
             if kind == "text":
                 parts.append(TextPart(text=item.get("text", "")))
+            elif kind == "file":
+                parts.append(content_part_from_dict(item))
             elif kind == "image_url":
                 # Accept the legacy flat shape so older sessions remain readable.
+                place = (item.get("meta") or {}).get("place")
                 if "image_url" in item and isinstance(item["image_url"], dict):
                     img = item["image_url"]
                     url = img.get("url", "")
@@ -506,6 +547,7 @@ class Conversation:
                         detail=detail,
                         source_type=source_type,
                         source_name=source_name,
+                        place=place,
                     )
                 )
         return parts

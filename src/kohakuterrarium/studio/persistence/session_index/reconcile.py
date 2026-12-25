@@ -16,11 +16,12 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from functools import cache, partial
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.session.machines import workers_of
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER, workers_of
+from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.check import is_damaged
@@ -31,21 +32,33 @@ from kohakuterrarium.session.repair.damage import (
     shows_damage,
 )
 from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
+from kohakuterrarium.session.repair.words import UNREADABLE
+from kohakuterrarium.session.search.index_files import (
+    has_vectors_beside,
+    index_files,
+    remove_index,
+)
+from kohakuterrarium.session.search.tables.previous_keys import DIMENSIONS_KEY
+from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
+from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
+from kohakuterrarium.session.search.tables.stored_vectors import has_vectors
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.vault.io import read_prefix
+from kohakuterrarium.session.store.joined.names import is_fork_of_2_x
+from kohakuterrarium.session.store.lifecycle.version import archive_family
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SessionIndexEntry,
     _max_mtime_with_wal,
 )
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     EMPTY_EXCHANGE,
-    flatten_text,
-    is_user_prompt,
     latest_exchange,
     messages_of,
     primary_agent,
-    primary_run,
-    prompt_text,
+    saved_runs,
+)
+from kohakuterrarium.studio.persistence.session_index.first_said import (
+    first_said,
+    heard_before,
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.paths import (
@@ -68,6 +81,8 @@ _FDS_PER_STORE = 20
 _FD_HEADROOM = 128
 # An old file changed more recently may still be in use by an older KT.
 _AT_REST_SECONDS = 60.0
+# A file without anything readable, as long as a KT in another process may be making it.
+_MAKING_SECONDS = 5.0
 
 
 def _worker_budget() -> int:
@@ -77,6 +92,13 @@ def _worker_budget() -> int:
     if soft is None:
         return cap
     return max(1, min(cap, (soft - _FD_HEADROOM) // _FDS_PER_STORE))
+
+
+class Scan(NamedTuple):
+    """The files of a session folder, and which changes of the index came before."""
+
+    revision: int
+    groups: list[list[FoundFile]]
 
 
 @dataclass
@@ -94,25 +116,10 @@ class ReconcileReport:
     aborted: bool = False
     # Converted sessions whose old file an older KT wrote to since.
     went_on: list[Path] = field(default_factory=list)
-
-
-_extract_text_preview = flatten_text
-
-
-def _snapshot_user_preview(snapshot) -> str | None:
-    """Latest user prompt; None means a legacy or unreadable snapshot.
-
-    An empty valid snapshot must not resurrect deleted inputs from events.
-    """
-    messages = messages_of(snapshot)
-    if messages is None:
-        return None
-    for message in reversed(messages):
-        if is_user_prompt(message):
-            preview = prompt_text(message.get("content"))
-            if preview:
-                return preview
-    return ""
+    # Files without an entry, because somebody opens or makes them just now.
+    in_the_making: list[Path] = field(default_factory=list)
+    # What the pass saw, for another one that wants nothing newer.
+    scan: Scan | None = None
 
 
 def _listing_exchange(get_conversation: Callable[[str], Any], meta: dict) -> dict:
@@ -127,82 +134,40 @@ def _listing_exchange(get_conversation: Callable[[str], Any], meta: dict) -> dic
         return dict(EMPTY_EXCHANGE)
 
 
-def _listing_preview(
-    store: SessionStore, meta: dict, get_conversation: Callable[[str], Any]
-) -> str:
-    agent = (meta.get("agents") or [""])[0]
-    if agent:
-        try:
-            preview = _snapshot_user_preview(get_conversation(agent))
-            if preview is not None:
-                return preview
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Conversation preview unavailable", error=str(exc))
-    return _first_user_input_preview(store, meta)
-
-
-def _first_user_input_preview(store: SessionStore, meta: dict | None = None) -> str:
-    """Read only through the primary agent's first nonempty user input.
-
-    Resume normalization repairs tool events but never changes user inputs.
-    Reading the ordered physical records avoids replaying every tool payload
-    just to produce a listing preview. Re-reading the prefix also observes
-    edits and forks without introducing a second, invalidatable cache.
-    """
-    try:
-        if meta is None:
-            meta = store.load_meta()
-        agent = (meta.get("agents") or [""])[0]
-        if not agent:
-            return ""
-        store.events.flush_cache()
-        rows = read_prefix(store.events, f"{agent}:e", what="preview event")
-        for _, evt in rows:
-            if isinstance(evt, dict) and evt.get("type") == "user_input":
-                preview = _extract_text_preview(evt.get("content"))
-                if preview:
-                    return preview
-    except Exception as exc:  # noqa: BLE001
-        logger.warning(
-            "preview read failed; using empty", error=str(exc), exc_info=True
-        )
-    return ""
-
-
 def _replayed_conversations(path: Path, meta: dict) -> dict[str, list | None]:
-    """The conversations a listing shows of a session that ran on another machine.
+    """The conversations a listing shows of a session, made from its events.
 
     Empty when the file cannot be read as a store.
     """
-    names = {*(meta.get("agents") or [""])[:1], primary_agent(meta)} - {""}
+    name = primary_agent(meta)
+    if not name:
+        return {}
     try:
         store = SessionStore.open_readonly(path)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Copy not replayed", path=str(path), error=str(exc))
         return {}
     try:
-        return {name: said_with(store, name) for name in names}
+        return {name: said_with(store, name)}
     finally:
         store.close(update_status=False)
 
 
-def _has_vector_index(store: SessionStore) -> bool:
-    """Probe vector-index existence from the dimensions state row.
-
-    Avoiding ``HistoryIndex`` prevents three extra native SQLite handles per
-    session during reconciliation.
-    """
-    try:
-        if "vec_dimensions" in store.state:
-            v = store.state.get("vec_dimensions")
-            return isinstance(v, int) and v > 0
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("vector-index probe failed", error=str(exc), exc_info=True)
-    return False
+def _has_vector_index(reader: SessionReadView, path: Path) -> bool:
+    """Whether there are vectors, in the file, in that of KT 2.2 or beside it."""
+    return (
+        has_vectors(partial(reader.get, VECTORS))
+        or bool(reader.get(STATE_TABLE, DIMENSIONS_KEY))
+        or has_vectors_beside(path)
+    )
 
 
-def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
+def read_entry_from_disk(
+    path: Path, known: dict[str, Any] | None = None
+) -> SessionIndexEntry | None:
     """Build an index entry from a session file, or return ``None`` on failure.
+
+    ``known`` is its row so far: what that heard of the session is not read again.
 
     A damaged file has an entry that says so. Other failures are retried by later
     reconciliation. The fingerprint is captured
@@ -229,29 +194,22 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
             meta = reader.load_meta()
             if not meta and is_damaged(path):
                 return damaged()
-            agent = (meta.get("agents") or [""])[0]
             conversation = cache(partial(reader.get, "conversation"))
-            if workers_of(meta):
+            if workers_of(meta) or is_fork_of_2_x(meta.get):
                 replayed = _replayed_conversations(path, meta)
                 conversation = replayed.get if replayed else conversation
-            preview = _snapshot_user_preview(conversation(agent)) if agent else ""
-            if agent and preview is None:
-                preview = ""
-                for _, event in reader.items("events", prefix=f"{agent}:e"):
-                    if isinstance(event, dict) and event.get("type") == "user_input":
-                        preview = _extract_text_preview(event.get("content"))
-                        if preview:
-                            break
-            dimensions = reader.get("state", "vec_dimensions")
+            heard = heard_before(known, meta)
+            preview = first_said(meta, conversation, reader.events_from, heard=heard)
             return SessionIndexEntry.from_meta(
                 path=path,
                 meta=meta,
                 preview=preview,
-                has_vector_index=isinstance(dimensions, int) and dimensions > 0,
+                heard=heard,
+                has_vector_index=_has_vector_index(reader, path),
                 file_mtime=pre_mtime,
                 file_size=pre_size,
                 exchange=_listing_exchange(conversation, meta),
-                run=primary_run(partial(reader.get, "state"), meta),
+                runs=saved_runs(partial(reader.get, "state"), meta),
             )
     except SessionNotReadyError:
         logger.debug("session still opening; retry later", path=str(path))
@@ -271,11 +229,13 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
 def _damaged_entry(
     path: Path, *, file_mtime: float, file_size: int
 ) -> SessionIndexEntry | None:
-    """The entry of a damaged file; None when it is in use by somebody just now."""
+    """The entry of a damaged file; None when somebody uses or makes it just now."""
     try:
         damage = damage_of(path)
     except Exception as exc:  # noqa: BLE001 - the next pass looks again
         logger.warning("Damage not judged", path=str(path), error=str(exc))
+        return None
+    if damage == UNREADABLE and time.time() - file_mtime < _MAKING_SECONDS:
         return None
     logger.warning("Session file is damaged", path=str(path), damage=damage)
     return SessionIndexEntry.of_damaged(
@@ -291,6 +251,7 @@ def reconcile(
     workers: int | None = None,
     running: Collection[str] = (),
     on_read: Callable[[int, int], None] | None = None,
+    scan: Scan | None = None,
 ) -> ReconcileReport:
     """Synchronize the sidecar with canonical files in ``session_dir``.
 
@@ -301,6 +262,7 @@ def reconcile(
     ``running`` has the ``session_key`` of files whose sessions keep their entry up
     to date themselves; those are not opened. ``on_read`` hears how many files of how
     many are read. A pass whose index is being closed ends early, as an aborted one.
+    ``scan`` is what another pass saw, to go by instead of looking at the folder.
     """
     with index._reconcile_lock:
         if index._closed:
@@ -312,11 +274,12 @@ def reconcile(
             workers=workers,
             running=running,
             on_read=on_read,
+            scan=scan,
         )
 
 
-def _entry_is_current(index: SessionIndex, found: FoundFile) -> bool:
-    """Whether the entry was read from the file as it is now.
+def is_current(known: tuple[float, int] | None, found: FoundFile) -> bool:
+    """Whether an entry with the fingerprint ``known`` was read from the file as it is now.
 
     The scan has told size and time of a file nobody has open. Of one in use the
     listing may lag behind, so that one is looked at itself.
@@ -325,8 +288,7 @@ def _entry_is_current(index: SessionIndex, found: FoundFile) -> bool:
     if found.in_use:
         size = found.path.stat().st_size
         changed_at = _max_mtime_with_wal(found.path)
-    cached = index.fingerprint(found.path.name)
-    return bool(cached) and abs(cached[0] - changed_at) <= 0.001 and cached[1] == size
+    return bool(known) and abs(known[0] - changed_at) <= 0.001 and known[1] == size
 
 
 def _source_changed(index: SessionIndex, group: list[FoundFile]) -> bool:
@@ -346,22 +308,34 @@ def _source_changed(index: SessionIndex, group: list[FoundFile]) -> bool:
     return False
 
 
-def _damage_met_since(index: SessionIndex, path: Path) -> bool:
+def _damage_met_since(index: SessionIndex, found: FoundFile) -> bool:
     """Whether somebody met damage in a file that its entry does not tell of."""
-    found = known_damage(path)
-    return bool(found) and (index.get(path.name) or {}).get("damage") != found
+    damage = known_damage(found.place)
+    return bool(damage) and (index.get(found.name) or {}).get("damage") != damage
+
+
+def _is_in_the_making(path: Path) -> bool:
+    """Whether a file that gave no entry may give one in a moment."""
+    live = live_store_for(path)
+    if live is not None and not live.is_ready:
+        return True
+    try:
+        return time.time() - path.stat().st_mtime < _MAKING_SECONDS
+    except OSError:
+        return False
 
 
 def _entries_of(
-    paths: list[Path], workers: int | None
+    paths: list[Path], workers: int | None, known: Callable[[str], dict | None]
 ) -> Iterator[SessionIndexEntry | None]:
     """The entry of each path; the paths not reached are left when this is closed."""
     count = workers if workers is not None else min(_worker_budget(), len(paths))
+    rows = (known(path.name) for path in paths)
     if count <= 1:
-        yield from map(read_entry_from_disk, paths)
+        yield from map(read_entry_from_disk, paths, rows)
         return
     with ThreadPoolExecutor(max_workers=count) as pool:
-        yield from pool.map(read_entry_from_disk, paths)
+        yield from pool.map(read_entry_from_disk, paths, rows)
 
 
 def _reconcile(
@@ -372,14 +346,16 @@ def _reconcile(
     workers: int | None,
     running: Collection[str],
     on_read: Callable[[int, int], None] | None,
+    scan: Scan | None,
 ) -> ReconcileReport:
     started = time.monotonic()
-    revision = index._scan_revision()
     if not session_dir.exists():
         return ReconcileReport(read=0, deleted=0, total=0, elapsed_ms=0.0)
 
     try:
-        groups = session_file_groups(session_dir)
+        if scan is None:
+            scan = Scan(index._scan_revision(), session_file_groups(session_dir))
+        revision, groups = scan
     except OSError as exc:
         logger.error(
             "session directory scan failed; index left untouched",
@@ -395,7 +371,7 @@ def _reconcile(
             aborted=True,
         )
     canonical = [group[0] for group in groups]
-    on_disk = {found.path.name: found for found in canonical}
+    on_disk = {found.name: found for found in canonical}
     in_index = set(index.all_filenames())
 
     # Remove missing files before fingerprint checks so the sidecar reflects
@@ -403,44 +379,51 @@ def _reconcile(
     gone = in_index - on_disk.keys()
     for fname in gone:
         index._delete_if_unchanged(fname, revision)
+        for path in (session_dir / fname, session_dir / MIRROR_FOLDER / fname):
+            if index_files(path) and not any(archive_family(path)):
+                remove_index(path)
 
     # WAL-aware mtimes invalidate active sessions before checkpointing updates
     # the main file, keeping preview, status, and activity metadata current.
-    to_read: list[Path] = []
-    folders = {found.path.parent for found in canonical} if running else set()
+    to_read: list[FoundFile] = []
+    folders = {found.folder for found in canonical} if running else set()
     keys = {folder: file_key(folder) for folder in folders}
     for fname, found in on_disk.items():
-        path = found.path
         if (
             running
-            and lasting_path(os.path.join(keys[path.parent], os.path.normcase(fname)))
+            and lasting_path(os.path.join(keys[found.folder], os.path.normcase(fname)))
             in running
         ):
             continue
         if full or fname not in in_index:
-            to_read.append(path)
+            to_read.append(found)
             continue
         try:
-            current = found.stat is None or _entry_is_current(index, found)
+            current = found.stat is None or is_current(index.fingerprint(fname), found)
         except OSError as exc:
             logger.warning(
                 "stat failed; will retry next reconcile",
-                path=str(path),
+                path=found.place,
                 error=str(exc),
                 exc_info=True,
             )
             continue
-        if not current or _damage_met_since(index, path):
-            to_read.append(path)
+        if not current or _damage_met_since(index, found):
+            to_read.append(found)
 
-    # Read order is irrelevant because the sidecar is unordered and listings
-    # apply their own sort.
+    # The newest first: those stand at the top of a list that is shown meanwhile.
+    to_read.sort(key=lambda one: one.stat.st_mtime if one.stat else 0, reverse=True)
     ended = False
     if on_read is not None:
         on_read(0, len(to_read))
-    with closing(_entries_of(to_read, workers)) as entries:
-        for done, entry in enumerate(entries, 1):
-            if entry is not None:
+    known = (lambda name: None) if full else index.stored_row
+    paths = [found.path for found in to_read]
+    unread: list[Path] = []
+    with closing(_entries_of(paths, workers, known)) as entries:
+        for done, (path, entry) in enumerate(zip(paths, entries), 1):
+            if entry is None:
+                unread.append(path)
+            else:
                 entry = entry.with_known(index.get(entry.filename))
                 index._upsert_if_unchanged(entry, revision)
             if on_read is not None:
@@ -458,6 +441,8 @@ def _reconcile(
         elapsed_ms=elapsed,
         aborted=ended,
         went_on=[group[0].path for group in groups if _source_changed(index, group)],
+        in_the_making=list(filter(_is_in_the_making, unread)),
+        scan=scan,
     )
     if report.read or report.deleted:
         logger.info(

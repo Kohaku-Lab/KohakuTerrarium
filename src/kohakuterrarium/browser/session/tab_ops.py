@@ -92,13 +92,13 @@ class SessionTabsMixin:
 
     async def tabs_list(self) -> BrowserResult:
         """The open tabs, active one marked; never launches the browser."""
-        async with self._operation(launch=False):
+        async with self._operation(launch=False) as op:
             if self._state != READY:
                 return BrowserResult(
                     "No browser is running; it starts on the first browser call.",
                     {"tabs": [], "active": None},
                 )
-            return await self._tabs_result([])
+            return await self._tabs_result([], op.notes)
 
     async def _titles(self, tabs: list[Tab]) -> list[str]:
         """Every tab's title, read concurrently under one timeout; empty where unread."""
@@ -176,11 +176,11 @@ class SessionTabsMixin:
             await self._bounded(
                 lambda: tab.page.bring_to_front(timeout), timeout, "showing the tab"
             )
-            return await self._tabs_result([f"Selected {tab.id}."])
+            return await self._tabs_result([f"Selected {tab.id}."], op.notes)
 
     async def tab_close(self, tab_id: str | None = None) -> BrowserResult:
         """Close ``tab_id`` (default: the active one); the last active other tab takes over."""
-        async with self._operation(launch=False):
+        async with self._operation(launch=False) as op:
             tab = self._tabs.get(tab_id)
             timeout = self.options.action_timeout_s
             try:
@@ -191,7 +191,7 @@ class SessionTabsMixin:
                 pass
             if self._tabs.remove(tab.page) is not None:
                 self._forget_tab(tab)
-            return await self._tabs_result([f"Closed {tab.id}."])
+            return await self._tabs_result([f"Closed {tab.id}."], op.notes)
 
     async def close_browser(self) -> BrowserResult:
         """Close the browser now; the session stays open and the next call relaunches."""

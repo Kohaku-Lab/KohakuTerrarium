@@ -26,6 +26,7 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveRegistrationNotFoundError,
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
 
 _SUBCOMMANDS = frozenset(
     {"list", "show", "create", "pause", "resume", "wake", "cancel", "progress"}
@@ -117,7 +118,7 @@ class DrivesCommand(BaseUserCommand):
             return UserCommandResult(output=ctx.say("No drives in this graph."))
         items = [
             {
-                "label": f"{r['title']} [{r['status']}]",
+                "label": f"{r['title']} [{standing_word(r)}]",
                 "description": (
                     f"id={r['drive_id']} {ctx.say('owner')}={r['owner']} "
                     f"{ctx.say('assignee')}={r.get('assignee_creature_id') or '-'}"
@@ -250,12 +251,7 @@ def _resolve(context: UserCommandContext) -> _Resolved:
     # ``terrarium.service`` from this eagerly loaded command module.
     service = extra.get("service") or extra.get("drive_service")
     if service is None:
-        raise _Unavailable(
-            say(
-                "/drives needs a running terrarium service; none is available in "
-                "this context"
-            )
-        )
+        raise _Unavailable(say("/drives needs a running terrarium; there is none here"))
     creature_id = extra.get("creature_id") or ""
     if not creature_id:
         raise _Unavailable(say("/drives has no focused creature to act on"))
@@ -309,7 +305,7 @@ def _parse_flags(rest: str) -> tuple[dict[str, str], list[str]]:
 def _require_revision(say: Say, flags: dict[str, str]) -> int:
     if "revision" not in flags or flags["revision"] == "":
         raise _Unavailable(
-            say("this mutation needs --revision N; run /drives show <id> to read it")
+            say("this change needs --revision N; run /drives show <id> to read it")
         )
     return _int_flag(say, flags["revision"], "revision")
 
@@ -347,7 +343,8 @@ def _panel(say: Say, title: str, record: dict[str, Any]) -> UserCommandResult:
     fields = [
         {"key": "id", "value": record.get("drive_id", "")},
         {"key": say("title"), "value": record.get("title", "")},
-        {"key": say("status"), "value": record.get("status", "")},
+        {"key": say("status"), "value": say(standing_word(record))},
+        *_stopped(say, record.get("stopped")),
         {"key": say("last change"), "value": changed},
         {"key": say("revision"), "value": str(record.get("revision", ""))},
         {"key": say("kind"), "value": record.get("kind", "")},
@@ -368,11 +365,21 @@ def _panel(say: Say, title: str, record: dict[str, Any]) -> UserCommandResult:
     return UserCommandResult(output=text, data=ui_info_panel(title, fields))
 
 
+def _stopped(say: Say, stopped: dict[str, Any] | None) -> list[dict[str, str]]:
+    """Why a drive has no next turn, and what came of it."""
+    if not stopped:
+        return []
+    fields = [{"key": say("reason"), "value": stop_text(stopped, say)}]
+    if stopped["last"]:
+        fields.append({"key": say("last result"), "value": stopped["last"]})
+    return fields
+
+
 def _rows_text(say: Say, rows: list[dict[str, Any]]) -> str:
     lines = [f"{say('Drives')}:"]
     for r in rows:
         lines.append(
-            f"  {r['drive_id']}  [{r['status']}]  rev {r['revision']}  {r['title']}"
+            f"  {r['drive_id']}  [{standing_word(r)}]  rev {r['revision']}  {r['title']}"
         )
     return "\n".join(lines)
 

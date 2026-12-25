@@ -1,6 +1,6 @@
 <template>
   <div class="h-full flex flex-col gap-2 p-2 overflow-auto" data-test="hud">
-    <button v-for="session in sessions" :key="session.id" type="button" class="w-full text-left rounded-lg px-2.5 py-2 flex flex-col gap-1 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('hud.open', { name: session.name })" data-hud-session @click="open(session.id)">
+    <button v-for="session in sessions" :key="session.id" type="button" class="w-full text-left rounded-lg px-2.5 py-2 flex flex-col gap-1 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('hud.open', { name: session.name })" data-hud-session @click="open(session.id)">
       <span class="flex items-center gap-2 min-w-0">
         <span class="w-2 h-2 rounded-full shrink-0" :class="session.running ? 'bg-aquamarine' : 'bg-warm-400'" />
         <span class="kt-text-body font-medium truncate flex-1 min-w-0">{{ session.name }}</span>
@@ -18,40 +18,63 @@
 </template>
 
 <script setup>
-import { inject, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue"
 
-import { hudRows, formatTokens, sessionsToFetch } from "@/ext/hud/hudModel"
+import { formatTokens } from "@/design/format/usage"
+import { hudRows, sessionsToFetch } from "@/ext/hud/hudModel"
 import { OVERLAY_MODE_INJECT_KEY } from "@/ext/sdk/keys"
 import { openSessionScope } from "@/features/attention/attentionNavigation"
 import { sessionAPI } from "@/platform/api/api"
 import { focusSession } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
+import { createChangePoller, sessionKind } from "@/platform/ws/serverChanges/poller"
 
 /** Running sessions with their creatures and token counts; a click shows the session. */
 const POLL_MS = 4000
 const { t } = useI18n()
 const inWindow = inject(OVERLAY_MODE_INJECT_KEY, "app") === "window"
 
-const sessions = ref([])
+const details = ref(new Map())
+const sessions = computed(() => hudRows([...details.value.values()]))
 const loaded = ref(false)
 const failed = ref(false)
-let timer = null
-let busy = false
+let closed = false
+// Session id → what follows its creatures and tokens.
+const followed = new Map()
+
+const read = (id) => sessionAPI.getActive(id).catch(() => null)
 
 async function refresh() {
-  if (busy || document.hidden) return
-  busy = true
   try {
-    const chosen = sessionsToFetch(await sessionAPI.listActive())
-    const details = await Promise.all(chosen.map((entry) => sessionAPI.getActive(entry.session_id).catch(() => null)))
-    sessions.value = hudRows(details)
+    const ids = sessionsToFetch(await sessionAPI.listActive()).map((entry) => entry.session_id)
+    details.value = new Map(await Promise.all(ids.map(async (id) => [id, await read(id)])))
     failed.value = false
+    if (!closed) follow(ids)
   } catch {
     failed.value = true
-  } finally {
-    loaded.value = true
-    busy = false
   }
+  loaded.value = true
+  return !failed.value
+}
+
+function follow(ids) {
+  for (const [id, poller] of followed) {
+    if (ids.includes(id)) continue
+    poller.stop()
+    followed.delete(id)
+  }
+  for (const id of ids) {
+    if (followed.has(id)) continue
+    const poller = createChangePoller(sessionKind(id), () => again(id), POLL_MS)
+    followed.set(id, poller)
+    poller.start()
+  }
+}
+
+async function again(id) {
+  const detail = await read(id)
+  if (detail && details.value.has(id)) details.value.set(id, detail)
+  return Boolean(detail)
 }
 
 function open(id) {
@@ -59,9 +82,11 @@ function open(id) {
   else openSessionScope(id)
 }
 
-onMounted(() => {
-  void refresh()
-  timer = setInterval(refresh, POLL_MS)
+const poller = createChangePoller("active_sessions", refresh, POLL_MS, { immediate: true })
+onMounted(poller.start)
+onBeforeUnmount(() => {
+  closed = true
+  poller.stop()
+  follow([])
 })
-onBeforeUnmount(() => clearInterval(timer))
 </script>

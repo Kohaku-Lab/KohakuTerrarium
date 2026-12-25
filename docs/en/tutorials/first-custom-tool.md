@@ -65,13 +65,15 @@ from kohakuterrarium.modules.tool.base import (
 class WordCountTool(BaseTool):
     """Count the words in a string."""
 
+    changes_nothing = True
+
     @property
     def tool_name(self) -> str:
         return "wordcount"
 
     @property
     def description(self) -> str:
-        # One line; goes straight into the system prompt.
+        # One line: what the model reads when it decides whether to call this.
         return "Count the words in a given piece of text."
 
     @property
@@ -109,6 +111,8 @@ Key points:
   it to build the tool schema the LLM sees.
 - `_execute` is async. Return a `ToolResult`. `output` is either a
   string or a list of `ContentPart` for multimodal results.
+- `changes_nothing = True` says that the tool only reads or computes. Without it KT
+  [asks you](../guides/asking-before-changes.md) before each call.
 - If your tool needs working directory / session / memory, set
   `needs_context = True` on the class and accept `context` as a
   keyword argument in `_execute`. See
@@ -156,7 +160,7 @@ about word counts, prefer the `wordcount` tool.
 ## Step 4: Run and try it
 
 ```bash
-kt run creatures/tutorial-creature --mode cli
+kt ui creatures/tutorial-creature
 ```
 
 Prompt it:
@@ -180,9 +184,9 @@ Tools come in three execution modes:
 | `BACKGROUND` | Long-running (seconds+). Returns a job handle; result arrives as a later event. The LLM can keep working. | `bash` (long commands), sub-agents |
 | `STATEFUL` | Multi-turn interaction. The tool yields; the agent reacts; the tool yields again. | Stateful wizards, REPLs |
 
-`BaseTool` defaults to `BACKGROUND`. Override `execution_mode` (as the
-sample does) when that is wrong. Pure-compute, sub-100-ms tools should
-be `DIRECT`.
+`DIRECT` is the default, so the sample could leave `execution_mode` out. A
+tool that works for minutes says `BACKGROUND`. KT 2.x had `BACKGROUND` as the
+default: a package that still supports it writes the mode down in every tool.
 
 The execution pipeline is in
 [How we implement it in the tool concept](../concepts/modules/tool.md#how-we-implement-it).

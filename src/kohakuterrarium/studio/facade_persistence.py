@@ -4,6 +4,7 @@ Provides the typed ``studio.persistence`` namespaces while delegating storage,
 indexing, resume, fork, and viewer behavior to their owning persistence modules.
 """
 
+from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -20,6 +21,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     aggregate_stats as _persistence_aggregate_stats,
     get_session_index_default as _persistence_get_index,
 )
+from kohakuterrarium.studio.persistence.session_index.only import Only
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     reconcile as _persistence_reconcile,
 )
@@ -68,6 +70,7 @@ class _PersistenceNS:
         config_type: str | None = None,
         node_id: str | None = None,
         project: str | None = None,
+        studio: bool = False,
     ) -> "list[dict]":
         """Return every indexed session matching the supplied filters.
 
@@ -76,6 +79,7 @@ class _PersistenceNS:
         ``full_rescan`` bypasses cached fingerprints and re-reads every session
         file. ``project`` keeps one project's sessions (``"none"``: sessions
         without a folder); every row carries ``project`` (``{"id", "name"}``).
+        The sessions that Studio began come only with ``studio``.
         """
         session_dir = _persistence_store._session_dir()
         index = _persistence_get_index(session_dir)
@@ -95,6 +99,7 @@ class _PersistenceNS:
             limit=total,
             offset=0,
             locations=locations,
+            only=Only(studio=studio),
         )
         _projects.annotate_rows(view, page.rows)
         return page.rows
@@ -227,6 +232,14 @@ class _PersistenceProjects:
 
     def forget(self, project_id: str) -> dict[str, str]:
         return _projects.forget_project(project_id)
+
+    def session_marks(self) -> dict[str, Any]:
+        """The names of the sessions that are ``pinned``, and of those put away."""
+        return _projects.session_marks().to_public()
+
+    def mark_sessions(self, names: Iterable[str], **marks: bool) -> dict[str, Any]:
+        """Set or take off ``pinned`` and ``hidden`` of several saved sessions."""
+        return _projects.mark_sessions(names, marks).to_public()
 
 
 class _PersistenceViewer:

@@ -8,9 +8,12 @@ tool-feedback round are left alone, like stale tool-result elision.
 import json
 from typing import Any
 
+from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.elide import (
     _is_tool_feedback,
     elide_after_compact,
+    elide_stale_tool_results,
+    may_elide,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -79,6 +82,16 @@ def compact_tool_arguments(conversation: Any, registry: Any) -> int:
     return changed
 
 
+def shortened(controller: Any, agent: Any, copies: list[Any]) -> list[Any]:
+    """``copies`` themselves, changed as :func:`after_compact` changes what stays."""
+    piece = Conversation()
+    piece._messages = copies
+    if may_elide(controller):
+        elide_stale_tool_results(piece)
+    compact_tool_arguments(piece, getattr(agent, "registry", None))
+    return copies
+
+
 def after_compact(controller: Any, agent: Any) -> None:
     """Shrink the live zone a compact splice kept: stale results, then old arguments.
 
@@ -88,6 +101,6 @@ def after_compact(controller: Any, agent: Any) -> None:
     elide_after_compact(controller)
     conversation = getattr(controller, "conversation", None)
     compact_tool_arguments(conversation, getattr(agent, "registry", None))
-    follow = getattr(agent, "follow_working_folder", None)
-    if callable(follow):
-        follow()
+    renew = getattr(agent, "renew_system_prompt", None)
+    if callable(renew):
+        renew()

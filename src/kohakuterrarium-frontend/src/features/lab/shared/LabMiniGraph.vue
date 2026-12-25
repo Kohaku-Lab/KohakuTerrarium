@@ -3,9 +3,7 @@
     <path v-for="l in laid.links" :key="l.id" :d="l.d" class="kt-lab-mini-link" :class="l.control ? 'kt-lab-mini-link--control' : ''" />
     <path v-for="w in laid.wires" :key="w.id" :d="w.d" class="kt-lab-mini-wire" />
     <template v-if="active">
-      <circle v-for="(l, i) in flowing" :key="`m-${l.id}`" r="1.8" class="kt-lab-mini-msg">
-        <animateMotion :dur="`${1.8 + (i % 3) * 0.5}s`" repeatCount="indefinite" :path="l.d" />
-      </circle>
+      <circle v-for="(l, i) in flowing" :key="`m-${l.id}`" v-along="{ d: l.d, seconds: 1.8 + (i % 3) * 0.5 }" r="1.8" class="kt-lab-mini-msg" />
     </template>
     <g v-for="c in laid.channels" :key="c.id">
       <rect :x="c.x" :y="c.y" :width="c.w" :height="c.h" :rx="c.h / 2" class="kt-lab-mini-channel" />
@@ -31,6 +29,7 @@
 import { computed } from "vue"
 
 import { miniGraphLayout } from "@/features/lab/model/miniGraph"
+import { vAlong } from "@/features/lab/shared/alongLine"
 
 /**
  * One session's graph as a still thumbnail in the Flow view's idiom: stage
@@ -99,7 +98,14 @@ const flowing = computed(() => laid.value.links.filter((l) => l.sends && !l.cont
 .kt-lab-mini-bar--busy {
   fill: var(--kt-color-aquamarine);
 }
-.kt-lab-mini-bar--idle,
+.kt-lab-mini-bar--idle {
+  fill: color-mix(in srgb, var(--kt-color-aquamarine) 35%, transparent);
+}
+circle.kt-lab-mini-bar--idle {
+  fill: none;
+  stroke: var(--kt-color-aquamarine);
+}
+.kt-lab-mini-bar--asks,
 .kt-lab-mini-bar--paused {
   fill: var(--kt-color-amber);
 }

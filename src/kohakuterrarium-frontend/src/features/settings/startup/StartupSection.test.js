@@ -77,12 +77,6 @@ it("stays as it was when it could not be switched", async () => {
   expect(part("server-at-login").classes()).not.toContain("is-checked")
 })
 
-it("names the computer of KT where the page is on another one", async () => {
-  await open({ ...OFF, computer: "tower" })
-  expect(wrapper.text()).toContain("KT on tower starts when its user logs in there")
-  expect(part("server-at-login").exists()).toBe(true)
-})
-
 it("follows when a Gem or another page switches it", async () => {
   await open(OFF)
   http.get.mockResolvedValue({ data: { ...OFF, on: true } })

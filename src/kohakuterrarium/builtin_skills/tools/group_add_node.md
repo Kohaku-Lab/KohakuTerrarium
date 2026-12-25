@@ -1,6 +1,6 @@
 ---
 name: group_add_node
-description: 'Spawn a creature into your group, with an optional first task. Use it when work needs its own inbox and session.'
+description: 'Spawn a creature that works beside you, with an optional first task. Use it to share out work too large for one, or work that goes on.'
 category: builtin
 tags: [group]
 ---
@@ -16,7 +16,7 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 | config_path | string | yes | Creature folder or `@pkg/creatures/<name>` |
 | name | string | no | Runtime name; defaults to the config's |
 | task | string | no | First message, sent once it is on its channels |
-| channels | array | no | Existing channels it listens and sends on |
+| channels | array | no | Existing channels to put it on, with those whose work touches its own |
 | spawn_limit | integer | no | Creatures it may have below it; 0 for none. Only lowers its own |
 | llm | string | no | Model selector; defaults to the config's model, else yours |
 | pwd | string | no | Working directory; defaults to yours |
@@ -24,14 +24,13 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 
 ## Behavior
 
-- Its plain text does not reach you. Ask it in the task to answer with
-  `group_send`, or spawn it without a task, wire its output to you with
-  `group_wire` and dispatch with `group_send`.
+- It works while you go on or end your turn. Its prompt tells it to `group_send`
+  you its result, which starts your next turn. Its plain text does not reach you.
+- You are told when it fails, ends silently or is cut by a restart.
 - It takes your approval, sandbox and other plugin policies, and is never
   privileged.
-- Refused when as many creatures live below you, or below one above you, as may,
-  or when the group is full. Remove a finished member to make room, or ask your
-  creator or the user for more and say how many you need.
+- Refused when you, one above you or the group has as many creatures as may be.
+  Remove a finished member, or ask your creator or the user for more.
 - The result says how many live below you (`team_size`) and how many may live
   below the new one (`spawn_limit`).
 
@@ -50,6 +49,8 @@ of a spawned creature and `spawn_limit` only lower it; the user can raise it.
 - The creature's folder and the ones it builds on are sent along.
   A `@pkg/...` config must be installed on that machine. Files outside the folder,
   your working directory included, are not sent.
+- When `pwd` does not exist here, the creature starts and `folder` in the result says so:
+  make the folder before it works there.
 - `pwd` is an absolute path on that machine. Without one it works in the machine's
   own default folder, not in yours.
 - Your model choice and plugin policies go along; the machine uses its own keys.

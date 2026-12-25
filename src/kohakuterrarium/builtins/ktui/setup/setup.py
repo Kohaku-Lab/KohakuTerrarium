@@ -15,6 +15,7 @@ from kohakutui.ui import Card, Picker
 
 from kohakuterrarium.builtins.ktui.setup.lessons import Lessons
 from kohakuterrarium.builtins.ktui.setup.steps import DEMO, Steps
+from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.llm.deferred_provider import (
     NO_MODEL_CHOSEN,
     DeferredLLMProvider,
@@ -98,8 +99,13 @@ class Setup:
                 first = await asyncio.to_thread(self._flow.first_start)
                 free = not (self._shell.dialogs or self._shell.composing.has_draft)
                 choice = await self._offer(items, opened=(first or back) and free)
-                if choice == LATER or (choice and await self._follow(items, choice)):
+                if choice == LATER:
                     break
+                if choice:
+                    async with self._shell.keys_held(self._text("view.title")):
+                        done = await self._follow(items, choice)
+                    if done:
+                        break
                 back = bool(choice)
         finally:
             self._offering = False
@@ -115,15 +121,16 @@ class Setup:
         if self._offering:
             shell.interactions.open(shell.interactions.find(self._question))
             return
-        while True:
-            items = await self._items()
-            rows = [{**item, "value": item["id"]} for item in items]
-            for row in rows:
-                row["detail"] = row.pop("description")
-            title = self._text("view.title")
-            choice = await shell.panel(Picker(items=rows, title=title))
-            if choice in (None, LATER) or await self._follow(items, str(choice)):
-                return
+        items, title = await self._items(), self._text("view.title")
+        async with shell.keys_held(title):
+            while True:
+                rows = [{**item, "value": item["id"]} for item in items]
+                for row in rows:
+                    row["detail"] = row.pop("description")
+                choice = await shell.panel(Picker(items=rows, title=title))
+                if choice in (None, LATER) or await self._follow(items, str(choice)):
+                    return
+                items = await self._items()
 
     async def _offer(
         self, items: list[dict[str, Any]], *, opened: bool = False
@@ -133,7 +140,8 @@ class Setup:
         why = self.missing()
         chosen = not why.startswith(NO_MODEL_CHOSEN)
         title = self._text("ktui.notice" if chosen else "view.title", reason=why)
-        about = self._text("view.intro")
+        back = await asyncio.to_thread(self._flow.way_back, self._lang)
+        about = "\n".join(filter(None, (self._text("view.intro"), back)))
         asking = asyncio.create_task(
             self._shell.interactions.ask(
                 title,
@@ -249,7 +257,7 @@ class Setup:
         """The first run asks how to begin, unless that was said when KT started.
 
         Ready-made goes on here when this is that creature already. The lessons are
-        offered outside the practice session only.
+        offered outside the practice session, to who has not had them.
         """
         view = await self._flow.view(self._lang)
         lessons = {
@@ -258,12 +266,13 @@ class Setup:
             "detail": view["texts"]["tutorial"],
         }
         start = view["start"]
-        if not self._lessons.practising:
+        offers = not (self._lessons.practising or view["lessons_over"])
+        if offers:
             start = {**start, "options": [*start["options"], lessons]}
         creature = ""
         if begins := self._flow.chosen_start():
             creature = await self._prepare(begins, start)
-        if creature:
+        if creature and offers:
             self._shell.app.notify(self._text("ktui.lessons_later"), "info")
         while not creature:
             choice = await self._pick(start)
@@ -362,7 +371,7 @@ class Setup:
         kept = KeptInput(entry.creature, pending_id)
         kept.entry = {"content": plain_content(content)}
         run_detached(kept.leave_unsent())
-        entry.view.queue(pending_id, said)
+        entry.view.queue(pending_id, said, len(carried(content).get("files", ())))
         self._shell.app.notify(self._text("ktui.held"), "info")
         return True
 

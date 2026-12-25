@@ -1,40 +1,69 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { h, nextTick } from "vue"
 
 import GuestPresence from "@/features/guests/GuestPresence.vue"
+import UnheardNote from "@/features/guests/UnheardNote.vue"
 import { guestsAPI } from "@/features/guests/guestsApi"
+import { useGuest } from "@/features/guests/useGuest"
 
 vi.mock("@/features/guests/guestsApi", () => ({ guestsAPI: { list: vi.fn() } }))
 
-const NOW = 1_800_000_000
+const NOW = new Date(2027, 0, 5, 14, 2).getTime()
 let guest
 
 beforeEach(() => {
-  vi.useFakeTimers({ now: NOW * 1000 })
+  vi.useFakeTimers({ now: NOW })
   setActivePinia(createPinia())
-  guest = { guest_id: "g1", here: true, waiting: true, last_seen: NOW }
+  guest = { guest_id: "g1", here: true, waiting: true, last_seen: NOW / 1000, unheard: null }
   guestsAPI.list.mockReset().mockImplementation(async () => ({ guests: [guest] }))
 })
 afterEach(() => vi.useRealTimers())
 
-it("says whether a message is heard now, and notices when the agent goes silent", async () => {
-  const wrapper = mount(GuestPresence, { props: { sessionId: "s1", guestId: "g1" } })
+const Chat = {
+  setup() {
+    const { row } = useGuest(
+      () => "s1",
+      () => "g1",
+    )
+    return () =>
+      h("div", [
+        h(UnheardNote, { name: "claude", row: row.value }),
+        h(GuestPresence, { row: row.value }),
+      ])
+  },
+}
+
+it("says whether a message is heard now, since when not, and what then becomes of it", async () => {
+  const wrapper = mount(Chat)
   await flushPromises()
   expect(guestsAPI.list).toHaveBeenCalledWith("s1")
   expect(wrapper.text()).toBe("Symbiont · waiting for messages")
 
-  guest = { ...guest, waiting: false, last_seen: NOW - 12 * 60 }
-  await vi.advanceTimersByTimeAsync(5000)
-  expect(wrapper.text()).toContain("here 12 min ago · reads messages when it looks")
-
-  guest = { guest_id: "g1", here: false }
-  await vi.advanceTimersByTimeAsync(5000)
-  expect(wrapper.text()).toContain("away")
+  const later = async (changed) => {
+    guest = { ...guest, ...changed }
+    await vi.advanceTimersByTimeAsync(5000)
+    await nextTick()
+    return wrapper.text()
+  }
+  const since = NOW / 1000
+  // Nothing was written to it, so there is nothing to say about a message.
+  expect(await later({ waiting: false, deaf_since: since })).toMatch(
+    /^Symbiont · not listening since .*2:02/,
+  )
+  expect(await later({ unheard: since })).toMatch(
+    /^claude has not been listening since .*2:02.*its own program/,
+  )
+  const busy = await later({ works: true })
+  expect(busy).toMatch(/^claude has been busy since .*2:02.*when it is done/)
+  expect(busy).not.toContain("its own program")
+  // It listens and has it in a moment.
+  expect(await later({ waiting: true })).toBe("Symbiont · waiting for messages")
+  expect(await later({ here: false, waiting: false, unheard: null })).toContain("away")
 
   // A server that does not answer for a moment changes nothing.
   guestsAPI.list.mockRejectedValueOnce(new Error("offline"))
-  await vi.advanceTimersByTimeAsync(5000)
-  expect(wrapper.text()).toContain("away")
+  expect(await later({ here: true })).toContain("away")
   wrapper.unmount()
 })

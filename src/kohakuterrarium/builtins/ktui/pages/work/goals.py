@@ -1,4 +1,4 @@
-"""The goals (drives) on the Work page: one with its progress, and what can be done with it."""
+"""The drives on the Work page: one with its progress, and what can be done with it."""
 
 import re
 from typing import TYPE_CHECKING, Any
@@ -13,11 +13,18 @@ from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
 )
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.work.detail import Detail, when
-from kohakuterrarium.builtins.ktui.remote_drives import drive_service
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.remote_drives import drive_service, finish, go_on
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
+from kohakuterrarium.terrarium.drive.standing import (
+    cause_text,
+    delivery_text,
+    reason_text,
+    standing_word,
+    stop_text,
+)
 from kohakuterrarium.terrarium.drive.status_change import actor_text
 from kohakuterrarium.utils.logging import get_logger
 
@@ -27,7 +34,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 SHOWN = 12
-# What the pause key does, by what the goal accepts.
+# What the pause key does, by what the drive accepts.
 RUN_ACTIONS = ("pause", "resume", "restart")
 USER = {"actor": ActorRef("user", "local"), "is_privileged": True}
 TARGETS = {
@@ -36,10 +43,16 @@ TARGETS = {
     "restart": DriveStatus.ACTIVE,
     "cancel": DriveStatus.CANCELLED,
 }
+# What is asked for by the budget that is used up.
+MORE = {
+    "turns": "How many more runs",
+    "tool_calls": "How many more tool calls",
+    "time": "How many more minutes",
+}
 
 
 class Goals:
-    """The calls behind the goal keys; every one says how it went."""
+    """The calls behind the drive keys; every one says how it went."""
 
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
@@ -53,14 +66,14 @@ class Goals:
         return drive_service(self.shell.engine)
 
     async def create(self, cid: str) -> None:
-        """Asks for the objective of a goal for a creature."""
+        """Asks for the objective of a drive for a creature."""
         shell = self.shell
         if not self.available:
             shell.app.notify(say("this session has no drive runtime"), "warning")
             return
         entry = shell.entries[cid]
         objective = await self._objective(
-            say("New goal for {name}", name=entry.view.name)
+            say("New drive for {name}", name=entry.view.name)
         )
         if not objective:
             return
@@ -84,7 +97,7 @@ class Goals:
                 request, graph_id=graph_id, actor=actor, operator=True
             )
         shell.app.notify(
-            say("new goal: {objective}", objective=one_line(objective, 60)), "success"
+            say("new drive: {objective}", objective=one_line(objective, 60)), "success"
         )
 
     async def _objective(self, title: str, value: str = "") -> str:
@@ -98,7 +111,7 @@ class Goals:
         return str((values or {}).get("objective") or "").strip()
 
     async def menu(self, drive_id: str) -> None:
-        """Everything that can be done with a goal, in a list."""
+        """Everything that can be done with a drive, in a list."""
         view = await self.service.get_drive(drive_id, **USER)
         if view is None:
             return
@@ -106,6 +119,13 @@ class Goals:
         items = [
             {"label": say(a["label"]), "value": a["id"]} for a in enabled_actions(row)
         ]
+        if (stopped := row["stopped"]) and "transition" in row["allowed_actions"]:
+            onward = "give it more…" if stopped["limit"] else "let it go on"
+            items = [
+                {"label": say(onward), "value": "go_on"},
+                {"label": say("it is done"), "value": "finish"},
+                *(item for item in items if item["value"] not in ("resume", "wake")),
+            ]
         if row["status"] not in TERMINAL_STATUSES:
             items.append({"label": say("edit the objective"), "value": "edit"})
             items.append({"label": say("assign to…"), "value": "assign"})
@@ -114,7 +134,9 @@ class Goals:
         deliveries = await self.service.list_drive_deliveries(drive_id, **USER)
         items += [
             {
-                "label": say("replay the failed delivery · {why}", why=d.reason),
+                "label": say(
+                    "replay the failed delivery · {why}", why=reason_text(d, say)
+                ),
                 "detail": one_line(d.last_error or "", 60) or None,
                 "value": f"replay:{d.delivery_id}",
             }
@@ -135,12 +157,14 @@ class Goals:
         try:
             view = await self.service.get_drive(drive_id, **USER)
             if view is None:
-                shell.app.notify(say("this goal no longer exists"), "warning")
+                shell.app.notify(say("this drive no longer exists"), "warning")
                 return
             done = await self._act(view, action)
         except Exception as exc:
-            logger.warning("goal action failed", action=action, error=str(exc))
-            shell.app.notify(say("goal: {why}", why=one_line(str(exc), 90)), "error")
+            logger.warning("drive action failed", action=action, error=str(exc))
+            shell.app.notify(
+                say("drive: {why}", why=one_line(reason_of(exc), 300)), "error"
+            )
             return
         if done:
             shell.app.notify(done, "success")
@@ -155,6 +179,11 @@ class Goals:
             if not action:
                 raise ValueError(say("it can be neither paused nor resumed now"))
         match action:
+            case "go_on":
+                return await self._go_on(view)
+            case "finish":
+                await finish(service, record.drive_id)
+                return say("drive: {status}", status=say("completed"))
             case "edit":
                 return await self._edit(record, known)
             case "progress":
@@ -169,7 +198,7 @@ class Goals:
                 await service.report_drive_progress(
                     record.drive_id, summary=str(note).strip(), evidence=None, **USER
                 )
-                return say("goal: progress recorded")
+                return say("drive: progress recorded")
             case "assign":
                 entries = self.shell.entries
                 items = [
@@ -184,35 +213,57 @@ class Goals:
                 await service.assign_drive(
                     record.drive_id, str(cid), creature.graph_id, **known
                 )
-                return say("goal: assigned to {name}", name=entries[str(cid)].view.name)
+                return say(
+                    "drive: assigned to {name}", name=entries[str(cid)].view.name
+                )
             case "unassign":
                 await service.unassign_drive(record.drive_id, **known)
-                return say("goal: unassigned")
+                return say("drive: unassigned")
             case "wake":
                 await service.wake_drive(record.drive_id, **known)
-                return say("goal: woken")
+                return say("drive: woken")
             case _ if action.startswith("replay:"):
                 graph_id = record.scope_id or self.shell.focused.creature.graph_id
                 await service.replay_drive_delivery(
                     action.removeprefix("replay:"), graph_id=graph_id, **USER
                 )
-                return say("goal: delivery sent again")
+                return say("drive: delivery sent again")
         await service.transition_drive(record.drive_id, TARGETS[action], **known)
-        return say("goal: {status}", status=say(TARGETS[action].value))
+        return say("drive: {status}", status=say(TARGETS[action].value))
+
+    async def _go_on(self, view: Any) -> str:
+        """Its next turn; a used-up budget first gets as much again as it had."""
+        stopped, more = view.stopped or {}, None
+        if limit := stopped.get("limit"):
+            unit = 60 if stopped["reason"] == "time" else 1
+            field = {
+                "name": "more",
+                "label": say(MORE[stopped["reason"]]),
+                "value": f"{max(1, limit // unit):.0f}",
+            }
+            values = await self.shell.forms.ask(stop_text(stopped, say), [field])
+            given = str((values or {}).get("more") or "").strip()
+            if not given:
+                return ""
+            if not given.isdecimal() or not int(given):
+                raise ValueError(say("a number is needed here"))
+            more = int(given) * unit
+        await go_on(self.service, view.record.drive_id, more)
+        return say("drive: it goes on")
 
     async def _edit(self, record: Any, known: dict) -> str:
         spec = dict(record.spec or {})
         before = str(spec.get("objective") or record.title)
-        objective = await self._objective(say("Edit the goal"), before)
+        objective = await self._objective(say("Edit the drive"), before)
         if not objective or objective == before:
             return ""
         patch = DrivePatch(title=objective[:120], spec={**spec, "objective": objective})
         await self.service.update_drive(record.drive_id, patch, **known)
-        return say("goal: changed")
+        return say("drive: changed")
 
 
 class GoalDetail(Detail):
-    """A goal: what it is for, where it stands, its last notes and deliveries."""
+    """A drive: what it is for, where it stands, its last notes and deliveries."""
 
     def __init__(self, shell: "KtuiShell", goals: Goals, row: dict):
         super().__init__(shell)
@@ -225,7 +276,7 @@ class GoalDetail(Detail):
         self._read.cancel()
 
     def update(self, row: dict) -> None:
-        """The goal as the list last read it; anything new is looked up again."""
+        """The drive as the list last read it; anything new is looked up again."""
         if row != self.row and self._read.done():
             self.row = row
             self._read = self.shell.spawn(self._load())
@@ -236,7 +287,8 @@ class GoalDetail(Detail):
         entry = self.shell.entries.get(cid)
         name = entry.view.name if entry else cid
         who = say("for {name}", name=name) if cid else say("for nobody yet")
-        parts = [say(str(self.row["status"])), who]
+        stopped = stop_text(self.row["stopped"], say)
+        parts = [stopped or say(standing_word(self.row)), who]
         if wake:
             parts.append(say("next look {wake}", wake=wake))
         return " · ".join(parts)
@@ -249,10 +301,10 @@ class GoalDetail(Detail):
             deliveries = await service.list_drive_deliveries(drive_id, **USER)
             audit = await service.list_drive_audit(drive_id, **USER)
         except Exception as exc:
-            self._draw([Text(say("goal not read: {why}", why=exc), tone="error")])
+            self._draw([Text(say("drive not read: {why}", why=exc), tone="error")])
             return
         if view is None:
-            self._draw([Text(say("this goal no longer exists"), tone="muted")])
+            self._draw([Text(say("this drive no longer exists"), tone="muted")])
             return
         names = {cid: e.view.name for cid, e in self.shell.entries.items()}
         self._draw(_body(view, progress, deliveries, _history(audit, names)))
@@ -297,12 +349,16 @@ def _body(view: Any, progress: list, deliveries: list, history: list[str]) -> li
         if spec.get(key)
     ]
     if record.status_reason:
-        fields.append({"label": say("reason"), "value": str(record.status_reason)})
+        fields.append(
+            {"label": say("reason"), "value": cause_text(record.status_reason, say)}
+        )
+    if view.stopped and view.stopped["last"]:
+        fields.append({"label": say("last result"), "value": view.stopped["last"]})
     if fields:
         parts.append(KV(fields=fields))
     notes = [f"{when(p.created_at)}  {p.summary}" for p in progress[-SHOWN:]]
     sent = [
-        f"{when(d.created_at)}  {d.state} · {d.reason}"
+        f"{when(d.created_at)}  {delivery_text(d, say)}"
         + (f" · {say('attempt {attempt}', attempt=d.attempt)}" if d.attempt else "")
         + (f" · {one_line(d.last_error, 60)}" if d.last_error else "")
         for d in deliveries[-SHOWN:]

@@ -18,6 +18,10 @@
       <svg v-if="bot.pair.qr" :viewBox="`0 0 ${bot.pair.qr.size} ${bot.pair.qr.size}`" class="mt-2 block w-36 h-36 rounded-lg bg-white max-md:hidden" role="img" :aria-label="t('gems.chat.pairQr')" shape-rendering="crispEdges" data-test="gem-chat-qr"><path :d="bot.pair.qr.path" fill="#000" /></svg>
     </div>
     <p v-else-if="!bot.places.length" class="m-0 px-3 pb-2.5 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-chat-write">{{ t("gems.chat.write", { app: title, name: bot.name }) }}</p>
+    <p v-if="bot.place_code" class="m-0 px-3 pb-2.5 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-chat-place-code">
+      {{ t("gems.chat.placeCode") }} <code class="px-1.5 py-0.5 rounded bg-warm-200/70 dark:bg-warm-800 font-mono select-all">@{{ bot.name }} {{ bot.place_code }}</code>
+    </p>
+    <p v-if="app?.catches_up === false" class="m-0 px-3 pb-2.5" :class="HINT" data-test="gem-chat-missed">{{ t("gems.chat.missed", { app: title }) }}</p>
     <ChatPlace v-for="place in bot.places" :key="place.key" :place="place" :app="app" class="kt-v2-line border-t" @change="(values) => $emit('change', place.id, values)" @forget="$emit('forget', place.id)" />
     <footer class="kt-v2-line border-t px-1.5 py-1 flex items-center gap-1">
       <a v-if="bot.invite_url" :class="LINK" :href="bot.invite_url" target="_blank" rel="noopener noreferrer" data-test="gem-chat-invite">{{ t("gems.chat.invite") }}</a>

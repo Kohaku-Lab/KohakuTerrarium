@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   awayOn,
-  machineOf,
+  machineText,
   baseName,
   groupByProject,
   historyRow,
@@ -15,7 +15,14 @@ import {
 const t = (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key)
 
 describe("history rows", () => {
-  it("labels by name, then summary, then recipe, never by the storage name's id", () => {
+  it("names who wrote the last message of a copy until its user writes one", () => {
+    const copy = (asked) => ({ name: "a", given: { by: "mia", asked } })
+    expect(historyRow(copy("tom")).lastUserBy).toBe("tom")
+    expect(historyRow(copy("")).lastUserBy).toBe("")
+    expect(historyRow({ name: "own", turn_count: 0 }).lastUserBy).toBe("")
+  })
+
+  it("labels by name, then summary, then what was said first, then recipe, never by the storage name's id", () => {
     const base = {
       name: "pair_3d736342ab",
       terrarium_name: "pair",
@@ -38,14 +45,15 @@ describe("history rows", () => {
     })
     const bare = historyRow(base)
     expect(bare).toMatchObject({
-      label: "pair",
-      labelFrom: "recipe",
+      label: "older prompt",
+      labelFrom: "first",
+      recipe: "pair",
       line: "latest prompt",
     })
     const shown = Object.entries(bare).filter(([k]) => k !== "key")
     expect(shown.some(([, v]) => String(v).includes("3d736342"))).toBe(false)
     expect(historyRow({ name: "solo" })).toMatchObject({ label: "solo", line: "" })
-    expect(historyRow({ name: "x", preview: "p" }).line).toBe("p")
+    expect(historyRow({ name: "x", preview: "p" })).toMatchObject({ label: "p", line: "" })
     const cut = historyRow({
       name: "x",
       summary: "Refactor the session index…",
@@ -69,9 +77,15 @@ describe("history rows", () => {
     expect(sessionStatus({ stop_reason: "shutdown", lifecycle: { live: true } })).toBe("shutdown")
     expect(sessionStatus({ stop_reason: "away", lifecycle: { live: true } })).toBe("away")
     expect(sessionStatus({ stop_reason: "coming", lifecycle: { live: true } })).toBe("coming")
+    expect(sessionStatus({ stop_reason: "elsewhere", lifecycle: { live: true } })).toBe("elsewhere")
     expect(sessionStatus({ stop_reason: null, lifecycle: { live: true } })).toBe("running")
     expect(sessionStatus({ stop_reason: "user", lifecycle: { live: false } })).toBe("")
     expect(sessionStatus({})).toBe("")
+    const openIn = { text: "open in kt run", said: { de: "offen in kt run" } }
+    expect(historyRow({ name: "s", stop_reason: "crash", open_in: openIn })).toMatchObject({
+      status: "elsewhere",
+      openIn,
+    })
     expect(
       historyRow({ name: "s", turn_count: 4, last_reply: " ok ", stop_reason: "crash" }),
     ).toMatchObject({ turns: 4, lastReply: "ok", status: "crashed" })
@@ -105,7 +119,8 @@ describe("history rows", () => {
     })
     expect(row).toMatchObject({
       key: "team_ab12",
-      label: "My team",
+      label: "fix the bug",
+      recipe: "My team",
       config: "swe_team",
       agents: 3,
       pwdName: "project",
@@ -113,6 +128,9 @@ describe("history rows", () => {
       forks: 2,
       hasVectorIndex: true,
     })
+    // Who left the session is in its agents, and does not count.
+    const smaller = historyRow({ name: "s", agents: ["a", "b", "c"], creatures: ["a", "Bea"] })
+    expect(smaller).toMatchObject({ agents: 2, agentNames: ["a", "Bea"] })
     expect(historyRow({ name: "solo", config_type: "agent" })).toMatchObject({
       label: "solo",
       config: "",
@@ -158,6 +176,14 @@ describe("history rows and projects", () => {
     expect(historyRow({ name: "a", kept_by: null }).gemId).toBe("")
   })
 
+  it("calls one that Studio raises by its creature, not by the files it lies in", () => {
+    const studio = { creature: "tea-friend", folder: "/w/creatures/a1", part: "trial", now: true }
+    const made = { name: "raising_a1", config_path: "/w/creatures/a1", pwd: "/kt/raising/a1/works" }
+    const row = historyRow({ ...made, studio })
+    expect([row.studio, row.config, row.chip, row.pwdName]).toEqual([studio, "", "", ""])
+    expect(historyRow(made).pwdName).toBe("works")
+  })
+
   it("shows what a Gem said last, and never the notes that wake it", () => {
     const woken = {
       name: "gem_ab12",
@@ -180,6 +206,12 @@ describe("history rows and projects", () => {
     expect(named).toMatchObject({ label: "Tidying", summaryFrom: "model" })
   })
 
+  it("names who asked last in a copy when that was not the reader", () => {
+    const given = { kind: "session", by: "mira", asked: "mira" }
+    expect(historyRow({ name: "a", given }).lastUserBy).toBe("mira")
+    expect(historyRow({ name: "a", given: { ...given, asked: "" } }).lastUserBy).toBe("")
+  })
+
   it("names who started a session for the user", () => {
     expect(historyRow({ name: "a", started_by: "claude" }).startedBy).toBe("claude")
     expect(historyRow({ name: "a" }).startedBy).toBe("")
@@ -190,6 +222,8 @@ describe("history rows and projects", () => {
     expect(r.projectId).toBe("p1")
     expect(r.projectName).toBe("App")
     expect(r.pwdName).toBe("sub")
+    const one = historyRow({ name: "u", project: { id: "p2", name: "src", above: "shop" } })
+    expect(one.projectName).toBe("src (shop)")
     const loose = historyRow({ name: "t", pwd: "/tmp/x", project: null })
     expect(loose.projectId).toBe("")
     expect(loose.projectName).toBe("")
@@ -254,8 +288,12 @@ it.each([
 })
 
 it("names the machine a session runs on now, else the last one, never the server's own", () => {
-  expect(machineOf({ node: "desk" })).toBe("desk")
-  expect(machineOf({ node: "desk", live: { node_id: "laptop" } })).toBe("laptop")
-  expect(machineOf({ node: "desk", live: { node_id: "_host" } })).toBe("")
-  expect(machineOf({ node: "" })).toBe("")
+  const said = (row) => machineText(row, (key, { node }) => `${key.split(".").pop()} ${node}`)
+  expect(said({ node: "desk" })).toBe("onNode desk")
+  expect(said({ node: "desk", live: { node_id: "laptop" } })).toBe("onNode laptop")
+  expect(said({ node: "desk", live: { node_id: "_host" } })).toBe("")
+  expect(said({ node: "" })).toBe("")
+  const team = (...nodes) => ({ node: "", parts: nodes.map((node_id) => ({ node_id })) })
+  expect(said(team("desk", ""))).toBe("alsoOnNode desk")
+  expect(said(team("desk", "laptop"))).toBe("onNode desk, laptop")
 })

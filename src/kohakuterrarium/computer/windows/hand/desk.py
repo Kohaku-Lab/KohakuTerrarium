@@ -1,14 +1,19 @@
 """The windows of one desk: which belong on it, where they lie, and which is on top."""
 
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+from kohakuterrarium.computer.windows.hand import qt, tk
 from kohakuterrarium.computer.windows.hand.arrivals import CREATURES, USERS, Arrivals
 from kohakuterrarium.computer.windows.hand.documents import Documents
 from kohakuterrarium.computer.windows.hand.listening import Listening
 
 SIZE = (1600, 1000)
+BROWSER = (1280, 900)
+# A window that gave up the front is shown again and in its size before that.
+BACK_WITHIN_S = 1.0
 
 
 @dataclass(frozen=True)
@@ -57,12 +62,61 @@ class WindowsDesk:
         self._taken: dict[int, float] = {}
         # own windows that were not put inside the desk yet
         self._unplaced: set[int] = set()
+        # windows that are minimised for a moment, as they lay before, and since when
+        self._stepped_back: dict[int, tuple[DeskWindow, float]] = {}
+        # those of them that Windows was told to show once more
+        self._shown_again: set[int] = set()
         left, top, width, height = api.work_area()
         self._corner = left, top
         self.size = min(SIZE[0], width), min(SIZE[1], height)
 
+    def for_a_browser(self) -> tuple[int, int, int, int]:
+        """Where a window for websites goes, on the monitor."""
+        width, height = min(BROWSER[0], self.size[0]), min(BROWSER[1], self.size[1])
+        return *self._corner, width, height
+
     def main_of(self, window: DeskWindow) -> int:
         return self._api.main_of(window.id)
+
+    def draws_page(self, window: int) -> bool:
+        """Whether a browser is underneath, as in VS Code."""
+        return self._api.page_box(window) is not None
+
+    def is_drawn_by_qt(self, window: int, spot: tuple[int, int]) -> bool:
+        """Whether Qt draws what lies at a spot of the monitors; the bar with the title
+        is mostly of Windows."""
+        named = qt.is_of_qt(self._api.class_of(window))
+        return named and self._api.is_inside(window, *spot)
+
+    def loses_clicks(self, window: int, spot: tuple[int, int]) -> bool:
+        """Whether nothing in the background can click what lies at a spot."""
+        if not tk.is_of_tk(self._api.class_of(window)):
+            return False
+        parts = self._api.parts_at(window, *spot)
+        return bool(parts) and tk.is_button(self._api.class_of(parts[0]))
+
+    def loses_drags(self, window: int, spot: tuple[int, int]) -> bool:
+        """The same for a drag that begins there."""
+        named = tk.is_of_tk(self._api.class_of(window))
+        return named and self._api.is_inside(window, *spot)
+
+    def is_turned_to(self, window: int) -> bool:
+        """Whether a click has to make it the window its program works in."""
+        return qt.is_worked_in(self._api.class_of(window))
+
+    def is_dialog_of_qt(self, window: int) -> bool:
+        return self.is_turned_to(window) and self._api.owner(window) != 0
+
+    def takes_keys_for(self, window: int) -> int:
+        """The window that gets the keys of this one: a palette of Qt leaves them to
+        the window its program works in."""
+        name = self._api.class_of(window)
+        if not qt.is_of_qt(name) or qt.is_worked_in(name):
+            return window
+        return self._api.works_in(window) or window
+
+    def title_of(self, window: int) -> str:
+        return self._api.title(window)
 
     def is_own(self, window: int) -> bool:
         """Whether it came with the work of the creature."""
@@ -113,10 +167,37 @@ class WindowsDesk:
     def went_back(self, window: int) -> None:
         self._arrivals.went_back(window)
 
+    def steps_back(self, window: int) -> None:
+        """A window is minimised now to give up the front, and comes back at once."""
+        self._shown_again.discard(window)
+        if self.belongs(window) and window not in self._stepped_back:
+            self._stepped_back[window] = self._described(window), time.monotonic()
+
+    def is_whole(self) -> bool:
+        """Whether every window that stepped back is there again as it lay before."""
+        self.windows()
+        return not self._stepped_back
+
+    def _as_before(self, window: int) -> DeskWindow | None:
+        """How a window lay that stepped back and is not there again."""
+        before, since = self._stepped_back.get(window, (None, 0.0))
+        if before is None:
+            return None
+        now = self._described(window)
+        is_back = (now.width, now.height) == (before.width, before.height)
+        is_back = is_back and not self._api.is_minimised(window)
+        # Windows minimises a window some time after it was told to
+        is_back = is_back and window in self._shown_again
+        is_gone = window not in self._api.windows()
+        if is_back or is_gone or time.monotonic() - since > BACK_WITHIN_S:
+            self._stepped_back.pop(window, None)
+        return before if window in self._stepped_back else None
+
     def show_again(self, window: int) -> None:
         """Show a window that gave up the front; one of the user where it lay."""
         above = 0 if self.is_own(window) else self._arrivals.above(window)
         self._api.show_behind(window, above)
+        self._shown_again.add(window)
 
     def was_put_away(self, window: int) -> bool:
         return self._arrivals.was_put_away(window)
@@ -141,8 +222,11 @@ class WindowsDesk:
                 if self._api.is_minimised(window):
                     self._api.show_behind(window)
                 self._place(window)
-        shown = [w for w in self._order if not self._api.is_minimised(w)]
-        found = (self._described(window) for window in shown)
+        found = [
+            before or self._described(window)
+            for window in self._order
+            if (before := self._as_before(window)) or not self._api.is_minimised(window)
+        ]
         return [window for window in found if window.width > 0 and window.height > 0]
 
     def others(self) -> list[tuple[int, str]]:
@@ -217,6 +301,8 @@ class WindowsDesk:
                 self._meet(window)
 
     def _meet(self, window: int) -> None:
+        if self._arrivals.is_certain(window):
+            return
         if not self._api.owner(window) and self._arrivals.is_new(window):
             self.documents.meet(window, self._arrivals.names_of(window))
 

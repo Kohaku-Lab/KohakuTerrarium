@@ -15,16 +15,24 @@ Default behavior:
 
 import datetime
 import hashlib
+import io
 import locale
 import logging
 import os
 import re
+import stat
 import sys
+import threading
+import time
+from contextlib import nullcontext, suppress
 from pathlib import Path
 from typing import IO, Any, cast
 
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.room import tells_full
 from kohakuterrarium.utils.kt_logger import KTLogger
+from kohakuterrarium.utils.line_writer import LineWriter
+from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.switches import LOG_STDERR
 
 try:
@@ -110,6 +118,25 @@ class FlushingStreamHandler(logging.StreamHandler):
             self.handleError(record)
 
 
+# What a record has of its own, and what its handlers add to it.
+_RECORD_FIELDS = frozenset(logging.makeLogRecord({}).__dict__) | {
+    "asctime",
+    "kt_forwarded",
+    "message",
+    "taskName",
+}
+
+
+def extra_fields(record: logging.LogRecord) -> str:
+    """What was logged beside the message, as `` [name=value, ...]``, or nothing."""
+    extras = [
+        _mask_tokens(f"{key}={value}")
+        for key, value in record.__dict__.items()
+        if key not in _RECORD_FIELDS
+    ]
+    return f" [{', '.join(extras)}]" if extras else ""
+
+
 class ColoredFormatter(logging.Formatter):
     """Custom formatter that adds colors and structured format."""
 
@@ -130,51 +157,20 @@ class ColoredFormatter(logging.Formatter):
         level = record.levelname
 
         # Base message
-        message = record.getMessage()
+        message = _mask_tokens(record.getMessage())
 
-        # Add any extra fields (passed via logger.info("msg", extra_field=value))
-        extras = []
-        for key, value in record.__dict__.items():
-            if key not in (
-                "name",
-                "msg",
-                "args",
-                "created",
-                "filename",
-                "funcName",
-                "levelname",
-                "levelno",
-                "lineno",
-                "module",
-                "msecs",
-                "pathname",
-                "process",
-                "processName",
-                "relativeCreated",
-                "stack_info",
-                "exc_info",
-                "exc_text",
-                "thread",
-                "threadName",
-                "taskName",
-                "message",
-            ):
-                extras.append(f"{key}={value}")
+        message += extra_fields(record)
 
-        if extras:
-            message = f"{message} [{', '.join(extras)}]"
-
-        # Format with colors
+        line = f"[{time_str}] [{module}] [{level}] {message}"
         if self.use_color:
-            color = COLORS.get(level, "")
-            reset = COLORS["RESET"]
-            return f"{color}[{time_str}] [{module}] [{level}] {message}{reset}"
-        else:
-            return f"[{time_str}] [{module}] [{level}] {message}"
+            line = f"{COLORS.get(level, '')}{line}{COLORS['RESET']}"
+        if record.exc_info and record.exc_info[0]:
+            line = f"{line}\n{self.formatException(record.exc_info)}"
+        return line
 
     def formatException(self, ei: Any) -> str:
         """Format exception with color if enabled."""
-        result = super().formatException(ei)
+        result = _mask_tokens(super().formatException(ei))
         if self.use_color:
             return f"{COLORS['ERROR']}{result}{COLORS['RESET']}"
         return result
@@ -193,13 +189,12 @@ _handler: logging.Handler | None = None
 #   "token": "<value>"  (single or double quoted, any value)
 # We keep the surrounding context so the operator can still see WHERE
 # in the log the token would have appeared.
-_TOKEN_QUERY_RE = re.compile(r"([?&]token=)[^\s&\"']+", re.IGNORECASE)
 _TOKEN_JSON_RE = re.compile(r'("token"\s*:\s*")[^"]+(")', re.IGNORECASE)
 _TOKEN_KV_RE = re.compile(r"(\btoken\s*[=:]\s*)[A-Za-z0-9._-]{8,}", re.IGNORECASE)
 
 
 def _mask_tokens(text: str) -> str:
-    """Replace any token-bearing substring in ``text`` with ``****``.
+    """Replace any token in ``text`` with ``****`` and take logins out of addresses.
 
     Best-effort regex masking — covers the three shapes the framework
     produces: WS-URL query (``?token=abc``), JSON dumps
@@ -207,7 +202,7 @@ def _mask_tokens(text: str) -> str:
     Wider patterns (env-var dumps, raw bearer headers) are not in
     scope; those should never reach log records in the first place.
     """
-    text = _TOKEN_QUERY_RE.sub(r"\1****", text)
+    text = hide_logins(text)
     text = _TOKEN_JSON_RE.sub(r"\1****\2", text)
     text = _TOKEN_KV_RE.sub(r"\1****", text)
     return text
@@ -242,8 +237,7 @@ class _TokenMaskingFilter(logging.Filter):
                     }
         except Exception:  # pragma: no cover - defensive
             # Never crash logging — better a leaked token than a crash
-            # loop. The pre-formatted ``record.message`` (set after
-            # format()) is also masked via the formatter path below.
+            # loop. The formatter masks the parts of a line as well.
             pass
         return True
 
@@ -285,6 +279,39 @@ def configure_utf8_stdio(*, log: bool = False) -> None:
             stderr_encoding=getattr(sys.stderr, "encoding", None),
             preferred_encoding=locale.getpreferredencoding(False),
         )
+
+
+class _DropsWithoutRoom(io.FileIO):
+    """A file that loses what its full disk does not take, instead of an error."""
+
+    def write(self, data: Any) -> int:
+        try:
+            return super().write(data)
+        except OSError as exc:
+            if not tells_full(exc):
+                raise
+            return len(data)
+
+
+def print_without_room() -> None:
+    """Let this process go on when its output goes to a file whose disk is full.
+
+    It is for a server, whose output is a log.
+    """
+    for name in ("stdout", "stderr"):
+        try:
+            handle = getattr(sys, name).fileno()
+            if not stat.S_ISREG(os.fstat(handle).st_mode):
+                continue
+        except (AttributeError, OSError, ValueError):  # none, or not a real one
+            continue
+        with suppress(OSError):
+            getattr(sys, name).flush()
+        file = io.BufferedWriter(_DropsWithoutRoom(handle, "w", closefd=False))
+        text = io.TextIOWrapper(
+            file, encoding="utf-8", errors="replace", line_buffering=True
+        )
+        setattr(sys, name, text)
 
 
 # The names that ``log_file_name`` gives.
@@ -337,31 +364,53 @@ def is_open_at(file: IO[str], path: str | Path) -> bool:
         return False
 
 
+# So long a process goes without a log file before it tries to make it again.
+REFUSED_SECONDS = 10.0
+
+
 class _ProcessLogFile(logging.FileHandler):
     """The log file of this process, made when its first line is written.
 
     Until then it follows the config directory. One that was deleted or moved away is
-    made again with the next line. Where the file cannot be made (a read-only config
-    directory, a sandbox) the process runs without one.
+    made again with the next line. While the file cannot be made (a read-only config
+    directory, a drive that is away) the process runs without one and tries again every
+    ``REFUSED_SECONDS``. Who logs does not wait for the disk: another thread writes the
+    lines, all of them before the process ends.
     """
 
     def __init__(self, name: str | None = None) -> None:
         path = log_dir() / (name or log_file_name())
         super().__init__(path, encoding="utf-8", delay=True)
-        self._refused = False
+        # The folder that took no file, and when it is tried again.
+        self._refused_in: Path | None = None
+        self._again_at = 0.0
+        self._begin()
+
+    def _begin(self) -> None:
+        """Set up what a process forked from this one cannot go on with."""
+        self._pid = os.getpid()
+        # Held while the file is written, opened or closed.
+        self._file_lock = threading.RLock()
+        self._lines = LineWriter(self._write_lines)
+
+    def _here(self) -> None:
+        if self._pid != os.getpid():
+            self._begin()
 
     def path(self) -> Path | None:
-        """The file, whether it is there already or not; ``None`` when it was refused."""
-        self.acquire()
-        try:
-            if self._refused:
+        """The file, whether it is there already or not; ``None`` while it is refused.
+
+        Every line logged before is in it.
+        """
+        self._here()
+        self.flush()
+        with self._file_lock:
+            if self._is_refused():
                 return None
             self._leave_lost()
             if self.stream is None:
                 self._follow()
             return Path(self.baseFilename)
-        finally:
-            self.release()
 
     def is_current(self) -> bool:
         """Whether lines go to a file of this process in the current config directory."""
@@ -369,30 +418,77 @@ class _ProcessLogFile(logging.FileHandler):
         return path is not None and self._fits(path)
 
     def emit(self, record: logging.LogRecord) -> None:
-        self._leave_lost()
-        if self.stream is None and not self._start():
+        self._here()
+        if self.stream is None:
+            if self._is_refused():
+                if time.monotonic() < self._again_at:
+                    return
+            elif not self._start():
+                return
+        try:
+            line = self.format(record) + self.terminator
+        except Exception:
+            self.handleError(record)
             return
-        super().emit(record)
+        self._lines.put(line)
+
+    def _write_lines(self, text: str) -> None:
+        with self._file_lock:
+            self._leave_lost()
+            if self.stream is None and not self._start():
+                return
+            try:
+                self.stream.write(text)
+                self.stream.flush()
+            except OSError as exc:
+                _note_file_logging_off(exc)
+                self._let_go()
+            except Exception:
+                self.handleError(logging.makeLogRecord({"msg": text}))
+
+    def flush(self) -> None:
+        """Wait until every line logged so far is in the file."""
+        self._lines.flush()
+
+    def close(self) -> None:
+        with self.lock or nullcontext():
+            self._lines.end()
+            with self._file_lock:
+                super().close()
 
     def _leave_lost(self) -> None:
         """Close the file when it is no longer at its path."""
         if self.stream and not is_open_at(self.stream, self.baseFilename):
-            self.stream.close()
-            self.stream = None
+            self._let_go()
+
+    def _let_go(self) -> None:
+        """Close the file, what it did not take included; the next line opens it again."""
+        stream, self.stream = self.stream, None
+        with suppress(OSError):
+            stream.close()
 
     def _start(self) -> bool:
         """Make the file; say once on stderr when that is refused."""
-        if self._refused:
-            return False
-        self._follow()
-        try:
-            os.makedirs(os.path.dirname(self.baseFilename), exist_ok=True)
-            self.stream = self._open()
-        except OSError as exc:
-            self._refused = True
-            _note_file_logging_off(exc)
-            return False
-        return True
+        with self._file_lock:
+            if self.stream is not None:
+                return True
+            if self._is_refused() and time.monotonic() < self._again_at:
+                return False
+            self._follow()
+            try:
+                os.makedirs(os.path.dirname(self.baseFilename), exist_ok=True)
+                self.stream = self._open()
+            except OSError as exc:
+                self._refused_in = None if tells_full(exc) else log_dir()
+                self._again_at = time.monotonic() + REFUSED_SECONDS
+                _note_file_logging_off(exc)
+                return False
+            self._refused_in = None
+            return True
+
+    def _is_refused(self) -> bool:
+        """Whether the config directory of now took no file when last tried."""
+        return self._refused_in is not None and self._refused_in == log_dir()
 
     def _follow(self) -> None:
         if not self._fits(Path(self.baseFilename)):
@@ -527,12 +623,6 @@ def get_level_name() -> str:
     return logging.getLevelName(logging.getLogger("kohakuterrarium").level)
 
 
-def disable_colors() -> None:
-    """Disable colored output (useful for logging to files)."""
-    if _handler:
-        _handler.setFormatter(ColoredFormatter(use_color=False))
-
-
 class TUILogHandler(logging.Handler):
     """
     Log handler that routes records to a TUI session's Logs tab.
@@ -613,11 +703,3 @@ def disable_tui_logging() -> None:
         root_logger = logging.getLogger("kohakuterrarium")
         root_logger.removeHandler(_tui_handler)
         _tui_handler = None
-
-
-def suppress_logging() -> None:
-    """Deprecated: file-only logging is already quiet. No-op."""
-
-
-def restore_logging() -> None:
-    """Deprecated: file-only logging is already quiet. No-op."""

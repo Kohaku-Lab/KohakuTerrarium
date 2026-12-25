@@ -75,9 +75,9 @@ class RemovedCreatures(Notes[RemovedCreature]):
         # Those that their machine is told at this moment, set once it has answered.
         self._being_told: dict[str, asyncio.Event] = {}
 
-    def names(self) -> set[str]:
-        """What the creatures to remove are called, by id and by name."""
-        gone = [one for one in self.everything() if not one.is_hold]
+    def names(self, graph_ids: Collection[str]) -> set[str]:
+        """What the creatures to remove from these graphs are called, by id and name."""
+        gone = [one for one in self.of(graph_ids) if not one.is_hold]
         return {called for one in gone for called in (one.creature_id, one.name)}
 
     def graphs(self) -> set[str]:

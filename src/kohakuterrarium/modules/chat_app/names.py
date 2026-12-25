@@ -2,7 +2,7 @@
 
 import math
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 
 # Code, links and what an app has written as a code of its own stay as they are.
 _AS_IT_IS = re.compile(
@@ -30,11 +30,16 @@ def replace_tokens(text: str, codes: Mapping[str, str], room: float = math.inf) 
         room -= more
         return codes[token]
 
+    return change_words(text, lambda words: pattern.sub(code, words))
+
+
+def change_words(text: str, change: Callable[[str], str]) -> str:
+    """``text`` with every part that is neither code nor a link as ``change`` returns it."""
     parts, at = [], 0
     for kept in _AS_IT_IS.finditer(text):
-        parts += [pattern.sub(code, text[at : kept.start()]), kept.group(0)]
+        parts += [change(text[at : kept.start()]), kept.group(0)]
         at = kept.end()
-    return "".join([*parts, pattern.sub(code, text[at:])])
+    return "".join([*parts, change(text[at:])])
 
 
 def tokens_in(text: str, tokens: Iterable[str]) -> list[str]:
@@ -56,4 +61,4 @@ def _pattern(tokens: Iterable[str]) -> re.Pattern | None:
     return re.compile(rf"(?<![A-Za-z0-9_])(?:{words})(?![A-Za-z0-9_])")
 
 
-__all__ = ["replace_tokens", "tokens_in"]
+__all__ = ["change_words", "replace_tokens", "tokens_in"]

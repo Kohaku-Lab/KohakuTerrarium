@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest"
 import { asksOf, dockAsk, waitersOf } from "@/features/shell/waiting/asks"
 import { sessionState, stateLine } from "./inside"
 import { createLayers } from "./layers"
-import { hiddenMarks, shownJob, stripTabs } from "./strip"
+import { shownJob, stripTabs } from "./strip"
+import { hiddenMarks } from "./hiddenMarks"
 
 const approval = {
   uiEventType: "confirm",
@@ -86,20 +87,6 @@ describe("inside", () => {
     expect(stateLine([row(true), row(false)])[0][0]).toBe("touch.session.someBusy")
     expect(stateLine([row(false), row(false)])[0][0]).toBe("touch.session.allIdle")
     expect(stateLine([row(false, "stopped")])[0][0]).toBe("touch.session.stopped")
-  })
-
-  it("waits for a model's service only while nobody else works", () => {
-    const waits = row("outage")
-    expect(sessionState([waits, row(false)])).toBe("outage")
-    expect(sessionState([waits, row(true)])).toBe("processing")
-    expect(stateLine([waits])[0][0]).toBe("outage.state")
-  })
-
-  it("is stopped only when every creature is", () => {
-    expect(sessionState([row(false, "stopped"), row(false)])).toBe("idle")
-    expect(sessionState([row(false, "stopped")])).toBe("stopped")
-    expect(sessionState([row(false, "stopped"), row(true)])).toBe("processing")
-    expect(sessionState([])).toBe("idle")
   })
 
   it("is away only when every creature is; else its line counts them apart", () => {

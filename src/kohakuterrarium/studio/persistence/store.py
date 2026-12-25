@@ -10,7 +10,7 @@ import gc
 import os
 import shutil
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
@@ -18,6 +18,10 @@ from typing import Any
 from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.session.repair.mend import damaged_files
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
+from kohakuterrarium.session.files import session_file_of
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
+from kohakuterrarium.session.search.index_files import FOLDER as SEARCH_FOLDER
+from kohakuterrarium.session.search.index_files import index_files
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.lock import (
@@ -26,6 +30,7 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     unique_lock_authorities as _unique_lock_authorities,
 )
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.vault.aside import forget as forget_kept
 from kohakuterrarium.studio.persistence.artifact_use import (
     remove_incoming,
     shown_elsewhere,
@@ -34,22 +39,28 @@ from kohakuterrarium.studio.persistence.delete_family import (
     detach_file_family,
     remove_detached_family,
 )
+from kohakuterrarium.studio.persistence.kept_keys import drop_unused, keys_of
 from kohakuterrarium.studio.persistence.session_index import (
     open_session_index,
     sidecar_path_for,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import (
+    FoundFile,
     all_session_files,
     all_versions_for_session,
-    pick_canonical_per_session,
     resolve_session_path,
+    session_file_groups,
 )
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.terrarium.guest.record import DIRECT_PREFIX
 from kohakuterrarium.utils import drive_migration_lock
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.path import coerce_fs_path
+from kohakuterrarium.utils.file.share import on_this_computer
 from kohakuterrarium.utils.logging import get_logger
+
+screen_pictures = deferred_module("kohakuterrarium.screen.kept")
 
 logger = get_logger(__name__)
 
@@ -79,96 +90,91 @@ def all_session_files_default() -> list[Path]:
     return all_session_files(_session_dir())
 
 
-def _empty_disk_usage(session_dir: Path) -> dict[str, Any]:
-    """Return the disk-usage shape for a directory with nothing measurable."""
-    return {
-        "count": 0,
-        "session_bytes": 0,
-        "artifacts_bytes": 0,
-        "total_bytes": 0,
-        "oldest_at": None,
-        "newest_at": None,
-        "session_dir": str(session_dir),
-    }
-
-
 def disk_usage(session_dir: Path | None = None) -> dict[str, Any]:
-    """Return session and retained-artifact byte usage of one session folder.
+    """What the saved sessions of one folder take on the disk, by file sizes alone.
 
-    Session bytes include SQLite ``-wal`` and ``-shm`` sidecars without opening
-    any database. Artifact bytes include every direct ``*.artifacts`` directory,
-    including media intentionally retained after its session was deleted.
-    Timestamps come from canonical session files only.
+    ``session_bytes`` are the files sessions are in now with their Drives and locks,
+    ``old_bytes`` those of an older format that lie beside a newer one,
+    ``search_bytes`` the list and the search indexes, and ``artifacts_bytes`` pictures
+    and other files, also of deleted sessions. Copies of other machines count too.
     """
     session_dir = _session_dir() if session_dir is None else session_dir
-    if not session_dir.exists():
-        return _empty_disk_usage(session_dir)
-
+    sizes = dict.fromkeys(("session", "old", "search", "artifacts"), 0)
+    groups: list[list[FoundFile]] = []
     try:
-        canonical = pick_canonical_per_session(session_dir)
+        groups = session_file_groups(session_dir)
+        older = {found.place for group in groups for found in group[1:]}
+        folders = (session_dir, session_dir / MIRROR_FOLDER)
+        for folder in dict.fromkeys((*folders, *map(on_this_computer, folders))):
+            for kind, size in _sizes_in(folder, older):
+                sizes[kind] += size
     except OSError as exc:
         logger.warning(
-            "session directory scan failed; reporting empty usage",
+            "session directory scan failed; reporting what was found",
             path=str(session_dir),
             error=str(exc),
             exc_info=True,
         )
-        return _empty_disk_usage(session_dir)
-    session_bytes = 0
-    oldest: float | None = None
-    newest: float | None = None
-    for path in canonical:
-        try:
-            st = path.stat()
-        except OSError:
-            continue
-        session_bytes += st.st_size
-        if oldest is None or st.st_mtime < oldest:
-            oldest = st.st_mtime
-        if newest is None or st.st_mtime > newest:
-            newest = st.st_mtime
-        # Sidecars are part of the session's observable disk footprint.
-        for suffix in ("-wal", "-shm"):
-            sidecar = str(path) + suffix
-            if not os.path.exists(sidecar):
-                continue
-            try:
-                session_bytes += os.stat(sidecar).st_size
-            except OSError:
-                continue
-
-    artifacts_bytes = _artifacts_disk_usage(session_dir)
-
+    ages = [group[0].stat.st_mtime for group in groups if group[0].stat]
     return {
-        "count": len(canonical),
-        "session_bytes": session_bytes,
-        "artifacts_bytes": artifacts_bytes,
-        "total_bytes": session_bytes + artifacts_bytes,
-        "oldest_at": oldest,
-        "newest_at": newest,
+        "count": len(groups),
+        **{f"{kind}_bytes": size for kind, size in sizes.items()},
+        "total_bytes": sum(sizes.values()),
+        "oldest_at": min(ages, default=None),
+        "newest_at": max(ages, default=None),
         "session_dir": str(session_dir),
     }
 
 
-def _artifacts_disk_usage(session_dir: Path) -> int:
-    """Sum regular files below direct ``*.artifacts`` session companions."""
-    total = 0
-    for artifacts_dir in session_dir.glob("*.artifacts"):
-        try:
-            is_dir = artifacts_dir.is_dir()
-        except OSError:
-            continue
-        if not is_dir:
-            continue
-        for root, _dirs, files in os.walk(artifacts_dir, followlinks=False):
-            for filename in files:
-                try:
-                    total += os.stat(
-                        Path(root) / filename, follow_symlinks=False
-                    ).st_size
-                except OSError:
-                    continue
-    return total
+def _sizes_in(folder: Path, older: Collection[str]) -> Iterator[tuple[str, int]]:
+    """``(kind, bytes)`` of everything of sessions that lies in ``folder``."""
+    if not folder.is_dir():
+        return
+    with os.scandir(folder) as listed:
+        entries = {entry.name: entry for entry in listed}
+    lists, place = sidecar_path_for(folder).name, str(folder)
+    for name, entry in entries.items():
+        # Windows lists a database that is open with the size it had before.
+        in_use = name.endswith("-wal") or f"{name}-wal" in entries
+        file = Path(entry.path) if in_use else entry
+        if name.endswith(".artifacts") or name == SEARCH_FOLDER:
+            kind = "search" if name == SEARCH_FOLDER else "artifacts"
+            yield kind, _size_below(entry.path)
+        elif name.startswith(lists):
+            yield "search", _size_of(file)
+        elif session := session_file_of(name):
+            older_one = os.path.join(place, session) in older
+            yield "old" if older_one else "session", _size_of(file)
+
+
+def _size_below(folder: str) -> int:
+    return sum(
+        _size_of(Path(root, name))
+        for root, _dirs, names in os.walk(folder, followlinks=False)
+        for name in names
+    )
+
+
+def _size_of(file: Path | os.DirEntry) -> int:
+    try:
+        return file.stat(follow_symlinks=False).st_size
+    except OSError:
+        return 0
+
+
+def disk_usage_of(folders: Sequence[Path]) -> dict[str, Any]:
+    """:func:`disk_usage` of several folders together, named after the first."""
+    parts = [disk_usage(folder) for folder in folders]
+    kinds = ("session", "old", "search", "artifacts", "total")
+    summed = ("count", *(f"{kind}_bytes" for kind in kinds))
+    oldest = [one["oldest_at"] for one in parts if one["oldest_at"] is not None]
+    newest = [one["newest_at"] for one in parts if one["newest_at"] is not None]
+    return {
+        **{key: sum(one[key] for one in parts) for key in summed},
+        "oldest_at": min(oldest, default=None),
+        "newest_at": max(newest, default=None),
+        "session_dir": parts[0]["session_dir"],
+    }
 
 
 def resolve_session_path_default(session_name: str) -> Path | None:
@@ -394,7 +400,9 @@ def delete_session_files(
     """Delete a session file family; return the removed files.
 
     With ``artifacts`` its pictures, videos and other files go too, unless
-    another saved session may show them, which ``shared`` says when it is known.
+    another saved session may show them, which ``shared`` says when it is known. The
+    pictures kept of screens go in any case but that one, and what the key store has
+    for the session unless another one needs it.
     An empty result means that no session has exactly this name. Index entries are
     purged immediately so list and stats views do not retain deleted sessions until
     reconciliation. Occupancy uses canonical source identities; writer/Drive locks
@@ -405,12 +413,22 @@ def delete_session_files(
     if not targets:
         return []
 
+    keys = keys_of(*targets)
     with held_for_deletion(targets):
-        kept = not artifacts or (shown_elsewhere(targets) if shared is None else shared)
+        screens = [artifacts_folder(path) / screen_pictures.FOLDER for path in targets]
+        elsewhere = shared
+        if shared is None:
+            asks = artifacts or any(folder.is_dir() for folder in screens)
+            elsewhere = asks and shown_elsewhere(targets)
+        kept = not artifacts or elsewhere
         aside = [file for path in targets for file in damaged_files(path)]
+        # One index serves every format of a session.
+        aside += dict.fromkeys(file for path in targets for file in index_files(path))
         deleted = remove_files(targets, aside)
-        for path in targets:
+        for path, pictures in zip(targets, screens):
             if kept:
+                if not elsewhere:
+                    shutil.rmtree(pictures, ignore_errors=True)
                 remove_incoming(artifacts_folder(path))
             else:
                 _remove_artifacts(path)
@@ -418,16 +436,20 @@ def delete_session_files(
     _purge_index_entries(targets, session_dir)
     for path in targets:
         _live.forget(path)
+        forget_kept(path)
+    drop_unused(keys, *targets)
     return deleted
 
 
 def delete_when(path: Path, unneeded: Callable[[], bool]) -> bool:
     """Delete one session file if ``unneeded`` says so while nobody else can write it."""
+    keys = keys_of(path)
     with held_for_deletion([path]):
         if not unneeded():
             return False
-        remove_files([path])
+        remove_files([path], index_files(path))
     _purge_index_entries([path], path.parent)
+    drop_unused(keys, path)
     return True
 
 

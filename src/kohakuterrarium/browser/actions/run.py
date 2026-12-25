@@ -6,6 +6,7 @@ from dataclasses import replace
 from typing import Any, Protocol
 
 from kohakuterrarium.browser.actions.cover import raise_covered
+from kohakuterrarium.browser.actions.effect import Watch
 from kohakuterrarium.browser.actions.find import (
     LOOK_AGAIN_S,
     Finder,
@@ -15,7 +16,6 @@ from kohakuterrarium.browser.actions.find import (
 )
 from kohakuterrarium.browser.actions.kinds import (
     LONG_LIST_S,
-    WAIT_MAX_S,
     Action,
     Condition,
     Control,
@@ -45,6 +45,7 @@ from kohakuterrarium.errors import KTError
 # An action that has not ended after this long hangs, whatever it waits for.
 HUNG_S = 60.0
 HUNG_SLOW_ACTIONS = 3
+HUNG_MARGIN_S = 10.0
 SLOW_KEY_S = 0.05
 # How long a text that a round may have brought is looked for.
 TEXT_NOW_S = 0.3
@@ -61,6 +62,10 @@ class ActionContext(Finder, Protocol):
     timeout: float
     nav_timeout: float
     files: Sequence[str]
+
+    def begin(self, action: Action) -> str:
+        """``action`` comes next; why it may not, or ``""``."""
+        ...
 
     def require_no_dialog(self) -> None:
         """Raise ``DialogPendingError`` while a dialog waits for an answer."""
@@ -87,6 +92,10 @@ class ActionContext(Finder, Protocol):
 
     async def cover_of(self, ref: str) -> str:
         """What lies over the element where it would be clicked; empty for nothing."""
+        ...
+
+    async def watch(self, ref: str | None) -> Watch | None:
+        """Look at the page before keys go to ``ref`` or the focus; ``None`` if it cannot."""
         ...
 
     async def open(self, url: str) -> str:
@@ -121,7 +130,7 @@ class ActionContext(Finder, Protocol):
 
 def hung_after_s(action_timeout: float) -> float:
     """Seconds after which an action hangs, besides the time it asked for itself."""
-    return max(HUNG_S, HUNG_SLOW_ACTIONS * (action_timeout + WAIT_MAX_S))
+    return max(HUNG_S, HUNG_SLOW_ACTIONS * (action_timeout + HUNG_MARGIN_S))
 
 
 class _Stopped(Exception):
@@ -183,6 +192,9 @@ class _Batch:
         if action.kind == "repeat":
             return await self._repeat(action, top, where)
         ctx = self._ctx
+        refused = ctx.begin(action)
+        if refused:
+            raise _Stopped(FAILED, f"not started: {refused}")
         if action.kind != "dialog":
             self._require_no_dialog()
         reason = await self._in_time(lambda: execute(action, ctx), action)
@@ -258,7 +270,7 @@ class _Batch:
                 f"not started: the list has run for {self._list_s:g} s, which is its limit"
             )
         opens = self._ctx.nav_timeout if action.kind == "open" else 0
-        own = self._hung_s + opens + (action.timeout or 0)
+        own = self._hung_s + opens + (action.timeout or action.seconds or 0)
         task = asyncio.ensure_future(operation())
         try:
             done, _ = await asyncio.wait({task}, timeout=min(own, remaining))
@@ -342,8 +354,7 @@ async def _do(action: Action, ctx: ActionContext) -> str:
         case "check":
             return await tick(action.ref, action.checked, ctx)
         case "press":
-            await ctx.call(lambda: page.press(action.ref, action.key, t), t)
-            return ""
+            return await _press(action.ref, action.key, ctx)
         case "hover" if action.ref is None:
             await ctx.call(lambda: page.hover_at(action.x, action.y, t), t)
             return ""
@@ -354,7 +365,8 @@ async def _do(action: Action, ctx: ActionContext) -> str:
             if action.ref is not None:
                 await ctx.call(lambda: page.scroll_into_view(action.ref, t), t)
             else:
-                await ctx.call(lambda: page.wheel(action.dx, action.dy, t), t)
+                at = None if action.x is None else (action.x, action.y)
+                await ctx.call(lambda: page.wheel(action.dx, action.dy, t, at), t)
             return ""
         case "drag" if action.ref is not None and action.to is not None:
             await ctx.call(lambda: page.drag(action.ref, action.to, t), t)
@@ -396,32 +408,72 @@ async def _found(control: Control, ctx: ActionContext) -> str:
             return ref
 
 
+async def _press(ref: str | None, key: str, ctx: ActionContext) -> str:
+    """Press ``key``; what is to be said when nothing is seen of it."""
+    watch = await ctx.watch(ref)
+    await ctx.call(lambda: ctx.page.press(ref, key, ctx.timeout), ctx.timeout)
+    return await watch.pressed() if watch is not None else ""
+
+
 async def _type_text(action: Action, ctx: ActionContext) -> str:
     page, t = ctx.page, ctx.timeout
     value = action.text or ""
+    shows = bool(action.secret or value.strip())
+    watch = await ctx.watch(action.ref) if shows else None
     if action.secret:
         await ctx.type_secret(action.secret, action.ref)
+    elif action.ref is None:
+        slow = t + len(value) * SLOW_KEY_S
+        await ctx.call(lambda: page.type_text(None, value, slow), slow)
     elif action.slowly:
         slow = t + len(value) * SLOW_KEY_S
         await ctx.call(lambda: page.fill(action.ref, "", t), t)
         await ctx.call(lambda: page.type_text(action.ref, value, slow), slow)
     else:
         await ctx.call(lambda: page.fill(action.ref, value, t), t)
+    notes = []
+    if watch is not None:
+        notes.append(await watch.typed(None if action.secret else value))
     if action.submit:
-        await ctx.call(lambda: page.press(action.ref, "Enter", t), t)
+        notes.append(await _press(action.ref, "Enter", ctx))
     what = f"secret {action.secret}" if action.secret else f"{len(value)} characters"
-    return f"typed {what}" + (" and pressed Enter" if action.submit else "")
+    if action.ref is None:
+        what += " where the focus was"
+    said = f"typed {what}" + (" and pressed Enter" if action.submit else "")
+    return "; ".join([said, *filter(None, notes)])
 
 
 async def _upload(action: Action, ctx: ActionContext) -> str:
     page, t = ctx.page, ctx.timeout
     paths = [ctx.files[i] for i in action.files]
+    said = f"{len(paths)} file{'' if len(paths) == 1 else 's'}"
+    if action.ref is None:
+        place = (action.x, action.y)
+        await ctx.call(lambda: page.drop_files(place, paths, t), t)
+        return f"{said} dropped"
     try:
         await ctx.call(lambda: page.set_input_files(action.ref, paths, t), t)
     except NotFileInputError:
-        await ctx.call(lambda: page.choose_files(action.ref, paths, t), t)
-        return f"{len(paths)} file{'' if len(paths) == 1 else 's'} chosen via the file dialog"
-    return f"{len(paths)} file{'' if len(paths) == 1 else 's'} attached"
+        return await _choose_or_drop(action.ref, paths, said, ctx)
+    return f"{said} attached"
+
+
+async def _choose_or_drop(
+    ref: str, paths: list[str], said: str, ctx: ActionContext
+) -> str:
+    """Files for what is no file input: in the dialog it opens, or dropped on it."""
+    page, t = ctx.page, ctx.timeout
+    try:
+        await ctx.call(lambda: page.choose_files(ref, paths, t), t)
+    except DriverTimeoutError as exc:
+        try:
+            await ctx.call(lambda: page.drop_files(ref, paths, t), t)
+        except NotFileInputError:
+            raise ActionFailedError(
+                "a click on it opened no file dialog, and it takes no dropped files"
+            ) from exc
+        return f"{said} dropped"
+    return f"{said} chosen via the file dialog"
 
 
 async def _wait_action(action: Action, ctx: ActionContext) -> str:

@@ -7,7 +7,7 @@ class builds that class instead of a plain ``Agent``.
 
 from typing import Any
 
-from kohakuterrarium.bootstrap.llm import _extract_controller_data
+from kohakuterrarium.bootstrap.llm import _extract_controller_data, picked_model
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.errors import ExternalBackendBindingError
 from kohakuterrarium.llm.profiles.backend_registry import (
@@ -33,7 +33,9 @@ def selected_profile(config: AgentConfig, llm: Any = None) -> LLMProfile | None:
         profile = getattr(llm, "profile", None)
         return profile if isinstance(profile, LLMProfile) else None
     try:
-        return resolve_controller_llm(_extract_controller_data(config), llm)
+        return resolve_controller_llm(
+            _extract_controller_data(config), llm or picked_model(config)
+        )
     except (ValueError, RuntimeError) as exc:
         logger.debug("Model selection did not resolve", error=str(exc))
         return None

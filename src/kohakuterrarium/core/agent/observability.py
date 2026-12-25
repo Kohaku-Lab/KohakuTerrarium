@@ -1,10 +1,9 @@
-"""Wave B observability wiring for the Agent class.
-
-Route scratchpad writes and plugin timings through agent observability sinks.
-"""
+"""Routes writes of the notes and the scratchpad, and plugin timings, to the outputs."""
 
 from typing import Any
 
+from kohakuterrarium.core.agent.part_notes import teller, tell_or_keep
+from kohakuterrarium.core.agent.standing import wire_guards
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
@@ -16,6 +15,9 @@ from kohakuterrarium.core.memory.model import (
 )
 from kohakuterrarium.core.memory.store import NotesHost, notes_of
 from kohakuterrarium.core.memory.team.notes import TeamNotes
+from kohakuterrarium.packages.installed.at_fault import package_of
+from kohakuterrarium.session.file_note import CALL_UNCHECKED, PLUGIN_FAILED
+from kohakuterrarium.core.shown_name import shown_name as shown_name
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -24,19 +26,17 @@ logger = get_logger(__name__)
 _TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "cached_tokens", "total_tokens")
 
 
-def shown_name(agent: Any) -> str:
-    """What the agent is called; ``config.name`` is what its records are kept under."""
-    executor = getattr(agent, "executor", None)
-    return getattr(executor, "_agent_name", "") or agent.config.name
-
-
 def init_branch_state(agent: Any) -> None:
     """Initialize output wiring, branch lineage, turn text, and token state."""
     agent._wiring_resolver = None
     agent._turn_index = 0
     agent._branch_id = 0
     agent._parent_branch_path = []
+    # Whether the user was told that the working folder is not there.
+    agent._folder_gone_told = False
     agent._last_turn_text = []
+    # Whether the last turn has nothing more to do but to be put away.
+    agent.turn_over = True
     agent._turn_usage_accum = dict.fromkeys(_TOKEN_KEYS, 0)
 
 
@@ -69,6 +69,12 @@ def _tell_clients(agent: Any, change: NoteChange) -> None:
             f"[{name}] {'delete' if change.text is None else 'write'} {change.name}",
             metadata={**change.payload(), "agent": name},
         )
+
+
+def open_text(agent: Any) -> str:
+    """What the creature is saying now and its session has no event of yet."""
+    output = getattr(agent, "_session_output", None)
+    return output.open_text() if output is not None else ""
 
 
 def _record_notes_seen(agent: Any, ids: list[str], pair: Pair | None) -> None:
@@ -182,6 +188,26 @@ def wire_plugin_hook_timing(agent: Any) -> None:
             pass
 
     plugins.set_hook_timing_callback(_observe)
+
+
+def wire_plugin_failures(agent: Any) -> None:
+    """Tell the user the first time that a hook of a plugin fails.
+
+    A call that went on without the check of a guard is told every time.
+    Until the creature takes its first event that is a note of its config.
+    """
+
+    def _tell(plugin: str, hook: str, error: str, unchecked: str | None = None) -> None:
+        note = {"kind": PLUGIN_FAILED, "plugin": plugin, "hook": hook, "error": error}
+        if unchecked is not None:
+            note |= {"kind": CALL_UNCHECKED, "tool": unchecked}
+        if package := package_of(agent.plugins.get_plugin(plugin)):
+            note["package"] = package
+        tell_or_keep(agent, note)
+
+    agent.plugins.tell_note = teller(agent)
+    agent.plugins.set_failure_callback(_tell)
+    wire_guards(agent)
 
 
 def build_session_info(agent: Any, tokens_view: str) -> dict[str, Any]:

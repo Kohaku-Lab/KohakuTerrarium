@@ -1,7 +1,8 @@
 """The check of pages: a website somewhere else gets in only after it was paired.
 
 It sits just inside CORS, so a refused page can read why. Without a pairing such a page
-reaches the two pairing steps and ``/healthz``, nothing else. Every other caller passes.
+reaches the two pairing steps and ``/healthz``, nothing else. Every other caller passes,
+but for one whose browser says that a link or picture of a website names a network folder.
 """
 
 from starlette.datastructures import Headers
@@ -12,9 +13,14 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.api.auth.page_mark import PAGE_SCOPE_KEY, PairedPage
-from kohakuterrarium.api.auth.public_requests import refusal
+from kohakuterrarium.api.auth.public_requests import host_name, refusal
 from kohakuterrarium.api.remote_access.pages.pages import ForeignPages
-from kohakuterrarium.api.remote_access.pages.rule import NAMELESS, foreign_page
+from kohakuterrarium.api.remote_access.pages.rule import (
+    NAMELESS,
+    foreign_page,
+    page_after_share,
+)
+from kohakuterrarium.api.remote_access.pages.tailnet import TailnetNames
 from kohakuterrarium.api.remote_access.pairing.agent import device_name
 from kohakuterrarium.api.remote_access.pairing.body import read_small_json
 from kohakuterrarium.api.remote_access.pairing.devices import note_use
@@ -28,17 +34,18 @@ _OPEN_PATHS = frozenset({"/healthz"})
 REFUSED = "page_not_allowed"
 _OTHER_WAYS = (
     "Setting a host token or accounts there works too, and so does 'I protect it "
-    "myself' under Settings > Use from outside."
+    "myself' under Settings > Phone and remote."
 )
 _UNKNOWN = (
     "This KohakuTerrarium does not know the website {page}: on its computer, open "
-    "Settings > Use from outside, press 'Show a code' at 'Allow another page', and "
+    "Settings > Phone and remote, press 'Show a code' at 'Allow another page', and "
     "enter that code on this page. " + _OTHER_WAYS
 )
 _NAMELESS = (
     "This KohakuTerrarium does not answer a page without an address of its own, such "
     "as a file opened in the browser: open it from a web address. " + _OTHER_WAYS
 )
+_SHARE = "This KohakuTerrarium opens no network folder for a link or picture elsewhere."
 
 
 class PageGateMiddleware:
@@ -47,10 +54,17 @@ class PageGateMiddleware:
     def __init__(self, app: ASGIApp, pages: ForeignPages) -> None:
         self._app = app
         self._pages = pages
+        self._tailnet = TailnetNames()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and (sender := page_after_share(scope)) is not None:
+            logger.warning("A website asked for a network folder", website=sender)
+            await refusal(scope, REFUSED, _SHARE)(scope, receive, send)
+            return
         website = self._website(scope)
-        if website is None:
+        if website is None or await self._tailnet.has(
+            host_name(website.partition("//")[2])
+        ):
             await self._app(scope, receive, send)
             return
         page = self._pages.find(scope, website)

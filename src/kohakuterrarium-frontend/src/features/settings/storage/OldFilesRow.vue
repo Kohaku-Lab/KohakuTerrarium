@@ -16,6 +16,7 @@ import { relativeTime } from "@/platform/time/relativeTime"
 import "@/platform/i18n/settingsTexts"
 
 /** The older files of sessions that go on in a new one, and their deletion. Shown only when there are any. */
+const emit = defineEmits(["deleted"])
 const { t, locale } = useI18n()
 const old = ref(null)
 const busy = ref(false)
@@ -37,6 +38,7 @@ async function remove(chosen) {
   busy.value = true
   try {
     old.value = await oldFilesAPI.remove(chosen.map((item) => item.id))
+    emit("deleted")
     const lines = ["in_use", "changed", "damaged"].map((reason) => [reason, old.value.kept.filter((one) => one.reason === reason).length])
     const message = lines
       .filter(([, n]) => n)

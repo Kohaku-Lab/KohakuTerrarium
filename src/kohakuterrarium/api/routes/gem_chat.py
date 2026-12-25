@@ -3,15 +3,16 @@
 import base64
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import Depends, HTTPException, Response
 from pydantic import BaseModel
 
 from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.remote_access.pairing.qr import qr_path
 from kohakuterrarium.api.routes.gems import get_gems
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils.media_types import media_type
 
-router = APIRouter()
+router = Router()
 
 
 class LinkBody(BaseModel):

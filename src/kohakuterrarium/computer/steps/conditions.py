@@ -5,7 +5,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from kohakuterrarium.computer.pictures import opened, share_different
+from kohakuterrarium.computer.pictures import opened, part_different, share_different
 from kohakuterrarium.computer.places.protocol import Region, Screen
 from kohakuterrarium.computer.steps.reading import in_reading_order
 
@@ -74,13 +74,14 @@ class Judge:
                     return not there, seen
                 await asyncio.sleep(ASK_EVERY_S)
         if "file" in condition:
-            holds = await self._screen.exists(condition["file"])
-            return holds, "" if holds else f"{condition['file']} does not exist"
+            path, inside = condition["file"], condition.get("inside", "")
+            if await self._screen.exists(path, inside):
+                return True, ""
+            if inside and await self._screen.exists(path):
+                return False, f"{path} does not have {inside!r} in it"
+            return False, f"{path} does not exist"
         if "still" in condition:
-            first = await self._screen.picture(region, pointer=False)
-            await asyncio.sleep(condition["still"] / 1000)
-            share = await self._difference(first, None, region)
-            return share < STILL_BELOW, f"{share:.2%} of the picture still moves"
+            return await self._stands(condition["still"], region)
         if self._before is None:
             await self.remember()
         share = await self._difference(self._before, region, region)
@@ -97,6 +98,20 @@ class Judge:
         )
         read = " ".join(line.shown for line in rows)
         return there, f"text read: {read[:SHOWN_TEXT] or 'none'}"
+
+    async def _stands(self, ms: float, region: Region | None) -> tuple[bool, str]:
+        """Whether nothing moves for ``ms``, and else how much does and where."""
+        first = await self._screen.picture(region, pointer=False)
+        await asyncio.sleep(ms / 1000)
+        now = await self._screen.picture(region, pointer=False)
+        share = await asyncio.to_thread(_compared, first, None, now)
+        seen = f"{share:.2%} of the picture still moves"
+        if share < STILL_BELOW:
+            return True, seen
+        if part := await asyncio.to_thread(part_different, first, now):
+            left, top = region[:2] if region else (0, 0)
+            seen += f", in [{left + part[0]}, {top + part[1]}, {part[2]}, {part[3]}]"
+        return False, seen
 
     async def _difference(
         self, before: bytes, crop: Region | None, region: Region | None

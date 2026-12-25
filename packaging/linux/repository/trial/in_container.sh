@@ -60,7 +60,7 @@ library() {
     PYTHONPATH=$home/bootstrap "$home/python/bin/python3" -c "
 from kohakuterrarium.launcher.interpreter_mode import activate_release
 activate_release('$home/release/site-packages')
-import iniconfig" || fail "the library of a KT package is gone"
+import ujson" || fail "the library of a KT package is gone"
 }
 offered() { holds "$(versions "$package")" "$(cat /srv-newer)"; }
 
@@ -88,11 +88,20 @@ holds "$(curl -fsS http://127.0.0.1:8001/)" '<title>' || fail "no page"
 echo "up after $(($(date +%s) - start)) s"
 kt serve stop
 
-step "a package of KT with a Python library of its own"
+step "a package of KT with a library compiled for this Python"
 mkdir -p /tmp/extra
-printf 'name: extra\nversion: 1.0.0\npython_dependencies: [iniconfig]\n' > /tmp/extra/kohaku.yaml
+printf 'name: extra\nversion: 1.0.0\npython_dependencies: [ujson]\n' > /tmp/extra/kohaku.yaml
 kt install /tmp/extra
 library
+
+step "KT with another Python: the library comes again at the next start, or says it is missing"
+deps=$data/runtime/package-deps
+mv $deps/cp3* $deps/cp30
+said=$(PIP_INDEX_URL=http://127.0.0.1:9 kt model list 2>&1) || true
+holds "$said" "The Python libraries of extra are missing" || fail "nothing said of the library: $said"
+kt model list
+library
+[ -d $deps/cp30 ] || fail "the libraries of the other Python are gone"
 
 step "files in the package's folder are only the package's"
 if [ $manager = apt ]; then dpkg -L "$package"; else rpm -ql "$package"; fi | sort > /tmp/listed
@@ -101,6 +110,11 @@ extra=$(comm -13 /tmp/listed /tmp/found)
 [ -z "$extra" ] || fail "written into the package: $extra"
 
 if [ -n "$newer" ]; then
+    if [ $manager = dnf ]; then
+        step "minutes after a release the list and its signature may differ: the rest still updates"
+        stage bad-signature
+        dnf install -y --refresh hostname
+    fi
     for changed in bad-signature bad-list; do
         step "an index somebody changed is refused: $changed"
         stage $changed
@@ -124,12 +138,15 @@ if [ -n "$newer" ]; then
     [ -n "$command" ] || fail "kt self-update names no command"
     bash -c "$command" < <(yes)
     runs "$newer"
+    kt model list
     library
 
     step "back to the version before, by its number"
     if [ $manager = apt ]; then apt-get install -y --allow-downgrades "$(exact "$package" "$(cat /srv-now)")"
     else dnf downgrade -y "$(exact "$package" "$(cat /srv-now)")"; fi
     runs "$version"
+    kt model list
+    library
 fi
 
 step "remove"

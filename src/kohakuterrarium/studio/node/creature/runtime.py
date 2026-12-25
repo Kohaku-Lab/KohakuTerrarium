@@ -3,7 +3,10 @@
 from typing import Any
 
 from kohakuterrarium.core.jobs.job import running_jobs
+from kohakuterrarium.modules.user_command.base import UserCommandResult
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.spawn.cut_off import take_back
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -20,9 +23,18 @@ async def require_input(service: Any, *, creature_id: str) -> None:
 
 
 @node_op("creatures.go_on")
-async def go_on(service: Any, *, creature_id: str) -> bool:
-    """Have a creature go on with a turn that a restart or its service cut off."""
-    return service.engine.get_creature(creature_id).go_on()
+async def go_on(service: Any, *, creature_id: str, more: bool = False) -> bool:
+    """Have a creature go on with a turn that a restart or its service cut off, or with
+    ``more`` beyond the limit that ended it."""
+    engine = service.engine
+    creature = engine.get_creature(creature_id)
+    if more:
+        return creature.agent.allow_more()
+    stood = creature.cut_off is not None
+    goes = creature.go_on()
+    if goes and stood:
+        await take_back(engine, creature)
+    return goes
 
 
 @node_op("creatures.outage")
@@ -56,6 +68,15 @@ async def message_subagent(
     return await service.send_to_subagent(creature_id, name, content, job_id=job_id)
 
 
+@node_op("creatures.keep_answer")
+async def keep_command_answer(
+    service: Any, *, creature_id: str, line: str, output: str, error: str | None
+) -> str:
+    """Record what a command typed at a creature was answered elsewhere; its id."""
+    agent = service.engine.get_creature(creature_id).agent
+    return keep_answer(agent, line, UserCommandResult(output=output, error=error))
+
+
 @node_op("creatures.mcp_connections")
 async def mcp_connections(service: Any) -> int:
     """How many MCP servers the creatures of this node are connected to."""
@@ -75,14 +96,11 @@ async def count_running_jobs(service: Any) -> int:
 
 @node_op("creatures.reload_credentials")
 async def reload_credentials(service: Any) -> int:
-    """Let every model of this node read its key again; how many changed."""
+    """Let the creatures of this node read their keys again; how many got another."""
     rotated = 0
     for creature in service.engine.list_creatures():
-        llm = getattr(getattr(creature, "agent", None), "llm", None)
-        if llm is None:
-            continue
         try:
-            rotated += bool(llm.reload_credentials())
+            rotated += creature.agent.reload_credentials()
         except Exception as exc:  # noqa: BLE001 - the others still reload
             logger.exception(
                 "model did not reload its credentials",

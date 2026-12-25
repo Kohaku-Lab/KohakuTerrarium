@@ -11,15 +11,15 @@ import importlib
 import importlib.util
 
 from kohakuterrarium import validate
-from kohakuterrarium.cli.installs import several_lines
+from kohakuterrarium.cli.entry.window import installed_app
+from kohakuterrarium.cli.install.shims import shims_summary
+from kohakuterrarium.cli.install.told import several_lines
 from kohakuterrarium.cli.open_things import open_things_lines
-from kohakuterrarium.cli.shims import shims_summary
+from kohakuterrarium.cli.validate import fault_line, summary
+from kohakuterrarium.cli.way_out import out_of_reach, places, way_out
 from kohakuterrarium.cli.words import WORDS, say, told
 from kohakuterrarium.cli.words.layout import cells
-from kohakuterrarium.errors import KTError
-from kohakuterrarium.serving.desktop.webview_probe import (
-    describe as describe_native_window,
-)
+from kohakuterrarium.errors import KTError, PackageError
 from kohakuterrarium.llm.profiles.backend_registry import (
     backend_doctor,
     package_backend,
@@ -28,12 +28,28 @@ from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     resolve_controller_llm,
 )
-from kohakuterrarium.packages.locations import shown_name
+from kohakuterrarium.llm.recovery.refusal import stated_refusal
+from kohakuterrarium.package_check import check, is_package
+from kohakuterrarium.packages.installed.newer import look, newer_packages
+from kohakuterrarium.packages.libraries.restore import bring_back
+from kohakuterrarium.packages.locations import missing_links, shown_name
+from kohakuterrarium.packages.resolve import link_missing, resolve_any_path
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.serving.desktop.webview_probe import WINDOW, describe
+from kohakuterrarium.studio.persistence.moved import note_home
+from kohakuterrarium.terrarium.config import is_recipe
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
+from kohakuterrarium.utils.file.computer import cannot_lock
+from kohakuterrarium.utils.file.share import on_share
+from kohakuterrarium.utils.install.health import faults
+from kohakuterrarium.utils.install.words import say as say_install
+from kohakuterrarium.utils.install.trouble import fault_lines, repair_lines
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+LOOK_SECONDS = 20.0
 
 # Their libraries are built per system: one made for a newer system fails to load.
 COMPILED_PACKAGES = (
@@ -47,14 +63,6 @@ COMPILED_PACKAGES = (
 )
 
 
-def _warned(warning: str) -> str:
-    """A warning in the user's language; one of a config file begins with its path."""
-    path, colon, note = warning.partition(": ")
-    if (whole := told(warning, WORDS, say)) != warning or not colon:
-        return whole
-    return f"{path}: {told(note, WORDS, say)}"
-
-
 def _check(label: str, fn) -> tuple[bool, str]:
     """Run one check; return (ok, detail)."""
     try:
@@ -63,7 +71,9 @@ def _check(label: str, fn) -> tuple[bool, str]:
     except (KTError, ValueError) as exc:
         return False, told(str(exc), WORDS, say)
     except Exception as exc:
-        return False, f"{type(exc).__name__}: {exc}"
+        # An error that states what it is has a text meant for the user.
+        name = "" if stated_refusal(exc) else f"{type(exc).__name__}: "
+        return False, f"{name}{exc}"
 
 
 def _compiled_packages() -> str:
@@ -79,8 +89,41 @@ def _compiled_packages() -> str:
         except ImportError as exc:
             broken.append(f"{name}: {exc}")
     if broken:
-        raise ImportError("; ".join(broken))
+        raise ImportError(
+            "; ".join([*broken, *filter(None, [missing_cpp_runtime(say_install)])])
+        )
     return ", ".join(loaded)
+
+
+def _installed_packages() -> str:
+    """The installed packages; a link whose folder is not there is a failure."""
+    try:
+        note_home()
+    except Exception:  # Then links are looked for where they say.
+        logger.warning("the earlier place of KT is not known", exc_info=True)
+    if missing := missing_links():
+        raise PackageError(link_missing(*next(iter(missing.items()))))
+    names = ", ".join(shown_name(p["name"]) for p in list_packages())
+    return names or say("(none)")
+
+
+def _package_libraries() -> None:
+    """Install what the packages lack; name the packages that still lack something."""
+    if failed := bring_back(again=True):
+        raise PackageError("; ".join(f"{name}: {why}" for name, why in failed.items()))
+
+
+def _packages_behind(ask: bool) -> list[str]:
+    """A line for every installed package that is behind; ``ask`` anew who knows."""
+    try:
+        if ask:
+            asyncio.run(asyncio.wait_for(look(), LOOK_SECONDS))
+    except Exception as error:  # Nobody answers: what is known already is told.
+        logger.debug("nobody told which packages are behind", error=str(error))
+    return [
+        f"{name}: {say(newer.sentence, version=newer.version, command=newer.command)}"
+        for name, newer in newer_packages().items()
+    ]
 
 
 def _package_backend_type(selector: str | None) -> str:
@@ -89,6 +132,20 @@ def _package_backend_type(selector: str | None) -> str:
     if profile is None or package_backend(profile.backend_type) is None:
         return ""
     return profile.backend_type
+
+
+def _names_package(target: str) -> bool:
+    try:
+        return is_package(target)
+    except (KTError, ValueError, OSError):
+        return False
+
+
+def _names_recipe(target: str) -> bool:
+    try:
+        return is_recipe(resolve_any_path(target))
+    except (KTError, ValueError, OSError):
+        return False  # What is wrong with it is told when it is built.
 
 
 def doctor_cli(
@@ -100,14 +157,15 @@ def doctor_cli(
     """Run the doctor report.
 
     Args:
-        target: Optional creature config folder / ``@pkg`` ref to
-            dry-run build with full strictness.
+        target: Optional folder / ``@pkg`` ref of a creature, a recipe or a
+            whole package, to dry-run build with full strictness.
         llm: Optional model selector to validate (defaults to the
             configured default model).
         ping: Also make one real LLM round-trip (network).
     """
     results: list[tuple[str, bool, str]] = []
     warnings: list[str] = []
+    in_package: list[str] = []
 
     def run(label: str, fn) -> bool:
         """Execute and record one doctor check."""
@@ -122,20 +180,25 @@ def doctor_cli(
         probe = d / ".kt-doctor-probe"
         probe.write_text("ok", encoding="utf-8")
         probe.unlink()
-        return d
+        if refusal := cannot_lock(d):
+            raise refusal
+        return say("{path}, on a network share", path=d) if on_share(d) else d
 
     run(say("config dir writable"), _config_dir)
 
-    run(
-        say("installed packages"),
-        lambda: ", ".join(shown_name(p["name"]) for p in list_packages())
-        or say("(none)"),
-    )
+    run(say("installed packages"), _installed_packages)
+
+    run(say("libraries of packages"), _package_libraries)
+
+    found = faults()
+    own = say("libraries of KT")
+    results.append((own, not found, "; ".join(fault_lines(found))))
 
     # Shim status is informational and never raises for missing installations.
     run(say("terminal shims"), shims_summary)
-    run(say("desktop window"), describe_native_window)
+    run(say("desktop window"), lambda: WINDOW if installed_app() else describe())
     run(say("compiled packages"), _compiled_packages)
+    run(say("way to the internet"), way_out)
 
     selector = llm or get_default_model() or None
     if selector or llm is None:
@@ -168,7 +231,31 @@ def doctor_cli(
                 plugins=len(report.plugins),
             )
 
-        run(say("creature builds ({name})", name=target), _build)
+        def _build_team():
+            """Validate and summarize the requested recipe."""
+            report = asyncio.run(validate.terrarium(target))
+            warnings.extend(report.warnings)
+            return say(
+                "{name} [creatures: {creatures}, channels: {channels}]",
+                name=report.name,
+                creatures=len(report.creatures),
+                channels=len(report.channels),
+            )
+
+        def _package():
+            """Check the requested package with all it lists."""
+            checked = check(target)
+            in_package.extend(fault_line(one) for one in checked.found)
+            if checked.faults:
+                raise PackageError(summary(checked))
+            return summary(checked)
+
+        if _names_package(target):
+            run(say("package works ({name})", name=target), _package)
+        elif _names_recipe(target):
+            run(say("recipe builds ({name})", name=target), _build_team)
+        else:
+            run(say("creature builds ({name})", name=target), _build)
 
     if ping:
         run(
@@ -186,10 +273,22 @@ def doctor_cli(
         print(line)
         all_ok = all_ok and ok
     for warning in warnings:
-        print(f" ! {_warned(warning)}")
+        print(f" ! {told(warning, WORDS, say)}")
+    for line in in_package:
+        print(f" ! {line}")
+    asked = places()
+    closed = out_of_reach(asked)
+    for text in closed:
+        first, *more = text.splitlines()
+        print("\n".join([f" ! {first}", *(f"     {one}" for one in more)]))
+    for line in _packages_behind(ask=len(closed) < len(asked)):
+        print(f" ! {line}")
 
     if several := several_lines():
         print("\n".join([f" ! {several[0]}", *several[1:]]))
+
+    if found:
+        print("\n".join(["", *repair_lines(found)]))
 
     print()
     print("\n".join(open_things_lines()))

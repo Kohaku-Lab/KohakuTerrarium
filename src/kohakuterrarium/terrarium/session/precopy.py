@@ -9,7 +9,7 @@ preparation, so a copy that no longer matches the change is dropped.
 
 import asyncio
 import copy
-import os
+import sqlite3
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
@@ -27,6 +27,7 @@ from kohakuterrarium.session.store.lifecycle.open import (
 )
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.vault.apart.process import run_apart
 from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.terrarium.graph.topology import TopologyDelta, TopologyState
 from kohakuterrarium.terrarium.session.files import (
@@ -35,6 +36,8 @@ from kohakuterrarium.terrarium.session.files import (
 )
 from kohakuterrarium.terrarium.session.merge_keys import KeyChanges, clashing_keys
 from kohakuterrarium.terrarium.session.session_copy import SessionCopy
+from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -43,6 +46,8 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 _DONE = object()
+# How long a change waits for a program that has a session file, such as a backup.
+_HELD_SECONDS = 1.0
 
 
 def new_store(path: str | Path) -> SessionStore:
@@ -183,8 +188,8 @@ def _publish(item: _Fresh) -> SessionStore:
     item.store = None
     require_whole(partial)
     if artifacts_folder(partial).is_dir():
-        os.replace(artifacts_folder(partial), artifacts_folder(item.path))
-    os.replace(partial, item.path)
+        replace_file(artifacts_folder(partial), artifacts_folder(item.path))
+    replace_file(partial, item.path)
     with suppress(OSError):
         partial.with_name(f"{partial.name}.lock").unlink(missing_ok=True)
     return new_store(item.path)
@@ -269,7 +274,19 @@ def plan_change(
 
 
 def _write_through(store: SessionStore) -> None:
-    """Write to the file of ``store``, also when nothing waits; a failure propagates."""
+    """Write to the file of ``store``, also when nothing waits; a failure propagates.
+
+    A file that another program has is told of soon: the store itself would wait for
+    it with every table, and go on trying.
+    """
+    try:
+        run_apart("take_writing", store.path, busy=_HELD_SECONDS)
+        _write_now(store)
+    except (KohakuVaultError, sqlite3.Error, OSError) as error:
+        raise computer_refusal(error, store.path) or error from error
+
+
+def _write_now(store: SessionStore) -> None:
     if (version := store.meta.get("format_version")) is not None:
         store.meta["format_version"] = version
     store.flush()

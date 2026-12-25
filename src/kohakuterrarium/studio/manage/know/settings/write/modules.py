@@ -1,5 +1,6 @@
 """Tools and plugins, and their options, for every new session."""
 
+import re
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
@@ -17,6 +18,7 @@ from kohakuterrarium.studio.manage.know.settings.write.kinds import (
 )
 from kohakuterrarium.studio.setup.approvals import default_changed
 
+_BARE_LIST = re.compile(r"\[[\w.@/-]+(,\s*[\w.@/-]+)*\]")
 _TAKES = {
     "name": "the tool or plugin; settings/modules/NAME of kt_look has its options",
     "on": "on or off, for a plugin",
@@ -79,6 +81,7 @@ def _write(here: Any, given: dict[str, Any]) -> list[Changed]:
         raise InvalidRequestError(
             f"{', '.join(secret)} holds a secret; the user fills it in on the page"
         )
+    options = {name: _unquoted(value) for name, value in options.items()}
     enabled = switch(given["on"]) if given.get("on") is not None else None
     if enabled is None and not options:
         raise InvalidRequestError("Give 'on' or 'options'")
@@ -99,11 +102,20 @@ def _write(here: Any, given: dict[str, Any]) -> list[Changed]:
     return changes
 
 
+def _unquoted(value: Any) -> Any:
+    """The list that ``[a, b]`` means, which a shell leaves of ``["a", "b"]``."""
+    if isinstance(value, str) and _BARE_LIST.fullmatch(value):
+        return [one.strip() for one in value[1:-1].split(",")]
+    return value
+
+
 MODULES = Writer(
     lambda here: _TAKES,
     _write,
-    "New sessions start with it. In a session that is there the user switches it under "
-    "Tools & Plugins.",
+    "New sessions start with it. Those that are there keep theirs: kt_change(action='switch') "
+    "turns it on or off for one creature, its options the user sets under Tools & "
+    "Plugins. Whether creatures ask first is one switch for all sessions: "
+    "kt_set(setting='approvals').",
 )
 
 __all__ = ["MODULES", "options_of"]

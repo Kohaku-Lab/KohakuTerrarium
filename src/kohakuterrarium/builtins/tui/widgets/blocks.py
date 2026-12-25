@@ -3,9 +3,9 @@ import time
 from textual.containers import Vertical
 from textual.widgets import Collapsible, Static
 
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.builtins.tui._safe_text import escape_markup, plain
 from kohakuterrarium.builtins.tui.widgets.helpers import _summarize_output
-from kohakuterrarium.utils.counted import counted
 
 _TITLE_ARGS_LIMIT = 50
 
@@ -82,7 +82,7 @@ class ToolBlock(Collapsible):
         self.result_summary = ""
         self.start_time = time.monotonic()
         self._args_widget = Static(
-            plain(f"Arguments:\n{args_detail}") if args_detail else "",
+            plain(f"{say('Arguments')}:\n{args_detail}") if args_detail else "",
             classes="tool-args",
         )
         self._output_widget = Static("", classes="tool-output")
@@ -128,11 +128,13 @@ class ToolBlock(Collapsible):
         self.add_class("-done")
         self.title = self._build_title()
 
-    def mark_error(self, error: str = "") -> None:
+    def mark_error(self, error: str = "", output: str = "") -> None:
         self.state = "error"
-        self.result_summary = error[:80]
-        if error:
-            self._output_widget.update(plain(error[:3000]))
+        self.result_summary = error.partition("\n")[0][:80]
+        told = error.endswith(output)
+        shown = error if told else "\n".join(filter(None, (error, output)))
+        if shown:
+            self._output_widget.update(plain(shown[:3000]))
         self.remove_class("-running")
         self.add_class("-error")
         self.title = self._build_title()
@@ -216,11 +218,8 @@ class SubAgentBlock(Collapsible):
         self.start_time = time.monotonic()
         self._tools_container = Vertical(classes="sa-tools")
         self._result_widget = Static("", classes="sa-result")
-        # Unique keys preserve repeated same-name calls; the name index lets legacy
-        # completion events find the first still-running call.
-        self._tool_lines: dict[str, Static] = {}
-        self._tool_counter: int = 0
-        self._tool_name_keys: dict[str, list[str]] = {}
+        # The line of each call that has not ended: its id, its tool and the line.
+        self._open_lines: list[tuple[str, str, Static]] = []
         super().__init__(
             self._tools_container,
             self._result_widget,
@@ -245,24 +244,23 @@ class SubAgentBlock(Collapsible):
                 parts.append(f"  ({self.result_summary})")
             return escape_markup("".join(parts))
         elif self.state == "interrupted":
-            return escape_markup(f"\u25cb {self.agent_name}  (interrupted)")
+            return escape_markup(f"\u25cb {self.agent_name}  ({say('interrupted')})")
         else:
             parts = [f"\u2717 {self.agent_name}"]
             if self.result_summary:
                 parts.append(f"  {self.result_summary[:50]}")
             return escape_markup("".join(parts))
 
-    def add_tool_line(self, tool_name: str, args_preview: str = "") -> str:
-        """Add a tool entry and return its update key."""
-        key = f"{tool_name}_{self._tool_counter}"
-        self._tool_counter += 1
+    def add_tool_line(
+        self, tool_name: str, args_preview: str = "", call: str = ""
+    ) -> None:
+        """Add the line of one call."""
         text = f"\u25cb {tool_name}"
         if args_preview:
             text += f"  {_compact_args_preview(args_preview)}"
         line = Static(plain(text), classes="sa-tool-line")
         line._raw_text = text
-        self._tool_lines[key] = line
-        self._tool_name_keys.setdefault(tool_name, []).append(key)
+        self._open_lines.append((call, tool_name, line))
         try:
             self._tools_container.mount(line)
         except Exception as e:
@@ -271,7 +269,6 @@ class SubAgentBlock(Collapsible):
             if not hasattr(self, "_pending_tool_lines"):
                 self._pending_tool_lines = []
             self._pending_tool_lines.append(line)
-        return key
 
     def on_mount(self) -> None:
         """Mount deferred tool lines and apply their state classes."""
@@ -283,20 +280,18 @@ class SubAgentBlock(Collapsible):
             del self._pending_tool_lines
 
     def update_tool_line(
-        self, tool_name: str, done: bool = True, error: bool = False
+        self, tool_name: str, error: bool = False, call: str = ""
     ) -> None:
-        """Complete the first running tool entry with the given name."""
-        keys = self._tool_name_keys.get(tool_name, [])
-        line = None
-        for key in keys:
-            candidate = self._tool_lines.get(key)
-            if candidate and getattr(candidate, "_raw_text", "").startswith("\u25cb "):
-                line = candidate
-                break
-        if not line:
+        """End the line of ``call``; without an id, the first open one of the tool."""
+        wanted, at = (call, 0) if call else (tool_name, 1)
+        found = next((one for one in self._open_lines if one[at] == wanted), None)
+        if found is None:
             return
-        old_text = getattr(line, "_raw_text", "")
-        new_text = old_text.replace("\u25cb ", "\u25cf " if done else "\u2717 ", 1)
+        self._open_lines.remove(found)
+        line = found[2]
+        new_text = line._raw_text.replace(
+            "\u25cb ", "\u2717 " if error else "\u25cf ", 1
+        )
         line._raw_text = new_text
         line.update(plain(new_text))
         cls = "-error" if error else "-done"
@@ -316,7 +311,7 @@ class SubAgentBlock(Collapsible):
         if tools_used:
             parts.append(", ".join(tools_used))
         if turns:
-            parts.append(counted(turns, "turn"))
+            parts.append(many(turns, "{n} turn", "{n} turns"))
         if duration >= 0.1:
             parts.append(f"{duration:.1f}s")
         self.result_summary = "; ".join(parts) if parts else ""
@@ -329,6 +324,8 @@ class SubAgentBlock(Collapsible):
     def mark_error(self, error: str = "") -> None:
         self.state = "error"
         self.result_summary = error[:60]
+        if error:
+            self._result_widget.update(plain(error[:2000]))
         self.remove_class("-running")
         self.add_class("-error")
         self.title = self._build_title()
@@ -382,15 +379,15 @@ class CompactSummaryBlock(Collapsible):
     def __init__(self, summary: str, done: bool = False, **kwargs):
         self._body = Static(plain(summary), classes="compact-body")
         if done:
-            title = "\u25cf Context auto-compact"
+            title = f"\u25cf {say('older messages summarized')}"
         else:
-            title = "\u25cb Context auto-compact"
+            title = f"\u25cb {say('summarizes older messages')}"
         super().__init__(self._body, title=title, collapsed=True, **kwargs)
         self.add_class("-done" if done else "-running")
 
     def mark_done(self, summary: str) -> None:
         """Complete the compaction block with its summary."""
         self._body.update(plain(summary))
-        self.title = "\u25cf Context auto-compact"
+        self.title = f"\u25cf {say('older messages summarized')}"
         self.remove_class("-running")
         self.add_class("-done")

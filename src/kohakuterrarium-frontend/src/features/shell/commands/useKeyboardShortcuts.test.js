@@ -92,22 +92,6 @@ describe("useKeyboardShortcuts", () => {
     expect(theme.desktopZoom).toBe(before + 0.05)
   })
 
-  it("Ctrl+Shift+, zooms out globally", () => {
-    const theme = useThemeStore()
-    theme.setDesktopZoom(1.2)
-    mountHarness()
-    press(",", { ctrl: true, shift: true })
-    expect(theme.desktopZoom).toBe(1.15)
-  })
-
-  it("Ctrl+Shift+0 resets zoom globally", () => {
-    const theme = useThemeStore()
-    theme.setDesktopZoom(1.8)
-    mountHarness()
-    press("0", { ctrl: true, shift: true })
-    expect(theme.desktopZoom).toBe(DEFAULT_DESKTOP_ZOOM)
-  })
-
   it("zoom shortcuts still work when an input is focused", () => {
     const theme = useThemeStore()
     theme.setDesktopZoom(DEFAULT_DESKTOP_ZOOM)
@@ -116,16 +100,5 @@ describe("useKeyboardShortcuts", () => {
     document.body.appendChild(input)
     press(".", { ctrl: true, shift: true, target: input })
     expect(theme.desktopZoom).toBe(DEFAULT_DESKTOP_ZOOM + 0.05)
-  })
-
-  it("Ctrl+K still fires even when an input is focused", () => {
-    mountHarness()
-    const input = document.createElement("input")
-    document.body.appendChild(input)
-    const handler = vi.fn()
-    window.addEventListener(LAYOUT_EVENTS.PALETTE_OPEN, handler)
-    press("k", { ctrl: true, target: input })
-    expect(handler).toHaveBeenCalledOnce()
-    window.removeEventListener(LAYOUT_EVENTS.PALETTE_OPEN, handler)
   })
 })

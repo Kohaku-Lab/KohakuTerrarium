@@ -567,7 +567,7 @@ class TestLaboratoryToolOutputWorkflow:
         text2, meta2 = truncate_text_utf8("a" * 50, 20)
         assert meta2["truncated"] is True
         assert meta2["omitted_text_bytes"] == 30
-        assert "truncated" in text2 and "20 bytes" in text2
+        assert "30 of 50 bytes left out" in text2
         text3, meta3 = truncate_text_utf8("", 0)
         assert text3 == "" and meta3["truncated"] is False
 

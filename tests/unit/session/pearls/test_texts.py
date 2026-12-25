@@ -10,7 +10,6 @@ from kohakuterrarium.session.pearls.texts import (
     keep_text,
 )
 from kohakuterrarium.session.pearls.words import passage, seen_text
-from kohakuterrarium.session.store import SessionStore
 
 
 @pytest.mark.parametrize(
@@ -43,6 +42,8 @@ def test_a_page_counts_with_the_words_its_reader_sees(html, seen):
             "wren()\n  x\ny",
         ),
         ("a+b (c", ["(c", "a+b"], "a+b (c"),
+        ("editable\nthe table", ["table"], "the table"),
+        ("editable\nthe tree", ["table"], "editable"),
     ],
 )
 def test_the_passage_is_where_the_words_stand_together(text, words, shown):
@@ -68,7 +69,7 @@ class TestEdits:
             ("x", "non-empty list"),
             (["x"], "must be an object"),
             ([{"find": ""}], "non-empty 'find'"),
-            ([{"find": "zzz", "replace": ""}], "not found"),
+            ([{"find": "zzz", "replace": ""}], "is not in the"),
             ([{"find": "p", "replace": "q"}], "matches 4 places"),
         ],
     )
@@ -111,18 +112,14 @@ class TestCarryEdits:
 
 
 class TestKeepText:
-    def test_equal_text_is_one_file_per_kind(self, tmp_path):
-        store = SessionStore(tmp_path / "s.kohakutr")
-        try:
-            doc, code = keep_text(store, "doc", "# é"), keep_text(store, "code", "# é")
-            assert doc == keep_text(store, "doc", "# é") != code
-            assert doc.startswith("pearls/docs/") and doc.endswith(".md")
-            for path in (doc, code):
-                assert (store.artifacts_dir / path).read_text("utf-8") == "# é"
-            page = keep_text(store, "page", "<b>")
-            assert page.startswith("apps/docs/") and page.endswith(".html")
-        finally:
-            store.close()
+    def test_equal_text_is_one_file_per_kind(self, store):
+        doc, code = keep_text(store, "doc", "# é"), keep_text(store, "code", "# é")
+        assert doc == keep_text(store, "doc", "# é") != code
+        assert doc.startswith("pearls/docs/") and doc.endswith(".md")
+        for path in (doc, code):
+            assert (store.artifacts_dir / path).read_text("utf-8") == "# é"
+        page = keep_text(store, "page", "<b>")
+        assert page.startswith("apps/docs/") and page.endswith(".html")
 
     def test_without_a_place_nothing_is_kept(self):
         class Full:

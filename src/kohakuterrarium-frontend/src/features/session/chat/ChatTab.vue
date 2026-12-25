@@ -1,22 +1,22 @@
 <template>
   <div ref="rootEl" class="h-full min-h-0 flex overflow-hidden">
-    <div ref="areaEl" class="relative flex-1 min-w-0 min-h-0 flex" :style="[dockFloor, { '--chat-text': textSize('chat') }]" :class="{ 'kt-v2-dock-row': dockFloor }" data-test="v2-chat-area">
+    <div ref="areaEl" class="relative flex-1 min-w-0 min-h-0 flex" :style="{ '--chat-text': textSize('chat') }" :class="{ 'kt-v2-dock-row': dockFloor }" data-test="v2-chat-area">
       <ConversationRail v-if="showRail" ref="railRef" :beside="second.shown.value" :can-open-beside="second.offered.value" @open-beside="second.open" @close-beside="second.close" />
       <div ref="columnsEl" class="flex-1 min-w-0 min-h-0 flex" data-test="v2-columns">
-        <section class="flex-1 min-w-0 min-h-0 flex flex-col" @pointerdown.capture="ctx.secondFocused.value = false" @focusin="ctx.secondFocused.value = false">
+        <section class="flex-1 min-w-0 min-h-0 flex flex-col" data-region @pointerdown.capture="ctx.secondFocused.value = false" @focusin="ctx.secondFocused.value = false">
           <ColumnHead v-if="second.shown.value" :tab-key="ctx.chat.activeTab" :members-shown="second.roomForMembers.value || pinnedWindow ? null : membersOver" @members="membersOver = !membersOver" />
           <div ref="columnHostEl" class="flex-1 min-h-0 relative" :style="place.column.value" data-test="v2-chat-column-host">
             <ChatColumn ref="columnRef" :strip="false" :room-below="place.under.value">
               <template v-if="$slots.above" #above="scope"><slot name="above" v-bind="scope" /></template>
             </ChatColumn>
             <button v-if="membersHidden" class="kt-v2-float kt-v2-edge absolute top-3 right-4 z-20 h-8 px-2.5 rounded-lg border shadow-sm flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="showMembers"><span class="i-carbon-user-multiple" />{{ t("room.members", { n: memberCount }) }}</button>
-            <MembersPanel v-if="activeChannel && !isCompact && !pinnedWindow && !second.roomForMembers.value && membersOver" class="absolute top-0 bottom-[var(--kt-v2-dock-floor,0px)] right-0 z-20 !h-auto border-b shadow-lg" :channel="activeChannel" @hide="membersOver = false" />
+            <MembersPanel v-if="activeChannel && !isCompact && !pinnedWindow && !second.roomForMembers.value && membersOver" class="absolute top-0 bottom-[var(--kt-v2-dock-floor,0px)] right-0 z-20 !h-auto border-b shadow-lg" :style="dockFloor" :channel="activeChannel" @hide="membersOver = false" />
           </div>
         </section>
         <SecondColumn v-if="second.shown.value" @close="second.close" />
       </div>
       <MembersPanel v-if="membersBeside" class="relative" :channel="activeChannel" @hide="setMembersOpen(false)" />
-      <div v-if="!isCompact" class="kt-v2-dock-stack absolute z-30 flex flex-col items-end justify-end pointer-events-none" :style="place.dock.value" data-test="v2-dock-stack">
+      <div v-if="!isCompact" class="kt-v2-dock-stack absolute z-30 flex flex-col items-end justify-end pointer-events-none" :style="[dockFloor, place.dock.value]" data-test="v2-dock-stack">
         <Transition name="kt-v2-window"
           ><div v-if="ctx.widget.value" ref="windowEl" class="kt-v2-window min-h-0 flex flex-col pointer-events-auto"><WidgetFrame :id="ctx.widget.value" :key="ctx.widget.value" /></div
         ></Transition>
@@ -31,12 +31,12 @@
 </template>
 
 <script setup>
-import { computed, provide, ref, watch } from "vue"
+import { computed, provide, ref, watch, watchEffect } from "vue"
 
 import { WIDGET_SURFACE_KEY } from "@/features/chat/widgets/useWidget"
 import MembersPanel from "@/features/room/members/MembersPanel.vue"
 import AddDialog from "@/features/session/add/AddDialog.vue"
-import ChatColumn from "@/features/session/chat/ChatColumn.vue"
+import ChatColumn from "@/features/chat/column/ChatColumn.vue"
 import ColumnHead from "@/features/session/chat/ColumnHead.vue"
 import ConversationRail from "@/features/session/chat/ConversationRail.vue"
 import { useBottomFootprint } from "@/features/session/chat/useBottomFootprint"
@@ -48,7 +48,7 @@ import Dock from "@/features/session/dock/Dock.vue"
 import WidgetFrame from "@/features/session/dock/WidgetFrame.vue"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { channelMembers } from "@/features/session/model/sessionModel"
+import { channelMembers } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import SideView from "@/features/session/side/SideView.vue"
 import { useDensity } from "@/platform/device/useDensity"
@@ -117,11 +117,13 @@ const columnRef = ref(null)
 const windowEl = ref(null)
 const columnEmpty = computed(() => !!columnRef.value?.empty)
 const composerEl = computed(() => columnRef.value?.composerColumnEl || null)
+// The dock moves sideways without a new size when a second conversation opens.
+const dockRight = ref("")
 const dockFloor = useBottomFootprint(
   areaEl,
   computed(() => (columnEmpty.value ? null : composerEl.value)),
   "--kt-v2-dock-floor",
-  { beside: dockEl },
+  { beside: dockEl, moved: dockRight },
 )
 const place = useWindowPlace(
   { area: areaEl, first: columnHostEl, columns: columnsEl, composer: composerEl, window: windowEl },
@@ -133,6 +135,7 @@ const place = useWindowPlace(
     size: computed(() => textSize("chat")),
   },
 )
+watchEffect(() => (dockRight.value = place.dock.value.right))
 </script>
 
 <style scoped>
@@ -162,8 +165,9 @@ const place = useWindowPlace(
     transition: none;
   }
 }
-/* The dock's height with a little air above and below it. */
-.kt-v2-dock-row {
+/* The dock's height with a little air above and below it. It is told to the composer alone: what
+   the whole tab inherits is worked out anew for every row of the conversation. */
+.kt-v2-dock-row :deep(.kt-v2-composer-pad) {
   --kt-v2-dock-row: calc(2.75rem / var(--chat-text, 1));
 }
 </style>

@@ -1,6 +1,6 @@
 ---
 title: 第一個自訂工具
-summary: 撰寫 Python 工具、註冊它，並把它接進生物的設定。
+summary: 寫一個 Python 工具，接到生物的設定檔，讓模型能呼叫它。
 tags:
   - tutorials
   - tool
@@ -9,17 +9,17 @@ tags:
 
 # 第一個自訂工具
 
-**問題：** 你的代理需要某種內建工具沒有提供的能力。你想替它加入一個可供 LLM 呼叫的新函式。
+**問題：** 你的 agent 要做一件內建工具做不到的事，所以你想給它一個能呼叫的新函式。
 
-**完成狀態：** 你會有一個 `BaseTool` 子類別，放在你的生物資料夾中，透過 `config.yaml` 接線，在執行時載入，並在收到請求時由 LLM 呼叫。
+做完之後，你的生物資料夾裡會有一個自己寫的工具（`BaseTool` 的子類別）；在 `config.yaml` 裡寫上它，模型需要時就會呼叫。
 
-**先決條件：**[第一隻生物](first-creature.md)。你應該已經有一個屬於自己的生物資料夾。
+**先決條件：** [第一隻生物](first-creature.md)。你已經有一個自己的生物資料夾。
 
-這裡的工具範例是一個很簡單的 `wordcount`，用來計算字串中的單字數。重點在於形狀，不在邏輯本身。若想了解工具除了簡單函式之外還*可以*是什麼，請參考[工具概念](../concepts/modules/tool.md)。
+例子是很簡單的 `wordcount`，數一段文字有幾個字。要看的是工具長什麼樣子，不是它做了什麼。工具還*能*做哪些事，看[工具](../concepts/modules/tool.md)。
 
 ## 步驟 1：選一個資料夾
 
-建立一個會擁有這個工具的生物資料夾。我們把它命名為 `creatures/tutorial-creature/`。工具原始碼會和設定檔放在一起：
+建一隻生物資料夾 `creatures/tutorial-creature/`，工具的程式碼和設定檔放在一起：
 
 ```text
 creatures/tutorial-creature/
@@ -30,7 +30,7 @@ creatures/tutorial-creature/
     wordcount.py
 ```
 
-建立目錄：
+建立資料夾：
 
 ```bash
 mkdir -p creatures/tutorial-creature/prompts
@@ -56,13 +56,15 @@ from kohakuterrarium.modules.tool.base import (
 class WordCountTool(BaseTool):
     """Count the words in a string."""
 
+    changes_nothing = True
+
     @property
     def tool_name(self) -> str:
         return "wordcount"
 
     @property
     def description(self) -> str:
-        # One line: goes straight into the system prompt.
+        # One line: what the model reads when it decides whether to call this.
         return "Count the words in a given piece of text."
 
     @property
@@ -91,12 +93,13 @@ class WordCountTool(BaseTool):
         )
 ```
 
-重點如下：
+重點：
 
-- 繼承 `BaseTool`。實作 `tool_name`、`description` 與 `_execute`。`BaseTool` 上公開的 `execute` 包裝器已經處理好 try/except，發生例外時會回傳 `ToolResult(error=...)`。
-- `parameters` 是與 JSON Schema 相容的 dict。controller 會用它來建立讓 LLM 看見的工具 schema。
-- `_execute` 是 async。請回傳 `ToolResult`。`output` 可以是字串，也可以是 `ContentPart` 清單，用於多模態結果。
-- 如果你的工具需要工作目錄 / 工作階段 / 記憶，請在類別上設定 `needs_context = True`，並在 `_execute` 中接受 `context` 關鍵字參數。完整的 `ToolContext` 介面請參考[工具概念](../concepts/modules/tool.md)。
+- 繼承 `BaseTool`，寫好 `tool_name`、`description` 和 `_execute`。外面呼叫的是 `BaseTool` 的 `execute`：它已經包好 try/except，出錯時會回傳 `ToolResult(error=...)`。
+- `parameters` 是符合 JSON Schema 的 dict，模型靠它知道要填哪些參數。
+- `_execute` 是 async，回傳 `ToolResult`。`output` 是一段文字；要帶圖片之類的內容時，給一串 `ContentPart`。
+- `changes_nothing = True` 表示工具只讀取或計算。沒寫的話，KT 每次執行前都會[先問你](../guides/asking-before-changes.md)。
+- 工具要用到工作資料夾、工作階段或記憶時，在類別上寫 `needs_context = True`，`_execute` 就會收到 `context`。它有哪些內容，看[工具](../concepts/modules/tool.md)。
 
 ## 步驟 3：把它接進生物設定
 
@@ -116,13 +119,13 @@ tools:
     class: WordCountTool
 ```
 
-各欄位的作用：
+每個欄位的意思：
 
-- `type: custom`：從本機 Python 檔案載入（而不是 `builtin` 或 `package`）。
-- `module`：`.py` 檔案的路徑，會以代理資料夾（`creatures/tutorial-creature/`）為相對基準解析。
-- `class`：該模組中的類別名稱。
+- `type: custom`：從你的 Python 檔案載入（另外兩種是 `builtin` 和 `package`）。
+- `module`：`.py` 檔案的路徑，從生物的資料夾（`creatures/tutorial-creature/`）算起。
+- `class`：檔案裡那個類別的名稱。
 
-由於 `tools:` 會延伸繼承而來的清單，因此你會保留完整的 `general` 工具集，並在其上額外加入 `wordcount`。
+`tools:` 會加在繼承來的清單後面，所以 `general` 原本的工具都還在，只是多了 `wordcount`。
 
 `creatures/tutorial-creature/prompts/system.md`：
 
@@ -136,34 +139,34 @@ about word counts, prefer the `wordcount` tool.
 ## 步驟 4：執行並試用
 
 ```bash
-kt run creatures/tutorial-creature --mode cli
+kt ui creatures/tutorial-creature
 ```
 
-對它下提示：
+對它說：
 
 ```text
 > Count the words in "hello world foo bar"
 ```
 
-controller 應該會以 `text="hello world foo bar"` 呼叫 `wordcount`，並顯示結果（`4 words`）。退出時，`kt` 會印出平常的恢復提示。如果你需要穩定地看到它觸發，請使用新的工作階段（可加上 `--no-session` 來做一次性的執行）。
+它會用 `text="hello world foo bar"` 呼叫 `wordcount`，然後顯示結果（`4 words`）。離開時和平常一樣會寫出恢復用的指令。要重複試的話，每次都開新的工作階段；只想試一次、不留下紀錄，加上 `--no-session`。
 
 ## 步驟 5：選對執行模式
 
-工具有三種執行模式：
+工具有三種執行模式，差別在模型等不等結果：
 
 | 模式 | 何時使用 | 內建範例 |
 |---|---|---|
-| `DIRECT` | 快速、純粹，且能在本輪內完成。結果會在下一次 LLM 呼叫前被等待完成。 | `wordcount`、`read`、`grep` |
-| `BACKGROUND` | 執行時間較長（數秒以上）。會回傳工作控制代碼；結果稍後會以事件形式抵達。LLM 可以繼續工作。 | `bash`（長命令）、sub-agents |
-| `STATEFUL` | 多輪互動。工具會 yield；代理回應；工具再 yield。 | 有狀態精靈、REPL |
+| `DIRECT` | 很快就有結果。模型等到結果出來才繼續。 | `wordcount`、`read`、`grep` |
+| `BACKGROUND` | 要跑一段時間。模型先拿到工作的代號繼續做別的，結果稍後以事件送來。 | 跑很久的 `bash`、子代理 |
+| `STATEFUL` | 要來回好幾次：工具交出一部分，agent 回應，工具再接著做。 | 一步一步問的精靈、REPL |
 
-`BaseTool` 預設是 `BACKGROUND`。當這個預設不正確時，請覆寫 `execution_mode`（就像範例那樣）。純計算、耗時低於 100ms 的工具應該設為 `DIRECT`。
+預設是 `DIRECT`，所以範例也可以不寫 `execution_mode`。要跑好幾分鐘的工具請寫 `BACKGROUND`。套件如果還要能在 KT 2.x 上用，請在每個工具裡寫明模式：那裡的預設是 `BACKGROUND`。
 
-執行管線位於[工具概念：我們如何實作](../concepts/modules/tool.md#我們怎麼實作它)。串流在解析到結束區塊後就會立即啟動工具；多個 `DIRECT` 工具會透過 `asyncio.gather` 並行執行。
+模型一寫完呼叫，工具就開始跑，不用等整段回答結束；好幾個 `DIRECT` 工具會同時跑。細節在[工具：我們怎麼實作它](../concepts/modules/tool.md#我們怎麼實作它)。
 
 ## 步驟 6：用 ScriptedLLM 測試它（選用）
 
-在單元測試中，你可以用可重現的 LLM 來驅動 controller。`kohakuterrarium.testing` 套件內建了幾個輔助工具：
+單元測試裡可以換成照腳本說話的模型，每次結果都一樣。`kohakuterrarium.testing` 已經準備好需要的東西：
 
 ```python
 import asyncio
@@ -195,17 +198,17 @@ asyncio.run(test_wordcount())
 
 腳本的回覆是純文字，所以測試把 `tool_format` 設為 `bracket`：工具呼叫就是 `[/name]{json}[name/]` 這種文字。生物本身仍使用預設的 `native`。
 
-`OutputRecorder`、`EventRecorder` 與 `TestAgentBuilder` 可參見 `src/kohakuterrarium/testing/`。
+另外還有 `OutputRecorder`、`EventRecorder` 和 `TestAgentBuilder`，都在 `src/kohakuterrarium/testing/`。
 
 ## 你學到了什麼
 
-- 工具就是一個 `BaseTool` 子類別，包含 `tool_name`、`description`、`parameters` 與 `_execute`。
-- `config.yaml` 中的 `tools:` 會透過 `type: custom`、`module:` 與 `class:` 把它接進來。
-- 執行模式很重要：快速而純粹的工作選 `DIRECT`，耗時較長的工作選 `BACKGROUND`。
-- 測試時可用 `ScriptedLLM` 以可重現的方式驅動整個流程。
+- 工具就是 `BaseTool` 的子類別，要有 `tool_name`、`description`、`parameters` 和 `_execute`。
+- 在 `config.yaml` 的 `tools:` 裡寫 `type: custom`、`module:` 和 `class:`，生物就有了它。
+- 很快做完的用 `DIRECT`，要跑很久的用 `BACKGROUND`。
+- 測試時用 `ScriptedLLM`，從頭到尾每次都一樣。
 
 ## 接下來讀什麼
 
-- [工具概念](../concepts/modules/tool.md)：工具*可以*是什麼（訊息匯流排、狀態控制代碼、代理包裝器等）。
-- [自訂模組指南](../guides/custom-modules.md)：一起看工具、sub-agents、triggers 與 outputs。
-- [第一個外掛](first-plugin.md)：當你要的行為發生在模組之間的接縫，而不是單一模組內部時。
+- [工具](../concepts/modules/tool.md)：工具還能是什麼，例如送訊息、保存狀態，或包住另一隻 agent。
+- [自訂模組](../guides/custom-modules.md)：工具、子代理、觸發器和輸出一起看。
+- [第一個外掛](first-plugin.md)：想改的事發生在模組和模組之間，而不是某一個模組裡面。

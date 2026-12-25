@@ -1,7 +1,6 @@
 """The graph as a matrix: a column for each creature, a row for each channel and for each
 creature that messages others without one."""
 
-import time
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.builtins.ktui.absence import MARK as AWAY, absence_of
@@ -15,6 +14,7 @@ from kohakuterrarium.builtins.ktui.pages.graph.team import (
     Spot,
     Team,
 )
+from kohakuterrarium.builtins.ktui.signs import ASKS, IDLE, STOPPED
 from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
@@ -111,14 +111,14 @@ def state(shell: "KtuiShell", entry: "Entry") -> tuple[str, str, str]:
     if (away := absence_of(entry.creature)) is not None:
         return AWAY, "muted", str(away)
     if any(p.view is entry.view for p in shell.interactions.items):
-        return "!", "attention", say("needs you")
+        return ASKS, "attention", say("needs you")
     if waits_for_service(entry):
         return WAITS, "attention", say("waits for its model")
     if shell.is_busy(entry):
         jobs = [job for job in entry.view.jobs.values() if not job.by_user]
         if not jobs:
             return "⚙", "running", say("working")
-        ran = clock(time.monotonic() - jobs[-1].started)
+        ran = clock(jobs[-1].so_far())
         return "⚙", "running", f"{one_line(jobs[-1].name, 12)} {ran}"
     return resting(entry)
 
@@ -130,5 +130,5 @@ def resting(entry: "Entry") -> tuple[str, str, str]:
     if (guest := guest_of(entry.creature)) is not None:
         return MARK, "agent", presence(guest)
     if not runs(entry):
-        return "○", "muted", say("stopped")
-    return "●", "attention", say("idle")
+        return STOPPED, "muted", say("stopped")
+    return IDLE, "running", say("idle")

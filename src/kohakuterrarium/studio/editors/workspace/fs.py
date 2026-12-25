@@ -10,7 +10,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.packages.install import changes_on_update
+from kohakuterrarium.errors import PackageError
+from kohakuterrarium.packages.installed.record import changes_on_update
+from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.studio.catalog.catalog_sources import load_workspace_manifest
@@ -21,9 +23,10 @@ from kohakuterrarium.studio.catalog.packages.scan import (
 from kohakuterrarium.studio.editors import creatures_crud, modules_crud
 from kohakuterrarium.studio.editors.codegen.module_class import (
     class_of_module,
-    classes_of,
+    loadable_names,
 )
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
+from kohakuterrarium.studio.editors.creature_files import own_files
 from kohakuterrarium.studio.editors.utils_paths import (
     ensure_in_root,
     free_name,
@@ -35,15 +38,34 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
     detect_class_name,
     find_module_file,
     forget_file,
+    list_creature,
     load_sidecar_doc,
     modules_summary,
     read_sidecar_schema,
     sync_manifest_entry,
 )
+from kohakuterrarium.studio.editors.workspace.package import make_package
 from kohakuterrarium.studio.editors.yaml.creature import load_creature_file
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
+
 logger = get_logger(__name__)
+
+
+def _unread(why: Exception) -> dict[str, Any]:
+    """What a list says of a config it cannot read, ``said`` in the page's languages."""
+    error = f"parse failed: {why}"
+    return {"error": error, "said": in_all_languages(error)}
+
+
+def _members(recipe: dict) -> list[dict]:
+    """Every creature a recipe names, its root first."""
+    creatures = recipe.get("creatures")
+    listed = [recipe.get("root"), *(creatures if isinstance(creatures, list) else [])]
+    return [one for one in listed if isinstance(one, dict)]
 
 
 @dataclass
@@ -91,7 +113,12 @@ class LocalWorkspace:
         name = (self.ref_prefix() or "")[1:].partition("/")[0]
         if not name:
             return None
-        return {"name": name, "on_update": changes_on_update(name)}
+        linked = read_link(name) is not None
+        return {"name": name, "on_update": changes_on_update(name), "linked": linked}
+
+    def make_package(self, name: str, folder: str, parts: list[str]) -> dict:
+        """Make a package of ``parts``; see :mod:`.package`."""
+        return make_package(self, name, folder, parts)
 
     def ref_for(self, path: Path, prefix: str | None) -> str:
         """The reference a config uses for ``path``: ``@pkg/rel`` or absolute."""
@@ -157,22 +184,23 @@ class LocalWorkspace:
             try:
                 data = load_creature_file(cfg)
             except Exception as e:
-                data = {"error": f"parse failed: {e}"}
+                data = _unread(e)
             body = (
                 data.get("terrarium")
                 if isinstance(data.get("terrarium"), dict)
                 else data
             )
-            creatures = body.get("creatures") or []
+            creatures, members = body.get("creatures") or [], _members(body)
             results.append(
                 {
                     "name": body.get("name") or child.name,
                     "path": str(child),
                     "ref": self.ref_for(child, prefix),
-                    "description": body.get("description")
-                    or listed.get("description", ""),
+                    **_what_for(body, listed),
                     "creatures": len(creatures) if isinstance(creatures, list) else 0,
-                    **({"error": data["error"]} if "error" in data else {}),
+                    "members": [str(one.get("name") or "root") for one in members],
+                    "of_creatures": _made_of(child, members),
+                    **{key: data[key] for key in ("error", "said") if key in data},
                 }
             )
         return results
@@ -190,7 +218,7 @@ class LocalWorkspace:
         for child in sorted(self.creatures_dir.iterdir()):
             if not child.is_dir():
                 continue
-            cfg = _find_config_file(child)
+            cfg = find_config_file(child)
             if cfg is None:
                 continue
             try:
@@ -202,23 +230,22 @@ class LocalWorkspace:
                 results.append(
                     {
                         "name": child.name,
+                        "folder": child.name,
                         "path": str(child),
                         "ref": self.ref_for(child, prefix),
                         "description": "",
                         "base_config": None,
-                        "error": f"parse failed: {e}",
+                        **_unread(e),
                     }
                 )
                 continue
             results.append(
                 {
                     "name": data.get("name", child.name),
+                    "folder": child.name,
                     "path": str(child),
                     "ref": self.ref_for(child, prefix),
-                    "description": data.get("description")
-                    or declared.get(f"creatures/{child.name}", {}).get(
-                        "description", ""
-                    ),
+                    **_what_for(data, declared.get(f"creatures/{child.name}", {})),
                     "base_config": data.get("base_config"),
                 }
             )
@@ -227,23 +254,32 @@ class LocalWorkspace:
     def load_creature(self, name: str) -> dict:
         name = sanitize_name(name)
         creature_dir = self.creatures_dir / name
-        cfg_path = _find_config_file(creature_dir)
+        cfg_path = find_config_file(creature_dir)
         if cfg_path is None:
             raise FileNotFoundError(name)
         data = load_creature_file(cfg_path)
-        prompts = _collect_prompts(creature_dir)
+        prompts, files = _collect_prompts(creature_dir), own_files(creature_dir)
         return {
             "name": name,
             "path": str(creature_dir),
             "config": _coerce_plain(data),
             "prompts": prompts,
+            "files": [one.relative_to(creature_dir).as_posix() for one in files],
             "effective": compute_effective(cfg_path, data),
         }
 
     def scaffold_creature(self, name: str, base: str | None, **seed: Any) -> dict:
         """Create a creature; ``seed`` is starter / description / purpose / model."""
         creatures_crud.scaffold_creature(self.creatures_dir, name, base, **seed)
+        return self._listed(name)
+
+    def creature_made(self, name: str) -> None:
+        """Put a creature that was made just now into the lists."""
+        list_creature(self.root_path, name)
         invalidate_scan_caches()
+
+    def _listed(self, name: str) -> dict:
+        self.creature_made(name)
         return self.load_creature(name)
 
     def fork_creature(self, name: str, source: str) -> dict:
@@ -251,8 +287,7 @@ class LocalWorkspace:
         creatures_crud.fork_creature(
             self.creatures_dir, name, resolve_any_path(source).expanduser().resolve()
         )
-        invalidate_scan_caches()
-        return self.load_creature(name)
+        return self._listed(name)
 
     def take_copy(self, source: "LocalWorkspace", name: str) -> dict:
         """Copy the creature ``name`` of ``source`` in, under a name that is free here."""
@@ -265,8 +300,20 @@ class LocalWorkspace:
         invalidate_scan_caches()
         return self.load_creature(name)
 
+    def rename_creature(self, name: str, new_name: str, description: str = "") -> Path:
+        """Give a creature another name; its folder under it."""
+        folder = creatures_crud.rename_creature(
+            self.creatures_dir, name, new_name, description
+        )
+        if new_name != name:
+            list_creature(self.root_path, name, listed=False)
+            list_creature(self.root_path, new_name)
+        invalidate_scan_caches()
+        return folder
+
     def delete_creature(self, name: str) -> None:
         creatures_crud.delete_creature(self.creatures_dir, name)
+        list_creature(self.root_path, name, listed=False)
         invalidate_scan_caches()
 
     def read_prompt(self, creature: str, rel: str) -> str:
@@ -329,15 +376,18 @@ class LocalWorkspace:
         name: str,
         template: str | None,
         plug_into: list[str] | None = None,
+        description: str = "",
     ) -> dict:
         missing = [
             c
             for c in plug_into or []
-            if _find_config_file(self.creatures_dir / sanitize_name(c)) is None
+            if find_config_file(self.creatures_dir / sanitize_name(c)) is None
         ]
         if missing:
             raise FileNotFoundError(", ".join(missing))
-        modules_crud.scaffold_module(self.module_kind_dir(kind), kind, name, template)
+        modules_crud.scaffold_module(
+            self.module_kind_dir(kind), kind, name, template, description
+        )
         if plug_into:
             self.plug_module(kind, name, plug_into)
         return self.load_module(kind, name)
@@ -463,11 +513,24 @@ class LocalWorkspace:
         )
 
 
+def _made_of(team: Path, members: list[dict]) -> list[str]:
+    """The folders of the creatures that the members of a recipe descend from."""
+    refs = [one.get("base_config") or one.get("config") for one in members]
+    found = []
+    for ref in filter(None, map(str, refs)):
+        try:
+            place = resolve_any_path(ref) if ref.startswith("@") else team / ref
+        except PackageError:
+            continue
+        found.append(str(place.resolve()))
+    return sorted(set(found))
+
+
 def _class_names(path: Path) -> set[str]:
-    return {klass.name for klass in classes_of(path.read_text(encoding="utf-8"))}
+    return loadable_names(path.read_text(encoding="utf-8"))
 
 
-def _find_config_file(creature_dir: Path) -> Path | None:
+def find_config_file(creature_dir: Path) -> Path | None:
     for name in ("config.yaml", "config.yml"):
         p = creature_dir / name
         if p.exists():
@@ -490,9 +553,24 @@ def _collect_prompts(creature_dir: Path) -> dict[str, str]:
     return prompts
 
 
+def creature_texts(creature_dir: Path) -> tuple[dict[str, Any], dict[str, str]]:
+    """The config of the creature in ``creature_dir`` as its file has it, and its prompts."""
+    config = find_config_file(creature_dir)
+    data = load_creature_file(config) if config is not None else {}
+    return _coerce_plain(data), _collect_prompts(creature_dir)
+
+
 def _coerce_plain(obj: Any) -> Any:
     if isinstance(obj, dict):
         return {k: _coerce_plain(v) for k, v in obj.items()}
     if isinstance(obj, list):
         return [_coerce_plain(v) for v in obj]
     return obj
+
+
+def _what_for(own: dict, declared: dict) -> dict:
+    """The description a config has, else the one its package gives, in every language."""
+    said = own.get("description") or ""
+    given = declared.get("description") or ""
+    words = other_languages(declared if said in ("", given) else own)
+    return {"description": said or given, "description_i18n": words}

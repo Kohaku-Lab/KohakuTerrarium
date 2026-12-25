@@ -1,5 +1,5 @@
 <template>
-  <article class="room-row" :class="{ 'room-row--mine': mine, 'room-row--first': opens, 'room-row--touch': touch, 'room-row--flash': flashing }" :data-sender="mine ? 'you' : message.sender" v-bind="touch ? touchHandlers : {}" v-on="touch || !room ? {} : { contextmenu: onContextMenu }">
+  <article class="room-row" :class="{ 'room-row--mine': mine, 'room-row--sticker': mine && isSticker(stickers, message), 'room-row--first': opens, 'room-row--touch': touch, 'room-row--flash': flashing }" :data-sender="mine ? 'you' : message.sender" v-bind="touch ? touchHandlers : {}" v-on="touch || !room ? {} : { contextmenu: onContextMenu }">
     <div v-if="time" class="room-time">{{ time }}</div>
     <div v-if="fresh" class="room-fresh" data-test="room-new">{{ t("room.new") }}</div>
     <div class="room-line">
@@ -11,21 +11,24 @@
           <span v-else class="truncate">{{ message.sender }}</span>
           <SiteChip v-if="site" :node-id="site" />
         </div>
+        <div v-if="decided" class="room-decided" data-test="room-decided"><span class="i-carbon-checkmark-outline" />{{ t("room.decided") }}</div>
         <RoomQuote v-if="message.quote" :id="room ? message.replyTo : ''" class="mb-1.5" :quote="message.quote" @jump="(id) => room.jumpTo(id, message)" />
         <div ref="bodyEl" class="room-body" :class="{ 'room-body--folded': fold.folded.value }" :style="fold.folded.value ? { maxHeight: `${fold.most.value}px` } : null"><RoomContent :message="message" /></div>
         <button v-if="fold.tall.value" type="button" class="room-more kt-tap-around" data-test="room-fold" @click="toggleFold">{{ fold.open.value ? t("room.showLess") : t("room.showAll", { n: fold.linesHidden.value }) }}</button>
         <div v-if="room && !touch" class="room-acts" data-test="room-actions">
           <time>{{ clockOf(message, locale) }}</time>
           <button type="button" data-test="room-reply" @click="room.replyTo(message)"><span class="i-carbon-reply" />{{ t("room.reply") }}</button>
+          <button type="button" :title="t(decided ? 'room.undecide' : 'room.decide')" :aria-label="t(decided ? 'room.undecide' : 'room.decide')" :aria-pressed="decided" data-test="room-decide" @click="room.decide(message, !decided)"><span :class="decided ? 'i-carbon-checkmark-filled' : 'i-carbon-checkmark-outline'" /></button>
           <button type="button" :title="t('room.copy')" :aria-label="t('room.copy')" data-test="room-copy" @click="room.copy(message)"><span class="i-carbon-copy" /></button>
         </div>
       </div>
       <span v-if="pull" class="room-pull" :style="{ opacity: Math.min(1, -pull / 52) }" aria-hidden="true"><span class="i-carbon-reply" /></span>
     </div>
+    <button v-if="touch" type="button" class="room-touch-acts" :aria-label="it('said.message')" aria-haspopup="dialog" data-test="room-message-more" @click="room.openMenu(message)"><span class="i-carbon-overflow-menu-horizontal" /></button>
     <div v-if="unheard" class="room-unheard" data-test="room-unheard">{{ t("room.unheard") }}</div>
-    <div v-if="room && message.answeredBy?.length" class="room-answered" data-test="room-answered">
+    <div v-if="apart.length" class="room-answered" data-test="room-answered">
       {{ t("room.answered") }}
-      <template v-for="(name, i) in message.answeredBy" :key="name"
+      <template v-for="(name, i) in apart" :key="name"
         ><span v-if="i">{{ t("room.and") }}</span
         ><button type="button" class="room-more kt-tap-around" :title="t('room.openAnswer', { name })" @click="room.openAnswer(name, id)">{{ name }}</button></template
       >
@@ -38,6 +41,7 @@
 import { computed, nextTick, ref } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
+import { isSticker, useStickers } from "@/features/chat/markdown/stickers"
 import { mayHaveMarkup } from "@/features/chat/widgets/ktui/markup"
 import RoomContent from "@/features/room/message/RoomContent.vue"
 import RoomFace from "@/features/room/message/RoomFace.vue"
@@ -55,7 +59,7 @@ import { listText } from "@/platform/i18n/listText"
  * One message of a channel: the user's on the right in the colour of the chat,
  * a creature's across the column under its name. The time stands over it after
  * a pause; what can be done with it comes on hover and right click, on a touch
- * screen by holding it and by pulling it left.
+ * screen by holding it and by pulling it left, or by a button that shows once a key or a screen reader is on it.
  */
 const props = defineProps({
   message: { type: Object, required: true },
@@ -65,8 +69,9 @@ const props = defineProps({
 })
 
 const t = useV2T()
-const { locale } = useI18n()
+const { locale, t: it } = useI18n()
 const room = useRoom()
+const stickers = useStickers()
 const touch = computed(() => !!room?.touch.value)
 const mine = computed(() => isMine(props.message))
 const id = computed(() => messageId(props.message))
@@ -75,6 +80,8 @@ const time = computed(() => (opensTime(props.message, props.prevMessage) ? momen
 const comings = computed(() => room?.comings.value.get(id.value) || [])
 const parted = computed(() => !!room?.comings.value.has(messageId(props.prevMessage)))
 const opens = computed(() => fresh.value || parted.value || opensRun(props.message, props.prevMessage))
+const decided = computed(() => (room ? room.isDecided(props.message) : !!props.message.decided))
+const apart = computed(() => room?.answeredApart(props.message) || [])
 const flashing = computed(() => !!room && room.flash.value === id.value)
 const unheard = computed(() => !!room && room.unheard.value === id.value)
 
@@ -102,6 +109,25 @@ function onContextMenu(event) {
 </script>
 
 <style scoped>
+.room-touch-acts {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--kg-card);
+  color: var(--kg-text);
+}
+.room-touch-acts:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
 .room-row {
   --room-gutter: 2.375rem;
   position: relative;
@@ -139,6 +165,15 @@ function onContextMenu(event) {
 }
 .room-coming + .room-coming {
   padding-top: 0.25rem;
+}
+.room-decided {
+  display: flex;
+  align-items: center;
+  gap: 0.3125rem;
+  margin-bottom: 0.125rem;
+  color: var(--kg-ink-aquamarine);
+  font-size: var(--kt-fs-caption);
+  font-weight: 600;
 }
 .room-fresh {
   display: flex;
@@ -179,6 +214,10 @@ function onContextMenu(event) {
   padding: 0.4375rem 0.8125rem 0.5rem;
   border-radius: 0.75rem;
   background: color-mix(in srgb, var(--kg-text) 7%, transparent);
+}
+.room-row--sticker .room-box {
+  padding: 0;
+  background: none;
 }
 .room-row--touch.room-row--mine .room-box {
   max-width: 86%;

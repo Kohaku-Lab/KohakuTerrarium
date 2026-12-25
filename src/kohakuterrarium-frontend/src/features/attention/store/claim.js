@@ -1,5 +1,7 @@
 /** Which window of this browser notifies of a thing: the first that asks. */
 
+import { writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
+
 const KEPT = 50
 
 function kept(store) {
@@ -15,6 +17,6 @@ function kept(store) {
 export function claim(store, key) {
   const keys = kept(store)
   if (keys.includes(key)) return false
-  localStorage.setItem(store, JSON.stringify([...keys, key].slice(-KEPT)))
+  writeLocalJsonPref(store, [...keys, key].slice(-KEPT))
   return true
 }

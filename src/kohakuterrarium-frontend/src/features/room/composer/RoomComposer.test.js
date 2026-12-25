@@ -18,7 +18,6 @@ function show(options = {}) {
     labels: ref({}),
     send: vi.fn(),
     onInputChanged: vi.fn(),
-    onAttachmentsChanged: vi.fn(),
     onAttachmentError: vi.fn(),
   }
   const host = mountInRoom(RoomComposer, { props: { composer, tabKey: "ch:tasks" }, ...options })
@@ -42,8 +41,8 @@ describe("the composer of a channel", () => {
     const inside = wrapper
       .findAll("button")
       .map((b) => b.attributes("data-test") || b.attributes("aria-label"))
-    expect(inside).toHaveLength(3)
-    expect(inside).toContain("room-at")
+    expect(inside).toHaveLength(4)
+    expect(inside).toEqual(expect.arrayContaining(["room-at", "stickers-open"]))
     expect(wrapper.find("[role=listbox]").exists()).toBe(false)
   })
 

@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.ktui.frame.widths import MIN_WIDTH, RAIL, clamped
 from kohakuterrarium.builtins.ktui.pages.graph.picture import state
 from kohakuterrarium.builtins.ktui.pages.work.items import running
 from kohakuterrarium.builtins.ktui.palette.entry import Entry, row
+from kohakuterrarium.builtins.ktui.signs import ASKS, IDLE
 from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
@@ -82,8 +83,7 @@ class Rail:
         names = ChannelView.names(shell.engine, entry) if entry else []
         out = []
         for name in names:
-            opened = shell.chrome.channels.get(name)
-            unread = str(opened.unread or "") if opened else ""
+            unread = str(shell.chrome.rooms.unread(name) or "")
             out.append(Entry(name, "", unread, f"channel:{name}", "#"))
         return out
 
@@ -93,16 +93,20 @@ class Rail:
 
     # -- drawing --------------------------------------------------------
 
-    def refresh(self, columns: int, width: int) -> None:
-        """Draws what changed. ``width``: the panel's, of a terminal of ``columns``."""
+    def refresh(self, columns: int, width: int, beside: bool) -> None:
+        """Draws what changed. ``width``: the panel's, of a terminal of ``columns``;
+        ``beside``: the right column lists all that runs, and here stands only what the
+        creature on screen does now."""
         creatures, channels = self.creatures(), self.channels()
         at = self.current()
         cells = clamped(RAIL, width, columns) - 2
+        shell = self.shell
+        work = running(shell, shell.focus_id)[-1:] if beside else running(shell)
         items: list[dict] = []
         for title, entries in (
             ("creatures", creatures),
             ("channels", channels),
-            ("running", running(self.shell)),
+            ("running", work),
         ):
             if entries:
                 items.append(
@@ -132,7 +136,8 @@ class Rail:
 
 
 def _tab(entry: Entry, before: str = "") -> dict:
-    mark = "! " if entry.icon == "!" else before
+    marked = entry.icon in (ASKS, IDLE)
+    mark = f"{entry.icon} " if marked else before
     if colourless() and not before:
         # a dot tells how the creature is only by its colour
         return {
@@ -143,6 +148,6 @@ def _tab(entry: Entry, before: str = "") -> dict:
     return {
         "label": f"{mark}{entry.name}",
         "value": entry.action,
-        "dot": None if before else entry.tone,
+        "dot": None if before or entry.icon == IDLE else entry.tone,
         "badge": entry.kind or None,
     }

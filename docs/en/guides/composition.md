@@ -61,6 +61,7 @@ Combinators and methods:
 
 Two of them make a creature for the pipeline; all but `config` go by keyword:
 
+<!-- kt-docs: not run: the arguments, not a call -->
 ```python
 await agent(config, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
 factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
@@ -91,7 +92,7 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     r1 = await swe("Read the repo.")
     r2 = await swe("Now fix the auth bug.")   # same conversation
 
-coder = factory(some_config)
+coder = factory("@kt-biome/creatures/swe")
 r1 = await coder("Task 1")                    # fresh agent
 r2 = await coder("Task 2")                    # another fresh agent
 ```
@@ -110,9 +111,9 @@ from kohakuterrarium import Terrarium
 from kohakuterrarium.compose import step
 
 async with Terrarium(session_dir="sessions") as engine:
-    await engine.apply_recipe("my-team")
-    draft = step(engine["writer"]) >> step(engine["reviewer"])
-    print(await draft("Write a label for the fern."))
+    await engine.apply_recipe("@kt-biome/terrariums/swe_team")
+    draft = step(engine["swe"]) >> step(engine["reviewer"])
+    print(await draft("Fix the off-by-one in pagination.py."))
 ```
 
 Both creatures of this team are in one session, which you can open again in
@@ -129,13 +130,10 @@ Repeat a two-agent pipeline until the reviewer approves:
 ```python
 import asyncio
 from kohakuterrarium.compose import agent
-from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 
 def make(name, prompt):
-    c = load_agent_config("@kt-biome/creatures/general")
-    c.name, c.system_prompt = name, prompt
-    c.tools, c.subagents = [], []
-    return c
+    return AgentConfig(name=name, system_prompt=prompt)
 
 async def main():
     async with await agent(make("writer", "You are a writer.")) as writer, \
@@ -151,7 +149,12 @@ asyncio.run(main())
 `.until()` feeds the output back in as the next input. When you want to do more in each round, `.iterate()` gives the same rounds to an `async for`:
 
 ```python
-async for feedback in pipeline.iterate("Write a haiku about coding."):
+from kohakuterrarium.compose import factory
+
+writer = factory(make("writer", "You are a writer."))
+reviewer = factory(make("reviewer", "Strict reviewer. Say APPROVED when good."))
+
+async for feedback in (writer >> reviewer).iterate("Write a haiku about coding."):
     print(f"Reviewer: {feedback[:120]}")
     if "APPROVED" in feedback:
         break
@@ -214,7 +217,8 @@ When any good answer will do, ask two models (names from `kt model list`) and ta
 ```python
 from kohakuterrarium.compose import first
 
-quick = first(factory(config, llm="claude-haiku-5.5"), factory(config, llm="gpt-6-luna"))
+config = make("brief", "Answer in one sentence.")
+quick = first(factory(config, llm="anthropic/claude-haiku-5.5"), factory(config, llm="openai/gpt-6-luna"))
 answer = await quick("What is recursion?")
 ```
 
@@ -223,6 +227,9 @@ answer = await quick("What is recursion?")
 Try the expensive expert twice, then fall back to the cheap generalist:
 
 ```python
+expert = factory(make("expert", "Explain in depth."), llm="anthropic/claude-opus-5.6")
+generalist = factory(make("generalist", "Explain simply."), llm="anthropic/claude-haiku-5.5")
+
 safe = (expert * 2) | generalist
 result = await safe("Explain JSON-RPC.")
 ```
@@ -248,12 +255,21 @@ primary failure as `__cause__`, so debugging keeps the original error.
 A dict on the RHS of `>>` becomes a `Router`:
 
 ```python
-router = classifier >> {
-    "code":   coder,
-    "math":   solver,
-    "prose":  writer,
+from typing import Literal
+
+from kohakuterrarium.compose import pure
+
+kind = ask("Code, math or prose?") >> creature.returns(Literal["code", "math", "prose"])
+
+async def classify(task):
+    return await kind(task), task
+
+router = pure(classify) >> {
+    "code": factory(make("coder", "You write code.")),
+    "math": factory(make("solver", "You solve problems step by step.")),
     "_default": generalist,       # optional catch-all
 }
+print(await router("Write a function that reverses a string."))
 ```
 
 The router keys on the upstream output: a 2-tuple `(key, payload)`
@@ -314,6 +330,12 @@ working beside it stop too.
 Plain callables auto-wrap with `Pure`:
 
 ```python
+from pathlib import Path
+
+async def save_review(text):
+    Path("review.md").write_text(text, encoding="utf-8")
+    return text
+
 pipeline = (
     writer
     >> str.strip                      # plain callable on the output
@@ -321,6 +343,7 @@ pipeline = (
     >> reviewer
     >> save_review                    # your own async function
 )
+print(await pipeline("Write a haiku about coding."))
 ```
 
 Sync and async callables both work; async is awaited automatically.

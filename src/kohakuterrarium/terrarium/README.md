@@ -24,9 +24,10 @@ through the `TerrariumService` abstraction in `service/`.
   `is_privileged`, `listen_channels`, `send_channels`, `parent_creature_id`).
 - **Channels** are broadcast-only: every listener receives every send.
   **Output wiring** provides deterministic pipeline edges for turn-end output.
-- **Privileged node**: a normal creature promoted with `assign_root` (or
-  `is_privileged=True` at add time). It carries the `group_*` mutation tools
-  and, with root-style wiring, is user-facing.
+- **Privileged node**: every creature has the `group_*` tools and acts with them
+  on the creatures it spawned; a privileged one acts on the whole graph
+  (`tools/permission.py`). A creature the user adds is privileged, one spawned
+  by a creature is not. `assign_root` adds the user-facing wiring.
 - **Drive**: a durable per-graph work resource delivered to creatures; see
   `drive/README.md`.
 - Topology is pure data (`graph/topology.py`). Live changes go through topology
@@ -76,9 +77,10 @@ terrarium/
 │   ├── lost_manifest.py   a manifest for a hand-built team saved without one
 │   └── not_restored.py    warns of objects that a file cannot hold
 ├── recipe/                apply a TerrariumConfig recipe
-│   └── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
+│   ├── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
+│   └── carried.py         a recipe or creature with all it names, for another machine
 ├── tools/                 the group_* tool surface
-│   ├── group.py           registration (communication tools for all, mutation tools by privilege)
+│   ├── group.py           registration; every creature has them all
 │   └── lifecycle.py  channel.py  send.py  status.py  wire.py  common.py  hooks.py  context.py
 ├── service/               TerrariumService abstraction
 │   ├── service.py         the Protocol and LocalTerrariumService
@@ -88,6 +90,7 @@ terrarium/
 │   └── service.py  cluster.py  routing.py  replication.py  channels.py  runtime_options.py
 ├── wiring/                deterministic turn-output routing (wiring.py, output.py resolver)
 ├── drive/                 the Drive runtime resource
+├── task/                  one task given from outside, until the creature and its team rest: order.py  work.py  news.py  rest.py  account.py
 ├── guest/                 the seat of an agent outside KT: seat.py  record.py  talk.py  requests.py
 ├── events.py              EngineEvent, EventKind, EventFilter
 ├── root.py                assign_root privileged-node promotion
@@ -126,7 +129,11 @@ itself and on everything below it (`graph/ownership.py`), a privileged one on
 the whole graph except other privileged creatures, and it sends on every channel
 without a send edge. How far a team may grow is
 in `spawn/budget.py`: how many creatures may live below one, by its generation.
-`spawn/settings.py` holds the numbers of the whole KT.
+`spawn/settings.py` holds the numbers of the whole KT, `spawn/host_settings.py` what a
+host has set for the creatures of its workers, and `spawn/answer.py` knows
+whether a creature has answered its creator, who is told when it never will, or, by
+`spawn/cut_off.py`, that a restart of KT cut its first task off.
+`spawn/duty.py` holds what its creator heard of it on channels.
 
 ## Key entry points
 

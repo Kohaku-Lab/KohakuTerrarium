@@ -20,8 +20,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from kohakuterrarium.cli.installs import several_lines, update_lines
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.cli.install.told import several_lines, update_lines
 from kohakuterrarium.launcher import settings as _launcher_settings
 from kohakuterrarium.launcher.feeds import (
     FeedError,
@@ -31,11 +31,14 @@ from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import site_packages_dir, terminal_dir, version_dir
 from kohakuterrarium.launcher.tree_ops import read_active_pointer
+from kohakuterrarium.launcher.trouble import kinds as trouble
 from kohakuterrarium.launcher.update_runner import (
+    UpdateResult,
     probe_only,
     rollback,
     run_update,
 )
+from kohakuterrarium.utils.container import in_container
 
 
 def _print(line: str) -> None:
@@ -80,6 +83,14 @@ def _tell_other_ways(version: str) -> int:
         "KT {version} was not installed by its own installer, so it does not "
         "update itself."
     )
+    if in_container():
+        _print(
+            say(
+                "KT runs in a container here. To update it, get the new image and make "
+                "the container again with the same volume, which holds the data."
+            )
+        )
+        return 2
     _print(say(own, version=version))
     _print(say("Update it the way you installed it:"))
     _print("  pip install -U kohakuterrarium")
@@ -92,10 +103,27 @@ def _check(current: str) -> int:
     """Print the newest version; 0 when it is newer, 1 when it runs already, 2 unknown."""
     result = probe_only()
     if not result.ok:
-        _print(f"kt self-update: probe failed — {result.error}")
+        _tell_failed("KT could not ask for the newest version: {reason}", result)
         return 2
-    _print(f"kt self-update: current={current}; latest={result.version}")
-    return 0 if result.skipped_reason != "up-to-date" else 1
+    if result.skipped_reason == "up-to-date":
+        _print(say("{version} is the newest version.", version=result.version))
+        return 1
+    newer = (
+        "There is a newer version: {version}. This one is {current}. To update: "
+        "{command}"
+    )
+    values = {"version": result.version, "current": current}
+    _print(say(newer, command="kt self-update", **values))
+    return 0
+
+
+def _tell_failed(sentence: str, result: UpdateResult) -> None:
+    """Say what did not work and why: what a person can do, then the cause itself."""
+    if result.trouble in (trouble.words.NO_RELEASE, ""):
+        _print(say(sentence, reason=reason(result.error)))
+        return
+    _print(say(sentence, reason=trouble.said(result.trouble)))
+    _print(say("Reason: {reason}", reason=result.error))
 
 
 def _tell_package(package: PackageInstall, current: str) -> int:
@@ -126,11 +154,12 @@ def self_update_cli(args: argparse.Namespace) -> int:
     if args.rollback:
         result = rollback()
         if not result.ok:
-            _print(f"kt self-update: rollback failed — {result.error}")
+            _tell_failed(
+                "The older version could not be brought back: {reason}", result
+            )
             return 1
-        _print(
-            f"kt self-update: pointer reverted to {result.version}; restart to use it"
-        )
+        back = "KT is back at {version} from its next start on."
+        _print(say(back, version=result.version))
         return 0
 
     if args.dry_run:
@@ -138,28 +167,30 @@ def self_update_cli(args: argparse.Namespace) -> int:
         try:
             target = resolve_feed(cfg, force_refresh=True)
         except FeedError as e:
-            _print(f"kt self-update: dry-run resolution failed — {e}")
+            unknown = "KT could not ask for the newest version: {reason}"
+            _print(say(unknown, reason=reason(e)))
             return 2
         ptr = read_active_pointer()
-        active = ptr.version if ptr else "<none>"
-        _print(
-            f"kt self-update: --dry-run; would install {target.version} "
-            f"(active={active}, feed={cfg.feed.kind}, channel={cfg.channel})"
+        active = ptr.version if ptr else say("none")
+        would = (
+            "Would install {version}. Now: {current}, from {feed}, channel {channel}. "
+            "Nothing was changed."
         )
+        values = {"feed": cfg.feed.kind, "channel": cfg.channel}
+        _print(say(would, version=target.version, current=active, **values))
         return 0
 
-    result = run_update()
+    result = run_update(ahead=True)
     if not result.ok:
-        _print(f"kt self-update: failed — {result.error}")
+        _tell_failed("The update did not work: {reason}", result)
         return 1
     if result.skipped_reason == "up-to-date":
-        _print(f"kt self-update: already on {result.version}; no change")
+        _print(say("{version} is the newest version.", version=result.version))
         _tell_of_others()
         return 0
-    refreshed = refresh_terminal_launcher()
-    if refreshed:
-        _print(f"kt self-update: launcher refreshed in {refreshed}")
-    _print(f"kt self-update: updated to {result.version}; restart the app to use it")
+    refresh_terminal_launcher()
+    updated = "KT is updated to {version}. Start it again to use it."
+    _print(say(updated, version=result.version))
     _tell_of_others()
     return 0
 
@@ -198,9 +229,11 @@ def refresh_terminal_launcher() -> Path | None:
             raise
     except OSError as exc:
         shutil.rmtree(staged, ignore_errors=True)
-        _print(
-            f"kt self-update: the launcher copy was not refreshed ({exc}); it still works"
+        left = (
+            "The program that starts KT was not renewed ({reason}). The one that is "
+            "there still works."
         )
+        _print(say(left, reason=exc))
         return None
     shutil.rmtree(old, ignore_errors=True)
     return bootstrap

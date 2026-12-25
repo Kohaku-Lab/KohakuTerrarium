@@ -9,24 +9,38 @@
  */
 
 import { GemTab } from "@/features/gems/lazy"
+import { drawConversationsWith } from "@/features/graph/canvas/opened/nodeConversation"
+import { openStudioWith } from "@/features/shell/rail/studioDoor"
+import {
+  StudioLink,
+  openCreatureInStudio,
+  openWorkspace,
+  useLeaving,
+} from "@/features/shell/rail/useOpenStudio"
+import { alsoHandOver } from "@/features/shell/store/lastRun"
 import { registerTabKind } from "@/features/shell/tabs/store/tabKindRegistry"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
 import HomeTab from "@/features/shell/tabs/kinds/HomeTab.vue"
-import { loadSessionShell } from "@/features/shell/touch/lazyParts"
+import { loadSessionShell } from "@/features/session/loadShell"
 import { SymbiontTab } from "@/features/symbionts/lazy"
 
-const AttachTab = lazyView(async () => {
-  // The tab always draws the session shell: ask for both at once.
-  const [tab] = await Promise.all([
-    import("@/features/shell/tabs/kinds/AttachTab.vue"),
-    loadSessionShell(),
-  ])
-  return tab
-})
+const AttachTab = lazyView(
+  async () => {
+    // The tab always draws the session shell: ask for both at once.
+    const [tab] = await Promise.all([
+      import("@/features/shell/tabs/kinds/AttachTab.vue"),
+      loadSessionShell(),
+    ])
+    return tab
+  },
+  { next: true },
+)
 const GraphTab = lazyView(() => import("@/features/graph/GraphTab.vue"))
+const NodeChat = lazyView(() => import("@/features/graph/canvas/opened/NodeChat.vue"))
 const SavedSessionsTab = lazyView(() => import("@/features/shell/tabs/kinds/SavedSessionsTab.vue"))
 const PearlsPage = lazyView(() => import("@/features/canvas/everywhere/PearlsPage.vue"))
+const WaitingPage = lazyView(() => import("@/features/shell/waiting/WaitingPage.vue"))
 const LonePearl = lazyView(() => import("@/features/canvas/alone/LonePearl.vue"))
 const AgentInspectorTab = lazyView(
   () => import("@/features/shell/tabs/kinds/AgentInspectorTab.vue"),
@@ -59,6 +73,7 @@ export function registerBuiltinTabKinds() {
   registerTabKind({ kind: "saved-sessions", component: SavedSessionsTab })
   registerTabKind({ kind: "pearls", component: PearlsPage })
   registerTabKind({ kind: "pearl", component: LonePearl })
+  registerTabKind({ kind: "waiting", component: WaitingPage })
   registerTabKind({ kind: "stats", component: StatsTab })
   // Studio uses a file-tree + Monaco master-detail layout that
   // genuinely needs horizontal room — Monaco on a phone is fiddly
@@ -80,5 +95,15 @@ export function registerBuiltinTabKinds() {
   // opens scoped to one session. `graph-editor` keeps persisted tabs alive.
   registerTabKind({ kind: "graph", component: GraphTab })
   registerTabKind({ kind: "graph-editor", component: GraphTab })
+  drawConversationsWith(NodeChat)
+  openStudioWith({
+    link: StudioLink,
+    openWorkspace,
+    openCreature: openCreatureInStudio,
+    ...useLeaving(),
+  })
+  alsoHandOver(async (from, to) =>
+    (await import("@/features/session/chat/drafts")).moveDrafts(from, to),
+  )
   registerTabKind({ kind: "symbiont", component: SymbiontTab })
 }

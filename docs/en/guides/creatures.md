@@ -19,9 +19,9 @@ Concept primer: [what is an agent](../concepts/foundations/what-is-an-agent.md),
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Make a new creature | **Studio** → **New** → **A creature** | | `kt setup --start own`, or a folder with a `config.yaml` |
+| Make a new creature | **Studio** → say what it shall do → **Raise it** | | `kt setup --start own`, or a folder with a `config.yaml` |
 | Change its prompt, tools and plugins | **Studio** → the creature | | A text editor; `kt edit @<package>/creatures/<name>` for one of a package |
-| Start it | **New session** → **From a config** | `/spawn <folder>` in a session | `kt-ui <folder>` |
+| Start it | **New session** → **One creature** | `/spawn <folder>` in a session | `kt-ui <folder>` |
 | Change a running one only | The session's **Settings** | In full screen (`ctrl+t`): Settings (`alt+5`), the part **This session** | |
 
 ## Anatomy
@@ -64,7 +64,7 @@ Reuse an existing creature as the base:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: high      # Codex; elsewhere: llm: <model>@reasoning=high
+  reasoning_effort: high
 tools:
   - name: my_tool          # new tool, appended
     type: custom
@@ -163,6 +163,11 @@ Procedural skills are separate from tool docs. Discovered package skills default
 disabled until the creature opts them in with `skills:`; the prompt only gets a
 byte-budgeted skill index, not every full `SKILL.md` body.
 
+A skill is a folder with a `SKILL.md`: `name` and `description` between two lines `---`, then
+the text. The model picks a skill by its `description`, so say there when to use it. It lies in the
+`prompts/skills/` of a creature, in one of the [skill folders](configuration.md#how-do-i-choose-which-skill-directories-a-creature-scans) of the
+project or the user, or in a package ([an example](../tutorials/first-package.md#step-5-a-skill)).
+
 Loading a procedural skill with `skill`, `info`, or `/<skill-name>` includes
 its absolute directory when it was loaded from a file. Resolve bundled
 references, scripts, and assets against that directory and use absolute paths
@@ -180,12 +185,14 @@ include the total count and a next-page call, and `offset` (default 0) /
 Pass `name` with optional `arguments` to invoke a skill. When the prompt skill
 index omits entries, its overflow notice points to browse and search.
 
-Skills with matching `paths` filters also add a short working-directory hint.
-That hint stays identical through the user's tool calls and background
-completions, preserving the history prefix for incremental Responses requests.
-The next user input refreshes it; changed or disabled matches can then require
-one full-history request. The hint is request context, not a saved conversation
-message.
+`$ARGUMENTS` in a skill stands for all arguments, `$0` for the first one, and `$name` for
+the one that `arguments: [name, ...]` in the front matter names. Without such a place the
+arguments follow the instructions. `disable-model-invocation: true` leaves a skill to the
+user alone, `user-invocable: false` takes it out of the `/` menu.
+
+Skills with matching `paths` filters also add a short hint about the working folder
+beside the user's message. The model gets it once: nothing is added while its context
+still has the same hint.
 
 ### Localized skill descriptions
 
@@ -245,9 +252,8 @@ tools:
       backend: duckduckgo
   # Expose a universal trigger as a setup tool: the LLM can install it
   # at runtime by calling this tool name. The framework wraps the trigger
-  # class with `CallableTriggerTool`; the short description is prefixed
-  # with "**Trigger**: " so the LLM knows it's installing a long-lived
-  # side-effect rather than running an immediate action.
+  # class with `CallableTriggerTool`. Each time it fires the creature gets a
+  # message `[Trigger <id> fired]`, until it calls `delete_trigger` with that id.
   - { name: add_timer, type: trigger }
   - { name: watch_channel, type: trigger }
   - { name: add_schedule, type: trigger }
@@ -293,9 +299,11 @@ triggers:
     class: WebhookTrigger
 ```
 
-Built-in types: `timer`, `context`, `channel`, `custom`, `package`. For a
-clock-aligned scheduler, opt into the `add_schedule` setup tool instead
-(see [Tools and sub-agents](#tools-and-sub-agents)). Module docs:
+Built-in types: `timer`, `schedule` (by the clock, for example
+`daily_at: "09:00"`, and `days: [mon, thu]` or `days: [5, last]` for certain days only), `context`, `channel`, `custom`, `package`. A creature that shall
+set its own times gets the `add_schedule` tool (see [Tools and sub-agents](#tools-and-sub-agents)). A creature that
+runs already gets its times from a [Gems](gems.md) or an [agent that manages KT](symbionts.md#the-whole-kt):
+"every morning at nine, tell me what is new" (`kt_change`, action `times`). Module docs:
 [concepts/modules/trigger](../concepts/modules/trigger.md).
 
 ## Startup trigger
@@ -313,7 +321,7 @@ startup_trigger:
 termination:
   max_turns: 20
   max_duration: 300          # seconds
-  idle_timeout: 60           # seconds without events
+  idle_timeout: 60           # seconds in which it only waits
   keywords: ["DONE", "SHUTDOWN"]
 ```
 
@@ -324,13 +332,13 @@ use `max_iterations` on the creature and sub-agent `budget_*` options.
 
 ## Session key
 
-Multiple creatures can share the same `Session` (memory + channels) by setting `session_key`:
+Creatures that you build with `Agent.build` in one program share the same `Session` (memory notes + channels) when they name the same `session_key`:
 
 ```yaml
 session_key: shared_workspace
 ```
 
-Default is the creature's `name`. Inside a terrarium, each creature gets a private `Session` and a shared `Environment`; see [concepts/modules/session-and-environment](../concepts/modules/session-and-environment.md).
+Without it a creature has a `Session` of its own, and so does every creature of `kt run`, the web page and the app, whatever its key. Inside a terrarium, each creature gets a private `Session` and a shared `Environment`; see [concepts/modules/session-and-environment](../concepts/modules/session-and-environment.md).
 
 ## Framework commands
 
@@ -367,15 +375,15 @@ Slash commands the *user* types at the CLI/TUI prompt. The most used ones ([all 
 
 Commands of your own come from a [package](packages.md) (`user_commands:` in its `kohaku.yaml`) or from a [plugin](plugins.md) (`contribute_user_commands`).
 
-`/model` takes a provider-qualified name such as `codex/gpt-6-sol` or
-`openai/gpt-5.4`; with several providers set up this is the unambiguous form.
+`/model` takes a provider-qualified name such as `codex/gpt-6.2-sol` or
+`openai/gpt-6.2-sol`; with several providers set up this is the unambiguous form.
 
 ## Input and output
 
 ```yaml
 input:
   type: cli                  # or: cli_nonblocking, tui, none, custom, package
-  prompt: "> "
+  prompt: "> "               # plain terminal; default: the name of the creature
   exit_commands: ["exit", "quit"]
 
 output:
@@ -394,16 +402,16 @@ output:
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
 ```
 
-MCP tools are surfaced to the controller through meta-tools (`mcp_list`, `mcp_call`). Full walkthrough: [MCP](mcp.md).
+The creature also gets the servers of your settings (`kt config mcp`); an entry here with the same `name` goes before. The controller uses MCP tools through meta-tools (`mcp_list`, `mcp_call`). Full walkthrough: [MCP](mcp.md).
 
 ## Compaction
 
@@ -413,7 +421,7 @@ compact:
   threshold: 0.8             # fraction of max_tokens to trigger
   target: 0.5                # compression target
   keep_recent_turns: 5
-  compact_model: openai/gpt-5.4-mini  # who summarizes; `inherit`: its own model
+  compact_model: openai/gpt-6-luna  # who summarizes; `inherit`: its own model
 ```
 
 Compaction runs in the background and does not block the controller. See [Sessions](sessions.md) and [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md).
@@ -422,6 +430,7 @@ Compaction runs in the background and does not block the controller. See [Sessio
 
 Attach plugins to this creature only:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_timer

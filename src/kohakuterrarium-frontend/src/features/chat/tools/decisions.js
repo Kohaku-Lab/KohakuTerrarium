@@ -12,6 +12,7 @@ export function decisionsOf(messages) {
     (one) =>
       one?.role === "ui_event" &&
       one.payload?.job_id &&
+      !one.payload.question_id &&
       (one.replied || one.superseded || one.timedOut || one.cancelled),
   )
   if (!closed.length) return NONE
@@ -27,7 +28,10 @@ export function decisionsOf(messages) {
 export function provideDecisions(messages) {
   const decisions = computed(() => decisionsOf(messages()))
   provide(KEY, decisions)
-  return { isDecision: (message) => decisions.value.get(message?.payload?.job_id) === message }
+  return {
+    isDecision: (message) =>
+      decisions.value.size > 0 && decisions.value.get(message?.payload?.job_id) === message,
+  }
 }
 
 /** The answer to the approval of a tool call in words, "" without one. */
@@ -35,6 +39,12 @@ export function useDecision(jobId, t) {
   const decisions = inject(KEY, null)
   return computed(() => {
     const message = decisions?.value.get(jobId())
-    return message ? decisionLine(widgetFromMessage(message), t) : ""
+    if (!message) return ""
+    const widget = widgetFromMessage(message)
+    const { repliedActionId, repliedBy } = widget.resolution || {}
+    // The row names the tool already.
+    return repliedActionId === "allow_session"
+      ? [t("chat.call.alwaysAllowed"), repliedBy].filter(Boolean).join(" · ")
+      : decisionLine(widget, t)
   })
 }

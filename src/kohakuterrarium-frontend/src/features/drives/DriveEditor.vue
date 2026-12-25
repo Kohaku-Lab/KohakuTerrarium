@@ -10,8 +10,8 @@
     <div class="flex flex-col gap-3">
       <div v-if="mode === 'create'" class="flex flex-col gap-1">
         <label class="kt-text-body text-warm-500">{{ t("field.kind") }}</label>
-        <el-select v-model="form.kind" size="small" :placeholder="t('edit.pickKind')" class="w-full">
-          <el-option v-for="k in kinds" :key="k" :value="k" :label="k" />
+        <el-select :aria-label="t('field.kind')" v-model="form.kind" size="small" :placeholder="t('edit.pickKind')" class="w-full">
+          <el-option v-for="k in kinds" :key="k" :value="k" :label="words.kind(k)" />
         </el-select>
         <p v-if="!kinds.length" class="kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("edit.noKinds") }}</p>
       </div>
@@ -20,45 +20,45 @@
       <template v-if="isGoal">
         <div class="flex flex-col gap-1">
           <label class="kt-text-body text-warm-500">{{ t("edit.objective") }}</label>
-          <el-input v-model="goal.objective" type="textarea" :rows="2" size="small" :placeholder="t('edit.objectiveHint')" data-testid="goal-objective" />
+          <el-input :aria-label="t('edit.objective')" v-model="goal.objective" type="textarea" :rows="2" size="small" :placeholder="t('edit.objectiveHint')" data-testid="goal-objective" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div class="flex flex-col gap-1">
             <label class="kt-text-body text-warm-500">{{ t("edit.autonomy") }}</label>
-            <el-select v-model="goal.autonomy" size="small" class="w-full" data-testid="goal-autonomy">
-              <el-option value="manual" :label="t('edit.autonomy.manual')" />
+            <el-select :aria-label="t('edit.autonomy')" v-model="goal.autonomy" size="small" class="w-full" data-testid="goal-autonomy">
               <el-option value="continue_when_ready" :label="t('edit.autonomy.continue_when_ready')" />
+              <el-option value="manual" :label="t('edit.autonomy.manual')" />
             </el-select>
           </div>
           <div class="flex flex-col gap-1">
             <label class="kt-text-body text-warm-500">{{ t("edit.completion") }}</label>
-            <el-select v-model="goal.completion_policy" size="small" class="w-full" data-testid="goal-policy">
-              <el-option value="self_propose" label="self_propose" />
-              <el-option value="user_confirm" label="user_confirm" />
-              <el-option value="verifier" label="verifier" />
+            <el-select :aria-label="t('edit.completion')" v-model="goal.completion_policy" size="small" class="w-full" data-testid="goal-policy">
+              <el-option value="self_propose" :label="t('edit.policy.self_propose')" />
+              <el-option value="user_confirm" :label="t('edit.policy.user_confirm')" />
+              <el-option value="verifier" :label="t('edit.policy.verifier')" />
             </el-select>
           </div>
         </div>
         <div class="flex flex-col gap-1">
           <label class="kt-text-body text-warm-500">{{ t("edit.criteria") }}</label>
-          <el-input v-model="goal.criteriaText" type="textarea" :rows="2" size="small" data-testid="goal-criteria" />
+          <el-input :aria-label="t('edit.criteria')" v-model="goal.criteriaText" type="textarea" :rows="2" size="small" data-testid="goal-criteria" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="kt-text-body text-warm-500">{{ t("edit.constraints") }}</label>
-          <el-input v-model="goal.constraintsText" type="textarea" :rows="2" size="small" data-testid="goal-constraints" />
+          <el-input :aria-label="t('edit.constraints')" v-model="goal.constraintsText" type="textarea" :rows="2" size="small" data-testid="goal-constraints" />
         </div>
         <div class="grid grid-cols-3 gap-3">
           <div class="flex flex-col gap-1">
             <label class="kt-text-body text-warm-500">{{ t("edit.maxTurns") }}</label>
-            <el-input-number v-model="goal.max_turns" size="small" :min="1" controls-position="right" class="!w-full" data-testid="goal-max-turns" />
+            <el-input-number :aria-label="t('edit.maxTurns')" v-model="goal.max_turns" size="small" :min="1" controls-position="right" class="!w-full" data-testid="goal-max-turns" />
           </div>
           <div class="flex flex-col gap-1">
             <label class="kt-text-body text-warm-500">{{ t("edit.maxToolCalls") }}</label>
-            <el-input-number v-model="goal.max_tool_calls" size="small" :min="1" controls-position="right" class="!w-full" />
+            <el-input-number :aria-label="t('edit.maxToolCalls')" v-model="goal.max_tool_calls" size="small" :min="1" controls-position="right" class="!w-full" />
           </div>
           <div class="flex flex-col gap-1">
             <label class="kt-text-body text-warm-500">{{ t("edit.maxWalltime") }}</label>
-            <el-input-number v-model="goal.max_walltime_s" size="small" :min="1" controls-position="right" class="!w-full" />
+            <el-input-number :aria-label="t('edit.maxWalltime')" v-model="goal.max_walltime_s" size="small" :min="1" controls-position="right" class="!w-full" />
           </div>
         </div>
         <p class="kt-text-caption text-warm-500">{{ t("edit.budgetHint") }}</p>
@@ -66,17 +66,17 @@
 
       <div class="flex flex-col gap-1">
         <label class="kt-text-body text-warm-500">{{ t("field.title") }}</label>
-        <el-input v-model="form.title" size="small" :placeholder="isGoal ? t('edit.titleFromObjective') : t('edit.titleHint')" />
+        <el-input :aria-label="t('field.title')" v-model="form.title" size="small" :placeholder="isGoal ? t('edit.titleFromObjective') : t('edit.titleHint')" />
       </div>
 
       <div class="grid grid-cols-2 gap-3">
         <div class="flex flex-col gap-1">
           <label class="kt-text-body text-warm-500">{{ t("field.priority") }}</label>
-          <el-input-number v-model="form.priority" size="small" controls-position="right" class="!w-full" />
+          <el-input-number :aria-label="t('field.priority')" v-model="form.priority" size="small" controls-position="right" class="!w-full" />
         </div>
         <div v-if="mode === 'create'" class="flex flex-col gap-1">
           <label class="kt-text-body text-warm-500">{{ t("field.scope") }}</label>
-          <el-select v-model="form.scope_type" size="small" class="w-full">
+          <el-select :aria-label="t('field.scope')" v-model="form.scope_type" size="small" class="w-full">
             <el-option value="graph" :label="t('scope.graph')" />
             <el-option value="creature" :label="t('scope.creature')" />
           </el-select>
@@ -88,7 +88,7 @@
            needs an assignee to pursue it. -->
       <div v-if="mode === 'create' && (form.scope_type === 'creature' || isGoal)" class="flex flex-col gap-1">
         <label class="kt-text-body text-warm-500">{{ form.scope_type === "creature" ? t("edit.creature") : t("edit.assignTo") }}</label>
-        <el-select v-model="form.scope_id" size="small" :placeholder="t('edit.pickCreature')" class="w-full" data-testid="creature-picker">
+        <el-select :aria-label="form.scope_type === 'creature' ? t('edit.creature') : t('edit.assignTo')" v-model="form.scope_id" size="small" :placeholder="t('edit.pickCreature')" class="w-full" data-testid="creature-picker">
           <el-option v-for="c in creatures" :key="c.creature_id" :value="c.creature_id" :label="c.name || c.creature_id" />
         </el-select>
         <p v-if="!creatures.length" class="kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("edit.noCreatures") }}</p>
@@ -132,7 +132,8 @@ const props = defineProps({
 
 const emit = defineEmits(["update:modelValue", "create", "save", "load-server"])
 
-const { t } = useDriveText()
+const words = useDriveText()
+const { t } = words
 
 const form = reactive({
   kind: "",
@@ -150,7 +151,7 @@ const goal = reactive({
   objective: "",
   criteriaText: "",
   constraintsText: "",
-  autonomy: "manual",
+  autonomy: "continue_when_ready",
   completion_policy: "self_propose",
   max_turns: null,
   max_tool_calls: null,
@@ -164,7 +165,6 @@ const baseRevision = ref(null)
 
 const isGoal = computed(() => (props.mode === "create" ? form.kind : props.record?.kind) === "goal")
 const dialogTitle = computed(() => {
-  if (isGoal.value) return props.mode === "create" ? t("edit.createGoal") : t("edit.editGoal")
   return props.mode === "create" ? t("edit.createDrive") : t("edit.editDrive")
 })
 
@@ -224,7 +224,7 @@ function loadGoal(spec) {
   goal.objective = s.objective || ""
   goal.criteriaText = (s.success_criteria || []).join("\n")
   goal.constraintsText = (s.constraints || []).join("\n")
-  goal.autonomy = s.autonomy || "manual"
+  goal.autonomy = s.autonomy || (spec ? "manual" : "continue_when_ready")
   goal.completion_policy = s.completion_policy || "self_propose"
   goal.max_turns = budgets.max_turns ?? null
   goal.max_tool_calls = budgets.max_tool_calls ?? null

@@ -3,7 +3,8 @@
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
+from fastapi.requests import HTTPConnection
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
@@ -12,11 +13,12 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.link.door import OpenSession, open_sessions
 from kohakuterrarium.api.link.keys import Link, LinkKeys
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.link.lines import invitation_text
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class InvitationPayload(BaseModel):
@@ -29,9 +31,13 @@ class InvitationPayload(BaseModel):
     at: str = ""
 
 
-def _links_of(conn: Request, session: OpenSession, user: User | None) -> list[Link]:
+def _links_of(
+    conn: HTTPConnection, session: OpenSession, user: User | None
+) -> list[Link]:
     owners = owned_ids(get_auth_config(conn), user)
-    return LinkKeys().of_session(session.graph_id, session.session_name, owners)
+    return LinkKeys().of_session(
+        session.graph_id, session.session_name, owners, session.known_guests
+    )
 
 
 async def _open(service: TerrariumService, session_id: str) -> OpenSession:
@@ -78,8 +84,18 @@ async def list_guests(
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
     """The agents that hold a key of this session, here or away, and open codes."""
+    return await guests_of(session_id, request, service, user)
+
+
+async def guests_of(
+    session_id: str,
+    conn: HTTPConnection,
+    service: TerrariumService,
+    user: User | None,
+) -> dict[str, Any]:
+    """The guests of a session and its open invitations, as ``user`` may see them."""
     session = await _open(service, session_id)
-    links = await asyncio.to_thread(_links_of, request, session, user)
+    links = await asyncio.to_thread(_links_of, conn, session, user)
     seated = {g["creature_id"]: g for g in session.guests}
     return {
         "guests": [

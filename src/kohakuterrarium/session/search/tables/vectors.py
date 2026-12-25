@@ -12,10 +12,13 @@ from typing import Any
 
 import numpy as np
 
+from kohakuterrarium.session.search.tables.stored_vectors import (
+    ACTIVE_KEY,
+    MODEL_KEY,
+    space_row,
+)
 from kohakuterrarium.session.vault.io import key_text
 
-TABLE = "history_vectors"
-_ACTIVE_KEY = "active"
 PACK_ROWS = 512
 # A last pack below this size is written again together with the next rows.
 _SMALL_PACK = 64
@@ -146,17 +149,17 @@ class VectorTable:
 
     def active(self) -> dict | None:
         """The space of the model that was used last, or None."""
-        key = self._vault.get(_ACTIVE_KEY)
-        return self._vault.get(f"space:{key}") if key else None
+        key = self._vault.get(ACTIVE_KEY)
+        return self._vault.get(space_row(key)) if key else None
 
     def space(self, identity: str) -> dict | None:
         """What is stored for one embedding model, or None."""
-        return self._vault.get(f"space:{space_key(identity)}")
+        return self._vault.get(space_row(space_key(identity)))
 
     def activate(self, identity: str, dimensions: int) -> dict:
         """Make a model's space the active one, creating it when needed."""
         key = space_key(identity)
-        space = self._vault.get(f"space:{key}") or {
+        space = self._vault.get(space_row(key)) or {
             "key": key,
             "model": identity,
             "dimensions": dimensions,
@@ -165,8 +168,8 @@ class VectorTable:
             "vectors": 0,
             "packs": 0,
         }
-        if self._vault.get(_ACTIVE_KEY) != key:
-            self._vault.put_many([(f"space:{key}", space), (_ACTIVE_KEY, key)])
+        if self._vault.get(ACTIVE_KEY) != key:
+            self._vault.put_many([(space_row(key), space), (ACTIVE_KEY, key)])
         return space
 
     def add(
@@ -203,13 +206,22 @@ class VectorTable:
                 pack = _pack(table[:, part], data[part], scales[part])
                 rows.append((self._pack_key(space, space["packs"]), pack))
                 space["packs"] += 1
-        rows.append((f"space:{space['key']}", space))
+        rows.append((space_row(space["key"]), space))
         self._vault.put_many(rows)
         return space
 
     @staticmethod
     def _pack_key(space: dict, number: int) -> str:
         return f"pack:{space['key']}:{number:08d}"
+
+    @property
+    def model(self) -> dict | None:
+        """The embedding settings the vectors were made with last, if they are known."""
+        return self._vault.get(MODEL_KEY)
+
+    @model.setter
+    def model(self, settings: dict) -> None:
+        self._vault[MODEL_KEY] = settings
 
     def scan(
         self, space: dict, query: Any, allowed: VectorFilter, k: int
@@ -218,9 +230,16 @@ class VectorTable:
         keys = [self._pack_key(space, number) for number in range(space["packs"])]
         return VectorScan(self._vault, keys, query, allowed, k)
 
+    def vectors(self, space: dict) -> Iterator[tuple[int, np.ndarray, float]]:
+        """``(row id, signed bytes, scale factor)`` of every vector of a space."""
+        for number in range(space["packs"]):
+            if pack := self._vault.get(self._pack_key(space, number)):
+                scales = np.frombuffer(pack["scales"], dtype=np.float32)
+                yield from zip(_facts(pack)[0].tolist(), _data(pack), scales.tolist())
+
     def spaces(self) -> Iterator[dict]:
         """Every stored space."""
-        for key in list(self._vault.keys(prefix="space:")):
+        for key in list(self._vault.keys(prefix=space_row(""))):
             yield self._vault[key_text(key)]
 
     def recount(self, groups: np.ndarray) -> None:
@@ -231,7 +250,7 @@ class VectorTable:
             for number in range(space["packs"]):
                 pack = self._vault.get(self._pack_key(space, number))
                 total += len(allowed.rows(_facts(pack))) if pack else 0
-            self._vault[f"space:{space['key']}"] = {**space, "vectors": total}
+            self._vault[space_row(space["key"])] = {**space, "vectors": total}
 
     def clear(self) -> None:
         """Delete the vectors of every model."""

@@ -31,8 +31,21 @@ paths, see [guides/getting-started](../guides/getting-started.md) and
 
 | Flag | Purpose |
 |---|---|
-| `--version` | Print version, install source, package path, Python version, and git commit. |
-| `--verbose` | With `--version`, also print `$VIRTUAL_ENV`, executable, and git branch. |
+| `--version` | Print version, install source, package path, Python version, executable, and git commit (in a checkout with its branch). |
+| `--verbose` | With `--version`, also print the full commit, the system, the processor, the current folder, and `$VIRTUAL_ENV`. |
+
+## Language
+
+`kt`, its help and its questions speak the language of the computer: English, Traditional or
+Simplified Chinese, Japanese, Korean or German, [found as for the slash commands](builtins.md#user-commands).
+For one command in another language set `LC_ALL`:
+
+```bash
+LC_ALL=en_US.UTF-8 kt serve status
+```
+
+In PowerShell that is `$env:LC_ALL = "en_US.UTF-8"`, for all commands that follow. Exit codes, the
+fields of `--json` and the log are the same in every language.
 
 ---
 
@@ -58,17 +71,18 @@ Flags:
 |---|---|---|---|
 | `--log-level` | `DEBUG\|INFO\|WARNING\|ERROR` | `INFO` | Root logger level. |
 | `--log-stderr` | `auto\|on\|off` | `auto` | Show the log in the terminal (stderr) too; it always goes to its file in `~/.kohakuterrarium/logs/`. `auto` = when `--log-level` is given and `--mode` is not `cli`, `tui` or `ktui`; without `--log-level` only errors, and for a task or typed or piped lines not those either, since the run prints them itself. `on` = always; `off` = never. A service that wants the whole log on stderr starts with `--log-stderr on`. |
-| `--session` | path | auto | Session file to write; absolute or name under `~/.kohakuterrarium/sessions/`. |
+| `--session` | path | auto | Session file to write; a relative path starts at the current folder. Without a path, a new file in the session folder. |
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
-| `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
+| `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6.2-sol`, `anthropic/claude-opus-5.6`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names, and a question before a tool call, or one that a teammate asks, is answered by the next line; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
-| `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
-| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). UTF-8, else the encoding of the system. |
+| `--task` | str | (none) | Give the creature, or the root of a recipe, this input and exit when the work is done. See below and [KT in scripts](../guides/scripts.md). |
+| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). UTF-8, else the encoding of the system. With `--task` too, the text follows its words. |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
 | `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
-| `--task-background-wait` | seconds | (none) | Give up when only background jobs have been running for this long. `0` exits after the first turn. |
+| `--task-background-wait` | seconds | see below | Give up when only background jobs have been running for this long. `0` exits after the first turn, `inf` waits for every job however long. |
+| `--json` | flag | (none) | With a task: print [the answer as JSON](../guides/scripts.md#the-answer-as-json), with exit code, error, session, model, questions, tools, tokens and seconds. |
 
 Behaviour:
 
@@ -88,7 +102,8 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
 
 - When a person's typed lines would be the input, the lines of standard input are: each
   is a turn of its own, blank ones are skipped, and `/` commands work.
-- At their end the running turn and background jobs finish, as with `--task`, and the
+- At their end the running turn and background jobs finish, as with `--task`, servers
+  that only wait for requests excepted, and the
   command exits: `0`, or `1` when a turn failed or the input could not be read. `/exit`
   ends it at once after its turn.
 - A creature that a trigger still wakes, or a team with another input of its own, goes on
@@ -96,7 +111,7 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
 - When the model's service does not answer, the turn fails, unless a setting says to
   [wait](configuration.md#while-a-service-does-not-answer).
 - The answers go to stdout; errors and the session hint go to stderr. A question from
-  `ask_user` is told that nobody is here; one from `permgate` waits, and stderr names it.
+  `ask` is told that nobody is here; one from `permgate` waits, and stderr names it.
 
 One task, then exit (`--task` / `--task-file`):
 
@@ -109,21 +124,31 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   A background job that is still running keeps the process alive: its
   result starts a further turn, and the process exits when no such job is
   left. While only background jobs are running, their names are printed to
-  stderr, again every hour; a job that never ends by itself, such as a development server,
-  keeps the process until you stop it or a given `--task-background-wait` expires.
+  stderr, again every hour.
+- A server that the creature started, such as a development server, does not keep the
+  process: when nothing else is left, and for a minute it has listened on a port with
+  nobody connected and written nothing, stderr names it and the run ends with `0`, and
+  the server with it.
+  With `--task-background-wait inf` it is waited for too, until you stop it. Another
+  command that never ends, such as one that watches files, is always waited for.
+- A `--task` that begins with `/` is a command or skill, as in a chat:
+  `--task "/release 1.2"`. What a command says goes to stdout. In Git Bash, set
+  `MSYS_NO_PATHCONV=1`, or it turns `/release` into a path. The text of `--task-file` is
+  never a command.
 - The last reply that says anything is the only thing written to stdout.
-  Errors and the session hint go to stderr. The creature's configured input and default
-  output are not mounted.
+  Errors, questions nobody can answer and the session hint go to stderr. The creature's
+  configured input and default output are not mounted.
+- A recipe runs too: its root gets the task, the run ends when no member works any more, and
+  the root's last reply is the answer. Limits count for the root and `--task-timeout` for all.
 - Exit code: `0` the run completed, `1` it failed (or the creature could
   not start, including a model with no credentials), `124` `--task-timeout`
-  or `--task-background-wait` expired, `130` interrupted, `2` unusable
-  arguments.
+  or `--task-background-wait` expired, `130` interrupted, `143` or `129` ended by `SIGTERM` or
+  `SIGHUP`, `2` unusable arguments.
 - When the model's service does not answer, the run fails with `1`. To have it
   [wait](configuration.md#while-a-service-does-not-answer) instead, run
   `kt config provider outage NAME on`, or write `outage: true` under `controller:` in the
   creature's config.
-- Runs a single creature: not combinable with a recipe or with
-  `--mode cli|tui|ktui`.
+- Not combinable with `--mode cli|tui|ktui`.
 - Background jobs still running when a limit expires, or when the run
   ends with `--task-background-wait 0`, are stopped with the process.
 
@@ -146,22 +171,33 @@ Flags:
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--pwd` | path | session's stored cwd | Override working directory. |
+| `--pwd` | path | session's stored cwd | Override working directory. When the stored folder is gone, a terminal asks for another one; without a terminal, give this flag. |
 | `--last` | flag | (none) | Resume the most-recent session without prompting. |
 | `--log-level` | as `kt run` | | |
 | `--log-stderr` | as `kt run` | `auto` | `on` shows the log in the terminal too. |
 | `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` opens the front end of `kt ui`, `cli` and `plain` the rich CLI, `tui` the full-screen TUI. Without a terminal, `plain` or no flag reads the lines of standard input, as `kt run` does. |
-| `--missing-images` | `ignore\|warn\|error` | ask | What to do when images of the saved conversation are gone. |
+| `--here` | flag | (none) | Go on on this computer with a session that a worker has. Without it the session goes on on that worker. |
+| `--task`, `--task-file`, `--task-timeout`, `--task-background-wait`, `--json` | as `kt run` | | Give the creature one task in this session and exit when its work is done. |
+| `--missing-images` | `ignore\|warn\|error` | ask | What to do when images of the saved conversation are gone. Without the flag, a terminal asks. |
+| `--all-parts` | flag | (none) | Also use what only the file of [a session from elsewhere](../guides/sessions.md#a-session-from-elsewhere) names: programs, code, addresses and folders. It is remembered with the session. Without the flag, a terminal asks once. |
 | `--llm` | str | | Override LLM profile for the resumed session. Supports the variation-selector shorthand. |
 
 Behaviour:
 
 - `.kohakutr` and legacy `.kt` extensions are accepted and stripped.
 - Several sessions that fit, two of the same title for example, are listed to choose from.
+- A session that a worker has is in the list with its machine (`on bay`). It is resumed on
+  that worker by the KT that runs on this computer, `kt serve` or the app, and ktui shows it
+  as `kt attach` does: leaving ktui leaves it running. `cli` and `plain` open ktui inline, `tui`
+  in full screen. A task and lines of standard input are done there too. `--pwd` is a folder of the worker.
+  When the worker is away or no KT runs, a sentence says so with exit code 1.
+- A session that a KT on this computer has open gets its `--task` or the lines of standard input
+  there, with the output and the exit codes of `kt run`. The session stays open; Ctrl+C stops the work.
 
 ### `kt list`
 
-List installed packages and local creatures.
+List installed packages and local creatures. A package that is behind has a line with the newer
+version and the command that brings it ([when something newer is there](../guides/packages.md#when-something-newer-is-there)).
 
 ```
 kt list [--path agents]
@@ -173,7 +209,7 @@ kt list [--path agents]
 
 ### `kt info`
 
-Print name, description, model, tools, sub-agents, and files for a
+Print name, description, model, tools, sub-agents, plugins, and files for a
 creature config.
 
 ```
@@ -201,26 +237,34 @@ Without a creature, the launcher opens.
 |---|---|---|
 | `--llm`, `--log-level`, `--log-stderr` | start, `resume` | As `kt run`. |
 | `--session`, `--no-session`, `--add`, `--channel` | start | As `kt run`. |
-| `--daemon` | start | Run the session in the background KT server. `/exit` detaches and the session goes on; `kt ui attach` comes back to it. |
-| `--url` | start, `attach` | The KT server to use. Default: the one `kt serve` runs. |
-| `--pwd`, `--last`, `--missing-images` | `resume` | As `kt resume`. |
+| `--daemon` | start | Run the session in the background KT server of this computer. `/exit` detaches and the session goes on; `kt ui attach` comes back to it. Needs a creature or recipe, takes no `--add` or `--channel`, and ignores `--session` and `--no-session`. With `--url` the session runs in that server; one that asks who you are is signed in to first. A server that was started for it stops by itself two minutes after nobody uses it any more. |
+| `--url` | start, `attach` | The KT server whose sessions the launcher lists too, or that `attach` connects to. Default: `KT_SERVER_URL`, else the servers of this computer. |
+| `--pwd`, `--last`, `--here`, `--missing-images`, `--all-parts` | `resume` | As `kt resume`. |
 | `--creature` | `attach` | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--inline`, `--hybrid`, `--fullscreen` | all | Layout for this run. |
 
 ### `kt attach`
 
-Open a session that runs in a KT server (`kt serve` / `kt web`) in ktui.
-Leaving detaches; the session goes on.
+Open a session that runs in a KT server (`kt serve`, `kt web`, the app) in ktui.
+Leaving detaches; the session goes on. `session` is its title or id.
 
 ```
 kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscreen]
+kt attach --forget [--url URL]
 ```
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--url` | str | `kt serve`'s server | KT server to connect to. |
+| `--url` | str | `KT_SERVER_URL`, else the servers of this machine | KT server to connect to. |
 | `--creature` | str | (none) | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--mode` | `inline\|hybrid\|fullscreen` | the remembered one | Layout for this run. |
+| `--forget` | flag | off | Forget the sign-in kept for the server at `--url`; without it, for the only server that has one. |
+
+A server that asks who comes gets its answer in the terminal: the host token, then the
+account and its password. The sign-in is kept on this computer with the API keys, by the address
+of the server, until you forget it or the server does not take it any more. `KT_HOST_TOKEN` gives
+the token without a question. What happens when the line to the server breaks:
+[A server somewhere else](../guides/terminal-commands.md#a-server-somewhere-else).
 
 ### `kt setup`
 
@@ -272,22 +316,44 @@ comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
 
 ### `kt doctor`
 
-Check the setup: config folder, installed packages, terminal commands, desktop
-window support, and the default model. Exit code `0` only when every check
+Check the setup: config folder, installed packages, the libraries of KT itself, terminal
+commands, desktop window support, and the default model. Exit code `0` only when every check
 passed. After the checks it lists what is open: the same list as **Settings →
 Check**, read from the servers that run on this computer, or from the computer
 itself when none runs. The list never changes the exit code.
+
+A library of KT that is missing, does not fit or lacks files is named, with the one command
+that repairs this install. When more than one KT is on `PATH`, all are listed with the
+command that removes each; `kt --version` lists them too. Installed packages that are behind are listed
+with `!`.
 
 ```
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
-- `target`: a creature folder or package reference to build with strict checks. A
+- `target`: a creature folder, a recipe, a package or a package reference to build with strict checks. A
   key that KT does not know but that looks like one it knows, a sub-agent setting
-  that means nothing, or a built-in sub-agent that KT does not have, is listed with `!` and fails nothing.
+  that means nothing, or a built-in sub-agent that KT does not have, is listed with `!` and fails nothing. So is
+  a channel or a creature that a recipe names and its team does not have.
 - `--llm`: check this model instead of the default one.
 - `--ping`: also make one real, billed model call.
 - `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
+
+### `kt validate`
+
+Check a package, a creature or a recipe before you share it, without a model.
+
+```
+kt validate [target]
+```
+
+- `target`: the folder of a package (default: the current one), of a creature or of a recipe, or a
+  reference such as `@package` or `@package/creatures/name`. It need not be installed.
+
+Each fault is one line, `file:line: what is wrong`. A line with `note:` is no fault. The exit
+code is `0` without faults, else `1`. The code of the package is imported. `kt doctor PACKAGE`
+does the same check beside those of this computer. See
+[Checking a package](../guides/packages.md#checking-a-package).
 
 ### `kt open`
 
@@ -310,7 +376,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
-- `list`: who was invited, into which session or to manage the whole KT, and when each was last seen.
+- `list`: who was invited, into which session or to manage the whole KT, and whether each listens now or since when not.
 - `remove`: take an agent out; its key stops working.
 - `--privileged`: the agent may change the whole graph, like a creature you add.
 - `--at`: the address the agent reaches this server at, when it is on another machine.
@@ -334,13 +400,16 @@ kt shims {install | status | uninstall}
 - `status`: where they are, and whether that folder is on PATH.
 - `uninstall`: remove the ones it created.
 
+For a pip install on Windows it creates nothing and names the command to use instead:
+`pipx install kohakuterrarium`.
+
 ---
 
 ## Packages
 
 ### `kt install`
 
-Install a package from the marketplace, a git URL or a local path.
+Install a package from the marketplace, a git address, a folder or a zip file, and the packages it needs.
 
 ```
 kt install <source> [-e|--editable] [--name <name>] [--no-deps]
@@ -355,20 +424,29 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 `<source>` may be:
 
 - A marketplace name: `@name`, `@name@version` or `@source/name`.
-- A git URL (cloned into `~/.kohakuterrarium/packages/<name>`).
-- A local directory (copied, or linked with `-e`).
+- A git address, with `@version` behind it for a tag, branch or commit (cloned into
+  `~/.kohakuterrarium/packages/<name>`).
+- A folder (copied, or linked with `-e`).
+- A zip file, by path or web address.
+
+Ends with code 1 when the package could not be installed, or is installed but a Python
+library it needs is not.
 
 ### `kt uninstall`
 
-Remove an installed package.
+Remove an installed package. Files you changed in it are kept below
+`~/.kohakuterrarium/package-changes/`. Without a name it lists the installed ones and says how to
+remove KohakuTerrarium itself: [`kt self-uninstall`](#kt-self-uninstall).
 
 ```
-kt uninstall <name>
+kt uninstall [<name>]
 ```
 
 ### `kt update`
 
-Update git-backed packages. Skips editable and non-git packages.
+Update one package from git or the marketplace, or all with `--all`. Skips linked and
+copied ones, except for Python libraries they lack. Your own changes in it
+[stay or are kept](../guides/packages.md#files-you-changed).
 
 ```
 kt update [target] [--all]
@@ -458,7 +536,7 @@ the model browser in Settings.
 Interactive. Prompts for backend type, base URL, `api_key_env`, a
 provider identity (`provider_name`), and a checkbox-style list of
 provider-native tools to expose. The prompt offers `openai`, `anthropic`,
-and `codex`; stored backend types use those same canonical values.
+`codex`, `grok-subscription`, and the types that installed packages bring.
 
 ```
 kt config provider add [name]
@@ -519,7 +597,7 @@ Print the full preset: name, provider, backend type, model,
 `max_context` / `max_output`, base URL, `api_key_env`, temperature,
 reasoning effort, service tier, current variation selections (if any),
 the preset's declared variation groups with selector examples (e.g.
-`anthropic/claude-opus-4.7@reasoning=xhigh`), and `extra_body`.
+`anthropic/claude-opus-5.6@reasoning=xhigh`), and `extra_body`.
 
 ```
 kt config llm show <name>
@@ -566,7 +644,9 @@ masked value.
 #### `kt config key set`
 
 Save an API key to `~/.kohakuterrarium/api_keys.yaml`. Prompts
-(masked) if `value` is omitted.
+(masked) if `value` is omitted. A KT that runs on this computer takes it at
+its next turn. `<provider>` may also be a name such as `session-key:…` that a
+line in the chat gives for a [key a session lacks](../guides/sessions.md#keys-and-passwords-in-a-session).
 
 ```
 kt config key set <provider> [value]
@@ -590,10 +670,13 @@ Manage the global MCP server catalog
 (`~/.kohakuterrarium/mcp_servers.yaml`).
 
 - `list`: show file path and server inventory.
-- `add [name]`: interactive. Prompts for transport (`stdio`, `streamable_http`
+- `add [name] [command | URL | JSON]`: what the README of a server gives, such as
+  `kt config mcp add npx -y @playwright/mcp@latest` ([what it reads](../guides/mcp.md#paste-what-the-readme-gives)).
+  Without it, `kt` asks you to paste it. Enter alone asks for each field: transport (`stdio`, `streamable_http`
   or `sse`; `http` is accepted as the old name of `sse`), command, args JSON,
-  env JSON, URL, headers JSON. An unknown transport is rejected with the list
+  env JSON, URL, headers JSON, connect timeout. An unknown transport is rejected with the list
   of choices.
+- `test <name>`: start the server once and list its tools, or say why it does not work.
 - `edit <name>`: interactive edit.
 - `delete <name>`: remove entry.
 
@@ -611,10 +694,19 @@ kt config spawn {show | set first <number|unlimited|default> | set ratio <0-1|de
 
 Show or choose where the creatures of a server run
 ([Node process](configuration.md#node-process-nodejson)). A server reads it when it
-starts.
+starts. `idle_minutes 0` never ends the process.
 
 ```
 kt config node {show | set process <same|separate|default> | set idle_minutes <minutes|default>}
+```
+
+### `kt config compaction`
+
+Show or set who summarizes long conversations, and from how many tokens on an idle one is summarized before
+the provider's cache runs out ([Compaction](../guides/sessions.md#compaction)). `on` is 100,000 tokens.
+
+```
+kt config compaction {show | set model <provider/name|default> | set when_idle <tokens|on|off>}
 ```
 
 ### `kt config logs`
@@ -624,6 +716,17 @@ Show or set after how many days KT deletes its own log files
 
 ```
 kt config logs {show | set keep_days <days|default>}
+```
+
+### `kt config moved`
+
+Tell KT where a folder is that was moved, so that sessions, projects, kept memory, linked packages and MCP
+servers that name the old one find it ([Back up and move](../guides/back-up-and-move.md)). The old place may
+be a path of another system. Without arguments it lists what was told; the old place given twice forgets it.
+A running KT follows at once.
+
+```
+kt config moved [<old folder> <new folder>]
 ```
 
 ### `kt config drive`
@@ -642,11 +745,12 @@ kt config drive {show | registrations | set <field> <value> | apply}
   enabled / load status.
 - `set <field> <value>`: set a runtime field or toggle a registration,
   then save (CAS-checked). Field forms: a runtime field (`enabled true`,
-  `max_active_per_creature 8`) or `registration:<name> on|off` (e.g.
-  `registration:generic on`).
+  `max_active_per_creature 8`, `retry.max_attempts 3`) or
+  `registration:<name> on|off` (e.g. `registration:generic on`). A name that
+  does not exist is an error that lists the names that do.
 - `apply`: validate that the saved settings resolve; reports
-  `applied_live` / `restart_required` / `rejected` (a running server
-  picks up a valid file on restart).
+  `restart_required` / `rejected` (a running server picks up a valid file
+  on restart, or with **Apply** in Settings).
 
 ---
 
@@ -669,6 +773,9 @@ kt login [<provider>] [--device-auth] [--home-dir PATH]
   API key instead.
 - For API-key backends: prompts (masked) and saves to
   `~/.kohakuterrarium/api_keys.yaml`.
+- A provider that signs in through its own package is named with that package; KT keeps no
+  key for it.
+- Without a provider it lists their names and exits with `2`.
 - `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
 
 ---
@@ -684,6 +791,18 @@ kt model list [--all]
 kt model default <name>
 kt model show <name>
 ```
+
+---
+
+## Use and cost: `kt usage`
+
+```bash
+kt usage [days]
+```
+
+What the sessions of this computer used in the last days (default 7, today included), in tokens and
+money: in total, and by day, model, purpose, creature and session. Below it stands what is left of the subscriptions
+KT is signed in to. See [Cost](../guides/cost.md).
 
 ---
 
@@ -704,13 +823,15 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | Auto prefers jina-v5-nano. |
+| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | `auto` is `model2vec`, or `sentence-transformer` where that is missing. |
 | `--model` | str | provider-dependent | Provider-specific model, including aliases like `@tiny`, `@best`, `@multilingual-best`. |
 | `--dimensions` | int | (none) | Matryoshka truncation (shorter vectors). |
 
 ### `kt history rebuild`, `kt memory rebuild`
 
-Build the search index of an offline Session again and compact its file.
+Build the search index of an offline Session again, in `.kt-search` beside it, and
+compact its file, without an index that an older version wrote into it. A file of an older
+format stays as it is: the session goes on in a new file beside it, and the command names it.
 The former name `kt memory rebuild` still works.
 
 ```bash
@@ -719,8 +840,9 @@ kt history rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
                           [--model ...] [--dimensions N]
 ```
 
-Existing vectors require an explicit policy or interactive confirmation.
-Provider, model and dimensions apply to vector rebuilding. If maintenance
+`--vectors` is `auto` without the flag: a terminal asks what to do with existing vectors, and a
+script has to say `drop` or `rebuild`. Provider, model and dimensions apply to vector
+rebuilding; without them it uses the ones the session was indexed with. If maintenance
 fails after updates start, keep the Session offline until a rebuild succeeds
 or the backup is restored. See the [history search guide](../guides/history-search.md) for
 backup, compatibility and recovery.
@@ -782,7 +904,8 @@ this top-level automation CLI.
 
 A [Gems](../guides/gems.md) is a creature that looks after your whole KT and
 wakes by itself. Gems live in the KT server: every command talks to the running
-one and starts one in the background when there is none.
+one and starts one in the background when there is none. The former name `kt gem`
+still works.
 
 ```
 kt gems [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
@@ -793,7 +916,7 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 | Subcommand | Form | Notes |
 |---|---|---|
 | `list` | `list` | All Gems and when each wakes next. The default. |
-| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. It sees the whole KT; `--folder` names a folder to pay special attention to and can be given several times. |
+| `new` | `new [name] [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. Without a name it gets that of a gem. It sees the whole KT; `--folder` names a folder to pay special attention to and can be given several times. |
 | `show` | `show <name>` | Its state and every setting. |
 | `open` | `open <name>` | Talk to it in the terminal UI. |
 | `wake` | `wake <name>` | Wake it now, also out of a rest. |
@@ -811,7 +934,8 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-Run the web server (blocking, single process).
+Run the web server (blocking, single process). In a terminal, when a KT of yours runs on this
+computer already, `kt web` without `--host`, `--port` or `--dev` says where, opens its page and ends.
 
 ```
 kt web [flags]
@@ -820,9 +944,9 @@ kt web [flags]
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | Bind host. |
-| `--port` | int | `8001` | Bind port. Auto-increments if busy. |
+| `--port` | int | `8001` | Bind port. Auto-increments if busy. Giving one starts another KT beside one that runs. |
 | `--dev` | flag | (none) | Start without a built page (run `vite dev` separately). |
-| `--log-level` | as `kt run` | | |
+| `--log-level` | as `kt run` | `INFO`, in the log file | Shows the log in the terminal too. |
 
 ### `kt app`
 
@@ -865,6 +989,9 @@ kt serve start [flags]
 | `--lab-token` | str | made and saved in `<config dir>/host-token` | `lab-host`: shared token that workers must present. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder; sets `KT_CONFIG_DIR`. |
 
+On a full disk the server starts too, to read what is there. When not even its record fits,
+the command says so and names the one that ends it, for `status` and `stop` do not find it.
+
 #### `kt serve stop`
 
 The server saves its sessions and ends; while creatures are at work, the command
@@ -884,6 +1011,10 @@ kt serve stop [--timeout 30] [--home-dir PATH]
 `stop`, then `start` with the flags the running server was started with. Takes
 `--timeout` as `stop` does and every flag of `start`; one that you give replaces the one
 from before. `--no-resume` counts for this restart only.
+
+This also takes a server of KT 2.x over to the installed version. 2.x recorded only the
+address, the port, `--dev` and the log level: give `--mode`, `--lab-bind` and
+`--lab-token` once more.
 
 ```
 kt serve restart [--timeout 30] [flags of start]
@@ -946,7 +1077,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `forget <way>` | Forget the setup of `cloudflare-fixed` or `ngrok` and its devices. What was created in your account at the company stays there. |
 | `page [<address>]` | Print a code that lets the page of another KT use this one, and ask about it. With the address of that page, also a link that opens it with the code. Only for a KT without a login. |
 | `allow-public`, `refuse-public` | Let requests from the internet reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. |
-| `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); asks before it downloads `cloudflared`. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
+| `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); downloads `cloudflared` if it is not there. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
 | `--home-dir` | Config folder of the server, when it was started with `--home-dir`. |
 
 ---
@@ -993,7 +1124,8 @@ kt lab-client --host <ws-url> --token <token> [flags]
 | `--log-level` | as `kt run` | | |
 
 The host, token and name can also come from `KT_HOST_URL`, `KT_HOST_TOKEN` and
-`KT_CLIENT_NAME`, or from `client.yaml` in the config folder.
+`KT_CLIENT_NAME`, or from `client.yaml` in the config folder: see
+[Settings of a server without flags](#settings-of-a-server-without-flags).
 
 ### `kt service`
 
@@ -1036,14 +1168,15 @@ Every command takes `--home-dir PATH`: the folder of the server, when it was sta
 |---|---|
 | `kt admin set-host-token` | Generate and save a host token. |
 | `kt admin rotate-host-token` | Replace it; existing clients lose access. |
-| `kt admin show-host-token --yes` | Print it. `--yes` confirms that you want it in clear text. |
-| `kt admin show-host-qr [--url URL] --yes` | QR code that pairs a phone with this host. `--url` is the address the phone should use (default: this machine's LAN address). |
+| `kt admin show-host-token` | Print it. |
+| `kt admin show-host-qr [--url URL]` | QR code that pairs a phone with this host. Everybody who sees the screen can connect. `--url` is the address the phone should use (default: this machine's LAN address, port `8001` or that of `KT_SERVE_PORT`). |
 | `kt admin set-admin-token` | Generate and save an admin token. |
 | `kt admin users list` | |
 | `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | Default role: `user`. The account is trusted: everything works, and in effect it can read everything on the host. With `--limited` it has its own work folder and each `--folder`, and no commands. `'<machine>: <path>'` names a folder of a connected machine. |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | Make a user an admin, or an admin a user. |
 | `kt admin users trust <username>` | Everything works for the account. |
 | `kt admin users limit <username> [--folder PATH]` | Limit it to its own work folder and each `--folder`, without commands. Its running creatures stop. |
+| `kt admin users give <username> <session>` | Give the account [a copy of a session](../guides/give-a-copy.md) of this computer: a file, its name or its title. |
 | `kt admin users reset-password <username>` | Asks for a new password twice and signs the user out. Their sessions stay. |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | Disabling also revokes the user's sessions. |
 | `kt admin users delete <username> [--yes]` | Also deletes the user's login sessions and API tokens. `--yes` skips the question. |
@@ -1065,7 +1198,7 @@ kt self-update [flags]
 
 | Flag | Description |
 |---|---|
-| `--check-only` | Print the latest release. Exit code `0` when it is newer, `1` when up to date. |
+| `--check-only` | Print the latest release. Exit code `0` when it is newer, `1` when up to date, `2` when it could not be found out. |
 | `--dry-run` | Print what would be installed. |
 | `--rollback` | Go back to the previously installed version. |
 | `--channel` | `stable`, `beta` or `nightly`; saved for later updates. |
@@ -1074,16 +1207,21 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-Remove the commands, their entry on your PATH, the start of workers at login and the
-runtime that the installer put in place.
+Remove KohakuTerrarium from this computer, whichever way it was installed. It lists what goes and what stays and
+asks once: the background server, the start of the server and of workers at login, the commands KT made and their
+entry on your PATH, the runtime of the one-line install, and what KT downloaded. A program that pip, uv, pipx,
+a [package manager](../guides/package-managers.md) or the desktop app put there stays; the last line names the
+command that removes it.
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
 ```
 
-- `--purge`: also remove config, sessions and packages (all of
-  `~/.kohakuterrarium`).
+- `--purge`: also remove sessions, settings, keys and packages (all of `~/.kohakuterrarium`), the desktops of
+  creatures, and what KT keeps in the keychain of the system.
 - `-y`, `--yes`: do not ask.
+
+Exit code `1` when nothing was removed. [What goes and what stays](../guides/terminal-commands.md#remove-kt-and-come-back).
 
 ---
 
@@ -1091,13 +1229,13 @@ kt self-uninstall [--purge] [-y|--yes]
 
 ### `kt extension list`
 
-List every tool, plugin, and LLM preset contributed by installed
-packages. Marks editable installs.
+List every tool, plugin, LLM preset, and Drive registration contributed by
+installed packages. Marks editable installs.
 
 ### `kt extension info`
 
 Show package metadata plus its creatures, terrariums, tools, plugins,
-and LLM presets.
+LLM presets, and Drive registrations.
 
 ```
 kt extension info <name>
@@ -1105,13 +1243,17 @@ kt extension info <name>
 
 ### `kt extension new`
 
-Create the skeleton of a new package.
+Make a small package that works at once, to change into your own: a tool, a plugin with a
+setting, a creature that uses both, and a test. It is the package of
+[Your first package](../tutorials/first-package.md). The command also says the next two: how to
+install it and how to talk to its creature.
 
 ```
 kt extension new <name> [--ui] [--dir .]
 ```
 
-- `--ui`: include a settings section and a side panel for the dashboard.
+- `--ui`: make one for the dashboard instead: a settings section and a side panel
+  ([UI extensions](../guides/ui-extensions.md)).
 - `--dir`: folder to create it in (default: the current one).
 
 ---
@@ -1121,7 +1263,8 @@ kt extension new <name> [--ui] [--dir .]
 ### `kt mcp list`
 
 List MCP servers declared in an agent's `config.yaml` `mcp_servers:`
-section. Columns: name, transport, command, URL, args, env keys.
+section, each with its transport, command, URL, args, and the names of its env variables
+and headers.
 
 ```
 kt mcp list --agent <path>
@@ -1129,9 +1272,8 @@ kt mcp list --agent <path>
 
 MCP servers can also live in the global catalog at
 `~/.kohakuterrarium/mcp_servers.yaml`, managed by
-[`kt config mcp`](#kt-config-mcp). The two registries are independent:
-per-agent entries are attached on agent start; catalog entries are not
-auto-attached but can be referenced by name.
+[`kt config mcp`](#kt-config-mcp). Every creature gets those servers too; an entry of
+its own with the same name goes before. `kt mcp list` shows only its own.
 
 ### `kt mcp logout`
 
@@ -1152,8 +1294,8 @@ Offer KT's tools to other programs as an authenticated MCP server. See
 | Command | Notes |
 |---|---|
 | `kt mcp-serve setup [flags]` | Questions and answers, or the flags below with `--non-interactive`. |
-| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | Registers the current folder as a workspace and starts the saved setup; without one, or with `--temporary`, at a temporary Cloudflare address. `--download`: get `cloudflared` for it without asking. `--wait`: seconds to wait until the public address answers (default 30, with a temporary address 120). |
-| `kt mcp-serve restart [--download] [--wait 30]` | Applies changed settings. A temporary address becomes a new one. |
+| `kt mcp-serve start [--temporary] [--wait SECONDS]` | Registers the current folder as a workspace and starts the saved setup; without one, or with `--temporary`, at a temporary Cloudflare address. It downloads `cloudflared` for that if it is not there. `--wait`: seconds to wait until the public address answers (1 to 120). Without it, a fixed address that fails a few checks ends the wait, at most 30 seconds; a temporary address gets 120. Exits with 1 when the address does not answer, also when the server runs on this computer. |
+| `kt mcp-serve restart [--wait SECONDS]` | Applies changed settings. A temporary address becomes a new one. |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
 | `kt mcp-serve url [--configured]` | The connection URL. `--configured`: the one the next start will use. In the `openai` mode, the tunnel to choose in ChatGPT. |
@@ -1195,6 +1337,14 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `~/.kohakuterrarium/sessions/*.kohakutr` | Saved sessions (legacy `*.kt` also accepted). |
 | `~/.kohakuterrarium/packages/` | Installed packages (copies or `.link` pointers). |
 | `~/.kohakuterrarium/run/web.{pid,json,log}` | Web daemon state. |
+| `~/.kohakuterrarium/logs/` | Log files, one per process; [`logs.json`](configuration.md#log-files-logsjson) says how long they stay. |
+| `~/.kohakuterrarium/config.toml`, `auth.db` | Tokens and accounts of the server; see [Authentication](../guides/authentication.md). |
+| `~/.kohakuterrarium/host-token` | Token that workers present to a lab host. |
+| `~/.kohakuterrarium/host.yaml`, `client.yaml` | [Settings of a server without flags](#settings-of-a-server-without-flags). |
+| `~/.kohakuterrarium/drive-settings.yaml`, `spawn.json`, `node.json` | [Drives](configuration.md#drive-settings-drive-settingsyaml), [spawn limits](configuration.md#spawn-limits), [node process](configuration.md#node-process-nodejson). |
+| `~/.kohakuterrarium/ktui.json` | Layout, theme and language of ktui. |
+| `~/.kohakuterrarium/projects.json` | Projects. |
+| `~/.kohakuterrarium/marketplace-sources.json` | Sources of `kt marketplace`. |
 
 ## Environment variables
 
@@ -1205,19 +1355,57 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `<PROVIDER>_API_KEY` | Whatever `api_key_env` each provider references. |
 | `KT_LOOP_STALL_MS` | Server processes: log where the event loop is once it has not responded for this many milliseconds. Default `500`, at least `20`; `0` turns it off. See [Serving](../guides/serving.md#when-the-server-stops-responding). |
 | `KT_LOOP_STALL_LOG_SECONDS` | Server processes: the shortest time between two such log records. Default `10`. |
+| `KT_LOOP_END_SECONDS` | Server processes, `kt run`, `kt resume`: end code of a package that has run this long without an `await`; a call that waits gets ten times as long. Default `60`; `0` ends nothing. |
+| `KT_SECRET_STORE` | Where API keys are kept: `file` or `keychain`. Goes before the switch in Settings, which is then locked. |
 | `KT_NODE_PROCESS` | Server processes: `separate` runs the creatures in a process of their own, `same` in the server. Goes before `node.json`; see [Node process](configuration.md#node-process-nodejson). |
 | `KT_<SHELL>_PATH` | Override a specific shell executable (for example, `KT_BASH_PATH`); takes precedence over `KT_SHELL_PATH`. |
 | `KT_SHELL_PATH` | Generic shell executable override used by the `bash` tool when no per-shell override is set. |
 | `KT_CONFIG_DIR` | Where settings, keys, sessions, packages and the web daemon's state files live (default `~/.kohakuterrarium`). |
 | `KT_SESSION_DIR` | Override the session directory for CLI, Studio, and the web API (default `<KT_CONFIG_DIR>/sessions`). Generated artifacts follow their session into sibling `*.artifacts/` directories. |
+| `KT_SERVER_URL` | The KT server that `kt ui` and `kt attach` look at when `--url` is not given. |
+| `KT_HOST_TOKEN` | Host token that `kt ui`, `kt attach`, `kt link` and `kt gems` send to a server that asks for one; for a lab host and its workers, the shared token. |
+| `KT_LOG_STDERR` | `1` writes the log of any KT program to stderr too. |
+| `KT_KTUI_RENDERER` | Layout of ktui: `inline`, `hybrid` or `fullscreen`. A flag goes before it, the remembered layout after it. |
+| `KT_SESSION_SUMMARY_SOURCE` | Where the one-line summaries of sessions come from: `llm`, `compaction`, `heuristic` or `off`. Goes before the choice in Settings. |
+| `KT_SANDBOX_ALLOW_UNLOCK` | `1` lets a [sandbox](builtin-plugins.md) that is locked be loosened. |
+| `KT_CREATURES_DIRS`, `KT_TERRARIUMS_DIRS` | Server processes: more folders to look for creatures and recipes in, separated by commas. |
+| `KT_MARKETPLACE_SOURCES`, `KT_MARKETPLACE_CACHE_TTL` | Sources of the marketplace, separated by commas, and how many seconds their lists are kept (default `3600`). See [Packages](../guides/packages.md). |
+| `KT_AUTH_*` | Tokens and accounts: see [Authentication](../guides/authentication.md). |
+| `KT_UI_DEV` | Development of [UI extensions](../guides/ui-extensions.md). |
 | `KT_SWITCH_INTERVAL_MS` | Server processes (`kt web`, `kt serve`, `kt app`, lab workers): how long a busy Python thread keeps the interpreter before others get a turn. Default `0.1`; `python` keeps Python's own 5 ms. A higher value makes requests slower while a long session is being read. |
 | `KT_GC_THRESHOLDS` | Server processes: garbage-collection thresholds as `gen0,gen1,gen2`. Default `50000,20,10`; `python` keeps Python's own. A full collection stops every thread, about 0.1 s per million objects. Higher values collect less often, and objects that refer to each other in a cycle stay in memory longer. |
 | `KT_STARTUP_TRACE`, `KT_STARTUP_ORIGIN_NS` | Write the milestones of a start to a file; see [Measuring startup](../dev/testing.md#measuring-startup). |
+
+### Settings of a server without flags
+
+`kt serve start`, `kt lab-client` and the container's `kt-aio` also read their settings from the
+environment and from YAML files. A flag goes before a variable, a variable before a file.
+The files are, a later one before an earlier one: `/etc/kohakuterrarium/<role>.yaml`,
+`<role>.yaml` in the config folder, and the file that `KT_CONFIG_FILE` names. `<role>` is
+`host` for `kt serve start`, `client` for `kt lab-client` and `all` for `kt-aio`.
+
+| Variable | Key | Setting |
+|---|---|---|
+| `KT_HTTP_HOST`, `KT_HTTP_PORT` | `http.host`, `http.port` | `host`, `all`: `--host` and `--port`. |
+| `KT_LAB_BIND` | `lab.bind` | `host`, `all`: `--lab-bind`. |
+| `KT_HOST_TOKEN`, `KT_LAB_TOKEN` | `lab.token` | `host`, `all`: `--lab-token`. The first one goes before the second. |
+| `KT_AUTO_RESUME` | `auto_resume` | `host`: `false` is `--no-resume`. |
+| `KT_HOST_URL`, `KT_HOST_TOKEN` | `host_url`, `host_token` | `client`: `--host` and `--token`. |
+| `KT_CLIENT_NAME` | `client_name` | `client`: `--name`; `all`: name of the worker in it. |
+| `KT_SESSION_DIR` | `session_dir` | `client`: `--session-dir`. |
+| `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`: `--heartbeat-interval`. |
+| `KT_LOG_LEVEL` | `log_level` | `client`: `--log-level`. |
+| `KT_CONFIG_DIR` | `home_dir` | `--home-dir`. |
+
+`kt host` has addresses of its own that other machines can reach, so it takes only the port,
+the token and the config folder from here.
 
 ## Exit codes
 
 - `0`: success.
 - `1`: generic error.
+- `2`: wrong or missing arguments.
+- A task (`--task`) and piped lines also have `124`, `130`, `143` and `129`; see [`kt run`](#kt-run).
 - Editor exit code, for `kt edit` / `kt config edit`.
 - `kt drive` uses an extended set so scripts can branch: `0` ok, `1`
   error, `2` usage, `3` conflict (revision moved — refetch), `4` not
@@ -1227,16 +1415,20 @@ All of them take `--home-dir <path>` (another config folder), and all except
 
 These commands may drop into interactive prompts:
 
-- `kt resume` with no argument, or when several sessions fit.
-- `kt login`.
-- Every `... add` subcommand under `kt config`.
-- `kt config key set` with no value.
+- `kt` on a new install, `kt setup`, `kt login`.
+- `kt resume` with no argument, when several sessions fit, or when the folder or images of the
+  session are gone.
+- Every `... add`, `... edit` and `... delete` of `provider`, `llm` and `mcp` under `kt config`
+  (`mcp delete` asks nothing), `kt config key delete`, and `kt config key set` with no value.
+- `kt history rebuild` when the session has vectors.
+- `kt gems connect`, `kt serve tunnel`, `kt mcp-serve setup`, `kt mcp-serve start`.
+- `kt admin users add`, `reset-password` and `delete`; `kt service uninstall`; `kt self-uninstall`.
 
 ## Package reference syntax
 
 `@<pkg-name>/<path-inside-pkg>` resolves to
 `~/.kohakuterrarium/packages/<pkg-name>/<path-inside-pkg>`, or follows
-`<pkg-name>.link`. Accepted by `kt run`, `kt info`, `kt edit`,
+`<pkg-name>.link`. Accepted by `kt run`, `kt ui`, `kt info`, `kt edit`,
 `kt doctor`, and `--add`.
 
 ## Slash commands

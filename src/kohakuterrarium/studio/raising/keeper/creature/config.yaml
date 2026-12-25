@@ -1,0 +1,30 @@
+name: keeper
+version: "1.0"
+description: Builds and changes the creature that is open in Studio.
+
+system_prompt_file: system.md
+
+input: { type: none }
+output: { type: stdout }
+
+tools:
+  - { name: look_at_creature, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: LookAtCreature }
+  - { name: find_parts, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: FindParts }
+  - { name: name_creature, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: NameCreature }
+  - { name: work_in, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: WorkIn }
+  - { name: try_tool, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: TryTool }
+  - { name: try_creature, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: TryCreature }
+  - { name: read_guide, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: ReadGuide }
+  - { name: ask, type: builtin }
+  - { name: read, type: builtin }
+  - { name: write, type: builtin }
+  - { name: edit, type: builtin }
+  - { name: glob, type: builtin }
+  - { name: grep, type: builtin }
+  - { name: bash, type: builtin }
+  - { name: web_fetch, type: builtin }
+  - { name: web_search, type: builtin }
+
+plugins:
+  - { name: keeps_before, type: package, module: kohakuterrarium.studio.raising.keeper.keeping, class: KeepsBefore }
+  - { name: compact.auto }

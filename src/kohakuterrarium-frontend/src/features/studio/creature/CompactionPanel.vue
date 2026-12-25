@@ -22,6 +22,9 @@
           <KField :label="t('studio.compact.keepRecentTurns')">
             <KInput :model-value="numStr(compact?.keep_recent_turns)" type="number" placeholder="8" @update:model-value="onNum('keep_recent_turns', $event)" />
           </KField>
+          <KField :label="t('compactIdle.title')" :hint="t('compactIdle.creatureHint')">
+            <KInput :model-value="numStr(compact?.when_idle)" type="number" @update:model-value="onNum('when_idle', $event)" />
+          </KField>
         </div>
         <KField :label="t('compactModel.title')" :hint="t('compactModel.hint')">
           <ModelChoice :value="compact?.compact_model || ''" :options="modelOptions" :save="onModel" :label="t('compactModel.title')" />
@@ -50,7 +53,8 @@ const props = defineProps({
 
 const emit = defineEmits(["patch"])
 
-const enabled = computed(() => props.compact != null)
+// Compaction is on unless the config switches it off.
+const enabled = computed(() => props.compact?.enabled !== false)
 const active = computed(() => props.compact && Object.keys(props.compact).length > 0)
 
 const modelOptions = computed(() => [
@@ -69,12 +73,7 @@ function numStr(v) {
 }
 
 function onEnableToggle(checked) {
-  if (!checked) {
-    emit("patch", undefined, undefined) // clear whole compact section
-  } else {
-    // Seed with an empty object — the runtime default will fill in.
-    emit("patch", "", {})
-  }
+  emit("patch", "enabled", checked ? undefined : false)
 }
 
 function onNum(key, value) {

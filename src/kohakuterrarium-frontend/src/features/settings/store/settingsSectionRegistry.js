@@ -29,10 +29,6 @@ export function registerSettingsGroup({ id, label = "", labelKey = "", order = 1
   settingsGroups.set(id, { id, label: label || id, labelKey, order })
 }
 
-export function unregisterSettingsGroup(id) {
-  settingsGroups.delete(id)
-}
-
 for (const group of BUILTIN_GROUPS) registerSettingsGroup(group)
 
 export function registerSettingsSection({

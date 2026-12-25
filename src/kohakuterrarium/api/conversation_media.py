@@ -10,15 +10,21 @@ from fastapi import Depends
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.errors import WorkspaceFileError
+from kohakuterrarium.errors import KTError, WorkspaceFileError
+from kohakuterrarium.llm.media.reference import artifact_reference
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
-    carried_name,
+    carried_file,
+    resolve_artifact_file,
 )
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.attach.workspace.files import find_file
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_here
+from kohakuterrarium.studio.node.sessions.here import paths_here
+from kohakuterrarium.studio.persistence.giving.files import path_kind, place_below
+from kohakuterrarium.studio.persistence.saved_folders import saved_folder_of
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -58,6 +64,49 @@ class ConversationMedia:
         files = NodeFiles(service, node, private_closed=not self._paths.everything)
         return await files.open(path)
 
+    async def instead(
+        self, session: str, creature: str, path: str, refused: WorkspaceFileError
+    ) -> FileSource:
+        """The file ``path`` that a running ``creature`` did not give, for ``refused``.
+
+        When it does not run, the one below the folder that it worked in; else what came
+        along with the session, or an artifact of it. Without any the refusal is raised.
+        """
+        if refused.code == "not_running":
+            try:
+                if found := await self._where_it_worked(session, creature, path):
+                    return found
+            except WorkspaceFileError as exc:
+                refused = exc
+        info = await find_session_creature(self._service(), session, creature)
+        name = info.name if info else creature
+        if kept := await asyncio.to_thread(self._kept, session, name, path):
+            return await asyncio.to_thread(file_here, kept)
+        raise refused
+
+    async def _where_it_worked(
+        self, session: str, creature: str, path: str
+    ) -> FileSource | None:
+        saved = await asyncio.to_thread(self._folders.exact, session)
+        if saved is None:
+            return None
+        folder = await asyncio.to_thread(saved_folder_of, saved, creature)
+        if not folder or not (place := place_below(folder, path)):
+            return None
+        return await self.open(session, creature, str(path_kind(folder)(folder, place)))
+
+    def _kept(self, session: str, creature: str, path: str) -> Path | None:
+        if (saved := self._file_of(session)) is None:
+            return None
+        own = artifacts_folder(saved)
+        try:
+            reference = artifact_reference(path)
+            if reference is not None:
+                return resolve_artifact_file(own, reference[1])
+        except (KTError, ValueError):
+            return None
+        return carried_file(own, path, creature)
+
     async def _place(
         self, service: Any, session: str, creature: str
     ) -> tuple[str, str]:
@@ -78,11 +127,14 @@ class ConversationMedia:
         return session, owner or meta.get("on_node") or HOST_NODE
 
     def _carried(self, graph_id: str, path: str) -> Path | None:
-        saved = self._folders.exact(graph_id)
-        if saved is None:
-            return None
-        found = artifacts_folder(saved) / carried_name(path)
-        return found if found.is_file() else None
+        saved = self._file_of(graph_id)
+        return saved and carried_file(artifacts_folder(saved), path)
+
+    def _file_of(self, session: str) -> Path | None:
+        """The file of a session by its name, or by its id while it runs here."""
+        running = paths_here(self._service()).get(session)
+        name = normalize_session_stem(running) if running else session
+        return self._folders.exact(name)
 
 
 def get_conversation_media(

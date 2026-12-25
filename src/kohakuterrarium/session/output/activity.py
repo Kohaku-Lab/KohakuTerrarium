@@ -14,11 +14,25 @@ from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
-from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY, fails_turn
-from kohakuterrarium.session.file_note import FILE_NOTE, SAVED_AGAIN
+from kohakuterrarium.modules.output.router.turn import (
+    OUTAGE_ACTIVITY,
+    SILENCE_ACTIVITY,
+    fails_turn,
+    is_of_service,
+)
+from kohakuterrarium.session.file_note import (
+    FILE_NOTE,
+    SAVED_AGAIN,
+    is_of_a_turn,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# How a record names the model that was asked.
+_MODEL = ("llm_name", "model")
+# What it made, too: the size of its pictures or its video.
+_MADE = (*_MODEL, "size")
 
 
 class SessionActivityMixin:
@@ -43,7 +57,6 @@ class SessionActivityMixin:
         "processing_error": "_handle_processing_error",
         "context_cleared": "_handle_context_cleared",
         "tool_wait": "_handle_tool_wait",
-        "compact_decision": "_handle_compact_decision",
         "turn_token_usage": "_handle_turn_token_usage",
         "plugin_hook_timing": "_handle_plugin_hook_timing",
         "session_info": "_handle_session_info",
@@ -59,6 +72,7 @@ class SessionActivityMixin:
         "tool_window": "_skip_activity",
         "event_queue": "_skip_activity",
         OUTAGE_ACTIVITY: "_skip_activity",
+        SILENCE_ACTIVITY: "_skip_activity",
         SAVED_AGAIN: "_skip_activity",
     }
 
@@ -81,7 +95,8 @@ class SessionActivityMixin:
 
     def _handle_file_note(self, name: str, detail: str, metadata: dict) -> None:
         if not metadata.get("recorded"):
-            self._record(FILE_NOTE, metadata["note"], in_turn=False)
+            note = metadata["note"]
+            self._record(FILE_NOTE, note, in_turn=is_of_a_turn(FILE_NOTE, note))
 
     def _skip_activity(self, name: str, detail: str, metadata: dict) -> None:
         """An activity that is only for whoever watches now."""
@@ -124,21 +139,16 @@ class SessionActivityMixin:
         )
 
     def _handle_tool_done(self, name: str, detail: str, metadata: dict) -> None:
-        event_data: dict[str, Any] = {
-            "name": _tool_name(name, metadata),
-            "call_id": metadata.get("job_id", ""),
-            "output": metadata.get("result", metadata.get("output", detail)),
-            "exit_code": metadata.get("exit_code", 0),
-        }
-        # Persist preview metadata so history reload need not read the file again.
-        canvas_preview = metadata.get("canvas_preview")
-        if canvas_preview:
-            event_data["canvas_preview"] = canvas_preview
-        event_data.update(_change_of(metadata))
-        tool_metadata = metadata.get("tool_metadata")
-        if isinstance(tool_metadata, dict):
-            event_data["tool_metadata"] = dict(tool_metadata)
-        self._record("tool_result", event_data)
+        self._record(
+            "tool_result",
+            {
+                "name": _tool_name(name, metadata),
+                "call_id": metadata.get("job_id", ""),
+                "output": metadata.get("result", metadata.get("output", detail)),
+                "exit_code": metadata.get("exit_code", 0),
+                **_drawn_with(metadata),
+            },
+        )
 
     def _handle_tool_error(self, name: str, detail: str, metadata: dict) -> None:
         self._record(
@@ -152,7 +162,7 @@ class SessionActivityMixin:
                 "interrupted": bool(metadata.get("interrupted", False)),
                 "cancelled": bool(metadata.get("cancelled", False)),
                 "final_state": metadata.get("final_state", "error"),
-                **_change_of(metadata),
+                **_drawn_with(metadata),
             },
         )
 
@@ -177,6 +187,11 @@ class SessionActivityMixin:
                 "background": bool(metadata.get("background", False)),
                 "llm_name": metadata.get("llm_name", ""),
                 "model": metadata.get("model", ""),
+                **(
+                    {"tool_call_id": metadata["tool_call_id"]}
+                    if metadata.get("tool_call_id")
+                    else {}
+                ),
             },
         )
 
@@ -213,6 +228,7 @@ class SessionActivityMixin:
             {
                 "name": _subagent_name(name, metadata),
                 "job_id": metadata.get("job_id", ""),
+                **{key: metadata[key] for key in _MADE if metadata.get(key)},
                 **_token_metadata(metadata),
             },
         )
@@ -387,7 +403,7 @@ class SessionActivityMixin:
     def _handle_compact_start(self, name: str, detail: str, metadata: dict) -> None:
         self._record(
             "compact_start",
-            {"round": metadata.get("round", 0)},
+            {"round": metadata.get("round", 0), **_why_compacted(metadata)},
         )
 
     def _handle_compact_complete(self, name: str, detail: str, metadata: dict) -> None:
@@ -408,6 +424,7 @@ class SessionActivityMixin:
                 "branch_id": metadata.get("branch_id"),
                 "parent_branch_path": metadata.get("parent_branch_path"),
                 NOTES_CHARS: metadata.get(NOTES_CHARS, 0),
+                **_why_compacted(metadata),
                 **_written_by(metadata),
             },
         )
@@ -419,6 +436,7 @@ class SessionActivityMixin:
             {
                 "round": metadata.get("round", 0),
                 "reason": metadata.get("reason", ""),
+                **_why_compacted(metadata),
                 **_written_by(metadata),
             },
         )
@@ -446,6 +464,7 @@ class SessionActivityMixin:
                 "activity": activity_type.replace("subagent_", ""),
                 "detail": metadata.get("detail", detail),
                 "job_id": metadata.get("job_id", ""),
+                "call": metadata.get("call", ""),
                 **_change_of(metadata),
             },
         )
@@ -459,7 +478,7 @@ class SessionActivityMixin:
 
     def _handle_processing_error(self, name: str, detail: str, metadata: dict) -> None:
         if fails_turn("processing_error", metadata):
-            self._run.turn_failed()
+            self._run.turn_failed(is_of_service(metadata))
         self._record(
             "processing_error",
             {
@@ -469,6 +488,11 @@ class SessionActivityMixin:
                 **(
                     {"returns_at": metadata["returns_at"]}
                     if metadata.get("returns_at")
+                    else {}
+                ),
+                **(
+                    {"refusal": metadata["refusal"]}
+                    if isinstance(metadata.get("refusal"), dict)
                     else {}
                 ),
                 **(
@@ -503,18 +527,7 @@ class SessionActivityMixin:
             {
                 "tool": metadata.get("tool", name),
                 "wait_ms": metadata.get("wait_ms", 0),
-                "reason": metadata.get("reason", "serial_lock"),
-            },
-        )
-
-    def _handle_compact_decision(self, name: str, detail: str, metadata: dict) -> None:
-        self._record(
-            "compact_decision",
-            {
-                "reason": metadata.get("reason", "unknown"),
-                "tokens_before": metadata.get("tokens_before", 0),
-                "tokens_after": metadata.get("tokens_after", 0),
-                "skipped": bool(metadata.get("skipped", False)),
+                "reason": metadata.get("reason", "call_order"),
             },
         )
 
@@ -667,9 +680,24 @@ def _change_of(metadata: dict) -> dict[str, Any]:
     return {"change": change} if isinstance(change, dict) else {}
 
 
+def _drawn_with(metadata: dict) -> dict[str, Any]:
+    """What a page draws a finished call with, so that a reload reads no file again."""
+    kept = _change_of(metadata)
+    if metadata.get("canvas_preview"):
+        kept["canvas_preview"] = metadata["canvas_preview"]
+    if isinstance(metadata.get("tool_metadata"), dict):
+        kept["tool_metadata"] = dict(metadata["tool_metadata"])
+    return kept
+
+
+def _why_compacted(metadata: dict) -> dict[str, str]:
+    """Why a compaction began, and why one that nobody asked for came to nothing."""
+    return {name: metadata[name] for name in ("because", "error") if metadata.get(name)}
+
+
 def _written_by(metadata: dict) -> dict[str, Any]:
     """Which model wrote the summary of a compaction, and what it used."""
-    names = ("llm_name", "model", "failed_model")
+    names = (*_MODEL, "failed_model")
     said = {name: metadata[name] for name in names if metadata.get(name)}
     return said | (_token_metadata(metadata) if "prompt_tokens" in metadata else {})
 

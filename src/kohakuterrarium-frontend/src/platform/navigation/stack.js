@@ -6,9 +6,20 @@
  */
 
 export const HOME = "dashboard"
-const ROOTS = new Set(["settings", "catalog", "saved-sessions", "pearls", "stats", "graph"])
+/** Before the route of a page of Studio, as its id. */
+export const STUDIO = "in-studio:"
+const ROOTS = new Set([
+  "settings",
+  "catalog",
+  "saved-sessions",
+  "pearls",
+  "waiting",
+  "stats",
+  "graph",
+  `${STUDIO}{"view":"overview"}`,
+])
 
-/** 0 the Lab, 1 the other main pages, 2 a session or editor, 3 a page about one session or of one pearl. */
+/** 0 the Lab, 1 the other main pages, 2 a session, an editor or a page in Studio, 3 a page about one session or of one pearl. */
 export function pageLevel(id) {
   if (id === HOME) return 0
   if (ROOTS.has(id)) return 1

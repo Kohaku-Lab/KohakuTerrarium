@@ -15,7 +15,7 @@ from kohakuterrarium.builtins.plugins.browser.plugin import BrowserPlugin
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
 from tests.helpers.browser_driver import ScriptedDriver
-from tests.unit.browser.test_session import shop
+from tests.helpers.browser_session import shop
 
 FAST = {"action_timeout_s": 0.3, "nav_timeout_s": 0.5}
 
@@ -26,6 +26,9 @@ def scripted_plugin(setup=shop, **options: Any) -> tuple[BrowserPlugin, Scripted
     plugin = BrowserPlugin(options={**FAST, **options})
     plugin.session_factory = functools.partial(
         BrowserSession, driver=driver, close_stage_timeout=0.1, settle_grace=0.001
+    )
+    plugin.kept_factory = lambda _account, _may_share, *args, **parts: (
+        plugin.session_factory(*args, **parts)
     )
     return plugin, driver
 

@@ -7,7 +7,7 @@ from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.linux.bundle import image_files, image_version, packed
 from kohakuterrarium.computer.linux.docker.command import DockerError, docker
 from kohakuterrarium.computer.places.protocol import Report
-from kohakuterrarium.computer.places.setup import SetUp
+from kohakuterrarium.utils.fetching.once import SetUp
 
 REPOSITORY = "kohakuterrarium-desktop"
 _STAGE = re.compile(r"^#\d+ \[(?:[\w-]+ +)?(\d+)/(\d+)\]")

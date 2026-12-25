@@ -13,6 +13,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::backend::{self, Backend, Phase};
+use crate::os::image;
 use crate::tray::{self, TrayState};
 
 /// File in the config folder that tells `kt open` where this app is installed.
@@ -63,7 +64,7 @@ pub fn describe(backend: &Backend, usage: Option<(u64, usize)>) -> Value {
 
 /// Record where this app is installed so `kt open` can hand it folders and session files.
 pub fn publish_shell_path(app: &AppHandle) {
-    let Ok(exe) = std::env::current_exe() else {
+    let Ok(exe) = image::program() else {
         return;
     };
     let directory = backend::config_dir(app);
@@ -87,12 +88,19 @@ pub fn refresh_tray_line(app: &AppHandle) {
     );
 }
 
-/// Keep the tray's backend summary current while the app runs.
+/// Bring the tray's backend summary up to date once the backend had time to start.
+///
+/// Later the pointer over the tray icon does it: a look at every process of the computer
+/// is too much for a line nobody reads. Linux does not tell of the pointer, so there it
+/// goes on.
 pub fn watch_tray_line(app: AppHandle) {
     thread::spawn(move || {
         thread::sleep(LINE_FIRST_DELAY);
         while !app.state::<Backend>().is_stopping() {
             refresh_tray_line(&app);
+            if !cfg!(target_os = "linux") {
+                break;
+            }
             thread::sleep(LINE_REFRESH);
         }
     });

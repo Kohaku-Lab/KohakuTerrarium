@@ -5,6 +5,8 @@ import uuid
 from collections import deque
 from typing import Any
 
+from kohakuterrarium.laboratory._internal.client import OperationUnknownError
+from kohakuterrarium.laboratory._internal.protocol import too_old
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.laboratory.streams import StreamDemux
 from kohakuterrarium.terrarium.service.limited import addressed
@@ -22,15 +24,27 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-def checked(reply: Any) -> dict[str, Any]:
-    """The body of an answer, or the error it carries, raised."""
+async def ask_node(
+    sender: Any, target: str, kind: str, body: dict[str, Any], timeout: float
+) -> dict[str, Any]:
+    """The body of the answer of a node, or the error it carries, raised."""
+    try:
+        reply = await sender.request(
+            to_node=target,
+            namespace=NAMESPACE,
+            type=kind,
+            body=body,
+            timeout=timeout,
+        )
+    except OperationUnknownError as exc:
+        raise NodeOperationError(str(exc)) from exc
     if isinstance(reply, dict) and isinstance(reply.get("failure"), dict):
-        raise unpack_error(reply["failure"])
+        error = unpack_error(reply["failure"])
+        if isinstance(error, NodeOperationError):
+            raise NodeOperationError(too_old(target)) from error
+        raise error
     if not isinstance(reply, dict):
         raise NodeLostError("the node gave no answer")
-    if isinstance(reply.get("error"), dict):
-        message = reply["error"].get("message") or "the request was not understood"
-        raise NodeOperationError(f"the node cannot do this: {message}")
     return reply
 
 
@@ -61,14 +75,8 @@ class RemoteNodeStream(NodeStream):
         stream = cls(node, demux, target)
         kind, body = addressed(target, "stream_start", body)
         try:
-            reply = await node.request(
-                to_node=target,
-                namespace=NAMESPACE,
-                type=kind,
-                body={**body, "stream_id": stream._stream_id},
-                timeout=timeout,
-            )
-            stream.setup = checked(reply)["setup"]
+            body["stream_id"] = stream._stream_id
+            stream.setup = (await ask_node(node, target, kind, body, timeout))["setup"]
         except BaseException:
             await stream.aclose()
             raise
@@ -126,4 +134,4 @@ class RemoteNodeStream(NodeStream):
             logger.debug("stream stop not sent", node=self._target, error=str(exc))
 
 
-__all__ = ["RemoteNodeStream", "checked"]
+__all__ = ["RemoteNodeStream", "ask_node"]

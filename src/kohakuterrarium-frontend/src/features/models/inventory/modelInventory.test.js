@@ -82,30 +82,6 @@ describe("createModelInventory", () => {
     }
   })
 
-  it("keeps transient view inventories separate from retained host inventories", async () => {
-    const shared = createModelInventory({
-      getHostKey: () => "same-key",
-      fetchModels: async () => [{ name: "dashboard" }],
-    })
-    await shared.ensureLoaded()
-    const scope = effectScope()
-    const transient = scope.run(() =>
-      createModelInventory({
-        getHostKey: () => "same-key",
-        retainPreviousHosts: false,
-        fetchModels: async () => [{ name: "webview" }],
-      }),
-    )
-    try {
-      await transient.ensureLoaded()
-      expect(transient.models.value).toEqual([{ name: "webview" }])
-      expect(shared.models.value).toEqual([{ name: "dashboard" }])
-    } finally {
-      scope.stop()
-    }
-    expect(shared.models.value).toEqual([{ name: "dashboard" }])
-  })
-
   it("disposes a transient inventory without admitting late results or new reads", async () => {
     const scope = effectScope()
     const pending = deferred()

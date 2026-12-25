@@ -19,6 +19,12 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 FORMAT_VERSION: int = 4
+# What a session file may end in: the formats of today, and of many a KT to come.
+_COMPANIONS = [(None, "")] + [
+    (version, f"{sign}v{version}")
+    for version in range(1, FORMAT_VERSION + 17)
+    for sign in ".-"
+]
 
 
 class SessionFormatError(ValueError):
@@ -65,22 +71,16 @@ def _has_rows(path: Path, table: str) -> bool:
 
 
 def archive_family(path: str | Path) -> list[tuple[int | None, Path]]:
-    """Return exact bare and numeric-suffixed archive companions."""
-    source = coerce_fs_path(path)
-    name = os.path.normcase(source.name)
-    bare = source.with_name(lasting_path(name))
-    pattern = re.compile(re.escape(bare.name) + r"(?:[.-]v([0-9]+))?$")
-    try:
-        entries = list(bare.parent.iterdir())
-    except FileNotFoundError:
-        return []
-    result = []
-    for candidate in entries:
-        match = pattern.fullmatch(os.path.normcase(candidate.name))
-        if match:
-            suffix = int(match[1]) if match[1] is not None else None
-            result.append((suffix, candidate))
-    return result
+    """The files of the session at ``path`` in every format, each with its number.
+
+    They are asked for by name: a folder may have the files of thousands of sessions.
+    """
+    bare = lasting_path(coerce_fs_path(path))
+    return [
+        (version, Path(bare + ending))
+        for version, ending in _COMPANIONS
+        if os.path.lexists(bare + ending)
+    ]
 
 
 def require_writable_format(path: str | Path) -> None:
@@ -93,7 +93,11 @@ def require_writable_format(path: str | Path) -> None:
             raise SessionFormatError(f"Missing session format target: {source}")
     else:
         _require_supported(source, detect_format_version(source))
-    families = dict.fromkeys(archive_family(source) + archive_family(source.resolve()))
+    families = dict.fromkeys(
+        member
+        for path in dict.fromkeys((source, source.resolve()))
+        for member in archive_family(path)
+    )
     for suffix, candidate in families:
         if suffix is not None:
             _require_supported(candidate, suffix)
@@ -101,7 +105,7 @@ def require_writable_format(path: str | Path) -> None:
             continue
         try:
             version = detect_format_version(candidate)
-        except SessionFormatError as exc:
+        except (SessionFormatError, ResourceReleaseError) as exc:
             # A damaged companion takes nothing from the file that is opened.
             logger.warning(
                 "Session file beside this one unreadable",

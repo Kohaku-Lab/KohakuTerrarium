@@ -16,10 +16,13 @@ const SEVERAL = {
 const NEVER_ONE = new Set([
   "chat.inlineUi.firstRows",
   "graph.confirm.splits",
+  "node.cutOff.toldMany",
   "pearl.delete.sessions",
+  "sessionDelete.several.ask",
+  "status.left.many",
   "touch.ask.readAll",
-  "touch.files.turn",
   "touch.graph.splits",
+  "touch.session.waitBelow",
 ])
 
 const one = new Proxy({}, { get: (_, name) => (name === "kind" ? "tool" : 1) })
@@ -45,7 +48,7 @@ describe.each(["en", "de"])("%s", (language) => {
 
 // Agents that run outside KT, what a creature or a sub-agent is, and words a search understands.
 const REAL_AGENTS =
-  /^(?:guests\.|remote\.(?:part\.)?agents\b|settings\.desc\.remote$|audit\.reach\.agents\.|find\.words\.|symbionts\.(?:invite|intro)$|add\.kind\.guest$|setup\.after\.agents\.|studioApp\.(?:overview\.creatureHint|kind\.subagents\.what)$)/
+  /^(?:guests\.|remote\.(?:part\.)?agents\b|settings\.desc\.remote$|audit\.reach\.agents\.|find\.words\.|symbionts\.(?:invite|intro)$|people\.first$|add\.kind\.guest$|command\.invite$|setup\.after\.agents\.|settings\.moduleInfo\.plugin\.sandbox\.gap\.harness\.|studioApp\.(?:overview\.creatureHint|kind\.subagents\.what)$)/
 
 it("calls a creature a creature", () => {
   const agents = Object.entries(tables.en)

@@ -6,16 +6,18 @@ projects manifest entries into extension records.
 
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
-from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.api.routing import Router
+from kohakuterrarium.packages.walk import is_shown, list_packages
+from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 
 # Only declared extension slots are projected; other manifest keys remain metadata.
@@ -55,6 +57,7 @@ class ExtensionEntry(BaseModel):
     package: str
     package_version: str
     description: str = ""
+    description_i18n: dict[str, str] = {}
     module: str | None = None
     editable: bool = False
 
@@ -90,7 +93,7 @@ def _collect_sync() -> list[ExtensionEntry]:
         for slot, kind in _EXTENSION_SLOTS.items():
             for item in pkg.get(slot) or []:
                 name = _entry_name(item)
-                if not name:
+                if not name or not is_shown(item):
                     continue
                 out.append(
                     ExtensionEntry(
@@ -99,6 +102,7 @@ def _collect_sync() -> list[ExtensionEntry]:
                         package=pkg.get("name", ""),
                         package_version=str(pkg.get("version") or "?"),
                         description=_entry_description(item),
+                        description_i18n=other_languages(item),
                         module=_entry_module(item),
                         editable=bool(pkg.get("editable")),
                     )

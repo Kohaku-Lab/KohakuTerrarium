@@ -5,9 +5,13 @@
  * viewport should fit the new layout.
  */
 
-import { computed, onScopeDispose, ref, shallowRef, watch } from "vue"
+import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from "vue"
 
+import { isFew, joined } from "@/features/graph/model/layout/place/join"
 import { useI18n } from "@/platform/i18n/i18n"
+
+// View store → Map(kind of view → {key, ...} of the arrangement it showed last).
+const shownLast = new WeakMap()
 
 /**
  * @param view       per-surface view store
@@ -16,7 +20,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * @param run        async (input, {aspect}) => {boxes, routes, chosen?, metrics?, tried?};
  *                   a change of `view.viewportAspect` re-runs it and refits
  * @param placement  computed string (optional): while it stays the same, a change of `structure`
- *                   leaves every node where it is
+ *                   leaves every node where it is; so does one in which a few nodes come or go
  * @param sizeOf     (node) => {width, height}
  * @param fitScope   computed string; a change makes the next layout fit the viewport
  */
@@ -34,11 +38,39 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
   // The placement the shown positions are for, and whether links changed on it since.
   let placedFor = null
   let kept = false
+  // The nodes of the last arrangement, what it was fitted for, and whether one is under way.
+  let arranged = new Set()
+  let arrangedFor = null
+  let running = false
+  // The picture this kind of view was left with, while the same arrangement is shown again.
+  let leftWith = null
+
+  if (!shownLast.has(view)) shownLast.set(view, new Map())
+  const [memory, kind] = [shownLast.get(view), view.view]
+  const keyNow = () => `${structure.value}|${fitScope.value}|${view.viewportAspect}`
+
+  /** Keep what is shown for `key`, for when this kind of view is chosen again. */
+  function remember(key) {
+    // Another view that was just chosen reads the team its own way.
+    if (view.view !== kind) return
+    const [boxes, info] = [positions.value, view.layoutInfo]
+    const shown = { boxes, routes: routes.value, chosen: chosen.value, ...info, kept }
+    memory.set(kind, { key, shown })
+  }
+
+  const recalled = (key) => (memory.get(kind)?.key === key ? memory.get(kind).shown : null)
 
   async function relayout() {
     const mine = ++token
+    running = true
+    // A canvas that is being put up tells its shape now, and that begins a new layout.
+    await Promise.resolve()
+    await nextTick()
+    if (mine !== token) return
     await arrange(mine)
-    if (mine === token) layoutEnds.value += 1
+    if (mine !== token) return
+    running = false
+    layoutEnds.value += 1
   }
 
   async function arrange(mine) {
@@ -51,12 +83,18 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     }
     try {
       const aspect = view.viewportAspect
-      const result = await run(input.value, { aspect })
+      const key = keyNow()
+      const again = recalled(key)
+      const picture = (again && memory.get(kind).picture) || null
+      const result = again || (await run(input.value, { aspect }))
       if (mine !== token) return
+      leftWith = picture
       positions.value = result.boxes
       chosen.value = result.chosen || ""
       placedFor = target
-      kept = false
+      arranged = new Set(result.boxes.keys())
+      arrangedFor = fitScope.value
+      kept = !!result.kept
       routes.value = result.routes || new Map()
       view.setLayoutInfo(
         result.metrics
@@ -64,6 +102,7 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
           : null,
       )
       layoutError.value = ""
+      remember(key)
       const scope = `${fitScope.value}|${aspect}`
       if (scope !== lastFitScope) {
         lastFitScope = scope
@@ -75,11 +114,26 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     }
   }
 
+  /** Take a few nodes that came or went into the arrangement as it is; false when it has to be made anew. */
+  function takeIn() {
+    if (!placement || placedFor === null || running || arrangedFor !== fitScope.value) return false
+    const { nodes } = input.value
+    const came = nodes.filter((n) => !arranged.has(n.id)).length
+    if (!isFew(came + arranged.size - (nodes.length - came), arranged.size)) return false
+    const all = joined(input.value, boxes.value)
+    if (!all) return false
+    positions.value = all
+    placedFor = placement.value
+    return true
+  }
+
   function onChange([links], [before] = []) {
+    if (links !== before && placement && placedFor !== placement.value && takeIn()) kept = true
     const stays = placement && placedFor !== null && placedFor === placement.value
     if (!stays) return relayout()
-    if (links !== before) kept = true
-    else if (!kept) return relayout()
+    if (links === before) return kept ? undefined : relayout()
+    kept = true
+    remember(keyNow())
   }
 
   watch([structure, () => view.viewportAspect], onChange, { immediate: true })
@@ -87,6 +141,18 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
   onScopeDispose(() => {
     token += 1
   })
+
+  const picture = {
+    keep(shown) {
+      const last = memory.get(kind)
+      if (last) last.picture = shown
+    },
+    back() {
+      const shown = leftWith
+      leftWith = null
+      return shown
+    },
+  }
 
   const boxes = computed(() => {
     const out = new Map()
@@ -104,5 +170,5 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     return out
   })
 
-  return { boxes, routes, chosen, layoutError, fitSignal, layoutEnds, relayout }
+  return { boxes, routes, chosen, layoutError, fitSignal, layoutEnds, picture, relayout }
 }

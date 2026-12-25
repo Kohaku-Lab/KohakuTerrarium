@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.modules.trigger.base import BaseTrigger
+from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -19,33 +20,31 @@ class TimerTrigger(BaseTrigger):
 
     setup_tool_name = "add_timer"
     setup_description = (
-        "Install a timer that wakes the agent every N seconds with a custom prompt."
+        "Wake yourself every N seconds with a prompt of yours. Use it to look at "
+        "something again and again. Not for a time of day - use add_schedule."
     )
     setup_param_schema = {
         "type": "object",
         "properties": {
             "interval": {
                 "type": "number",
-                "description": "Seconds between fires (must be > 0).",
+                "description": "Seconds between two times, above 0",
             },
             "prompt": {
                 "type": "string",
-                "description": "Prompt injected when the timer fires.",
+                "description": "What you are told each time",
             },
             "immediate": {
                 "type": "boolean",
-                "description": "If true, fire once right after install before waiting.",
+                "description": "Also at once (default false)",
                 "default": False,
             },
         },
         "required": ["interval", "prompt"],
     }
     setup_full_doc = (
-        "Installs a TimerTrigger. The agent will be woken every `interval` "
-        "seconds with the given `prompt` injected as a user_input-style event. "
-        "Set `immediate: true` to fire once immediately on install as well. "
-        "The tool returns the installed trigger id — stash it in scratchpad "
-        "if you may need to stop_task it later."
+        "You get a message `[Trigger <id> fired]` with your `prompt` every `interval` "
+        "seconds, also when nobody writes to you, until `delete_trigger` ends it."
     )
 
     def to_resume_dict(self) -> dict[str, Any]:
@@ -74,8 +73,17 @@ class TimerTrigger(BaseTrigger):
         super().__init__(prompt=prompt, **options)
         self.interval = interval
         self.immediate = immediate
+        self.clock = Clock()
         self._first_trigger = True
         self._stop_event: asyncio.Event | None = None
+        # When the interval that runs now ends.
+        self._ends: float | None = None
+
+    def next_at(self) -> float | None:
+        now = self.clock.now()
+        if self.immediate and self._first_trigger:
+            return now
+        return max(now, self._ends) if self._ends else now + self.interval
 
     def _ensure_events(self) -> None:
         """Lazily create asyncio primitives if not yet initialized."""
@@ -111,18 +119,15 @@ class TimerTrigger(BaseTrigger):
         self._first_trigger = False
 
         self._ensure_events()
-        try:
-            await asyncio.wait_for(
-                self._stop_event.wait(),
-                timeout=self.interval,
-            )
+        self._ends = self.clock.now() + self.interval
+        await self.clock.wait(self.interval, self._stop_event)
+        if self._stop_event.is_set() or not self._running:
             return None
-        except asyncio.TimeoutError:
-            if not self._running:
-                return None
+        return self.event_at(self.clock.now())
 
-            return self._create_event(
-                EventType.TIMER,
-                content=self.prompt or f"Timer fired (interval={self.interval}s)",
-                context={"trigger": "timer", "interval": self.interval},
-            )
+    def event_at(self, at: float) -> TriggerEvent:
+        return self._create_event(
+            EventType.TIMER,
+            content=self.prompt or f"Timer fired (interval={self.interval}s)",
+            context={"trigger": "timer", "interval": self.interval},
+        )

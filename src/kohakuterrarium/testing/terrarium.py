@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
+from kohakuterrarium.core.agent.left_out import LeftOut
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.modules.output.base import OutputModule
@@ -15,6 +16,9 @@ class _FakeTriggerManager:
     def __init__(self) -> None:
         self._triggers: dict[str, Any] = {}
         self._created_at: dict[str, Any] = {}
+
+    def bind_hosts(self) -> None:
+        """The triggers of a fake agent need nothing of it."""
 
 
 class _FakeOutputRouter:
@@ -51,6 +55,8 @@ class _FakeAgent:
             _profile_max_context=8000,
         )
         self.compact_manager = None
+        self.left_out = LeftOut()
+        self.prompt_sections: dict[str, str] = {}
         self.session_store = None
         self.session = None
         self.executor = None
@@ -79,6 +85,10 @@ class _FakeAgent:
     def llm_identifier(self) -> str:
         return self.config.model
 
+    def set_system_prompt_section(self, owner: str, content: str) -> None:
+        """Keep what ``owner`` adds to the prompt, which no model here reads."""
+        self.prompt_sections[owner] = content
+
     async def start(self) -> None:
         self._running = True
         self.start_calls += 1
@@ -87,13 +97,17 @@ class _FakeAgent:
         self._running = False
         self.stop_calls += 1
 
-    def interrupt(self, *, send_now: bool = False) -> None:
+    def interrupt(self, *, send_now: bool | str = False, by_user: bool = True) -> None:
         self.is_processing = False
 
     async def interrupt_and_wait(
-        self, *, timeout: float = 10.0, send_now: bool = False
+        self,
+        *,
+        timeout: float = 10.0,
+        send_now: bool | str = False,
+        by_user: bool = True,
     ) -> None:
-        self.interrupt(send_now=send_now)
+        self.interrupt(send_now=send_now, by_user=by_user)
 
     def attach_session_store(
         self, store: Any, *, capture_activity: bool = True

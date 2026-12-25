@@ -69,6 +69,7 @@ async def test_a_masked_key_is_mentioned(context, notes):
 async def test_a_change_of_the_user_is_shown_before_it_is_written_over(
     context, notes, tool
 ):
+    notes.write("plan", "the first text", CREATURE)
     notes.write("plan", "the user's text", USER)
     args = (
         {"action": "write", "name": "plan", "content": "mine"}
@@ -77,8 +78,8 @@ async def test_a_change_of_the_user_is_shown_before_it_is_written_over(
     )
     said = await _call(tool, context, **args)
     assert said == (
-        "Not saved: the user changed note 'plan' after you last saw it. "
-        "It says now:\nthe user's text"
+        "Not done: the user changed note 'plan' after you last saw it. "
+        "It says now:\nthe user's text\n[Call again if you still mean it.]"
     )
     await _call(tool, context, **args)
     assert notes.get("plan").text == "mine"
@@ -165,6 +166,10 @@ async def test_a_note_of_the_session_is_moved(context, notes, kept):
     keep = {"name": "plan", "content": "two", "where": "kept"}
     await _call(tool, context, action="write", **keep)
     assert (notes.get("plan"), kept.get("plan").text) == (None, "two")
+    here = {"name": "plan", "content": "three", "where": "session"}
+    said = await _call(tool, context, action="write", **here)
+    assert "The kept note 'plan' stays too" in said
+    assert (notes.get("plan").text, kept.get("plan").text) == ("three", "two")
 
 
 async def test_a_kept_note_changed_by_someone_else_is_shown_first(context, kept):
@@ -172,7 +177,8 @@ async def test_a_kept_note_changed_by_someone_else_is_shown_first(context, kept)
     await kept.write("plan", "theirs", USER)
     call = {"action": "write", "name": "plan", "content": "mine"}
     said = await _call(tool, context, **call)
-    assert "the user changed kept note 'plan' after you last saw it" in said
+    assert "you had not read kept note 'plan'" in said
+    assert "last changed by the user" in said
     assert "theirs" in said
     assert await _call(tool, context, **call) == "Saved kept note 'plan'"
 

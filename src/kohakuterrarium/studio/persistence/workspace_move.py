@@ -1,20 +1,21 @@
-"""Move native, local session workspaces to a project root."""
+"""Move native session workspaces to a project root, on the machine that runs them."""
 
 import asyncio
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from kohakuterrarium.core.config.foreign.parts import folder_part
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.core.conversation.continuation import compact_in_flight
 from kohakuterrarium.core.conversation.source import copy_conversation
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.session.own.parts import vouch
 from kohakuterrarium.session.store.workspace_move import (
     FAILURE_KEY,
     PENDING_KEY,
     commit_workspace_move,
     record_failure,
 )
-from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.terrarium.resume.workspace_move import (
     move_saved as apply_saved_move,
     require_changed,
@@ -31,6 +32,7 @@ from kohakuterrarium.terrarium.graph.manifest import (
     load_manifest,
     manifest_to_dict,
 )
+from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -56,11 +58,7 @@ def live_creatures(engine, graph_id: str) -> tuple:
     )
 
 
-def live_reason(node, creatures, *, mixed=False, persisted=True) -> str | None:
-    if mixed:
-        return "mixed_node_unsupported"
-    if normalize_node(node):
-        return "remote_node_unsupported"
+def live_reason(creatures, *, persisted=True) -> str | None:
     if any(getattr(c.agent, "is_external_creature", False) for c in creatures):
         return "external_creature_unsupported"
     if any(
@@ -82,14 +80,18 @@ def live_reason(node, creatures, *, mixed=False, persisted=True) -> str | None:
 
 def _refresh_index(store, index) -> None:
     try:
-        index.upsert(_snapshot_entry(store))
+        known = index.stored_row(Path(store.path).name)
+        index.upsert(_snapshot_entry(store, known))
     except Exception:
         logger.warning(
             "Could not index committed workspace move", path=store.path, exc_info=True
         )
 
 
-def move_saved(store, index, pwd: str) -> None:
+def move_saved(store, index, pwd: str, *, here: bool = True) -> None:
+    """Move a stopped session; not ``here`` is a folder of the worker it belongs to."""
+    if here:
+        validate_target(pwd)
     apply_saved_move(store, pwd)
     _refresh_index(store, index)
 
@@ -106,7 +108,7 @@ def is_idle(agent) -> bool:
 
 def _commit_live(engine, graph_id, store, index, creatures, move):
     pwd = move.pwd
-    require_movable(live_reason(None, creatures))
+    require_movable(live_reason(creatures))
     pwd = validate_target(pwd)
     current = live_creatures(engine, graph_id)
     if {id(c) for c in current} != {id(c) for c in creatures}:
@@ -222,7 +224,7 @@ def _switch_member(creature, move):
     key = creature.creature_id
     if key in move.ready:
         return
-    require_movable(live_reason(None, (creature,)))
+    require_movable(live_reason((creature,)))
     pwd = validate_target(move.pwd)
     workspace = creature.agent.workspace
     snapshot = workspace.snapshot_runtime()
@@ -345,9 +347,12 @@ def start_live_move(engine, graph_id, store, index, creatures, pwd) -> MoveState
             "pwd_change_pending", "A workspace move is already pending"
         )
     require_changed([_working_dir(c) for c in creatures], pwd)
+    limited = any(limits_of(one.agent) is not None for one in creatures)
+    vouch(store, [folder_part(pwd)], limited=limited)
     store.meta.put_many([(PENDING_KEY, pwd), (FAILURE_KEY, None)])
     try:
-        index.upsert(_snapshot_entry(store))
+        known = index.stored_row(Path(store.path).name)
+        index.upsert(_snapshot_entry(store, known))
     except Exception as exc:
         _record_failure(store, index, exc)
         raise
@@ -368,7 +373,7 @@ def clear_saved_error(store) -> None:
     try:
         if store.meta.get(FAILURE_KEY) is not None:
             store.meta[FAILURE_KEY] = None
-            open_session_index(Path(store.path).parent).upsert(_snapshot_entry(store))
+            _refresh_index(store, open_session_index(Path(store.path).parent))
     except Exception:
         logger.warning(
             "Could not clear workspace move error", path=store.path, exc_info=True

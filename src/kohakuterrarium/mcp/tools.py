@@ -5,13 +5,20 @@ injecting MCP tools directly into the agent's tool list.
 """
 
 import json
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import register_builtin
-from kohakuterrarium.core.agent.mcp import inject_mcp_tools_into_prompt
+from kohakuterrarium.core.config.mcp_shapes import words_of
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
-from kohakuterrarium.errors import MCPError
-from kohakuterrarium.mcp.client import MCPClientManager, MCPServerConfig
+from kohakuterrarium.errors import KTError, MCPConfigError, MCPError, MCPToolError
+from kohakuterrarium.llm.media.reference import file_reference_path
+from kohakuterrarium.mcp.client import (
+    MCPClientManager,
+    MCPServerConfig,
+    start_seconds,
+)
+from kohakuterrarium.mcp.connect.guard import touches_of
 from kohakuterrarium.mcp.listing import (
     MAX_LINE_CHARS,
     clamp_line,
@@ -20,7 +27,10 @@ from kohakuterrarium.mcp.listing import (
     parse_page,
     search_tools,
     server_instructions,
+    tool_names,
 )
+from kohakuterrarium.mcp.parameters import parameter_lines
+from kohakuterrarium.mcp.refused import said_no
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
@@ -47,22 +57,24 @@ def _get_mcp_manager(context: Any) -> MCPClientManager:
     )
 
 
+def _server_touches(args: dict[str, Any], context: Any) -> list[tuple[str, Any]]:
+    """What a call to the server that ``args`` name reaches: its program or address."""
+    agent = getattr(context, "agent", None) if context else None
+    servers = getattr(getattr(agent, "_mcp_manager", None), "servers", None) or {}
+    info = servers.get(_str_arg(args.get("server")))
+    return touches_of(info.config if info is not None else None)
+
+
 def _refresh_mcp_prompt(context: Any) -> None:
     """Refresh the agent's managed MCP prompt section after a state change."""
     agent = getattr(context, "agent", None) if context else None
     if agent is None:
         return
     refresh = getattr(agent, "_inject_mcp_tools_into_prompt", None)
-    if callable(refresh):
-        try:
-            refresh()
-        except Exception as e:
-            logger.warning("Failed to refresh MCP prompt", error=str(e))
-        return
-    if not callable(getattr(agent, "set_system_prompt_section", None)):
+    if not callable(refresh):
         return
     try:
-        inject_mcp_tools_into_prompt(agent)
+        refresh()
     except Exception as e:
         logger.warning("Failed to refresh MCP prompt", error=str(e))
 
@@ -106,6 +118,15 @@ def _resource_line(resource: dict[str, Any]) -> str:
         line += " (template)"
     detail = one_line(resource["description"] or resource["name"])
     return f"{line} — {detail}" if detail else line
+
+
+def _not_ready(server: dict[str, Any]) -> str:
+    """Why a server has no tools now."""
+    if server.get("status") != "connecting":
+        return "No tools available: server is not connected."
+    said = "Still starting; its tools come as soon as it answers."
+    wrote = str(server.get("wrote") or "").splitlines()
+    return f"{said} It wrote last: {one_line(wrote[-1])}" if wrote else said
 
 
 def _resource_error(action: str, exc: Exception, **fields: Any) -> ToolResult:
@@ -156,8 +177,8 @@ class MCPListTool(BaseTool):
                 "query": {
                     "type": "string",
                     "description": (
-                        "Search terms matched case-insensitively against server, "
-                        "tool name, and description (all words required)."
+                        "Words to look for in server names, tool names and "
+                        "descriptions. The best matches come first."
                     ),
                 },
                 "offset": {
@@ -168,8 +189,8 @@ class MCPListTool(BaseTool):
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 50,
-                    "description": "Maximum items to return (default 10, max 50).",
+                    "maximum": 200,
+                    "description": "Maximum items to return (default 50, max 200).",
                 },
             },
         }
@@ -225,6 +246,8 @@ class MCPListTool(BaseTool):
                 summary = first_nonempty_line(srv.get("instructions"), MAX_LINE_CHARS)
                 if summary:
                     lines.append(f"    {summary}")
+            elif status == "connecting":
+                lines.append(f"    {_not_ready(srv)}")
             lines.append("")
         lines.append(_page_status(total, offset, len(page), "servers"))
         next_line = _next_page_line(offset, len(page), total, limit)
@@ -254,7 +277,7 @@ class MCPListTool(BaseTool):
             error = (meta or {}).get("error")
             if error:
                 lines.append(clamp_line(f"Error: {one_line(error)}"))
-            lines.append("No tools available: server is not connected.")
+            lines.append(_not_ready(meta or {}))
             return ToolResult(output="\n".join(lines), exit_code=0)
         total = len(tools)
         page = tools[offset : offset + limit]
@@ -310,19 +333,7 @@ class MCPListTool(BaseTool):
             lines[1] = f"Tool: {tool_name_text} — {desc}"
         lines.append("Parameters:")
         schema = tool.get("input_schema") or {}
-        props = schema.get("properties") or {}
-        required = set(schema.get("required") or [])
-        if props:
-            for pname, pinfo in props.items():
-                pinfo = pinfo if isinstance(pinfo, dict) else {}
-                ptype = pinfo.get("type", "any")
-                req = " (required)" if pname in required else ""
-                lines.append(f"  - {pname}: {ptype}{req}")
-                pdesc = str(pinfo.get("description") or "")
-                if pdesc:
-                    lines.append(f"      {pdesc}")
-        else:
-            lines.append("  (none)")
+        lines.extend(parameter_lines(schema) or ["  (none)"])
         lines.append("Server instructions:")
         instructions = server_instructions((meta or {}).get("instructions"))
         if instructions:
@@ -346,10 +357,13 @@ class MCPListTool(BaseTool):
         scope = f" on server '{server_name}'" if server_name else ""
         display_query = one_line(query, 100)
         if not total:
-            return ToolResult(
-                output=clamp_line(f"No MCP tools matched '{display_query}'{scope}."),
-                exit_code=0,
-            )
+            there = [srv for srv in servers if srv.get("tools")]
+            there = [s for s in there if not server_name or s["name"] == server_name]
+            lines = [clamp_line(f"No MCP tools matched '{display_query}'{scope}.")]
+            lines += [
+                f"  {one_line(s['name'])}: {tool_names(s['tools'])}" for s in there
+            ]
+            return ToolResult(output="\n".join(lines), exit_code=0)
         page = hits[offset : offset + limit]
         header = (
             f"MCP tools matching '{display_query}'{scope}: "
@@ -412,6 +426,11 @@ class MCPCallTool(BaseTool):
             "required": ["server", "tool"],
         }
 
+    def touches(
+        self, args: dict[str, Any], context: Any = None
+    ) -> list[tuple[str, Any]]:
+        return _server_touches(args, context)
+
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
         context = kwargs.get("context")
         try:
@@ -444,11 +463,14 @@ class MCPCallTool(BaseTool):
         try:
             result = await mgr.call_tool(server, tool, tool_args)
             return ToolResult(output=result, exit_code=0)
-        except ValueError as e:
+        except (ValueError, MCPToolError) as e:
             return ToolResult(error=str(e))
         except Exception as e:
             logger.error("MCP call failed", server=server, tool=tool, error=str(e))
-            return ToolResult(error=f"MCP call failed: {e}")
+            told = said_no(server, e)
+            return ToolResult(
+                error=told if told != str(e) else f"MCP call failed: {told}"
+            )
 
 
 @register_builtin("mcp_list_resources")
@@ -489,12 +511,17 @@ class MCPListResourcesTool(BaseTool):
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 50,
-                    "description": "Maximum items to return (default 10, max 50).",
+                    "maximum": 200,
+                    "description": "Maximum items to return (default 50, max 200).",
                 },
             },
             "required": ["server"],
         }
+
+    def touches(
+        self, args: dict[str, Any], context: Any = None
+    ) -> list[tuple[str, Any]]:
+        return _server_touches(args, context)
 
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
         try:
@@ -568,6 +595,13 @@ class MCPReadResourceTool(BaseTool):
             "required": ["server", "uri"],
         }
 
+    def touches(
+        self, args: dict[str, Any], context: Any = None
+    ) -> list[tuple[str, Any]]:
+        path = file_reference_path(_str_arg(args.get("uri")))
+        files = [("read", str(path))] if path is not None else []
+        return [*_server_touches(args, context), *files]
+
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
         try:
             mgr = _get_mcp_manager(kwargs.get("context"))
@@ -621,7 +655,7 @@ class MCPConnectTool(BaseTool):
                 "name": {"type": "string", "description": "Name for this MCP server"},
                 "transport": {
                     "type": "string",
-                    "description": "Transport: stdio, streamable_http, or sse (http is the old name of sse)",
+                    "description": "stdio, streamable_http or sse; left out, it follows from command or url",
                 },
                 "command": {
                     "type": "string",
@@ -661,74 +695,68 @@ class MCPConnectTool(BaseTool):
         except RuntimeError as e:
             return ToolResult(error=str(e))
 
-        name = args.get("name", "")
-        transport = args.get("transport", "")
-        command = args.get("command", "")
-        cmd_args = args.get("args", [])
-        url = args.get("url", "")
-        env = args.get("env", {})
-        headers = args.get("headers", {})
-        connect_timeout = args.get("connect_timeout", None)
-
-        if not name:
-            return ToolResult(error="Missing 'name' argument. Give this server a name.")
-        if not command and not url:
-            return await self._connect_registered(mgr, name, context)
-
-        if isinstance(cmd_args, str):
-            cmd_args = cmd_args.split()
-
-        if transport:
-            resolved_transport = str(transport)
-        elif command:
-            resolved_transport = "stdio"
-        else:
-            resolved_transport = "streamable_http"
-
         try:
-            timeout_value = (
-                float(connect_timeout) if connect_timeout not in (None, "") else None
-            )
-        except (TypeError, ValueError):
-            return ToolResult(error="'connect_timeout' must be a number if provided.")
-
-        try:
-            config = MCPServerConfig.from_entry(
-                {
-                    "name": name,
-                    "transport": resolved_transport,
-                    "command": command,
-                    "args": cmd_args,
-                    "env": env,
-                    "url": url,
-                    "headers": headers,
-                    "connect_timeout": timeout_value,
-                },
-                expand_env=False,
-            )
+            config = self._asked(args)
         except MCPError as e:
             return ToolResult(error=str(e))
         return await self._connect(mgr, config, context)
 
-    async def _connect_registered(
-        self, mgr: MCPClientManager, name: str, context: Any = None
-    ) -> ToolResult:
-        """Connect a server from the global registry by name."""
+    def touches(
+        self, args: dict[str, Any], context: Any = None
+    ) -> list[tuple[str, Any]]:
+        try:
+            return touches_of(self._asked(args))
+        except (KTError, ValueError):
+            return []
+
+    def _asked(self, args: dict[str, Any]) -> MCPServerConfig:
+        """The server a call defines, or names from the registry.
+
+        Raises :class:`MCPError` with what is wrong with the arguments.
+        """
+        name, transport = args.get("name", ""), args.get("transport", "")
+        command, url = args.get("command", ""), args.get("url", "")
+        cmd_args = args.get("args", [])
+        timeout = args.get("connect_timeout", None)
+        if not name:
+            raise MCPConfigError("Missing 'name' argument. Give this server a name.")
+        if not command and not url:
+            return self._registered(name)
+        if isinstance(cmd_args, str):
+            cmd_args = words_of(cmd_args)
+        try:
+            seconds = float(timeout) if timeout not in (None, "") else None
+        except (TypeError, ValueError):
+            raise MCPConfigError(
+                "'connect_timeout' must be a number if provided."
+            ) from None
+        return MCPServerConfig.from_entry(
+            {
+                "name": name,
+                "transport": str(transport or "")
+                or ("stdio" if command else "streamable_http"),
+                "command": command,
+                "args": cmd_args,
+                "env": args.get("env", {}),
+                "url": url,
+                "headers": args.get("headers", {}),
+                "connect_timeout": seconds,
+            },
+            expand_env=False,
+        )
+
+    @staticmethod
+    def _registered(name: str) -> MCPServerConfig:
+        """A server of the global registry."""
         entry = next(
             (s for s in load_global_mcp_servers() if s.get("name") == name), None
         )
         if entry is None:
-            return ToolResult(
-                error=(
-                    f"No registered MCP server named '{name}'. Provide either "
-                    "'command' (for stdio) or 'url' (for HTTP transports)."
-                )
+            raise MCPConfigError(
+                f"No registered MCP server named '{name}'. Provide either "
+                "'command' (for stdio) or 'url' (for HTTP transports)."
             )
-        try:
-            config = MCPServerConfig.from_entry(entry)
-        except MCPError as e:
-            return ToolResult(error=str(e))
-        return await self._connect(mgr, config, context)
+        return MCPServerConfig.from_entry(entry)
 
     async def _connect(
         self,
@@ -738,23 +766,18 @@ class MCPConnectTool(BaseTool):
     ) -> ToolResult:
         name = config.name
         try:
-            info = await mgr.connect(config)
-            tool_count = len(info.tools)
-            tool_names = [t["name"] for t in info.tools[:10]]
-            summary = ", ".join(tool_names)
-            if len(info.tools) > 10:
-                summary += f", ... ({tool_count - 10} more)"
+            patience = config.connect_timeout or start_seconds(config)
+            info = await mgr.connect(replace(config, connect_timeout=patience))
             _refresh_mcp_prompt(context)
             return ToolResult(
-                output=f"Connected to {name} ({tool_count} tools available): {summary}",
-                exit_code=0,
+                output=f"Connected to {name}, {tool_names(info.tools)}", exit_code=0
             )
         except ImportError:
             return ToolResult(
                 error="MCP SDK not installed. Install with: pip install mcp"
             )
         except MCPError as e:
-            return ToolResult(error=str(e))
+            return ToolResult(error=said_no(name, e))
         except Exception as e:
             return ToolResult(error=f"Failed to connect to {name}: {e}")
 

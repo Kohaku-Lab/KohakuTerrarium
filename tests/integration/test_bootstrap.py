@@ -347,8 +347,15 @@ class TestBootstrapIntegration:
         # default-on ``ui.apps`` plugin's ``canvas``, which the model does
         # not see while no client draws ``kt.app``, and the default-on
         # ``persistent`` plugin's ``wake_later``, hidden while the mode is off, and
-        # the ``computer`` plugin's two tools.
+        # the tools of the ``browser`` and ``computer`` plugins, hidden until the user
+        # opens them.
         assert sorted(agent.registry.list_tools()) == [
+            "browser_act",
+            "browser_eval",
+            "browser_navigate",
+            "browser_screenshot",
+            "browser_snapshot",
+            "browser_tabs",
             "canvas",
             "computer_do",
             "computer_look",
@@ -398,6 +405,10 @@ class TestBootstrapIntegration:
             await agent.stop()
 
         assert agent.llm.call_count == 1
+        # The model is offered neither a browser nor a computer, and is told of none.
+        prompt = agent.get_system_prompt()
+        assert "memory" in prompt
+        assert "browser" not in prompt and "computer" not in prompt
         # The user input reached the LLM through the controller.
         assert "hi there" in agent.llm.last_user_message
         # The scripted assistant text landed in the conversation.
@@ -904,6 +915,12 @@ class TestBootstrapIntegration:
             "memory",
             "read",
             "skill",
+            "browser_act",
+            "browser_eval",
+            "browser_navigate",
+            "browser_screenshot",
+            "browser_snapshot",
+            "browser_tabs",
             "canvas",
             "computer_do",
             "computer_look",

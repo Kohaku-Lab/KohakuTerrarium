@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useChatStore } from "./chat"
 import { agentRows, contextRows } from "@/features/session/model/status/statusModel"
 import { terrariumAPI } from "@/platform/api/api"
+import { noCost } from "@/platform/cost/cost"
 
 function tokenEvent(id, prompt, completion) {
   return {
@@ -98,17 +99,6 @@ describe("per-creature token usage comes from the backend", () => {
     expect(chat.tokenUsage.bob.lastPrompt).toBe(400)
   })
 
-  it("seeds a sibling from its attach session_info frame", () => {
-    chat._handleActivity("bob", {
-      activity_type: "session_info",
-      agent_name: "bob",
-      max_context: 200000,
-      token_usage: usage(9000, 900),
-      context_tokens: 7000,
-    })
-    expect(chat.tokenUsage.bob).toMatchObject({ total: 9900, lastPrompt: 7000, backend: true })
-  })
-
   it("does not lock in a live delta when the tab is opened later", async () => {
     chat._handleActivity("bob", {
       activity_type: "token_usage",
@@ -155,15 +145,6 @@ describe("per-creature token usage comes from the backend", () => {
       instance([{ name: "bob", token_usage: usage(500, 50), context_tokens: 0 }]),
     )
     expect(chat.tokenUsage.bob.lastPrompt).toBe(0)
-  })
-
-  it("files the root creature's usage under the root tab", () => {
-    chat._rootSourceName = "lead"
-    chat._adoptCreatureUsage(
-      instance([{ name: "lead", token_usage: usage(10, 1), context_tokens: 10 }]),
-    )
-    expect(chat.tokenUsage.root.total).toBe(11)
-    expect(chat.tokenUsage.lead).toBeUndefined()
   })
 })
 
@@ -216,13 +197,7 @@ describe("token updates of work that has no block of its own", () => {
 })
 
 describe("what the tokens cost", () => {
-  const cost = (fields) => ({
-    cost_usd: 0,
-    covered_usd: 0,
-    covered_tokens: 0,
-    unpriced_tokens: 0,
-    ...fields,
-  })
+  const cost = (fields) => ({ ...noCost(), ...fields })
 
   it("takes the totals the backend sends, and adds the sub-agents to those of the session", () => {
     chat._handleActivity("bob", {

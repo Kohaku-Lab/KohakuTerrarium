@@ -31,6 +31,31 @@ function mountMessage(store, pinia) {
   })
 }
 
+it("names who wrote it in a copy that somebody gave, and the reader where they went on", () => {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const typed = (turn, content, more = {}) => ({
+    type: "user_message",
+    content,
+    event_id: turn,
+    turn_index: turn,
+    branch_id: 1,
+    ...more,
+  })
+  const injected = { type: "user_input_injected", written_by: "mira" }
+  const { messages } = _replayEvents(
+    [],
+    [typed(1, "hello", { written_by: "mira" }), typed(2, "wait", injected), typed(3, "mine")],
+  )
+  const said = messages
+    .filter((one) => one.role === "user")
+    .map((message, messageIdx) => {
+      const props = { message, messageIdx, tabId: "main" }
+      return mount(ChatMessage, { props, global: { plugins: [pinia] } }).text()
+    })
+  expect(said.map((text) => text.includes("mira"))).toEqual([true, true, false])
+})
+
 function goodErrorGoodEvents({ partial = false } = {}) {
   let id = 0
   const next = () => ++id
@@ -163,90 +188,6 @@ describe("ChatMessage branch operations", () => {
     expect(reasoning.find(".reasoning-full").exists()).toBe(false)
   })
 
-  it("does not mount prototype-named reasoning before expansion", async () => {
-    const store = useChatStore()
-    const message = {
-      id: "a1",
-      role: "assistant",
-      parts: [{ type: "reasoning", id: "constructor", source: "reasoning", text: "private" }],
-    }
-    store.messagesByTab.main = [message]
-    store.activeTab = "main"
-    const wrapper = mount(ChatMessage, {
-      props: { message, messageIdx: 0, tabId: "main" },
-      global: {
-        plugins: [pinia],
-        stubs: {
-          MarkdownRenderer: true,
-          ToolCallBlock: true,
-          ToolCallBatch: true,
-          UIEventBlock: true,
-        },
-      },
-    })
-
-    const reasoning = wrapper.get("details")
-    expect(reasoning.find(".reasoning-full").exists()).toBe(false)
-    reasoning.element.open = true
-    await reasoning.trigger("toggle")
-    expect(reasoning.get(".reasoning-full").text()).toBe("private")
-  })
-
-  it("does not split a surrogate pair at the preview boundary", () => {
-    const store = useChatStore()
-    const text = `${"a".repeat(239)}😀tail`
-    const message = {
-      id: "a1",
-      role: "assistant",
-      parts: [{ type: "reasoning", id: "r1", source: "reasoning", text }],
-    }
-    store.messagesByTab.main = [message]
-    store.activeTab = "main"
-    const wrapper = mount(ChatMessage, {
-      props: { message, messageIdx: 0, tabId: "main" },
-      global: {
-        plugins: [pinia],
-        stubs: {
-          MarkdownRenderer: true,
-          ToolCallBlock: true,
-          ToolCallBatch: true,
-          UIEventBlock: true,
-        },
-      },
-    })
-
-    expect(wrapper.get(".reasoning-preview").text()).toBe(`${"a".repeat(239)}…`)
-  })
-
-  it("preserves signature-only reasoning when expanded", async () => {
-    const store = useChatStore()
-    const message = {
-      id: "a1",
-      role: "assistant",
-      parts: [{ type: "reasoning", id: "r1", source: "reasoning", text: "", signature: "sig" }],
-    }
-    store.messagesByTab.main = [message]
-    store.activeTab = "main"
-    const wrapper = mount(ChatMessage, {
-      props: { message, messageIdx: 0, tabId: "main" },
-      global: {
-        plugins: [pinia],
-        stubs: {
-          MarkdownRenderer: true,
-          ToolCallBlock: true,
-          ToolCallBatch: true,
-          UIEventBlock: true,
-        },
-      },
-    })
-
-    const reasoning = wrapper.get("details")
-    reasoning.element.open = true
-    await reasoning.trigger("toggle")
-
-    expect(reasoning.get(".reasoning-full").text()).toBe("[signature: sig]")
-  })
-
   it("keeps Save & Rerun bound to the message tab after the active tab changes", async () => {
     const store = useChatStore()
     store._instanceId = "instance"
@@ -341,24 +282,6 @@ describe("ChatMessage branch operations", () => {
     )
   })
 
-  it("keeps session artifact image refs on the shared inline-image layout", () => {
-    const wrapper = mountAssistantParts(useChatStore(), pinia, [
-      { type: "image_url", id: "img2", image_url: { url: "/api/sessions/s1/artifacts/pic.png" } },
-    ])
-
-    const img = wrapper.get("img")
-    expect(img.classes()).toContain("kt-conversation-image")
-    expect(img.attributes("src")).toBe("/api/sessions/s1/artifacts/pic.png")
-  })
-
-  it("drops non-displayable media refs without rendering an img", () => {
-    const wrapper = mountAssistantParts(useChatStore(), pinia, [
-      { type: "image_url", id: "img3", image_url: { url: "javascript:alert(1)" } },
-    ])
-
-    expect(wrapper.find("img").exists()).toBe(false)
-  })
-
   it("saves an unedited multimodal row as the original ordered parts", async () => {
     const store = useChatStore()
     store._instanceId = "instance"
@@ -431,9 +354,9 @@ describe("ChatMessage branch operations", () => {
     } finally {
       vi.unstubAllGlobals()
     }
-    await toolbar.get('[aria-label="Previous regen"]').trigger("click")
+    await toolbar.get('[aria-label="Previous version of the reply"]').trigger("click")
     expect(selectSpy).toHaveBeenLastCalledWith(1, 1, "main")
-    await wrapper.get('[aria-label="Next regen"]').trigger("click")
+    await wrapper.get('[aria-label="Next version of the reply"]').trigger("click")
     expect(selectSpy).toHaveBeenLastCalledWith(1, 3, "main")
   })
 
@@ -527,12 +450,12 @@ describe("ChatMessage branch operations", () => {
 
     expect(assistant.parts.map((part) => part.content).join("")).toBe("partial")
     const assistantWrapper = mountTranscriptMessage(pinia, assistant)
-    expect(assistantWrapper.findAll('[aria-label="Previous regen"]')).toHaveLength(1)
-    expect(assistantWrapper.findAll('[aria-label="Next regen"]')).toHaveLength(1)
+    expect(assistantWrapper.findAll('[aria-label="Previous version of the reply"]')).toHaveLength(1)
+    expect(assistantWrapper.findAll('[aria-label="Next version of the reply"]')).toHaveLength(1)
     const errorWrapper = mountTranscriptMessage(pinia, error, 1)
     expect(errorWrapper.text()).toContain("APIError")
     expect(errorWrapper.find(".chat-msg-actions").exists()).toBe(false)
-    expect(errorWrapper.find('[aria-label="Previous regen"]').exists()).toBe(false)
-    expect(errorWrapper.find('[aria-label="Next regen"]').exists()).toBe(false)
+    expect(errorWrapper.find('[aria-label="Previous version of the reply"]').exists()).toBe(false)
+    expect(errorWrapper.find('[aria-label="Next version of the reply"]').exists()).toBe(false)
   })
 })

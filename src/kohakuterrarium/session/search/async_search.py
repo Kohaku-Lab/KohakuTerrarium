@@ -8,11 +8,18 @@ from collections.abc import Callable, Coroutine
 from concurrent.futures import Future
 from typing import Any
 
+from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
-from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.navigation import HistoryNavigator
-from kohakuterrarium.session.search.results import HistoryFilter, SearchHits, fuse
+from kohakuterrarium.session.search.results import (
+    HistoryFilter,
+    SearchHits,
+    fuse,
+    keywords_only,
+)
+from kohakuterrarium.session.search.spent import record_tokens
 from kohakuterrarium.session.search.write_lock import IndexBusyError
+from kohakuterrarium.utils.limits import keeping_limits
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -107,15 +114,22 @@ class LiveHistoryIndex:
 
     def __init__(self, store: Any) -> None:
         self._store = store
-        self._history = HistoryIndex(store.path, store=store)
+        self._history = history_beside(store.path, store)
         self._navigator = HistoryNavigator(store, self._history)
         self._model = _ModelThread()
         self._embedder: BaseEmbedder | None = None
+        # Who searched last; what a service takes for it is counted there.
+        self._asker = ""
         self._jobs: dict[str, _Job] = {}
         # Searches that wait for the index right now.
         self._awaited = 0
         self._closed = False
-        store.register_companion_closer(self.close)
+        store.register_companion_closer(self.close, in_file=True)
+
+    @property
+    def closed(self) -> bool:
+        """Whether it can no longer be asked."""
+        return self._closed
 
     def close(self) -> None:
         """Stop background work and release the index."""
@@ -233,9 +247,11 @@ class LiveHistoryIndex:
         return (done, total) if done < total else None
 
     async def _load_model(self, create: Callable, config: dict | None) -> None:
-        embedder = await asyncio.wrap_future(self._model.submit(create, config))
+        loading = self._model.submit(keeping_limits(create), config)
+        embedder = await asyncio.wrap_future(loading)
         if not self._closed:
             await self._store.run(self._history.attach_embedder, embedder)
+            await self._store.run(self._history.remember_model, config or {})
             self._embedder = embedder
 
     async def _index_vectors(self) -> None:
@@ -249,12 +265,16 @@ class LiveHistoryIndex:
                 made = await asyncio.wrap_future(
                     self._model.submit(self._embedder.encode, missing)
                 )
+                await self._record_tokens()
                 if time.monotonic() - started < _BATCH_SECONDS / 2:
                     size = min(size * 2, _LAST_BATCH)
                 elif time.monotonic() - started > _BATCH_SECONDS * 2:
                     size = max(size // 2, 1)
             await self._store.run(self._history.store_vectors, batch, made)
             self._advance("vectors")
+
+    async def _record_tokens(self) -> None:
+        await self._store.run(record_tokens, self._store, self._asker, self._embedder)
 
     async def _tidy(self) -> None:
         started = time.monotonic()
@@ -296,6 +316,7 @@ class LiveHistoryIndex:
         if mode not in _MODES:
             raise ValueError(f"Unknown search mode {mode!r}")
         wanted = wanted or HistoryFilter.of(agent=agent)
+        self._asker = names[0] if names else self._asker
         deadline = time.monotonic() + SEARCH_WAIT
         notices: list[str | None] = []
         reading = await self.prepare(names, SEARCH_WAIT if wait is None else wait)
@@ -320,7 +341,7 @@ class LiveHistoryIndex:
                 if self._closed or (mode == "semantic" and not semantic_fallback):
                     raise
                 reason = str(exc) or type(exc).__name__
-                notices.append(f"Embedding unavailable; using keyword search: {reason}")
+                notices.append(keywords_only(exc))
                 logger.warning("History search uses keywords only", error=reason)
         if meaning is None:
             hits = await self._store.run(self._by_keyword, query, k, wanted)
@@ -387,6 +408,7 @@ class LiveHistoryIndex:
         # The model is known to answer, so a batch it is busy with ends soon.
         left = max(deadline - time.monotonic(), _BATCH_SECONDS * 4)
         vector = await asyncio.wait_for(encoding, left)
+        await self._record_tokens()
         scan = await self._store.run(self._history.scan_vectors, vector, k, wanted)
         while scan is not None and await self._store.run(scan.step):
             pass
@@ -413,6 +435,6 @@ def _note_failure(task: asyncio.Task) -> None:
 def live_history_for_store(store: Any) -> LiveHistoryIndex:
     """Get or create the store-owned index on its affinity thread."""
     history = getattr(store, "_live_history", None)
-    if history is None:
+    if history is None or history.closed:
         history = store._live_history = LiveHistoryIndex(store)
     return history

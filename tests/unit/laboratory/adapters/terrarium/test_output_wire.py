@@ -12,6 +12,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.output_wire import (
 )
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
+from kohakuterrarium.terrarium.engine.arrivals import Arrivals
 from tests.helpers.waiting import wait_until
 
 
@@ -73,18 +74,6 @@ def _body(**overrides):
     return body
 
 
-class TestLifecycle:
-    def test_attach_and_detach(self):
-        messenger = _Messenger("worker-a")
-        engine = SimpleNamespace(_output_wire_adapter=None, _creatures={})
-        adapter = TerrariumOutputWireAdapter(engine, messenger)
-        assert engine._output_wire_adapter is adapter
-        assert "terrarium.output_wire" in messenger.handlers
-        adapter.detach()
-        assert engine._output_wire_adapter is None
-        assert "terrarium.output_wire" not in messenger.handlers
-
-
 class TestGraphScopedCache:
     def test_live_cache_reference_survives_refresh(self):
         messenger = _Messenger("_host")
@@ -142,7 +131,9 @@ class TestWaitingOutput:
 
         def process(response):
             engine = SimpleNamespace(
-                _creatures={}, _topology=SimpleNamespace(graphs={})
+                _creatures={},
+                _topology=SimpleNamespace(graphs={}),
+                arrivals=Arrivals(),
             )
             messenger = _Messenger("worker-a", response=response)
             adapter = TerrariumOutputWireAdapter(engine, messenger)
@@ -343,6 +334,11 @@ class TestWorkerDelivery:
             _msg(
                 "_host",
                 _body(
+                    event={
+                        "source": "source-id",
+                        "content": "hello",
+                        "context": {"source_name": "scout"},
+                    },
                     peer="_host",
                     hop=1,
                     target_graph_id="graph-a",
@@ -355,7 +351,7 @@ class TestWorkerDelivery:
         assert event.content == "hello"
         # Shown by the receiver when a turn takes it, marked as from elsewhere.
         assert event.notice.activity == "wire_inbound"
-        assert event.notice.metadata["from"] == "source-id"
+        assert event.notice.metadata["from"] == "scout"
         assert event.notice.metadata["cross_node"] is True
         foreign.agent.post_event.assert_not_called()
 

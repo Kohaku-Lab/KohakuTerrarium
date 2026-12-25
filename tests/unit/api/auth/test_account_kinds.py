@@ -31,6 +31,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.scopes import (
     Scopes,
     _user_session_dir,
+    is_shut,
     user_is_admin,
     user_is_limited,
 )
@@ -41,6 +42,7 @@ from kohakuterrarium.api.auth.host_paths import (
     require_unlimited,
 )
 from kohakuterrarium.api.auth.kinds import split_folder
+from kohakuterrarium.api.auth.logins import begin_login
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.open_sockets import CLOSE_CODE, OpenSockets
 from kohakuterrarium.api.auth.tokens import create_token
@@ -53,7 +55,6 @@ from kohakuterrarium.api.auth.users import (
     set_folders,
     set_kind,
     set_role,
-    touch_last_login,
 )
 from kohakuterrarium.api.boot_restore import folder_refusal, service_resolver
 from kohakuterrarium.api.deps import set_service
@@ -130,6 +131,7 @@ def _app(mode="required", **auth):
         admin_resolver=user_is_admin,
         limited_resolver=user_is_limited,
         limits_resolver=partial(creature_limits, app),
+        shut_resolver=is_shut,
     )
     app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS, **auth)
     return app
@@ -416,6 +418,8 @@ class TestStudio:
         assert Path(theirs["root"]) == host.root / "users" / "2" / "project"
         shared = boss.post(self.OPEN, json={"path": "@"}).json()
         assert Path(shared["root"]) == host.root / "project"
+        hers = tess.post(self.OPEN, json={"path": "@"}).json()
+        assert Path(hers["root"]) == host.root / "users" / "4" / "project"
 
         made = ann.post("/api/studio/creatures", json={"name": "helper"})
         assert made.is_success, made.text
@@ -471,7 +475,8 @@ class TestStudio:
         (helper / "config.yaml").write_text(CONFIG, "utf-8")
         app = _app()
         ann, tess = _as(app, ANN), _as(app, TESS)
-        about = {"name": "crew", "on_update": "stop", "shared": True}
+        about = {"name": "crew", "on_update": "kept", "shared": True, "linked": False}
+        about["copy_shared"] = False
         for client, writable in ((ann, False), (tess, True)):
             opened = client.post(self.OPEN, json={"path": "@crew"}).json()
             assert opened["package"] == about | {"writable": writable}
@@ -513,6 +518,12 @@ class TestStudio:
         body = {"kind": "tools", "name": "knock"}
         second = ann.post("/api/registry/crew/copy", json=body).json()
         assert (first["name"], second["path"]) == ("knock", "modules/tools/knock-2.py")
+        # The copy is read and changed where the answer says, by its owner alone.
+        copy = f"/api/registry/{second['package']}/files/{second['path']}"
+        saved = ann.put(copy, json={"content": "# mine\n"})
+        assert saved.is_success, saved.text
+        assert ann.get(copy).json()["content"] == "# mine\n"
+        assert _as(_app(), BEN).get(copy).status_code == 404
         mine = host.root / "users" / "1" / "project" / "modules" / "tools"
         assert sorted(p.name for p in mine.iterdir()) == [
             "knock-2.md",
@@ -671,7 +682,9 @@ class TestSockets:
         with TestClient(app):
             for path in (*self.LOGS, self.PTY):
                 assert self._status(_as(app, ANN), path) == 403
-                assert self._status(_as(app, TESS), path) == 101
+                # The log of the server tells what everybody does.
+                whole = path == "/ws/daemon/logs"
+                assert self._status(_as(app, TESS), path) == (403 if whole else 101)
                 assert self._status(_as(app, BOSS), path) == 101
 
     def test_the_terminal_of_a_creature_stays_closed_behind_the_route(self, host):
@@ -771,6 +784,34 @@ class TestSockets:
             # Nor does a session that was left running come back with the server.
             assert service_resolver(app)(str(_user_session_dir(TESS))) is None
 
+    def test_the_creatures_of_an_account_rest_while_it_is_not_active(
+        self, host, monkeypatch
+    ):
+        monkeypatch.setattr(account_changes, "LOOK_SECONDS", 0.02)
+        app = _app()
+        folder = str(_user_session_dir(TESS))
+
+        def creatures():
+            node = app.state.scopes.peek(TESS)
+            return node.engine.list_creatures() if node is not None else []
+
+        with TestClient(app):
+            sid = _started(_as(app, TESS), host.closed, pwd=str(host.closed))
+            [creature] = creatures()
+            boss, tess = _as(app, BOSS), f"/api/auth/users/{TESS}"
+            assert boss.patch(tess, json={"is_active": False}).is_success
+            wait_until_sync(lambda: not creature.is_running, timeout=10)
+            assert app.state.scopes.peek(TESS) is None
+            assert service_resolver(app)(folder) is None
+            saved = _saved_file(folder)
+            assert boss.patch(tess, json={"is_active": True}).is_success
+            wait_until_sync(
+                lambda: any(one.is_running for one in creatures()), timeout=20
+            )
+            [again] = creatures()
+            assert again is not creature and again.graph_id == sid
+            assert _saved_file(folder) == saved
+
     async def test_a_stopped_server_waits_for_the_look_under_way(
         self, host, monkeypatch
     ):
@@ -806,7 +847,7 @@ class TestSockets:
         changes = account_changes.account_changes(app)
         with connection() as conn:
             changes.learn(list_users(conn))
-            touch_last_login(conn, TESS)
+            begin_login(conn, TESS, expire_hours=1)
             assert not changes.compare(conn)
             assert ended == []
             set_folders(conn, ANN, [])
@@ -874,6 +915,7 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
         "watched": False,
         "with_unused": False,
         "unless_open": False,
+        "args": {},
     }
     open_, unused = [], set(NO_FOLDER)
     with TestClient(app):
@@ -962,13 +1004,8 @@ class TestAnotherMachine:
             assert "No folder on laptop is open" in (refused.value.detail["message"])
         assert machine.asked == []
 
-    async def test_a_machine_that_cannot_judge_starts_nothing(self, host):
-        old = _Machine({"error": {"kind": "unknown_type", "message": "judge"}})
+    async def test_a_machine_that_is_away_starts_nothing(self, host):
         work = self._work("laptop: /srv")
-        with pytest.raises(HTTPException) as refused:
-            await work.start_in(None, service=old, node="laptop")
-        assert refused.value.status_code == 409
-
         away = SimpleNamespace(host=HostEngine(HostConfig(), WebSocketTransport()))
         with pytest.raises(HTTPException) as refused:
             await work.start_in("/srv", service=away, node="laptop")
@@ -1014,7 +1051,7 @@ def test_a_message_that_waited_has_the_rights_of_now(host):
         set_kind(conn, BOSS, "limited")
         set_folders(conn, BOSS, [f"laptop: {host.open}"])
     now = rights_now(app, BOSS, admin)
-    assert (now.principal, now.is_operator) == ("user:3", False)
+    assert (now.principal, now.is_operator) == ("user:3", True)
     assert now.folders["laptop"] == OpenFolders((str(host.open),))
     # Nobody sends in the name of an account that is off or gone.
     with connection() as conn:

@@ -21,6 +21,7 @@ from kohakuterrarium.computer.places.protocol import (
     Desk,
     PlaceState,
 )
+from kohakuterrarium.utils.policies import FolderLimits
 
 
 class FakeWsl:
@@ -327,3 +328,22 @@ def test_a_command_inside_goes_past_the_shell():
     argv = inside("X", "sh", "-c", "a b", TZ="<+08>-8")
     assert argv[1:3] == ["--distribution", "X"] and argv[-3:] == ["sh", "-c", "a b"]
     assert "--exec" in argv and "TZ=<+08>-8" in argv
+
+
+@pytest.mark.parametrize(
+    ("limits", "told"),
+    [
+        (FolderLimits(), {"NETWORK=yes", "WRITES=yes", "HIDDEN="}),
+        (
+            FolderLimits(network=False, writes=False, hidden=(".env", "a b")),
+            {"NETWORK=no", "WRITES=no", "HIDDEN=.env|a b"},
+        ),
+        (FolderLimits(reads=False), {"DRIVE=", "FOLDER=."}),
+    ],
+)
+async def test_a_desk_is_started_with_what_the_sandbox_leaves(
+    fake, tmp_path, limits, told
+):
+    place = await _ready(WslPlace())
+    await place.open(Desk("s1", "alice", folder=tmp_path, limits=limits))
+    assert told <= set(FakeRunning.started[-1])

@@ -6,6 +6,8 @@
 import { computed } from "vue"
 
 import "./legacy.css"
+import { ASKS_SIGN } from "@/design/signs"
+import { answerAwaits } from "@/features/questions/answerGiven"
 import { approvalOf, confirmWords, promptSummary } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -15,21 +17,21 @@ export function optionLabel(options, id) {
   return option?.label || String(id ?? "")
 }
 
-/** What was answered to a confirm prompt, and by whom when it was not the user. */
+/** What was answered to a confirm prompt, by whom when it was not the user, and whether it is yet to be sent. */
 export function answerLine(widget, t) {
-  const { repliedActionId, repliedBy } = widget.resolution || {}
+  const { repliedActionId, repliedBy, waits, waitsFor } = widget.resolution || {}
   const answer = optionLabel(confirmWords(widget.spec, t).options, repliedActionId)
-  return [answer, repliedBy].filter(Boolean).join(" · ")
+  return [answer, repliedBy, waits && answerAwaits(waitsFor, t)].filter(Boolean).join(" · ")
 }
 
-/** How an interaction ended, or what it waits for, in words; "" while it can be answered. */
+/** How an interaction ended, or what its answer waits for, in words; "" while it is open. */
 function endingLabel(resolution, t) {
+  if (resolution.waits) return answerAwaits(resolution.waitsFor, t)
   if (resolution.timedOut) return t("interaction.timedOut")
   if (resolution.cancelled || resolution.repliedActionId === "cancel")
     return t("interaction.cancelled")
   if (resolution.superseded) return t("interaction.answeredElsewhere")
-  if (resolution.replied) return t("interaction.answered")
-  return resolution.awayAt ? t("interaction.whenBack", { machine: resolution.awayAt }) : ""
+  return resolution.replied ? t("interaction.answered") : ""
 }
 
 /** How an approval ended: the answer and who gave it, or why there is none. */
@@ -48,11 +50,12 @@ function foldedApproval(widget, t) {
   const answered = resolution.repliedActionId
   const denied = answered === approval.deny
   return {
-    icon: !answered
-      ? "i-carbon-time"
-      : denied
-        ? "i-carbon-close text-coral"
-        : "i-carbon-checkmark text-sage",
+    icon:
+      !answered || resolution.waits
+        ? "i-carbon-time"
+        : denied
+          ? "i-carbon-close text-coral"
+          : "i-carbon-checkmark text-sage",
     name: approval.subagent ? `${approval.tool} (${approval.subagent})` : approval.tool,
     text: promptSummary(message),
     ending: answered ? `→ ${answerLine(widget, t)}` : ending,
@@ -68,8 +71,7 @@ export function useResolution(props) {
       resolution.value.replied === true ||
       resolution.value.superseded === true ||
       resolution.value.timedOut === true ||
-      resolution.value.cancelled === true ||
-      !!resolution.value.awayAt,
+      resolution.value.cancelled === true,
   )
   const resolvedLabel = computed(() => endingLabel(resolution.value, t))
   const repliedActionId = computed(() => resolution.value.repliedActionId || "")
@@ -108,7 +110,7 @@ export const LEGACY_CHROME = {
     summary: (w, t) => w.spec?.prompt || t("chat.widget.inputRequested"),
   },
   "kt.confirm": {
-    icon: () => "i-carbon-warning-alt text-amber",
+    icon: () => ASKS_SIGN,
     summary: (w, t) => confirmWords(w.spec, t).prompt || t("chat.widget.confirm"),
     folded: foldedApproval,
   },

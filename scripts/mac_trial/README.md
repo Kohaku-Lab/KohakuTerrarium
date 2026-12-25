@@ -1,0 +1,22 @@
+# Trial on a Mac
+
+What only a Mac shows, started by hand on GitHub's Macs: Actions > **Trial on a Mac** >
+Run workflow (`.github/workflows/mac-trial.yml`). Nothing is released, and no account, no
+secret and no model is used.
+
+- `programs.py` lets the hand of a creature work beside a user in TextEdit with its
+  Open and Save panels, a page in Safari (`page.py`), Calculator, a Tk window that takes no
+  clicks (`small_window.py`) and Terminal with ktui (`ktui_here.py`), through `MacPlace` as
+  a session does, and checks that it hears what the creature plays and not what the user
+  does (`heard.wav`). `person.py` is the user at the keyboard. `allow.py` switches on the three
+  permissions, which works only where the protection of the system is off, as on GitHub's Macs.
+- `tutorials.py` follows the first three tutorials with a model server of the tests: the
+  commands and files of the pages, ktui in Terminal, what the Option key sends there and in
+  iTerm (`keys_here.py`), and the language `kt` speaks.
+- `app.py` takes the app in two versions, built with a key made for the run. It installs the
+  first from its `.dmg`, lets it update itself to the second, starts the app and the server
+  the way a login does, and removes everything.
+
+Every check is tried, also after one failed. `report.json` has each with its time, what was
+found and the text of a failure; beside it lie pictures of the desk and of the whole monitor.
+The scripts change the Mac they run on, so they start only where `GITHUB_ACTIONS` is set.

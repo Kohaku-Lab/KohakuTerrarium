@@ -3,7 +3,6 @@
 import asyncio
 from typing import Any
 
-from kohakuterrarium.errors import TurnError
 from kohakuterrarium.core.agent.turn.budget_recovery import (
     sync_emergency_drop_conversation,
 )
@@ -14,11 +13,13 @@ from kohakuterrarium.core.conversation.continuation import (
     selected_history,
 )
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
+from kohakuterrarium.core.pending_input import PENDING_ID_KEY, new_pending_id
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.viewing import VIEWING
 from kohakuterrarium.core.ways import WAY
 from kohakuterrarium.llm.message import ContentPart
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.model import ANSWER_PREFIX
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -68,7 +69,8 @@ class AgentDriveMixin:
             # Re-create resumable triggers from saved state
             pending_triggers = getattr(self, "_pending_resume_triggers", None)
             if pending_triggers:
-                await self._restore_triggers(pending_triggers)
+                with self.trigger_manager.restoring():
+                    await self._restore_triggers(pending_triggers)
                 self._pending_resume_triggers = None
 
             await drive_input(self, startup=True)
@@ -133,10 +135,8 @@ class AgentDriveMixin:
         ``idle`` frame on False so KohakUwUing stays visible.
         Raises ``TurnError`` if failed job settlement prevents admission.
 
-        ``pending_id`` lets a shell mint the queued-message id up front
-        (UXI-08a) so it can target the message with ``edit_pending`` /
-        ``cancel_pending`` the moment the queued ack lands. Ignored when
-        the input runs immediately (it was never queued).
+        ``pending_id`` is the id of the message where the caller knows it before;
+        by it a queued one is edited or taken back, and open pages show it once.
         ``branch_view`` reseats the in-memory conversation onto that
         persisted subtree before the new turn runs.
         ``viewing`` is the file the user has open beside the chat (:mod:`core.viewing`),
@@ -168,9 +168,15 @@ class AgentDriveMixin:
             if capture is not None:
                 self._close_reply_capture(capture)
             return True
+        questions = self.output_router.widgets.questions
+        if not (pending_id or "").startswith(ANSWER_PREFIX):
+            heard = capture is None and not view
+            if heard and questions.hear(content, pending_id or ""):
+                return True
+            questions.note_message()
         event = create_user_input_event(content, source=source)
-        if pending_id:
-            event.context["pending_id"] = pending_id
+        # By its id every client shows it, whoever sent it.
+        event.context[PENDING_ID_KEY] = pending_id or new_pending_id()
         if viewing is not None:
             event.context[VIEWING] = viewing
         if way is not None:
@@ -181,15 +187,17 @@ class AgentDriveMixin:
             elif capture is None:
                 processed = await self._process_event(event)
             else:
-                processed = await self._process_event(event, capture=capture)
+                # A chat does not stay open for the length of a pause.
+                waits = self._paused and not self._processing_lock.locked()
+                processed = await self._process_event(
+                    event, capture=None if waits else capture
+                )
         except BaseException:
             if capture is not None:
                 self._close_reply_capture(capture)
             raise
         if isinstance(capture, ReplyCapture) and not capture.joined:
             self._close_reply_capture(capture)
-        if error := event.context.get("settlement_error"):
-            raise TurnError(error)
         return processed
 
     async def inject_event(self, event: TriggerEvent) -> bool:

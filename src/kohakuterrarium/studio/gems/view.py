@@ -10,7 +10,13 @@ from kohakuterrarium.studio.gems.record.settings import (
     GemSettings,
 )
 from kohakuterrarium.studio.gems.rhythm import plan
-from kohakuterrarium.studio.gems.rhythm.times import WAKE_FORMS, say_rule, zone_of
+from kohakuterrarium.studio.gems.rhythm.times import (
+    WAKE_FORMS,
+    in_window,
+    offset_of,
+    say_rule,
+    zone_of,
+)
 from kohakuterrarium.studio.gems.talk.prompt import RHYTHM
 from kohakuterrarium.studio.gems.talk.reasons import trouble, why
 from kohakuterrarium.studio.manage.record.work import WorkItem
@@ -25,12 +31,16 @@ def diary_entry(noted: dict[str, Any]) -> dict[str, Any]:
 def row(living: LivingGem) -> dict[str, Any]:
     """One line of the list of Gems: who, what it does now, when it wakes next."""
     gem, state = living.gem, living.gem.state
+    living.desk.note_answers()
     cause = living.next()
     unopened = [r for r in living.folder.results if not r["opened"]]
     return {
         **_who(gem),
         "state": living.state(),
         "session_id": living.session.id,
+        "creature_id": state.creature_id,
+        "figure": state.figure,
+        "quiet_hours": _in_quiet_hours(living),
         "next_wake": {
             "at": cause.at,
             "reason": cause.reason,
@@ -45,18 +55,49 @@ def row(living: LivingGem) -> dict[str, Any]:
         "open_entries": len(living.folder.work.open()),
         "unopened_results": len(unopened),
         "ringing": _ringing(living),
+        "questions": questions(living),
     }
+
+
+def _in_quiet_hours(living: LivingGem) -> bool:
+    settings = living.gem.settings
+    zone = zone_of(settings.timezone)
+    return in_window(living.now(), settings.quiet_from, settings.quiet_to, zone)
 
 
 def elsewhere_row(gem: Gem) -> dict[str, Any]:
     """The line of a Gem that lives in another KT process."""
-    nothing = {"session_id": "", "next_wake": None, "ringing": []}
+    nothing = {"session_id": "", "next_wake": None, "ringing": [], "questions": []}
     return {**_who(gem), **nothing, "state": "elsewhere"}
+
+
+def questions(living: LivingGem) -> list[dict[str, Any]]:
+    """What it asks the user and nobody answered yet, as it was put."""
+    creature = living.session.creature
+    if creature is None:
+        return []
+    desk = creature.agent.output_router.widgets.questions
+    return [
+        {
+            "id": event.id,
+            "type": event.type,
+            "spec": event.payload,
+            "at": event.payload["asked_at"],
+        }
+        for event in desk.open_events()
+        if not event.payload.get("inherited")
+    ]
 
 
 def whole(living: LivingGem) -> dict[str, Any]:
     """Everything the setup of a Gem shows."""
-    return {**row(living), "settings": living.gem.settings.to_dict()}
+    settings = living.gem.settings
+    ahead = offset_of(living.now(), zone_of(settings.timezone))
+    return {
+        **row(living),
+        "settings": settings.to_dict(),
+        "utc_offset": int(ahead.total_seconds() // 60),
+    }
 
 
 def entry(item: WorkItem, settings: GemSettings) -> dict[str, Any]:
@@ -87,7 +128,9 @@ def _ringing(living: LivingGem) -> list[dict[str, Any]]:
     if not living.gem.settings.app_notices:
         return []
     due = living.folder.results.ringing(living.now())
-    return [{key: result[key] for key in ("id", "at", "text")} for result in due]
+    return [
+        {key: result[key] for key in ("id", "at", "ring_at", "text")} for result in due
+    ]
 
 
 def _who(gem: Gem) -> dict[str, Any]:
@@ -95,4 +138,12 @@ def _who(gem: Gem) -> dict[str, Any]:
     return {name: getattr(gem, name) for name in names}
 
 
-__all__ = ["diary_entry", "elsewhere_row", "entry", "options", "row", "whole"]
+__all__ = [
+    "diary_entry",
+    "elsewhere_row",
+    "entry",
+    "options",
+    "questions",
+    "row",
+    "whole",
+]

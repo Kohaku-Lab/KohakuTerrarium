@@ -129,7 +129,7 @@ describe("the slash menu of a session", () => {
     expect(ctx.tab.value).toBe("chat")
     expect(composer.inputText.value).toBe("/env ")
     await enter("/env")
-    expect(run.mock.calls).toEqual([["g1", "alice", "env", ""]])
+    expect(run.mock.calls).toEqual([["g1", "alice", "env", "", "/env"]])
     composer.inputText.value = "/"
     await flushPromises()
     await pick("status")
@@ -176,7 +176,7 @@ describe("the slash menu of a session", () => {
 
   it("runs a command that takes nothing, and leaves one that does to be written", async () => {
     await pick("regen")
-    expect(run.mock.calls).toEqual([["g1", "alice", "regen", ""]])
+    expect(run.mock.calls).toEqual([["g1", "alice", "regen", "", "/regen"]])
     expect(composer.inputText.value).toBe("")
 
     composer.inputText.value = "/"
@@ -192,14 +192,14 @@ describe("the slash menu of a session", () => {
     expect(ctx.tab.value).toBe("chat")
     await composer.send()
     await flushPromises()
-    expect(run.mock.calls).toEqual([["g1", "alice", "status", ""]])
+    expect(run.mock.calls).toEqual([["g1", "alice", "status", "", "/status"]])
   })
 
   it("runs what was written out in full, and its arguments", async () => {
     await enter("/stop")
-    expect(run.mock.lastCall).toEqual(["g1", "alice", "stop", ""])
+    expect(run.mock.lastCall).toEqual(["g1", "alice", "stop", "", "/stop"])
     await enter("/workspace D:/work")
-    expect(run.mock.lastCall).toEqual(["g1", "alice", "workspace", "D:/work"])
+    expect(run.mock.lastCall).toEqual(["g1", "alice", "workspace", "D:/work", "/workspace D:/work"])
     expect(ctx.tab.value).toBe("chat")
     await enter("/usr/bin is a folder")
     expect(run).toHaveBeenCalledTimes(2)

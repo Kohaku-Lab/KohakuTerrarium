@@ -22,7 +22,7 @@ from kohakuterrarium.api.auth.entrance_mark import ENTRANCE_SCOPE_KEY, PairedDev
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.pairing.agent import device_name
-from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
+from kohakuterrarium.api.remote_access.pairing.desks import PairingDesks
 from kohakuterrarium.api.remote_access.pairing.devices import (
     Device,
     DeviceStore,
@@ -59,12 +59,12 @@ class EntranceGate:
     def __init__(
         self,
         app: ASGIApp,
-        desk: PairingDesk,
+        desks: PairingDesks,
         devices: DeviceStore,
         connections: Connections,
     ) -> None:
         self._app = app
-        self._desk = desk
+        self._desks = desks
         self._devices = devices
         self._connections = connections
         self._proof_key = secrets.token_bytes(32)
@@ -137,12 +137,16 @@ class EntranceGate:
             step is not None
             and scope["type"] == "http"
             and scope["method"] == "POST"
-            and self.pairing_open
+            and self.for_devices
             and self.is_for_here(headers)
             and self._is_own_page(headers)
         ):
-            body = await read_small_json(Request(scope, receive))
-            answer = await step(body, headers)
+            if self.pairing_open:
+                body = await read_small_json(Request(scope, receive))
+                answer = await step(body, headers)
+            else:
+                # the page asks again: the address is only being checked
+                answer = Response(status_code=503)
             answer.headers.update(_COMMON_HEADERS)
         else:
             answer = self._refuse_stranger(scope, headers)
@@ -171,7 +175,7 @@ class EntranceGate:
 
     async def _start_pairing(self, body: dict[str, Any], headers: Headers) -> Response:
         agent = device_name(headers.get("user-agent", ""))
-        request = self._desk.claim(str(body.get("code", "")), agent)
+        request = self._desks.claim(str(body.get("code", "")), agent)
         if request is None:
             logger.warning("A device tried a pairing code that is not valid")
             return JSONResponse({"error": "code_not_valid"}, 401)
@@ -180,14 +184,14 @@ class EntranceGate:
     async def _wait_for_answer(
         self, body: dict[str, Any], headers: Headers
     ) -> Response:
-        request = self._desk.look(str(body.get("ticket", "")))
+        request, owner = self._desks.look(str(body.get("ticket", "")))
         if request is None:
             return JSONResponse({"state": "gone"}, 401)
         answer = JSONResponse({"state": request.answer})
         if request.answer == "allowed":
             address = self.address
             device, cookie = await run_in_io_executor(
-                self._devices.add, request.device, address.place
+                self._devices.add, request.device, address.place, owner
             )
             logger.info("Device paired", device_name=device.name)
             self._set_cookie(answer, cookie)

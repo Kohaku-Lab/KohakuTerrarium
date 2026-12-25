@@ -1,15 +1,16 @@
 <template>
   <div class="kt-v2-card divide-y divide-[var(--v2-line)]" data-test="models-in-use">
     <SettingsRow :title="t('settings.models.defaultTitle')" :hint="t('settings.models.defaultHint')" :status="problem" tone="warn" data-place="default-model">
-      <KButton v-if="!inUse.standard.value && !usable" variant="primary" data-connect-model @click="connectModel()">{{ t("setup.connect") }}</KButton>
+      <KButton v-if="!inUse.standard.value && !usable" size="sm" variant="primary" data-connect-model @click="connectModel()">{{ t("setup.connect") }}</KButton>
       <ModelPick v-else :value="inUse.standard.value" :save="inUse.saveStandard" :none="t('settings.models.choose')" context />
     </SettingsRow>
     <SettingsRow v-if="usable || inUse.compaction.value" :title="t('compactModel.title')" :hint="t('compactModel.hint')" data-place="compaction-model">
-      <div class="flex flex-col items-end max-md:items-start gap-1">
+      <div class="flex flex-col items-end tight:items-start gap-1">
         <ModelPick :value="inUse.compaction.value" :save="inUse.saveCompaction" :none="t('compactModel.own')" />
-        <KButton v-if="inUse.compaction.value" size="sm" variant="ghost" class="max-md:-ml-3" data-compaction-own @click="ownModel">{{ t("settings.models.ownModel") }}</KButton>
+        <KButton v-if="inUse.compaction.value" size="sm" variant="ghost" class="tight:-ml-2 tight:[@media(pointer:coarse)]:!-ml-4" data-compaction-own @click="ownModel">{{ t("settings.models.ownModel") }}</KButton>
       </div>
     </SettingsRow>
+    <CompactWhenIdle v-if="usable" />
   </div>
 </template>
 
@@ -20,6 +21,7 @@ import { ElMessage } from "element-plus"
 import KButton from "@/design/ActionButton.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import ModelPick from "@/features/models/choice/ModelPick.vue"
+import CompactWhenIdle from "@/features/settings/models/use/CompactWhenIdle.vue"
 import { presetKey } from "@/features/settings/models/presetModel"
 import { connectModel } from "@/features/setup/state"
 import { apiErrorDetail } from "@/platform/api/apiErrors"

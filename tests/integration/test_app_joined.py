@@ -13,15 +13,26 @@ import os
 import secrets
 import subprocess
 import sys
+import threading
 import time
+import webbrowser
+from argparse import Namespace
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import httpx
 import pytest
 import websockets
 
+from kohakuterrarium.builtins.ktui.remote import RemoteSession
+from kohakuterrarium.builtins.ktui.servers import running_everywhere
+from kohakuterrarium.cli.entry import beside
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.utils import host_api
+from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV
+from kohakuterrarium.utils.file.lock import FileLock
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -75,6 +86,49 @@ class _App:
         self._log.close()
 
 
+# What a second ``kt web`` does before it starts a server; ``looks`` comes first.
+SECOND = """
+from argparse import Namespace
+from kohakuterrarium.cli.entry import beside
+
+beside.has_browser = lambda: False
+print("looks", flush=True)
+found = beside.opened_running(Namespace(port=None, host=None, dev=False))
+print("found" if found else "starts one", flush=True)
+"""
+
+
+class _Page(BaseHTTPRequestHandler):
+    def log_message(self, *_said):
+        pass
+
+    def do_GET(self):
+        self.send_response(200 if self.path == "/" else 404)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+
+
+class _SlowStart:
+    """The clock of a start that waits for another one, which announces its port after
+    half a minute and answers there a moment later."""
+
+    def __init__(self):
+        self._now = 0.0
+        self.server = HTTPServer(("127.0.0.1", 0), _Page, bind_and_activate=False)
+        self.server.server_bind()
+
+    def monotonic(self):
+        return self._now
+
+    def sleep(self, seconds):
+        before, self._now = self._now, self._now + seconds
+        if before < 30 <= self._now:
+            host_api.announce(self.server.server_port)
+        elif before < 31 <= self._now:
+            self.server.server_activate()
+            threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+
 async def _hear(port, given):
     """Whether a WebSocket of the app opens."""
     try:
@@ -86,6 +140,22 @@ async def _hear(port, given):
             return True
     except websockets.InvalidStatus:
         return False
+
+
+async def _shown_in_ktui():
+    """The running sessions a terminal finds that open there, each with the port of its KT."""
+    opened = {}
+    for one in await running_everywhere():
+        session = RemoteSession(one["url"], one["session_id"])
+        await session.open()
+        link = asyncio.create_task(session.run())
+        try:
+            await wait_until(lambda: session.connected, what="the socket", timeout=20)
+            opened[one["session_id"]] = httpx.URL(one["url"]).port
+        finally:
+            link.cancel()
+            await session.close()
+    return opened
 
 
 class TestAppJoinedIntegration:
@@ -143,9 +213,21 @@ class TestAppJoinedIntegration:
                 headers={"X-KT-Program-Pass": given},
             )
             assert started.status_code == 200, started.text
+            # A terminal finds the app without being told and shows the session.
+            assert asyncio.run(_shown_in_ktui()) == {started.json()["session_id"]: port}
             (lock,) = (tmp_path / "sessions").glob("*.lock")
             with pytest.raises(SessionLockedError, match="the KohakuTerrarium app"):
                 SessionStore(lock.with_suffix(""), writer_lock=True)
+            # `kt web` opens its page in the browser, by an address that works once.
+            pages = []
+            monkeypatch.setattr(webbrowser, "open", lambda url: pages.append(url) or 1)
+            monkeypatch.setattr(beside, "has_browser", lambda: True)
+            assert beside.opened_running(Namespace(port=None, host=None, dev=False))
+            with httpx.Client(trust_env=False, follow_redirects=True) as browser:
+                assert "<html" in browser.get(pages[0]).text
+                assert browser.get(app.http.base_url.join("/api/sessions")).is_success
+            assert app.http.get(pages[0]).status_code == 401
+            assert app.http.post("/api/desktop/page").status_code == 401
             # The pass is not the way of the window, which still comes in once.
             assert app.http.get("/?kt_launch=launch").status_code == 302
         finally:
@@ -168,3 +250,45 @@ class TestAppJoinedIntegration:
             assert opened.status_code == 200
         finally:
             app.end()
+
+    def test_two_at_once_are_one_kt(self, tmp_path, monkeypatch):
+        """Fault: two ``kt web`` at the same moment were two servers for one user."""
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt"))
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+        monkeypatch.setenv("KT_SECRET_STORE", "file")
+        monkeypatch.setenv("LC_ALL", "C.UTF-8")
+        # The first one takes long: its port is known before anything answers there.
+        slow = _SlowStart()
+        with monkeypatch.context() as waiting:
+            waiting.setattr(beside, "time", slow)
+            waiting.setattr(beside, "has_browser", lambda: False)
+            with FileLock(server_run_dir() / "web.lock"):
+                assert beside.opened_running(Namespace(port=None, host=None, dev=False))
+        host_api.withdraw(slow.server.server_port)
+        slow.server.shutdown()
+        slow.server.server_close()
+
+        first = "import time\n" + SECOND + "time.sleep(600)\n"
+        started = []
+        app = None
+        try:
+            for code in (first, SECOND):
+                one = subprocess.Popen(
+                    [sys.executable, "-c", code], stdout=subprocess.PIPE, text=True
+                )
+                started.append(one)
+                assert one.stdout.readline().strip() == "looks"
+                if code is first:
+                    assert one.stdout.readline().strip() == "starts one"
+            # The server that the first one starts.
+            app = _App(tmp_path)
+            said, _ = started[1].communicate(timeout=60)
+            assert f"http://127.0.0.1:{app.port}" in said
+            assert said.splitlines()[-1] == "found"
+        finally:
+            for one in started:
+                one.kill()
+                one.wait(20)
+                one.stdout.close()
+            if app is not None:
+                app.end()

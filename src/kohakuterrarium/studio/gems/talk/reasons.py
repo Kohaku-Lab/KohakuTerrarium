@@ -7,17 +7,23 @@ from typing import Any
 from kohakuterrarium.llm.deferred_provider import NO_USABLE_MODEL
 from kohakuterrarium.studio.gems.rhythm import plan
 from kohakuterrarium.studio.manage.look import cut
+from kohakuterrarium.utils.refusal import told_apart
 
 ASKED = "the user woke you"
 CHAT = "somebody wrote to you in a chat, see below"
 LETTER = "a creature wrote to you, see below"
 WROTE = "a creature wrote to you meanwhile"
+# Reasons for which it looks at all of KT, also when there is news.
+OF_ITS_DAY = frozenset(
+    {plan.FIRST, plan.MORNING, plan.LOOK, plan.EVENING, plan.WEEK, plan.FLOOR, ASKED}
+)
 # What became of a session, followed by the names of the sessions it became.
 _SESSIONS = {
     "ended": "a session has finished: ",
     "failed": "a session has failed: ",
     "asks": "a session asks something: ",
 }
+_ALSO = {"gone": "failed", "cut_off": "failed"}
 NAMED = 3
 NAME_CHARS = 60
 # Not a reason to wake: what the diary says of a turn that was no wake.
@@ -45,6 +51,22 @@ _WHY = {
     TALKED: "talk",
 }
 _TROUBLE = {CUT: "cut", TOO_LONG: "long", OUTSIDE: "outside"}
+# What the service of a model refused, by the kinds of ``utils.refusal``.
+_REFUSED = {
+    "key": "key",
+    "sign_in": "key",
+    "expired": "key",
+    "program": "program",
+    "credit": "credit",
+    "limit": "limit",
+    "busy": "limit",
+    "away": "away",
+    "model": "unavailable",
+    "region": "unavailable",
+    "address": "address",
+    "context": "context",
+    "content": "content",
+}
 _CODE = re.compile(r"Error code: (\d{3})")
 _LIMIT = ("rate limit", "rate_limit", "usage limit", "usage_limit", "quota")
 _AWAY = ("connect", "timed out", "timeout", "reachable", "overloaded")
@@ -62,8 +84,10 @@ def heard(news: Iterable[dict[str, Any]]) -> list[str]:
     reasons = [
         text for text, letter in ((LETTER, True), (CHAT, False)) if letter in written
     ]
+    kinds = [_ALSO.get(entry["kind"], entry["kind"]) for entry in news]
     for kind, words in _SESSIONS.items():
-        about = [e["title"] or e["session"] for e in news if e["kind"] == kind]
+        entries = [one for one, its in zip(news, kinds, strict=True) if its == kind]
+        about = [entry["title"] or entry["session"] for entry in entries]
         names = list(dict.fromkeys(cut(name, NAME_CHARS) for name in about))
         if names:
             more = f" +{len(names) - NAMED}" if len(names) > NAMED else ""
@@ -93,6 +117,12 @@ def trouble(error: str) -> dict[str, str] | None:
         return {"kind": _TROUBLE[error], "text": ""}
     if error.startswith(NO_USABLE_MODEL):
         return {"kind": "model", "text": ""}
+    if found := told_apart(error):
+        refusal = found[0]
+        if refusal.kind in _REFUSED:
+            text = refusal.said or found[1]
+            return {"kind": _REFUSED[refusal.kind], "text": text}
+        return {"kind": "other", "text": error}
     return {"kind": _kind_of(error), "text": error}
 
 
@@ -114,6 +144,7 @@ __all__ = [
     "CHAT",
     "CUT",
     "LETTER",
+    "OF_ITS_DAY",
     "OUTSIDE",
     "TALKED",
     "TOO_LONG",

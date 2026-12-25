@@ -9,7 +9,6 @@ from kohakuterrarium.session.history.conversation_log import (
     read_conversation,
 )
 from kohakuterrarium.session.history.raw import append_user_event_pair
-from kohakuterrarium.session.store import SessionStore
 
 
 class Log:
@@ -203,98 +202,117 @@ def test_slips_and_memory_changes_keep_what_they_are_about():
 LONG = "Please review the parser. " * 40
 
 
-class TestMessagesOfOthers:
-    def test_a_shortened_notice_stands_until_the_full_text_is_recorded(self):
-        log = Log()
-        log.ask("hi")
-        notice = {"from": "bob", "content_preview": LONG[:239] + "…\nqueued"}
-        log.add("activity:wire_inbound", **notice)
-        assert _said(log.read())[1][0] == "bob"
-        assert len(log.read()[1].text) < 300
+def notice(sender, text, turn=1):
+    """The shortened line that tells of a message of another creature."""
+    return "activity:wire_inbound", {
+        "from": sender,
+        "content_preview": text,
+        "turn": turn,
+    }
 
-        log.add(
-            "inbound_message", content=f"[direct from bob] {LONG}", **{"from": "bob"}
-        )
-        assert _said(log.read())[1:] == [("bob", f"[direct from bob] {LONG}")]
 
-    def test_the_full_text_may_come_before_the_notice(self):
-        log = Log()
-        log.ask("hi")
-        log.add("user_input_injected", content=f"[news] ann: {LONG}", source="trigger")
-        log.add("trigger_fired", channel="news", sender="ann", content=LONG[:2000])
+def heard(sender, text, turn=1, **data):
+    """The message as the creature read it."""
+    return "inbound_message", {"from": sender, "content": text, "turn": turn, **data}
 
-        records = log.read()
 
-        assert _said(records)[1:] == [("ann", f"[news] ann: {LONG}")]
-        assert records[1].source == ""
+def news(text, shown=None):
+    """A message on a channel: its line, and an input that does not say so."""
+    fired = {"channel": "news", "sender": "ann", "content": shown or text}
+    return ("trigger_fired", fired), (
+        "user_input_injected",
+        {"content": f"[news] ann: {text}"},
+    )
 
-    def test_equal_words_of_two_creatures_are_two_messages(self):
-        log = Log()
-        log.ask("hi")
-        for name in ("ann", "bob"):
-            log.add("activity:wire_inbound", content_preview="done", **{"from": name})
-        for name in ("ann", "bob"):
-            log.add("inbound_message", content=f"{name}: done", **{"from": name})
 
-        assert _said(log.read())[1:] == [("ann", "ann: done"), ("bob", "bob: done")]
+BROKE, FIXED = news("it broke"), news("fixed")
+LONG_NEWS = news(LONG, shown=LONG[:2000])
+WIRED = {"event_type": "creature_output"}
 
-    def test_a_notice_of_what_the_creature_never_read_goes(self):
-        log = Log()
-        log.ask("hi")
-        log.add("activity:wire_inbound", content_preview=LONG, **{"from": "bob"})
-        log.add("activity:wire_inbound", content_preview="other", **{"from": "ann"})
-        log.add(
-            "inbound_message",
-            content="Bob is done, look at the file.",
-            event_type="creature_output",
-            **{"from": "bob"},
-        )
 
-        assert _said(log.read())[1:] == [
-            ("bob", "Bob is done, look at the file."),
-            ("ann", "other"),
-        ]
+@pytest.mark.parametrize(
+    ("rows", "said"),
+    [
+        pytest.param(
+            [notice("bob", LONG[:239] + "…\nqueued")],
+            [("bob", LONG[:239] + "…\nqueued")],
+            id="only-the-line",
+        ),
+        pytest.param(
+            [
+                notice("bob", LONG[:239] + "…\nqueued"),
+                heard("bob", f"[direct from bob] {LONG}"),
+            ],
+            [("bob", f"[direct from bob] {LONG}")],
+            id="the-line-then-the-message",
+        ),
+        pytest.param(
+            [(LONG_NEWS[1][0], {**LONG_NEWS[1][1], "source": "trigger"}), LONG_NEWS[0]],
+            [("ann", f"[news] ann: {LONG}")],
+            id="the-message-then-the-line",
+        ),
+        pytest.param(
+            [
+                notice("ann", "done"),
+                notice("bob", "done"),
+                heard("ann", "ann: done"),
+                heard("bob", "bob: done"),
+            ],
+            [("ann", "ann: done"), ("bob", "bob: done")],
+            id="equal-words-of-two",
+        ),
+        pytest.param(
+            [
+                notice("bob", LONG),
+                notice("ann", "other"),
+                heard("bob", "Bob is done, look at the file.", **WIRED),
+            ],
+            [("bob", "Bob is done, look at the file."), ("ann", "other")],
+            id="wired-with-other-words",
+        ),
+        pytest.param(
+            [
+                notice("bob", "old"),
+                ("user_message", {"content": "again", "turn": 2}),
+                ("user_message", {"content": "and again", "turn": 3}),
+                heard("bob", "new", turn=3, **WIRED),
+            ],
+            [("bob", "old"), ("user", "again"), ("user", "and again"), ("bob", "new")],
+            id="an-older-line-stays",
+        ),
+        pytest.param(
+            [
+                heard("", "Check the queue", event_type="timer"),
+                ("trigger_fired", {"trigger_id": "t", "content": "", "sender": ""}),
+            ],
+            [("", "Check the queue")],
+            id="a-timer",
+        ),
+        pytest.param(
+            [
+                *BROKE,
+                ("user_input_injected", {"content": "it broke for me too"}),
+                *reversed(FIXED),
+            ],
+            [
+                ("ann", "[news] ann: it broke"),
+                ("user", "it broke for me too"),
+                ("ann", "[news] ann: fixed"),
+            ],
+            id="without-sources",
+        ),
+    ],
+)
+def test_a_message_of_another_is_shown_once_as_it_was_read(rows, said):
+    log = Log()
+    log.ask("hi")
+    for kind, data in rows:
+        path = [(turn, 1) for turn in range(1, data.get("turn", 1))]
+        log.add(kind, **{"path": path, **data})
 
-    def test_an_older_notice_without_full_text_stays(self):
-        log = Log()
-        log.ask("hi")
-        log.add("activity:wire_inbound", content_preview="old", **{"from": "bob"})
-        log.ask("again", turn=2, path=((1, 1),))
-        log.ask("and again", turn=3, path=((1, 1), (2, 1)))
-        log.add(
-            "inbound_message",
-            content="new",
-            event_type="creature_output",
-            turn=3,
-            path=((1, 1), (2, 1)),
-            **{"from": "bob"},
-        )
-
-        assert ("bob", "old") in _said(log.read())
-        assert ("bob", "new") in _said(log.read())
-
-    def test_a_timer_has_no_sender(self):
-        log = Log()
-        log.ask("hi")
-        log.add("inbound_message", content="Check the queue", event_type="timer")
-        log.add("trigger_fired", trigger_id="t", content="", sender="")
-
-        assert _said(log.read())[1:] == [("", "Check the queue")]
-
-    def test_sessions_without_sources_tell_channel_text_from_the_user(self):
-        log = Log()
-        log.ask("hi")
-        log.add("trigger_fired", channel="news", sender="ann", content="it broke")
-        log.add("user_input_injected", content="[news] ann: it broke")
-        log.add("user_input_injected", content="it broke for me too")
-        log.add("user_input_injected", content="[news] ann: fixed")
-        log.add("trigger_fired", channel="news", sender="ann", content="fixed")
-
-        assert _said(log.read())[1:] == [
-            ("ann", "[news] ann: it broke"),
-            ("user", "it broke for me too"),
-            ("ann", "[news] ann: fixed"),
-        ]
+    records = log.read()[1:]
+    assert _said(records) == said
+    assert all(r.source == "" for r in records if r.sender != "user")
 
 
 @pytest.mark.parametrize(
@@ -314,35 +332,17 @@ def test_the_main_argument_of_a_call(args, text):
     assert main_argument(args) == text
 
 
-def test_a_session_file_from_before_sources_reads_as_unknown(tmp_path):
-    path = tmp_path / "old.kohakutr"
-    old = SessionStore(path)
+def test_a_session_file_from_before_sources_reads_as_unknown(store):
+    where = {"turn_index": 1, "branch_id": 1}
     for kind in ("user_input", "user_message", "user_input_injected"):
-        old.append_event("alice", kind, {"content": "hi"}, turn_index=1, branch_id=1)
-    old.close()
-
-    store = SessionStore(path)
-    try:
-        records = read_conversation(store, "alice")
-        # An edit of an old message does not invent where it came from.
-        payload = {"content": "edited"}
-        append_user_event_pair(store, "alice", payload, 1, 2, [], replaces=(1, 1))
-        edited = read_conversation(store, "alice")
-    finally:
-        store.close()
-
+        store.append_event("alice", kind, {"content": "hi"}, **where)
+    store.append_event("bob", "user_message", {"content": "of bob"}, **where)
+    records = read_conversation(store, "alice")
     assert [(r.sender, r.source) for r in records] == [("user", "unknown")] * 2
+    assert read_conversation(store, "nobody") == []
+
+    # An edit of an old message does not invent where it came from.
+    payload = {"content": "edited"}
+    append_user_event_pair(store, "alice", payload, 1, 2, [], replaces=(1, 1))
+    edited = read_conversation(store, "alice")
     assert [(r.text, r.source) for r in edited] == [("edited", "unknown")]
-
-
-def test_reading_a_store_never_returns_another_creature(tmp_path):
-    store = SessionStore(tmp_path / "s.kohakutr")
-    try:
-        for name in ("alice", "bob"):
-            store.append_event(
-                name, "user_message", {"content": name}, turn_index=1, branch_id=1
-            )
-        assert _said(read_conversation(store, "alice")) == [("user", "alice")]
-        assert read_conversation(store, "nobody") == []
-    finally:
-        store.close()

@@ -147,7 +147,7 @@ async def test_keys_of_a_phone_and_of_a_keyboard(screen, android):
 
 async def test_what_no_keyboard_has_is_pasted(screen, android):
     await screen.perform({"do": "type", "text": "ab c"})
-    assert android.phone.said == []
+    assert not [said for said in android.phone.said if "ClipboardOverlay" in said]
     await screen.perform({"do": "type", "text": "測試\nok"})
     messages = await told(android, 5)
     assert [message for message in messages if message[0] != "key"] == [
@@ -160,22 +160,52 @@ async def test_what_no_keyboard_has_is_pasted(screen, android):
     assert "ClipboardOverlay" in android.phone.said[-1]
 
 
+TYPED = {"do": "type", "text": "ab"}
+PRESSED = {"do": "key", "keys": "space"}
+
+
+@pytest.mark.parametrize(
+    ("step", "field", "draws", "says"),
+    [
+        (TYPED, True, True, None),
+        (TYPED, True, False, "typed, but nothing was seen to change"),
+        (TYPED, False, False, screen_module.NO_FIELD),
+        # a game takes it all the same
+        (TYPED, False, True, screen_module.AS_KEYS),
+        (PRESSED, True, True, None),
+        (PRESSED, True, False, "space was pressed, but nothing was seen to change"),
+    ],
+)
+async def test_what_shows_no_effect_is_told(
+    screen, android, monkeypatch, step, field, draws, says
+):
+    for name in ("effect.TYPED_S", "effect.PRESSED_S", "PHONE_S"):
+        monkeypatch.setattr(f"{screen_module.__name__}.{name}", 0.02)
+    android.phone.field = field
+    if draws:
+        android.phone.draws = lambda: android.phone.paint((10, 10, 30, 40), "red")
+    note = await screen.perform(step)
+    assert note["text"].startswith(says) if says else note is None
+
+
 async def test_scripts_run_in_the_shell_of_the_phone(screen, android):
     android.phone.scripts = {"fails": (3, "oh"), "endless": (-1, "begin")}
-    run = {"do": "run", "code": "echo 'a'"}
+    run = {"do": "run", "code": "echo 'a'", "timeout": 60}
     assert await screen.perform(run) == {"exit": 0, "text": "", "cut": False}
     assert "cd /sdcard" in android.phone.said[-1]
-    done = await screen.perform({"do": "run", "code": "fails"})
+    done = await screen.perform({"do": "run", "code": "fails", "timeout": 60})
     assert (done["exit"], done["text"]) == (3, "oh")
     late = await screen.perform({"do": "run", "code": "endless", "timeout": 0.2})
     assert (late["exit"], late["text"]) == (None, "begin")
     with pytest.raises(ScreenError, match="no Python"):
-        await screen.perform({"do": "run", "code": "1", "language": "python"})
+        await screen.perform(
+            {"do": "run", "code": "1", "language": "python", "timeout": 60}
+        )
 
 
 async def test_a_long_output_keeps_its_end(screen, android):
     android.phone.scripts = {"long": (0, "x" * 30_000 + "end")}
-    done = await screen.perform({"do": "run", "code": "long"})
+    done = await screen.perform({"do": "run", "code": "long", "timeout": 60})
     assert done["cut"] and done["text"].endswith("end")
     assert len(done["text"]) == screen_module.OUTPUT_BYTES
 

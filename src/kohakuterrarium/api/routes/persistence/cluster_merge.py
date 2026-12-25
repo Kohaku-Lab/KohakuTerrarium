@@ -20,10 +20,19 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
 )
 
 
-def merge_exchanges(per_member: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
-    """The last exchanges of the first member that somebody talked to."""
-    answers = [payload for _member_sid, payload in per_member]
-    return next((one for one in answers if one.get("exchanges")), answers[0])
+def merge_exchanges(
+    per_member: list[tuple[str, dict[str, Any]]], session_name: str
+) -> dict[str, Any]:
+    """The last exchanges of a member that somebody talked to, first of ``session_name``.
+
+    Where that one has no summary, it is told with that of another member.
+    """
+    ordered = sorted(per_member, key=lambda one: one[0] != session_name)
+    answers = [payload for _member_sid, payload in ordered]
+    talked = next((one for one in answers if one.get("exchanges")), answers[0])
+    about = next((one for one in (talked, *answers) if one.get("summary")), talked)
+    keys = ("summary", "summary_source")
+    return {**talked, **{key: about[key] for key in keys if key in about}}
 
 
 def merge_exports(
@@ -121,6 +130,13 @@ def merge_summary(
     compact_turns: list[int] = []
     hot_turns: list[dict[str, Any]] = []
     subagents = no_usage()
+    present = {name for _sid, part in per_member for name in part.get("present") or ()}
+    left = [
+        creature
+        for _sid, part in per_member
+        for creature in part.get("left") or ()
+        if creature["name"] not in present
+    ]
     for _member_sid, payload in per_member:
         for a in payload.get("agents") or []:
             if a not in seen_agents:
@@ -185,6 +201,8 @@ def merge_summary(
             "forks": totals_acc["forks"],
             "attached_agents": totals_acc["attached_agents"],
         },
+        "present": sorted(present),
+        "left": left,
         "hot_turns": hot_turns[:5],
         "error_turns": sorted(set(error_turns)),
         "compact_turns": sorted(set(compact_turns)),

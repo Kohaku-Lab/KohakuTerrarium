@@ -4,6 +4,7 @@ import asyncio
 import os
 from collections.abc import AsyncIterator
 from contextlib import ExitStack
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
@@ -14,12 +15,13 @@ from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
 from kohakuterrarium.llm.discovery import ModelDiscoveryError, discover_models
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.endpoint import is_local_endpoint
-from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.llm.profiles import companies as providers, login_consent
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key, trial_key
 from kohakuterrarium.llm.profiles.resolve import adopt_model, model_trial
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
-from kohakuterrarium.studio.setup import approvals, providers, state
+from kohakuterrarium.studio.setup import approvals, state
 from kohakuterrarium.studio.setup.connect import address, check, openrouter
+from kohakuterrarium.studio.setup.connect.locate import locate
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.programs import (
     check_program,
@@ -35,7 +37,13 @@ from kohakuterrarium.studio.setup.connect.request import (
     Target,
 )
 from kohakuterrarium.studio.setup.detect.environment import key_variables
-from kohakuterrarium.studio.setup.problems import SetupProblem, action, explain, problem
+from kohakuterrarium.studio.setup.problems import (
+    Problem,
+    SetupProblem,
+    action,
+    explain,
+    problem,
+)
 from kohakuterrarium.studio.setup.texts import message
 from kohakuterrarium.utils.logging import get_logger
 
@@ -163,10 +171,17 @@ class Attempt:
 
             self._say("notice", "notice.request", provider=name)
             self._check("service", "running", provider=name)
+            typed = target
+            target, models = await locate(
+                typed, lambda: self._check("service", "loading", provider=name)
+            )
+            if target is not typed:
+                trials.enter_context(trial_key(target.provider, target.key))
             with model_trial("", target.backend):
-                models = await check.reach(target)
                 choice = check.choose(target, wanted, models)
             self._check("service", "ok", provider=name)
+            if target is not typed:
+                self._say("note", "note.address", address=target.base_url)
             if isinstance(choice, list):
                 self._emit(
                     "models", models=choice, title=message("models.choose", self._lang)
@@ -177,17 +192,23 @@ class Attempt:
             loading = is_local_endpoint(target.base_url)
             self._check("answer", "loading" if loading else "running", model=model)
             preset = choice.preset if choice.new else None
+            tools = True
             with model_trial(choice.identifier, target.backend, preset):
                 try:
-                    await check.answer(target, choice)
+                    tools = await check.answer(target, choice)
                 except SetupProblem as failed:
-                    self._offer_models(failed, models or [])
-                    raise
-            self._check("answer", "ok", model=model)
+                    if failed.problem.id != "limit_used":
+                        self._offer_models(failed, models or [])
+                        raise
+                    self._tell_used_up(failed.problem, name)
+                else:
+                    self._check("answer", "ok", model=model)
             choice, room = await check.fitted(target, choice)
         await asyncio.to_thread(_save, target, choice)
         await asyncio.to_thread(state.update, creature="")
         await asyncio.to_thread(approvals.decide)
+        if not tools:
+            self._say("note", "note.no_tools", model=model)
         if 0 < room < check.SMALL_CONTEXT:
             self._say("note", "note.small_context", model=model, tokens=f"{room:,}")
         self._emit(
@@ -267,6 +288,12 @@ class Attempt:
             show, self._code, same_computer=self._request.same_computer
         )
 
+    def _tell_used_up(self, limit: Problem, provider: str) -> None:
+        """The login works; only the allowance of the account is used up for now."""
+        self._check("answer", "limit", provider=provider)
+        self._say("note", "problem.limit_used.title", **limit.values)
+        self._say("note", f"problem.limit_used.{limit.cause}", **limit.values)
+
     def _offer_models(self, failed: SetupProblem, models: list[Any]) -> None:
         for entry in failed.problem.actions:
             if entry["id"] == "choose_model":
@@ -283,7 +310,7 @@ class Attempt:
         self._emit(
             "check",
             check=name,
-            state="ok" if state == "ok" else "running",
+            state="ok" if state in ("ok", "limit") else "running",
             text=message(key, self._lang, **values),
         )
 
@@ -315,10 +342,12 @@ def _from_key(request: ConnectRequest) -> Target:
 
 def _from_address(request: ConnectRequest) -> Target:
     api = request.api or address.api_of(request.base_url)
-    base_url = address.normalize(request.base_url, api)
-    backend = address.backend_for(base_url, request.provider, APIS[api])
-    key = request.key.strip() or stored_key(backend.name) or address.NO_KEY
-    return Target(backend.name, base_url, backend, key)
+    found = []
+    for base_url in address.places(request.base_url, api):
+        backend = address.backend_for(base_url, request.provider, APIS[api])
+        key = request.key.strip() or stored_key(backend.name) or address.NO_KEY
+        found.append(Target(backend.name, base_url, backend, key))
+    return replace(found[0], elsewhere=tuple(found[1:]))
 
 
 def _save(target: Target, choice: check.Choice) -> None:

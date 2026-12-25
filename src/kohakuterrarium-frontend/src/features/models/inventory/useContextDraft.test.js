@@ -52,10 +52,4 @@ describe("useContextDraft", () => {
     await nextTick()
     expect(draft.text.value).toBe("300k")
   })
-
-  it("offers the model window among the quick picks", () => {
-    const draft = useContextDraft(ref(0), ref(128000))
-    expect(draft.suggestions.value).toEqual([128000, 200000, 272000, 400000, 1000000])
-    expect(draft.window.value).toBe(128000)
-  })
 })

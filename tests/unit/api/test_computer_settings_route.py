@@ -59,6 +59,7 @@ async def test_choosing_a_place_is_all_there_is_to_it(place, http):
         "keeps": True,
         "shared": False,
         "licensed": False,
+        "deaf": "",
         "status": READY,
         "reason": "",
         "detail": "",
@@ -69,6 +70,30 @@ async def test_choosing_a_place_is_all_there_is_to_it(place, http):
     wrong = await http.put(URL, json={"network": "maybe"})
     assert wrong.status_code == 400 and "network" in wrong.json()["detail"]
     assert load_settings().network is True
+
+
+async def test_a_place_with_controls_of_its_own_shows_and_takes_them(
+    place, http, monkeypatch
+):
+    address = f"{URL}/places/{place.id}/control"
+    assert (await http.post(address, json={"name": "a", "value": 1})).status_code == 400
+
+    class WithSound(FakePlace):
+        muted = False
+
+        async def controls(self):
+            return {"muted": self.muted}
+
+        async def control(self, name, value):
+            setattr(self, name, value)
+
+    loud = WithSound()
+    loud.status = PlaceState(READY, told_creature="only for a creature")
+    monkeypatch.setattr(known, "_PLACES", {loud.id: loud})
+    shown = (await http.get(URL)).json()["known"][0]
+    assert shown["controls"] == {"muted": False} and "told_creature" not in shown
+    answer = await http.post(address, json={"name": "muted", "value": True})
+    assert answer.json()["known"][0]["controls"] == {"muted": True}
 
 
 async def test_setting_up_goes_on_after_the_answer(place, http, monkeypatch):

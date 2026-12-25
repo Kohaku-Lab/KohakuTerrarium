@@ -11,6 +11,10 @@ import kohakuterrarium.builtins.plugins.permgate.remembered as remembered
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
+from kohakuterrarium.builtins.tools.browser.act import BrowserActTool
+from kohakuterrarium.builtins.tools.browser.tabs import BrowserTabsTool
+from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
+from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
@@ -100,17 +104,36 @@ async def test_an_accounts_answer_is_about_its_own_creatures(tmp_path):
     await turn
 
 
-async def test_a_gate_switched_on_by_hand_asks_again(tmp_path):
-    creature = await _creature(_engine(tmp_path / "s"))
+@pytest.mark.parametrize("saved", [True, False])
+async def test_a_gate_switched_on_by_hand_asks_alone_until_never_is_said_anew(
+    tmp_path, saved
+):
+    engine = _engine(tmp_path / "s")
+    creature, other = [
+        await _creature(engine, state={} if saved else None) for _ in range(2)
+    ]
     asking.turn_off(asking.host_file())
-    for by_hand in (False, True):
-        creature.gates.disable("permgate")
-        creature.gates.enable("permgate", by_hand=by_hand)
-        await creature.gates.load_pending()
-        assert asking.is_off(asking.host_file()) is not by_hand
+    creature.gates.enable("permgate", by_hand=False)
+    await creature.call()
+    creature.gates.enable("permgate")
     turn = await _asked(creature)
-    creature.router.answer("allow_once")
-    await turn
+    await other.call()
+    assert other.router.asked == 0
+    asking.turn_off(asking.host_file())
+    await asyncio.wait_for(turn, 5)
+    await creature.call()
+    assert creature.router.asked == 1
+
+
+async def test_a_gate_switched_off_by_hand_lets_through_what_is_asked(tmp_path):
+    creature = await _creature(_engine(tmp_path / "s"), state={})
+    other = await _creature(_engine(tmp_path / "s"), state={})
+    turns = [await _asked(creature), await _asked(other)]
+    creature.gates.disable("permgate")
+    await asyncio.wait_for(turns[0], 5)
+    assert other.router.open
+    other.router.answer("allow_once")
+    await turns[1]
 
 
 @pytest.mark.parametrize("saved", [True, False])
@@ -133,6 +156,50 @@ async def test_always_allow_is_remembered_with_the_session(tmp_path, saved):
     turn = await _asked(elsewhere)
     elsewhere.router.answer("allow_once")
     await turn
+
+
+async def test_always_allow_answers_what_the_session_asks_already(tmp_path):
+    """Questions of the same tool that are open meanwhile need no answer of their own."""
+    engine, state = _engine(tmp_path / "s"), {}
+    first, second = [await _creature(engine, state=state) for _ in range(2)]
+    other_tool = await _creature(engine, state=state)
+    elsewhere = await _creature(engine, state={})
+    turns = [await _asked(first), await _asked(second)]
+    open_ones = [await _asked(other_tool, "write"), await _asked(elsewhere)]
+    first.router.answer("allow_session")
+    await asyncio.wait_for(asyncio.gather(*turns), 5)
+    assert other_tool.router.open and elsewhere.router.open
+    for creature in (other_tool, elsewhere):
+        creature.router.answer("allow_once")
+    await asyncio.gather(*open_ones)
+
+
+@pytest.mark.parametrize(
+    ("yes_to", "covered", "entry"),
+    [
+        (BrowserActTool(), BrowserTabsTool(), "browser_*"),
+        (ComputerLookTool(), ComputerDoTool(), "computer_*"),
+    ],
+)
+@pytest.mark.parametrize("saved", [True, False])
+async def test_always_allow_of_one_tool_of_a_screen_covers_the_others(
+    tmp_path, saved, yes_to, covered, entry
+):
+    creature = await _creature(_engine(tmp_path / "s"), state={} if saved else None)
+    asked = asyncio.create_task(creature.call(yes_to.tool_name, yes_to))
+    while not creature.router.open:
+        await asyncio.sleep(0)
+    creature.router.answer("allow_session")
+    await asked
+    await creature.call(covered.tool_name, covered)
+    assert creature.router.asked == 1
+    turn = await _asked(creature)
+    creature.router.answer("deny")
+    with pytest.raises(PluginBlockError):
+        await turn
+    # it is one entry, so one press takes it back
+    source = remembered.context_of(creature.gate._context.host_agent)
+    assert remembered.allowed_tools(source) == [entry]
 
 
 @pytest.mark.parametrize("saved", [True, False])
@@ -198,6 +265,25 @@ async def test_a_list_that_opens_an_address_is_asked_about_like_the_tool_for_it(
     with pytest.raises(PluginBlockError):
         await call()
     assert asked == [asks_about], "one question for one call"
+
+
+@pytest.mark.parametrize("skips", [True, False])
+@pytest.mark.parametrize(
+    ("gated", "tool", "times"),
+    [([], "ask", 0), (["*"], "ask", 0), (["ask"], "ask", 1), ([], "bash", 1)],
+)
+async def test_a_question_to_the_user_needs_no_yes_unless_it_is_named(
+    tmp_path, gated, tool, times, skips
+):
+    creature = await _creature(
+        _engine(tmp_path / "s"), gated_tools=gated, skip_unchanging=skips
+    )
+    turn = asyncio.create_task(creature.call(tool, runs=get_builtin_tool(tool)))
+    await asyncio.wait({turn}, timeout=0.05)
+    assert creature.router.asked == times
+    if times:
+        creature.router.answer("allow_once")
+    await asyncio.wait_for(turn, 5)
 
 
 @pytest.mark.parametrize(

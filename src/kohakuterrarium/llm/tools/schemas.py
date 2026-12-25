@@ -22,13 +22,6 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                     "Unset, it moves to the background after 60 s."
                 ),
             },
-            "allow_concurrent": {
-                "type": "boolean",
-                "description": (
-                    "True skips the shared bash/write/edit lock for this call. "
-                    "Use only for independent work. Background calls lock by default."
-                ),
-            },
         },
         "required": ["command"],
     },
@@ -50,8 +43,14 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         "type": "object",
         "properties": {
             "path": {"type": "string", "description": "File path to read"},
-            "offset": {"type": "integer", "description": "Line offset (optional)"},
-            "limit": {"type": "integer", "description": "Max lines (optional)"},
+            "offset": {
+                "type": "integer",
+                "description": "First line to read (PDF: page; sound, video: second)",
+            },
+            "limit": {
+                "type": "integer",
+                "description": "Lines to read (PDF: pages; sound, video: seconds)",
+            },
         },
         "required": ["path"],
     },
@@ -150,7 +149,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
     "notebook_edit": {
         "type": "object",
         "properties": {
-            "path": {"type": "string", "description": "Jupyter .ipynb file path"},
+            "path": {
+                "type": "string",
+                "description": "Jupyter .ipynb file path; inserts alone may name a new file",
+            },
             "cell_id": {
                 "type": "string",
                 "description": "Cell id for single replace/delete or insertion anchor",
@@ -299,6 +301,14 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "string",
                 "description": "Exact text to replace, found once (edit)",
             },
+            "find": {
+                "type": "string",
+                "description": "Words to look for in all notes, or in name (read)",
+            },
+            "line": {
+                "type": "integer",
+                "description": "Where to begin in a long note (read)",
+            },
             "where": {
                 "type": "string",
                 "enum": ["session", "kept"],
@@ -434,7 +444,11 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 100000,
-                "description": "Maximum output characters (default 100000)",
+                "description": "Maximum characters of the page; default as many as fit",
+            },
+            "offset": {
+                "type": "integer",
+                "description": "Character to start at, to go on in a long page",
             },
         },
         "required": ["url"],
@@ -444,49 +458,95 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         "properties": {
             "query": {
                 "type": "string",
-                "description": "Search query; deepseek_api accepts 1-128 characters and site:/lang:/after:/before: operators",
+                "description": "What to search for",
             },
             "max_results": {
                 "type": "integer",
                 "minimum": 1,
-                "description": "Max results (default 10; deepseek_api maximum 50)",
+                "description": "Max results (default 10)",
             },
             "need_content": {
                 "type": "boolean",
-                "description": "deepseek_api only: include bounded page content (default false)",
+                "description": "Include page content; default as the user set it",
             },
             "ori_question": {
                 "type": "string",
-                "description": "deepseek_api only: optional original question, 1-128 characters",
+                "description": "The question behind the query, 1-128 characters",
             },
         },
         "required": ["query"],
     },
-    "ask_user": {
+    "ask": {
         "type": "object",
         "properties": {
-            "question": {"type": "string", "description": "Question to ask the user"},
-            "placeholder": {
+            "title": {
                 "type": "string",
-                "description": "Optional grey hint text shown inside the input box.",
+                "description": "What the user decides, as a question",
             },
-            "multiline": {
-                "type": "boolean",
-                "description": "Render a multi-line text area instead of a single line.",
-            },
-            "timeout_s": {
-                "type": "number",
+            "text": {
+                "type": "string",
                 "description": (
-                    "Seconds to wait for a reply. Default null = wait forever."
+                    "For a reader who did not follow, in short paragraphs: what was "
+                    "wrong or wanted, what is new, how you checked, what is uncertain"
                 ),
             },
-            "surface": {
+            "show": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": ("Files, pearl ids, links, `git diff main`"),
+            },
+            "options": {
+                "type": "array",
+                "description": "Versions, not yes and no",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string"},
+                        "note": {"type": "string"},
+                        "show": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["name"],
+                },
+            },
+            "wait": {
+                "type": "boolean",
+                "description": (
+                    "True only if you cannot go on without the answer. Else it comes "
+                    "as a message"
+                ),
+            },
+            "folder": {
+                "type": "boolean",
+                "description": "The answer is a folder they pick",
+            },
+            "yes": {
                 "type": "string",
-                "enum": ["chat", "modal"],
-                "description": "Where to render the prompt. Default 'chat'.",
+                "description": "What a yes does, in plain words",
+            },
+            "then": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "Calls you make after a yes, exact: a command, or TOOL {json "
+                    "arguments}"
+                ),
+            },
+            "ran": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Commands that prove it, as you ran them",
+            },
+            "undo": {"type": "string", "description": "How to undo it"},
+            "until": {"type": "string", "description": "Latest time to answer"},
+            "id": {
+                "type": "string",
+                "description": "Only to renew a question you asked: its id",
+            },
+            "close": {
+                "type": "string",
+                "description": ("Ends id: their answer, or why"),
             },
         },
-        "required": ["question"],
     },
     "canvas": {
         "type": "object",
@@ -501,10 +561,13 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "string",
                 "description": "Name the user sees; for code a file name",
             },
-            "content": {"type": "string", "description": "The whole text"},
+            "content": {
+                "type": "string",
+                "description": "The whole text; for an image SVG",
+            },
             "path": {
                 "type": "string",
-                "description": "Local file instead of content; images need it",
+                "description": "Local file instead of content",
             },
             "pearl": {"type": "string", "description": "edit, read: id from make"},
             "version": {
@@ -562,68 +625,6 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
         },
     },
-    "show_card": {
-        "type": "object",
-        "properties": {
-            "title": {"type": "string", "description": "Card header"},
-            "subtitle": {
-                "type": "string",
-                "description": "Smaller line after the title",
-            },
-            "icon": {"type": "string", "description": "Emoji shown before the title"},
-            "accent": {
-                "type": "string",
-                "enum": [
-                    "primary",
-                    "info",
-                    "success",
-                    "warning",
-                    "danger",
-                    "neutral",
-                ],
-                "description": "Border/header color matching the meaning",
-            },
-            "body": {"type": "string", "description": "Markdown body; keep it short"},
-            "fields": {
-                "type": "array",
-                "description": "Key/value rows",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "label": {"type": "string"},
-                        "value": {"type": "string"},
-                        "inline": {"type": "boolean"},
-                    },
-                    "required": ["label", "value"],
-                },
-            },
-            "footer": {"type": "string", "description": "Small closing line"},
-            "actions": {
-                "type": "array",
-                "description": "Buttons; 2-4 max. Returns the clicked id",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "id": {"type": "string"},
-                        "label": {"type": "string"},
-                        "style": {
-                            "type": "string",
-                            "enum": ["primary", "secondary", "danger", "link"],
-                            "description": "'link' opens url without a reply",
-                        },
-                        "url": {"type": "string", "description": "Required for 'link'"},
-                    },
-                    "required": ["id", "label"],
-                },
-            },
-            "wait_for_reply": {
-                "type": "boolean",
-                "description": "Default true when actions exist",
-            },
-            "timeout_s": {"type": "number", "description": "Bound the wait"},
-        },
-        "required": ["title"],
-    },
     "stop_task": {
         "type": "object",
         "properties": {
@@ -667,6 +668,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "string",
                 "description": "Optional message id this is replying to.",
             },
+            "decision": {
+                "type": "boolean",
+                "description": "True when it says what was decided.",
+            },
         },
         "required": ["channel", "message"],
     },
@@ -687,8 +692,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "query": {
                 "type": "string",
                 "description": (
-                    "Search terms matched case-insensitively against server, "
-                    "tool name, and description (all words required)."
+                    "Words to look for in server names, tool names and "
+                    "descriptions. The best matches come first."
                 ),
             },
             "offset": {
@@ -699,8 +704,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "limit": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 50,
-                "description": "Maximum items to return (default 10, max 50).",
+                "maximum": 200,
+                "description": "Maximum items to return (default 50, max 200).",
             },
         },
     },
@@ -734,8 +739,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "limit": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 50,
-                "description": "Maximum items to return (default 10, max 50).",
+                "maximum": 200,
+                "description": "Maximum items to return (default 50, max 200).",
             },
         },
         "required": ["server"],
@@ -794,7 +799,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
             "connect_timeout": {
                 "type": "number",
-                "description": "Seconds to wait for handshake (default 10).",
+                "description": (
+                    "Seconds to wait for its answer (default 20 with url, 180 with "
+                    "command: a first start may download the program)."
+                ),
             },
         },
         "required": ["name"],

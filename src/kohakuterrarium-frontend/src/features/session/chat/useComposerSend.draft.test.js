@@ -51,6 +51,21 @@ it("keeps what was typed while the session was loading", async () => {
   expect(saved("one", "root")).toBe("hello")
 })
 
+it.each([
+  ["at once when the session is open", "", ["hello"]],
+  ["not when an older draft came back", "from yesterday", []],
+])("sends what was sent off while the session was loading: %s", async (_, before, sent) => {
+  if (before) localStorage.setItem(draftKeyFor("one", "root"), before)
+  chat.awaitsFirstConnection = true
+  vi.spyOn(chat, "send").mockResolvedValue(undefined)
+  text.value = "hello"
+  await composer.send()
+  await open("one", "root")
+  await new Promise((resolve) => setTimeout(resolve))
+  expect(chat.send.mock.calls.map(([[part]]) => part.text)).toEqual(sent)
+  expect(text.value).toBe(before ? "from yesterday\nhello" : "")
+})
+
 it("says that the creature of the open conversation has left", async () => {
   await open("one", "claude")
   const [ada, claude] = [{ name: "ada" }, { name: "claude", guest: {} }]
@@ -104,6 +119,43 @@ it("sends something beside the draft, which stays", async () => {
   const part = { type: "file", file: { name: "a.py", content: "{}" } }
   await composer.sendBeside("Fix this.", [{ name: "a.py", kind: "pointing", existingPart: part }])
   expect(send).toHaveBeenCalledTimes(1)
-  expect(send.mock.calls[0]).toEqual([[{ type: "text", text: "Fix this." }, part], { tab: "root" }])
+  expect(send.mock.calls[0]).toEqual([
+    [{ type: "text", text: "Fix this." }, part],
+    { tab: "root", beside: true },
+  ])
   expect(text.value).toBe("half a thought")
+})
+
+it("sends what was pressed, whatever the user does while it is made ready", async () => {
+  chat._ws = { readyState: WebSocket.OPEN, close() {} }
+  await open("one", "root")
+  const said = vi.spyOn(chat, "send").mockResolvedValue()
+  let ready
+  vi.spyOn(chat, "prepareSlashSend").mockReturnValue(new Promise((done) => (ready = done)))
+  text.value = "look at this"
+  const sending = composer.send()
+  text.value = "look at this and then"
+  await open("one", "helper")
+  text.value = "for helper"
+  ready(null)
+  await sending
+  await nextTick()
+  expect(said).toHaveBeenCalledTimes(1)
+  expect(said.mock.calls[0][0]).toEqual([{ type: "text", text: "look at this" }])
+  expect(said.mock.calls[0][1]).toMatchObject({ tab: "root" })
+  expect(text.value).toBe("for helper")
+  await open("one", "root")
+  expect(text.value).toBe("and then")
+})
+
+it("adds a message that was taken back to the draft of its own conversation", async () => {
+  await open("one", "root")
+  text.value = "draft"
+  composer.takeBack("root", "second")
+  composer.takeBack("root", [{ type: "text", text: "third" }])
+  expect(text.value).toBe("draft\nsecond\nthird")
+  composer.takeBack("helper", "late")
+  expect(text.value).toBe("draft\nsecond\nthird")
+  await open("one", "helper")
+  expect(text.value).toBe("late")
 })

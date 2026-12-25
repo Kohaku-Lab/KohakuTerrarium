@@ -11,25 +11,25 @@
 
     <template v-if="open">
       <div class="flex flex-wrap items-center gap-2">
-        <input v-model="newChannel" class="kt-v2-edge kt-v2-panel px-3 rounded-lg border h-8 w-52 kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :placeholder="t('add.newChannel')" data-test="add-new-channel" @keydown.enter.prevent="addNewChannel" />
+        <input v-model="newChannel" class="kt-v2-edge kt-v2-panel px-3 rounded-lg border h-8 w-52 kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :placeholder="t('add.newChannel')" data-test="add-new-channel" @keydown.enter.prevent="addNewChannel" @change="addNewChannel" />
         <button type="button" class="kt-v2-edge kt-v2-panel h-8 px-3 rounded-lg border kt-text-body font-medium text-iolite dark:text-iolite-light hover:border-iolite/50 disabled:text-warm-400 disabled:cursor-not-allowed" :disabled="!newChannel.trim()" data-test="add-new-channel-btn" @click="addNewChannel">+ {{ t("add.createChannel") }}</button>
         <span v-if="newChannelError || errors.newChannels" class="kt-text-caption text-coral">{{ newChannelError ? t(newChannelError) : errors.newChannels }}</span>
       </div>
       <div class="grid grid-cols-[150px_minmax(0,1fr)] max-sm:grid-cols-1 gap-x-3 gap-y-3 max-sm:gap-y-1.5 items-start kt-text-body">
         <span class="pt-1.5 text-warm-500">{{ t("add.listens") }}</span>
-        <ChipToggles v-model="listen" v-bind="chips" @remove="removeNewChannel" />
+        <ChipToggles v-model="listen" :label="t('add.listens')" v-bind="chips" @remove="removeNewChannel" />
         <span class="pt-1.5 text-warm-500">{{ t("add.sends") }}</span>
-        <ChipToggles v-model="send" v-bind="chips" @remove="removeNewChannel" />
+        <ChipToggles v-model="send" :label="t('add.sends')" v-bind="chips" @remove="removeNewChannel" />
         <span class="pt-1.5 text-warm-500">{{ t("add.outputTo") }}</span>
         <div class="flex flex-col gap-1">
-          <el-select v-model="outputTo" size="default" class="!w-64 max-sm:!w-full" :placeholder="t('add.outputNone')" clearable data-test="add-output-to">
+          <el-select v-model="outputTo" :aria-label="t('add.outputTo')" size="default" class="!w-64 max-sm:!w-full" :placeholder="t('add.outputNone')" clearable data-test="add-output-to">
             <el-option v-for="c in creatures" :key="c" :label="c" :value="c" />
           </el-select>
           <span v-if="errors.outputTo" class="kt-text-caption text-coral">{{ errors.outputTo }}</span>
         </div>
         <span class="pt-1.5 text-warm-500">{{ t("add.inputsFrom") }}</span>
         <div class="flex flex-col gap-1">
-          <ChipToggles v-model="inputsFrom" :options="creatures" :empty="t('add.noCreatures')" />
+          <ChipToggles v-model="inputsFrom" :label="t('add.inputsFrom')" :options="creatures" :empty="t('add.noCreatures')" />
           <span v-if="errors.inputsFrom" class="kt-text-caption text-coral">{{ errors.inputsFrom }}</span>
         </div>
       </div>
@@ -43,6 +43,7 @@ import { computed, nextTick, ref, watch } from "vue"
 import ChipToggles from "@/features/session/add/ChipToggles.vue"
 import { isValidName } from "@/features/session/model/add/addPlan"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { smoothScroll } from "@/platform/device/motion"
 
 /** Whom a new creature talks with: one line that says it, and behind it the channels and the wires. */
 const props = defineProps({
@@ -71,6 +72,8 @@ const chips = computed(() => ({ options: options.value, marked: newChannels.valu
 
 const named = (channels) => channels.map((c) => `#${c}`).join(", ")
 const told = computed(() => {
+  const both = listen.value.length > 0 && String(listen.value) === String(send.value)
+  if (both && !outputTo.value && !inputsFrom.value.length) return t("add.wiring.talks", { channels: named(listen.value) })
   const parts = [listen.value.length && t("add.wiring.listens", { channels: named(listen.value) }), send.value.length && t("add.wiring.sends", { channels: named(send.value) }), outputTo.value && t("add.wiring.output", { creature: outputTo.value }), inputsFrom.value.length && t("add.wiring.inputs", { creatures: inputsFrom.value.join(", ") })].filter(Boolean)
   return parts.join(" · ") || t("add.wiring.nobody")
 })
@@ -87,7 +90,7 @@ watch(
 async function toggle() {
   unfolded.value = !open.value
   await nextTick()
-  if (unfolded.value) part.value?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })
+  if (unfolded.value) part.value?.scrollIntoView?.({ block: "nearest", behavior: smoothScroll() })
 }
 
 function addNewChannel() {

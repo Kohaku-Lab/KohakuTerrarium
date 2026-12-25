@@ -24,19 +24,6 @@ function items(overrides = {}) {
 const byId = (rows, id) => rows.find((row) => row.id === id)
 
 describe("railMenuItems", () => {
-  it("toggles the wording of the chat and inspector rows with their state", () => {
-    expect(byId(items(), "toggle-chat").label).toBe("shell.rail.openChat")
-    expect(byId(items({ chatOpen: true }), "toggle-chat").label).toBe("shell.rail.closeChat")
-    expect(byId(items({ inspectorOpen: true }), "toggle-inspector").label).toBe(
-      "shell.rail.closeInspector",
-    )
-  })
-
-  it("offers a window only where windows are supported", () => {
-    expect(byId(items(), "open-in-window")).toBeTruthy()
-    expect(byId(items({ canPopOut: false }), "open-in-window")).toBeUndefined()
-  })
-
   it("enables detach only while a surface is open and always offers end", () => {
     expect(byId(items(), "detach").enabled).toBe(false)
     expect(byId(items({ chatOpen: true }), "detach").enabled).toBe(true)

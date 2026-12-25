@@ -9,12 +9,12 @@ vi.mock("@/platform/i18n/i18n", () => ({
 }))
 
 import { registerViewWidgetRenderer } from "./register.js"
-import { onViewWidgetAck, resetViewController } from "./viewController.js"
+import { resetViewController } from "./viewController.js"
 import { registerView, resetViews } from "./views.js"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
 import { widgetFromMessage } from "@/features/chat/widgets/widgetModel.js"
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
-import { findWidgetRenderer, helloRenderers, unregisterWidgetRenderer } from "@/ext/kinds/widgets"
+import { unregisterWidgetRenderer } from "@/ext/kinds/widgets"
 
 function chat(scope = "alice") {
   const store = useChatStore(scope)
@@ -96,18 +96,6 @@ describe("kt.view renderer", () => {
     unregisterWidgetRenderer("kt.view")
     resetViews()
     resetViewController()
-  })
-
-  it("is announced as kt.view version 1 and registers once", () => {
-    expect(helloRenderers()["kt.view"]).toBe(1)
-    const entry = findWidgetRenderer("kt.view")
-    registerViewWidgetRenderer()
-    expect(findWidgetRenderer("kt.view")).toBe(entry)
-    expect(entry.surfaces).toEqual(["chat"])
-    expect(entry.hidden({ id: "w_any", renderer: "kt.view", spec: { op: "propose" } })).toBe(true)
-    expect(entry.onAck).toBe(onViewWidgetAck)
-    expect(entry.summary).toBe(null)
-    expect(entry.icon).toBe(null)
   })
 
   it("a widget for inputs another window sent: no reply, nothing drawn", async () => {

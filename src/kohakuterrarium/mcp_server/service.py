@@ -9,6 +9,7 @@ from contextlib import nullcontext, suppress
 from pathlib import Path
 
 from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
+from kohakuterrarium.mcp_server.patience import Patience
 from kohakuterrarium.mcp_server.records import (
     lifecycle_command,
     workspace_identity,
@@ -136,7 +137,11 @@ def rotate(store: EndpointStore) -> dict:
 def start(
     store: EndpointStore, *, temporary: bool = False, wait: float | None = None
 ) -> dict:
-    """Start the saved setup, or, without one or if wanted, a temporary address."""
+    """Start the saved setup, or, without one or if wanted, a temporary address.
+
+    Waits ``wait`` seconds for the public address; without it, only until a fixed
+    address has failed to answer a few times.
+    """
     return _start(store, temporary=temporary, wait=wait)
 
 
@@ -203,6 +208,9 @@ def _start(
                 )
             return current
         record, saved = planned or next_start(store, temporary=temporary)
+        patience = None
+        if wait is None and record.tunnel != "cloudflare_quick":
+            patience = Patience(record.tunnel)
         wait = _seconds(wait, record)
         store.validate(record)
         run_id = secrets.token_hex(16)
@@ -244,10 +252,10 @@ def _start(
         deadline = time.monotonic() + wait
         while time.monotonic() < deadline:
             snapshot = store.runtime()
-            if snapshot.get("run_id") == run_id and snapshot.get("state") in {
-                "ready",
-                "failed",
-            }:
+            if snapshot.get("run_id") == run_id and (
+                snapshot.get("state") in {"ready", "failed"}
+                or (patience and patience.is_over(snapshot, time.monotonic()))
+            ):
                 return status(store)
             if process.poll() is not None:
                 result = status(store)

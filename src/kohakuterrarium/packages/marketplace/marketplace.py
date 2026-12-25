@@ -34,8 +34,14 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceVersion,
 )
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
+from kohakuterrarium.utils.outside.refused import unreached
+from kohakuterrarium.utils.secrets import hide_logins
+
+Refusal = deferred("kohakuterrarium.utils.refusal:Refusal")
 
 if TYPE_CHECKING:
     from packaging.version import Version
@@ -55,10 +61,10 @@ __all__ = [
     *("MarketplaceEntry", "MarketplaceSource", "MarketplaceVersion"),
     *("add_source", "remove_source", "reset_sources", "list_sources"),
     *("fetch_marketplace", "fetch_marketplace_sync", "invalidate_cache"),
-    "stored_at",
+    *("stored_at", "stored_entries"),
     "unanswered_sources",
     *("search", "search_sync", "resolve", "resolve_sync"),
-    *("fits", "tried_with", "untried_note"),
+    *("fits", "newest", "tried_with", "untried_note"),
     *("parse_spec", "is_spec", "install_url"),
 ]
 
@@ -73,6 +79,8 @@ DEFAULT_SOURCE_ALIAS = "default"
 
 # Cache TTL — overridable via KT_MARKETPLACE_CACHE_TTL (seconds).
 _DEFAULT_TTL_SECONDS = 3600
+# How long a list counts as new when a source did not answer.
+SILENT_SECONDS = 60.0
 
 _SOURCES_FILENAME = "marketplace-sources.json"
 _CACHE_FILENAME = "cache.json"
@@ -166,7 +174,7 @@ def list_sources() -> list[MarketplaceSource]:
             continue
         out.append(
             MarketplaceSource(
-                alias=item.get("alias") or url,
+                alias=hide_logins(item.get("alias") or url),
                 url=url,
                 added=item.get("added", ""),
             )
@@ -184,7 +192,7 @@ def _save_sources(sources: list[MarketplaceSource]) -> None:
 def add_source(url: str, *, alias: str | None = None) -> MarketplaceSource:
     """Append a source.  Duplicate URL OR alias rejected.
 
-    Alias defaults to the URL — uniqueness on both axes keeps
+    Alias defaults to the URL without a login — uniqueness on both axes keeps
     ``remove_source(alias)`` unambiguous (otherwise two sources
     sharing an alias would both be removed in one call).
     """
@@ -194,13 +202,14 @@ def add_source(url: str, *, alias: str | None = None) -> MarketplaceSource:
     # Materialise the default if no settings file exists yet so the
     # write preserves the default + the user's addition both.
     sources = list_sources() if sources_path().exists() else [_builtin_default_source()]
-    requested_alias = (alias or url).strip()
+    requested_alias = hide_logins((alias or url).strip())
     for existing in sources:
         if existing.url == url:
-            raise ValueError(f"Source already configured: {url}")
+            raise ValueError(f"Source already configured: {hide_logins(url)}")
         if existing.alias == requested_alias:
             raise ValueError(
-                f"Alias already in use by {existing.url!r}: {requested_alias!r}"
+                f"Alias already in use by {hide_logins(existing.url)!r}: "
+                f"{requested_alias!r}"
             )
     new = MarketplaceSource(
         alias=requested_alias,
@@ -222,7 +231,7 @@ def remove_source(url_or_alias: str) -> bool:
         return False
     _save_sources(kept)
     invalidate_cache()
-    logger.info("Marketplace source removed", target=url_or_alias)
+    logger.info("Marketplace source removed", target=hide_logins(url_or_alias))
     return True
 
 
@@ -371,25 +380,29 @@ def _parse_entries(
                 name=name,
                 repo=str(item.get("repo", "")),
                 description=str(item.get("description", "")),
+                description_i18n=other_languages(item),
                 tags=tags,
                 author=str(item.get("author", "")),
                 license=str(item.get("license", "")),
                 framework=str(item.get("framework", "")),
                 versions=tuple(versions),
                 homepage=str(item.get("homepage", "")),
-                source_url=source.url,
+                source_url=hide_logins(source.url),
                 source_alias=source.alias,
             )
         )
     return out
 
 
-async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
+async def fetch_marketplace(
+    *, force: bool = False, quiet: bool = False
+) -> list[MarketplaceEntry]:
     """Merge every configured source into a single entry list.
 
     Honors the cache (in-memory + on-disk) unless ``force=True`` is
     passed.  Network failures fall back to cached data with a warning
     log; cold-cache failure raises :class:`MarketplaceUnavailableError`.
+    ``quiet`` is for what KT asks by itself: a silent source is no warning then.
 
     Returns ALL entries un-deduplicated — same-name entries from
     different sources are returned together so :func:`resolve` can
@@ -428,23 +441,25 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
     new_cache = dict(cache)
     any_success = False
     silent: dict[str, str] = {}
-    async with httpx.AsyncClient(follow_redirects=True) as client:
+    first: Exception | None = None
+    async with async_client(follow_redirects=True) as client:
         for source in sources:
             existing = cache.get(source.url)
             etag = existing.etag if existing else ""
             try:
                 new_etag, parsed = await _fetch_one(client, source, etag)
             except (httpx.HTTPError, MarketplaceError) as exc:
-                silent[source.url] = str(exc) or type(exc).__name__
+                silent[source.url] = hide_logins(str(exc)) or type(exc).__name__
+                first = first or exc
                 if existing is not None:
-                    logger.warning(
+                    (logger.debug if quiet else logger.warning)(
                         "Marketplace fetch failed; using cached copy",
                         url=source.url,
                         error=str(exc),
                     )
                     any_success = True  # cached data is still usable
                 else:
-                    logger.error(
+                    (logger.debug if quiet else logger.error)(
                         "Marketplace fetch failed and no cache available",
                         url=source.url,
                         error=str(exc),
@@ -465,14 +480,22 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
 
     _unanswered = silent
     if not any_success and not cache:
+        told = [unreached(first, one.url).plain() for one in sources[:1] if first]
         raise MarketplaceUnavailableError(
-            "Could not reach any configured marketplace source and no cache is available"
+            "\n".join(
+                [
+                    *told,
+                    "Could not reach any configured marketplace source and no cache "
+                    "is available",
+                ]
+            )
         )
 
     await asyncio.to_thread(_save_disk_cache, new_cache)
     if generation == _cache_generation:
         _memory_cache = new_cache
-        _memory_cache_at = now
+        # A source that was silent is asked again soon.
+        _memory_cache_at = now - ttl + SILENT_SECONDS if silent else now
     return _project(new_cache, sources)
 
 
@@ -485,6 +508,11 @@ def stored_at(source: MarketplaceSource) -> float | None:
     """When the stored list of ``source`` was last confirmed by it, if there is one."""
     entry = _load_disk_cache().get(source.url)
     return entry.fetched_at if entry is not None else None
+
+
+def stored_entries() -> list[MarketplaceEntry]:
+    """The entries of the lists that are stored, however old; asks nobody (blocking)."""
+    return _project(_load_disk_cache(), list_sources())
 
 
 def _project(
@@ -702,10 +730,9 @@ async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
             f"available: {', '.join(v.tag for v in entry.versions)}"
         )
 
-    listed = [v for v in entry.versions if not v.yanked]
-    if not listed:
+    chosen = newest(entry)
+    if chosen is None:
         raise IncompatibleFrameworkError(f"{name}: every listed version is yanked")
-    chosen = next((v for v in listed if fits(entry, v)), listed[0])
     if not fits(entry, chosen):
         logger.warning(
             "No listed version names this KohakuTerrarium; taking the newest",
@@ -715,6 +742,18 @@ async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
             running=str(current),
         )
     return entry, chosen
+
+
+def newest(entry: MarketplaceEntry) -> MarketplaceVersion | None:
+    """What an install without a version takes: the newest that names the running
+    KohakuTerrarium, else the newest; None when every version was withdrawn."""
+    listed = [v for v in entry.versions if not v.yanked]
+    return next((v for v in listed if fits(entry, v)), listed[0] if listed else None)
+
+
+def running_version() -> str:
+    """The version of the running KohakuTerrarium, ``""`` when it is not known."""
+    return str(_current_framework_version() or "")
 
 
 def fits(entry: MarketplaceEntry, version: MarketplaceVersion) -> bool:

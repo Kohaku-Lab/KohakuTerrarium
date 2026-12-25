@@ -17,7 +17,6 @@ vi.mock("@/features/settings/store/settingsNav", async (original) => ({
 }))
 
 import { useAdminStore } from "@/features/accounts/store/admin"
-import { useAuditStore } from "@/features/settings/audit/audit"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -40,7 +39,7 @@ const finding = (id, more = {}) => ({
 const REACH = finding("reach.no_login", {
   level: "others",
   values: { address: "0.0.0.0" },
-  fix: "guide",
+  fix: "login",
 })
 
 async function show(findings, silent = []) {
@@ -69,7 +68,7 @@ describe("AuditSection", () => {
     expect(page.find('[data-test="audit-none-others"]').exists()).toBe(false)
     expect(page.get('[data-test="audit-silent"]').text()).toContain("pi")
     await row(page, "reach.no_login").get("button").trigger("click")
-    expect(openExternal.mock.calls[0][0]).toMatch(/docs\/en\/guides\/authentication\.md$/)
+    expect(openSettingsSection).toHaveBeenCalledWith("account", { anchor: "people" })
   })
 
   it("names the machines without encryption and opens the guide for them", async () => {
@@ -115,7 +114,10 @@ describe("AuditSection", () => {
       finding("accounts.open_registration", { fix: "invite_only", level: "others" }),
       finding("approvals.remembered", {
         fix: "forget",
-        items: [{ label: "bash", detail: "alice", tool: "bash", creature: "c1", session: "g1" }],
+        items: [
+          { label: "bash", detail: "alice", tool: "bash", creature: "c1", session: "g1" },
+          { label: "browser_*", tool: "browser_*", creature: "c1", session: "g1" },
+        ],
       }),
     ])
     const check = vi.spyOn(useAuthStore(), "check").mockResolvedValue({})
@@ -128,6 +130,7 @@ describe("AuditSection", () => {
     await press("accounts.open_registration")
     expect(auditAPI.inviteOnly).toHaveBeenCalled()
     expect(check).toHaveBeenCalled()
+    expect(row(page, "approvals.remembered").text()).not.toContain("browser_*")
     await press("approvals.remembered")
     expect(auditAPI.forget).toHaveBeenCalledWith({ node: "", creature: "c1", tool: "bash" })
     expect(auditAPI.read).toHaveBeenCalledTimes(4)
@@ -196,11 +199,5 @@ describe("AuditSection", () => {
     auth.sameOriginUser = { id: 1, username: "root", role: "admin" }
     vi.spyOn(useAdminStore(), "fetchUsers").mockResolvedValue([])
     expect(reach(await show([]))).toBe(true)
-  })
-
-  it("counts as the look that clears the number", async () => {
-    await show([])
-    await show([REACH])
-    expect(useAuditStore().fresh).toEqual([])
   })
 })

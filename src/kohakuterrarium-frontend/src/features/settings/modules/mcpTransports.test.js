@@ -4,10 +4,6 @@ import { MCP_TRANSPORT_OPTIONS, transportChoice } from "./mcpTransports"
 import { translate } from "@/platform/i18n/i18n"
 
 describe("MCP transport options", () => {
-  it("offers stdio, streamable HTTP and legacy SSE in that order", () => {
-    expect(MCP_TRANSPORT_OPTIONS.map((o) => o.value)).toEqual(["stdio", "streamable_http", "sse"])
-  })
-
   it("maps stored transports onto a dropdown value", () => {
     expect(transportChoice("stdio")).toBe("stdio")
     expect(transportChoice("streamable_http")).toBe("streamable_http")

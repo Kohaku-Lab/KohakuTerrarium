@@ -11,6 +11,7 @@ from kohakuterrarium.session.store.events.digest import (
     VERSION,
     EventDigest,
 )
+from kohakuterrarium.session.store.events.digest_shared import SharedDigests
 from kohakuterrarium.session.store.events.paths import share_branch_paths
 from kohakuterrarium.session.store.events.seq_index import EventSeqIndex
 from kohakuterrarium.session.store.events.tally import TurnTally, usage_among
@@ -40,6 +41,7 @@ _TABLES = (
     "turns",
     "usage",
 )
+_SHARED = SharedDigests()
 
 
 def digest_key(agent: str) -> str:
@@ -60,6 +62,7 @@ class EventDigestMixin:
     """Serve event digests and sequence-ranged event reads."""
 
     # Owned by the handle and events append parts.
+    _path: str
     _readonly: bool
     events: Any
     state: Any
@@ -111,7 +114,7 @@ class EventDigestMixin:
             yield seq_of[key], event
 
     def iter_events(
-        self, agent: str, start: int, stop: int
+        self, agent: str, start: int, stop: int | None = None
     ) -> Iterator[tuple[int, dict]]:
         """``(seq, event)`` for ``start <= seq < stop`` among committed rows."""
         return self._seq_events(agent, start, stop)
@@ -159,7 +162,6 @@ class EventDigestMixin:
             self._digest_pending[agent] = []
             epoch = self._digest_epoch
         try:
-            self._flush_events_cache()
             digest = self._stored_digest(agent)
             saved = None
             if digest is None:
@@ -214,8 +216,23 @@ class EventDigestMixin:
             with self._digest_lock:
                 digest = self._digests.get(agent)
             while digest is None:
-                digest = self._load_digest(agent)
+                load = self._shared_digest if self._readonly else self._load_digest
+                digest = load(agent)
             self.persist_digest(agent)
+        return digest
+
+    def _shared_digest(self, agent: str) -> EventDigest | None:
+        """:meth:`_load_digest` once for all that read this file as it is."""
+        digest = _SHARED.get(
+            self._path,
+            agent,
+            lambda: self._load_digest(agent),
+            PERSIST_MIN_EVENTS,
+            self.event_sequence(agent),
+        )
+        if digest is not None:
+            with self._digest_lock:
+                self._digests[agent] = digest
         return digest
 
     def digest_branch_maxima(self, agent: str) -> dict[int, int] | None:
@@ -295,7 +312,6 @@ class EventDigestMixin:
 
     def event_refs(self, agent: str) -> list[str]:
         """``agent``'s event keys in sequence order, without reading a value."""
-        self._flush_events_cache()
         return [key for _, key in self._seq_index.rows(self.events, agent)]
 
     def event_count(self, agent: str, *, rescan: bool = False) -> int:
@@ -303,19 +319,16 @@ class EventDigestMixin:
 
         ``rescan`` also finds events another process appended to the file.
         """
-        self._flush_events_cache()
         if rescan:
             self._seq_index.clear()
         return self._seq_index.count(self.events, agent)
 
     def event_keys(self, agent: str, start: int, stop: int) -> list[str]:
         """``agent``'s event keys at positions ``start`` to ``stop`` of its log."""
-        self._flush_events_cache()
         return self._seq_index.keys_at(self.events, agent, start, stop)
 
     def get_events_from_seq(self, agent: str, seq: int) -> list[dict]:
         """``agent``'s events whose sequence is at least ``seq``, in sequence order."""
-        self._flush_events_cache()
         rows = (event for _, event in self._seq_events(agent, seq))
         return list(share_branch_paths(rows))
 
@@ -323,7 +336,6 @@ class EventDigestMixin:
         """``seq -> event`` for the given sequences of ``agent`` that exist."""
         if not seqs:
             return {}
-        self._flush_events_cache()
         wanted = set(seqs)
         rows = [
             row
@@ -345,7 +357,6 @@ class EventDigestMixin:
         """Each event at ``seqs`` with the event recorded just before it, in order."""
         if not seqs:
             return []
-        self._flush_events_cache()
         rows = self._seq_index.rows(self.events, agent, 0, max(seqs) + 1)
         position = {seq: index for index, (seq, _) in enumerate(rows)}
         wanted = sorted(position[seq] for seq in set(seqs) if seq in position)
@@ -411,7 +422,6 @@ class EventDigestMixin:
             if digest is None or not digest.complete:
                 return None
             tally = digest.tally.copy()
-        self._flush_events_cache()
         wanted = {seq for (seq,) in tally.usage}
         rows = self._seq_index.rows(self.events, agent)
         return [key for seq, key in rows if seq in wanted], tally
@@ -428,21 +438,32 @@ class EventDigestMixin:
         with self._digest_lock:
             return list(digest.questions)
 
+    def open_question_rows(self, agent: str) -> list[tuple[dict, list[list[int]]]]:
+        """The rows of ``agent``'s open questions, oldest first, with their places.
+
+        A place is a turn and a branch that shows the question.
+        """
+        digest = self.event_digest(agent)
+        with self._digest_lock:
+            seqs = dict(digest.questions)
+            places = {key: list(digest.question_places.get(key, ())) for key in seqs}
+        if not seqs:
+            return []
+        found = self.get_events_at_seqs(agent, list(seqs.values()))
+        return [(found[seq], places[key]) for key, seq in seqs.items() if seq in found]
+
     def get_events_in_seq_range(self, agent: str, start: int, stop: int) -> list[dict]:
         """``agent``'s events with ``start <= seq < stop``, in sequence order."""
-        self._flush_events_cache()
         return [event for _, event in self._seq_events(agent, start, stop)]
 
     def get_events_with_seqs(
         self, agent: str, start: int, stop: int
     ) -> dict[int, dict]:
         """``agent``'s events with ``start <= seq < stop`` by their sequence."""
-        self._flush_events_cache()
         return dict(self._seq_events(agent, start, stop))
 
     def iter_events_reversed(self, agent: str) -> Iterator[dict]:
         """``agent``'s events newest first, read in chunks so an early stop reads little."""
-        self._flush_events_cache()
         rows = self._seq_index.rows(self.events, agent)
         stop = len(rows)
         size = 16

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.browser.errors import BrowserUnavailableError
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
@@ -18,9 +19,10 @@ from kohakuterrarium.computer.places.protocol import (
 )
 from kohakuterrarium.computer.shared import reader_package
 from kohakuterrarium.computer.shared.connection import HandConnection
-from kohakuterrarium.computer.windows import package
+from kohakuterrarium.computer.behind import package
 from kohakuterrarium.computer.windows import place as module
 from kohakuterrarium.computer.windows.place import WindowsPlace
+from kohakuterrarium.utils.policies import FolderLimits
 from tests.helpers.fake_reader import serve_wheels, write_package, write_reader
 
 # Answers like the hand, without any window.
@@ -33,8 +35,17 @@ for line in sys.stdin:
         said |= {"width": 1600, "height": 1000}
     if asked["op"] == "finish":
         said["left"] = []
+    if asked["op"] == "step" and asked["step"]["do"] == "open":
+        text, kept = asked["step"]["text"], asked["step"].get("kept")
+        is_site = kept and text.startswith("https:")
+        site = {"address": text, "bounds": [10, 20, 1280, 900]}
+        note = {"browser": site} if is_site else {"text": f"{text} is open"}
+        said["note"] = note
     if asked["op"] == "picture":
         said["data"] = "%s"
+    if asked["op"] == "view":
+        said |= {"number": 1, "data": None if asked["seen"] == 1 else "%s"}
+        said["slow"] = False
     if asked["op"] == "words":
         word = {"text": "Save", "x": 7, "y": 8, "width": 30, "height": 9}
         said["words"] = [{**word, "parts": [word]}]
@@ -66,11 +77,14 @@ def place(tmp_path, monkeypatch, started, broken):
     here = SimpleNamespace(platform="win32", version_info=(3, 13))
     monkeypatch.setattr(reader_package, "sys", here)
 
+    monkeypatch.setattr(module, "runtime_there", lambda python: True)
     serve_wheels(monkeypatch, broken)
 
     async def start(folder: Path, environment):
         started.append((folder, environment))
-        return await HandConnection.start([sys.executable, "-c", HAND % PNG], folder)
+        return await HandConnection.start(
+            [sys.executable, "-c", HAND % (PNG, PNG)], folder
+        )
 
     return WindowsPlace(tmp_path / "windows", start)
 
@@ -97,6 +111,21 @@ async def test_without_the_reader_it_works_and_can_get_it(place, broken, missing
     assert "could not get" in state.detail and not place.features.words
     broken.clear()
     await place.set_up(lambda said: None)
+    assert await place.state() == PlaceState(READY) and place.features.words
+
+
+async def test_without_the_runtime_of_microsoft_it_works_and_says_where_it_is(
+    place, monkeypatch
+):
+    monkeypatch.setattr(module, "runtime_there", lambda python: False)
+    # the reader is what is missing first; the runtime alone would not help
+    assert (await place.state()).status == CAN_SET_UP
+    await place.set_up(lambda stage: None)
+    state = await place.state()
+    assert (state.status, state.reason) == (READY, "runtime_missing")
+    assert state.detail.startswith("https://aka.ms/")
+    assert not place.features.words and state.detail in place.features.about
+    monkeypatch.setattr(module, "runtime_there", lambda python: True)
     assert await place.state() == PlaceState(READY) and place.features.words
 
 
@@ -159,6 +188,49 @@ async def test_it_cannot_keep_programs_from_the_network(place, started, tmp_path
     assert not started
 
 
+class Browser:
+    """KohakuTerrarium's own, and its windows as ``address: open``."""
+
+    fresh, fault = False, None
+
+    def __init__(self):
+        self.windows = {}
+
+    async def __call__(self, address, bounds, *, around, downloads):
+        async with around():
+            if self.fault:
+                raise self.fault
+            self.windows[address] = True
+            self.bounds, self.downloads = bounds, downloads
+
+        async def close():
+            self.windows[address] = False
+
+        return SimpleNamespace(close=close)
+
+
+async def test_a_website_opens_in_the_browser_of_kohakuterrarium(place, tmp_path):
+    browser, site = Browser(), {"do": "open", "text": "https://example.com"}
+    parts = [browser]
+    screen = await place.open(Desk("s", "painter", tmp_path, browser=lambda: parts[0]))
+    assert "not the user's" in (await screen.perform(site))["text"]
+    assert browser.windows == {"https://example.com": True}
+    assert browser.bounds == (10, 20, 1280, 900)
+    assert browser.downloads.parent == tmp_path
+    said = await screen.perform({"do": "open", "text": "notepad"})
+    assert said["text"] == "notepad is open" and len(browser.windows) == 1
+
+    # the user is signing in there: their own opens, and the creature knows it
+    browser.fault = BrowserUnavailableError("the user is signing in")
+    said = (await screen.perform(site))["text"]
+    assert "the user is signing in" in said and "browser of the user" in said
+    # the user took the browser from the creature
+    parts[0] = None
+    assert (await screen.perform(site))["text"] == "https://example.com is open"
+    await place.stop(Desk("s", "painter", tmp_path))
+    assert browser.windows == {"https://example.com": False}
+
+
 DRIVER = """
 class CuaDriver:
     @classmethod
@@ -181,3 +253,18 @@ async def test_the_real_hand_answers_its_first_reading(tmp_path):
         assert await asyncio.wait_for(screen.words(), 10) == []
     finally:
         await place.stop(desk)
+
+
+@pytest.mark.parametrize(
+    ("limits", "why"),
+    [
+        (FolderLimits(network=False), "from the network"),
+        (FolderLimits(confined=True), "what programs write"),
+    ],
+)
+async def test_what_it_cannot_hold_is_refused_before_it_starts(
+    place, started, limits, why
+):
+    with pytest.raises(PlaceUnavailableError, match=why):
+        await place.open(Desk("s1", "alice", limits=limits))
+    assert started == []

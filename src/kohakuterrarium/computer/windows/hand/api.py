@@ -3,6 +3,7 @@
 import ctypes
 from ctypes import wintypes
 
+from kohakuterrarium.computer.windows.hand import qt
 from kohakuterrarium.computer.windows.hand.programs import MAY_ASK, Programs
 
 SHOW_NOT_ACTIVE = 4
@@ -22,6 +23,7 @@ _CLOSE, _COMMAND = 0x10, 0x111
 _DIALOG, _BUTTON = "#32770", "Button"
 _FRAME_OF_PACKAGED = "ApplicationFrameWindow"
 _INSIDE_OF_PACKAGED = "Windows.UI.Core.CoreWindow"
+_PAGE = "Chrome_RenderWidgetHostHWND"
 _TICKS_A_SECOND, _FROM_1601_TO_1970_S = 10_000_000, 11_644_473_600
 _STYLE, _KIND_OF_BUTTON = -16, 0xF
 # the plain and the default one; boxes, choices and frames are buttons too
@@ -177,7 +179,7 @@ class WindowsApi(Programs):
         """The process of the program in a window, 0 while it is not in it yet.
         Windows keeps the frame of some packaged programs in a process of its own."""
         process = self.process_of(window)
-        if self._class_of(window) != _FRAME_OF_PACKAGED:
+        if self.class_of(window) != _FRAME_OF_PACKAGED:
             return process
         inner = self._user.FindWindowExW(window, None, _INSIDE_OF_PACKAGED, None)
         return self.process_of(inner) if inner else 0
@@ -189,6 +191,9 @@ class WindowsApi(Programs):
             self._kernel.CloseHandle(handle)
 
     def title(self, window: int) -> str:
+        """What its title bar says; empty for a menu."""
+        if qt.drops_down(self.class_of(window)):
+            return ""
         text = ctypes.create_unicode_buffer(512)
         self._user.InternalGetWindowText(window, text, len(text))
         return text.value
@@ -204,12 +209,39 @@ class WindowsApi(Programs):
         return box.left, box.top, box.right - box.left, box.bottom - box.top
 
     def owner(self, window: int) -> int:
-        """The window this one is a dialog of, or 0."""
-        return self._user.GetWindow(window, _OWNER) or 0
+        """The window this one is a dialog or a menu of, or 0."""
+        if owner := self._user.GetWindow(window, _OWNER):
+            return owner
+        name = self.class_of(window)
+        if qt.drops_down(name):
+            # it is open as long as its program works in the window below it
+            below = self.works_in(window)
+            return below if below != window else 0
+        return self._waits_for(window) if qt.is_worked_in(name) else 0
+
+    def _waits_for(self, dialog: int) -> int:
+        """The lowest window of the same program that takes nothing while this one is
+        open; Qt does not say whose dialog it is."""
+        if not self.is_enabled(dialog):
+            return 0
+        thread = self._user.GetWindowThreadProcessId(dialog, None)
+        waiting = (
+            window
+            for window in reversed(list(self.windows()))
+            if not self.is_enabled(window)
+            and self._user.GetWindowThreadProcessId(window, None) == thread
+        )
+        return next(waiting, 0)
+
+    def works_in(self, window: int) -> int:
+        """The window the program of this one works in now, or 0."""
+        return self._of_thread(window).active or 0
 
     def main_of(self, window: int) -> int:
         """The window at the start of the chain of owners; itself without one."""
-        return self._user.GetAncestor(window, _ROOT_OWNER) or window
+        main = self._user.GetAncestor(window, _ROOT_OWNER) or window
+        below = self.owner(main)
+        return self._user.GetAncestor(below, _ROOT_OWNER) if below else main
 
     def is_furniture(self, window: int) -> bool:
         """Whether this is the desktop itself or a palette, and no program's window."""
@@ -223,7 +255,7 @@ class WindowsApi(Programs):
 
     def button_at(self, window: int, x: float, y: float) -> int:
         """The push button of a dialog of Windows at a point of the monitor, or 0."""
-        if self._class_of(window) != _DIALOG:
+        if self.class_of(window) != _DIALOG:
             return 0
         found: list[int] = []
         kind = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
@@ -258,6 +290,22 @@ class WindowsApi(Programs):
         self._user.EnumChildWindows(window, kind(take), 0)
         return [part for _, part in sorted(found)]
 
+    def is_inside(self, window: int, x: float, y: float) -> bool:
+        """Whether a point lies in what the program draws itself, not in its frame."""
+        box, corner = wintypes.RECT(), wintypes.POINT()
+        self._user.GetClientRect(window, ctypes.byref(box))
+        self._user.ClientToScreen(window, ctypes.byref(corner))
+        return 0 <= x - corner.x < box.right and 0 <= y - corner.y < box.bottom
+
+    def page_box(self, window: int) -> Box | None:
+        """Where in a window its page lies, if a browser underneath draws one."""
+        page = self._user.FindWindowExW(window, None, _PAGE, None)
+        box, (left, top, _, _) = wintypes.RECT(), self.frame(window)
+        if not page or not self._user.GetWindowRect(page, ctypes.byref(box)):
+            return None
+        width, height = box.right - box.left, box.bottom - box.top
+        return box.left - left, box.top - top, width, height
+
     def flash(self, window: int) -> None:
         """Let the button in the task bar blink until the user goes there."""
         about = _Flash(ctypes.sizeof(_Flash), window, _FLASH_UNTIL_SEEN)
@@ -265,11 +313,18 @@ class WindowsApi(Programs):
 
     def listens(self, window: int) -> int:
         """The part of a window, or itself, that gets the keys of its program; or 0."""
+        part = self._of_thread(window).listens or 0
+        return part if part == window or self._user.IsChild(window, part) else 0
+
+    def is_chosen(self, window: int) -> bool:
+        """Whether its program takes it for the one that is worked in."""
+        return self.works_in(window) == window
+
+    def _of_thread(self, window: int) -> _OfThread:
         about = _OfThread(ctypes.sizeof(_OfThread))
         thread = self._user.GetWindowThreadProcessId(window, None)
         self._user.GetGUIThreadInfo(thread, ctypes.byref(about))
-        part = about.listens or 0
-        return part if part == window or self._user.IsChild(window, part) else 0
+        return about
 
     def let_listen(self, window: int, part: int) -> bool:
         """Give the keys of a program to a part of its window; the front stays."""
@@ -339,11 +394,15 @@ class WindowsApi(Programs):
         self._user.GetCursorPos(ctypes.byref(at))
         return at.x, at.y
 
+    def put_pointer(self, at: tuple[int, int]) -> None:
+        self._user.SetCursorPos(*at)
+
     def button_is_down(self) -> bool:
         """Whether the user holds a mouse button."""
         return any(self._user.GetAsyncKeyState(key) & 0x8000 for key in _BUTTONS)
 
-    def _class_of(self, window: int) -> str:
+    def class_of(self, window: int) -> str:
+        """The kind of window its program calls it."""
         name = ctypes.create_unicode_buffer(256)
         self._user.GetClassNameW(window, name, len(name))
         return name.value
@@ -351,7 +410,7 @@ class WindowsApi(Programs):
     def _is_push_button(self, window: int) -> bool:
         kind = self._user.GetWindowLongW(window, _STYLE) & _KIND_OF_BUTTON
         return (
-            self._class_of(window) == _BUTTON
+            self.class_of(window) == _BUTTON
             and kind in _PUSH_BUTTONS
             and bool(self._user.IsWindowVisible(window))
             and self.is_enabled(window)

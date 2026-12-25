@@ -10,27 +10,45 @@ import time
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.command_words.turn_error import said_error
-from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_error,
+    said_reason,
+    said_subagent_error,
+)
+from kohakuterrarium.builtins.outputs.file_note import file_note_line, note_tone
+from kohakuterrarium.builtins.ktui.asked.card import is_asked, said as said_answer
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
+    cleared_line,
+    compacted_how,
     delivered_line,
+    drive_line,
+    headed,
     model_shown,
     one_line,
     page_line,
+    stop_line,
     trigger_line,
-    written_by,
 )
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, child_stats
-from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
-from kohakuterrarium.builtins.ktui.turns import SAID_KINDS, Part, part_of
+from kohakuterrarium.builtins.ktui.tool_bodies import files_of, images_of, media_of
+from kohakuterrarium.builtins.ktui.turns import (
+    SAID_KINDS,
+    SPOKEN_KINDS,
+    Part,
+    part_of,
+)
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import RENDERER
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
+from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.modules.output.questions.model import NO
+from kohakuterrarium.session.command_answers import in_order_given
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.inbound import as_shown
-from kohakuterrarium.session.file_note import ANSWERING, CUT_OFF
+from kohakuterrarium.session.file_note import ANSWERING, NEEDS_CONVERTER
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -44,25 +62,35 @@ def replay(
     dividers: bool = True,
     last_turns: int | None = None,
     running: bool = False,
+    background: Collection[str] = (),
 ) -> None:
     """Draws ``events`` (as stored by the session) into ``view``: see ``part_of`` for the
     part of them, :func:`draw` for the rest."""
     if events:
         part = part_of(events, branch_view, until=until, turns=last_turns)
-        draw(view, part, dividers, running)
+        draw(view, part, dividers, running, background)
 
 
 def draw(
-    view: "CreatureView", part: Part, dividers: bool = False, running: bool = False
+    view: "CreatureView",
+    part: Part,
+    dividers: bool = False,
+    running: bool = False,
+    background: Collection[str] = (),
 ) -> None:
     """Draws a part of a history at the end of ``view``. ``running``: the last turn goes on,
-    so its reply and its calls stay open. ``dividers`` frame what was said, if anything
-    was; above it the mark of older turns stands instead."""
-    said = part.is_cut or any(e.get("type") in SAID_KINDS for e in part.events)
+    so its reply and its calls stay open, those of a turn that was cut off do not.
+    ``background``: the calls that run on beside the turns. ``dividers`` frame what was said
+    before, if anything was: a turn that goes on stands below, and above it the mark of
+    older turns stands instead."""
+    events = in_order_given(part.events)
+    goes_on = _begin_of_last_turn(events) if running else len(events)
+    before, now = events[:goes_on], events[goes_on:]
+    said = part.is_cut or any(e.get("type") in SAID_KINDS for e in before)
     dividers = dividers and bool(said)
     view.versions, view.begins = part.versions, part.begins
     view.goes_back = part.unread
-    state = _Replay(view)
+    state = _Replay(view, part.since)
     unread = view.unread
     if dividers and not part.is_cut:
         view.render("divider", say("resumed session"))
@@ -70,27 +98,38 @@ def draw(
         state.count(event)
     if part.is_cut:
         view.render("older", part.older)
-    for event in part.events:
+    for event in before:
         state.handle(event)
     if dividers and running:
-        # what the creature is writing now stands under it, and grows
+        state.flush()
         view.render("divider", say("resume complete"))
-    state.finish(running)
+    for event in now:
+        state.handle(event)
+    state.finish(running, background=background)
     if dividers and not running:
         view.render("divider", say("resume complete"))
     # what was said before is not new
     view.unread = unread
 
 
-async def draw_above(view: "CreatureView", part: Part) -> None:
+def _begin_of_last_turn(events: list[dict]) -> int:
+    """Where the events of the newest turn begin."""
+    last = max((e.get("turn_index") or 0 for e in events), default=0)
+    of_it = (i for i, e in enumerate(events) if (e.get("turn_index") or 0) == last)
+    return next(of_it, 0)
+
+
+async def draw_above(
+    view: "CreatureView", part: Part, background: Collection[str] = ()
+) -> None:
     """Draws the turns before those shown above them, a little at a time, so that typing
     and a running reply go on."""
     above = view.above()
     if above is None:
         return
     above.view.versions = part.versions
-    state = _Replay(above.view)
-    events = iter(part.events)
+    state = _Replay(above.view, part.since)
+    events = iter(in_order_given(part.events))
     while True:
         until = time.monotonic() + _DRAW_SECONDS
         with view.app.batch():
@@ -99,7 +138,7 @@ async def draw_above(view: "CreatureView", part: Part) -> None:
                 if time.monotonic() >= until:
                     break
             else:
-                state.finish(later=part.later)
+                state.finish(later=part.later, background=background)
                 above.done(part.older, part.unread)
                 break
         await asyncio.sleep(0)
@@ -108,8 +147,40 @@ async def draw_above(view: "CreatureView", part: Part) -> None:
     view.begins = part.begins
 
 
+# What shows that the conversation goes on; its time is that of the event.
+_GOES_ON = {
+    *SAID_KINDS,
+    "processing_end",
+    "tool_call",
+    "tool_result",
+    "subagent_call",
+    "subagent_result",
+}
+# What may stand between a stop and the end of the calls it stopped.
+_WHILE_STOPPING = {
+    "cache_stats",
+    "job_told",
+    "plugin_hook_timing",
+    "processing_end",
+    "subagent_result",
+    "token_usage",
+    "tool_result",
+    "turn_token_usage",
+    "widget_close",
+    *CHILD_KINDS,
+}
 # How long drawing keeps the event loop at a time.
 _DRAW_SECONDS = 0.02
+
+
+def _between(began: float | None, ended: float | None) -> float:
+    """The seconds a call of the history took; 0 where its times are not recorded."""
+    return max(0.0, ended - began) if began and ended else 0.0
+
+
+def _user_of(event: dict) -> list[str]:
+    """The name of the person who was the user of ``event``, if that is not the reader."""
+    return [name] if (name := event.get(WRITTEN_BY)) else []
 
 
 def _is_line(widget: dict) -> bool:
@@ -119,15 +190,34 @@ def _is_line(widget: dict) -> bool:
 
 
 class _Replay:
-    def __init__(self, view: "CreatureView"):
+    def __init__(self, view: "CreatureView", since: float | None = None):
         self.view = view
+        # when something was last said or done, and when the turn began
+        self.last = since
+        self.began: float | None = None
         self.text: list[str] = []
         # Compactions that ended while that text was written.
         self.compacted: list[tuple[int, str, str, str]] = []
         # the turn and branch of the text being collected: they key its <ui> blocks' state
         self.turn: tuple[int, int] | None = None
         self.calls: dict[str, tuple[str, str, Any]] = {}
-        self.subagents: dict[str, str] = {}
+        self.subagents: dict[str, tuple[str, str]] = {}
+        # when each call was made
+        self.called: dict[str, float | None] = {}
+        # the titles of questions that their creature goes on without
+        self.asked: dict[str, str] = {}
+        # who stopped the turn; it stands below the calls that ended with it
+        self.stopped = ""
+
+    def flush(self) -> None:
+        """Draws what waits for its end or its place."""
+        self.flush_text()
+        self._tell_stop()
+
+    def _tell_stop(self) -> None:
+        stopped, self.stopped = self.stopped, ""
+        if stopped:
+            self.view.render("notice", stopped, "attention", None)
 
     def flush_text(self, goes_on: bool = False) -> None:
         text = "".join(self.text).strip()
@@ -146,10 +236,17 @@ class _Replay:
         kind = event.get("type")
         if kind in ("token_usage", "session_info"):
             self.handle(event)
+        elif kind == "widget":
+            self.remember_question(event)
         elif kind in COMPACTION_ENDS:
             self.count_compaction(event)
         elif kind in CHILD_KINDS:
             self.view.usage.report(event)
+
+    def remember_question(self, widget: dict) -> None:
+        spec = widget.get("spec")
+        if isinstance(spec, dict) and is_asked(spec) and not spec.get("wait"):
+            self.asked[str(widget.get("widget_id"))] = one_line(spec.get("title"), 70)
 
     def count_compaction(self, data: dict) -> None:
         """Count the tokens that writing a summary took."""
@@ -159,6 +256,9 @@ class _Replay:
     def handle(self, event: dict) -> None:
         event = as_shown(event)
         kind = event.get("type") or event.get("etype") or ""
+        if kind not in _WHILE_STOPPING:
+            self._tell_stop()
+        self._time(kind, event)
         data: Any = event.get("data") if isinstance(event.get("data"), dict) else event
         view, usage = self.view, self.view.usage
         if kind in CHILD_KINDS:
@@ -171,9 +271,13 @@ class _Replay:
                 if content:
                     turn = turn if isinstance(turn, int) else None
                     pending_id = data.get("pending_id")
-                    view.render("user_message", content, pending_id, turn)
+                    view.render(
+                        "user_message", content, pending_id, turn, *_user_of(data)
+                    )
                 for url, name in images_of(data.get("content")):
                     view.render("image", url, name)
+                for url, name in files_of(data.get("content")):
+                    view.render("given", url, name)
             case "text" | "text_chunk":
                 self.text.append(str(data.get("content", "") or ""))
                 turn, branch = data.get("turn_index"), data.get("branch_id")
@@ -181,41 +285,42 @@ class _Replay:
                     self.turn = (turn, branch)
             case "processing_end":
                 self.flush_text()
+                if self.began is not None and self.last is not None:
+                    view.render("turn_took", self.last - self.began)
+                self.began = None
             case "widget" if _is_line(data):
                 self.flush_text()
                 view.render("line", data["spec"])
+            case "widget":
+                self.remember_question(data)
+            case "widget_close" if data.get("action_id") == NO:
+                if title := self.asked.pop(str(data.get("widget_id")), ""):
+                    self.flush_text()
+                    answer = said_answer({}, NO, dict(data.get("values") or {}))
+                    view.render("notice", f"{title} · {answer}", "muted", None)
             case "tool_call":
                 self.flush_text()
                 name = str(data.get("name", ""))
-                self.calls[str(data.get("call_id", ""))] = (
-                    name,
-                    args_preview(name, data.get("args")),
-                    data.get("args"),
-                )
+                call_id = str(data.get("call_id", ""))
+                args = data.get("args")
+                self.calls[call_id] = (name, args_preview(name, args), args)
+                self.called[call_id] = event.get("ts")
             case "tool_result":
                 call_id = str(data.get("call_id", ""))
                 name, detail, args = self.calls.pop(
                     call_id, (str(data.get("name", "")), "", None)
                 )
-                error = data.get("error")
-                exit_code = data.get("exit_code", 0)
+                ending = ending_of(call_id, data)
                 raw = data.get("output", "") or ""
                 # a tool that returned parts (pictures, files) keeps them as a list
                 parts = raw if isinstance(raw, list) else data.get("result")
                 output = (
                     content_display_text(raw) if isinstance(raw, list) else str(raw)
                 )
-                failed = error or exit_code not in (0, None)
-                message = (
-                    str(error or output or say("exit {code}", code=exit_code))
-                    if failed
-                    else ""
-                )
                 view.render("tool_start", call_id, name, detail, False)
-                ended = str(data.get("final_state") or "")
-                view.render(
-                    "tool_end", call_id, name, output, message, 0.0, args, ended
-                )
+                took = _between(self.called.pop(call_id, None), event.get("ts"))
+                ended = (name, output, ending.error, took, args, ending.state)
+                view.render("tool_end", call_id, *ended, *_user_of(data))
                 for media, url, label in media_of(parts):
                     if media == "image":
                         view.render("image", url, label)
@@ -223,9 +328,10 @@ class _Replay:
                         view.render("media", url, label, media)
             case "subagent_call":
                 self.flush_text()
-                self.subagents[str(data.get("job_id", ""))] = one_line(
-                    data.get("task", ""), 70
-                )
+                job_id = str(data.get("job_id", ""))
+                task = one_line(data.get("task", ""), 70)
+                self.subagents[job_id] = (str(data.get("name", "")), task)
+                self.called[job_id] = event.get("ts")
             case "subagent_result":
                 job_id = str(data.get("job_id", ""))
                 name = str(data.get("name", ""))
@@ -233,10 +339,10 @@ class _Replay:
                     "subagent_start",
                     job_id,
                     name,
-                    self.subagents.pop(job_id, ""),
+                    self.subagents.pop(job_id, ("", ""))[1],
                     False,
                 )
-                error = str(data.get("error") or "")
+                error = said_subagent_error(ending_of(job_id, data).error)
                 view.render(
                     "subagent_end",
                     job_id,
@@ -244,6 +350,7 @@ class _Replay:
                     str(data.get("output", "") or ""),
                     error,
                     child_stats(data),
+                    *_user_of(data),
                 )
             case "token_usage":
                 usage.add(data)
@@ -256,6 +363,12 @@ class _Replay:
             case "trigger_fired":
                 self.flush_text()
                 view.render("notice", trigger_line(data), "attention", None)
+            case "activity:interrupt" if data.get("stopped_by"):
+                self.flush_text()
+                self.stopped = stop_line(data)
+            case "activity:drive_turn":
+                self.flush_text()
+                view.render("notice", drive_line(data), "attention", None)
             case "activity:page_message":
                 self.flush_text()
                 view.render("notice", page_line(data), "attention", None)
@@ -270,37 +383,93 @@ class _Replay:
                 if data.get("kind") == ANSWERING:
                     view.render("open_question", file_note_line(data))
                 else:
-                    tone = "muted" if data.get("kind") == CUT_OFF else "attention"
-                    view.render("notice", file_note_line(data), tone, None)
+                    line, tone = file_note_line(data), note_tone(data)
+                    lacks = data.get("kind") == NEEDS_CONVERTER
+                    view.usage.lacks_converter |= lacks
+                    view.render("notice", line, tone, None)
             case "processing_error":
                 self.flush_text()
                 kind = data.get("error_type") or say("Error")
                 said = said_error(
-                    kind, str(data.get("error", "")), "/setup", data.get("returns_at")
+                    kind,
+                    str(data.get("error", "")),
+                    "/setup",
+                    data.get("returns_at"),
+                    data.get("refusal"),
+                    stop_parts=data.get("stop_parts"),
+                    onward="alt+m",
                 )
-                view.render("error", ": ".join(said))
+                view.more = bool((data.get("stop_parts") or {}).get("more"))
+                view.render("error", headed(*said))
             case "compact_complete":
                 round_num = int(data.get("round", 0) or 0)
-                by = written_by(data)
+                by = compacted_how(data)
                 self.compacted.append((round_num, shown_summary(data), "", by))
                 self.count_compaction(data)
                 if not self.text:
                     self.flush_text()
             case "compact_skipped":
                 self.count_compaction(data)
+            case "activity:command_result" if data.get("detail"):
+                self.flush_text()
+                said = str(data["detail"])
+                view.render("markdown_notice", str(data.get("command")), said, False)
+            case "activity:command_error":
+                self.flush_text()
+                said = said_reason(str(data.get("detail") or ""))
+                view.render("error", f"{data.get('command')}: {said}")
+            case "context_cleared":
+                self.flush_text()
+                view.render("notice", cleared_line(data), "accent", None)
+                usage.last_prompt = 0
 
-    def finish(self, running: bool = False, later: Collection[str] = ()) -> None:
+    def _time(self, kind: str, event: dict) -> None:
+        """Take over when it happened."""
+        at = event.get("ts")
+        if not isinstance(at, (int, float)) or event.get("_synthetic_resume"):
+            return
+        if kind in SPOKEN_KINDS:
+            self.view.render("at", self.last, at)
+        if kind in _GOES_ON:
+            self.last = max(at, self.last or at)
+        elif kind == "processing_start":
+            self.began = at
+            self.view.more = False
+
+    def _is_of_this_turn(self, call_id: str) -> bool:
+        """Whether the call was made since the last turn began."""
+        at = self.called.get(call_id)
+        return at is None or self.began is None or at >= self.began
+
+    def finish(
+        self,
+        running: bool = False,
+        later: Collection[str] = (),
+        background: Collection[str] = (),
+    ) -> None:
         """Close what is open; the calls in ``later`` stand where they ended."""
+        view = self.view
         self.flush_text(running)
         if not running:
-            self.view.render("inbound_end")
-        for call_id, (name, detail, _) in self.calls.items():
+            view.render("inbound_end")
+        for call_id, (name, detail, args) in self.calls.items():
             if call_id in later:
                 continue
-            view = self.view
+            beside = call_id in background
+            if beside or (running and self._is_of_this_turn(call_id)):
+                began = self.called.get(call_id)
+                view.render("tool_runs", call_id, name, detail, beside, began, args)
+                continue
             view.render("tool_start", call_id, name, detail, False)
-            if not running:
-                view.render(
-                    "tool_end", call_id, name, "", say("no result recorded"), 0.0
-                )
+            view.render("tool_end", call_id, name, "", say("no result recorded"), 0.0)
+        for job_id, (name, task) in self.subagents.items():
+            beside = job_id in background
+            runs = beside or (running and self._is_of_this_turn(job_id))
+            if runs and job_id not in later:
+                began = self.called.get(job_id)
+                view.render("subagent_runs", job_id, name, task, beside, began)
         self.calls.clear()
+        self.subagents.clear()
+        self._tell_stop()
+        self.view.render("at", self.last, None)
+        self.view.render("turn_since", self.began if running else None)

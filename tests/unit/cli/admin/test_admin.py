@@ -15,7 +15,8 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.sessions import create_session, delete_user_sessions
+from kohakuterrarium.api.auth.logins import begin_login
+from kohakuterrarium.api.auth.sessions import delete_user_sessions
 from kohakuterrarium.api.auth.users import (
     create_user,
     get_user_by_username,
@@ -59,20 +60,18 @@ def stored(name):
 
 def test_the_tokens_of_a_server(home, capsys):
     token = lambda name="host_token": read_config_toml()["auth"][name]
-    assert kt("show-host-token", "--yes") == 0
+    assert kt("show-host-token") == 0
     assert "(host_token is not set)" in capsys.readouterr().out
-    assert kt("show-host-qr", "--yes") == 1
+    assert kt("show-host-qr") == 1
     assert kt("set-admin-token") == kt("set-host-token") == 0
     first, admin = token(), token("admin_token")
     assert len(first) == 64
     capsys.readouterr()
 
-    # Nothing secret is shown to who has not said so.
-    assert kt("show-host-token") == kt("show-host-qr") == 1
-    seen = capsys.readouterr()
-    assert first not in seen.out + seen.err
-    assert kt("show-host-token", "--yes") == 0
-    assert capsys.readouterr().out.strip() == first
+    # Old scripts say --yes, which means nothing any more.
+    for said in ((), ("--yes",)):
+        assert kt("show-host-token", *said) == 0
+        assert capsys.readouterr().out.strip() == first
 
     assert kt("rotate-host-token") == 0
     assert token() != first and token("admin_token") == admin
@@ -81,7 +80,7 @@ def test_the_tokens_of_a_server(home, capsys):
     write_auth_section({"host_token": "abc def/+="})
     capsys.readouterr()
     url = "https://kt.home.lan:8001"
-    assert kt("show-host-qr", "--yes", "--url", url) == 0
+    assert kt("show-host-qr", "--url", url) == 0
     shown = capsys.readouterr().out
     assert "ktconnect://kt.home.lan:8001/?token=abc%20def%2F%2B%3D" in shown
     assert "scheme=https" in shown
@@ -112,7 +111,7 @@ def test_accounts_come_change_and_go(home, monkeypatch, capsys):
     assert kt("users", "add", "has space") == 1
     with connection() as conn:
         alice = verify_user_password(conn, "alice", "secret")
-        create_session(conn, alice.id, expire_hours=24)
+        begin_login(conn, alice.id, expire_hours=24)
 
     account("root", role="admin")
     # The last administrator cannot lock everybody out.
@@ -138,13 +137,13 @@ def test_after_a_reset_only_the_new_password_opens_the_account(
 ):
     alice = account("alice", "old")
     with connection() as conn:
-        create_session(conn, alice.id, expire_hours=1)
+        begin_login(conn, alice.id, expire_hours=1)
     types(monkeypatch, "one", "two", "new", "new")
     assert kt("users", "reset-password", "alice") == 1
     with connection() as conn:
         assert verify_user_password(conn, "alice", "old")
     assert kt("users", "reset-password", "alice") == 0
-    assert "1 active session" in capsys.readouterr().out
+    assert "on one device" in capsys.readouterr().out
     with connection() as conn:
         assert verify_user_password(conn, "alice", "old") is None
         assert verify_user_password(conn, "alice", "new").id == alice.id

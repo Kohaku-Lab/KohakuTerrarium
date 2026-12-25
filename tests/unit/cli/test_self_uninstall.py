@@ -1,66 +1,73 @@
-"""``kt self-uninstall`` and the PATH of the user."""
+"""``kt self-uninstall`` when something refuses."""
 
 import argparse
+import json
 import os
-from pathlib import Path
+import subprocess
+import sys
 
-from kohakuterrarium.cli import self_uninstall
-from kohakuterrarium.cli.shims import build_plan
+import pytest
+
+from kohakuterrarium.cli.shims import apply_plan, build_plan, shim_path
+from kohakuterrarium.cli.uninstall import command, commands
 from kohakuterrarium.utils import user_path
+from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.process_identity import identity
 
 
-def _uninstall(monkeypatch, tmp_path) -> int:
-    runtime = tmp_path / "runtime"
-    runtime.mkdir(exist_ok=True)
-    monkeypatch.setattr(self_uninstall, "_targets", lambda _purge: [runtime])
-    monkeypatch.setattr(self_uninstall, "_remove_later", lambda _paths: None)
-    return self_uninstall.self_uninstall_cli(argparse.Namespace(purge=False, yes=True))
+@pytest.fixture
+def kt(tmp_path, monkeypatch):
+    """The ``kt`` command that starts this Python."""
+    monkeypatch.setenv("PATH", str(tmp_path / "nothing"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setattr(command, "remove_later", lambda paths, _: _delete(paths))
+    apply_plan(build_plan(runtime=(sys.executable, str(tmp_path / "bootstrap"))))
+    return shim_path(build_plan(), "kt")
 
 
-def _here(monkeypatch, tmp_path) -> Path:
-    """The folder of the wrappers, inside the test's own home."""
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    monkeypatch.setattr(user_path, "profile_path", lambda: tmp_path / ".profile")
-    return build_plan().target_dir
+def _delete(paths):
+    for path in paths:
+        os.unlink(path)
 
 
-def test_the_folder_of_the_commands_leaves_the_path(monkeypatch, tmp_path, capsys):
-    folder = _here(monkeypatch, tmp_path)
-    other = tmp_path / "other"
-    user_path.add_to_user_path(folder)
-    assert user_path.is_on_user_path(folder)
-    before = user_path._read_registry_path() if os.name == "nt" else ""
-
-    assert _uninstall(monkeypatch, tmp_path) == 0
-
-    assert not user_path.is_on_user_path(folder)
-    assert f"removed {folder} from your PATH" in capsys.readouterr().out
-    if os.name == "nt":
-        assert before.split(";") == [r"C:\Tools", str(folder)]
-        assert user_path._read_registry_path() == r"C:\Tools"
-    assert not user_path.is_on_user_path(other)
+def _uninstall(purge: bool = False) -> int:
+    return command.self_uninstall_cli(argparse.Namespace(purge=purge, yes=True))
 
 
-def test_a_path_without_the_folder_is_not_written(monkeypatch, tmp_path, capsys):
-    _here(monkeypatch, tmp_path)
-    written = []
-    monkeypatch.setattr(user_path, "_write_registry_path", written.append)
-    assert _uninstall(monkeypatch, tmp_path) == 0
-    assert written == [] and not (tmp_path / ".profile").exists()
-    assert "PATH" not in capsys.readouterr().out
-
-
-def test_a_path_that_cannot_be_changed_does_not_stop_the_rest(
-    monkeypatch, tmp_path, capsys
-):
-    folder = _here(monkeypatch, tmp_path)
-    user_path.add_to_user_path(folder)
+def test_a_path_that_cannot_be_changed_does_not_stop_the_rest(kt, monkeypatch, capsys):
+    user_path.add_to_user_path(kt.parent)
 
     def refuse(_folder):
         raise PermissionError("denied")
 
-    monkeypatch.setattr(self_uninstall, "remove_from_user_path", refuse)
-    assert _uninstall(monkeypatch, tmp_path) == 0
-    out = capsys.readouterr().out
-    assert f"{folder} is still on your PATH: denied" in out
-    assert "KohakuTerrarium is uninstalled." in out
+    monkeypatch.setattr(commands, "remove_from_user_path", refuse)
+    assert _uninstall() == 0
+    assert not kt.exists()
+    said = capsys.readouterr()
+    assert "denied" in said.err and "pip uninstall" in said.out
+
+
+@pytest.mark.parametrize("purge", [False, True])
+def test_nothing_goes_while_the_server_does_not_end(kt, monkeypatch, purge):
+    """Deleted under a running server, the folder would come back half empty."""
+    state = config_path() / "run" / "web.json"
+    state.parent.mkdir(parents=True)
+    state.write_text(json.dumps({"python": sys.executable}), encoding="utf-8")
+    monkeypatch.setattr(command, "serve_stop_cli", lambda _args: 1)
+    assert _uninstall(purge) == 1
+    assert state.exists() and kt.exists()
+
+
+def test_a_program_that_got_the_servers_id_survives(kt):
+    """The server ended without cleaning up, and its id went to something else."""
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    record = {"pid": child.pid, "process": identity(os.getpid())}
+    state = config_path() / "run" / "web.json"
+    state.parent.mkdir(parents=True)
+    state.write_text(json.dumps({"python": sys.executable, **record}), encoding="utf-8")
+    try:
+        assert _uninstall() == 0
+        assert child.poll() is None and not kt.exists()
+    finally:
+        child.kill()
+        child.wait()

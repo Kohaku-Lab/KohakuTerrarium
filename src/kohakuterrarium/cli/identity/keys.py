@@ -3,7 +3,8 @@
 import getpass
 
 from kohakuterrarium.cli.config.prompts import confirm as _confirm
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.cli.words.layout import table
 from kohakuterrarium.studio.identity.api_keys import (
     get_existing_key,
     key_provider_names,
@@ -13,6 +14,8 @@ from kohakuterrarium.studio.identity.api_keys import (
 )
 from kohakuterrarium.studio.identity.settings import config_paths
 
+_FROM = {"stored": "saved", "env": "from the variable", "missing": "none yet"}
+
 
 def _prompt_for_key(prompt: str) -> str | None:
     """Read a secret without echoing it, returning ``None`` when cancelled."""
@@ -21,6 +24,11 @@ def _prompt_for_key(prompt: str) -> str | None:
     except (EOFError, KeyboardInterrupt):
         print(say("\nCancelled"))
         return None
+
+
+def _say_saved(provider: str) -> None:
+    print(say("The key for {name} is saved.", name=provider))
+    print(say("A KT that runs on this computer takes it at its next turn."))
 
 
 def _unknown_provider(provider: str) -> int:
@@ -34,11 +42,17 @@ def list_cli() -> int:
     print(say("API keys file: {path}", path=config_paths()["api_keys"]))
     print()
     rows = list_keys_for_cli()
-    for row in rows:
-        print(
-            f"{row['provider']:<20} {row['env_var']:<24} "
-            f"{row['source']:<8} {row['shown']}"
+    head = ("provider", "variable", "key", "")
+    lines = [
+        (
+            row["provider"],
+            row["env_var"],
+            say(_FROM[row["source"]]),
+            row["shown"] if row["source"] == "stored" else "",
         )
+        for row in rows
+    ]
+    print("\n".join(table((say(name) if name else "" for name in head), lines)))
     return 0
 
 
@@ -57,9 +71,9 @@ def set_cli(provider: str, value: str | None) -> int:
     except LookupError:
         return _unknown_provider(provider)
     except ValueError as e:
-        print(str(e))
+        print(reason(e))
         return 1
-    print(say("The key for {name} is saved.", name=provider))
+    _say_saved(provider)
     return 0
 
 
@@ -73,7 +87,7 @@ def delete_cli(provider: str) -> int:
     try:
         remove_key(provider)
     except ValueError as exc:
-        print(str(exc))
+        print(reason(exc))
         return 1
     except LookupError:
         return _unknown_provider(provider)
@@ -105,12 +119,12 @@ def login_with_api_key(provider: str, env_var: str) -> int:
     try:
         set_key(provider, key)
     except LookupError as e:
-        print(str(e))
+        print(reason(e))
         return 1
     except ValueError as e:
-        print(str(e))
+        print(reason(e))
         return 1
-    print(say("The key for {name} is saved.", name=provider))
+    _say_saved(provider)
     print(say("Its models: {command}", command="kt model list"))
     default = f"kt model default {provider}/<model>"
     print(say("Make one the default: {command}", command=default))

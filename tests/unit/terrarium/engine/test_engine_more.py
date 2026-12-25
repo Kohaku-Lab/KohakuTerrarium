@@ -134,10 +134,10 @@ async def test_adding_a_creature_refreshes_its_prompt_once(
     tmp_path, monkeypatch, privileged
 ):
     builds = []
-    real = Agent._build_aggregated_prompt
+    real = Agent._build_prompt_sections
     monkeypatch.setattr(
         Agent,
-        "_build_aggregated_prompt",
+        "_build_prompt_sections",
         lambda self: builds.append(self) or real(self),
     )
     announced = []

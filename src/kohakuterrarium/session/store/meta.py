@@ -4,6 +4,9 @@ import platform
 from datetime import datetime, timezone
 from typing import Any
 
+from kohakuterrarium.session.moved import followed_meta
+from kohakuterrarium.core.config.foreign.parts import HERE
+from kohakuterrarium.session.own.parts import OWN_PARTS, saved_parts, seals_with
 from kohakuterrarium.session.store.identity import (
     legacy_conversation_id,
     new_conversation_id,
@@ -12,6 +15,7 @@ from kohakuterrarium.session.store.joined.names import JoinedNames
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.storage import SEGMENTS_SINCE
+from kohakuterrarium.utils.limits import current_limits
 
 
 class StoreMetaMixin:
@@ -37,6 +41,8 @@ class StoreMetaMixin:
         terrarium_creatures: list[dict] | None = None,
     ) -> None:
         """Initialize session metadata. Called once when session is created.
+
+        What it names is from this KT, and the session says so.
 
         ``config_type`` must be a supported resume discriminator.
         """
@@ -73,14 +79,21 @@ class StoreMetaMixin:
             values["terrarium_channels"] = terrarium_channels
         if terrarium_creatures:
             values["terrarium_creatures"] = terrarium_creatures
+        own = [part.fingerprint for part in (HERE, *saved_parts(values))]
+        limited = current_limits() is not None
+        said = self.meta.get(OWN_PARTS)
+        if seals := seals_with(said, own, limited=limited):
+            values[OWN_PARTS] = seals
         # One commit: every commit rewrites whole pages.
         self.meta.update(values)
 
     def update_status(self, status: str) -> None:
-        """Update session status (running, paused, completed, crashed)."""
+        """Update session status (running, paused, completed, crashed).
+
+        It is no use of the session: a restart of the computer changes it too.
+        """
 
         self.meta["status"] = status
-        self.meta["last_active"] = datetime.now(timezone.utc).isoformat()
 
     def set_conversation_open(self, is_open: bool) -> None:
         """Persist whether the user still considers this conversation open."""
@@ -116,7 +129,7 @@ class StoreMetaMixin:
         self.meta["viewer_default_agent"] = namespace
 
     def touch(self) -> None:
-        """Update last_active timestamp."""
+        """Note that the session is used now: the user opened it, or a turn began or ended."""
 
         self.meta["last_active"] = datetime.now(timezone.utc).isoformat()
 
@@ -136,4 +149,4 @@ class StoreMetaMixin:
             if name not in known:
                 known.append(name)
         result["agents"] = known
-        return self.joined.meta(result)
+        return followed_meta(self.joined.meta(result))

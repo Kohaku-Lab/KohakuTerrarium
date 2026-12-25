@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from contextlib import nullcontext, suppress
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
@@ -11,12 +11,12 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
+from kohakuterrarium.laboratory._internal.protocol import too_old
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.group.changes import (
     ClusterChanges,
     absence,
     lost,
-    too_old,
 )
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
 from kohakuterrarium.terrarium.multi_node.group.kin import KinAcrossMachines
@@ -28,7 +28,7 @@ from kohakuterrarium.terrarium.multi_node.group.parts import (
 )
 from kohakuterrarium.terrarium.multi_node.group.spawns import HostSpawns
 from kohakuterrarium.terrarium.multi_node.names import is_here
-from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
+from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, changing_teams
 from kohakuterrarium.terrarium.multi_node.routing import (
     Unheard,
     graph_homes,
@@ -75,6 +75,18 @@ class UnknownAskerError(PermissionError):
     """A machine asks for a creature that does not run there."""
 
 
+class ManagersProtocol(Protocol):
+    """Those who manage the whole KT, seen from the other machines."""
+
+    async def letter(
+        self, graph_id: str, sender: str, name: str, message: Any, message_id: str
+    ) -> bool:
+        """Bring what a creature wrote to the manager ``name``; whether there is one."""
+
+    def is_back(self, node: str) -> None:
+        """A machine joined, and it is known again what runs there."""
+
+
 class GroupHost:
     """Answers the machines for their creatures; ``machine`` is who really asks."""
 
@@ -86,6 +98,8 @@ class GroupHost:
         self.learn: Callable[[str], Awaitable[None]] = _not_listed
         #: Set by the server: stops a session of a machine, or ends its conversation.
         self.stop_session: Callable[[str, str, bool], Awaitable[None]] = _not_listed
+        #: Set by the server.
+        self.managers: ManagersProtocol | None = None
 
     def is_awaited(
         self, machine: str, *, peer: str, graph_id: str, channel: str, booked: bool
@@ -102,11 +116,6 @@ class GroupHost:
         if booked and (key in record.subscriptions or key in self.service._cross_subs):
             return True
         return may_return(self.service, graph_id)
-
-    async def runs_on(self, session_id: str) -> str:
-        """The connected worker that runs a session now, empty for none."""
-        await self.service.list_creatures()
-        return graph_homes(self.service).get(session_id, "")
 
     async def parts(self, machine: str, creature_id: str) -> list[dict[str, Any]]:
         """Every part of the graph a creature is in, its own one first.
@@ -147,8 +156,15 @@ class GroupHost:
         try:
             target = resolve_group_target(gctx, to)
         except GroupToolError as exc:
-            back = may_return(self.service, gctx.caller.graph_id)
-            back = back and to not in self.service._record.removed_creatures.names()
+            caller = gctx.caller
+            if self.managers is not None and await self.managers.letter(
+                caller.graph_id, caller.name, to, message, message_id
+            ):
+                return {"to": to}
+            record = self.service._record
+            team = record.team_of(self.service, caller.graph_id)
+            back = may_return(self.service, caller.graph_id)
+            back = back and to not in record.removed_creatures.names(team)
             return {"unknown": str(exc), "may_return": back}
         refusal = message_refusal(gctx, target)
         if refusal:
@@ -198,7 +214,7 @@ class GroupHost:
     ) -> dict[str, Any]:
         """Run a group tool on the whole graph, for a creature of ``machine``."""
         runs = _TOOLS[tool]()
-        lock = nullcontext() if runs.only_reads(args) else self.service._cluster_lock()
+        lock = nullcontext() if runs.only_reads(args) else changing_teams(self.service)
         async with lock:
             parts, gctx = await self._joined(machine, creature_id)
             gctx.changes = ClusterChanges(self, parts, gctx)
@@ -220,7 +236,7 @@ class GroupHost:
         alone = len(service._record.team_of(service, graph_id)) < 2
         if absent is None and (not graph_id or alone):
             return None
-        async with service._cluster_lock():
+        async with changing_teams(service):
             try:
                 parts, gctx = (
                     await self._joined_absent(absent)

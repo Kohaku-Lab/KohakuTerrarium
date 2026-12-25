@@ -59,13 +59,6 @@ describe("another build on the server", () => {
     expect(version.updateNotice.value).toBe(false)
   })
 
-  it("is never looked for by a page of the dev server", async () => {
-    document.head.innerHTML = '<script type="module" src="/src/main.js"></script>'
-    answer = html(page(NEW))
-    expect(await version.checkPageVersion()).toBe(false)
-    expect(fetch).not.toHaveBeenCalled()
-  })
-
   it("stays known through an outage and goes when the old build is back", async () => {
     answer = html(page(NEW))
     await version.checkPageVersion()

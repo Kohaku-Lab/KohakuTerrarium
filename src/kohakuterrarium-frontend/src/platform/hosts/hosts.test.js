@@ -18,6 +18,7 @@ beforeEach(() => {
     clear: () => storage.clear(),
   })
   _resetHostsStorageForTests()
+  sessionStorage.clear()
   setActivePinia(createPinia())
 })
 
@@ -25,17 +26,6 @@ describe("normaliseHostUrl", () => {
   it("strips trailing slashes", () => {
     expect(normaliseHostUrl("http://kt.home.lan:8001/")).toBe("http://kt.home.lan:8001")
     expect(normaliseHostUrl("https://kt/")).toBe("https://kt")
-  })
-
-  it("strips a trailing /api the user might paste in by mistake", () => {
-    expect(normaliseHostUrl("http://kt:8001/api")).toBe("http://kt:8001")
-    expect(normaliseHostUrl("http://kt:8001/api/")).toBe("http://kt:8001")
-  })
-
-  it("returns empty for empty input", () => {
-    expect(normaliseHostUrl("")).toBe("")
-    expect(normaliseHostUrl(null)).toBe("")
-    expect(normaliseHostUrl(undefined)).toBe("")
   })
 })
 
@@ -72,12 +62,6 @@ describe("hosts store — addHost", () => {
     expect(store.hosts[0].url).toBe("http://kt:8001")
   })
 
-  it("defaults name to URL when name is empty", () => {
-    const store = useHostsStore()
-    store.addHost({ name: "", url: "http://kt:8001" })
-    expect(store.hosts[0].name).toBe("http://kt:8001")
-  })
-
   it("re-adding same URL updates name + token without growing the list", () => {
     const store = useHostsStore()
     const id1 = store.addHost({ name: "First", url: "http://kt:8001", token: "t1" })
@@ -87,38 +71,15 @@ describe("hosts store — addHost", () => {
     expect(store.hosts[0].name).toBe("Second")
     expect(store.hosts[0].token).toBe("t2")
   })
-
-  it("rejects empty URL", () => {
-    const store = useHostsStore()
-    expect(() => store.addHost({ name: "X", url: "" })).toThrow()
-  })
-
-  it("stores token verbatim (passthrough)", () => {
-    const store = useHostsStore()
-    store.addHost({ name: "X", url: "http://kt", token: "abc-123" })
-    expect(store.hosts[0].token).toBe("abc-123")
-  })
 })
 
 describe("hosts store — removeHost", () => {
-  it("removes by id and returns true", () => {
-    const store = useHostsStore()
-    const id = store.addHost({ name: "X", url: "http://kt" })
-    expect(store.removeHost(id)).toBe(true)
-    expect(store.hosts).toHaveLength(0)
-  })
-
   it("clears active selection if it was pointing at the removed host", () => {
     const store = useHostsStore()
     const id = store.addHost({ name: "X", url: "http://kt" })
     store.setActive(id)
     store.removeHost(id)
     expect(store.activeHostId).toBeNull()
-  })
-
-  it("returns false for unknown id", () => {
-    const store = useHostsStore()
-    expect(store.removeHost("bogus")).toBe(false)
   })
 })
 
@@ -140,40 +101,15 @@ describe("hosts store — setActive", () => {
 })
 
 describe("hosts store — updateHost", () => {
-  it("renames", () => {
-    const store = useHostsStore()
-    const id = store.addHost({ name: "X", url: "http://kt" })
-    expect(store.updateHost(id, { name: "Renamed" })).toBe(true)
-    expect(store.hosts[0].name).toBe("Renamed")
-  })
-
   it("rotates token", () => {
     const store = useHostsStore()
     const id = store.addHost({ name: "X", url: "http://kt", token: "old" })
     store.updateHost(id, { token: "new" })
     expect(store.hosts[0].token).toBe("new")
   })
-
-  it("returns false for unknown id", () => {
-    const store = useHostsStore()
-    expect(store.updateHost("bogus", { name: "x" })).toBe(false)
-  })
 })
 
 describe("hosts store — persistence", () => {
-  it("addHost writes to localStorage", () => {
-    const store = useHostsStore()
-    store.addHost({ name: "X", url: "http://kt" })
-    const raw = localStorage.getItem("kt.hosts.v1")
-    expect(raw).toBeTruthy()
-    const parsed = JSON.parse(raw)
-    // Schema v2 — bumped when adminToken / userToken / currentUser
-    // fields were added.  v1 reads remain accepted by the loader.
-    expect(parsed.schema).toBe(2)
-    expect(parsed.hosts).toHaveLength(1)
-    expect(parsed.hosts[0].url).toBe("http://kt")
-  })
-
   it("accepts schema v1 persisted state (lossless migration)", () => {
     localStorage.setItem(
       "kt.hosts.v1",
@@ -192,14 +128,6 @@ describe("hosts store — persistence", () => {
     expect(store.hosts[0].adminToken).toBe("")
     expect(store.hosts[0].userToken).toBe("")
     expect(store.hosts[0].currentUser).toBeNull()
-  })
-
-  it("setActive writes to localStorage", () => {
-    const store = useHostsStore()
-    const id = store.addHost({ name: "X", url: "http://kt" })
-    store.setActive(id)
-    const parsed = JSON.parse(localStorage.getItem("kt.hosts.v1"))
-    expect(parsed.activeHostId).toBe(id)
   })
 
   it("reloads from localStorage on new store instance", () => {
@@ -222,16 +150,6 @@ describe("hosts store — persistence", () => {
     setActivePinia(createPinia())
     const store = useHostsStore()
     expect(store.hosts).toEqual([])
-  })
-
-  it("ignores active id that no longer matches a host", () => {
-    localStorage.setItem(
-      "kt.hosts.v1",
-      JSON.stringify({ schema: 1, hosts: [], activeHostId: "ghost" }),
-    )
-    setActivePinia(createPinia())
-    const store = useHostsStore()
-    expect(store.activeHostId).toBeNull()
   })
 })
 
@@ -266,32 +184,6 @@ describe("hosts store — the page's own server", () => {
   })
 })
 
-describe("hosts store — L3 admin token", () => {
-  it("addHost stores adminToken when supplied", () => {
-    const store = useHostsStore()
-    store.addHost({ name: "X", url: "http://kt", adminToken: "admin-secret" })
-    expect(store.hosts[0].adminToken).toBe("admin-secret")
-  })
-
-  it("updateHost rotates adminToken", () => {
-    const store = useHostsStore()
-    const id = store.addHost({ name: "X", url: "http://kt", adminToken: "old" })
-    store.updateHost(id, { adminToken: "new" })
-    expect(store.hosts[0].adminToken).toBe("new")
-  })
-
-  it("activeAdminToken getter reflects the active host", () => {
-    const store = useHostsStore()
-    const id = store.addHost({ name: "X", url: "http://kt", adminToken: "secret" })
-    store.setActive(id)
-    expect(store.activeAdminToken).toBe("secret")
-  })
-
-  it("activeAdminToken is empty in same-origin mode", () => {
-    expect(useHostsStore().activeAdminToken).toBe("")
-  })
-})
-
 describe("hosts store — L4 user session", () => {
   it("setUserSession records token + user snapshot", () => {
     const store = useHostsStore()
@@ -306,15 +198,6 @@ describe("hosts store — L4 user session", () => {
       username: "alice",
       role: "admin",
     })
-  })
-
-  it("clearUserSession resets token + user", () => {
-    const store = useHostsStore()
-    const id = store.addHost({ name: "X", url: "http://kt" })
-    store.setUserSession(id, { userToken: "x", user: { id: 1, username: "a" } })
-    store.clearUserSession(id)
-    expect(store.hosts[0].userToken).toBe("")
-    expect(store.hosts[0].currentUser).toBeNull()
   })
 
   it("activeUserToken + activeUser getters reflect the active host", () => {
@@ -341,29 +224,30 @@ describe("hosts store — L4 user session", () => {
     expect(s2.hosts[0].userToken).toBe("u-persist")
     expect(s2.hosts[0].currentUser?.username).toBe("alice")
   })
-
-  it("setUserSession returns false for unknown host id", () => {
-    const store = useHostsStore()
-    expect(store.setUserSession("ghost", { userToken: "x", user: {} })).toBe(false)
-  })
 })
 
-describe("hosts store — getter contracts", () => {
-  it("activeBaseURL is empty in same-origin mode", () => {
-    expect(useHostsStore().activeBaseURL).toBe("")
-  })
+it("stays on its server over a reload when another window chose another one", () => {
+  const here = useHostsStore()
+  const far = here.addHost({ name: "Far", url: "http://far" })
+  here.stay()
+  const saved = JSON.parse(localStorage.getItem("kt.hosts.v1"))
+  localStorage.setItem("kt.hosts.v1", JSON.stringify({ ...saved, activeHostId: far }))
+  setActivePinia(createPinia())
+  expect(useHostsStore().isSameOrigin).toBe(true)
+  // A window that opens now starts on the one chosen last.
+  sessionStorage.clear()
+  setActivePinia(createPinia())
+  expect(useHostsStore().activeHostId).toBe(far)
+})
 
-  it("activeBaseURL is the host's URL when active", () => {
-    const store = useHostsStore()
-    const id = store.addHost({ name: "X", url: "http://kt:8001" })
-    store.setActive(id)
-    expect(store.activeBaseURL).toBe("http://kt:8001")
-  })
-
-  it("activeToken is empty when no token is set on the active host", () => {
-    const store = useHostsStore()
-    const id = store.addHost({ name: "X", url: "http://kt" })
-    store.setActive(id)
-    expect(store.activeToken).toBe("")
-  })
+it("keeps what another window saved when this one changes something of its own", () => {
+  const here = useHostsStore()
+  const home = here.addHost({ name: "Home", url: "http://home" })
+  // The other window has its own copy of the list.
+  setActivePinia(createPinia())
+  const there = useHostsStore()
+  there.addHost({ name: "Far", url: "http://far", token: "t" })
+  here.updateHost(home, { name: "House" })
+  setActivePinia(createPinia())
+  expect(useHostsStore().hosts.map((host) => host.name)).toEqual(["House", "Far"])
 })

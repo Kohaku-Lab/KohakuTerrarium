@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.core.config.load import check_spawn_value
 from kohakuterrarium.core.config.types import UNLIMITED, SpawnConfig
 from kohakuterrarium.errors import ConfigError, InvalidRequestError
+from kohakuterrarium.terrarium.creature.host_resources import settings_of_host
 from kohakuterrarium.terrarium.graph.ownership import (
     ancestors,
     descendants,
@@ -91,7 +92,8 @@ def generation_of(creature: "Creature") -> int:
 
 def rule_of(creature: "Creature") -> tuple[int | None, float]:
     """The ``first`` (None is unlimited) and ``ratio`` of a creature's line."""
-    stated, general = creature.spawn, load_settings()
+    stated, told = creature.spawn, settings_of_host(creature)
+    general = load_settings() if told is None else told.spawn
     first = general.first if stated.first is None else stated.first
     ratio = general.ratio if stated.ratio is None else stated.ratio
     return _count(first), ratio
@@ -152,6 +154,21 @@ def birth(
 def restore(creature: "Creature", generation: int) -> None:
     """Take up a saved place in a line; the saved config holds its limits."""
     creature.generation, creature.spawn = generation, configured(creature)
+
+
+def in_line(stated: SpawnConfig, above: SpawnConfig) -> SpawnConfig:
+    """``stated`` with ``first`` and ``ratio`` of the creator where it leaves them open."""
+    return replace(
+        stated,
+        first=above.first if stated.first is None else stated.first,
+        ratio=above.ratio if stated.ratio is None else stated.ratio,
+    )
+
+
+def follow_line(creature: "Creature", above: SpawnConfig) -> bool:
+    """Take the open limits of ``creature`` from its creator; whether any changed."""
+    before, creature.spawn = creature.spawn, in_line(creature.spawn, above)
+    return creature.spawn != before
 
 
 def room_below(engine: "Terrarium", creature: "Creature") -> Room:

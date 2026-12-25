@@ -11,9 +11,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from kohakuterrarium.builtins.kt_ui.components import COMMON_PROPS, COMPONENTS, Prop
+from kohakuterrarium.builtins.kt_ui.components import (
+    COMMON_PROPS,
+    COMPONENTS,
+    LEFT_OUT,
+    Prop,
+)
 from kohakuterrarium.builtins.kt_ui.expr import (
-    FUNCTIONS,
     KEYWORDS,
     ExprError,
     evaluate,
@@ -46,7 +50,7 @@ TOP_LEVEL_KEYS = frozenset({"version", "title", "layout", "state", "computed", "
 # line: one small, muted line beside the conversation, without a frame
 LAYOUTS = ("inline", "page", "line")
 
-_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_IDENT = re.compile(r"[^\W\d]\w*")
 
 
 class SpecError(ValueError):
@@ -146,6 +150,8 @@ class _Checker:
             case "num" | "int":
                 self._number(path, spec, value, scope)
             case "enum":
+                if self.dynamic(path, value, scope):
+                    return
                 if value not in spec.choices:
                     known = ", ".join(spec.choices)
                     reads = f"{name} cannot be “{value}” ({known})"
@@ -269,6 +275,8 @@ class _Checker:
             self.error(path, "must be a component object with a 'type'")
             return
         node_type = node.get("type")
+        if node_type == LEFT_OUT:
+            return
         component = COMPONENTS.get(node_type) if isinstance(node_type, str) else None
         if component is None:
             reads = "there is no such component"
@@ -319,18 +327,15 @@ class _Checker:
 
     def _each_name(self, path: str, node: dict) -> str:
         name = node.get("as", "item")
-        if not _valid_name(name):
+        if not valid_name(name):
             self.error(f"{path}.as", "must be an identifier")
             return "item"
         return name
 
 
-def _valid_name(name: Any) -> bool:
+def valid_name(name: Any) -> bool:
     return (
-        isinstance(name, str)
-        and bool(_IDENT.fullmatch(name))
-        and name not in KEYWORDS
-        and name not in FUNCTIONS
+        isinstance(name, str) and bool(_IDENT.fullmatch(name)) and name not in KEYWORDS
     )
 
 
@@ -402,12 +407,12 @@ def examine(
         errors.append(("computed", "must be an object"))
         computed = {}
     for key in state:
-        if not _valid_name(key):
+        if not valid_name(key):
             errors.append((f"state.{key}", "must be an identifier, not a keyword"))
         elif reserved := state_name_problem(key):
             errors.append((f"state.{key}", reserved))
     for key, expr in computed.items():
-        if not _valid_name(key):
+        if not valid_name(key):
             errors.append((f"computed.{key}", "must be an identifier"))
         elif key in state:
             errors.append((f"computed.{key}", "is already a key of 'state'"))
@@ -472,7 +477,7 @@ def _prop_schema(prop: Prop) -> dict[str, Any]:
                 number["maximum"] = prop.high
             return {"anyOf": [number, template]}
         case "enum":
-            return {"enum": list(prop.choices)}
+            return {"anyOf": [{"enum": list(prop.choices)}, template]}
         case "list":
             return {"anyOf": [{"type": "array"}, template]}
         case "map":
@@ -528,5 +533,6 @@ __all__ = [
     "build_scope",
     "examine",
     "json_schema",
+    "valid_name",
     "validate_spec",
 ]

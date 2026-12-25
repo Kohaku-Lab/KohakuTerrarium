@@ -1,0 +1,386 @@
+# The words a sticker is found by, one mood or occasion each, in every language.
+happy:
+  en: happy, glad, joy, smile, good mood, excited, delighted
+  zh-TW: 開心, 高興, 快樂, 心情好
+  zh-CN: 开心, 高兴, 快乐, 心情好
+  ja: 嬉しい, うれしい, 楽しい, ハッピー, ご機嫌
+  ko: 기뻐, 행복, 즐거워, 신나
+  de: glücklich, froh, freude, fröhlich, gut gelaunt
+content:
+  en: content, satisfied, relieved, relief, cosy, cozy, comfortable, peaceful
+  zh-TW: 滿足, 舒服, 愜意, 安心
+  zh-CN: 满足, 舒服, 惬意, 安心
+  ja: 満足, まったり, 幸せ, 安心
+  ko: 만족, 편안, 포근, 아늑
+  de: zufrieden, gemütlich, behaglich, geborgen
+done:
+  en: done, finished, success, succeeded, it works, solved, fixed, passed, celebrate, party, hooray, yay, congratulations, congrats
+  zh-TW: 完成, 做好了, 搞定, 成功, 修好了, 通過了, 慶祝, 恭喜, 太好了, 好耶
+  zh-CN: 完成, 做好了, 搞定, 成功, 修好了, 通过了, 庆祝, 恭喜, 太好了, 好耶
+  ja: 完成, できた, 終わった, 成功, 直った, お祝い, おめでとう, やった, よかった
+  ko: 완성, 끝났다, 다 했어, 성공, 고쳤어, 축하, 해냈다, 만세
+  de: fertig, geschafft, erledigt, erfolg, gelöst, repariert, feiern, glückwunsch, hurra, juhu, super
+ok:
+  en: ok, approve, fine, okay, yes, sure, no problem, got it, understood, agreed, leave it to me, on it, thumbs up, good, great
+  zh-TW: 好, 好的, 沒問題, 可以, 收到, 了解, 交給我, 讚, 同意
+  zh-CN: 好, 好的, 没问题, 可以, 收到, 了解, 交给我, 赞, 同意
+  ja: 了解, わかった, はい, オーケー, 大丈夫, 任せて, いいね, 問題ない
+  ko: 좋아, 알겠어, 네, 오케이, 문제없어, 맡겨줘, 괜찮아
+  de: ok, okay, ja, klar, kein problem, verstanden, einverstanden, mach ich, daumen hoch, gut
+hello:
+  en: hello, hi, hey, greetings, welcome, wave, nice to meet you
+  zh-TW: 嗨, 你好, 哈囉, 打招呼, 歡迎, 揮手
+  zh-CN: 嗨, 你好, 哈喽, 打招呼, 欢迎, 挥手
+  ja: こんにちは, やあ, はじめまして, ようこそ, 挨拶
+  ko: 안녕, 반가워, 환영, 인사, 어서 와
+  de: hallo, hi, hey, willkommen, grüße, winken
+back:
+  en: I am back, here I am, I am here, home again
+  zh-TW: 我回來了, 我在, 在這裡, 回來
+  zh-CN: 我回来了, 我在, 在这里, 回来
+  ja: ただいま, ここにいる, 戻った
+  ko: 다녀왔어, 나 여기, 돌아왔어
+  de: bin zurück, bin da, wieder da
+morning:
+  en: good morning, morning, woke up, awake, coffee, sleepy morning
+  zh-TW: 早安, 早, 早上好, 剛起床, 咖啡
+  zh-CN: 早安, 早, 早上好, 刚起床, 咖啡
+  ja: おはよう, 朝, 起きた, コーヒー
+  ko: 좋은 아침, 아침, 일어났어, 커피
+  de: guten morgen, morgen, aufgewacht, kaffee
+sleep:
+  en: sleep, sleepy, good night, night, tired, nap, asleep, bed, rest
+  zh-TW: 晚安, 睡覺, 想睡, 睏, 睡著, 休息, 午睡, 累
+  zh-CN: 晚安, 睡觉, 想睡, 困, 睡着, 休息, 午睡, 累
+  ja: おやすみ, 眠い, 寝る, 寝てる, 昼寝, 休む, 夜
+  ko: 잘 자, 졸려, 자는 중, 낮잠, 쉬자, 밤
+  de: gute nacht, schlafen, müde, schläft, nickerchen, bett, ausruhen
+lateNight:
+  en: late, still awake, cannot sleep, night owl, up late, insomnia, phone
+  zh-TW: 還沒睡, 熬夜, 睡不著, 夜貓子, 這麼晚, 滑手機
+  zh-CN: 还没睡, 熬夜, 睡不着, 夜猫子, 这么晚, 玩手机
+  ja: 夜更かし, まだ起きてる, 眠れない, スマホ
+  ko: 아직 안 자, 밤샘, 잠이 안 와, 올빼미
+  de: noch wach, spät, kann nicht schlafen, nachteule, durchmachen
+lazy:
+  en: lazy, do not want to move, not today, lie flat, chill, five more minutes, monday
+  zh-TW: 懶, 不想動, 躺平, 耍廢, 再五分鐘, 不想上班
+  zh-CN: 懒, 不想动, 躺平, 摆烂, 再五分钟, 不想上班
+  ja: だるい, 動きたくない, めんどくさい, ごろごろ, あと五分
+  ko: 귀찮아, 움직이기 싫어, 뒹굴뒹굴, 오 분만 더
+  de: faul, keine lust, liegen bleiben, noch fünf minuten, abhängen
+relax:
+  en: relax, relaxed, chill, holiday, vacation, floating, summer, weekend, slow down
+  zh-TW: 放鬆, 度假, 悠哉, 漂浮, 夏天, 週末
+  zh-CN: 放松, 度假, 悠闲, 漂浮, 夏天, 周末
+  ja: リラックス, のんびり, 休暇, 夏, 週末
+  ko: 느긋, 휴가, 여유, 여름, 주말
+  de: entspannt, entspannen, urlaub, treiben lassen, sommer, wochenende
+exhausted:
+  en: exhausted, worn out, dead, no energy, empty battery, out of power, burnt out, tired, overworked, melted
+  zh-TW: 累死, 好累, 沒電, 沒力, 掛了, 撐不住, 融化, 累
+  zh-CN: 累死, 好累, 没电, 没力, 挂了, 撑不住, 融化, 累
+  ja: 疲れた, へとへと, 電池切れ, 力尽きた, 死んだ, 溶けた
+  ko: 지쳤어, 피곤해, 방전, 죽었다, 녹초, 녹았어
+  de: erschöpft, müde, kaputt, akku leer, keine energie, ausgebrannt, erledigt, geschmolzen
+working:
+  en: working, busy, work, at it, hard at work, coding, typing, deadline, in progress, overtime
+  zh-TW: 工作中, 忙, 忙碌, 努力, 寫程式, 趕工, 加班, 處理中
+  zh-CN: 工作中, 忙, 忙碌, 努力, 写代码, 赶工, 加班, 处理中
+  ja: 作業中, 忙しい, 仕事, 頑張ってる, コーディング, 締め切り, 残業
+  ko: 작업 중, 바빠, 일하는 중, 열심히, 코딩, 마감, 야근
+  de: arbeite, beschäftigt, arbeit, dabei, programmieren, tippen, überstunden, in arbeit
+angryTyping:
+  en: furious typing, angry at code, rage typing, stupid code, annoyed at the computer, bug again
+  zh-TW: 氣到敲鍵盤, 程式好爛, 電腦好煩, 又出錯
+  zh-CN: 气到敲键盘, 代码好烂, 电脑好烦, 又出错
+  ja: 怒りのタイピング, コードに怒る, またエラー
+  ko: 분노의 타이핑, 코드에 화남, 또 오류
+  de: wütend tippen, wütend auf den code, schon wieder ein fehler
+searching:
+  en: looking, searching, found it, bug, found a bug, inspect, investigate, detective, magnifying glass, debugging, curious
+  zh-TW: 找到了, 找 bug, 抓蟲, 檢查, 調查, 偵探, 放大鏡, 除錯, 好奇
+  zh-CN: 找到了, 找 bug, 抓虫, 检查, 调查, 侦探, 放大镜, 调试, 好奇
+  ja: 見つけた, バグ, 調査中, 探偵, 虫眼鏡, デバッグ, 気になる
+  ko: 찾았다, 버그, 조사 중, 탐정, 돋보기, 디버깅, 궁금해
+  de: gefunden, suche, fehler gefunden, bug, untersuchen, detektiv, lupe, debuggen, neugierig
+reading:
+  en: reading, let me check, look it up, studying, research, book, learning, documentation
+  zh-TW: 我查一下, 看書, 讀書, 研究, 查資料, 學習, 看文件
+  zh-CN: 我查一下, 看书, 读书, 研究, 查资料, 学习, 看文档
+  ja: 調べる, 確認する, 読書, 勉強, 研究, 資料
+  ko: 찾아볼게, 확인해 볼게, 독서, 공부, 연구, 문서
+  de: ich schaue nach, nachlesen, lesen, lernen, recherche, buch, dokumentation
+puzzled:
+  en: puzzled, confused, shrug, what, do not understand, no idea, huh, question, unclear, dizzy, lost
+  zh-TW: 聽不懂, 困惑, 什麼, 不懂, 疑問, 看不懂, 黑人問號, 頭暈
+  zh-CN: 听不懂, 困惑, 什么, 不懂, 疑问, 看不懂, 黑人问号, 头晕
+  ja: わからない, 混乱, え, なに, はてな, 意味不明, ぐるぐる
+  ko: 모르겠어, 혼란, 뭐라고, 이해 안 돼, 물음표, 어지러워
+  de: verwirrt, verstehe nicht, was, keine ahnung, hä, frage, unklar, schwindlig
+panic:
+  en: panic, in a hurry, late, oh no, help, stress, stressed, nervous, running, running late, broken, emergency
+  zh-TW: 慌張, 糟了, 完蛋, 救命, 來不及, 緊張, 快跑, 遲到, 壞掉了
+  zh-CN: 慌张, 糟了, 完蛋, 救命, 来不及, 紧张, 快跑, 迟到, 坏掉了
+  ja: 慌てる, やばい, どうしよう, 助けて, 遅刻, 焦る, 緊張, 壊れた
+  ko: 당황, 큰일 났다, 어떡해, 살려줘, 늦었어, 긴장, 급해
+  de: panik, eilig, oh nein, hilfe, stress, gestresst, nervös, zu spät, kaputt, notfall
+shocked:
+  en: shocked, shock, surprised, unbelievable, no way, what the, speechless, scared, scream
+  zh-TW: 震驚, 嚇到, 驚訝, 不會吧, 不敢相信, 傻眼, 尖叫
+  zh-CN: 震惊, 吓到, 惊讶, 不会吧, 不敢相信, 傻眼, 尖叫
+  ja: 衝撃, びっくり, ショック, まさか, 信じられない, 絶句
+  ko: 충격, 깜짝, 놀랐어, 설마, 말도 안 돼, 비명
+  de: schockiert, schock, überrascht, erschrocken, unglaublich, niemals, sprachlos
+wow:
+  en: wow, amazing, impressed, awesome, beautiful, sparkling eyes, incredible, admire, starry eyed
+  zh-TW: 哇, 好厲害, 好棒, 佩服, 好美, 驚豔, 期待
+  zh-CN: 哇, 好厉害, 好棒, 佩服, 好美, 惊艳, 期待
+  ja: わあ, すごい, 素敵, 感心, きれい, 楽しみ, キラキラ
+  ko: 와, 대단해, 멋지다, 예쁘다, 감탄, 기대돼
+  de: wow, toll, beeindruckt, großartig, wunderschön, staunen, fantastisch
+moved:
+  en: moved, touched, tears of joy, grateful, thank you, thanks, so kind, happy tears, appreciate
+  zh-TW: 感動, 好感動, 謝謝, 感謝, 感激, 喜極而泣
+  zh-CN: 感动, 好感动, 谢谢, 感谢, 感激, 喜极而泣
+  ja: 感動, ありがとう, 感謝, 嬉し涙, じーん
+  ko: 감동, 고마워, 감사, 기쁨의 눈물
+  de: gerührt, bewegt, danke, dankbar, freudentränen, wie lieb
+sad:
+  en: sad, a little sad, down, blue, gloomy, lonely, disappointed, rain, bad day
+  zh-TW: 難過, 傷心, 失落, 低落, 寂寞, 失望, 下雨
+  zh-CN: 难过, 伤心, 失落, 低落, 寂寞, 失望, 下雨
+  ja: 悲しい, 落ち込む, 寂しい, がっかり, しょんぼり, 雨
+  ko: 슬퍼, 우울, 외로워, 실망, 시무룩, 비
+  de: traurig, bedrückt, niedergeschlagen, einsam, enttäuscht, regen, schlechter tag
+crying:
+  en: crying, cry, tears, sob, heartbroken, very sad, wail, waah
+  zh-TW: 大哭, 哭, 嗚嗚, 眼淚, 心碎, 好難過
+  zh-CN: 大哭, 哭, 呜呜, 眼泪, 心碎, 好难过
+  ja: 大泣き, 泣く, うわーん, 涙, 号泣
+  ko: 엉엉, 울어, 눈물, 통곡, 마음 아파
+  de: weinen, heulen, tränen, schluchzen, untröstlich
+sorry:
+  en: sorry, apologies, my fault, forgive me, my bad, excuse me
+  zh-TW: 對不起, 抱歉, 不好意思, 原諒我, 我的錯
+  zh-CN: 对不起, 抱歉, 不好意思, 原谅我, 我的错
+  ja: ごめん, ごめんなさい, すみません, 許して, 私のせい
+  ko: 미안, 죄송, 용서해 줘, 내 잘못
+  de: entschuldigung, tut mir leid, verzeihung, sorry, mein fehler
+please:
+  en: please, begging, pretty please, puppy eyes, I beg you, can you
+  zh-TW: 拜託, 求你, 求求你, 請, 可憐兮兮
+  zh-CN: 拜托, 求你, 求求你, 请, 可怜兮兮
+  ja: お願い, 頼む, どうか, うるうる
+  ko: 부탁, 제발, 부탁해, 애원
+  de: bitte, bitte bitte, ich flehe, bettelblick
+shy:
+  en: shy, embarrassed, blush, blushing, hide, hiding, bashful
+  zh-TW: 害羞, 不好意思, 臉紅, 躲起來, 難為情
+  zh-CN: 害羞, 不好意思, 脸红, 躲起来, 难为情
+  ja: 照れる, 恥ずかしい, 隠れる, 赤面, もじもじ
+  ko: 부끄러워, 쑥스러워, 숨기, 얼굴 빨개짐
+  de: schüchtern, verlegen, rot werden, verstecken, peinlich
+angry:
+  en: angry, furious, rage, mad, burning with anger, hate it, outrage
+  zh-TW: 生氣, 氣炸了, 火大, 憤怒, 氣死
+  zh-CN: 生气, 气炸了, 火大, 愤怒, 气死
+  ja: 怒り, 怒った, 激怒, ムカつく, 許さない
+  ko: 화났어, 분노, 열받아, 짜증
+  de: wütend, zornig, sauer, rasend, wut
+sulking:
+  en: sulk, sulking, pout, offended, hmph, grumpy, ignore you, annoyed, not talking to you
+  zh-TW: 生悶氣, 哼, 不理你, 賭氣, 不爽, 鬧脾氣
+  zh-CN: 生闷气, 哼, 不理你, 赌气, 不爽, 闹脾气
+  ja: すねる, ふん, むすっ, 知らない, ぷんぷん, 不機嫌
+  ko: 삐짐, 흥, 뾰로통, 몰라, 심술
+  de: schmollen, beleidigt, hmpf, pah, eingeschnappt, mürrisch
+calmDown:
+  en: calm down, take it easy, breathe, cool down, do not be angry
+  zh-TW: 冷靜, 冷靜一點, 消消氣, 別生氣, 深呼吸
+  zh-CN: 冷静, 冷静一点, 消消气, 别生气, 深呼吸
+  ja: 落ち着いて, まあまあ, 冷静に, 深呼吸
+  ko: 진정해, 침착해, 화내지 마, 심호흡
+  de: beruhige dich, ganz ruhig, reg dich ab, durchatmen, nicht wütend sein
+love:
+  en: love, love you, heart, hearts, like you, adore, kiss, valentine
+  zh-TW: 愛你, 愛心, 喜歡你, 最愛, 好喜歡
+  zh-CN: 爱你, 爱心, 喜欢你, 最爱, 好喜欢
+  ja: 大好き, 愛してる, ハート, 好き
+  ko: 사랑해, 하트, 좋아해
+  de: liebe, hab dich lieb, herz, herzen, mag dich
+hug:
+  en: hug, hugs, cuddle, embrace, hold, comfort, snuggle, there there, close
+  zh-TW: 抱抱, 擁抱, 貼貼, 安慰, 抱緊
+  zh-CN: 抱抱, 拥抱, 贴贴, 安慰, 抱紧
+  ja: ぎゅっ, ハグ, 抱っこ, なぐさめる, くっつく
+  ko: 안아줘, 포옹, 꼭 안기, 위로, 토닥
+  de: umarmung, umarmen, kuscheln, drücken, trösten, knuddeln
+clingy:
+  en: clingy, stay with me, miss you, missed you, do not go, pestering, leave me alone
+  zh-TW: 黏人, 黏著你, 想你, 別走, 好煩
+  zh-CN: 黏人, 黏着你, 想你, 别走, 好烦
+  ja: 甘える, べったり, 会いたい, 行かないで
+  ko: 달라붙기, 보고 싶어, 가지 마
+  de: anhänglich, bleib bei mir, vermisse dich, geh nicht
+praise:
+  en: well done, good job, pat, head pat, proud of you, good girl, good boy, praise, brave
+  zh-TW: 摸摸頭, 做得好, 好乖, 稱讚, 真棒, 辛苦了
+  zh-CN: 摸摸头, 做得好, 好乖, 称赞, 真棒, 辛苦了
+  ja: よしよし, なでなで, よくできました, えらい, お疲れさま
+  ko: 쓰담쓰담, 잘했어, 착하다, 칭찬, 수고했어
+  de: gut gemacht, streicheln, brav, lob, stolz auf dich, tapfer
+cheer:
+  en: go, you can do it, cheer, cheering, good luck, keep going, fighting, support, come on
+  zh-TW: 加油, 你可以的, 應援, 打氣, 衝啊, 祝好運
+  zh-CN: 加油, 你可以的, 应援, 打气, 冲啊, 祝好运
+  ja: 頑張れ, がんばれ, 応援, ファイト, 行け
+  ko: 힘내, 화이팅, 응원, 할 수 있어, 가자
+  de: du schaffst das, los, anfeuern, viel glück, weiter so, daumen drücken
+team:
+  en: high five, team, teamwork, together, we did it, nice work, partner
+  zh-TW: 擊掌, 合作, 一起, 團隊, 我們做到了, 好搭檔
+  zh-CN: 击掌, 合作, 一起, 团队, 我们做到了, 好搭档
+  ja: ハイタッチ, 協力, 一緒に, チーム, 相棒
+  ko: 하이파이브, 협력, 함께, 팀, 파트너
+  de: high five, abklatschen, team, zusammen, wir haben es geschafft, teamarbeit
+cool:
+  en: cool, sunglasses, too cool, awesome, like a boss, confident, proud, show off, easy
+  zh-TW: 帥, 太帥了, 墨鏡, 酷, 自信, 得意, 小菜一碟
+  zh-CN: 帅, 太帅了, 墨镜, 酷, 自信, 得意, 小菜一碟
+  ja: かっこいい, サングラス, 余裕, ドヤ, クール
+  ko: 멋져, 선글라스, 쿨, 자신만만, 으쓱
+  de: cool, sonnenbrille, lässig, selbstsicher, stolz, angeber, kinderspiel
+smug:
+  en: smug, heh, teasing, haughty, hohoho, giggle, chuckle, laugh, lol, haha, funny
+  zh-TW: 呵呵, 得意, 偷笑, 哈哈, 好笑, 調侃
+  zh-CN: 呵呵, 得意, 偷笑, 哈哈, 好笑, 调侃
+  ja: ふふ, うふふ, 笑, からかう, 面白い
+  ko: 후후, 호호, 하하, 웃겨, 놀리기
+  de: hihi, haha, kichern, lachen, necken, überheblich, lustig
+mischief:
+  en: mischief, sneaky, steal, stole it, mine now, hehe, yoink, prank, thief
+  zh-TW: 嘿嘿, 偷走, 是我的了, 調皮, 惡作劇, 小偷
+  zh-CN: 嘿嘿, 偷走, 是我的了, 调皮, 恶作剧, 小偷
+  ja: へへ, いただき, 盗む, いたずら, もらった
+  ko: 헤헤, 내 거야, 훔치기, 장난, 도둑
+  de: hehe, geklaut, gehört jetzt mir, streich, dieb, frech
+bonk:
+  en: bonk, hit, stop that, punish, silly, hammer, wrong, do not do that
+  zh-TW: 敲一下, 打你, 笨蛋, 不可以, 錘子, 住手
+  zh-CN: 敲一下, 打你, 笨蛋, 不可以, 锤子, 住手
+  ja: こらっ, ぽかっ, だめ, おばか, ハンマー
+  ko: 콩, 때찌, 안 돼, 바보, 망치
+  de: bonk, klopfer, lass das, dummkopf, hammer, nicht machen
+boo:
+  en: boo, ghost, scare, halloween, spooky, haunted
+  zh-TW: 嚇你, 鬼, 萬聖節, 幽靈, 嚇人
+  zh-CN: 吓你, 鬼, 万圣节, 幽灵, 吓人
+  ja: ばあ, おばけ, 幽霊, ハロウィン
+  ko: 어흥, 유령, 귀신, 할로윈
+  de: buh, gespenst, geist, halloween, gruselig, erschrecken
+secret:
+  en: secret, shh, quiet, hush, do not tell, wink, surprise, silence
+  zh-TW: 噓, 秘密, 小聲, 別說出去, 眨眼, 安靜
+  zh-CN: 嘘, 秘密, 小声, 别说出去, 眨眼, 安静
+  ja: しーっ, 秘密, 内緒, ウインク, 静かに
+  ko: 쉿, 비밀, 조용히, 윙크
+  de: psst, geheim, geheimnis, leise, nicht verraten, zwinkern, ruhe
+peek:
+  en: peek, peeking, watching, anybody there, lurking, spying, are you there
+  zh-TW: 偷看, 觀察, 潛水, 有人嗎, 在嗎
+  zh-CN: 偷看, 观察, 潜水, 有人吗, 在吗
+  ja: のぞき見, じーっ, 誰かいる, ちらっ
+  ko: 엿보기, 빼꼼, 누구 있어, 지켜보는 중
+  de: spähen, gucken, jemand da, lauern, beobachten
+gossip:
+  en: gossip, popcorn, watching the drama, spectator, tea, show, not my problem, onlooker
+  zh-TW: 看戲, 吃瓜, 八卦, 喝茶, 圍觀, 不關我的事
+  zh-CN: 看戏, 吃瓜, 八卦, 喝茶, 围观, 不关我的事
+  ja: 野次馬, 高みの見物, お茶, うわさ話
+  ko: 구경, 팝콘, 가십, 차 한잔, 남의 일
+  de: klatsch, zuschauen, popcorn, tee, drama, geht mich nichts an
+food:
+  en: food, eat, eating, meal, delicious, yummy, lunch, dinner, bon appetit, snack
+  zh-TW: 吃, 吃飯, 好吃, 美味, 午餐, 晚餐, 點心
+  zh-CN: 吃, 吃饭, 好吃, 美味, 午餐, 晚餐, 点心
+  ja: ごはん, 食べる, おいしい, 昼ごはん, 晩ごはん, おやつ
+  ko: 밥, 먹기, 맛있다, 점심, 저녁, 간식
+  de: essen, lecker, mahlzeit, mittagessen, abendessen, snack, guten appetit
+hungry:
+  en: hungry, feed me, starving, empty bowl, want food
+  zh-TW: 餓, 肚子餓, 餵我, 好餓, 要吃
+  zh-CN: 饿, 肚子饿, 喂我, 好饿, 要吃
+  ja: お腹すいた, 腹ペコ, ごはんちょうだい
+  ko: 배고파, 밥 줘, 먹여 줘
+  de: hunger, hungrig, füttere mich, will essen
+offer:
+  en: here you are, for you, help yourself, serving, gift, tea time, enjoy, treat, you are welcome, my pleasure
+  zh-TW: 請用, 給你, 請慢用, 請享用, 送你
+  zh-CN: 请用, 给你, 请慢用, 请享用, 送你
+  ja: どうぞ, 召し上がれ, あげる, おもてなし
+  ko: 드세요, 여기 있어, 대접, 선물
+  de: bitte schön, für dich, bedien dich, servieren, geschenk
+bread:
+  en: fresh, hot, just baked, bread, freshly made, just released, new release, warm
+  zh-TW: 剛出爐, 熱騰騰, 麵包, 新鮮, 新版本, 發佈
+  zh-CN: 刚出炉, 热腾腾, 面包, 新鲜, 新版本, 发布
+  ja: 焼きたて, できたて, パン, 新作, リリース
+  ko: 갓 구운, 따끈따끈, 빵, 신작, 출시
+  de: frisch, ofenfrisch, brot, frisch gebacken, neue version, warm
+cold:
+  en: cold, freezing, winter, snow, bad joke, ice, shiver, frozen
+  zh-TW: 冷, 好冷, 冬天, 下雪, 冷笑話, 冰, 結冰
+  zh-CN: 冷, 好冷, 冬天, 下雪, 冷笑话, 冰, 结冰
+  ja: 寒い, 冬, 雪, さむいギャグ, 氷, 凍る
+  ko: 추워, 겨울, 눈, 썰렁한 농담, 얼음
+  de: kalt, frieren, winter, schnee, flachwitz, eis, gefroren
+music:
+  en: music, listening, song, headphones, do not disturb, focus, in the zone, singing
+  zh-TW: 聽歌, 音樂, 耳機, 勿擾, 專心, 唱歌
+  zh-CN: 听歌, 音乐, 耳机, 勿扰, 专心, 唱歌
+  ja: 音楽, 歌, ヘッドホン, 集中, 邪魔しないで
+  ko: 음악, 노래, 헤드폰, 집중, 방해 금지
+  de: musik, lied, kopfhörer, nicht stören, konzentriert, singen
+patience:
+  en: slowly, patience, patient, take your time, step by step, growing, wait, plant, no rush
+  zh-TW: 慢慢來, 耐心, 等等, 一步一步, 長大, 種花, 不急
+  zh-CN: 慢慢来, 耐心, 等等, 一步一步, 长大, 种花, 不急
+  ja: ゆっくり, 焦らず, 待って, 少しずつ, 育てる
+  ko: 천천히, 인내, 기다려, 한 걸음씩, 키우기
+  de: langsam, geduld, lass dir zeit, schritt für schritt, wachsen, warten, keine eile
+careful:
+  en: do not move, careful, balance, hold still, steady, risky, one wrong move, stack
+  zh-TW: 別動, 小心, 平衡, 穩住, 千萬別動, 疊高
+  zh-CN: 别动, 小心, 平衡, 稳住, 千万别动, 叠高
+  ja: 動かないで, 気をつけて, バランス, そーっと, 積む
+  ko: 움직이지 마, 조심, 균형, 가만히, 쌓기
+  de: nicht bewegen, vorsicht, balance, stillhalten, wackelig, stapel
+helpless:
+  en: caught, helpless, picked up, whatever, resigned, busted, let me go
+  zh-TW: 被抓到, 無奈, 被拎起來, 放開我, 認命
+  zh-CN: 被抓到, 无奈, 被拎起来, 放开我, 认命
+  ja: 捕まった, やれやれ, 離して, あきらめ
+  ko: 잡혔다, 체념, 놔줘, 어쩔 수 없지
+  de: erwischt, hilflos, lass mich los, na gut, resigniert
+squished:
+  en: squish, pinched, cheeks, poke, stop it, cute face
+  zh-TW: 捏臉, 被捏, 臉頰, 別捏
+  zh-CN: 捏脸, 被捏, 脸颊, 别捏
+  ja: むにっ, ほっぺ, つままれた, むぎゅ
+  ko: 볼 꼬집, 말랑, 볼살, 그만해
+  de: kneifen, backen, zerknautscht, lass das, wangen
+trash:
+  en: trash, leave me alone, give up, worthless, I am garbage, failed, hopeless, depressed
+  zh-TW: 別管我, 垃圾桶, 我是廢物, 放棄, 失敗, 沒救了
+  zh-CN: 别管我, 垃圾桶, 我是废物, 放弃, 失败, 没救了
+  ja: ほっといて, ゴミ箱, もうだめ, あきらめる, 失敗
+  ko: 내버려 둬, 쓰레기통, 포기, 실패, 망했어
+  de: lass mich in ruhe, mülleimer, aufgeben, hoffnungslos, gescheitert
+daze:
+  en: daze, blank, spacing out, daydream, staring, absent minded, zoned out, empty head
+  zh-TW: 放空, 發呆, 恍神, 腦袋空空
+  zh-CN: 放空, 发呆, 走神, 脑袋空空
+  ja: ぼーっと, 放心, うわの空, 無
+  ko: 멍, 멍때리기, 넋 놓기
+  de: abwesend, starren, tagträumen, kopf leer, weggetreten

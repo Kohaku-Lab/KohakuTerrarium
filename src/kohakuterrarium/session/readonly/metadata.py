@@ -3,14 +3,16 @@
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
 from kohakuvault.errors import KohakuVaultError
 
+from kohakuterrarium.session.moved import followed_meta, keys_to_follow, only
 from kohakuterrarium.session.occupancy.gate import ResourceReleaseError, acquire_legacy
+from kohakuterrarium.session.store.records.secret_rows import shown_row
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.vault.lenient import is_damage, is_damaged_value
-from kohakuterrarium.session.vault.read import open_read_table
+from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.read import open_read_table, uri_for_full_disk
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -77,16 +79,7 @@ class MetaTableRead:
         if self.strict_open:
             self.released = False
             try:
-                vault = KVault(
-                    self.source,
-                    table="meta",
-                    read_only=True,
-                    enable_wal=False,
-                    mmap_size=0,
-                    cache_kb=1024,
-                    reader_cache_kb=1024,
-                    reader_idle_limit=1,
-                )
+                vault = self._open_strictly()
             except Exception as exc:
                 if (
                     type(exc) is KohakuVaultError
@@ -114,18 +107,35 @@ class MetaTableRead:
                 for key in dict.fromkeys(self.keys):
                     found = self._selected(vault, key)
                     if found is not None:
-                        selected[key] = found[0]
+                        selected[key] = shown_row(key, found[0])
                 return selected
             rows = read_prefix(
                 vault, what="session metadata", on_unreadable=_without_damage
             )
-            return {key_text(key): value for key, value in rows}
+            return {key_text(key): shown_row(key, value) for key, value in rows}
         finally:
             try:
                 self.released = dispose(vault)
             except BaseException as exc:
                 self.close_error = exc
                 self.released = False
+
+    def _open_strictly(self) -> KVault:
+        options = {
+            "table": "meta",
+            "read_only": True,
+            "enable_wal": False,
+            "mmap_size": 0,
+            "cache_kb": 1024,
+            "reader_cache_kb": 1024,
+            "reader_idle_limit": 1,
+        }
+        try:
+            return KVault(self.source, **options)
+        except KohakuVaultError as exc:
+            if still := uri_for_full_disk(exc, self.source):
+                return KVault(still, **options)
+            raise
 
     def _selected(self, vault: KVault, key: str) -> tuple[Any] | None:
         """The value of ``key`` in a tuple; None when it is absent or damaged."""
@@ -194,12 +204,16 @@ def read_session_meta(
 
     A damaged row is left out, or raises with ``strict_values`` when selected.
     A failed handle close is logged and leaves the file's occupancy uncertain.
+    Paths in it are where they are now, also after KT was moved.
     """
     validate_metadata_keys(keys)
     source = coerce_fs_path(path).expanduser().resolve(strict=True)
     lease = acquire_legacy(source, "read_meta")
     read = MetaTableRead(
-        source, missing_ok=True, strict_values=strict_values, keys=keys
+        source,
+        missing_ok=True,
+        strict_values=strict_values,
+        keys=keys_to_follow(keys),
     )
     try:
         meta = read.run()
@@ -208,6 +222,6 @@ def read_session_meta(
                 "Failed to close read-only session metadata",
                 error=str(read.close_error),
             )
-        return meta
+        return only(followed_meta(meta), keys)
     finally:
         lease.finish(source_released=read.released)

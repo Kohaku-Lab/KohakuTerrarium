@@ -1,6 +1,7 @@
 import { computed, ref, watch } from "vue"
 
-import { LISTS, rootOf } from "@/features/shell/touch/model/roots"
+import { LISTED_IN, LISTS, STUDIO_ROOT, rootOf } from "@/features/shell/touch/model/roots"
+import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { HOME } from "@/platform/navigation/stack"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -10,13 +11,16 @@ const isList = (id) => LISTS.includes(id)
 /**
  * What the touch shell shows where. In one column `main` is the active page.
  * In two (`two`) the left holds one of the session lists (`list`) and `main`
- * the active page, or null while a list itself is active. `go` opens a main
- * page from the bar; a list then changes the left and leaves the session open.
+ * the active page, or null while a list itself is active; with `studio` both are Studio's. `go` opens a main
+ * page; a list then changes the left and leaves the session open. History may
+ * be asked for one `project`, or with "" for all.
  */
 export function useColumns() {
   const tabs = useTabsStore()
   const { columns } = useShellKind()
   const two = computed(() => columns.value === 2)
+  const { inStudio } = useAppMode()
+  const studio = computed(() => two.value && inStudio.value)
   const listId = ref(HOME)
   const lastOpened = ref(null)
 
@@ -31,22 +35,29 @@ export function useColumns() {
 
   const main = computed(() => (two.value && isList(tabs.activeId) ? null : tabs.activeTab))
 
-  function go({ id, kind }) {
-    if (!two.value || !isList(id)) return void tabs.openTab({ id, kind })
+  function go({ id, kind, project }) {
+    if (id === STUDIO_ROOT.id) return void setAppMode("studio")
+    setAppMode("terrarium")
+    const page = project === undefined ? { id, kind } : { id, kind, project }
+    if (!two.value || !isList(id)) return void tabs.openTab(page)
     listId.value = id
-    if (!rootOf(tabs.activeId)) return
-    if (tabs.isOpen(lastOpened.value)) tabs.activateTab(lastOpened.value)
-    else tabs.openTab({ id, kind })
+    const beside = rootOf(tabs.activeId) ? lastOpened.value : tabs.activeId
+    if (project !== undefined || !tabs.isOpen(beside)) tabs.openTab(page)
+    if (tabs.isOpen(beside)) tabs.activateTab(beside)
   }
 
   return {
     two,
+    studio,
     main,
-    list: computed(() => ({ id: listId.value, kind: listId.value })),
+    list: computed(() => tabs.byId[listId.value] || { id: listId.value, kind: listId.value }),
     /** The main page the bar marks. */
-    current: computed(() =>
-      two.value && (isList(tabs.activeId) || !rootOf(tabs.activeId)) ? listId.value : tabs.activeId,
-    ),
+    current: computed(() => {
+      if (studio.value) return STUDIO_ROOT.id
+      const id = tabs.activeId
+      if (!two.value || (rootOf(id) && !isList(id))) return id
+      return LISTED_IN[tabs.activeTab?.kind] || listId.value
+    }),
     go,
   }
 }

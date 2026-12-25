@@ -14,15 +14,18 @@ from pathlib import Path
 
 import yaml
 
+from kohakuterrarium.browser.program.here import PROGRAM
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.known import known_places
 from kohakuterrarium.computer.places.protocol import CAN_SET_UP, READY, Desk
 from kohakuterrarium.computer.session import ComputerSession
+from kohakuterrarium.core.given.played.converter.here import CONVERTER
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
-from kohakuterrarium.session.parts import PART_KEY
+from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -32,6 +35,7 @@ from kohakuterrarium.utils.file.change import text_change
 from kohakuterrarium.utils.file.look import file_key
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.node_link import node_under_test
+from tests.helpers.waiting import wait_until
 
 # A message too long for a page of the history, which then shows a part of it.
 _LONG = "hello there " + "and so on " * 4_000
@@ -92,7 +96,7 @@ class _Script:
         creature = (
             args.get("creature_id") if operation.startswith("creatures.") else None
         )
-        where = {"creature": creature} if creature else {"node": self._node()}
+        where = {"creature": creature} if creature else {"node": self.node()}
         try:
             answer = await self.service.node_call(operation, args, **where)
         except Exception as exc:  # noqa: BLE001 - errors are part of the comparison
@@ -103,17 +107,19 @@ class _Script:
         self.answers.append((operation, self._plain(answer)))
         return answer
 
-    def _node(self) -> str:
+    def node(self) -> str:
         nodes = getattr(self.service, "connected_nodes", None)
         return nodes()[0] if nodes else self.service.files_node
 
     def _plain(self, answer) -> str:
-        """The answer without what differs between any two runs: ids, times, folders."""
-        text = json.dumps(answer, sort_keys=True, default=str, ensure_ascii=False)
+        """The answer without what differs between any two runs: ids, times, folders, and
+        whether a creature has already begun."""
+        text = json.dumps(_in_order(answer), default=str, ensure_ascii=False)
         spellings = (str(self.root), file_key(self.root), self.root.as_posix())
         for spelling in spellings:
             text = text.replace(json.dumps(spelling)[1:-1], "<root>")
         text = re.sub(r'"(free|modified)": \d+', r'"\1": <number>', text)
+        text = re.sub(r'"busy": (true|false)', '"busy": <either>', text)
         text = re.sub(r"\d{4}-\d\d-\d\d[T ][\d:.]+(\+00:00|Z)?", "<time>", text)
         # Each creature is given a figure at random.
         text = re.sub(r'"look": "[\w-]+"', '"look": "<figure>"', text)
@@ -121,6 +127,20 @@ class _Script:
         text = re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "<id>", text)
         text = re.sub(r'"[\w-]{60,}=*"', '"<cursor>"', text)
         return re.sub(r"(?<![0-9a-z])[0-9a-f]{8,}(?![0-9a-z])", "<id>", text)
+
+
+def _in_order(answer):
+    """``answer`` with its keys sorted, those that hold a random id by what they name."""
+    if isinstance(answer, (list, tuple)):
+        return [_in_order(one) for one in answer]
+    if not isinstance(answer, dict):
+        return answer
+
+    def place(entry):
+        key = re.sub(r"[0-9a-f]{8,}", "", str(entry[0]))
+        return key, json.dumps(entry[1], default=str) if key != str(entry[0]) else ""
+
+    return dict(sorted(((k, _in_order(v)) for k, v in answer.items()), key=place))
 
 
 async def _live_a_session(script: _Script, engine: Terrarium) -> None:
@@ -150,6 +170,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.records_sent", session_id=sid)
     assert await ask("sessions.bridges") == []
     await ask("sessions.path", name=sid)
+    assert await ask("sessions.questions_since", name=sid) == {}
+    await ask("sessions.decline_question", name=sid, question="gone")
     await ask("sessions.conversation_id", name=sid)
     assert await ask("creatures.go_on", creature_id=alice) is False
     assert await ask("creatures.outage", creature_id=alice) is False
@@ -160,6 +182,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("creatures.reload_credentials")
 
     # What it has said.
+    last = await ask("sessions.last_said", name=sid, creature="alice", limit=20)
+    assert last and len(last) <= 21
     index = await ask("sessions.history_index", name=sid)
     assert "alice" in index["targets"]
     page = {"stream": "events", "limit": 50}
@@ -237,6 +261,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     tree = await ask("files.tree", root=folder, depth=1, **closed)
     assert [entry["name"] for entry in tree["children"]] == ["a.txt2"]
     assert (await ask("files.space", path=folder, **closed))["free"] > 0
+    await ask("files.browse", path=folder, **closed)
     change = text_change(note + "2", "hi", "hello")
     taken = {"creature_id": alice, "changes": [change], "texts": {}, **closed}
     done = await ask("files.undo", **taken, again=False)
@@ -259,6 +284,37 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     gone = {"type": "input_cancel", "event_id": "never sent"}
     await ask("attach.input", **place, authority=asker, frame=gone)
 
+    # A line the user runs beside the conversation.
+    line = {"creature_id": alice, "line_id": "line-one"}
+    ran = await ask("attach.run_line", **line, line="echo from the user")
+    assert ran["folder"] == str(root / "work")
+    read = {**line, "after": 0}
+    while (
+        await script.service.node_call("attach.read_line", read, node=script.node())
+    )["running"]:
+        await asyncio.sleep(0.05)
+    told = await ask("attach.read_line", **read)
+    assert (told["code"], "from the user" in told["text"]) == (0, True)
+    # The stop may arrive before its line, which is not started then.
+    line["line_id"] = "another"
+    assert await ask("attach.stop_line", **line) is False
+    await ask("attach.run_line", **line, line="mkdir started")
+    told = await ask("attach.read_line", **line, after=0)
+    assert (told["running"], told["stopped"]) == (False, True)
+    assert not (root / "work" / "started").exists()
+
+    # When it wakes, and whether it asks before it changes something.
+    rise = {"creature_id": alice, "name": "rise"}
+    set_to = await ask(
+        "creatures.set_time", **rise, when={"daily_at": "08:00"}, prompt="Rise."
+    )
+    assert set_to["when"] == "daily at 08:00"
+    await ask("creatures.drop_time", **rise)
+    one = {"creature_id": alice, "settings": {"ask": False, "options": {}}}
+    await ask("approvals.of_one", **one)
+    for choice in ("ask", "free", "settings"):
+        await ask("approvals.choose_for_one", **one, choice=choice)
+
     # What it leaves open.
     left_open = await ask("audit.look")
     free = next(found for found in left_open if found["id"] == "creatures.free")
@@ -271,6 +327,10 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("memory.write", **{**note, "text": "black"}, base="")
     kept = await ask("memory.read", creature_id=alice)
     assert [(n["name"], n["text"]) for n in kept["notes"]] == [("tea", "green")]
+    before = await ask("memory.earlier", creature_id=alice, name="tea")
+    assert before == {"texts": []}
+    await ask("memory.take_over", creature_id=alice, folder=str(root / "before"))
+    assert "No kept notes" in script.answers[-1][1]
     shared = {"note": "cup", "text": "blue", "by": "user", "ts": 1.0}
     row = {**shared, "change_id": "team:c1:cup"}
     assert await ask("memory.team_join", graph_id=sid, rows=[row]) is True
@@ -311,14 +371,25 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     )
     await ask("sessions.rename_creature", creature_id=bob, name="bobby")
     await ask("sessions.rename_creature", creature_id=bob, name="Greeting")
+    given = await ask("sessions.set_look", creature_id=bob, look="kohaku")
+    assert given["look"] == engine.get_creature(bob).look == "kohaku"
     joined = await ask(
         "sessions.apply_recipe", session_id=sid, config_path=str(root / "team")
     )
     assert engine.get_creature(joined[0]).name == "rex"
     await engine.remove_creature(bob)
 
+    decided = await ask("approvals.team_read", graph_id=sid)
+    await ask("approvals.team_join", graph_id=sid, parts=[decided])
+
+    # Nothing was left out of it, as nobody else made it.
+    assert await ask("sessions.allow_parts", session_id=sid) == {"left_out": False}
+    assert await ask("sessions.sealed_parts", said={}) == []
+    assert await ask("sessions.use_all_parts", session_id=sid) == {"session_id": sid}
+
     # Another folder, a copy, another session, the end.
     move = {"name": sid, "session_dir": sessions}
+    assert await ask("sessions.move_target", pwd=str(root / "elsewhere"))
     await ask("sessions.move", **move, pwd=str(root / "elsewhere"))
     assert Path(engine.get_creature(alice).agent.executor._working_dir) == (
         root / "elsewhere"
@@ -347,7 +418,10 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     chosen = {"creature_id": alice, "pwd": str(root / "elsewhere")}
     set_to = await ask("sessions.set_folder", **chosen, with_unused=True)
     assert Path(set_to["pwd"]) == root / "elsewhere"
-    assert set_to["creatures"] == ["Greeting"]
+    assert set_to["creatures"] == ["alice"]
+    turn = {"agent": "alice", "turn": 1, "branch": None}
+    assert await ask("sessions.turn_end", name=sid, **turn) >= asked["event_id"]
+    assert await ask("sessions.last_event", name=sid) >= asked["event_id"]
     copy = await ask(
         "sessions.fork", name=sid, at_event_id=asked["event_id"], fork_name="copy"
     )
@@ -358,8 +432,14 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         pwd=str(root / "work"),
         name="second",
     )
-    # What the group tools of another machine ask of this one.
     member = team["creatures"][0]["creature_id"]
+    answer = {"line": "/status", "output": "fine", "error": None}
+    assert await ask("creatures.keep_answer", creature_id=member, **answer)
+    order = {"text": "Count the tiles.", "background_wait": 0}
+    task = {"order": order, "authority": asker, "language": "en"}
+    done = await ask("creatures.task", creature_id=member, **task)
+    assert done["status"] == "ok"
+    # What the group tools of another machine ask of this one.
     part = await ask("group.part", creature_id=member)
     assert member in {creature["creature_id"] for creature in part["creatures"]}
     assert await ask("group.part", graph_id="nowhere") is None
@@ -379,6 +459,29 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert made == {"created": "plan"}
     await ask("group.change", change="delete_channel", args=plan)
     assert "plan" not in engine.get_graph(part["graph_id"]).channels
+    # What a team says in its room, and what it settled there.
+    room = {"graphs": [part["graph_id"]], "room": "talk"}
+    sent = await script.service.send_channel_message(
+        part["graph_id"], "talk", "Blue tiles", sender="human"
+    )
+    said = sent.message_id
+    assert await ask("rooms.decide", **room, message_id=said, decided=True, at=1.0)
+    assert [m["message_id"] for m in await ask("rooms.decisions", **room)] == [said]
+    marks = await ask("rooms.team_read", graph_id=part["graph_id"])
+    assert marks == {said: [True, 1.0]}
+    # Taken away on another machine: before it was set here, later, and set again.
+    for at, decided, left in ((0.5, False, [said]), (2, False, []), (3, True, [said])):
+        marks = {said: [decided, at]}
+        await ask("rooms.team_join", graph_id=part["graph_id"], marks=marks)
+        kept = await ask("rooms.decisions", **room)
+        assert [m["message_id"] for m in kept] == left
+    assert await ask("rooms.stop", **room) == 0
+    found = await ask("rooms.find", **room, words="tiles", limit=5)
+    assert [m["message_id"] for m in found["messages"]] == [said]
+    await ask("rooms.read", **room, message_id=said)
+    assert await ask("rooms.stop", **room) == 0
+    states = await ask("rooms.states")
+    assert states[part["graph_id"]]["talk"]["decisions"] == 1
     # A creator on another machine, then again none.
     await ask(
         "group.change",
@@ -409,18 +512,90 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert await ask("login.state") == no_worker
     assert await ask("login.switch", on=True) == no_worker
     await ask("login.renew_token", token="next")
+    graph = engine.get_graph(team["session_id"])
+    members = [engine.get_creature(one) for one in graph.creature_ids]
+    await wait_until(lambda: not any(is_at_work(one) for one in members))
+    await ask("sessions.reread", session_id=team["session_id"])
+    await _raise_creatures(ask, script, engine, team["session_id"])
     await ask("sessions.stop", session_id=team["session_id"])
+    path = str(engine._session_stores[sid].path)
+    # Who deletes a session hears that it runs, and stops it.
+    assert await ask("sessions.let_go", paths=[path]) == [sid]
     await ask("sessions.stop", session_id=sid, end_conversation=True)
     await ask("sessions.stop", session_id=sid)
     await ask("sessions.path", name=sid)
     assert engine.list_graphs() == []
     place = await _use_a_computer(ask, sid)
+    await _set_up_the_browser(ask)
+    await _set_up_the_converter(ask)
     kept = await ask("sessions.saved_files", session_ids=[sid])
     await ask("sessions.delete_saved", session_ids=[sid], artifacts=True)
     assert await ask("sessions.path", name=sid) is None
     assert kept == {"files": 0, "bytes": 0, "desks": 1}
     assert await place.desks() == []
     assert index_hooks.registry().keys().isdisjoint({sid, team["session_id"]})
+
+
+async def _raise_creatures(
+    ask, script: _Script, engine: Terrarium, session_id: str
+) -> None:
+    """Keep the team of the session, make a creature of its member and raise that."""
+    own, running = str(script.root / "own"), set(engine._session_stores)
+    where = {"session_id": session_id, "workspace": own}
+    assert (await ask("raising.team_of", **where))["there"] is False
+    assert await ask("raising.save_team", **where, name="crew")
+    await ask("raising.save_team", **where, name="crew")
+    [member] = engine.get_graph(session_id).creature_ids
+    made = await ask("raising.creature_from", **where, creature_id=member)
+    folder = Path(own) / "creatures" / made["name"]
+    at = {"folder": str(folder), "workspace": own, "works_in": ""}
+
+    config = yaml.safe_load((folder / "config.yaml").read_text(encoding="utf-8"))
+    daily = {"type": "schedule", "options": {"daily_at": "08:00"}, "prompt": "Rise."}
+    text = yaml.safe_dump(config | {"triggers": [daily]})
+    (folder / "config.yaml").write_text(text, encoding="utf-8")
+
+    await ask("raising.before", at=at)
+    await ask("raising.begun", at=at, wish="A bird that sings")
+    assert await ask("raising.load_saved", path=str(folder / "none.kohakutr")) is False
+    [due] = (await ask("raising.open", at=at, kind="trial"))["trial"]["wakes"]
+    await ask("raising.wake", at=at, trigger=due["id"])
+    look = "raising.look", {"at": at}
+    while (await script.service.node_call(*look, node=script.node()))["trial"]["busy"]:
+        await asyncio.sleep(0.01)
+    keeper = (await ask("raising.open", at=at, kind="keeper"))["keeper"]
+    prompt = folder / "prompts" / "system.md"
+    before = prompt.read_text(encoding="utf-8")
+    async for _ in script.service.chat(keeper["creature_id"], "Hi"):
+        prompt.write_text("You are a bird.", encoding="utf-8")
+    while (await script.service.node_call(*look, node=script.node()))["keeper"]["busy"]:
+        await asyncio.sleep(0.01)
+    assert await ask("raising.before", at=at)
+    marks = await ask("raising.marks", creatures=str(folder.parent))
+    assert folder.name not in marks
+    await ask("raising.restore", at=at, files=["prompts/system.md"])
+    assert prompt.read_text(encoding="utf-8") == before
+    kept = (await ask("raising.generations", at=at))["generations"]
+    assert [one["by"] for one in kept] == ["keeper", "hand"]
+    first = kept[-1]["id"]
+    paired = await ask("raising.compare", at=at, left=kept[0]["id"], right="")
+    assert len(paired["compared"]["sides"]) == 2
+    await ask("raising.say_to_both", at=at, messages=["Hi"])
+    assert (await ask("raising.end_comparison", at=at))["compared"] is None
+    await ask("raising.go_back", at=at, generation=first)
+    assert prompt.read_text(encoding="utf-8") == before
+    given = await ask("raising.give", at=at, values={"KT_NOBODY_ASKED": "x"})
+    assert given["needs"] == []
+    elsewhere = str(script.root / "elsewhere")
+    moved = await ask("raising.work_in", at=at, folder=elsewhere)
+    assert moved["trial"]["works_in"] == elsewhere
+    assert await ask("raising.start_over", at=at, kind="trial")
+    assert await ask("raising.rename", at=at, name="wren")
+    assert await ask("raising.look", at=at) == {"moved_to": "wren"}
+    at["folder"] = str(folder.with_name("wren"))
+    assert (await ask("raising.look", at=at))["keeper"]["session_id"]
+    await ask("raising.forget", at=at)
+    assert set(engine._session_stores) == running
 
 
 async def _recorded_elsewhere(store: SessionStore, folder: Path) -> Path:
@@ -456,6 +631,8 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
     await ask("computer.set_up", place=place.id)
     assert (await ask("computer.settings"))["known"][0]["status"] == READY
     await ask("computer.set_up", place="nowhere")
+    # This place has none; it answers so on both ways.
+    await ask("computer.control", place=place.id, name="sound", value=True)
     assert await ask("computer.licences", place=place.id) == []
     for creature in ("alice", "bob"):
         await ComputerSession(place, Desk(sid, creature)).look()
@@ -468,9 +645,37 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
     return place
 
 
+async def _set_up_the_browser(ask) -> None:
+    """Turn the browser on and off on a computer that has none."""
+    before = await ask("browser.settings")
+    assert not before["open"] and not before["program"]["there"]
+    assert (await ask("browser.save", open=True))["open"] is True
+    await ask("browser.set_up", chromium=True)
+    for refused in ("browser.sign_in", "browser.use"):
+        args = {"program": "chrome"} if refused == "browser.use" else {}
+        assert await ask(refused, **args) is None
+    await ask("browser.signed_in")
+    assert (await ask("browser.empty"))["logins"]["used"] is False
+    await ask("browser.remove")
+    assert (await ask("browser.save", open=False))["open"] is False
+
+
+async def _set_up_the_converter(ask) -> None:
+    """Fetch and delete what opens sounds and videos; an installed one stays."""
+    before = await ask("media.settings")
+    assert not before["has_fetched"]
+    assert await ask("media.set_up") == before
+    assert await ask("media.remove") == before
+
+
+async def _fetch_nothing(chromium: bool = False) -> None:
+    """In place of a download."""
+
+
 def _own(name: str) -> bool:
     """Whether only the host asks this, of its own process (test_node_process.py)."""
-    return name.startswith(("gems.", "node.", "symbionts.", "tutorial.")) or name in {
+    own = ("gems.", "manage.", "node.", "symbionts.", "tutorial.")
+    return name.startswith(own) or name in {
         "package.call",
         "sessions.bring_one_back",
         "sessions.brought_back",
@@ -484,6 +689,9 @@ class TestStudioNodeIntegration:
     ):
         monkeypatch.setattr(paging, "MAX_PAGE_BYTES", 20_000)
         monkeypatch.setattr(known, "_PLACES", {"fake.desk": FakePlace()})
+        monkeypatch.setattr(PROGRAM, "path_of", lambda name: None)
+        monkeypatch.setattr(PROGRAM, "set_up", _fetch_nothing)
+        monkeypatch.setattr(CONVERTER, "set_up", _fetch_nothing)
         scripts = {}
         for way in ("local", "cluster"):
             root = tmp_path / way

@@ -36,6 +36,7 @@ from kohakuterrarium.modules.plugin.base import (
     ToolVisibility,
 )
 from kohakuterrarium.modules.tool.base import BaseTool
+from kohakuterrarium.utils.clock import LOOK_AGAIN_S
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -53,6 +54,7 @@ class PersistentPlugin(BasePlugin):
     """Persistent mode for one creature: its switch, its wakes and its scheduler."""
 
     name = "persistent"
+    listed = False
     description = (
         "Persistent mode: /persistent on keeps the agent working, waking itself "
         "as needed, until the task is done."
@@ -94,6 +96,9 @@ class PersistentPlugin(BasePlugin):
         self._store = None
         self._adopt_store()
         self._sync_scheduler()
+        idle = getattr(self._agent(), "idle_compaction", None)
+        if idle is not None:
+            idle.wakes[self.name] = self._wakes_at
 
     async def on_agent_start(self) -> None:
         self._adopt_store()
@@ -301,6 +306,11 @@ class PersistentPlugin(BasePlugin):
         due = state.next_due()
         return None if due is None else max(0.0, due - self._clock())
 
+    def _wakes_at(self) -> float | None:
+        """When the scheduler wakes the agent next; None while nothing is planned."""
+        delay = None if self._scheduler is None else self._next_delay()
+        return None if delay is None else self._clock() + delay
+
     async def _run(self) -> None:
         """Sleep until something is due, then queue it for the agent.
 
@@ -310,11 +320,15 @@ class PersistentPlugin(BasePlugin):
         while True:
             self._changed.clear()
             delay = self._next_delay()
+            if delay:
+                # In short steps, for the clock may be set and the computer may sleep.
+                delay = min(delay, LOOK_AGAIN_S)
             try:
                 await asyncio.wait_for(self._changed.wait(), timeout=delay)
                 continue
             except asyncio.TimeoutError:
-                pass
+                if self._next_delay() != 0:
+                    continue
             if self._busy() and not self._takes_wake():
                 await asyncio.sleep(self._busy_poll_s)
                 continue

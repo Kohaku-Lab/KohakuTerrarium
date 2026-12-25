@@ -1,14 +1,19 @@
 """What the plugin of a Gem works with: its words, its list, and the whole KT."""
 
+import asyncio
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.looks.made import MadeLooks, looks_folder
+from kohakuterrarium.stickers import shelf, without_marks
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
+from kohakuterrarium.studio.gems.rhythm.plan import GIVEN
 from kohakuterrarium.studio.gems.rhythm.times import (
     parse_wake,
     say_rule,
@@ -16,14 +21,20 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     zone_of,
 )
 from kohakuterrarium.studio.gems.talk.prompt import prompt
+from kohakuterrarium.studio.gems.talk.reasons import ASKED
+from kohakuterrarium.studio.identity.ui_prefs import language_of
+from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
+from kohakuterrarium.studio.manage.clock import clock_of
 from kohakuterrarium.studio.manage.manage import Manage
+from kohakuterrarium.studio.manage.point.seen import looked_at
 from kohakuterrarium.studio.manage.record.entries import (
     given_values,
     noted,
     work_lines,
 )
 from kohakuterrarium.studio.manage.record.work import WorkItem
+from kohakuterrarium.studio.manage.views import SessionView
 from kohakuterrarium.studio.manage.watch.watcher import Watcher
 from kohakuterrarium.utils.logging import get_logger
 
@@ -45,7 +56,7 @@ class Desk:
         now: Callable[[], float],
         home: Callable[[], str],
         changed: Callable[[], None],
-        saw: Callable[[str, list[str]], None],
+        saw: Callable[[SessionView, list[str]], None],
     ) -> None:
         self._service = service
         self._folder = folder
@@ -57,12 +68,21 @@ class Desk:
         self._changed = changed
         self._saw = saw
         self.agent: Any = None
+        self._made = MadeLooks(
+            [looks_folder(path) for path in manage.reach.session_dirs]
+        )
+        # What its look can do, and which look that is.
+        self._acts: tuple[str, dict[str, str]] = ("", {})
         # Its chat apps; set by the Gem.
         self.places: Any = None
+        # When the user wrote to it last, since KT runs.
+        self.talked_at = 0.0
         # What it did that is not in the diary yet.
         self.did: list[dict[str, Any]] = []
         # The turns it did that in.
         self.turns: set[int] = set()
+        # When the first of them began that has no number; no user began that one.
+        self.loose_since: float | None = None
         # The files of the sessions whose letters it reads in the turn it is in.
         self.wrote: set[str] = set()
 
@@ -73,7 +93,36 @@ class Desk:
 
     def prompt(self) -> str:
         everywhere = as_engine(self._service).limits is None
-        return prompt(self._gem, self._changes(), everywhere=everywhere)
+        return prompt(
+            self._gem,
+            self._changes(),
+            everywhere=everywhere,
+            stickers=self._gem.settings.stickers and bool(shelf()),
+            others=self._others(),
+            acts=self.acts(),
+        )
+
+    def _others(self) -> list[str]:
+        """The other Gems of this KT, by name."""
+        house = letters.house(as_engine(self._service), "gems")
+        names = [one.name for one in house.living()] if house is not None else []
+        return sorted(name for name in names if name != self._gem.name)
+
+    def acts(self) -> dict[str, str]:
+        """What its figure can do: each act by the words it is told with."""
+        look = self._gem.look
+        if self._acts[0] != look:
+            self._acts = (look, self._made.acts(look))
+        return self._acts[1]
+
+    def user_writes(self) -> None:
+        """Whoever writes to it has seen the results that have rung."""
+        self.talked_at = self._now()
+        self._folder.results.seen(self.talked_at)
+
+    async def looked_at(self) -> str:
+        """The session the user had open last, in one line."""
+        return await looked_at(self._service, self._home())
 
     def ways(self) -> str:
         return self.places.page()
@@ -88,30 +137,108 @@ class Desk:
     async def call(self, name: str, args: dict[str, Any]) -> Outcome:
         """Carry out one tool call of the Gem."""
         caller = Caller("gem", self._gem.id, self._gem.name, home=self._home())
-        outcome = await self._manage.call(
-            caller, name, args, book=self, worker=self._gem.settings.worker
-        )
+        with clock_of(zone_of(self._gem.settings.timezone)):
+            outcome = await self._manage.call(
+                caller, name, args, book=self, worker=self._gem.settings.worker
+            )
         if outcome.did:
             did = dict(outcome.did)
+            if manager := did.pop("letter_to", ""):
+                letters_to = self._gem.state.letters_to
+                letters_to.setdefault(manager.casefold(), []).append(self._now())
             if place := did.pop("at", ""):
                 did["place"] = place
-            self.did = [*self.did, {**did, "at": self._now()}][-DID_KEPT:]
-            self.turns.add(output_turn(self.agent)[0] or 0)
+            self._note_did(did)
         self._changed()
         return outcome
 
+    def _note_did(self, did: dict[str, Any]) -> None:
+        self.did = [*self.did, {**did, "at": self._now()}][-DID_KEPT:]
+        self._did_in(output_turn(self.agent)[0] or 0)
+
+    def _did_in(self, turn: int) -> None:
+        """Remember the turn of a deed, so that its cost can be told with it."""
+        self.turns.add(turn)
+        if not turn and self.loose_since is None:
+            creatures = as_engine(self._service).list_creatures()
+            own = next((one for one in creatures if one.agent is self.agent), None)
+            began = ((own and own.turn_status()) or {}).get("started_at")
+            if began:
+                self.loose_since = datetime.fromisoformat(began).timestamp()
+
+    async def around(self, since: float) -> tuple[str, str]:
+        """What runs, and the sessions with something new after ``since``; empty if unknown."""
+        caller = Caller("gem", self._gem.id, self._gem.name, home=self._home())
+        try:
+            with clock_of(zone_of(self._gem.settings.timezone)):
+                return await self._manage.glance(caller, since)
+        except Exception as exc:  # noqa: BLE001 - it can still look by itself
+            logger.warning("What goes on in KT is not known", error=str(exc))
+            return "", ""
+
+    async def language(self) -> str:
+        """The language in which KT speaks to the user."""
+        return await asyncio.to_thread(language_of, self._manage.reach.user_id)
+
+    async def changed(self, since: float) -> list[str]:
+        """What was committed and written in the projects after ``since``, line by line."""
+        try:
+            with clock_of(zone_of(self._gem.settings.timezone)):
+                changed = await self._manage.changed(self._gem.looks_after, since)
+                return changed.lines()
+        except Exception as exc:  # noqa: BLE001 - it can still look by itself
+            logger.warning("What changed in the projects is not known", error=str(exc))
+            return []
+
     def take_did(self) -> list[dict[str, Any]]:
         """What it did since the last entry of the diary; it counts as written down."""
-        did, self.did, self.turns = self.did, [], set()
+        did, self.did, self.turns, self.loose_since = self.did, [], set(), None
         return did
 
     # The book
 
-    def tell(self, text: str, files: list[str]) -> Outcome:
+    def ask(self, version: str, title: str, text: str, renews: str) -> None:
+        """Ring with a question that stands in its own session; the chat apps get it too.
+
+        ``renews`` is the unanswered version it takes the place of, without a ring.
+        """
+        if not (renews and self._folder.results.renew(renews, version, text)):
+            result = self._ring(text, [], question=version)
+            self._note_did({"do": "asked", "result": result["id"], "text": title})
+        self._changed()
+
+    def is_over(self, result: dict[str, Any]) -> bool:
+        """Whether ``result`` tells of a question that waits for the user no more."""
+        if not result.get("question") or self.agent is None:
+            return False
+        listed = self.agent.output_router.widgets.questions.listed
+        return all(row["id"] != result["question"] for row in listed)
+
+    def note_answers(self) -> None:
+        """Count what rings, or will, for a question that is over as known."""
+        results = self._folder.results
+        for result in list(results):
+            if not result["opened"] and self.is_over(result):
+                results.opened(result["id"], now=self._now())
+
+    def _ring(self, text: str, files: list[str], question: str = "") -> dict[str, Any]:
+        reasons = (self._gem.state.open_wake or {}).get("reasons", [])
         result = self._folder.results.add(
-            text, now=self._now(), settings=self._gem.settings, files=files
+            text,
+            now=self._now(),
+            settings=self._gem.settings,
+            files=files,
+            awaited=GIVEN in reasons or ASKED in reasons,
+            question=question,
         )
         self.places.told(result)
+        return result
+
+    def tell(self, text: str, files: list[str]) -> Outcome:
+        text = without_marks(text)
+        if not (text or files):
+            return Outcome("A result is told in words, without a sticker.", failed=True)
+        result = self._ring(text, files)
         when = ""
         if result["ring_at"] > self._now():
             zone = zone_of(self._gem.settings.timezone)
@@ -129,45 +256,63 @@ class Desk:
     async def post(self, address: str, post: Post) -> Outcome | None:
         return await self.places.post(address, post)
 
-    def follow(self, path: str, *, always: bool) -> bool:
+    def follow(self, session: SessionView, *, always: bool) -> bool:
         """Hear from a session; one it only answers writes again when it wants more."""
-        if path in self.wrote and not always:
+        if session.path in self.wrote and not always:
             return False
-        self._watcher.follow(path, always=always)
+        self._watcher.follow(session.path, always=always, view=session)
         return True
 
-    def unfollow(self, path: str) -> None:
-        self._watcher.unfollow(path)
+    def unfollow(self, session: SessionView, *, ends: bool = False) -> None:
+        self._watcher.unfollow(session.path, ends=ends)
 
-    def saw(self, path: str, creatures: list[str]) -> None:
-        self._saw(path, creatures)
+    def saw(self, session: SessionView, creatures: list[str]) -> None:
+        self._saw(session, creatures)
 
-    def work(self, args: dict[str, Any]) -> Outcome:
-        """Show the list, change an entry of it, or choose the next wake-up."""
+    def work(self, args: dict[str, Any], session: SessionView | None) -> Outcome:
+        """Show the list, change an entry of it, choose the next wake-up or an act."""
         given = {key: args[key] for key in args if args[key] not in (None, "")}
+        if "figure" in given:
+            self._gem.state.figure = self._act(str(given.pop("figure")))
+            if not given:
+                return Outcome("Your figure shows it when this turn is over.")
         item_id, what = given.get("item"), given.get("what")
         if not given:
             return Outcome(self.show())
         if not item_id and not what:
             return self._choose_wake(given)
-        values = self._values(given)
+        values = self._values(given, session)
         list_, now = self._folder.work, self._now()
+        before = None
         if item_id:
-            item = list_.change(str(item_id).strip(), now=now, by="gem", **values)
+            name = str(item_id).strip()
+            before = next((one.state for one in list_ if one.id == name), None)
+            item = list_.change(name, now=now, by="gem", **values)
         else:
             item = list_.add(values.pop("what"), now=now, by="gem", **values)
-        self._listen(item)
+        self._listen(item, session)
         text = f"{item.id} is {item.state}."
         if item.wake and item.is_open:
             zone = zone_of(self._gem.settings.timezone)
             text += f" It wakes you {say_rule(item.wake, zone)}."
-        return Outcome(text, did=noted(item))
+        # A new note or time of an entry is no deed.
+        return Outcome(text, did=noted(item) if item.state != before else None)
 
     def show(self) -> str:
         """The open entries as the Gem reads them."""
         zone = zone_of(self._gem.settings.timezone)
         lines = work_lines(self._folder.work, {}, partial(say_rule, zone=zone))
         return "\n".join(lines) or "Your list is empty."
+
+    def _act(self, said: str) -> str:
+        """The act that is meant by ``said``, its name with or without the meaning."""
+        name, acts = said.strip().casefold(), self.acts()
+        if name == "none":
+            return ""
+        for words, act in acts.items():
+            if name in (act, words.casefold()):
+                return act
+        raise InvalidRequestError(f"'figure' is one of {', '.join(acts)}, or none")
 
     def _choose_wake(self, given: dict[str, Any]) -> Outcome:
         if "wake" not in given:
@@ -190,8 +335,10 @@ class Desk:
         at = say_time(rule["at"], zone_of(self._gem.settings.timezone))
         return Outcome(f"You wake at {at}, or earlier when something happens.")
 
-    def _values(self, given: dict[str, Any]) -> dict[str, Any]:
-        values = given_values(self._service, given, self._home())
+    def _values(
+        self, given: dict[str, Any], session: SessionView | None
+    ) -> dict[str, Any]:
+        values = given_values(given, session)
         if "wake" in given:
             values["wake"] = self._rule(given["wake"])
             values["woken_until"] = self._now()
@@ -203,10 +350,10 @@ class Desk:
         zone = zone_of(self._gem.settings.timezone)
         return parse_wake(str(text), self._now(), zone)
 
-    def _listen(self, item: WorkItem) -> None:
-        """Hear from the session of an open entry."""
+    def _listen(self, item: WorkItem, session: SessionView | None) -> None:
+        """Hear from the session of an open entry; ``session`` when it was just named."""
         if item.session_path and item.is_open:
-            self._watcher.follow(item.session_path, always=True)
+            self._watcher.follow(item.session_path, always=True, view=session)
 
 
 __all__ = ["Desk"]

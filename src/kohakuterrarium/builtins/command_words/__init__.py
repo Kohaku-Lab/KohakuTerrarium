@@ -6,18 +6,35 @@ its key here. One without a translation is said in English.
 
 from typing import Any
 
-from kohakuterrarium.builtins.command_words import de, ja, ko, zh_cn, zh_tw
+from kohakuterrarium.builtins.command_words import (
+    de,
+    editing,
+    ja,
+    ko,
+    origins,
+    refused,
+    stopped,
+    zh_cn,
+    zh_tw,
+)
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.language import DEFAULT, closest
 
 cell_len = deferred("rich.cells:cell_len")
 
+
+def _of_all(nth: int) -> dict[str, str]:
+    """The tables that hold every language, in the ``nth`` one."""
+    tables = refused, stopped, editing, origins
+    return {e: said for table in tables for e, said in table.words(nth).items()}
+
+
 WORDS: dict[str, dict[str, str]] = {
-    "zh-TW": zh_tw.WORDS,
-    "zh-CN": zh_cn.WORDS,
-    "ja": ja.WORDS,
-    "de": de.WORDS,
-    "ko": ko.WORDS,
+    "zh-TW": zh_tw.WORDS | _of_all(0),
+    "zh-CN": zh_cn.WORDS | _of_all(1),
+    "ja": ja.WORDS | _of_all(2),
+    "de": de.WORDS | _of_all(4),
+    "ko": ko.WORDS | _of_all(3),
 }
 
 
@@ -25,7 +42,8 @@ class Say:
     """Says sentences in one language, filled in with values."""
 
     def __init__(self, language: str | None = DEFAULT) -> None:
-        self._words = WORDS.get(closest(language), {})
+        self.language = closest(language)
+        self._words = WORDS.get(self.language, {})
 
     @classmethod
     def to(cls, context: Any) -> "Say":

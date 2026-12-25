@@ -64,10 +64,14 @@ describe("DrivesTab — saved-session viewer", () => {
   it("loads persisted rows read-only and skips live detail on select", async () => {
     const detail = useSessionDetailStore()
     detail.name = "my-session"
-    drivesAPI.savedList.mockResolvedValue({ drives: [_row("d1"), _row("d2")] })
+    detail.names = { coder_9b4f82e2: "coder" }
+    const given = { ..._row("d2"), assignee_creature_id: "coder_9b4f82e2" }
+    drivesAPI.savedList.mockResolvedValue({ drives: [_row("d1"), given] })
 
     const w = mount(DrivesTab, { global: { plugins: [ElementPlus] } })
     await flushPromises()
+    expect(w.text()).toContain("→ coder")
+    expect(w.text()).not.toContain("coder_9b4f82e2")
 
     expect(drivesAPI.savedList).toHaveBeenCalledWith("my-session")
     const store = useDrivesStore("saved:my-session")

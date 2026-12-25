@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { buildGraphModel, channelNodeId } from "@/features/graph/model/data/model"
 import { projectGraph } from "@/features/graph/model/data/projection"
 
-import { creatureSkeleton, networkPlacement, packBlocks, placeChannels } from "./network"
+import { creatureSkeleton, networkPlacement, placeChannels } from "./network"
 
 function creature(id, extra = {}) {
   return {
@@ -35,15 +35,6 @@ const overlaps = (a, b) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
 describe("network placement", () => {
-  it("links creatures that share a channel or a wire", () => {
-    const { links, membersOf } = creatureSkeleton(
-      projectGraph(model, { sessionId: "g", groupBy: "none" }),
-    )
-    const keys = links.map((l) => l.join("|")).sort()
-    expect(keys).toEqual(["a|b", "c|d"])
-    expect([...membersOf.get(channelNodeId("g", "x"))].sort()).toEqual(["a", "b"])
-  })
-
   it("puts a shared channel between its members and a private one just outside its member", () => {
     const p = projectGraph(model, { sessionId: "g", groupBy: "none" })
     const actorBoxes = new Map([
@@ -82,32 +73,5 @@ describe("network placement", () => {
       boxes.get("b").y + boxes.get("b").height,
     )
     expect(Math.min(boxes.get("c").y, boxes.get("d").y)).toBeGreaterThan(hostBottom)
-  })
-})
-
-describe("block packing", () => {
-  const blocks = Array.from({ length: 4 }, () => ({ width: 100, height: 100 }))
-  const extent = (offsets) => ({
-    width: Math.max(...offsets.map((o) => o.x)) + 100,
-    height: Math.max(...offsets.map((o) => o.y)) + 100,
-  })
-
-  it("packs equal blocks into a square for a square view and a row for a wide one", () => {
-    expect(extent(packBlocks(blocks, 1, 0))).toEqual({ width: 200, height: 200 })
-    expect(extent(packBlocks(blocks, 4, 0))).toEqual({ width: 400, height: 100 })
-    expect(extent(packBlocks(blocks, 0.25, 0))).toEqual({ width: 100, height: 400 })
-  })
-
-  it("never splits below the widest block", () => {
-    const offsets = packBlocks(
-      [
-        { width: 500, height: 10 },
-        { width: 10, height: 10 },
-      ],
-      0.01,
-      0,
-    )
-    expect(offsets[0]).toEqual({ x: 0, y: 0 })
-    expect(offsets[1].y).toBe(10)
   })
 })

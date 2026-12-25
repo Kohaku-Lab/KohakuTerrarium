@@ -1,14 +1,14 @@
-import { cloneVNode, defineComponent, h } from "vue"
+import { Fragment, cloneVNode, defineComponent, h } from "vue"
 
 import "./chat-transcript-section.css"
+import { ASKS_SIGN } from "@/design/signs.js"
 import { endsAnswer } from "@/features/chat/message/answers.js"
 import { provideDecisions } from "@/features/chat/tools/decisions.js"
+import { keptRows } from "./keptRows"
+import { provideLaterParts } from "./laterParts"
 import { provideMessageEditDrafts } from "./messageEditDrafts"
-import {
-  inboundGrouper,
-  inboundOf,
-  inboundRuns,
-} from "@/features/chat/store/inbound/inboundGroups.js"
+import { rowFacts } from "./rowFacts"
+import { inboundGrouper, inboundRuns } from "@/features/chat/store/inbound/inboundGroups.js"
 
 const objectKeys = new WeakMap()
 let nextObjectKey = 0
@@ -18,13 +18,11 @@ function objectKey(message) {
   return objectKeys.get(message)
 }
 
-function explicitKey(message) {
-  const explicit = message?.id ?? message?.eventId ?? message?.clientId
-  return explicit == null ? null : `message:id:${typeof explicit}:${String(explicit)}`
-}
+const explicitKey = (id) => (id == null ? null : `message:id:${typeof id}:${String(id)}`)
 
 function messageKey(
   message,
+  explicit,
   absoluteIndex,
   previousKeys,
   reservedKeys,
@@ -35,7 +33,6 @@ function messageKey(
   const previous = isObject ? previousKeys.get(message) : null
   if (previous && !usedKeys.has(previous)) return previous
 
-  const explicit = explicitKey(message)
   if (
     explicit &&
     !duplicateExplicitKeys.has(explicit) &&
@@ -63,6 +60,9 @@ export default defineComponent({
     processingActions: { type: Array, default: () => [] },
     // The line stands still, for a wait during which nothing works.
     processingStill: { type: Boolean, default: false },
+    // It waits for an answer of the user.
+    processingAsks: { type: Boolean, default: false },
+    processingQuiet: { type: Boolean, default: false },
     reconnecting: { type: Boolean, default: false },
     reconnectLabel: { type: String, default: "" },
     partial: { type: Boolean, default: false },
@@ -91,12 +91,13 @@ export default defineComponent({
     "viewport-ready",
     "reply",
   ],
-  setup(props, { emit }) {
+  setup(props, { emit, slots }) {
     provideMessageEditDrafts()
     const { isDecision } = provideDecisions(() => props.messages)
     let viewport = null
     let previousKeys = new WeakMap()
     const groupOf = inboundGrouper()
+    const factsOf = rowFacts()
     const setViewport = (element) => {
       if (!element || element === viewport) return
       viewport = element
@@ -106,6 +107,13 @@ export default defineComponent({
       (message) =>
       (actionId, values = {}) =>
         emit("reply", { message, actionId, values })
+    const { moved } = provideLaterParts()
+    const rows = keptRows((key, message, { explicit, ...context }) =>
+      cloneVNode(props.renderMessage(message, { ...context, reply: reply(message) }), {
+        key,
+        "data-message-key": explicit == null ? key : String(explicit),
+      }),
+    )
 
     // Every state takes the same height, so a change of state moves no message.
     const renderTop = (showEarlier) => {
@@ -227,16 +235,19 @@ export default defineComponent({
           ),
         )
       }
+      const messages = [...props.messages]
+      const facts = messages.map(factsOf)
+      const ids = facts.map(({ id }) => id)
+      const explicitKeys = ids.map(explicitKey)
       const explicitCounts = new Map()
-      for (const message of props.messages) {
-        const explicit = explicitKey(message)
+      for (const explicit of explicitKeys) {
         if (explicit) explicitCounts.set(explicit, (explicitCounts.get(explicit) || 0) + 1)
       }
       const duplicateExplicitKeys = new Set(
         [...explicitCounts].filter(([, count]) => count > 1).map(([key]) => key),
       )
       const reservedKeys = new Set()
-      for (const message of props.messages) {
+      for (const message of messages) {
         if (message && typeof message === "object") {
           const previous = previousKeys.get(message)
           if (previous) reservedKeys.add(previous)
@@ -244,11 +255,11 @@ export default defineComponent({
       }
       const usedKeys = new Set()
       const nextKeys = new WeakMap()
-      const rowKeys = props.messages.map((message, index) => {
+      const rowKeys = messages.map((message, index) => {
         const absoluteIndex = props.messageOffset + index
-        const explicit = message?.id ?? message?.eventId ?? message?.clientId
         const key = messageKey(
           message,
+          explicitKeys[index],
           absoluteIndex,
           previousKeys,
           reservedKeys,
@@ -257,10 +268,10 @@ export default defineComponent({
         )
         usedKeys.add(key)
         if (message && typeof message === "object") nextKeys.set(message, key)
-        return { key, explicit }
+        return { key, explicit: ids[index] }
       })
-      for (const [start, end] of inboundRuns(props.messages, inboundOf)) {
-        const inToolRow = isDecision(props.messages[start])
+      for (const [start, end] of inboundRuns(facts, ({ inbound }) => inbound)) {
+        const inToolRow = isDecision(messages[start])
         for (const { key, explicit } of rowKeys.slice(start, end)) {
           if (explicit == null) continue
           content.push(
@@ -273,22 +284,22 @@ export default defineComponent({
           )
         }
         if (inToolRow) continue
-        const message =
-          end - start > 1 ? groupOf(props.messages.slice(start, end)) : props.messages[start]
+        const isGroup = end - start > 1
+        const message = isGroup ? groupOf(messages.slice(start, end)) : messages[start]
         const absoluteIndex = props.messageOffset + end - 1
-        const rendered = props.renderMessage(message, {
-          index: end - 1,
-          absoluteIndex,
-          previousMessage: start > 0 ? props.messages[start - 1] : props.previousMessage,
-          isFirst: props.messageOffset + start === 0,
-          endsAnswer: endsAnswer(props.messages, end - 1),
-          isLastAssistant: message?.role === "assistant" && absoluteIndex === totalCount - 1,
-          reply: reply(message),
-        })
         const { key, explicit } = rowKeys[start]
-        const dataMessageKey = explicit == null ? key : String(explicit)
-        content.push(cloneVNode(rendered, { key, "data-message-key": dataMessageKey }))
+        content.push(
+          rows.row(key, message, {
+            explicit,
+            previousMessage: start > 0 ? messages[start - 1] : props.previousMessage,
+            isFirst: props.messageOffset + start === 0,
+            endsAnswer: endsAnswer(facts, end - 1),
+            isLastAssistant:
+              !isGroup && facts[start].role === "assistant" && absoluteIndex === totalCount - 1,
+          }),
+        )
       }
+      rows.drawn()
       previousKeys = nextKeys
       if (props.processing) {
         content.push(
@@ -296,12 +307,16 @@ export default defineComponent({
             "div",
             {
               key: "sentinel:processing",
-              class: ["kt-transcript-processing", { "is-still": props.processingStill }],
-              role: "status",
-              "aria-live": "polite",
+              class: [
+                "kt-transcript-processing",
+                { "is-still": props.processingStill, "is-quiet": props.processingQuiet },
+              ],
             },
             [
-              h("span", { class: "kt-transcript-processing__dot", "aria-hidden": "true" }),
+              h("span", {
+                class: props.processingAsks ? ASKS_SIGN : "kt-transcript-processing__dot",
+                "aria-hidden": "true",
+              }),
               h("span", { class: "kt-transcript-processing__label" }, props.processingLabel),
               h(
                 "span",
@@ -325,6 +340,9 @@ export default defineComponent({
         )
       }
 
+      const end = slots.end?.()
+      if (end) content.push(h(Fragment, { key: "sentinel:end" }, end))
+
       return h("section", { class: "kt-transcript-section" }, [
         props.reconnecting
           ? h("div", { class: "kt-transcript-reconnect", role: "status" }, [
@@ -337,7 +355,10 @@ export default defineComponent({
           {
             ref: setViewport,
             class: "kt-transcript-viewport",
-            onScroll: (event) => emit("scroll", event),
+            onScroll: (event) => {
+              moved()
+              emit("scroll", event)
+            },
             onWheel: (event) => emit("wheel", event),
             onKeydown: (event) => emit("keydown", event),
             onTouchstart: (event) => emit("touchstart", event),

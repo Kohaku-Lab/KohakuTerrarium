@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import SessionLockedError
+from kohakuterrarium.session.open_words import OPEN
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
@@ -64,11 +65,19 @@ def acquire_writer_lock(path: str) -> FileLock:
             ) from exc
         name = lock.read_holder_name() or "another process"
         raise SessionLockedError(
-            f"Session is already open for writing in {name} (pid {holder}): {path}. "
-            f"Close it there, or open it read-only to view.",
+            OPEN.format(name=name, pid=holder, path=path),
             holder_pid=holder,
         ) from exc
     return lock
+
+
+def is_open_elsewhere(path: str | Path) -> bool:
+    """Whether another process has the session at ``path`` open (requires blocking)."""
+    lock = FileLock(f"{path}.lock")
+    try:
+        return lock.is_taken() and lock.read_holder_pid() != os.getpid()
+    except OSError:
+        return False
 
 
 def release_writer_lock(lock: "FileLock | None") -> None:

@@ -77,7 +77,7 @@ class TestInstallSh:
 
         def run(**env):
             return subprocess.run(
-                ["sh", str(INSTALL_SH), "--base", release.as_uri()],
+                ["sh", str(INSTALL_SH), "--base", env.pop("BASE", release.as_uri())],
                 env=environment(env),
                 capture_output=True,
                 text=True,
@@ -147,7 +147,11 @@ class TestInstallSh:
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text("alias x=y")
         out = machine(SHELL=shell).stdout
-        assert out.rstrip().endswith(f"Start with:  {machine.home}/.local/bin/kt-ui")
+        bin = f"{machine.home}/.local/bin"
+        last = (
+            f"Start with:  {bin}/kt-ui in the terminal, or {bin}/kt web in the browser"
+        )
+        assert out.rstrip().endswith(last)
         assert str(file) in out
         assert "wrote kt\n" in out and "advice" not in out
         machine(SHELL=shell)
@@ -219,7 +223,8 @@ class TestInstallSh:
     def test_the_last_line_is_short_when_the_folder_is_on_path(self, machine):
         path = f"{machine.home}/../commands:{os.environ['PATH']}"
         out = machine(PATH=f"{path}:{machine.home}/.local/bin").stdout
-        assert out.rstrip().endswith("Start with:  kt-ui")
+        last = "Start with:  kt-ui in the terminal, or kt web in the browser"
+        assert out.rstrip().endswith(last)
 
     @pytest.mark.parametrize(
         ("getconf", "ldd", "said"),
@@ -235,7 +240,7 @@ class TestInstallSh:
         machine.command("ldd", ldd)
         result = machine()
         assert result.returncode == 1
-        assert said in result.stderr and "pip install --user" in result.stderr
+        assert said in result.stderr and "pip install kohakuterrarium" in result.stderr
         assert "Downloading" not in result.stdout
         assert not (machine.home / ".kohakuterrarium").exists()
 
@@ -253,6 +258,29 @@ class TestInstallSh:
         machine.command("ldd", ldd)
         result = machine()
         assert result.returncode == 0, result.stderr
+
+    @pytest.mark.parametrize(
+        ("curl", "env", "helps"),
+        [
+            ("echo said error; echo 407 000", {}, "NAME:PASSWORD@"),
+            ("echo said error; echo 200 403", {}, "to allow releases.example"),
+            ("echo SSL certificate; echo; echo 200 000", {}, "SSL_CERT_FILE=/path"),
+            ("echo certificate; echo 200 000", {"SSL_CERT_FILE": "/no"}, "there: /no"),
+            ("echo could not resolve; echo 000 000", {}, "HTTPS_PROXY=http://HOST"),
+        ],
+    )
+    def test_a_download_that_fails_says_what_helps(self, machine, curl, env, helps):
+        """curl does not name the status when a proxy refuses a wrong password."""
+        machine.command("curl", f"{curl}; exit 22")
+        result = machine(BASE="https://releases.example", **env)
+        assert result.returncode == 1 and helps in result.stderr
+
+    def test_settings_of_this_terminal_only_are_named(self, machine):
+        way = {"HTTPS_PROXY": "http://ann:secret@proxy:1", "SSL_CERT_FILE": "/x.pem"}
+        (machine.home / ".profile").write_text("export SSL_CERT_FILE=/x.pem\n")
+        out = machine(**way).stdout
+        assert "in new ones too: HTTPS_PROXY\n" in out and "secret" not in out
+        assert "in new ones too" not in machine().stdout
 
     def test_missing_commands_are_a_failure(self, machine):
         result = machine(KT_TEST_NO_SHIMS="1")
@@ -306,15 +334,23 @@ class TestInstallPs1:
         assert (out / "kt-runtime/python/python.exe").read_text() == "x"
         assert (out / "kt-runtime/bootstrap/a b/c.py").read_text() == "y"
 
-    def test_a_runtime_that_does_not_start_or_match_is_not_kept(self, tmp_path):
+    def test_only_the_wanted_runtime_that_starts_is_kept(self, tmp_path):
         (tmp_path / "python").mkdir()
-        (tmp_path / "python" / "python.exe").write_bytes(b"not a program")
+        python = tmp_path / "python" / "python.exe"
         (tmp_path / "archive.sha256").write_text("abc\n", encoding="utf-8")
-        body = "\n".join(
-            f'Test-KtRuntime "{tmp_path}" "{digest}"' for digest in ("abc", "def")
-        )
+        python.write_bytes(b"not a program")
+        # where.exe fails with these arguments, doskey.exe takes any.
+        system = Path(os.environ["SystemRoot"]) / "System32"
+        check = f'Test-KtRuntime "{tmp_path}"'
+        body = f"""{check} "abc"
+Copy-Item "{system / "where.exe"}" "{python}"
+{check} "abc"
+Copy-Item "{system / "doskey.exe"}" "{python}"
+{check} "def"
+{check} "abc"
+"""
         result = self._run(tmp_path, body)
-        assert result.stdout.split() == ["False", "False"], result.stderr
+        assert result.stdout.split() == ["False"] * 3 + ["True"], result.stderr
 
 
 def test_both_installers_record_the_checksum_in_the_same_file():

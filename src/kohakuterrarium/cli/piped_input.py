@@ -8,12 +8,12 @@ from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
 from kohakuterrarium.cli.recipe_terminal import wakes_itself_later
-from kohakuterrarium.cli.words import reason, say
-from kohakuterrarium.modules.output.base import BaseOutputModule
-from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.modules.output.widgets.legacy import legacy_fallback
-from kohakuterrarium.modules.tool.base import has_interactive_responder
+from kohakuterrarium.cli.task.news import LEFT, tell_trouble, tell_unanswered
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.terrarium.engine.cli.terminal_input import replace_input
+from kohakuterrarium.terrarium.task.news import News
+from kohakuterrarium.terrarium.task.rest import TeamAtRest
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
@@ -21,27 +21,16 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
-outage_line = deferred("kohakuterrarium.builtins.command_words.outage:outage_line")
-said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
-returns_line = deferred(
-    "kohakuterrarium.builtins.command_words.turn_error:returns_line"
-)
 open_engine_commands = deferred(
     "kohakuterrarium.terrarium.engine.cli.commands:open_engine_commands"
 )
 
 _POLL_S = 0.2
-# How long a message between two creatures may be on its way.
-_DELIVERY_S = 0.1
-_WAIT_NOTICE_S = 3600.0
 
 
 def stdin_is_piped() -> bool:
     """Whether standard input is a pipe, a file or missing instead of a terminal."""
-    try:
-        return sys.stdin is None or not sys.stdin.isatty()
-    except ValueError:
-        return True
+    return not is_terminal(sys.stdin)
 
 
 def read_lines(agent: "Agent") -> None:
@@ -49,64 +38,34 @@ def read_lines(agent: "Agent") -> None:
     if type(agent.input) is not CLIInput:
         replace_input(agent, CLIInput(prompt=""))
     if agent.config.output.type == "tui":
-        plain = StdoutOutput()
-        plain.supports_interactive = False
-        agent.output_router.default_output = plain
+        agent.output_router.default_output = StdoutOutput()
 
 
-class WaitNotes(BaseOutputModule):
-    """Names on stderr when a silent service is asked again, or answers again."""
-
-    async def write(self, content: str) -> None:
-        pass
-
-    async def write_stream(self, chunk: str) -> None:
-        pass
-
-    def on_activity_with_metadata(
-        self, activity_type: str, detail: str, metadata: dict[str, Any] | None
-    ) -> None:
-        if activity_type == "service_outage" and metadata and metadata["outage"]:
-            print(outage_line(metadata["outage"]), file=sys.stderr)
-        elif activity_type == "processing_error" and (metadata or {}).get("returns_at"):
-            print(returns_line(metadata["returns_at"]), file=sys.stderr)
-
-
-class _Notes(WaitNotes):
-    """Names on stderr the failed turns of an agent and the questions nobody can answer
-    as well."""
+class TurnNotes(News):
+    """Names on stderr the failed turns of ``agent``, a service that is waited for and the
+    questions that nobody can answer."""
 
     def __init__(self, agent: "Agent") -> None:
-        super().__init__()
         self.failed = False
-        self._router = agent.output_router
-        shown = self._router.default_output
+        self.worked = False
+        shown = agent.output_router.default_output
         # Plain output shows a question but takes no answer.
         if getattr(shown, "supports_interactive", None) is None:
             shown.supports_interactive = False
-        self._router.add_secondary(self)
+        super().__init__(agent, self._note, failures=True)
 
-    def on_activity(self, activity_type: str, detail: str) -> None:
-        if activity_type == "processing_error":
-            self.failed = True
-            print(say("Error: {error}", error=reason(detail)), file=sys.stderr)
+    async def on_processing_start(self) -> None:
+        self.worked = True
 
-    def on_activity_with_metadata(
-        self, activity_type: str, detail: str, metadata: dict[str, Any] | None
-    ) -> None:
-        super().on_activity_with_metadata(activity_type, detail, metadata)
-        error = str((metadata or {}).get("error", ""))
-        kind, text = said_error("", error)
-        if activity_type == "processing_error" and kind:
-            detail = f"{kind}\n{text}"
-        self.on_activity(activity_type, detail)
-
-    async def emit(self, event: OutputEvent) -> None:
-        if event.interactive and not has_interactive_responder(self._router):
-            asked = legacy_fallback(event.type, event.payload)
-            nobody = "Nobody is here to answer: {question}"
-            print(say(nobody, question=asked), file=sys.stderr)
-        await super().emit(event)
+    def _note(self, news: dict[str, Any]) -> None:
+        match news["news"]:
+            case "question" if not news["answered"]:
+                tell_unanswered(news)
+            case "failed":
+                self.failed = True
+                tell_trouble(news)
+            case "outage" | "returns":
+                tell_trouble(news)
 
 
 class PipedRun:
@@ -118,8 +77,9 @@ class PipedRun:
     def __init__(self, engine: "Terrarium", focus: "Creature") -> None:
         self._engine = engine
         self._focus = focus
+        self._rest = TeamAtRest(engine.list_creatures, self._tell_left, {})
         self._notes = {
-            member.creature_id: _Notes(member.agent)
+            member.creature_id: TurnNotes(member.agent)
             for member in engine.list_creatures()
         }
 
@@ -145,32 +105,28 @@ class PipedRun:
             if focus.input_finished:
                 if getattr(focus.agent.input, "_exit_requested", False):
                     break
-                await self._work_done()
+                await self._rest.wait(self._tell_wait)
                 if not self._woken_later():
                     break
             await asyncio.sleep(_POLL_S)
-        failed = self._notes[focus.creature_id].failed
+        notes = self._notes[focus.creature_id]
         unread = getattr(focus.agent.input, "read_error", "")
         if unread:
             why = say("The input cannot be read: {error}", error=unread)
             print(say("Error: {error}", error=why), file=sys.stderr)
-        return int(failed or bool(unread) or focus.status == "error")
-
-    async def _work_done(self) -> None:
-        """Wait out the turns and background jobs of every creature."""
-        while True:
-            for member in self._engine.list_creatures():
-                await member.agent.wait_until_settled(
-                    on_wait=self._tell_wait, wait_notice_every=_WAIT_NOTICE_S
-                )
-            await asyncio.sleep(_DELIVERY_S)
-            if all(member.agent.settled for member in self._engine.list_creatures()):
-                return
+        elif not (notes.worked or getattr(focus.agent.input, "heard", True)):
+            empty = "Standard input was empty. The creature is asked what is piped in, or --task."
+            print(say(empty), file=sys.stderr)
+        return int(notes.failed or bool(unread) or focus.status == "error")
 
     @staticmethod
     def _tell_wait(jobs: list[str]) -> None:
         waiting = "Waiting for background work: {jobs}"
         print(say(waiting, jobs=", ".join(jobs)), file=sys.stderr)
+
+    @staticmethod
+    def _tell_left(jobs: list[str]) -> None:
+        print(say(LEFT, jobs=", ".join(jobs)), file=sys.stderr)
 
     def _woken_later(self) -> bool:
         for member in self._engine.list_creatures():

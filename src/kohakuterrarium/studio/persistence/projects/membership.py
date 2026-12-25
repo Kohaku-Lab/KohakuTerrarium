@@ -8,8 +8,9 @@ node; a session with no folder is unassigned.
 """
 
 import os
+import re
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -40,8 +41,9 @@ class _Counts:
             self.last_active = last_active
 
     def public_counts(self) -> dict[str, Any]:
+        """The numbers of a list; a running session counts before it is saved."""
         return {
-            "session_count": self.session_count,
+            "session_count": max(self.session_count, self.running_count),
             "running_count": self.running_count,
             "last_active": self.last_active or None,
         }
@@ -56,6 +58,8 @@ class ProjectRoot(_Counts):
     key: str = ""
     path: str = ""
     record: dict[str, Any] | None = field(default=None)
+    # Folders above that tell it from others of its name, empty when none has it.
+    above: str = ""
 
     @property
     def saved(self) -> bool:
@@ -75,6 +79,7 @@ class ProjectRoot(_Counts):
             "path": self.path,
             "node": public_node(self.node),
             "name": self.name,
+            "above": self.above,
             "pinned": bool(record.get("pinned")),
             "hidden": bool(record.get("hidden")),
             "saved": self.saved,
@@ -88,8 +93,41 @@ class ProjectRoot(_Counts):
         return position if type(position) is int else None
 
     def ref(self) -> dict[str, str]:
-        """The short ``{"id", "name"}`` form attached to session rows."""
-        return {"id": self.id, "name": self.name}
+        """The short ``{"id", "name", "above"}`` form attached to session rows."""
+        return {"id": self.id, "name": self.name, "above": self.above}
+
+
+def tell_apart(roots: Iterable[ProjectRoot]) -> None:
+    """Give projects of one name the folders above that differ, as few as will do.
+
+    Those of the same path on several machines get the name of the machine.
+    """
+    by_name: dict[str, list[ProjectRoot]] = defaultdict(list)
+    for root in roots:
+        by_name[root.name.casefold()].append(root)
+    for same in by_name.values():
+        if len(same) == 1:
+            continue
+        above = [_folders_above(root) for root in same]
+        most = max(map(len, above))
+        for root, folders in zip(same, above, strict=True):
+            count = 1
+            while count < most and _shared(folders, above, count):
+                count += 1
+            if _shared(folders, above, count) and root.node != LOCAL_NODE:
+                root.above = root.node
+            else:
+                root.above = "/".join(folders[-count:])
+
+
+def _folders_above(root: ProjectRoot) -> list[str]:
+    """The folders around a project, the outermost first."""
+    return [part for part in re.split(r"[\\/]+", root.path) if part][:-1]
+
+
+def _shared(folders: list[str], above: list[list[str]], count: int) -> bool:
+    """Whether another project ends in the same ``count`` folders."""
+    return sum(other[-count:] == folders[-count:] for other in above) > 1
 
 
 def sort_projects(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -115,7 +153,8 @@ class ProjectView:
     """Projects and session membership computed from one snapshot.
 
     ``groups`` maps each raw ``(node_id, pwd)`` pair of the session index to
-    ``(session_count, latest last_active)``; ``live`` lists the raw
+    ``(session_count, latest last_active)``; ``away`` has the same of the sessions put
+    away, which are not counted. ``live`` lists the raw
     ``(node_id, pwd)`` of every running session. A folder of this host below one of
     ``no_projects`` is never a found project.
     """
@@ -126,6 +165,7 @@ class ProjectView:
         groups: Mapping[Location, tuple[int, str]],
         live: Iterable[tuple[str | None, str | None]] = (),
         no_projects: Iterable[str] = (),
+        away: Mapping[Location, tuple[int, str]] | None = None,
     ) -> None:
         self._no_projects = {normalize_path(p, LOCAL_NODE)[1] for p in no_projects}
         self._discovered = {r["id"]: r for r in records if r.get("discovered")}
@@ -133,6 +173,7 @@ class ProjectView:
         self._by_id: dict[str, ProjectRoot] = {}
         self._resolved: dict[Location, ProjectRoot | None] = {}
         self._locations: dict[str | None, set[Location]] = defaultdict(set)
+        self._groups = groups
         self.unassigned = _Counts()
         live_pairs = [(str(n or ""), str(p or "")) for n, p in live]
         for record in records:
@@ -141,11 +182,13 @@ class ProjectView:
         self._add_found(sorted(groups) + live_pairs)
         for raw, (count, last_active) in groups.items():
             root = self.resolve(*raw)
+            count -= (away or {}).get(raw, (0, ""))[0]
             (root or self.unassigned).add_sessions(int(count), str(last_active))
             self._locations[root.id if root else None].add(raw)
         for raw in live_pairs:
             root = self.resolve(*raw)
             (root or self.unassigned).running_count += 1
+        tell_apart(self._roots.values())
 
     def _add_saved(self, record: dict[str, Any]) -> None:
         node = normalize_node(record.get("node"))
@@ -201,6 +244,13 @@ class ProjectView:
                     break
         self._resolved[raw] = found
         return found
+
+    def latest_folders(self, node: str) -> Iterator[str]:
+        """The folders of projects that sessions on ``node`` worked in, the last first."""
+        worked = sorted(self._groups.items(), key=lambda one: one[1][1], reverse=True)
+        for raw, _ in worked:
+            if normalize_node(raw[0]) == node and self.resolve(*raw) is not None:
+                yield normalize_path(raw[1], node)[0]
 
     def get(self, project_id_: str) -> ProjectRoot | None:
         return self._by_id.get(project_id_)

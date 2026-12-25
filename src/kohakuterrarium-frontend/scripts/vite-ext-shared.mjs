@@ -19,6 +19,8 @@ import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { fileURLToPath } from "node:url"
 
+import { withNamedClasses } from "./vite-element-selectors.mjs"
+
 const sdkDir = () => fileURLToPath(new URL("../src/ext/sdk/", import.meta.url))
 const resolveDep = (id) => createRequire(import.meta.url).resolve(id)
 const TESTING_FILES = ["mock.js", "version.js", "frameBridge.js", "theme.js"]
@@ -138,7 +140,8 @@ export function importMap(files, base = "/") {
 
 async function sharedFiles() {
   const esm = readFileSync(resolveDep("element-plus/dist/index.full.min.mjs"), "utf-8")
-  const css = stripThemeVariables(readFileSync(resolveDep("element-plus/dist/index.css"), "utf-8"))
+  const library = readFileSync(resolveDep("element-plus/dist/index.css"), "utf-8")
+  const css = withNamedClasses(stripThemeVariables(library))
   const files = {
     "ext-shared/vue.js": proxySource("vue", await exportNames("vue")),
     "ext-shared/sdk.js": proxySource(

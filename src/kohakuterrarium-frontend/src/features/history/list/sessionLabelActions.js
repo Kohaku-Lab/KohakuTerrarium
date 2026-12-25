@@ -5,6 +5,7 @@
 
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
 import { sessionAPI } from "@/platform/api/api"
 import { useProjectsStore } from "@/features/shell/store/projects"
 
@@ -13,9 +14,10 @@ function failure(t, err) {
   return false
 }
 
-async function ask(t, message, title, value) {
+/** `entry` is the menu entry that led here; without its dots it is the title. */
+async function ask(t, message, entry, value) {
   try {
-    const { value: text } = await ElMessageBox.prompt(message, title, {
+    const { value: text } = await ElMessageBox.prompt(message, entry.replace(/…$/, ""), {
       inputValue: value || "",
       confirmButtonText: t("common.save"),
       cancelButtonText: t("common.cancel"),
@@ -52,7 +54,12 @@ export async function editSummary(t, key, current) {
 
 export async function regenerateSummary(t, key) {
   try {
-    await sessionAPI.refreshSummary(key)
+    const { failed } = (await sessionAPI.refreshSummary(key)) || {}
+    if (failed) {
+      const why = saidOfService(t, failed) || failed
+      const message = `${t("lab.history.summaryRefused")}\n${why}`
+      ElMessage.warning({ message, duration: 8000, customClass: "whitespace-pre-line" })
+    }
     return true
   } catch (err) {
     return failure(t, err)

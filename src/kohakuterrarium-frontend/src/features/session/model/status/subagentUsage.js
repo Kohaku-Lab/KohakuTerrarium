@@ -1,9 +1,12 @@
-/** What the sub-agents of a session used and cost, of the whole session and not only since this page saw it. */
+/**
+ * What the sub-agents of a session and the creatures that left it used and cost, of the
+ * whole session and not only since this page saw it.
+ */
 
 import { onScopeDispose, watch } from "vue"
 
 import { sessionAPI } from "@/platform/api/api"
-import { costIn } from "@/platform/cost/cost"
+import { costIn, madeMedia } from "@/platform/cost/cost"
 
 /** A busy sub-agent does not ask each time. */
 const REST_MS = 3000
@@ -11,8 +14,7 @@ const REST_MS = 3000
 /** Chat store -> its last question `{name, generation, at}`: who asks beside it shares the answer. */
 const asked = new WeakMap()
 
-function fromServer(totals) {
-  const used = totals?.subagents
+function fromServer(used) {
   if (!used) return null
   const [prompt, completion, cached] = ["prompt", "completion", "cached"].map(
     (name) => used.tokens?.[name] || 0,
@@ -29,29 +31,37 @@ async function ask(chat, name) {
   const question = { name, generation, at: Date.now() }
   asked.set(chat, question)
   try {
-    const { totals } = await sessionAPI.getSubagentUsage(name)
-    if (asked.get(chat) === question && chat._instanceGeneration === generation)
-      chat.savedSubagentUsage = fromServer(totals)
+    const { totals, left = [] } = await sessionAPI.getSubagentUsage(name)
+    if (asked.get(chat) !== question || chat._instanceGeneration !== generation) return
+    chat.savedSubagentUsage = fromServer(totals?.subagents)
+    chat.leftUsage = left.map((one) => ({ name: one.name, ...fromServer(one) }))
   } catch {
     // The jobs seen here stand in until the next time.
   }
 }
 
 /**
- * Keep `chat.subagentUsage` that of the whole session while the caller shows
- * it: asked at the start and after sub-agents used more. `name()` is what the
- * session is saved under; nothing is asked while `wanted()` is false.
+ * Keep `chat.subagentUsage` and `chat.leftUsage` those of the whole session while the
+ * caller shows them: asked at the start, after sub-agents used more and after a creature
+ * left or came. `name()` is what the session is saved under; nothing is asked while
+ * `wanted()` is false.
  */
 export function keepSubagentUsage(chat, name, wanted = () => true) {
   let timer = null
   const now = () => wanted() && ask(chat, name())
   watch([name, wanted, () => chat._instanceGeneration], now, { immediate: true })
+  const later = () => {
+    clearTimeout(timer)
+    timer = setTimeout(now, REST_MS)
+  }
+  watch(() => (chat.tabsLeft || []).join("\n"), later)
   watch(
-    () => Object.values(chat.subagentUsageByJob || {}).reduce((n, job) => n + (job.total || 0), 0),
-    () => {
-      clearTimeout(timer)
-      timer = setTimeout(now, REST_MS)
-    },
+    () =>
+      Object.values(chat.subagentUsageByJob || {}).reduce(
+        (n, job) => n + (job.total || 0) + madeMedia(job.cost),
+        0,
+      ),
+    later,
   )
   onScopeDispose(() => clearTimeout(timer))
 }

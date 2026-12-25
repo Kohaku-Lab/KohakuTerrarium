@@ -1,5 +1,7 @@
 """A socket that cannot do what it is for says so and closes, also when nobody listens."""
 
+import asyncio
+
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
@@ -68,6 +70,31 @@ async def test_the_reason_is_told_and_the_socket_closed(
     told = [(f["type"], f.get("content", f.get("text"))) for f in socket.frames]
     assert told == ([] if gone else [("error", words)])
     assert socket.closed
+
+
+@pytest.mark.parametrize("seconds", [60, 0])
+async def test_a_chat_opens_when_nothing_can_be_missed(monkeypatch, seconds):
+    """A client reads the history when it opens: what comes before it is attached is lost."""
+    socket, opened, answers = _Socket(False), asyncio.Event(), asyncio.Event()
+
+    async def accept(**_):
+        opened.set()
+
+    async def attach(*_a, attached, **_k):
+        if seconds:
+            assert not opened.is_set()
+        else:
+            # The machine answers only after the connection had to open.
+            await opened.wait()
+        await attached()
+        answers.set()
+
+    socket.accept = accept
+    monkeypatch.setattr(io, "OPEN_SECONDS", seconds)
+    monkeypatch.setattr(io, "attach_io", attach)
+    await io.session_creature_chat(socket, "g", "alice", service=object())
+    assert opened.is_set() and answers.is_set()
+    assert socket.frames == ([] if seconds else [{"type": "attached"}])
 
 
 @pytest.mark.parametrize("open_it", [_chat, _logs])

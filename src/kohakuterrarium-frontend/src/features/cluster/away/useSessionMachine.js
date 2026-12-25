@@ -9,15 +9,18 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
  * Also whether its creatures were removed while it is away, the session's saved
  * name and its open conversation, if any.
  * `getInstance` is the session as last read, `isGone` whether the server no
- * longer lists it as running.
+ * longer lists it as running, `getSaved` the name it is saved by where that is known.
  */
-export function useSessionMachine(getTarget, getInstance, isGone) {
+export function useSessionMachine(getTarget, getInstance, isGone, getSaved = () => "") {
   const cluster = useClusterStore()
   const conversations = useConversationsStore()
   const sessionName = computed(() => getInstance()?.id || getTarget())
-  const savedRow = computed(
-    () => conversations.rows.find((row) => row.saved_name === sessionName.value) || null,
-  )
+  const savedRow = computed(() => {
+    const names = [getSaved(), sessionName.value].filter(Boolean)
+    const isIt = (row) =>
+      names.includes(row.saved_name) || row.parts?.some((part) => names.includes(part.name))
+    return conversations.rows.find(isIt) || null
+  })
   const home = computed(() => getInstance()?.home_node || savedRow.value?.node_id || "")
   const machine = computed(() => {
     const away = cluster.awayOf(sessionName.value, isGone() ? home.value : "")

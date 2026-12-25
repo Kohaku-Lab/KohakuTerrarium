@@ -49,7 +49,18 @@ async def test_names_persist_on_create_and_rename_and_drive_resume(
         await lifecycle.rename_creature(
             service, unnamed.creatures[0]["creature_id"], "renamed-probe"
         )
-        assert stores[unnamed.session_id].meta.get("name") == "renamed-probe"
+        # One without a name is shown under that of its creature, and stays without.
+        shown = lifecycle.get_session(service, unnamed.session_id)
+        assert shown.name == "renamed-probe"
+        assert stores[unnamed.session_id].meta.get("name") is None
+        scout = named.creatures[0]["creature_id"]
+        await lifecycle.rename_creature(service, scout, "ranger")
+        assert stores[named.session_id].meta.get("name") == "ranger"
+        # A session with a name of its own and the creature alone in it are apart.
+        await lifecycle.rename_session(service, named.session_id, "Night watch")
+        assert engine.get_creature(scout).name == "ranger"
+        await lifecycle.rename_creature(service, scout, "owl")
+        assert stores[named.session_id].meta.get("name") == "Night watch"
         member = team.creatures[0]["creature_id"]
         await lifecycle.rename_creature(service, member, "gamma-2")
         assert stores[team.session_id].meta.get("name") == "Pair night run"
@@ -89,7 +100,7 @@ async def test_a_renamed_creature_resumes_with_its_whole_history(
     engine = Terrarium(session_dir=str(tmp_path / "sessions"))
     try:
         resumed = await resume_session(LocalTerrariumService(engine), path)
-        assert resumed.creatures[0]["name"] == "gamma"
+        assert resumed.name == resumed.creatures[0]["name"] == "gamma"
         assert _dialogue(engine, cid) == ["before the rename", "after the rename"]
         assert engine._session_stores[resumed.session_id].load_meta()["agents"] == [key]
     finally:
@@ -159,7 +170,8 @@ async def test_a_session_that_is_being_brought_back_is_listed_by_its_name(
 
     async def looked_at(self):
         await start(self)
-        seen.append(lifecycle.list_sessions(service)[0].name)
+        # A list leaves it out while creatures of it are missing.
+        assert lifecycle.list_sessions(service) == []
         seen.append(lifecycle.get_session(service, self.graph_id).name)
         graph = (await service.runtime_graph_snapshot())["graphs"][0]
         seen.append(graph["name"])
@@ -167,6 +179,7 @@ async def test_a_session_that_is_being_brought_back_is_listed_by_its_name(
     monkeypatch.setattr(Creature, "start", looked_at)
     try:
         await resume_session(service, path)
+        seen.insert(0, lifecycle.list_sessions(service)[0].name)
     finally:
         await engine.shutdown()
     assert seen[:2] == ["Night run", "Night run"]

@@ -1,6 +1,9 @@
 """Register and resolve built-in slash commands without package import cycles."""
 
+import importlib
+
 from kohakuterrarium.modules.user_command.base import BaseUserCommand
+from kohakuterrarium.modules.user_command.offered import offered_modules
 
 _BUILTIN_COMMANDS: dict[str, type[BaseUserCommand]] = {}
 _ALIAS_MAP: dict[str, str] = {}
@@ -20,6 +23,7 @@ def register_user_command(name: str):
 
 def get_builtin_user_command(name: str) -> BaseUserCommand | None:
     """Instantiate the built-in command matching a canonical name or alias."""
+    _load_offered()
     canonical = _ALIAS_MAP.get(name, name)
     cls = _BUILTIN_COMMANDS.get(canonical)
     return cls() if cls else None
@@ -27,4 +31,10 @@ def get_builtin_user_command(name: str) -> BaseUserCommand | None:
 
 def list_builtin_user_commands() -> list[str]:
     """Return registered canonical command names in sorted order."""
+    _load_offered()
     return sorted(_BUILTIN_COMMANDS.keys())
+
+
+def _load_offered() -> None:
+    for module in offered_modules():
+        importlib.import_module(module)

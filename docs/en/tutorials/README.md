@@ -42,13 +42,18 @@ Or go through one capability at a time:
    subclass, register it via config, have the LLM call it.
 5. [First Plugin](first-plugin.md): add behaviour at the seams:
    one prompt injector, one tool guard.
+6. [First Package](first-package.md): a tool, a plugin with a setting and
+   a creature in one folder that `kt install` installs.
+7. [First Package in Studio](first-package-in-studio.md): a creature with a
+   tool of its own, made in the page and taken to another computer.
+8. [Share a package](sharing-a-package.md): give it to others from a git
+   address, publish the next version, list it in the marketplace.
 
 ## Once you're running on a server
 
-[Locking down your host](locking-down-your-host.md): four ascending
-levels of auth, each 30 seconds away.  Start at Level 0 (do nothing
-on the desktop), climb to host token / admin password / multi-user
-as your situation demands.  Skip the theory in
+[Locking down your host](locking-down-your-host.md): four levels
+of auth, from nothing on your own desktop to a host token, an admin
+password and accounts.  Skip the theory in
 [Authentication](../guides/authentication.md); this tutorial is the
 copy-paste path.
 

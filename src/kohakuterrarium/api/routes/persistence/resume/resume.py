@@ -9,7 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.deps import (
@@ -19,12 +19,14 @@ from kohakuterrarium.api.deps import (
 from kohakuterrarium.api.routes.persistence.resume.absent import (
     by_presence,
     expect_members,
+    is_missed,
     one_team_at_a_time,
     rejoins_teams,
     stays_away,
     who_returns,
     without_ended,
 )
+from kohakuterrarium.api.routes.persistence.resume.managers import opens_for_managers
 from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
     record_before,
@@ -90,6 +92,7 @@ from kohakuterrarium.api.routes.persistence.resume.request import (
 from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.api.routes.persistence.resume.running import (
     Running,
+    answer_raised,
     answer_running,
     is_together,
     running_members,
@@ -97,13 +100,15 @@ from kohakuterrarium.api.routes.persistence.resume.running import (
 from kohakuterrarium.api.routes.persistence.resume.response import (
     build_single_remote_response as _build_single_remote_response,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.api.start_errors import reasons_told
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.files import same_session, session_key
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.models import saved_models
-from kohakuterrarium.session.unanswered import cut_short
+from kohakuterrarium.session.machines.unanswered import cut_short
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.claims import (
     IdClaim,
@@ -112,17 +117,23 @@ from kohakuterrarium.terrarium.multi_node.claims import (
 )
 from kohakuterrarium.terrarium.multi_node.record import (
     cut_off_on,
+    goes_on_at,
     record_of,
     resumed_on,
     teams_changed,
 )
 from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
-from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.persistence.viewer.paths import (
+    listing_folder,
+    normalize_session_stem,
+)
+from kohakuterrarium.studio.sessions.cluster.fold import sid_to_primary
+from kohakuterrarium.studio.sessions.left_out import known_there
 from kohakuterrarium.terrarium.multi_node.returns import Place
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class WorkspacePreflightRequest(BaseModel):
@@ -345,10 +356,10 @@ async def resume_session(
         )
     path, session_dir, key = await when_open(lambda: _locate(folders, session_name))
     intent = _resume_intent(body)
-    try:
-        flight = resume_coordinator.start(
-            key,
-            lambda: when_open(
+
+    async def resumed():
+        with reasons_told():
+            return await when_open(
                 lambda: _resume_session(
                     session_name,
                     request,
@@ -359,7 +370,12 @@ async def resume_session(
                     work,
                     present,
                 )
-            ),
+            )
+
+    try:
+        flight = resume_coordinator.start(
+            key,
+            resumed,
             intent=intent,
             in_turn=True,
         )
@@ -396,16 +412,22 @@ async def _resume_session(
     *,
     by_itself: bool = False,
     left_out: Collection[Place] = (),
+    due: Place | None = None,
 ):
     """Resume a saved session, with those of its team whose machine is connected.
 
     The answer names the creatures that are missing as ``absent``. ``by_itself``:
     nobody asked for it, so what was stopped or ended stays so, and members at
-    ``left_out`` that do not run are not resumed. The folders of a
+    ``left_out`` that do not run are not resumed. A team that comes back for the
+    session at ``due`` stays as it is once that is not missed any more. The folders of a
     session here are checked before ``service_factory`` is called, so an invalid
     resume starts no engine. ``present`` is the service that exists without it.
     """
     path = await _file_in_use(path, session_dir)
+    if not by_itself:
+        answer = await answer_raised(service_factory, path, session_dir)
+        if answer is not None:
+            return answer
     chosen = _chosen_node(req)
     requested, saved, primary_sid = await _team_of(path, req, chosen, session_dir)
     members = members_to_resume(
@@ -435,7 +457,7 @@ async def _resume_session(
     # A team that comes back by itself is not resumed again by who asks for it.
     async with one_team_at_a_time(service):
         with record_of(service).gathers():
-            return await _resume_team(
+            answer = await _resume_team(
                 session_name,
                 request,
                 req,
@@ -450,7 +472,12 @@ async def _resume_session(
                 chosen,
                 by_itself,
                 left_out,
+                due,
             )
+        # What the first members hear waited for the others.
+        if record_of(service).unheard:
+            await hear_again(service)
+        return answer
 
 
 async def _file_in_use(path: Path, session_dir: Path) -> Path:
@@ -490,6 +517,7 @@ async def _resume_team(
     chosen: str | None,
     by_itself: bool,
     left_out: Collection[Place],
+    due: Place | None,
 ) -> dict[str, Any]:
     """Resume those of a team whose machine is connected; the others are expected.
 
@@ -504,6 +532,8 @@ async def _resume_team(
 
     async with one_resume(path, *await asyncio.to_thread(files)):
         path = await _file_in_use(path, session_dir)
+        if due is not None and not is_missed(service, due):
+            return {}
         return await _resume_who_is_there(
             session_name,
             request,
@@ -585,7 +615,12 @@ async def _resume_who_is_there(
             answer["instance_id"],
             absent,
             session_dir,
+            resumed=[one["sid"] for one in answer.get("cluster_members", ())],
         )
+        # The team is called after its first part, also after an absent one.
+        lead = sid_to_primary(service).get(answer["instance_id"])
+        if lead is not None:
+            answer["instance_id"] = answer["session"]["session_id"] = lead
     teams = getattr(service, "saved_teams", None)
     if teams is not None and len(there) + len(absent) < len(members):
         teams.check(running.get(one.sid, (graph_of(one),))[0] for one in there)
@@ -622,17 +657,57 @@ def _without(
     return req.model_copy(update=changes)
 
 
+def _folder_of(service: TerrariumService, path: Path) -> Path:
+    """The session folder of a file; the first administrator's may be in the shared one."""
+    own = service.mirror.folder.parent
+    return own if Path(path).is_relative_to(own) else listing_folder(path)
+
+
+@opens_for_managers
+async def _open_for_manager(
+    service: TerrariumService,
+    path: Path,
+    node: str | None,
+    work: WorkFolders,
+    folder: str,
+) -> None:
+    """Resume a saved session on ``node``, or with its team where that was."""
+    wanted = ResumeRequest(on_node=node, **({"pwd": folder} if folder else {}))
+    session_dir = _folder_of(service, path)
+    path = await when_open(
+        lambda: asyncio.to_thread(canonical_resume_path, path, session_dir)
+    )
+    await when_open(
+        lambda: _resume_session(
+            normalize_session_stem(path),
+            object(),
+            wanted,
+            path,
+            session_dir,
+            lambda: service,
+            work,
+            service,
+        )
+    )
+
+
 @rejoins_teams
 async def _rejoin_team(
-    service: TerrariumService, path: Path, work: WorkFolders
+    service: TerrariumService,
+    path: Path,
+    work: WorkFolders,
+    due: Place | None = None,
 ) -> dict[Place, Exception]:
     """Bring a saved session and those of its team that run or can together again.
 
-    One without a team comes back when its machine went down together with this host.
+    One without a team comes back when it ended with the process of its machine.
     A member that fails holds up none of the others; gives those, each with its error.
+    ``due`` is the session of a worker that all this is for, if there is one.
     """
-    session_dir = service.mirror.folder.parent
-    path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
+    session_dir = _folder_of(service, path)
+    path = await when_open(
+        lambda: asyncio.to_thread(canonical_resume_path, path, session_dir)
+    )
     request, graph_id = ResumeRequest(), normalize_session_stem(path)
     cut_place = (HOST_NODE, graph_id)
     members = await asyncio.to_thread(_read_saved_cluster_members, path) or []
@@ -645,6 +720,8 @@ async def _rejoin_team(
     missed: dict[Place, Exception] = {}
     files = await asyncio.to_thread(_files_by_key, members, session_dir)
     files = files or {session_key(path): (cut_place, path)}
+    ran = await _saved_places_of_running(service, members, session_dir)
+    stopped: set[Place] = set()
     while True:
         try:
             await when_open(
@@ -658,11 +735,14 @@ async def _rejoin_team(
                     work,
                     service,
                     by_itself=True,
-                    left_out=missed.keys(),
+                    left_out=missed.keys() | stopped,
+                    due=due,
                 )
             )
             break
         except Exception as exc:  # noqa: BLE001 - told for each member it kept away
+            # The others come back also without it.
+            due = None
             if keys := unwanted_keys(exc):
                 asked = [one for key, one in files.items() if key in keys]
                 async with one_resume(*(file for _place, file in asked)):
@@ -672,7 +752,11 @@ async def _rejoin_team(
                         for place, file in asked
                         if place not in returns.given_up and file.exists()
                     }
-                out = missed.keys() | returns.given_up
+                # Who ran before this and does not now was stopped along with it.
+                stopped |= ran - await _saved_places_of_running(
+                    service, members, session_dir
+                )
+                out = missed.keys() | returns.given_up | stopped
                 left = [
                     file
                     for place, file in files.values()
@@ -694,11 +778,26 @@ async def _rejoin_team(
             missed[place_of(member)] = exc
     missed = still_saved(service, missed)
     if len(members) > 1:
-        running = await running_members(service, members, session_dir)
-        places = {(node, graph) for graph, node in running.values()}
+        places = await _running_places(service, members, session_dir)
         given_up = returns.given_up & {place_of(one) for one in members}
         keep_in_team(service, missed.keys() | given_up, places)
     return missed
+
+
+async def _running_places(
+    service: TerrariumService, members: list[ClusterMember], session_dir: Path
+) -> set[Place]:
+    """Where those of the members are that run now."""
+    running = await running_members(service, members, session_dir)
+    return {(node, graph) for graph, node in running.values()}
+
+
+async def _saved_places_of_running(
+    service: TerrariumService, members: list[ClusterMember], session_dir: Path
+) -> set[Place]:
+    """Those of the members that run now, as :func:`place_of` names them."""
+    running = await running_members(service, members, session_dir)
+    return {place_of(one) for one in members if one.sid in running}
 
 
 def _files_by_key(
@@ -941,7 +1040,8 @@ async def _resume_with_workers(
         models=models,
         mirror=service.mirror,
         cut=cut,
-        goes_on=cut_off_on(service, normalize_session_stem(path)) == on_node,
+        goes_on=goes_on_at(service, normalize_session_stem(path), on_node),
+        known_parts=await known_there(service, path),
         bring=bringing_pictures(service, service.mirror, work, path, on_node),
     )
     try:

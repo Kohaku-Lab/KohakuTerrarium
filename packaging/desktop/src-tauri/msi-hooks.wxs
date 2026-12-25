@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <!-- The folder that setup.exe wrote down, and the app in it when it is still there. -->
+    <Property Id="KTSETUPDIR">
+      <RegistrySearch Id="KtSetupDir" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" Type="raw" />
+    </Property>
+    <Property Id="KTSETUPAPP">
+      <RegistrySearch Id="KtSetupAppDir" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" Type="directory">
+        <FileSearch Id="KtSetupApp" Name="kohakuterrarium.exe" />
+      </RegistrySearch>
+    </Property>
+
+    <!-- A folder without an app is no place to install to: the .msi takes its own. -->
+    <CustomAction Id="KtOwnFolder" Property="INSTALLDIR" Value="{}" Execute="firstSequence" />
+
+    <!-- As the uninstaller of setup.exe: KT removes what it added to this computer, then
+         the Python and the launcher go with everything that was written into them. Files in
+         use go to one folder, which Windows deletes when an administrator signs in next. -->
+    <CustomAction Id="KtLeave" Directory="INSTALLDIR" Execute="immediate" Return="ignore"
+                  ExeCommand="&quot;[INSTALLDIR]python\pythonw.exe&quot; -I &quot;[INSTALLDIR]bootstrap\kohakuterrarium\launcher\leave_app.py&quot;" />
+    <!-- In InstallValidate Windows names the programs that use files of KT and lets a person choose; the
+         server has ended by then. Without windows it closes them itself. -->
+    <CustomAction Id="KtEndServer" Directory="INSTALLDIR" Execute="immediate" Return="ignore"
+                  ExeCommand="&quot;[INSTALLDIR]python\pythonw.exe&quot; -I &quot;[INSTALLDIR]bootstrap\kohakuterrarium\launcher\leave_app.py&quot; serve stop" />
+    <CustomAction Id="KtRemovePrograms" Directory="INSTALLDIR" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand="&quot;[System64Folder]cmd.exe&quot; /d /c rd /s /q python bootstrap &amp; for %d in (.) do if exist python (md removed &amp; (for /r python %f in (*) do move /y &quot;%f&quot; removed) &amp; rd /s /q python &amp; reg add HKLM\Software\Microsoft\Windows\CurrentVersion\RunOnce /f /v KohakuTerrarium /d &quot;cmd /d /c rd /s /q \&quot;%~fd\removed\&quot; &amp; rd \&quot;%~fd\&quot;&quot;)" />
+    <InstallUISequence>
+      <Custom Action="KtOwnFolder" After="AppSearch"><![CDATA[KTSETUPDIR AND NOT KTSETUPAPP AND INSTALLDIR = KTSETUPDIR AND NOT Installed]]></Custom>
+    </InstallUISequence>
+    <InstallExecuteSequence>
+      <Custom Action="KtOwnFolder" After="AppSearch"><![CDATA[KTSETUPDIR AND NOT KTSETUPAPP AND INSTALLDIR = KTSETUPDIR AND NOT Installed]]></Custom>
+      <Custom Action="KtEndServer" Before="InstallValidate"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
+      <Custom Action="KtLeave" After="InstallValidate"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
+      <Custom Action="KtRemovePrograms" After="RemoveFiles"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
+    </InstallExecuteSequence>
+
+    <ComponentGroup Id="KtHooks" />
+  </Fragment>
+</Wix>

@@ -1,4 +1,4 @@
-"""Inspect and configure runtime plugins and tools: options, and turning them off / on."""
+"""Plugins, tools and sub-agents while they run: options, and turning them off / on."""
 
 import json
 import os
@@ -10,10 +10,18 @@ from typing import Any
 import yaml
 
 from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.builtins.command_words.origins import said_origin
+from kohakuterrarium.builtins.module_words import ModuleWords, together
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
-from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
-from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
+from kohakuterrarium.core.tools.switch import (
+    agent_tool_inventory,
+    native_tool_inventory,
+    subagent_inventory,
+    switch_subagent,
+    switch_tool,
+)
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.modules.plugin.listing import same_place
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -40,7 +48,7 @@ class ModuleCommand(BaseUserCommand):
         say = Say.to(context)
         agent = context.agent
         if agent is None:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
 
         try:
             tokens = shlex.split(args or "")
@@ -88,8 +96,9 @@ def _inventory(agent: Any) -> list[dict[str, Any]]:
     """Return normalized records for every configurable module type."""
     out: list[dict[str, Any]] = []
     out.extend(_inventory_plugins(agent))
-    out.extend(_inventory_native_tools(agent))
-    out.extend(_inventory_tools(agent))
+    out.extend(_as_modules("native_tool", native_tool_inventory(agent)))
+    out.extend(_as_modules("tool", agent_tool_inventory(agent)))
+    out.extend(subagent_inventory(agent))
     return out
 
 
@@ -102,60 +111,32 @@ def _inventory_plugins(agent: Any) -> list[dict[str, Any]]:
             "type": "plugin",
             "name": entry["name"],
             "description": entry.get("description", "") or "",
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("schema", {}) or {},
             "options": entry.get("options", {}) or {},
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
+            **same_place(entry),
+            "standing": entry.get("standing", ""),
         }
         for entry in mgr.list_plugins_with_options()
     ]
 
 
-def _inventory_native_tools(agent: Any) -> list[dict[str, Any]]:
-    registry = getattr(agent, "registry", None)
-    helper = getattr(agent, "native_tool_options", None)
-    if registry is None:
-        return []
-    out: list[dict[str, Any]] = []
-    for name in sorted(registry.list_tools()):
-        tool = registry.get_tool(name)
-        if tool is None or not getattr(tool, "is_provider_native", False):
-            continue
-        schema_fn = getattr(type(tool), "provider_native_option_schema", None)
-        try:
-            schema = schema_fn() if callable(schema_fn) else {}
-        except Exception:
-            schema = {}
-        values = helper.get(name) if helper and schema else {}
-        state = tool_switch_state(agent, name)
-        out.append(
-            {
-                "type": "native_tool",
-                "name": name,
-                "description": getattr(tool, "description", "") or "",
-                "schema": schema or {},
-                "options": values or {},
-                "enabled": state["enabled"],
-                "origin": state["origin"],
-                "priority": None,
-            }
-        )
-    return out
-
-
-def _inventory_tools(agent: Any) -> list[dict[str, Any]]:
+def _as_modules(kind: str, tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         {
-            "type": "tool",
+            "type": kind,
             "name": entry["name"],
             "description": entry.get("description", ""),
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),
             "origin": entry.get("origin"),
             "priority": None,
         }
-        for entry in agent_tool_inventory(agent)
+        for entry in tools
     ]
 
 
@@ -209,16 +190,26 @@ def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
     plugins = [m for m in inv if m["type"] == "plugin"]
     native_tools = [m for m in inv if m["type"] == "native_tool"]
     tools = [m for m in inv if m["type"] == "tool"]
+    subagents = [m for m in inv if m["type"] == "subagent"]
 
     if plugins:
         out.append(say("Plugins"))
         for label, want in (("Enabled", True), ("Disabled", False)):
-            group = sorted((m for m in plugins if m["enabled"] is want), key=_sort_key)
-            if not group:
+            # an entry of several plugins is on while one of them is
+            entries = [
+                entry
+                for entry in together(sorted(plugins, key=_sort_key))
+                if any(m["enabled"] for m in entry) is want
+            ]
+            if not entries:
                 continue
             out.append(f"  {say(label)}:")
-            for m in group:
-                out.append(_format_row(say, m))
+            for entry in entries:
+                if entry[0].get("group"):
+                    out.append(f"    {ModuleWords(entry[0], say.language).group}:")
+                for m in entry:
+                    indent = "  " if m.get("group") else ""
+                    out.append(indent + _format_row(say, m))
 
     if native_tools:
         if plugins:
@@ -234,6 +225,12 @@ def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
         for m in sorted(tools, key=_sort_key):
             out.append(_format_row(say, m))
 
+    if subagents:
+        if plugins or native_tools or tools:
+            out.append("")
+        out.append(say("Sub-agents"))
+        out += [_format_row(say, m) for m in sorted(subagents, key=_sort_key)]
+
     out.append("")
     out.append(
         say(
@@ -241,7 +238,7 @@ def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
             commands="/module show <name>  ·  /module set <name> <key> <value>",
         )
     )
-    if native_tools or tools:
+    if native_tools or tools or subagents:
         out.append(
             say(
                 "Turn a tool off / on: {commands}",
@@ -249,11 +246,6 @@ def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
             )
         )
     return "\n".join(out)
-
-
-def _origin_label(m: dict[str, Any]) -> str:
-    origin = m.get("origin")
-    return origin.get("label", "") if isinstance(origin, dict) else ""
 
 
 def _format_row(say: Say, m: dict[str, Any]) -> str:
@@ -264,7 +256,7 @@ def _format_row(say: Say, m: dict[str, Any]) -> str:
     n_opts = len(m.get("schema") or {})
     opts_part = say("{n} opt", n=n_opts) if n_opts else "      "
     row = f"    {glyph} {name:<24} {pr_part:>4}  {opts_part}"
-    origin = _origin_label(m)
+    origin = said_origin(m, say)
     if origin:
         row = f"{row}  {origin}"
     return row.rstrip()
@@ -279,14 +271,19 @@ def _render_show_module(say: Say, m: dict[str, Any]) -> str:
         out[-1] += "  " + say("(priority {n})", n=m["priority"])
     if m["enabled"] is not None:
         out[-1] += f"  [{say('enabled' if m['enabled'] else 'disabled')}]"
-    if _origin_label(m):
-        out.append("  " + say("from {origin}", origin=_origin_label(m)))
-    if m.get("description"):
-        out.append(f"  {m['description']}")
+    if origin := said_origin(m, say):
+        out.append("  " + say("from {origin}", origin=origin))
+    words = ModuleWords(m, say.language)
+    if words.group:
+        out.append("  " + say("part of {name}", name=words.group))
+    if words.about:
+        out.append(f"  {words.about}")
+    if words.standing:
+        out.append(f"  {words.standing}")
 
     if not schema:
         out.append("")
-        out.append("  " + say("No runtime-mutable options."))
+        out.append("  " + say("No options that can be changed while running."))
         return "\n".join(out)
 
     out.append("")
@@ -297,10 +294,13 @@ def _render_show_module(say: Say, m: dict[str, Any]) -> str:
         choices = spec.get("values")
         choice_part = f": {', '.join(map(str, choices))}" if choices else ""
         current = options.get(key, spec.get("default"))
-        out.append(f"    {key}  [{kind}{choice_part}]")
+        label = words.option(key, "label", spec)
+        out.append(
+            f"    {key}  [{say(kind)}{choice_part}]" + f"  {label or ''}".rstrip()
+        )
         out.append(f"      = {current!r}")
-        if spec.get("doc"):
-            out.append(f"      {spec['doc']}")
+        if doc := words.option(key, "doc", spec):
+            out.append(f"      {doc}")
         for value, reason in (spec.get("disabled_values") or {}).items():
             out.append(
                 "      "
@@ -327,7 +327,7 @@ async def _do_toggle(
     m, err = _resolve_or_error(say, agent, rest[0])
     if err:
         return UserCommandResult(error=err)
-    if m["type"] in ("tool", "native_tool"):
+    if m["type"] != "plugin":
         return _toggle_tool(say, agent, m, want)
     mgr = agent.plugins
     name = m["name"]
@@ -347,13 +347,22 @@ def _toggle_tool(
     say: Say, agent: Any, m: dict[str, Any], want: bool | None
 ) -> UserCommandResult:
     try:
-        result = switch_tool(
-            agent, m["name"], want, provider_native=m["type"] == "native_tool"
-        )
+        if m["type"] == "subagent":
+            result = switch_subagent(agent, m["name"], want)
+        else:
+            result = switch_tool(
+                agent, m["name"], want, provider_native=m["type"] == "native_tool"
+            )
     except NotFoundError as exc:
         return UserCommandResult(error=str(exc))
     on = result["enabled"]
-    turned = "Tool '{name}' turned on." if on else "Tool '{name}' turned off."
+    if m["type"] == "subagent":
+        turned = (
+            "Sub-agent '{name}' turned on." if on else "Sub-agent '{name}' turned off."
+        )
+    else:
+        off = "Tool '{name}' turned off, for its sub-agents too."
+        turned = "Tool '{name}' turned on." if on else off
     lines = [say(turned, name=m["name"])]
     if result["warning"]:
         lines.append(result["warning"])
@@ -407,7 +416,9 @@ def _do_reset(say: Say, agent: Any, rest: list[str]) -> UserCommandResult:
         )
         helper = getattr(agent, helper_name, None)
         if helper is None:
-            return UserCommandResult(error=say("No {name} helper.", name=helper_name))
+            return UserCommandResult(
+                error=say("{name} is not available here.", name=helper_name)
+            )
         helper.set(m["name"], {})
         return UserCommandResult(
             output=say("Cleared overrides on {name}.", name=f"{m['type']}/{m['name']}")
@@ -426,7 +437,7 @@ def _do_reset(say: Say, agent: Any, rest: list[str]) -> UserCommandResult:
         helper = getattr(agent, "tool_options", None)
         if helper is None:
             return UserCommandResult(
-                error=say("No {name} helper.", name="tool_options")
+                error=say("{name} is not available here.", name="tool_options")
             )
         try:
             applied = helper.set(m["name"], {key: None})
@@ -458,7 +469,7 @@ def _do_edit(say: Say, agent: Any, rest: list[str]) -> UserCommandResult:
     if not schema:
         return UserCommandResult(
             output=say(
-                "{name} has no runtime-mutable options.",
+                "{name} has no options that can be changed while running.",
                 name=f"{m['type']}/{m['name']}",
             )
         )
@@ -471,7 +482,7 @@ def _do_edit(say: Say, agent: Any, rest: list[str]) -> UserCommandResult:
             )
         )
     try:
-        edited = _spawn_editor_with_yaml(editor, m, schema)
+        edited = _spawn_editor_with_yaml(say, editor, m, schema)
     except RuntimeError as exc:
         return UserCommandResult(error=str(exc))
     if edited is None:
@@ -540,7 +551,7 @@ def _parse_value(raw: str) -> Any:
 
 
 def _spawn_editor_with_yaml(
-    editor: list[str], m: dict[str, Any], schema: dict[str, Any]
+    say: Say, editor: list[str], m: dict[str, Any], schema: dict[str, Any]
 ) -> dict[str, Any] | None:
     """Open ``$EDITOR`` with the module's options as YAML.
 
@@ -548,7 +559,7 @@ def _spawn_editor_with_yaml(
     editor without modifying the file (we treat that as "cancel").
     Raises RuntimeError on YAML parse / I/O failures.
     """
-    content = _build_yaml_template(m, schema)
+    content = _build_yaml_template(say, m, schema)
     fd, path = tempfile.mkstemp(prefix=f"kt-module-{m['name']}-", suffix=".yaml")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -558,9 +569,20 @@ def _spawn_editor_with_yaml(
         try:
             rc = open_file(Path(path), editor)
         except OSError as exc:
-            raise RuntimeError(f"Cannot start the editor {editor[0]}: {exc}") from exc
+            raise RuntimeError(
+                say(
+                    "The editor {editor} could not be started: {why}",
+                    editor=editor[0],
+                    why=exc,
+                )
+            ) from exc
         if rc != 0:
-            raise RuntimeError(f"Editor exited non-zero: {rc}")
+            raise RuntimeError(
+                say(
+                    "The editor ended with an error ({code}). Nothing was changed.",
+                    code=rc,
+                )
+            )
 
         after_mtime = os.stat(path).st_mtime_ns
         if after_mtime == before_mtime:
@@ -577,30 +599,44 @@ def _spawn_editor_with_yaml(
     try:
         parsed = yaml.safe_load(edited_text) or {}
     except yaml.YAMLError as exc:
-        raise RuntimeError(f"YAML parse error: {exc}") from exc
+        raise RuntimeError(
+            say(
+                "What you saved is not valid YAML, so nothing was changed: {why}",
+                why=exc,
+            )
+        ) from exc
     if not isinstance(parsed, dict):
-        raise RuntimeError("Edited file did not contain a YAML mapping.")
+        raise RuntimeError(
+            say(
+                "What you saved has no line of the form name: value, "
+                "so nothing was changed."
+            )
+        )
     return parsed
 
 
-def _build_yaml_template(m: dict[str, Any], schema: dict[str, Any]) -> str:
+def _build_yaml_template(say: Say, m: dict[str, Any], schema: dict[str, Any]) -> str:
     """Build an editable YAML document containing current values and schema hints."""
     options = m.get("options") or {}
     lines: list[str] = []
     lines.append(f"# {m['type']}/{m['name']}")
-    if m.get("description"):
-        lines.append(f"# {m['description']}")
-    lines.append("# Edit values below. Save and exit to apply; close")
-    lines.append("# without saving to cancel.")
+    words = ModuleWords(m, say.language)
+    if words.about:
+        lines.append(f"# {words.about}")
+    how = say(
+        "Change the values below. Saving takes them, "
+        "closing without saving keeps the old ones."
+    )
+    lines.append(f"# {how}")
     lines.append("")
     for key, spec in schema.items():
         spec = spec or {}
         kind = spec.get("type", "string")
         choices = spec.get("values")
         choice_part = f"  ({', '.join(map(str, choices))})" if choices else ""
-        if spec.get("doc"):
-            lines.append(f"# {spec['doc']}")
-        lines.append(f"# type: {kind}{choice_part}")
+        if doc := words.option(key, "doc", spec):
+            lines.append(f"# {doc}")
+        lines.append("# " + say("kind: {kind}", kind=f"{kind}{choice_part}"))
         current = options.get(key, spec.get("default"))
         try:
             rendered = yaml.safe_dump(

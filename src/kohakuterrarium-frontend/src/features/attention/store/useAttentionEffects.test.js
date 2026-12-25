@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { defineComponent, nextTick } from "vue"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 const { navigation, prefs, edgeState, i18n, shellState, submitReply } = vi.hoisted(() => ({
   navigation: vi.fn(),
@@ -50,7 +50,26 @@ vi.mock("@/features/chat/store/chat", () => ({
 vi.mock("@/features/attention/attentionNavigation", () => ({
   navigateToAttention: navigation,
   attentionTargetLabel: ({ scope, tab }) => `${scope}/${tab}`,
+  whoAsks: ({ tab }) => tab,
 }))
+// What waits in all: `lists.all` is `[{ id, scope }]` here.
+const lists = vi.hoisted(() => ({ opened: vi.fn(), lead: vi.fn() }))
+vi.mock("@/features/shell/waiting/useWaiting", async () => {
+  const { computed, ref } = await vi.importActual("vue")
+  lists.all = ref([])
+  lists.held = ref(true)
+  const has = (id) => lists.all.value.some((one) => one.id === id)
+  return {
+    useWaiting: () => ({
+      all: lists.all,
+      count: computed(() => lists.all.value.length),
+      held: computed(() => lists.held.value && lists.all.value.length > 0),
+      showQuestion: (id) => has(id) && (lists.opened(id), true),
+      lead: (asks) => asks.length > 0 && (lists.lead(asks), true),
+      isOver: (id) => !has(id),
+    }),
+  }
+})
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: i18n.t }) }))
 
 import {
@@ -59,7 +78,12 @@ import {
   publishAttention,
 } from "@/features/attention/store/attention"
 
+import { heardHere } from "@/features/attention/heard"
+import { loadChatStores } from "@/features/chat/store/chatStores"
+
 import { useAttentionEffects } from "./useAttentionEffects"
+
+await loadChatStores()
 
 function mountEffects() {
   return mount(
@@ -78,6 +102,10 @@ describe("useAttentionEffects", () => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
     navigation.mockReset()
+    lists.opened.mockReset()
+    lists.lead.mockReset()
+    lists.all.value = []
+    lists.held.value = true
     edgeState.listener = undefined
     document.head.innerHTML =
       '<link rel="icon" href="/favicon.ico"><link rel="icon" href="/favicon.png">'
@@ -128,6 +156,75 @@ describe("useAttentionEffects", () => {
     expect(Notification).toHaveBeenCalledTimes(2)
     first.unmount()
     second.unmount()
+  })
+
+  it("tells who listens to a conversation what the call is that may run or not", async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => vi.useRealTimers())
+    Object.defineProperty(document, "hidden", { configurable: true, value: false })
+    Object.defineProperty(document, "hasFocus", { configurable: true, value: () => true })
+    const leave = heardHere("g", "ada")
+    const w = mountEffects()
+    edgeState.listener({
+      scope: "g",
+      tab: "ada",
+      kind: "waiting-input",
+      eventId: "call-1",
+      tool: "bash",
+      detail: `command: rm notes.md ${"x".repeat(900)}`,
+      options: [{ id: "allow_once", label: "Allow once" }],
+    })
+    await vi.advanceTimersByTimeAsync(200)
+    const told = i18n.t.mock.calls.find(([key]) => key === "said.asks")[1].text
+    expect(told).toContain("rm notes.md")
+    expect(told.length).toBeLessThan(400)
+    leave()
+    w.unmount()
+  })
+
+  it("takes a notification away once its question is answered somewhere, and opens that very one", async () => {
+    const shown = []
+    class FakeNotification {
+      static permission = "granted"
+      constructor() {
+        this.close = vi.fn()
+        shown.push(this)
+      }
+    }
+    vi.stubGlobal("Notification", FakeNotification)
+    vi.spyOn(window, "focus").mockImplementation(() => {})
+    const wrapper = mountEffects()
+    const asks = (eventId) =>
+      edgeState.listener({ scope: "g", tab: "ada", kind: "waiting-input", eventId })
+    asks("a1")
+    asks("a2")
+    lists.all.value = [{ id: "a1" }, { id: "a2" }]
+    await nextTick()
+    expect(shown.map((one) => one.close.mock.calls.length)).toEqual([0, 0])
+    lists.all.value = [{ id: "a2" }]
+    await nextTick()
+    expect(shown.map((one) => one.close.mock.calls.length)).toEqual([1, 0])
+    shown[1].onclick()
+    expect(lists.opened).toHaveBeenCalledWith("a2")
+    expect(navigation).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it("is quiet in this browser about what the user sees asked in another window", () => {
+    const Notification = vi.fn()
+    Notification.permission = "granted"
+    vi.stubGlobal("Notification", Notification)
+    const question = { scope: "g", tab: "ada", kind: "waiting-input", eventId: "seen1" }
+    const [front, atFront] = [mountEffects(), edgeState.listener]
+    const [behind, atBehind] = [mountEffects(), edgeState.listener]
+    Object.defineProperty(document, "hidden", { configurable: true, value: false })
+    Object.defineProperty(document, "hasFocus", { configurable: true, value: () => true })
+    atFront(question)
+    Object.defineProperty(document, "hidden", { configurable: true, value: true })
+    atBehind(question)
+    expect(Notification).not.toHaveBeenCalled()
+    front.unmount()
+    behind.unmount()
   })
 
   it("notifies only enabled inactive edges and focuses the exact target on click", () => {
@@ -276,6 +373,35 @@ describe("useAttentionEffects", () => {
     wrapper.unmount()
   })
 
+  it("shows it through the worker where a page may not, and opens what it is about", async () => {
+    // Chrome on Android: the constructor is there and always throws.
+    class Notification {
+      static permission = "granted"
+      constructor() {
+        throw new TypeError("Illegal constructor")
+      }
+    }
+    vi.stubGlobal("Notification", Notification)
+    const pages = new EventTarget()
+    const asked = []
+    const worker = { showNotification: async (title, more) => asked.push({ title, ...more }) }
+    const ready = Promise.resolve(worker)
+    Object.assign(pages, { register: async () => {}, getRegistrations: async () => [], ready })
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: pages })
+    const wrapper = mountEffects()
+    const [ada, ben] = [vi.fn(), vi.fn()]
+    edgeState.listener({ kind: "told", title: "Ada", body: "One.", open: ada })
+    edgeState.listener({ kind: "told", title: "Ben", body: "Two.", open: ben })
+    await vi.waitFor(() => expect(asked).toHaveLength(2))
+    expect(asked[1]).toMatchObject({ title: "Ben", body: "Two." })
+    pages.dispatchEvent(
+      new MessageEvent("message", { data: { type: "kt-notice", ...asked[1].data } }),
+    )
+    expect([ada.mock.calls.length, ben.mock.calls.length]).toEqual([0, 1])
+    wrapper.unmount()
+    delete navigator.serviceWorker
+  })
+
   describe("approval buttons on the system notification", () => {
     const gate = {
       scope: "graph-a",
@@ -350,7 +476,8 @@ describe("useAttentionEffects", () => {
       await Promise.resolve()
 
       const [title, , actions] = toast.mock.calls[0]
-      expect(title).toBe(i18n.t("chat.widget.allowTool", { tool: "bash", name: "" }))
+      const what = i18n.t("touch.ask.do.command", { what: "" })
+      expect(title).toBe(i18n.t("chat.widget.allowThat", { tool: "bash", what, name: "" }))
       expect(title).not.toBe(gate.prompt)
       expect(actions).toEqual([
         { id: "allow_once", label: i18n.t("touch.ask.allow", { tool: "bash" }) },
@@ -392,13 +519,14 @@ describe("useAttentionEffects", () => {
       wrapper.unmount()
     })
 
-    it("sends a plain notification when the setting is off, unsupported, or refused", async () => {
+    it("shows no buttons when the setting is off, and a plain notification when the shell has no better one", async () => {
       for (const shell of [{ enabled: false }, { enabled: true, supported: false }]) {
         const { toast, plain, wrapper } = await mountWithShell(shell)
         edgeState.listener(gate)
         await Promise.resolve()
-        expect(toast).not.toHaveBeenCalled()
-        expect(plain).toHaveBeenCalledTimes(1)
+        const { supported = true } = shell
+        expect(toast.mock.calls.map((call) => call[2])).toEqual(supported ? [[]] : [])
+        expect(plain).toHaveBeenCalledTimes(supported ? 0 : 1)
         wrapper.unmount()
       }
 
@@ -420,8 +548,8 @@ describe("useAttentionEffects", () => {
       edgeState.listener({ ...gate, kind: "completed" })
       await Promise.resolve()
 
-      expect(toast).not.toHaveBeenCalled()
-      expect(plain).toHaveBeenCalledTimes(2)
+      expect(toast.mock.calls.map((call) => call[2])).toEqual([[], []])
+      expect(plain).not.toHaveBeenCalled()
       wrapper.unmount()
     })
   })
@@ -458,7 +586,7 @@ describe("useAttentionEffects", () => {
     wrapper.unmount()
   })
 
-  it("shows the attention counts on the shell's tray and opens the first waiting tab on request", async () => {
+  it("shows the counts on the shell's tray and leads to what waits, else to what ended", async () => {
     const setCount = vi.fn().mockResolvedValue(true)
     window.pywebview = {
       api: {
@@ -473,28 +601,33 @@ describe("useAttentionEffects", () => {
     await nextTick()
     await Promise.resolve()
     await Promise.resolve()
-    expect(setCount).toHaveBeenLastCalledWith({ waiting: 0, failed: 0, running: 0, finished: 0 })
+    const none = { waiting: 0, held: false, failed: 0, running: 0, finished: 0 }
+    expect(setCount).toHaveBeenLastCalledWith(none)
 
     publishAttention("graph-a", "root", { ...createAttentionState(), completed: 2 })
     publishAttention("graph-b", "helper", {
       ...createAttentionState(),
-      pending: new Set(["ask-1"]),
       processing: true,
       errors: 1,
     })
-    await Promise.resolve()
-    expect(setCount).toHaveBeenLastCalledWith({ waiting: 1, failed: 1, running: 1, finished: 2 })
+    lists.held.value = false
+    lists.all.value = [{ id: "ask-1" }, { id: "ask-2" }]
+    await nextTick()
+    const counts = { failed: 1, running: 1, finished: 2 }
+    expect(setCount).toHaveBeenLastCalledWith({ waiting: 2, held: false, ...counts })
     const calls = setCount.mock.calls.length
     publishAttention("graph-b", "helper", {
       ...createAttentionState(),
-      pending: new Set(["ask-1"]),
       processing: true,
       errors: 1,
     })
     expect(setCount.mock.calls.length).toBe(calls)
 
     window.dispatchEvent(new Event("kt:desktop-focus-attention"))
-    expect(navigation).toHaveBeenLastCalledWith({ scope: "graph-b", tab: "helper" })
+    expect(lists.lead.mock.lastCall[0]).toHaveLength(2)
+    lists.all.value = []
+    window.dispatchEvent(new Event("kt:desktop-focus-attention"))
+    expect(navigation).toHaveBeenLastCalledWith({ scope: "graph-a", tab: "root" })
 
     clearAttentionRegistry()
     window.dispatchEvent(new Event("kt:desktop-focus-attention"))
@@ -528,40 +661,19 @@ describe("useAttentionEffects", () => {
     heard.notified({ id: notes[0].id })
     expect(navigation.mock.calls.at(-1)[0]).toMatchObject({ scope: "graph-a", tab: "root" })
 
-    publishAttention("graph-b", "helper", {
-      ...createAttentionState(),
-      pending: new Set(["ask-1"]),
-      processing: true,
-    })
+    publishAttention("graph-b", "helper", { ...createAttentionState(), processing: true })
+    lists.all.value = [{ id: "ask-1" }]
+    await nextTick()
     expect(told.at(-1)).toEqual({
       kind: "status",
-      counts: { waiting: 1, failed: 0, running: 1, finished: 0 },
+      counts: { waiting: 1, held: true, failed: 0, running: 1, finished: 0 },
     })
     heard.attend()
-    expect(navigation).toHaveBeenLastCalledWith({ scope: "graph-b", tab: "helper" })
+    expect(lists.lead).toHaveBeenCalledTimes(1)
     wrapper.unmount()
     expect(heard).toEqual({})
     clearAttentionRegistry()
     delete window.ktEditor
-  })
-
-  it("does not touch the tray when the shell does not offer a badge", async () => {
-    const setCount = vi.fn().mockResolvedValue(true)
-    window.pywebview = {
-      api: {
-        get_desktop_capabilities: vi.fn().mockResolvedValue({ surface: "desktop", protocol: 1 }),
-        set_attention_state: setCount,
-      },
-    }
-    clearAttentionRegistry()
-    const wrapper = mountEffects()
-    await nextTick()
-    await Promise.resolve()
-    publishAttention("graph-a", "root", { ...createAttentionState(), completed: 1 })
-    await Promise.resolve()
-    expect(setCount).not.toHaveBeenCalled()
-    wrapper.unmount()
-    clearAttentionRegistry()
   })
 
   it("stays silent on the desktop when the shell has no notifications or the user opted out", async () => {
@@ -659,13 +771,7 @@ describe("useAttentionEffects", () => {
 
   it("restores the original favicon when attention clears", async () => {
     const wrapper = mountEffects()
-    edgeState.listener({ scope: "graph-a", tab: "root", kind: "waiting-input" })
-    const { createAttentionState, publishAttention } =
-      await import("@/features/attention/store/attention")
-    publishAttention("graph-a", "root", {
-      ...createAttentionState(),
-      pending: new Set(["ask"]),
-    })
+    lists.all.value = [{ id: "ask" }]
     await nextTick()
     expect([...document.querySelectorAll('link[rel~="icon"]')].map((icon) => icon.href)).toEqual([
       expect.stringContaining("data:image/svg+xml"),

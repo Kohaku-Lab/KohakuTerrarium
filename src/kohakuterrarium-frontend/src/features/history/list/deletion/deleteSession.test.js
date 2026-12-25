@@ -2,7 +2,12 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const api = vi.hoisted(() => ({ delete: vi.fn(), describeDeletion: vi.fn() }))
+const api = vi.hoisted(() => ({
+  delete: vi.fn(),
+  describeDeletion: vi.fn(),
+  deleteSeveral: vi.fn(),
+  describeDeletions: vi.fn(),
+}))
 const messages = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), confirm: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ sessionAPI: api }))
 vi.mock("element-plus", () => ({
@@ -11,8 +16,10 @@ vi.mock("element-plus", () => ({
 }))
 
 import { useI18n } from "@/platform/i18n/i18n"
+import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { keepText, readTexts } from "@/features/canvas/waiting/waitingTexts"
-import { deleteSession } from "./deleteSession"
+import { deleteSession, deleteSessions } from "./deleteSession"
 
 const nothing = {
   files: 0,
@@ -26,7 +33,7 @@ const nothing = {
 const part = (question, name) => question.find(`[data-test="delete-${name}"]`)
 
 /** Delete `s1`, whose question is answered by `answer` once it shows what the server says. */
-async function ask(about, answer = () => {}) {
+async function ask(about, answer = () => {}, live = false) {
   if (about) api.describeDeletion.mockResolvedValueOnce({ ...nothing, ...about })
   else api.describeDeletion.mockRejectedValueOnce(new Error("404"))
   messages.confirm.mockImplementationOnce(async (message) => {
@@ -36,13 +43,75 @@ async function ask(about, answer = () => {}) {
     await answer(question)
     question.unmount()
   })
-  return deleteSession(useI18n().t, "s1")
+  return deleteSession(useI18n().t, { name: "s1", live })
 }
 
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
   api.delete.mockResolvedValue({ status: "deleted", artifacts: "none", node_waits: false })
+})
+
+describe("deleting several sessions", () => {
+  const sessions = ["a", "b", "c", "d", "e", "f", "g"].map((name) => ({
+    name,
+    label: `Row ${name}`,
+  }))
+  sessions[1].live = true
+
+  it("asks once for all, and leaves what could not be deleted as it was", async () => {
+    keepText("a", "pearl:bay:p1", {
+      basedOn: "v1",
+      title: "Shopping",
+      content: "flour",
+      waits: true,
+    })
+    keepText("b", "pearl:bay:p2", { basedOn: "v1", title: "Letter", content: "Dear", waits: true })
+    const tabs = useTabsStore()
+    tabs.openTab({ id: "of a", kind: "session-viewer", name: "a" })
+    tabs.openTab({ id: "of b", kind: "session-viewer", name: "b" })
+    api.describeDeletions.mockResolvedValueOnce({ ...nothing, files: 3, bytes: 10 })
+    api.deleteSeveral.mockImplementationOnce(async (_names, _chosen, onStatus) => {
+      onStatus({ phase: "starting", done: null })
+      onStatus({ phase: "deleting", done: 4 })
+      return {
+        deleted: ["a", "c", "d", "e", "f", "g"],
+        failed: [{ name: "b", error: "in use" }],
+        artifacts: "kept",
+      }
+    })
+    messages.confirm.mockImplementationOnce(async (message) => {
+      const question = mount({ render: () => message })
+      await flushPromises()
+      expect(question.text()).toContain("Delete these 7 sessions?")
+      expect(part(question, "names").text()).toContain("Row e")
+      expect(part(question, "names").text()).toContain("2 more")
+      expect(part(question, "running").text()).toContain("One of them")
+      expect(part(question, "unsaved").text()).toMatch(/Shopping.*Letter/)
+      expect(part(question, "files").text()).toContain("(3, 10 B)")
+      expect(part(question, "files").find("input").element.checked).toBe(false)
+      question.unmount()
+    })
+    const steps = []
+    const left = await deleteSessions(useI18n().t, sessions, (step) => steps.push(step?.done))
+    expect(left).toEqual(["b"])
+    expect(steps).toEqual([0, 0, 4, undefined])
+    expect(messages.confirm).toHaveBeenCalledTimes(1)
+    const names = sessions.map((one) => one.name)
+    expect(api.deleteSeveral.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      [names, { artifacts: false }],
+    ])
+    expect([readTexts("a"), Object.keys(readTexts("b"))]).toEqual([{}, ["pearl:bay:p2"]])
+    expect([tabs.byId["of a"], Boolean(tabs.byId["of b"])]).toEqual([undefined, true])
+    expect(messages.error).toHaveBeenCalledWith(expect.stringMatching(/Row b.*in use/))
+  })
+
+  it("deletes none when the question is closed", async () => {
+    api.describeDeletions.mockResolvedValue(nothing)
+    messages.confirm.mockRejectedValueOnce(new Error("cancel"))
+    expect(await deleteSessions(useI18n().t, sessions)).toBe(null)
+    expect(api.deleteSeveral).not.toHaveBeenCalled()
+  })
 })
 
 describe("deleting a session", () => {
@@ -55,6 +124,12 @@ describe("deleting a session", () => {
     expect(done).toBe(true)
     expect(api.delete).toHaveBeenCalledExactlyOnceWith("s1", { artifacts: false })
     expect(messages.success).toHaveBeenCalledWith("Session deleted; its files stay on the disk")
+    // Other lists of this window drop it.
+    expect(useSessionDeleteStore().completed).toEqual({ names: ["s1"] })
+  })
+
+  it.each([true, false])("says that it runs only when it does: %s", async (live) => {
+    await ask({}, (question) => expect(part(question, "running").exists()).toBe(live), live)
   })
 
   it("deletes them when it is, and starts without the tick the next time", async () => {
@@ -67,6 +142,27 @@ describe("deleting a session", () => {
     expect(api.delete).toHaveBeenLastCalledWith("s1", { artifacts: false })
   })
 
+  it("closes every tab of it, and none of another session", async () => {
+    const tabs = useTabsStore()
+    for (const tab of [
+      { id: "chat", kind: "attach", target: "graph_1", saved_name: "s1" },
+      { id: "never ran", kind: "attach", target: "s1" },
+      { id: "inspector", kind: "inspector", target: "graph_1", saved_name: "s1" },
+      { id: "viewer", kind: "session-viewer", name: "s1" },
+      { id: "other", kind: "attach", target: "graph_2", saved_name: "s2" },
+      { id: "history", kind: "history", target: "s1" },
+    ])
+      tabs.openTab(tab)
+    api.delete.mockRejectedValueOnce(new Error("busy"))
+    await ask({})
+    expect(Object.keys(tabs.byId)).toContain("chat")
+    await ask({})
+    const left = Object.keys(tabs.byId)
+    expect(left).toEqual(expect.arrayContaining(["other", "history"]))
+    for (const gone of ["chat", "never ran", "inspector", "viewer"])
+      expect(left).not.toContain(gone)
+  })
+
   it("asks with the name of the row and deletes by the saved name", async () => {
     api.describeDeletion.mockResolvedValueOnce(nothing)
     messages.confirm.mockImplementationOnce(async (message) => {
@@ -74,7 +170,7 @@ describe("deleting a session", () => {
       expect(question.text()).toContain('Delete the session "bright-comet"?')
       question.unmount()
     })
-    await deleteSession(useI18n().t, "assistant_e907267a", "bright-comet")
+    await deleteSession(useI18n().t, { name: "assistant_e907267a", label: "bright-comet" })
     expect(api.describeDeletion).toHaveBeenLastCalledWith("assistant_e907267a")
     expect(api.delete).toHaveBeenLastCalledWith("assistant_e907267a", { artifacts: false })
   })

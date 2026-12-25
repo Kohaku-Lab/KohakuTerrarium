@@ -7,7 +7,6 @@ are resolved to creatures, channel listeners, or client IDs.
 """
 
 import asyncio
-import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -39,9 +38,9 @@ from kohakuterrarium.laboratory._internal.app.rights import (
 from kohakuterrarium.laboratory._internal.auth import TokenAuth
 from kohakuterrarium.laboratory._internal.client import (
     NodeStartingError,
+    OperationUnknownError,
     RequestAbortedError,
     RequestTimeoutError,
-    ServiceNotAvailableError,
     checked_reply,
 )
 from kohakuterrarium.laboratory._internal.backpressure import (
@@ -49,6 +48,7 @@ from kohakuterrarium.laboratory._internal.backpressure import (
     BoundedSendBuffer,
 )
 from kohakuterrarium.laboratory._internal.blocked import BlockedMachines
+from kohakuterrarium.laboratory._internal.clocks import ClockOf
 from kohakuterrarium.laboratory._internal.control import (
     ControlError,
     parse_control,
@@ -61,6 +61,7 @@ from kohakuterrarium.laboratory._internal.envelope import (
 from kohakuterrarium.laboratory._internal.handshake import (
     read_hello,
     refuse,
+    refuse_newer,
     refuse_token,
 )
 from kohakuterrarium.laboratory._internal.membership import Membership
@@ -70,8 +71,11 @@ from kohakuterrarium.laboratory._internal.protocol import (
     HelloPayload,
     WelcomePayload,
     build_welcome,
+    heartbeat_time,
+    host_can_serve,
     is_node_name,
     may_answer,
+    too_old,
 )
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
@@ -79,6 +83,7 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     Server,
     Transport,
 )
+from kohakuterrarium.utils.clock import awake
 from kohakuterrarium.utils.logging import get_logger
 
 # Custom CONTROL handlers receive the sender, envelope, and fields without the
@@ -118,6 +123,7 @@ class ConnectedClient:
     kt_version: str = ""
     # Whether nobody on the network between can read what is sent.
     is_private: bool = True
+    clock: ClockOf = field(default_factory=ClockOf)
     # Its requests to other clients without a reply yet: request id to client.
     forwarded: dict[str, str] = field(default_factory=dict)
     # Requests to it that are sent again when it is silent, with who asked, and the
@@ -146,6 +152,8 @@ class HostEngine:
         )
         self._addressing = AddressDirectory()
         self._clients: dict[str, ConnectedClient] = {}
+        # Machines whose laboratory is newer, by name, with their KohakuTerrarium version.
+        self._newer: dict[str, str] = {}
         # Names in a handshake that is not finished.
         self._joining: set[str] = set()
         # Connections their process replaced, on their way to be closed.
@@ -296,6 +304,16 @@ class HostEngine:
         client = self._clients.get(node_id)
         return (client.lab_version, client.kt_version) if client else ("", "")
 
+    def clock_ahead(self, node_id: str) -> float:
+        """Seconds that the clock of a client is ahead of the one here, negative when it
+        is behind; 0 when it is right or not known."""
+        client = self._clients.get(node_id)
+        return client.clock.ahead if client else 0.0
+
+    def newer_machines(self) -> dict[str, str]:
+        """The machines that cannot join until this one is updated, with their version."""
+        return dict(self._newer)
+
     def unencrypted_clients(self) -> list[str]:
         """The connected clients whose messages others on the network can read."""
         return sorted(
@@ -385,7 +403,7 @@ class HostEngine:
         client = self._clients.get(HOST_NODE_ID)
         if client is None or not client.connection.heard_at:
             return 0.0
-        return time.monotonic() - client.connection.heard_at
+        return awake() - client.connection.heard_at
 
     def _is_served_here(self, to_node: str, namespace: str) -> bool:
         """Whether this process answers, and not the node process of this computer."""
@@ -472,10 +490,7 @@ class HostEngine:
         if to_node not in self._clients:
             raise KeyError(f"unknown client {to_node!r}")
         if not may_answer(self.lab_version_of(to_node), namespace):
-            raise ServiceNotAvailableError(
-                f"{to_node!r} runs an older KohakuTerrarium that cannot do this yet;"
-                " update KohakuTerrarium on that machine"
-            )
+            raise OperationUnknownError(too_old(to_node))
         request_id = new_request_id()
         loop = asyncio.get_event_loop()
         future: asyncio.Future = loop.create_future()
@@ -542,7 +557,7 @@ class HostEngine:
         info = self._membership.info(node_id)
         if info is None:
             return limit
-        return info.last_heartbeat + limit - time.monotonic()
+        return info.last_heartbeat + limit - awake()
 
     def _note_heard(self, node_id: str) -> None:
         """Count whatever came from a node last, also part of a message, as a sign."""
@@ -606,7 +621,7 @@ class HostEngine:
             self._joining.discard(hello.client_name)
 
     async def _may_join(self, conn: Connection, hello: HelloPayload) -> bool:
-        """Whether the name of a client is free here; refuses it otherwise.
+        """Whether a client fits this host and its name is free; refuses it otherwise.
 
         Nothing is awaited between the last check and the return, so the caller
         can take the name before another connection does.
@@ -632,6 +647,10 @@ class HostEngine:
                 reason="blocked",
                 detail=f"the machine of {client_id!r} is blocked by operator policy",
             )
+            return False
+        if not host_can_serve(hello.protocol_version):
+            self._newer[client_id] = hello.framework_version
+            await refuse_newer(conn, hello)
             return False
         # The process that has the name connects again: its old connection is dead.
         while (
@@ -688,13 +707,15 @@ class HostEngine:
         )
         if hello.instance:
             client.instance = hello.instance
+        client.clock.said(hello.now)
         self._clients[client.client_id] = client
+        self._newer.pop(client_id, None)
         if client_id == HOST_NODE_ID:
             self._own_node_joined.set()
         is_new = client_id != HOST_NODE_ID and self._membership.join(
             client.client_id,
             client.capabilities,
-            now=time.monotonic(),
+            now=awake(),
         )
         client.read_task = asyncio.create_task(self._client_read_loop(client))
         client.write_task = asyncio.create_task(self._client_write_loop(client))
@@ -843,7 +864,8 @@ class HostEngine:
             return
         match env.kind:
             case EnvelopeKind.HEARTBEAT:
-                self._membership.heartbeat(sender.client_id, now=time.monotonic())
+                self._membership.heartbeat(sender.client_id, now=awake())
+                sender.clock.said(heartbeat_time(env.payload))
             case EnvelopeKind.HELLO | EnvelopeKind.WELCOME:
                 _log.warning(
                     "client %s sent unexpected %s after handshake",
@@ -1212,7 +1234,7 @@ class HostEngine:
                 await asyncio.sleep(self._reaper_interval_seconds)
                 for node_id in self._clients:
                     self._note_heard(node_id)
-                lost = self._membership.check_lost(now=time.monotonic())
+                lost = self._membership.check_lost(now=awake())
                 for node_id in lost:
                     _log.warning(
                         "membership lost (heartbeat timeout)",

@@ -1,6 +1,6 @@
 ---
 title: 教學
-summary: 循序漸進的引導流程，帶你從零到一個可運作的 agent。
+summary: 一步一步帶你做：從第一隻生物到團隊、套件和伺服器。
 tags:
   - tutorials
   - overview
@@ -8,9 +8,9 @@ tags:
 
 # 教學
 
-教學是任務導向的循序步驟。每一份教學都設定一個明確目標 (「做出你的第一隻生物」、「串起兩隻生物讓它們合作」)，把達成目標需要的所有步驟走一次，並解釋每一步的意圖。
+每一份教學都做出一樣東西，例如你的第一隻生物，或兩隻一起工作的生物。需要的步驟都在裡面，也會說每一步在做什麼。
 
-讀教學的目的是**學會怎麼做**，不是弄清楚背後為什麼這樣設計。等你想知道「為什麼」，再去看[核心概念](../concepts/README.md)。
+這裡教你**怎麼做**。想知道為什麼這樣設計，看[核心概念](../concepts/README.md)。
 
 ## 可用的教學
 
@@ -20,17 +20,19 @@ tags:
 - [第一個 Trigger](first-trigger.md)：有新檔案時叫醒生物。
 - [第一隻生物](first-creature.md)：拿一隻現成的生物來執行，再改成自己的。
 - [第一個自訂工具](first-custom-tool.md)：寫一個 Python 工具、註冊它、接上生物的設定。
-- [第一個外掛](first-plugin.md)：建立 lifecycle 外掛，攔截工具執行的前後兩端。
-- [第一個生態瓶](first-terrarium.md)：用頻道與 output_wiring 把兩隻生物串起來，再加一個 root 提供對話介面。
-- [第一次 Python 嵌入](first-python-embedding.md)：用 Creature.chat、Studio 與 compose 代數在自己的程式碼裡跑 agent。
+- [第一個外掛](first-plugin.md)：在每次呼叫工具前檢查，在每次問模型前加上內容。
+- [第一個套件](first-package.md)：把工具、有設定的外掛和生物放進一個用 `kt install` 安裝的資料夾。
+- [在 Studio 做第一個套件](first-package-in-studio.md)：在網頁上做一隻有自己工具的生物，帶到另一台電腦。
+- [分享套件](sharing-a-package.md)：用 git 位址給別人、發布下一個版本、上架到市集。
+- [第一個生態瓶](first-terrarium.md)：用頻道和輸出接線讓兩隻生物合作，再加一隻和你對話的生物。
+- [第一次從 Python 使用](first-python-embedding.md)：在自己的程式裡跑 agent、給它工具、存下工作階段再恢復。
 
 ## 在伺服器上跑起來之後
 
-- [給你的主機加鎖](locking-down-your-host.md)：四個遞進的認證級別,
-  每個 30 秒就能設好。從 Level 0（桌面什麼都不用做）開始,按需求
-  爬到主機權杖 / 管理員密碼 / 多使用者。跳過
-  [身份驗證](../guides/authentication.md) 裡的理論，這篇教學就是
-  複製貼上的捷徑。
+- [給你的主機加鎖](locking-down-your-host.md)：四個級別，一級比一級嚴，
+  從什麼都不用做，到主機權杖、管理員密碼、每個人自己的登入。
+  這裡只有要複製貼上的指令；為什麼這樣設計，
+  看[登入與權杖](../guides/authentication.md)。
 
 ## 讀完教學之後
 

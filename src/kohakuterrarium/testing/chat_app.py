@@ -19,6 +19,7 @@ from kohakuterrarium.modules.chat_app.base import (
     Moved,
     Outgoing,
     PlaceInfo,
+    Reachable,
     Reacted,
     SymbolsChanged,
     Typing,
@@ -35,6 +36,8 @@ class FakeChat:
         # The Outgoing of every message a bot sent, by message id.
         self.sent: dict[str, Outgoing] = {}
         self.typed: list[str] = []
+        # Every text an answer had while it was written, by its message id.
+        self.grown: dict[str, list[str]] = {}
         # Pictures of emoji by the ``ref`` of their symbol.
         self.pictures: dict[str, bytes] = {}
         # The emoji of the server, and the reactions as place, message, emoji.
@@ -45,6 +48,8 @@ class FakeChat:
         # Taken one by one by the next sends: an error to raise; "lost" stores the
         # message and breaks before the answer.
         self.troubles: list[Any] = []
+        # The link the app makes when it is asked for one, with ``{code}`` in it.
+        self.pair_link = ""
         self.online: list[FakeChatApp] = []
         self._next_id = 100
 
@@ -129,6 +134,11 @@ class FakeChat:
         for app in self.online:
             app.events.put_nowait(Moved(place, to))
 
+    def opens(self, place: str) -> None:
+        """The place takes messages again."""
+        for app in self.online:
+            app.events.put_nowait(Reachable(place))
+
     def cut(self) -> None:
         """Break every connection; the bots do not hear what comes until they are back."""
         for app in list(self.online):
@@ -147,8 +157,35 @@ class FakeChat:
         trouble = self.troubles.pop(0) if self.troubles else None
         if isinstance(trouble, Exception):
             raise trouble
+        if message.draft:
+            return self.grow(app, place, message, message.draft)
+        row = self._row(app, place, message)
+        self.messages[place].append(row)
+        self.sent[row.id] = message
+        self.tell(row)
+        if trouble == "lost":
+            raise TimeoutError("no answer")
+        return row.id
+
+    def grow(
+        self, app: "FakeChatApp", place: str, message: Outgoing, draft: str
+    ) -> str:
+        """An answer that is being written has a longer text now, or is complete."""
+        rows = self.messages[place]
+        if not draft:
+            rows.append(self._row(app, place, message))
+            draft = rows[-1].id
+        at = next(n for n, row in enumerate(rows) if row.id == draft)
+        if not message.text.startswith(rows[at].text):
+            raise MessageRefused("What was shown cannot change.")
+        rows[at] = replace(rows[at], text=message.text)
+        self.sent[draft] = message
+        self.grown.setdefault(draft, []).append(message.text)
+        return draft
+
+    def _row(self, app: "FakeChatApp", place: str, message: Outgoing) -> ChatMessage:
         bot = self.bots[app.token]
-        row = ChatMessage(
+        return ChatMessage(
             id=self._new_id(),
             place=place,
             author_id=bot.id,
@@ -158,12 +195,6 @@ class FakeChat:
             automatic=True,
             files=tuple(ChatFile(path.name) for path in message.files),
         )
-        self.messages[place].append(row)
-        self.sent[row.id] = message
-        self.tell(row)
-        if trouble == "lost":
-            raise TimeoutError("no answer")
-        return row.id
 
 
 class FakeChatApp(ChatApp):
@@ -208,6 +239,9 @@ class FakeChatApp(ChatApp):
     async def send(self, place: str, message: Outgoing, key: str) -> str:
         return self.chat.take(self, place, message)
 
+    async def write(self, place: str, message: Outgoing, draft: str = "") -> str:
+        return self.chat.grow(self, place, message, draft)
+
     async def history(self, place: str, after: str) -> list[ChatMessage]:
         return [
             self.seen(message)
@@ -236,6 +270,9 @@ class FakeChatApp(ChatApp):
         if message not in {row.id for row in self.chat.messages[place]}:
             raise MessageRefused("The message is gone.")
         self.chat.reactions.append((place, message, emoji))
+
+    async def pair_link(self, code: str) -> str:
+        return self.chat.pair_link.format(code=code)
 
     async def private_place(self, owner_id: str) -> str:
         return self.chat.private.get(owner_id, "")

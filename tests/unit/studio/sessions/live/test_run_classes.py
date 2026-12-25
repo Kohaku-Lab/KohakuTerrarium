@@ -2,14 +2,17 @@
 
 import asyncio
 
+import pytest
+
 import kohakuterrarium.session.job_reaper as job_reaper
 import kohakuterrarium.session.run_state as rs
 from kohakuterrarium.session.history.inbound import RESTARTED, as_shown
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.live.run_classes import (
     CONTINUE_NUDGE,
+    GO_ON,
     apply_run_classes,
-    nudge_text,
+    lost_text,
     read_killed_jobs,
     read_run_classes,
 )
@@ -67,6 +70,48 @@ def test_a_cut_off_turn_left_to_the_user_stays_so_until_the_next_one(
     assert read_run_classes(path) == {"a": "interrupted"}
     assert read_run_classes(path, of_boot="three") == {"a": "interrupted"}
     assert read_run_classes(path, of_boot="two") == {}
+
+
+def test_a_cut_off_turn_keeps_its_restart_until_the_next_one(tmp_path, monkeypatch):
+    path = tmp_path / "s.kohakutr"
+    store = SessionStore(str(path))
+    store.init_meta("s", "agent", "", ".", ["a"])
+    monkeypatch.setattr(rs, "BOOT_ID", "one")
+    rs.set_lifecycle(store, live=True)
+    rs.write_run(store, "a", rs.STARTED)
+    monkeypatch.setattr(rs, "BOOT_ID", "two")
+    rs.set_lifecycle(store, live=True)
+    rs.leave_to_user(store, "a", {"id": "one", "at": 5.0})
+
+    def found():
+        return rs.cut_off_in(rs.read_run(store, "a"), rs.read_lifecycle(store.meta))
+
+    assert found() == {"id": "one", "at": 5.0, "noted": True}
+    # Not opened for two more restarts, it is still what the first one did.
+    monkeypatch.setattr(rs, "BOOT_ID", "four")
+    assert found()["id"] == "one"
+    rs.write_run(store, "a", rs.STARTED)
+    rs.write_run(store, "a", rs.IDLE)
+    assert found() is None
+    # One that a person opened from History was not running when KT ended.
+    rs.write_run(store, "a", rs.STARTED)
+    rs.leave_to_user(store, "a")
+    assert found() is None
+    store.close(update_status=False)
+
+
+def test_a_turn_that_ended_with_its_host_in_this_boot_was_cut_off(tmp_path):
+    """The host of one account ends while the server goes on."""
+    path = tmp_path / "s.kohakutr"
+    store = SessionStore(str(path))
+    store.init_meta("s", "agent", "", ".", ["a", "b"])
+    rs.set_lifecycle(store, live=True)
+    rs.write_run(store, "a", rs.STARTED)
+    rs.write_run(store, "b", rs.IDLE)
+    assert read_run_classes(path) == {"a": "idle", "b": "idle"}
+    rs.mark_shutdown(store)
+    store.close(update_status=False)
+    assert read_run_classes(path) == {"a": "interrupted", "b": "idle"}
 
 
 async def test_apply_stops_stopped_creatures_and_nudges_interrupted_ones(
@@ -186,39 +231,84 @@ def test_read_killed_jobs_scopes_to_the_dead_boot(tmp_path, monkeypatch):
     )
     rs.thaw(store)
     store.close(update_status=False)
-    monkeypatch.setattr(rs, "BOOT_ID", "now")
-    killed = read_killed_jobs(path)
-    assert {agent: [j["job_id"] for j in jobs] for agent, jobs in killed.items()} == {
-        "a": ["bg"],
-        "b": ["torn"],
-    }
+
+    def lost():
+        found = read_killed_jobs(path)
+        return {agent: [j["job_id"] for j in jobs] for agent, jobs in found.items()}
+
+    # The next process may be killed before it has told anybody.
+    monkeypatch.setattr(rs.time, "time", lambda: hosted + 60)
+    for boot in ("next", "now"):
+        monkeypatch.setattr(rs, "BOOT_ID", boot)
+        assert lost() == {"a": ["bg"], "b": ["torn"]}
+        store = SessionStore(str(path))
+        rs.set_lifecycle(store, live=True)
+        store.close(update_status=False)
+    store = SessionStore(str(path))
+    rs.settle_owed(store)
+    store.close(update_status=False)
+    assert lost() == {}
 
 
-def test_read_killed_jobs_without_a_hosting_mark_uses_the_last_turn(tmp_path):
-    path = tmp_path / "legacy.kohakutr"
+@pytest.mark.parametrize("server_before", [False, True])
+def test_the_jobs_of_a_killed_terminal_are_those_since_it_began(
+    tmp_path, monkeypatch, server_before
+):
+    path = tmp_path / "terminal.kohakutr"
     store = SessionStore(str(path))
     store.init_meta("l", "agent", "", ".", ["a", "b"])
-    store.append_event("a", "tool_call", {"name": "bash", "call_id": "old", "ts": 50})
-    store.append_event("a", "tool_call", {"name": "bash", "call_id": "new", "ts": 150})
-    store.append_event(
-        "b", "tool_call", {"name": "bash", "call_id": "unknown", "ts": 150}
-    )
-    rs.write_run(store, "a", rs.IDLE, now=100.0)
-    store.state["run:a"] = {**rs.read_run(store, "a"), "started_at": 100.0}
+    if server_before:
+        monkeypatch.setattr(rs.time, "time", lambda: 90.0)
+        rs.set_lifecycle(store, live=True)
+        rs.mark_shutdown(store)
+        rs.thaw(store)
+        monkeypatch.undo()
+    monkeypatch.setattr(rs, "BOOT_AT", 100.0)
+    rs.write_run(store, "a", rs.STARTED, now=300.0)
+    for agent, job, ts in (("a", "old", 50), ("a", "first turn", 150), ("b", "x", 95)):
+        store.append_event(
+            agent, "tool_call", {"name": "bash", "call_id": job, "ts": ts}
+        )
+    stopped = {"name": "bash", "call_id": "stopped by the user", "ts": 160}
+    store.append_event("a", "tool_call", stopped)
+    store.append_event("a", "tool_result", {**stopped, "cancelled": True, "ts": 170})
     store.close(update_status=False)
-    assert {
-        a: [j["job_id"] for j in js] for a, js in read_killed_jobs(path).items()
-    } == {"a": ["new"]}
+    lost = {a: [j["job_id"] for j in js] for a, js in read_killed_jobs(path).items()}
+    assert lost.pop("a") == ["first turn"]
+    assert lost == ({"b": ["x"]} if server_before else {})
 
 
-def test_nudge_text_names_the_cut_off_turn_and_each_killed_job():
-    assert nudge_text(True, []) == CONTINUE_NUDGE
-    both = nudge_text(True, [_job("bg")])
-    assert both.startswith("[The server restarted while you were in the middle")
+async def test_who_opens_a_session_has_its_lost_jobs_told_with_the_next_message(
+    scripted, creature_dir, tmp_path
+):
+    path = tmp_path / "s.kohakutr"
+    lost = {"jobs": {"keep": [_job("bg")]}, "nudge": False}
+    async with Terrarium() as engine:
+        keep = await engine.add_creature(str(creature_dir), name="keep", io="none")
+        await engine.attach_session(keep.graph_id, path)
+        await apply_run_classes(engine, keep.graph_id, {}, **lost)
+        await asyncio.sleep(0.05)
+        assert _user_messages(keep) == []
+    assert read_killed_jobs(path) == {}
+
+    # It was closed again before anybody wrote.
+    engine = await Terrarium.resume(str(path))
+    async with engine:
+        (keep,) = engine.list_creatures()
+        for text in ("hello", "and now?"):
+            await keep.run(text, timeout=20)
+        first, second = keep.agent.llm.call_log
+        assert str(first[-1]["content"]).count("job bg") == 1
+        assert "job bg" not in str(second[-1]["content"])
+
+
+def test_lost_text_names_the_cut_off_turn_and_each_killed_job():
+    both = lost_text(True, [_job("bg")])
+    assert both.startswith("[KT, which runs you, restarted in the middle")
     assert "- tool `bash` (command='sleep 9'), job bg" in both
     assert both.endswith("Rerun any you still need, or carry on without them.]")
-    idle = nudge_text(False, [_job("sa", "explore", "subagent", "map it")])
-    assert idle.startswith("[The server restarted. These jobs you started were killed")
+    idle = lost_text(False, [_job("sa", "explore", "subagent", "map it")])
+    assert idle.startswith("[KT, which runs you, restarted. These jobs you")
     assert "- sub-agent `explore` (map it), job sa" in idle
 
 
@@ -250,11 +340,18 @@ async def test_idle_creature_with_killed_jobs_is_told_once_and_jobs_marked(
             interval=0.02,
             what="restart notice and reaped job",
         )
-        users = _user_messages(keep)
-        assert len(users) == 1 and "job bg" in users[0]
-        assert users[0].startswith("[The server restarted. These jobs")
+        assert _user_messages(keep) == [GO_ON]
+        await wait_until(lambda: keep.agent.llm.call_log, what="the request")
+        (request,) = keep.agent.llm.call_log
+        assert str(request).count("job bg") == 1
+        # Who looks reads what was lost, too.
+        (notice,) = _rows(keep, "trigger_fired")
+        assert "job bg" in notice["content"]
         assert job_reaper.reaped_ids(store, "keep") == {"bg"}
-        assert job_reaper.reaped_ids(store, "halt") == set()
-        assert halt.is_running is False
+        # A stopped one reads it when it is started.
+        assert halt.is_running is False and keep.agent is not halt.agent
+        await engine.start(halt.creature_id)
+        await halt.run("hello", timeout=20)
+        assert str(halt.agent.llm.call_log[-1]).count("job lost") == 1
     finally:
         await engine.shutdown()

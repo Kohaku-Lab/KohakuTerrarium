@@ -9,7 +9,7 @@ from pathlib import Path
 
 from kohakuterrarium.session.readonly.ends import has_more_than, saved_event_ends
 from kohakuterrarium.session.resume.target import current_file
-from kohakuterrarium.session.run_state import RUN_PREFIX, is_open
+from kohakuterrarium.session.run_state import LASTING, RUN_PREFIX, is_open
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 
@@ -34,7 +34,8 @@ def leave_open_turns(path: str | Path) -> Collection[str]:
         rows = map(key_text, scan_keys(store.state, RUN_PREFIX))
         turns = [key for key in rows if is_open(store.state.get(key))]
         for key in turns:
-            store.state.delete(key)
+            kept = {name: store.state[key].get(name) for name in LASTING}
+            store.state[key] = {**kept, "paused": bool(kept["paused"])}
     finally:
         store.close(update_status=False)
     return [key.removeprefix(RUN_PREFIX) for key in turns]

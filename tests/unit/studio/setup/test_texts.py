@@ -12,6 +12,8 @@ from kohakuterrarium.errors import (
     LLMNotConfiguredError,
     UnusableResponseError,
 )
+from kohakuterrarium.launcher.outside.told import Way
+from kohakuterrarium.llm.discovery import ModelDiscoveryError
 from kohakuterrarium.studio.setup import problems, texts
 
 LANGS = ("en", "zh-CN", "zh-TW", "ja", "ko", "de")
@@ -65,13 +67,35 @@ def _caused(cause: Exception) -> Exception:
     return error
 
 
+def _stated(kind: str, **more: str) -> Exception:
+    """An error of a package that says itself what it is, as KT wraps it."""
+    error = RuntimeError("the package failed")
+    error.refusal = {"kind": kind, **more}
+    wrapped = ModelDiscoveryError("The package could not read its model list.")
+    wrapped.__cause__ = error
+    return wrapped
+
+
+def _on_the_way(kind: str) -> ModelDiscoveryError:
+    """As the shared client marks what stood between it and the provider."""
+    error = httpx.ProxyError("refused")
+    error.way = Way(kind, "api.openai.com", "proxy.local:3128")
+    return _caused(error)
+
+
 FAILURES = {
+    "signed_out": (_stated("sign_in", command="claude auth login"), {}),
+    "program_failed": (_stated("program", note="too old"), {"provider": "agy"}),
+    "limit_used": (_status(429, "usage_limit_reached"), {}),
     "key_rejected": (_status(401, f"Incorrect API key provided: {KEY}"), {}),
     "sign_in_expired": (_status(401), {"signed_in": True}),
     "no_credit": (_status(400, "Your credit balance is too low"), {}),
     "rate_limited": (_status(429), {}),
     "unreachable": (_caused(httpx.ConnectError("getaddrinfo failed")), {}),
     "tls": (_caused(httpx.ConnectError("CERTIFICATE_VERIFY_FAILED certificate")), {}),
+    "proxy_sign_in": (_on_the_way("proxy_sign_in"), {}),
+    "proxy_refused": (_on_the_way("proxy"), {}),
+    "not_allowed": (_on_the_way("not_allowed"), {}),
     "server_down": (
         _caused(httpx.ConnectError("refused")),
         {"base_url": "http://127.0.0.1:1/v1"},
@@ -88,9 +112,10 @@ FAILURES = {
 
 @pytest.mark.parametrize("expected", FAILURES)
 def test_a_failure_becomes_a_problem_with_a_cause_and_a_way_out(expected, monkeypatch):
-    monkeypatch.setattr(problems, "getproxies", dict)
+    monkeypatch.setattr(problems, "known_proxy", lambda url: "")
     error, context = FAILURES[expected]
-    found = problems.explain(error, provider="openai", secrets=(KEY,), **context)
+    context = {"provider": "openai", **context}
+    found = problems.explain(error, secrets=(KEY,), **context)
     assert found.id == expected
     for lang in LANGS:
         view = found.view(lang)
@@ -100,10 +125,18 @@ def test_a_failure_becomes_a_problem_with_a_cause_and_a_way_out(expected, monkey
     assert KEY not in str(view)
 
 
+@pytest.mark.parametrize(
+    "kind, found", [("credit", "no_credit"), ("model", "model_unavailable")]
+)
+def test_a_package_is_believed_about_its_own_error(kind, found):
+    view = problems.explain(_stated(kind), provider="claude-code", model="m").view("en")
+    assert view["id"] == found
+    urls = [entry["url"] for entry in view["actions"] if "url" in entry]
+    assert urls == (["https://claude.ai/settings/billing"] if kind == "credit" else [])
+
+
 def test_a_proxy_is_named_without_its_password(monkeypatch):
-    monkeypatch.setattr(
-        problems, "getproxies", lambda: {"https": "http://me:pw@proxy.local:3128"}
-    )
+    monkeypatch.setenv("HTTPS_PROXY", "http://me:pw@proxy.local:3128")
     error, _ = FAILURES["unreachable"]
     view = problems.explain(error, provider="openai").view("en")
     assert "proxy.local:3128" in view["cause"]["text"]

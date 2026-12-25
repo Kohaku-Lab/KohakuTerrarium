@@ -63,6 +63,10 @@ python packaging/android/fetch_sandbox.py
 # Build the frontend (once or when frontend changes)
 ( cd src/kohakuterrarium-frontend && npm ci && npm run build )
 
+# Put kt-biome and the documentation into the app
+python scripts/bundle_packages.py
+python scripts/bundle_docs.py
+
 # Build the APK.  ``postcreate.py`` between create + update is
 # mandatory — Briefcase has no native way to merge our custom
 # Java into the generated tree; that script does the merge.
@@ -87,8 +91,9 @@ briefcase package android \
 
 ## CI
 
-`.github/workflows/android.yml` runs the full build on tag push +
-on workflow_dispatch.  Sandbox-fetch results are cached between
+`.github/workflows/android.yml` runs the full build when `release.yml`
+calls it, once the GitHub release exists, and on workflow_dispatch.
+Dispatched on a tag it adds the signed files to that release.  Sandbox-fetch results are cached between
 runs keyed by the manifest hash, so version-bump triggers a fresh
 fetch and a stable manifest is a cache hit.
 

@@ -33,7 +33,20 @@ BUILTIN_BACKEND_TYPES = frozenset({"openai", "anthropic", "codex", "grok-subscri
 # Types bootstrap builds that are not offered for new backend records.
 INTERNAL_BACKEND_TYPES = frozenset({"litellm", "fake_test", "codex-oauth", "demo"})
 CREDENTIAL_MODES = ("api_key", "external", "none")
+# Fields of a preset beside its context size, options and ``extra_body``.
+MODEL_FIELDS = ("max_output", "temperature", "reasoning_effort", "service_tier")
+_FIELDS_SENT = {
+    "openai": ("max_output", "temperature", "service_tier"),
+    "anthropic": ("max_output", "temperature", "service_tier"),
+    "codex": ("reasoning_effort", "service_tier"),
+    "grok-subscription": ("max_output", "temperature"),
+}
 SELECTION_FLAGS = ("exclusive_models", "locked_creature")
+
+
+def model_fields(backend_type: str) -> tuple[str, ...]:
+    """Which of ``MODEL_FIELDS`` a backend sends; a package's own may read them all."""
+    return _FIELDS_SENT.get(backend_type, MODEL_FIELDS)
 
 
 class PackageBackendError(LLMNotConfiguredError):
@@ -244,6 +257,31 @@ def package_backend(name: str) -> PackageBackendDescriptor | None:
     return valid.get(name)
 
 
+# Backend type -> the package that has it on the host, for one missing here.
+_packages_elsewhere: dict[str, str] = {}
+
+
+def remember_package(backend_type: str, package: str) -> None:
+    """Keep which package of the host provides ``backend_type``."""
+    if package:
+        _packages_elsewhere[backend_type] = package
+
+
+def missing_backend(name: str, profile: str = "") -> PackageBackendError:
+    """The error for a backend that no package here provides, with what to install."""
+    who = f"Model {profile!r}" if profile else f"Provider {name!r}"
+    package = _packages_elsewhere.get(name)
+    if package:
+        return PackageBackendError(
+            f"{who} needs the package {package!r}, which is not installed on this "
+            f"machine. Install it there in the Library, or with: kt install @{package}"
+        )
+    return PackageBackendError(
+        f"{who} needs a package with the backend type {name!r}, and none that is "
+        "installed on this machine has it"
+    )
+
+
 def load_backend_class(name: str) -> type:
     """Import the provider class for a package backend.
 
@@ -253,7 +291,7 @@ def load_backend_class(name: str) -> type:
     """
     descriptor = package_backend(name)
     if descriptor is None:
-        raise PackageBackendError(f"No installed package provides backend {name!r}")
+        raise missing_backend(name)
     if not descriptor.class_name:
         raise PackageBackendError(
             f"backend {name!r} (package {descriptor.package!r}) has no provider class"
@@ -278,7 +316,9 @@ def load_creature_class(name: str) -> type:
         PackageBackendError: Unknown or unbound name, import failure, missing class.
     """
     descriptor = package_backend(name)
-    if descriptor is None or not descriptor.is_bound:
+    if descriptor is None:
+        raise missing_backend(name)
+    if not descriptor.is_bound:
         raise PackageBackendError(
             f"No installed package binds backend {name!r} to a creature class"
         )

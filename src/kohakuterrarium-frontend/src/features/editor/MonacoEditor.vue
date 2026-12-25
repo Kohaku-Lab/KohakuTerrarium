@@ -7,6 +7,7 @@
 </template>
 
 <script setup>
+import { endEditor, ownAction } from "@/features/editor/editorLife"
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { editorText } from "@/features/editor/editorText"
 import { suggestionOptions } from "@/features/editor/suggestions"
@@ -82,6 +83,9 @@ function replaceContent(content) {
   }
 }
 
+/** What it is for a screen reader, and how the keys get out of it. */
+const spoken = () => `${props.filePath.split(/[\\/]/).pop()}. ${t("keys.editor")}`
+
 const monacoTheme = computed(() => gemMonacoTheme(theme.dark))
 
 /** Map common language identifiers to Monaco language IDs */
@@ -128,6 +132,7 @@ onMounted(async () => {
 
   editor = monaco.editor.create(containerEl.value, {
     value: props.content,
+    ariaLabel: spoken(),
     language: mapLanguage(props.language),
     theme: monacoTheme.value,
     automaticLayout: true,
@@ -159,9 +164,14 @@ onMounted(async () => {
   showPlace()
 
   // Ctrl+S / Cmd+S save
-  editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-    flushChange()
-    emit("save", loadedBuffer, loadedPath)
+  ownAction(editor, {
+    id: "kt.save",
+    label: t("common.save"),
+    keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
+    run() {
+      flushChange()
+      emit("save", loadedBuffer, loadedPath)
+    },
   })
 })
 
@@ -178,7 +188,7 @@ watch(
         replaceContent(props.content)
         lineMark.clear()
         const language = mapLanguage(props.language)
-        editor.updateOptions(suggestionOptions(language))
+        editor.updateOptions({ ...suggestionOptions(language), ariaLabel: spoken() })
         loadMonaco().then((m) => {
           if (!disposed && editor?.getModel() === model) m.editor.setModelLanguage(model, language)
         })
@@ -232,7 +242,7 @@ onBeforeUnmount(() => {
   emit("mark", null)
   flushChange()
   if (editor) {
-    editor.dispose()
+    endEditor(editor)
     editor = null
   }
 })

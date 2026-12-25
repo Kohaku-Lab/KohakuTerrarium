@@ -2,13 +2,14 @@
 
 from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.terrarium.channels.lifecycle import unwire_creature
 from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine as wire
 from kohakuterrarium.terrarium.graph import attendance
 from kohakuterrarium.terrarium.graph.attendance import (
     attendance_now,
     attendance_rows,
-    with_attendance,
+    joined_info,
 )
 from kohakuterrarium.terrarium.graph.checkpoint import suppress
 from kohakuterrarium.terrarium.graph.manifest import load_manifest
@@ -79,18 +80,20 @@ async def test_leaving_needs_both_ways_gone_and_a_rename_keeps_the_member():
         gid = await _team(engine, "a", "b")
         await engine.add_channel(gid, "room")
         await engine.connect("a", "b", channel="room")
-        wire(engine, gid, "a", "room", "listen", enabled=True)
-        wire(engine, gid, "a", "room", "send", enabled=False)
+        wire(engine, gid, "a", "room", "listen")
+        await unwire_creature(engine, "a", "room", "send")
         assert _lines(engine, "a", "room") == [("a", True), ("b", True)]
         rename_creature(engine, engine.get_creature("a"), "ada")
-        wire(engine, gid, "a", "room", "listen", enabled=False)
-        assert _lines(engine, "a", "room") == [
+        await unwire_creature(engine, "a", "room", "listen")
+        # Only the room held a in the session; it stays with b.
+        assert _lines(engine, "b", "room") == [
             ("ada", True),
             ("b", True),
             ("ada", False),
         ]
+        gid = engine.get_creature("b").graph_id
         await engine.rename_channel(gid, "room", "hall")
-        assert _lines(engine, "a", "hall")[-1] == ("ada", False)
+        assert _lines(engine, "b", "hall")[-1] == ("ada", False)
 
 
 async def test_a_compound_change_is_one_change():
@@ -135,6 +138,6 @@ def test_the_lines_of_two_machines_are_put_in_order():
         "room",
         attendance=(Attendance("b", "b", 0.5, True), Attendance("a", "a", 1.0, True)),
     )
-    joined = with_attendance(here, there).attendance
+    joined = joined_info(here, there).attendance
     assert [line.creature_id for line in joined] == ["b", "a"]
-    assert with_attendance(here, ChannelInfo("room")) == here
+    assert joined_info(here, ChannelInfo("room")) == here

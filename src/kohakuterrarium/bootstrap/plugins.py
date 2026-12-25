@@ -4,20 +4,32 @@ import importlib
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.bootstrap.problems import config_note, config_problem
+from kohakuterrarium.bootstrap.unknown import (
+    misnamed_hooks,
+    no_plugin,
+    unknown_options,
+)
 from kohakuterrarium.builtins.plugin_catalog import (
+    in_subagents,
     is_default_on,
     list_catalog_plugins,
     lookup_plugin,
     resolve_plugin_specs,
 )
-from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader
+from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, Part
 from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.listing import SAID
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-from kohakuterrarium.packages.resolve import ensure_package_importable
-from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.packages.gone import gone_plugin, lost_limits
+from kohakuterrarium.packages.resolve import declared_by, ensure_package_importable
+from kohakuterrarium.packages.walk import is_gone, is_shown, list_packages
+from kohakuterrarium.packages.words import said_by_package
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+A_PLUGIN = Part("plugin", BasePlugin)
 
 
 def init_plugins(
@@ -28,6 +40,7 @@ def init_plugins(
     *,
     strict: bool = False,
     catalog_defaults: bool = True,
+    for_subagent: bool = False,
 ) -> PluginManager:
     """Load configured plugins and register discovered plugins as disabled.
 
@@ -35,6 +48,8 @@ def init_plugins(
     policy plugin is unsafe. Discovery remains lenient so unrelated broken
     packages cannot block the agent. ``catalog_defaults=False`` discovers the
     default-on catalog plugins disabled too (a host with no chat client).
+    ``for_subagent`` discovers nothing but the default-on ones that a sub-agent
+    has a use for: nobody turns on another one in it.
     """
     manager = PluginManager()
     merged_configs = _merge_default_plugin_specs(
@@ -47,20 +62,32 @@ def init_plugins(
 
     # Configured plugins are active unless the entry says ``enabled: false``.
     for cfg in merged_configs:
-        plugin = _load_one(cfg, loader, strict=strict)
+        plugin = _load_one(cfg, loader, strict=strict, configured=True)
         if plugin:
             config_names.add(plugin.name)
             manager.register(plugin)
             if isinstance(cfg, dict) and cfg.get("enabled") is False:
-                manager.disable(plugin.name)
+                manager.disable(plugin.name, by_hand=False)
+
+    if for_subagent:
+        useful = [spec for spec in list_catalog_plugins() if in_subagents(spec["name"])]
+        _discover_catalog_plugins(manager, config_names, loader, useful)
+        return manager
 
     # Unconfigured catalog plugins remain available for runtime enablement.
-    _discover_catalog_plugins(manager, config_names, loader, catalog_defaults)
+    _discover_catalog_plugins(
+        manager, config_names, loader, list_catalog_plugins(), catalog_defaults
+    )
 
     # Unconfigured package plugins also remain available but inactive.
     _discover_package_plugins(manager, config_names, loader)
 
     return manager
+
+
+def load_plugin(name: str) -> BasePlugin | None:
+    """The plugin called ``name`` of KohakuTerrarium or of a package, or None."""
+    return _load_one({"name": name}, None)
 
 
 def _pre_import_packages_for_config(plugin_configs: list[dict[str, Any]]) -> None:
@@ -94,10 +121,11 @@ def _discover_catalog_plugins(
     manager: PluginManager,
     already_loaded: set[str],
     loader: ModuleLoader | None,
+    specs: list[dict[str, Any]],
     defaults: bool = True,
 ) -> None:
     """Register unconfigured built-in plugins as available, disabled unless default-on."""
-    for spec in list_catalog_plugins():
+    for spec in specs:
         name = spec.get("name", "")
         if not name or name in already_loaded:
             continue
@@ -108,7 +136,7 @@ def _discover_catalog_plugins(
             if defaults and is_default_on(name):
                 manager.mark_default_on(name)
             else:
-                manager.disable(name)
+                manager.disable(name, by_hand=False)
 
 
 def _merge_default_plugin_specs(
@@ -135,8 +163,23 @@ def _load_one(
     loader: ModuleLoader | None,
     *,
     strict: bool = False,
+    configured: bool = False,
+    package: str = "",
 ) -> BasePlugin | None:
-    """Load one plugin, raising configured failures only in strict mode."""
+    """Load one plugin.
+
+    One that cannot be used raises in strict mode; one that is ``configured`` or
+    comes with an installed ``package`` is noted.
+    """
+
+    def unusable(message: str, **log_fields: Any) -> None:
+        if package:
+            message = f"@{package}: {message}"
+        if strict or configured or package:
+            config_problem(strict, message, plugin_name=name, **log_fields)
+        else:
+            logger.warning(message, plugin_name=name)
+
     if isinstance(cfg, str):
         cfg = {"name": cfg}
 
@@ -144,6 +187,16 @@ def _load_one(
     module = cfg.get("module", "")
     class_name = cfg.get("class", cfg.get("class_name", ""))
     options = cfg.get("options", {})
+
+    if configured and name and lookup_plugin(name) is None:
+        if gone := gone_plugin(name, module):
+            in_use = cfg.get("enabled") is not False
+            limits = lost_limits(name, options) if in_use else []
+            for note in limits:
+                config_note(note, first=True)
+            if not limits:
+                config_note(gone)
+            return None
 
     ptype = cfg.get("type", "package")
     # Name-only entries prefer the built-in catalog before installed packages.
@@ -153,47 +206,43 @@ def _load_one(
             module, class_name = resolved
             ptype = "package"
         else:
-            if strict:
-                raise ConfigError(
-                    f"Plugin {name!r} not found in the builtin catalog "
-                    "or any installed package"
-                )
-            logger.debug("Plugin not found", plugin_name=name)
+            unusable(no_plugin(name))
             return None
 
     if not module or not class_name:
-        if strict:
-            raise ConfigError(f"Plugin {name!r} is missing module/class")
-        logger.warning("Plugin missing module/class", plugin_name=name)
+        unusable(f"Plugin {name!r} is missing module/class")
         return None
 
     if module.startswith("kohakuterrarium."):
         ptype = "package"
     try:
-        if loader:
-            plugin = loader.load_instance(
-                module, class_name, module_type=ptype, options=options
-            )
-        else:
-            # Both load paths pass options as constructor keyword arguments.
-            mod = importlib.import_module(module)
-            cls = getattr(mod, class_name)
-            plugin = cls(**options) if options else cls()
-
-        if not isinstance(plugin, BasePlugin):
-            if strict:
-                raise ConfigError(
-                    f"Plugin {name!r} ({module}.{class_name}) is not a " "BasePlugin"
-                )
-            logger.warning("Not a BasePlugin", plugin_name=name)
-            return None
-
+        if loader is None:
+            loader, ptype = ModuleLoader(), "package"
+        plugin = loader.load_instance(
+            module, class_name, module_type=ptype, options=options, part=A_PLUGIN
+        )
         if name:
             plugin.name = name
         elif not getattr(plugin, "name", "") or plugin.name == "unnamed":
             plugin.name = name
         if not getattr(plugin, "description", "") and cfg.get("description"):
             plugin.description = cfg["description"]
+        if not module.startswith("kohakuterrarium."):
+            said = said_by_package("plugin", plugin.name, _options_of(plugin))
+            plugin.description_i18n = said.about
+            plugin.option_words = said.options
+            _, declared = declared_by("plugins", plugin.name) or ("", {})
+            for key in SAID:
+                if key in declared:
+                    setattr(plugin, key, declared[key])
+            if not is_shown(declared):
+                plugin.listed = False
+        if configured:
+            for note in unknown_options(plugin, options or {}):
+                config_note(note)
+        if (configured or package) and not module.startswith("kohakuterrarium."):
+            for note in misnamed_hooks(plugin):
+                config_note(f"@{package}: {note}" if package else note)
         return plugin
 
     except ConfigError:
@@ -202,14 +251,35 @@ def _load_one(
         logger.info("Plugin left out", plugin_name=name, reason=str(e))
         return None
     except Exception as e:
-        if strict:
-            raise ConfigError(
-                f"Failed to load plugin {name!r} " f"({module}.{class_name}): {e}"
-            ) from e
-        logger.warning(
-            "Failed to load plugin", plugin_name=name, error=str(e), exc_info=True
+        unusable(
+            f"Failed to load plugin {name!r} ({module}.{class_name}): {e}", cause=e
         )
+        logger.debug("Plugin failure", plugin_name=name, exc_info=True)
+        return _guard_that_fails(module, class_name, name, e) if configured else None
+
+
+def _guard_that_fails(
+    module: str, class_name: str, name: str, error: Exception
+) -> BasePlugin | None:
+    """In the place of a guard of KT that its config cannot make: it refuses each call."""
+    if not module.startswith("kohakuterrarium."):
         return None
+    try:
+        guard = getattr(importlib.import_module(module), class_name)()
+    except Exception:
+        return None
+    if not isinstance(guard, BasePlugin) or not guard.refuses_unchecked:
+        return None
+    guard.name, guard.fault = name or guard.name, error
+    return guard
+
+
+def _options_of(plugin: BasePlugin) -> dict[str, Any]:
+    """The options a plugin declares; none where it fails to say them."""
+    try:
+        return type(plugin).option_schema() or {}
+    except Exception:
+        return {}
 
 
 def _discover_package_plugins(
@@ -233,12 +303,13 @@ def _discover_package_plugins(
             if not isinstance(plugin_def, dict):
                 continue
             name = plugin_def.get("name", "")
-            if not name or name in already_loaded:
+            if not name or name in already_loaded or is_gone(plugin_def):
                 continue
-            plugin = _load_one(plugin_def, loader)
+            plugin = _load_one(plugin_def, loader, package=pkg["name"])
             if plugin:
                 manager.register(plugin)
-                manager.disable(name)  # Discovery must not activate policy implicitly.
+                # Discovery must not activate policy implicitly.
+                manager.disable(name, by_hand=False)
 
 
 def _resolve_from_catalog(name: str) -> tuple[str, str] | None:

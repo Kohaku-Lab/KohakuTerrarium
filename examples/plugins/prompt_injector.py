@@ -1,8 +1,12 @@
-"""Prompt Injector Plugin — give the model rules and context.
+"""Prompt Injector Plugin — tell the model more than its prompt file does.
 
 Demonstrates:
-  - get_prompt_content: text that always holds, in the system prompt
-  - pre_llm_call: text that differs with every request, added at the end
+  - get_prompt_content: text for the system prompt; when it changes, KT tells the
+    model the difference beside the newest message
+  - pre_llm_call: change the messages of one request
+
+Providers cache a conversation from its beginning, so whatever changes often must
+stand at the end. That is why the time is not part of the prompt.
 
 Usage in config.yaml:
     plugins:
@@ -14,45 +18,45 @@ Usage in config.yaml:
           rules:
             - "Always respond in formal English."
             - "Include source references when making factual claims."
+          rules_file: RULES.md      # read again before each request
           inject_timestamp: true
-          inject_cwd: true
 """
 
 import time
+from pathlib import Path
 
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
 
 
 class PromptInjectorPlugin(BasePlugin):
-    """Tell the model configured rules, the working directory and the time."""
+    """Add rules to the prompt and the time to each request."""
 
     name = "prompt_injector"
-    priority = 90  # Late execution places this context after earlier plugin additions.
+    priority = 90  # Late execution places this text after that of other plugins.
 
     def __init__(
         self,
         rules: list[str] | None = None,
+        rules_file: str = "",
         inject_timestamp: bool = False,
-        inject_cwd: bool = False,
     ):
         super().__init__()
         self._rules = rules or []
+        self._rules_file = rules_file
         self._inject_timestamp = inject_timestamp
-        self._inject_cwd = inject_cwd
 
     def get_prompt_content(self, context: PluginContext) -> str | None:
-        """What always holds, as a part of the system prompt."""
-        parts = []
-        if self._rules:
-            parts.append("Rules:\n" + "\n".join(f"- {rule}" for rule in self._rules))
-        if self._inject_cwd:
-            parts.append(f"Working directory: {context.working_dir}")
-        return "\n".join(parts) or None
+        """The rules as they are now; the same text while nothing changed."""
+        lines = [f"- {rule}" for rule in self._rules]
+        if self._rules_file:
+            path = Path(context.working_dir) / self._rules_file
+            if path.is_file():
+                lines.append(path.read_text(encoding="utf-8").strip())
+        return "## Rules\n\n" + "\n".join(lines) if lines else None
 
     async def pre_llm_call(self, messages: list[dict], **kwargs) -> list[dict] | None:
-        """Add the time, which differs with every request, at the end."""
+        """Add the time behind the newest message, for this request only."""
         if not self._inject_timestamp:
             return None
         now = time.strftime("%Y-%m-%d %H:%M:%S %Z")
-        # Everything before the note stays as it was, so the provider's cache holds.
         return [*messages, {"role": "user", "content": f"[Current time: {now}]"}]

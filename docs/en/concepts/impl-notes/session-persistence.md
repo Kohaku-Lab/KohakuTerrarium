@@ -50,13 +50,17 @@ with tables:
   Team notes are one `team_note:<name>` row each, with the ids of the changes
   each came after, so that two graphs can be joined in either order.
 - `channels`: channel message history.
-- `subagents`: conversation snapshots for spawned sub-agents, saved
-  before destruction.
+- `subagents`: the conversation of each sub-agent, saved when it starts, at most
+  every 15 seconds while it runs, and when it ends.
 - `jobs`: tool/subagent execution records (status, args, result).
 - `meta`: session metadata, config path, run identifiers.
-- `history_blocks`: SQLite FTS5 index over events (keyword search).
-- `history_vectors`: vectors of the same blocks (optional).
-- `memory_state`: how far both have been built.
+- `.kt-search/<session>.kohakutr.search`, a file of its own beside the session: the
+  search index, for a running session and a saved one, and the same one after a
+  session goes on in a newer format. The session file is only read for it.
+  - `history_blocks`: SQLite FTS5 index over events (keyword search).
+  - `history_vectors`: vectors of the same blocks (optional), and the model that
+    made them.
+  - `memory_state`: how far both have been built.
 - `*.artifacts/` sibling directory: binary outputs such as generated
   images, stored next to the `.kohakutr` file rather than inside SQLite.
 
@@ -74,6 +78,22 @@ with tables:
 7. Close the questions and approvals that the last process left open: a
    `widget_close` with the reason `cancelled`. It belongs to no turn, so it
    counts in every branch that shows the card.
+
+### What a creature is told after KT ended
+
+Each creature comes back as it was: stopped, paused, or running. What it lost is told
+to it once, in one note that its model reads with the next message, however often KT
+ends before that:
+
+- the jobs it had started and that were ended with KT;
+- messages of other creatures and channels, and triggers, that waited for its turn and
+  that it had not read (`state["mail:<agent>"]` holds them until then).
+
+What the user typed and no turn had taken waits as it was typed. After a server start a
+creature in the middle of a turn goes on by itself, with the text it had begun in its
+conversation; a creature that worked on a Drive gets the Drive again instead. A session
+that you open yourself leaves the cut-off turns to you, and `kt resume` also ends
+pauses and starts stopped creatures.
 
 ### A turn that is answered again
 
@@ -108,16 +128,27 @@ not the history.
 
 SQLite writes every page a commit touches as a whole, so what a session writes
 depends on the number of commits and the size of a page. Session files have
-pages of 4 KB, and events that come close together share one commit:
+pages of 1 KB, and what comes close together shares one commit:
 
-- A user message, a tool result and the end of a turn are on disk when they are
-  recorded, together with everything recorded before them.
+- A message from the user or another creature, an answer to a question, a
+  version of a pearl, a tool result, the end of a turn and the stop of a creature
+  are on disk when they are recorded, together with everything recorded before them.
 - Any other event follows within 0.1 seconds.
 - Text that is still streaming is kept every 0.8 seconds or 512 characters. A
   long text is kept in pieces, so only its end is written again.
 
 A crash therefore loses at most the last moment of an answer that was cut off
 anyway.
+
+A commit outlives the end of KT, however it ends. The system writes it to the drive a
+little later, so a power cut may take the last seconds. What a user typed is the
+exception: a message, its edit or withdrawal, and a message in a room are shown as
+sent only once the drive has them, together with everything recorded before them.
+That costs about a millisecond for each on an SSD and one turn of the disk on a hard
+drive. The host does the same with what waits for a machine that is away. A message
+from another creature waits in the session file of its receiver until a turn reads
+it, and its sender is told that it was delivered after that. On macOS a drive may
+still hold it in its own cache.
 
 ### Session formats
 
@@ -139,6 +170,17 @@ it locked, the conversation goes on in memory: messages are shown and answered, 
 one line in the chat says what is wrong. KT tries again every second and then writes
 everything. Only what was said since is lost if the session or KT is closed before that. A locked file
 holds up the first message for about five seconds, the ones after it not at all.
+
+SQLite reads a database with a write-ahead log through a small file of shared memory,
+which a full disk does not take. A database that nobody has open is then read without it,
+as one that does not change (`immutable=1`). The accounts are read the same way; where
+they lack a migration, a copy in memory gets it. The index of the sessions and the list of
+the open ones go on in memory, and return to their files once there is room.
+
+The same holds for a session folder on a drive that is pulled out or drops off the
+network: the conversation goes on, and everything is written once the drive is back.
+When KT starts while the drive is not there, the sessions that ran wait with the
+reason and come back by themselves once it is connected.
 
 The source stays for KohakuTerrarium 2.x. That is why the name ends in `-v4` and
 not in `.v4`: 2.2 refuses a session with a `.vN` file it does not know. The new
@@ -175,11 +217,10 @@ Indexing runs in short steps. Each step commits its rows and then its progress;
 rows past the committed progress are not searched and are written again after an
 interruption. Vectors have their own progress, so keywords never wait for a model.
 
-A file with the former tables (`memory_fts`, `memory_vec_<n>d`) opens as usual.
-The first search builds the new index from the events and then removes the former
-one in the background. Its vectors are used again when the same model made them.
-The pages of its texts are used for new data. The vector extension keeps the
-chunks of deleted vectors, so their space, and a smaller file, come only with
+A session file with an index in it (`memory_fts`, `memory_vec_<n>d`) opens as usual.
+The first search builds the index beside it from the events. The vectors in the file
+are used again when the same model made them, and nothing in the file is removed. A
+file converted to a newer format takes over the vectors, without the texts. A smaller session file comes only with
 `kt history rebuild`.
 
 ### Agent-side RAG
@@ -267,6 +308,9 @@ disk; none of them is load-bearing on its own:
    another terminal while the server was down) get picked up
    automatically. A failure here logs loudly but never blocks
    server startup; stale data is preferable to no service.
+   After an update of KT that keeps another index, the new sidecar
+   takes over the rows of the old one (`older_rows.py`), so lists are
+   there at once, and the files are read behind them, newest first.
 
 ### Why a sidecar (not in-memory)
 
@@ -280,9 +324,9 @@ disk; none of them is load-bearing on its own:
   pre-sidecar path opened 1000 files even to render the first page.
 
 The sidecar is safe to delete; the next `get_session_index_default`
-call rebuilds it. There is no migration path because there is no
-schema in it that the source of truth (the `.kohakutr` files
-themselves) does not already hold.
+call rebuilds it. Rows are never migrated: every file is read again,
+because the source of truth (the `.kohakutr` files themselves) holds
+all that is in it.
 
 ## Where it lives in the code
 

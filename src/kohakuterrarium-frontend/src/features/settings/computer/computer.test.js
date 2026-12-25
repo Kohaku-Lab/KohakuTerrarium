@@ -29,6 +29,12 @@ const place = (id, status, more = {}) => ({
   ...more,
 })
 
+const NO_BROWSER = {
+  open: false,
+  program: { status: "not_here", uses: "" },
+  logins: { used: false, signing_in: false },
+}
+
 let server
 let wrapper
 
@@ -37,6 +43,7 @@ function serve(known, desks = []) {
   server = { places: [], network: true, project_folder: true, known, desks }
   Object.assign(server, { calls: [], fail: null, licences: [] })
   api.request.mockImplementation(async ({ method, url, params, data }) => {
+    if (url.startsWith("/settings/browser")) return { data: NO_BROWSER }
     const path = url.replace("/settings/computer", "")
     server.calls.push([method, path, params.node, data])
     if (server.fail && method !== "get") throw server.fail
@@ -44,7 +51,8 @@ function serve(known, desks = []) {
     if (path.endsWith("/licences")) return { data: server.licences }
     if (method === "put") Object.assign(server, data)
     if (method === "delete" && path.startsWith("/desks/")) server.desks.pop()
-    if (path.endsWith("/set-up")) server.known[1].status = "setting_up"
+    if (path.endsWith("/set-up"))
+      server.known.find((one) => path.includes(one.id)).status = "setting_up"
     const chosen = server.known.map((one) => ({ ...one, chosen: server.places.includes(one.id) }))
     return { data: { ...server, known: chosen } }
   })
@@ -100,6 +108,86 @@ describe("ComputerSection", () => {
     expect(row("linux.docker").find("input").element.checked).toBe(true)
   })
 
+  it("tells what the second seat means before it is opened, and what Windows asks", async () => {
+    const seat = place("windows.seat", "can_set_up", { reason: "seat_off", walled: false })
+    serve([place("linux.docker", "ready"), seat])
+    const { row } = await open()
+    const text = () => row("windows.seat").text()
+    expect(row("windows.seat").find("[data-test='seat-facts']").element.open).toBe(true)
+    expect(text()).toContain("Experimental")
+    expect(text()).toMatch(/not isolated.*Windows Home.*not the PIN.*restarted or shut down/)
+    expect(row("windows.seat").find("[data-action='clear']").exists()).toBe(false)
+    await row("windows.seat").find("[data-action='set-up']").trigger("click")
+    await flushPromises()
+    expect(server.places).toEqual(["windows.seat"])
+    seat.detail = "asking for the password"
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(text()).toContain("If Windows asks for your password")
+    expect(text()).not.toContain("some minutes")
+    const closed = "the question for the password was closed, or the password was wrong"
+    Object.assign(seat, { status: "can_set_up", reason: "seat_closed", detail: closed })
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(text()).toContain("the password question was closed")
+    // it is switched on in Windows already, so it can be switched off
+    expect(row("windows.seat").find("[data-action='clear']").exists()).toBe(true)
+    const locked = "Windows does not let this account back into its seat, which is still signed in"
+    await row("windows.seat").find("[data-action='set-up']").trigger("click")
+    await flushPromises()
+    Object.assign(seat, { status: "can_set_up", reason: "seat_closed", detail: locked })
+    Object.assign(seat, { controls: { open: true, muted: false, cards: [] } })
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(text()).toContain("Sign the seat out and open it anew")
+    expect(row("windows.seat").find("[data-control='seat.sign-out']").exists()).toBe(true)
+  })
+
+  it("the open seat has its sound and its end, and names a program on the slower card", async () => {
+    const card = { program: "blender.exe", card: "Slow 5", better: "Fast 9" }
+    const controls = { open: true, muted: true, cards: [card] }
+    serve([place("windows.seat", "ready", { walled: false, controls })])
+    const { row } = await open()
+    const seat = row("windows.seat")
+    expect(seat.find("[data-test='seat-card']").text()).toMatch(/^blender runs on Slow 5; Fast 9/)
+    const sound = seat.find("[data-control='seat.sound']")
+    expect(sound.element.checked).toBe(false)
+    await sound.trigger("change")
+    await flushPromises()
+    await seat.find("[data-test='seat-controls'] .confirm").trigger("click")
+    await flushPromises()
+    const path = "/places/windows.seat/control"
+    expect(changes()).toEqual([
+      ["post", path, undefined, { name: "muted", value: false }],
+      ["post", path, undefined, { name: "open", value: false }],
+    ])
+  })
+
+  it("a Mac asks for its two switches, leads to each, and notices when they are on", async () => {
+    const id = "macos.background"
+    const controls = { app: "Terminal", accessibility: true, screen: false }
+    const mac = place(id, "can_set_up", { reason: "permissions_missing", walled: false, controls })
+    serve([place("linux.docker", "ready"), mac])
+    server.places = [id]
+    const { row } = await open()
+    const button = (name) => row(id).find(`[data-control="mac.allow:${name}"]`)
+    expect(row(id).text()).toContain("allow this for Terminal")
+    expect(button("accessibility").exists()).toBe(false)
+    await button("screen").trigger("click")
+    await flushPromises()
+    const asked = ["post", `/places/${id}/control`, undefined, { name: "screen", value: true }]
+    expect(changes()).toEqual([asked])
+    // the user turns the switch in System Settings, nobody touches the page
+    Object.assign(mac, { status: "ready", reason: "", controls: { ...controls, screen: true } })
+    await vi.advanceTimersByTimeAsync(4100)
+    expect(row(id).find("[data-test='mac-permissions']").exists()).toBe(false)
+  })
+
+  it("the programs of a Mac are not offered on another system", async () => {
+    const mac = place("macos.background", "not_here", { reason: "not_macos", walled: false })
+    serve([place("linux.docker", "ready"), mac])
+    const { row } = await open()
+    expect(row("linux.docker").exists()).toBe(true)
+    expect(row("macos.background").exists()).toBe(false)
+  })
+
   it("setting up chooses the place, and is followed until it is ready", async () => {
     const wsl = place("linux.wsl", "can_set_up", { reason: "system_missing", size_mb: 2500 })
     serve([place("linux.docker", "not_here", { reason: "docker_missing" }), wsl])
@@ -138,6 +226,16 @@ describe("ComputerSection", () => {
       ["post", "/places/windows.background/set-up", undefined, { accepted: [] }],
     ])
     expect(row("windows.background").text()).toContain("Being set up")
+  })
+
+  it("where a program of Microsoft is missing it links to it, and offers nothing that would not help", async () => {
+    const detail = "https://aka.ms/vc14/vc_redist.x64.exe"
+    serve([place("windows.background", "ready", { reason: "runtime_missing", detail })])
+    const { row } = await open()
+    const shown = row("windows.background")
+    expect(shown.find("a").attributes("href")).toBe(detail)
+    expect(shown.find("[data-action='set-up-again']").exists()).toBe(false)
+    expect(shown.find("input").exists()).toBe(true)
   })
 
   it("shows a licence first, and does nothing until the user accepts it", async () => {
@@ -220,9 +318,6 @@ describe("ComputerSection", () => {
     expect(row("windows.background").text()).toMatch(/One creature at a time.*can reach your files/)
     // its programs can be deleted, and the user's files are not what is asked about
     expect(row("windows.background").find("[data-action='clear']").exists()).toBe(true)
-    expect(row("windows.background").text()).toMatch(
-      /shortcuts with ctrl or alt.*mouse wheel.*menus/i,
-    )
   })
 
   it("tells the stage in the language of the page, and an unknown one as it came", async () => {
@@ -235,19 +330,12 @@ describe("ComputerSection", () => {
     expect(row("android").text()).toContain("Downloading emulator: 12 of 456 MB.")
     android.detail = "downloading what reads the words, 27 of 55 MB"
     await vi.advanceTimersByTimeAsync(2100)
-    expect(row("android").text()).toContain("Downloading what reads words: 27 of 55 MB.")
+    expect(row("android").text()).toContain(
+      "Downloading the component that reads text: 27 of 55 MB.",
+    )
     android.detail = "polishing the glass"
     await vi.advanceTimersByTimeAsync(2100)
     expect(row("android").text()).toContain("polishing the glass")
-  })
-
-  it("leaves out the places of other systems", async () => {
-    serve([
-      place("linux.docker", "ready"),
-      place("linux.wsl", "not_here", { reason: "not_windows" }),
-    ])
-    const { row } = await open()
-    expect(row("linux.wsl").exists()).toBe(false)
   })
 
   it("lists the desktops that are kept, whose session may be gone, and deletes one", async () => {

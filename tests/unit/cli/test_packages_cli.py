@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.cli import packages as packages_cli
 from kohakuterrarium.packages import locations
+from kohakuterrarium.studio.catalog.packages.packages import Installed
 from tests.unit.cli.documented.grammar import problem
 
 
@@ -43,9 +44,13 @@ def test_install_names_what_the_package_has(
     assert [problem("kt", line, complete=True) for line in shown] == [""] * len(shown)
 
 
-def test_install_and_update_say_when_the_author_has_not_tried_it(monkeypatch, capsys):
-    monkeypatch.setattr(packages_cli, "install_package_op", lambda *a, **k: "demo")
-    monkeypatch.setattr(packages_cli, "untried_note", lambda name: f"untried {name}")
+def test_install_and_update_say_when_the_author_has_not_tried_it(
+    monkeypatch, tmp_path, capsys
+):
+    (tmp_path / "demo" / "creatures").mkdir(parents=True)
+    monkeypatch.setattr(locations, "PACKAGES_DIR", tmp_path)
+    done = Installed("demo", ["untried demo"])
+    monkeypatch.setattr(packages_cli, "install_and_tell", lambda *a, **k: done)
     assert packages_cli.install_cli("@demo") == 0
     assert "untried demo" in capsys.readouterr().out
 
@@ -53,7 +58,9 @@ def test_install_and_update_say_when_the_author_has_not_tried_it(monkeypatch, ca
 def test_info_takes_a_package_reference(monkeypatch, tmp_path, capsys):
     creature = tmp_path / "source" / "creatures" / "alice"
     creature.mkdir(parents=True)
-    (creature / "config.yaml").write_text("name: alice\ndescription: helps\n")
+    (creature / "config.yaml").write_text(
+        "name: alice\ndescription: helps\nplugins: [{name: order_limit}]\n"
+    )
     installed = tmp_path / "packages"
     installed.mkdir()
     monkeypatch.setattr(locations, "PACKAGES_DIR", installed)
@@ -62,6 +69,7 @@ def test_info_takes_a_package_reference(monkeypatch, tmp_path, capsys):
     assert packages_cli.show_agent_info_cli("@demo/creatures/alice") == 0
     out = capsys.readouterr().out
     assert out.startswith("alice\n") and "description: helps" in out
+    assert "order_limit" in out
 
     assert packages_cli.show_agent_info_cli("@absent/creatures/alice") == 1
     assert "absent" in capsys.readouterr().out

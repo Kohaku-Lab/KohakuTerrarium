@@ -18,10 +18,10 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
 | `start.py` | first creature and folder, ready-made or own |
 | `state.py` | `setup.json`: what setup remembers |
 | `detect/` | what is on this computer |
-| `connect/` | one attempt: reach, ask, save |
+| `connect/` | one attempt: find the place that answers (`locate`), reach, ask, save; `look` checks a saved provider without asking a model |
 | `programs.py` | programs with their own login, through a package |
 | `problems.py` | a failure as title, cause and actions |
-| `providers.py` | names, key pages, known key shapes |
+| `llm/profiles/companies.py` | names, key pages, known key shapes |
 | `memory.py` | a local model that fits this computer |
 | `texts/` | every sentence in English, Traditional and Simplified Chinese, Japanese, Korean and German |
 | `tutorial/` | the practice folder, its two creatures and the five lessons |

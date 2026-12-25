@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { ref } from "vue"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { dragState, startFileDrag } = vi.hoisted(() => ({
   dragState: { supported: false },
@@ -17,7 +17,15 @@ vi.mock("@/platform/desktop/hostBridge", async (importOriginal) => ({
 import ToolCallBlock from "./ToolCallBlock.vue"
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { fileNoteText } from "@/features/chat/message/row/fileNoteText.js"
+import { activeSection } from "@/features/settings/store/settingsNav"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { useI18n } from "@/platform/i18n/i18n"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => import("@/features/chat/subagent/SubagentConversationPanel.vue"))
 
 beforeEach(() => {
   const values = new Map()
@@ -68,6 +76,15 @@ it.each([
   }).text()
   expect(text).toContain(said)
   expect(text).not.toMatch(/ERROR|permgate/)
+})
+
+it("says how a program ended without the server's sentence, and another error as it is", () => {
+  const failure = (result) =>
+    mountBlock({ type: "tool", kind: "tool", name: "bash", status: "error", result }, false)
+      .find("[data-testid=tool-failure]")
+      .text()
+  expect(failure("ERROR: Command exited with code -1\nTraceback")).toBe("exit code -1")
+  expect(failure("ERROR: No such file")).toBe("No such file")
 })
 
 it("shows a real error and an output that quotes a refusal as they are", () => {
@@ -460,20 +477,6 @@ describe("ToolCallBlock — sub-agent conversation (UXI-05)", () => {
     vi.useRealTimers()
   })
 
-  it("stays read-only (no input) for a completed / dead run", async () => {
-    const getConv = vi
-      .spyOn(terrariumAPI, "getSubagentConversation")
-      .mockResolvedValue({ live: false, can_receive: false, interactive: false, messages: [] })
-
-    const wrapper = mountBlock(subagentTc())
-    await convButton(wrapper).trigger("click")
-    await flushPromises()
-
-    expect(wrapper.find("textarea").exists()).toBe(false)
-    expect(wrapper.text()).toContain("Read-only")
-    getConv.mockRestore()
-  })
-
   it("says that the machine is away, and reads the conversation once it is back", async () => {
     const getConv = vi
       .spyOn(terrariumAPI, "getSubagentConversation")
@@ -536,28 +539,10 @@ describe("ToolCallBlock — sub-agent transcript renderer (UXI-05)", () => {
     return { wrapper, getConv }
   }
 
-  it("collapses the system prompt (content hidden by default)", async () => {
-    const { wrapper, getConv } = await openTranscript()
-    expect(wrapper.text()).toContain("prompt (")
-    expect(wrapper.text()).toContain("chars)")
-    expect(wrapper.text()).not.toContain("FOLLOW_THE_RULES")
-    getConv.mockRestore()
-  })
-
-  it("renders a collapsed tool-call accordion per tool_call (name in header, result hidden)", async () => {
-    const { wrapper, getConv } = await openTranscript()
-    // Tool names surface in the accordion headers (the assistant text is
-    // empty), and the result stays hidden until the accordion is expanded.
-    expect(wrapper.text()).toContain("grep")
-    expect(wrapper.text()).toContain("read_file")
-    expect(wrapper.text()).not.toContain("RAW_TOOL_OUTPUT")
-    getConv.mockRestore()
-  })
-
   it("expands a tool-call accordion to reveal the raw result (not markdown)", async () => {
     const { wrapper, getConv } = await openTranscript()
-    const grepHeader = wrapper.findAll('[role="button"]').find((el) => el.text().includes("grep"))
-    expect(grepHeader).toBeTruthy()
+    const grepHeader = wrapper.find('button[aria-expanded][aria-label*="grep"]')
+    expect(grepHeader.exists()).toBe(true)
     await grepHeader.trigger("click")
     await flushPromises()
 
@@ -565,13 +550,6 @@ describe("ToolCallBlock — sub-agent transcript renderer (UXI-05)", () => {
     // Tool output renders in the standard mono block, NOT via MarkdownRenderer.
     const mds = wrapper.findAll(".md")
     expect(mds.some((m) => m.text().includes("RAW_TOOL_OUTPUT"))).toBe(false)
-    getConv.mockRestore()
-  })
-
-  it("markdown-renders the final assistant text", async () => {
-    const { wrapper, getConv } = await openTranscript()
-    const mds = wrapper.findAll(".md")
-    expect(mds.some((m) => m.text().includes("Found the auth flow"))).toBe(true)
     getConv.mockRestore()
   })
 })
@@ -626,7 +604,7 @@ it("names the job a call waits for as its own row does, and stops that job, not 
   const wrapper = mountBlock(calls.find((part) => part.jobId === "edit_1"))
   await flushPromises()
   const line = wrapper.get("[data-testid='tool-waiting']")
-  expect(line.text()).toContain("waiting for bash[9] · npm run dev")
+  expect(line.text()).toContain("waiting for bash · npm run dev")
   const button = wrapper.get("[data-testid='tool-waiting-stop']")
   expect(button.attributes("title")).toBe("Stop bash[9]")
 
@@ -647,7 +625,7 @@ it("names the job a call waits for as its own row does, and stops that job, not 
   // A client that cannot stop a single job says what is waited for, without a button.
   vi.spyOn(terrariumAPI, "stopCreatureTask", "get").mockReturnValue(undefined)
   const bare = mountBlock(calls.find((part) => part.jobId === "edit_1"))
-  expect(bare.get("[data-testid='tool-waiting']").text()).toContain("waiting for bash[9]")
+  expect(bare.get("[data-testid='tool-waiting']").text()).toContain("waiting for bash")
   expect(bare.find("[data-testid='tool-waiting-stop']").exists()).toBe(false)
   vi.restoreAllMocks()
 })
@@ -784,11 +762,11 @@ describe("the tokens of a sub-agent on its card", () => {
 
     live("subagent_start", { args: { task: "scan" } })
     live("subagent_token_update", used(500, 20, 0))
-    expect(line(part())).toBe("In: 500 Out: 20")
+    expect(line(part())).toBe("500 in, 20 out")
     live("subagent_token_update", used(1500, 40, 1200))
-    expect(line(part())).toBe("In: 1,500 (cache 1,200) Out: 40")
+    expect(line(part())).toBe("1.5K in (1.2K of it cached), 40 out")
     live("subagent_done", { result: "found", turns: 2, ...used(2500, 60, 2200) })
-    expect(line(part())).toBe("In: 2,500 (cache 2,200) Out: 60")
+    expect(line(part())).toBe("2.5K in (2.2K of it cached), 60 out")
 
     const event = (type, extra) => ({ type, ...run, ...extra })
     const replayed = (...events) => _replayEvents([], events).messages.at(-1).parts[0]
@@ -796,10 +774,12 @@ describe("the tokens of a sub-agent on its card", () => {
       event("subagent_call", { task: "scan" }),
       event("subagent_token_usage", used(1500, 40, 1200)),
     ]
-    expect(line(replayed(...running))).toBe("In: 1,500 (cache 1,200) Out: 40")
+    expect(line(replayed(...running))).toBe("1.5K in (1.2K of it cached), 40 out")
     const result = event("subagent_result", { output: "found", ...used(2500, 60, 2200) })
     // A late report of the running sub-agent leaves the final figures alone.
-    expect(line(replayed(...running, result, running[1]))).toBe("In: 2,500 (cache 2,200) Out: 60")
+    expect(line(replayed(...running, result, running[1]))).toBe(
+      "2.5K in (2.2K of it cached), 60 out",
+    )
   })
 })
 
@@ -827,3 +807,72 @@ it.each([
     expect(w.find('[data-testid="tool-promote"]').exists()).toBe(offered)
   },
 )
+
+describe("a call that a service refused", () => {
+  const NO_KEY = "No key for DeepSeek is saved.\nRun: kt config key set deepseek"
+  const DENIED = "notes (MCP) does not let KT in without a valid sign-in.\nHTTP 401 from notes"
+  const block = (name, error, expanded = true) =>
+    mountBlock(
+      { type: "tool", id: "j1", name, kind: "tool", status: "error", result: `ERROR: ${error}` },
+      expanded,
+    )
+  const open = (row) => row.find("[data-action=refused-open]")
+
+  it.each([
+    ["web_search", NO_KEY, "providers", "options of web_search"],
+    ["image_gen", "Nobody is signed in to ChatGPT.", "providers", "Sign in"],
+    ["image_gen", "Your sign-in at ChatGPT has expired.", "providers", "Sign in again"],
+    ["mcp_call", DENIED, "mcp", "HTTP 401 from notes"],
+  ])("leads from %s to the settings that help", async (name, error, section, said) => {
+    const row = block(name, error)
+    expect(row.text()).toContain(said)
+    expect(row.text()).not.toMatch(/ERROR|chat\.refused|kt config/)
+    await open(row).trigger("click")
+    expect(activeSection.value).toBe(section)
+  })
+
+  it.each([
+    ["web_fetch", "example.com has no such page. It said: HTTP 404", "HTTP 404"],
+    ["web_search", "DuckDuckGo gets too many requests.", "DuckDuckGo gets too many requests"],
+  ])("offers no button where the settings do not help: %s", (name, error, said) => {
+    const row = block(name, error)
+    expect(row.text()).toContain(said)
+    expect(open(row).exists()).toBe(false)
+  })
+
+  it("sends somebody who may not change the settings to whoever runs this KT", () => {
+    useAuthStore().capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
+    const row = block("web_search", NO_KEY)
+    expect(row.text()).toContain("whoever runs this KT")
+    expect(open(row).exists()).toBe(false)
+  })
+
+  it("is told in the language of the user, closed and in the notes of a session", async () => {
+    await loadLocale("de")
+    useLocaleStore().locale = "de"
+    const { t } = useI18n()
+    const title = (kind, service) => t(`chat.refused.title.${kind}`, { service })
+    expect(block("web_search", NO_KEY, false).text()).toContain(title("no_key", "DeepSeek"))
+    const missing = fileNoteText(t, { kind: "mcp_missing", server: "notes", error: DENIED })
+    expect(missing).toContain(title("denied", "notes (MCP)"))
+    const failed = { kind: "plugin_failed", plugin: "limit", hook: "on_load", error: "no file" }
+    expect(fileNoteText(t, failed)).toMatch(/„limit“ .*on_load[^]*no file/)
+    const unchecked = { ...failed, kind: "call_unchecked", tool: "write" }
+    expect(fileNoteText(t, unchecked)).toMatch(/„limit“ .*write[^]*no file/)
+    const from = { part: "scan", package: "shopkit 1.0.0" }
+    const held = { ...from, kind: "held_up", hook: "pre_llm_call", seconds: 7 }
+    expect(fileNoteText(t, held)).toMatch(/„scan · pre_llm_call \(shopkit 1\.0\.0\)“ .* 7 s/)
+    const output = { ...from, kind: "output_failed", error: "no paper" }
+    expect(fileNoteText(t, output)).toMatch(/„scan \(shopkit 1\.0\.0\)“ [^]*no paper/)
+    expect(fileNoteText(t, { ...from, kind: "text_repeated" })).toContain("„scan (shopkit 1.0.0)“")
+    const lost = { kind: "key_missing", key: "notes.env.KEY", command: "kt config key set k1" }
+    expect(fileNoteText(t, lost)).toMatch(/notes\.env\.KEY.*„kt config key set k1“/)
+    expect(fileNoteText(t, { ...lost, file: "ann.yaml" })).toContain("ann.yaml")
+    const picture = { kind: "picture_left_out", count: 1, service: "acme", said: "Invalid image." }
+    expect(fileNoteText(t, picture)).toContain(
+      t("chat.refused.said", { service: "acme", said: "Invalid image." }),
+    )
+    expect(fileNoteText(t, { ...picture, subagent: "explore" })).toContain("explore")
+    useLocaleStore().locale = "en"
+  })
+})

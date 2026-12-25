@@ -4,8 +4,12 @@ belongs to the user one step further. Violet behind something means it has the k
 
 import os
 
-from kohakutui import App
+from kohakutui import THEMES, App
 
+from kohakuterrarium.builtins.ktui.frame.ground import AUTO, resolved
+
+# the themes to choose from; ``auto`` follows the background of the terminal
+CHOICES = (AUTO, *THEMES)
 # the head row, the columns beside a page and the key line
 FRAME = "surface"
 # the user's messages, and the current row of a list without the keys
@@ -13,7 +17,7 @@ ROLES = {"user_bg": "raised", "current_bg": "raised"}
 
 
 def paint(app: App, theme: str) -> None:
-    app.set_theme(theme, ROLES)
+    app.set_theme(resolved(theme), ROLES)
 
 
 def colourless() -> bool:

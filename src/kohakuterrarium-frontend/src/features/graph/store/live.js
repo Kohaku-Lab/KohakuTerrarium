@@ -6,12 +6,18 @@
  */
 
 import { defineStore } from "pinia"
-import { computed, reactive, ref, shallowRef, watch } from "vue"
+import { computed, reactive, ref, shallowRef } from "vue"
 
+import { lastingWatch } from "@/platform/reactivity/lastingWatch"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { runtimeGraphAPI } from "@/platform/api/api"
 import { buildGraphModel, channelNodeId } from "@/features/graph/model/data/model"
-import { createChangePoller } from "@/platform/ws/serverChanges/poller"
+import { useConversationsStore } from "@/features/shell/store/conversations"
+import { waiterKey } from "@/features/shell/waiting/model"
+import { creaturesOf } from "@/features/shell/waiting/shownWho"
+import { useWaiting } from "@/features/shell/waiting/useWaiting"
+import { lastingSocket } from "@/platform/ws/lastingSocket"
+import { TOGETHER_MS, createChangePoller } from "@/platform/ws/serverChanges/poller"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 /** Engine events after which the snapshot is re-read. */
@@ -41,23 +47,31 @@ function withTurns(snapshot, turns) {
 
 const REFRESH_DEBOUNCE_MS = 150
 const STATUS_POLL_MS = 4000
-const BACKOFF_MIN_MS = 500
-const BACKOFF_MAX_MS = 10000
 
 export const useGraphLiveStore = defineStore("graphLive", () => {
   const snapshot = shallowRef(null)
   const loading = ref(false)
   const error = ref("")
-  const wsStatus = ref("closed")
   const lastMessages = reactive({})
   const pulses = reactive({})
 
-  const model = computed(() => buildGraphModel(snapshot.value || { graphs: [] }))
+  // Who waits for the user is known in one place; as text, for most changes there keep it.
+  const waiting = useWaiting()
+  const conversations = useConversationsStore()
+  const waiters = computed(() =>
+    JSON.stringify(
+      waiting.items.value
+        .flatMap((item) => creaturesOf(item).map((who) => waiterKey(item.sessionId, who)))
+        .sort(),
+    ),
+  )
+  const model = computed(() => {
+    const keys = new Set(JSON.parse(waiters.value))
+    const asks = (raw, ids) => ids.some((id) => keys.has(waiterKey(id, raw.name)))
+    return buildGraphModel(snapshot.value || { graphs: [] }, asks)
+  })
 
   let refs = 0
-  let ws = null
-  let backoff = BACKOFF_MIN_MS
-  let reconnectTimer = null
   let refreshTimer = null
   let inflight = null
   let poll = null
@@ -68,7 +82,7 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
   let requests = 0
   let runtimeGeneration = 0
 
-  watch(
+  lastingWatch(
     getRuntimeScope,
     () => {
       runtimeGeneration++
@@ -134,7 +148,8 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     if (refreshTimer) clearTimeout(refreshTimer)
     refreshTimer = setTimeout(() => {
       refreshTimer = null
-      refresh()
+      if (poll) poll.changed()
+      else refresh()
     }, delay)
   }
 
@@ -143,6 +158,8 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     if (event.type === "snapshot" && event.snapshot) {
       // It comes before every event of its socket.
       take(event.snapshot, Infinity)
+      loading.value = false
+      error.value = ""
       return
     }
     if (event.type === "creature_turn") return tookTurn(event)
@@ -164,44 +181,28 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     if (REFRESH_EVENTS.has(event.type)) scheduleRefresh()
   }
 
-  function connect() {
-    if (ws || refs === 0 || typeof WebSocket === "undefined") return
-    wsStatus.value = wsStatus.value === "closed" ? "connecting" : "reconnecting"
-    const socket = openSocket("/ws/runtime/graph")
-    ws = socket
-    socket.onopen = () => {
-      wsStatus.value = "open"
-      backoff = BACKOFF_MIN_MS
-    }
-    socket.onmessage = (msg) => {
+  // It begins with a snapshot, so only a socket that is lost needs a request.
+  const line = lastingSocket(() => openSocket("/ws/runtime/graph"), {
+    rests: true,
+    message({ data }) {
       try {
-        handleEvent(JSON.parse(msg.data))
+        handleEvent(JSON.parse(data))
       } catch {
         /* non-JSON frames carry nothing for the graph */
       }
-    }
-    socket.onclose = () => {
-      if (ws === socket) ws = null
-      if (refs === 0) {
-        wsStatus.value = "closed"
-        return
-      }
-      wsStatus.value = "reconnecting"
-      reconnectTimer = setTimeout(() => {
-        reconnectTimer = null
-        connect()
-        refresh()
-      }, backoff)
-      backoff = Math.min(backoff * 2, BACKOFF_MAX_MS)
-    }
-  }
+    },
+    closed: (why) => why === "lost" && void refresh(),
+  })
 
   function acquire() {
     refs += 1
     if (refs !== 1) return
-    refresh()
-    connect()
-    poll = createChangePoller("runtime_graph", () => refresh(), STATUS_POLL_MS)
+    loading.value = !snapshot.value
+    conversations.startPolling()
+    line.open()
+    poll = createChangePoller("runtime_graph", () => refresh(), STATUS_POLL_MS, {
+      spacing: TOGETHER_MS,
+    })
     poll.start()
   }
 
@@ -210,14 +211,10 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     if (refs !== 0) return
     poll?.stop()
     poll = null
-    if (reconnectTimer) clearTimeout(reconnectTimer)
-    reconnectTimer = null
     if (refreshTimer) clearTimeout(refreshTimer)
     refreshTimer = null
-    const socket = ws
-    ws = null
-    wsStatus.value = "closed"
-    socket?.close()
+    conversations.stopPolling()
+    line.close()
   }
 
   return {
@@ -225,7 +222,7 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     model,
     loading,
     error,
-    wsStatus,
+    wsStatus: line.status,
     lastMessages,
     pulses,
     refresh,

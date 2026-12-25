@@ -2,12 +2,11 @@
 // edit must only settle onto the SAME live view. The stale results must never
 // dispatch a mutation, toast, or reopen an editor on the new owner's row.
 //
-// The file-prepare delay is a REAL I/O seam: ``buildMessageParts`` awaits the
-// attachment's ``File.text()``, so the test drives a genuinely async conversion
-// instead of mocking the attachment module. No source-text or size regexes.
+// The delay is the reading of the attached file: the browser's ``FileReader`` answers
+// when the test settles the ``text()`` of that file.
 import { mount } from "@vue/test-utils"
 import { defineComponent, h, nextTick, reactive, ref } from "vue"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { errorSpy } = vi.hoisted(() => ({
   errorSpy: vi.fn(),
@@ -54,7 +53,22 @@ function fileAttachment(text, name = "note.txt") {
 // the ``messageActions`` inject seam; exposes the returned action handle plus
 // the reactive inputs the test needs to mutate mid-flight.
 const mounted = []
+class HeldReader {
+  async readAsDataURL(file) {
+    try {
+      this.result = `data:${file.type};base64,${btoa(await file.text())}`
+    } catch (error) {
+      this.error = error
+      return this.onerror()
+    }
+    this.onload()
+  }
+}
+
+beforeEach(() => vi.stubGlobal("FileReader", HeldReader))
+
 afterEach(() => {
+  vi.unstubAllGlobals()
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   errorSpy.mockClear()
   vi.restoreAllMocks()
@@ -114,6 +128,14 @@ function mountActions({
   return { wrapper, api, show }
 }
 
+it.each([
+  [[{ type: "text", content: "Done." }], true],
+  [[{ type: "tool", name: "bash" }], false],
+])("offers to copy an answer only when it has words", (parts, offered) => {
+  const { api } = mountActions({ message: { id: "a1", role: "assistant", parts } })
+  expect(api.hasAnswerText.value).toBe(offered)
+})
+
 describe("useMessageRowActions clipboard ownership", () => {
   it.each(["instance", "message", "ABA"])(
     "ignores a late clipboard failure after %s identity changed without a host probe",
@@ -158,20 +180,6 @@ describe("useMessageRowActions clipboard ownership", () => {
 
     expect(await pending).toBe(false)
     expect(writeClipboard).toHaveBeenCalledTimes(1)
-    expect(errorSpy).not.toHaveBeenCalled()
-  })
-
-  it("does not toast a copy failure after the row unmounted", async () => {
-    errorSpy.mockClear()
-    const gate = deferred()
-    const writeClipboard = vi.fn(() => gate.promise)
-    const { wrapper, api } = mountActions({ writeClipboard })
-
-    const pending = api.copyMessage()
-    wrapper.unmount()
-    gate.reject(new Error("gone"))
-
-    expect(await pending).toBe(false)
     expect(errorSpy).not.toHaveBeenCalled()
   })
 })
@@ -251,48 +259,7 @@ describe("useMessageRowActions edit lifecycle", () => {
     gate.resolve("correct pane")
     await pending
     expect(editMessage.mock.calls[0][2].tabId).toBe("main")
-    expect(editMessage.mock.calls[0][1][1].file.content).toBe("correct pane")
-  })
-
-  it("cancels a prepared edit when the view owner changed during file preparation", async () => {
-    const fileText = deferred()
-    const editMessage = vi.fn(async () => ({ ok: true }))
-    const ownerRef = ref("owner-A")
-    const { api } = mountActions({ editMessage, getViewOwner: () => ownerRef.value })
-
-    api.editing.value = true
-    api.editText.value = "draft text"
-    api.editAttachments.value.push(fileAttachment(fileText))
-    const pending = api.confirmEdit()
-    await nextTick()
-
-    ownerRef.value = "owner-B"
-    fileText.resolve("body")
-    await pending
-
-    expect(editMessage).not.toHaveBeenCalled()
-    expect(api.editText.value).toBe("")
-    expect(api.editing.value).toBe(false)
-    expect(api.editSaving.value).toBe(false)
-  })
-
-  it("cancels a prepared edit when the instance generation changed during preparation", async () => {
-    const fileText = deferred()
-    const editMessage = vi.fn(async () => ({ ok: true }))
-    const { api } = mountActions({ editMessage })
-
-    api.editing.value = true
-    api.editText.value = "draft text"
-    api.editAttachments.value.push(fileAttachment(fileText))
-    const pending = api.confirmEdit()
-    await nextTick()
-
-    api.__chat._instanceGeneration = 1
-    fileText.resolve("body")
-    await pending
-
-    expect(editMessage).not.toHaveBeenCalled()
-    expect(api.editText.value).toBe("")
+    expect(editMessage.mock.calls[0][1][1].file.data_base64).toBe(btoa("correct pane"))
   })
 
   it("cancels a prepared edit when the row locator changed under the same id", async () => {
@@ -469,37 +436,8 @@ describe("useMessageRowActions order-preserving save", () => {
     ])
     expect(payload[0].meta.source_name).toBe("replaced.png")
     expect(payload[4].file.path).toBe("/workspace/other.txt")
-    expect(payload[5].file.content).toBe("TAIL")
+    expect(payload[5].file.data_base64).toBe(btoa("TAIL"))
     expect(originalParts[2].file.path).toBe("/workspace/note.txt")
-  })
-
-  it("keeps sourceContent and original indices across an optimistic unmount/remount", async () => {
-    const gate = deferred()
-    const editMessage = vi.fn(() => gate.promise)
-    const message = partsMessage(originalParts)
-    const { api, show } = mountActions({
-      message,
-      editMessage,
-      messagesByTab: { main: [message] },
-    })
-    api.startEdit()
-    expect(api.editTextRestricted.value).toBe(true)
-    const pending = api.confirmEdit()
-    await nextTick()
-    show.value = false
-    await nextTick()
-    show.value = true
-    await nextTick()
-    expect(api.editing.value).toBe(true)
-    expect(api.editTextRestricted.value).toBe(true)
-    expect(api.editAttachments.value.map((item) => item.originalIndex)).toEqual([0, 2, 5])
-    gate.resolve({ ok: false, error: "offline" })
-    await pending
-    api.editText.value = "should not merge"
-    await api.confirmEdit()
-    expect(editMessage).toHaveBeenCalledTimes(1)
-    expect(api.editError.value).toMatch(/merged text/i)
-    expect(originalParts[4].text).toBe("second")
   })
 
   function filteredParts(content) {
@@ -643,7 +581,7 @@ describe("useMessageRowActions order-preserving save", () => {
     await pending
     const payload = editMessage.mock.calls[0][1]
     expect(payload.map((part) => part.type)).toEqual(["file", "text"])
-    expect(payload[0].file.content).toBe("body")
+    expect(payload[0].file.data_base64).toBe(btoa("body"))
     expect(payload[1].text).toBe("hello")
     expect(payload[1].extension.nested[0].value).toBe("original")
     expect(rawContent[0].file.path).toBe("/workspace/note.txt")

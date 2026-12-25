@@ -36,18 +36,21 @@ KINDS: dict[str, Kind] = {
     "scroll": Kind(may=("x", "y", "dx", "dy", "with")),
     "key": Kind(("keys",), ("count", "ms")),
     "menu": Kind(("text",)),
+    "open": Kind(("text",), ("arguments", "timeout")),
     "type": Kind(("text",), ("ms",)),
     "wait": Kind(may=("ms", "until", "timeout"), acts=False),
     "check": Kind(("that",), ("timeout",), acts=False),
     "hold": Kind(("keys", "steps")),
     "repeat": Kind(("steps",), ("times", "until")),
     "picture": Kind(may=("region",), acts=False),
+    "listen": Kind(("seconds",), acts=False),
     "run": Kind(("code",), ("language", "timeout")),
 }
-# Those of a whole desktop, where every menu opens under the pointer.
-OF_A_DESKTOP = frozenset(KINDS) - {"menu"}
+# Those of every whole screen, where a menu opens under the pointer; a script opens
+# programs where a place has no ``open``, and not every place has a sound of its own.
+OF_A_DESKTOP = frozenset(KINDS) - {"menu", "open", "listen"}
 # Steps this package does itself; the rest go to the screen.
-OWN = frozenset({"wait", "check", "hold", "repeat", "picture"})
+OWN = frozenset({"wait", "check", "hold", "repeat", "picture", "listen"})
 
 FIELDS: dict[str, str] = {
     "x": NUMBER,
@@ -61,10 +64,12 @@ FIELDS: dict[str, str] = {
     "dy": WHOLE,
     "keys": TEXT,
     "text": TEXT,
+    "arguments": TEXT,
     "until": CONDITION,
     "that": CONDITION,
     "timeout": NUMBER,
     "times": WHOLE,
+    "seconds": NUMBER,
     "nth": WHOLE,
     "steps": STEPS,
     "region": REGION,

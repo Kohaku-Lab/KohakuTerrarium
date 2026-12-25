@@ -9,20 +9,25 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.llm.profiles.api_keys import list_api_keys
+from kohakuterrarium.modules.chat_app.abilities import STREAM
+from kohakuterrarium.modules.chat_app.base import NotNow
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.gems import ops, view
 from kohakuterrarium.studio.gems.places import places as places_module
 from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.testing.chat_app import FakeChatApp
 from kohakuterrarium.testing.clock import FakeClock
 
 from tests.helpers.fake_chat import install_fake_chat, until
 from tests.helpers.gem_life import HOUR, call
-from tests.helpers.type_registry import written_types  # noqa: F401
 from tests.unit.studio.gems.host.conftest import life, ruby  # noqa: F401
 
 PIXEL = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAA"
     "AABJRU5ErkJggg=="
 )
+
+YES = {"text": "yes"}
 
 
 class Talk:
@@ -224,6 +229,26 @@ async def test_results_ring_at_their_time_and_are_seen(talk, ruby, life):  # noq
     assert talk.chat.texts("dm").count("Ruby: at night") == 1
 
 
+async def test_a_question_that_is_over_is_not_sent_in_the_morning(
+    talk,
+    ruby,  # noqa: F811
+    life,  # noqa: F811
+):
+    await life.pass_time(13 * HOUR)
+    asks = [call("ask", title=title) for title in ("Water it?", "Feed it?")]
+    talk.minds.gem = ["\n".join(asks), "I asked.", "I water it."]
+    ruby.wake_now()
+    await life.settled()
+    water, feed = view.questions(ruby)
+    assert view.row(ruby)["unopened_results"] == 2
+    await ops.user_answers(ruby, question=water["id"], action="submit", values=YES)
+    await life.settled()
+    assert view.row(ruby)["unopened_results"] == 1
+    await life.pass_time(10 * HOUR)
+    await talk.shown("Ruby: Feed it?")
+    assert "Ruby: Water it?" not in talk.chat.texts("dm")
+
+
 async def test_a_command_of_kt_is_done_once(talk, ruby):  # noqa: F811
     before = len(talk.minds.read)
     talk.write("dm", "ann", "/help")
@@ -411,10 +436,48 @@ async def test_talk_during_a_wake(talk, life):  # noqa: F811
     assert len(said) >= 2, "the user gets an answer although it was in a wake"
 
 
-def test_a_picture_is_shown_whatever_the_registry_says(
-    tmp_path, written_types  # noqa: F811
+async def test_it_knows_what_becomes_of_its_words(talk, ruby, life):  # noqa: F811
+    """What cannot be sent now is told at once, once more when it wakes, and when it
+    has arrived; each of these one time."""
+    talk.chat.troubles = [NotNow("Only after ann wrote.")] * 9
+    sent = await ruby.desk.call("kt_send", {"to": "#work", "text": "The build broke."})
+    assert "waits in KT" in sent.text and "Only after ann wrote." in sent.text
+    waits = "waits in KT (1) and is sent as soon as that is possible"
+    for told in (True, False):
+        talk.minds.gem = ["Good."]
+        ruby.wake_now()
+        await life.settled()
+        assert (waits in talk.minds.read[-1]) is told
+    talk.chat.troubles = []
+    talk.write("#work", "ann", "news?", to_bot=True)
+    await talk.shown("Ruby: The build broke.", "#work")
+    await talk.hear("Told.")
+    await life.settled()
+    assert "could not be sent before now" in talk.minds.read[-1]
+    talk.write("#work", "ann", "thanks", to_bot=True)
+    await talk.hear("Fine.")
+    await life.settled()
+    assert "could not be sent" not in talk.minds.read[-1].rpartition("thanks")[0][-300:]
+
+
+async def test_an_answer_is_seen_while_it_is_written(
+    talk, life, monkeypatch  # noqa: F811
 ):
-    path = tmp_path / "a.png"
-    path.write_bytes(PIXEL)
-    part = places_module._part(path)
-    assert part["image_url"]["url"].startswith("data:image/png;base64,")
+    """In every round of a turn with the user, and nothing of a wake."""
+    monkeypatch.setattr(FakeChatApp, "can", FakeChatApp.can | {STREAM})
+    monkeypatch.setattr(places_module, "WRITES_EVERY_S", 0.01)
+    talk.minds.pace = 0.01
+    first = "I look at [my days](/?open=gems/ruby) first. " * 3
+    answer = "It was a **quiet** week, with one letter from the shop. " * 3
+    talk.write("dm", "ann", "what is new?")
+    await talk.hear(f"{first}\n{call('kt_look')}", answer)
+    await talk.shown(f"Ruby: {answer.strip()}")
+    said = [m for m in talk.chat.messages["dm"][-2:]]
+    assert said[0].text == ("I look at my days first. " * 3).strip()
+    for message in said:
+        assert len(talk.chat.grown[message.id]) > 2, "it grew"
+    grown, before = dict(talk.chat.grown), talk.chat.texts("dm")
+    talk.minds.gem = ["Nobody needs to hear about this at all. " * 4]
+    life.ruby.wake_now()
+    await life.settled()
+    assert (talk.chat.grown, talk.chat.texts("dm")) == (grown, before)

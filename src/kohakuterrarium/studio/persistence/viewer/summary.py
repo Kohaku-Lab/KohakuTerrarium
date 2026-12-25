@@ -5,10 +5,13 @@ sessions.
 """
 
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.tally import Did, TurnTally
+from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
+from kohakuterrarium.studio.persistence.session_index.relations import forks_of
 from kohakuterrarium.studio.persistence.viewer.agents import (
     viewer_agent_names as _agents_for_summary,
 )
@@ -23,6 +26,7 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
     creature_total_usage,
     list_agent_namespaces,
     no_usage,
+    own_usage,
     rollup_contributions,
     subagent_total_usage,
     turn_rows,
@@ -106,12 +110,27 @@ def _namespace_summary_stats(
 
 
 def build_subagent_usage(store: SessionStore, session_name: str) -> dict[str, Any]:
-    """The part of the summary that says what the sub-agents used, without the log."""
+    """What the sub-agents used, and what each creature that left did, without the log.
+
+    ``left`` holds the creatures that are in the record and not among the ``present``
+    ones of its graph. A record without a graph says neither.
+    """
     used = no_usage()
-    for name, _kind in list_agent_namespaces(store):
-        events = with_costs(store.subagent_events(name))
-        _add_usage(used, subagent_total_usage(events))
-    return {"session_name": session_name, "totals": {"subagents": usage_totals(used)}}
+    creatures = (store.load_meta().get(MANIFEST_KEY) or {}).get("creatures") or ()
+    present = {creature["name"] for creature in creatures}
+    left = []
+    for name, kind in list_agent_namespaces(store):
+        children = subagent_total_usage(with_costs(store.subagent_events(name)))
+        _add_usage(used, children)
+        if present and kind == "main" and name not in present:
+            own = usage_totals(own_usage(store, name))
+            left.append({"name": name, **own, "subagents": usage_totals(children)})
+    return {
+        "session_name": session_name,
+        "totals": {"subagents": usage_totals(used)},
+        "present": sorted(present),
+        "left": left,
+    }
 
 
 def build_summary_payload(
@@ -191,7 +210,7 @@ def build_summary_payload(
     event_totals["error_turns"] = sorted(set(event_totals["error_turns"]))
     event_totals["compact_turns"] = sorted(set(event_totals["compact_turns"]))
 
-    forks = len(meta.get("forked_children") or [])
+    forks = len(forks_of(Path(store.path), meta))
     attached = len(store.discover_attached_agents())
 
     return {

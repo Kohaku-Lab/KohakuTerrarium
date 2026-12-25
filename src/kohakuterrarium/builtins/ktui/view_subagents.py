@@ -8,8 +8,10 @@ from typing import Any
 
 from kohakutui.ui import Cell, Markdown, Node, Text
 
+from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.format import BATCH_TITLE, one_line
+from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.builtins.ktui.words import say
 
 
@@ -41,7 +43,7 @@ class SubagentCells:
             role="tool",
             title=name,
             icon="◆",
-            detail=one_line(task, 70) or None,
+            detail=one_line(task, self.room(name)) or None,
             status="running",
             tone="agent",
             collapsed=self.collapse_tools or None,
@@ -49,8 +51,19 @@ class SubagentCells:
         self._cells[job_id] = self.doc.add(spec)
         self._children[job_id] = []
 
+    def _subagent_runs(
+        self, job_id: str, name: str, task: str, background: bool, began: float | None
+    ) -> None:
+        """A sub-agent of the history that has not ended."""
+        self._known_job(Job(job_id, name, "subagent", task, background), began)
+        if job_id not in self.traces.items:
+            self.traces.start(job_id, name, task, background)
+        self._subagent_start(job_id, name, task, False)
+        if background:
+            self._promote(job_id, name)
+
     def _subagent_tool(
-        self, job_id: str, activity: str, tool: str, detail: str
+        self, job_id: str, activity: str, tool: str, detail: str, call: str = ""
     ) -> None:
         parent = self._cells.get(job_id)
         children = self._children.get(job_id)
@@ -72,18 +85,28 @@ class SubagentCells:
                         Cell(role="tool", batch=self.batch_size, title=say(BATCH_TITLE))
                     )
                     self._sub_batch[job_id] = batch
-            children.append((tool, batch.add(spec)))
+            children.append(((call, tool), batch.add(spec)))
             return
-        for i, (child_name, node) in enumerate(children):
-            if child_name == tool:
+        for i, (started, node) in enumerate(children):
+            if started == (call, tool):
                 status = "error" if activity == "error" else "ok"
-                node.update(status=status, summary=one_line(detail, 60) or None)
+                if status == "error":
+                    detail = said_service_error(detail, tool)
+                node.update(
+                    status=status, summary=one_line(detail, self.room("  ")) or None
+                )
                 node.seal()
                 del children[i]
                 return
 
     def _subagent_end(
-        self, job_id: str, name: str, result: str, error: str, stats: str
+        self,
+        job_id: str,
+        name: str,
+        result: str,
+        error: str,
+        stats: str,
+        user: str = "",
     ) -> None:
         if job_id in self._closed:
             self._closed.discard(job_id)
@@ -91,27 +114,35 @@ class SubagentCells:
         cell = self._cells.pop(job_id, None)
         self._children.pop(job_id, None)
         self._sub_batch.pop(job_id, None)
-        plain = plain_end(error)
+        plain = plain_end(error, user)
         error = plain or error
         status = "error" if error else "ok"
         if plain:
             status = "interrupted"
-        summary = one_line(error, 70) if error else stats
+        summary = one_line(error, self.room()) if error else stats
+        held: list[Any] = []
+        if error:
+            held.append(Text(error, tone="muted" if plain else "danger"))
+        elif result.strip():
+            held.append(Markdown(source=result))
         if cell is None:
+            job = self.job(job_id)
+            task = job.detail if job is not None else ""
             spec = Cell(
                 role="tool",
                 icon="◆",
                 title=name,
+                detail=one_line(task, self.room(name)) or None,
+                children=held,
                 status=status,
                 tone="agent",
-                detail=summary,
+                summary=summary,
+                collapsed=self.collapse_tools or None,
             )
             self._seal_late(spec)
             return
-        if error:
-            cell.add(Text(error, tone="muted" if plain else "danger"))
-        elif result.strip():
-            cell.add(Markdown(source=result))
+        for part in held:
+            cell.add(part)
         cell.update(status=status, summary=summary)
         cell.seal()
 

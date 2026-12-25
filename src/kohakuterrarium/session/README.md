@@ -14,11 +14,11 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `__init__.py`       | Lazy facade: `SessionStore`                                                                                                  |
 | `store/`            | `SessionStore` (8 table groups via KohakuVault), assembled from parts, plus its internals: key index, branch index, table policy, format version, artifacts, rollups, snapshots, identity, token views; see `store/README.md` |
-| `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files), `lenient` (damaged rows read as absent), `watched` (tells of every row written or deleted), `held` (rows wait in memory while the file cannot be written), `apart/` (Python's own SQLite on these files, see below) |
+| `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files, and files on a network share), `lenient` (damaged rows read as absent), `watched` (tells of every row written or deleted), `held` (rows wait in memory for a commit, also while the file cannot be written), `aside` (what still waited at the closing, kept in a file elsewhere), `apart/` (Python's own SQLite on these files, see below) |
 | `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
-| `resume/`           | `resume` (rebuild and restore stages), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `branch`, `build`, `open`, `target` (retired-file resolution) |
+| `resume/`           | `resume` (rebuild and restore stages), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `branch`, `build`, `open`, `target` (retired-file resolution), `unfinished` (a merge or split that was stopped in the middle) |
 | `search/`           | `index` (`HistoryIndex`: FTS5 + vector search), `embedding`, `async_search`, `blocks`, `resources`, `legacy`                  |
 | `memory/`           | Former import paths of `search/`                                                                                             |
 | `output/`           | `output` (`SessionOutput`), `activity`, `assistant`, `widgets`, `text_buffer`                                                 |
@@ -26,13 +26,77 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `session.py`        | Async wrapper around a running agent + `SessionStore`                                                                        |
 | `drives/`           | The Drives beside a session file as rows: `schema`, `rows` (read, write, delete), `changes` (tells who listens which rows were written) |
 | `sync.py`           | Session event mirroring across the Laboratory layer                                                                          |
+| `left_open.py`     | Closes the host's copy of a session that nobody used for a minute; the next event opens it again                              |
+| `late.py`          | What comes for the host's copy of a session while that cannot be opened, as on a full disk; written once it opens              |
 | `channel_sync.py`  | The channel messages of a mirrored session                                                                                    |
-| `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files), `state_sync/` (behind the records, row by row: the `state` table with what creatures and plugins keep, and the Drives; `shelves.py` names both) and `run_sync/` (conversations of sub-agents, last in line) |
-| `parts.py`          | What a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
+| `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files), `state_sync/` (behind the records, row by row: the `state` table with what creatures and plugins keep, the Drives, and the conversation as the model reads it; `shelves.py` names them) and `run_sync/` (conversations of sub-agents, last in line) |
+| `own/`              | Which programs, modules, addresses and folders of a session this KT knows: `seals` (the key of the KT home and the files that were there before it), `parts` (what a session says of its parts), `resuming` (what a resume may use), `allowed` (tools that a session never asks about), `looking` (what one would leave out) |
+| `machines/`         | A session that several machines went on with: `holder` (which one has it now), `told` (what its machine last told of the metadata, settings and shown branches: after a crash the copy takes what was not changed in it since), `unanswered`, `words`, `parts`. A part is what a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
+| `given_answers.py`  | Answers of the user to questions that no turn has taken yet                                                                  |
+| `unread_mail.py`    | What other creatures and channels sent and no turn has taken yet                                                             |
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
+| `building.py`       | A session file on its way: made under a hidden name, then put in its place                                                    |
+| `open_elsewhere.py` | Whether another KT has a saved session open, for the lists of sessions                                                       |
+| `open_words.py`     | What is said of a session that another KT has open, in the languages of the user                                             |
+| `command_answers.py` | What a command answered a person: a row every view of the conversation shows and the model never reads                         |
+| `given.py`          | The mark of a copy that another person gave: by whom, and up to which turn somebody else was the user                     |
+| `written_by.py`     | Puts the name of the giver on what the user of a copied session said and did                                                 |
 | `errors.py`         | Session-level exceptions                                                                                                     |
-| `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`, `artifacts`             |
+| `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`                          |
+
+## The life of a row
+
+Each step of a session keeps one promise: a kill between any two of its lines leaves
+the session in one place, whole, with at most the rows lost that were in memory only.
+
+| Step | Order | After a kill in the middle |
+| ---- | ----- | -------------------------- |
+| written | branch paths, events, conversations, then every other table; a message of the user or of another creature, an answer to a question, a version of a pearl, a tool result, the end of a turn and the stop of a creature at once, the rest within 0.1 seconds; what a user typed or another creature sent also outlasts a power cut before it is told as sent (`secure`) | a checkpoint or counter may be older than the events, never ahead: they are read again from the events. Streamed text is in `<creature>:open_text`, which is emptied after its event is written |
+| copied ahead (`terrarium/session/precopy.py`) | into a hidden file, while the source goes on | nothing refers to the hidden file; the next engine that makes a session in the folder deletes it |
+| merged, split (`terrarium/session/coord.py`) | the target with all its rows, the mark `resume_successor` in the source (`pending`), the graph in the target, the mark (`ready`) | with the graph saved, the session goes on in the target; without it, in the source, which is whole until then (`resume/unfinished.py`) |
+| forked, imported, converted (`building.py`) | everything under a hidden name, pictures and Drives, the session file last | no session of that name; what is hidden goes at the next conversion of the same file, else after six hours |
+| mended (`repair/mend.py`) | the new file under a hidden name, the damaged one gets a second name, then the new one takes the place | a file lies at the path at every moment |
+| resumed | writer lock, damage, conversion, then the retirement is looked at again under the lock | nothing was changed but the format, in a new file |
+| mirrored to the host (`sync.py`) | what the machine sends that has the session now; a part recorded elsewhere is brought in before its file is deleted | sent again from where the host's copy ends |
+| deleted (`studio/persistence/`) | noted for the other machines first, then the files here | the machines that were away delete theirs when they are back |
+
+What goes from one place to another is in the second before it leaves the first, so a kill
+can leave it in both, never in neither; the next start reads it once:
+
+| What | First | Then | Read once because |
+| ---- | ----- | ---- | ----------------- |
+| a message in a channel | the unread mail of each listener | the row of the channel; then the sender is told | the log holds the id of a mail that was read |
+| a message straight to a creature, here or on another machine | the unread mail of the receiver (`until_kept`) | the sender is told; what waited for the machine is taken off its shelf | as above |
+| the output of a turn for another creature | the mail of the receiver, or the shelf of messages for other machines | the `processing_end` of the sender | as above |
+| the user's answer to a question | `widget_close` | the result of the call that waits, a message or a slip (`given_answers.py`) | one of these three is in the log |
+| what a restart cost a creature, and its mail | the waiting slip, which names them | the marks that they were told | the log holds the id of a slip that was read |
+
+The last row of a turn is `processing_end`, or `processing_error`. A stop runs the hook
+`on_agent_stop` after it, so a `plugin_hook_timing` can follow; that row is no part of the
+conversation, and nothing that asks how a session ended counts it.
+
+A row about one file (event counters, digests, the clean continuation point, text without
+an event, the former search index) goes into no copy; `is_of_one_file` in
+`store/records/state_rows.py` names them for merge, split, fork and mirror alike. A fork
+also leaves out what is true of the run of its parent: its run records, waiting
+messages, questions, the calls that a yes still lets run once, and team. What the user
+allowed (`store/records/allowed.py`) is in no copy that somebody else gets, and not in an
+imported session.
+
+The graph record in the metadata is the team as it is now. Each change of it leaves a row
+`team_step:<time>:<graph>` in the `state` table with what it takes to undo that change, and
+the config of a creature that left in `team_config:<digest>`; `team_steps_since` says since
+when these rows tell everything, 0 for a session that has them from its start. A fork undoes
+the steps after its cut (`store/team/then.py`), so it has the team of that moment, also one
+that was merged or split since. In a file that was merged or split the ids of events rise
+within each creature only, so there the others are cut by time. Who left before
+`team_steps_since` is not guessed: a `file_note` of the fork names them. The parts of a team
+on several machines are kept with their times in `cluster_was` (`machines/holder.py`).
+
+Locks are taken in this order: the occupancy of the file, its writer lock, the lock of its
+Drives; inside a running store the thread of the store, the flush lock, the lock of the
+rows that wait. An engine takes its topology lock before any of them.
 
 ## Opening a file that somebody may have open
 

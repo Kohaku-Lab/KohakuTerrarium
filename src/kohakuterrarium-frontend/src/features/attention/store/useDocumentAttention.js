@@ -1,25 +1,32 @@
 import { onBeforeUnmount, onMounted, watch } from "vue"
 
-import { subscribeAttention, totalAttention } from "@/features/attention/store/attention"
+import { attentionOverview, subscribeAttention } from "@/features/attention/store/attention"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { useWaiting } from "@/features/shell/waiting/useWaiting"
 
 const BASE_TITLE = "KohakuTerrarium"
 
-export function attentionDocumentTitle(summary) {
-  if (summary.pending > 0) return `(!) ${BASE_TITLE}`
-  if (summary.completed > 0) return `(${summary.completed}) ${BASE_TITLE}`
-  return BASE_TITLE
+/** `(?3 ●2)`: three things wait for the user and two turns ended unseen. */
+export function attentionDocumentTitle({ waiting = 0, finished = 0 }) {
+  const marks = [waiting && `?${waiting}`, finished && `●${finished}`]
+  const shown = marks.filter(Boolean).join(" ")
+  return shown ? `(${shown}) ${BASE_TITLE}` : BASE_TITLE
 }
 
 export function useDocumentAttention() {
   const prefs = useAttentionPrefs()
+  const { count } = useWaiting()
   let unsubscribe
 
   function updateTitle() {
     if (typeof document === "undefined") return
-    document.title = prefs.state.dynamicTitle
-      ? attentionDocumentTitle(totalAttention())
+    const title = prefs.state.dynamicTitle
+      ? attentionDocumentTitle({
+          waiting: count.value,
+          finished: attentionOverview().finished,
+        })
       : BASE_TITLE
+    if (document.title !== title) document.title = title
   }
 
   onMounted(() => {
@@ -27,5 +34,5 @@ export function useDocumentAttention() {
     updateTitle()
   })
   onBeforeUnmount(() => unsubscribe?.())
-  watch(() => prefs.state.dynamicTitle, updateTitle)
+  watch([() => prefs.state.dynamicTitle, count], updateTitle)
 }

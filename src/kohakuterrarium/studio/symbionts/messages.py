@@ -3,15 +3,26 @@
 An address in ``from`` or ``to`` can be written to as it stands.
 """
 
+from collections.abc import Iterable
 from typing import Any
 
+from kohakuterrarium.builtins.tools.ask.outside import CLOSES_WITH
+from kohakuterrarium.modules.output.questions.model import (
+    in_full,
+    may_answer_hint,
+    split_version_id,
+)
+
 USER = "user"
+#: So much of what it did last is told.
+LAST_LETTERS = 200
 #: What it did or said itself.
-OWN_KINDS = frozenset({"told", "did", "joined", "left"})
+OWN_KINDS = frozenset({"told", "did", "joined", "left", "question", "closed"})
 _NEWS = {
     "ended": "has finished its turn",
     "failed": "has failed",
     "interrupted": "was interrupted by the user",
+    "cut_off": "was at work when KT ended on its machine; a message has it go on",
 }
 _DEEDS = {
     "started": 'started with the title "{title}"',
@@ -23,7 +34,7 @@ _DEEDS = {
     "set": "{setting}: {text}",
 }
 # What a deed without a session was done to.
-_THINGS = {"set": "the settings"}
+_THINGS = {"set": "the settings", "point": "the page of the user"}
 
 
 def is_own(entry: dict[str, Any]) -> bool:
@@ -47,11 +58,46 @@ def as_message(entry: dict[str, Any], name: str) -> dict[str, Any]:
     }
 
 
+def last_deed(entries: Iterable[dict[str, Any]], name: str) -> dict[str, Any] | None:
+    """What the Symbiont ``name`` did last of ``entries``, the newest first."""
+    entry = next((one for one in entries if is_own(one)), None)
+    if entry is None:
+        return None
+    said, what = as_message(entry, name), entry["kind"]
+    text = said["text"]
+    if what == "question":
+        what, text = "asked", str(entry["spec"].get("title") or "")
+    elif what == "told" or entry.get("do") == "wrote":
+        what = "wrote"
+    return {
+        "at": entry["at"],
+        "what": what,
+        # A person knows a session by its title.
+        "to": entry.get("title") or said["to"],
+        "text": " ".join(text.split())[:LAST_LETTERS],
+    }
+
+
 def _words(entry: dict[str, Any], name: str) -> tuple[str, str, str]:
     kind, text = entry["kind"], entry.get("text") or ""
     match kind:
         case "user":
+            if asked := entry.get("may_answer"):
+                # A kept message may name the only one by itself.
+                asked = asked if isinstance(asked, list) else [asked]
+                text = f"{text}\n{may_answer_hint(asked, CLOSES_WITH)}"
+            if seen := entry.get("looked_at"):
+                text = f"{text}\n({seen})"
             return USER, name, text
+        case "answered":
+            return USER, name, text
+        case "question":
+            spec = entry["spec"]
+            return name, USER, f"asks {spec['question_id']}: {in_full(spec)}"
+        case "closed":
+            asked, _number = split_version_id(entry["question"])
+            said = f": {text}" if text else ""
+            return name, USER, f"{asked} is {entry['reason']}{said}"
         case "told":
             return name, USER, text
         case "did":
@@ -61,7 +107,13 @@ def _words(entry: dict[str, Any], name: str) -> tuple[str, str, str]:
         case "asks":
             choices = " | ".join(entry.get("choices") or ())
             options = f" [{choices}]" if choices else ""
-            return _address(entry), name, f"asks {entry['question']}: {text}{options}"
+            asks = f"asks {entry['question']}"
+            if entry.get("for_user"):
+                asks = f"hands in {entry['question']} for the user to decide"
+            return _address(entry), name, f"{asks}: {text}{options}"
+        case "gone":
+            ended = "ended with KT on its machine. A message resumes it there"
+            return entry["session"], name, ended
         case "stopped":
             return entry["session"], name, "was stopped by the user"
         case _ if kind in _NEWS:
@@ -86,4 +138,4 @@ def _deed(entry: dict[str, Any]) -> str:
     return _DEEDS.get(entry["do"], "{text}").format_map({**blank, **entry})
 
 
-__all__ = ["USER", "as_message", "is_own"]
+__all__ = ["USER", "as_message", "is_own", "last_deed"]

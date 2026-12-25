@@ -4,9 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({
   list: vi.fn(),
+  choices: vi.fn(async () => ({ oldest: "", creatures: [{ name: "lead" }, { name: "bob" }] })),
   listOpen: vi.fn(async () => []),
   delete: vi.fn(),
+  deleteSeveral: vi.fn(),
   setTitle: vi.fn(),
+  setMarks: vi.fn(),
 }))
 const messages = vi.hoisted(() => ({
   success: vi.fn(),
@@ -36,13 +39,16 @@ vi.mock("@/features/history/viewer/modals/BuildEmbeddingsModal.vue", () => ({
   default: { props: ["sessionName"], template: "<div data-test='build'>{{ sessionName }}</div>" },
 }))
 const items = vi.hoisted(() => ({ value: [] }))
+const openCreature = vi.hoisted(() => vi.fn(async () => true))
 vi.mock("@/features/shell/waiting/useWaiting", () => ({ useWaiting: () => ({ items }) }))
 
 import HistoryTouch from "./HistoryTouch.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { openStudioWith } from "@/features/shell/rail/studioDoor"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { _resetShellKindForTests } from "@/platform/device/useShellKind"
 
 const session = (name, over = {}) => ({
   name,
@@ -80,6 +86,7 @@ function measure() {
 }
 
 beforeEach(() => {
+  openStudioWith({ openCreature })
   setActivePinia(createPinia())
   vi.clearAllMocks()
   items.value = []
@@ -109,7 +116,7 @@ describe("a row of the History list", () => {
     expect(row("runs").get('[data-test="history-headline"]').text()).toBe("Rename variables")
   })
 
-  it("says what it is about and names the session once", async () => {
+  it("leads with the name the user gave, once, and says below what it is about", async () => {
     api.list.mockResolvedValue({
       sessions: [
         session("one", { project: { id: "p-app", name: "app" } }),
@@ -118,8 +125,14 @@ describe("a row of the History list", () => {
       total: 2,
     })
     await mountPage()
-    expect(row("one").get('[data-test="history-headline"]').text()).toBe("about one")
-    expect(under("one")).toMatch(/ · title one · app$/)
+    expect(row("one").get('[data-test="history-headline"]').text()).toBe("title one")
+    expect(row("one").get('[data-test="history-asked"]').text()).toBe("about one")
+    expect(
+      row("one")
+        .text()
+        .match(/title one/g),
+    ).toHaveLength(1)
+    expect(under("one")).toMatch(/ · app$/)
     expect(
       row("bare")
         .text()
@@ -127,7 +140,6 @@ describe("a row of the History list", () => {
     ).toHaveLength(1)
     expect(row("bare").get('[data-test="history-headline"]').text()).toBe("brave-otter")
     expect(row("bare").get('[data-test="history-asked"]').text()).toBe("Plot the rain of May")
-    expect(row("one").find('[data-test="history-asked"]').exists()).toBe(false)
     expect(row("one").text()).not.toContain("creature")
     expect(row("one").get('[role="img"]').attributes("aria-label")).toBe("1 creature")
   })
@@ -157,7 +169,7 @@ describe("a row of the History list", () => {
     await mountPage()
     expect(row("asks").get('[data-test="history-waits"]').text()).toBe("lead · bash: ls")
     expect(row("asks").find('[data-test="history-status-running"]').exists()).toBe(false)
-    expect(row("asks").find('[role="img"] .ring-amber').exists()).toBe(true)
+    expect(row("asks").find('[role="img"] .i-carbon-help').exists()).toBe(true)
     expect(under("asks")).toContain("on desk")
     expect(row("gone").find('[data-test="history-status-away"]').exists()).toBe(true)
     expect(under("gone")).toContain("on laptop")
@@ -253,6 +265,25 @@ describe("the actions behind the three dots", () => {
     expect(body("history-actions-sheet")).toBeNull()
   })
 
+  it.each([
+    ["in Studio on a tablet", 1024, 1],
+    ["as a conversation on a phone, which has no Studio", 390, 0],
+  ])("goes on with a creature that is being raised %s", async (_, width, inStudio) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {} }))
+    vi.stubGlobal("innerWidth", width)
+    _resetShellKindForTests()
+    const studio = { creature: "tea", folder: "/w/creatures/tea", part: "trial", now: true }
+    api.list.mockResolvedValue({ sessions: [session("one", { studio })], total: 1 })
+    const create = vi.spyOn(useTabsStore(), "createSession").mockResolvedValue("g")
+    await mountPage()
+    await more("one")
+    await press("history-resume")
+    vi.unstubAllGlobals()
+    _resetShellKindForTests()
+    expect(openCreature.mock.calls).toEqual(inStudio ? [[{ workspace: "/w", name: "tea" }]] : [])
+    expect(create).toHaveBeenCalledTimes(1 - inStudio)
+  })
+
   it("renames, builds the search index and deletes, each without the sheet", async () => {
     await mountPage()
     await more("one")
@@ -297,6 +328,58 @@ describe("order and filter", () => {
     expect(w.get('[data-test="history-filter"]').attributes("aria-label")).toContain("app")
     await press("history-everywhere")
     expect(api.list.mock.lastCall[0]).not.toHaveProperty("project")
+  })
+
+  it("narrows to a creature, and deletes the rows that were tapped", async () => {
+    api.list.mockResolvedValue({ sessions: many(0, 3), total: 3 })
+    await mountPage()
+    await filter()
+    const creature = body("history-creature")
+    creature.value = "bob"
+    creature.dispatchEvent(new Event("change"))
+    await flushPromises()
+    expect(api.list.mock.lastCall[0]).toMatchObject({ creature: "bob" })
+    expect(w.get('[data-test="history-filter"]').attributes("aria-label")).toContain("bob")
+    await press("history-choose")
+    for (const key of ["s0", "s2"])
+      await row(key).get('[data-test="history-open"]').trigger("click")
+    messages.confirm.mockResolvedValueOnce()
+    api.deleteSeveral.mockResolvedValue({ deleted: ["s0", "s2"], failed: [] })
+    api.list.mockResolvedValue({ sessions: many(1, 1), total: 1 })
+    await press("history-delete-chosen")
+    expect(api.deleteSeveral.mock.calls.map(([names]) => names)).toEqual([["s0", "s2"]])
+    expect(w.find('[data-test="history-choosing"]').exists()).toBe(false)
+    expect(w.findAll('[data-test="history-open"]')).toHaveLength(1)
+  })
+
+  it("puts the rows that were tapped away, and shows them again from the sheet", async () => {
+    api.list.mockResolvedValue({ sessions: many(0, 3), total: 3, hidden: 0 })
+    await mountPage()
+    await filter()
+    await press("history-choose")
+    await row("s1").get('[data-test="history-open"]').trigger("click")
+    api.setMarks.mockResolvedValue({ pinned: ["s2"], hidden: ["s1"] })
+    api.list.mockResolvedValue({
+      sessions: [2, 0].map((i) => session(`s${i}`)),
+      total: 2,
+      hidden: 1,
+    })
+    await press("history-hide-chosen")
+    expect(api.setMarks).toHaveBeenCalledWith(["s1"], { hidden: true })
+    const shown = () =>
+      w.findAll('[data-test^="history-row-"]').map((r) => r.attributes("data-test"))
+    expect(shown()).toEqual(["history-row-s2", "history-row-s0"])
+    expect(w.findAll('[data-test="history-heading"]').map((h) => h.text())).toEqual([
+      "Pinned",
+      "Today",
+    ])
+
+    await filter()
+    api.list.mockResolvedValue({ sessions: [2, 0, 1].map((i) => session(`s${i}`)), total: 3 })
+    await press("history-show-hidden")
+    expect(api.list.mock.lastCall[0]).toMatchObject({ hidden: true })
+    expect(under("s1")).toContain("Hidden")
+    expect(under("s0")).not.toContain("Hidden")
   })
 
   it("resumes on the machine picked there, and reads the whole list for headings by project", async () => {

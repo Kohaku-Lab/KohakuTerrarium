@@ -14,7 +14,8 @@
  *   focusId      node whose neighbourhood stays lit (others are dimmed)
  */
 
-import { sortHosts } from "@/features/graph/model/data/model"
+import { asksUser } from "@/features/session/model/creatureStatus"
+import { sortHosts } from "@/features/cluster/hosts"
 
 export const DEFAULT_LAYERS = Object.freeze({
   channels: true,
@@ -101,7 +102,7 @@ export function controlGroupsOf(projection) {
         .map((c) => c.id),
       channelIds: [],
       busy: 0,
-      attention: 0,
+      asks: 0,
       collapsed: false,
     }))
     .filter((g) => g.creatureIds.length)
@@ -123,7 +124,8 @@ function buildGroups(scoped, groupBy, collapsed) {
         creatureIds: [],
         channelIds: [],
         busy: 0,
-        attention: 0,
+        asks: 0,
+        failed: 0,
         collapsed: collapsed.has(id),
       })
     }
@@ -140,7 +142,9 @@ function buildGroups(scoped, groupBy, collapsed) {
     }
     if (!group) continue
     group.creatureIds.push(c.id)
-    if (c.status === "busy") group.busy += 1
+    if (asksUser(c)) group.asks += 1
+    else if (c.status === "busy") group.busy += 1
+    if (c.status === "error") group.failed += 1
     memberOf.set(c.id, group.id)
   }
   if (groupBy === "session") {
@@ -320,7 +324,8 @@ export function projectGraph(model, options = {}) {
       creatures: scoped.creatures.length,
       channels: scoped.channels.length,
       wires: scoped.edges.filter((e) => e.kind === "wire").length,
-      busy: scoped.creatures.filter((c) => c.status === "busy").length,
+      busy: scoped.creatures.filter((c) => c.status === "busy" && !asksUser(c)).length,
+      asks: scoped.creatures.filter(asksUser).length,
       hosts: new Set(scoped.creatures.map((c) => c.hostId)).size,
     },
   }

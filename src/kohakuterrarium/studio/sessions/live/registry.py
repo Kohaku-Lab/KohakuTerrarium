@@ -13,26 +13,36 @@ it back at this moment and ``starting`` is set until its start is over (see
 ``live.starting``). Rows are added when a session goes live and removed only
 by a user stop / end / delete, so a server shutdown or crash leaves them for the
 next boot.
+
+Where a full disk keeps the file from being opened, its rows are in memory until there
+is room.
 """
 
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
-
-from kohakuterrarium.session.vault.io import read_prefix
-from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
+import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.session.vault.io import key_text, read_prefix
+from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.pages import PAGE_SIZE, ready_share, shrink_pages
+from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.computer import opening_database, unreadable_for_room
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.look import file_key
+from kohakuterrarium.utils.file.room import is_full
+from kohakuterrarium.utils.file.share import on_share
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 _TABLE = "live"
-_lock = threading.Lock()
+# Seconds between two looks whether a full disk has room again.
+_LOOK_SECONDS = 5.0
+_lock = threading.RLock()
 _open: dict[str, "LiveSessions"] = {}
 
 
@@ -41,17 +51,103 @@ def path_key(path: str | Path) -> str:
     return file_key(path)
 
 
+def hosted_by_another_server(row: dict) -> bool:
+    """Whether ``row`` belongs to a different server sharing this config dir."""
+    server = row.get("server")
+    return bool(server and run_state.SERVER_KEY and server != run_state.SERVER_KEY)
+
+
 class LiveSessions:
     """Read and write the live-session rows of one registry file."""
 
     def __init__(self, file: Path) -> None:
         file.parent.mkdir(parents=True, exist_ok=True)
         self.file = file
-        shrink_pages(file)
-        self._hold = FileHold(file)
-        self._kv = KVault(str(file), table=_TABLE, page_size=PAGE_SIZE)
-        self._kv.enable_auto_pack()
-        self._hold.take()
+        # The keys that changed in memory, None while the file is open.
+        self._unsaved: set[str] | None = None
+        self._look_at = 0.0
+        self._hold: FileHold | None = None
+        self._table = self._open()
+
+    def _open(self) -> KVault:
+        """The table of the file, or in memory while the disk is full."""
+        hold = FileHold(self.file)
+        try:
+            shrink_pages(self.file)
+            ready_share(self.file)
+            with opening_database(self.file):
+                table = KVault(
+                    str(self.file),
+                    table=_TABLE,
+                    page_size=PAGE_SIZE,
+                    enable_wal=not on_share(self.file),
+                )
+                table.enable_auto_pack()
+        except Exception as exc:
+            hold.close()
+            if not unreadable_for_room(exc, self.file.parent):
+                raise
+            return self._in_memory()
+        hold.take()
+        self._hold, self._unsaved = hold, None
+        return table
+
+    def _in_memory(self) -> KVault:
+        table = KVault(":memory:", table=_TABLE)
+        table.enable_auto_pack()
+        if self.file.exists():
+            kept = open_read_table_or_absent(self.file, _TABLE, snapshot=True)
+            try:
+                for key, row in read_prefix(kept, what="live session row"):
+                    table[key] = row
+            finally:
+                kept.close()
+        self._unsaved = set()
+        self._look_at = time.monotonic() + _LOOK_SECONDS
+        logger.warning("The disk is full: the live sessions are kept in memory")
+        return table
+
+    @property
+    def _kv(self) -> KVault:
+        """The open table; the file again once its disk has room."""
+        if self._unsaved is None:
+            return self._table
+        with _lock:
+            if self._unsaved is not None and time.monotonic() >= self._look_at:
+                self._look_at = time.monotonic() + _LOOK_SECONDS
+                if not is_full(self.file.parent):
+                    self._back_to_file()
+            return self._table
+
+    def _back_to_file(self) -> None:
+        """Open the file and write what changed; memory goes on where that fails."""
+        memory, unsaved = self._table, self._unsaved
+        try:
+            table = self._open()
+            if self._unsaved is None:
+                for key in unsaved:
+                    if (row := memory.get(key)) is None:
+                        table.delete(key)
+                    else:
+                        table[key] = row
+                self._table = table
+        except Exception as exc:  # noqa: BLE001 - tried again at the next look
+            logger.warning("The live sessions are not saved yet", error=str(exc))
+        if self._table is memory:
+            self._unsaved = unsaved
+        else:
+            memory.close()
+
+    def _put(self, key: str, row: dict) -> None:
+        self._kv[key] = row
+        if self._unsaved is not None:
+            self._unsaved.add(key)
+
+    def _delete(self, key: str) -> bool:
+        gone = self._kv.delete(key)
+        if self._unsaved is not None:
+            self._unsaved.add(key)
+        return gone
 
     def add(
         self,
@@ -85,7 +181,7 @@ class LiveSessions:
                 row["coming"] = prev.get("coming")
                 if prev.get("boot_id") == boot_id:
                     row["starting"] = starting or prev.get("starting")
-            self._kv[key] = row
+            self._put(key, row)
         return row
 
     def get(self, path: str | Path) -> dict | None:
@@ -99,7 +195,7 @@ class LiveSessions:
             if not isinstance(row, dict):
                 return None
             row = {**row, **fields}
-            self._kv[key] = row
+            self._put(key, row)
         return row
 
     def move(self, path: str | Path, to: Path) -> None:
@@ -108,13 +204,35 @@ class LiveSessions:
             row = self._kv.get(path_key(path))
             if isinstance(row, dict):
                 row = {**row, "path": str(to), "session_dir": str(to.parent)}
-                self._kv[path_key(to)] = row
-                self._kv.delete(path_key(path))
+                self._put(path_key(to), row)
+                self._delete(path_key(path))
+
+    def follow(self, where: Callable[[str], Path | None]) -> None:
+        """KT was moved: ``where`` gives the file of a row now, None when it is unchanged.
+
+        Any server may bring these back, since its port may be another one here.
+        """
+        with _lock:
+            for key, row in list(read_prefix(self._kv, what="live session row")):
+                if not isinstance(row, dict) or (to := where(row["path"])) is None:
+                    continue
+                folder = {"path": str(to), "session_dir": str(to.parent)}
+                self._delete(key_text(key))
+                self._put(path_key(to), {**row, **folder, "server": None})
+
+    def let_go(self, session_dir: str | Path) -> None:
+        """Nothing hosts the sessions of ``session_dir`` now; this boot may restore them."""
+        here = path_key(session_dir)
+        for row in self.rows():
+            if hosted_by_another_server(row):
+                continue
+            if row.get("session_dir") and path_key(row["session_dir"]) == here:
+                self.update(row["path"], boot_id=None, claimed_by=None)
 
     def remove(self, path: str | Path) -> bool:
         key = path_key(path)
         with _lock:
-            return self._kv.delete(key)
+            return self._delete(key)
 
     def rows(self) -> list[dict]:
         out = [
@@ -126,9 +244,11 @@ class LiveSessions:
 
     def close(self) -> None:
         try:
-            self._hold.release()
-            self._kv.close()
-            self._hold.close()
+            if self._hold is not None:
+                self._hold.release()
+            self._table.close()
+            if self._hold is not None:
+                self._hold.close()
         except Exception:  # noqa: BLE001 - closing is best effort
             logger.debug("live registry close failed", exc_info=True)
 

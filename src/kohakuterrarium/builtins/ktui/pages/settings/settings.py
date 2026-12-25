@@ -11,11 +11,12 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Cell, Node, Picker, Text, Tree
 from rich.cells import cell_len, set_cell_size
 
-from kohakuterrarium.builtins.ktui.attach import working_dir
+from kohakuterrarium.builtins.ktui.attach import shown_folder
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.pages.frame import AROUND, HEAD, ListDetail
+from kohakuterrarium.builtins.ktui.pages.settings.facts import installed_rows
 from kohakuterrarium.builtins.ktui.pages.settings.modules import Modules
 from kohakuterrarium.builtins.ktui.pages.settings.rows import (
     Row,
@@ -25,11 +26,11 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import (
     whole,
 )
 from kohakuterrarium.builtins.ktui.pages.settings.sections import (
+    BEFORE,
     BY_ID,
-    COMPACT_MODEL,
-    DEFAULT_MODEL,
     GROUPS,
     MODEL,
+    MORE,
     PACKAGES,
     SECTIONS,
     Reading,
@@ -37,9 +38,9 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     with_variation,
 )
 from kohakuterrarium.builtins.ktui.palette.entry import Entry as ListEntry
-from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.llm.profiles.compact_model import get_compact_model
-from kohakuterrarium.llm.profiles.resolve import get_default_model
+from kohakuterrarium.builtins.ktui.words import reason_of, say
+from kohakuterrarium.packages.installed.newer import newer_packages
+from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.utils.logging import get_logger
 
@@ -47,9 +48,6 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
 
 logger = get_logger(__name__)
-
-# the sections that keep a model for every creature, and what reads it
-KEPT_MODELS = {DEFAULT_MODEL: get_default_model, COMPACT_MODEL: get_compact_model}
 
 SETTINGS = "settings"
 STEPS = {"up": -1, "down": 1, "pageup": -10, "pagedown": 10}
@@ -60,6 +58,11 @@ AROUND_ROWS = 6
 MARGIN = 4
 # cells a value leaves to the section's name
 NAME_ROOM = 10
+
+
+def _installed() -> list[Row]:
+    packages = [one for one in list_packages() if not one["local"]]
+    return installed_rows(packages, newer_packages(packages))
 
 
 class SettingsPage:
@@ -142,7 +145,7 @@ class SettingsPage:
 
     def models_changed(self) -> None:
         """More of the models was read."""
-        self._reread(MODEL, *KEPT_MODELS)
+        self._reread(MODEL)
 
     def _reread(self, *sections: str) -> None:
         for section in sections:
@@ -150,18 +153,20 @@ class SettingsPage:
         if self.frame.shown and not self._covered:
             self._draw()
 
-    def _whose_model(self) -> "Entry | None":
-        return self.entry() if self.at == MODEL else None
-
     def entry(self) -> "Entry":
         return self.shell.entries.get(self.target) or self.shell.focused
 
     async def _load(self) -> None:
-        """Reads what takes a while: the modules (they may have been switched elsewhere) and
-        the installed packages."""
+        """Reads what takes a while: what a server keeps, the modules (they may have been
+        switched elsewhere) and the installed packages."""
+        await self.shell.kept.load()
+        self.reload()
+        await self.shell.asks.load(self.entry())
+        self._reread(BEFORE)
         await self.modules.load(self.entry().creature.creature_id)
         if self.source.packages is None:
             try:
+                self.source.installed = await asyncio.to_thread(_installed)
                 self.source.packages = list(await asyncio.to_thread(scan_catalog))
             except Exception as exc:
                 logger.debug("packages not listed", error=str(exc))
@@ -189,7 +194,8 @@ class SettingsPage:
             except Exception as exc:
                 logger.warning("settings not read", section=section_id, error=str(exc))
                 reading = Reading(
-                    "?", [Row(say("unavailable: {why}", why=one_line(str(exc), 120)))]
+                    "?",
+                    [Row(say("unavailable: {why}", why=one_line(reason_of(exc), 300)))],
                 )
             if not reading.rows:
                 reading = replace(reading, rows=[Row(say("nothing here"), faint=True)])
@@ -221,8 +227,8 @@ class SettingsPage:
 
     def _draw(self) -> None:
         self.frame.rows(self._groups(), self.at)
-        if self.at in (MODEL, *KEPT_MODELS) and self.frame.reading:
-            self.shell.models.look(self._whose_model())
+        if self.at == MODEL and self.frame.reading:
+            self.shell.models.look(self.entry())
         if not self.frame.reading:
             self._doc = self._tree = None
             self.frame.detail(None)
@@ -236,6 +242,10 @@ class SettingsPage:
         rows, chosen = self._rows(), self.row()
         label = label_cells(rows, width)
         title, about = say(section.title), say(section.about)
+        if section.here and self.shell.kept.elsewhere:
+            about = say(
+                "Settings of this computer. The session runs in the KT of another one."
+            )
         if section.whose:
             title = say("{setting} for {name}", setting=title, name=entry.view.name)
         items = [item(r, label, width, r is chosen) for r in rows]
@@ -338,8 +348,7 @@ class SettingsPage:
                 self.reload()
                 self.shell.refresh()
             case "switch" if "switch" in can:
-                what = row.action.partition(":")[2]
-                self._start(self.modules.toggle(self.entry(), what))
+                self._switch(row)
             case "left" | "right" if "change" in can:
                 option = row.choice.step(1 if name == "right" else -1)
                 self._start(self._choose(row.choice.name, option))
@@ -365,6 +374,13 @@ class SettingsPage:
 
     # -- acting ---------------------------------------------------------
 
+    def _switch(self, row: Row) -> None:
+        kind, _, what = row.action.partition(":")
+        if kind == "module":
+            self._start(self.modules.toggle(self.entry(), what))
+        else:
+            self._start(self.shell.settings.act(row.action))
+
     def _enter(self, row: Row) -> None:
         what, _, which = row.action.partition(":")
         entry, settings = self.entry(), self.shell.settings
@@ -373,22 +389,32 @@ class SettingsPage:
                 self._start(self.modules.options(entry, which))
             case "folder":
                 self._start(self._folder(entry))
-            case "use" if self.at == MODEL:
-                self._start(settings.use_model(entry, which))
+            case "asks":
+                self._start(self.shell.asks.choose(entry, which))
             case "use":
-                self._keep(which)
-                self.reload()
+                self._start(settings.use_model(entry, which))
             case "offer":
-                whose = self._whose_model()
-                self._start(self.shell.models.use(whose, which, self._keep))
+                self._start(self.shell.models.use(entry, which))
+            case "more":
+                self._unfold(which)
             case "again":
-                self.shell.models.look(self._whose_model(), again=which)
+                self.shell.models.look(entry, again=which)
             case "pick":
                 self._start(self._pick(which))
             case "section":
                 self.shell.chrome.go(Place(page=SETTINGS, area=DETAIL, item=which))
-            case "cfg" | "key" | "login" | "approvals" | "spawning" | "logs":
+            case "module" | "":
+                pass
+            case _:
                 self._start(settings.act(row.action))
+
+    def _unfold(self, provider: str, row: str = "") -> None:
+        """Shows every model of ``provider`` and goes to ``row``, else to the first of them."""
+        rest = self.read(self.at).folded.get(provider)
+        if rest:
+            self._rows_at[self.at] = row or rest[0].key
+        self.source.unfolded.add(provider)
+        self._reread(MODEL)
 
     def _start(self, coro: Coroutine) -> None:
         self.shell.spawn(self._tried(coro))
@@ -399,17 +425,9 @@ class SettingsPage:
             await coro
         except Exception as exc:
             logger.warning("Settings action failed", error=str(exc))
-            self.shell.app.notify(one_line(str(exc), 90), "error")
+            self.shell.app.notify(one_line(reason_of(exc), 300), "error")
         self.reload()
         self.shell.refresh()
-
-    def _keep(self, selector: str) -> None:
-        """Makes a model the one that this section keeps for every creature."""
-        settings = self.shell.settings
-        if self.at == COMPACT_MODEL:
-            settings.use_for_compaction(selector)
-        else:
-            settings.use_default(selector)
 
     async def _choose(self, name: str, option: str) -> None:
         entry, settings = self.entry(), self.shell.settings
@@ -418,10 +436,6 @@ class SettingsPage:
             listed = self.shell.models.listed(entry)
             wanted = with_variation(listed, now, name, option)
             await settings.use_model(entry, wanted)
-        elif self.at in KEPT_MODELS:
-            listed = self.shell.models.listed(None)
-            now = KEPT_MODELS[self.at]()
-            self._keep(with_variation(listed, now, name, option))
         else:
             await settings.apply(name, option)
 
@@ -441,7 +455,7 @@ class SettingsPage:
             await settings.apply(name, str(option))
 
     async def _folder(self, entry: "Entry") -> None:
-        now = str(working_dir(entry.agent))
+        now = str(shown_folder(entry.agent))
 
         async def save(values: dict[str, str]) -> dict[str, str]:
             path = values["path"].strip()
@@ -470,7 +484,7 @@ class SettingsPage:
             else:
                 applied = ws.set(os.path.expanduser(path))
         except Exception as exc:
-            return one_line(str(exc), 160)
+            return one_line(reason_of(exc), 300)
         self.shell.app.notify(
             say("{name} works in {applied}", name=entry.view.name, applied=applied),
             "success",
@@ -479,22 +493,33 @@ class SettingsPage:
 
     async def _find(self) -> None:
         """Every row of every section in one list to type in; the chosen one is gone to."""
-        items = [
-            {
-                "label": row.label,
-                "detail": one_line(row.text, 80) or None,
-                "value": f"{section.id}/{row.key}",
-                "group": say(section.title),
-            }
-            for section in SECTIONS
-            for row in self.read(section.id).rows
-            if not row.head
-        ]
+        items, folded = [], {}
+        for section in SECTIONS:
+            reading = self.read(section.id)
+            rows = [(row, None) for row in reading.rows if not row.head]
+            rows += [(r, name) for name, rest in reading.folded.items() for r in rest]
+            for row, group in rows:
+                value = f"{section.id}/{row.key}"
+                if group is not None:
+                    folded[value] = group
+                elif row.action.startswith(f"{MORE}:"):
+                    continue
+                items.append(
+                    {
+                        "label": row.label,
+                        "detail": one_line(row.text, 80) or None,
+                        "value": value,
+                        "group": say(section.title),
+                    }
+                )
         # two rows stay free for the text of the chosen setting, which may need them
         rows = max(6, self.shell.size[1] // 2 - 4)
         spec = Picker(items=items, title=say("Find a setting"), max_visible=rows)
         found = await self.shell.panel(spec)
         if found:
+            if found in folded:
+                self.source.unfolded.add(folded[found])
+                self._reread(MODEL)
             self.shell.chrome.go(
                 Place(page=SETTINGS, area=DETAIL, item=str(found)),
             )

@@ -27,12 +27,16 @@ N = TypeVar("N", bound=Note)
 
 
 class Notes(Generic[N]):
-    """The notes of one kind. After :meth:`keep_on` they are on disk too."""
+    """The notes of one kind. After :meth:`keep_on` they are on disk too.
+
+    ``on_add`` is called for each new one.
+    """
 
     def __init__(self, read: Callable[[dict[str, Any]], N]) -> None:
         self._read = read
         self._notes: dict[Hashable, tuple[N, int | None]] = {}
         self._line: ShelfLine | None = None
+        self.on_add: Callable[[], None] = lambda: None
 
     def __len__(self) -> int:
         return len(self._notes)
@@ -58,6 +62,7 @@ class Notes(Generic[N]):
         self._take_off(note.key)
         number = self._line.put(note.to_data()) if self._line is not None else None
         self._notes[note.key] = (note, number)
+        self.on_add()
 
     def everything(self) -> list[N]:
         """The notes that no other process on the same disk has settled."""
@@ -65,7 +70,7 @@ class Notes(Generic[N]):
         for key, (note, number) in list(self._notes.items()):
             if number is not None and self._line is not None:
                 if self._line.is_gone(number):
-                    del self._notes[key]
+                    self._notes.pop(key, None)
                     continue
             found.append(note)
         return found

@@ -30,6 +30,7 @@ def channel_row(info: ChannelInfo) -> dict[str, Any]:
         "direct": info.direct,
         "creator": info.creator,
         "closed": info.closed,
+        "former_names": list(info.former),
         "attendance": attendance_rows(info),
     }
 

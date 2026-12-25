@@ -12,6 +12,7 @@ from kohakuterrarium.terrarium.graph.part import part_from_infos
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, last_known
 from kohakuterrarium.terrarium.multi_node.group.settle import Part, as_known, settle
+from kohakuterrarium.terrarium.multi_node.hearing import stop_hearing
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed
 from kohakuterrarium.utils.logging import get_logger
 
@@ -150,8 +151,7 @@ class ReturnedMachines:
             record.returns.settle([place])
             for bridge in [one for one in record.unheard if one.hearer == place]:
                 record.unheard.discard(bridge)
-                record.subscriptions.pop(bridge.subscription, None)
-                service._cross_subs.pop(bridge.subscription, None)
+                stop_hearing(service, bridge.subscription, place[1])
 
 
 async def settle_told(

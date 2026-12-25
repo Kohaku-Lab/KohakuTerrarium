@@ -3,7 +3,7 @@
  * that named them (its working directory and its session's artifacts).
  */
 
-import { isFilePath, provideUiFiles } from "@/features/chat/widgets/ktui/fileSource"
+import { isFilePath, provideUiFiles } from "@/features/chat/widgets/ktui/uiFiles"
 import { useAwayMedia } from "@/features/session/model/files/awayMedia"
 import { besideFile } from "@/features/session/model/files/fileKind"
 import {
@@ -90,7 +90,7 @@ export function createConversationMedia(files, t, scope, away) {
         (url) => ({ url, resourceId: url }),
         (error) => {
           const text = files.errorText(error)
-          throw Object.assign(new Error(text), { userText: text })
+          throw Object.assign(new Error(text), { userText: text, code: error.code })
         },
       )
     },

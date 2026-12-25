@@ -24,15 +24,23 @@ SQLITE = {
     "terrarium/drive/snapshot/saved.py": "Drives, which only this library opens",
     "terrarium/drive/store/migration.py": "Drives, which only this library opens",
     "terrarium/drive/store/store.py": "Drives, which only this library opens",
+    "utils/file/room.py": "the accounts, which only this library opens",
+    "utils/file/share.py": "a file made for the question whether a share can lock",
 }
 # Who opens a table of KohakuVault, each counted as a user of its file.
 VAULT = {
     "session/readonly/metadata.py",
     "session/repair/mend.py",
+    "session/run_sync/leave_out.py",
     "session/search/index.py",
+    "session/search/tables/inside.py",
     "session/search/tables/previous.py",
     "session/store/lifecycle/tables.py",
+    "session/store/records/allowed.py",
+    "session/vault/aside.py",
     "session/vault/read.py",
+    "studio/persistence/session_index/older_rows.py",
+    "studio/persistence/session_index/said/table.py",
     "studio/persistence/session_index/store.py",
     "studio/sessions/live/registry.py",
 }
@@ -49,11 +57,17 @@ PLAIN = {
     "session/run_sync/marks.py": "a conversation in a JSON file",
     "session/run_sync/receive.py": "a conversation still being received",
     "session/search/index.py": "tables of KohakuVault",
+    "session/search/tables/inside.py": "tables of KohakuVault",
     "session/search/tables/previous.py": "tables of KohakuVault",
-    "session/store/fork.py": "pictures and other artifacts",
+    "session/vault/held.py": "Windows only, where closing takes no lock away",
+    "studio/persistence/giving/copies.py": "files that a session shows",
     "studio/persistence/raw_file.py": "writes into the archive that is sent",
+    "studio/persistence/viewer/export_pictures.py": "pictures of a session",
+    "studio/sessions/giving/along.py": "files that a session shows",
     "studio/sessions/parts.py": "pictures and other artifacts",
+    "studio/sessions/pearls/giving.py": "files of a pearl",
     "studio/sessions/pearls/reading.py": "files of a pearl",
+    "studio/sessions/questions.py": "pictures and other artifacts",
     "terrarium/drive/split_intent.py": "a JSON file",
     "terrarium/session/record_copy.py": "pictures and other artifacts",
 }
@@ -105,21 +119,23 @@ def _is_plain(owner, name):
     )
 
 
-def _places(kind):
-    found = set()
+def _places():
+    """Who opens what, by kind."""
+    found = {"sqlite": set(), "vault": set(), "plain": set()}
     for file in SOURCE.rglob("*.py"):
         name = file.relative_to(SOURCE).as_posix()
         text = file.read_text(encoding="utf-8")
-        if kind in _opens(text, name.startswith(FOLDERS)):
-            found.add(name)
+        of_sessions = name.startswith(FOLDERS)
+        # Outside those folders only these words can belong to an opening.
+        if of_sessions or "sqlite3" in text or "Vault" in text:
+            for kind in _opens(text, of_sessions):
+                found[kind].add(name)
     return found
 
 
-@pytest.mark.parametrize(
-    ("kind", "known"), [("sqlite", SQLITE), ("vault", VAULT), ("plain", PLAIN)]
-)
-def test_only_known_places_open_database_files(kind, known):
-    assert sorted(_places(kind)) == sorted(known), (
+def test_only_known_places_open_database_files():
+    known = {"sqlite": set(SQLITE), "vault": VAULT, "plain": set(PLAIN)}
+    assert _places() == known, (
         "go through session/vault/apart (Python's SQLite, copies) or "
         "utils/file/beside.read_start (the first bytes); add a place here only when "
         "it cannot meet a file that KohakuVault has open"

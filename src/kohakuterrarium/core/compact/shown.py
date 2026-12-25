@@ -3,12 +3,15 @@
 from collections.abc import Mapping
 from typing import Any
 
+from kohakuterrarium.core.compact.aim import IDLE
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS, without_block
 
 # Events that end a compaction; both carry the tokens its summary took.
 COMPACTION_ENDS = frozenset({"compact_complete", "compact_skipped"})
 
 MEMORY_LINE = "The creature's memory follows this summary word for word."
+
+WHILE_IDLE = "while you were away, before the model's cache of it ran out"
 
 _CHANGED = "the conversation changed meanwhile"
 _NOTHING = "nothing to summarize yet"
@@ -37,14 +40,22 @@ def writer_words(data: Mapping[str, Any]) -> str:
     failed = data.get("failed_model")
     if not isinstance(failed, Mapping):
         return f"by {name}" if name else ""
-    told = f"{failed.get('model')} failed ({failed.get('error')})"
+    why = str(failed.get("error") or "").rstrip(".")
+    told = f"{failed.get('model')} failed ({why})"
     return f"{told}, so {name} wrote it" if name else told
 
 
+def because_words(data: Mapping[str, Any]) -> str:
+    """Why the compaction began; empty when its size or a person asked for it."""
+    return WHILE_IDLE if data.get("because") == IDLE else ""
+
+
 def signed_summary(data: Mapping[str, Any]) -> str:
-    """The summary, and below it which model wrote it."""
-    by = writer_words(data)
-    return shown_summary(data) + (f"\n\n*Summary: {by}*" if by else "")
+    """The summary, and below it why it was made and which model wrote it."""
+    told = [f"Summary: {by}"] if (by := writer_words(data)) else []
+    if why := because_words(data):
+        told.insert(0, f"{why[0].upper()}{why[1:]}")
+    return shown_summary(data) + (f"\n\n*{'. '.join(told)}*" if told else "")
 
 
 def shown_summary(data: Mapping[str, Any]) -> str:

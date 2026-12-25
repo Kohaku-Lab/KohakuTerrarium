@@ -32,6 +32,7 @@ const items = computed(() => statusItemsFor(props.side))
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   user-select: none;
 }
 </style>

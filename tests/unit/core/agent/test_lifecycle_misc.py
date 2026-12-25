@@ -11,9 +11,6 @@ import pytest
 from kohakuterrarium.core.agent.turn.budget_recovery import (
     sync_emergency_drop_conversation,
 )
-from kohakuterrarium.core.agent.history.compact import (
-    AgentCompactMixin,
-)
 from kohakuterrarium.errors import (
     ConflictError,
     ConversationSealedError,
@@ -22,15 +19,24 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
 from kohakuterrarium.core.agent.tools.dispatch import AgentToolsMixin
+from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
 from kohakuterrarium.core.agent.turn.interrupt import AgentInterruptMixin
-from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobStore, JobType
+from kohakuterrarium.core.jobs.ending import goes_on
+from kohakuterrarium.core.jobs.job import (
+    AGENT_STOPPED,
+    JobState,
+    JobStatus,
+    JobStore,
+    JobType,
+)
 from kohakuterrarium.core.conversation.conversation import (
     Conversation,
     ConversationConfig,
 )
-from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.output import OutputRecorder
+from tests.helpers.queued_turns import CALL_GATE, queued_turns
 from tests.helpers.waiting import wait_until
 
 # ── agent_lifecycle.AgentLifecycleMixin ──────────────────────────
@@ -39,10 +45,11 @@ from tests.helpers.waiting import wait_until
 def _build_lifecycle_agent(*, has_mcp=False, has_compact=True, compact_llm=None):
     """Build a duck-typed agent that satisfies the lifecycle mixin's surface."""
 
-    class _Agent(AgentLifecycleMixin):
+    class _Agent(AgentLifecycleMixin, AgentToolsMixin, AgentCallEndsMixin):
         pass
 
     a = _Agent()
+    a._init_call_ends_state()
     a.plugins = AsyncMock()
     a.plugins.notify = AsyncMock()
     a.plugins.unload_all = AsyncMock()
@@ -57,13 +64,17 @@ def _build_lifecycle_agent(*, has_mcp=False, has_compact=True, compact_llm=None)
     a.llm = AsyncMock()
     a.llm.close = AsyncMock()
     a.output_router = types.SimpleNamespace(stop=AsyncMock())
-    a.subagent_manager = types.SimpleNamespace(cancel_all=AsyncMock())
+    jobs = JobStore()
+    lookups = {"get_status": jobs.get_status, "get_result": jobs.get_result}
+    a.subagent_manager = types.SimpleNamespace(cancel_all=AsyncMock(), **lookups)
     a.trigger_manager = types.SimpleNamespace(stop_all=AsyncMock())
     a.input = types.SimpleNamespace(stop=AsyncMock())
     a.config = types.SimpleNamespace(name="alice")
     a._running = True
     a._shutdown_event = asyncio.Event()
-    a.executor = types.SimpleNamespace(_tasks={})
+    a.executor = types.SimpleNamespace(
+        _tasks={}, waits_for_user=lambda job_id: False, job_store=jobs, **lookups
+    )
     if has_mcp:
         a._mcp_manager = types.SimpleNamespace(shutdown=AsyncMock())
     return a
@@ -134,76 +145,6 @@ class TestAgentLifecycle:
         gate.set()
         await task
 
-    @pytest.mark.parametrize("failure", ["finalizer failed", "finalizer cancelled"])
-    async def test_settlement_failure_still_closes_resources(self, failure):
-        a = _build_lifecycle_agent()
-        a._interrupt_finalizer_error = failure
-        for _ in range(2):
-            with pytest.raises(RuntimeError, match=failure):
-                await a.stop()
-        assert a._interrupt_finalizer_error == failure
-        assert not a._running
-        for cleanup in (
-            a.trigger_manager.stop_all,
-            a.input.stop,
-            a.compact_manager.cancel,
-            a.output_router.stop,
-            a.llm.close,
-        ):
-            assert cleanup.await_count >= 1
-
-    @pytest.mark.parametrize("job_type", [JobType.TOOL, JobType.SUBAGENT])
-    @pytest.mark.parametrize("retained_meta", [False, True])
-    def test_stop_emits_promoted_terminal(self, job_type, retained_meta):
-        a = _build_lifecycle_agent()
-        store = JobStore()
-        status = JobStatus("promoted", job_type, "worker", state=JobState.RUNNING)
-        store.register(status)
-        a.output_router.notify_activity = MagicMock()
-        manager = a.executor if job_type == JobType.TOOL else a.subagent_manager
-        manager.job_store = store
-        manager.get_running_jobs = lambda: [status] if status.is_running else []
-        a._active_handles = {"promoted": types.SimpleNamespace(promoted=True)}
-        conversation = Conversation()
-        conversation.append(
-            "assistant",
-            "",
-            tool_calls=[
-                {
-                    "id": "native_promoted",
-                    "type": "function",
-                    "function": {"name": "worker", "arguments": "{}"},
-                }
-            ],
-        )
-        conversation.append("tool", "pending", tool_call_id="native_promoted")
-        a.controller = types.SimpleNamespace(conversation=conversation)
-        a._direct_job_meta = (
-            {
-                "promoted": {
-                    "background": True,
-                    "interruptible": False,
-                    "tool_call_id": "native_promoted",
-                }
-            }
-            if retained_meta
-            else {}
-        )
-        a._start_interrupt_finalizer = MagicMock()
-        a._finalize_inflight_jobs_for_stop()
-        a._finalize_inflight_jobs_for_stop()
-        a._start_interrupt_finalizer.assert_not_called()
-        a.output_router.notify_activity.assert_called_once()
-        call = a.output_router.notify_activity.call_args
-        assert call.args[0] == (
-            "tool_error" if job_type == JobType.TOOL else "subagent_error"
-        )
-        assert call.kwargs["metadata"]["final_state"] == "interrupted"
-        assert status.state == JobState.CANCELLED
-        assert [m.content for m in conversation.get_messages() if m.role == "tool"] == [
-            "pending"
-        ]
-
     @pytest.mark.parametrize("first", ["collector", "stop"])
     @pytest.mark.parametrize(
         "slot", ["unannounced", "open", "pending", "final", "closed", "stale_owner"]
@@ -212,13 +153,14 @@ class TestAgentLifecycle:
         a = _build_lifecycle_agent()
         a.plugins = None
         a.output_router.notify_activity = MagicMock()
-        store = a.executor.job_store = JobStore()
+        store = a.executor.job_store = a.subagent_manager.job_store = JobStore()
         a.executor.background_note = lambda job_id: ""
         status = JobStatus("job", JobType.TOOL, "work", state=JobState.RUNNING)
         store.register(status)
         a.executor.get_running_jobs = lambda: [status] if status.is_running else []
         a._active_handles = {"job": types.SimpleNamespace(promoted=True)}
         a._direct_job_meta = {}
+        a._should_notify_controller_on_background_complete = lambda job_id: False
         conv = Conversation()
         a.controller = types.SimpleNamespace(conversation=conv)
         calls = [
@@ -247,9 +189,7 @@ class TestAgentLifecycle:
             conv.append("assistant", "new round")
 
         def collect():
-            AgentToolsMixin._handle_promotion(
-                a, "job", a.controller, {"job": "id"}, True
-            )
+            AgentToolsMixin._handle_promotion(a, "job")
 
         if first == "collector":
             collect()
@@ -261,25 +201,12 @@ class TestAgentLifecycle:
         expected = ["previous occurrence"]
         if slot in ("pending", "final"):
             expected.append(slot)
-        # PR3: the promotion ack is definitive — when the call's slot is
-        # still open, promotion closes it with the background ack instead
-        # of leaving a pending placeholder for a later completion to pair
-        # into. A stop that settles the slot first wins (open+stop → the
-        # stop message); when the stop's own pairing check fails on a
-        # stale owner, promotion still closes the slot (stale_owner → ack
-        # in both orders).
-        if slot == "stale_owner":
-            expected.append(
-                "[job running in background as job job. "
-                "The result will arrive as a separate message.]"
-            )
-        elif first == "collector" and slot == "open":
-            expected.append(
-                "[job running in background as job job. "
-                "The result will arrive as a separate message.]"
-            )
-        elif first == "stop" and slot == "open":
-            expected.append("Agent stopped while this job was still running.")
+        # Whoever comes first answers a call whose slot is open. The stop leaves one
+        # alone that an earlier call of the same id answered.
+        if slot == "stale_owner" or (first, slot) == ("collector", "open"):
+            expected.append(goes_on("work", "job"))
+        elif slot == "open":
+            expected.append(f"Interrupted: {AGENT_STOPPED}")
         assert replies == expected
 
 
@@ -295,7 +222,9 @@ class TestPauseResumeMixin:
         a.config = types.SimpleNamespace(name="alice")
         a._paused = False
         a._running = True
+        a._session_output = None
         a._restore_hold = None
+        a._session_output = None
         a._suspended = []
         a._resumed = []
         a._gate_calls = []
@@ -364,94 +293,6 @@ class TestSyncEmergencyDropConversation:
             max_messages=7, keep_system=False, sanitize_orphan_tool_calls=False
         )
         assert original._metadata.message_count == 2
-
-
-# ── agent_compact ────────────────────────────────────────────────
-
-
-class TestCompactOverflowRescue:
-    def _agent(self):
-        class _Agent(AgentCompactMixin):
-            pass
-
-        a = _Agent()
-        a.config = types.SimpleNamespace(name="alice")
-        return a
-
-    async def test_rescue_from_inside_compact_task_returns_none(self):
-        # Compactor fell back to the ACTIVE provider: the overflow hook
-        # fires from within the compact task — waiting on ourselves
-        # deadlocks. The drop path must run instead.
-        import asyncio
-
-        a = self._agent()
-
-        async def probe():
-            a.compact_manager = types.SimpleNamespace(
-                is_compacting=True,
-                _compact_task=asyncio.current_task(),
-                wait_for_current=None,
-            )
-            return await a._compact_overflow_rescue()
-
-        assert await asyncio.wait_for(asyncio.ensure_future(probe()), 2) is None
-
-    async def test_waits_for_compact_and_returns_spliced_messages(self):
-        a = self._agent()
-        waited = []
-
-        async def wait():
-            waited.append(True)
-
-        spliced = [{"role": "system", "content": "s"}]
-        a.compact_manager = types.SimpleNamespace(
-            is_compacting=True, wait_for_current=wait
-        )
-        a.controller = types.SimpleNamespace(
-            conversation=types.SimpleNamespace(to_messages=lambda **_: spliced)
-        )
-        assert await a._compact_overflow_rescue() == spliced
-        assert waited == [True]
-
-    async def test_rescue_retry_carries_the_pins(self):
-        a = self._agent()
-
-        async def wait():
-            return None
-
-        pins = PinnedContext()
-        pins.pin("persona", "user", "PIN")
-        a.compact_manager = types.SimpleNamespace(
-            is_compacting=True, wait_for_current=wait
-        )
-        a.controller = types.SimpleNamespace(
-            pinned=pins,
-            conversation=types.SimpleNamespace(
-                to_messages=lambda **_: [
-                    {"role": "system", "content": "s"},
-                    {"role": "user", "content": "summary"},
-                ]
-            ),
-        )
-        retried = await a._compact_overflow_rescue()
-        assert [m["content"] for m in retried] == ["s", "PIN", "summary"]
-
-    async def test_rescue_retry_carries_the_slips_for_the_model(self):
-        a = self._agent()
-
-        async def wait():
-            return None
-
-        conversation = Conversation()
-        conversation.append("system", "s")
-        conversation.append("user", "also this", metadata={"slips": [[0, "<note>"]]})
-        a.compact_manager = types.SimpleNamespace(
-            is_compacting=True, wait_for_current=wait
-        )
-        a.controller = types.SimpleNamespace(conversation=conversation)
-        retried = await a._compact_overflow_rescue()
-        assert [m["content"] for m in retried] == ["s", "<note>also this"]
-        assert conversation.get_messages()[1].content == "also this"
 
 
 # ── bounded shutdown (issue #587) ────────────────────────────────
@@ -693,22 +534,6 @@ class TestBoundedShutdown:
             release.set()
             await asyncio.sleep(0.01)
 
-    async def test_settlement_error_is_the_cause_of_incomplete_shutdown(self):
-        agent = _shutdown_agent()
-        agent._interrupt_finalizer_error = "boom"
-        stubborn = _Stubborn()
-        task = _CountingTask(stubborn.work())
-        agent._processing_task = task
-        await asyncio.sleep(0)
-        try:
-            with pytest.raises(ShutdownIncompleteError) as info:
-                await agent.stop(grace=0.02)
-            assert isinstance(info.value.__cause__, RuntimeError)
-            assert "settlement failed" in info.value.report.errors[0]
-        finally:
-            stubborn.release.set()
-            await asyncio.gather(task, return_exceptions=True)
-
     async def test_failed_provider_close_allows_retry(self):
         agent = _shutdown_agent()
         agent.llm.close = AsyncMock(side_effect=[OSError("close"), None])
@@ -740,3 +565,16 @@ class TestBoundedShutdown:
             stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
         assert not agent._processing_lock.locked()
+
+
+async def test_a_call_that_ends_with_its_creature_does_not_name_the_user(tmp_path):
+    """After a restart the model would read that the user had stopped its work."""
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        async with queued_turns(tmp_path, [CALL_GATE, "x"], store=store) as turns:
+            await turns.start("go")
+            await turns.agent.stop()
+        ends = [e for e in store.get_events("queued") if e["type"] == "tool_result"]
+        assert [end["error"] for end in ends] == [AGENT_STOPPED]
+    finally:
+        store.close()

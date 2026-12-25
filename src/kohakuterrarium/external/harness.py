@@ -80,7 +80,11 @@ class ExternalHarnessMixin:
         raise ExternalCreatureUnsupportedError("model is not declared")
 
     async def system_prompt_changed(self, prompt: str) -> None:
-        """The prompt from ``host.system_prompt()`` changed (``system_prompt``)."""
+        """``host.system_prompt()`` is another text from now on (``system_prompt``).
+
+        Called before the first turn, after the harness compacted, for another model
+        and after a long rest; other changes come in front of the next input.
+        """
         return None
 
     def supports(self, interface: str) -> bool:
@@ -114,6 +118,7 @@ class ExternalHarnessMixin:
 
     async def _restore_saved_harness(self) -> None:
         if not self.supports("resume"):
+            self.renew_system_prompt()
             return
         self._new_conversation = None
         record = await _on_store(
@@ -137,11 +142,13 @@ class ExternalHarnessMixin:
                 "No restorable harness state; the harness starts fresh",
                 creature=self.config.name,
             )
+            self.renew_system_prompt()
             return
         try:
             await self.restore_harness(record["state"])
         except Exception as exc:
             self._begin_anew(elsewhere)
+            self.renew_system_prompt()
             logger.warning(
                 "restore_harness() failed; the harness continues fresh",
                 creature=self.config.name,

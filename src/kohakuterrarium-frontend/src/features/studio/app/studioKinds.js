@@ -39,34 +39,17 @@ export function workspaceModules(summary) {
   return out
 }
 
+/** The name of a listed creature's folder, which it is opened by. */
+export const folderOf = (creature) => creature.folder || creature.name
+
 export const TERRARIUM_ICON = "i-carbon-network-4"
 
-function yamlScalar(v) {
-  return /^[\w@./-]+$/.test(String(v)) ? String(v) : JSON.stringify(v)
-}
-
-function yamlMap(entry, indent, first = indent) {
-  return Object.entries(entry)
-    .map(([k, v], i) => `${i ? indent : first}${k}: ${yamlScalar(v)}`)
-    .join("\n")
-}
-
-/**
- * The creature-config YAML that plugs a module in: a list entry for tools,
- * sub-agents, plugins and triggers; `input:` for an input; a named output.
- */
-export function wiringSnippet(kind, name, entry) {
-  if (!entry) return ""
-  if (kind === "inputs") return `input:\n${yamlMap(entry, "  ")}`
-  if (kind === "outputs")
-    return `output:\n  named_outputs:\n    ${name}:\n${yamlMap(entry, "      ")}`
-  return `${kind}:\n${yamlMap(entry, "    ", "  - ")}`
-}
-
-/** A short label for a workspace: the local project, a package ref, or the folder name. */
+/** A short label for a workspace: a project, a package ref, or the folder name. */
 export function workspaceLabel(summary, t) {
   if (!summary) return ""
-  if (summary.is_project) return t("studioApp.ws.project")
+  if (summary.is_project)
+    return t(summary.own_project ? "studioApp.ws.mine" : "studioApp.ws.project")
+  if (summary.ref_prefix === "@") return t("studioApp.ws.server")
   if (summary.ref_prefix) return summary.ref_prefix
   const parts = String(summary.root || "")
     .split(/[\\/]/)

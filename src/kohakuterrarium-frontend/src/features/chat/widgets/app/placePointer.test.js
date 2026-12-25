@@ -104,13 +104,6 @@ describe("placePointer", () => {
     })
   })
 
-  it("takes the point of a click on a drawing", () => {
-    box($("canvas"), 100, 100, 200, 100)
-    start()
-    press($("canvas"), { x: 150, y: 150 })
-    expect(onPlace.mock.calls[0][0].box).toEqual([0.25, 0.5, 0.25, 0.5])
-  })
-
   it("takes the smallest element that holds a drag over the page", () => {
     box(root, 0, 0, 1000, 500)
     box($("section"), 0, 0, 900, 200)
@@ -178,7 +171,8 @@ it("works as the text the app frame gets", () => {
   const posted = []
   const listeners = {}
   const parent = { postMessage: (message) => posted.push(message) }
-  const frame = { addEventListener: (name, fn) => (listeners[name] = fn) }
+  const addEventListener = (name, fn) => (listeners[name] = fn)
+  const frame = { __proto__: globalThis, parent, addEventListener }
   new Function("window", "parent", pointerScript())(frame, parent)
   const ask = (source, on) =>
     listeners.message({ source, data: { jsonrpc: "2.0", method: "kt/point", params: { on } } })

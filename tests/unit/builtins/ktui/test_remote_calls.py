@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from kohakuterrarium.builtins.ktui.channels import ChannelView
+from kohakuterrarium.builtins.ktui.outside import Outside
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import project_view
 from kohakuterrarium.builtins.ktui.pages.work.goals import _history
@@ -19,6 +20,7 @@ from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteCreature,
     RemoteEngine,
 )
+from kohakuterrarium.llm import discovery_words
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.terrarium.drive.requests import DrivePatch
 from kohakuterrarium.terrarium.service.node import unanswered
@@ -111,47 +113,74 @@ async def test_the_team_edits_reach_the_routes_of_the_server():
     assert set(session.calls[1::2]) == {"read again"}
 
 
-async def test_agents_outside_kt_go_through_the_guest_routes(monkeypatch):
-    session = _Session()
-    engine = RemoteEngine(session)
-    guests, managing = "/api/sessions/s1/guests", "/api/symbionts"
-    left = {"id": "m0", "name": "gone", "left": 5.0}
-    here = {"id": "m1", "name": "claude", "left": None}
-    answers = {
-        guests: {"guests": [{"guest_id": "g1"}], "invitations": []},
-        managing: {"symbionts": [left, here], "invitations": [{"guest_id": "m2"}]},
-    }
+class _Kt:
+    """The KT of an attached session: what it was asked, and its ``answers``."""
 
-    async def get(path):
-        answer = answers[path]
+    def __init__(self, session, answers):
+        self.session, self.answers, self.calls = session, answers, []
+
+    async def url(self):
+        return "http://box:9"
+
+    async def get(self, path):
+        answer = self.answers[path]
         if isinstance(answer, Exception):
             raise answer
         return answer
 
-    monkeypatch.setattr(session, "get", get, raising=False)
-    listed = await engine.guests()
+    async def post(self, path, body):
+        self.calls.append((path, body))
+
+    async def delete(self, path):
+        self.calls.append((path, None))
+
+
+async def test_agents_outside_kt_go_through_the_guest_routes():
+    session = _Session()
+    guests, managing = "/api/sessions/s1/guests", "/api/symbionts"
+    left = {"id": "m0", "name": "gone", "left": 5.0}
+    here = {"id": "m1", "name": "claude", "left": None}
+    other = {"guests": [{"guest_id": "g2"}], "invitations": []}
+    answers = {
+        guests: {"guests": [{"guest_id": "g1"}], "invitations": []},
+        managing: {"symbionts": [left, here], "invitations": [{"guest_id": "m2"}]},
+        "/api/sessions/active": [
+            {"session_id": one, "name": f"of {one}"} for one in ("s1", "s2", "s3")
+        ],
+        "/api/sessions/s2/guests": other,
+        "/api/sessions/s3/guests": RemoteError("it has ended", 404),
+    }
+    kt = _Kt(session, answers)
+    outside = Outside(kt)
+    listed = await outside.guests()
     assert [g["guest_id"] for g in listed["guests"]] == ["g1", "m1"]
     assert listed["guests"][1]["whole_kt"] and listed["invitations"][0]["whole_kt"]
     assert listed["manageable"]
+    everywhere = (await outside.guests(everywhere=True))["guests"]
+    assert everywhere[2:] == [
+        {"guest_id": "g2", "session": "of s2", "session_id": "s2"}
+    ]
     # A laboratory host is managed by nobody; any other failure is told.
     answers[managing] = RemoteError("a laboratory host", 409)
-    listed = await engine.guests()
+    listed = await outside.guests()
     assert not listed["manageable"] and len(listed["guests"]) == 1
     answers[managing] = RemoteError("broken", 500)
     with pytest.raises(RemoteError):
-        await engine.guests()
+        await outside.guests()
 
-    await engine.invite_guest(True)
-    await engine.invite_manager()
-    await engine.remove_manager("m1")
-    await engine.remove_guest("g1")
-    assert session.calls == [
-        (f"{guests}/invitations", {"privileged": True, "at": session.base_url}),
-        (f"{managing}/invitations", {"at": session.base_url}),
+    await outside.invite_guest(True)
+    await outside.invite_manager()
+    await outside.remove_manager("m1")
+    await outside.remove_guest("g1")
+    await outside.remove_guest("g2", "s2")
+    assert kt.calls == [
+        (f"{guests}/invitations", {"privileged": True, "at": "http://box:9"}),
+        (f"{managing}/invitations", {"at": "http://box:9"}),
         (f"{managing}/m1", None),
         (f"{guests}/g1", None),
-        "read again",
+        ("/api/sessions/s2/guests/g2", None),
     ]
+    assert session.calls == ["read again", "read again"]
     creature = RemoteCreature(session, {"creature_id": "g1", "guest": {"waiting": 1}})
     assert creature.guest == {"waiting": 1}
     creature.update({"creature_id": "g1", "guest": {"waiting": 0}})
@@ -174,13 +203,14 @@ async def test_a_command_is_answered_in_the_language_of_the_computer(monkeypatch
     session = SimpleNamespace(
         post=AsyncMock(return_value={"output": "ok"}), refresh_creatures=AsyncMock()
     )
-    agent = RemoteAgent.__new__(RemoteAgent)
-    agent.session, agent._path = session, lambda route: route
+    session.session_id = "s1"
+    agent = RemoteAgent(session, {"creature_id": "c1", "name": "alice"})
     result = await agent._try_slash_command_text("/status now")
     assert result.output == "ok"
-    session.post.assert_awaited_once_with(
-        "command", {"command": "status", "args": "now", "language": "ko"}
-    )
+    [(path, asked)] = [call.args for call in session.post.await_args_list]
+    assert path == "/api/sessions/s1/creatures/c1/command"
+    assert (asked["command"], asked["args"]) == ("status", "now")
+    assert asked["language"] == "ko"
 
 
 async def test_a_channel_message_names_the_machines_that_do_not_have_it():
@@ -188,17 +218,19 @@ async def test_a_channel_message_names_the_machines_that_do_not_have_it():
         {"message_id": "m1", "held_for": ["desk"], "not_delivered_to": ["lab"]},
         {"message_id": "m2"},
     ]
-    session = SimpleNamespace(session_id="s1", post=AsyncMock(side_effect=answers))
+    session = RemoteSession("http://kt", "s1")
+    session.post = AsyncMock(side_effect=answers)
     channel, notify = RemoteChannel(session, "news", []), Mock()
     view = SimpleNamespace(
         _channel=lambda: channel,
         focused=False,
+        answering=None,
         shell=SimpleNamespace(app=Mock(notify=notify)),
     )
     await ChannelView.send(view, "hello")
-    path, body = session.post.await_args.args
+    path, body = session.post.await_args_list[0].args[:2]
     assert path == "/api/sessions/topology/s1/channels/news/send"
-    assert body == {"content": "hello", "sender": "human"}
+    assert (body["content"], body["sender"]) == ("hello", "human")
     [(said, level)] = [call.args for call in notify.call_args_list]
     assert "not on desk yet" in said and "not delivered to lab" in said
     assert level == "warning"
@@ -226,14 +258,46 @@ async def test_a_call_nobody_answered_is_told_in_the_users_words(code, machine, 
     )
     async with session.http:
         with pytest.raises(RemoteError) as said:
-            await session.engine.add_creature("@kt-biome/creatures/general")
+            await session.engine.adding.add("@kt-biome/creatures/general", None)
         assert str(said.value) == str(told)
         prefer("de")
         try:
             with pytest.raises(RemoteError, match=f"^{german}"):
-                await session.engine.add_creature("@kt-biome/creatures/general")
+                await session.engine.adding.add("@kt-biome/creatures/general", None)
         finally:
             prefer(None)
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "german"),
+    [
+        (400, {"json": {"detail": "own words"}}, "own words"),
+        (
+            409,
+            {"json": {"detail": f"{discovery_words.NO_GROK}\nIt answered: HTTP 401"}},
+            "Bei Grok ist niemand angemeldet. Melde dich an und lies die Liste noch "
+            "einmal ein.\nSeine Antwort: HTTP 401",
+        ),
+        (404, {"json": {"detail": "Not Found"}}, "der Server hat mit 404 geantwortet"),
+        (502, {"text": "<h1>proxy</h1>"}, "der Server hat mit 502 geantwortet"),
+    ],
+)
+async def test_a_refusal_is_told_without_its_number(status, body, german):
+    """The number is said only where the server gave no words."""
+    session = RemoteSession("http://server", "s1", token="")
+    await session.http.aclose()
+    session.http = httpx.AsyncClient(
+        base_url="http://server",
+        transport=httpx.MockTransport(lambda _: httpx.Response(status, **body)),
+    )
+    prefer("de")
+    try:
+        async with session.http:
+            with pytest.raises(RemoteError) as said:
+                await session.get("/api/anything")
+    finally:
+        prefer(None)
+    assert (str(said.value), said.value.status) == (german, status)
 
 
 async def test_a_typed_answer_that_did_not_arrive_is_shown_again():

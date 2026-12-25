@@ -1,6 +1,7 @@
 /** What is said when a session is deleted, in every supported locale. */
 export default {
   en: {
+    "sessionDelete.running": "It is running and is stopped first.",
     "sessionDelete.files": "Also delete its pictures, videos and other files ({n}, {size})",
     "sessionDelete.filesAway":
       "Also delete the pictures, videos and other files it may have on {machine}",
@@ -24,6 +25,7 @@ export default {
     "sessionDelete.deletedKept": "Session deleted; its files stay on the disk",
   },
   "zh-TW": {
+    "sessionDelete.running": "它正在執行，會先停下來。",
     "sessionDelete.files": "一併刪除它的圖片、影片與其他檔案（{n} 個，{size}）",
     "sessionDelete.filesAway": "一併刪除它在 {machine} 上可能有的圖片、影片與其他檔案",
     "sessionDelete.filesAndDesks":
@@ -42,6 +44,7 @@ export default {
     "sessionDelete.deletedKept": "工作階段已刪除，它的檔案留在磁碟上",
   },
   "zh-CN": {
+    "sessionDelete.running": "它正在运行，会先停下来。",
     "sessionDelete.files": "同时删除它的图片、视频和其他文件（{n} 个，{size}）",
     "sessionDelete.filesAway": "同时删除它在 {machine} 上可能有的图片、视频和其他文件",
     "sessionDelete.filesAndDesks":
@@ -59,10 +62,11 @@ export default {
     "sessionDelete.deletedKept": "会话已删除，它的文件留在磁盘上",
   },
   ja: {
+    "sessionDelete.running": "実行中のため、先に停止します。",
     "sessionDelete.files": "画像、動画、その他のファイルも削除する（{n} 件、{size}）",
     "sessionDelete.filesAway": "{machine} にあるかもしれない画像、動画、その他のファイルも削除する",
     "sessionDelete.filesAndDesks":
-      "画像、動画、その他のファイルも削除する（{n} 件、{size}）、クリーチャーのデスクトップ（{desks} 件）も",
+      "画像、動画、その他のファイル（{n} 件、{size}）と、クリーチャーのデスクトップ（{desks} 件）も削除する",
     "sessionDelete.desks": "クリーチャーのデスクトップも削除する（{n} 件）",
     "sessionDelete.desksLeft":
       "セッションを削除しました。削除できなかったデスクトップは設定に残っています",
@@ -70,7 +74,7 @@ export default {
     "sessionDelete.shared":
       "ほかのセッションが画像や動画を表示する可能性があるため、これらのファイルはディスクに残ります。",
     "sessionDelete.pearls":
-      "パール {n} 個はセッションと一緒に削除されます。分岐したセッションは自分のパールを保ちます。",
+      "パール {n} 個はセッションと一緒に削除されます。分岐したセッションのパールは残ります。",
     "sessionDelete.unsaved": "{titles} に書いた内容はまだ保存されておらず、一緒に削除されます。",
     "sessionDelete.machine": "{machine} にあるコピーも削除されます。",
     "sessionDelete.machineNow": "{machines} にある分は今すぐ削除されます。",
@@ -80,6 +84,7 @@ export default {
     "sessionDelete.deletedKept": "セッションを削除しました。ファイルはディスクに残っています",
   },
   ko: {
+    "sessionDelete.running": "실행 중이므로 먼저 중지합니다.",
     "sessionDelete.files": "이미지, 동영상 및 기타 파일도 삭제 ({n}개, {size})",
     "sessionDelete.filesAway": "{machine}에 있을 수 있는 이미지, 동영상 및 기타 파일도 삭제",
     "sessionDelete.filesAndDesks":
@@ -101,6 +106,7 @@ export default {
     "sessionDelete.deletedKept": "세션이 삭제되었습니다. 파일은 디스크에 남아 있습니다",
   },
   de: {
+    "sessionDelete.running": "Sie läuft und wird zuerst beendet.",
     "sessionDelete.files": "Auch Bilder, Videos und andere Dateien löschen ({n}, {size})",
     "sessionDelete.filesAway":
       "Auch Bilder, Videos und andere Dateien löschen, die sie vielleicht auf {machine} hat",

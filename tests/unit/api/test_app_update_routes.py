@@ -128,7 +128,7 @@ class _Page:
 async def test_progress_arrives_while_the_update_still_runs(monkeypatch, ok):
     arrived = threading.Event()
 
-    def update(push):
+    def update(push, *, ahead):
         push("download", 10, "first")
         assert arrived.wait(10), "progress must arrive while the update runs"
         push("extract", 80, "second")
@@ -146,7 +146,7 @@ async def test_nothing_is_left_waiting_however_the_update_ends(monkeypatch, end)
     started, release = threading.Event(), threading.Event()
     before = asyncio.all_tasks()
 
-    def update(push):
+    def update(push, *, ahead):
         started.set()
         assert release.wait(10)
         push("extract", 90, "late")

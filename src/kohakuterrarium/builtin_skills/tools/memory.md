@@ -7,7 +7,7 @@ tags: [memory]
 
 # memory
 
-A summary of older messages loses detail. Your notes stand behind it word for word.
+Your notes stand word for word behind a summary of older messages.
 
 ## Arguments
 
@@ -15,34 +15,41 @@ A summary of older messages loses detail. Your notes stand behind it word for wo
 | --- | --- | --- | --- |
 | action | string | yes | `write`, `edit`, `read` or `delete` |
 | name | string | no | Short name such as `plan`. `read` without it lists the notes |
-| content | string | no | The whole text for `write`; for `edit`, what replaces `old` |
-| old | string | no | For `edit`: the exact text to replace, found once in the note |
-| where | string | no | Leave out for the work at hand (`session`). `kept`: only what later sessions on other work need |
+| content | string | no | The whole text; for `edit`, what replaces `old` |
+| old | string | no | For `edit`: the exact text to replace, found once |
+| find | string | no | For `read`: words to look for in all notes, or in `name` |
+| line | integer | no | For `read`: the line of a long note to begin with |
+| where | string | no | Default `session`, the work at hand. `kept`: only what later sessions on other work need |
 
 ## Behavior
 
 - Write down what later work depends on: the plan and where it stands, decisions
-  and their reasons, findings, exact numbers, paths and names. A step without a
-  result needs no note.
-- Keep one note per subject. When a value in it changes, `edit` it: a note does
-  not follow by itself, and a later change told elsewhere holds over it.
+  and reasons, findings, exact numbers, paths, names.
+- Keep one note per subject. When a value in it changes, `edit` it: a later change
+  told elsewhere holds over a note. After a change you are told which other notes
+  still say what you replaced.
 - `kept` is for what stays true once this work is done, such as how the project
   is built or what the user prefers. The state of a task is not.
-- The user sees the notes and can change them. You are shown such a change before
-  your own `write` or `edit` is accepted.
-- With other creatures in the group, `where: team` shares a note with all of them.
-- What the user should receive is a file or an answer, not a note.
+- The user sees and can change the notes. You are shown such a change before your
+  own is accepted.
+- With others in the group, `where: team` shares a note with all of them.
 
 ## Reference
 
+- What the user should receive is a file or an answer, not a note.
 - `write` creates a note or replaces its whole text. `edit` with an empty
   `content` removes the old text.
 - After a summary about 2,000 tokens of notes return whole, the newest first. A
   longer one returns by its beginning, the others by name and first line; `read`
-  gives the full text.
+  gives the text, a long one in parts of about 8,000 tokens.
+- `find` gives the lines that have all the words, or else one of them, with the
+  number of the line. Kept notes and those of the team come with their date.
+- A log or a table that grows belongs into a file; a note says where it is. A kept
+  note has at most 1 MB.
 - Without `where` a call finds the note of this session first, then that of the
   team, then the kept one. Writing with `where: team` or `kept` moves this
-  session's note of that name there.
+  session's note of that name there. To have a kept note in this session alone,
+  write it with `where: session` and delete the kept one.
 - A team note is there for every creature of the group and the user, and follows no
   branch. The others are told by name that it changed, and are not woken: to have
   something done at once, send a message. When two groups join and both have a note

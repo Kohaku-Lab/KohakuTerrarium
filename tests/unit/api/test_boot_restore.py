@@ -19,12 +19,17 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.auth.scopes import Scopes, _user_session_dir
-from kohakuterrarium.api.deps import _session_dir, get_service_legacy
+from kohakuterrarium.api.deps import _session_dir, get_service, get_service_legacy
 from kohakuterrarium.api.routes.persistence import restore_state
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.config.words import LANGUAGES
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 
 from kohakuterrarium.studio.sessions.live import live_sessions, restore
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.open_folders import closed_message
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 
 def test_auto_resume_is_on_unless_turned_off(monkeypatch):
@@ -101,9 +106,12 @@ def test_restore_state_lists_rows_and_dismiss_drops_one(tmp_path, monkeypatch):
     registry.add(
         tmp_path / "b.kohakutr", session_id="b", session_dir="d", boot_id="earlier"
     )
-    registry.update(
-        tmp_path / "b.kohakutr", claimed_by=rs.BOOT_ID, failed="pwd missing"
-    )
+    refused = closed_message(["/srv/team"])
+    registry.update(tmp_path / "b.kohakutr", claimed_by=rs.BOOT_ID, failed=refused)
+    store = SessionStore(tmp_path / "b.kohakutr")
+    store.init_meta("b", "agent", "", str(tmp_path), ["b"])
+    store.meta["name"] = "March receipts"
+    store.close(update_status=False)
     # One that is being brought back into a new file, which has a row already.
     registry.add(
         tmp_path / "c.kohakutr", session_id="c", session_dir="d", boot_id="earlier"
@@ -112,6 +120,9 @@ def test_restore_state_lists_rows_and_dismiss_drops_one(tmp_path, monkeypatch):
     registry.add(
         tmp_path / "c.kohakutr-v4", session_id="c", session_dir="d", boot_id=rs.BOOT_ID
     )
+    # That of an account, which waits until accounts are used again.
+    theirs = _user_session_dir(7) / "d.kohakutr"
+    registry.add(theirs, session_id="d", session_dir=theirs.parent, boot_id="earlier")
     client, _app = _client(tmp_path)
     state = client.get("/api/sessions/restore-state").json()
     assert (state["enabled"], state["running"]) == (True, False)
@@ -119,12 +130,18 @@ def test_restore_state_lists_rows_and_dismiss_drops_one(tmp_path, monkeypatch):
         (r["session_id"], r["restored_this_boot"], r["failed"]) for r in state["rows"]
     ] == [
         ("a", True, None),
-        ("b", False, "pwd missing"),
+        ("b", False, refused),
         ("c", False, None),
         ("c", True, None),
     ]
+    failed = state["rows"][1]
+    assert failed["title"] == "March receipts"
+    assert set(failed["said"]) == set(LANGUAGES)
+    assert all("/srv/team" in said for said in failed["said"].values())
+    drop = "/api/sessions/restore-state/dismiss"
+    assert client.post(drop, json={"path": str(theirs)}).status_code == 404
     assert client.post(
-        "/api/sessions/restore-state/dismiss",
+        drop,
         json={"path": str(tmp_path / "b.kohakutr")},
     ).json() == {"removed": True}
     assert [
@@ -165,6 +182,35 @@ async def test_a_session_that_waits_to_come_back_is_not_called_cut_off(
     found = {row["name"]: row["stop_reason"] for row in rows["sessions"]}
     assert found == {"waits": says, "ended": "crash"}
     assert index["stop_reason"] == says
+
+
+@pytest.mark.parametrize("comes_back, status", [(True, 200), (False, 404)])
+async def test_a_session_asked_for_while_it_comes_back_is_waited_for(
+    tmp_path, monkeypatch, comes_back, status
+):
+    """The page of a started app asks for the session it showed last."""
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    app = create_app()
+    async with Terrarium() as engine:
+        app.dependency_overrides[get_service] = lambda: LocalTerrariumService(engine)
+        goes_on = asyncio.Event()
+
+        async def restore_all():
+            await goes_on.wait()
+            if comes_back:
+                await engine.add_creature(
+                    AgentConfig(name="maker"), creature_id="was_open"
+                )
+
+        app.state.restore_task = asyncio.create_task(restore_all())
+        transport = httpx.ASGITransport(app=app)
+        base = "http://127.0.0.1"
+        async with httpx.AsyncClient(transport=transport, base_url=base) as client:
+            asked = asyncio.create_task(client.get("/api/sessions/active/was_open"))
+            done, _ = await asyncio.wait({asked}, timeout=0.3)
+            assert not done
+            goes_on.set()
+            assert (await asyncio.wait_for(asked, 10)).status_code == status
 
 
 def _left_by_an_earlier_boot(folder, *names):

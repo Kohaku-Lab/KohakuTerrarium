@@ -1,12 +1,16 @@
-"""A creature's modules (plugins, native tools, tools) for the Settings page: their inventory,
+"""A creature's modules (plugins, tools, sub-agents) for the Settings page: their inventory,
 switching one on or off, and its options in a form. Works on a local engine and on a session
 in a server alike.
 """
 
+import re
+import time
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker
 
+from kohakuterrarium.builtins.command_words.origins import said_origin
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.settings.options import (
     NO_VALUE,
@@ -15,8 +19,10 @@ from kohakuterrarium.builtins.ktui.pages.settings.options import (
     plain,
 )
 from kohakuterrarium.builtins.ktui.pages.settings.rows import Row
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.words import reason_of, say
+from kohakuterrarium.builtins.module_words import ModuleWords, together
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -25,9 +31,13 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 PLUGIN = "plugin"
-TOOLS = ("native_tool", "tool")
+TOOLS = ("native_tool", "tool", "subagent")
+# What a kind is called where its rows stand among others.
+_KINDS = {"native_tool": "native tool", "subagent": "sub-agent"}
 # the one field of a module that keeps values it has no schema for
 ALL_OPTIONS = "options"
+# a list that could not be read is asked for again when it is looked at after this time
+AGAIN_SECONDS = 5.0
 
 
 def module_service(shell: "KtuiShell") -> Any:
@@ -36,12 +46,70 @@ def module_service(shell: "KtuiShell") -> Any:
     return remote if remote is not None else LocalTerrariumService(shell.engine)
 
 
+# The section in ``section/card``; that of a package has a slash of its own.
+_SECTION = re.compile(r"ext:[^/]+/[^/]+|[^/]+")
+
+
 def _about(module: dict) -> str:
-    """Where a tool comes from, and what the module does."""
-    origin = module.get("origin")
-    label = origin.get("label", "") if isinstance(origin, dict) else ""
-    description = plain(module.get("description"), 300)
-    return " · ".join(part for part in (label, description) if part)
+    """What it is, where it comes from, and what it does."""
+    kind = say("sub-agent") if module.get("type") == "subagent" else ""
+    label = said_origin(module, say)
+    description = plain(ModuleWords(module, system_language()).about, 300)
+    return " · ".join(part for part in (kind, label, description) if part)
+
+
+def _switch(module: dict) -> Row:
+    label, detail = module["name"], _about(module)
+    if module.get("group"):
+        words = ModuleWords(module, system_language())
+        now = words.standing if module.get("enabled") else ""
+        between = "" if not now or now.endswith("。") else " "
+        label, detail = f"  {words.part}", f"{now}{between}{detail}"
+    return Row(
+        label=label,
+        detail=detail,
+        action=f"module:{module['type']}:{module['name']}",
+        enter="options" if module.get("schema") or module.get("options") else "",
+        on=module.get("enabled"),
+    )
+
+
+def _entry(modules: list[dict]) -> list[Row]:
+    """A module, or what several of them are together: a row that leads to their page
+    and a switch for each."""
+    rows = [row for m in modules for row in (_switch(m), *_gaps(m))]
+    if not modules[0].get("group"):
+        return rows
+    words = ModuleWords(modules[0], system_language())
+    page = f"page:{at}" if (at := page_of(modules)) else ""
+    enter = "open" if page else ""
+    return [Row(words.group, words.group_about, action=page, enter=enter), *rows]
+
+
+def page_of(modules: list[dict]) -> str:
+    """The section of the settings page that is about these modules, or nothing."""
+    places = (_SECTION.match(str(m.get("settings_at") or "")) for m in modules)
+    return next((place[0] for place in places if place), "")
+
+
+def _gaps(module: dict) -> list[Row]:
+    """What a guard that is on cannot hold back, below its switch."""
+    if not module.get("enabled"):
+        return []
+    words = ModuleWords(module, system_language())
+    first: list[Row] = []
+    more: list[Row] = []
+    for gap in module.get("gaps") or ():
+        key = f"gap.{gap['what']}"
+        if label := words.option(key, "label"):
+            names = ", ".join(gap.get("names") or ())
+            detail = plain(
+                " ".join(filter(None, (words.option(key, "doc"), names))), 400
+            )
+            rows = first if gap.get("first") else more
+            rows.append(Row(label, detail, faint=True))
+    head = words.option("gap.more" if first else "gap", "label")
+    return [*first, *([Row(head, faint=True)] if more and head else ()), *more]
 
 
 class Modules:
@@ -50,6 +118,13 @@ class Modules:
         # what was read, by creature
         self.loaded: dict[str, list[dict]] = {}
         self._loading: set[str] = set()
+        # why the last try gave nothing, and when that was
+        self._failed: dict[str, tuple[str, float]] = {}
+
+    def failure(self, entry: "Entry") -> str:
+        """Why they are not known, just after a try; else empty."""
+        why, at = self._failed.get(entry.creature.creature_id, ("", 0.0))
+        return why if time.monotonic() - at < AGAIN_SECONDS else ""
 
     def known(self, entry: "Entry") -> bool:
         return entry.creature.creature_id in self.loaded
@@ -58,21 +133,19 @@ class Modules:
         """The modules of ``kinds`` (read in the background the first time)."""
         cid = entry.creature.creature_id
         if cid not in self.loaded:
+            if (away := absence_of(entry.creature)) is not None:
+                return [Row(away.why, faint=True)]
+            if why := self.failure(entry):
+                return [Row(say("not read: {why}", why=why), faint=True)]
             if cid not in self._loading:
                 self._loading.add(cid)
                 self.shell.spawn(self.load(cid))
             return [Row(say("loading…"), faint=True)]
         return [
-            Row(
-                label=m["name"],
-                detail=_about(m),
-                action=f"module:{m['type']}:{m['name']}",
-                enter="options" if m.get("schema") or m.get("options") else "",
-                on=m.get("enabled"),
-            )
+            row
             for kind in kinds
-            for m in self.loaded[cid]
-            if m["type"] == kind
+            for modules in together(m for m in self.loaded[cid] if m["type"] == kind)
+            for row in _entry(modules)
         ]
 
     async def load(self, cid: str) -> None:
@@ -80,7 +153,7 @@ class Modules:
             self.loaded[cid] = list(await module_service(self.shell).list_modules(cid))
         except Exception as exc:
             logger.debug("modules not listed", error=str(exc))
-            self.loaded[cid] = []
+            self._failed[cid] = (one_line(reason_of(exc), 120), time.monotonic())
         finally:
             self._loading.discard(cid)
         self.shell.chrome.pages.settings.reload()
@@ -112,20 +185,49 @@ class Modules:
                 say("{name} has nothing to set", name=module["name"]), "info"
             )
             return
-        title = f"{say(module['type'].replace('_', ' '))} · {module['name']}"
+        title = f"{say(_KINDS.get(module['type'], module['type']))} · {module['name']}"
         match await self.shell.panel(Picker(items=actions, title=title)):
             case "toggle":
                 await self.toggle(entry, what)
             case "options":
                 await self.options(entry, what)
 
+    async def menu_of_group(self, entry: "Entry", group: str) -> None:
+        """The switches of the plugins that are one entry, and the page about them."""
+        loaded = self.loaded.get(entry.creature.creature_id, [])
+        found = together(m for m in loaded if m.get("group") == group)
+        if not found:
+            return
+        [modules] = found
+        actions = []
+        for module in modules:
+            words = ModuleWords(module, system_language())
+            mark = "[✓]" if module["enabled"] else "[ ]"
+            what = f"{module['type']}:{module['name']}"
+            now = words.standing if module["enabled"] else ""
+            actions.append(
+                {"label": f"{mark} {words.part}", "detail": now or None, "value": what}
+            )
+        if page := page_of(modules):
+            label = say("Settings on the page")
+            actions.append({"label": label, "value": f"page:{page}"})
+        title = ModuleWords(modules[0], system_language()).group
+        chosen = await self.shell.panel(Picker(items=actions, title=title))
+        if chosen and chosen.startswith("page:"):
+            await self.shell.settings.act(chosen)
+        elif chosen:
+            await self.toggle(entry, chosen)
+
     async def toggle(self, entry: "Entry", what: str) -> None:
         shell, cid = self.shell, entry.creature.creature_id
         kind, _, name = what.partition(":")
+        shown = self._find(cid, what)
+        wanted = None if shown is None else not shown.get("enabled")
         try:
-            result = await module_service(shell).toggle_module(cid, kind, name) or {}
+            service = module_service(shell)
+            result = await service.toggle_module(cid, kind, name, wanted) or {}
         except Exception as exc:
-            shell.app.notify(f"{name}: {one_line(str(exc), 120)}", "error")
+            shell.app.notify(f"{name}: {one_line(reason_of(exc), 300)}", "error")
         else:
             state = "on" if result.get("enabled") else "off"
             said = say(
@@ -150,7 +252,10 @@ class Modules:
         if not schema:
             shell.app.notify(say("{name} has no options", name=name), "info")
             return
-        fields = [field(key, spec, values.get(key)) for key, spec in schema.items()]
+        words = ModuleWords({"type": kind, "name": name}, system_language())
+        fields = [
+            field(key, spec, values.get(key), words) for key, spec in schema.items()
+        ]
 
         async def save(answers: dict[str, str]) -> dict[str, str]:
             changed, wrong = _changed(schema, fields, answers)

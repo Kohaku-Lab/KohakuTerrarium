@@ -24,9 +24,7 @@ INPUT_EVENT = "user_input_injected"
 # Events that add a message to a turn that is already open.
 JOINED_EVENTS = frozenset({INBOUND_EVENT, INPUT_EVENT})
 # These have records of their own.
-_RECORDED_TYPES = frozenset(
-    {EventType.USER_INPUT, EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT}
-)
+_RECORDED_TYPES = frozenset({EventType.USER_INPUT, EventType.TOOL_COMPLETE})
 
 
 def is_inbound(event: TriggerEvent) -> bool:
@@ -49,7 +47,9 @@ def inbound_payload(event: TriggerEvent, content: Any) -> dict[str, Any]:
     payload = {
         "content": content,
         "event_type": event.type,
-        "from": context.get("source") or context.get("sender"),
+        "from": context.get("source_name")
+        or context.get("source")
+        or context.get("sender"),
         "source_event_type": context.get("source_event_type"),
         "channel": context.get("channel"),
     }
@@ -85,6 +85,8 @@ def inbound_row(agent: Any, event: TriggerEvent, content: Any = None) -> dict | 
         # Like the rest of what happens before the first user message.
         turn_index = branch_id = None
     payload = inbound_payload(event, content)
+    if pending_id := pending_id_of(event):
+        payload["pending_id"] = pending_id
     return _joined_row(INBOUND_EVENT, payload, turn_index, branch_id, path)
 
 

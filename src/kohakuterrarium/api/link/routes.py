@@ -1,17 +1,21 @@
 """``/api/link``: what ``kt-link`` talks to. A code or key is the credential here."""
 
-from pathlib import Path
+import asyncio
+from collections.abc import Coroutine
 from typing import Any, TypeVar
+from uuid import uuid4
 
-from fastapi import APIRouter, Header, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi import Header, HTTPException, Request
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
-import kohakuterrarium.link as link
 from kohakuterrarium.api.link.door import GuestRefusedError, call, join
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import error_text
+from kohakuterrarium.link.one_file import one_file
+from kohakuterrarium.utils.async_utils import end_tasks
 
-router = APIRouter()
+router = Router()
 _Payload = TypeVar("_Payload", bound=BaseModel)
 
 
@@ -48,6 +52,30 @@ async def _read(request: Request, model: type[_Payload], limit: int) -> _Payload
         raise HTTPException(422, "This request cannot be read.") from exc
 
 
+class _HungUpError(Exception):
+    """The client is gone before it had an answer."""
+
+
+async def _while_somebody_waits(
+    request: Request, waits: asyncio.Event, work: Coroutine[Any, Any, dict[str, Any]]
+) -> dict[str, Any]:
+    """The result of ``work``. Once ``waits`` is set the client may hang up meanwhile."""
+
+    async def hung_up() -> None:
+        await waits.wait()
+        while (await request.receive())["type"] != "http.disconnect":
+            continue
+
+    asked, gone = asyncio.ensure_future(work), asyncio.ensure_future(hung_up())
+    try:
+        await asyncio.wait({asked, gone}, return_when=asyncio.FIRST_COMPLETED)
+        if not asked.done():
+            raise _HungUpError
+        return asked.result()
+    finally:
+        await end_tasks(asked, gone)
+
+
 def _refused(error: GuestRefusedError) -> HTTPException:
     code = "link_void" if error.void else "link_refused"
     return HTTPException(403, {"code": code, "message": str(error)})
@@ -66,12 +94,25 @@ async def join_session(request: Request) -> dict[str, Any]:
 async def guest_call(
     request: Request, x_kt_link_key: str = Header(default="")
 ) -> dict[str, Any]:
+    waits, name = asyncio.Event(), uuid4().hex
+
     async def read() -> tuple[str, dict[str, Any]]:
         payload = await _read(request, CallPayload, _MAX_CALL)
-        return payload.verb, payload.body
+        if payload.verb != "wait":
+            return payload.verb, payload.body
+        waits.set()
+        return "wait", {**payload.body, "name": name}
+
+    async def hang_up() -> tuple[str, dict[str, Any]]:
+        return "hang_up", {"name": name}
 
     try:
-        return await call(request, x_kt_link_key, read)
+        done = call(request, x_kt_link_key, read)
+        try:
+            return await _while_somebody_waits(request, waits, done)
+        except _HungUpError:
+            # Where the agent has its seat, maybe in another process, nobody knows yet.
+            return await call(request, x_kt_link_key, hang_up)
     except GuestRefusedError as exc:
         raise _refused(exc) from exc
     except KeyError as exc:
@@ -79,8 +120,7 @@ async def guest_call(
 
 
 @router.get("/kt-link.py")
-async def link_program() -> FileResponse:
+async def link_program() -> Response:
     """The ``kt-link`` program, for a machine that has no KT."""
-    return FileResponse(
-        Path(link.__file__).with_name("client.py"), media_type="text/x-python"
-    )
+    program = await asyncio.to_thread(one_file)
+    return Response(program, media_type="text/x-python")

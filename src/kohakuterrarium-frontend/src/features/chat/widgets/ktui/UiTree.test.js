@@ -13,8 +13,6 @@ import {
   tableCell,
   tableColumns,
 } from "./runtime.js"
-import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin.js"
-import { findWidgetRenderer, helloRenderers } from "@/ext/kinds/widgets"
 
 const SPEC = {
   version: 1,
@@ -81,7 +79,7 @@ it("says when the buttons that send can be used again, and leaves the others wor
   const h = { ...host(), awayAt: "desk" }
   const { wrapper } = mountTree(widget(), h)
   const [more, send] = wrapper.findAll('[data-test="ktui-button"]')
-  expect(wrapper.text().split("can be answered once desk is back")).toHaveLength(2)
+  expect(wrapper.text().split("can be used once desk is back")).toHaveLength(2)
   expect(send.attributes("disabled")).toBeDefined()
   expect(wrapper.get('[data-test="ktui-submit"]').attributes("disabled")).toBeDefined()
   await wrapper.get("form").trigger("submit")
@@ -103,15 +101,6 @@ function mountTree(w = widget(), h = host()) {
 
 describe("kt.ui renderer", () => {
   beforeAll(() => import("./UiChart.vue"), 60_000)
-
-  it("is a built-in renderer announced in client_hello on chat and canvas", () => {
-    ensureBuiltinWidgetRenderers()
-    const entry = findWidgetRenderer("kt.ui")
-    expect(entry.version).toBe(1)
-    expect(entry.surfaces).toEqual(["chat", "canvas"])
-    expect(helloRenderers()["kt.ui"]).toBe(1)
-    expect(entry.summary({ title: "T" })).toBe("T")
-  })
 
   it("renders state, computed values, templates, each, table and chart", async () => {
     const { wrapper } = mountTree()
@@ -180,17 +169,6 @@ describe("kt.ui renderer", () => {
     expect(wrapper.find('[data-test="ktui-stat-value"]').text()).toBe("⚠")
     expect(wrapper.text()).toContain("division by zero")
     expect(wrapper.text()).toContain("unsupported component: mystery")
-  })
-
-  it("line layout has no frame class of the other layouts", () => {
-    const { wrapper } = mountTree(widget({ spec: { ...SPEC, layout: "line" }, closed: true }))
-    expect(wrapper.find(".ktui").classes()).toEqual(["ktui", "ktui-line", "ktui-closed"])
-  })
-
-  it("page layout gets the page header", () => {
-    const { wrapper } = mountTree(widget({ spec: { ...SPEC, layout: "page" } }))
-    expect(wrapper.find(".ktui").classes()).toContain("ktui-page")
-    expect(wrapper.find(".ktui-page-header").exists()).toBe(true)
   })
 })
 

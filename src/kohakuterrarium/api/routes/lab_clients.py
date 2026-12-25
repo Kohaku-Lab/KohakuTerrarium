@@ -8,7 +8,7 @@ token keeps out everybody who has the old one.
 import asyncio
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import (
@@ -19,6 +19,7 @@ from kohakuterrarium.api.auth.dependencies import (
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.worker_tokens import WorkerTokens
 from kohakuterrarium.api.deps import get_service_factory, has_accounts, node_of
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import KTError, error_text
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.studio import at_login
@@ -26,7 +27,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 
 def takes_workers(request: Request) -> None:

@@ -128,6 +128,8 @@ class DriveServiceMixin(DriveHistoryReadMixin):
             actor, record, assignment, is_privileged=is_privileged
         )
         availability = runtime.snapshot.availability_for(record)
+        standing = await manager.standing(record)
+        goes_on, stopped = standing.goes_on_at, standing.stopped
         return DriveView(
             record=record,
             assignee_creature_id=(
@@ -140,6 +142,8 @@ class DriveServiceMixin(DriveHistoryReadMixin):
             durability=manager.repository.durability,
             allowed_actions=tuple(actions),
             pending_proposal_id=manager.pending_proposal_id(record),
+            goes_on_at=goes_on.isoformat() if goes_on else None,
+            stopped=stopped.to_dict() if stopped else None,
         )
 
     async def get_drive(
@@ -220,6 +224,7 @@ class DriveServiceMixin(DriveHistoryReadMixin):
         operator: bool = False,
     ) -> DriveView:
         runtime = self._drive_runtime()
+        self._engine.get_graph(graph_id)
         manager = runtime.manager_for(graph_id)
         # Create-time assignment must satisfy the same live topology constraints
         # as a later explicit assignment.

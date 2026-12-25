@@ -10,21 +10,34 @@ from kohakuterrarium.bootstrap.agent_init import AgentInitMixin
 from kohakuterrarium.bootstrap.problems import noting
 from kohakuterrarium.core.agent.construct import AgentConstructMixin
 from kohakuterrarium.core.agent.extensions import AgentExtensionsMixin
+from kohakuterrarium.core.agent.given import check_plugins, check_tools
 from kohakuterrarium.core.agent.helpers import attach_session_helpers
 from kohakuterrarium.core.agent.history.clear_way import AgentClearWayMixin
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
 from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
+from kohakuterrarium.core.agent.left_out import LeftOut
+from kohakuterrarium.core.agent.missing_keys import MissingKeys
 from kohakuterrarium.core.agent.model import AgentModelMixin
-from kohakuterrarium.core.agent.observability import init_branch_state, wire_memory
+from kohakuterrarium.core.agent.observability import (
+    init_branch_state,
+    wire_memory,
+    wire_plugin_failures,
+)
+from kohakuterrarium.core.agent.part_notes import tell_lost_limits, wire_part_notes
+from kohakuterrarium.core.agent.prompt.mixin import AgentPromptMixin
 from kohakuterrarium.core.agent.session import AgentSessionMixin
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
 from kohakuterrarium.core.agent.startup import AgentStartupMixin
 from kohakuterrarium.core.agent.tools.enablement import AgentToolEnablementMixin
 from kohakuterrarium.core.agent.tools.gate import AgentToolGateMixin
 from kohakuterrarium.core.agent.tools.plugin_tools import AgentPluginToolsMixin
+from kohakuterrarium.core.agent.tools.project_subagents import (
+    AgentProjectSubagentsMixin,
+)
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
 from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
+from kohakuterrarium.core.agent.turn.ending import AgentEndingMixin
 from kohakuterrarium.core.agent.turn.drive import AgentDriveMixin
 from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
 from kohakuterrarium.core.agent.turn.handlers import AgentHandlersMixin
@@ -32,6 +45,7 @@ from kohakuterrarium.core.agent.turn.interrupt import AgentInterruptMixin
 from kohakuterrarium.core.agent.turn.requests import AgentRequestsMixin
 from kohakuterrarium.core.agent.turn.run import AgentTurnMixin
 from kohakuterrarium.core.agent.turn.waiting import AgentWaitingMixin
+from kohakuterrarium.core.compact.idle.watch import IdleCompaction
 from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.loader import ModuleLoader
@@ -60,12 +74,14 @@ class Agent(
     AgentRequestsMixin,
     AgentConstructMixin,
     AgentTurnMixin,
+    AgentPromptMixin,
     AgentExtensionsMixin,
     AgentInitMixin,
     AgentEventLoopMixin,
     AgentWaitingMixin,
     AgentHandlersMixin,
     AgentCallEndsMixin,
+    AgentEndingMixin,
     AgentMessagesMixin,
     AgentModelMixin,
     AgentCompactMixin,
@@ -73,6 +89,7 @@ class Agent(
     AgentLifecycleMixin,
     AgentToolGateMixin,
     AgentPluginToolsMixin,
+    AgentProjectSubagentsMixin,
     AgentToolEnablementMixin,
 ):
     """Main agent orchestrator. Wires LLM, controller, executor, I/O.
@@ -178,13 +195,17 @@ class Agent(
         self._explicit_pwd = pwd
 
         self._init_session_state()
+        self._init_prompt_state()
         self._init_interrupt_state()
         self._init_requests_state()
         self._init_call_ends_state()
 
         self.compact_manager: Any = None
+        self.idle_compaction = IdleCompaction(self)
         self.plugins: Any = None  # PluginManager | None
         attach_session_helpers(self)
+        self.missing_keys = MissingKeys()
+        self.left_out = LeftOut()
 
         init_branch_state(self)
         self._init_slips_state()
@@ -203,10 +224,14 @@ class Agent(
             logger.warning(note, agent_name=config.name)
         # What its config says and KT cannot use, for whoever shows the creature.
         self.config_notes: list[str] = list(config.notes)
+        # Limits of plugins that are gone: what is said of each, and where it is set now.
+        self.lost_limits: dict[str, str] = {}
 
         # Extra slash commands merged in by _init_user_commands.
         self._extra_user_commands = dict(user_commands or {})
 
+        check_tools(tools or ())
+        check_plugins(plugins or ())
         # Initialize components (methods from AgentInitMixin)
         # Order matters: output before controller (need known_outputs for parser)
         with (
@@ -230,7 +255,8 @@ class Agent(
             self.refresh_plugin_tools()
             self._init_subagents()
             for subagent_cfg in subagents or []:
-                self.subagent_manager.register(subagent_cfg)
+                self.subagent_manager.register(subagent_cfg, origin=RUNTIME_ORIGIN)
+            self.refresh_project_subagents()
             self._init_iteration_budget()
             self._init_output(output_module)  # Before controller - sets _known_outputs
             # Instance-injected named outputs join before the parser learns
@@ -244,8 +270,14 @@ class Agent(
             self._init_input(input_module)
             self._init_user_commands()
             self._init_triggers()
+            wire_part_notes(self)
             if self.plugins is not None:
                 self.plugins.bind_host(self)
+                wire_plugin_failures(self)
+
+        for entry in config.plugins or ():
+            if isinstance(entry, dict) and entry.get("enabled") is not False:
+                tell_lost_limits(self, entry.get("name", ""), entry.get("options"))
 
         logger.info(
             "Agent initialized",

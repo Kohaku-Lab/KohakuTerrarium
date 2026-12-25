@@ -7,39 +7,42 @@ tags: [computer, screen]
 
 # computer_do
 
-Does any number of steps in one call and returns what happened, the open
-windows and a picture of the screen afterwards.
+Does steps and returns what happened, the open windows and a picture,
+once it is still.
 
 ## Arguments
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| steps | array | yes | Step objects, e.g. `[{"do": "click", "x": 400, "y": 300}, {"do": "type", "text": "hello"}]` |
-| on_new_window | string | no | `stop` (default) or `go` when a window opens unexpectedly |
-| place | string | no | Which of your computers; `""` for the first |
+| steps | array | yes | E.g. `[{"do": "click", "x": 400, "y": 300}]` |
+| on_new_window | string | no | `stop` (default) or `go` when one opens unexpectedly |
+| place | string | no | Which computer; `""` for the first |
 
 ## Behavior
 
-- The whole list is checked first; with a fault in it nothing is done.
-- It ends early at a step that fails, a `wait` or `check` that does not hold, or
-  a window that opens without a `wait` or `check` as the next step. Further
-  `computer_do` calls of the same answer are then not done either.
-- Put `wait` with a condition where a program needs time, and `check` before a
-  step that would do harm on the wrong screen.
-- `click` with `text` finds the words on the screen itself, and `repeat` does
-  its `steps` until something holds:
+- One list can hold a whole stretch: act, `wait` until it shows, changes or is
+  still, `picture`, go on.
+- With a fault in the list nothing is done. It ends early at a step that fails, a
+  `wait` or `check` that does not hold, or a window that opens without one of them
+  as the next step; `computer_do` calls after it in the same answer are not done.
+- `open` starts a program and waits for its window. `run` waits for its script.
+- `listen` records what plays during the steps after it.
+- Where only a part differs from your last whole picture, you get that part.
+- `click` with `text` finds the words; `repeat` does its `steps` until
+  something holds:
 
 ```json
-[{"do": "repeat", "times": 50,
-  "steps": [{"do": "click", "text": "Next"}, {"do": "wait", "ms": 500}],
+[{"do": "open", "text": "atril", "arguments": "/work/a.pdf"},
+ {"do": "repeat",
+  "steps": [{"do": "click", "text": "Next"}],
   "until": {"text": "Page 9 of 9"}},
- {"do": "click", "text": "Close", "region": [600, 0, 400, 80]}]
+ {"do": "picture", "region": [600, 0, 400, 300]}]
 ```
 
 ## Limits
 
 - When the screen has changed at the first point since your last picture, nothing
-  is done and you get the new picture.
+  is done.
 
 ## Reference
 
@@ -52,15 +55,17 @@ windows and a picture of the screen afterwards.
 | down, up | `x`, `y`; `button` |
 | drag | `path` of two points or more; `button`, `with`, `ms` for the whole way |
 | scroll | `dy` notches down, `dx` right, negative for the other way; `x`, `y`; `with` |
-| key | `keys` such as `ctrl+shift+s`; `count`; `ms` held down |
+| key | `keys` such as `ctrl+shift+s`, or several to press one after the other: `n 7 e shift+g`; `count`; `ms` held down |
 | menu | `text` such as `File > Save`, where a menu bar closes when it is clicked; not on every computer |
+| open | `text`: a program by name, a file or an address; `arguments` for the program; `timeout` seconds (20) for its window; not on a phone |
 | type | `text`, line breaks are Enter; `ms` between characters |
 | wait | `ms`, or `until` a condition with `timeout` seconds (15) |
 | check | `that` condition, with `timeout` seconds (2) |
 | hold | `keys`, kept down during its `steps` |
 | repeat | `steps`; `times` (100), `until` a condition |
-| picture | one more picture at this point; `region` |
-| run | `code` in `language` bash or python; `timeout` seconds (60) |
+| picture | one more picture at this point; with `region` only that part, enlarged |
+| listen | `seconds`: put it before the step that plays. The call ends with the recording. You hear it, or get its loudness and spectrogram |
+| run | `code` in `language` bash or python; `timeout` seconds (600) |
 
 Without `x` and `y` a click or scroll happens where the pointer is.
 
@@ -84,15 +89,17 @@ it does not hold, the list ends there. `3.2.1` is step 3, round 2, inner step 1.
 | `{"text": "Done"}` | these words can be read; slow and unsure for small letters |
 | `{"text_gone": "Loading"}` | they cannot be read any more |
 | `{"changed": true}` | the picture differs from before the last step that did something; `false` for no difference |
-| `{"still": 300}` | nothing moved for so many milliseconds |
-| `{"file": "/work/out.png"}` | the file exists |
+| `{"still": 300}` | nothing moved for so many milliseconds; when it does not hold, you get where it moves |
+| `{"file": "/work/out.png"}` | the file exists; with `"text": "done"` beside it, has that in it, as a log |
 
-`"region": [x, y, width, height]` limits text, text_gone, changed and still to a part.
+`"region": [x, y, width, height]` limits text, text_gone, changed and still to a part, as
+to the button or figure that matters on a map that never stands still. Such a wait goes
+on at once when it holds; one with `ms` always takes its time.
 
 ### Scripts
 
-`run` works beside the screen, in the home folder. A program with a window needs
-`&` at its end, or the step waits for it: `krita >/dev/null 2>&1 &`.
+`run` works beside the screen, in the home folder. A program with a window is for `open`;
+a script that waits for one is left to itself after some seconds, and the list goes on.
 
 When a script is stopped or runs out of time, what it opened with a window stays open;
 the rest ends. A server that should stay is started with `setsid` on Linux and with

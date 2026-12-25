@@ -2,6 +2,8 @@
 
 mod options;
 
+use std::path::PathBuf;
+
 use tauri::WebviewWindow;
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 
@@ -52,10 +54,13 @@ pub async fn pick_files(window: WebviewWindow, args: Args) -> Vec<String> {
         .collect()
 }
 
+/// Where the user wants a file saved, or nothing when they cancelled. Not for the main thread.
+pub fn ask_where_to_save(window: &WebviewWindow, args: &Args) -> Option<PathBuf> {
+    builder(window, args).blocking_save_file()?.into_path().ok()
+}
+
 /// Ask where to save a file: its path, or `null` when the user cancelled.
 #[tauri::command]
 pub async fn save_file(window: WebviewWindow, args: Args) -> Option<String> {
-    builder(&window, &args)
-        .blocking_save_file()
-        .and_then(path_text)
+    ask_where_to_save(&window, &args).map(|path| path.to_string_lossy().into_owned())
 }

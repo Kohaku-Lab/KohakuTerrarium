@@ -1,15 +1,16 @@
-"""Adapt the generic Drive runtime into Goal guidance and a ``/goal`` command.
+"""Give the generic Drive runtime a ``/goal`` command.
 
 The plugin owns no Goal state and does not enable Goal drive registration.
 Command reads and mutations always use the live Drive service resolved from the
 trusted user-command context.
 """
 
+from difflib import get_close_matches
 from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.command_words.drive import last_change
-from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -40,34 +41,20 @@ from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.drive.status_change import change_to_dict
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
-# Current objectives arrive through Drive events, so the static prompt only
-# explains durable completion and budget semantics.
-_PLUGIN_PROMPT = (
-    "You may be assigned durable Goal drives. A Goal is a continuing "
-    "commitment, not a one-shot request: pursue it across turns, report "
-    "material progress with evidence, and propose completion with evidence "
-    "rather than asserting it. Completion is authoritative only through the "
-    "goal's completion policy — a user_confirm goal completes only when the "
-    "human confirms via /goal complete. If a budget is exhausted, stop pursuit "
-    "and report the state — a budget never means success; once its owner "
-    "raised it, wake the goal. When a Goal event starts a turn, its "
-    "objective and ID are already in that event: act directly instead of calling "
-    "drive_status or group_drive just to rediscover the assigned Goal."
-)
-
 
 class GoalPlugin(BasePlugin):
-    """Contributes the ``/goal`` command + Goal completion-semantics prompt."""
+    """Contributes the ``/goal`` command; the Drive runtime explains goals itself."""
 
     name = "goal"
-    description = "Optional /goal command + Goal prompt guidance over Drive."
+    listed = False
+    description = (
+        "The /goal command: give a creature a goal it keeps at over many turns."
+    )
     priority = 50
+    copied_to_subagents = False  # A sub-agent takes no commands.
 
     def contribute_user_commands(self) -> dict[str, Any]:
         return {"goal": GoalCommand()}
-
-    def get_prompt_content(self, context: PluginContext) -> str | None:
-        return _PLUGIN_PROMPT
 
 
 _SUBCOMMANDS = frozenset(
@@ -82,8 +69,8 @@ _TERMINAL = frozenset(
     }
 )
 _LIVE = frozenset(DriveStatus) - _TERMINAL
-# Resume also covers an active goal: a manual goal that finished its turn is
-# still active and needs a wake for the next one.
+# Resume also covers an active goal: a manual goal that finished its turn, or one
+# whose budget is spent, is still active and needs a wake for the next turn.
 _ELIGIBLE_STATUSES = {
     "pause": frozenset({DriveStatus.ACTIVE, DriveStatus.WAITING, DriveStatus.BLOCKED}),
     "resume": frozenset(
@@ -107,22 +94,30 @@ _TRANSITION_TARGETS = {
     "cancel": DriveStatus.CANCELLED,
 }
 _TRANSITION_TITLES = {
-    "pause": "Goal paused",
-    "resume": "Goal resumed",
-    "cancel": "Goal cancelled",
+    "pause": "Drive paused",
+    "resume": "Drive resumed",
+    "cancel": "Drive cancelled",
 }
 _SET_FLAG_KEYS = frozenset({"autonomy", "policy", "criteria"})
 _USAGE = (
-    "/goal set [autonomy=manual|continue_when_ready] [policy=...] "
+    "/goal [set] [autonomy=continue_when_ready|manual] [policy=...] "
     "[criteria=a;b] <objective> | show [id] | list | pause [id] | "
     "resume [id] | cancel [id] | complete [id] | assign <id> <creature>"
 )
 _USAGE_NOTE = (
-    "list shows live goals in the graph; show <id> can display terminal "
-    "history; actions without an id select an eligible live goal on the "
-    "focused creature; resume wakes a manual goal for its next turn, and "
+    "list shows live drives with a goal in the graph; show <id> can display "
+    "finished ones too; actions without an id select an eligible live drive on "
+    "the focused creature; resume wakes a manual drive for its next turn, and "
     "resume <id> starts a cancelled one again"
 )
+
+
+def _is_objective(text: str) -> bool:
+    """Whether words without an action are a goal, and not a mistyped action."""
+    words = text.split()
+    if len(words) == 1:
+        return not words[0].isascii()
+    return len(words) > 2 or not get_close_matches(words[0].lower(), _SUBCOMMANDS)
 
 
 class _GoalUnavailable(Exception):
@@ -134,7 +129,7 @@ class GoalCommand(BaseUserCommand):
 
     name = "goal"
     aliases: list[str] = []
-    description = "Manage durable Goal drives (set/show/list/pause/…)"
+    description = "Manage drives with a goal (set/show/list/pause/…)"
     layer = CommandLayer.AGENT
     # Dispatch requires the engine service and focused creature in the context.
     needs_engine = True
@@ -147,6 +142,8 @@ class GoalCommand(BaseUserCommand):
         tokens = (args or "").strip().split(None, 1)
         sub = tokens[0].lower() if tokens else "show"
         rest = tokens[1] if len(tokens) > 1 else ""
+        if sub not in _SUBCOMMANDS and _is_objective(args):
+            sub, rest = "set", args
         if sub not in _SUBCOMMANDS:
             return UserCommandResult(error=f"{say.usage(_USAGE)}\n{say(_USAGE_NOTE)}")
         try:
@@ -217,7 +214,7 @@ class GoalCommand(BaseUserCommand):
             expected_revision=view.record.revision,
             is_privileged=False,
         )
-        result = _panel(ctx.say, "Goal created", view)
+        result = _panel(ctx.say, "Drive created", view)
         return _with_notes(ctx.say, result, _set_notes(ctx.say, spec, others))
 
     async def _list(self, ctx: "_Resolved") -> UserCommandResult:
@@ -227,7 +224,9 @@ class GoalCommand(BaseUserCommand):
             if view.record.status in _LIVE
         ]
         if not views:
-            return UserCommandResult(output=ctx.say("No live goals in this graph."))
+            return UserCommandResult(
+                output=ctx.say("No live drives with a goal in this graph.")
+            )
         items = [
             {
                 "label": f"{v.record.title} [{ctx.say('status')}: {v.record.status.value}]",
@@ -241,16 +240,16 @@ class GoalCommand(BaseUserCommand):
         ]
         return UserCommandResult(
             output=_list_text(ctx.say, views),
-            data=ui_list(ctx.say("Goals"), items),
+            data=ui_list(ctx.say("Drives"), items),
         )
 
     async def _show(self, drive_id: str, ctx: "_Resolved") -> UserCommandResult:
         view = await _select(ctx, drive_id)
         if view is None:
             return UserCommandResult(
-                output=ctx.say("No active goal for this creature.")
+                output=ctx.say("No live drive with a goal for this creature.")
             )
-        return _panel(ctx.say, "Goal", view)
+        return _panel(ctx.say, "Drive", view)
 
     async def _transition(
         self, sub: str, drive_id: str, ctx: "_Resolved"
@@ -300,8 +299,8 @@ class GoalCommand(BaseUserCommand):
                 actor=ctx.principal,
                 operator=ctx.is_operator,
             )
-            return _panel(ctx.say, "Goal completed", approved)
-        return _panel(ctx.say, "Goal completed", result)
+            return _panel(ctx.say, "Drive completed", approved)
+        return _panel(ctx.say, "Drive completed", result)
 
     async def _assign(self, rest: str, ctx: "_Resolved") -> UserCommandResult:
         parts = rest.split()
@@ -316,7 +315,7 @@ class GoalCommand(BaseUserCommand):
         )
         if current is None:
             return UserCommandResult(
-                error=ctx.say("no such goal: {name}", name=drive_id)
+                error=ctx.say("no such drive: {name}", name=drive_id)
             )
         _require_goal(ctx.say, current, drive_id)
         # Reassignment crosses graph membership and requires operator authority.
@@ -328,7 +327,7 @@ class GoalCommand(BaseUserCommand):
             actor=ctx.principal,
             operator=ctx.is_operator,
         )
-        return _panel(ctx.say, "Goal assigned to {name}", view, name=target_creature)
+        return _panel(ctx.say, "Drive assigned to {name}", view, name=target_creature)
 
 
 class _Resolved:
@@ -359,7 +358,7 @@ def _resolve(context: UserCommandContext) -> _Resolved:
         service = LocalTerrariumService(extra["engine"])
     if service is None:
         raise _GoalUnavailable(
-            say("/goal needs a running terrarium; none is available in this context")
+            say("/goal needs a running terrarium; there is none here")
         )
     creature_id = extra.get("creature_id") or ""
     if not creature_id:
@@ -374,12 +373,12 @@ def _principal(say: Say, raw: Any) -> ActorRef:
     if isinstance(raw, ActorRef):
         if raw.kind != "user":
             # Goal commands act only as the authenticated human owner.
-            raise _GoalUnavailable(say("/goal principal must be a user actor"))
+            raise _GoalUnavailable(say("only the user can use /goal"))
         return raw
     if isinstance(raw, str) and raw:
         actor = ActorRef.parse(raw)
         if actor.kind != "user":
-            raise _GoalUnavailable(say("/goal principal must be a user actor"))
+            raise _GoalUnavailable(say("only the user can use /goal"))
         return actor
     return ActorRef("user", "local")
 
@@ -434,6 +433,8 @@ def _set_notes(say: Say, spec: dict[str, Any], others: list[Any]) -> list[str]:
     notes: list[str] = []
     if spec.get("autonomy") == "manual":
         notes.append(say("autonomy=manual: one turn now; /goal resume wakes the next"))
+    else:
+        notes.append(say("goes on by itself until it is reached; /goal pause holds it"))
     if others:
         listed = ", ".join(
             f"{v.record.drive_id} [{v.record.status.value}]" for v in others[:5]
@@ -442,11 +443,11 @@ def _set_notes(say: Say, spec: dict[str, Any], others: list[Any]) -> list[str]:
         notes.append(
             say.many(
                 len(others),
-                "{n} other live goal stays assigned here: {goals}; "
+                "{n} other live drive stays assigned here: {drives}; "
                 "pause or cancel it with /goal pause|cancel <id>",
-                "{n} other live goals stay assigned here: {goals}; "
+                "{n} other live drives stay assigned here: {drives}; "
                 "pause or cancel them with /goal pause|cancel <id>",
-                goals=listed + more,
+                drives=listed + more,
             )
         )
     return notes
@@ -468,7 +469,7 @@ def _require_goal(say: Say, view: Any, drive_id: str) -> Any:
     if view is not None and getattr(view.record, "kind", None) != "goal":
         raise _GoalUnavailable(
             say(
-                "drive {name} is not a goal (kind={kind!r}); use /drives for it",
+                "drive {name} has no goal (kind={kind!r}); use /drives for it",
                 name=drive_id,
                 kind=getattr(view.record, "kind", None),
             )
@@ -497,7 +498,7 @@ async def _select_eligible(ctx: _Resolved, drive_id: str, action: str) -> Any | 
             allowed = ", ".join(sorted(status.value for status in eligible))
             raise _GoalUnavailable(
                 ctx.say(
-                    "cannot {action} goal {name}: status is {status}; "
+                    "cannot {action} drive {name}: status is {status}; "
                     "eligible statuses: {allowed}",
                     action=action,
                     name=drive_id,
@@ -525,7 +526,7 @@ def _no_eligible_goal(say: Say, action: str) -> UserCommandResult:
     allowed = ", ".join(sorted(status.value for status in _ELIGIBLE_STATUSES[action]))
     return UserCommandResult(
         error=say(
-            "no goal eligible to {action} (statuses: {allowed}; give an id)",
+            "no drive eligible to {action} (statuses: {allowed}; give an id)",
             action=action,
             allowed=allowed,
         )
@@ -577,7 +578,7 @@ def _panel(say: Say, title: str, view: Any, **values: str) -> UserCommandResult:
 
 
 def _list_text(say: Say, views: list[Any]) -> str:
-    lines = [f"{say('Goals')}:"]
+    lines = [f"{say('Drives')}:"]
     for v in views:
         lines.append(
             f"  {v.record.drive_id}  [{say('status')}: {v.record.status.value}]  "
@@ -596,12 +597,12 @@ def _error_text(say: Say, exc: DriveError) -> str:
         ),
     ):
         return say(
-            "the Goal drive registration is not enabled on this terrarium; "
-            "enable it in Drive settings"
+            "drives with a goal are not enabled on this terrarium; "
+            "enable them in Drive settings"
         )
     if isinstance(exc, DriveBackpressureError):
         return say(
-            "at the goal limit: {error}; pause or cancel a live goal "
+            "at the drive limit: {error}; pause or cancel a live drive "
             "(/goal list, then /goal pause|cancel <id>) before setting another",
             error=exc,
         )
@@ -610,8 +611,8 @@ def _error_text(say: Say, exc: DriveError) -> str:
     if isinstance(exc, DrivePermissionError):
         return say("permission denied: {error}", error=exc)
     if isinstance(exc, DriveNotFoundError):
-        return say("no such goal: {name}", name=exc)
-    return say("goal error: {error}", error=exc)
+        return say("no such drive: {name}", name=exc)
+    return say("drive error: {error}", error=exc)
 
 
 __all__ = ["GoalCommand", "GoalPlugin"]

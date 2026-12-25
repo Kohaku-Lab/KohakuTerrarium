@@ -15,8 +15,9 @@ The size of the text of single places stays as they set it.
 While the model does not answer, the page says when it is asked again.
 A tab in the background goes over to the session its own was joined to. An answer
 in their channel says whom it answers, there and in the chat of who hears it, and
-the creature itself reads that name as its own. They find the session again by
-words of it.
+the creature itself reads that name as its own. They download stickers there and send
+one, and another one beside what they are writing to a creature. They find the session
+again by words of it.
 
 Needs the built page (``npm run build``), Playwright and a Chromium; skips
 without them, and fails instead under ``KT_TEST_REQUIRE_BROWSER=1``.
@@ -30,7 +31,10 @@ import re
 import pytest
 from PIL import Image
 
+from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt
+from tests.helpers.browser_site import FixtureSite
+from tests.helpers.stickers import packed
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
@@ -38,6 +42,20 @@ pytestmark = pytest.mark.timeout(240)
 SHOWN = 30_000
 # Long before the server looks for changed lists by itself, on a slow machine too.
 SOON = 10_000
+
+
+# The open chats of the page, and those among them that are closed but still in memory.
+OPEN_CHATS = """[...document.querySelector("#app").__vue_app__.config
+  .globalProperties.$pinia._s].filter(([id]) => id.startsWith("chat:"))"""
+REMEMBER_CHATS = f"""() => {{
+  window.rememberedChats ??= []
+  for (const [id, chat] of {OPEN_CHATS}) window.rememberedChats.push(new WeakRef(chat))
+}}"""
+CLOSED_CHATS = f"""() => {{
+  const open = new Set({OPEN_CHATS}.map(([id, chat]) => chat))
+  const kept = new Set(window.rememberedChats.map((one) => one.deref()).filter(Boolean))
+  return [...kept].filter((chat) => !open.has(chat)).length
+}}"""
 
 
 def _writes(name: str) -> str:
@@ -231,6 +249,9 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             encoding="utf-8",
         )
     kt = Kt(tmp_path / "home", SCRIPT)
+    site = FixtureSite()
+    pack, checksum = packed(tmp_path / "pack")
+    kt.env["KT_STICKERS_URL"] = f"{site.url('/pack.zip')}#sha256={checksum}"
     errors = []
 
     def say(text):
@@ -258,7 +279,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
 
     def talk():
         """What the conversation shows of the words that matter, in order."""
-        found = page.evaluate("() => document.body.innerText")
+        # Without the hidden lines beside it that tell a screen reader the same.
+        found = page.locator("#app").evaluate("(app) => app.innerText")
         words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         return re.findall("|".join(map(re.escape, words)), found)
 
@@ -267,6 +289,36 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         return page.locator(".kt-conversation-list").last.evaluate(
             "list => [list.offsetWidth, list.offsetHeight, list.getBoundingClientRect().top]"
         )
+
+    def sends_a_sticker(row, word):
+        """Choose the one for ``word``; it is drawn in ``row``, without the words."""
+        page.locator("[data-test=stickers-open]:visible").click()
+        download = page.locator("[data-test=stickers-download]")
+        one = page.locator("[data-sticker]").first
+        download.or_(one).first.wait_for(timeout=SHOWN)
+        if download.is_visible():
+            # There is no file yet: it says so without the address, and the next try works.
+            download.click()
+            fault = page.locator("[data-test=stickers] [role=alert]")
+            fault.wait_for(timeout=SHOWN)
+            assert "http" not in fault.inner_text()
+            site.file("/pack.zip", pack, "application/zip")
+            download.click()
+        page.locator("[data-test=sticker-search]").fill(word, timeout=SHOWN)
+        wait_until_sync(
+            lambda: page.locator("[data-sticker]").count() == 1, what="one that fits"
+        )
+        one.click()
+        shows_a_sticker(row)
+
+    def shows_a_sticker(row):
+        picture = page.locator(f"{row}:visible img.kt-sticker").last
+        picture.wait_for(timeout=SHOWN)
+        wait_until_sync(
+            lambda: picture.evaluate("one => one.naturalWidth") == 480,
+            what="the picture of the sticker",
+        )
+        assert page.locator(f"{row}:visible").last.inner_text().strip() == ""
 
     def the_service_is_away(server):
         """The creature waits for its model and says so; the person has it ask at once,
@@ -298,6 +350,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows("Awake again.")
         page.locator("[data-test=rail-settings]").click()
         page.get_by_role("button", name="Providers", exact=True).click()
+        page.locator("[data-settings-fold]").click(timeout=SHOWN)
         row = page.locator("[data-test=outage-openai]")
         tries = row.get_by_role("spinbutton").first
         tries.fill("7", timeout=SHOWN)
@@ -503,7 +556,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         )
         pictures, [notes, agenda] = was_read(server, "What do you see?")
         assert pictures == [square("green")]
-        assert "notes.txt" in str(notes) and "a square" in str(notes)
+        assert notes["file"]["name"] == "notes.txt"
+        assert server.http.get(notes["file"]["path"]).content == b"a square"
         assert "agenda.txt" in str(agenda)
 
         say("Look around")
@@ -545,6 +599,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=rail-nav-pearls]").click()
         search.fill("minutes first")
         plan.locator("mark", has_text="Minutes").wait_for(timeout=SHOWN)
+        looks = plan.locator(".pearl-look .md-document")
+        looks.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
         search.fill("plan of")
         plan.click(timeout=SHOWN)
         drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
@@ -631,6 +687,16 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=rail-new-session]").click()
         page.locator("[data-test=new-config-path-input]").fill(str(creature))
         page.locator("[data-test=new-submit]").click()
+        # In a new chat the message box stands in the middle; the stickers over it are whole.
+        page.locator("[data-test=stickers-open]:visible").click(timeout=SHOWN)
+        stickers = page.locator("[data-test=stickers]")
+        stickers.wait_for(timeout=SHOWN)
+        whole = """one => { const { left, top, width } = one.getBoundingClientRect()
+            return one.contains(document.elementFromPoint(left + width / 2, top + 3)) }"""
+        uncut = "the panel of the stickers not to be cut at the top"
+        wait_until_sync(lambda: stickers.evaluate(whole), what=uncut)
+        page.keyboard.press("Escape")
+        stickers.wait_for(state="detached", timeout=SOON)
         Image.new("RGB", (40, 30), "orange").save(tmp_path / "plan.png")
         attach = page.locator("input[type=file][accept='image/*']").last
         attach.set_input_files(tmp_path / "plan.png")
@@ -722,11 +788,14 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         line.opens = True
         unsent = page.locator("[data-test=queue-unsent]")
         unsent.wait_for(timeout=SHOWN)
+        # The end of a conversation is drawn first, the rows above it a moment later.
+        shows(WORDS[0])
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, KEPT[0]]
         page.locator("[data-test=queue-send-unsent]").click()
         shows(KEPT[1])
         page.reload()
         shows(KEPT[1])
+        shows(WORDS[0])
         assert not unsent.count()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         a_window_lies_over_the_text()
@@ -775,6 +844,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert heights() == pytest.approx(larger, abs=1)
         page.locator("[data-test=rail-settings]").click()
         page.get_by_role("button", name="Appearance", exact=True).click()
+        page.locator("[data-settings-fold]").click()
         sizes = page.locator("[data-place=text-size]")
         sizes.wait_for(timeout=SHOWN)
         assert page.evaluate(BLANK_ICONS) == []
@@ -796,6 +866,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             {"config_path": str(clerk), "pwd": str(kt.work), "watched": True},
         )
         at = f"{made['session_id']}/creatures/{made['creatures'][0]['creature_id']}"
+        title = f"/api/sessions/{made['session_id']}/title"
+        server.http.put(title, json={"title": "The clerk"})
 
         def tell_clerk(text):
             body = {"content": text, "event_id": text}
@@ -851,7 +923,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=v2-tab-status]:visible").click()
         wait_until_sync(lambda: not clerks.count(), what="the status page")
         page.locator("[data-test=rail-nav-lab]").click()
-        tile = page.locator("[role=button]", has_text="clerk").locator("visible=true")
+        tile = page.locator(".kt-lab-tile", has_text="clerk").locator("visible=true")
         tile.locator("[data-test=lab-tile-open]").first.click()
         clerks.first.wait_for(timeout=SHOWN)
         page.locator("[data-test=rail-app-studio]").click()
@@ -863,6 +935,23 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         over.click(timeout=SHOWN)
         clerks.first.wait_for(timeout=SHOWN)
         page.locator("[data-test=overlay-close]").first.click()
+
+        # Closed and opened again and again, a page that stays open all day does not
+        # gather the chats that were closed.
+        tab = page.locator(f"[data-tab-id*='{made['session_id']}']")
+        for _ in range(4):
+            page.evaluate(REMEMBER_CHATS)
+            tab.click(button="middle")
+            tab.wait_for(state="detached", timeout=SHOWN)
+            row.get_by_role("button", name="Open chat").click()
+            clerks.first.wait_for(timeout=SHOWN)
+        memory = page.context.new_cdp_session(page)
+
+        def given_back():
+            memory.send("HeapProfiler.collectGarbage")
+            return not page.evaluate(CLOSED_CHATS)
+
+        wait_until_sync(given_back, what="the closed chats to leave the memory")
 
         # Both sessions become one while their tabs are in the background: one is left.
         page.locator("[data-test=rail-nav-lab]").click()
@@ -921,6 +1010,32 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         lit = page.locator(".room-row--flash", has_text="I take the minutes.")
         lit.first.wait_for(timeout=SHOWN)
 
+        # A sticker in the channel, then one to the creature, with a draft in the box.
+        sends_a_sticker(".room-row--sticker .room-body", "hug")
+        page.locator(f"[data-test='switch-{first}']").click()
+        box = page.locator("textarea:visible").last
+        box.fill("half a thought")
+        box.focus()
+        page.locator("[data-test=stickers-open]:visible").click()
+        page.locator("[data-test=sticker-search]").wait_for(timeout=SHOWN)
+        page.keyboard.press("Escape")
+        page.locator("[data-test=stickers]").wait_for(state="detached", timeout=SOON)
+        sends_a_sticker(".kt-conversation-user-bubble.is-sticker", "tired")
+        # The panel gives the focus back, so the person goes on writing.
+        page.keyboard.type("!")
+        assert box.input_value() == "half a thought!"
+        page.reload()
+        shows_a_sticker(".kt-conversation-user-bubble.is-sticker")
+        box.fill("")
+
+        # A look at the channel beside the chat reads it though it was not opened yet.
+        page.locator("[data-test=v2-dock-more]").click()
+        page.locator("[data-test=v2-more-channels]").click()
+        page.locator("[data-test=v2-channel-peek-plan]").click()
+        beside = page.locator("[data-test=v2-side-peek]")
+        beside.get_by_text("Good, thank you.").first.wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-side-close]:visible").click()
+
         # What waits leads to the creature that asks, not to the one looked at last.
         page.locator(f"[data-test='switch-{first}']").click()
         page.locator("[data-test=v2-tab-status]:visible").click()
@@ -934,7 +1049,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         # A team has a name none of its creatures has: looked at from outside first,
         # its chat still opens with what its creatures said.
         server.http.put(f"/api/sessions/{sid}/title", json={"title": "Front desk"})
-        page.evaluate("() => localStorage.clear()")
+        page.evaluate("() => { localStorage.clear(); sessionStorage.clear() }")
         page.reload()
         page.locator("[data-test=rail-view-running]").click()
         team = page.locator("[draggable]", has_text="Front desk")
@@ -963,6 +1078,27 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             in str(server.get(f"/api/sessions/{clerk_at}/system-prompt")),
             what="the new name in the clerk's prompt",
         )
+
+        # Ended, it is read in the history: its end first, and one button leads back there.
+        server.post(f"/api/sessions/active/{sid}/end", {})
+        [saved] = server.get("/api/sessions")["sessions"]
+        page = browser.new_page(viewport={"width": 1280, "height": 500}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=history/{saved['name']}")
+        page.locator("button[title=Conversation]").click(timeout=SHOWN)
+        reader = page.locator("[data-test=saved-conversation]")
+        reader.get_by_role("tab", name=first).click(timeout=SHOWN)
+        view = reader.locator(".kt-transcript-viewport")
+        view.wait_for(timeout=SHOWN)
+        left = "one => one.scrollHeight - one.scrollTop - one.clientHeight"
+        wait_until_sync(lambda: view.evaluate(left) < 3, what="the end of it")
+        view.hover()
+        jump = reader.locator("[data-test=jump-to-latest]")
+        page.mouse.wheel(0, -600)
+        jump.click(timeout=SHOWN)
+        wait_until_sync(lambda: view.evaluate(left) < 3, what="the end again")
+        assert not reader.locator("textarea").count()
+        page.close()
     assert errors == []
 
 
@@ -1044,6 +1180,51 @@ def test_an_open_chat_follows_a_replacement_with_the_same_name(tmp_path, browser
         page.close()
 
 
+def test_the_save_keys_save_the_file_on_the_screen(tmp_path, browser):
+    """Of two sessions with an open file, the keys save the one the user looks at."""
+    kt = Kt(tmp_path / "home", ["Noted."] * 4)
+    config = tmp_path / "clerk"
+    config.mkdir()
+    (config / "config.yaml").write_text(
+        "name: clerk\nsystem_prompt: You help.\ninput: {type: none}\n",
+        encoding="utf-8",
+    )
+    files, sessions = {}, {}
+    with kt.serve() as server:
+        for name in ("one", "two"):
+            files[name] = tmp_path / name / "notes.txt"
+            files[name].parent.mkdir()
+            files[name].write_text(f"of {name}")
+            body = {"config_path": str(config), "pwd": str(files[name].parent)}
+            made = server.post("/api/sessions/active/creature", {**body, "name": name})
+            sessions[name] = made["session_id"]
+        page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-US")
+        page.goto(server.url)
+        editor = page.locator(".monaco-editor:visible")
+
+        def look_at(name):
+            page.locator("[data-test=rail-nav-lab]").click()
+            tile = f"[data-test=lab-tile-{sessions[name]}] [data-test=lab-tile-open]"
+            page.locator(tile).click(timeout=SHOWN)
+            page.locator("[data-test=v2-tab-workspace]:visible").click(timeout=SHOWN)
+
+        for name in ("one", "two"):
+            look_at(name)
+            tree = page.locator("[data-test=v2-file-tree]:visible")
+            tree.get_by_text("notes.txt").click(timeout=SHOWN)
+            editor.get_by_text(f"of {name}").wait_for(timeout=SHOWN)
+        look_at("one")
+        editor.get_by_text("of one").click(timeout=SHOWN)
+        page.keyboard.press("Control+End")
+        page.keyboard.type(" and more")
+        page.keyboard.press("Control+s")
+        wait_until_sync(
+            lambda: files["one"].read_text() == "of one and more", what="the saved file"
+        )
+        assert files["two"].read_text() == "of two"
+        page.close()
+
+
 def test_each_lesson_to_a_model_finds_where_it_begins(tmp_path, browser):
     """The names in the page's lessons are those of the ways the server offers."""
     ways = {
@@ -1072,3 +1253,83 @@ def test_each_lesson_to_a_model_finds_where_it_begins(tmp_path, browser):
             page.keyboard.press("Escape")
         page.close()
     assert begins == {lesson: f"setup.way:{way}" for lesson, way in ways.items()}
+
+
+KETTLE = "The kettle is on the stove."
+
+
+@pytest.mark.parametrize("phone", [False, True], ids=["desktop", "phone"])
+def test_a_place_far_back_is_found_and_kept(tmp_path, browser, phone):
+    """They find what was said long ago, look at another tab, and read on where they were."""
+    kt = Kt(tmp_path / "home", SCRIPT)
+    folder = kt.home / "sessions"
+    folder.mkdir(parents=True)
+    store = SessionStore(str(folder / "old_1.kohakutr"))
+    store.init_meta("old_1", "agent", "/p", str(tmp_path), ["alice"])
+    for turn in range(1, 401):
+        at = {"turn_index": turn, "branch_id": 1}
+        asked = {20: "Where is the lantern?"}.get(turn, f"Question {turn}?")
+        if turn == 200:
+            woke = {"trigger_id": "evening round", "content": KETTLE}
+            store.append_event("alice", "trigger_fired", woke, **at)
+        store.append_event("alice", "user_input", {"content": asked}, **at)
+        store.append_event("alice", "processing_start", {}, **at)
+        store.append_event("alice", "text", {"content": f"Answer {turn}."}, **at)
+        store.append_event("alice", "processing_end", {}, **at)
+    store.close(update_status=False)
+
+    size = {"width": 390, "height": 800} if phone else {"width": 1280, "height": 860}
+    with kt.serve() as server:
+        page = browser.new_page(
+            viewport=size, has_touch=phone, is_mobile=phone, locale="en-US"
+        )
+        page.goto(f"{server.url}/sessions/old_1")
+
+        def tab(name: str) -> None:
+            page.get_by_role("button", name=name, exact=True).first.click(timeout=SHOWN)
+
+        def top_of(text: str) -> float:
+            place = page.get_by_text(text, exact=True).locator("visible=true").first
+            place.wait_for(timeout=SHOWN)
+            return place.bounding_box()["y"]
+
+        def open_result(word: str) -> None:
+            result = page.locator("[data-test=find-result]").filter(has_text=word)
+            result.first.click(timeout=SHOWN)
+
+        def find(word: str) -> None:
+            tab("Find")
+            words = page.locator("input[placeholder]:visible").last
+            words.fill(word)
+            words.press("Enter")
+            open_result(word)
+
+        find("lantern")
+        # At once to what a timer brought, folded in under its name.
+        find("kettle")
+        assert 0 < top_of("evening round") < size["height"]
+        find("lantern")
+        # Again while the rows around it are still being drawn.
+        for _ in range(3):
+            top_of("Where is the lantern?")
+            tab("Find")
+            open_result("lantern")
+        assert page.locator(".el-message").count() == 0
+        assert 0 < top_of("Where is the lantern?") < size["height"]
+        page.mouse.move(size["width"] * 0.7, size["height"] / 2)
+        page.mouse.wheel(0, 900)
+        wait_until_sync(
+            lambda: not 0 < top_of("Where is the lantern?") < size["height"] / 2,
+            what="the page to scroll",
+        )
+        shown = page.locator("[data-message-key]").locator("visible=true")
+        read = shown.evaluate_all("""(rows) => {
+              const row = rows.find((one) => one.getBoundingClientRect().top > 300)
+              return row.innerText.trim().split("\\n").at(-1)
+            }""")
+        before = top_of(read)
+        tab("Overview")
+        shown.first.wait_for(state="detached", timeout=SHOWN)
+        tab("Conversation")
+        wait_until_sync(lambda: abs(top_of(read) - before) < 3, what="the same place")
+        page.close()

@@ -114,6 +114,23 @@ def placed_slips(metadata: dict[str, Any] | None) -> list[Slip]:
     ]
 
 
+def mentioned(messages: list[Any], word: str) -> bool:
+    """Whether a message of a conversation, or a slip on one, holds ``word``."""
+    return any(
+        word in str(message.content) or word in str(message.metadata.get(SLIPS_KEY))
+        for message in reversed(messages)
+    )
+
+
+def still_holds(messages: list[Any], source: str, text: str) -> bool:
+    """Whether a slip of ``source`` with this ``text`` is on one of ``messages``."""
+    return any(
+        slip.source == source and slip.text == text
+        for message in reversed(messages)
+        for slip in placed_slips(message.metadata)
+    )
+
+
 def replay_slip(messages: list[dict[str, Any]], slip: Slip) -> None:
     """Put a recorded slip where it was placed; with no message, let it wait."""
     if not messages:
@@ -159,6 +176,19 @@ def slips_message(slips: list[list[Any]]) -> dict[str, Any]:
     """The message that says ``slips`` behind one no user sent."""
     texts = [entry[1].strip("\n") for entry in slips]
     return {"role": "user", "content": "\n\n".join(texts)}
+
+
+def beside_newest(
+    messages: list[dict[str, Any]], rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """A request with ``rows`` before its newest message, or behind newest tool results.
+
+    What stands before them stays as the provider's cache knows it.
+    """
+    if not rows:
+        return messages
+    last = len(messages) - (bool(messages) and messages[-1].get("role") == "user")
+    return [*messages[:last], *rows, *messages[last:]]
 
 
 def summary_slips(slips: list[list[Any]] | None) -> list[list[Any]]:

@@ -1,6 +1,6 @@
 """``/api/extensions/ui``: list package UI, toggle it, and mint asset tokens."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
@@ -11,13 +11,14 @@ from kohakuterrarium.api.ext.policy import (
     dev_overrides,
     slot_enabled,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.packages.slots.ui import get_package_ui, list_package_ui
 from kohakuterrarium.studio.identity import ui_extensions
 from kohakuterrarium.utils.deferred import deferred
 
 tried_with = deferred("kohakuterrarium.packages.marketplace.marketplace:tried_with")
 
-router = APIRouter()
+router = Router()
 
 
 class EnableRequest(BaseModel):

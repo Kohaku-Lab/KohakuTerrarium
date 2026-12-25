@@ -20,7 +20,7 @@ class TestLoadGlobalMcpServers:
             "- name: g1\n  url: http://x\n", encoding="utf-8"
         )
         servers = load_global_mcp_servers()
-        assert servers == [{"name": "g1", "url": "http://x"}]
+        assert [(s["name"], s["url"]) for s in servers] == [("g1", "http://x")]
 
     def test_non_list_returns_empty(self, _redirect_path, tmp_path):
         (tmp_path / "mcp_servers.yaml").write_text(

@@ -24,7 +24,7 @@ pytest tests/ -q
 pytest tests/unit/ -q --cov=src/kohakuterrarium --cov-report=term-missing
 
 # One focused test: skip the worker spawn
-pytest tests/unit/core/jobs/test_executor.py::TestSerialLock -n 0
+pytest tests/unit/core/jobs/test_executor.py::TestCallOrder -n 0
 ```
 
 `pytest` is configured in `pyproject.toml` with `asyncio_mode = "auto"`
@@ -61,11 +61,13 @@ What keeps tests independent across workers:
   pytest that starts KT sets `KT_CONFIG_DIR` itself.
 - Tests that share one real resource carry `@pytest.mark.xdist_group(...)`
   and run in order on one worker: `ports` (probe-a-free-port-then-reuse),
-  `mcp-subprocess` (real `mcp-serve` children), `browser` (real Chromium:
+  `browser` (real Chromium:
   `tests/integration/test_browser.py`, `tests/unit/browser/test_driver.py` and
-  the Chromium probe tests in `tests/unit/browser/test_hidden.py`),
-  and the whole e2e tier (`e2e`, added automatically). Everything else is
-  distributed per test.
+  the Chromium probe tests in `tests/unit/browser/test_hidden.py`).
+  Everything else is distributed per test, e2e too: each journey has servers,
+  folders and ports of its own.
+- A connect to a closed port of this computer is refused at once on Windows too
+  (`tests/helpers/closed_ports.py`); by itself Windows takes two seconds.
 - On Windows every event loop uses two of the machine's 16,000 temporary TCP
   ports. `tests/helpers/windows_runs.py` closes them so that they are free at
   once; otherwise several runs together use them all up, and a new loop waits
@@ -122,7 +124,8 @@ pytest tests/e2e/*multinode* tests/e2e/*cross_node* -q
 ```
 
 `tests/e2e/test_page.py` opens the built page (`npm run build` in
-`src/kohakuterrarium-frontend/`); without it, it skips.
+`src/kohakuterrarium-frontend/`); without it, it skips. `tests/e2e/test_full_disk.py` fills a
+small disk of its own, which `KT_TEST_SMALL_DISK` names (CI mounts one); without it, it skips.
 
 ### Commands in the documentation
 
@@ -140,6 +143,31 @@ or alone on the line before it (before a code block it covers the block):
 ```
 
 A marker that no wrong command needs fails the test too.
+
+### Code in the documentation
+
+`tests/integration/test_pages.py` uses the English pages, `README.md` and the
+READMEs of `examples/` as a reader does, with kt-biome installed and a scripted
+model. The Python blocks of a page run from its top to its end in one folder and
+one session, so a block may go on with the names of those above it. A YAML block
+with the config of a creature, a team or a package is built; an entry with a
+Python file of the reader's own is left out. The frontend test
+`src/ext/sdk/pages.test.js` runs the JavaScript of the guide on UI extensions.
+Shell blocks are not run; `tests/unit/cli/documented/` reads their `kt` lines
+with KT's own parser.
+
+A block that cannot run as it stands says why, on the line before it:
+
+```markdown
+<!-- kt-docs: not run: needs a connected worker -->
+```
+
+`<!-- kt-docs: needs kt-biome 4.2.0 -->` in the same place leaves a block out, with
+a warning, while the installed kt-biome is older.
+
+`tests/unit/docs/test_code_blocks.py` compiles every Python block, marked ones
+too, reads every YAML, TOML and JSON block, and compares the code of the other
+languages with the English page; comments and texts may differ.
 
 ### Links in the documentation
 

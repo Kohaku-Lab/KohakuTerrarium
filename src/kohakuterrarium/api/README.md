@@ -7,9 +7,8 @@ FastAPI HTTP + WebSocket server for KohakuTerrarium.
 Exposes the :class:`Terrarium` engine and the studio sessions modules
 over HTTP / WebSocket so web frontends, desktop apps, and automation
 tools can drive creatures without importing the Python package. Thin
-translation only; all state lives in `terrarium/` (the engine) and
-the studio session caches, shared across requests via a singleton
-engine.
+translation only; all state lives in the `HostNode` of the caller's
+account, or in the one node of a server without accounts.
 
 ## Files
 
@@ -21,6 +20,14 @@ engine.
 | `deps.py`     | `get_service()`: the `MultiNodeTerrariumService` of the account a request comes from                                          |
 | `node.py`     | `make_node()`: a `HostNode` (engine, service, workers) for one account, or for a server without accounts                      |
 | `lifespan.py` | What a server starts and stops, in one order: nodes, the address for workers, restored sessions, Gems, remote access          |
+| `routing.py` | `Router` and `Api`: every module of `routes/` declares a `Router`, whose routes FastAPI analyses at their first request, not at the start |
+| `account_mode.py` | What depends on accounts, and turning them on or off while the server runs |
+| `auth/` | Host token, admin token, accounts and their nodes; see `auth/README.md` |
+| `push/` | Notifications for devices on which no page is open (Web Push); see `push/README.md` |
+| `remote_access/` | Use from other devices: entrance, pairing, ways to it; see `remote_access/README.md` |
+| `given/` | A copy of a session or a Pearl for another account: who there is, their folders, and what each account was given (`users/<id>/given.json`); the copy itself is made by `studio/persistence/giving/` and `studio/sessions/pearls/giving.py`, which know folders and no users |
+| `machines/` | Letting other machines join |
+| `ext/` | What a package needs for routes of its own |
 | `schemas.py`  | Pydantic request/response models (`TerrariumCreate`, `AgentChat`, `ChannelSend`, `FileWrite`, ...)                            |
 | `routes/`     | REST endpoints (one file per resource); see `routes/README.md`                                                                |
 | `ws/`         | WebSocket handlers for streaming events; see `ws/README.md`                                                                   |

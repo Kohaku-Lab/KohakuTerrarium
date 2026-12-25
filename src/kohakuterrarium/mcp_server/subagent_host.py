@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 
 from kohakuterrarium.bootstrap.llm import coerce_llm_provider
+from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.bootstrap.tools import create_tool
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.core.tools.execution_context import ExecutionBinding
@@ -62,7 +63,7 @@ class SubagentHost:
             job_store=store,
             agent_path=path.parent,
             strict=True,
-            working_dir=workspace,
+            init_plugins=init_plugins,
         )
         self.context = Executor(
             binding=ExecutionBinding(
@@ -88,8 +89,6 @@ class SubagentHost:
     async def start(self, job_id, prompt):
         self.job_id = job_id
         await self.manager.spawn(self.config.name, prompt, job_id=job_id)
-        child = self.manager.get_live_subagent(job_id)
-        self.context.binding.plugins = child.plugins or PluginManager()
 
     async def wait(self):
         return await self.manager.wait_for(self.job_id)

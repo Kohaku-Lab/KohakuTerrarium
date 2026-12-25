@@ -2,7 +2,7 @@
   <ModalShell @close="$emit('close')">
     <template #title>{{ title }}</template>
     <form :id="formId" ref="formEl" class="flex flex-col gap-3" @submit.prevent="submit">
-      <Segments v-model="kind" :options="kinds" />
+      <Segments v-model="kind" :options="kinds" :label="title" />
 
       <div v-if="contextCreature" class="kt-text-caption text-warm-500">{{ contextHint }}</div>
 
@@ -20,9 +20,9 @@
         </label>
         <div class="max-h-56 overflow-y-auto flex flex-col gap-0.5 border border-warm-200 dark:border-warm-700 rounded p-1">
           <div v-if="loadingConfigs" class="kt-text-caption text-warm-500 p-2">{{ t("graph.chat.loading") }}</div>
-          <button v-for="cfg in filteredConfigs" :key="cfg.path" type="button" class="text-left px-2 py-1.5 rounded kt-text-body" :class="configPath === cfg.path ? 'bg-iolite/10 text-iolite' : 'hover:bg-warm-100 dark:hover:bg-warm-800'" @click="pickConfig(cfg)">
+          <button v-for="cfg in filteredConfigs" :key="cfg.path" type="button" class="text-left px-2 py-1.5 rounded kt-text-body" :class="configPath === cfg.path ? 'bg-iolite/10 text-iolite' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800'" @click="pickConfig(cfg)">
             <div class="font-medium">{{ cfg.name }}</div>
-            <div v-if="cfg.description" class="text-warm-500 truncate">{{ cfg.description }}</div>
+            <div v-if="describe(cfg)" class="text-warm-500 truncate">{{ describe(cfg) }}</div>
           </button>
           <div v-if="!loadingConfigs && !filteredConfigs.length" class="kt-text-caption text-warm-400 p-2">{{ t("graph.quickAdd.noConfigs") }}</div>
         </div>
@@ -75,7 +75,7 @@ const props = defineProps({
 })
 const emit = defineEmits(["close"])
 
-const { t } = useI18n()
+const { t, describe } = useI18n()
 
 const contextCreature = computed(() => (props.context ? props.view.model.creatures.find((c) => c.id === props.context.creatureId) || null : null))
 const contextHandle = computed(() => props.context?.handle || null)
@@ -111,7 +111,7 @@ const sessionChannelNames = computed(() => new Set(props.view.model.channels.fil
 
 const filteredConfigs = computed(() => {
   const q = filter.value.trim().toLowerCase()
-  return q ? configs.value.filter((c) => `${c.name} ${c.description || ""}`.toLowerCase().includes(q)) : configs.value
+  return q ? configs.value.filter((c) => `${c.name} ${describe(c)}`.toLowerCase().includes(q)) : configs.value
 })
 
 const nameTaken = computed(() => {

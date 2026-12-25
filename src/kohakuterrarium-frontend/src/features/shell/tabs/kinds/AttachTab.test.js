@@ -34,7 +34,12 @@ vi.mock("@/features/chat/store/chat", () => ({
   }),
 }))
 vi.mock("@/features/shell/tabs/store/tabs", () => ({
-  useTabsStore: () => ({ tabGroups: {}, focusedGroup: null, detach: vi.fn() }),
+  useTabsStore: () => ({
+    tabGroups: {},
+    focusedGroup: null,
+    detach: vi.fn(),
+    closeDeleted: () => true,
+  }),
 }))
 vi.mock("@/features/cluster/away/MachineNotice.vue", () => ({
   __esModule: true,
@@ -65,18 +70,27 @@ vi.mock("@/features/setup/lessons/SetupBar.vue", () => ({
   default: { props: ["kind"], template: "<div data-test='setup-bar'>{{ kind }}</div>" },
 }))
 
+vi.mock(
+  "@/platform/ws/serverChanges/feed",
+  () => import("@/platform/ws/serverChanges/testing/news"),
+)
+
+import { tellChanged } from "@/platform/ws/serverChanges/testing/news"
 import AttachTab from "./AttachTab.vue"
 import { follow, followedReturns } from "@/features/setup/state"
 import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { sessionAPI } from "@/platform/api/api"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { stubServers } from "@/platform/hosts/testing/fakeServers"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const t = (key) => useI18n().t(key)
 
 beforeEach(() => {
   setActivePinia(createPinia())
+  stubServers({ "": {} })
   pending.load = undefined
   pending.away = ""
   pending.known = null
@@ -88,6 +102,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   useDensity().setOverride("auto")
 })
 
@@ -164,6 +179,37 @@ describe("AttachTab", () => {
   })
 })
 
+it("says so when another window deletes the stopped session it shows", async () => {
+  pending.load = null
+  useConversationsStore().rows = [{ id: "c", saved_name: "sid", is_live: false }]
+  sessionAPI.describeDeletion.mockResolvedValue({ files: 0 })
+  const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+  await flushPromises()
+  sessionAPI.describeDeletion.mockRejectedValue({ response: { status: 404 } })
+  tellChanged("saved_sessions")
+  await flushPromises()
+  expect(w.text()).toBe(t("touch.session.unsaved"))
+  w.unmount()
+})
+
+it("keeps a session that only the login of before knows, when accounts are turned off", async () => {
+  const servers = { "": { accounts: "required", users: { cookie: { id: 2, username: "ben" } } } }
+  stubServers(servers)
+  await useAuthStore().check()
+  const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+  await flushPromises()
+  await vi.dynamicImportSettled()
+  await flushPromises()
+  servers[""] = {}
+  pending.load = null
+  sessionAPI.describeDeletion.mockRejectedValue({ response: { status: 404 } })
+  await useAuthStore().check()
+  await w.get("[data-test='shell-v2']").trigger("click")
+  await flushPromises()
+  expect(w.find("[data-test='attach-retry']").exists()).toBe(true)
+  w.unmount()
+})
+
 describe("AttachTab while the session's machine is away", () => {
   const AWAY = [{ nodeId: "desk", since: 1, sessions: ["sid"] }]
   let cluster
@@ -238,32 +284,33 @@ describe("AttachTab while the session's machine is away", () => {
     w.unmount()
   })
 
-  it("asks again what waits when the page is seen again, only while the machine is away", async () => {
-    const seen = () => document.dispatchEvent(new Event("visibilitychange"))
+  it("asks again what waits when another device answered, only while the machine is away", async () => {
     const running = await open()
-    seen()
+    tellChanged("held")
     expect(pending.review).not.toHaveBeenCalled()
     running.unmount()
 
     pending.away = "desk"
     const w = await open()
-    seen()
+    tellChanged("held")
     expect(pending.review).toHaveBeenCalledTimes(1)
     w.unmount()
-    seen()
+    tellChanged("held")
     expect(pending.review).toHaveBeenCalledTimes(1)
   })
 
   it("offers to start a stopped session again", async () => {
     pending.load = null
     const conversations = useConversationsStore()
-    conversations.rows = [{ id: "c", saved_name: "sid", node_id: "lab-pc", is_live: false }]
+    conversations.rows = [{ id: "c", saved_name: "kept", node_id: "lab-pc", is_live: false }]
     const resume = vi.spyOn(conversations, "resume").mockResolvedValue("sid")
-    const w = await open()
+    const tab = { id: "attach:sid", target: "sid", saved_name: "kept" }
+    const w = mount(AttachTab, { props: { tab } })
+    await flushPromises()
     pending.load = INSTANCE
     await w.find("[data-test='attach-resume']").trigger("click")
     await flushPromises()
-    expect(resume.mock.calls[0][0].saved_name).toBe("sid")
+    expect(resume.mock.calls[0][0].saved_name).toBe("kept")
     expect(w.find("[data-test='shell-v2']").exists()).toBe(true)
     w.unmount()
   })

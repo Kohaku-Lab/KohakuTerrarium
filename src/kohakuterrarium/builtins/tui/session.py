@@ -4,9 +4,11 @@ import asyncio
 from typing import Any, TypeVar
 
 from textual.containers import VerticalScroll
+from textual.widget import Widget
 from textual.widgets import Markdown, Static
 
 from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.tui.app import IDLE_STATUS, AgentTUI, _safe_id
 from kohakuterrarium.builtins.tui.model_info import TabModelRegistryMixin
 from kohakuterrarium.builtins.tui.widgets import (
@@ -41,7 +43,13 @@ DEFAULT_CULL_KEEP = 50
 DEFAULT_LOAD_BATCH = 30
 # Shared with output history restore so live and resumed chats keep the same window.
 CULL_KEEP = DEFAULT_CULL_KEEP
+CULL_HEADER = "cull-header"
 _T = TypeVar("_T")
+
+
+def _tells_of_hidden(widget: Widget) -> bool:
+    """Whether this line of a chat says how many older messages are not shown."""
+    return isinstance(widget, LoadOlderButton) or widget.has_class(CULL_HEADER)
 
 
 class TUISession(TabModelRegistryMixin):
@@ -217,12 +225,12 @@ class TUISession(TabModelRegistryMixin):
 
     def _cull_chat_widgets(self, chat: VerticalScroll, target: str) -> None:
         """Cull old widgets while retaining the configured recent window."""
-        children = list(chat.children)
-        if len(children) <= self._max_chat_widgets:
+        messages = [child for child in chat.children if not _tells_of_hidden(child)]
+        if len(messages) <= self._max_chat_widgets:
             return
 
-        remove_count = len(children) - self._cull_keep
-        to_remove = children[:remove_count]
+        remove_count = len(messages) - self._cull_keep
+        to_remove = messages[:remove_count]
 
         self._culled_count[target] = self._culled_count.get(target, 0) + remove_count
 
@@ -240,26 +248,17 @@ class TUISession(TabModelRegistryMixin):
         if total_hidden <= 0:
             return
 
-        for child in list(chat.children):
-            if isinstance(child, LoadOlderButton):
-                child.remove()
-                break
+        for child in filter(_tells_of_hidden, list(chat.children)):
+            child.remove()
 
         if available > 0:
-            btn = LoadOlderButton(available)
-            first = list(chat.children)
-            if first:
-                chat.mount(btn, before=first[0])
-            else:
-                chat.mount(btn)
+            chat.mount(LoadOlderButton(available), before=0 if chat.children else None)
         elif culled > 0:
             header = Static(
-                f"[{culled} earlier messages not available]",
-                classes="cull-header",
+                say("… {dropped} earlier lines not kept", dropped=culled),
+                classes=CULL_HEADER,
             )
-            first = list(chat.children)
-            if first:
-                chat.mount(header, before=first[0])
+            chat.mount(header, before=0 if chat.children else None)
 
     def store_older_widgets(self, target: str, widgets: list) -> None:
         """Store truncated history widgets for later loading."""
@@ -282,17 +281,8 @@ class TUISession(TabModelRegistryMixin):
         def _do():
             try:
                 chat = self._app.query_one(f"#{scroll_id}", VerticalScroll)
-                for child in list(chat.children):
-                    if isinstance(child, LoadOlderButton):
-                        child.remove()
-                        break
-                first = list(chat.children)
-                if first:
-                    for w in reversed(batch):
-                        chat.mount(w, before=first[0])
-                else:
-                    for w in batch:
-                        chat.mount(w)
+                chat.query(LoadOlderButton).remove()
+                chat.mount(*batch, before=0 if chat.children else None)
                 self._update_load_older_button(chat, target)
             except Exception as e:
                 logger.warning(
@@ -317,9 +307,7 @@ class TUISession(TabModelRegistryMixin):
     ) -> None:
         """Add a prominent processing error notice."""
         text = f"{error_type}: {error_msg}"
-        self.add_system_notice(
-            text, command="Processing Error", error=True, target=target
-        )
+        self.add_system_notice(text, command=say("Error"), error=True, target=target)
 
     def add_trigger_message(
         self, label: str, content: str = "", target: str = ""
@@ -466,18 +454,17 @@ class TUISession(TabModelRegistryMixin):
         target: str = "",
         agent_id: str = "",
         args_detail: str = "",
+        call: str = "",
     ) -> ToolBlock | None:
-        key = target or "_default"
-        sa_dict = self._current_subagents.get(key, {})
-        sa = sa_dict.get(agent_id) if agent_id else None
-        if sa is None and sa_dict:
-            # Legacy activities without a job ID route to the newest active sub-agent.
-            sa = list(sa_dict.values())[-1]
+        """Show a call of the creature, or of its sub-agent ``agent_id``."""
+        sa = self._subagent(target, agent_id)
+        if agent_id and sa is None:
+            return None
         if sa:
 
             def _do():
                 try:
-                    sa.add_tool_line(tool_name, args_preview)
+                    sa.add_tool_line(tool_name, args_preview, call)
                 except Exception as e:
                     logger.warning(
                         "TUI add_tool_block failed", error=str(e), exc_info=True
@@ -502,31 +489,31 @@ class TUISession(TabModelRegistryMixin):
         tool_id: str = "",
         target: str = "",
         agent_id: str = "",
+        call: str = "",
     ) -> None:
+        """End a call of the creature, or of its sub-agent ``agent_id``."""
         if not self._app or not self._app.is_running:
             return
         scroll_id = self._get_chat_scroll_id(target)
-        key = target or "_default"
-        sa_dict = self._current_subagents.get(key, {})
-        sa = sa_dict.get(agent_id) if agent_id else None
-        if sa is None and sa_dict:
-            # Legacy activities without a job ID route to the newest active sub-agent.
-            sa = list(sa_dict.values())[-1]
+        sa = self._subagent(target, agent_id)
 
         def _do():
             try:
                 if sa:
-                    sa.update_tool_line(tool_name, done=not error, error=bool(error))
+                    sa.update_tool_line(tool_name, error=bool(error), call=call)
+                if agent_id:
                     return
                 chat = self._app.query_one(f"#{scroll_id}", VerticalScroll)
                 for child in reversed(list(chat.children)):
                     if not isinstance(child, ToolBlock) or child.state != "running":
                         continue
                     if (
-                        tool_id and child.tool_id == tool_id
-                    ) or child.tool_name == tool_name:
+                        child.tool_id == tool_id
+                        if tool_id
+                        else child.tool_name == tool_name
+                    ):
                         if error:
-                            child.mark_error(error)
+                            child.mark_error(error, output)
                         else:
                             child.mark_done(output)
                         return
@@ -546,13 +533,13 @@ class TUISession(TabModelRegistryMixin):
     ) -> SubAgentBlock:
         block = SubAgentBlock(agent_name, sa_task=task, agent_id=agent_id)
         key = target or "_default"
-        if key not in self._current_subagents:
-            self._current_subagents[key] = {}
-        # Job IDs are stable for parallel same-name sub-agents; names support legacy events.
-        sa_key = agent_id or agent_name
-        self._current_subagents[key][sa_key] = block
+        self._current_subagents.setdefault(key, {})[agent_id] = block
         self._safe_mount(block, target=target)
         return block
+
+    def _subagent(self, target: str, agent_id: str) -> SubAgentBlock | None:
+        """The block of a sub-agent that is at work."""
+        return self._current_subagents.get(target or "_default", {}).get(agent_id)
 
     def end_subagent_block(
         self,
@@ -564,27 +551,14 @@ class TUISession(TabModelRegistryMixin):
         target: str = "",
         agent_id: str = "",
     ) -> None:
-        key = target or "_default"
-        sa_dict = self._current_subagents.get(key, {})
-        sa = sa_dict.pop(agent_id, None) if agent_id else None
-        if sa is None and sa_dict:
-            # Legacy completion events without IDs close the newest active block.
-            _, sa = sa_dict.popitem()
-        if not sa:
+        running = self._current_subagents.get(target or "_default", {})
+        sa = running.pop(agent_id, None)
+        if sa is None:
             return
         if error:
             sa.mark_error(error)
         else:
             sa.mark_done(output, tools_used, turns, duration)
-        if not sa_dict:
-            self._current_subagents.pop(key, None)
-
-    def interrupt_subagent(self, target: str = "") -> None:
-        key = target or "_default"
-        sa_dict = self._current_subagents.get(key, {})
-        for sa in sa_dict.values():
-            sa.mark_interrupted()
-        self._current_subagents.pop(key, None)
 
     def begin_streaming(self, target: str = "") -> None:
         key = target or "_default"

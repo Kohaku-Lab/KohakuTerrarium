@@ -19,6 +19,7 @@ from kohakuterrarium.session.search.blocks import (
 )
 from kohakuterrarium.session.search.brief import RESULT_TYPES, describe
 from kohakuterrarium.session.search.query import match_position, same_text
+from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -147,7 +148,11 @@ def _event_text(event: dict) -> str:
     if kind in RESULT_TYPES:
         return _tool_result_text(event)
     return _content_to_text(
-        event.get("content") or event.get("error") or event.get("summary") or ""
+        event.get("content")
+        or event.get("error")
+        or event.get("summary")
+        or event.get("slip_text")
+        or ""
     )
 
 
@@ -297,15 +302,12 @@ class HistoryNavigator:
 
     def _call_of(self, agent: str, seq: int, event: dict) -> dict | None:
         """The recorded call of a result, looked for shortly before it."""
-        job = event.get("call_id") or event.get("job_id")
+        job = job_of(event)
         if event.get("type") not in RESULT_TYPES or not job:
             return None
         for earlier in range(seq - 1, max(-1, seq - 1 - MAX_CALL_DISTANCE), -1):
             found = self._store.events.get(f"{agent}:e{earlier:06d}")
-            if isinstance(found, dict) and job in (
-                found.get("call_id"),
-                found.get("job_id"),
-            ):
+            if isinstance(found, dict) and job_of(found) == job:
                 return found
         return None
 

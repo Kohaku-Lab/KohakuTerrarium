@@ -11,7 +11,11 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.auth.users import create_user, set_active
-from kohakuterrarium.api.auth.worker_tokens import UnknownTokenError, WorkerTokens
+from kohakuterrarium.api.auth.worker_tokens import (
+    NoOwnerError,
+    UnknownTokenError,
+    WorkerTokens,
+)
 from kohakuterrarium.laboratory.host_token import host_token_path
 
 
@@ -66,7 +70,7 @@ def test_the_main_token_belongs_to_the_first_active_administrator(accounts):
     _active(accounts["boss"], False)
     assert tokens.account_of("main").id == accounts["deputy"]
     _active(accounts["deputy"], False)
-    with pytest.raises(UnknownTokenError):
+    with pytest.raises(NoOwnerError):
         tokens.account_of("main")
 
     # That administrator renews the main token, not one of their own.

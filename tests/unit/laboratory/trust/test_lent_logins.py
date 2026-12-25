@@ -18,13 +18,21 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.laboratory.adapters.studio import identity as identity_module
+from kohakuterrarium.laboratory.adapters.studio import lending as lending_module
 from kohakuterrarium.laboratory.adapters.studio.lending import LOGIN_REQUESTS
 from kohakuterrarium.laboratory.identity_cache import IdentityCache
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles import api_keys
+from kohakuterrarium.llm.profiles.compact_idle import set_compact_when_idle
 from kohakuterrarium.llm.profiles.compact_model import set_compact_model
-from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
+from kohakuterrarium.llm.profiles.resolve import (
+    LLMPreset,
+    save_profile,
+    set_default_model,
+)
+from kohakuterrarium.modules.subagent.model_resolve import resolve_subagent_llm
 from kohakuterrarium.studio.identity.api_keys import get_existing_key, set_key
+from kohakuterrarium.studio.identity.session_summary import save_settings
 from kohakuterrarium.studio.sessions.remote_terrarium import start_remote_terrarium
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -44,7 +52,8 @@ KEYS = {name: f"key-of-{name}" for name in ("openai", "deepseek", "anthropic")}
 
 @pytest.fixture(autouse=True)
 def logins():
-    """A host with three keys and one model of its own."""
+    """A host with three keys, one model of its own and a default without a key."""
+    set_default_model("openrouter/mimo-v2.6-pro")
     for provider, key in KEYS.items():
         set_key(provider, key)
     save_profile(LLMPreset("mine", "some-model", "deepseek"))
@@ -226,7 +235,11 @@ async def test_a_subagent_starts_with_the_login_of_its_own_model(
                 ("explore", "openai"),
                 ("summarize", "anthropic"),
             ):
-                llm = manager._resolve_subagent_llm(manager._configs[name])
+                llm = resolve_subagent_llm(
+                    manager.llm,
+                    manager.get_config(name),
+                    subagent_models=manager._subagent_models,
+                )
                 assert llm._client.api_key == KEYS[provider], name
         finally:
             api_keys.clear_api_key_resolver()
@@ -355,17 +368,39 @@ async def test_the_host_manages_the_logins_of_a_worker():
         assert get_existing_key("openai") == "from-the-host"
 
 
-async def test_a_worker_gets_the_login_of_the_model_for_compactions():
+async def test_a_worker_compacts_idle_conversations_as_its_host_does():
+    """Its creatures wait on their own machine, by the setting of the host."""
+    async with laboratory("worker") as (host, worker):
+        StudioIdentityAdapter(host)
+        assert await IdentityCache(worker).get_compact_when_idle() == 0
+        set_compact_when_idle(150_000)
+        assert await IdentityCache(worker).get_compact_when_idle() == 150_000
+
+
+@pytest.mark.parametrize("what", ["compactions", "summaries"])
+async def test_a_worker_gets_the_login_of_the_model_for(what):
     """Once the host has it run something, also when the model is chosen later."""
     async with laboratory("worker") as (host, worker):
         StudioIdentityAdapter(host)
         cache = IdentityCache(worker)
-        set_compact_model("deepseek/mine")
-        assert await cache.get_compact_model() == "deepseek/mine"
+
+        def choose(model: str) -> None:
+            if what == "compactions":
+                set_compact_model(model)
+            else:
+                save_settings({"source": "llm", "model": model})
+
+        async def chosen() -> str:
+            if what == "compactions":
+                return await cache.get_compact_model()
+            return (await cache.get_session_summary())["model"]
+
+        choose("deepseek/mine")
+        assert await chosen() == "deepseek/mine"
         assert await ask(worker, "get_api_key", provider="deepseek") == "refused"
 
         async def build(_message):
-            return {"model": await cache.get_compact_model()}
+            return {"model": await chosen()}
 
         worker.register_app_extension("terrarium.runtime", build)
         await host.request(
@@ -374,12 +409,46 @@ async def test_a_worker_gets_the_login_of_the_model_for_compactions():
             type="add_creature",
             body={"config": {}},
         )
-        set_compact_model("openai/gpt-6")
+        choose("openai/gpt-6")
         for provider, answer in (
             ("openai", KEYS["openai"]),
             ("anthropic", "refused"),
         ):
             assert await ask(worker, "get_api_key", provider=provider) == answer
+
+
+@pytest.mark.real_llm_provider
+@pytest.mark.parametrize("chosen", ["", "third"], ids=["none", "in the page"])
+async def test_a_creature_there_gets_the_model_chosen_here(
+    monkeypatch, tmp_path, chosen
+):
+    """One that names no model has the host's default, with its login."""
+    save_profile(LLMPreset("third", "some-model", "anthropic"))
+    monkeypatch.setattr(
+        "kohakuterrarium.laboratory.identity_cache._read_local_api_key", lambda _: ""
+    )
+    monkeypatch.setattr(identity_module, "get_existing_key", KEYS.get)
+    # Host and worker share this process: only the host reads the saved default.
+    set_default_model("")
+    for module in (identity_module, lending_module):
+        monkeypatch.setattr(module, "get_default_model", lambda: "deepseek/mine")
+    (tmp_path / "config.yaml").write_text("name: cat\n", encoding="utf-8")
+    async with laboratory("worker") as (host, worker):
+        StudioIdentityAdapter(host)
+        engine, cache = Terrarium(), IdentityCache(worker, key_ttl=0.2)
+        TerrariumRuntimeAdapter(engine, worker, identity_cache=cache)
+        service = MultiNodeTerrariumService(host=host)
+        service.add_remote("worker")
+        api_keys.register_api_key_resolver(cache.sync_api_key)
+        try:
+            made = await service.add_creature(
+                str(tmp_path), on_node="worker", start=False, llm=chosen or None
+            )
+            llm = engine.get_creature(made.creature_id).agent.llm
+            assert llm._client.api_key == KEYS["anthropic" if chosen else "deepseek"]
+        finally:
+            api_keys.clear_api_key_resolver()
+            await engine.shutdown()
 
 
 def tokens(access: str, *, valid: bool = True) -> CodexTokens:
@@ -427,6 +496,7 @@ async def test_a_lent_codex_login_is_renewed_by_the_host(monkeypatch, tmp_path):
             body={"model": "codex/gpt-6-sol"},
         )
         assert lent["answer"].pop("expires_at") == held[0].expires_at
+        assert lent["answer"].pop("expires_in") == pytest.approx(3600, abs=60)
         assert lent["answer"] == {"access_token": "first", "account_id": "account"}
         used = cache.sync_codex_tokens()
         assert (used.access_token, used.refresh_token) == ("first", "")

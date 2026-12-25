@@ -37,14 +37,15 @@ class LaunchPlan:
     """Everything needed to start one browser, in the order executables are tried.
 
     ``profile_dir`` of ``None`` means a throwaway profile (a plain launch plus
-    a fresh context); otherwise a persistent context on that directory.
+    a fresh context); otherwise a persistent context on that directory. Without a
+    ``viewport`` a page is as large as its window.
     """
 
     candidates: tuple[Candidate, ...]
     headless: bool
     args: tuple[str, ...]
     proxy_server: str
-    viewport: tuple[int, int]
+    viewport: tuple[int, int] | None
     profile_dir: str | None = None
     device_scale_factor: float = 1.0
     timeout_s: float = LAUNCH_TIMEOUT_S
@@ -70,12 +71,14 @@ class LaunchPlan:
 
     def context_kwargs(self) -> dict[str, Any]:
         """Keyword arguments for ``new_context`` (and the context half of a persistent launch)."""
+        kwargs = {"accept_downloads": True, "service_workers": "allow"}
+        if self.viewport is None:
+            return {"no_viewport": True, **kwargs}
         width, height = self.viewport
         return {
             "viewport": {"width": width, "height": height},
             "device_scale_factor": self.device_scale_factor,
-            "accept_downloads": True,
-            "service_workers": "allow",
+            **kwargs,
         }
 
 

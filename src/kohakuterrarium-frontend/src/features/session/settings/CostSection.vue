@@ -1,7 +1,7 @@
 <template>
   <SectionShell :title="t('set.cost.title')" :hint="t('set.cost.hint')" bare>
     <div class="flex flex-col gap-6">
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="grid grid-cols-4 narrow:grid-cols-2 gap-3">
         <div v-for="card in cards" :key="card.key" class="kt-v2-card px-4 py-3">
           <div class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t(card.label) }}</div>
           <div class="mt-1 font-mono kt-text-h2" :class="card.cls">{{ formatTokens(card.value) }}</div>
@@ -14,13 +14,9 @@
       </div>
       <SettingsGroup :title="t('set.cost.conversation')" :description="note" data-test="v2-settings-cost">
         <SettingsRow v-for="row in rows" :key="row.key" :title="row.label" :hint="ratesOf(row.model)" data-test="cost-row">
-          <div class="flex flex-col items-end gap-0.5 kt-text-caption text-right max-md:items-start max-md:text-left">
+          <div class="flex flex-col items-end gap-0.5 kt-text-caption text-right tight:items-start tight:text-left">
             <CostAmount :cost="row.cost" />
-            <span class="flex gap-3 font-mono kt-text-caption text-warm-500">
-              <span>{{ t("set.cost.in") }} {{ formatTokens(row.prompt) }}</span>
-              <span>{{ t("set.cost.out") }} {{ formatTokens(row.completion) }}</span>
-              <span class="text-aquamarine">{{ t("set.cost.cached") }} {{ formatTokens(row.cached) }}</span>
-            </span>
+            <span v-if="row.prompt || row.completion" class="kt-text-caption tabular-nums text-warm-500">{{ tokenWords({ in: row.prompt, cached: row.cached, out: row.completion }) }}</span>
           </div>
         </SettingsRow>
         <div v-if="!rows.length" class="px-4 py-6 text-center kt-text-body text-warm-400">{{ t("set.cost.empty") }}</div>
@@ -43,6 +39,7 @@ import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { noCost } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 import { useModelPrices } from "@/platform/cost/modelPrice"
+import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What the session used and cost: in total, for each conversation, and for the sub-agents together. */
@@ -57,7 +54,7 @@ function modelOf(key) {
 }
 
 const conversations = computed(() =>
-  Object.entries(chat.tokenUsage || {})
+  Object.entries(chat.presentUsage || chat.tokenUsage || {})
     .filter(([, u]) => (u?.total || u?.prompt || u?.completion) > 0)
     .map(([key, u]) => ({
       key,
@@ -70,9 +67,11 @@ const conversations = computed(() =>
     })),
 )
 
-const { totals, subagentTokens } = useUsage(session)
-const subagents = computed(() => (subagentTokens.value ? [{ key: "sub-agents", label: t("set.cost.subagents"), model: "", ...chat.subagentUsage }] : []))
-const rows = computed(() => [...conversations.value, ...subagents.value])
+const tokenWords = useTokenWords()
+const { totals, left, subagentsUsed } = useUsage(session)
+const gone = computed(() => left.value.filter((one) => one.total).map((one) => ({ ...one, key: `left:${one.name}`, label: t("widget.usage.left", { name: one.name }), model: "" })))
+const subagents = computed(() => (subagentsUsed.value ? [{ key: "sub-agents", label: t("set.cost.subagents"), model: "", ...chat.subagentUsage }] : []))
+const rows = computed(() => [...conversations.value, ...gone.value, ...subagents.value])
 
 const priceOf = useModelPrices(() => conversations.value.map((row) => row.model))
 

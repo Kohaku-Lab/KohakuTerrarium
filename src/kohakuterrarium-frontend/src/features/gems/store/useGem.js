@@ -1,12 +1,12 @@
 /** One Gem on its page: its row, diary and list, asked for again while the page shows. */
 
-import { computed, ref, watch } from "vue"
+import { computed, onBeforeUnmount, ref, watch } from "vue"
 
-import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { gemsAPI } from "@/features/gems/api"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 const LOOK_MS = 5000
 const PAGE = 40
@@ -19,6 +19,8 @@ export function useGem(id) {
   const more = ref(false)
   const work = ref([])
   const results = ref([])
+  // What it used in the last days; null until that is known.
+  const used = ref(null)
   const loaded = ref(false)
   const error = ref("")
   // Removed, here or by somebody else.
@@ -41,8 +43,19 @@ export function useGem(id) {
     gems.drop(id)
   }
 
+  /** Whether it lives in another KT on this computer, of which only its row is known. */
+  async function isElsewhere(err) {
+    if (err?.response?.status !== 409) return false
+    await gems.load()
+    const row = gems.byId(id)
+    if (row?.state !== "elsewhere") return false
+    gem.value = row
+    error.value = ""
+    return true
+  }
+
   async function load() {
-    if (leaving || gone.value) return
+    if (leaving || gone.value) return undefined
     try {
       const [whole, diary, list, told] = await Promise.all([
         gemsAPI.get(id),
@@ -59,18 +72,28 @@ export function useGem(id) {
       work.value = list
       results.value = told
       error.value = ""
+      return true
     } catch (err) {
-      if (leaving) return
-      if (err?.response?.status === 404) lost()
-      else failed(err)
+      if (!leaving && err?.response?.status === 404) lost()
+      else if (!leaving && !(await isElsewhere(err))) failed(err)
+      return false
     } finally {
       loaded.value = true
     }
   }
 
+  /** Ask for its use; what is shown stays when there is no answer. */
+  async function count() {
+    used.value = await gemsAPI.used(id).catch(() => used.value)
+  }
+
   async function loadOlder() {
     const page = await gemsAPI.diary(id, { limit: PAGE, before: entries.value.at(-1)?.seq })
-    entries.value = [...entries.value, ...page.entries]
+    // What a second press brought is there already.
+    const oldest = entries.value.at(-1)?.seq ?? Infinity
+    const older = page.entries.filter((entry) => entry.seq < oldest)
+    if (page.entries.length && !older.length) return
+    entries.value = [...entries.value, ...older]
     more.value = page.more
   }
 
@@ -105,11 +128,19 @@ export function useGem(id) {
     gems.load()
   }
 
-  useVisibilityInterval(load, LOOK_MS, { immediate: true })
+  const poller = createChangePoller(`gem:${id}`, load, LOOK_MS, { immediate: true })
+  poller.start()
+  onBeforeUnmount(poller.stop)
+  // Removed somewhere else.
   watch(
     () => gems.byId(id)?.state,
-    (now, before) => before && now !== before && load(),
+    (now, before) => {
+      if (!before || now === before) return
+      if (!now || before === "elsewhere") load()
+      if (before === "working") count()
+    },
   )
+  count()
   // Its picture was deleted, and it got another one.
   watch(
     () => gems.byId(id)?.look,
@@ -122,6 +153,7 @@ export function useGem(id) {
     more,
     work,
     results,
+    used,
     unopened,
     loaded,
     error,

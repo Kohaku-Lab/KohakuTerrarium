@@ -44,6 +44,16 @@ function _rec(extra = {}) {
   }
 }
 
+describe("DriveDetail - a pause after turns with nothing done", () => {
+  it("says when it goes on, only while it waits", async () => {
+    const at = new Date(Date.now() + 5_000).toISOString()
+    const wrapper = mountDetail({ record: _rec({ status: "active", goes_on_at: at }) })
+    expect(wrapper.get("[data-test=drive-goes-on]").text()).toMatch(/1 min/)
+    await wrapper.setProps({ record: _rec({ status: "active" }) })
+    expect(wrapper.find("[data-test=drive-goes-on]").exists()).toBe(false)
+  })
+})
+
 function mountDetail(props) {
   return mount(DriveDetail, {
     props: { record: _rec(), allowedActions: ["read", "transition"], ...props },
@@ -90,11 +100,6 @@ describe("DriveDetail — terminal proposals need an active drive", () => {
     expect(buttonByText(w, "Cancel")).toBeUndefined()
   })
 
-  it("offers Propose complete on an active drive", () => {
-    const w = mountDetail({ record: _rec({ status: "active" }), allowedActions: proposer })
-    expect(buttonByText(w, "Propose complete")).toBeTruthy()
-  })
-
   it.each(["waiting", "paused", "blocked"])("hides Propose complete on a %s drive", (status) => {
     const w = mountDetail({ record: _rec({ status }), allowedActions: proposer })
     expect(buttonByText(w, "Propose complete")).toBeFalsy()
@@ -127,28 +132,76 @@ describe("DriveDetail — R1-38 timeline sections", () => {
     const text = w.text()
     expect(text).toContain("did step one")
     expect(text).toContain("Progress")
-    expect(text).toContain("create")
-    expect(text).toContain("Recent audit")
+    expect(w.get("[data-test=drive-operation]").text()).toBe("created")
+    expect(text).toContain("Recent changes")
   })
+})
 
-  it("hides the timelines when detail carries no progress/audit", () => {
+describe("DriveDetail - what KT wrote down of it", () => {
+  it("is said in words, and what KT does not know stays readable", () => {
+    const spec = {
+      objective: "Ship the shop",
+      success_criteria: ["tests pass", "docs done"],
+      constraints: [],
+      completion_policy: "user_confirm",
+      autonomy: "continue_when_ready",
+      budgets: { max_turns: 5, max_tool_calls: null, max_walltime_s: 90 },
+      ticket_id: { board: "shop", urgent: true },
+    }
     const w = mountDetail({
-      record: _rec({ status: "active" }),
-      detail: { progress: [], audit: [] },
+      record: _rec({ kind: "goal", status: "blocked", status_reason: "assignee_removed", spec }),
+      detail: {
+        audit: [
+          {
+            audit_id: "a1",
+            operation: "readiness_error_block",
+            actor: "service",
+            created_at: "2026-07-01T00:00:00+00:00",
+          },
+        ],
+      },
     })
+    const fact = (key) => w.get(`[data-test=drive-fact-${key}]`).text()
+    expect(fact("completion_policy")).toBe("you confirm it")
+    expect(fact("max_walltime_s")).toBe("1.5")
+    expect(fact("success_criteria")).toContain("docs done")
+    expect(fact("urgent")).toBe("yes")
     const text = w.text()
-    expect(text).not.toContain("Recent audit")
+    for (const said of ["Ship the shop", "ticket id", "the creature that had it was removed"])
+      expect(text).toContain(said)
+    expect(text).not.toMatch(/[a-z]_[a-z]|[{}]|null/)
   })
 })
 
 describe("DriveDetail — assignee", () => {
-  it("says once that nobody has the drive", () => {
-    const text = mountDetail().text()
-    expect(text.match(/unassigned/g)).toHaveLength(1)
-  })
-
   it("names the creature and what became of the assignment", () => {
     const record = _rec({ assignee_creature_id: "coder", assignment_state: "orphaned" })
     expect(mountDetail({ record }).text()).toMatch(/coder\s*· orphaned/)
+  })
+})
+
+describe("DriveDetail - what is stored", () => {
+  it("shows the proof and the changes as they are stored after one press, and in words again", async () => {
+    const proof = { summary: "All jars counted", checked: true }
+    const audit = [
+      {
+        audit_id: "a1",
+        operation: "operator_grant",
+        actor: "user:alice",
+        created_at: "2026-07-01T00:00:00+00:00",
+        details: { grants: ["drive.admin"] },
+      },
+    ]
+    const w = mountDetail({
+      record: _rec({ status: "completed", terminal_evidence: proof }),
+      detail: { audit },
+    })
+    expect(w.text()).not.toContain("operator_grant")
+    const presses = w.findAll("[data-test=drive-raw]")
+    for (const press of presses) await press.trigger("click")
+    expect(w.findAll("pre").map((one) => JSON.parse(one.text()))).toEqual([proof, audit])
+    for (const press of presses) await press.trigger("click")
+    expect(w.find("pre").exists()).toBe(false)
+    expect(w.text()).toContain("All jars counted")
   })
 })

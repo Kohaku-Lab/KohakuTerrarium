@@ -40,6 +40,7 @@ from kohakuterrarium.studio.persistence.session_index.store import (
     SessionIndexPage,
 )
 from kohakuterrarium.utils.file.look import file_key
+from kohakuterrarium.utils.file.share import on_this_computer
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -60,21 +61,27 @@ __all__ = [
     "open_session_index",
     "push_index_update",
     "read_entry_from_disk",
+    "ready_indexes",
     "sidecar_path_for",
 ]
 
 
 # Keeping the derived sidecar beside sessions makes directory moves
-# self-contained.
+# self-contained; for sessions on a share it is on this computer.
 _SIDECAR_NAME = ".kt-index.kvault"
 
 # Completed bootstraps use incremental reconciliation on later starts.
 _BOOTSTRAP_FLAG = "bootstrap_completed"
 
+# The pause after each file that is read while lists are shown.
+_BETWEEN_SECONDS = 0.002
+# When the first look tries files again that somebody opens or makes just then.
+_AGAIN_SECONDS = (0.05, 0.2, 0.5)
+
 
 def sidecar_path_for(session_dir: Path) -> Path:
     """Return the canonical sidecar path for a session directory."""
-    return session_dir / _SIDECAR_NAME
+    return on_this_computer(session_dir) / _SIDECAR_NAME
 
 
 _singletons: dict[str, SessionIndex] = {}
@@ -103,36 +110,71 @@ def get_session_index_default(session_dir: Path | None = None) -> SessionIndex:
     refreshes handle drift during the current process lifetime. Each normalized
     session directory owns an independent cached index. Callers that come while
     the first one reads the files wait for it; :func:`index_reading` tells how far
-    it is.
+    it is. With the rows of an older index nobody waits: they are listed while the
+    files are read.
     """
     instance = open_session_index(session_dir)
-    if instance._startup_reconciled:
+    if instance._startup_reconciled or instance.reads_behind:
         return instance
     with instance._reconcile_lock:
         if instance._closed:
             raise RuntimeError("Session index is closed")
-        if instance._startup_reconciled:
+        if instance._startup_reconciled or instance.reads_behind:
             return instance
-        normalized_dir = Path(instance.path).parent
-        is_first_bootstrap = instance.meta_get(_BOOTSTRAP_FLAG) != "1"
-
-        def on_read(done: int, total: int) -> None:
-            instance.reading = IndexReading(done, total, instance.replaces_older)
-
-        try:
-            report = _run_reconcile(
-                instance, normalized_dir, full=is_first_bootstrap, on_read=on_read
-            )
-            if not report.aborted:
-                instance.meta_put(_BOOTSTRAP_FLAG, "1")
-                instance._startup_reconciled = True
-        except Exception:
-            logger.exception(
-                "session index startup reconcile failed; serving stale data"
-            )
-        finally:
-            instance.reading = None
+        if instance.has_older_rows:
+            instance.reads_behind = True
+            threading.Thread(
+                target=_read_behind, args=(instance,), name="kt-index-read", daemon=True
+            ).start()
+        else:
+            full = instance.meta_get(_BOOTSTRAP_FLAG) != "1"
+            _first_look(instance, full=full)
         return instance
+
+
+def _first_look(instance: SessionIndex, *, full: bool, behind: bool = False) -> None:
+    """Bring ``instance`` up to the files, for the first time in this process."""
+
+    def on_read(done: int, total: int) -> None:
+        instance.reading = IndexReading(done, total, instance.replaces_older)
+        if behind:
+            # Who shows the lists meanwhile has the processor in between.
+            instance._ending.wait(_BETWEEN_SECONDS)
+
+    try:
+        one_reader = {"workers": 1} if behind else {}
+        report = _run_reconcile(
+            instance, instance.session_dir, full=full, on_read=on_read, **one_reader
+        )
+        for pause in _AGAIN_SECONDS:
+            if report.aborted or not report.in_the_making:
+                break
+            instance._ending.wait(pause)
+            report = _run_reconcile(instance, instance.session_dir)
+        if not report.aborted:
+            instance.meta_put(_BOOTSTRAP_FLAG, "1")
+            instance.all_read()
+            instance._startup_reconciled = True
+    except Exception:
+        logger.exception("session index startup reconcile failed; serving stale data")
+    finally:
+        instance.reading = None
+
+
+def _read_behind(instance: SessionIndex) -> None:
+    """Read every file of which there is only a row of an older index."""
+    try:
+        with instance._reconcile_lock:
+            if instance._closed:
+                return
+            _first_look(instance, full=False, behind=True)
+            if instance._startup_reconciled:
+                # What came or went meanwhile.
+                _run_reconcile(instance, instance.session_dir)
+    except Exception:
+        logger.exception("session index not brought up to date")
+    finally:
+        instance.reads_behind = False
 
 
 def index_reading(session_dir: Path) -> IndexReading | None:
@@ -153,11 +195,18 @@ def open_session_index(session_dir: Path | None = None) -> SessionIndex:
     with _singleton_lock:
         cached = _singletons.get(cache_key)
         if cached is not None:
+            cached.ready()
             return cached
-        sidecar = sidecar_path_for(folder.expanduser().resolve(strict=False))
-        instance = SessionIndex(sidecar)
+        folder = folder.expanduser().resolve(strict=False)
+        instance = SessionIndex(sidecar_path_for(folder), folder)
         _singletons[cache_key] = instance
         return instance
+
+
+def ready_indexes() -> list[SessionIndex]:
+    """The open indexes whose first look at the session files is over."""
+    with _singleton_lock:
+        return [one for one in _singletons.values() if one._startup_reconciled]
 
 
 def close_session_index() -> None:

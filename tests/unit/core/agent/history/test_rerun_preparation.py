@@ -86,7 +86,8 @@ async def test_a_changed_system_prompt_is_not_lost(agent, monkeypatch):
 
     preparation = Preparation(monkeypatch, meanwhile)
     await _rerun(agent)
-    assert (preparation.beside, preparation.in_place) == (2, 0)
+    # The next request brings the change; the history itself did not move.
+    assert (preparation.beside, preparation.in_place) == (1, 0)
     assert _request(agent)[0] == ("system", "CHANGED")
 
 

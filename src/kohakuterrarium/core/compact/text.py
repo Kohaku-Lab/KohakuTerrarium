@@ -8,8 +8,15 @@ do not depend on it from elsewhere.
 from itertools import islice, takewhile
 from typing import Any
 
+from kohakuterrarium.core.compact.words import (
+    HEADING as WORDS_HEADING,
+    answer_of_user,
+    summaries_without_words,
+    tool_calls_of,
+)
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.conversation.slips import (
     SLIPS_KEY,
     render_slips,
@@ -17,8 +24,11 @@ from kohakuterrarium.core.conversation.slips import (
     summary_slips,
 )
 from kohakuterrarium.core.conversation.text_size import text_tokens
+from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.memory.compaction import without_notes
-from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.core.memory.render import AT_THIS_POINT
+from kohakuterrarium.core.pointing import is_pointing, pointing_text
+from kohakuterrarium.llm.message import FilePart, content_display_text
 
 # Messages converted at once; a conversion holds the interpreter lock throughout.
 _SLICE = 128
@@ -26,6 +36,15 @@ _SLICE = 128
 TOOL_RESULT_CHARS = 500
 # Of the messages behind the summarized ones, how many are shown, and how far.
 _SHOWN_AFTER, _SHOWN_CHARS = 2, 300
+
+
+def file_mention(part: FilePart) -> str:
+    """A given file in one line: its name, and where it is."""
+    if is_pointing(part):
+        return pointing_text(part.content)
+    path = (part.shown or {}).get("path") or part.path or ""
+    name = part.name or path or "file"
+    return f"[file: {name}, at {path}]" if path else f"[file: {name}]"
 
 
 def extract_message_text(msg: Any) -> str:
@@ -37,6 +56,9 @@ def extract_message_text(msg: Any) -> str:
         chunks: list[str] = []
         for part in raw:
             text: str | None = None
+            if isinstance(part, FilePart):
+                chunks.append(file_mention(part))
+                continue
             # Framework ContentPart has ``.text`` (TextPart) — no
             # ``.text`` for ImagePart / AudioPart, those have nothing
             # to feed a text summariser.
@@ -92,6 +114,10 @@ Rules:
 - Bracketed lines such as "[The user sent ...]" are runtime notes, not the user's words: use what they say, never quote them
 """
 
+SUMMARY_HEADINGS = tuple(
+    line for line in COMPACT_PROMPT.splitlines() if line.startswith("### ")
+)
+
 # Of the tokens of an answer, the words that fit beside the model's reasoning.
 _WORDS_PER_TOKEN = 0.35
 
@@ -116,13 +142,14 @@ def _shortened(text: str) -> str:
     )
 
 
-def format_messages_for_summary(messages: list) -> str:
+def format_messages_for_summary(messages: list, calls: dict | None = None) -> str:
     """Format messages into text for the summarization prompt.
 
     Handles every ``msg.content`` shape :func:`extract_message_text`
     does; very long tool results are truncated. Slips meant for it are included.
+    ``calls`` are the tool calls that the results answer.
     """
-    parts = []
+    parts, calls = [], tool_calls_of(messages) if calls is None else calls
     for msg in messages:
         role = msg.role
         slips = summary_slips((getattr(msg, "metadata", None) or {}).get(SLIPS_KEY))
@@ -131,27 +158,34 @@ def format_messages_for_summary(messages: list) -> str:
         else:
             content = extract_message_text(msg)
 
-        if role == "tool":
+        if answer := answer_of_user(msg, calls):
+            role, content = "user", answer
+        elif role == "tool":
+            name, args = calls.get(getattr(msg, "tool_call_id", None), ("", {}))
+            role = " ".join(filter(None, ("tool", name, call_subject(args))))
             content = _shortened(content)
 
         if content:
             parts.append(f"[{role}]: {content}")
-        if slips and role != "user":
+        if slips and msg.role != "user":
             parts.append(f"[user]: {slips_message(slips)['content']}")
 
     return "\n\n".join(parts)
 
 
 def summary_input(messages: list) -> str:
-    """The text of detached ``messages`` a summary is written from (blocking)."""
-    parts = []
+    """The text of detached ``messages`` a summary is written from (blocking).
+
+    Of a message too long for the context it is what the model got of it.
+    """
+    parts, calls = [], tool_calls_of(messages)
     for start in range(0, len(messages), _SLICE):
         piece = Conversation()
-        piece._messages = without_notes(messages[start : start + _SLICE])
-        snapshot = capture_context(piece, provider_safe=False)
-        parts.append(
-            format_messages_for_summary(snapshot.conversation().get_messages())
-        )
+        read = [message.as_sent() for message in messages[start : start + _SLICE]]
+        part = without_notes(read)
+        piece._messages = summaries_without_words(part)
+        shown = capture_context(piece, provider_safe=False).conversation()
+        parts.append(format_messages_for_summary(shown.get_messages(), calls))
     return "\n\n".join(part for part in parts if part)
 
 
@@ -176,6 +210,54 @@ def what_follows(messages: list) -> str:
         "messages after it stay as they are and are read right after your summary. The "
         "last request may be answered there, so say what was asked last and not that it "
         f"is open, pending or unanswered.{begins}]"
+    )
+
+
+def _named(message: Any, end: bool) -> str:
+    """One message by its role and its first or last words, on one line."""
+    text = " ".join(extract_message_text(message).split())
+    if len(text) > _SHOWN_CHARS:
+        text = f"...{text[-_SHOWN_CHARS:]}" if end else f"{text[:_SHOWN_CHARS]}..."
+    calls = getattr(message, "tool_calls", None) or []
+    names = [str((call.get("function") or {}).get("name")) for call in calls]
+    called = f" (calls {', '.join(names)})" if names else ""
+    return f"[{message.role}]{called}: {text}"
+
+
+def summary_request(covered: list, staying: list, answer: int) -> str:
+    """Ask, behind the conversation itself, for a summary of its messages ``covered``.
+
+    ``staying`` are the messages behind them that the summary must not tell of.
+    """
+    shown = "\n\n".join(_named(message, False) for message in staying[:_SHOWN_AFTER])
+    asked = [
+        message
+        for message in covered
+        if message.role == "user"
+        and (message.metadata or {}).get("kind") != TOOL_FEEDBACK_KIND
+    ]
+    last = ""
+    if asked:
+        last = f"In it the user said last:\n\n{_named(asked[-1], False)}\n\n"
+    stays = (
+        "The messages after it are not part of it. They stay as they are and are read "
+        f"right after your summary. They begin:\n\n{shown}\n\n"
+        "Write as if you had stopped reading before them: no request, decision, file or "
+        "result that comes only there. What the user said last in the part may be "
+        "answered there, so say what was asked and not that it is open, pending or "
+        "unanswered."
+    )
+    return (
+        "[From the runtime, not from the user. The older part of this conversation is "
+        "about to be replaced by a summary, and you write it now. Do not go on with the "
+        "work, do not answer the user and call no tool: your whole answer is the text "
+        "of the summary.]\n\n"
+        f"{summary_prompt(answer)}"
+        f'- Of an earlier summary, the notes from "{AT_THIS_POINT}" on and the part '
+        f'"{WORDS_HEADING}" come back by themselves: leave them out\n\n'
+        "The part to summarize begins after the system prompt and ends with this "
+        f"message:\n\n{_named(covered[-1], True)}\n\n{last}"
+        f"{stays if staying else 'Nothing comes after it.'}"
     )
 
 

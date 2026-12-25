@@ -8,12 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.conversation.slips import without_slips
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
-from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.beside import history_beside, is_indexed
 from kohakuterrarium.session.search.results import SearchResult
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
@@ -100,6 +101,7 @@ class SessionReader:
 
         turns: list[TurnView] = []
         current: TurnView | None = None
+        said = SpokenText()
         for evt in map(as_shown, raw):
             eid = evt.get("event_id")
             if isinstance(eid, int) and eid not in live_ids:
@@ -110,6 +112,7 @@ class SessionReader:
                     current.user_text or current.assistant_text
                 ):
                     turns.append(current)
+                said = SpokenText()
                 current = TurnView(
                     index=len(turns),
                     user_text=evt.get("content", ""),
@@ -119,8 +122,10 @@ class SessionReader:
             elif current is None:
                 continue
             elif etype in ("text", "text_chunk"):
-                current.assistant_text += evt.get("content", "")
-            elif etype == "tool_call":
+                current.assistant_text += said.add(evt.get("content", ""))
+                continue
+            said.note(etype, evt)
+            if etype == "tool_call":
                 current.tool_calls.append(
                     {
                         "name": evt.get("name", ""),
@@ -142,21 +147,24 @@ class SessionReader:
         """Full-text (or vector, if indexed) search over the session.
 
         Sessions without an existing index return no hits; call :meth:`index`
-        first for ad-hoc keyword search. An index of an earlier layout is
-        built again first.
+        first for ad-hoc keyword search. What an index lacks is added first.
         """
-        history = HistoryIndex(str(self._path), store=self._store)
+        if not is_indexed(self._path):
+            return []
+        history = history_beside(self._path, self._store)
         try:
-            if history.outdated:
-                for name in self.agents:
-                    history.update(name)
+            for name in self.agents:
+                history.update(name)
             return history.search(query, mode=mode, k=k, agent=agent)
         finally:
             history.close()
 
     def index(self) -> int:
-        """Index this session's events for :meth:`search` (FTS only)."""
-        history = HistoryIndex(str(self._path), store=self._store)
+        """Index this session's events for :meth:`search` (FTS only).
+
+        The index is a file of its own beside the session.
+        """
+        history = history_beside(self._path, self._store)
         try:
             return sum(history.update(name) for name in self.agents)
         finally:

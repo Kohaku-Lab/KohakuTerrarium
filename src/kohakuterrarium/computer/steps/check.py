@@ -29,7 +29,7 @@ MAX_FAULTS = 6
 DEFAULT_STILL_MS = 400.0
 MIN_REGION = 8
 # Fields that say how long or how often.
-AMOUNTS = frozenset({"ms", "count", "times", "timeout", "nth"})
+AMOUNTS = frozenset({"ms", "count", "times", "timeout", "nth", "seconds"})
 # Fields that count from 1, where 0 means not given.
 FROM_ONE = frozenset({"count", "times", "nth"})
 
@@ -199,6 +199,11 @@ class _Reader:
         return points
 
     def _condition(self, value: Any, where: str) -> dict[str, Any]:
+        inside = ""
+        if isinstance(value, dict) and isinstance(value.get("file"), str):
+            # what a file must have in it, not what stands on the screen
+            value = dict(value)
+            inside = value.pop("text", "")
         try:
             given = one_condition(
                 value, kinds=CONDITIONS, flags=("changed", "still"), extra=("region",)
@@ -220,6 +225,8 @@ class _Reader:
         else:
             self.faults.append(f"{where}: {name} must be text")
             self.form = FORM
+        if inside and name == "file":
+            read["inside"] = str(inside)
         if given.get("region") not in EMPTY:
             read["region"] = self.region(given["region"], f"{where}.region")
         return read
@@ -245,6 +252,8 @@ class _Reader:
             self.faults.append(f"{where}: language must be bash or python")
         if name == "wait" and "until" not in step and "ms" not in step:
             self.faults.append(f"{where}: wait needs ms or until")
+        if name == "listen" and step.get("seconds") == 0:
+            self.faults.append(f"{where}: listen needs more than 0 seconds")
         if name == "scroll" and not step.get("dx") and not step.get("dy"):
             self.faults.append(f"{where}: scroll needs dy or dx, in notches")
         if name == "repeat" and "times" not in step and "until" not in step:

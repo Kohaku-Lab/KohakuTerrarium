@@ -3,9 +3,9 @@
 Free functions keep cluster fan-out and merge logic separate from the
 ``MultiNodeTerrariumService`` delegators:
 
-- :func:`cluster_members_for` — resolve a graph_id to its cluster's
-  ``(node_id, member_sid)`` pairs via the shared ``cluster_fold``
-  algorithm; returns ``[]`` for non-cluster graphs.
+- :func:`cluster_members_for` — resolve a graph_id to the
+  ``(node_id, member_sid)`` pairs of its cluster that run now; returns
+  ``[]`` for non-cluster graphs.
 - :func:`list_channels` — union channels across every cluster member's
   worker; asks the home worker of a non-cluster graph.
 - :func:`channel_history` — union message history across every cluster
@@ -19,7 +19,8 @@ from typing import Any
 from kohakuterrarium.terrarium.channels.answers import put_answers, take_answers
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
-from kohakuterrarium.terrarium.graph.attendance import with_attendance
+from kohakuterrarium.terrarium.multi_node.names import graph_homes
+from kohakuterrarium.terrarium.graph.attendance import joined_info
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from kohakuterrarium.utils.logging import get_logger
 
@@ -27,34 +28,41 @@ logger = get_logger(__name__)
 
 
 def cluster_members_for(service, graph_id: str) -> list[tuple[str, str]]:
-    """List ``(node_id, member_sid)`` pairs for ``graph_id``.
+    """The ``(node_id, member_sid)`` parts of a cluster that can be asked now.
 
-    Reads ``service._cluster_links`` (via the shared
-    :func:`cluster_fold.cluster_groups` algorithm) to discover all sids
-    that belong to the same cluster as ``graph_id``.  Each sid is paired
-    with the node currently hosting it (looked up via the
-    ``(node_id, gid)`` endpoints stored in ``_cluster_links``), so the
-    caller can fan out to the worker that actually holds that member's
-    session store.
-
-    Returns ``[]`` when ``graph_id`` is not part of any cluster
-    (single-worker / not-yet-known).
+    ``graph_id`` is any part of it, also one whose machine is away or has not brought
+    it back: that one is not in the answer. ``[]`` for a graph outside any cluster and
+    for a cluster of which nothing runs.
     """
-    groups = cluster_groups(service)
-    if not groups:
+    team = next((m for m in cluster_groups(service).values() if graph_id in m), None)
+    if team is None:
         return []
-    for primary, member_sids in groups.items():
-        if graph_id != primary and graph_id not in member_sids:
+    linked = {sid: node for link in service._cluster_links for node, sid in link}
+    homes = {} if team <= linked.keys() else graph_homes(service)
+    there = {sid: linked.get(sid) or homes.get(sid) for sid in team}
+    return [(node, sid) for sid, node in sorted(there.items()) if node]
+
+
+def part_there(service, graph_id: str) -> str:
+    """``graph_id``, or while it does not run another part of its cluster."""
+    there = [sid for _node, sid in cluster_members_for(service, graph_id)]
+    return graph_id if graph_id in there or not there else there[0]
+
+
+async def part_with_channel(service, graph_id: str, name: str) -> str:
+    """The graph to reach a channel of a session by: ``graph_id``, or while that does
+    not run another part of its cluster that has the channel."""
+    members = cluster_members_for(service, graph_id)
+    if graph_id in {sid for _node, sid in members}:
+        return graph_id
+    for (_node, sid), channels in await _ask_members(
+        service, members, lambda svc, sid: svc.list_channels(sid)
+    ):
+        if isinstance(channels, BaseException):
             continue
-        sid_to_node: dict[str, str] = {}
-        for pair in service._cluster_links:
-            for node_id, sid in pair:
-                if sid in member_sids:
-                    sid_to_node[sid] = node_id
-        return [
-            (sid_to_node[sid], sid) for sid in sorted(member_sids) if sid in sid_to_node
-        ]
-    return []
+        if any(channel.name == name for channel in channels):
+            return sid
+    return graph_id
 
 
 async def _ask_members(
@@ -90,7 +98,7 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
                 continue
             for ch in chans:
                 known = found.get(ch.name)
-                found[ch.name] = ch if known is None else with_attendance(known, ch)
+                found[ch.name] = ch if known is None else joined_info(known, ch)
         return tuple(found.values())
     try:
         node_id = await service._resolve_graph_home(graph_id)

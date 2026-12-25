@@ -1,22 +1,24 @@
 """Expose graph-scoped Drive records through the session API.
 
-Actors and authority come from authentication context, never request bodies. The
-single-tenant console is an operator; multi-user callers act as themselves, with
-administrators elevated to operator authority. List responses redact sensitive
-fields, while detail access follows record ACLs. Typed Drive errors propagate to
-the application-level HTTP mapper.
+Actors and authority come from authentication context, never request bodies. Every
+account has an engine of its own, so whoever is logged in is the operator of the
+sessions found here, as the only user of a server without accounts is. List responses
+redact sensitive fields, while detail access follows record ACLs. Typed Drive errors
+propagate to the application-level HTTP mapper.
 """
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from fastapi import Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.sessions.drives import drives as _drives
+from kohakuterrarium.studio.sessions.drives.decide import finish_record, go_on_record
 from kohakuterrarium.studio.sessions.drives.kept import (
     kept_drives,
     parts_of,
@@ -26,7 +28,7 @@ from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 def _actor_privilege(
@@ -36,14 +38,13 @@ def _actor_privilege(
 
     An absent user means a trusted operator only when multi-user auth is disabled.
     With multi-user auth enabled, an anonymous optional-auth caller remains
-    unprivileged. Authenticated administrators receive graph and operator authority.
+    unprivileged.
     """
     if user is None:
         if l4_enabled:
             return ActorRef("user", "anonymous"), False, False
         return ActorRef("user", "local"), True, True
-    is_admin = user.role == "admin"
-    return ActorRef("user", str(user.id)), is_admin, is_admin
+    return ActorRef("user", str(user.id)), True, True
 
 
 def drive_principal(
@@ -135,6 +136,10 @@ class TransitionDriveBody(BaseModel):
 class WakeDriveBody(BaseModel):
     expected_revision: int | None = None
     idempotency_key: str | None = None
+
+
+class GoOnDriveBody(BaseModel):
+    more: int | None = Field(default=None, ge=1)
 
 
 class ProgressDriveBody(BaseModel):
@@ -298,14 +303,17 @@ async def create_drive(
 ):
     """Create a Drive in the session's graph, owned by the caller by default."""
     actor, is_privileged, operator = principal
-    return await _drives.create_record(
-        service,
-        graph_id=session_id,
-        actor=actor,
-        body=body.model_dump(exclude_unset=True),
-        is_privileged=is_privileged,
-        operator=operator,
-    )
+    try:
+        return await _drives.create_record(
+            service,
+            graph_id=session_id,
+            actor=actor,
+            body=body.model_dump(exclude_unset=True),
+            is_privileged=is_privileged,
+            operator=operator,
+        )
+    except KeyError as exc:
+        raise HTTPException(404, f"session {session_id!r} not found") from exc
 
 
 @router.patch("/{session_id}/drives/{drive_id}")
@@ -439,6 +447,45 @@ async def wake_drive(
         actor=actor,
         expected_revision=body.expected_revision,
         is_privileged=is_privileged,
+        graph_id=session_id,
+    )
+
+
+@router.post("/{session_id}/drives/{drive_id}/go-on")
+async def let_drive_go_on(
+    session_id: str,
+    drive_id: str,
+    body: GoOnDriveBody,
+    service: TerrariumService = Depends(get_service),
+    principal: tuple[ActorRef, bool, bool] = Depends(drive_principal),
+):
+    """Give a Drive that stopped its next turn, with ``more`` of a used-up budget."""
+    actor, is_privileged, _ = principal
+    return await go_on_record(
+        service,
+        drive_id,
+        actor=actor,
+        more=body.more,
+        is_privileged=is_privileged,
+        graph_id=session_id,
+    )
+
+
+@router.post("/{session_id}/drives/{drive_id}/finish")
+async def finish_drive(
+    session_id: str,
+    drive_id: str,
+    service: TerrariumService = Depends(get_service),
+    principal: tuple[ActorRef, bool, bool] = Depends(drive_principal),
+):
+    """End a Drive as done, also one that waits for this approval."""
+    actor, is_privileged, operator = principal
+    return await finish_record(
+        service,
+        drive_id,
+        actor=actor,
+        is_privileged=is_privileged,
+        operator=operator,
         graph_id=session_id,
     )
 

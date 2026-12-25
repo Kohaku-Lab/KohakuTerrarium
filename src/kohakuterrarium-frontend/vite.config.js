@@ -9,6 +9,7 @@ import { fileURLToPath, URL } from "node:url"
 
 import { controlsOfPage } from "./scripts/vite-controls.mjs"
 import { elementParts } from "./scripts/vite-element-parts.mjs"
+import { elementSelectors } from "./scripts/vite-element-selectors.mjs"
 import extSharedPlugin from "./scripts/vite-ext-shared.mjs"
 import { firstShell } from "./scripts/vite-first-shell.mjs"
 import { laterIcons } from "./scripts/vite-later-icons.mjs"
@@ -40,12 +41,13 @@ const isEditor = (id) =>
   id.includes("monaco-editor") && !/\?worker|esm[\\/]nls\.messages\./.test(id)
 
 // A module goes to the first matching group by priority, together with what it imports.
-// Vite's dynamic-import helper comes first: every entry uses it, so whichever
-// library chunk held it would load on every page.
+// Vite's dynamic-import helper and what the texts of all languages use come first: whichever
+// chunk held them would load on every page.
+const isShared = (id) => /vite\/preload-helper|\/i18n\/counted\.js/.test(id.replaceAll("\\", "/"))
 const views = viewChunks()
 const CHUNK_GROUPS = [
+  { name: "preload-helper", test: isShared, priority: 22 },
   { name: textsChunk, priority: 21 },
-  { name: "preload-helper", test: (id) => id.includes("vite/preload-helper"), priority: 20 },
   {
     name: "vue-vendor",
     test: (id) => notCompiler(id) && /node_modules\/(vue|pinia)/.test(id),
@@ -78,6 +80,7 @@ export default defineConfig({
       resolvers: [ElementPlusResolver()],
     }),
     controlsOfPage(),
+    elementSelectors(),
     elementParts(),
     extSharedPlugin(),
     fontLicenses(),

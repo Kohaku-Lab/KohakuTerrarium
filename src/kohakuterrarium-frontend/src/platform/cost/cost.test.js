@@ -47,6 +47,17 @@ it("says the amount to pay, the subscription with its API price in small, and wh
   )
 })
 
+it("says how many pictures and videos were made, who pays them, and which have no price", () => {
+  expect(said({ cost_usd: 1.3, pictures: 40 })).toEqual(["$1.3000", "40 pictures"])
+  expect(
+    said({ cost_usd: 0.6, covered_usd: 0.6, covered_media: 3, pictures: 1, videos: 2 }),
+  ).toEqual(["Part of your subscription", "1 picture", "2 videos", "$0.6000 if paid by API"])
+  expect(said({ pictures: 1, unpriced_media: 1 })).toEqual(["Price unknown", "1 picture"])
+  expect(said({ cost_usd: 1, videos: 2, unpriced_media: 1 }).at(-1)).toBe(
+    "No known price for 1 picture or video",
+  )
+})
+
 it("shows nothing to pay when adding fractions leaves a remainder", () => {
   expect(said({ cost_usd: 0.1 + 0.2, covered_usd: 0.3, covered_tokens: 5 })[0]).toBe(
     "Part of your subscription",

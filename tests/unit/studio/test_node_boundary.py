@@ -11,6 +11,7 @@ import kohakuterrarium
 
 SOURCE = Path(kohakuterrarium.__file__).parent
 ACQUIRE = {"as_engine", "host_engine_or_none", "get_engine"}
+NAMES_ONE = {"request", "payload", "block", "one"}
 INTERNALS = {"_creatures", "_topology", "_environments", "_session_stores"}
 SERVICES = {"service", "svc", "here", "runtime", "local"}
 
@@ -34,6 +35,10 @@ EXCEPTIONS = {
     "studio/attach/policies.py": "synchronous hints of the facade",
     "studio/persistence/resume.py": "adopts a saved session; run by the node",
     "studio/persistence/workspace_move.py": "moves a workspace; run by the node",
+    "studio/raising/compare.py": "two generations side by side; run by the node",
+    "studio/raising/from_session.py": "keeps a team or a creature; run by the node",
+    "studio/raising/keeper/desk.py": "shows the keeper its trial; run by the node",
+    "studio/raising/sessions.py": "the trial and the keeper; run by the node",
     "studio/sessions/live/after_start.py": "brings sessions back; run by the node",
     "studio/sessions/live/restore.py": "restarts sessions at boot",
     "studio/sessions/live/run_classes.py": "restarts sessions at boot",
@@ -65,8 +70,8 @@ def _reaches(node: ast.AST) -> bool:
             return _name(node.func) in ACQUIRE
         case ast.Attribute(value=ast.Name(id="self")):
             return False
-        # The browser a device asked with, not a creature's agent.
-        case ast.Attribute(value=ast.Name(id="request"), attr="agent"):
+        # The browser of a request, and the name of an agent in a row or a body.
+        case ast.Attribute(value=ast.Name(id=name), attr="agent") if name in NAMES_ONE:
             return False
         case ast.Attribute():
             of_service = node.attr == "engine" and _name(node.value) in SERVICES

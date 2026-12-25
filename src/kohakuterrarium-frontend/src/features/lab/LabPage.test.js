@@ -106,6 +106,17 @@ const SAVED = [
   { name: "saved_cd34", config_path: "@kt-biome/creatures/general", agents: ["a"] },
 ]
 
+const ABOUT = [
+  {
+    id: "c1",
+    runtime_id: "g1",
+    saved_name: "g1_saved",
+    is_live: true,
+    title: "alpha",
+    summary: "About g1_saved",
+  },
+]
+
 /** The rail beside the page, as an icon strip or open. */
 function foldRail(folded) {
   localStorage.setItem("kt.rail.collapsed", folded ? "1" : "0")
@@ -115,6 +126,7 @@ function foldRail(folded) {
 let wrapper
 beforeEach(() => {
   setActivePinia(createPinia())
+  _resetWaitingForTests()
   vi.clearAllMocks()
   localStorage.clear()
   foldRail(false)
@@ -124,7 +136,7 @@ beforeEach(() => {
   sessionApi.list.mockResolvedValue({ sessions: SAVED, total: 21 })
   sessionApi.getExchanges.mockImplementation(async (name) => ({
     title: "",
-    summary: `About ${name}`,
+    summary: name,
     exchanges: [{ turn: 2, user: "Why is CI red?", reply: "A flaky timeout." }],
   }))
   _resetDensityForTests()
@@ -138,7 +150,9 @@ afterEach(() => {
 
 async function mountLab(snapshot = SNAPSHOT) {
   const live = useGraphLiveStore()
-  useConversationsStore().runningKnown = true
+  const conversations = useConversationsStore()
+  conversations.runningKnown = true
+  if (!conversations.rows.length) conversations.rows = ABOUT
   wrapper = mount(LabPage, { attachTo: document.body })
   live.snapshot = snapshot
   live.loading = false
@@ -147,7 +161,7 @@ async function mountLab(snapshot = SNAPSHOT) {
 }
 
 describe("LabPage on a desktop", () => {
-  it("shows the counts, each running session as a tile with its graph, and the recent sessions with the numbers", async () => {
+  it("shows how many work, each running session as a tile with its graph, and the recent sessions with the numbers", async () => {
     const { w } = await mountLab({
       graphs: [
         graph("g1", "alpha", {
@@ -156,9 +170,7 @@ describe("LabPage on a desktop", () => {
       ],
     })
     expect(w.find("[data-test='lab-count-running']").text()).toContain("1")
-    expect(w.find("[data-test='lab-count-creatures']").text()).toContain("3")
     expect(w.find("[data-test='lab-count-busy']").text()).toContain("1")
-    expect(w.find("[data-test='lab-count-machines']").text()).toContain("2")
     const tile = w.find("[data-test='lab-tile-g1']")
     expect(tile.find("[data-test='lab-tile-name']").text()).toBe("alpha")
     expect(tile.find("[data-test='lab-tile-text']").text()).toBe("About g1_saved")
@@ -166,8 +178,7 @@ describe("LabPage on a desktop", () => {
     expect(tile.find("[data-test='lab-tile-quote']").exists()).toBe(false)
     expect(w.find("[data-test='lab-recent-saved_ab12']").text()).toContain("Research notes")
     expect(w.find("[data-test='lab-recent-status-crashed']").exists()).toBe(true)
-    expect(w.find("[data-test='lab-recent']").text()).toContain("21")
-    expect(w.find("[data-test='lab-stat-saved']").text()).toContain("21")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("21")
     expect(w.find("[data-test='lab-empty']").exists()).toBe(false)
     // The rail beside it has the button; collapsed to icons it has not.
     expect(w.find("[data-test='lab-new']").exists()).toBe(false)
@@ -179,20 +190,25 @@ describe("LabPage on a desktop", () => {
   it("leaves out the session a Gem lives in, running or saved, and holds back until it knows them", async () => {
     const conversations = useConversationsStore()
     const kept_by = { kind: "gem", id: "ruby" }
-    sessionApi.list.mockResolvedValue({
-      sessions: [...SAVED, { name: "ruby_1", agents: ["a"], kept_by }],
-      total: 22,
-    })
+    const ruby = { name: "ruby_1", agents: ["a"], kept_by }
+    sessionApi.list.mockImplementation(async ({ gems = true }) =>
+      gems ? { sessions: [...SAVED, ruby], total: 22 } : { sessions: SAVED, total: 21 },
+    )
     const { w } = await mountLab({ graphs: [graph("g1", "alpha"), graph("g2", "ruby")] })
     expect(w.find("[data-test='lab-tile-g2']").exists()).toBe(true)
-    conversations.rows = [{ id: "c2", runtime_id: "g2", is_live: true, kept_by }]
+    sessionApi.list.mockClear()
+    conversations.rows = [...ABOUT, { id: "c2", runtime_id: "g2", is_live: true, kept_by }]
     await flushPromises()
+    expect(sessionApi.list).not.toHaveBeenCalled()
     expect(w.find("[data-test='lab-tile-g1']").exists()).toBe(true)
     expect(w.find("[data-test='lab-tile-g2']").exists()).toBe(false)
     expect(w.find("[data-test='lab-count-running']").text()).toContain("1")
     expect(w.find("[data-test='lab-recent-saved_ab12']").exists()).toBe(true)
     expect(w.find("[data-test='lab-recent-ruby_1']").exists()).toBe(false)
-    expect(w.find("[data-test='lab-recent']").text()).toContain("21")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("21")
+    conversations.rows = [...conversations.rows, { id: "c3", runtime_id: "g3", is_live: true }]
+    await flushPromises()
+    expect(sessionApi.list).toHaveBeenCalledTimes(1)
     conversations.runningKnown = false
     await flushPromises()
     expect(w.find("[data-test='lab-tile-g1']").exists()).toBe(false)
@@ -212,21 +228,12 @@ describe("LabPage on a desktop", () => {
     const button = w.get("[data-test='lab-previews']")
     expect(button.attributes("aria-pressed")).toBe("true")
     await button.trigger("click")
-    expect([count("lab-tile-graph"), count("lab-tile-text")]).toEqual([0, 40])
+    expect([count("lab-tile-graph"), count("lab-tile-summary")]).toEqual([0, 40])
     w.unmount()
     const again = await mountLab(fleet(2))
     expect(again.w.findAll("[data-test='lab-tile-graph']")).toHaveLength(0)
     await again.w.get("[data-test='lab-previews']").trigger("click")
     expect(again.w.findAll("[data-test='lab-tile-graph']")).toHaveLength(2)
-  })
-
-  it("starts without previews in a very low window, unless the user chose them", async () => {
-    vi.spyOn(window, "innerHeight", "get").mockReturnValue(500)
-    const low = await mountLab()
-    expect(low.w.find("[data-test='lab-tile-graph']").exists()).toBe(false)
-    low.w.unmount()
-    localStorage.setItem("kt.lab.previews", "on")
-    expect((await mountLab()).w.find("[data-test='lab-tile-graph']").exists()).toBe(true)
   })
 
   it("looks inside a session in place, switches with the chip strip, and comes back with ← or Esc", async () => {
@@ -239,7 +246,7 @@ describe("LabPage on a desktop", () => {
     expect(w.find("[data-test='graph-surface']").attributes("data-session")).toBe("g2")
     await w.find("[data-test='lab-back']").trigger("click")
     expect(w.find("[data-test='lab-focus']").exists()).toBe(false)
-    await w.find("[data-test='lab-tile-g1']").trigger("keydown", { key: "Enter" })
+    await w.find("[data-test='lab-tile-g1'] [data-test='lab-tile-look']").trigger("click")
     await w.get("[data-test='graph-surface']").trigger("contextmenu")
     const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
     document.querySelector("[role='menu']").dispatchEvent(escape)
@@ -307,10 +314,10 @@ describe("LabPage on a desktop", () => {
     expect(localStorage.getItem("kt.lab.view")).toBe("bench")
   })
 
-  it("offers a session menu from ⋯ and right-click: look inside, open, inspector, and stop after confirming", async () => {
+  it("offers a session menu from ⋯ and right-click: look inside, open, inspector, and stop, asked about while a creature works", async () => {
     const tabs = useTabsStore()
     const openSurface = vi.spyOn(tabs, "openSurface").mockResolvedValue()
-    const { w } = await mountLab()
+    const { w, live } = await mountLab()
     const menuItem = (label) =>
       [...document.querySelectorAll("[role='menuitem']")].find((b) => b.textContent.includes(label))
     await w.find("[data-test='lab-tile-more']").trigger("click")
@@ -335,54 +342,17 @@ describe("LabPage on a desktop", () => {
     menuItem("graph.action.stopSession").click()
     await flushPromises()
     expect(sessionApi.stopActive).toHaveBeenCalledWith("g1")
+
+    messages.confirm.mockClear()
+    sessionApi.stopActive.mockClear()
+    live.snapshot = { graphs: [graph("g1", "alpha", { creatures: [creature("rests")] })] }
+    await flushPromises()
+    await w.find("[data-test='lab-tile-g1']").trigger("contextmenu", { clientX: 40, clientY: 50 })
+    menuItem("graph.action.stopSession").click()
+    await flushPromises()
+    expect(messages.confirm).not.toHaveBeenCalled()
+    expect(sessionApi.stopActive).toHaveBeenCalledWith("g1")
   })
-
-  it.each([1.05, 1.5])(
-    "keeps the tile menu under its own button at %sx zoom and flips above a bottom-row button",
-    async (zoom) => {
-      const { w } = await mountLab({ graphs: [graph("g1", "A7R2"), graph("g2", "WeLearn")] })
-      document.documentElement.style.zoom = String(zoom)
-      const tile = w.get("[data-test='lab-tile-g1']")
-      const more = tile.get("[data-test='lab-tile-more']")
-      const button = vi.spyOn(more.element, "getBoundingClientRect")
-      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function () {
-        return this.matches("[role=menu]") ? 192 : 0
-      })
-      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function () {
-        return this.matches("[role=menu]") ? 140 : 0
-      })
-      const menu = () => document.querySelector("[role=menu]")
-      for (const top of [80, window.innerHeight - 40]) {
-        const rect = new DOMRect(420 * zoom, top, 28 * zoom, 28 * zoom)
-        button.mockReturnValue(rect)
-        await more.trigger("click")
-        expect(menu().textContent).toContain("A7R2")
-        expect((parseFloat(menu().style.left) + 192) * zoom).toBeCloseTo(rect.right)
-        const menuTop = parseFloat(menu().style.top) * zoom
-        if (top === 80) expect(menuTop).toBeCloseTo(rect.bottom + 4)
-        else expect(menuTop + 140 * zoom).toBeCloseTo(rect.top - 4)
-        const inside = new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
-        expect(menu().querySelector("button").dispatchEvent(inside)).toBe(false)
-        await flushPromises()
-        expect(menu()).not.toBeNull()
-        menu().dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
-        )
-        await flushPromises()
-        expect(menu()).toBeNull()
-      }
-
-      vi.spyOn(tile.element, "getBoundingClientRect").mockReturnValue(
-        new DOMRect(100, 40, 300, 160),
-      )
-      await tile.trigger("contextmenu")
-      expect(parseFloat(menu().style.left) * zoom).toBeCloseTo(124)
-      expect(parseFloat(menu().style.top) * zoom).toBeCloseTo(200)
-      await tile.trigger("contextmenu", { clientX: 143, clientY: 55 })
-      expect(parseFloat(menu().style.left) * zoom).toBeCloseTo(143)
-      expect(parseFloat(menu().style.top) * zoom).toBeCloseTo(55)
-    },
-  )
 
   it("moves message dots while a channel carries messages", async () => {
     const { w, live } = await mountLab()
@@ -398,50 +368,35 @@ describe("LabPage on a desktop", () => {
     expect(w.find("[data-test='lab-tile-g1'] circle").exists()).toBe(true)
   })
 
-  it("shows each tile's summary, never a prompt in its place, read again only after work", async () => {
+  it("tells of a tile what it is about, when it rested, who asks and what failed, and leads there", async () => {
+    const tabs = useTabsStore()
+    const conversations = useConversationsStore()
+    const rest = (c) => ({ ...c, is_processing: false })
     const working = graph("g1", "alpha")
-    const resting = graph("g1", "alpha", {
-      creatures: working.creatures.map((c) => ({ ...c, is_processing: false })),
-    })
+    const resting = { ...working, creatures: working.creatures.map(rest) }
+    const question = { creature: "g1-w", id: "q", text: "Send it?", wait: false, asked_at: 1 }
+    conversations.rows = [
+      { ...ABOUT[0], last_active: "2026-05-12T08:00:00Z", waiting: [], questions: [question] },
+    ]
     const { w, live } = await mountLab({
       graphs: [working, graph("g2", "beta", { session_name: "" })],
     })
-    const reads = () => sessionApi.getExchanges.mock.calls.filter(([, limit]) => limit === 1)
     const tile = w.find("[data-test='lab-tile-g1']")
-    const summary = () => tile.find("[data-test='lab-tile-summary']").text()
-    expect(summary()).toBe("About g1_saved")
-    expect(tile.find("[data-test='lab-tile-name']").text()).toBe("alpha")
+    expect(tile.find("[data-test='lab-tile-text']").text()).toBe("About g1_saved")
+    expect(tile.find("[data-test='waiting-line']").text()).toContain("Send it?")
+    expect(tile.find("[data-test='lab-tile-when']").exists()).toBe(false)
+    expect(tile.find("[data-test='lab-tile-failed']").exists()).toBe(false)
     expect(w.find("[data-test='lab-tile-g2'] [data-test='lab-tile-summary']").text()).toBe(
       "lab.session.noSummary",
     )
-    expect(reads()).toEqual([["g1_saved", 1]])
-    live.snapshot = { graphs: [{ ...working }] }
+    const [boss, worker] = resting.creatures
+    const failed = { ...worker, turn: { state: "failed" } }
+    live.snapshot = { graphs: [{ ...resting, creatures: [boss, failed] }] }
     await flushPromises()
-    expect(reads()).toHaveLength(1)
-    sessionApi.getExchanges.mockResolvedValueOnce({
-      title: "Nightly",
-      summary: "",
-      exchanges: [{ turn: 3, user: "Rerun it", reply: "Green now." }],
-    })
-    live.snapshot = { graphs: [{ ...resting, name: "Nightly" }] }
-    await flushPromises()
-    expect(reads()).toHaveLength(2)
-    expect(summary()).toBe("lab.session.noSummary")
-    expect(tile.text()).not.toContain("Rerun it")
-    expect(tile.find("[data-test='lab-tile-name']").text()).toBe("Nightly")
-    sessionApi.getExchanges.mockResolvedValueOnce({ summary: "Green CI", exchanges: [] })
-    live.snapshot = { graphs: [working] }
-    await flushPromises()
-    live.snapshot = { graphs: [resting] }
-    await flushPromises()
-    expect(summary()).toBe("Green CI")
-    sessionApi.getExchanges.mockRejectedValueOnce(new Error("gone"))
-    live.snapshot = { graphs: [working] }
-    await flushPromises()
-    live.snapshot = { graphs: [resting] }
-    await flushPromises()
-    expect(reads()).toHaveLength(4)
-    expect(summary()).toBe("Green CI")
+    expect(tile.find("[data-test='lab-tile-when']").text()).not.toBe("")
+    await tile.find("[data-test='lab-tile-failed']").trigger("click")
+    expect(tabs.activeId).toBe("attach:g1")
+    expect(tabs.wantedChats.g1).toBeTruthy()
   })
 
   it("quotes a tile's latest messages only behind its chevron, without looking inside", async () => {
@@ -465,30 +420,30 @@ describe("LabPage on a desktop", () => {
     expect(tile.find("[data-test='lab-tile-quote']").exists()).toBe(false)
   })
 
-  it("leads recent rows with their summary and the title the user gave", async () => {
+  it("leads recent rows with the name the user gave and their summary below", async () => {
     sessionApi.list.mockResolvedValue({
       total: 1,
       sessions: [{ name: "s_1", title: "Nightly", summary: "Triaging the CI timeout" }],
     })
     const { w } = await mountLab()
     const row = w.find("[data-test='lab-recent-s_1']")
-    expect(row.find("[data-test='lab-recent-headline']").text()).toBe("Triaging the CI timeout")
-    expect(row.find("[data-test='lab-recent-title']").text()).toBe("Nightly")
+    expect(row.find("[data-test='lab-recent-headline']").text()).toBe("Nightly")
+    expect(row.find("[data-test='lab-recent-asked']").text()).toBe("Triaging the CI timeout")
   })
 
-  it("says no more that a machine is away once the session runs on another one", async () => {
+  it("lists a session no more among the recent ones once it runs", async () => {
     sessionApi.list.mockResolvedValue({
       total: 1,
       sessions: [{ name: "s_1", stop_reason: "away" }],
     })
     const { w } = await mountLab()
-    const chip = () => w.find("[data-test='lab-recent-status-away']").exists()
-    expect(chip()).toBe(true)
+    const listed = () => w.find("[data-test='lab-recent-s_1']").exists()
+    expect(listed()).toBe(true)
     useConversationsStore().rows = [
       { id: "g9", runtime_id: "g9", saved_name: "s_1", is_live: true },
     ]
     await flushPromises()
-    expect(chip()).toBe(false)
+    expect(listed()).toBe(false)
   })
 
   it("reads the recent list again while the server still brings a session back", async () => {
@@ -509,9 +464,9 @@ describe("LabPage on a desktop", () => {
   })
 
   it("re-reads the recent list when the running set changes", async () => {
-    const { live } = await mountLab()
+    await mountLab()
     expect(sessionApi.list).toHaveBeenCalledTimes(1)
-    live.snapshot = { graphs: [graph("g1", "alpha"), graph("g2", "beta")] }
+    useConversationsStore().rows = [...ABOUT, { id: "c2", runtime_id: "g2", is_live: true }]
     await flushPromises()
     expect(sessionApi.list).toHaveBeenCalledTimes(2)
   })
@@ -540,7 +495,6 @@ describe("LabPage on a desktop", () => {
 describe("LabPage on a phone", () => {
   // The first load compiles the touch pages, which takes long on a busy machine.
   beforeEach(async () => {
-    _resetWaitingForTests()
     useDensity().setOverride("compact")
     await loadFirstScreen()
   }, 60_000)
@@ -549,13 +503,12 @@ describe("LabPage on a phone", () => {
     const { w } = await mountLab()
     expect(w.find("[data-test='lab']").exists()).toBe(false)
     const row = w.find("[data-test='lab-session-g1']")
-    expect(row.find("[data-test='lab-headline']").text()).toBe("About g1_saved")
-    expect(row.text()).toContain("alpha")
+    expect(row.find("[data-test='lab-headline']").text()).toBe("alpha")
+    expect(row.find("[data-test='lab-about']").text()).toBe("About g1_saved")
     expect(w.find("[data-test='lab-saved-saved_ab12']").text()).toContain("Research notes")
     await w.find("[data-test='lab-new']").trigger("click")
     expect(w.find("[data-test='new-dialog']").exists()).toBe(true)
     w.unmount()
-    sessionApi.getExchanges.mockRejectedValue(new Error("gone"))
     const quiet = await mountLab({ graphs: [graph("g3", "gamma")] })
     const bare = quiet.w.find("[data-test='lab-session-g3']")
     expect(bare.find("[data-test='lab-headline']").text()).toBe("gamma")
@@ -564,6 +517,7 @@ describe("LabPage on a phone", () => {
   it("shows no session before the server said who waits, so that no row moves under a finger", async () => {
     const { w } = await mountLab()
     const conversations = useConversationsStore()
+    conversations.rows = []
     conversations.runningKnown = false
     await flushPromises()
     expect(w.find("[data-test='lab-loading']").exists()).toBe(true)
@@ -574,7 +528,28 @@ describe("LabPage on a phone", () => {
     expect(w.find("[data-test='lab-session-g1']").exists()).toBe(true)
   })
 
-  it("says who waits in a session, else what is being done", async () => {
+  it("lists the running sessions before their graph is there, and the same rows after", async () => {
+    const { live, w } = await mountLab(null)
+    const conversations = useConversationsStore()
+    const creatures = [{ creature_id: "c", name: "boss", running: true }]
+    conversations.rows = ["g1", "g2"].map((id) => ({
+      ...ABOUT[0],
+      ...{ id, runtime_id: id, saved_name: `${id}_saved`, title: id, creatures },
+    }))
+    await flushPromises()
+    const rows = () => w.findAll("[data-test^='lab-session-g']").map((row) => row.attributes())
+    const before = rows().map((row) => row["data-test"])
+    expect(before.sort()).toEqual(["lab-session-g1", "lab-session-g2"])
+    live.snapshot = { graphs: [graph("g1", "alpha"), graph("g2", "beta")] }
+    await flushPromises()
+    expect(
+      rows()
+        .map((row) => row["data-test"])
+        .sort(),
+    ).toEqual(before)
+  })
+
+  it("says that a session waits, else what is being done, that it failed, or that it asked", async () => {
     const conversations = useConversationsStore()
     const turn = { state: "running", creature: "g1-boss", job: "bash" }
     conversations.rows = [
@@ -586,7 +561,7 @@ describe("LabPage on a phone", () => {
     expect(row().find("[data-test='lab-waits']").exists()).toBe(false)
     conversations.rows = [{ ...conversations.rows[0], waiting: ["g1-boss"] }]
     await flushPromises()
-    expect(row().find("[data-test='lab-waits']").text()).toContain("g1-boss")
+    expect(row().find("[data-test='lab-waits']").exists()).toBe(true)
     const asks = [
       { creature: "g1-boss", tool: "bash", subagent: "", text: "rm -rf build", count: 3 },
     ]
@@ -594,11 +569,17 @@ describe("LabPage on a phone", () => {
     await flushPromises()
     const heading = w.findAll("h2").find((h) => h.text().startsWith("touch.lab.waiting"))
     expect(heading.text()).toBe("touch.lab.waiting3")
-    expect(row().find("[data-test='lab-waits']").text()).toBe("g1-boss · bash: rm -rf build")
-    conversations.rows = [{ ...conversations.rows[0], title: "g1-boss" }]
-    await flushPromises()
-    expect(row().find("[data-test='lab-waits']").text()).toBe("bash: rm -rf build")
     expect(row().find("[data-test='lab-doing']").exists()).toBe(false)
+    const question = { creature: "g1-boss", id: "q", text: "Send it?", wait: false }
+    const rested = { ...conversations.rows[0], waiting: [], asks: [], questions: [question] }
+    const ended_at = "2026-05-12T08:00:00Z"
+    conversations.rows = [{ ...rested, turn: { state: "failed", ended_at } }]
+    await flushPromises()
+    expect(row().find("[data-test='lab-failed']").text()).toContain("touch.lab.failed · ")
+    conversations.rows = [{ ...rested, turn: { state: "idle", ended_at } }]
+    await flushPromises()
+    expect(row().find("[data-test='lab-asked']").exists()).toBe(true)
+    expect(row().find("[data-test='lab-waits']").exists()).toBe(false)
   })
 
   it("opens a session's chat from its row, and its details from a held row", async () => {

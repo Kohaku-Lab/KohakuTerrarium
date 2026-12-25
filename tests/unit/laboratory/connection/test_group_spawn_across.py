@@ -5,6 +5,8 @@ import json
 import threading
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from functools import partial
+from pathlib import Path
 
 import pytest
 
@@ -17,7 +19,9 @@ from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature import model_names
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.creature.host import CutOff
 from kohakuterrarium.terrarium.graph.manifest import capture_manifest
+from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.multi_node.absent import expect_back
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
@@ -27,6 +31,7 @@ from kohakuterrarium.terrarium.runtime_prompt import build_runtime_graph_section
 from kohakuterrarium.terrarium.service.dto import creature_to_info
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.spawn.budget import Place, spawn_limit
+from kohakuterrarium.terrarium.spawn.cut_off import tell_creator
 from kohakuterrarium.terrarium.tools.context import machine_links
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
 from kohakuterrarium.terrarium.tools.lifecycle import (
@@ -162,6 +167,60 @@ async def test_a_child_on_another_machine_is_part_of_the_team(scout):
         assert parents == {"lead": None, "scout": lead.creature_id}
 
 
+async def test_a_creator_hears_of_a_silent_end_over_machines(scout, monkeypatch):
+    """Fault: it heard nothing, or of an end while a machine still worked on the task."""
+    go_on = asyncio.Event()
+    answers = {"child": ["TOO EARLY", "ALL DONE"], "below": ["BELOW"]}
+
+    def speaks(creature, name):
+        async def chat(messages, **kwargs):
+            if name == "below":
+                await go_on.wait()
+            yield answers[name].pop(0)
+
+        monkeypatch.setattr(creature.agent.llm, "chat", chat)
+
+    async with lead_on_w1() as (_service, engines, lead):
+        child = await child_of(engines, lead, "w2", scout, name="child")
+        below = await child_of(engines, child, "w1", scout, name="below")
+        speaks(child, "child")
+        speaks(below, "below")
+        kin = partial(kin_elsewhere, engines["w2"], child.creature_id)
+        await wait_until(lambda: kin().get("has_team") and kin().get("creator"))
+        await use(child, GroupSendTool(), to="below", message="look below")
+        await wait_until(lambda: below.status == "busy")
+        await use(lead, GroupSendTool(), to="child", message="find the logs")
+        await wait_until(lambda: len(answers["child"]) == 1 and child.status == "idle")
+        go_on.set()
+        await wait_until(lambda: "ALL DONE" in read_by(lead), timeout=15)
+        assert "BELOW" in read_by(child)
+        assert read_by(lead).count("ALL DONE") == 1
+        assert "TOO EARLY" not in read_by(lead)
+
+
+async def test_a_cut_off_task_is_told_over_machines_up_to_who_waits(scout):
+    """Fault: only the next creator heard of it, or the note started a turn of one."""
+    async with lead_on_w1() as (_service, engines, lead):
+        child = await child_of(engines, lead, "w2", scout, name="child")
+        below = await child_of(engines, child, "w1", scout, name="below")
+        for one, there in ((child, "w2"), (below, "w1")):
+            kin = partial(kin_elsewhere, engines[there], one.creature_id)
+            await wait_until(lambda: kin().get("creator"))
+            one.owes_answer = True
+        await wait_until(
+            lambda: kin_elsewhere(engines["w2"], child.creature_id).get("has_team")
+        )
+        below.cut_off = CutOff("go on")
+        await tell_creator(engines["w1"], below)
+        await wait_until(lambda: child.failure_told, timeout=15)
+        await wait_until(lambda: lead.agent.waiting_slip("restart", child.creature_id))
+        assert not child.agent.llm.call_log and not lead.agent.llm.call_log
+        for one, member in ((child, "below"), (lead, "child")):
+            await one.run("How is it going?")
+            asked = str(one.agent.llm.call_log[-1])
+            assert asked.count(f"before {member}, a creature of yours") == 1
+
+
 async def test_a_child_joins_channels_and_hears_the_team(scout):
     async with two_workers() as (service, engines, _w1, _w2):
         a, b = await team_of_two(service, engines)
@@ -204,6 +263,29 @@ async def test_all_machines_count_for_one_limit(scout):
         await use(lead, ADD, config_path=scout, name="d")
 
 
+async def test_two_children_from_one_folder_start_at_once(scout, monkeypatch):
+    """The folder of both has arrived before either of them starts."""
+    async with lead_on_w1() as (service, engines, lead):
+        spawns = service.group.spawns
+        spawn, asked, both = spawns.spawn, [], asyncio.Event()
+
+        async def together(*args, **kwargs):
+            asked.append(kwargs)
+            if len(asked) == 2:
+                both.set()
+            await both.wait()
+            return await spawn(*args, **kwargs)
+
+        monkeypatch.setattr(spawns, "spawn", together)
+        await asyncio.gather(
+            *(
+                use(lead, ADD, config_path=scout, name=name, machine="w2")
+                for name in ("a", "b")
+            )
+        )
+        assert {c.name for c in engines["w2"].list_creatures()} == {"a", "b"}
+
+
 async def test_a_folder_that_does_not_arrive_is_told_with_its_reason(
     scout, monkeypatch
 ):
@@ -217,6 +299,22 @@ async def test_a_folder_that_does_not_arrive_is_told_with_its_reason(
         assert "machine 'w2'" in why and "disk full" in why
         assert not service.group.spawns._places
         await use(lead, ADD, config_path=scout, machine="w2")
+
+
+async def test_a_child_finds_what_one_before_it_wrote_into_their_folder(scout):
+    memory = Path(scout) / "memory"
+    memory.mkdir()
+    (memory / "facts.md").write_text("none yet", encoding="utf-8")
+    async with lead_on_w1() as (_service, engines, lead):
+        folders = []
+        for name in ("a", "b"):
+            child = await child_of(engines, lead, "w2", scout, name=name)
+            folders.append(child.agent.config.agent_path)
+            facts = folders[-1] / "memory" / "facts.md"
+            if name == "a":
+                facts.write_text("the user likes tea", encoding="utf-8")
+        assert folders[0] == folders[1]
+        assert facts.read_text(encoding="utf-8") == "the user likes tea"
 
 
 async def test_a_child_that_is_still_starting_elsewhere_counts(scout, monkeypatch):
@@ -238,6 +336,72 @@ async def test_a_child_that_is_still_starting_elsewhere_counts(scout, monkeypatc
         assert "You have 1 of 1 creatures below you" in why
         go_on.set()
         assert (await far).error is None
+
+
+@pytest.mark.parametrize("stopped", ["while it starts", "while it is welcomed"])
+async def test_a_stopped_spawn_leaves_no_child_on_the_other_machine(
+    scout, monkeypatch, stopped
+):
+    """Fault: the user presses Stop, and the child still starts there with its task."""
+    async with lead_on_w1() as (service, engines, lead):
+        begun, go_on = asyncio.Event(), asyncio.Event()
+
+        def later(do):
+            async def wait_first(*args, **how):
+                begun.set()
+                await go_on.wait()
+                return await do(*args, **how)
+
+            return wait_first
+
+        if stopped == "while it starts":
+            spawns = service.group.spawns
+            monkeypatch.setattr(spawns, "_start", later(spawns._start))
+        else:
+            service.group.learn = later(service.group.learn)
+        args = {"config_path": scout, "machine": "w2", "task": "go"}
+        far = asyncio.create_task(run(lead, ADD, **args))
+        await asyncio.wait_for(begun.wait(), 20)
+        w2 = engines["w2"]
+        far.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await far
+        if stopped == "while it starts":
+            await wait_until(
+                lambda: any(one.called_off for one in spawns._orders.values())
+            )
+        go_on.set()
+        await wait_until(lambda: not service.group.spawns._places, timeout=10)
+        await wait_until(lambda: w2.list_creatures() == [], timeout=10)
+        await service.list_creatures()
+        room = json.loads((await run(lead, ADD, config_path=scout, name="next")).output)
+        assert room["creature_id"] in engines["w1"]._creatures
+
+
+@pytest.mark.parametrize("away", [False, True], ids=["there", "away"])
+async def test_the_limits_of_a_line_reach_its_creatures_on_every_machine(scout, away):
+    """Fault: the user changes them, and a creature on another machine keeps the old."""
+    async with lead_on_w1() as (service, engines, lead):
+        middle = await child_of(engines, lead, "w2", scout, name="middle")
+        last = await child_of(engines, middle, "w1", scout, name="last")
+        free = await child_of(engines, lead, "w2", scout, name="free")
+        free.is_privileged = True
+        if away:
+            await service.leave()
+            await service.set_spawn_budget(middle.creature_id, first=10)
+            assert (spawn_limit(middle), spawn_limit(last)) == (10, 8)
+            await service.set_spawn_budget(middle.creature_id, ratio=0.2)
+            await service.come_back()
+            await service.list_creatures()
+            await wait_until(lambda: spawn_limit(last) == 2, timeout=10)
+            await wait_until(lambda: not service._record.line_limits, timeout=10)
+        await service.set_spawn_budget(lead.creature_id, first=4, ratio=0.5)
+        assert [spawn_limit(one) for one in (middle, last)] == [4, 2]
+        assert free.spawn == SpawnConfig()
+        await service.set_spawn_budget(lead.creature_id, first="default")
+        assert [spawn_limit(one) for one in (middle, last)] == [16, 8]
+        await service.set_spawn_budget(middle.creature_id, limit=1)
+        assert [spawn_limit(one) for one in (middle, last)] == [1, 8]
 
 
 async def test_a_grandchild_counts_and_comes_back_to_the_first_machine(scout):
@@ -684,7 +848,7 @@ async def test_an_account_starts_creatures_only_where_it_has_a_folder(scout, tmp
         why = await refusal(
             lead, ADD, config_path=scout, machine="w2", pwd=str(tmp_path / "team")
         )
-        assert "not open to your account" in why
+        assert "our account cannot use this folder" in why
         child = await child_of(engines, lead, "w2", scout)
         assert child.agent.limits.refusal(str(tmp_path / "here"), "write")
         assert not child.agent.limits.refusal(str(there / "x"), "write")

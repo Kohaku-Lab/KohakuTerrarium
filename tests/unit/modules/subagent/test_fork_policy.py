@@ -1,21 +1,24 @@
 """Every sub-agent keeps the parent's policy without sharing its plugin lifecycle."""
 
-import logging
 import asyncio
+import logging
 from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium import Agent
+from kohakuterrarium.bootstrap.plugins import init_plugins
+from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
+from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
+from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
+from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
+from kohakuterrarium.builtins.tools.files.read import ReadTool
+from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.registry import Registry
-from kohakuterrarium.testing.llm import ScriptedLLM
-from kohakuterrarium.utils.file.guard import FileReadState
-from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
-from kohakuterrarium.builtins.tools.files.read import ReadTool
-from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -26,9 +29,15 @@ from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.subagent.fork_policy import ForkToolPolicy
 from kohakuterrarium.modules.subagent.manager import SubAgentManager
 from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
-from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
-from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
+from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.utils.file.guard import FileReadState
+
+
+def _executor(folder, ledger) -> Executor:
+    """The executor of a parent that works in ``folder`` and read what ``ledger`` says."""
+    executor = Executor()
+    executor._working_dir, executor._file_read_state = folder, ledger
+    return executor
 
 
 class ForkableScript(ScriptedLLM):
@@ -63,22 +72,19 @@ async def test_every_child_read_obeys_parent_policy(tmp_path, forked, policy_kin
     conversation = Conversation()
     conversation.append("user", "parent conversation must not change")
     before = conversation.to_json()
-    manager = SubAgentManager(registry, llm, working_dir=tmp_path)
+    manager = SubAgentManager(registry, llm, init_plugins=init_plugins)
     manager._parent_plugins = parent
     manager._capture_context = lambda: capture_context(conversation)
     ledger = FileReadState()
-    context = ToolContext("parent", None, tmp_path, file_read_state=ledger)
-    manager._parent_executor = SimpleNamespace(_build_tool_context=lambda: context)
+    manager._parent_executor = _executor(tmp_path, ledger)
     manager.register(
         SubAgentConfig(
             name="child", tools=["read"], model="parent", fork_context=forked
         )
     )
 
-    job_id = await manager.spawn(
-        "child", "Read the file", background=False, audience="user"
-    )
-    child = manager._jobs[job_id].subagent
+    job_id = await manager.spawn("child", "Read the file", background=False)
+    child = manager.get_live_subagent(job_id)
     transcript = child.conversation.to_json()
     assert "private-fork-policy-canary" not in transcript
     assert (
@@ -178,10 +184,8 @@ async def test_agent_build_wires_fork_policy_before_start(tmp_path, read_policy)
                 name="child", tools=["read"], model="parent", fork_context=True
             )
         )
-        job = await agent.subagent_manager.spawn(
-            "child", "read", background=False, audience="user"
-        )
-        child = agent.subagent_manager._jobs[job].subagent
+        job = await agent.subagent_manager.spawn("child", "read", background=False)
+        child = agent.subagent_manager.get_live_subagent(job)
         transcript = child.conversation.to_json()
         if read_policy == "deny":
             assert "agent-build-secret-canary" not in transcript
@@ -347,10 +351,9 @@ def _host(tmp_path, *policies, router=None, llm=None):
     parent = PluginManager()
     for policy in policies:
         parent.register(policy)
-    manager = SubAgentManager(registry, llm, working_dir=tmp_path)
+    manager = SubAgentManager(registry, llm, init_plugins=init_plugins)
     manager._parent_plugins = parent
-    context = ToolContext("parent", None, tmp_path, file_read_state=FileReadState())
-    manager._parent_executor = SimpleNamespace(_build_tool_context=lambda: context)
+    manager._parent_executor = _executor(tmp_path, FileReadState())
     host = SimpleNamespace(output_router=router)
     return manager, parent, PluginContext(working_dir=tmp_path, _host_agent=host)
 
@@ -475,3 +478,24 @@ async def test_permgate_without_an_output_says_once_that_it_refuses(caplog):
     (warning,) = caplog.records
     assert warning.levelno == logging.WARNING
     assert "set it on the parent" in warning.getMessage()
+
+
+@pytest.mark.asyncio
+async def test_what_a_child_changed_is_not_read_by_its_parent(tmp_path):
+    """Else the parent writes over the work of its child with what it read before."""
+    target = tmp_path / "x.txt"
+    target.write_text("before", encoding="utf-8")
+    read = f"[/read]\n@@path={target}\n[read/]"
+    script = ForkableScript([read, _write(target, "by the child"), "done"])
+    manager, parent, context = _host(tmp_path, llm=script)
+    manager.parent_registry.register_tool(ReadTool())
+    await parent.load_all(context)
+    parents = manager._parent_executor._build_tool_context()
+    await ReadTool().execute({"path": str(target)}, context=parents)
+    manager.register(SubAgentConfig(name="writer", tools=["read", "write"]))
+    await manager.spawn("writer", "write", background=False)
+    assert target.read_text(encoding="utf-8").strip() == "by the child"
+    args = {"path": str(target), "content": "by the parent"}
+    refused = await WriteTool().execute(args, context=parents)
+    assert "modified since last read" in refused.error
+    assert target.read_text(encoding="utf-8").strip() == "by the child"

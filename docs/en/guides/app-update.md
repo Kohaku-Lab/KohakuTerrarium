@@ -21,11 +21,11 @@ An update runs no `pip`, `venv` or `git` on your machine.
 
 | To do | Web page, desktop app | Command line |
 |---|---|---|
-| See the version, check, update | Settings → **Software** → **Check for updates**, **Update to …** | `kt self-update --check-only`, `kt self-update` |
-| Go back to the version before | Settings → **Software** → **Roll back to …** | `kt self-update --rollback` |
-| Choose what happens at start | Settings → **Software** → **Automatic updates** | |
-| Choose the channel | Settings → **Software** → **Update channel** | `kt self-update --channel <name>` |
-| Stay on one version, use a mirror | Settings → **Software** → **Advanced** | `--pin <version>`, `--feed-url <url>` |
+| See the version, check, update | Settings → **Version and updates** → **Check for updates**, **Update to …** | `kt self-update --check-only`, `kt self-update` |
+| Go back to the version before | Settings → **Version and updates** → **Roll back to …** | `kt self-update --rollback` |
+| Choose what happens at start | Settings → **Version and updates** → **Automatic updates** | |
+| Choose the channel | Settings → **Version and updates** → **Which versions** | `kt self-update --channel <name>` |
+| Stay on one version, use a mirror | Settings → **Version and updates** → **Advanced** | `--pin <version>`, `--feed-url <url>` |
 | Update the window itself | Settings → **Desktop** → [App updates](desktop-app.md#updates) | |
 
 ## How it works
@@ -59,11 +59,19 @@ active too if it is newer than the one in use.
 Without a carried release, as in the one-line install, the first start downloads the newest release of
 the channel. Without network it stops with the message that the first launch needs it.
 
+### A newer Python
+
+A release is built for one version of Python, and the app or the one-line install brings that Python.
+KohakuTerrarium runs only releases for its own Python. When the newest release needs a newer one, the
+update says so: install KohakuTerrarium again, over the one you have. Sessions, settings and packages
+stay, and the libraries that packages need are installed again at the next start. With a system package
+(apt, dnf, brew, winget) the Python comes with the update.
+
 ## Updating
 
 | Surface | How |
 |---|---|
-| **Settings → Software** | **Check for updates**, then **Update to …** |
+| **Settings → Version and updates** | **Check for updates**, then **Update to …** |
 | `kt self-update` | Update now |
 | `kt self-update --check-only` | Resolve + print latest; exit 0 if newer, 1 if up-to-date |
 | `kt self-update --dry-run` | Resolve + print what would be installed |
@@ -80,7 +88,7 @@ quit and relaunch the app; the new pointer is read on next launch.
 | `beta` | Pre-release candidates | helping us validate the next major |
 | `nightly` | Daily automatic builds | cutting-edge / contributors |
 
-Choose it in **Settings → Software → Update channel** or with
+Choose it in **Settings → Version and updates → Which versions** or with
 `kt self-update --channel <name>`; the choice is kept.
 
 ## Pinned version
@@ -92,7 +100,7 @@ Useful when:
   to report + wait for a fix.
 - A managed deployment standardises on a known version across nodes.
 
-`kt self-update --pin 3.0.0` sets it; `--pin ""` clears it. **Settings → Software →
+`kt self-update --pin 3.0.0` sets it; `--pin ""` clears it. **Settings → Version and updates →
 Advanced → Pinned version** offers the versions of the channel.
 
 ## Custom feeds (mirrors / offline servers)
@@ -105,7 +113,7 @@ own HTTPS server. The launcher needs:
 - The tarball URLs inside the manifest pointing at wherever you've
   staged the artifacts (your mirror, intranet, S3-like store…).
 
-Choose **Settings → Software → Advanced → Release source → Custom mirror** and paste the base URL, or:
+Choose **Settings → Version and updates → Advanced → Release source → Custom mirror** and paste the base URL, or:
 
 ```
 kt self-update --feed-url https://internal.mirror/kt --channel stable
@@ -153,7 +161,7 @@ Platform tags: `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`,
 | `notify-on-launch` | Check daily; show a banner if newer is available |
 | `auto-on-launch` | Check and install before KohakuTerrarium starts |
 
-Set it in **Settings → Software → Automatic updates**.
+Set it in **Settings → Version and updates → Automatic updates**.
 
 ## Rollback
 
@@ -164,8 +172,12 @@ the pointer to the most-recent non-active version. No re-download.
 kt self-update --rollback
 ```
 
-Or click **Roll back to …** in **Settings → Software**. After an update the launcher keeps the active
-version and the `update.keep-versions` most recent others (default 3), and removes older ones.
+Or click **Roll back to …** in **Settings → Version and updates**. Once an update has started well, KT
+keeps the active version and the `update.keep-versions` others that were started last (default 1),
+and removes older ones, whether the update came with the app, from the page or from `kt self-update`.
+The running and the pinned version never go, nor one that a program still runs from. **Older
+versions to keep** in the same place sets the number; **Settings → Files → Older versions of KT**
+shows how much space they take and deletes them.
 
 ## Settings file
 
@@ -183,7 +195,7 @@ version and the `update.keep-versions` most recent others (default 3), and remov
   "update": {
     "mode": "notify-on-launch",
     "check-cache-hours": 24,
-    "keep-versions": 3
+    "keep-versions": 1
   },
   "runtime": {
     "active-version": "3.0.1",
@@ -207,8 +219,8 @@ one-line warning rather than wedging the launcher.
 - PyPI: only the configured feed (github_releases or custom) is queried
 - Any third-party HTTP client: `urllib` only
 
-The only optional third-party dep is `zstandard` for `.tar.zst`
-support. `.tar.gz` is the fallback path; everything works without
+The optional third-party deps are `zstandard` for `.tar.zst` support, and `truststore` and `PySocks` for
+the certificates of the system and SOCKS proxies ([company networks](company-networks.md)). `.tar.gz` is the fallback path; everything works without
 `zstandard` if your mirror serves `.tar.gz` artifacts.
 
 ## Developer note
@@ -222,12 +234,18 @@ update such an install: `pip`, `pipx`, or `git pull` in your checkout.
 
 | Failure | What happens |
 |---|---|
-| Tarball sha256 mismatch | Partial dir removed, abort with "Download corrupted" |
-| Smoke test fails on new version | Partial dir removed, active version untouched |
-| Disk full mid-extract | Partial dir removed |
-| Pointer file corrupted | Launcher scans `versions/` and recovers the newest valid one |
-| Manifest URL returns 5xx | Use cached manifest if fresh (<24h) else surface error |
-| Both `versions/` and bundled-release missing | "Network required" error, no silent brick |
+| The downloaded file does not match its sha256 | It is deleted; the active version stays |
+| The new version fails its smoke test | It is deleted; the active version stays |
+| The disk is full, or the folder may not be written to | What was half unpacked is deleted; an installed version starts as usual |
+| The pointer file is unreadable | The shipped release is unpacked again, else the newest one is downloaded |
+| The folder of the active version is missing | The highest other version that runs here starts, else the shipped or the newest one is installed |
+| The manifest cannot be fetched | The manifest fetched last is used, else the update ends with an error |
+
+When nothing can start, the launcher says why in one sentence, in the language of your
+system (English, 中文, 日本語, 한국어, Deutsch): no version runs here, none could be
+downloaded, the disk is full, the folder may not be written to, or another start is under
+way. The sentence appears in the terminal, on the loading page of the desktop app, or in a
+message box where there is neither. The technical reason is in `logs/launcher.log`.
 
 ## See also
 

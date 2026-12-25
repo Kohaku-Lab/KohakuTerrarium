@@ -20,6 +20,7 @@ from kohakuterrarium.terrarium.drive.registration.registration import (
     DriveProjection,
     DriveRegistrationDescriptor,
     Readiness,
+    SpentBudget,
     VerificationResult,
 )
 
@@ -27,10 +28,16 @@ COMPLETION_POLICIES: frozenset[str] = frozenset(
     {"self_propose", "user_confirm", "verifier"}
 )
 AUTONOMY_MODES: frozenset[str] = frozenset({"manual", "continue_when_ready"})
-BUDGET_KEYS: tuple[str, ...] = ("max_turns", "max_tool_calls", "max_walltime_s")
+# What a used-up budget is called, and its key in the spec.
+BUDGET_OF: dict[str, str] = {
+    "turns": "max_turns",
+    "tool_calls": "max_tool_calls",
+    "time": "max_walltime_s",
+}
+BUDGET_KEYS: tuple[str, ...] = tuple(BUDGET_OF.values())
 
 DEFAULT_COMPLETION_POLICY = "self_propose"
-DEFAULT_AUTONOMY = "manual"
+DEFAULT_AUTONOMY = "continue_when_ready"
 
 
 class GoalSpecError(ValueError):
@@ -121,35 +128,40 @@ def build_goal_spec(
     )
 
 
-def budget_block_reason(
+def spent_budget(
     spec: dict[str, Any],
     *,
     turns_used: int = 0,
     tool_calls_used: int = 0,
     walltime_s: float = 0.0,
-) -> str | None:
-    """Return the first exhausted pursuit budget without mutating state."""
+) -> SpentBudget | None:
+    """The first budget of a goal that is used up."""
     budgets = spec.get("budgets") or {}
-    max_turns = budgets.get("max_turns")
-    if max_turns is not None and turns_used >= max_turns:
-        return f"turn budget exhausted ({turns_used}/{max_turns})"
-    max_tool_calls = budgets.get("max_tool_calls")
-    if max_tool_calls is not None and tool_calls_used >= max_tool_calls:
-        return f"tool-call budget exhausted ({tool_calls_used}/{max_tool_calls})"
-    max_walltime = budgets.get("max_walltime_s")
-    if max_walltime is not None and walltime_s >= max_walltime:
-        return f"walltime budget exhausted ({walltime_s:.0f}s/{max_walltime}s)"
+    used = {"turns": turns_used, "tool_calls": tool_calls_used, "time": walltime_s}
+    for what, key in BUDGET_OF.items():
+        limit = budgets.get(key)
+        if limit is not None and used[what] >= limit:
+            return SpentBudget(what, used[what], limit)
     return None
 
 
+def budget_block_reason(spec: dict[str, Any], **used: float) -> str | None:
+    """Return the first exhausted pursuit budget without mutating state."""
+    spent = spent_budget(spec, **used)
+    if spent is None:
+        return None
+    match spent.what:
+        case "turns":
+            return f"turn budget exhausted ({spent.used}/{spent.limit})"
+        case "tool_calls":
+            return f"tool-call budget exhausted ({spent.used}/{spent.limit})"
+    return f"walltime budget exhausted ({spent.used:.0f}s/{spent.limit}s)"
+
+
 _PROMPT = (
-    "Goal drives carry a durable objective. Pursue the stated objective as a "
-    "continuing commitment — never invent a new objective. On a recovery event, "
-    "inspect the current world before repeating any side effect. Report material "
-    "progress (or blocking) with evidence, and propose completion with evidence "
-    "rather than asserting it. Obey the goal's budgets; exhausting a budget stops "
-    "continuation without completing or resuming the goal — stop and report the "
-    "state so the owner can raise the budget; then it can be woken."
+    "Pursue the stated objective and never invent another one. A goal with "
+    "`completion_policy: user_confirm` is complete only when the user says so with "
+    "`/goal complete`."
 )
 
 # Per-field limits keep goal projections bounded before aggregate size checks.
@@ -163,7 +175,7 @@ class GoalDriveRegistration:
     name = "goal"
     kind = "goal"
     schema_version = 1
-    description = "Durable objective pursuit policy."
+    description = "Keeps a creature at one goal until it is reached."
 
     def descriptor(self) -> DriveRegistrationDescriptor:
         return DriveRegistrationDescriptor(
@@ -186,6 +198,16 @@ class GoalDriveRegistration:
         except GoalSpecError as exc:
             raise DriveValidationError(str(exc)) from exc
 
+    def fill_spec(
+        self, spec: dict[str, Any], before: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """The spec with its autonomy written down: that of ``before`` for a change."""
+        if "autonomy" in spec:
+            return spec
+        if before is None:
+            return {**spec, "autonomy": DEFAULT_AUTONOMY}
+        return {**spec, "autonomy": before.get("autonomy", "manual")}
+
     def validate_transition(self, before: Any, proposal: Any, context: Any) -> None:
         return None
 
@@ -195,20 +217,34 @@ class GoalDriveRegistration:
 
     @drive_only
     def readiness(
-        self, drive: Any, dependencies: Any, now: datetime, *, turns_used: int = 0
+        self,
+        drive: Any,
+        dependencies: Any,
+        now: datetime,
+        *,
+        turns_used: int = 0,
+        tool_calls_used: int = 0,
+        walltime_s: float = 0.0,
     ) -> Readiness:
-        """Compute readiness from autonomy mode and consumed turn budget."""
+        """Compute readiness from autonomy mode and consumed budgets."""
         spec = self._spec(drive)
+        # A stored goal without the field was created with one turn per wake.
         if spec.get("autonomy") != "continue_when_ready":
             # Manual goals receive one initial opportunity and require an
             # authorized wake before any continuation.
             return Readiness(
                 ready=False, initial=True, reason="manual autonomy: awaiting wake"
             )
-        block = budget_block_reason(spec, turns_used=turns_used)
-        if block is not None:
+        used = {
+            "turns_used": turns_used,
+            "tool_calls_used": tool_calls_used,
+            "walltime_s": walltime_s,
+        }
+        if (block := budget_block_reason(spec, **used)) is not None:
             # Exhausted budgets stop continuation without implying completion.
-            return Readiness(ready=False, reason=block)
+            return Readiness(
+                ready=False, reason=block, spent=spent_budget(spec, **used)
+            )
         return Readiness(ready=True, re_arm=True)
 
     def project_event(
@@ -227,12 +263,7 @@ class GoalDriveRegistration:
             lines.append("Success criteria:")
             lines.extend(f"- {c}" for c in criteria)
         lines.append(
-            "Act on this objective directly with your normal tools. The current "
-            "objective and Goal ID are already provided here; do not call "
-            "drive_status or group_drive merely to rediscover them. Use Drive "
-            "tools only when reporting progress, changing state, or when missing "
-            "details actually block the work. Propose completion with evidence; "
-            "do not assert it."
+            "Go on with it. Propose completion with evidence when it is reached."
         )
         return DriveProjection(
             event_type="drive_ready",
@@ -254,6 +285,7 @@ class GoalDriveRegistration:
             return VerificationResult(
                 approved=False,
                 reason="user_confirm goal: awaiting user confirmation",
+                awaits_user=True,
             )
         # Verifier policy uses evidence presence as its deterministic gate.
         evidence = getattr(proposal, "evidence", None) or {}
@@ -275,6 +307,7 @@ class GoalDriveRegistration:
 __all__ = [
     "AUTONOMY_MODES",
     "BUDGET_KEYS",
+    "BUDGET_OF",
     "COMPLETION_POLICIES",
     "DEFAULT_AUTONOMY",
     "DEFAULT_COMPLETION_POLICY",
@@ -283,4 +316,5 @@ __all__ = [
     "budget_block_reason",
     "build_goal_spec",
     "normalize_goal_spec",
+    "spent_budget",
 ]

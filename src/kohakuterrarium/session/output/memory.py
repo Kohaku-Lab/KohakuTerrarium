@@ -1,4 +1,4 @@
-"""Record changes of notes, which of them the model has read, and slips."""
+"""Record what stands beside the talk: notes, slips, the ends of jobs, answers of commands."""
 
 from typing import Any
 
@@ -9,6 +9,7 @@ from kohakuterrarium.core.memory.model import (
     Pair,
 )
 from kohakuterrarium.core.slips.model import SLIP_EVENT, Slip
+from kohakuterrarium.session.history.told import JOB_TOLD
 
 
 class SessionMemoryMixin:
@@ -30,3 +31,13 @@ class SessionMemoryMixin:
         """Record a slip at the place where the model reads it."""
         path = [tuple(pair) for pair in path] if path is not None else None
         self._append_event_at(SLIP_EVENT, slip.payload(), turn, branch, path)
+
+    def record_told(self, row: dict[str, Any]) -> None:
+        """Record a message that told the model of its jobs, behind what is said so far."""
+        self._recover_open_text()
+        self._flush_text_segment()
+        self._append_event(JOB_TOLD, row)
+
+    def record_answer(self, kind: str, row: dict[str, Any]) -> None:
+        """Record what a command answered, behind what is said so far."""
+        self._record(kind, row)

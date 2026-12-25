@@ -8,7 +8,6 @@ calls, esc goes back to the input), a job's Stop / Background card.
 """
 
 import shutil
-import time
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Node, Picker
@@ -16,6 +15,7 @@ from kohakutui.ui import Card, Node, Picker
 from kohakuterrarium.builtins.ktui.format import duration, one_line
 from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.pages.graph.picture import at_work, resting
+from kohakuterrarium.builtins.ktui.signs import ASKS
 from kohakuterrarium.builtins.ktui.trace import (
     Trace,
     board_detail,
@@ -35,7 +35,7 @@ class Board:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
 
-    async def open(self, jobs_only: bool = False, section: str | None = None) -> None:
+    async def open(self, section: str | None = None) -> None:
         """The board; ``section`` (a segment of the active row) opens on that section."""
         shell = self.shell
         match section:
@@ -47,17 +47,14 @@ class Board:
                     say("ctrl+x cancels the newest queued message"), "info"
                 )
                 return
-        items = self.items(jobs_only)
+        items = self.items()
         if not items:
-            self.shell.app.notify(
-                say("nothing running") if jobs_only else say("nothing active"), "info"
-            )
+            self.shell.app.notify(say("nothing running"), "info")
             return
-        title = say("Jobs") if jobs_only else say("Agents · jobs · approvals")
         choice = await self.shell.panel(
             Picker(
                 items=items,
-                title=title,
+                title=say("Creatures · jobs · approvals"),
                 sidebar=True,
                 max_visible=8,
                 section=say(section) if section else None,
@@ -72,6 +69,8 @@ class Board:
                 shell.chrome.choose(str(choice))
             case "creature":
                 shell.focus(rest)
+            case "left":
+                await shell.gone.read(rest)
             case "ask":
                 shell.interactions.open(shell.interactions.find(rest))
             case "trace":
@@ -81,10 +80,10 @@ class Board:
                 cid, _, job_id = rest.partition(":")
                 await self.job(cid, job_id)
 
-    def items(self, jobs_only: bool) -> list[dict]:
+    def items(self) -> list[dict]:
         shell = self.shell
         items: list[dict] = []
-        if shell.multi and not jobs_only:
+        if shell.multi:
             for cid, entry in shell.entries.items():
                 view = entry.view
                 running = shell.is_busy(entry)
@@ -104,11 +103,18 @@ class Board:
                         "current": cid == shell.focus_id,
                     }
                 )
+        items += [
+            {
+                "label": f"○ {name}",
+                "detail": say("read what it said"),
+                "value": f"left:{name}",
+                "group": say("left"),
+            }
+            for name in shell.gone.names()
+        ]
         for cid, entry in shell.entries.items():
             # newest first; finished ones stay listed so their trace can still be read
             for trace in reversed(list(entry.view.traces.items.values())):
-                if jobs_only and not trace.running:
-                    continue
                 items.append(
                     {
                         "label": board_label(trace),
@@ -124,23 +130,20 @@ class Board:
                 items.append(
                     {
                         "label": f"{icon} {job.name}  {one_line(job.detail, 50)}",
-                        "detail": f"{entry.view.name} · {job.where} · {duration(time.monotonic() - job.started)}",
+                        "detail": f"{entry.view.name} · {job.where} · {duration(job.so_far())}",
                         "value": f"job:{cid}:{job.job_id}",
                         "group": say("jobs"),
                     }
                 )
-        if not jobs_only:
-            for pending in shell.interactions.items:
-                items.append(
-                    {
-                        "label": f"! {pending.title}",
-                        "detail": say(
-                            "{name} · waiting for you", name=pending.view.name
-                        ),
-                        "value": f"ask:{pending.id}",
-                        "group": say("approvals"),
-                    }
-                )
+        for pending in shell.interactions.items:
+            items.append(
+                {
+                    "label": f"{ASKS} {pending.title}",
+                    "detail": say("{name} · waiting for you", name=pending.view.name),
+                    "value": f"ask:{pending.id}",
+                    "group": say("approvals"),
+                }
+            )
         return items
 
     def segments(self) -> list[dict]:
@@ -171,8 +174,17 @@ class Board:
             segments.append(
                 {"label": say("⋯ {queued} queued", queued=queued), "value": "queued"}
             )
-        if waiting := shell.interactions.answerable:
-            label = say("! {count} waiting · F2", count=waiting)
+        waiting, elsewhere = shell.interactions.count, shell.elsewhere
+        if shell.interactions.one_in_sight:
+            waiting = 0
+        waiting += elsewhere.here
+        label = say("? {count} waiting · F2", count=waiting) if waiting else ""
+        if elsewhere.count:
+            more = elsewhere.label()
+            label = f"{label} · {more}" if label else f"{ASKS} {more}"
+            if shell.interactions.current is None and not waiting:
+                label += " · F2"
+        if label:
             segments.append({"label": label, "value": "approvals"})
         return segments
 
@@ -190,7 +202,7 @@ class Board:
         if not (job.background or job.by_user):
             actions.append({"id": "background", "label": say("Move to background")})
         actions.append({"id": "back", "label": say("Back")})
-        runs = say("running {time}", time=duration(time.monotonic() - job.started))
+        runs = say("running {time}", time=duration(job.so_far()))
         body = f"`{job.detail}`\n\n{entry.view.name} · {runs}"
         if holder:
             body += f"\n\n{job.where}"

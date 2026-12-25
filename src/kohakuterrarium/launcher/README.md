@@ -1,0 +1,25 @@
+# launcher
+
+Starts the packaged app. It keeps several releases of KT side by side in the folder
+`runtime/`, names one of them as the one to start, and updates or repairs them.
+
+It must run when the rest of KT does not. So nothing here imports from the rest of
+`kohakuterrarium`; `android.py` alone does.
+
+| Module | What it holds |
+|--------|---------------|
+| `bootloader.py`, `pointer.py` | prepare the folders and hand over to the release that is named |
+| `sidecar.py` | the entry of the Tauri desktop app: the server for its window |
+| `terminal.py`, `interpreter_mode.py` | the entry of the one-line install; the app behaving as `python` |
+| `android.py` | the entry of the Android app |
+| `feeds.py`, `tags.py`, `downloader.py`, `urls.py`, `trust.py` | which release there is, its download, and whom to trust for it |
+| `update_runner.py`, `tree_ops.py`, `versions.py`, `_lock.py` | installing, updating, going back; one at a time |
+| `keeping.py`, `old_copies.py` | which releases stay to go back to, and the removal of the others by KT or by the user |
+| `repair.py`, `migration.py` | the release that came with the app put back; what older apps left behind |
+| `package_install.py`, `leave_app.py` | a KT from a package manager; what the Windows installer does before removing the app |
+| `paths.py`, `settings.py`, `runtime_info.py`, `log.py` | folders, settings, what the page shows of all this, the log |
+| `splash_window.py`, `splash_server.py`, `dpi.py` | the window while the app starts |
+| `outside/` | the way to the internet, for all of KT: which proxy (`proxies`, `pac`, `desktop`) and which certificates (`trust`), what stood in the way (`told`, `filters`), what programs that KT starts have to know (`programs`), downloads with the standard library alone (`fetch`, `waiting`) |
+| `trouble/` | what a person reads when KT cannot start, in six languages |
+
+See `packaging/desktop/README.md` for the app around it.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { deeds, diaryDays, quietText, whyText } from "@/features/gems/model/diary"
+import { deeds, diaryDays, quietText } from "@/features/gems/model/diary"
+import { whyText } from "@/features/gems/model/why"
 import { translate } from "@/platform/i18n/i18n"
 
 const t = (key, params) => translate("en", key, params)
@@ -50,6 +51,13 @@ describe("quiet wakes in the diary", () => {
     const work = found(22, 12)
     const rows = shown([wake(23, 9), wake(22, 21), work, wake(21, 9)])
     expect(rows.map(([label]) => label)).toEqual(["today", "yesterday", "Monday"])
+  })
+
+  it("of a day that is over stand together after what it did", () => {
+    const work = found(22, 12)
+    expect(shown([wake(22, 21), work, wake(22, 9)])).toEqual([
+      ["yesterday", [work.seq, "9:00–21:00 Looked around 2 times, nothing worth doing."]],
+    ])
   })
 
   it("never hold a wake that failed", () => {

@@ -1,4 +1,4 @@
-"""Recognize keys and passwords in text that is about to be stored."""
+"""Recognize keys and passwords in text that is about to be stored or shown."""
 
 import re
 
@@ -26,6 +26,27 @@ _POSSIBLE = re.compile(
     re.IGNORECASE,
 )
 
+_LOGIN = re.compile(
+    r"(?P<scheme>[A-Za-z][A-Za-z0-9+.-]*)://"
+    r"(?P<login>[^\s/?#\"<>\\]*"
+    # A password may hold characters that belong in no address; digits are a port.
+    r"|[^\s/?#\"<>\\@:\[]+:(?!\d+(?:[^\w]|\Z))[^\s\"<>]*)@"
+)
+_TOKEN_IN_QUERY = re.compile(r"([?&][\w-]*token=)[^\s&#\"'<>]+", re.IGNORECASE)
+
+
+def _without_login(match: re.Match[str]) -> str:
+    scheme = match["scheme"]
+    # The user name of ssh says whom to ask and opens nothing by itself.
+    if scheme.lower().endswith("ssh") and ":" not in match["login"]:
+        return match.group()
+    return f"{scheme}://"
+
+
+def hide_logins(text: str) -> str:
+    """``text`` whose addresses carry no user name, password or token any more."""
+    return _TOKEN_IN_QUERY.sub(r"\1****", _LOGIN.sub(_without_login, text))
+
 
 def _mask(match: re.Match[str]) -> str:
     text = match.group()
@@ -34,13 +55,18 @@ def _mask(match: re.Match[str]) -> str:
     return f"{text[:_KEEP]}...[masked]"
 
 
+def mask_keys(text: str) -> str:
+    """``text`` with everything masked that has the shape of a known kind of key."""
+    return _CERTAIN.sub(_mask, text)
+
+
 def mask_secrets(text: str) -> tuple[str, str]:
     """Return ``text`` with every certain key masked, and what was found.
 
     The second value is ``"masked"`` when a key was replaced, ``"maybe"`` when
     something only looks like a password and stays as it is, else ``""``.
     """
-    masked = _CERTAIN.sub(_mask, text)
+    masked = mask_keys(text)
     if masked != text:
         return masked, MASKED
     return text, find_secret(text)
@@ -51,4 +77,4 @@ def find_secret(text: str) -> str:
     return MAYBE if _CERTAIN.search(text) or _POSSIBLE.search(text) else ""
 
 
-__all__ = ["MASKED", "MAYBE", "find_secret", "mask_secrets"]
+__all__ = ["MASKED", "MAYBE", "find_secret", "hide_logins", "mask_keys", "mask_secrets"]

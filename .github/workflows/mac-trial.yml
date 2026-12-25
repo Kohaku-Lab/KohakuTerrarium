@@ -1,0 +1,189 @@
+# What only a Mac shows: a creature in the programs of a Mac, and the app from its
+# installation to its removal. Started by hand; releases nothing and needs no secret.
+# See scripts/mac_trial/README.md.
+name: Trial on a Mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      part:
+        description: "What to try"
+        type: choice
+        options: [all, programs, app, tutorials]
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  programs:
+    if: inputs.part == 'all' || inputs.part == 'programs'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install -e ".[dev,ktui]"
+
+      - name: What macOS allows before anybody was asked
+        run: python -m kohakuterrarium.computer.macos.hand.asking
+
+      - name: Switch on the three permissions
+        run: |
+          csrutil status
+          sudo --preserve-env=GITHUB_ACTIONS "$(which python)" scripts/mac_trial/allow.py
+          sleep 2
+          python -m kohakuterrarium.computer.macos.hand.asking
+
+      - name: Work beside a user
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: python scripts/mac_trial/programs.py --out trial
+
+      - name: Tests of the hand on a Mac
+        if: always()
+        run: pytest -q tests/unit/computer/macos
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: programs-${{ matrix.os }}
+          path: trial/
+
+  tutorials:
+    if: inputs.part == 'all' || inputs.part == 'tutorials'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: |
+          pip install -e ".[dev,ktui]"
+          sudo --preserve-env=GITHUB_ACTIONS "$(which python)" scripts/mac_trial/allow.py
+          brew install --cask iterm2 || true
+
+      - name: Follow them
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src:${{ github.workspace }}
+        run: python scripts/mac_trial/tutorials.py --out trial
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tutorials
+          path: trial/tutorials/
+
+  app:
+    if: inputs.part == 'all' || inputs.part == 'app'
+    runs-on: macos-15
+    timeout-minutes: 150
+    env:
+      COPYFILE_DISABLE: "1"
+      SRC: packaging/desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packaging/desktop/src-tauri
+
+      - name: Prepare
+        run: |
+          (cd src/kohakuterrarium-frontend && npm ci && npm run build)
+          python scripts/bundle_packages.py
+          python scripts/bundle_docs.py
+          pip install zstandard
+          version=$(node -p "require('./src/kohakuterrarium-frontend/package.json').devDependencies['@tauri-apps/cli']")
+          npm install --global "@tauri-apps/cli@$version"
+
+      # A key for this run alone, and a feed on this Mac.
+      - name: Point the updater to this Mac
+        run: |
+          tauri signer generate --ci -p "" -w "${RUNNER_TEMP}/trial.key"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          updater = {
+              "pubkey": (temp / "trial.key.pub").read_text().strip(),
+              "endpoints": ["http://127.0.0.1:8765/latest.json"],
+              "dangerousInsecureTransportProtocol": True,
+          }
+          said = json.dumps({"plugins": {"updater": updater}})
+          (temp / "trial.conf.json").write_text(said)
+          PY
+
+      - name: Build the app in two versions
+        run: |
+          first=$(python scripts/set_pyproject_version.py read | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+')
+          second="${first%.*}.$((${first##*.} + 1))"
+          echo "FIRST=${first}" >> "$GITHUB_ENV"
+          echo "SECOND=${second}" >> "$GITHUB_ENV"
+          mkdir -p built/new trial
+          for version in "${first}" "${second}"; do
+            python scripts/set_pyproject_version.py write "${version}"
+            rm -rf build/release-tree release-tree
+            python scripts/build_release_tree.py --only install --version "${version}" \
+              --platform macos-arm64 --py-abi cp313 --extras keychain,ktui
+            python packaging/desktop/macos/signing.py tree build/release-tree
+            python scripts/build_release_tree.py --only pack --version "${version}" \
+              --platform macos-arm64 --py-abi cp313 --out release-tree/
+            python packaging/desktop/stage_runtime.py --platform macos-arm64 \
+              --release-dir release-tree --stamp-version
+            (cd "${SRC}" && KT_SHELL_BUILD="${version}" \
+              tauri build --bundles app --config "${RUNNER_TEMP}/trial.conf.json")
+            bundle="${SRC}/target/release/bundle"
+            python packaging/desktop/macos/signing.py package \
+              --app "${bundle}/macos/KohakuTerrarium.app" --dmg "built/KohakuTerrarium_${version}_aarch64.dmg"
+          done
+          archive="${PWD}/built/new/KohakuTerrarium_${second}_aarch64.app.tar.gz"
+          tar -czf "${archive}" -C "${bundle}/macos" KohakuTerrarium.app
+          tauri signer sign -f "${RUNNER_TEMP}/trial.key" -p "" --app-version "${second}" "${archive}"
+          python packaging/desktop/updater_manifest.py --assets built/new \
+            --base-url http://127.0.0.1:8765 --out built/new/latest.json
+          cat built/new/latest.json
+
+      - name: Install, update, start at login, remove
+        run: >
+          python scripts/mac_trial/app.py --out trial
+          --old "built/KohakuTerrarium_${FIRST}_aarch64.dmg"
+          --new built/new --versions "${FIRST}" "${SECOND}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app
+          path: |
+            trial/app/
+            built/*.dmg

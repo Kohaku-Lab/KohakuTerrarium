@@ -9,7 +9,9 @@ from typing import Any
 
 import yaml
 
-from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.modules.plugin.listing import SAID, place_in_lists
+from kohakuterrarium.packages.walk import is_gone, list_packages
+from kohakuterrarium.utils.language import other_languages
 
 # Inputs and outputs share the manifest's ``io`` slot and are separated by
 # declaration metadata; other kinds map directly.
@@ -45,10 +47,12 @@ def manifest_entry(raw: dict, *, source: str, entry_type: str) -> dict:
     return {
         "name": raw.get("name", ""),
         "description": raw.get("description", ""),
+        "description_i18n": other_languages(raw),
         "source": source,
         "type": entry_type,
         "module": raw.get("module"),
         "class_name": raw.get("class") or raw.get("class_name"),
+        **(place_in_lists(raw) if any(key in raw for key in SAID) else {}),
     }
 
 
@@ -98,7 +102,7 @@ def package_entries(kind: str) -> list[dict]:
         items = pkg.get(key) or []
         pkg_name = pkg.get("name", "?")
         for item in items:
-            if not isinstance(item, dict):
+            if not isinstance(item, dict) or is_gone(item):
                 continue
             if kind in ("inputs", "outputs"):
                 want = "input" if kind == "inputs" else "output"

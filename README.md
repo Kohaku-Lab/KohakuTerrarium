@@ -129,9 +129,10 @@ At the end it opens `kt setup`, which connects a model and starts your first ses
 
 Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 
-Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (only Python 3.12 and newer is tested):
+Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip into a virtual environment (only Python 3.12 and newer is tested; current Linux distributions refuse `pip install` outside one):
 
 ```bash
+python3 -m venv kt-venv && . kt-venv/bin/activate    # Windows: py -m venv kt-venv; kt-venv\Scripts\activate
 pip install kohakuterrarium
 # optional extras: pip install "kohakuterrarium[full]"; the kt-ui terminal front end: "kohakuterrarium[ktui]"
 ```
@@ -163,7 +164,7 @@ See [`docs/en/guides/packages.md`](docs/en/guides/packages.md) for sources, vers
 
 ```bash
 kt login codex                       # Codex OAuth (ChatGPT subscription)
-kt model default codex/gpt-6-sol
+kt model default codex/gpt-6.2-sol
 # Or API-key providers via `kt config key set <provider>`
 ```
 
@@ -361,12 +362,17 @@ asyncio.run(main())
 Then the engine, which hosts many creatures with their own working dirs and persistent sessions:
 
 ```python
+from pathlib import Path
+
 from kohakuterrarium import Terrarium
+
+workdir = Path("submissions/ada")
+workdir.mkdir(parents=True, exist_ok=True)
 
 async with Terrarium() as engine:
     worker = await engine.add_creature(
         "@kt-biome/creatures/swe",
-        llm="fast",                          # bad name? raises here, not mid-run
+        llm="default",                       # bad name? raises here, not mid-run
         pwd=workdir,                         # per-creature cwd, no global chdir
         session=workdir / "run.kohakutr",    # engine mints + closes the store
     )
@@ -380,14 +386,19 @@ And the composition algebra, which builds pipelines over agents and plain callab
 ```python
 from kohakuterrarium.compose import agent, factory
 
+expert = factory("@kt-biome/creatures/swe")
+generalist = factory("@kt-biome/creatures/general")
+reviewer = factory("@kt-biome/creatures/general", llm="default")
+task = "Write a label for the fern."
+
 async with await agent("@kt-biome/creatures/swe") as swe:
-    result = await (swe >> extract_code >> reviewer)(task)
+    result = await (swe >> str.strip >> reviewer)(task)
 
 # Operators: >> (sequence), & (parallel), | (fallback), * (retry)
 safe = (expert * 2) | generalist
-results = await (analyst & writer & designer)(task)
+results = await (expert & generalist)(task)
 
-async for draft in (writer >> reviewer).iterate(task):
+async for draft in (generalist >> reviewer).iterate(task):
     if "APPROVED" in draft:
         break
 ```
@@ -477,7 +488,7 @@ The agent can search its own history via the `search_history` tool, and Python c
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("runs/student-42.kohakutr") as r:
+with SessionReader("submissions/ada/run.kohakutr") as r:
     for turn in r.turns():
         print(turn.user_text, "->", turn.assistant_text[:80], turn.tool_calls)
 ```

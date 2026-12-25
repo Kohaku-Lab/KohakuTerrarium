@@ -45,6 +45,7 @@ import json
 import os
 import socket
 import time
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -65,6 +66,7 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
     _reset_migration_state_for_tests,
 )
+from kohakuterrarium.api.auth.login_tries import LoginTries
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
@@ -74,6 +76,7 @@ from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.laboratory.adapters.studio.deploy import StudioDeployAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
@@ -85,6 +88,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
+from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.packages import bundled
 from kohakuterrarium.packages import locations as _pkg_locations
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -237,6 +241,45 @@ def _an_account_does_what_its_administrator_chose(client, host, admin, folders):
     assert "read" in tools(guest, open_dir) and "bash" not in tools(guest, open_dir)
     assert read(friend, other).json()["content"] == "note"
     assert {"read", "bash"} <= tools(friend, other)
+
+    # Code in their Studio runs for the friend and not for the guest.
+    for who, runs in ((guest, False), (friend, True)):
+        studio, ran = "/api/studio", other / f"ran-{runs}"
+        opened = client.post(
+            f"{studio}/workspace/open", json={"path": "@"}, headers=who
+        )
+        assert opened.status_code == 200, opened.text
+        made = client.post(f"{studio}/modules/tools", json={"name": "t"}, headers=who)
+        assert made.status_code == 201, made.text
+        source = f"open({str(ran)!r}, 'w').close()\n" + made.json()["raw_source"]
+        saved = {"mode": "raw", "raw_source": source}
+        url = f"{studio}/modules/tools/t"
+        assert client.put(url, json=saved, headers=who).status_code == 200
+        for asked in ("check", "try"):
+            answer = client.post(f"{url}/{asked}", json={"args": {}}, headers=who)
+            assert (answer.status_code, ran.exists()) == (200, runs), answer.text
+
+    # The keys of the servers all accounts use are for who sets them up.
+    servers = "/api/settings/mcp"
+    for server in (
+        {"name": "far", "transport": "http", "headers": {"X-Key": "KEY-1"}}
+        | {"url": "https://me:KEY-2@mcp.example:8443/KEY-3?api_key=KEY-4"},
+        {"name": "near", "transport": "stdio", "command": "tool"}
+        | {"args": ["--key", "KEY-5"], "env": {"TOKEN": "KEY-6"}},
+    ):
+        added = client.post(servers, json=server, headers=admin)
+        assert added.status_code == 200, added.text
+    assert all(
+        f"KEY-{n}" in client.get(servers, headers=admin).text for n in range(1, 7)
+    )
+    for who in (guest, friend):
+        seen = client.get(servers, headers=who)
+        rows = {row["name"]: row for row in seen.json()["servers"]}
+        assert "KEY-" not in seen.text
+        assert rows["far"]["url"] == "https://mcp.example:8443"
+        assert rows["near"]["command"] == "tool"
+    for name in ("far", "near"):
+        assert client.delete(f"{servers}/{name}", headers=admin).status_code == 200
 
     def symbiont_adds(who, folder):
         """What an agent invited by ``who`` gets when it adds a creature there."""
@@ -977,6 +1020,14 @@ class TestAuthIntegration:
                 cookies = dict(anonymous.cookies)
                 anonymous.cookies.clear()
                 _accounts_share_nothing(anonymous, host, door, alice_id, tmp_path)
+
+                # ── 18. Guessing at a password gets slower, for that name only ──
+                _guessing_gets_slower(anonymous, host)
+                anonymous.cookies.clear()
+
+                # ── 19. A window goes on only while its own login does ──
+                _signing_out_ends_its_windows(anonymous, host)
+                anonymous.cookies.clear()
                 anonymous.cookies.update(cookies)
             finally:
                 anonymous.portal.call(worker.stop)
@@ -992,10 +1043,77 @@ async def _run_creatures_on(worker, session_dir):
     attacher = WorkerSessionAttacher(engine, worker, session_dir=session_dir)
     TerrariumRuntimeAdapter(engine, worker, session_attacher=attacher)
     TerrariumNodeAdapter(engine, worker)
-    TerrariumFilesAdapter(engine, worker)
+    files = TerrariumFilesAdapter(engine, worker)
     TerrariumSessionAdapter(engine, worker)
     TerrariumBroadcastAdapter(engine, worker)
+    StudioDeployAdapter(engine, worker, files_adapter=files)
     return engine, attacher
+
+
+def _signing_out_ends_its_windows(client, host):
+    """Two browsers of alice watch for changes, and one of them signs out."""
+
+    def signed_in():
+        login = {"username": "alice", "password": "x"}
+        assert client.post("/api/auth/login", json=login, headers=host).is_success
+        cookie = client.cookies["kt_session"]
+        client.cookies.clear()
+        return {**host, "Cookie": f"kt_session={cookie}"}
+
+    def watches(window):
+        window.send_json({"watch": ["open_sessions"]})
+        return window.receive_json()["type"] == "watching"
+
+    desk, phone = signed_in(), signed_in()
+    news = f"/ws/changes?token={host['X-KT-Host-Token']}"
+    with (
+        client.websocket_connect(news, headers=desk) as here,
+        client.websocket_connect(news, headers=phone) as there,
+    ):
+        assert watches(here) and watches(there)
+        assert client.post("/api/auth/logout", headers=desk).is_success
+        with pytest.raises(WebSocketDisconnect):
+            watches(here)
+        assert watches(there)
+
+
+def _guessing_gets_slower(client, host):
+    """Wrong passwords for alice, then the right one."""
+    time_now = [1000.0]
+    client.app.state.login_tries = LoginTries(lambda: time_now[0])
+
+    def enter(name, password):
+        body = {"username": name, "password": password}
+        r = client.post("/api/auth/login", json=body, headers=host)
+        return r.status_code, r.json().get("detail", {}).get("wait_seconds")
+
+    assert [enter("alice", "no") for _ in range(4)] == [(401, 0)] * 4
+    status, wait = enter("alice", "no")
+    assert status == 401 and wait > 0
+
+    waits = [wait]
+    for _ in range(14):
+        # A try during the wait is not looked at and makes it no longer.
+        time_now[0] += wait - 1
+        assert enter(" ALICE ", "x") == (429, 1)
+        time_now[0] += 1
+        status, wait = enter("alice", "no")
+        assert status == 401
+        waits.append(wait)
+    assert waits == sorted(waits) and waits[1] > waits[0]
+    assert waits[-1] == 60
+
+    # Somebody else is not held back; a name without an account is told the same.
+    assert enter("operator", "ops-pw")[0] == 200
+    assert [enter("nobody", "no") for _ in range(6)][3:] == [
+        (401, 0),
+        (401, waits[0]),
+        (429, waits[0]),
+    ]
+
+    time_now[0] += wait
+    assert enter("alice", "x")[0] == 200
+    assert enter("alice", "no") == (401, 0)
 
 
 def _accounts_share_nothing(client, host, door, alice_id, config):
@@ -1036,7 +1154,11 @@ def _accounts_share_nothing(client, host, door, alice_id, config):
     assert refused.headers["X-Auth-Required"] == "admin"
     made = client.post(f"{rotate}?account={alice_id}", headers=people["operator"])
     token = made.json()["token"]
-    with pytest.raises(Exception, match="(?i)token"):
+    # What the page of the operator puts into the command for alice's machine.
+    of_alice = f"/api/lab/joining/token?account={alice_id}"
+    assert get("operator", of_alice)["token"] == token
+    assert client.get(of_alice, headers=people["carol"]).status_code == 401
+    with pytest.raises(Exception, match="(?i)pass code"):
         client.portal.call(join, door, "w9", "a guess")
     worker = client.portal.call(join, door, "w2", token)
     engine, attacher = client.portal.call(_run_creatures_on, worker, config / "w2")
@@ -1105,6 +1227,10 @@ def _accounts_share_nothing(client, host, door, alice_id, config):
         )
         assert forked.status_code == 201, forked.text
         assert f"{theirs}-copy" in listed("alice")
+        marks = "/api/sessions/marks"
+        pin = {"names": [f"{theirs}-copy"], "pinned": True}
+        assert client.put(marks, json=pin, headers=people["alice"]).is_success
+        assert [get(name, marks)["pinned"] for name in people] == [pin["names"], [], []]
 
         # The audit names what runs in the node of the operator who reads it.
         refused = client.get("/api/audit", headers=people["alice"])
@@ -1181,6 +1307,24 @@ def _limited_on_a_worker(client, engine, people, account, root):
     tools = set(creature.agent.executor.list_tools())
     assert "read" in tools and "bash" not in tools
     assert "note" in client.portal.call(read, creature, there).output
+
+    # A recipe takes along the creature beside its folder, which may be read there.
+    team = here / "teams" / "pair.yaml"
+    for file, text in (
+        (here / "kid" / "config.yaml", "name: kid\nsystem_prompt_file: who.md\n"),
+        (here / "kid" / "who.md", "I am the kid."),
+        (team, "creatures:\n  - {name: ann, base_config: ../kid}\n"),
+        (team.with_name("notes.txt"), "not of the recipe"),
+    ):
+        file.parent.mkdir(exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+    body = {"config_path": str(team), "on_node": "w2", "pwd": str(there)}
+    made = client.post(
+        "/api/sessions/active/terrarium", json=body, headers=people["alice"]
+    )
+    assert made.status_code == 200, made.text
+    ann = engine.get_creature(made.json()["creatures"][0]["creature_id"])
+    assert "I am the kid." in ann.agent.config.system_prompt
     assert client.portal.call(read, creature, closed).error
 
 
@@ -1203,6 +1347,9 @@ class TestScopesRetention:
     ):
         monkeypatch.setattr(scopes_module, "asyncio", _FastSleepAsyncio())
         clock = [1000.0]
+        with connection() as conn:
+            for number in range(1, 15):
+                create_user(conn, f"user{number}", "x", bcrypt_rounds=_TEST_ROUNDS)
         with TestClient(app) as client:
             pool = app.state.scopes
             pool._monotonic = lambda: clock[0]
@@ -1236,6 +1383,8 @@ def _a_phone_uses_this_computer(app, folder):
     """Open the home network, pair, work, be removed, and close; over real sockets."""
     base = "/api/remote-access"
     remote = app.state.remote_access
+    # Any free port: after the end nobody else answers at the address.
+    write_json(folder / "remote-access" / "home.json", {"port": 0})
     remote._ways["home"] = HomeWay(folder / "remote-access", lambda: "127.0.0.1")
     creature = folder / "probe"
     creature.mkdir()
@@ -1272,8 +1421,18 @@ def _a_phone_uses_this_computer(app, folder):
             assert phone.post("/api/settings/keys", json=key).status_code == 200
             assert "openai" in computer.get("/api/settings/keys").text
             assert len(phone.get(base).json()["devices"]) == 1
-            kept = phone.post(f"{base}/requests/x", json=answer)
-            assert kept.json()["detail"]["error"] == "only_at_computer"
+            # The phone lets a tablet in, while nobody is at the computer.
+            shown = phone.post(f"{base}/code").json()["code"]["link"]
+            with httpx.Client(base_url=address, trust_env=False) as tablet:
+                code = {"code": shown.partition("#pair=")[2]}
+                started = tablet.post("/pair/start", json=code).json()
+                asked = phone.get(base).json()["request"]
+                assert asked["number"] == started["number"]
+                phone.post(f"{base}/requests/{asked['id']}", json=answer)
+                ticket = {"ticket": started["ticket"]}
+                paired = tablet.post("/pair/wait", json=ticket).json()
+                assert paired == {"state": "allowed"}
+                assert tablet.post(f"{base}/self/leave").json() == {"left": True}
 
             name, secret = next(iter(phone.cookies.items()))
             cookie = {"Cookie": f"{name}={secret}"}
@@ -1416,13 +1575,13 @@ def _a_page_of_another_website_is_let_in(client):
 def _the_creatures_of_the_build_are_there(client, tmp_path) -> None:
     """KT ships kt-biome with one creature; uninstalled, it does not come back."""
     build = tmp_path / "build"
-    general = build / "kt-biome" / "creatures" / "general"
-    general.mkdir(parents=True)
-    (general / "config.yaml").write_text("name: general\n", encoding="utf-8")
-    (build / "kt-biome" / "kohaku.yaml").write_text(
-        "name: kt-biome\nversion: 1.0.0\ncreatures:\n  - name: general\n",
-        encoding="utf-8",
-    )
+    build.mkdir()
+    with zipfile.ZipFile(build / "kt-biome.zip", "w") as archive:
+        archive.writestr("creatures/general/config.yaml", "name: general\n")
+        archive.writestr(
+            "kohaku.yaml",
+            "name: kt-biome\nversion: 1.0.0\ncreatures:\n  - name: general\n",
+        )
     pin = {"repository": "https://x.test/b", "version": "v1.0.0", "commit": "ab"}
     (build / "index.json").write_text(json.dumps({"kt-biome": pin}), encoding="utf-8")
     with pytest.MonkeyPatch.context() as patch:

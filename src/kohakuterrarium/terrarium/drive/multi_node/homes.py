@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.drive.errors import (
-    DriveDeliveryError,
     DriveError,
     DriveNotFoundError,
     DriveValidationError,
@@ -427,7 +426,7 @@ async def resolve_delivery_home(service: Any, delivery_id: str) -> str:
     """Resolve the unique worker hosting a delivery for administrative replay.
 
     Replay has no graph ID, so all connected workers are probed. Duplicate claims
-    quarantine the delivery; no claimant raises :class:`DriveDeliveryError`.
+    quarantine the delivery; no claimant raises :class:`DriveNotFoundError`.
     """
     cache: DriveRouteCache = service._drive_routes
 
@@ -443,7 +442,7 @@ async def resolve_delivery_home(service: Any, delivery_id: str) -> str:
         use_cache=False,
     )
     if home is None:
-        raise DriveDeliveryError(f"no delivery {delivery_id!r} on any connected worker")
+        raise DriveNotFoundError(f"no delivery {delivery_id!r} on any connected worker")
     return home.node_id
 
 

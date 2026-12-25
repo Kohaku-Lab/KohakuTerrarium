@@ -1,6 +1,6 @@
 """Drives of a session in a KT server, through its drive routes (``/api/sessions/{sid}/drives``,
 as the web uses them), shaped like the local drive service's results so the Work
-page and goal creation work the same attached. :func:`drive_service` picks this or the
+page and making drives work the same attached. :func:`drive_service` picks this or the
 local service for the shell's engine.
 """
 
@@ -8,17 +8,38 @@ from datetime import datetime
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.studio.sessions.drives.decide import finish_record, go_on_record
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
+from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote import RemoteSession
 
 
+_USER = {"actor": ActorRef("user", "local"), "is_privileged": True}
+
+
 def drive_service(engine: Any) -> Any:
     """The drive calls for ``engine``: a server's routes when attached, else the local ones."""
     remote = getattr(engine, "remote_drives", None)
     return remote if remote is not None else LocalTerrariumService(engine)
+
+
+async def go_on(service: Any, drive_id: str, more: int | None) -> None:
+    """Give a drive that stopped its next turn, with ``more`` of a used-up budget."""
+    if isinstance(service, RemoteDrives):
+        await service.decide(drive_id, "go-on", {"more": more})
+    else:
+        await go_on_record(service, drive_id, more=more, **_USER)
+
+
+async def finish(service: Any, drive_id: str) -> None:
+    """End a drive as done."""
+    if isinstance(service, RemoteDrives):
+        await service.decide(drive_id, "finish", {})
+    else:
+        await finish_record(service, drive_id, operator=True, **_USER)
 
 
 def _when(text: Any) -> datetime | None:
@@ -56,6 +77,8 @@ def view_of(row: dict) -> SimpleNamespace:
         availability=str(row.get("availability", "")),
         durability=str(row.get("durability", "")),
         allowed_actions=tuple(row.get("allowed_actions") or ()),
+        stopped=row.get("stopped"),
+        goes_on_at=row.get("goes_on_at"),
     )
 
 
@@ -130,6 +153,10 @@ class RemoteDrives:
         body = {"expected_revision": expected_revision}
         return await self.session.post(self._path(f"{drive_id}/wake"), body)
 
+    async def decide(self, drive_id: str, what: str, body: dict[str, Any]) -> Any:
+        """Post one of the two decisions about a drive that stopped."""
+        return await self.session.post(self._path(f"{drive_id}/{what}"), body)
+
     async def report_drive_progress(
         self, drive_id: str, *, summary: str, evidence: Any = None, **_: Any
     ) -> Any:
@@ -171,7 +198,7 @@ class RemoteDrives:
         return await self.session.post(self._path(f"deliveries/{delivery_id}/replay"))
 
     async def create_goal(self, objective: str, assignee: str) -> SimpleNamespace:
-        """A goal drive for ``assignee`` (what ``/config`` → new goal does locally)."""
+        """A goal drive for ``assignee`` (what ``/config`` → new drive does locally)."""
         body = {
             "kind": "goal",
             "title": objective[:120],

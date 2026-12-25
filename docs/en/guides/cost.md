@@ -9,7 +9,7 @@ tags:
 
 # Cost
 
-What a creature costs is what its model provider charges for the tokens. This page is for seeing
+What a creature costs is what its model provider charges for tokens, pictures and videos. This page is for seeing
 what was spent, knowing what spends it, and setting limits.
 
 ## Where to set it
@@ -19,10 +19,14 @@ what was spent, knowing what spends it, and setting limits.
 | Tokens and estimated cost of an open session | The session's Settings → **Cost**, or **Status** → **Usage** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Cost** | |
 | Tokens and estimated cost by model, since KT started | **Lab** → **Open stats** → **Tokens** | | |
 | Tokens per turn of a saved session | **History** → **View** → **Cost** | | |
-| What is left of a Codex or Grok subscription | Settings → **Account** | | |
+| What was used since you were last here, by session | The line at the foot of the **Lab** | | |
+| What all sessions used in the last days | | `/usage` | `kt usage`, `kt usage 30` |
+| What a [Gems](gems.md) used, with the sessions it started | Its page, below its name | `/usage` | |
+| What is left of a Codex or Grok subscription | Settings → **Providers** | `/usage` | `kt usage` |
 | A cheaper model | [Models and keys](models-and-keys.md) | `/model` | `kt model default <name>` |
 | A cheaper model for compaction | Settings → **Models** → **Model for compaction** | In full screen: Settings → **Model for compaction** | |
-| Who writes the session summaries | Settings → **Creature runtime** → **Session summaries** | | |
+| Summarize a long conversation before the cache runs out | Settings → **Models** → **Compact while idle** | In full screen: Settings → **Compact while idle** | `kt config compaction set when_idle on` |
+| Who writes the session summaries | Settings → **Behaviour** → **Advanced** → **Session summaries** | | |
 | Stop a creature at a limit | The session's Settings → **Tools & Plugins** → **Plugins** → `budget` | `/plugin` → `budget` | [`budget`](../reference/builtin-plugins.md#budget) under `plugins:` |
 
 ## How the cost is worked out
@@ -37,12 +41,19 @@ tiers. An endpoint that reports the dollars itself, such as OpenRouter, is belie
 - **A model without a known price** is named as such, with its tokens. They are in no amount.
 - **Older sessions**, recorded without a cost, are estimated from their tokens.
 
-KT has no page that adds up all sessions. Ask a [Gems](gems.md), or an outside agent that manages this
-KT: it can tell what was used today and in the last days, by session, creature and model, and what is
-left of a Codex or Grok subscription.
+`kt usage` adds up all sessions of the last days, by day, model, purpose, creature and session. A [Gems](gems.md),
+or an outside agent that manages this KT, tells you the same when you ask. What [raising creatures](raising-creatures.md)
+in Studio used is one line, **Studio**.
 
-Sub-agents are counted: in the totals, and in a row of their own. Compactions are counted at the price of the
-model that wrote them. Pictures, videos and the one-line session summaries are not in the amounts. The bill of your provider is what counts.
+Sub-agents, session summaries and web searches by a model are counted: in the totals, and in a row of their own. So are creatures that left the session: **Status** lists them under the creatures, folded, with what each used; one click opens its conversation.
+Pictures and videos are counted as such, by number, model and size: at the price per picture or per second of the
+maker's list, or by the tokens the service reports for a picture. One without a price is named as not priced. The
+embeddings of the history search are counted by their tokens when a service makes them; a model on this computer costs
+nothing.
+Compactions are counted at the price of the model that wrote them. So are requests that broke off or were stopped, as
+far as the provider told their tokens: Anthropic tells the input at the start, OpenAI-style services and Codex tell
+everything only at the end. What a provider did not tell is not in the amounts. The bill of your provider is what
+counts.
 
 A provider of your own that a flat plan pays for: add `subscription: true` to its entry under `backends:` in
 [`llm_profiles.yaml`](../reference/configuration.md).
@@ -51,10 +62,21 @@ A provider of your own that a flat plan pays for: add `subscription: true` to it
 
 - **Every turn** sends the conversation so far. A long conversation costs more per turn than a short one.
 - **Sub-agents** and **spawned creatures** have conversations of their own.
-- **Compaction** asks a model for a summary when the context fills up.
-- **Session summaries**, the one line in History, take one short call after the first turn, every few
-  turns, and after a compaction. With **First prompt**, **Compaction summary** or **Off** there is no call.
-- **[Gems](gems.md)** wake by themselves at least once a day, and **triggers** start turns without you.
+- **A web search** with the Codex or DeepSeek backend is one request to that model.
+- **A picture or a video** is charged by itself, beside the conversation. A video costs by its seconds.
+
+Without being asked:
+
+| What | When | How often at most |
+|---|---|---|
+| **[Gems](gems.md)** | They wake at the times of their rhythm, at a time they chose, and for news of sessions | The rhythm, plus `calm_wakes_per_hour` (6) for news |
+| **Timers and schedules** | At their times | Once per time; an interval counts from the end of the last turn |
+| **[Drives](goal.md)** with a goal, unless `autonomy=manual` | When their last turn ends | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
+| **[Creatures wired in a circle](terrariums.md#creatures-wired-in-a-circle)** | At every turn end of the other | Until one has nothing to say; from the third round on both are told of the circle |
+| **Compaction** | When the context fills up | Once in 30 seconds; after failures the pause grows to 10 minutes |
+| **[Compact while idle](sessions.md#compact-while-idle)**, off at first | About a minute before the provider's cache of a long conversation runs out | Once in each idle time, and only if that is cheaper than coming back to all of it |
+| **Session summaries**, the one line in History | After the first turn, every 5 turns, and after a compaction | One short call each. With **First prompt**, **Compaction summary** or **Off** there is none. A [worker](laboratory.md) follows the choice of its host |
+| **Tries after a fault** of the model's service | While it is away | The number of tries of the creature's settings, with growing pauses |
 
 ## Spend less
 
@@ -65,7 +87,7 @@ A provider of your own that a flat plan pays for: add `subscription: true` to it
 
 ## Stop at a limit
 
-The `budget` plugin counts model calls, tool calls and seconds of model time, not money. At the first number the
+The `budget` plugin counts model calls, tool calls, seconds of model time and US dollars. At the first number the
 creature is told to finish; at the second it is stopped:
 
 ```yaml
@@ -74,9 +96,20 @@ plugins:
     options:
       turn_budget: [40, 60]
       tool_call_budget: [75, 100]
+      cost_budget: {soft: 4.0, hard: 5.0}
 ```
 
-A limit on the money itself is set at the provider, for example a monthly limit on the key.
+`cost_budget` is what the whole session may cost: the creature, its sub-agents and its compactions, also after the
+session is opened again. At the second number the turn ends, and the page says what was spent. **Go on with $5.00
+more** below that line allows as much again and the creature takes up where it was; `alt+m` does it in ktui, `/more` in
+the other terminals and in chat apps.
+
+Tokens of a model without a known price, and those a subscription pays for, are not counted. KT says so at the start of
+the session, in the plugin's settings and in its panel. The request that passes the limit is still paid, so the amount
+can be a little above it.
+
+Each creature has a limit of its own. One for everything is set at the provider, for example a monthly limit on the
+key.
 
 ## See also
 

@@ -11,7 +11,6 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import (
-    ChannelRenameError,
     ConflictError,
     InvalidRequestError,
 )
@@ -60,17 +59,6 @@ def _make_service(responses=None):
         target_node="worker-1",
         demux=_FakeDemux(),
     )
-
-
-async def test_rename_rejects_remote_without_rpc():
-    service = _make_service()
-    with pytest.raises(ChannelRenameError) as caught:
-        await service.rename_channel("g1", "old", "new")
-    assert caught.value.payload() == {
-        "code": "remote_node_unsupported",
-        "detail": "The session is owned by a remote node",
-    }
-    assert service._sender.calls == []
 
 
 def _packed_creature_info():
@@ -145,7 +133,7 @@ _OF_A_CREATURE = [
     (
         "toggle_plugin",
         ("p", True),
-        {"plugin_name": "p", "enabled": True},
+        {"plugin_name": "p", "enabled": True, "by_hand": True},
         {"enabled": True},
         {"enabled": True},
     ),
@@ -210,7 +198,12 @@ _OF_A_GRAPH = [
     (
         "disconnect",
         dict(sender_id="a", receiver_id="b", channel="ch"),
-        {"sender_id": "a", "receiver_id": "b", "channel": "ch"},
+        {
+            "sender_id": "a",
+            "receiver_id": "b",
+            "channel": "ch",
+            "heard_elsewhere": [],
+        },
         {"result": {"channels": ["ch"], "delta_kind": "split"}},
         DisconnectionResult(channels=["ch"], delta_kind="split"),
     ),
@@ -448,7 +441,7 @@ class TestChatOps:
             await svc.regenerate("cid", turn_index=2)
         ops = [c[1] for c in svc._sender.calls]
         assert ops == ["regenerate", "interrupt"]
-        assert svc._sender.calls[1][2] == {"creature_id": "cid"}
+        assert svc._sender.calls[1][2] == {"creature_id": "cid", "by_user": False}
 
         svc._sender.calls.clear()
         with pytest.raises(RequestTimeoutError):

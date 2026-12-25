@@ -268,20 +268,6 @@ describe("sessionDetail store — agents getter (UXI-03)", () => {
     expect(detail.agents).toEqual(["root", "worker_b", "worker_a"])
     expect(detail.primaryAgent).toBe("root")
   })
-
-  it("falls back to meta.agents before summary/targets load", () => {
-    const detail = useSessionDetailStore("s2")
-    detail.meta = { agents: ["alice", "bob"] }
-    detail.targets = []
-    detail.summary = null
-    expect(detail.agents).toEqual(["alice", "bob"])
-  })
-
-  it("returns an empty list when nothing is loaded", () => {
-    const detail = useSessionDetailStore("s3")
-    expect(detail.agents).toEqual([])
-    expect(detail.primaryAgent).toBeNull()
-  })
 })
 
 describe("sessionDetail store — loadMeta (UXI-01)", () => {

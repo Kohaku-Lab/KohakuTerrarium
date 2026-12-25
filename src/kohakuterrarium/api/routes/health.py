@@ -7,12 +7,13 @@ route performs disk or LLM I/O so infrastructure can poll them frequently.
 
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.llm.scripted_model import scripted_models
 
-router = APIRouter()
+router = Router()
 
 
 @router.get("/healthz")

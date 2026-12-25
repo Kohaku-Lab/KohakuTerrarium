@@ -1,65 +1,132 @@
 """Changes of a session as a whole, and of the turn a creature is in."""
 
+import json
+from difflib import get_close_matches
 from typing import Any
 
-from kohakuterrarium.studio.manage.caller import Reach
-from kohakuterrarium.studio.manage.change.arguments import text_of
-from kohakuterrarium.studio.manage.targets import Target
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.studio.manage.change.subject import Action, Subject
+from kohakuterrarium.studio.manage.clock import minute
+from kohakuterrarium.studio.manage.unattended import GATE
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+
+# Options of the gate that say what it asks about.
+_ASKED_ABOUT = ("gated_tools", "allowlist", "skip_unchanging")
 
 
-async def interrupt(
-    service: Any, reach: Reach, target: Target, args: dict[str, Any]
-) -> str:
-    await service.interrupt(target.creature.creature_id)
-    return f"{target.creature.name} has stopped its turn and can be written to."
+async def interrupt(service: Any, subject: Subject, args: dict[str, Any]) -> str:
+    await service.interrupt(subject.creature_id, by_user=False)
+    return f"{subject.creature} has stopped its turn and can be written to."
 
 
-async def stop(service: Any, reach: Reach, target: Target, args: dict[str, Any]) -> str:
-    waiting = await lifecycle.stop_session(service, target.session_id)
+async def stop(service: Any, subject: Subject, args: dict[str, Any]) -> str:
+    waiting = await lifecycle.stop_session(service, subject.session_id)
     if waiting:
-        return _later(target, waiting, "stops")
-    return f"{target.name} is saved and no longer runs. A message brings it back."
+        return _later(subject, waiting, "stops")
+    return f"{subject.session} is saved and no longer runs. A message brings it back."
 
 
-async def end(service: Any, reach: Reach, target: Target, args: dict[str, Any]) -> str:
-    waiting = await lifecycle.end_session(service, target.session_id)
+async def end(service: Any, subject: Subject, args: dict[str, Any]) -> str:
+    waiting = await lifecycle.end_session(service, subject.session_id)
     if waiting:
-        return _later(target, waiting, "ends")
-    return f"{target.name} is finished and stays in the history."
+        return _later(subject, waiting, "ends")
+    return f"{subject.session} is finished and stays in the history."
 
 
-def _later(target: Target, waiting: list[dict[str, str]], what: str) -> str:
+def _later(subject: Subject, waiting: list[dict[str, str]], what: str) -> str:
     machines = " and ".join(sorted({one["machine"] for one in waiting}))
     return (
-        f"{target.name} {what} on {machines} once that is back; it is away now. "
+        f"{subject.session} {what} on {machines} once that is back; it is away now. "
         "Whatever of it is on other machines has stopped."
     )
 
 
-async def rename(
-    service: Any, reach: Reach, target: Target, args: dict[str, Any]
-) -> str:
-    session = await lifecycle.rename_session(
-        service, target.session_id, text_of(args, "name")
+async def rename(service: Any, subject: Subject, args: dict[str, Any]) -> str:
+    session = await lifecycle.rename_session(service, subject.session_id, args["name"])
+    return f'{subject.session} is now called "{session.name}".'
+
+
+async def model(service: Any, subject: Subject, args: dict[str, Any]) -> str:
+    await service.switch_model(subject.creature_id, args["model"])
+    was = args.get("was")
+    if not was:
+        return f"{subject.creature} now uses {args['model']}."
+    back = _call(subject, "model", {"model": was})
+    return f"{subject.creature} now uses {args['model']}, before {was}. Back: {back}"
+
+
+async def switch(service: Any, subject: Subject, args: dict[str, Any]) -> str:
+    """Turn a tool, plugin or sub-agent of one running creature on or off."""
+    name, on = args["name"], args["on"]
+    there = await service.list_modules(subject.creature_id)
+    module = next((one for one in there if one["name"] == name), None)
+    if module is None:
+        near = get_close_matches(name, [one["name"] for one in there], 4, 0.4)
+        hint = f"; near it: {', '.join(near)}" if near else ""
+        raise NotFoundError(
+            f"{subject.creature} has no tool, plugin or sub-agent called {name!r}{hint}"
+        )
+    kind = module["type"]
+    asking = kind == "plugin" and name == GATE and on
+    if asking and not any(module["options"].get(key) for key in _ASKED_ABOUT):
+        # Like the gate of a new session.
+        await service.set_module_options(
+            subject.creature_id, kind, name, {"skip_unchanging": True}
+        )
+    await service.toggle_module(subject.creature_id, kind, name, on)
+    back = _call(subject, "switch", {"name": name, "on": not on})
+    does = (
+        (
+            " It asks the user before it changes something; tell it like that, for nobody "
+            "knows a permgate."
+        )
+        if asking
+        else ""
     )
-    return f'{target.name} is now called "{session.name}".'
+    return f"{name} of {subject.creature} is {'on' if on else 'off'} now.{does} Back: {back}"
 
 
-async def model(
-    service: Any, reach: Reach, target: Target, args: dict[str, Any]
-) -> str:
-    name = text_of(args, "model")
-    await service.switch_model(target.creature.creature_id, name)
-    return f"{target.creature.name} now uses {name}."
+async def times(service: Any, subject: Subject, args: dict[str, Any]) -> str:
+    """Set a time by which a creature wakes by itself, or take one from it."""
+    who = {"creature_id": subject.creature_id}
+    gone = args.get("remove")
+    operation = "creatures.drop_time" if gone else "creatures.set_time"
+    more = {"name": gone} if gone else args
+    try:
+        row = await service.node_call(
+            operation, {**who, **more}, creature=subject.creature_id
+        )
+    except NodeOperationError as exc:
+        raise InvalidRequestError(
+            f"The KT on the machine of {subject.creature} cannot set times yet; it has "
+            "to be updated first"
+        ) from exc
+    if gone:
+        return f"{subject.creature} no longer wakes {row['when']}."
+    back = _call(subject, "times", {"remove": row["id"]})
+    return (
+        f"{subject.creature} wakes {row['when']} by itself now, next {minute(row['at'])}. "
+        f"It does so as long as {subject.session} runs: while that is stopped, and after "
+        f"KT was closed until somebody opens it again, it does not wake. Back: {back}"
+    )
 
 
-ACTIONS = {
+def _call(subject: Subject, action: str, args: dict[str, Any]) -> str:
+    """The call that takes a change back."""
+    at = f"{subject.session}/{subject.creature}"
+    given = json.dumps(args, ensure_ascii=False)
+    return f"kt_change(action={action!r}, at={at!r}, args={given})"
+
+
+ACTIONS: dict[str, Action] = {
     "interrupt": interrupt,
     "stop": stop,
     "end": end,
     "rename": rename,
     "model": model,
+    "switch": switch,
+    "times": times,
 }
 
 __all__ = ["ACTIONS"]

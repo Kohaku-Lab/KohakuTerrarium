@@ -2,21 +2,28 @@
 
 The plugin is on for every creature and shows nothing until the user chooses a
 place in the settings. It owns one ``ComputerSession`` per place, opened at the
-first use and shut down with the creature.
+first use and shut down with the creature; the same one goes on when the creature
+starts again, since a panel of the user may show it.
 """
 
 import asyncio
+from dataclasses import replace
+from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+from kohakuterrarium.builtins.plugins.computer.browser import browser_of
 from kohakuterrarium.builtins.plugins.computer.command import ComputerCommand
+from kohakuterrarium.builtins.plugins.screens import TurnPictures, wake_on_return
+from kohakuterrarium.builtins.tools.computer.common import PLACE_ARG
 from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
 from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
 from kohakuterrarium.computer.access import COMPUTER_SERVICE
 from kohakuterrarium.computer.errors import PlaceUnavailableError
-from kohakuterrarium.computer.places.protocol import Desk, Place, usual_key
+from kohakuterrarium.computer.places.protocol import Desk, Place, steps_of, usual_key
 from kohakuterrarium.computer.settings import load_settings
-from kohakuterrarium.llm.model_registry import sees_pictures
+from kohakuterrarium.core.tools.gate import all_put_aside
+from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginContext,
@@ -27,6 +34,7 @@ from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.policies import FolderLimits, ProgramPolicy
 
 if TYPE_CHECKING:
     from kohakuterrarium.computer.session import ComputerSession
@@ -55,6 +63,9 @@ class ComputerPlugin(BasePlugin):
 
     name = "computer"
     description = "Computer use: a creature works at a screen the user chose."
+    listed = "screens"
+    group_order = 1
+    settings_at = "computer/computer-places"
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
@@ -72,12 +83,14 @@ class ComputerPlugin(BasePlugin):
         self.options = {"places": [], **kwargs, **(options or {})}
         self._context: PluginContext | None = None
         self._sessions: dict[tuple[str, str], ComputerSession] = {}
+        self._pictures = TurnPictures()
+        self._answers = 0
         self._unsaved = f"unsaved-{uuid4().hex}"
         # the key of the desk while no session is saved that could remember it
         self._loose = ""
         self._tools: list[BaseTool] = [
             ComputerLookTool(self.places),
-            ComputerDoTool(self.places),
+            ComputerDoTool(self.places, kinds=self._steps),
         ]
 
     # ── what a tool or a panel asks ──────────────────────────────────
@@ -90,16 +103,22 @@ class ComputerPlugin(BasePlugin):
     def sees(self) -> bool:
         """Whether the model takes pictures; one KohakuTerrarium does not know does."""
         context = self._context
-        return sees_pictures(context.model_identity.model if context else None)
+        return senses_of(getattr(context and context.host_agent, "llm", None)).pictures
 
     def places(self) -> tuple[str, ...]:
         if self._context is None or not host_resources_allowed(self._context):
             return ()
+        return self._chosen()
+
+    def _chosen(self) -> tuple[str, ...]:
         chosen = self.options.get("places") or load_settings().places
         known = self.known() if chosen else {}
         return tuple(place for place in chosen if place in known)
 
-    def session(self, place: str = "") -> "ComputerSession":
+    def _steps(self) -> frozenset[str]:
+        return steps_of(self.known(), self.places())
+
+    def session(self, place: str = "", programs: Any = None) -> "ComputerSession":
         places = self.places()
         if not places:
             raise PlaceUnavailableError(
@@ -111,15 +130,26 @@ class ComputerPlugin(BasePlugin):
                 f"there is no place {place!r} here; there are {', '.join(places)}"
             )
         key = (place, self._desk_key())
-        if key not in self._sessions:
-            self._sessions[key] = open_session(self.known()[place], self._desk())
+        session = self._sessions.get(key)
+        if session is None:
+            session = open_session(self.known()[place], self._desk(programs))
+            session.round = self._answers
+            self._sessions[key] = session
+        else:
+            desk = self._desk(programs)
+            session.limits = desk.limits
+            if not session.running:
+                desk = replace(desk, limits=session.desk.limits)
+                session.desk = desk
         self._follow()
-        return self._sessions[key]
+        return session
 
     # ── plugin hooks ─────────────────────────────────────────────────
 
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
+        for session in self._sessions.values():
+            session.closed = False
 
     async def on_session_attach(self) -> None:
         """The creature came to another session, by a merge, a split or a resume."""
@@ -131,6 +161,12 @@ class ComputerPlugin(BasePlugin):
     async def on_unload(self) -> None:
         await self._stop()
         self._context = None
+
+    def standing(self) -> str:
+        """``open`` with a place to work at, ``closed`` when the user chose none."""
+        if self._context is not None and not host_resources_allowed(self._context):
+            return ""
+        return "open" if self._chosen() else "closed"
 
     def contribute_tools(self) -> list[BaseTool]:
         return self._tools
@@ -146,17 +182,44 @@ class ComputerPlugin(BasePlugin):
 
     def get_prompt_content(self, context: PluginContext) -> str | None:
         places = self.places()
-        if not places:
+        if not places or all_put_aside(context.host_agent, TOOL_NAMES):
             return None
         known = self.known()
         kinds = (f"- `{place}`: {known[place].features.about}" for place in places)
         return "\n".join((PROMPT, "", *kinds))
 
+    async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
+        """Note where a call works, for the picture its turn leaves."""
+        if kwargs.get("tool_name") in TOOL_NAMES:
+            place = str(args.get(PLACE_ARG) or "") or next(iter(self.places()), "")
+            self._pictures.began(place, kwargs.get("job_id"))
+            # only the newest whole picture of all places is sure to stay in a request
+            self._forget_pictures(but_of=place)
+        return None
+
+    async def on_compact_end(self, summary: str, messages_removed: int) -> None:
+        self._forget_pictures()
+
+    async def on_turn_end(self, event: Any, interrupted: bool) -> None:
+        # between two turns the conversation may be edited, cleared or branched
+        self._forget_pictures()
+        used = {place: session for (place, _), session in self._sessions.items()}
+        await self._pictures.turn_ended(self._context, used.get)
+        for session in () if interrupted else self._sessions.values():
+            wake_on_return(self._context, session)
+
     async def pre_llm_call(self, messages: list[dict], **kwargs: Any) -> None:
         """A new answer of the model starts: lists it writes know of earlier stops."""
         self._follow()
+        self._answers += 1
         for session in self._sessions.values():
-            session.round += 1
+            session.round = self._answers
+            session.control.on_return(None)
+
+    def _forget_pictures(self, but_of: str = "") -> None:
+        for (place, _), session in self._sessions.items():
+            if place != but_of:
+                session.whole = None
 
     # ── the desks ────────────────────────────────────────────────────
 
@@ -197,20 +260,36 @@ class ComputerPlugin(BasePlugin):
         """The name the creature's records have, which no rename changes."""
         return self._context.agent_name if self._context is not None else ""
 
-    def _desk(self) -> Desk:
+    def _rules(self) -> Any:
+        """The sandbox of the creature, which holds the programs that it starts."""
+        agent = self._context.host_agent if self._context else None
+        plugins = getattr(agent, "plugins", None)
+        collect = getattr(plugins, "collect_runtime_services", None)
+        return collect(None).get("subprocess_runner") if callable(collect) else None
+
+    def _desk(self, programs: Any = None) -> Desk:
         settings = load_settings()
         folder = self._context.creature.working_dir if self._context else None
+        folder = folder if settings.project_folder else None
+        programs = programs or self._rules()
+        if not isinstance(programs, ProgramPolicy):
+            programs = None
         return Desk(
             session=self._session_id(),
             creature=self._context.creature.called if self._context else "",
-            folder=folder if settings.project_folder else None,
+            folder=folder,
             network=settings.network,
             key=self._desk_key(),
+            browser=partial(browser_of, self._context) if self._context else None,
+            limits=programs.limits_for(folder) if programs else FolderLimits(),
+            programs=programs,
         )
 
     async def _stop(self) -> None:
         """Shut every desk down; one of an unsaved session could never be found again."""
-        sessions, self._sessions = self._sessions, {}
+        sessions = dict(self._sessions)
+        for session in sessions.values():
+            session.closed = True
         results = await asyncio.gather(
             *(
                 (

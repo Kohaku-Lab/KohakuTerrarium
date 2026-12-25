@@ -5,15 +5,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useChatStore } from "./chat.js"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { workForScope } from "@/features/attention/store/attention"
 
 vi.mock("@/platform/api/api", async (original) => {
   const actual = await original()
-  const input = { sendInput: vi.fn(), waitingInput: vi.fn(), withdrawInput: vi.fn() }
+  const input = {
+    sendInput: vi.fn(),
+    waitingInput: vi.fn(),
+    sendAnswers: vi.fn(async () => Promise.reject(new Error("no connection"))),
+    withdrawInput: vi.fn(),
+    withdrawAnswer: vi.fn(),
+  }
   return { ...actual, terrariumAPI: { ...actual.terrariumAPI, ...input } }
 })
 import { terrariumAPI } from "@/platform/api/api"
+import { serverSilent } from "@/platform/ws/serverSilent"
 
 const LOST = { code: 1012, reason: "node lost" }
 
@@ -78,7 +86,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  chat._cancelReconnect()
+  chat._cleanup()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -95,6 +103,21 @@ describe("chat of a session whose machine leaves", () => {
     }
     expect(waits).toEqual([500, 1000, 2000, 4000, 8000, 10_000, 10_000])
     expect(toasts()).toBe(1)
+  })
+
+  it("is back at once with the login it was refused for", async () => {
+    connect()
+    for (let i = 0; i < 6; i++) {
+      refuse()
+      untilNext()
+    }
+    useAuthStore().statusByHost = { _same_origin: "login" }
+    refuse()
+    await nextTick()
+    const before = sockets.length
+    useAuthStore().statusByHost = { _same_origin: "ok" }
+    await nextTick()
+    expect(sockets.length).toBe(before + 1)
   })
 
   it("starts over after a frame or a connection that lasted", () => {
@@ -199,6 +222,23 @@ describe("chat of a session whose machine leaves", () => {
     expect(Object.keys(chat.runningJobs)).toEqual(["j2"])
   })
 
+  it("takes a new socket when the server answers after a silence, whatever became of the old one", async () => {
+    connect()
+    const old = last()
+    old.onopen()
+    serverSilent.value = true
+    await nextTick()
+    expect(sockets).toHaveLength(1)
+    serverSilent.value = false
+    await nextTick()
+    expect(untilNext()).toBeLessThanOrEqual(1000)
+    last().onopen()
+    // The old one says only now that it is gone.
+    old.onclose({ code: 1006, reason: "" })
+    expect(untilNext()).toBe(null)
+    expect(chat.wsStatus).toBe("open")
+  })
+
   it("reconnects no more once the session is left", async () => {
     cluster.$patch({ connected: [], silent: ["desk"] })
     connect()
@@ -232,6 +272,7 @@ describe("a session while its machine is away", () => {
       return { waiting }
     })
     terrariumAPI.waitingInput.mockReset().mockImplementation(async () => ({ inputs: [...held] }))
+    terrariumAPI.withdrawAnswer.mockReset().mockResolvedValue({ withdrawn: true })
     terrariumAPI.withdrawInput.mockReset().mockResolvedValue({ withdrawn: true })
     chat.tabs = ["alice"]
     chat.activeTab = "alice"
@@ -307,6 +348,144 @@ describe("a session while its machine is away", () => {
     frame({ type: "user_input", content: "Go on with this", pending_id: input.event_id })
     expect(queue()).toEqual([])
     expect(texts().at(-1)).toBe("Go on with this")
+  })
+
+  it("gives a message the answer before it to carry, until that is taken back", async () => {
+    chat._instanceGraphId = "graph_1"
+    connect()
+    last().onopen()
+    const asked = { role: "ui_event", eventId: "ev_1", interactive: true, viaWidget: true }
+    chat.messagesByTab.alice = [{ id: "w1", ...asked, payload: { prompt: "Which colour?" } }]
+    chat.submitUIReply("alice", "ev_1", "submit", { text: "Green" })
+    const [sent] = last()
+      .send.mock.calls.map(([one]) => JSON.parse(one))
+      .slice(-1)
+    last().onclose(LOST)
+    cluster.$patch(AWAY)
+    await flush()
+
+    await chat.send("and a boat", { tab: "alice" })
+    const [, , input] = terrariumAPI.sendInput.mock.calls.at(-1)
+    // Under the id it went out with, so that the machine takes it once.
+    expect(input.answers).toMatchObject([
+      { type: "widget_msg", event_id: "ev_1", data: { text: "Green" }, confirm: sent.confirm },
+    ])
+    expect(sent.confirm).toBeTruthy()
+
+    terrariumAPI.withdrawAnswer.mockRejectedValueOnce(new Error("no connection"))
+    await chat.takeAnswerBack("ev_1")
+    expect(Object.keys(chat.answersOut)).toEqual(["ev_1"])
+    await chat.takeAnswerBack("ev_1")
+    expect(terrariumAPI.withdrawAnswer).toHaveBeenLastCalledWith("graph_1", "alice", "ev_1")
+    expect(chat.answersOut).toEqual({})
+    await chat.send("more", { tab: "alice" })
+    expect(terrariumAPI.sendInput.mock.calls.at(-1)[2].answers).toBeUndefined()
+  })
+
+  describe("a question of a creature whose machine is away", () => {
+    const asked = { role: "ui_event", eventId: "ev_1", interactive: true, uiEventType: "ask_text" }
+    const question = (ends = {}) => ({
+      id: "w1",
+      ...asked,
+      payload: { prompt: "Which colour?" },
+      ...ends,
+    })
+    const GREEN = { repliedActionId: "submit", repliedValues: { text: "Green" } }
+    const shown = () => chat.messagesByTab.alice.find((one) => one.eventId === "ev_1")
+    let answers
+    const serverHolds = () => {
+      answers = []
+      terrariumAPI.waitingInput.mockImplementation(async () => ({ inputs: [], answers }))
+      terrariumAPI.sendAnswers.mockImplementation(async (_id, _tab, [frame]) => {
+        const { event_id, action_id, values } = frame
+        answers = [{ event_id, action_id, values, machine: "desk" }]
+        return { waiting: answers }
+      })
+      terrariumAPI.withdrawAnswer.mockImplementation(async () => (answers = []))
+    }
+    const historyHas = (message) =>
+      vi.spyOn(chat, "_resyncHistory").mockImplementation(async () => {
+        // Read again, it is laid over the row on the screen.
+        chat._setMessages("alice", [message])
+        return true
+      })
+    beforeEach(async () => {
+      chat._instanceGraphId = "graph_1"
+      chat.tabs = ["alice"]
+      serverHolds()
+      connect()
+      last().onopen()
+      last().onclose(LOST)
+      cluster.$patch(AWAY)
+      await flush()
+      chat.messagesByTab.alice = [question()]
+      chat._historyLoaded = true
+    })
+    const answer = async () => {
+      expect(chat.submitUIReply("alice", "ev_1", "submit", { text: "Green" })).toBe(true)
+      await flush()
+    }
+
+    it.each([
+      ["got it", question({ replied: true, ...GREEN }), {}],
+      ["had another", question({ replied: true, repliedActionId: "no" }), { ended: true }],
+      ["did not get it, as another device took it back", question(), null],
+    ])("is answered at once, and its creature %s", async (_, later, out) => {
+      await answer()
+      expect(shown()).toMatchObject({ ...GREEN, answerWaits: true, answerWaitsFor: "desk" })
+      expect(chat.answersOut.ev_1.machine).toBe("desk")
+      // A message said after it does not carry it a second time.
+      expect(chat._answersBefore("alice")).toEqual([])
+
+      cluster.$patch(HERE)
+      answers = []
+      historyHas(later)
+      await chat._reviewWaiting()
+      const sent = last().send.mock.calls.map(([one]) => JSON.parse(one).type)
+      expect(sent).not.toContain("ui_reply")
+      if (out?.ended) expect(chat.answersOut.ev_1).toMatchObject(out)
+      else expect(chat.answersOut).toEqual({})
+      expect(!!shown().replied).toBe(!!out)
+      expect(!!shown().answerWaits).toBe(false)
+    })
+
+    it("is open again when the answer is taken back", async () => {
+      await answer()
+      await chat.takeAnswerBack("ev_1")
+      expect(answers).toEqual([])
+      expect([shown().replied, chat.answersOut]).toEqual([false, {}])
+    })
+
+    it("shows the answer that another device gave", async () => {
+      answers = [{ event_id: "ev_1", action_id: "submit", values: { text: "Green" } }]
+      await chat._reviewWaiting()
+      expect(shown()).toMatchObject({ replied: true, ...GREEN, answerWaits: true })
+    })
+
+    it("hands an answer over later that the server did not take", async () => {
+      terrariumAPI.sendAnswers.mockRejectedValueOnce(new Error("no connection"))
+      await answer()
+      expect([shown().answerWaits, chat.answersOut.ev_1.machine]).toEqual([true, ""])
+      await vi.advanceTimersByTimeAsync(10_000)
+      await flush()
+      expect(chat.answersOut.ev_1.machine).toBe("desk")
+    })
+  })
+
+  it("shows a message once that was sent again after its answer was lost", async () => {
+    await leave()
+    const take = terrariumAPI.sendInput.getMockImplementation()
+    terrariumAPI.sendInput.mockImplementationOnce(async (...args) => {
+      await take(...args)
+      throw Object.assign(new Error("timeout"), { code: "ECONNABORTED" })
+    })
+    await expect(chat.send("Go on", { tab: "alice" })).rejects.toThrow("timeout")
+    await chat.send("Go on", { tab: "alice" })
+    const ids = terrariumAPI.sendInput.mock.calls.map(([, , input]) => input.event_id)
+    expect(new Set(ids).size).toBe(1)
+    expect(queue().map((row) => row.eventId)).toEqual([ids[0]])
+    await chat.send("Go on", { tab: "alice" })
+    expect(queue()).toHaveLength(2)
   })
 
   it("keeps what is typed for one creature that is away while the session goes on", async () => {
@@ -511,11 +690,12 @@ describe("a session while its machine is away", () => {
     expect(queue()).toEqual([])
   })
 
-  it("still refuses to send when only the connection is gone", async () => {
+  it("keeps a message here, not at the machine, when only the connection is gone", async () => {
     connect()
     last().onopen()
     last().onclose({ code: 1006, reason: "" })
-    await expect(chat.send("hello", { tab: "alice" })).rejects.toThrow("not connected")
+    await chat.send("hello", { tab: "alice" })
+    expect(queue()).toMatchObject([{ content: "hello", awaitsLink: true }])
     expect(terrariumAPI.sendInput).not.toHaveBeenCalled()
   })
 })

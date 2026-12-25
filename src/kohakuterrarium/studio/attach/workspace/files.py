@@ -4,21 +4,49 @@ Every public coroutine runs its filesystem work on a worker thread.
 """
 
 import asyncio
-import errno
 import os
 import shutil
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace.roots import BrowseRoots
-from kohakuterrarium.utils.file.atomic import open_to_read
+from kohakuterrarium.utils.file.atomic import (
+    move_to,
+    open_to_read,
+    patiently,
+    replace_file,
+    write_user_file,
+)
+from kohakuterrarium.utils.file.computer import (
+    BAD_NAME,
+    DENIED,
+    FULL,
+    GONE,
+    HELD,
+    NO_DRIVE,
+    READ_ONLY,
+    TOO_LONG,
+    UNSEEN,
+    computer_refusal,
+)
 from kohakuterrarium.utils.file.path import coerce_fs_path, is_link, named_entry
+from kohakuterrarium.utils.file.text_form import CRLF, LF, TextForm, newline_of
 
-# ``ERROR_DISK_FULL`` and ``ERROR_HANDLE_DISK_FULL``.
-_WINDOWS_DISK_FULL = {39, 112}
+# The code of an error of this module for that of what the computer refused.
+_REFUSALS = {
+    FULL: "no_space",
+    DENIED: "denied",
+    HELD: "denied",
+    READ_ONLY: "denied",
+    GONE: "missing",
+    NO_DRIVE: "missing",
+    TOO_LONG: "invalid",
+    BAD_NAME: "invalid",
+    UNSEEN: "invalid",
+}
 
 # Editor language IDs are derived from lowercase filename extensions.
 _EXT_LANG: dict[str, str] = {
@@ -122,13 +150,9 @@ def existing_folder(path: str) -> Path:
 
 def _failure(what: str, path: str, error: OSError) -> WorkspaceFileError:
     """The readable form of an error of the file system."""
-    if isinstance(error, PermissionError):
-        return WorkspaceFileError("denied", f"Permission denied: {path}")
-    if (
-        error.errno in (errno.ENOSPC, errno.EDQUOT)
-        or getattr(error, "winerror", None) in _WINDOWS_DISK_FULL
-    ):
-        return WorkspaceFileError("no_space", f"The disk is full: {path}")
+    if refusal := computer_refusal(error, path):
+        code = _REFUSALS.get(refusal.code, "refused")
+        return WorkspaceFileError(code, str(refusal))
     return WorkspaceFileError("failed", f"{what} error: {error}")
 
 
@@ -162,7 +186,9 @@ def root_entry(root: Path) -> dict:
 
 
 def _root_entries(roots: list[Path]) -> list[dict]:
-    return [root_entry(root) for root in roots]
+    """The home folder, then ``roots``."""
+    home = Path.home()
+    return [root_entry(root) for root in dict.fromkeys((home, *roots))]
 
 
 def _has_visible_children(path: Path) -> bool:
@@ -278,17 +304,28 @@ def _read_file_sync(path: str):
 
 
 def _write_file_sync(path: str, content: str):
-    """Write UTF-8 text, creating missing parent directories."""
+    """Write UTF-8 text, creating missing parent directories.
+
+    A file that is there keeps its line endings.
+    """
     file_path = _validate_path(path)
 
     try:
-        file_path.parent.mkdir(parents=True, exist_ok=True)
-        file_path.write_text(content, encoding="utf-8")
+        newline = _line_ending(file_path, content)
+        write_user_file(file_path, TextForm(newline=newline).to_bytes(content))
         size = file_path.stat().st_size
     except OSError as e:
         raise _failure("Write", path, e) from None
 
     return {"success": True, "size": size}
+
+
+def _line_ending(path: Path, content: str) -> str:
+    """How the lines end in the file at ``path``, or in ``content`` without one."""
+    if CRLF in content or not path.is_file():
+        return LF
+    with open_to_read(path) as file:
+        return newline_of(file.readline().decode("utf-8", "replace"))
 
 
 def _rename_file_sync(old_path: str, new_path: str):
@@ -303,7 +340,7 @@ def _rename_file_sync(old_path: str, new_path: str):
 
     try:
         new.parent.mkdir(parents=True, exist_ok=True)
-        old.rename(new)
+        move_to(old, new)
     except OSError as e:
         raise _failure("Rename", old_path, e) from None
 
@@ -326,11 +363,11 @@ def _delete_file_sync(path: str):
 
     try:
         if target.is_dir() and not is_link(target):
-            shutil.rmtree(target)
+            patiently(lambda: shutil.rmtree(target))
         else:
-            target.unlink()
+            patiently(target.unlink)
     except OSError as e:
-        raise _failure("Delete", path, e) from None
+        raise _failure("Delete", e.filename or path, e) from None
 
     return {"success": True}
 
@@ -371,7 +408,7 @@ async def get_file_tree(root: str, depth: int = 1):
 
 
 async def browse_directories(path: str | None = None):
-    """List visible child directories plus platform roots and parent navigation.
+    """List visible child directories, with where to begin and the parent.
 
     Only a listing of the roots themselves looks at every drive; the roots next
     to a directory's children come from earlier looks.
@@ -392,6 +429,26 @@ async def browse_directories(path: str | None = None):
         "roots": _root_entries(_browse_roots.known()),
         "directories": listing["directories"],
     }
+
+
+async def browse_open_folders(
+    path: str | None, folders: Iterable[Path], refuses: Callable[[str], bool]
+) -> dict:
+    """:func:`browse_directories` for someone who may use ``folders`` alone.
+
+    They are the roots, and there is no way above them.
+    """
+    listing = {"current": None, "parent": None, "directories": []}
+    if path:
+        listing = await browse_directories(path)
+
+    def keep_open() -> dict:
+        listing["roots"] = [root_entry(folder) for folder in folders]
+        if listing["parent"] and refuses(listing["parent"]):
+            listing["parent"] = None
+        return listing
+
+    return await asyncio.to_thread(keep_open)
 
 
 async def find_file(path: str) -> Path:
@@ -448,7 +505,7 @@ async def upload_file(
             async for chunk in chunks:
                 size += len(chunk)
                 await asyncio.to_thread(out.write, chunk)
-        await asyncio.to_thread(os.replace, partial, target)
+        await asyncio.to_thread(replace_file, partial, target)
     except OSError as e:
         raise _failure("Upload", path, e) from None
     finally:

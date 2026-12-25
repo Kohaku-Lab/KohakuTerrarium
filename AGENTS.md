@@ -192,7 +192,7 @@ class FileWatchTrigger(BaseTrigger):
 ```
 
 Working examples: `examples/agent-apps/discord_bot/custom/` (full Discord
-I/O + trigger set), `examples/agent-apps/monitor_agent/custom/alert_output.py`.
+I/O + trigger set), `examples/agent-apps/monitor_agent/custom/send_alert.py`.
 The guide: `docs/en/guides/custom-modules.md`.
 
 ### 1.4 Plugins (cross-cutting behavior)

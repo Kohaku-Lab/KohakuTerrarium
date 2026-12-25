@@ -8,6 +8,8 @@ import { runtimeGraphAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { channelNodeId } from "@/features/graph/model/data/model"
+import { useConversationsStore } from "@/features/shell/store/conversations"
+import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
 
 import { useGraphLiveStore } from "./live"
 
@@ -64,6 +66,7 @@ function changeRuntime(change) {
 beforeEach(() => {
   localStorage.clear()
   setActivePinia(createPinia())
+  _resetWaitingForTests()
   FakeSocket.instances = []
   vi.stubGlobal("WebSocket", FakeSocket)
   vi.useFakeTimers()
@@ -83,8 +86,10 @@ describe("graph live store", () => {
     live.acquire()
     expect(FakeSocket.instances).toHaveLength(1)
     expect(FakeSocket.instances[0].url).toBe("ws://test/ws/runtime/graph")
-    await vi.runOnlyPendingTimersAsync()
+    FakeSocket.instances[0].onopen()
+    FakeSocket.instances[0].onmessage({ data: JSON.stringify({ type: "snapshot", snapshot }) })
     expect(live.model.creatures.map((c) => c.id)).toEqual(["a"])
+    expect(runtimeGraphAPI.snapshot).not.toHaveBeenCalled()
     live.release()
     expect(FakeSocket.instances[0].closed).toBe(false)
     live.release()
@@ -100,8 +105,48 @@ describe("graph live store", () => {
     expect(live.wsStatus).toBe("open")
     first.onclose()
     expect(live.wsStatus).toBe("reconnecting")
-    await vi.advanceTimersByTimeAsync(600)
+    // What the lost socket does not tell is read.
+    await vi.advanceTimersByTimeAsync(0)
+    expect(live.model.creatures.map((c) => c.id)).toEqual(["a"])
+    await vi.advanceTimersByTimeAsync(1100)
     expect(FakeSocket.instances).toHaveLength(2)
+    live.release()
+  })
+
+  it("holds no socket while hidden, and takes one of its own for another host", async () => {
+    const live = useGraphLiveStore()
+    const look = (value) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value })
+      document.dispatchEvent(new Event("visibilitychange"))
+    }
+    live.acquire()
+    look("hidden")
+    expect(FakeSocket.instances[0].closed).toBe(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeSocket.instances).toHaveLength(1)
+    look("visible")
+    expect(FakeSocket.instances).toHaveLength(2)
+    changeRuntime("host")
+    expect(FakeSocket.instances[1].closed).toBe(true)
+    expect(FakeSocket.instances).toHaveLength(3)
+    live.release()
+  })
+
+  it("reconnects at once after the login it was refused for", async () => {
+    const live = useGraphLiveStore()
+    live.acquire()
+    for (let i = 0; i < 6; i++) {
+      FakeSocket.instances.at(-1).onclose()
+      await vi.advanceTimersByTimeAsync(10_000)
+    }
+    const auth = useAuthStore()
+    auth.statusByHost = { _same_origin: "login" }
+    FakeSocket.instances.at(-1).onclose()
+    await vi.advanceTimersByTimeAsync(0)
+    const before = FakeSocket.instances.length
+    auth.statusByHost = { _same_origin: "ok" }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(FakeSocket.instances).toHaveLength(before + 1)
     live.release()
   })
 
@@ -160,7 +205,7 @@ describe("graph live store", () => {
     const other = { ...snapshot.graphs[0].creatures[0], creature_id: "b", name: "b" }
     const [graph] = snapshot.graphs
     const idle = { ...snapshot, graphs: [{ ...graph, creatures: [...graph.creatures, other] }] }
-    const seen = () => live.model.creatures.map((c) => [c.status, c.asks])
+    const seen = () => live.model.creatures.map((c) => c.status)
     const tell = (is_processing, state) =>
       live.handleEvent({
         type: "creature_turn",
@@ -174,24 +219,34 @@ describe("graph live store", () => {
     runtimeGraphAPI.snapshot.mockReturnValueOnce(pending.promise)
     const request = live.refresh()
     tell(true, "waiting")
-    const waits = [
-      ["busy", true],
-      ["idle", false],
-    ]
-    expect(seen()).toEqual(waits)
+    expect(seen()).toEqual(["busy", "idle"])
     expect(live.snapshot.graphs[0].creatures[1]).toBe(kept)
     pending.resolve(JSON.parse(JSON.stringify(idle)))
     await request
-    expect(seen()).toEqual(waits)
+    expect(seen()).toEqual(["busy", "idle"])
 
     // What is asked for after it is newer than what was told.
     runtimeGraphAPI.snapshot.mockResolvedValueOnce(JSON.parse(JSON.stringify(idle)))
     await live.refresh()
-    expect(seen()).toEqual([
-      ["idle", false],
-      ["idle", false],
-    ])
+    expect(seen()).toEqual(["idle", "idle"])
     expect(runtimeGraphAPI.snapshot).toHaveBeenCalledTimes(2)
+  })
+
+  it("marks those who wait for the user as the list of all that waits has them", async () => {
+    const live = useGraphLiveStore()
+    const conversations = useConversationsStore()
+    const [graph] = snapshot.graphs
+    const [creature] = graph.creatures
+    const said = { ...creature, turn: { state: "waiting" } }
+    const taken = { ...snapshot, graphs: [{ ...graph, creatures: [said] }] }
+    live.handleEvent({ type: "snapshot", snapshot: taken })
+    const asks = () => live.model.creatures[0].asks
+    expect(asks()).toBe(false)
+    const row = { id: "r", runtime_id: graph.graph_id, is_live: true, _receivedAt: 5 }
+    conversations.rows = [{ ...row, waiting: [creature.name] }]
+    expect(asks()).toBe(true)
+    conversations.rows = [{ ...row, waiting: [] }]
+    expect(asks()).toBe(false)
   })
 
   it.each(["host", "user", "host round trip"])(
@@ -264,5 +319,9 @@ describe("graph live store", () => {
     await live.refresh()
     expect(live.error).toBe("down")
     expect(live.model.creatures).toHaveLength(1)
+
+    // The connection tells the state again.
+    live.handleEvent({ type: "snapshot", snapshot })
+    expect(live.error).toBe("")
   })
 })

@@ -24,7 +24,23 @@ THINKING_OFF_REFUSED_FROM = {
 }
 # ``between_tools`` belongs to one model.
 BETWEEN_TOOLS_MODEL = ("sonnet", (5, 5))
+# The first version of each family that takes a system message between the others.
+SYSTEM_BETWEEN_FROM = {
+    "opus": (4, 8),
+    "sonnet": (5, 5),
+    "haiku": (5, 5),
+    "fable": (5, 0),
+    "mythos": (5, 0),
+}
 THINKING_OFF_TYPES = {"disabled", "between_tools"}
+# The first version of each family that keeps the thinking of earlier turns.
+THINKING_KEPT_FROM = {
+    "opus": (4, 5),
+    "sonnet": (4, 6),
+    "haiku": (5, 5),
+    "fable": (0, 0),
+    "mythos": (0, 0),
+}
 
 
 def claude_version(model: str | None) -> tuple[str, tuple[int, int]] | None:
@@ -44,6 +60,27 @@ def _refused(model: str | None, refused_from: dict[str, tuple[int, int]]) -> boo
         return False
     family, version = known
     return family in refused_from and version >= refused_from[family]
+
+
+def takes_system_between(model: str | None) -> bool:
+    """Whether the model takes a ``system`` message behind a user's one."""
+    known = claude_version(model)
+    if known is None:
+        return False
+    family, version = known
+    return family in SYSTEM_BETWEEN_FROM and version >= SYSTEM_BETWEEN_FROM[family]
+
+
+def drops_thinking(model: str | None) -> bool:
+    """Whether a new user message takes earlier thinking out of what the model reads.
+
+    What stood behind the first dropped part is then not read from the cache.
+    """
+    known = claude_version(model)
+    if known is None:
+        return CLAUDE_MODEL_RE.search((model or "").lower()) is not None
+    family, version = known
+    return version < THINKING_KEPT_FROM[family]
 
 
 def model_accepts_sampling(model: str | None) -> bool:

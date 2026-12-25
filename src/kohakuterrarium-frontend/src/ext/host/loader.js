@@ -19,7 +19,6 @@ import {
 import { BUILTIN_UI_PACKAGES } from "@/ext/builtin/index"
 import { closeOwnerSocket } from "@/ext/host/ownerSocket"
 import { enableRuntimeCompiler } from "@/ext/host/runtimeCompiler"
-import { buildFrameDocument } from "@/ext/host/frameDocument"
 import { SDK_VERSION, satisfiesRange } from "@/ext/sdk/version"
 import { installCommandShortcuts } from "@/ext/kinds/commands"
 import { createPackageStorage, createPackagePreferences } from "@/ext/host/hostServices"
@@ -35,8 +34,8 @@ import {
   applyStartupFallbacks,
   consumeStartupFallback,
 } from "@/ext/overlay/overlayStartup"
-import { registerOverlaySettings } from "@/ext/overlay/overlaySettings"
 import { startWorkContextTracking } from "@/ext/host/workContext"
+import { requestOptions } from "@/ext/host/requestOptions"
 import { contributionKey, extState, findPackage, runtime } from "@/ext/host/state"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { useHostsStore } from "@/platform/hosts/hosts"
@@ -125,6 +124,7 @@ export async function loadFrameDocument(pkg) {
     token = await assetToken(pkg, { force: true })
     html = await deps.fetchText(urlFor(token))
   }
+  const { buildFrameDocument } = await import("@/ext/host/frameDocument")
   const full = new URL(urlFor(token), globalThis.location?.href || "http://localhost/")
   return buildFrameDocument(html, { base: new URL(".", full).href, origin: full.origin })
 }
@@ -215,6 +215,7 @@ function createHandle(record) {
     disposers.clear()
   }
   const join = (path) => `/ext/${encodeURIComponent(pkg)}/${String(path || "").replace(/^\/+/, "")}`
+  const options = (config) => requestOptions(pkg, config)
   const provide = (kind) => (id, component, options) => {
     if (disposed || findPackage(pkg) !== record || extState.hostKey !== hostKey) return
     return provideContributionComponent(pkg, kind, id, component, options)
@@ -258,12 +259,12 @@ function createHandle(record) {
     hideOverlay: (id) => hideOverlay(contributionKey(pkg, id)),
     toggleOverlay: (id) => toggleOverlay(contributionKey(pkg, id)),
     api: {
-      request: (config = {}) => api.request({ ...config, url: join(config.url) }),
-      get: (path, config) => api.get(join(path), config),
-      delete: (path, config) => api.delete(join(path), config),
-      post: (path, data, config) => api.post(join(path), data, config),
-      put: (path, data, config) => api.put(join(path), data, config),
-      patch: (path, data, config) => api.patch(join(path), data, config),
+      request: (config = {}) => api.request({ ...options(config), url: join(config.url) }),
+      get: (path, config) => api.get(join(path), options(config)),
+      delete: (path, config) => api.delete(join(path), options(config)),
+      post: (path, data, config) => api.post(join(path), data, options(config)),
+      put: (path, data, config) => api.put(join(path), data, options(config)),
+      patch: (path, data, config) => api.patch(join(path), data, options(config)),
     },
     ws: (path, protocols) => openSocket(`/api${join(path)}`, protocols),
     t(key, params) {
@@ -425,7 +426,6 @@ let _started = false
 export function startUiExtensions() {
   if (_started) return
   _started = true
-  registerOverlaySettings()
   startWorkContextTracking()
   installCommandShortcuts()
   runtime.ensureLoaded = ensurePackageLoaded

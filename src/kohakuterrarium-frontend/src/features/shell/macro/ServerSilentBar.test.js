@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import ServerSilentBar from "./ServerSilentBar.vue"
 import { backendState } from "@/features/shell/desktop/backendState"
 import { addressClosed } from "@/platform/ws/addressClosed"
-import { watchKind } from "@/platform/ws/serverChanges/feed"
+import { SILENCE_MS, watchKind } from "@/platform/ws/serverChanges/feed"
 import { FIRST_LOOK_MS, NEXT_LOOK_MS } from "@/platform/ws/serverSilent"
 
 class FakeSocket extends EventTarget {
@@ -69,6 +69,25 @@ it("speaks when KT stops answering and is quiet when it answers again", async ()
   expect(bar.text()).toBe("")
 })
 
+it("speaks soon after the device lost its network, and is quiet at once when it is back", async () => {
+  const network = (onLine) => {
+    vi.stubGlobal("navigator", { ...navigator, onLine })
+    window.dispatchEvent(new Event(onLine ? "online" : "offline"))
+  }
+  server.answers = false
+  network(false)
+  await pass(FIRST_LOOK_MS)
+  expect(bar.text()).toContain("KT does not answer")
+  server.answers = true
+  network(true)
+  await pass(0)
+  expect(bar.text()).toBe("")
+  // KT on this computer needs no network.
+  network(false)
+  await pass(FIRST_LOOK_MS)
+  expect(bar.text()).toBe("")
+})
+
 it("does not speak of a socket that is lost while KT answers", async () => {
   FakeSocket.last.onclose()
   await pass(FIRST_LOOK_MS + NEXT_LOOK_MS)
@@ -85,5 +104,13 @@ it("asks a hidden page's server nothing, and looks anew when the page is seen", 
   show("visible")
   FakeSocket.last.onclose()
   await pass(FIRST_LOOK_MS)
+  expect(bar.text()).toContain("KT does not answer")
+})
+
+it("finds out that a connection which stays open carries nothing any more", async () => {
+  server.answers = false
+  await pass(SILENCE_MS - 1000)
+  expect(bar.text()).toBe("")
+  await pass(1000 + FIRST_LOOK_MS)
   expect(bar.text()).toContain("KT does not answer")
 })

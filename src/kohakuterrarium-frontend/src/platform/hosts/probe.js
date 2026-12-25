@@ -8,10 +8,9 @@ const GATEWAY_ERRORS = [502, 503, 504]
 /** The refusal of a server that does not know the website this page comes from. */
 export const PAGE_NOT_ALLOWED = "page_not_allowed"
 
-/** The answer of a server, or null when none arrives. */
-async function ask(url, headers = {}) {
-  const stop = new AbortController()
-  const timer = setTimeout(() => stop.abort(), TIMEOUT_MS)
+/** The answer of a server, or null when none arrives until `stop`. */
+async function ask(url, headers = {}, patience = TIMEOUT_MS, stop = new AbortController()) {
+  const timer = setTimeout(() => stop.abort(), patience)
   try {
     const answer = await fetch(url, { headers, signal: stop.signal, cache: "no-store" })
     if (GATEWAY_ERRORS.includes(answer.status)) return null
@@ -24,8 +23,34 @@ async function ask(url, headers = {}) {
   }
 }
 
-/** Whether a KT server answers there, whatever it says; an empty `url` is the page's own server. */
-export const isReachable = async (url = "") => (await ask(`${url}/api/auth/capabilities`)) !== null
+/** The browser may put a request on a connection that is dead, so another one goes out after this. */
+export const AGAIN_MS = 1200
+
+/** Whether a KT server answers there within `patience` ms, whatever it says; an empty `url` is the page's own server. */
+export function isReachable(url = "", patience = TIMEOUT_MS) {
+  const until = Date.now() + patience
+  const waiting = new Set()
+  return new Promise((resolve) => {
+    let next = null
+    function end(answers) {
+      clearTimeout(next)
+      resolve(answers)
+      for (const stop of waiting) stop.abort()
+    }
+    async function begin() {
+      const left = until - Date.now()
+      if (left <= 0) return
+      const stop = new AbortController()
+      waiting.add(stop)
+      next = setTimeout(begin, AGAIN_MS)
+      const answer = await ask(`${url}/api/auth/capabilities`, {}, left, stop)
+      waiting.delete(stop)
+      if (answer) end(true)
+      else if (!waiting.size) end(false)
+    }
+    void begin()
+  })
+}
 
 const wantsAccount = (answer) => answer?.body?.detail?.error === "auth_required"
 

@@ -2,7 +2,7 @@
   <button class="w-full text-left flex items-start gap-2 kt-text-body py-0.5 px-1 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50 cursor-pointer" :class="[selected ? 'bg-iolite/10 ring-1 ring-iolite/30' : '', dimmed ? 'opacity-40' : '']" :data-event-id="event.event_id" :data-member-sid="event.member_sid" @click="onClick">
     <span class="font-mono text-warm-400 w-16 shrink-0">{{ formatTime(event.ts) }}</span>
     <span class="w-4 shrink-0 mt-0.5" :class="iconClass" />
-    <span class="font-mono w-32 shrink-0 truncate" :class="typeClass">{{ event.type }}</span>
+    <span class="font-mono w-40 tight:w-32 shrink-0 truncate" :class="typeClass">{{ event.type }}</span>
     <span class="flex-1 min-w-0 truncate text-warm-700 dark:text-warm-300">{{ summary }}</span>
     <span v-if="tokenStr" class="font-mono text-taaffeite shrink-0">{{ tokenStr }}</span>
     <span v-if="durationMs != null" class="font-mono text-warm-400 shrink-0">⏱ {{ formatDuration(durationMs) }}</span>
@@ -13,10 +13,12 @@
 import { computed } from "vue"
 
 import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"
 import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 const { t } = useI18n()
+const tokenWords = useTokenWords()
 
 const props = defineProps({
   event: { type: Object, required: true },
@@ -107,10 +109,15 @@ const tokenStr = computed(() => {
   const tin = Number(e.prompt_tokens ?? e.tokens_in ?? 0)
   const tout = Number(e.completion_tokens ?? e.tokens_out ?? 0)
   const cached = Number(e.cached_tokens ?? e.tokens_cached ?? 0)
-  if (!tin && !tout && !cached) return ""
-  const shown = { in: formatTokens(tin), out: formatTokens(tout), cached: formatTokens(cached) }
-  return t(cached ? "sessionViewer.tokens.inOutCached" : "sessionViewer.tokens.inOut", shown)
+  if (!tin && !tout && !cached) return madeText(e)
+  return tokenWords({ in: tin, cached, out: tout })
 })
+
+/** The pictures or the video an event tells of, and their size. */
+function madeText(event) {
+  const made = ["pictures", "videos"].filter((kind) => event[kind]).map((kind) => t(`cost.${kind}`, { n: event[kind] }))
+  return made.length ? [...made, event.size].filter(Boolean).join(" · ") : ""
+}
 
 const durationMs = computed(() => {
   const e = props.event
@@ -128,13 +135,6 @@ function formatTime(ts) {
   } catch {
     return String(ts)
   }
-}
-
-function formatTokens(n) {
-  const v = Number(n || 0)
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k`
-  return String(v)
 }
 
 function formatDuration(ms) {

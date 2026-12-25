@@ -15,19 +15,23 @@ from kohakuterrarium.errors import (
     MediaReferenceError,
     NotFoundError,
 )
+from kohakuterrarium.llm.media.played import PART_TYPES, VIDEO, kind_of
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
     carried_name,
     resolve_artifact_file,
     was_deleted,
 )
-from kohakuterrarium.utils.file.path import coerce_fs_path
+from kohakuterrarium.utils.file.path import file_reference_path
+from kohakuterrarium.utils.limits import require_open
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 _ARTIFACT_URL_RE = re.compile(r"^/api/sessions/(?P<sid>[^/]+)/artifacts/(?P<path>.+)$")
+_NO_PICTURE = "application/octet-stream"
 # What the model reads where a picture was that the user deleted.
 DELETED_PICTURE = "[The user deleted this picture.]"
+_GONE_RECORDING = "[This recording is not there any more.]"
 _ARTIFACT_MIME_BY_EXT = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -89,16 +93,12 @@ def artifact_reference(url: str) -> tuple[str, str] | None:
     return namespace, unquote(match.group("path"))
 
 
-def file_reference_path(url: str) -> Path | None:
-    """Return the path of a local file URL, excluding remote file authorities."""
-    if not isinstance(url, str) or not url.startswith("file://"):
-        return None
-    try:
-        if urlparse(url).netloc.lower() not in ("", "localhost"):
-            return None
-        return coerce_fs_path(url)
-    except ValueError:
-        return None
+def open_file_path(url: str) -> Path | None:
+    """:func:`file_reference_path`; one that the limits in force close raises."""
+    path = file_reference_path(url)
+    if path is not None:
+        require_open(path)
+    return path
 
 
 def session_media_path(url: str, *, session_path: Path) -> Path | None:
@@ -106,13 +106,13 @@ def session_media_path(url: str, *, session_path: Path) -> Path | None:
 
     A file that came along from another machine goes before one of this disk, and
     the session's own copy stands in for an artifact of a session that is gone.
-    Raises :class:`ArtifactDeletedError` for one the user deleted from the session.
+    Raises :class:`ArtifactDeletedError` for one the user deleted from the session,
+    and :class:`ClosedPathError` for a file that is closed to the account.
     """
     own = artifacts_folder(session_path)
-    file_path = file_reference_path(url)
-    if file_path is not None:
+    if file_reference_path(url) is not None:
         carried = own / carried_name(written_path(url))
-        return carried if carried.is_file() else file_path
+        return carried if carried.is_file() else open_file_path(url)
     reference = artifact_reference(url)
     if reference is None:
         return None
@@ -127,7 +127,7 @@ def session_media_path(url: str, *, session_path: Path) -> Path | None:
         return resolve_artifact_file(own, filename)
 
 
-def _image_mime(data: bytes) -> str | None:
+def image_mime(data: bytes) -> str | None:
     """Identify raster MIME types by signature without decoding pixels."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
@@ -142,9 +142,15 @@ def _image_mime(data: bytes) -> str | None:
 
 def media_type(path: Path, data: bytes) -> str:
     """The MIME type of the media file ``path`` that holds ``data``."""
-    return _image_mime(data) or _ARTIFACT_MIME_BY_EXT.get(
-        path.suffix.lower(), "application/octet-stream"
+    return image_mime(data) or _ARTIFACT_MIME_BY_EXT.get(
+        path.suffix.lower(), _NO_PICTURE
     )
+
+
+def require_picture(url: str, path: Path, data: bytes) -> None:
+    """Refuse a ``file://`` address in a conversation that names no picture."""
+    if url.startswith("file://") and media_type(path, data) == _NO_PICTURE:
+        raise ValueError(f"no picture: {path.name}")
 
 
 def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> str:
@@ -156,6 +162,7 @@ def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> 
         if path is None:
             return url
         data = path.read_bytes()
+        require_picture(url, path, data)
     except ArtifactDeletedError:
         return url
     except Exception as exc:
@@ -182,10 +189,32 @@ def is_deleted_media(url: str, path_resolver: Callable[[str], Path | None]) -> b
     return False
 
 
+def _prepared_recording(
+    part: dict[str, Any], path_resolver: Callable[[str], Path | None]
+) -> dict[str, Any]:
+    """A sound or a video with its bytes in it; words when its file is gone."""
+    held = part.get(part["type"])
+    url = held.get("url") if isinstance(held, dict) else None
+    if not isinstance(url, str) or not url.startswith(("file://", "/api/sessions/")):
+        return part
+    try:
+        path = path_resolver(url)
+        data = path.read_bytes() if path is not None else None
+    except (ArtifactDeletedError, NotFoundError, OSError, ValueError) as exc:
+        logger.warning("A recording cannot be played", url=url, error=str(exc))
+        data = None
+    if data is None:
+        return {"type": "text", "text": _GONE_RECORDING}
+    mime = "audio/wav" if held.get("format") == "wav" else "audio/mpeg"
+    mime = "video/mp4" if kind_of(part) == VIDEO else mime
+    inline = f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+    return {**part, part["type"]: {**held, "url": inline}}
+
+
 def prepare_image_urls(
     messages: list[dict[str, Any]], path_resolver: Callable[[str], Path | None]
 ) -> list[dict[str, Any]]:
-    """Prepare effective image blocks without modifying historical references.
+    """Prepare effective media blocks without modifying historical references.
 
     Words take the place of a picture the user deleted.
     """
@@ -199,6 +228,10 @@ def prepare_image_urls(
         new_content = []
         msg_changed = False
         for part in content:
+            if isinstance(part, dict) and part.get("type") in PART_TYPES:
+                new_content.append(_prepared_recording(part, path_resolver))
+                msg_changed = msg_changed or new_content[-1] is not part
+                continue
             if (
                 isinstance(part, dict)
                 and part.get("type") == "image_url"

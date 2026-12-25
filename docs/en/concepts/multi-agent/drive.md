@@ -206,7 +206,9 @@ user is back: the next turn the user opens on the assignee (a new
 message, an edit or a regenerate) moves the Drive back to `active` and
 delivers it again with reason `resume`, behind that turn. An explicit
 resume or wake also ends it. A pause with any
-other reason, such as an explicit pause, is left alone.
+other reason, such as an explicit pause, is left alone. A stop also pauses
+the other Drives of that creature that would give it a further turn by
+themselves, whatever started the interrupted turn.
 
 ### Recovery is honest about uncertainty
 
@@ -349,7 +351,7 @@ objective is a Drive.
   runtime resource.
 - [Programmatic Drive](../../guides/programmatic-drive.md): driving the
   Drive runtime directly from Python.
-- [Goal](../../guides/goal.md): `/goal` as an optional composition over
+- [Drives and /goal](../../guides/goal.md): `/goal` as an optional composition over
   Drive.
 - [Configuration reference](../../reference/configuration.md#drive-settings-drive-settingsyaml):
   the `drive-settings.yaml` schema and the `drive_registrations:`

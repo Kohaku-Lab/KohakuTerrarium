@@ -38,9 +38,8 @@ This guide covers:
 
 | To do | Web page, desktop app | ktui | Files |
 |---|---|---|---|
-| Switch inline UI or the canvas on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.declarative`, `ui.apps` | `/plugin` | |
-| Default for every new session | Settings → **Tools & Plugins** | | |
-| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Switch inline UI or the canvas off or on for a running creature | `/plugin disable ui.declarative` in its chat; `ui.apps` | the same | |
+| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
 
 ## Presenting your answer
 
@@ -94,13 +93,13 @@ Here is the split:
 </ui>
 ```
 
-- A block starts with `<ui` at the start of a line, outside fenced code, and
-  ends at the matching `</ui>`.
+- A block starts with `<ui` at the start of a line, outside fenced code. A
+  `</ui>` at the start of a line ends it, whatever is still open inside.
 - `<state>` declares values inputs change (`bind`); `<let>` declares computed
   values, re-evaluated when state changes.
 - `name="text"` may contain `{expr}`; `name={expr}` is a constant (number,
   list, `{key: value}` object) or an expression over state; a bare `name` is
-  true. `{{` is a literal brace.
+  true. Braces around something that is no expression stay as written.
 - Text between tags is content: Markdown for `text`, the value of `stat`,
   `badge` and `heading`, a button's label, and raw text for `code` and
   `diagram`.
@@ -125,9 +124,14 @@ one conformance file, `tests/fixtures/kt_ui_markup.json`.
 | Action | `button` (`set` changes state, `send` posts a message), `form` (`send` with the values its inputs bind) |
 | Repeat | `each` (`items` expression, `as` name; adds `index`) |
 
-Each `accordion` is one collapsible panel with a required `title` and child
-components. `date="2026-12-01"` adds a date after the title, in the reader's
-own language and form. Write several panels as siblings:
+A `card` takes an `icon` (a name of the `icon` component) and a `tone`, which
+colours its edge. `kv` lays its fields out in up to four `columns`. A form for an
+answer is a card with inputs and a `button send`; `<link style="button">` is a link
+that looks like a button.
+
+Each `accordion` is one collapsible panel with a `title` and child components.
+`date="2026-12-01"` adds a date after the title, in the reader's own language and
+form. Several panels are siblings:
 
 ```
 <ui>
@@ -136,10 +140,7 @@ own language and form. Write several panels as siblings:
 </ui>
 ```
 
-An `items` attribute is not supported on `accordion`; entries such as
-`{title, content}` do not replace its title and children.
-
-### Files from the working directory
+### Files of the creature
 
 `image`, `gallery`, `table` and `chart` take a file by its path:
 
@@ -151,8 +152,7 @@ An `items` attribute is not supported on `accordion`; entries such as
 </ui>
 ```
 
-- `src` is relative to the creature's working directory, or absolute inside
-  it. An artifact URL of the same session also works.
+- `src` is relative to the creature's working directory, or absolute. An artifact URL of the same session also works.
 - `table` and `chart` read CSV, TSV, JSON (a list of objects or lists, a
   `{columns, rows}` object, or an object of lists) and JSON Lines. `columns`
   picks and formats table columns by name; `x` and `y` name a chart's label
@@ -166,9 +166,9 @@ An `items` attribute is not supported on `accordion`; entries such as
   message in its place.
 - The file's content stays in the browser component. It does not enter
   `state` or expressions, so no `send` can carry it.
-- Remote URLs, `file:` URLs, network shares, files outside the working
-  directory (through `..` or a symlink too) and files of other sessions are
-  refused. A block cannot load a remote tracking pixel.
+- Remote URLs, `file:` URLs, network shares outside the working directory and
+  artifacts of other sessions are refused, and an account that is kept to its own
+  folders sees no file outside them. A block cannot load a remote tracking pixel.
 - Files are read on the machine that runs the creature.
 - Terminals draw images and print the file name of a `table` or `chart`.
 
@@ -176,21 +176,40 @@ An `items` attribute is not supported on `accordion`; entries such as
 
 Numbers, strings, `true` / `false` / `null`, lists, `{key: value}` objects;
 names from state, `let` and `each`; `.key` and `[i]`; `+ - * / % **`,
-comparisons, `and` / `or` / `not`, `a ? b : c`. Functions: `round floor ceil
+comparisons, `and` / `or` / `not`, `a ? b : c`; `list.map(x => …)` or
+`list.map((x, i) => …)` computes a list, such as the data of a chart. Functions: `round floor ceil
 abs min max sum avg len pow sqrt clamp fmt pct range join keys values str
-num`. Limits: 2 KB per expression, 10 000 evaluation steps, ranges of at most
+num`. Limits: 64 KB per expression, 100 000 evaluation steps, ranges of at most
 1000 items. Both sides pass `tests/fixtures/kt_ui_expressions.json`.
 
-### When a block is wrong
+### What a block may look like
 
-A block that does not convert or validate shows as an error box with its
-source; the rest of the reply is unaffected. On its next request the model
-gets one short note naming each failed block and its errors, for example
-`root.children[0].value: is required`. The note includes the props and,
-where available, a short example for up to three affected components.
-Validation paths identify the affected component even when it is nested or
-the error only names a missing property. Invalid attributes remain invalid;
-the model receives guidance for its next reply, not an automatic rewrite.
+A reply is drawn as it was meant, also when it is not written exactly as above:
+
+- **The end.** A block without `</ui>` ends after its last component; what
+  follows is Markdown again. When a component inside is still open, it ends at a
+  blank line followed by Markdown, such as a heading. Components that were not
+  closed close themselves.
+- **Values.** `value="200"` is a number and `open="true"` is a switch where the
+  property wants one. Lists and objects may stand in quotes, as JSON, as a
+  JavaScript object or as `a, b`, and may hold comments and trailing commas.
+- **Names.** Usual synonyms work (`title` for a `stat` label, `variant` for
+  `tone`), and so do HTML tags: `<li>`, `<tr>`, `<option>`, `<p>` and `<h2>`
+  become the component they stand for. `class`, `style` and `id` are ignored.
+- **Markdown** may stand directly inside a component that takes children.
+
+A mistake costs the part it is in. An unknown component shows its children or its
+text, a component with an unreadable property is drawn without it, and one that
+cannot be drawn leaves a small line with its name. Only a block with nothing to
+draw in it is shown as its source, folded.
+
+The creature hears only of what did not reach the user. Its next request then
+carries a short note with the number of the block, the reason, and the properties
+of up to three components, for example
+`- block 2: <pie3>: there is no such component`. A repair is not mentioned.
+
+While a reply streams, a block shows what has arrived so far. The parts already
+drawn stay as they are when the rest comes.
 
 ### In the terminal
 
@@ -235,12 +254,25 @@ A page is one HTML document. Inside it, `window.kt` gives:
 | `kt.data` | JSON the tool passed as `data` |
 | `kt.state.get()` / `kt.state.set(patch)` | state kept with the app across reloads and resume |
 | `kt.send(name, data)` | a message to the creature; needs a recent user click in the app |
-| `kt.openLink(url)` | opens a link after the user confirms |
+| `kt.openLink(url)` | opens a link in the browser |
 | `kt.on("theme" \| "data" \| "state", fn)` | changes pushed by the host |
 
 Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,
 `--kt-card`, `--kt-border`, `--kt-accent` (a button with white words),
-`--kt-accent-text` (words in the accent colour), `--kt-font`, `--kt-mono`.
+`--kt-accent-text` (words in the accent colour), `--kt-font`, `--kt-mono`. A state has
+`--kt-done`, `--kt-waiting` and `--kt-failed` for a dot, a bar or a line, and the same
+names with `-text` for words.
+
+`<link rel="stylesheet" href="kohaku-gems">` gives a page the look of KT: buttons, fields,
+cards, lists, tables and icons as `kg-` classes. The page needs no network for it, it follows
+light and dark, a downloaded page brings it along (about 60 KB), and the page's own styles
+win. The creature takes it when you named no look, and reads the pieces with `info` on
+`canvas:gems`.
+Check boxes, fields and scroll bars follow the ground the page paints: light on a
+light one, also in the dark theme. A page that sets `color-scheme` decides itself.
+
+How much belongs on a page and how it looks is told to the creature in the documentation of `canvas`
+(`info` on `canvas`): one question for each page, table and chart, each fact in one place, no slogans.
 
 A message the tool is not waiting for reaches the creature as an ordinary
 `widget_event` trigger, marked as untrusted content. With `wait_for`, the
@@ -254,18 +286,28 @@ newest version, and marked as untrusted. Nobody is woken for them.
 
 ### Sandbox and network
 
-- The frame is `sandbox="allow-scripts allow-forms"`: an opaque origin, so
+- The frame is `sandbox="allow-scripts allow-forms allow-downloads"`: an opaque origin, so
   no cookies, no dashboard storage, no access to the parent page and no
   credentialed calls to the API.
+- `localStorage` in the page is a stand-in: up to 48 KB, kept with the page as
+  `kt.state` is. `sessionStorage` lasts until the page loads again. Links to the
+  web and `window.open` go through `kt.openLink`; `navigator.clipboard.writeText`
+  works after a click. `alert`, `confirm` and `prompt` show nothing.
+- `<img src="photos/lake.png">` shows a picture by its path from the creature's working folder,
+  if the name of the file stands in the page or its `data`. The page gets the
+  picture alone; it cannot read or list files.
 - A Content-Security-Policy is placed before the app's own markup.
-  `connect-src` is always `'none'`: an app cannot fetch, open WebSockets or
-  send beacons. A policy the app declares itself can only narrow this one.
+  `connect-src` holds only the hosts that the user allowed above the page: without one
+  an app cannot fetch, open WebSockets or send beacons. A policy the app declares itself can only narrow this one.
 - `allowed_hosts` opens script, style, font and image loading from the
   listed hosts. Presets: `common` (jsDelivr, cdnjs, unpkg, esm.sh, Google
   Fonts, Tailwind Play CDN), `fonts`, `tailwind`. A list may mix presets and
   bare host names: `[common, cdn.example.org]`. These hosts serve almost any
-  public package, so the list widens which code can run, never where data
-  can go.
+  public package, so the list widens which code can run, not where data
+  is meant to go. The user can allow a further host above the page, for that page or for
+  all; the page can then load from it, request data from it and send to it.
+- Words that the page gives no colour, or one of the `--kt-*` names, become dark on a light
+  ground of an element and light on a dark one when they could not be read there.
 
 ### Changing a pearl
 
@@ -280,7 +322,8 @@ on it and nobody's words are lost.
 
 `canvas(action="read", pearl=<id>, version=<n>)` returns one version, by
 default the newest; without `pearl` it lists all pearls of the session. Other
-creatures of the session can read a pearl, its maker changes it. After context
+creatures of the session can read a pearl; its maker, the creature that spawned the
+maker and a privileged creature change it, also once the maker has left. After context
 compaction the content in old calls is shortened; `read` returns it.
 
 ### Former names

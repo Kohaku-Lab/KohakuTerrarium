@@ -11,6 +11,8 @@ import importlib
 import json
 import os
 import sys
+import threading
+import time
 from pathlib import Path
 
 from kohakuterrarium.launcher import interpreter_mode
@@ -20,6 +22,7 @@ from kohakuterrarium.launcher.paths import (
     scheme_site_dirs,
     site_packages_dir,
 )
+from kohakuterrarium.launcher.trouble import words
 
 
 def emit_progress(phase: str, percent: float, message: str) -> None:
@@ -28,6 +31,29 @@ def emit_progress(phase: str, percent: float, message: str) -> None:
         json.dumps({"phase": phase, "percent": percent, "message": message}),
         flush=True,
     )
+
+
+# Where the bar stands when a release was put in place and the server starts.
+PREPARED = 85.0
+# About how many modules a server has loaded when it answers.
+MODULES = 2700
+
+
+def show_loading(state_path: Path, start: float, message: str) -> None:
+    """Move the bar with the modules the server loads, until ``state_path`` tells of it."""
+    shown = start
+    while not state_path.exists():
+        loaded = min(len(sys.modules) / MODULES, 0.99)
+        percent = start + (100 - start) * loaded
+        if percent - shown >= 1:
+            shown = percent
+            emit_progress("Starting", percent, message)
+        time.sleep(0.1)
+
+
+def for_the_shell(said: str, reason: str | None) -> str:
+    """What the shell shows: the sentence, and the technical reason as a part below it."""
+    return "\n\n".join(part for part in (said, reason) if part)
 
 
 def publish_error(state_path: Path, message: str) -> None:
@@ -65,16 +91,29 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    result = prepare([], progress=emit_progress)
+    unpacked = False
+    start = 0.0
+
+    def preparing(phase: str, percent: float, message: str) -> None:
+        nonlocal unpacked, start
+        unpacked = unpacked or phase == "extract"
+        start = PREPARED
+        emit_progress(phase, percent * PREPARED / 100, message)
+
+    result = prepare([], progress=preparing)
     if result.done or result.site_packages is None:
-        message = result.error or "The runtime could not be prepared."
-        publish_error(args.state_path, message)
+        message = for_the_shell(result.said, result.error)
+        publish_error(args.state_path, message or "The runtime could not be prepared.")
         return result.exit_code or 1
 
     site = site_packages_dir(result.version_root)
     interpreter_mode.activate_release(str(site))
     export_release_path(site)
-    emit_progress("Starting", 100.0, result.version or "")
+    said = words.say(words.FIRST_START) if unpacked else result.version or ""
+    emit_progress("Starting", start, said)
+    threading.Thread(
+        target=show_loading, args=(args.state_path, start, said), daemon=True
+    ).start()
 
     server = importlib.import_module("kohakuterrarium.serving.desktop.server")
     return server.run_server_child(

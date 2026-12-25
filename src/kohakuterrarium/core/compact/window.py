@@ -1,6 +1,6 @@
-"""Measure the next model request and recover one the provider refused for length."""
+"""Measure the next model request, and make one anew that was refused for its length."""
 
-import asyncio
+import json
 from typing import Any, NamedTuple
 
 from kohakuterrarium.core.compact.splice import latest_user_index
@@ -8,6 +8,17 @@ from kohakuterrarium.core.conversation.elide import (
     CHARS_PER_TOKEN,
     estimate_messages_tokens,
 )
+from kohakuterrarium.core.conversation.locator import is_summary_message
+from kohakuterrarium.core.conversation.text_size import closer_tokens
+from kohakuterrarium.llm.base import ToolSchema
+from kohakuterrarium.llm.cost import cached_in
+from kohakuterrarium.llm.media.played import PLAYED, kind_of, played_tokens
+from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.llm.room import PICTURE_TOKENS, Room, room_of
+from kohakuterrarium.llm.senses import Senses, senses_of
+
+# No estimate is more than so many times too high.
+_LEAST_SCALE = 0.5
 
 
 class PromptMeasure(NamedTuple):
@@ -16,35 +27,147 @@ class PromptMeasure(NamedTuple):
     head: Any
     reply: Any
     prompt_tokens: int
+    # Of these, how many the provider read from its cache and how many it wrote there.
+    read: int = 0
+    written: int = 0
 
 
-def context_head(conversation: Any) -> Any:
+def _head(conversation: Any) -> Any:
     """The first message after the system prompt; every rewrite of history replaces it."""
     messages = conversation.get_messages()
     return messages[1] if len(messages) > 1 else None
 
 
-def record_prompt_usage(host: Any, head: Any, reply: Any, usage: dict | None) -> None:
+def note_request(host: Any) -> None:
+    """Remember which history the request has that goes out now, when and to whom."""
+    host._sent_head = _head(host.conversation)
+    if callable(elapsed := getattr(host, "elapsed", None)):
+        host.sent_at, host.sent_to = elapsed(), host.llm
+
+
+def compacted_since_sent(host: Any) -> bool:
+    """Whether a summary took the place of messages that the last request had."""
+    head = _head(host.conversation)
+    is_new = getattr(host, "_sent_head", head) is not head
+    return is_new and is_summary_message(head)
+
+
+def record_prompt_usage(host: Any, reply: Any, usage: dict | None) -> None:
     """Keep the size a provider reported for the request that ``reply`` answered."""
     tokens = int((usage or {}).get("prompt_tokens") or 0)
     if tokens > 0 and reply is not None:
-        host._measured_prompt = PromptMeasure(head, reply, tokens)
+        host._measured_prompt = PromptMeasure(
+            host._sent_head, reply, tokens, *cached_in(usage)
+        )
 
 
-def request_tokens(host: Any) -> int:
-    """Size of ``host``'s next request: the last measured prompt plus what followed it.
+def _unestimated(host: Any, messages: list[Any], tools: bool) -> int:
+    """What the text of ``messages`` does not tell: recordings, pictures, the tool list.
 
-    Without a measurement of the current history the whole of it is estimated.
+    For a large context only recordings count; the others do not decide whether a
+    request fits there.
+    """
+    llm = getattr(host, "llm", None)
+    senses = senses_of(llm)
+    size = _recorded(messages, senses)
+    if not room_of(llm).small:
+        return size
+    size += PICTURE_TOKENS * sum(map(_pictures, messages)) * senses.pictures
+    return size + (_tool_tokens(host) if tools else 0)
+
+
+def sizes_beside_text(host: Any, messages: list[Any]) -> list[int]:
+    """What each of ``messages`` takes beside its text; nothing for a large context,
+    in which it does not decide what a compaction keeps."""
+    if not room_of(getattr(host, "llm", None)).small:
+        return []
+    return [_unestimated(host, [message], tools=False) for message in messages]
+
+
+def _recorded(messages: list[Any], senses: Senses) -> int:
+    """About what the sounds and videos given in ``messages`` take."""
+    size = 0
+    for message in messages:
+        for given in message.content if isinstance(message.content, list) else ():
+            parts = (getattr(given, "shown", None) or {}).get("parts") or ()
+            size += played_tokens(parts, senses.played)
+            shown = [one for one in parts if kind_of(one) not in senses.played]
+            if senses.pictures:
+                frames = (part.get("meta", {}).get("frames") or () for part in shown)
+                size += PICTURE_TOKENS * sum(map(len, frames))
+    return size
+
+
+def _pictures(message: Any) -> int:
+    """The pictures of a message, those that stand for the pages of a file too."""
+    content = message.as_sent().content
+    count = 0
+    for part in content if isinstance(content, list) else ():
+        shown = (getattr(part, "shown", None) or {}).get("parts") or ()
+        count += isinstance(part, ImagePart)
+        count += sum(one["type"] == "image_url" for one in shown)
+    return count
+
+
+def counted_tokens(host: Any) -> int:
+    """The last measured prompt plus an estimate of what followed it.
+
+    0 when no request with the present history was measured.
     """
     messages = host.conversation.get_messages()
     measured = getattr(host, "_measured_prompt", None)
-    if measured is not None and context_head(host.conversation) is measured.head:
-        for index in range(len(messages) - 1, 0, -1):
-            if messages[index] is measured.reply:
-                return measured.prompt_tokens + estimate_messages_tokens(
-                    messages[index:]
-                )
-    return estimate_messages_tokens(messages) + _pinned_tokens(host)
+    if measured is None or _head(host.conversation) is not measured.head:
+        return 0
+    for index in range(len(messages) - 1, 0, -1):
+        if messages[index] is measured.reply:
+            newer = messages[index:]
+            size = measured.prompt_tokens + estimate_messages_tokens(newer)
+            return size + _unestimated(host, newer, tools=False)
+    return 0
+
+
+def measured_prompt(host: Any) -> PromptMeasure | None:
+    """What the provider told of the last request, while the history is that of it."""
+    return host._measured_prompt if counted_tokens(host) else None
+
+
+def never_counted(host: Any) -> bool:
+    """Whether the service of ``host`` told the size of no request yet."""
+    return getattr(host, "_measured_prompt", None) is None
+
+
+def request_tokens(host: Any) -> int:
+    """Size of ``host``'s next request, estimated when it cannot be counted."""
+    if counted := counted_tokens(host):
+        return counted
+    messages = host.conversation.get_messages()
+    size = estimate_messages_tokens(messages) + _pinned_tokens(host)
+    return size + _unestimated(host, messages, tools=True)
+
+
+def history_tokens(host: Any, messages: list[Any]) -> int:
+    """The estimated tokens of ``messages``, with what they take beside their text."""
+    return estimate_messages_tokens(messages) + sum(sizes_beside_text(host, messages))
+
+
+def history_scale(host: Any, size: int) -> float:
+    """How many tokens one estimated token of the history is, in a request of ``size``.
+
+    Not every message says all that is sent with it, such as the thinking of a model.
+    """
+    messages = host.conversation.get_messages()
+    history = history_tokens(host, messages[1:])
+    if not history or not counted_tokens(host):
+        return 1.0
+    fixed = history_tokens(host, messages[:1]) + _pinned_tokens(host)
+    fixed += _tool_tokens(host)
+    return max(_LEAST_SCALE, (size - fixed) / history)
+
+
+def _tool_tokens(host: Any) -> int:
+    """About what the tool list of the last request takes."""
+    schemas = getattr(host, "_sent_tools", None) or ()
+    return int(sum(closer_tokens(json.dumps(one.to_api_format())) for one in schemas))
 
 
 def _pinned_tokens(host: Any) -> int:
@@ -59,24 +182,56 @@ def mandatory_tokens(host: Any) -> int:
     newest = latest_user_index(messages)
     if newest is not None:
         kept.append(messages[newest])
-    return estimate_messages_tokens(kept) + _pinned_tokens(host)
+    size = estimate_messages_tokens(kept) + _pinned_tokens(host)
+    return size + _unestimated(host, kept, tools=False)
 
 
-async def rescue_overflow(manager: Any, host: Any) -> list[dict[str, Any]] | None:
-    """Compact, joining a running round, and return the request to retry with."""
-    # An overflowing request carries no usage, so usage-driven auto-compact
-    # never starts; the rescue itself must.
-    if not manager.is_compacting:
-        # Like auto-compact, the rescue honours compact.enabled=false.
-        if not manager.config.enabled or not manager.trigger_compact():
-            return None
-    # An overflow inside the summarization call reaches this hook from the
-    # compact task itself, which must not wait for its own completion.
-    if getattr(manager, "_compact_task", None) is asyncio.current_task():
-        return None
-    await manager.wait_for_current()
-    if host is None:
-        return None
-    messages = host.conversation.to_messages(slips=True)
-    pins = getattr(host, "pinned", None)
-    return pins.apply(messages) if pins is not None else messages
+def answer_room(host: Any) -> Room:
+    """The room of ``host``'s model, with what the results of one answer may take.
+
+    They fit behind what no compaction removes, so that the model reads them itself
+    before a summary takes their place.
+    """
+    room = room_of(getattr(host, "llm", None))
+    if not room.small:
+        return room
+    fixed = mandatory_tokens(host) + _unestimated(host, [], tools=True)
+    return room.shared(room.request - fixed - summary_tokens(room.tokens))
+
+
+def summary_tokens(window: int) -> int:
+    """The most tokens of a summary; it grows with the window it has to fit."""
+    return max(512, min(16_384, window // 16))
+
+
+def sent_tokens(
+    llm: Any, messages: list[dict[str, Any]], tools: list[ToolSchema]
+) -> int:
+    """About how large the request with ``messages`` and ``tools`` is.
+
+    0 when the service of ``llm`` never told how much context the model has.
+    """
+    if not getattr(llm, "told_window", 0):
+        return 0
+    size = sum(closer_tokens(json.dumps(tool.to_api_format())) for tool in tools)
+    for message in messages:
+        content = message.get("content") or ""
+        for part in [content] if isinstance(content, str) else content:
+            words = part if isinstance(part, str) else part.get("text")
+            if words is None:
+                size += played_tokens([part], PLAYED) or PICTURE_TOKENS
+            else:
+                size += closer_tokens(words)
+        if calls := message.get("tool_calls"):
+            size += closer_tokens(json.dumps(calls, default=str))
+    return int(size)
+
+
+async def request_again(host: Any) -> list[dict[str, Any]]:
+    """The request of ``host`` made anew from its present history."""
+    before_send = getattr(host, "before_send", None)
+    if callable(before_send):
+        before_send()
+        host.renew_request_tools()
+    note_request(host)
+    return await host.request_messages()

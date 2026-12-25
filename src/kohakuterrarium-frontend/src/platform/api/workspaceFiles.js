@@ -1,7 +1,9 @@
 /**
  * Files named in a conversation, read through the server on behalf of one
- * creature: its working directory and its session's artifacts, nothing else.
+ * creature: on its machine, relative paths in its working directory, and the
+ * artifacts of its session.
  * A `scope` is `{session, creature}`; the server resolves and checks the path.
+ * `{machine}` instead stands for any file of that machine, by its whole path.
  */
 
 import api from "@/platform/api/api"
@@ -31,6 +33,7 @@ async function toFileError(error) {
 }
 
 function query(scope, path) {
+  if (scope?.machine) return scope.machine === "_host" ? { path } : { path, node: scope.machine }
   if (!scope?.session || !scope?.creature) throw new WorkspaceFileError("not_running")
   return { path, session: scope.session, creature: scope.creature }
 }
@@ -91,13 +94,33 @@ export async function readWorkspaceImage(scope, path, options = {}) {
   return onlyImage(await readWorkspaceBlob(scope, path, options))
 }
 
-/** Read an image the creature saw anywhere on its machine (`file://` in the history). */
-export async function readSeenImage(scope, path, options = {}) {
+/** Read a file the creature saw anywhere on its machine, whether its session runs or not. */
+async function readSeen(scope, path, options) {
   const conversation = scope?.session && {
     conversation: scope.session,
     speaker: scope.creature || "",
   }
-  return onlyImage(await readBlob({ path, ...conversation }, options))
+  return readBlob({ path, ...conversation }, options)
+}
+
+/** Read an image the creature saw (`file://` in the history) by its whole path. */
+export async function readSeenImage(scope, path, options = {}) {
+  return onlyImage(await readSeen(scope, path, options))
+}
+
+/** The text at an artifact address of a session (`/api/sessions/…/artifacts/…`). */
+export async function readArtifactText(url, { signal } = {}) {
+  try {
+    const options = { signal, responseType: "blob" }
+    return (await api.get(url.replace(/^\/api/, ""), options)).data.text()
+  } catch (error) {
+    throw await toFileError(error)
+  }
+}
+
+/** Read a text file the creature saw by its whole path. */
+export async function readSeenText(scope, path, options = {}) {
+  return (await readSeen(scope, path, options)).text()
 }
 
 /**

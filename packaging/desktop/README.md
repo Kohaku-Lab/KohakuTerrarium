@@ -12,6 +12,9 @@ Tauri shell ── spawns ──> python/python(.exe) -m kohakuterrarium.launche
  shell/index.html        http://127.0.0.1:<port>/?kt_launch=<token>  (cookie-gated)
 ```
 
+The shell starts Python before it makes the window, so both load at the same time;
+progress and errors wait until the loading page is there to show them.
+
 After either initial startup or backend restart, the main window opens `/healthz`
 on the backend first and starts the token exchange from there. This also covers
 restarting from the loading shell's failure page. A redirect that starts on the
@@ -24,6 +27,18 @@ Windows and macOS. The `desktop-shell` CI job runs Rust checks and tests, not a
 packaged WebView smoke test; packaged startup and failure recovery need separate
 platform validation.
 
+### The first start
+
+The first start after an installation, and the first after an update that brings a newer
+release, unpacks `bundled-release/` into `runtime/versions/`. The archive is read once while
+eight threads write its files, because an antivirus looks at each file as it is closed. The
+release brings its bytecode, and so do `python/` and `bootstrap/`: to compile a module at its
+first use takes longer than to unpack its bytecode, and an app in a folder its user may not
+write to would compile at every start. The price is a larger download, about a quarter more.
+
+The bar shows how much of the archive is read, and then how many of the modules of a server
+are loaded.
+
 ## Layout
 
 | Path | Purpose |
@@ -35,14 +50,16 @@ platform validation.
 | `src-tauri/src/dialogs/` | the operating system's file and folder dialogs |
 | `src-tauri/src/settings.rs` | declared shell preferences, read and patched by the page |
 | `src-tauri/src/popout.rs` | session windows and their reopening at the next launch |
+| `src-tauri/src/pictures.rs` | pictures of the page: saving one, and its own window |
 | `src-tauri/src/window.rs` | main window and navigation policy |
 | `src-tauri/src/commands.rs` | native operations the app page may call (mirrors the pywebview shell) |
 | `src-tauri/src/navigation.rs` | which URLs may load in the window |
 | `src-tauri/src/smoke.rs` | headless self-check for installer tests |
+| `src-tauri/src/leave.rs` | every exit and restart of the app, with a time limit for the event loop |
 | `src-tauri/capabilities/main.json` | the loopback origin and the commands it may invoke |
 | `shell/index.html` | loading and error page shown before the backend is ready |
 | `stage_runtime.py` | downloads the pinned interpreter, stages the launcher and the release archive |
-| `python-runtime.json` | pinned python-build-standalone release |
+| `python-runtime.json` | pinned python-build-standalone release, and the wheel with the C++ libraries of Microsoft that go beside the Windows interpreter |
 | `macos/` | signing and notarizing of the macOS app, with the entitlements |
 | `../icons/` | every icon and the script that makes them (`../icons/README.md`) |
 
@@ -114,14 +131,54 @@ with the key whose public half is in `tauri.conf.json`. The private half is the
 installers and no updater artifacts. The Python runtime updates separately through
 the launcher.
 
+### Where Windows installs to
+
+`setup.exe` installs into the user's `AppData\Local`, the `.msi` into Program Files. Both keep
+their folder in `HKCU\Software\kohaku\KohakuTerrarium`, and Tauri's `.msi` takes the folder of
+`setup.exe` for its own. The uninstaller of `setup.exe` therefore deletes its values
+(`installer.ps1`), and the `.msi` ignores a folder of `setup.exe` without an app in it
+(`msi-hooks.wxs`). While `setup.exe` is installed, the `.msi` still installs into its folder.
+
+Both uninstallers first run `launcher/leave_app.py`, which is `kt self-uninstall`, and then delete `python/`
+and `bootstrap/` with the libraries of packages in them. An update does neither.
+
+A program in use cannot be deleted on Windows, but moved. What an open KT holds goes to one folder
+`removed-…` inside the app's folder and the one of the releases, and a `RunOnce` entry deletes it at the
+next sign-in (`launcher/removal.ps1`; for the `.msi`, `KtRemovePrograms` in `msi-hooks.wxs`). A KT installed
+before that sign-in is not touched. `setup.exe` asks first, in `NSIS_HOOK_PREUNINSTALL`. The `.msi` leaves
+that to the dialog of Windows; its silent uninstall closes what is open, which only a property of the whole
+package could change, for updates too.
+
+### A newer Python
+
+The installers, the terminal runtime and the release trees must have the same minor version of
+Python; the builds stop when they differ. Change together:
+
+- `python-runtime.json`: `python`, `tag`, and the wheel of `cpp_runtime`, which is named after it;
+- `.github/workflows/release.yml`: `py` and `abi` of every release tree, and the `-cp3xx` names
+  of the artifacts that later jobs download.
+
+The Windows installer removes the `python/` and `bootstrap/` folders of an app that had another
+minor version. The launcher runs only releases for its own Python (`runs_here` in
+`launcher/tree_ops.py`).
+
+Not tried with another Python: macOS, arm64, the app that updates itself over the network, the
+Linux desktop packages, and the release workflow. Try them before such a release.
+
 ## Linux
 
 Releases carry a `.deb`, an `.rpm` and an `.AppImage` for x64 and arm64 (the arm64 ones are
 built on Arm runners). They need WebKitGTK 4.1, so Ubuntu 22.04, Debian 12, Fedora 36 or later.
 
+The start script of the AppImage points `PYTHONHOME`, `LD_LIBRARY_PATH`, `PATH` and the GTK paths into
+the image. `src/os/image.rs` takes them back for everything the shell starts, and runs Python from a
+copy in `~/.kohakuterrarium/runtime/image`, which `kt` in a terminal and servers use after the app
+ended. An image is not installed, so it registers no menu entry, `kt://` or session files.
+
 The AppImage updates itself like the Windows and macOS builds. The `.deb` that Tauri writes is
 not released: `../linux/build_packages.py` makes the `.deb` and the `.rpm` from it, with the
-release unpacked, and apt or dnf updates them as a whole ([`../linux/README.md`](../linux/README.md)).
+release unpacked and the type of the session files, and apt or dnf updates them as a whole
+([`../linux/README.md`](../linux/README.md)).
 
 Those two carry `installed-by.json` beside `python/`: the launcher then runs the release of the
 package and leaves the versions of the home folder alone (`launcher/package_install.py`). The app
@@ -166,7 +223,7 @@ The Tauri bundler signs neither the interpreter nor its libraries, because they 
 | any other program | the same, hardened runtime, no entitlements |
 | the app with the shell | the same, hardened runtime, `macos/app.entitlements` |
 | the disk image | Developer ID, timestamp |
-| libraries in the release tree | Developer ID, timestamp; signed in the `build-release-tree` job, before the tree is packed |
+| libraries in the release tree | Developer ID, timestamp; signed in the `build-macos-release-tree` job, before the tree is packed |
 
 The backend has no program of its own: it is the interpreter running the launcher and then
 the release tree. The terminal runtime of the one-line installers is not signed; files
@@ -186,10 +243,10 @@ The texts of those questions are in `src-tauri/Info.plist`.
 
 ### The signature after installation
 
-A file added to a signed app breaks its signature. Therefore the macOS build ships the
-bytecode of every module (`compile_bytecode` in `stage_runtime.py`), and packages install
-their Python dependencies into `runtime/package-deps/` instead of the app. `pip install` run
-by hand with the app's own interpreter still writes into the app.
+A file added to a signed app breaks its signature. Therefore the app ships the bytecode of
+every module (`compile_bytecode` in `stage_runtime.py`), and packages install their Python
+dependencies into `runtime/package-deps/` instead of the app. `pip install` run by hand with
+the app's own interpreter still writes into the app.
 
 ### Trying it
 

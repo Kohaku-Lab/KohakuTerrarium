@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
 
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
@@ -33,6 +34,7 @@ from kohakuterrarium.session.store.events.digest import (
     RESULT_TYPES,
     STUB_FLAG,
     STUB_TYPE,
+    job_of,
 )
 from kohakuterrarium.session.store.events.lineage import ROOT
 from kohakuterrarium.utils.logging import get_logger
@@ -51,6 +53,8 @@ SPOKEN_KINDS = (
 SAID_KINDS = (*SPOKEN_KINDS, "text", "text_chunk")
 # a resumed (or redrawn) history shows its last turns; the older ones load on demand
 RESUME_TURNS = 40
+# more turns than a history has
+ALL_TURNS = 1_000_000
 # Events of other branches that are read along rather than read around.
 _GAP = 64
 # Turns before the part that are searched for how full the context was.
@@ -76,6 +80,8 @@ class Part:
     later: set[str] = field(default_factory=set)
     # the history goes on before the events that were at hand
     unread: bool = False
+    # when the last event before them was recorded
+    since: float | None = None
 
     @property
     def is_cut(self) -> bool:
@@ -87,6 +93,21 @@ def shown_branches(agent: Any) -> dict[int, int]:
     """The version chosen per turn: a remote proxy's own copy, else the agent's."""
     remote = getattr(agent, "_branch_view", None)
     return dict(selected_branch_view(agent) if remote is None else remote)
+
+
+def is_open(agent: Any) -> bool:
+    """Whether the end of its history may still go on: a turn runs, or its machine is away
+    and nobody knows."""
+    return bool(getattr(agent, "processing", False)) or absence_of(agent) is not None
+
+
+def in_background(agent: Any, jobs: dict[str, Any]) -> set[str]:
+    """The calls that run on beside the turns: as the server said, else those of ``jobs``
+    (what the view of a creature here lists)."""
+    told = getattr(getattr(agent, "session_store", None), "background", None)
+    if told is not None:
+        return set(told)
+    return {job_id for job_id, job in jobs.items() if job.background}
 
 
 def part_of(
@@ -105,7 +126,7 @@ def part_of(
     within a turn.
     """
     events = dedupe_adjacent_duplicate_events(events)
-    finished = {_job(e) for e in events if e.get("type") in RESULT_TYPES}
+    finished = {job_of(e) for e in events if e.get("type") in RESULT_TYPES}
     live = select_live_event_ids(events, branch_view=branches)
     versions = _numbered(_branches(events, branches), branches)
     events = [
@@ -127,7 +148,8 @@ def part_of(
         cut = starts[older]
         begins = events[cut].get("event_id")
         counted = [e for e in events[:cut] if e.get("type") in _COUNTED]
-        part = Part(events[cut:], older, begins, versions, counted)
+        since = events[cut - 1].get("ts") if cut else None
+        part = Part(events[cut:], older, begins, versions, counted, since=since)
     part.unread = unread
     if before is not None:
         part.later = _later(part.events, finished)
@@ -204,13 +226,14 @@ def read_part(
             [
                 e
                 for e in events
-                if e.get("type") in CALL_TYPES and _job(e) not in outline.finished
+                if e.get("type") in CALL_TYPES and job_of(e) not in outline.finished
             ]
         )
         events += [e for e in ended if e.get("_synthetic_resume")]
     later = set() if before is None else _later(events, outline.finished)
     versions = _numbered(outline.branches, branches)
-    return Part(events, older, begins, versions, counted, later)
+    since = outline.last_at(cut) if older else None
+    return Part(events, older, begins, versions, counted, later, since=since)
 
 
 def versions_at(agent: Any, turn: int) -> tuple[list[int], int]:
@@ -403,6 +426,17 @@ class _Outline:
         reports = self.store.subagent_events(self.name)
         return self.shown([e for e in reports if e["event_id"] < begins])
 
+    def last_at(self, cut: int) -> float | None:
+        """When the last event shown before ``cut`` was recorded."""
+        before = sorted(span for span in self.spans.values() if span[0] < cut)
+        for low, high in reversed(before[-_CONTEXT_TURNS:]):
+            high = min(high, cut)
+            low = max(low, high - _GAP)
+            rows = self.store.get_events_with_seqs(self.name, low, high)
+            if shown := self.shown([rows[seq] for seq in sorted(rows)]):
+                return shown[-1].get("ts")
+        return None
+
     def last_request(self, cut: int) -> list[dict]:
         """The last request before ``cut``, if one is near."""
         before = sorted((span for span in self.spans.values() if span[0] < cut))
@@ -414,14 +448,10 @@ class _Outline:
         return []
 
 
-def _job(event: dict) -> str:
-    return str(event.get("call_id") or event.get("job_id") or "")
-
-
 def _later(events: list[dict], finished: set[str]) -> set[str]:
     """The calls among ``events`` that are ``finished`` by a result not among them."""
-    calls = {_job(e) for e in events if e.get("type") in CALL_TYPES}
-    here = {_job(e) for e in events if e.get("type") in RESULT_TYPES}
+    calls = {job_of(e) for e in events if e.get("type") in CALL_TYPES}
+    here = {job_of(e) for e in events if e.get("type") in RESULT_TYPES}
     return calls & (finished - here)
 
 

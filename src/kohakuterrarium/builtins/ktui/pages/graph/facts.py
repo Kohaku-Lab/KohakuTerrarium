@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.absence import absence_of
-from kohakuterrarium.builtins.ktui.format import clock, one_line, tokens
+from kohakuterrarium.builtins.ktui.format import clock, headed, one_line, tokens
 from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.pages.graph import growth
 from kohakuterrarium.builtins.ktui.pages.graph.picture import state
@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.ktui.spent import money
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.llm.cost import add_cost, no_cost
+from kohakuterrarium.session.machines.holder import HOST_NODE
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -99,12 +100,16 @@ def _note_name(note: dict) -> str:
     return note["name"] if place == SESSION else f"{note['name']} ({say(place)})"
 
 
+def _in_a_line(rows: list[tuple[str, str]]) -> str:
+    return "  ·  ".join(headed(name, value) for name, value in rows)
+
+
 def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
     """:func:`about` in a few lines."""
     lines = []
     if at.channel is not None:
         rows = channel_rows(team, at.channel)
-        lines.append(f"#{at.channel}  " + "  ·  ".join(f"{k}: {v}" for k, v in rows))
+        lines.append(f"#{at.channel}  {_in_a_line(rows)}")
     entry = shell.entries.get(at.column or at.direct or "")
     if entry is not None:
         usage, pct = entry.view.usage, entry.view.usage.context_pct()
@@ -116,6 +121,7 @@ def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
         elif guest_of(entry.creature) is not None:
             parts.append(say(OUTSIDE))
         else:
+            parts += [say("on {machine}", machine=on) for _, on in _machine(entry)]
             parts.append(_model(usage.model)[0])
             parts += [say("context {pct}%", pct=pct)] if pct is not None else []
             parts.append(
@@ -124,9 +130,9 @@ def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
         lines.append(" · ".join(parts))
         if at.row is None:
             wired = _wired(team, at.column)
-            lines.append("  ·  ".join(f"{k}: {v}" for k, v in wired))
+            lines.append(_in_a_line(wired))
             origin = _origin(shell, team, at.column)
-            lines.append("  ·  ".join(f"{k}: {v}" for k, v in origin))
+            lines.append(_in_a_line(origin))
     return lines
 
 
@@ -158,15 +164,18 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     if (away := absence_of(entry.creature)) is not None:
         rows = [(say("state"), str(away)), (say("machine"), away.machine)]
         rows += [(say("then"), away.later)] if away.later else []
+        rows += [(say("reason"), away.failed)] if away.failed else []
         return rows + _wired(team, cid) + _origin(shell, team, cid)
     if guest_of(entry.creature) is not None:
         rows = [(say("state"), state(shell, entry)[2]), (say("agent"), say(OUTSIDE))]
+        rows += _machine(entry)
         return rows + _wired(team, cid) + _origin(shell, team, cid)
     usage = entry.view.usage
     model, provider = _model(usage.model)
     cost = usage.whole_cost()
     rows = [
         (say("state"), state(shell, entry)[2]),
+        *_machine(entry),
         (say("model"), model),
         (say("provider"), provider),
         (say("context"), usage.context_words() or EMPTY),
@@ -180,6 +189,10 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
         ),
         (say("completion"), say("{n} tokens", n=tokens(usage.tokens_out))),
     ]
+    if shell.asks.now(entry) is None:
+        shell.asks.look(entry)
+    asks = shell.asks.words(entry)
+    rows += [(say("before changes"), asks)] if asks else []
     rows += [(say("cost"), money(cost, 3))] if any(cost.values()) else []
     if entry.view.queued_count:
         rows.append(
@@ -189,6 +202,12 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
             )
         )
     return rows + _wired(team, cid) + _origin(shell, team, cid)
+
+
+def _machine(entry: Any) -> Rows:
+    """Where it runs, when that is not the server itself."""
+    home = getattr(entry.creature, "home", HOST_NODE)
+    return [] if home == HOST_NODE else [(say("machine"), home)]
 
 
 def _wired(team: Team, cid: str) -> Rows:
@@ -207,6 +226,7 @@ def _wired(team: Team, cid: str) -> Rows:
 def session(shell: "KtuiShell", team: Team, started: float) -> list[Section]:
     """Under the picture: the totals of the session, and what was said last."""
     usages = [e.view.usage for e in shell.entries.values()]
+    usages += shell.gone.not_here().values()
     prompt, out = sum(u.tokens_in for u in usages), sum(u.tokens_out for u in usages)
     cached = sum(u.cached for u in usages) * 100 // prompt if prompt else 0
     spent = no_cost()

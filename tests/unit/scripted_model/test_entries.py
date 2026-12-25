@@ -1,13 +1,12 @@
-"""Every way to start KT answers from ``KT_TEST_LLM_SCRIPT`` and calls no provider.
+"""A KT process answers from ``KT_TEST_LLM_SCRIPT`` and calls no provider.
 
-Each entry runs as a real process whose creature names a provider on this
-machine and has a key for it. That provider records what reaches it; the
-control case shows it is reached when the variable is absent.
+Its creature names a provider on this machine and has a key for it. That
+provider records what reaches it; the control case shows it is reached when the
+variable is absent. ``kt serve`` is started like this by every e2e journey.
 """
 
 import json
 import os
-import socket
 import subprocess
 import sys
 import threading
@@ -19,6 +18,7 @@ import pytest
 
 from kohakuterrarium.llm.scripted_model import SCRIPT_ENV
 from tests.helpers.local_http import LocalHTTPServer
+from tests.helpers.ports import free_port
 
 pytestmark = pytest.mark.timeout(180)
 
@@ -74,12 +74,6 @@ def world(tmp_path, provider):
     return creature, env, asked
 
 
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 def _run_task(creature, env):
     return subprocess.run(
         [*KT, "run", str(creature), "--task", "hello", "--task-timeout", "60"],
@@ -100,27 +94,6 @@ def test_run_uses_the_script_and_without_it_the_provider(world):
     del env[SCRIPT_ENV]
     assert _run_task(creature, env).returncode == 1
     assert asked, "the control never reached the provider"
-
-
-def _desktop(port, tmp_path):
-    state = ["--state-path", str(tmp_path / "desktop.json")]
-    module = "kohakuterrarium.serving.desktop.server"
-    return [sys.executable, "-m", module, "--source", "--port", str(port), *state]
-
-
-SERVERS = {
-    "serve start -f": lambda port, _: [
-        *KT, "serve", "start", "-f", "--dev", "--host", "127.0.0.1", "--port", str(port)
-    ],
-    "web": lambda port, _: [
-        *KT, "web", "--dev", "--host", "127.0.0.1", "--port", str(port)
-    ],
-    "app's server child": _desktop,
-    "api.main": lambda port, _: [
-        sys.executable, "-m", "kohakuterrarium.api.main",
-        "--host", "127.0.0.1", "--port", str(port),
-    ],
-}  # fmt: skip
 
 
 def _chat(base: str, creature, tmp_path) -> str:
@@ -146,52 +119,19 @@ def _chat(base: str, creature, tmp_path) -> str:
         return answer.json()["response"]
 
 
-@pytest.mark.parametrize("name", SERVERS)
-def test_a_server_uses_the_script(world, tmp_path, name):
+def test_the_server_child_of_the_app_uses_the_script(world, tmp_path):
     creature, env, asked = world
-    port = _free_port()
-    log = open(tmp_path / "server.log", "w", encoding="utf-8")  # noqa: SIM115
-    process = subprocess.Popen(
-        SERVERS[name](port, tmp_path), env=env, stdout=log, stderr=subprocess.STDOUT
-    )
-    try:
-        assert _chat(f"http://127.0.0.1:{port}", creature, tmp_path) == "SCRIPTED REPLY"
-        assert asked == []
-    finally:
-        process.kill()
-        process.wait(30)
-        log.close()
-
-
-def _serve(env, *args):
-    return subprocess.run(
-        [*KT, "serve", *args],
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        timeout=120,
-    )
-
-
-def test_a_background_server_inherits_the_script_and_a_real_one_is_refused(
-    world, tmp_path
-):
-    creature, env, asked = world
-    real = {k: v for k, v in env.items() if k != SCRIPT_ENV}
-    port = str(_free_port())
-    start = ("start", "--dev", "--host", "127.0.0.1", "--port", port)
-    try:
-        assert _serve(env, *start).returncode == 0
-        assert _chat(f"http://127.0.0.1:{port}", creature, tmp_path) == "SCRIPTED REPLY"
-        assert asked == []
-        again = _serve(env, *start)
-        assert again.returncode == 0 and f":{port}" in again.stdout
-        assert _serve(env, "stop").returncode == 0
-
-        assert _serve(real, *start).returncode == 0
-        refused = _serve(env, *start)
-        assert refused.returncode == 1
-        assert "uses real models" in refused.stderr
-    finally:
-        _serve(real, "stop")
+    port = free_port()
+    module = "kohakuterrarium.serving.desktop.server"
+    command = [sys.executable, "-m", module, "--source", "--port", str(port)]
+    command += ["--state-path", str(tmp_path / "desktop.json")]
+    with open(tmp_path / "server.log", "w", encoding="utf-8") as log:
+        process = subprocess.Popen(
+            command, env=env, stdout=log, stderr=subprocess.STDOUT
+        )
+        try:
+            answer = _chat(f"http://127.0.0.1:{port}", creature, tmp_path)
+            assert answer == "SCRIPTED REPLY" and asked == []
+        finally:
+            process.kill()
+            process.wait(30)

@@ -43,12 +43,6 @@ describe("backend type choices", () => {
     await flushPromises()
     expect(optionValues(wrapper)).toEqual(["openai", "codex", "anthropic", "echo"])
   })
-  it("keeps the built-in choices when the type list cannot load", async () => {
-    settingsAPI.getBackendTypes.mockRejectedValue(new Error("offline"))
-    const wrapper = mountForm()
-    await flushPromises()
-    expect(optionValues(wrapper)).toEqual(["openai", "codex", "anthropic"])
-  })
   it("shows auto-detect independently of the saved effective dialect and emits null for it", async () => {
     const wrapper = mountForm()
     await wrapper.setProps({

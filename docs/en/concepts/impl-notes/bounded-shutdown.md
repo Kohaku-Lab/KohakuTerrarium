@@ -66,7 +66,7 @@ does not stop uncooperative work.
 | `timed_out` / `expired_stage` | The deadline passed, and at which stage. |
 | `forced` | Escalated cancellation was used. |
 | `abandoned` | Labels (`processing`, `job:<id>`, `subagent:<id>`, `finalizer:<name>`, `stage:<name>`) the shutdown stopped waiting for. |
-| `errors` | Settlement and provider-close failures. |
+| `errors` | Provider-close failures. A failure while a stopped job is settled is logged. |
 
 `settled=False, terminated=True` means a forced shutdown completed.
 `terminated=False` means the call returned while work may still be
@@ -86,9 +86,8 @@ alive. Once it has all exited, `start()` reopens the sinks.
 ### Error precedence
 
 1. `ShutdownIncompleteError` whenever work was forced or abandoned; the
-   first settlement or provider error is its `__cause__`.
-2. Otherwise the interrupted-job settlement failure (`RuntimeError`).
-3. Otherwise the first provider-close failure. A settled stop that
+   first provider error is its `__cause__`.
+2. Otherwise the first provider-close failure. A settled stop that
    failed only this way can be retried and re-closes failed providers.
 
 ## Invariants preserved

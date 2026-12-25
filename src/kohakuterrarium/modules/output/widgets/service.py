@@ -20,6 +20,8 @@ from typing import Any, Literal
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.errors import RendererUnavailable
 from kohakuterrarium.modules.output.event import OutputEvent, Surface
+from kohakuterrarium.modules.output.questions.deeds import approval_question
+from kohakuterrarium.modules.output.questions.model import split_version_id
 from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
     LegacyWidgetsMixin,
@@ -38,6 +40,8 @@ MAX_STATE_BYTES = 64 * 1024
 MESSAGE_BURST = 10
 MESSAGE_WINDOW_S = 10.0
 MAX_RECORDS = 2048
+# So many messages are known again when a client sends them a second time.
+MAX_TAKEN = 512
 ASK_CLOSE_BOUND_S = 5.0
 
 _clock = time.monotonic
@@ -61,7 +65,10 @@ class WidgetMessage:
     data: dict[str, Any] = field(default_factory=dict)
     origin: Origin = "renderer"
     user: str | None = None
+    # When its client sent it; 0 when it did not say.
     ts: float = 0.0
+    # The client's own id of it: with one it is taken once.
+    message_id: str = ""
 
 
 @dataclass
@@ -144,9 +151,6 @@ class WidgetRegistry:
                     return
                 if not self._records[wid].consumers:
                     del self._records[wid]
-
-    def has_waiter(self) -> bool:
-        return bool(self.waiting())
 
     def waiting(self) -> list[WidgetRecord]:
         """The open widgets whose sender waits for one message, oldest first."""
@@ -286,6 +290,10 @@ class WidgetService(LegacyWidgetsMixin):
         self._agent_ref: Callable[[], Any] | None = None
         self._restored_from: int | None = None
         self._tasks: set[asyncio.Task] = set()
+        # Sends the newest state of a client to the outputs, the session among them.
+        self.sending_state: asyncio.Task | None = None
+        # The messages that came with an id, and what became of them.
+        self._taken: dict[str, str] = {}
 
     def bind_agent(self, agent: Any) -> None:
         """Route unclaimed messages to ``agent`` and restore from its session."""
@@ -303,11 +311,15 @@ class WidgetService(LegacyWidgetsMixin):
         """Whether a person can answer what these widgets ask."""
         return bool(getattr(self._router, "attended", False))
 
+    def open_asks(self) -> list[str]:
+        """The ids of all questions that something here waits on, the oldest first."""
+        replies = self.pending_replies.copy().items()
+        ids = [event_id for event_id, reply in replies if not reply.done()]
+        ids += [record.widget_id for record in self.registry.waiting()]
+        return list(dict.fromkeys(ids))
+
     def has_pending_reply(self) -> bool:
-        return (
-            any(not reply.done() for reply in self.pending_replies.copy().values())
-            or self.registry.has_waiter()
-        )
+        return bool(self.open_asks())
 
     def waited_for(self) -> set[str]:
         """The ids of the widgets that a tool or plugin here waits on."""
@@ -317,10 +329,7 @@ class WidgetService(LegacyWidgetsMixin):
     def pending_question(self) -> dict[str, Any] | None:
         """The oldest question that waits for the user, in short, with the
         ``count`` of all that wait, or ``None``."""
-        replies = self.pending_replies.copy().items()
-        ids = [event_id for event_id, reply in replies if not reply.done()]
-        ids += [record.widget_id for record in self.registry.waiting()]
-        ids = list(dict.fromkeys(ids))
+        ids = self.open_asks()
         for widget_id in ids:
             record = self.registry.get(widget_id)
             if record is not None:
@@ -333,8 +342,8 @@ class WidgetService(LegacyWidgetsMixin):
         question = None if self.attended else self.pending_question()
         if question is None:
             return ""
-        tool = question["tool"]
-        return nobody_answered(f"Allow tool: {tool}?" if tool else question["text"])
+        asked = self.registry.get(question["id"]).spec if question["tool"] else None
+        return nobody_answered(approval_question(asked) if asked else question["text"])
 
     async def open(
         self,
@@ -539,7 +548,21 @@ class WidgetService(LegacyWidgetsMixin):
             return
 
     def submit_message(self, msg: WidgetMessage) -> str:
-        """Route one message; return ``accepted``, ``dropped``, ``unknown`` or ``rate_limited``."""
+        """Route one message; return ``accepted``, ``dropped``, ``unknown`` or ``rate_limited``.
+
+        One that comes again under its ``message_id`` gets the answer of the first time.
+        """
+        if not msg.message_id:
+            return self._route(msg)
+        if (status := self._taken.get(msg.message_id)) is None:
+            status = self._taken[msg.message_id] = self._route(msg)
+            if len(self._taken) > MAX_TAKEN:
+                del self._taken[next(iter(self._taken))]
+        return status
+
+    def _route(self, msg: WidgetMessage) -> str:
+        if split_version_id(msg.widget_id):
+            return self._legacy_message(msg)
         if self.close_abandoned(msg.widget_id):
             return "unknown"
         record = self._lookup(msg.widget_id)
@@ -610,7 +633,7 @@ class WidgetService(LegacyWidgetsMixin):
         if not state_fits(merged):
             return "dropped"
         record.state = merged
-        self._schedule(
+        self.sending_state = self._schedule(
             self._router.emit_widget(
                 OutputEvent(
                     type="widget_state",

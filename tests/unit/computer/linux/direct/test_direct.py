@@ -10,9 +10,12 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
+from kohakuterrarium.builtins.plugins.sandbox import plugin as sandbox
+from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.linux.direct import place as place_module
 from kohakuterrarium.computer.linux.direct.place import PROGRAMS, DirectPlace
+from kohakuterrarium.computer.linux.direct.sound import output_here
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
     NOT_HERE,
@@ -58,13 +61,20 @@ def linux(monkeypatch):
 
 
 def has(
-    monkeypatch, platform="linux", machine="x86_64", libc=("glibc", "2.36"), bits=64
+    monkeypatch,
+    platform="linux",
+    machine="x86_64",
+    libc=("glibc", "2.36"),
+    bits=64,
+    macos="",
 ):
     """Make this look like another computer to what chooses the runtime."""
     size = 2 ** (bits - 1) - 1
     here = SimpleNamespace(platform=platform, version_info=(3, 13), maxsize=size)
     monkeypatch.setattr(reader_package, "sys", here)
-    known = SimpleNamespace(machine=lambda: machine, libc_ver=lambda: libc)
+    known = SimpleNamespace(
+        machine=lambda: machine, libc_ver=lambda: libc, mac_ver=lambda: (macos,)
+    )
     monkeypatch.setattr(reader_package, "platform", known)
 
 
@@ -138,7 +148,12 @@ async def test_it_cannot_work_before_its_hand_is_there(
         ({"libc": ("glibc", "2.27")}, None),
         ({"libc": ("", "")}, None),
         ({"machine": "aarch64", "bits": 32}, None),
-        ({"platform": "darwin", "machine": "arm64"}, None),
+        (
+            {"platform": "darwin", "machine": "arm64", "macos": "14.5"},
+            "cp313-cp313-macosx_14_0_arm64",
+        ),
+        ({"platform": "darwin", "machine": "arm64", "macos": "13.6"}, None),
+        ({"platform": "darwin", "machine": "x86_64", "macos": "14.5"}, None),
     ],
 )
 def test_only_a_runtime_that_starts_here_is_fetched(monkeypatch, computer, wheel):
@@ -151,6 +166,16 @@ async def test_a_desk_without_network_is_refused_not_given_one(linux, tmp_path):
     with pytest.raises(PlaceUnavailableError, match="cannot keep a desktop from"):
         await DirectPlace(tmp_path).open(Desk("s1", "alice", network=False))
     assert list(tmp_path.iterdir()) == []
+
+
+async def test_a_desk_that_no_rule_can_hold_is_refused_when_one_must(
+    linux, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(sandbox, "confinement_backend", lambda: None)
+    rules = SandboxPlugin(os_enforce="require")
+    desk = Desk("s1", "alice", folder=tmp_path, programs=rules)
+    with pytest.raises(PlaceUnavailableError, match="kernel sandbox"):
+        await DirectPlace(tmp_path / "desks").open(desk)
 
 
 async def _a_view_waits_for_the_screen(viewer, session):
@@ -173,6 +198,36 @@ async def _a_view_waits_for_the_screen(viewer, session):
         await viewer.perform({"do": "key", "keys": "f9"})
         assert await waiting is None
     await viewer.close()
+
+
+@pytest.mark.parametrize(
+    ("there", "users_server", "deaf", "way"),
+    [
+        ({"parec", "pulseaudio"}, True, "", "server"),
+        ({"parec"}, True, "", "output"),
+        ({"parec"}, False, "sound_server_missing", ""),
+        ({"pulseaudio"}, False, "sound_recorder_missing", ""),
+        (set(), True, "sound_recorder_missing", ""),
+    ],
+)
+def test_a_desk_is_heard_with_what_the_computer_has(
+    linux, monkeypatch, tmp_path, there, users_server, deaf, way
+):
+    """A server of its own comes first, as it leaves the user's alone."""
+    monkeypatch.setattr(
+        place_module.shutil, "which", lambda name: name if name in there else None
+    )
+    monkeypatch.delenv("PULSE_SERVER", raising=False)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    if users_server:
+        (tmp_path / "pulse").mkdir()
+        (tmp_path / "pulse" / "native").touch()
+    features = DirectPlace(tmp_path / "desks").features
+    assert (features.deaf, "listen" in features.steps) == (deaf, not deaf)
+    known = output_here().environment(tmp_path / "run", "kt-desk")
+    assert known.get("KT_SOUND", "") == way
+    # the programs of the desk never play into the output the user hears
+    assert ("PULSE_SINK" in known) == (way == "output")
 
 
 @pytest.mark.skipif(not RUNS_HERE, reason="needs Linux with a virtual screen")

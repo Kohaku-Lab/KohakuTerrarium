@@ -7,6 +7,10 @@ class ToolOptionError(ValueError):
     """Raised when a runtime tool option violates its schema."""
 
 
+class ToolOptionUnavailableError(ToolOptionError):
+    """Raised for a value that is right but cannot be used now, as without its key."""
+
+
 def validate_tool_options(
     tool_name: str,
     values: dict[str, Any],
@@ -41,7 +45,7 @@ def _coerce_value(tool_name: str, key: str, value: Any, spec: dict[str, Any]) ->
         disabled = spec.get("disabled_values") or {}
         if value in disabled:
             reason = str(disabled[value] or "This value is currently unavailable")
-            raise ToolOptionError(reason)
+            raise ToolOptionUnavailableError(reason)
         return value
     if kind == "string":
         if not isinstance(value, str):

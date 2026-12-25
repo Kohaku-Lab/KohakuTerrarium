@@ -1,6 +1,7 @@
 """Explicit tool execution bindings shared by agents and tool-only hosts."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -12,7 +13,9 @@ from kohakuterrarium.modules.tool.doc_mode import (
     DOC_MODE_FULL,
     resolve_doc_mode,
 )
+from kohakuterrarium.utils.file.guard import FileReadState
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.loop_steps import Part, Tell, in_steps, part
 
 logger = get_logger(__name__)
 
@@ -26,10 +29,17 @@ class ExecutionBinding:
     tool_doc_mode: str = DEFAULT_DOC_MODE
     job_namespace: str = "tool"
     artifact_store: Any = None
+    # What each client has read, so that none writes over what another one changed.
+    read_states: dict[str, FileReadState] = field(default_factory=dict)
 
 
 class ExecutorContextMixin:
     """Resolve explicit bindings or the existing live Agent binding."""
+
+    def _init_parts_state(self) -> None:
+        # Hears what the user has to know of a tool from outside KT.
+        self.tell_note: Tell | None = None
+        self._parts: dict[str, Part] = {}
 
     @property
     def _execution_plugins(self):
@@ -81,6 +91,16 @@ class ExecutorContextMixin:
             },
         )
 
+    def _run_of(self, tool: Tool) -> Callable[..., Any]:
+        """What runs ``tool`` once every plugin hook has seen the arguments."""
+        known = self._parts.get(tool.tool_name)
+        if known is None or known.about is not tool:
+            known = part(tool.tool_name, tool, tell=self.tell_note)
+            if known is None:
+                return tool.execute
+            self._parts[tool.tool_name] = known
+        return partial(in_steps, known, tool.execute)
+
     def _wrap_tool_execute(
         self,
         tool: Tool,
@@ -98,11 +118,11 @@ class ExecutorContextMixin:
             context = self._build_tool_context()
         plugins = self._execution_plugins
         if plugins is None:
-            return tool.execute
+            return self._run_of(tool)
         return plugins.wrap_method(
             "pre_tool_execute",
             "post_tool_execute",
-            tool.execute,
+            self._run_of(tool),
             input_kwarg="args",
             extra_kwargs={
                 "tool_name": tool.tool_name,
@@ -163,13 +183,17 @@ class ExecutorContextMixin:
         """Where the tools of a call that starts now work."""
         return self.binding.context.working_dir if self.binding else self._working_dir
 
-    def _build_tool_context(self) -> ToolContext:
-        """Build ToolContext for context-aware tools."""
+    def _build_tool_context(self, asker: str = "") -> ToolContext:
+        """Build ToolContext for context-aware tools; ``asker`` is a client, if several."""
         if self.binding is not None:
             context = replace(
                 self.binding.context,
                 runtime_services=dict(self.binding.context.runtime_services),
             )
+            if asker:
+                context.file_read_state = self.binding.read_states.setdefault(
+                    asker, FileReadState()
+                )
             context.runtime_services.update(
                 self.binding.plugins.collect_runtime_services(context)
             )

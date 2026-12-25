@@ -7,9 +7,7 @@
         <span class="kt-text-body font-semibold text-warm-800 dark:text-warm-200 truncate">
           {{ t("studio.module.doc.headTitle", { name }) }}
         </span>
-        <span v-if="path" class="kt-text-caption font-mono text-warm-500 truncate" :title="path">
-          {{ path }}
-        </span>
+        <PathText v-if="path" class="kt-text-caption font-mono text-warm-500" :path="path" />
       </div>
       <span v-if="loading" class="kt-text-caption text-warm-500">
         {{ t("studio.common.loading") }}
@@ -46,6 +44,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue"
 
+import PathText from "@/design/PathText.vue"
 import MonacoEditor from "@/features/studio/code/MonacoEditor.vue"
 import KButton from "@/features/studio/common/KButton.vue"
 import { moduleAPI } from "@/features/studio/api/api"

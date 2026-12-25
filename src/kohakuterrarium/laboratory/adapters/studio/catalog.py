@@ -6,10 +6,13 @@ from typing import Any
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.protocols import LabRegistrar
+from kohakuterrarium.packages.installed.report import Report
 from kohakuterrarium.studio.catalog.packages.packages import (
-    install_package_op,
-    list_installed_packages,
+    Installed,
+    install_and_tell,
+    packages_with_state,
     uninstall_package_op,
+    update_and_tell,
 )
 from kohakuterrarium.studio.catalog.packages.scan import scan_worker_creatures
 from kohakuterrarium.utils.logging import get_logger
@@ -58,11 +61,14 @@ class StudioCatalogAdapter:
             case "creatures":
                 return {"creatures": await asyncio.to_thread(scan_worker_creatures)}
             case "list":
-                return {"packages": list_installed_packages()}
+                packages = await asyncio.to_thread(packages_with_state)
+                return {"packages": packages}
             case "install":
                 return await self._op_install(msg.body)
             case "uninstall":
                 return await self._op_uninstall(msg.body)
+            case "update":
+                return await self._op_update(msg.body)
             case _:
                 return {
                     "error": {
@@ -85,13 +91,13 @@ class StudioCatalogAdapter:
         if name_override is not None and not isinstance(name_override, str):
             raise ValueError("name must be a string if provided")
         # Installation performs blocking filesystem, Git, and package-manager work.
-        installed = await asyncio.to_thread(
-            install_package_op,
+        done = await asyncio.to_thread(
+            install_and_tell,
             source,
             editable=editable,
             name=name_override,
         )
-        return {"installed": installed}
+        return {"installed": done.name, **_told(done)}
 
     async def _op_uninstall(self, body: dict[str, Any]) -> dict[str, Any]:
         if self._is_host:
@@ -102,8 +108,24 @@ class StudioCatalogAdapter:
         if not isinstance(name, str) or not name:
             raise ValueError("name is required")
         # Recursive package removal is blocking filesystem work.
-        removed = await asyncio.to_thread(uninstall_package_op, name)
-        return {"removed": bool(removed)}
+        report = Report()
+        removed = await asyncio.to_thread(uninstall_package_op, name, report=report)
+        return {"removed": bool(removed), **_told(Installed(name, report.notes))}
+
+    async def _op_update(self, body: dict[str, Any]) -> dict[str, Any]:
+        if self._is_host:
+            raise PermissionError(
+                "update via studio.catalog is disabled on the host adapter"
+            )
+        name = body.get("name")
+        if not isinstance(name, str) or not name:
+            raise ValueError("name is required")
+        code, message, done = await asyncio.to_thread(update_and_tell, name)
+        return {"code": code, "message": message, **_told(done)}
+
+
+def _told(done: Installed) -> dict[str, Any]:
+    return {"complete": done.complete, "notes": done.told(running=True)}
 
 
 __all__ = ["StudioCatalogAdapter"]

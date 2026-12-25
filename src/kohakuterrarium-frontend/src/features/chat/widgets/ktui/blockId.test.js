@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
 import { blockHash, blockIdsFor } from "./blockId.js"
-import { splitMarkup } from "./markup.js"
+import { splitMarkup } from "./markup/index.js"
 
 const FIXTURE = JSON.parse(readFileSync("../../tests/fixtures/kt_ui_markup.json", "utf-8"))
 
@@ -15,7 +15,7 @@ describe("inline UI block ids", () => {
 
   it("numbers identical blocks and skips open blocks and markdown", () => {
     const block = "<ui><text>x</text></ui>"
-    const segments = splitMarkup(`${block}\n${block}\nend <ui><text>`)
+    const segments = splitMarkup(`${block}\n${block}\nend\n<ui><text>`)
     const digest = blockHash(block)
     const ids = blockIdsFor(segments)
     expect(ids).toHaveLength(segments.length)

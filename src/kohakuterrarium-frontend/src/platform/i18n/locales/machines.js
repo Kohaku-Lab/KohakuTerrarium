@@ -1,6 +1,8 @@
 /** What the page says about other machines of a laboratory, in every supported locale. */
 export default {
   en: {
+    "machine.brings.package": "Starting it installs {package} on {machine} first.",
+    "machine.brings.creature": "Starting it sends it to {machine}.",
     "machine.own.startCutOff":
       "The process that runs the creatures ended while this session was starting. KohakuTerrarium starts that process again by itself. If the session did start, it appears in the list.",
     "machine.own.addCutOff":
@@ -25,7 +27,6 @@ export default {
       "{machine} takes long to answer. This may still be done; if it is not, try again later.",
     "machine.own.ended": "The process of the creatures ended",
     "machine.own.silent": "The process of the creatures does not answer yet",
-    "machine.silent": "{machine} takes long to answer",
     "machine.lineBroke": "Connection to {machine} broke",
     "lab.history.status.away": "machine away",
     "lab.history.status.awayOn": "{machine} away",
@@ -34,6 +35,8 @@ export default {
     "machine.messageLost": "Not delivered to {machines}: nobody there hears this channel any more.",
     "machine.rerunThen": "{machine} is away. This can be saved and rerun once it is back.",
     "machine.composer": "Message… {machine} gets it once it is back",
+    "machine.clockAhead": "Its clock is {time} ahead. The lists here are corrected.",
+    "machine.clockBehind": "Its clock is {time} behind. The lists here are corrected.",
     "machine.waitsFor": "waits for {machine} since {time}",
     "machine.waitsForHint":
       "Arrives once {machine} is back. The server keeps it until then, also over a restart.",
@@ -46,9 +49,11 @@ export default {
     "machine.awaySince": "{machine} is away since {time}.",
     "machine.sinceShort": "away since {time}",
     "machine.awayShort": "away",
+    "machine.newer": "Has a newer KohakuTerrarium. Update the one here, then start it there again.",
     "machine.awayTitle": "Away",
     "machine.noSessions": "No session waits for it.",
     "machine.wait": "Wait until it is back, or resume the session on another machine.",
+    "machine.returning": "{machine} is back and starts this session again.",
     "machine.waitOnly": "Wait until it is back. No other machine is connected now.",
     "machine.readSaved": "Read what was saved",
     "machine.readConversation": "Read the conversation",
@@ -58,7 +63,7 @@ export default {
     "machine.takeover.choose": "Machine to resume on",
     "machine.takeover.resumeOn": "Resume on {machine}",
     "machine.takeover.onReturn":
-      "When {machine} returns, its copy stops; what it did alone is kept as a separate session.",
+      "When {machine} returns, its copy stops; what it did alone becomes a branch of this session.",
     "machine.status.online": "connected",
     "machine.status.silent": "does not answer",
     "machine.status.unknown": "unknown",
@@ -87,6 +92,8 @@ export default {
     "machine.partGone": "What ran on {machine} is no longer saved here.",
   },
   "zh-TW": {
+    "machine.brings.package": "開始時會先在 {machine} 安裝 {package}。",
+    "machine.brings.creature": "開始時會把它傳到 {machine}。",
     "machine.own.startCutOff":
       "工作階段啟動途中，執行生物的程序結束了。KohakuTerrarium 會自己重新啟動它。如果工作階段已經啟動，就會出現在清單裡。",
     "machine.own.addCutOff":
@@ -102,21 +109,22 @@ export default {
     "machine.startSlow":
       "{machine} 啟動這個工作階段花了很久。它可能還會啟動；啟動後就會出現在清單裡。",
     "machine.addSlow":
-      "{machine} 加入這個生物花了很久。它可能還會加入；加入後就會出現在工作階段裡。",
+      "{machine} 加入這隻生物花了很久。它可能還會加入；加入後就會出現在工作階段裡。",
     "machine.lost":
       "{machine} 還沒回應，連線就中斷了。如果 {machine} 回來後沒有任何改變，請再試一次。",
     "machine.slow": "{machine} 很久沒有回應。這件事可能還會完成；如果沒有，請晚點再試。",
     "machine.own.ended": "執行生物的程序結束了",
     "machine.own.silent": "執行生物的程序還沒回應",
-    "machine.silent": "{machine} 很久沒有回應",
     "machine.lineBroke": "與 {machine} 的連線中斷了",
     "lab.history.status.away": "機器不在線",
     "lab.history.status.awayOn": "{machine} 不在線",
-    "lab.history.status.awayHint": "執行此工作階段的機器沒有連線",
+    "lab.history.status.awayHint": "執行這個工作階段的機器沒有連線",
     "machine.messageWaits": "{machines} 還沒收到，等它回來就會送達。",
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
-    "machine.rerunThen": "{machine} 不在線上，它回來後才能儲存並重新執行。",
+    "machine.rerunThen": "{machine} 不在線，它回來後才能儲存並重新執行。",
     "machine.composer": "輸入訊息… {machine} 回來後會收到",
+    "machine.clockAhead": "它的時鐘快了 {time}，這裡的清單已經校正。",
+    "machine.clockBehind": "它的時鐘慢了 {time}，這裡的清單已經校正。",
     "machine.waitsFor": "{time} 起等待 {machine}",
     "machine.waitsForHint": "{machine} 回來後就會送達。伺服器會一直保留，重新啟動也不會遺失。",
     "machine.undelivered": "未送達",
@@ -128,9 +136,11 @@ export default {
     "machine.awaySince": "{machine} 從 {time} 起不在線。",
     "machine.sinceShort": "{time} 起不在線",
     "machine.awayShort": "不在線",
+    "machine.newer": "那裡的 KohakuTerrarium 比較新。先更新這裡的，再到那裡重新啟動。",
     "machine.awayTitle": "不在線",
     "machine.noSessions": "沒有工作階段在等它。",
     "machine.wait": "可以等它回來，或在另一台機器上繼續這個工作階段。",
+    "machine.returning": "{machine} 回來了，正在恢復這個工作階段。",
     "machine.waitOnly": "請等它回來，目前沒有其他機器連線。",
     "machine.readSaved": "閱讀已儲存的內容",
     "machine.readConversation": "閱讀對話",
@@ -140,7 +150,7 @@ export default {
     "machine.takeover.choose": "要在哪台機器上繼續",
     "machine.takeover.resumeOn": "在 {machine} 上繼續",
     "machine.takeover.onReturn":
-      "{machine} 回來後，它那一份會停止；它獨自做過的事會另存成一個工作階段。",
+      "{machine} 回來後，它那一份會停止；它獨自做過的事會成為這個工作階段的一個分支。",
     "machine.status.online": "已連線",
     "machine.status.silent": "沒有回應",
     "machine.status.unknown": "未知",
@@ -165,10 +175,12 @@ export default {
     "machine.keptAsOf": "截至 {time} 的內容，{machine} 不在線。",
     "machine.keptThere": "這些訊息在 {machine} 上，它回來後就會顯示。",
     "machine.removed": "這個工作階段的生物都已移除。",
-    "machine.partAway": "{machine} 不在線上。{names} 之後在那裡做的事，等它回來才會顯示。",
+    "machine.partAway": "{machine} 不在線。{names} 之後在那裡做的事，等它回來才會顯示。",
     "machine.partGone": "在 {machine} 上執行的部分已不再保存在這裡。",
   },
   "zh-CN": {
+    "machine.brings.package": "开始时会先在 {machine} 安装 {package}。",
+    "machine.brings.creature": "开始时会把它传到 {machine}。",
     "machine.own.startCutOff":
       "会话启动途中，运行生物的进程结束了。KohakuTerrarium 会自己重新启动它。如果会话已经启动，就会出现在列表里。",
     "machine.own.addCutOff":
@@ -182,21 +194,22 @@ export default {
     "machine.addCutOff":
       "添加生物途中，与 {machine} 的连接断开了。如果已经添加，{machine} 回来后它就会出现在会话里。",
     "machine.startSlow": "{machine} 启动这个会话花了很久。它可能还会启动；启动后就会出现在列表里。",
-    "machine.addSlow": "{machine} 添加这个生物花了很久。它可能还会添加；添加后就会出现在会话里。",
+    "machine.addSlow": "{machine} 添加这只生物花了很久。它可能还会添加；添加后就会出现在会话里。",
     "machine.lost":
       "{machine} 还没回应，连接就断开了。如果 {machine} 回来后没有任何改变，请再试一次。",
     "machine.slow": "{machine} 很久没有回应。这件事可能还会完成；如果没有，请晚点再试。",
     "machine.own.ended": "运行生物的进程结束了",
     "machine.own.silent": "运行生物的进程还没回应",
-    "machine.silent": "{machine} 很久没有回应",
     "machine.lineBroke": "与 {machine} 的连接断开了",
     "lab.history.status.away": "机器不在线",
     "lab.history.status.awayOn": "{machine} 不在线",
-    "lab.history.status.awayHint": "运行此会话的机器没有连接",
+    "lab.history.status.awayHint": "运行这个会话的机器没有连接",
     "machine.messageWaits": "{machines} 还没收到，等它回来就会送达。",
     "machine.messageLost": "没有送到 {machines}：那里已经没有生物在听这个频道。",
     "machine.rerunThen": "{machine} 不在线，它回来后才能保存并重新运行。",
     "machine.composer": "输入消息… {machine} 回来后会收到",
+    "machine.clockAhead": "它的时钟快了 {time}，这里的列表已经校正。",
+    "machine.clockBehind": "它的时钟慢了 {time}，这里的列表已经校正。",
     "machine.waitsFor": "{time} 起等待 {machine}",
     "machine.waitsForHint": "{machine} 回来后就会送达。服务器会一直保留，重新启动也不会丢失。",
     "machine.undelivered": "未送达",
@@ -208,9 +221,11 @@ export default {
     "machine.awaySince": "{machine} 从 {time} 起不在线。",
     "machine.sinceShort": "{time} 起不在线",
     "machine.awayShort": "不在线",
+    "machine.newer": "那里的 KohakuTerrarium 比较新。先更新这里的，再到那里重新启动。",
     "machine.awayTitle": "不在线",
     "machine.noSessions": "没有会话在等它。",
     "machine.wait": "可以等它回来，或在另一台机器上继续这个会话。",
+    "machine.returning": "{machine} 回来了，正在恢复这个会话。",
     "machine.waitOnly": "请等它回来，目前没有其他机器连接。",
     "machine.readSaved": "阅读已保存的内容",
     "machine.readConversation": "阅读对话",
@@ -220,7 +235,7 @@ export default {
     "machine.takeover.choose": "要在哪台机器上继续",
     "machine.takeover.resumeOn": "在 {machine} 上继续",
     "machine.takeover.onReturn":
-      "{machine} 回来后，它那一份会停止；它独自做过的事会另存为一个会话。",
+      "{machine} 回来后，它那一份会停止；它独自做过的事会成为这个会话的一个分支。",
     "machine.status.online": "已连接",
     "machine.status.silent": "没有回应",
     "machine.status.unknown": "未知",
@@ -249,6 +264,8 @@ export default {
     "machine.partGone": "在 {machine} 上运行的部分已不再保存在这里。",
   },
   ja: {
+    "machine.brings.package": "開始するときに {package} を {machine} にインストールします。",
+    "machine.brings.creature": "開始するときに {machine} へ送ります。",
     "machine.own.startCutOff":
       "セッションの開始中に、クリーチャーを動かすプロセスが終了しました。KohakuTerrarium が自動で起動し直します。セッションが開始できていれば、一覧に表示されます。",
     "machine.own.addCutOff":
@@ -256,7 +273,7 @@ export default {
     "machine.own.lost":
       "クリーチャーを動かすプロセスが応答する前に終了しました。KohakuTerrarium が自動で起動し直します。そのあとも何も変わっていなければ、もう一度試してください。",
     "machine.own.slow":
-      "クリーチャーを動かすプロセスの応答に時間がかかっています。まだ実行される可能性があります。されなければ、あとでもう一度試してください。",
+      "クリーチャーを動かすプロセスの応答に時間がかかっています。このあと実行されることもあります。実行されていなければ、あとでもう一度試してください。",
     "machine.own.starting":
       "クリーチャーを動かすプロセスはまだ起動中です。何も行われていません。少し待ってからもう一度試してください。",
     "machine.startCutOff":
@@ -264,16 +281,15 @@ export default {
     "machine.addCutOff":
       "クリーチャーの追加中に {machine} との接続が切れました。追加できていれば、{machine} が戻ったときにセッションに表示されます。",
     "machine.startSlow":
-      "{machine} でのセッションの開始に時間がかかっています。まだ開始される可能性があり、開始されれば一覧に表示されます。",
+      "{machine} でのセッションの開始に時間がかかっています。このあと開始されれば、一覧に表示されます。",
     "machine.addSlow":
-      "{machine} でのクリーチャーの追加に時間がかかっています。まだ追加される可能性があり、追加されればセッションに表示されます。",
+      "{machine} でのクリーチャーの追加に時間がかかっています。このあと追加されれば、セッションに表示されます。",
     "machine.lost":
       "{machine} が応答する前に接続が切れました。{machine} が戻っても何も変わっていなければ、もう一度試してください。",
     "machine.slow":
-      "{machine} の応答に時間がかかっています。まだ実行される可能性があります。されなければ、あとでもう一度試してください。",
+      "{machine} の応答に時間がかかっています。このあと実行されることもあります。実行されていなければ、あとでもう一度試してください。",
     "machine.own.ended": "クリーチャーのプロセスが終了しました",
     "machine.own.silent": "クリーチャーのプロセスがまだ応答しません",
-    "machine.silent": "{machine} の応答に時間がかかっています",
     "machine.lineBroke": "{machine} との接続が切れました",
     "lab.history.status.away": "マシン未接続",
     "lab.history.status.awayOn": "{machine} 未接続",
@@ -281,24 +297,29 @@ export default {
     "machine.messageWaits": "{machines} にはまだ届いていません。戻ったときに届きます。",
     "machine.messageLost":
       "{machines} には届きませんでした。このチャンネルを聞いているクリーチャーがもういません。",
-    "machine.rerunThen": "{machine} は離れています。戻ると保存して再実行できます。",
+    "machine.rerunThen": "{machine} は接続されていません。戻ると、保存して再実行できます。",
     "machine.composer": "メッセージを入力… {machine} が戻ると届きます",
+    "machine.clockAhead": "時計が {time} 進んでいます。ここの一覧では補正しています。",
+    "machine.clockBehind": "時計が {time} 遅れています。ここの一覧では補正しています。",
     "machine.waitsFor": "{time} から {machine} を待っています",
     "machine.waitsForHint":
       "{machine} が戻ると届きます。それまでサーバーが保持し、再起動しても残ります。",
     "machine.undelivered": "未配信",
     "machine.undeliveredHint":
-      "{machine} はこのメッセージを受け取っていません。取り戻して送り直せます。",
-    "machine.takeBack": "メッセージを取り戻す",
-    "machine.notTakenBack": "メッセージを取り戻せませんでした。すでに送信中かもしれません。",
+      "{machine} はこのメッセージを受け取っていません。送信を取り消すと、送り直せます。",
+    "machine.takeBack": "送信を取り消す",
+    "machine.notTakenBack": "送信を取り消せませんでした。すでに配信中かもしれません。",
     "machine.callAway": "{machine} は接続されていません。戻ると結果が表示されます。",
     "machine.away": "{machine} は接続されていません。",
     "machine.awaySince": "{machine} は {time} から接続されていません。",
     "machine.sinceShort": "{time} から未接続",
     "machine.awayShort": "未接続",
+    "machine.newer":
+      "そちらの KohakuTerrarium のほうが新しいです。ここを更新してから、そちらで起動し直してください。",
     "machine.awayTitle": "未接続のマシン",
     "machine.noSessions": "待っているセッションはありません。",
     "machine.wait": "戻るまで待つか、別のマシンでこのセッションを再開できます。",
+    "machine.returning": "{machine} が戻りました。このセッションを再開しています。",
     "machine.waitOnly": "戻るまでお待ちください。いま接続中の別のマシンはありません。",
     "machine.readSaved": "保存された内容を読む",
     "machine.readConversation": "会話を読む",
@@ -308,7 +329,7 @@ export default {
     "machine.takeover.choose": "再開するマシン",
     "machine.takeover.resumeOn": "{machine} で再開",
     "machine.takeover.onReturn":
-      "{machine} が戻ると、そちらのコピーは停止し、単独で行った分は別のセッションとして残ります。",
+      "{machine} が戻ると、そちらのコピーは停止し、単独で行った分はこのセッションの分岐になります。",
     "machine.status.online": "接続中",
     "machine.status.silent": "応答なし",
     "machine.status.unknown": "不明",
@@ -333,12 +354,14 @@ export default {
     "machine.countAway": "{n} 体は未接続",
     "machine.keptAsOf": "{time} 時点の内容です。{machine} は接続されていません。",
     "machine.keptThere": "このメッセージは {machine} にあります。戻るとここに表示されます。",
-    "machine.removed": "このセッションのクリーチャーは取り除かれました。",
+    "machine.removed": "このセッションのクリーチャーは削除されました。",
     "machine.partAway":
       "{machine} は接続されていません。その後 {names} がそこで行ったことは、戻ると表示されます。",
     "machine.partGone": "{machine} で動いていた部分は、もうここに保存されていません。",
   },
   ko: {
+    "machine.brings.package": "시작할 때 {machine}에 {package}을(를) 먼저 설치합니다.",
+    "machine.brings.creature": "시작할 때 {machine}(으)로 보냅니다.",
     "machine.own.startCutOff":
       "세션을 시작하는 중에 크리처를 실행하는 프로세스가 종료되었습니다. KohakuTerrarium이 자동으로 다시 시작합니다. 세션이 시작되었다면 목록에 나타납니다.",
     "machine.own.addCutOff":
@@ -363,7 +386,6 @@ export default {
       "{machine}의 응답이 오래 걸립니다. 아직 처리될 수 있습니다. 처리되지 않으면 나중에 다시 시도하세요.",
     "machine.own.ended": "크리처 프로세스가 종료되었습니다",
     "machine.own.silent": "크리처 프로세스가 아직 응답하지 않습니다",
-    "machine.silent": "{machine}의 응답이 오래 걸립니다",
     "machine.lineBroke": "{machine}과(와)의 연결이 끊어졌습니다",
     "lab.history.status.away": "컴퓨터 연결 끊김",
     "lab.history.status.awayOn": "{machine} 연결 끊김",
@@ -372,8 +394,10 @@ export default {
     "machine.messageLost":
       "{machines}에 전달되지 않았습니다. 그곳에는 이 채널을 듣는 크리처가 더 이상 없습니다.",
     "machine.rerunThen":
-      "{machine}이(가) 자리를 비웠습니다. 돌아오면 저장하고 다시 실행할 수 있습니다.",
+      "{machine}이(가) 연결되어 있지 않습니다. 다시 연결되면 저장하고 다시 실행할 수 있습니다.",
     "machine.composer": "메시지 입력… {machine}이(가) 돌아오면 전달됩니다",
+    "machine.clockAhead": "시계가 {time} 빠릅니다. 이곳의 목록은 보정되어 있습니다.",
+    "machine.clockBehind": "시계가 {time} 느립니다. 이곳의 목록은 보정되어 있습니다.",
     "machine.waitsFor": "{time}부터 {machine} 대기 중",
     "machine.waitsForHint":
       "{machine}이(가) 돌아오면 전달됩니다. 그때까지 서버가 보관하며 다시 시작해도 남아 있습니다.",
@@ -387,19 +411,22 @@ export default {
     "machine.awaySince": "{machine}이(가) {time}부터 연결되어 있지 않습니다.",
     "machine.sinceShort": "{time}부터 연결 끊김",
     "machine.awayShort": "연결 끊김",
+    "machine.newer":
+      "그쪽 KohakuTerrarium이 더 최신 버전입니다. 이쪽을 먼저 업데이트한 뒤 그쪽에서 다시 시작하세요.",
     "machine.awayTitle": "연결이 끊긴 컴퓨터",
     "machine.noSessions": "기다리는 세션이 없습니다.",
     "machine.wait": "돌아올 때까지 기다리거나 다른 컴퓨터에서 이 세션을 이어갈 수 있습니다.",
-    "machine.waitOnly": "돌아올 때까지 기다려 주세요. 지금 연결된 다른 컴퓨터가 없습니다.",
+    "machine.returning": "{machine}이(가) 돌아와 이 세션을 다시 시작하고 있습니다.",
+    "machine.waitOnly": "돌아올 때까지 기다리세요. 지금 연결된 다른 컴퓨터가 없습니다.",
     "machine.readSaved": "저장된 내용 읽기",
     "machine.readConversation": "대화 읽기",
     "machine.silent": "{machine}이(가) 지금 응답하지 않습니다.",
     "machine.silentHint":
-      "마지막으로 받은 내용입니다. 잠시 기다려 주세요. 계속 응답이 없으면 곧 연결이 끊긴 것으로 처리되며, 그때 다른 컴퓨터에서 이어갈 수 있습니다.",
+      "마지막으로 받은 내용입니다. 잠시 기다리세요. 계속 응답이 없으면 곧 연결이 끊긴 것으로 처리되며, 그때 다른 컴퓨터에서 이어갈 수 있습니다.",
     "machine.takeover.choose": "이어갈 컴퓨터",
     "machine.takeover.resumeOn": "{machine}에서 이어가기",
     "machine.takeover.onReturn":
-      "{machine}이(가) 돌아오면 그쪽 사본은 멈추고, 혼자 한 일은 별도의 세션으로 남습니다.",
+      "{machine}이(가) 돌아오면 그쪽 사본은 멈추고, 혼자 한 일은 이 세션의 분기가 됩니다.",
     "machine.status.online": "연결됨",
     "machine.status.silent": "응답 없음",
     "machine.status.unknown": "알 수 없음",
@@ -420,7 +447,7 @@ export default {
     "machine.notBackOn": "{machine}에서 {name}을(를) 되살리지 못했습니다",
     "machine.triesAgain": "{time}에 다시 시도합니다",
     "machine.changeBack": "다시 실행되면 변경할 수 있음",
-    "machine.countAway": "{n}개 연결 안 됨",
+    "machine.countAway": "{n}마리 연결 안 됨",
     "machine.keptAsOf": "{time} 기준 내용입니다. {machine}이(가) 연결되어 있지 않습니다.",
     "machine.keptThere": "이 메시지는 {machine}에 있습니다. 돌아오면 여기에 표시됩니다.",
     "machine.removed": "이 세션의 크리처가 모두 제거되었습니다.",
@@ -429,16 +456,18 @@ export default {
     "machine.partGone": "{machine}에서 실행된 부분은 더 이상 여기에 저장되어 있지 않습니다.",
   },
   de: {
+    "machine.brings.package": "Beim Start wird zuerst {package} auf {machine} installiert.",
+    "machine.brings.creature": "Beim Start wird es an {machine} geschickt.",
     "machine.own.startCutOff":
       "Der Prozess, in dem die Kreaturen laufen, endete, während diese Sitzung startete. KohakuTerrarium startet ihn von selbst neu. Falls die Sitzung gestartet ist, erscheint sie in der Liste.",
     "machine.own.addCutOff":
       "Der Prozess, in dem die Kreaturen laufen, endete, während diese Kreatur hinzugefügt wurde. KohakuTerrarium startet ihn von selbst neu. Falls die Kreatur hinzugefügt ist, erscheint sie in der Sitzung.",
     "machine.own.lost":
-      "Der Prozess, in dem die Kreaturen laufen, endete, bevor er geantwortet hat. KohakuTerrarium startet ihn von selbst neu. Falls sich dann nichts geändert hat, bitte noch einmal versuchen.",
+      "Der Prozess, in dem die Kreaturen laufen, endete, bevor er geantwortet hat. KohakuTerrarium startet ihn von selbst neu. Falls sich dann nichts geändert hat, versuche es noch einmal.",
     "machine.own.slow":
-      "Der Prozess, in dem die Kreaturen laufen, braucht lange für eine Antwort. Das kann noch erledigt werden; falls nicht, bitte später noch einmal versuchen.",
+      "Der Prozess, in dem die Kreaturen laufen, braucht lange für eine Antwort. Vielleicht wird es trotzdem noch erledigt; falls nicht, versuche es später noch einmal.",
     "machine.own.starting":
-      "Der Prozess, in dem die Kreaturen laufen, startet noch. Es wurde nichts getan; bitte gleich noch einmal versuchen.",
+      "Der Prozess, in dem die Kreaturen laufen, startet noch. Es wurde nichts getan; versuche es gleich noch einmal.",
     "machine.startCutOff":
       "Die Verbindung zu {machine} brach ab, während diese Sitzung startete. Falls sie gestartet ist, erscheint sie in der Liste, sobald {machine} wieder da ist.",
     "machine.addCutOff":
@@ -448,12 +477,11 @@ export default {
     "machine.addSlow":
       "{machine} braucht lange, um diese Kreatur hinzuzufügen. Sie kann noch hinzukommen; dann erscheint sie in der Sitzung.",
     "machine.lost":
-      "Die Verbindung zu {machine} brach ab, bevor eine Antwort kam. Falls sich nichts geändert hat, wenn {machine} wieder da ist, bitte noch einmal versuchen.",
+      "Die Verbindung zu {machine} brach ab, bevor eine Antwort kam. Falls sich nichts geändert hat, wenn {machine} wieder da ist, versuche es noch einmal.",
     "machine.slow":
-      "{machine} braucht lange für eine Antwort. Das kann noch erledigt werden; falls nicht, bitte später noch einmal versuchen.",
+      "{machine} braucht lange für eine Antwort. Vielleicht wird es trotzdem noch erledigt; falls nicht, versuche es später noch einmal.",
     "machine.own.ended": "Der Prozess der Kreaturen ist beendet",
     "machine.own.silent": "Der Prozess der Kreaturen antwortet noch nicht",
-    "machine.silent": "{machine} braucht lange für eine Antwort",
     "machine.lineBroke": "Verbindung zu {machine} abgebrochen",
     "lab.history.status.away": "Maschine nicht verbunden",
     "lab.history.status.awayOn": "{machine} nicht verbunden",
@@ -464,10 +492,12 @@ export default {
       "Nicht bei {machines} angekommen: Dort hört niemand mehr auf diesen Kanal.",
     "machine.rerunThen":
       "{machine} ist nicht da. Speichern und erneut ausführen geht, sobald sie wieder da ist.",
-    "machine.composer": "Nachricht … {machine} erhält sie nach der Rückkehr",
+    "machine.composer": "Nachricht… {machine} erhält sie nach der Rückkehr",
+    "machine.clockAhead": "Die Uhr geht {time} vor. Die Listen hier sind berichtigt.",
+    "machine.clockBehind": "Die Uhr geht {time} nach. Die Listen hier sind berichtigt.",
     "machine.waitsFor": "wartet seit {time} auf {machine}",
     "machine.waitsForHint":
-      "Kommt an, sobald {machine} zurück ist. Der Server bewahrt sie bis dahin auf, auch über einen Neustart.",
+      "Kommt an, sobald {machine} zurück ist. Der Server bewahrt sie bis dahin auf, auch über einen Neustart hinweg.",
     "machine.undelivered": "nicht zugestellt",
     "machine.undeliveredHint":
       "{machine} hat diese Nachricht nicht erhalten. Hol sie zurück, um sie erneut zu senden.",
@@ -477,12 +507,15 @@ export default {
     "machine.callAway": "{machine} ist nicht verbunden. Das Ergebnis erscheint nach der Rückkehr.",
     "machine.away": "{machine} ist nicht verbunden.",
     "machine.awaySince": "{machine} ist seit {time} nicht verbunden.",
-    "machine.sinceShort": "fort seit {time}",
-    "machine.awayShort": "fort",
+    "machine.sinceShort": "getrennt seit {time}",
+    "machine.awayShort": "getrennt",
+    "machine.newer":
+      "Hat ein neueres KohakuTerrarium. Aktualisiere erst das hier, dann starte es dort neu.",
     "machine.awayTitle": "Nicht verbunden",
     "machine.noSessions": "Keine Sitzung wartet auf sie.",
     "machine.wait":
       "Warte, bis sie zurück ist, oder setze die Sitzung auf einer anderen Maschine fort.",
+    "machine.returning": "{machine} ist zurück und startet diese Sitzung wieder.",
     "machine.waitOnly": "Warte, bis sie zurück ist. Zurzeit ist keine andere Maschine verbunden.",
     "machine.readSaved": "Gespeichertes lesen",
     "machine.readConversation": "Das Gespräch lesen",
@@ -492,7 +525,7 @@ export default {
     "machine.takeover.choose": "Maschine zum Fortsetzen",
     "machine.takeover.resumeOn": "Auf {machine} fortsetzen",
     "machine.takeover.onReturn":
-      "Kommt {machine} zurück, hält ihre Kopie an; was sie allein getan hat, bleibt als eigene Sitzung erhalten.",
+      "Kommt {machine} zurück, wird ihre Kopie angehalten; was sie allein getan hat, wird ein Zweig dieser Sitzung.",
     "machine.status.online": "verbunden",
     "machine.status.silent": "antwortet nicht",
     "machine.status.unknown": "unbekannt",
@@ -503,11 +536,11 @@ export default {
     "machine.removedLater":
       "{names} auf {machine}: wird entfernt, sobald die Maschine wieder da ist",
     "machine.stoppedLater":
-      "{names} auf {machine}: wird gestoppt, sobald die Maschine wieder da ist",
-    "machine.stopsThen": "stoppt, sobald sie wieder da ist",
+      "{names} auf {machine}: wird angehalten, sobald die Maschine wieder da ist",
+    "machine.stopsThen": "hält an, sobald sie wieder da ist",
     "machine.endedLater": "{names} auf {machine}: wird beendet, sobald die Maschine wieder da ist",
     "machine.endsThen": "endet, sobald sie wieder da ist",
-    "machine.sessionStops": "Diese Sitzung stoppt, sobald {machine} wieder da ist.",
+    "machine.sessionStops": "Diese Sitzung wird angehalten, sobald {machine} wieder da ist.",
     "machine.sessionEnds": "Diese Sitzung endet, sobald {machine} wieder da ist.",
     "machine.keep": "Weiterlaufen lassen",
     "machine.pausesThen": "pausiert, sobald sie wieder da ist",

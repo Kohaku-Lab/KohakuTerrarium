@@ -1,9 +1,7 @@
 """Translate output events into websocket frames on an asynchronous queue."""
 
 import asyncio
-import os
 import time
-from collections import deque
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
@@ -18,28 +16,14 @@ from kohakuterrarium.core.token_ledger import (
 from kohakuterrarium.external.access import creature_capabilities
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY
+from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY, SILENCE_ACTIVITY
+from kohakuterrarium.session.file_note import is_of_a_turn
 
-# The session and creature pair isolates replay history for each attachment target.
-_event_logs: dict[str, list] = {}
-
-# Reconnect replays need recent context, not the entire session. An unbounded
-# list keeps a second full copy of every streamed frame in RAM for the process
-# lifetime; a deque(maxlen=...) ring bounds that copy and keeps append+evict
-# O(1) (list slicing would left-shift the whole buffer per frame).
-# Overridable for lab harnesses.
-_EVENT_LOG_MAX = int(os.environ.get("KT_EVENT_LOG_MAX", "5000"))
 MAX_CLIENT_RENDERERS = 256
+# Frames that have no place in the session log.
 TRANSIENT_FRAMES = frozenset(
-    {"model_recovery", "tool_args_progress", OUTAGE_ACTIVITY},
+    {"model_recovery", "tool_args_progress", OUTAGE_ACTIVITY, SILENCE_ACTIVITY},
 )
-
-
-def get_event_log(key: str) -> deque:
-    """Return the persistent in-memory replay ring for an attachment key."""
-    if key not in _event_logs:
-        _event_logs[key] = deque(maxlen=_EVENT_LOG_MAX)
-    return _event_logs[key]
 
 
 def model_recovery_snapshot(agent: Any) -> dict | None:
@@ -63,6 +47,12 @@ def outage_told(agent: Any) -> dict | None:
     return desk.told() if desk is not None else None
 
 
+def silence_told(agent: Any) -> list[dict]:
+    """The requests of the creature that a service has not begun to answer."""
+    desk = getattr(agent, "silence", None)
+    return desk.told() if desk is not None else []
+
+
 def session_info_frame(creature: Any) -> dict[str, Any]:
     """Build the per-creature ``session_info`` frame sent at attachment.
 
@@ -70,7 +60,7 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
     same canonical LLM name, raw model ID, and context limits, and carries the
     creature's running ``token_usage`` / ``context_tokens``, the queued events
     ``waiting`` for a turn, whether one is ``processing`` now and the ``outage`` of
-    the model's service it waits for, so a viewer starts
+    the model's service it waits for and its requests in ``silence``, so a viewer starts
     from the backend's state.
     ``source`` is the creature display name because the
     client keys per-creature state by tab name.
@@ -98,6 +88,7 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
         "capabilities": creature_capabilities(agent),
         "model_recovery": model_recovery_snapshot(agent),
         "outage": outage_told(agent),
+        "silence": silence_told(agent),
         "branch_view": encode_branch_view(selected_branch_view(agent)),
         "waiting": list(getattr(agent, "waiting_events", None) or []),
         "processing": bool(getattr(agent, "is_processing", False)),
@@ -133,6 +124,11 @@ def _stream_metadata(metadata: dict) -> dict:
     return out
 
 
+def is_shown(creature: Any) -> bool:
+    """Whether a client shows the conversation of ``creature`` now."""
+    return creature.agent.output_router.has_secondary(StreamOutput)
+
+
 class StreamOutput(OutputModule):
     """Queue source-tagged websocket frames as a secondary agent output.
 
@@ -148,13 +144,12 @@ class StreamOutput(OutputModule):
         self,
         source: str,
         queue: asyncio.Queue,
-        log: deque,
+        *,
         agent: Any | None = None,
         own_inputs: set[str] | None = None,
     ):
         self._src = source
         self._q = queue
-        self._log = log
         # Pending ids of inputs this client sent and was already shown.
         self._own_inputs = own_inputs if own_inputs is not None else set()
         self._n = 0
@@ -246,19 +241,16 @@ class StreamOutput(OutputModule):
         msg["ts"] = time.time()
         # Explicit frame metadata wins; otherwise snapshot the live branch so delayed
         # rendering cannot attach output to the branch currently being viewed.
-        ti, bi = self._current_turn_branch(
-            msg.get("activity_type") or "", msg.get("job_id") or ""
-        )
+        activity, ti, bi = msg.get("activity_type") or "", None, None
+        if is_of_a_turn(activity, msg.get("note")):
+            ti, bi = self._current_turn_branch(activity, msg.get("job_id") or "")
         if ti is not None and "turn_index" not in msg:
             msg["turn_index"] = ti
         if bi is not None and "branch_id" not in msg:
             msg["branch_id"] = bi
-        if msg.get("type") in TRANSIENT_FRAMES:
-            self._q.put_nowait(msg)
-            return
-        self._stamp_position(msg)
+        if msg.get("type") not in TRANSIENT_FRAMES:
+            self._stamp_position(msg)
         self._q.put_nowait(msg)
-        self._log.append(msg)
 
     def _stamp_position(self, msg: dict) -> None:
         """Number a frame like the session log, so a viewer can join the two."""
@@ -271,9 +263,8 @@ class StreamOutput(OutputModule):
         """Send the text streamed before this viewer attached.
 
         History holds a text segment only once it ends, so a viewer attaching
-        mid-segment would otherwise see the reply from the middle. The frame
-        stays out of the replay ring: it restates chunks already logged there, and says
-        so to a viewer that comes back and shows some of them.
+        mid-segment would otherwise see the reply from the middle. The frame says
+        that it restates chunks, for a viewer that comes back and shows some of them.
         """
         output = getattr(self._agent, "_session_output", None)
         read = getattr(output, "open_text", None)
@@ -370,6 +361,9 @@ class StreamOutput(OutputModule):
     ) -> None:
         if activity_type == OUTAGE_ACTIVITY:
             self._put({"type": OUTAGE_ACTIVITY, "outage": metadata["outage"]})
+            return
+        if activity_type == SILENCE_ACTIVITY:
+            self._put({"type": SILENCE_ACTIVITY, "silence": metadata["silence"]})
             return
         name, info = _parse_detail(detail)
         if activity_type.startswith("subagent_"):
@@ -525,6 +519,10 @@ _STREAM_METADATA_KEYS = (
     "messages_compacted",
     "notes_chars",
     "failed_model",
+    # What made KT compact by itself in an idle time.
+    "because",
+    # Why a compaction came to nothing.
+    "reason",
     "session_id",
     "llm_name",
     "model",
@@ -533,8 +531,15 @@ _STREAM_METADATA_KEYS = (
     "context_window",
     "compact_threshold",
     "context_limit",
+    # What the model gets of the files of a message.
+    "given",
     "error_type",
+    # What a command answered, whole, and when it was given.
     "command",
+    "answer",
+    "answer_id",
+    "shown",
+    "given_at",
     "stopped",
     "stop_parts",
     "error",
@@ -548,7 +553,10 @@ _STREAM_METADATA_KEYS = (
     "background",
     "subagent",
     "tool",
+    "call",
     "interrupted",
+    # Who stopped a turn.
+    "stopped_by",
     # Output-wiring frames need endpoint and source-event context for visualization.
     "from",
     "to",
@@ -565,10 +573,14 @@ _STREAM_METADATA_KEYS = (
     "final_state",
     # File-mutating tools may include a preview for immediate canvas rendering.
     "canvas_preview",
+    # What is kept of a screen that a turn worked at.
+    "screen",
     # The lines a tool changed in a file.
     "change",
     # When the model's service answers again, for a turn that it ended.
     "returns_at",
+    # What the model's service said no to, for a turn that it ended.
+    "refusal",
     # Bounded, tool-selected metadata such as generated artifact references.
     "tool_metadata",
     # Ordered assistant reasoning segments from the final LLM turn.

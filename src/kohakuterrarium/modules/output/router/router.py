@@ -4,24 +4,19 @@ from typing import Any
 
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.router.delivery import OutputDeliveryMixin
 from kohakuterrarium.modules.output.router.interactive import (
     OutputRouterInteractiveMixin,
 )
 from kohakuterrarium.modules.output.router.parsing import OutputRouterParseEventMixin
-from kohakuterrarium.modules.output.router.state import CompletedOutput, OutputState
+from kohakuterrarium.modules.output.router.state import CompletedOutput
 from kohakuterrarium.modules.output.router.widgets import OutputRouterWidgetsMixin
 from kohakuterrarium.modules.output.widgets.service import (
     WIDGET_EVENT_TYPES,
     WidgetService,
 )
 from kohakuterrarium.modules.output.widgets.legacy import LEGACY_EVENT_TYPES
-from kohakuterrarium.parsing import (
-    AssistantImageEvent,
-    CommandEvent,
-    OutputCallEvent,
-    SubAgentCallEvent,
-    ToolCallEvent,
-)
+from kohakuterrarium.parsing import AssistantImageEvent
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -39,6 +34,7 @@ def _whole_draft(before: dict | None, report: dict) -> dict | None:
 
 
 class OutputRouter(
+    OutputDeliveryMixin,
     OutputRouterParseEventMixin,
     OutputRouterInteractiveMixin,
     OutputRouterWidgetsMixin,
@@ -50,24 +46,15 @@ class OutputRouter(
         default_output: OutputModule,
         *,
         named_outputs: dict[str, OutputModule] | None = None,
-        suppress_tool_blocks: bool = True,
-        suppress_subagent_blocks: bool = True,
     ):
-        """Initialize output targets, suppression state, and event queues."""
+        """Initialize output targets and interactive state."""
+        self._init_delivery_state()
         self.default_output = default_output
         self.named_outputs = named_outputs or {}
-        self.suppress_tool_blocks = suppress_tool_blocks
-        self.suppress_subagent_blocks = suppress_subagent_blocks
 
         self.model_recovery_status: dict | None = None
         # The last report of a tool call being written, with its whole draft.
         self.open_draft: dict | None = None
-        self._state = OutputState.NORMAL
-        self._pending_tool_calls: list[ToolCallEvent] = []
-        self._pending_subagent_calls: list[SubAgentCallEvent] = []
-        self._pending_commands: list[CommandEvent] = []
-        self._pending_outputs: list[OutputCallEvent] = []
-
         self._completed_outputs: list[CompletedOutput] = []
 
         self._secondary_outputs: list[OutputModule] = []
@@ -99,39 +86,6 @@ class OutputRouter(
         if hasattr(self, "_renderers_listeners"):
             self._maybe_link_router(output)
             self.refresh_renderers()
-
-    @property
-    def state(self) -> OutputState:
-        """Current output state."""
-        return self._state
-
-    @property
-    def pending_tool_calls(self) -> list[ToolCallEvent]:
-        """Get and clear pending tool calls."""
-        calls = self._pending_tool_calls
-        self._pending_tool_calls = []
-        return calls
-
-    @property
-    def pending_subagent_calls(self) -> list[SubAgentCallEvent]:
-        """Get and clear pending sub-agent calls."""
-        calls = self._pending_subagent_calls
-        self._pending_subagent_calls = []
-        return calls
-
-    @property
-    def pending_commands(self) -> list[CommandEvent]:
-        """Get and clear pending commands."""
-        commands = self._pending_commands
-        self._pending_commands = []
-        return commands
-
-    @property
-    def pending_outputs(self) -> list[OutputCallEvent]:
-        """Get and clear pending output events."""
-        outputs = self._pending_outputs
-        self._pending_outputs = []
-        return outputs
 
     @property
     def completed_outputs(self) -> list[CompletedOutput]:
@@ -177,6 +131,10 @@ class OutputRouter(
         except Exception:
             # Non-interactive or slotted outputs do not require the back-reference.
             pass
+
+    def has_secondary(self, kind: type[OutputModule]) -> bool:
+        """Whether an output of this ``kind`` is connected."""
+        return any(isinstance(one, kind) for one in self._secondary_outputs)
 
     def remove_secondary(self, output: OutputModule) -> None:
         """Remove a secondary output."""
@@ -251,18 +209,11 @@ class OutputRouter(
 
     async def _fan_event_to_outputs(self, event: OutputEvent) -> None:
         """Fan a typed event to outputs while isolating renderer failures."""
-        targets = [self.default_output, *self._secondary_outputs]
-        for target in targets:
+        for target in (self.default_output, *self._secondary_outputs):
             try:
-                await target.emit(event)
-            except Exception as e:  # pragma: no cover — defensive
-                logger.warning(
-                    "output emit failed",
-                    output=type(target).__name__,
-                    event_type=event.type,
-                    error=str(e),
-                    exc_info=True,
-                )
+                await self.give(target, "emit", event)
+            except Exception as e:
+                self.output_failed(target, "emit", e)
 
     def _dispatch_activity_event(self, event: OutputEvent) -> None:
         """Synchronously dispatch activity events through legacy renderer hooks."""
@@ -270,22 +221,12 @@ class OutputRouter(
             return
         detail = event.content if isinstance(event.content, str) else ""
         metadata = event.payload or None
-        targets = [self.default_output, *self._secondary_outputs]
-        for target in targets:
-            # One renderer failure must not prevent delivery to remaining targets.
-            try:
-                if metadata and hasattr(target, "on_activity_with_metadata"):
-                    target.on_activity_with_metadata(event.type, detail, metadata)
-                else:
-                    target.on_activity(event.type, detail)
-            except Exception as exc:  # pragma: no cover - defensive
-                logger.warning(
-                    "Output target raised in dispatch",
-                    output=type(target).__name__,
-                    event_type=event.type,
-                    error=str(exc),
-                    exc_info=True,
-                )
+        for target in (self.default_output, *self._secondary_outputs):
+            if metadata and hasattr(target, "on_activity_with_metadata"):
+                hook = "on_activity_with_metadata"
+                self.show(target, hook, event.type, detail, metadata)
+            else:
+                self.show(target, "on_activity", event.type, detail)
 
     def notify_activity(
         self, activity_type: str, detail: str, metadata: dict | None = None
@@ -308,52 +249,44 @@ class OutputRouter(
         logger.debug("Output router started")
 
     async def stop(self) -> None:
-        """Stop the router and output modules."""
+        """Stop every output, then raise the first fault.
+
+        Secondaries carry state too, such as the queued writes of a SessionOutput.
+        """
         await self._clear_model_recovery()
-        for name, output in self.named_outputs.items():
-            await output.stop()
-            logger.debug("Named output stopped", output_name=name)
-        await self.default_output.stop()
-        # Secondaries carry state too (e.g. SessionOutput's write-behind
-        # queue); skipping them would drop queued writes at shutdown.
-        for output in self._secondary_outputs:
-            await output.stop()
+        named = self.named_outputs.values()
+        outputs = (*named, self.default_output, *self._secondary_outputs)
+        await self.give_all(outputs, "stop")
         logger.debug("Output router stopped")
 
     async def flush(self) -> None:
         """Flush output modules."""
-        await self.default_output.flush()
-        for output in self.named_outputs.values():
-            await output.flush()
-        for output in self._secondary_outputs:
-            await output.flush()
+        await self.give_all(self._outputs(), "flush")
+
+    def _outputs(self) -> tuple[OutputModule, ...]:
+        named = self.named_outputs.values()
+        return (self.default_output, *named, *self._secondary_outputs)
 
     async def on_user_input(self, text: str) -> None:
         """Notify default output that user input was received."""
         if hasattr(self.default_output, "on_user_input"):
-            await self.default_output.on_user_input(text)
+            await self.give(self.default_output, "on_user_input", text)
 
     async def on_resume(self, events: list[dict]) -> None:
         """Replay session history only to the user-facing default output."""
         if hasattr(self.default_output, "on_resume"):
-            await self.default_output.on_resume(events)
+            await self.give(self.default_output, "on_resume", events)
 
     async def on_processing_start(self) -> None:
-        """Notify all output modules that processing is starting."""
-        await self.default_output.on_processing_start()
-        for output in self.named_outputs.values():
-            await output.on_processing_start()
-        for secondary in self._secondary_outputs:
-            await secondary.on_processing_start()
+        """Tell every output that processing begins, then raise the first fault."""
+        self.widgets.questions.look()
+        await self.give_all(self._outputs(), "on_processing_start")
 
     async def on_processing_end(self) -> None:
-        """Notify all output modules that processing has ended."""
+        """Tell every output that processing has ended, then raise the first fault."""
+        self.widgets.questions.look()
         await self._clear_model_recovery()
-        await self.default_output.on_processing_end()
-        for output in self.named_outputs.values():
-            await output.on_processing_end()
-        for secondary in self._secondary_outputs:
-            await secondary.on_processing_end()
+        await self.give_all(self._outputs(), "on_processing_end")
 
     async def _clear_model_recovery(self) -> None:
         """Keep a terminal sequence marker so stale queued frames cannot revive it."""
@@ -371,18 +304,9 @@ class OutputRouter(
                 )
             )
 
-    def reset(self) -> None:
-        """Reset per-round state while retaining unconsumed completion feedback."""
-        self._state = OutputState.NORMAL
-        self._pending_tool_calls.clear()
-        self._pending_subagent_calls.clear()
-        self._pending_commands.clear()
-        self._pending_outputs.clear()
-
     def clear_all(self) -> None:
-        """Clear per-round state and completed output feedback after a turn."""
-        self.reset()
+        """Forget what was sent to the outputs, once a turn is over."""
         self._completed_outputs.clear()
 
 
-__all__ = ["CompletedOutput", "OutputRouter", "OutputState"]
+__all__ = ["CompletedOutput", "OutputRouter"]

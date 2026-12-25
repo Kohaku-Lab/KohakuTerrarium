@@ -2,14 +2,17 @@
 
 import os
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.bootstrap.io import create_input
 from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.terrarium.engine.cli.terminal_input import replace_input
+from kohakuterrarium.utils.console import is_terminal
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
@@ -26,7 +29,7 @@ def _in_foreground() -> bool:
 def person_at_terminal() -> bool:
     """Whether somebody can type to this process and read its answers."""
     try:
-        return sys.stdin.isatty() and sys.stdout.isatty() and _in_foreground()
+        return is_terminal(sys.stdin) and is_terminal(sys.stdout) and _in_foreground()
     except (AttributeError, OSError, ValueError):
         return False
 
@@ -51,22 +54,34 @@ def talk_plainly(agent: "Agent") -> None:
         agent.output_router.default_output = StdoutOutput()
 
 
+def _ui_command(path: str) -> str:
+    """The command that opens the team of ``path`` in the terminal interface."""
+    if Path(path).resolve().is_relative_to(Path.cwd()):
+        path = os.path.relpath(path)
+    return f'kt ui "{path}"' if " " in path else f"kt ui {path}"
+
+
 def let_person_talk(
-    members: "list[Creature]", focus: "Creature", *, piped: bool = False
+    members: "list[Creature]", focus: "Creature", path: str, *, piped: bool = False
 ) -> None:
     """Gives ``focus`` its configured terminal input when nothing wakes the team.
 
-    ``piped`` says that lines of a file or a pipe come instead of a person's.
+    ``path`` is what the team was started from. ``piped`` says that lines of a
+    file or a pipe come instead of a person's.
 
     ``members`` are not started yet. A creature configured without a terminal
-    input keeps none, and the flag that opens an interface is printed.
+    input keeps none, and the command that opens an interface is printed.
     """
     if any(_wakes_by_itself(member.agent) for member in members):
         return
+    command = _ui_command(path)
     agent = focus.agent
     if agent.config.input.type not in ("cli", "tui"):
         print(
-            "Nothing starts this team by itself: add --mode tui to talk to it.",
+            say(
+                "Nothing starts this team by itself. Talk to it with: {command}",
+                command=command,
+            ),
             file=sys.stderr,
         )
         return
@@ -75,7 +90,10 @@ def let_person_talk(
         return
     replace_input(agent, create_input(agent.config, None, None))
     print(
-        f"You are talking to {focus.name} (/exit to leave). "
-        "Add --mode tui to see the whole team.",
+        say(
+            "You are talking to {name} (/exit to leave). See the whole team with: {command}",
+            name=focus.name,
+            command=command,
+        ),
         file=sys.stderr,
     )

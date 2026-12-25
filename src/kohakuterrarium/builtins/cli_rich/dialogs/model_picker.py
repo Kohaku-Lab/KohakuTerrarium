@@ -19,6 +19,8 @@ from rich.console import Console, Group, RenderableType
 from rich.panel import Panel
 from rich.text import Text
 
+from kohakuterrarium.builtins.ktui.words import say
+
 # Bound panel height while keeping the cursor inside a scrolling viewport.
 VISIBLE_ROWS = 12
 
@@ -35,18 +37,22 @@ class ModelPicker:
         self._on_apply = on_apply
         self.visible = False
         self._entries: list[dict[str, Any]] = []
+        # All models while some are left out of ``_entries``; a last row stands for these.
+        self._all: list[dict[str, Any]] = []
         self._cursor = 0
         self._selections: dict[str, dict[str, str]] = {}
         self._group_cursor: dict[str, int] = {}
 
     def open(self) -> None:
-        self._entries = list(self._load())
+        every = list(self._load())
+        first = [e for e in every if e.get("front", True) and e.get("available", True)]
+        self._entries = first or every
+        self._all = every if len(self._entries) < len(every) else []
         # Provider-qualified keys prevent collisions between same-named presets.
         self._selections = {
-            self._entry_key(e): dict(e.get("selected_variations") or {})
-            for e in self._entries
+            self._entry_key(e): dict(e.get("selected_variations") or {}) for e in every
         }
-        self._group_cursor = {self._entry_key(e): 0 for e in self._entries}
+        self._group_cursor = {self._entry_key(e): 0 for e in every}
         self._cursor = 0
         for i, e in enumerate(self._entries):
             if e.get("is_default"):
@@ -101,14 +107,24 @@ class ModelPicker:
         return False
 
     def _current(self) -> dict[str, Any] | None:
-        if not self._entries:
+        if not self._entries or self._on_more():
             return None
         return self._entries[max(0, min(self._cursor, len(self._entries) - 1))]
+
+    def _on_more(self) -> bool:
+        return bool(self._all) and self._cursor >= len(self._entries)
+
+    def _show_all(self) -> None:
+        shown = {self._entry_key(e) for e in self._entries}
+        self._entries, self._all = self._all, []
+        hidden = (self._entry_key(e) not in shown for e in self._entries)
+        self._cursor = next((i for i, new in enumerate(hidden) if new), 0)
 
     def _move_cursor(self, delta: int) -> None:
         if not self._entries:
             return
-        self._cursor = max(0, min(len(self._entries) - 1, self._cursor + delta))
+        last = len(self._entries) - (0 if self._all else 1)
+        self._cursor = max(0, min(last, self._cursor + delta))
 
     def _current_group_names(self, entry: dict[str, Any]) -> list[str]:
         return sorted((entry.get("variation_groups") or {}).keys())
@@ -148,6 +164,9 @@ class ModelPicker:
         self._group_cursor[key] = idx
 
     def _apply(self) -> None:
+        if self._on_more():
+            self._show_all()
+            return
         entry = self._current()
         if entry is None:
             self.close()
@@ -204,7 +223,9 @@ class ModelPicker:
         total = len(self._entries)
 
         if start > 0:
-            rows.append(Text(f"  ↑ {start} more above", style="dim bright_black"))
+            rows.append(
+                Text(f"  {say('↑ {n} more', n=start)}", style="dim bright_black")
+            )
 
         prev_provider = None
         for i in range(start, end):
@@ -217,19 +238,26 @@ class ModelPicker:
             rows.append(self._render_row(entry, i == self._cursor))
 
         if end < total:
-            rows.append(Text(f"  ↓ {total - end} more below", style="dim bright_black"))
+            rows.append(
+                Text(f"  {say('↓ {n} more', n=total - end)}", style="dim bright_black")
+            )
+        if self._all:
+            mark = "  › " if self._on_more() else "    "
+            text = mark + say("{n} more models", n=len(self._all) - total)
+            rows.append(Text(""))
+            rows.append(Text(text, style="bold" if self._on_more() else "dim"))
 
         hint = Text()
         hint.append("↑↓", style="cyan")
-        hint.append(" select  ", style="dim")
+        hint.append(f" {say('choose')}  ", style="dim")
         hint.append("←→", style="cyan")
-        hint.append(" variation  ", style="dim")
+        hint.append(f" {say('option')}  ", style="dim")
         hint.append("tab", style="cyan")
-        hint.append(" group  ", style="dim")
+        hint.append(f" {say('next field')}  ", style="dim")
         hint.append("enter", style="cyan")
-        hint.append(" apply  ", style="dim")
+        hint.append(f" {say('take it')}  ", style="dim")
         hint.append("esc", style="cyan")
-        hint.append(" cancel", style="dim")
+        hint.append(f" {say('cancel')}", style="dim")
 
         selector_line = Text()
         current = self._current()
@@ -238,7 +266,7 @@ class ModelPicker:
             selector_line.append(self._compose_selector(current), style="bold cyan")
 
         body = Group(*rows, Text(""), selector_line, Text(""), hint)
-        title = Text("Select Model", style="bold magenta")
+        title = Text(say("Switch Model"), style="bold magenta")
         return Panel(
             body,
             title=title,
@@ -280,7 +308,7 @@ class ModelPicker:
 
         if not entry.get("available", True):
             gone = entry.get("provider_missing")
-            why = "provider gone" if gone else "unavailable"
+            why = say("its provider is gone" if gone else "unavailable")
             line.append(f"  ({why})", style="dim yellow")
         return line
 

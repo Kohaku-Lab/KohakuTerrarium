@@ -4,12 +4,14 @@ import asyncio
 import json
 import os
 import socket
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 import kohakuterrarium.serving.web as web_mod
-from kohakuterrarium.api import lifespan
+from kohakuterrarium.api import account_mode
+from kohakuterrarium.api import started
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import connection, ensure_migrated
@@ -34,7 +36,7 @@ class _Switch:
 
 async def test_a_server_that_ends_closes_the_way_in_for_other_devices(monkeypatch):
     # Without accounts nothing looks at the account database.
-    monkeypatch.setattr(lifespan, "watch_accounts", None)
+    monkeypatch.setattr(account_mode, "watch_accounts", None)
     app = create_app()
     app.state.remote_access = _Switch()
     async with app.router.lifespan_context(app):
@@ -109,6 +111,37 @@ def test_a_server_that_cannot_start_exits_with_an_error(monkeypatch, tmp_path):
     assert state.read_text(encoding="utf-8") == "{}"
 
 
+def test_who_starts_a_server_in_a_terminal_hears_its_address_once_it_answers(
+    monkeypatch, capsys, caplog
+):
+    """And nothing of a browser that goes away, which asyncio calls an error."""
+    app = _app()
+    for name in ("configure_utf8_stdio", "set_level", "enable_stderr_logging"):
+        monkeypatch.setattr(web_mod, name, lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(web_mod, "_resolve_config_dirs", lambda: ([], []))
+    monkeypatch.setattr(web_mod, "create_app", lambda **_kwargs: app)
+    monkeypatch.setattr(web_mod, "find_free_port", lambda **_kwargs: 8123)
+    monkeypatch.setattr(web_mod, "WEB_DIST_DIR", Path(__file__).parent)
+    heard = []
+    person = SimpleNamespace(
+        listening=lambda url, notes: heard.append((url, notes)),
+        ending=lambda: None,
+    )
+    _serve_nothing(monkeypatch)
+    web_mod.run_web_server(host="0.0.0.0", terminal=person)
+    [(url, notes)] = heard
+    assert url == "http://127.0.0.1:8123" and any("no login" in one for one in notes)
+    assert capsys.readouterr().out == ""
+    loop = asyncio.new_event_loop()
+    lost = "Exception in callback _ProactorBasePipeTransport._call_connection_lost()"
+    for error in (ConnectionResetError(), RuntimeError()):
+        loop.call_exception_handler({"message": lost, "exception": error})
+    loop.close()
+    said = [one for one in caplog.records if one.name == "asyncio" and one.exc_info]
+    levels = {(one.exc_info[0], one.levelname) for one in said}
+    assert levels == {(ConnectionResetError, "INFO"), (RuntimeError, "ERROR")}
+
+
 @pytest.mark.xdist_group("ports")
 class TestFindFreePort:
     @pytest.mark.skipif(os.name != "posix", reason="POSIX TCP address reuse")
@@ -151,14 +184,14 @@ class TestAddressLines:
     def test_the_address_can_be_opened_and_the_risk_is_named(
         self, monkeypatch, host, url, reaches_out
     ):
-        monkeypatch.setattr(web_mod, "_lan_address", lambda: "192.168.1.5")
+        monkeypatch.setattr(started, "lan_address", lambda: "192.168.1.5")
         everywhere = host in ("0.0.0.0", "", "::")
         for app, warned in ((_app(), reaches_out), (_app(host_token="t"), False)):
             first, *notes = web_mod.server_address_lines(app, host, 8001)
             assert first == url and len(notes) == everywhere + warned
             assert not everywhere or notes[0].endswith("http://192.168.1.5:8001")
-            assert not warned or "no login" in notes[-1]
-        monkeypatch.setattr(web_mod, "_lan_address", lambda: None)
+            assert not warned or any("no login" in one for one in notes)
+        monkeypatch.setattr(started, "lan_address", lambda: None)
         assert len(web_mod.server_address_lines(app, host, 8001)) == 1
 
     @pytest.mark.parametrize(

@@ -15,12 +15,14 @@ const channel = createChannel(acquireVsCodeApi())
 const told = JSON.parse(document.getElementById('kt-editor').textContent)
 const onUnknownRoute = (version) => window.dispatchEvent(new CustomEvent('kt:unknown-route', { detail: { version } }))
 
+// VS Code's own look of a view (font, links, pictures, scroll bars); the page has its own.
+document.getElementById('_defaultStyles')?.remove()
 // The page finds its place in the address, which in a webview is one of VS Code.
 history.replaceState(null, '', '/')
 const read = window.fetch.bind(window)
 window.fetch = createFetch(channel, { onUnknownRoute })
 window.WebSocket = createSocketClass(channel, { onUnknownRoute })
-// What is built on it would go past the extension; its users take `fetch` when it is missing.
+// What is built on it would go past the extension.
 window.XMLHttpRequest = undefined
 window.Worker = createWorkerClass({ read })
 showMedia({ fetch: window.fetch })

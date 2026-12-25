@@ -23,9 +23,9 @@ from kohakutui import Event
 from kohakutui.ui import Frame, Node, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.inline_state import block_hash
-from kohakuterrarium.builtins.kt_ui.markup import MarkupError, convert_block
-from kohakuterrarium.builtins.kt_ui.salvage import salvage_spec
-from kohakuterrarium.builtins.kt_ui.spec import SpecError, ValidatedSpec, build_scope
+from kohakuterrarium.builtins.kt_ui.markup import convert_block
+from kohakuterrarium.builtins.kt_ui.salvage import drawable
+from kohakuterrarium.builtins.kt_ui.spec import ValidatedSpec, build_scope
 from kohakuterrarium.builtins.ktui.ui.components import mount
 from kohakuterrarium.builtins.ktui.ui.mount import REPEATED
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
@@ -310,18 +310,12 @@ class BlockView:
         if not closed and lines == self.lines:
             return  # redraw once per completed line while streaming
         self.lines = lines
-        try:
-            self.validated = salvage_spec(convert_block(source))
-        except (MarkupError, SpecError) as error:
-            self.validated = None
-            self._draw_text(
-                (
-                    say("UI block could not be shown: {why}", why=error)
-                    if closed
-                    else say(BUILDING)
-                ),
-                "danger" if closed else "muted",
-            )
+        spec = convert_block(source, streaming=not closed)
+        self.validated = drawable(spec)
+        if self.validated is None:
+            # one that is too large to draw is shown as it was written
+            written = source if "root" in spec else ""
+            self._draw_text(written if closed else say(BUILDING), "muted")
             return
         self.places = _places(self.validated.spec.get("root"))
         self.state = dict(self.validated.spec.get("state") or {})

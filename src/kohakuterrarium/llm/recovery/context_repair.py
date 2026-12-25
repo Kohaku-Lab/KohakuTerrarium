@@ -9,9 +9,11 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from kohakuterrarium.llm.media.played import PART_TYPES
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round
+from kohakuterrarium.llm.recovery.recordings import names_recording
 
-MEDIA_PART_TYPES = frozenset({"image_url", "input_image", "image"})
+MEDIA_PART_TYPES = frozenset({"image_url", "input_image", "image", *PART_TYPES})
 REASON_LIMIT = 300
 _HTML_TAG = re.compile(r"</?[A-Za-z][^<>]*>")
 
@@ -28,6 +30,12 @@ def _short(reason: str) -> str:
 def media_note(count: int, reason: str) -> str:
     """Text that replaces removed media, telling the model what happened."""
     why = _short(reason) or "the provider rejected the request"
+    if names_recording(why):
+        return (
+            f"[{count} recording(s) or image(s) removed: the model provider rejected the "
+            f"request ({why}). They were neither heard nor seen. If one is still needed, "
+            "read a shorter part of it with offset and limit, in seconds.]"
+        )
     return (
         f"[{count} image(s) removed: the model provider rejected the request "
         f"({why}). The image(s) were not seen. If they are still needed, read "
@@ -49,16 +57,31 @@ def _media_count(message: dict[str, Any]) -> int:
     content = message.get("content")
     if message.get("role") not in {"user", "tool"} or not isinstance(content, list):
         return 0
-    return sum(_is_media(part) for part in content)
+    return sum(map(_media_in, content))
+
+
+def _media_in(part: Any) -> int:
+    """How many pictures a part is, or has in what the model gets of a file."""
+    return _is_media(part) + sum(map(_is_media, _shown_parts(part)))
+
+
+def _shown_parts(part: Any) -> list[Any]:
+    shown = part.get("shown") if isinstance(part, dict) else None
+    return shown["parts"] if isinstance(shown, dict) else []
 
 
 def _strip_message(message: dict[str, Any], reason: str) -> dict[str, Any]:
     parts: list[Any] = []
     removed = 0
     for part in message["content"]:
+        removed += _media_in(part)
         if _is_media(part):
-            removed += 1
             continue
+        if any(map(_is_media, _shown_parts(part))):
+            left = [one for one in _shown_parts(part) if not _is_media(one)]
+            shown = {**part["shown"], "parts": left}
+            shown.pop("whole", None)
+            part = {**part, "shown": shown}
         parts.append(part)
     parts.append({"type": "text", "text": media_note(removed, reason)})
     return {**message, "content": parts}
@@ -67,7 +90,7 @@ def _strip_message(message: dict[str, Any], reason: str) -> dict[str, Any]:
 def strip_media(
     messages: list[dict[str, Any]], scope: RepairScope, reason: str = ""
 ) -> tuple[int, list[dict[str, Any]]]:
-    """Replace image parts with a note; ``newest`` edits one message, ``all`` every one."""
+    """Replace media parts with a note; ``newest`` edits one message, ``all`` every one."""
     counts = [_media_count(message) for message in messages]
     targets = [i for i, count in enumerate(counts) if count]
     if not targets:

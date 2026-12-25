@@ -18,8 +18,8 @@
 
     <p v-if="creature.guest" class="kt-text-caption text-warm-700 dark:text-warm-300">{{ t("guests.markHint") }}</p>
     <dl v-if="creature.guest" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 kt-text-caption" data-test="creature-guest">
-      <dt class="text-warm-500">{{ t("guests.lastSeen") }}</dt>
-      <dd class="text-warm-700 dark:text-warm-300">{{ creature.guest.waiting ? t("guests.waiting") : dateText(new Date(creature.guest.last_seen * 1000), CLOCK_SECONDS) }}</dd>
+      <dt class="text-warm-500">{{ t("guests.state") }}</dt>
+      <dd class="text-warm-700 dark:text-warm-300">{{ presenceText({ here: true, ...creature.guest }, t, locale) }}</dd>
     </dl>
     <dl v-else class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 kt-text-caption">
       <dt class="text-warm-500">{{ t("graph.field.model") }}</dt>
@@ -97,11 +97,11 @@ import SiteChip from "@/features/cluster/SiteChip.vue"
 import { creatureDeleteRequest } from "@/features/graph/details/deleteRequests"
 import CreatureModelPicker from "@/features/graph/details/CreatureModelPicker.vue"
 import SpawnLimits from "@/features/graph/details/SpawnLimits.vue"
-import { formatTokens, percentOf } from "@/features/session/model/status/statusModel"
+import { formatTokens, percentOf } from "@/design/format/usage"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { channelNodeId, childrenOf } from "@/features/graph/model/data/model"
 import { useI18n } from "@/platform/i18n/i18n"
-import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
+import { presenceText } from "@/features/symbionts/model/presence"
 
 const props = defineProps({
   view: { type: Object, required: true },
@@ -110,7 +110,7 @@ const props = defineProps({
 })
 defineEmits(["open-chat", "confirm"])
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const runtimeGeneration = ref(0)
 watch(getRuntimeScope, () => runtimeGeneration.value++, { flush: "sync" })
 

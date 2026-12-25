@@ -68,8 +68,17 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
         ("/api/sessions",),
         {"en": "Saved sessions", "zh-TW": "已保存的工作階段", "zh-CN": "已保存的会话"},
     ),
+    (
+        ("/api/given",),
+        {
+            "en": "Copies from other accounts",
+            "zh-TW": "其他帳號送的副本",
+            "zh-CN": "其他账号送的副本",
+        },
+    ),
     (("/api/projects",), {"en": "Projects", "zh-TW": "專案", "zh-CN": "项目"}),
     (("/api/gems", "/api/looks"), {"en": "Gems", "zh-TW": "Gems", "zh-CN": "Gems"}),
+    (("/api/stickers",), {"en": "Stickers", "zh-TW": "貼圖", "zh-CN": "贴纸"}),
     (("/api/symbionts",), {"en": "Symbionts", "zh-TW": "共生者", "zh-CN": "共生者"}),
     (("/api/files",), {"en": "Files", "zh-TW": "檔案", "zh-CN": "文件"}),
     (("/api/jobs",), {"en": "Long work", "zh-TW": "長時間工作", "zh-CN": "长时间工作"}),
@@ -102,6 +111,14 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
             "en": "Use from other devices",
             "zh-TW": "從其他裝置使用",
             "zh-CN": "从其他设备使用",
+        },
+    ),
+    (
+        ("/api/push",),
+        {
+            "en": "Notifications while KT is closed",
+            "zh-TW": "KT 關著時的通知",
+            "zh-CN": "KT 关着时的通知",
         },
     ),
     (

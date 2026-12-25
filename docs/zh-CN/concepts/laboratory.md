@@ -1,23 +1,23 @@
 ---
-title: Laboratory 层
-summary: KohakuTerrarium 如何跨越多台机器：基于 WebSocket 的传输、自定义 packet 系统，以及让 Studio 与 Terrarium 把远端节点当作本地节点对待的透明化技巧。
+title: 多台机器怎么连在一起（Laboratory）
+summary: KohakuTerrarium 如何跨越多台机器：基于 WebSocket 的传输、自定义 packet 系统，以及让 Studio 与 Terrarium 把远程节点当作本地节点对待的透明化技巧。
 tags:
   - concepts
   - laboratory
   - multi-node
 ---
 
-# Laboratory 层
+# 多台机器怎么连在一起（Laboratory）
 
 **Laboratory**（在代码库中是 `kohakuterrarium.laboratory`，非
 正式名称为 "Lab"）是一个网络层，让一台 KohakuTerrarium 主机能够
-协调跑在远端机器上的生物。它位于管理层（Studio）与运行时引擎
+协调跑在远程机器上的生物。它位于管理层（Studio）与运行时引擎
 （Terrarium）之间，它的全部工作就是让框架的其他部分 *察觉不到*
 网络的存在。
 
 本文从端到端介绍其设计。如果你想了解日常的运维任务（运行
 `kt serve start --mode lab-host`、加入工作节点、选择面向节点的凭据），
-请参见 [Laboratory 使用指南](../guides/laboratory.md)。
+请参见 [使用多台机器](../guides/laboratory.md)。
 
 ## 两套层级，一个心智模型
 
@@ -91,25 +91,25 @@ Studio 仍然只调用一个 `TerrariumService` Protocol。在 Protocol
 
 这台电脑和其他节点一样也是一个节点，id 是 `_host`：生物在它上面运行，
 一个团队也可以横跨它和工作节点。service 直接询问它，不经过网络。工作节点
-运行同样的 `Terrarium` 类，session store 布局也相同；它们主动外连，而不是
+运行同样的 `Terrarium` 类，会话存储布局也相同；它们主动外连，而不是
 接受连接。
 
 `laboratory/node/host.py:HostNode` 持有属于一个主机的一切：引擎、service、
-已连接的工作节点，以及它们会话的副本。没有账户的服务器只有一个。启用
-[用户账户](../guides/authentication.md#第-4-层用户账户)时每个账户有自己的，
-彼此不共享任何东西。设置 → **机器** 的开关和 `--mode lab-host` 为所有账户的工作节点打开同一个地址；
-工作节点出示的 token 决定它加入哪一个主机。
+已连接的工作节点，以及它们会话的副本。没有账号的服务器只有一个。启用
+[用户账号](../guides/authentication.md#第-4-层用户账户)时每个账号有自己的，
+彼此不共享任何东西。设置 → **机器** 的开关和 `--mode lab-host` 为所有账号的工作节点打开同一个地址；
+工作节点出示的令牌决定它加入哪一个主机。
 
 ## 为什么用 WebSocket
 
 Lab 的传输是普通的 WebSocket（生产环境中使用 `wss://`），不是
 gRPC、不是裸 TCP，也不是 QUIC。三个原因：
 
-1. **能原样穿越 Cloudflare / nginx / 企业代理。** 整个协议跑
+1. **能原样穿越 Cloudflare / nginx / 企业 Agent。** 整个协议跑
    在单条 TCP/443 上即可，不需要额外的防火墙规则、也不需要单
    独的信令通道。
 2. **浏览器原生支持。** Studio 的 web UI 与工作节点客户端使用
-   同一份 wire 格式与同一份 envelope codec，因此浏览器 dashboard
+   同一份 wire 格式与同一份 envelope codec，因此浏览器网页界面
    未来某个版本本身就可以充当 Lab 客户端，无需重新实现任何
    东西。
 3. **天然双向、消息成帧。** L2 envelope 与一个 WebSocket binary
@@ -125,7 +125,7 @@ WebSocket 并不是设计上的承重墙：[传输层](#四层) 是一
 两个 Lab 节点之间的每一个字节都被封装成一个 **envelope**
 （信封）。这个 envelope 是自定义的（不是 protobuf、不是 gRPC），
 原因很具体：我们需要直接搬运原始二进制 payload（文件包、
-session 事件 blob、tokenizer 状态），不希望承受扁平 msgpack 设
+会话事件 blob、tokenizer 状态），不希望承受扁平 msgpack 设
 计会带来的 base64 膨胀。
 
 ### Wire 格式（L2）
@@ -191,7 +191,7 @@ traceback 留在出错节点的日志里；对方节点没有连接或中途离�
 
 ## 透明化目标 1：Studio 只看到一套系统
 
-Studio 永远不知道某只生物是跑在进程内、还是远端机器上。
+Studio 永远不知道某只生物是跑在进程内、还是远程机器上。
 `TerrariumService` Protocol（`src/kohakuterrarium/terrarium/service/service.py`）
 有 `add_creature`、`list_creatures`、`chat`、`connect` 这些方法。
 有三个实现：
@@ -233,13 +233,13 @@ Studio 永远不知道某只生物是跑在进程内、还是远端机器上。
 
 跨节点 connect 之后，两个工作节点的图就组成了一个 *集群*：
 一个跨机器分布的逻辑多生物图。主机的
-`MultiNodeTerrariumService` 用集群集合对列表进行折叠（fold）
+`MultiNodeTerrariumService` 用集群集合对列表进行收起（fold）
 （`list_creatures` 显示并集；`list_channels` 按名称去重），所
 以前端看到的是一个连通分量，即使每个工作节点都保留着自己的引
 擎图。
 
 热插拔的工作方式相同：service 把新生物送到指定的节点。用
-`group_add_node` 生成的生物在生成者所在的节点上运行，或在 `machine` 指名的
+`group_add_node` 派生的生物在生成者所在的节点上运行，或在 `machine` 指名的
 已连接工作节点上运行。
 
 孩子在别的节点时，主机检查整张图的规则与上限，先为它保留位置，再让那个节点启动它。
@@ -260,7 +260,7 @@ Studio 永远不知道某只生物是跑在进程内、还是远端机器上。
 - 你自己删除频道时，在线的节点会立即删除它；离线的节点回来后再删除，除非图里那时已有同名的新频道。主机的会话文件夹里会留一条记录等它回来，主机重启后也有效。
 - 没有主机时，生物仍然可以变更团队中位于自己节点的部分。
 - 图在某个节点上的部分断开，但其他节点上的生物仍把它们连在一起时，仍然是同一个图。
-- Drive 留在被指派生物所在的节点。用户在另一个节点上 resume 会话时，
+- Drive 留在被指派生物所在的节点。用户在另一个节点上恢复会话时，
   它会随会话一起过去。
 
 ## 会话：通过同步事件来镜像
@@ -271,7 +271,7 @@ Lab 中最独特的设计选择就是持久化的实现方式。
 
 每个运行中的生物都恰好有一个 **权威的** `SessionStore`（通过
 KohakuVault 的 SQLite 文件），就在托管它的那个工作节点上。
-每个 session 文件只有一个写入者。生物产生的所有事件先落到那
+每个会话文件只有一个写入者。生物产生的所有事件先落到那
 个文件里。
 
 工作节点 attach store 的同一刻，它还会安装一个
@@ -283,7 +283,7 @@ KohakuVault 的 SQLite 文件），就在托管它的那个工作节点上。
    的 APP 消息（snapshot 用 type `meta`，每次 append 用 type
    `event`）发送给主机。
 4. 每次图检查点之后，发送有变化的 `meta` 键，这样之后加入的成
-   员和频道在 resume 时也会回来。为生物选择的内容（模型、插件、工
+   员和频道在恢复时也会回来。为生物选择的内容（模型、插件、工
    具及其选项、提示词修改、所显示的分支）一保存就会发送。
 5. 发送每一条频道消息（type `channel`），编号与工作节点文件里的相
    同。发送前先询问镜像已有什么。
@@ -294,65 +294,68 @@ KohakuVault 的 SQLite 文件），就在托管它的那个工作节点上。
    `session/store/records/state_rows.py` 里列出的除外；被删除的行在
    镜像里也会删除。发送在没有记录等待时进行：短时间内的多次写入合并
    发送，而且只发送镜像没有的行。会话结束时，这些内容送达之后会话才
-   算发送完毕，因为 resume 从镜像读取它们。超过 8 MiB 的值，或者不
+   算发送完毕，因为恢复从镜像读取它们。超过 8 MiB 的值，或者不
    是普通数据的值，留在工作节点，并写入其日志。
+   模型读到的对话也以同样的方式发送（type `conversation` 和
+   `conversation_piece`，每行最多 48 MiB）。在别处继续的会话会发送同
+   样的系统提示词和消息，所以供应商对它们的缓存仍然有效。
    会话文件旁边的 Drive 也以同样的方式逐行发送（type `drives` 和
-   `drives_piece`）。所以机器离线时仍能读取目标，会话在哪里 resume，
-   目标就在哪里。镜像不会因此唤醒任何生物：只有运行该会话的机器才会。
+   `drives_piece`）。所以机器离线时仍能读取 Drive，会话在哪里恢复，
+   Drive 就在哪里。镜像不会因此唤醒任何生物：只有运行该会话的机器才会。
 7. 发送每个已结束的子代理的对话（type `runs` 和 `run_piece`），一次
    一小块，而且只在没有其他内容等待时发送。中断的传输会从停下的地
    方继续。
 
 主机运行一个 **`SessionMirrorWriter`**，接收这些消息并把它们
-写入它自己 session 目录下的一个 **mirror store**
+写入它自己会话目录下的一个 **mirror store**
 （`<KT_CONFIG_DIR>/sessions/mirror/<graph_id>.kohakutr`）。这
 个镜像是一个真正的 `SessionStore`，与工作节点上的那个相同，只
 是以 append-only 方式打开，承接 wire 驱动的事件流。
 
-Studio 的读 API（history、viewer、search、fork）都从镜像读，
+Studio 的读 API（历史、viewer、search、fork）都从镜像读，
 而不是从工作节点读。镜像是本地 SQLite，所以翻阅一万个事件不
 会每页都来一次 round-trip。
 
 ### 顺序与持久性
 
-- Tee 使用一个每 session 一份的 outbound asyncio 队列。事件按
+- Tee 使用一个每会话一份的 outbound asyncio 队列。事件按
   append 顺序投递到主机。如果链接掉了，pump 会有界回退重试，
   事件被缓冲，不会丢失。队列放不下的事件会从工作节点的文件里
   读出，并先于更新的事件发送。
-- 工作节点上的图合并或拆分时，tee 会先发送新 session 文件里有
+- 工作节点上的图合并或拆分时，tee 会先发送新会话文件里有
   而镜像里没有的内容，所以每个结果图的镜像都有完整历史。
 - 镜像写入器会先 apply meta 键（这样 `config_path` /
   `config_snapshot` 会先于任何事件落地），再随到达顺序追加事
   件。每个 key 的写入是独立的：单个失败的 key 不会中止其他
   写入。
-- 从镜像目录之外的已保存文件 resume 的 session，会继续镜像到同
+- 从镜像目录之外的已保存文件恢复的会话，会继续镜像到同
   一个文件。`mirror/continued.json` 记录了这些文件，所以主机重启
   之后也是如此。
-- 启动失败、工作节点删除了新的 session 文件时，它会请主机也删除
+- 启动失败、工作节点删除了新的会话文件时，它会请主机也删除
   对应的镜像。
-- session 结束时，tee 仍会把等待中的内容发完。工作节点关闭时最多
-  为此等三秒，剩下的在下次启动时发送：工作节点 session 目录里的
-  `mirrored-<worker>.json` 列出要检查的 session，主机会回答镜像里
+- 会话结束时，tee 仍会把等待中的内容发完。工作节点关闭时最多
+  为此等三秒，剩下的在下次启动时发送：工作节点会话目录里的
+  `mirrored-<worker>.json` 列出要检查的会话，主机会回答镜像里
   已有什么。已被删除的镜像不会被改动。
 - 当初没有频道消息的镜像会补上一次：能发送它们的工作节点启动时，会
-  查看自己的 session 目录和历次 resume 留下的文件，完成后写下
+  查看自己的会话目录和历次恢复留下的文件，完成后写下
   `.kt-channels-<worker>`。
 - 完整的对话只保存在工作节点的文件里。历史列表和概览从事件重放出它。
-- 如果那时 session 已经属于另一台机器，主机会改为给出一个“部分”
+- 如果那时会话已经属于另一台机器，主机会改为给出一个“部分”
   的 id。工作节点把自己的整个文件用这个 id 发到 `mirror/parts/`，
   它不出现在任何列表里。主机把最后一条共同记录之后的行作为分支
-  追加到 session（在它运行的地方，或者直接写进文件），然后删除
-  这个部分。拥有 session 的机器不在线时，主机会一直等待，重启后
+  追加到会话（在它运行的地方，或者直接写进文件），然后删除
+  这个部分。拥有会话的机器不在线时，主机会一直等待，重启后
   也是如此。
-- 合并吸收了一个 session 时，它的镜像会被关闭，resume 时会转到合
-  并后 session 的镜像，与单机一致。
-- 删除 session 时，主机会删除它的镜像，并让工作节点删除自己的文
+- 合并吸收了一个会话时，它的镜像会被关闭，恢复时会转到合
+  并后会话的镜像，与单机一致。
+- 删除会话时，主机会删除它的镜像，并让工作节点删除自己的文
   件；产物只有在用户选择时才会删除。工作节点不在线时，主机的
-  session 目录里会留一条记录，主机重启后仍在，等工作节点重新加入
+  会话目录里会留一条记录，主机重启后仍在，等工作节点重新加入
   时执行，先于主机询问它在运行什么。在此之前，主机不接收该
-  session 的事件。
+  会话的事件。
 - 主机的镜像文件是 best-effort 的。工作节点本地文件始终是
-  resume 的真理来源。
+  恢复的真理来源。
 
 ### 为什么这样设计
 
@@ -365,8 +368,8 @@ Studio 的读 API（history、viewer、search、fork）都从镜像读，
    节点重连时，tee 先询问镜像已有什么，从工作节点的文件补上
    缺少的部分，再从下一个事件继续推送。
 
-代价是一份 session 同时存在于两个地方。我们始终把工作节点的
-文件视为权威；镜像存在是为了读取方便，以及作为 resume 时推回
+代价是一份会话同时存在于两个地方。我们始终把工作节点的
+文件视为权威；镜像存在是为了读取方便，以及作为恢复时推回
 工作节点的磁盘镜像（见下文）。
 
 ### 为什么不分片 session
@@ -376,15 +379,15 @@ Studio 的读 API（history、viewer、search、fork）都从镜像读，
 
 - KohakuVault 的 SQLite append 已经很快（每事件约 50 µs）。
 - 单文件简化了 fork / search / viewer 的代码路径。
-- 镜像是忠实的副本；你可以直接 `cp` 走然后在任何节点上 resume。
+- 镜像是忠实的副本；你可以直接 `cp` 走然后在任何节点上恢复。
 
 ## Resume：把磁盘镜像推回去
 
-Resume 跑的还是它一直跑的那段 `engine.adopt_session(path)`，
+恢复跑的还是它一直跑的那段 `engine.adopt_session(path)`，
 但在多节点模式下，path 在主机上，而引擎在工作节点上。主
 机负责架起这座桥：
 
-1. 用户在 "Saved" 标签页里选一个 session，点击 **Resume on
+1. 用户在 "Saved" 标签页里选一个会话，点击 **Resume on
    worker-1**。前端发送
    `POST /api/sessions/{sid}/resume {"on_node": "worker-1"}`。
 2. 该路由打开镜像文件、checkpoint 任何内存中的写入
@@ -400,7 +403,7 @@ Resume 跑的还是它一直跑的那段 `engine.adopt_session(path)`，
    （`_resume_terrarium_into_engine`）的重建流程，attach
    store，并启动每个被采纳的生物。
 5. 工作节点的 `WorkerSessionAttacher` 安装一个新的
-   `SessionEventTee`；resume 后的生物之后产生的事件流回主机
+   `SessionEventTee`；恢复后的生物之后产生的事件流回主机
    镜像，就像它们一开始就在那里被生成一样。
 
 ### 为什么 meta 里要放 config 快照
@@ -409,7 +412,7 @@ Resume 跑的还是它一直跑的那段 `engine.adopt_session(path)`，
 因为 recipe 文件夹在工作节点的文件系统上存在。但是 inline 生
 成的生物（SDK 用法，以及用户用 `--home-dir` 隔离工作节点磁盘
 时的 recipe）经常在这台机器上根本没有可以加载的文件夹。为了
-让这些生物能在任何节点上 resume，工作节点的
+让这些生物能在任何节点上恢复，工作节点的
 `_ensure_store_meta`（`src/kohakuterrarium/laboratory/adapters/_worker_session.py`）
 会通过 `pack_agent_config` 捕获完整的 `AgentConfig` 并把它存
 在 `meta["config_snapshot"]` 下。会话的图清单为每只生物保存同样的
@@ -454,9 +457,9 @@ POST /api/sessions/{primary_sid}/resume
 该路由会：
 
 1. 校验每一个指名的工作节点都已连接（避免推到一部分、在另一
-   部分失败，留下半 resume 的集群）。
+   部分失败，留下半恢复的集群）。
 2. 对每一个成员：针对该成员的 `(sid, on_node)` 跑一遍单生物
-   resume 流程。
+   恢复流程。
 3. 在每个成员都重新跑起来之后，**重新发起
    `service.connect`**，针对集群 meta 中编码的每一条跨节点链
    接，让 `_cluster_links` 被重新填充，通道发送的扇出方式与
@@ -486,9 +489,10 @@ w2 上生成 bravo，在它们之间建立一条跨节点通道，驱动跨桥�
 | 主机上由 recipe 生成的多生物图 | ✅ 使用标准的 `_resume_terrarium_into_engine` |
 | N=2 工作节点、每个 1 生物、跨节点桥接的集群 | ✅ 已测试（journey 32g / CF-6） |
 | 3+ 工作节点的集群 | ⚠ 未测试（机制相同，只是成员更多） |
-| 每个工作节点带多只生物的集群 | ⚠ 未测试但应该可以工作：每个工作节点的 resume 各自独立地重建自己的图 |
+| 每个工作节点带多只生物的集群 | ⚠ 未测试但应该可以工作：每个工作节点的恢复各自独立地重建自己的图 |
 | recipe 文件内的每生物 `on_node` | ❌ 不支持：recipe schema 没有 node 字段。请通过逐个 `add_creature(on_node=…)` + `service.connect` 手动组合 |
-| 目标工作节点离线时 resume | ❌ 返回 404 并带上缺失的工作节点名，重连它或指定另一个工作节点 |
+| 团队的一台机器不在线时恢复 | ✅ 其他成员先恢复，它的生物等机器回来后加入 |
+| 恢复到请求指定、但离线的工作节点 | ❌ 返回 404 并带上缺失的工作节点名，重连它或指定另一个工作节点 |
 
 ## Identity：本地优先
 
@@ -496,31 +500,31 @@ LLM 凭据是 per-process 的，而不是 per-cluster 的。默认
 行为是 **本地优先**：
 
 1. 工作节点的 `IdentityCache.sync_api_key(provider)` 先读取
-   工作节点自己的 `<KT_CONFIG_DIR>/api_keys.yaml` 与 provider
+   工作节点自己的 `<KT_CONFIG_DIR>/api_keys.yaml` 与供应商
    的环境变量。
 2. 只有 miss 时才会通过 `studio.identity` 询问主机。主机只在为该
    工作节点启动生物、应用 recipe 或切换模型期间借出该模型的登录。
-3. Codex OAuth token（`<KT_CONFIG_DIR>/codex-auth.json`）也一
-   样：本地优先、主机其次。主机只借出 access token，自己保留
-   refresh token，因此登录只由主机更新。
+3. Codex OAuth 令牌（`<KT_CONFIG_DIR>/codex-auth.json`）也一
+   样：本地优先、主机其次。主机只借出 access 令牌，自己保留
+   refresh 令牌，因此登录只由主机更新。
 
-`--home-dir` 旗标（`kt serve`、`kt lab-client`）会设置
+`--home-dir` 选项（`kt serve`、`kt lab-client`）会设置
 `KT_CONFIG_DIR`，所以每个工作节点都能在磁盘上携带自己独立的
 凭据存储。
 
-在 Settings → Providers 里，用户通过 **Manage on:** 选择正在
+在 Settings → 供应商里，用户通过 **Manage on:** 选择正在
 编辑哪个节点的凭据存储。在选中某个工作节点时保存一个 key，会
 通过 Lab APP 把写入路由到该工作节点的
 `StudioIdentityAdapter`，由它持久化到工作节点的本地文件。
 Codex login 也是一样：在选中工作节点时点击 **Codex
 login**，会在 *那个工作节点上* 跑 OAuth 流程，所以浏览器在
-工作节点机器上打开，最终的 token 落在工作节点的磁盘上。
+工作节点机器上打开，最终的令牌落在工作节点的磁盘上。
 
 ## 节点定向的设置
 
 有些运行时配置是按 **执行节点** 的，而不是按集群。
-[Drive 运行时](./multi-agent/drive.md)是当前的例子，它遵循和 identity
-相同的「在运行它的节点上解析」规则。
+[驱力](./multi-agent/drive.md)是当前的例子，它遵循和 identity
+相同的“在运行它的节点上解析”规则。
 
 每个 worker 在它自己的 `KT_CONFIG_DIR` 下拥有自己的 `drive-settings.yaml`。
 一个 worker 在启动时从*它本地的* Studio 设置解析器构建它的 `Terrarium`；
@@ -549,7 +553,7 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
   拥有该图的 worker，正如 `chat` 和 `connect`；host 的镜像事件副本是只读
   的，绝不是可写的 Drive 权威。
 
-## 文件、部署与沙箱
+## 文件、部署与沙盒
 
 - **`terrarium.files`**：通过 Lab APP 的 scope 受限文件
   IO。五个 scope：`workspace://<creature>`、`memory://<creature>`、
@@ -572,14 +576,14 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
 
 ## 集群范围的折叠
 
-用户在 dashboard 里打开一个 session，看到的是 **一个** 聊天和
-**一份** 生物列表，即使该集群横跨三个工作节点。折叠发生在两
+用户在网页界面里打开一个会话，看到的是 **一个** 聊天和
+**一份** 生物列表，即使该集群横跨三个工作节点。收起发生在两
 个地方：
 
-- **列表**（`studio.sessions.cluster_fold`）。已保存 session
+- **列表**（`studio.sessions.cluster_fold`）。已保存会话
   列表、active session 列表、运行时图快照都会把同一集群的成员
-  合并到主 sid 之下（字典序最小的成员 sid = 主 sid）。前端永
-  远不会看到一个集群对应 N 个独立的 session。
+  合并到主 sid 之下（字典序最小的成员 sid = 主 sid），该成员的工作节点离线时也一样。前端永
+  远不会看到一个集群对应 N 个独立的会话。
 - **运行**（聊天 WebSocket、通道、记忆、组工具）。每只生物的
   定位都通过 `_home` 注册表解析，因此即使调用者按名字寻址，
   `chat` 与 `inject_input` 也能找到正确的工作节点。
@@ -594,13 +598,13 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
 | **Node / 节点** | 主机或工作节点，即任何说 Lab 协议的进程。通过 `node_id`（`_host` 或 client 的 `--name`）寻址。 |
 | **Adapter / 适配器** | 实现一个或多个 APP 命名空间的类（例如 `TerrariumRuntimeAdapter` 服务 `terrarium.runtime` 命名空间）。 |
 | **`TerrariumService`** | Studio 调用的 Protocol。三个实现：`Local`、`Remote`、`MultiNode`。 |
-| **Cluster / 集群** | 一组跨节点连接的图。由 `MultiNodeTerrariumService._cluster_links` 跟踪。从用户视角看就是一个逻辑 session。 |
-| **Mirror / 镜像** | 主机侧的工作节点 session 文件副本，由 `SessionEventTee` → `SessionMirrorWriter` 填充。所有读 API 的来源。 |
-| **Cluster fold / 集群折叠** | 对 `_cluster_links` 做并查集，把每个成员 sid 映射到集群的主 sid；在前端列出或寻址一个集群的所有地方都会用到。 |
+| **Cluster / 集群** | 一组跨节点连接的图。由 `MultiNodeTerrariumService._cluster_links` 跟踪。从用户视角看就是一个逻辑会话。 |
+| **Mirror / 镜像** | 主机侧的工作节点会话文件副本，由 `SessionEventTee` → `SessionMirrorWriter` 填充。所有读 API 的来源。 |
+| **Cluster fold / 集群收起** | 对 `_cluster_links` 做并查集，把每个成员 sid 映射到集群的主 sid；在前端列出或寻址一个集群的所有地方都会用到。 |
 
 ## 延伸阅读
 
-- [Laboratory 使用指南](../guides/laboratory.md)：如何实际
+- [使用多台机器](../guides/laboratory.md)：如何实际
   运行它。
 - [会话](../guides/sessions.md)：持久化的基础知识（单
   节点）。

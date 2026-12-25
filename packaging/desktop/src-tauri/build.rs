@@ -8,6 +8,7 @@ const COMMANDS: &[&str] = &[
     "open_sandbox_file",
     "show_notification",
     "show_action_notification",
+    "hide_action_notification",
     "get_autostart",
     "set_autostart",
     "set_desktop_theme",
@@ -60,6 +61,8 @@ const COMMANDS: &[&str] = &[
     "pick_folder",
     "pick_files",
     "save_file",
+    "save_picture",
+    "open_picture_window",
     "get_shell_settings",
     "patch_shell_settings",
 ];

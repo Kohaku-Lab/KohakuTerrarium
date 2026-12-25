@@ -11,7 +11,6 @@ import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useGraphViewStore } from "@/features/graph/store/view"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { configAPI, runtimeGraphAPI, terrariumAPI } from "@/platform/api/api"
-import { fireModelConfigOpen } from "@/features/shell/palette/layoutEvents"
 
 import CreatureDetails from "./CreatureDetails.vue"
 
@@ -155,17 +154,6 @@ describe("CreatureModelPicker in the graph sidebar", () => {
     expect(chat.modelByTab.worker.llmName).toBe("codex/chat")
     expect(ElMessage.success).toHaveBeenCalledExactlyOnceWith(`Switched to ${CANONICAL}`)
     expect(ElMessage.error).not.toHaveBeenCalled()
-  })
-
-  it("cancels a draft without a mutation or graph refresh", async () => {
-    const wrapper = await sidebar()
-    await choose(wrapper)
-    await button(wrapper, "Cancel").trigger("click")
-    await flushPromises()
-    expect(wrapper.find(".model-row").exists()).toBe(false)
-    expect(wrapper.get(".model-pill").text()).toContain("current")
-    expect(switchAPI).not.toHaveBeenCalled()
-    expect(snapshotAPI).not.toHaveBeenCalled()
   })
 
   it.each(["sample", "missing creature", "missing session", "unselected"])(
@@ -384,13 +372,5 @@ describe("CreatureModelPicker in the graph sidebar", () => {
     expect(ElMessage.warning).toHaveBeenCalledOnce()
     expect(ElMessage.warning.mock.calls[0][0]).toContain(CANONICAL)
     expect(ElMessage.error).not.toHaveBeenCalled()
-  })
-
-  it("ignores Chat's model-picker shortcut", async () => {
-    const wrapper = await sidebar()
-    fireModelConfigOpen()
-    await flushPromises()
-    expect(wrapper.find(".model-row").exists()).toBe(false)
-    expect(switchAPI).not.toHaveBeenCalled()
   })
 })

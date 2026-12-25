@@ -10,8 +10,10 @@ from kohakuterrarium.llm.cost import (
     call_cost,
     cost_fields,
     estimated_cost,
+    media_cost,
     no_cost,
 )
+from kohakuterrarium.llm.media.made import MediaMade
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.backends import is_subscription, save_yaml_store
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -42,10 +44,37 @@ def test_each_kind_of_token_has_its_rate():
     )
 
 
-def test_a_cache_that_lasts_an_hour_costs_more_to_write():
-    hour = llm(extra_body={"prompt_cache_ttl": "1h"})
-    more = call_cost(hour, USAGE)["cost_usd"] - call_cost(llm(), USAGE)["cost_usd"]
-    assert more == pytest.approx(0.1 * (8 - 5))
+def test_what_a_model_hears_has_a_price_of_its_own():
+    flash = llm("openrouter", "google/gemini-3-flash")
+    text = {"prompt_tokens": 1_000_000, "completion_tokens": 0}
+    more = {**text, "audio_tokens": 400_000}
+    dollars = [call_cost(flash, one)["cost_usd"] for one in (text, more)]
+    assert dollars == pytest.approx([0.5, 0.6 * 0.5 + 0.4 * 1])
+    everywhere = call_cost(llm(), {**USAGE, "audio_tokens": 100_000})
+    assert everywhere["cost_usd"] == call_cost(llm(), USAGE)["cost_usd"]
+
+
+GPT = "openai/gpt-6.2-sol"
+
+
+@pytest.mark.parametrize(
+    ("model", "extra", "dearer"),
+    [
+        ("claude-opus-5-6", {"prompt_cache_ttl": "1h"}, 8 - 5),
+        ("claude-opus-5-6", {"cache_control": {"ttl": "1h"}}, 8 - 5),
+        ("claude-opus-5-6", {"prompt_cache_ttl": "5m"}, 0),
+        # Over 272,000 tokens of input GPT costs twice.
+        (GPT, {"prompt_cache_options": {"ttl": "12h"}}, 2 * (5 - 2.5)),
+        (GPT, {"prompt_cache_options": {"ttl": "30m"}}, 0),
+        (GPT, {"prompt_cache_ttl": "1h"}, 0),
+        # One price for writing, whatever is asked for.
+        ("qwen/qwen4-max", {"cache_control": {"ttl": "1h"}}, 0),
+    ],
+)
+def test_a_cache_that_lasts_longer_costs_more_to_write(model, extra, dearer):
+    usual, longer = llm(model=model), llm(model=model, extra_body=extra)
+    more = call_cost(longer, USAGE)["cost_usd"] - call_cost(usual, USAGE)["cost_usd"]
+    assert more == pytest.approx(0.1 * dearer)
 
 
 def test_more_cached_than_asked_is_not_paid_twice():
@@ -53,13 +82,50 @@ def test_more_cached_than_asked_is_not_paid_twice():
     assert cost["cost_usd"] == pytest.approx(100 * 0.2 / 1e6)
 
 
+DRAWN = {
+    "input_tokens": 1_000_000,
+    "input_tokens_details": {"text_tokens": 400_000, "image_tokens": 600_000},
+    "output_tokens": 100_000,
+}
+
+
+@pytest.mark.parametrize(
+    ("made", "dollars"),
+    [
+        # 400k * 5 + 600k * 8 + 100k * 30
+        (MediaMade("gpt-image-2", pictures=1, usage=DRAWN), 2 + 4.8 + 3),
+        (MediaMade("gpt-image-2", pictures=1), None),
+        (MediaMade("grok-imagine-image-2.0", pictures=3), 0.12),
+        (MediaMade("grok-imagine-video", videos=1, seconds=6), 0.3),
+        (MediaMade("grok-imagine-video", videos=1), None),
+        (
+            MediaMade(
+                "grok-imagine-video", 0, 1, 6, usage={"cost_in_usd_ticks": 10**9}
+            ),
+            0.1,
+        ),
+        (MediaMade("grok-imagine-video", 0, 1, 6, usage={"cost_in_usd_ticks": 0}), 0.3),
+        (MediaMade("a-new-painter", pictures=2, usage=DRAWN), None),
+    ],
+)
+def test_pictures_and_videos_cost_by_their_own_measure(made, dollars):
+    count = made.pictures + made.videos
+    cost = media_cost(made, "openai")
+    assert cost["cost_usd"] == pytest.approx(dollars or 0)
+    assert cost["unpriced_media"] == (count if dollars is None else 0)
+    assert cost["covered_media"] == cost["covered_usd"] == 0
+    covered = media_cost(made, "codex")
+    assert covered["covered_usd"] == covered["cost_usd"] == cost["cost_usd"]
+    assert covered["covered_media"] == count
+
+
 def test_a_subscription_pays_and_the_api_price_stays_known():
     cost = call_cost(llm("codex", "gpt-6-sol"), {"completion_tokens": 100_000})
     assert cost == {
+        **no_cost(),
         "cost_usd": 1,
         "covered_usd": 1,
         "covered_tokens": 100_000,
-        "unpriced_tokens": 0,
     }
 
 
@@ -100,9 +166,9 @@ def test_costs_add_up_and_a_record_without_one_adds_nothing():
     add_cost(total, {"prompt_tokens": 10})
     add_cost(total, {"cost_usd": 0.25, "unpriced_tokens": 7})
     assert total == {
+        **no_cost(),
         "cost_usd": 0.75,
         "covered_usd": 0.2,
-        "covered_tokens": 0,
         "unpriced_tokens": 7,
     }
     assert cost_fields({"cost_usd": None, "prompt_tokens": 3}) == {}

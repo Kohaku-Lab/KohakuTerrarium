@@ -8,17 +8,18 @@ use tauri::window::{ProgressBarState, ProgressBarStatus};
 use tauri::{AppHandle, Manager};
 
 use crate::commands::Args;
-use crate::tray;
+use crate::tray::{self, Badge};
 
-const WAITING_COLOR: [u8; 3] = [0xdc, 0x26, 0x26];
-const FAILED_COLOR: [u8; 3] = [0xf5, 0x9e, 0x0b];
-const FINISHED_COLOR: [u8; 3] = [0x25, 0x63, 0xeb];
+const FAILED: Badge = Badge::Dot([0xdc, 0x26, 0x26]);
+const FINISHED: Badge = Badge::Dot([0x25, 0x63, 0xeb]);
 const MAX_COUNT: f64 = 9999.0;
 
-/// Sessions per state, as counted by the page.
+/// What the page counts: how much waits for the user, and the turns per state.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Counts {
     pub waiting: u32,
+    /// Somebody stands still for one of those that wait.
+    pub held: bool,
     pub failed: u32,
     pub running: u32,
     pub finished: u32,
@@ -35,23 +36,24 @@ pub enum Progress {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Presentation {
-    pub dot: Option<[u8; 3]>,
+    pub badge: Option<Badge>,
     pub progress: Progress,
     pub tooltip: String,
     pub badge_total: u32,
 }
 
 pub fn derive(counts: &Counts) -> Presentation {
-    let dot = if counts.waiting > 0 {
-        Some(WAITING_COLOR)
+    let held = counts.held && counts.waiting > 0;
+    let badge = if held {
+        Some(Badge::Question)
     } else if counts.failed > 0 {
-        Some(FAILED_COLOR)
-    } else if counts.finished > 0 {
-        Some(FINISHED_COLOR)
+        Some(FAILED)
+    } else if counts.waiting > 0 || counts.finished > 0 {
+        Some(FINISHED)
     } else {
         None
     };
-    let progress = if counts.waiting > 0 {
+    let progress = if held {
         Progress::Waiting
     } else if counts.failed > 0 {
         Progress::Failed
@@ -76,14 +78,18 @@ pub fn derive(counts: &Counts) -> Presentation {
         format!("KohakuTerrarium - {}", parts.join(", "))
     };
     Presentation {
-        dot,
+        badge,
         progress,
         tooltip,
-        badge_total: counts.waiting + counts.failed + counts.finished,
+        badge_total: match counts.waiting {
+            0 => counts.failed + counts.finished,
+            waiting => waiting,
+        },
     }
 }
 
-/// Counts from the page's `{ waiting, failed, running, finished }`; absent keys are zero.
+/// Counts from the page's `{ waiting, held, failed, running, finished }`; absent keys are zero,
+/// and what waits without `held` holds somebody up.
 pub fn counts_from(value: &Value) -> Option<Counts> {
     let object = value.as_object()?;
     let count = |key: &str| {
@@ -94,6 +100,7 @@ pub fn counts_from(value: &Value) -> Option<Counts> {
     };
     Some(Counts {
         waiting: count("waiting"),
+        held: object.get("held").and_then(Value::as_bool).unwrap_or(true),
         failed: count("failed"),
         running: count("running"),
         finished: count("finished"),
@@ -115,7 +122,7 @@ fn progress_bar(progress: Progress) -> ProgressBarState {
 
 pub fn apply(app: &AppHandle, counts: &Counts) -> bool {
     let shown = derive(counts);
-    let indicated = tray::set_indicator(app, shown.dot, &shown.tooltip);
+    let indicated = tray::set_indicator(app, shown.badge, &shown.tooltip);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_progress_bar(progress_bar(shown.progress));
         #[cfg(target_os = "macos")]
@@ -125,12 +132,12 @@ pub fn apply(app: &AppHandle, counts: &Counts) -> bool {
         }
         #[cfg(windows)]
         {
-            let dot = shown.dot.map(|color| {
+            let overlay = shown.badge.map(|badge| {
                 let mut rgba = vec![0u8; 16 * 16 * 4];
-                tray::draw_badge(&mut rgba, 16, 16, color);
+                tray::draw_overlay(&mut rgba, 16, 16, badge);
                 Image::new_owned(rgba, 16, 16)
             });
-            let _ = window.set_overlay_icon(dot);
+            let _ = window.set_overlay_icon(overlay);
         }
         #[cfg(not(any(target_os = "macos", windows)))]
         let _ = window;
@@ -138,7 +145,7 @@ pub fn apply(app: &AppHandle, counts: &Counts) -> bool {
     indicated
 }
 
-/// Show the page's `{ waiting, failed, running, finished }` counts on the tray icon and taskbar entry.
+/// Show the page's `{ waiting, held, failed, running, finished }` counts on the tray icon and taskbar entry.
 #[tauri::command]
 pub fn set_attention_state(app: AppHandle, args: Args) -> bool {
     args.as_ref()
@@ -155,6 +162,7 @@ mod tests {
     fn counts(waiting: u32, failed: u32, running: u32, finished: u32) -> Counts {
         Counts {
             waiting,
+            held: true,
             failed,
             running,
             finished,
@@ -162,26 +170,39 @@ mod tests {
     }
 
     #[test]
-    fn nothing_to_show_means_no_dot_no_progress_and_a_plain_tooltip() {
+    fn nothing_to_show_means_no_badge_no_progress_and_a_plain_tooltip() {
         let shown = derive(&Counts::default());
-        assert_eq!(shown.dot, None);
+        assert_eq!(shown.badge, None);
         assert_eq!(shown.progress, Progress::Idle);
         assert_eq!(shown.tooltip, "KohakuTerrarium");
         assert_eq!(shown.badge_total, 0);
     }
 
     #[test]
-    fn waiting_outranks_failed_outranks_finished_for_the_dot() {
-        assert_eq!(derive(&counts(0, 0, 0, 3)).dot, Some(FINISHED_COLOR));
-        assert_eq!(derive(&counts(0, 1, 0, 3)).dot, Some(FAILED_COLOR));
-        assert_eq!(derive(&counts(1, 1, 0, 3)).dot, Some(WAITING_COLOR));
-        assert_eq!(derive(&counts(2, 0, 0, 0)).dot, Some(WAITING_COLOR));
+    fn waiting_outranks_failed_outranks_finished_for_the_badge() {
+        assert_eq!(derive(&counts(0, 0, 0, 3)).badge, Some(FINISHED));
+        assert_eq!(derive(&counts(0, 1, 0, 3)).badge, Some(FAILED));
+        assert_eq!(derive(&counts(1, 1, 0, 3)).badge, Some(Badge::Question));
+        assert_eq!(derive(&counts(2, 0, 0, 0)).badge, Some(Badge::Question));
     }
 
     #[test]
-    fn running_work_alone_shows_progress_but_no_dot() {
+    fn a_question_nobody_stands_still_for_is_counted_quietly() {
+        let open = |waiting, failed| Counts {
+            held: false,
+            ..counts(waiting, failed, 1, 0)
+        };
+        let shown = derive(&open(3, 0));
+        assert_eq!(shown.badge, Some(FINISHED));
+        assert_eq!(shown.progress, Progress::Running);
+        assert_eq!(shown.badge_total, 3);
+        assert_eq!(derive(&open(3, 1)).badge, Some(FAILED));
+    }
+
+    #[test]
+    fn running_work_alone_shows_progress_but_no_badge() {
         let shown = derive(&counts(0, 0, 2, 0));
-        assert_eq!(shown.dot, None);
+        assert_eq!(shown.badge, None);
         assert_eq!(shown.progress, Progress::Running);
         assert_eq!(shown.badge_total, 0);
     }
@@ -205,18 +226,20 @@ mod tests {
             derive(&counts(0, 0, 0, 4)).tooltip,
             "KohakuTerrarium - 4 finished"
         );
-        assert_eq!(shown.badge_total, 7);
+        assert_eq!(shown.badge_total, 2);
     }
 
     #[test]
     fn page_counts_are_clamped_and_missing_keys_are_zero() {
         let parsed = counts_from(&json!({ "waiting": 2, "running": 1e9, "failed": -4 })).unwrap();
         assert_eq!(parsed, counts(2, 0, 9999, 0));
-        assert_eq!(counts_from(&json!({})), Some(Counts::default()));
+        assert_eq!(counts_from(&json!({})), Some(counts(0, 0, 0, 0)));
+        let open = counts_from(&json!({ "waiting": 1, "held": false })).unwrap();
+        assert!(!open.held);
         assert_eq!(counts_from(&json!([1, 2])), None);
         assert_eq!(counts_from(&Value::Null), None);
         let junk = counts_from(&json!({ "waiting": "many", "finished": null })).unwrap();
-        assert_eq!(junk, Counts::default());
+        assert_eq!(junk, counts(0, 0, 0, 0));
     }
 
     #[test]

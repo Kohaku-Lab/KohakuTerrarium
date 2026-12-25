@@ -3,7 +3,9 @@
 import math
 from typing import Any
 
+from kohakuterrarium.launcher.outside.waiting import CONNECT_S
 from kohakuterrarium.llm.responses.ws import DEFAULT_FALLBACK_AFTER
+from kohakuterrarium.utils.outside.sockets import socket_way
 
 FRAMEWORK_KNOBS = frozenset(
     {
@@ -71,7 +73,7 @@ def build_websocket_connection_options(
     options = {
         "max_size": None,
         "compression": "deflate",
-        "open_timeout": timeout,
+        "open_timeout": min(timeout or CONNECT_S, CONNECT_S),
         "ping_timeout": timeout,
         **configured,
     }
@@ -103,3 +105,8 @@ def build_websocket_connection_options(
             raise ValueError(f"websocket_connection_options.{name} must be {expected}")
         options[name] = value
     return options
+
+
+def on_the_way(options: dict[str, Any], base_url: str) -> dict[str, Any]:
+    """``options`` with the proxy and the certificates for a socket to ``base_url``."""
+    return {**socket_way(base_url), **options}

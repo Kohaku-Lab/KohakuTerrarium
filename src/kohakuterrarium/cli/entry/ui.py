@@ -29,16 +29,18 @@ from kohakuterrarium.cli.select.args import (
     add_resume_like_args,
     add_run_like_args,
 )
+from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.texts import system_language, text
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     RENDERER_ENV,
     ktui_unavailable,
 )
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import configure_utf8_stdio
+from kohakuterrarium.utils.process_limits import lift_process_limits
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 # kohakutui is optional for KT: what needs it is imported once it is known to be there
@@ -46,6 +48,7 @@ attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_c
 load_config = deferred("kohakuterrarium.builtins.ktui.config:KtuiConfig.load")
 launch = deferred("kohakuterrarium.builtins.ktui.launcher:launch")
 say = deferred("kohakuterrarium.builtins.ktui.words:say")
+cli_say = deferred("kohakuterrarium.cli.words:say")
 
 daemon_cli = deferred("kohakuterrarium.cli.entry.daemon:daemon_cli")
 install_cli = deferred("kohakuterrarium.cli.packages:install_cli")
@@ -92,7 +95,8 @@ def parse(argv: list[str], prog: str = "kt-ui") -> argparse.Namespace:
         parser.add_argument(
             "--url",
             default=None,
-            help="Address of a KT server whose sessions are shown too",
+            help="Address of a KT server whose sessions are shown too; with --daemon "
+            "the one that runs the session",
         )
         parser.add_argument(
             "--daemon",
@@ -121,6 +125,8 @@ def _resume(ns: argparse.Namespace, query: str | None) -> int:
             llm=llm,
             log_stderr=log_stderr,
             missing_images=getattr(ns, "missing_images", None),
+            all_parts=bool(getattr(ns, "all_parts", False)),
+            here=bool(getattr(ns, "here", False)),
         )
 
     return run_and_follow(start, llm=llm, log_level=log_level, log_stderr=log_stderr)
@@ -169,7 +175,8 @@ def main(
     """Run the ``kt-ui`` entry point. ``kt-cli`` / ``kt-tui`` call it with their ``prog``
     and a ``preset`` that maps the remembered renderer to the one they open in."""
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
+    trust_as_the_system_does()
     keep_log_folder_small()
     ns = parse(sys.argv[1:] if argv is None else argv, prog)
     mark_startup("parser_ready", surface="ktui")
@@ -188,17 +195,17 @@ def main(
             return attach_cli(ns.session, ns.url, ns.creature, ns.renderer)
     if ns.daemon:
         if not ns.agent_path:
-            print(
-                "kt-ui --daemon: name the creature or terrarium to run in the background"
-            )
+            unnamed = "Name the creature or team that is to run in the background."
+            print(cli_say(unnamed))
             return 2
         return daemon_cli(ns, ns.agent_path)
     if ns.agent_path:
         return _run(ns, ns.agent_path)
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        print("kt-ui needs an interactive terminal for its launcher; pass a creature.")
+    if not (is_terminal(sys.stdin) and is_terminal(sys.stdout)):
+        needs = "Choosing from a list needs a terminal. Name the creature: {command}"
+        print(cli_say(needs, command=f"{prog} @kt-biome/creatures/general"))
         return 2
-    if creature := first_session(SetupFlow()):
+    if not ns.url and (creature := first_session(SetupFlow())):
         return _run(ns, creature)
     chosen = asyncio.run(launch(ns.url))
     if chosen is not None and chosen[0] == "install":

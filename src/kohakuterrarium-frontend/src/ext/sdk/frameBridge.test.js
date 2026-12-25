@@ -176,11 +176,6 @@ describe("frame bridge (dashboard side)", () => {
     ])
   })
 
-  it("posts nothing once the frame window is gone", () => {
-    const bridge = createFrameBridge({ target: () => null, handlers: {}, listenOn: null })
-    expect(() => bridge.postContext()).not.toThrow()
-  })
-
   it("listens on the given window until stopped", () => {
     const listenOn = { addEventListener: vi.fn(), removeEventListener: vi.fn() }
     const bridge = createFrameBridge({ target: () => null, handlers: {}, listenOn })

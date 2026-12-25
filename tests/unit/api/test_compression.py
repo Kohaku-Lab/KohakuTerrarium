@@ -4,12 +4,13 @@ import gzip
 import json
 
 import pytest
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api import compression
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
+from kohakuterrarium.api.unchanged import answer_if_new
 
 ROWS = [{"id": i, "title": "the same words again"} for i in range(200)]
 
@@ -54,6 +55,10 @@ def client():
             json.dumps(ROWS), media_type="application/json", headers={"ETag": '"1"'}
         )
 
+    @app.get("/again")
+    async def again(request: Request, count: int):
+        return answer_if_new(ROWS[:count], request.headers)
+
     @app.get("/empty")
     async def empty():
         return Response(status_code=204, media_type="application/json")
@@ -64,6 +69,17 @@ def client():
 def _raw(client, url, accept="gzip, deflate, br", method="GET"):
     with client.stream(method, url, headers={"Accept-Encoding": accept}) as resp:
         return resp, b"".join(resp.iter_raw())
+
+
+def test_an_answer_that_is_asked_for_again_is_sent_only_when_it_is_another(client):
+    first = client.get("/again?count=100")
+    assert first.json() == ROWS[:100]
+    assert first.headers["content-encoding"] == "gzip"
+    known = {"If-None-Match": first.headers["etag"]}
+    same = client.get("/again?count=100", headers=known)
+    assert (same.status_code, same.content) == (304, b"")
+    longer = client.get("/again?count=101", headers=known)
+    assert (longer.status_code, longer.json()) == (200, ROWS[:101])
 
 
 @pytest.mark.parametrize("url", ["/rows", "/many", "/refused"])

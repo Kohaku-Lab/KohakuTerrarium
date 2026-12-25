@@ -37,13 +37,13 @@ class Reader:
         self._lock = threading.Lock()
         self._read_file = reconcile.read_entry_from_disk
 
-    def __call__(self, path: Path):
+    def __call__(self, path: Path, known: dict | None = None):
         with self._lock:
             self.read[path.name] += 1
             waits = self.read.total() > 2
         if waits:
             assert self.goes_on.wait(30)
-        return self._read_file(path)
+        return self._read_file(path, known)
 
     def __enter__(self) -> None:
         return None
@@ -52,21 +52,23 @@ class Reader:
         self.goes_on.set()
 
 
+def _of_another_version(folder: Path) -> None:
+    """The index of ``folder`` as a KT of another version left it."""
+    meta = KVault(str(sidecar_path_for(folder)), table="meta")
+    meta.enable_auto_pack()
+    meta.put("schema_version", 1)
+    meta.close()
+
+
 @pytest.fixture
 def reader(monkeypatch, tmp_path):
-    """Twelve saved sessions, and the index as a KT of another version left it."""
+    """Twelve saved sessions, of which there is no index."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
     for number in range(FILES):
         store = SessionStore(str(tmp_path / f"s{number}.kohakutr"))
         store.init_meta(f"s{number}", "agent", "/p", str(tmp_path / "old"), ["alice"])
         store.append_event("alice", "user_input", {"content": f"hello {number}"})
         store.close()
-    get_session_index_default(tmp_path)
-    close_session_index()
-    meta = KVault(str(sidecar_path_for(tmp_path)), table="meta")
-    meta.enable_auto_pack()
-    meta.put("schema_version", 1)
-    meta.close()
     reader = Reader()
     monkeypatch.setattr(reconcile, "read_entry_from_disk", reader)
     deps.set_service(LocalTerrariumService(Terrarium(session_dir=str(tmp_path))))
@@ -83,7 +85,7 @@ def test_every_list_waits_for_the_one_look_that_began_with_the_server(reader, tm
 
         # Nobody has asked for a list yet.
         wait_until_sync(lambda: (reading() or {}).get("done") == 2, what="two files")
-        assert reading() == {"done": 2, "total": FILES, "after_update": True}
+        assert reading() == {"done": 2, "total": FILES, "after_update": False}
 
         lists = ("/api/sessions", "/api/sessions/open", "/api/projects")
         asked = [pool.submit(client.get, path) for path in lists]
@@ -117,6 +119,40 @@ def test_every_list_waits_for_the_one_look_that_began_with_the_server(reader, tm
     with TestClient(create_app()) as client:
         assert client.get("/api/sessions").json()["total"] == FILES
         assert {reader.read[f"s{number}.kohakutr"] for number in range(FILES)} == {1}
+
+
+def test_after_an_update_the_lists_are_there_while_the_files_are_read(reader, tmp_path):
+    reader.goes_on.set()
+    get_session_index_default(tmp_path)
+    close_session_index()
+    _of_another_version(tmp_path)
+    changed = SessionStore(str(tmp_path / "s3.kohakutr"))
+    changed.meta["name"] = "Moss"
+    changed.close(update_status=False)
+    reader.read.clear()
+    reader.goes_on.clear()
+
+    with TestClient(create_app()) as client, reader:
+
+        def names() -> set[str]:
+            listed = client.get("/api/sessions?refresh=true&limit=50").json()
+            return {row["title"] or row["name"] for row in listed["sessions"]}
+
+        def reading() -> dict | None:
+            return client.get(READING).json()["reading"]
+
+        wait_until_sync(lambda: (reading() or {}).get("done") == 2, what="two files")
+        assert reading() == {"done": 2, "total": FILES, "after_update": True}
+        assert len(names()) == FILES
+        assert client.get("/api/projects").json()["projects"][0]["session_count"]
+        found = client.get("/api/sessions?search=agent").json()
+        assert found["total"] == FILES
+        assert client.delete("/api/sessions/s11").status_code == 200
+
+        reader.goes_on.set()
+        every = {f"s{number}" for number in range(FILES - 1)} - {"s3"} | {"Moss"}
+        wait_until_sync(lambda: reading() is None and names() == every, what="all")
+        assert max(reader.read.values()) == 1
 
 
 def test_a_server_that_stops_meanwhile_leaves_the_rest_for_the_next(

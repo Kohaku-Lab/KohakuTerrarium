@@ -14,11 +14,17 @@ import ast
 import importlib.util
 from pathlib import Path
 
+from kohakuterrarium.bootstrap.plugins import load_plugin
+from kohakuterrarium.builtins.plugin_catalog import lookup_plugin
+from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT
 from kohakuterrarium.packages.resolve import (
+    declared_by,
     ensure_package_importable,
     resolve_package_path,
 )
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.studio.editors.codegen.module_class import tool_functions
+from kohakuterrarium.utils.language import with_words
 
 # Framework plumbing is not part of the user-editable constructor surface.
 _HIDDEN_PARAMS = {"config", "self"}
@@ -56,10 +62,12 @@ def builtin_schema(kind: str) -> dict:
                 {
                     "name": "max_output",
                     "type_hint": "int",
-                    "default": 65536,
+                    "default": int(DEFAULT_MAX_OUTPUT),
                     "required": False,
                     "description": (
-                        "Central UTF-8 byte cap for tool text output/text parts. "
+                        "Bytes of text an answer may hold; what is cut lies in a "
+                        "file the answer names. Left alone, bash and python "
+                        "return 32768 bytes: the beginning and the end. "
                         "0 = unlimited."
                     ),
                 },
@@ -106,27 +114,28 @@ def builtin_schema(kind: str) -> dict:
             ],
             "warnings": [],
         }
-    if kind == "plugins":
-        return {
-            "params": [
-                {
-                    "name": "priority",
-                    "type_hint": "int",
-                    "default": 50,
-                    "required": False,
-                    "description": (
-                        "Hook execution order. Lower priorities run "
-                        "first in pre-hooks, last in post-hooks."
-                    ),
-                },
-            ],
-            "warnings": [],
-        }
     if kind == "triggers":
         # Universal triggers expose per-trigger setup schemas elsewhere. An empty
         # option schema still allows consumers to render identity fields.
         return {"params": [], "warnings": []}
     return {"params": [], "warnings": []}
+
+
+def plugin_schema(name: str, module: str | None = None) -> dict | None:
+    """The options a plugin of KohakuTerrarium or of a package declares, as ``schema``.
+
+    None when it declares none, when there is no such plugin, or when ``module`` is
+    another one (requires blocking).
+    """
+    entry = lookup_plugin(name) or (declared_by("plugins", name) or ("", None))[1]
+    if entry is None or module not in (None, "", entry.get("module")):
+        return None
+    plugin = load_plugin(name)
+    schema = type(plugin).option_schema() if plugin is not None else None
+    if not schema:
+        return None
+    schema = with_words(schema, plugin.option_words)
+    return {"params": [], "warnings": [], "schema": schema}
 
 
 def custom_schema(
@@ -162,6 +171,8 @@ def custom_schema(
             if isinstance(node, ast.ClassDef) and node.name == class_name:
                 target = node
                 break
+        if target is None and class_name in tool_functions(source):
+            return {"params": [], "warnings": []}
         if target is None:
             return {
                 "params": [],

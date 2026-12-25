@@ -80,8 +80,11 @@ FOR_USERS = {
     "/api/node/restart": "own creatures",
     "/api/gems": "own Gems",
     "/api/gems/": "own Gems",
+    "/api/given/": "own account",
     "/api/looks": "own pictures",
     "/api/looks/": "own pictures",
+    # Only the one pack KT names, checked by its checksum.
+    "/api/stickers/": "own stickers",
     "/api/symbionts/": "own Symbionts",
     "/api/auth/login": "own account",
     "/api/auth/first-admin": "own account",
@@ -89,9 +92,13 @@ FOR_USERS = {
     "/api/auth/register": "own account",
     "/api/auth/me/password": "own account",
     "/api/auth/socket-ticket": "own account",
+    "/api/auth/logins/": "own account",
     "/api/auth/tokens": "own account",
     "/api/auth/tokens/": "own account",
     "/api/remote-access/self/leave": "own device",
+    "/api/remote-access/mine/": "own phone",
+    "/api/push/devices": "own device",
+    "/api/push/devices/": "own device",
     "/api/settings/ui-prefs": "own preferences",
     "/api/extensions/owner/": "own package state",
     "/api/extensions/ui/asset-token": "own package state",
@@ -114,7 +121,6 @@ FOR_USERS = {
     "/api/studio/templates/render": "no change",
     "/api/studio/validate/": "no change",
     "/ws/changes": "no change",
-    "/ws/daemon/logs": "no change",
     "/ws/logs": "no change",
     "/ws/runtime/graph": "no change",
     # Where the user is in their own page, for the managers of their account.
@@ -127,13 +133,22 @@ FOR_USERS = {
     "/api/catalog/creatures/": "files",
     "/api/catalog/manifest/sync": "files",
     "/api/catalog/modules/": "files",
-    "/api/catalog/workspace/": "files",
+    "/api/catalog/workspace/open": "files",
+    "/api/catalog/workspace/close": "files",
     "/api/registry/x/copy": "files",
     "/api/catalog/packages/x/copy": "files",
     "/api/studio/creatures": "files",
     "/api/studio/creatures/": "files",
     "/api/studio/modules/": "files",
-    "/api/studio/workspace/": "files",
+    "/api/studio/raise/": "files",
+    "/api/studio/workspace/open": "files",
+    "/api/studio/workspace/close": "files",
+    "/api/studio/workspace/manifest/sync": "files",
+}
+# Under one of these prefixes, but for operators.
+FOR_OPERATORS = {
+    # The key store is of the whole KT.
+    "/api/studio/raise/creatures/x/values",
 }
 
 
@@ -246,6 +261,8 @@ class TestEveryRoute:
 
 def _for_users(path) -> str | None:
     """The ``FOR_USERS`` entry that covers ``path``."""
+    if path in FOR_OPERATORS:
+        return None
     return next(
         (e for e in FOR_USERS if path == e or e.endswith("/") and path.startswith(e)),
         None,
@@ -328,6 +345,7 @@ class TestHostWideRoutes:
                 undeclared == []
             ), "refuse these to users, or declare them in FOR_USERS"
             assert [r for r in refused if _for_users(r[1])] == []
+            assert FOR_OPERATORS <= {path for _method, path in refused}
             used = {_for_users(path) for _method, path in routes}
             assert set(FOR_USERS) - used == set()
 

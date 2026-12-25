@@ -68,6 +68,18 @@ function _findNode(root, path) {
   return null
 }
 
+/** Whether the file at `path` holds neither what `file` was read from nor `text`. */
+async function _changedOnDisk(file, path, text) {
+  if (file.diskContent == null) return false
+  try {
+    const { content } = await filesAt(file.node).readFile(path)
+    return typeof content === "string" && content !== file.diskContent && content !== text
+  } catch {
+    // A file that is gone or cannot be read holds nothing to lose; the write says what is wrong.
+    return false
+  }
+}
+
 const _saveQueues = new WeakMap()
 const _fileRequests = new WeakMap()
 
@@ -161,6 +173,10 @@ const _editorStoreOptions = {
       _keep(this, path)
     },
 
+    /**
+     * Write an open file. When something else changed it on disk since it was read, it is
+     * flagged `conflict` and left as it is; saving again writes over that change.
+     */
     async saveFile(path) {
       const file = this.openFiles[path]
       if (!file) return
@@ -177,6 +193,11 @@ const _editorStoreOptions = {
       const previous = queue.get(path) || Promise.resolve()
       const pending = previous.then(async () => {
         try {
+          if (!file.conflict && (await _changedOnDisk(file, path, submittedText))) {
+            file.conflict = true
+            file.saveError = ""
+            return
+          }
           await filesAt(file.node).writeFile(path, submittedText)
           if (this.openFiles[path] === file) {
             file.dirty = (file.revision || 0) !== revision || file.content !== submittedText

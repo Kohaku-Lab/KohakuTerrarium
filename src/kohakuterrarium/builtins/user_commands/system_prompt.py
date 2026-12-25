@@ -23,7 +23,7 @@ class SystemPromptCommand(BaseUserCommand):
         say = Say.to(context)
         agent = context.agent
         if agent is None:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
         get_prompt = getattr(agent, "get_system_prompt", None)
         if not callable(get_prompt):
             return UserCommandResult(
@@ -37,4 +37,11 @@ class SystemPromptCommand(BaseUserCommand):
             )
         if not text.strip():
             return UserCommandResult(output=say("(system prompt is empty)"))
+        changes = getattr(agent, "prompt_changes", None)
+        if callable(changes) and (names := changes()):
+            waiting = say(
+                "The model was told about these parts along with its messages. They become part of the system prompt with the next compaction: {parts}",
+                parts="; ".join(names),
+            )
+            text = f"{text}\n\n---\n{waiting}"
         return UserCommandResult(output=text)

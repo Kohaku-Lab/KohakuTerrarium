@@ -54,6 +54,10 @@ class GroupLink(Protocol):
     def machine(self) -> str:
         """What this machine is called."""
 
+    @property
+    def reaches_managers(self) -> bool:
+        """Whether the host may know a manager that this machine does not."""
+
     async def parts(self, creature_id: str) -> list[dict[str, Any]] | None:
         """The parts of a creature's graph on other machines; None without an answer."""
 

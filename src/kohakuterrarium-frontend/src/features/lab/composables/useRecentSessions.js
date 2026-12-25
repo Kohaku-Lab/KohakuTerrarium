@@ -4,37 +4,47 @@
  * runs carries it as `live`, and resuming it opens that one. Re-reads when
  * `refreshKey` changes from one value to another (a session started or
  * ended; its first value after null is not a change) and when a machine
- * leaves or comes back. Another host or login
+ * leaves or comes back, and when the server is back. Another host or login
  * starts from an empty list. A session deleted
  * elsewhere in the window leaves the list at once, then the list is read
- * again. Older replies are dropped. The session a Gem lives in is left out.
+ * again, and one renamed there shows its new name; what another window did is read
+ * once the server tells of it. Older replies are dropped. The session a Gem lives in
+ * and the ones the user put away are left out.
  */
 
-import { computed, onMounted, ref, watch } from "vue"
-import { ElMessage } from "element-plus"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { quickStarts } from "@/features/lab/model/quickStarts"
 import { historyRow, liveOf, resumeNode, statusNow } from "@/features/history/list/historyRows"
 import { useComingBack } from "@/features/history/list/useComingBack"
 import { openSaved } from "@/features/history/list/openSaved"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
-import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
+import { useSessionMarksStore } from "@/features/shell/store/sessionMarks"
+import { fromSidebar } from "@/features/shell/store/sidebarStart"
+import { useListInStep } from "@/features/shell/store/useListInStep"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 export const RECENT_LIMIT = 12
+/** How many more are read when all of those run. */
+const MORE = 48
 
 export function useRecentSessions(refreshKey) {
   const { t } = useI18n()
   const tabs = useTabsStore()
   const conversations = useConversationsStore()
-  const deletes = useSessionDeleteStore()
   const cluster = useClusterStore()
+  const marks = useSessionMarksStore()
   const sessions = ref([])
   const total = ref(0)
+  /** How many the user put away. */
+  const away = ref(0)
   const loading = ref(false)
   const error = ref("")
   const resuming = ref("")
@@ -47,6 +57,14 @@ export function useRecentSessions(refreshKey) {
       return { ...row, live, status: statusNow(row, live) }
     }),
   )
+  /** Whether none of the newest rests, though there are older ones. */
+  function onlyRunning(data) {
+    const found = data?.sessions || []
+    return (
+      data?.total > found.length &&
+      found.every((s) => s.status === "running" || liveOf(s, conversations.liveBySavedName))
+    )
+  }
   const starts = computed(() => quickStarts(sessions.value))
 
   async function load() {
@@ -54,11 +72,14 @@ export function useRecentSessions(refreshKey) {
     loading.value = true
     error.value = ""
     try {
-      const data = await sessionAPI.list({ limit: RECENT_LIMIT, sort: "last_active" })
+      const newest = (limit) =>
+        sessionAPI.list({ limit, sort: "last_active", gems: false, hidden: false })
+      let data = await fromSidebar("recent", () => newest(RECENT_LIMIT))
+      if (mine === request && onlyRunning(data)) data = await newest(RECENT_LIMIT + MORE)
       if (mine !== request) return
-      const listed = data?.sessions || []
-      sessions.value = listed.filter((s) => !s.kept_by)
-      total.value = (data?.total ?? listed.length) - (listed.length - sessions.value.length)
+      sessions.value = data?.sessions || []
+      total.value = data?.total ?? sessions.value.length
+      away.value = data?.hidden || 0
     } catch (err) {
       if (mine === request) error.value = err?.response?.data?.detail || err?.message || String(err)
     } finally {
@@ -86,11 +107,7 @@ export function useRecentSessions(refreshKey) {
         onNode: resumeNode(session, "", cluster.connected),
       })
     } catch (err) {
-      ElMessage.error(
-        t("sessions.resumeFailed", {
-          message: err?.response?.data?.detail || err?.message || String(err),
-        }),
-      )
+      tellNotResumed(t, err)
     } finally {
       resuming.value = ""
     }
@@ -99,29 +116,26 @@ export function useRecentSessions(refreshKey) {
   watch(refreshKey, (next, prev) => {
     if (prev != null) load()
   })
-  watch(
-    () => cluster.awayKey,
-    () => load(),
-  )
+  watch([() => cluster.awayKey, () => marks.version], () => load())
   watch(getRuntimeScope, () => {
     sessions.value = []
     total.value = 0
+    away.value = 0
     load()
   })
-  watch(
-    () => deletes.completed,
-    (gone) => {
-      if (!gone) return
-      sessions.value = sessions.value.filter((s) => s.name !== gone.name)
-      load()
-    },
-  )
+  useListInStep(sessions, () => load())
   useComingBack(rows, load)
-  onMounted(load)
+  useServerChanged(["saved_sessions"], load)
+  onMounted(() => {
+    window.addEventListener(SERVER_BACK, load)
+    load()
+  })
+  onBeforeUnmount(() => window.removeEventListener(SERVER_BACK, load))
 
   return {
     rows,
     total,
+    away,
     loading,
     error,
     resuming,

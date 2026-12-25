@@ -62,6 +62,19 @@ def sign_request(folder: Path, method: str, path: str) -> dict[str, str]:
     return {CONTROL_HEADER: f"{at}.{_signature(make_key(folder), method, path, at)}"}
 
 
+def sign_join(folder: Path, port: int) -> str | None:
+    """What lets a program of this user into the desktop app's server on ``port``, once.
+
+    None when no server made a key yet.
+    """
+    if (key := read_key(folder)) is None:
+        return None
+    at, nonce = str(int(time.time())), secrets.token_urlsafe(18)
+    text = f"kt-join {port} {at} {nonce}"
+    signature = hmac.new(key.encode(), text.encode(), hashlib.sha256).hexdigest()
+    return f"{at}.{nonce}.{signature}"
+
+
 def is_signed(folder: Path, header: str, method: str, path: str) -> bool:
     """Whether ``header`` was made with the key in ``folder`` for this request, just now."""
     at, _, signature = header.partition(".")
@@ -73,4 +86,11 @@ def is_signed(folder: Path, header: str, method: str, path: str) -> bool:
     return hmac.compare_digest(signature, _signature(key, method, path, at))
 
 
-__all__ = ["CONTROL_HEADER", "is_signed", "make_key", "read_key", "sign_request"]
+__all__ = [
+    "CONTROL_HEADER",
+    "is_signed",
+    "make_key",
+    "read_key",
+    "sign_join",
+    "sign_request",
+]

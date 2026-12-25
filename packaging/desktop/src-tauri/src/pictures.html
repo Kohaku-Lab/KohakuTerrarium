@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>{title}</title>
+<style>
+  html { height: 100%; background: {background}; }
+  body { margin: 0; min-height: 100%; display: grid; place-items: center; cursor: zoom-in; }
+  img { display: block; max-width: 100vw; max-height: 100vh; }
+  body.full { cursor: zoom-out; }
+  body.full img { max-width: none; max-height: none; }
+</style>
+<body onclick="this.classList.toggle('full')">
+  <img src="{address}" alt="{title}" />
+</body>

@@ -21,7 +21,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 |---|---|---|---|
 | Search a saved session | **History** → **View** → **Find** | | `kt search <session> <query>` |
 | Build the index for search by meaning | **History** → **View** → **Find** → **Build embeddings** | | `kt embedding <session>` |
-| Choose the embedder of a creature | **Studio** → the creature → **History search / embedding** | | `history.embedding` in its config |
+| Choose the embedder of a creature | **Studio** → the creature → **What it remembers** → **History search / embedding** | | `history.embedding` in its config |
 | Let the creature search | Ask it; its tool is `search_history` | The same | |
 
 ## What's searchable
@@ -55,14 +55,15 @@ Three providers, pick one that matches your environment:
 | `api` | network + API key | A remote embedder with an OpenAI-compatible address. Best quality, pay per call. |
 | `auto` (default) | (none) | `model2vec`, which is installed with KT; without it `sentence-transformer`, and without both, keywords only. Never a paid service. |
 
-Preset model names (portable across providers):
+Preset model names. Each belongs to one provider; a name the provider does not have is
+an error:
 
-- `@tiny`: smallest/fastest
-- `@base`: default balance
-- `@retrieval`: tuned for retrieval
-- `@best`: highest quality
-- `@multilingual`, `@multilingual-best`: non-English sessions
-- `@science`, `@nomic`, `@gemma`: specialized
+- `model2vec`: `@tiny` (about 2 MB), `@base` (8 MB), `@retrieval` (made for search), `@best`,
+  `@multilingual` (101 languages), `@multilingual-best` (51 languages; used when nothing is
+  chosen), `@science` (papers).
+- `sentence-transformer`: `@tiny`, `@small`, `@base` (used when nothing is chosen), `@nomic`,
+  `@gemma` and `@multilingual` (70 languages and more).
+- `api`: the name the service gives its model; `text-embedding-3-small` when nothing is chosen.
 
 You can also pass a Hugging Face path directly.
 
@@ -77,13 +78,18 @@ With explicit options:
 ```bash
 kt embedding "fix the login" \
   --provider sentence-transformer \
-  --model @best \
+  --model @nomic \
   --dimensions 384
 ```
 
 `--dimensions` is Matryoshka truncation; use it to shrink vectors on the fly when the model supports it.
 
 Incremental: running `kt embedding` again only indexes new events.
+
+Neither this nor a search writes to the session file, also while the session runs: the
+index is a file of its own in `.kt-search` beside the sessions. A session of an older
+format is not converted for it, and keeps its index when it goes on in a new file.
+Vectors that an older version wrote into the session file are used again.
 
 ## Rebuild a Session's search index
 
@@ -94,7 +100,7 @@ Rebuild the whole Session, not individual agents:
 kt history rebuild SESSION
 kt history rebuild SESSION --dry-run
 kt history rebuild SESSION --vectors drop
-kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --model @best
+kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --model @base
 ```
 
 Existing vector rows require an explicit choice (or the interactive prompt):
@@ -110,7 +116,9 @@ external artifacts. Missing source namespaces, unreadable events and
 unsupported archive formats are refused before index replacement.
 
 A verified logical SQLite backup includes prior indexes and committed WAL
-data. Rebuild updates the existing database in place. If maintenance fails
+data; the index beside the session is copied to a `.search` file next to it. Rebuild
+updates the existing database in place. A session of an older format is converted first:
+its file stays as it is and is the backup, and the command names the new file. If maintenance fails
 after updates start, the indexes and embedding configuration may be
 inconsistent. **Keep the Session offline until a rebuild succeeds or the
 backup is restored.** Resume and ordinary search do not guarantee detection
@@ -118,11 +126,9 @@ or repair of a partially rebuilt index. This also applies to an interruption
 that prevents the command from reporting an error. Keep the backup and do
 not delete WAL/SHM files manually.
 
-Ordinary searches need none of this. An index of an earlier version is replaced
-by the first search on its own: the new one is built from the events, then the
-former one is removed in the background. The space of its texts is used for new
-data, but the file does not become smaller by itself, and part of the space of
-its vectors stays taken. A rebuild gives all of it back.
+Ordinary searches need none of this. The first search builds the index beside the
+session on its own. An index that an earlier version wrote into the session file stays
+there and takes room; a rebuild gives it back.
 A branch change needs no work on the index.
 
 ## Search from the CLI
@@ -143,7 +149,7 @@ Modes:
 - **`hybrid`**: Reciprocal-rank fusion of keyword and semantic rankings.
 - **`auto`**: picks the richest mode the session supports.
 
-`-k` caps results. `--agent` filters to one creature inside a terrarium session, `--type` (repeatable) to a type of event, `--tool` to the calls and results of one tool.
+`-k` caps results (default 10). `--agent` filters to one creature inside a terrarium session, `--type` (repeatable) to a type of event, `--tool` to the calls and results of one tool.
 
 ## Search from an agent
 
@@ -166,16 +172,13 @@ When the LLM calls `search_history`, the tool runs over the *current* session's 
 `search_memory` is the former name of the tool. Configs, permission lists and
 recorded sessions that use it keep working; models are shown the new name only.
 
-A search waits at most 30 seconds for the index, then answers from what is indexed
-and says how much of the session that is. Indexing goes on in the background, also
-when the search is cancelled, and continues where it stopped after a restart.
-
 Live searches keep model loading and encoding off the session's storage thread,
 so a stalled embedder does not prevent history reads, event persistence, or graph
 shutdown. `fts` never loads or calls an embedder. `auto` and `hybrid` answer with
 keywords if a model operation fails or takes too long; the tool result says so.
 Explicit `semantic` tool calls return an error instead. The Studio live-search
-adapter falls back from semantic to FTS and includes a `warning` field.
+adapter falls back from semantic to FTS and includes a `warning` field, which the page
+shows above the results: that the search goes by words only, and why.
 
 A search waits up to 30 seconds for indexing, then answers from what is indexed
 and says how much that is. Indexing goes on in the background, also when the
@@ -195,8 +198,8 @@ Tool args (shape; concrete syntax depends on your `tool_format`; bracket shown):
 ```
 
 Every hit is shown between its neighbours (`before` and `after`, 1 each by
-default). A tool call or result is one line: tool, main argument, status, size and
-the matching text; `full` shows it all. `types`, `tool` and `rounds` (`7`, `5-9`,
+default, 10 at most); `k` is 5 by default, 50 at most. A tool call or result is one
+line: tool, main argument, status, size and the matching text; `full` shows it all. `types`, `tool` and `rounds` (`7`, `5-9`,
 `5-`, `-9`) narrow the search and apply before ranking.
 
 ### Navigate a search result
@@ -259,7 +262,8 @@ store.close()
 
 ## See also
 
-- [Sessions](sessions.md): the `.kohakutr` format that memory sits on top of.
+- [The creature's memory](../concepts/modules/history-and-compaction.md#the-creatures-memory): notes that a creature keeps itself; a search is not needed for them.
+- [Sessions](sessions.md): the `.kohakutr` file that is searched.
 - [Plugins](plugins.md): seamless-memory plugin pattern (`pre_llm_call` retrieval).
 - [Reference / CLI](../reference/cli.md): `kt embedding`, `kt search`, and `kt history rebuild` flags.
 - [Concepts / history and compaction](../concepts/modules/history-and-compaction.md): the design rationale.

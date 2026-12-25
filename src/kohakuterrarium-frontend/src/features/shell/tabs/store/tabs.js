@@ -58,6 +58,7 @@ import {
 } from "@/features/shell/tabs/store/splitTree"
 
 const RECENTLY_CLOSED_MAX = 10
+const SESSION_TABS = ["attach", "inspector", "session-viewer"]
 const SNAPSHOT_VERSION = 2
 
 /** ID of the never-closeable home tab. */
@@ -110,6 +111,12 @@ export const useTabsStore = defineStore("tabs", {
       chat: state.byId[`attach:${target}`],
       inspector: state.byId[`inspect:${target}`],
     }),
+    /** Whether the chat of session `target` is on the screen. */
+    showsSession: (state) => (target) =>
+      Boolean(target) &&
+      [state.activeId, ...Object.values(state.tabGroups).map((group) => group.activeId)].some(
+        (id) => state.byId[id]?.kind === "attach" && state.byId[id].target === target,
+      ),
     focusedGroup: (state) => state.tabGroups[state.focusedGroupId] ?? null,
     groupCount: (state) => Object.keys(state.tabGroups).length,
     /** Tab specs in a group, in the group's strip order. */
@@ -215,12 +222,13 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
-    /** What History or the page of the pearls was opened to search for, given once. */
+    /** What History, a saved session or the page of the pearls was opened to search for, given once. */
     takeSearch(id) {
       const tab = this.byId[id]
       const search = tab?.search || ""
       if (search) {
         tab.search = ""
+        delete tab.studio
         this._dirty()
       }
       return search
@@ -254,10 +262,13 @@ export const useTabsStore = defineStore("tabs", {
           this.byId[spec.id].project = spec.project
           this.byId[spec.id].projectRequest = (this.byId[spec.id].projectRequest || 0) + 1
         }
-        if (["saved-sessions", "pearls"].includes(spec.kind) && spec.search)
+        if (["saved-sessions", "pearls", "session-viewer"].includes(spec.kind) && spec.search) {
+          if (spec.studio) this.byId[spec.id].studio = true
           this.byId[spec.id].search = spec.search
+        }
         if (spec.kind === "catalog" && spec.view) {
           this.byId[spec.id].view = spec.view
+          this.byId[spec.id].machine = spec.machine || ""
           this.byId[spec.id].viewRequest = (this.byId[spec.id].viewRequest || 0) + 1
         }
         if (["attach", "inspector"].includes(spec.kind)) this.updateSurfaceMeta(spec.target, spec)
@@ -661,12 +672,24 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
+    /** Close the tabs of the saved session `name`, which was deleted; whether there was one. */
+    closeDeleted(name) {
+      let closed = false
+      for (const tab of Object.values(this.byId)) {
+        const shown = tab.kind === "session-viewer" ? tab.name : tab.saved_name || tab.target
+        if (!SESSION_TABS.includes(tab.kind) || shown !== name) continue
+        this.closeTab(tab.id)
+        closed = true
+      }
+      return closed
+    },
+
     /** Refresh presentation fields without changing identity, placement, or focus. */
     updateSurfaceMeta(target, meta = {}) {
       let changed = false
       for (const tab of Object.values(this.byId)) {
         if (tab.target !== target || !["attach", "inspector"].includes(tab.kind)) continue
-        for (const key of ["config_name", "type"]) {
+        for (const key of ["config_name", "type", "saved_name"]) {
           const value = meta[key]
           // An id takes no name away.
           if (key === "config_name" && !isSessionName(value, target)) continue
@@ -781,6 +804,10 @@ export const useTabsStore = defineStore("tabs", {
           return null
         }
         if (prepared.action !== "resume") return null
+        const { useConversationsStore } = await import("@/features/shell/store/conversations")
+        const { handOver, lastRunOf } = await import("@/features/shell/store/lastRun")
+        const row = useConversationsStore().rows.find((one) => one.saved_name === sessionName)
+        const last = lastRunOf([row?.conversation_id, sessionName])
         const result = await resumeWithImageChoices((imageOptions) =>
           sessionAPI.resume(sessionName, {
             onNode,
@@ -795,6 +822,7 @@ export const useTabsStore = defineStore("tabs", {
         if (!result) return null
         id = result.instance_id
         resumeMeta = resumedTabMeta(result, sessionName)
+        await handOver(last, id)
       } else {
         if (!configPath) throw new Error("createSession: configPath required")
         if (!pwd) throw new Error("createSession: pwd required")
@@ -856,6 +884,7 @@ export const useTabsStore = defineStore("tabs", {
         id: t.id,
         target: t.target,
         config_name: t.config_name,
+        saved_name: t.saved_name,
         type: t.type,
         name: t.name,
         slug: t.slug,

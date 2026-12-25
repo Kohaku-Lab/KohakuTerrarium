@@ -14,6 +14,7 @@ After Welcome, both sides exchange Send / Broadcast / Heartbeat /
 Control envelopes using NodeId addressing.
 """
 
+import math
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -40,6 +41,9 @@ MESSAGE_IDS_SINCE = "1.1"
 _SERVICES_SINCE_1_1 = frozenset(
     {"terrarium.directory", "terrarium.group", "terrarium.node", "terrarium.team"}
 )
+
+SEGMENTED_SESSIONS_SINCE = "1.1"
+"""From this laboratory version on a worker reads the session files of this one."""
 
 SHARED_PATHS_SINCE = "1.1"
 """From this laboratory version on a worker sends each branch path of a page once."""
@@ -87,6 +91,34 @@ def may_answer(worker: str, namespace: str) -> bool:
     return namespace not in _SERVICES_SINCE_1_1 or not host_can_serve(worker, "1.0")
 
 
+def too_old(node: str) -> str:
+    """What to tell a person when a machine does not know what it is asked for."""
+    where = "on the host" if node == HOST_NODE_ID else f"on machine {node!r}"
+    return (
+        f"KohakuTerrarium {where} is too old for this. Update it there with "
+        "`kt self-update`, then start it again."
+    )
+
+
+def pack_heartbeat(now: float) -> bytes:
+    """The payload of a heartbeat of a client whose clock says ``now``."""
+    return _PACKER.pack({"now": now})
+
+
+def heartbeat_time(payload: bytes) -> float | None:
+    """What the clock of the client said; None for one that does not say."""
+    try:
+        data = _PACKER.unpack(payload, 0) if payload else None
+    except (ValueError, TypeError):
+        return None
+    return _time_in(data) if isinstance(data, dict) else None
+
+
+def _time_in(data: dict[str, Any]) -> float | None:
+    now = data.get("now")
+    return float(now) if isinstance(now, (int, float)) and math.isfinite(now) else None
+
+
 def _numbers(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in version.split("."))
 
@@ -109,6 +141,8 @@ class HelloPayload:
             None when the client does not say.
         machine: Id of the computer of the client, the same at every start. Empty
             when the client sends none.
+        now: What the clock of the client says, in seconds since 1970; None when the
+            client does not say.
     """
 
     protocol_version: str
@@ -119,6 +153,7 @@ class HelloPayload:
     instance: str = ""
     private: bool | None = None
     machine: str = ""
+    now: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to a plain dict for embedding in an envelope payload."""
@@ -131,6 +166,7 @@ class HelloPayload:
             "instance": self.instance,
             "private": self.private,
             "machine": self.machine,
+            "now": self.now,
         }
 
     @classmethod
@@ -166,6 +202,7 @@ class HelloPayload:
             instance=str(data.get("instance") or ""),
             private=None if data.get("private") is None else bool(data["private"]),
             machine=str(data.get("machine") or ""),
+            now=_time_in(data),
         )
 
 

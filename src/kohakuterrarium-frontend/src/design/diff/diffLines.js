@@ -108,7 +108,7 @@ export function replacementHunk(before, after) {
   ])
 }
 
-const HUNK_HEAD = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$/
+const HUNK_HEAD = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*?)\r?$/
 
 /** The hunks of a unified diff given as text. */
 export function parsePatch(patch) {

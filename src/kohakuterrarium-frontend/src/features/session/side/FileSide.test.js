@@ -114,6 +114,15 @@ describe("FileSide", () => {
     )
   })
 
+  it("shows what an undo beside it put back", async () => {
+    files["src/a.py"] = "new\n"
+    await open({ path: "src/a.py" })
+    files["src/a.py"] = "old\n"
+    session.undo.times.value += 1
+    await flushPromises()
+    expect(wrapper.get("[data-test=file-code] code").text()).toContain("old")
+  })
+
   it("asks about selected text by its lines, and finds the lines of a reference again", async () => {
     files["src/a.py"] = "one\ntwo\nthree\nfour\n"
     const place = { lines: [1, 1], text: "three" }
@@ -199,6 +208,19 @@ describe("FileSide", () => {
     files["../k.txt"] = fail(code)
     await open({ path: "../k.txt" })
     expect(wrapper.get("[data-test=file-error]").text()).toContain(words)
+  })
+
+  it.each([
+    ["src/a.py", false],
+    ["/w/src/a.py", false],
+    ["../k.txt", true],
+    ["/etc/hosts.txt", true],
+    ["~/k.txt", true],
+  ])("tells of %s whether it lies outside the working folder", async (path, elsewhere) => {
+    files[path] = "x"
+    await open({ path }, { pwd: "/w" })
+    expect(wrapper.get("[data-test=file-code]").text()).toContain("x")
+    expect(wrapper.find("[data-test=file-elsewhere]").exists()).toBe(elsewhere)
   })
 
   it("downloads a file that is too large to show", async () => {

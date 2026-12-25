@@ -6,6 +6,7 @@ import threading
 
 import pytest
 
+from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence import session_index as pkg
 from kohakuterrarium.studio.persistence.session_index import reconcile as reconcile_mod
@@ -40,6 +41,26 @@ def _make_session(session_dir: Path, name: str, *, preview: str = "") -> Path:
     return path
 
 
+def test_a_session_that_is_just_being_opened_is_listed(tmp_path, monkeypatch):
+    """The first look comes while the store of one of two sessions opens."""
+    for name in ("alice", "bob"):
+        _make_session(tmp_path, name)
+    opening, real = ["alice.kohakutr"], reconcile_mod.SessionReadView
+
+    def view(path):
+        if Path(path).name in opening:
+            opening.clear()
+            raise SessionNotReadyError(str(path))
+        return real(path)
+
+    monkeypatch.setattr(reconcile_mod, "SessionReadView", view)
+    listed = get_session_index_default(tmp_path).matching()
+    assert sorted(row["filename"] for row in listed) == [
+        "alice.kohakutr",
+        "bob.kohakutr",
+    ]
+
+
 def test_live_hook_attaches_during_bootstrap_without_stale_overwrite(
     tmp_path, monkeypatch
 ):
@@ -48,8 +69,8 @@ def test_live_hook_attaches_during_bootstrap_without_stale_overwrite(
     release = threading.Event()
     original = reconcile_mod.read_entry_from_disk
 
-    def paused_read(path):
-        entry = original(path)
+    def paused_read(path, known=None):
+        entry = original(path, known)
         captured.set()
         assert release.wait(10)
         return entry
@@ -65,9 +86,7 @@ def test_live_hook_attaches_during_bootstrap_without_stale_overwrite(
                 store.save_conversation(
                     "alice", [{"role": "user", "content": "new input"}]
                 )
-                attach = pool.submit(
-                    index_hooks.attach, "bootstrap-alice", store, tmp_path
-                )
+                attach = pool.submit(index_hooks.attach, "bootstrap-alice", store)
                 attach.result(timeout=5)
                 index = pkg.open_session_index(tmp_path)
                 assert index.get(path.name)["preview"] == "new input"
@@ -115,8 +134,8 @@ def test_ready_lookup_does_not_wait_for_explicit_refresh(tmp_path, monkeypatch):
     release = threading.Event()
     original = reconcile_mod.read_entry_from_disk
 
-    def paused_read(path):
-        entry = original(path)
+    def paused_read(path, known=None):
+        entry = original(path, known)
         captured.set()
         assert release.wait(10)
         return entry

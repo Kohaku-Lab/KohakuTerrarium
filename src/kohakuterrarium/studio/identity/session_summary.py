@@ -4,16 +4,23 @@
 ``heuristic`` / ``off``), ``every_n_turns`` how often an automatic summary is
 refreshed after the first turn, and ``model`` an LLM profile that replaces the
 session's own model for the ``llm`` source. ``KT_SESSION_SUMMARY_SOURCE``
-overrides ``source`` for the process.
+overrides ``source`` for the process. A worker machine without such a file uses the
+settings of its host.
 """
 
+import asyncio
 import json
-from dataclasses import asdict, dataclass
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.switches import SUMMARY_SOURCE
+
+logger = get_logger(__name__)
 
 SOURCES = (LLM, COMPACTION, HEURISTIC, OFF) = SUMMARY_SOURCE.choices
 SOURCE_ENV = SUMMARY_SOURCE.name
@@ -24,6 +31,10 @@ class SummarySettings:
     source: str = LLM
     every_n_turns: int = 5
     model: str = ""
+
+
+HostSettings = Callable[[], Awaitable[SummarySettings]]
+_host_settings: HostSettings | None = None
 
 
 def settings_path() -> Path:
@@ -54,21 +65,43 @@ def load_settings(*, apply_env: bool = True) -> SummarySettings:
         settings = parse_settings(json.loads(settings_path().read_text("utf-8")))
     except (OSError, ValueError):
         settings = SummarySettings()
+    return _overridden(settings) if apply_env else settings
+
+
+def _overridden(settings: SummarySettings) -> SummarySettings:
     override = SUMMARY_SOURCE.read()
-    if apply_env and override:
-        settings = SummarySettings(override, settings.every_n_turns, settings.model)
-    return settings
+    return replace(settings, source=override) if override else settings
+
+
+def follow_host(settings: HostSettings | None) -> None:
+    """On a worker: ``settings`` asks the host and gets what its model needs."""
+    global _host_settings
+    _host_settings = settings
+
+
+async def settings_now() -> SummarySettings:
+    """The settings a summary is written with now, on a worker those of its host.
+
+    No model is asked while the host does not say what it wants.
+    """
+    asked = _host_settings
+    if asked is None or await asyncio.to_thread(settings_path().is_file):
+        return await asyncio.to_thread(load_settings)
+    try:
+        return _overridden(await asked())
+    except Exception as exc:  # noqa: BLE001 - a summary is written all the same
+        logger.info("the host's settings for summaries not read", error=str(exc))
+        return _overridden(SummarySettings(HEURISTIC))
 
 
 def save_settings(values: dict[str, Any]) -> SummarySettings:
-    """Merge ``values`` over the stored settings, validate and persist."""
-    try:
-        stored = json.loads(settings_path().read_text("utf-8"))
-    except (OSError, ValueError):
-        stored = {}
+    """Merge ``values`` over the stored settings, validate and persist.
+
+    Raises ``OSError`` when the file is there and cannot be opened.
+    """
+    path = settings_path()
+    stored = read_json_to_change(path)
     stored = stored if isinstance(stored, dict) else {}
     settings = parse_settings({**asdict(SummarySettings()), **stored, **values})
-    path = settings_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(asdict(settings), indent=2), encoding="utf-8")
+    write_json(path, asdict(settings))
     return settings

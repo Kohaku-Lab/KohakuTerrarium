@@ -1,6 +1,6 @@
 ---
 title: 自定义模块
-summary: 依模块协议写出自定义 input、trigger、tool、output、sub-agent，并注册进设置。
+summary: 自己写输入、触发器、工具、输出和子代理，并在生物的设置里使用它们。
 tags:
  - guides
  - extending
@@ -9,32 +9,36 @@ tags:
 
 # 自定义模块
 
-给想要自己写工具、输入、输出、触发器、子代理的读者。
+这一页给想自己写工具、输入、输出、触发器或子代理的人。
 
-KohakuTerrarium 每个可扩展的介面都是一个 Python 协议。你实作协议、在 config 指向你的模块，剩下框架会处理。不需要改框架原始码。
+这五种东西都是照着一个 Python 界面写的类。写好之后在设置里指到它，KT 就会使用，不必改 KT 的原始码。
 
-相关概念：[模块索引](../concepts/modules/README.md)，以及 `../concepts/modules/` 下每个模块各自的页面。
+先读概念：[模块](../concepts/modules/README.md)，以及 `../concepts/modules/` 下面每种模块各自的一页。
 
-## 自定义模块长什么样
+<a id="自定义模块长什么样"></a>
 
-每个模块就是一支 Python 档 (放哪都可以，通常放在生物目录里、或某个包里)。Config 用 `module: ./path/to/file.py` + `class: YourClass` 指过去。(每种模块的 YAML key 都是 `class`。插件另外为向后兼容接受 `class_name`；见 [插件指南](plugins.md)。)
+## 长什么样子
 
-五种模块接线方式都一样。差别只在实作哪个协议。
+一个模块就是一个 Python 文件，放在哪里都可以，通常在生物的文件夹或包里。设置里用 `module: ./path/to/file.py` 加 `class: YourClass` 指到它。（每一种都写 `class`。插件另外也接受旧的写法 `class_name`，见[插件](plugins.md)。）
+
+五种模块的接法都一样，差别只在要实现哪些方法。
 
 ## 工具
 
-契约 (`kohakuterrarium.modules.tool.base`)：
+要写的东西（`kohakuterrarium.modules.tool.base`）：
 
 - 继承 `BaseTool`
 - 实现 `tool_name`、`description` 与 `_execute(args, **kwargs) -> ToolResult`
 - 在 `parameters` 用 JSON schema 向模型说明参数 (或由 `get_parameters_schema()` 返回)
 - 需要 `context=ToolContext` 时设 `needs_context = True`
-- 选用：覆盖 `execution_mode`
-- 选用：以 `prompt_contribution()` 提供简短的 prompt 提示
-- 选用：工具必须与其他不安全的工具依序运行时，标记 `is_concurrency_safe = False`
+- 要跑好几分钟的工作设 `execution_mode = ExecutionMode.BACKGROUND`；没有设置时，轮次会等结果
+- 选用：以 `prompt_contribution()` 提供简短的提示词提示
+- 选用：工具的调用必须与同一次回答里其他不安全的工具保持顺序时，标记 `is_concurrency_safe = False`
 - 选用：以 `media_policy = MediaPolicy(...)` 说明结果里的图片、视频、音频如何存放与显示
 - 选用：覆盖 `get_full_documentation()`（由 `info` 框架命令加载）
-- 如果调用只读取、与用户或队伍对话、或只记代理自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它。工具只有一部分调用如此时，覆写 `only_reads(args)`，对那些调用返回 `True`
+- 如果调用只读取、与用户或队伍对话、或只记 Agent 自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它。工具只有一部分调用如此时，覆盖 `only_reads(args)`，对那些调用返回 `True`
+- 选用：参数只有模型看得懂时，覆盖 `explained(args, context)`，调用前的询问会显示它的返回值（`browser_act` 会在 ref 后面加上控件的名称）。工作与工作文件夹无关时，设 `runs_in_folder = False`
+- 选用：几个工具属于同一组时，为它们设置 `allowed_as = "myfamily_*"`；用户对其中一个选了“这个会话都允许”，就等于允许符合这个样式的每个工具（浏览器工具都是 `browser_*`）
 - 设 `shows_draft = True` 并实现 `draft(arguments)`，客户端便能在模型还在写调用时显示已写出的内容（例如 `canvas`）
 
 最小工具：
@@ -73,15 +77,17 @@ tools:
     class: MyTool
 ```
 
+`class` 也可以写上面有 `@kohakuterrarium.tool` 的函数（适合没有选项的工具），或模块里已经做好的对象，例如 `MY_TOOL = MyTool(limit=3)`。每只生物会得到自己的一份。插件、触发器、输入、输出和命令也一样，写在这里或 `kohaku.yaml` 都行。见 [`@kt.tool`](../reference/python.md#kttool--functiontool)。
+
 工具运行模式（以 `BaseTool.execution_mode` 设置）：
 
-- **direct**：在同一回合 await，结果变成 `tool_complete` 事件。
-- **background** (默认)：发送后返回 job id，结果晚点再到。
-- **stateful**：类似 generator，跨回合 yield 中间结果。
+- **direct** (默认)：在同一轮 await，结果变成 `tool_complete` 事件。
+- **background**：发送后返回 job id，结果晚点再到。
+- **stateful**：做一段、给一段结果，可以跨好几轮。
 
-并发是另一个设置：工具会不安全地改动共享状态时（破坏性的 shell 命令、写入同一个资源等），设 `is_concurrency_safe = False`。executor 会用一把共享的锁让它们依序运行。
+并发是另一个设置：工具会不安全地改动共享状态时（破坏性的 shell 命令、写入同一个资源等），设 `is_concurrency_safe = False`。executor 会按回答里的顺序运行这类工具的直接调用；转到后台的不会挡住其他调用。
 
-Provider-native 工具又是另一类。要做这种工具，设 `is_provider_native = True` 与 `provider_support = frozenset({...})`；executor 会略过它，由 provider 在连接的另一端处理。
+还有一种工具由供应商自己运行。要做这种工具，设 `is_provider_native = True` 与 `provider_support = frozenset({...})`；executor 会略过它，由供应商在连接的另一端处理。
 
 ### 文件路径参数
 
@@ -92,7 +98,7 @@ class UploadTool(BaseTool):
     path_arguments = {"media": "read", "save_to": "write"}
 ```
 
-内置的 `sandbox` 插件会在工具运行前，对每个声明的参数应用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一个路径或路径列表；相对路径以 agent 的工作目录解析，与 `ToolContext.resolve_path` 相同。没有声明时沙箱看不到路径，所以会碰文件的包工具都应该声明。插件会在 `pre_tool_execute` 的 `tool` 关键字参数收到工具实例。
+内置的 `sandbox` 插件会在工具运行前，对每个声明的参数应用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一个路径或路径列表；相对路径以 Agent 的工作文件夹解析，与 `ToolContext.resolve_path` 相同。没有声明时沙盒看不到路径，所以会碰文件的包工具都应该声明。插件会在 `pre_tool_execute` 的 `tool` 关键字参数收到工具实例。
 
 ### 声明网络使用
 
@@ -109,27 +115,39 @@ class MirrorTool(BaseTool):
 
 - `url_arguments`：值可以是一个 URL 或 URL 列表。值会先去掉前后的空白与
   控制字符；不以 `http://` 或 `https://`（不分大小写）开头的值以
-  `https://` 检查。每个主机都要通过白名单，`network=deny` 时拒绝呼叫。
+  `https://` 检查。每个主机都要通过白名单，`network=deny` 时拒绝调用。
   设有白名单时，无法解析出主机的值（例如 `http://[::1`，或路径前出现
-  反斜线）也会拒绝呼叫；没有白名单时 sandbox 不验证 URL。主机比对不分
+  反斜线）也会拒绝调用；没有白名单时 sandbox 不验证 URL。主机比对不分
   大小写，其余按原样：
   `münchen.de` 与 `xn--mnchen-3ya.de` 是不同条目，`example.com` 与
   `example.com.` 也是。
 - `network_hosts`：每个主机以 `https://<host>/` 检查；无法解析的主机同样
   拒绝。
 - `network_access`：声明工具在执行时才决定要连的主机。`network=deny` 时
-  拒绝呼叫；白名单无法在呼叫前判断，hook 会放行。这类工具必须在每次连线
-  前呼叫 `context.runtime_services["network_policy"].check(host, port)`，
-  回传理由时拒绝该连线。没有启用 sandbox 时该服务不存在。
+  拒绝调用；白名单无法在调用前判断，hook 会放行。这类工具必须在每次连接
+  前调用 `context.runtime_services["network_policy"].check(host, port)`，
+  返回理由时拒绝该连接。没有启用 sandbox 时该服务不存在。
 
 这些声明会加到 sandbox 内建的工具名称表上，该表依名称管制 `web_fetch`
 与 `web_search`。其他三者都没声明的工具不受网络轴管制。`@kt.tool`
 函数以同名关键字参数声明：
 `@kt.tool(url_arguments=["url"])`。
 
+其他取决于参数的情形，由 `touches` 对每次调用说明：
+
+```python
+class ReportTool(BaseTool):
+    def touches(self, args, context=None):
+        yield "read", args["template"]           # 或 "write"
+        yield "url", f"https://{args['site']}/"
+        yield "command", ["pandoc", args["template"]]
+```
+
+`"command"` 是工具不经 `subprocess_runner` 服务、直接在这台电脑上启动的程序；`"program"` 是在容器里或另一台电脑上启动的程序。经由 `subprocess_runner` 启动的不用说明。工具没说的，没有规则管得到；什么都没声明的工具，设置页会列在 sandbox 的开关下方。
+
 ### 受限账户的使用
 
-启用账户的服务器可以有[受限账户](authentication.md)，其生物不能运行命令。来自软件包的工具、
+启用账号的服务器可以有[受限账号](authentication.md)，其生物不能运行命令。来自软件包的工具、
 插件、触发器、输入、输出或命令对它们会被略去，除非其类声明自己不启动程序，也不运行传入的代码：
 
 ```python
@@ -148,18 +166,20 @@ class ShowBoardTool(BaseTool):
     requires_renderers = frozenset({"mypkg.board"})
 ```
 
-没有任何连着的输出报告全部列出的 renderer 时，模型看不到这个工具：原生工具 schema 与提示词里所有列出工具的区段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。客户端连上或离开而使可见的工具改变时，system prompt 会重建；一轮进行中时等到下一次 LLM 请求才重建。工具一直保持注册，所以恰好在离开时发送的调用仍会到达它；那时请返回文字内容。
+没有任何连着的输出报告全部列出的 renderer 时，模型看不到这个工具：原生工具 schema 与提示词里所有列出工具的区段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。客户端连上或离开而使可见的工具改变时，系统提示词会重建；一轮进行中时等到下一次 LLM 请求才重建。工具一直保持注册，所以恰好在离开时发送的调用仍会到达它；那时请返回文字内容。
 
 没有界面也有用、只是 `prompt_contribution()` 讲的是怎么画的工具，改为声明 `guidance_renderers`：工具一直可见，列出的 renderer 一个都没有连着时，只省去这段指引。
 
 ### 工具结果里的媒体
 
+`ImagePart` 让模型看到图片。`FilePart` 带着声音或视频的 `path`，或把内容放在 `data_base64` 并写上 `mime`，就会直接给听得懂、看得懂的模型；其他模型收到长度、响度和图片：声音是频谱图，视频是从中截取的几张。`start` 与 `seconds` 可以只选一段。
+
 返回 `ImagePart` / `FilePart` 媒体的工具，可用
 `media_policy = MediaPolicy(...)` (`kohakuterrarium.modules.tool.media_policy`)
 声明三个独立开关：
 
-- `persist` (默认 `True`)：内嵌的 `data:` 图片会复制进会话的 artifact
-  store，并列在「已保存的 artifacts」里。`persist=False` 则什么都不写，part 原样传递。
+- `persist` (默认 `True`)：内嵌的 `data:` 图片，以及声音和视频的内容会复制进会话的 artifact
+  store，并列在“已保存的 artifacts”里。`persist=False` 则什么都不写，part 原样传递。
 - `pinned` (默认 `True`)：预览常驻在工具块下方。`pinned=False` 则把预览折进
   块的展开内容里。
 - `inline_fallback` (默认 `False`)：没有存储或保存失败时，保留内嵌的图片字节。否则保存失败会变成文字占位。
@@ -177,8 +197,8 @@ class ScreenshotViewer(BaseTool):
 可以时 executor 会把它存成会话的 artifact，否则保持内嵌。删除或覆盖来源文件不会改变先前的工具结果。
 预览仍会收合。
 
-刻意要暴露实时文件的工具可以返回 `file://` URL（`Path(...).resolve().as_uri()`）。provider 在发送时重新读取，
-web UI 则通过 `GET /api/files/raw?path=…` 提供；文件是否存在、内容是什么，由工具负责。
+想让人看到文件当前内容的工具，可以返回 `file://` URL（`Path(...).resolve().as_uri()`）。供应商在发送时重新读取，
+网页界面则通过 `GET /api/files/raw?path=…` 提供；文件是否存在、内容是什么，由工具负责。
 
 测试：
 
@@ -199,13 +219,13 @@ assert "Did the thing to x" in llm.last_user_message
 
 ## 输入
 
-契约 (`kohakuterrarium.modules.input.base`)：
+要写的东西（`kohakuterrarium.modules.input.base`）：
 
 - `async start()` / `async stop()`
 - `async get_input() -> TriggerEvent | None`
 
-返回 `None` 表示目前没有输入，代理会再问一次。之后不会再有输入时，先设置
-`self.exit_requested = True` 再返回：代理会做完手上的事并停止。
+返回 `None` 表示目前没有输入，Agent 会再问一次。之后不会再有输入时，先设置
+`self.exit_requested = True` 再返回：Agent 会做完手上的事并停止。
 
 ```python
 # inputs/line_file.py
@@ -255,16 +275,16 @@ input:
 
 ## 输出
 
-契约 (`kohakuterrarium.modules.output.base`)：
+要写的东西（`kohakuterrarium.modules.output.base`）：
 
 - `async start()`、`async stop()`
-- `async write(content: str)`：完整消息
-- `async write_stream(chunk: str)`：串流 chunk
+- `async write(content: str)`：一条完整的文字
+- `async write_stream(chunk: str)`：正在写的文字，一次一小段
 - `async flush()`
 - `async on_processing_start()`、`async on_processing_end()`
 - `def on_activity(activity_type: str, detail: str)`：工具/子代理事件
 - 选用：`async on_user_input(text)`、`async on_resume(events)`
-- 类别属性 `supports_interactive`：有人能在这个输出上回答问题（审批、`ask_user`）时设为
+- 类别属性 `supports_interactive`：有人能在这个输出上回答问题（审批、`ask`）时设为
   `True`；问题等待回答期间，时间限制暂停计时。`False` 表示没有人能回答
 
 ```python
@@ -314,7 +334,7 @@ output:
     webhook_url: "${DISCORD_WEBHOOK}"
 ```
 
-或者当作一个 named 侧通道 (主输出还是 stdout，工具可以 route 到这里)：
+也可以当成另外一条有名字的输出：主要的输出还是 stdout，工具可以指定送到这里：
 
 ```yaml
 output:
@@ -329,14 +349,14 @@ output:
 
 ## 触发器
 
-契约 (`kohakuterrarium.modules.trigger.base`)：
+要写的东西（`kohakuterrarium.modules.trigger.base`）：
 
 - `async wait_for_trigger() -> TriggerEvent | None`
 - 选用：`async _on_start()`、`async _on_stop()`
 - 选用类属性：`resumable`、`universal`
 - 若 `resumable`：`to_resume_dict()` / `from_resume_dict()`
 
-最小的 timer：
+最简单的计时器：
 
 ```python
 # triggers/timer.py
@@ -371,9 +391,9 @@ triggers:
     prompt: "Check the dashboard."
 ```
 
-每个注册的触发器都通过 `bind_host(creature_id, agent_name, agent)` 得知它的宿主。触发器管理器在加入触发器时（来自设置、运行时、setup 工具或恢复）调用它，宿主身份改变时再调用一次。默认实现会存下 `self.host_creature_id`、`self.host_agent_name` 与对 agent 的弱引用，可由 `self.host_agent` 读取（agent 消失后为 `None`）。由 Terrarium 托管时，`host_creature_id` 是引擎的生物 id；单独的 agent 则是它的设置名称；由同一份设置创建的两只生物有不同的 id。游标等各生物专属的键请用它。覆盖时应调用 `super().bind_host(...)`。
+每个注册的触发器都通过 `bind_host(creature_id, agent_name, agent)` 得知它的宿主。触发器管理器在加入触发器时（来自设置、运行时、setup 工具或恢复）调用它，宿主身份改变时再调用一次。默认实现会存下 `self.host_creature_id`、`self.host_agent_name` 与对 Agent 的弱引用，可由 `self.host_agent` 读取（Agent 消失后为 `None`）。由 Terrarium 托管时，`host_creature_id` 是引擎的生物 id；单独的 Agent 则是它的设置名称；由同一份设置创建的两只生物有不同的 id。游标等各生物专属的键请用它。覆盖时应调用 `super().bind_host(...)`。
 
-`universal: True` 标记这个类可以由代理自己 setup。在类上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(选用的) `setup_full_doc`；在生物 config 的 `tools:` 下放一条 `type: trigger` + `name: <setup_tool_name>`。框架会把这个类包成一个以 `setup_tool_name` 为名的工具，调用它时就通过代理的 `TriggerManager` 在后台装设触发器。
+`universal: True` 表示 Agent 可以自己装这种触发器。在类上写好 `setup_tool_name`、`setup_description`、`setup_param_schema`（`setup_full_doc` 可以不写），再在生物设置的 `tools:` 加上 `type: trigger` 和 `name: <setup_tool_name>`。生物就会多一个叫这个名字的工具，调用它就会在后台装上触发器。
 
 ## 聊天应用
 
@@ -451,9 +471,12 @@ class MyChat(ChatApp):
 `ChatRefused` 也可以用用户的语言说话：`key` 指到 `errors_i18n` 里的句子（先按语言，再按 key），`{名称}` 换成 `values` 里的值；没有那个语言或 key 时，页面显示英文的那一句。
 
 ```python
-errors_i18n = {"zh-CN": {"token": "不认得这个 token。[在这里]({page})再复制一次。"}}
+class MyChat(ChatApp):
+    errors_i18n = {"zh-CN": {"token": "不认得这个 token。[在这里]({page})再复制一次。"}}
 
-raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": PAGE})
+    async def check(self):
+        page = "https://chat.example.com/bots"
+        raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": page})
 ```
 
 - `receive()` 建立连接并产出消息。每次新连接后先产出 `Connected()`，KT 会用 `history()`
@@ -463,11 +486,20 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
   消息时抛出 `MessageRefused(message)`；应用暂时不收消息时抛出 `NotNow(again_in=...)`，不给
   时间的话，那个地点下次有消息时 KT 再试。其他错误都表示消息可能已经送达：KT 会先用
   `history()` 查找，再决定是否重发。同一条消息的 `key` 不变。
-- `history()` 可以不写。这样的话，不确定是否送达的消息会再发一次。
+- `history()` 可以不写。这样的话，不确定是否送达的消息会再发一次；如果也没有 `confirms`，用户会看到
+  KT 关着时写的话会丢失。
 - `confirms = True` 用于机器人确认之前会一直保留消息的应用：KT 存好上一个事件之后，才向
   `receive()` 要下一个，所以请在 `yield` 之后继续执行时确认。
 - 应用不告诉机器人属于谁时，`owner_id` 留空。第一个把 KT 显示的代码发给机器人的人就是
-  所有者。`pair_url` 是能做到这件事的链接，里面写 `{code}`。
+  所有者。`pair_url` 是能做到这件事的链接，里面写 `{code}`；链接要由应用生成时，就写
+  `pair_link(code)`。
+- 由几个部分组成的 token：`token_parts = ("App ID", "Secret")`。KT 会一个一个问，再用 `:` 连起来
+  交给你。
+- `ids_differ = True` 用在同一个人在每个群里编号都不同的应用。所有者在群里把 KT 的短代码写给
+  机器人，就连上那个群。
+- `message.last` 和 `message.last_at` 是那里会被听到的人的最后一条消息和它的时间，给只在一段时间内
+  接受回复的应用使用。有些应用在那之后还收一条：`message.interim` 表示真正的回答还没来，
+  `message.if_last` 是 KT 里还有东西在等时，要加在文字下面的话。
 - `message.speaker` 有值时，内容是用户在 KT 里写的话。应用无法显示时设
   `shows_user = False`。
 - `private_place(owner_id)` 打开只有所有者的聊天，用于机器人可以先开口的应用。机器人连上时
@@ -475,7 +507,7 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
 - 可选：`describe(place)`（名称；只有所有者能读到时 `alone=True`）、`fetch(file)`、
   `portrait()`（机器人的头像，让生物看得到自己在那里的样子）、`typing(place)`、`file_limit`、`files_limit`、`upload_limit`，以及 `caption_limit`
   （带文件的消息里文字最长多少）。
-- token 存在 KT 的密钥库里。不要写进日志或文件。
+- 令牌存在 KT 的密钥库里。不要写进日志或文件。
 
 ### 表情、贴纸与反应
 
@@ -486,7 +518,10 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
 from kohakuterrarium.modules.chat_app import ChatSymbol, replace_tokens
 
 wave = ChatSymbol(":wave:", key="emoji/7", ref={"url": "https://chat.example.com/e/7"})
-ChatMessage(..., text="hi :wave:", symbols=(wave,))
+ChatMessage(
+    id="8", place="garden", author_id="u1", author="Eve",
+    text="hi :wave:", at=time.time(), symbols=(wave,),
+)
 ```
 
 - `picture(symbol)` 只从该应用自己的服务器读取。没有写的话 KT 会调用 `fetch()`。
@@ -523,6 +558,10 @@ class MyChat(ChatApp):
 - `can` 放的是每个应用都用同一个名字的能力：`FILES`（没有它时只写出文件名）、`REACT` 对应
   `react()`、`REPLY` 是回复某一条消息：在 `send()` 里，那条消息的 id 是 `message.reply_to`。
   那条消息已经不在时，请照样发送文字。
+- `STREAM` 给能在回答还在写时就显示的应用：KT 大约每半秒用目前的文字调用一次
+  `write(place, message, draft)`。请返回它的 id，下一次调用时就是 `draft`；那个地点做不到时返回
+  `""`。每一次的文字都以上一次的开头。带有 `message.draft` 的 `send()` 表示回答完成；回答中断时
+  KT 也会调用它。
 - `actions` 是你的应用自己的动作。第二段文字用半句话说什么时候用；参数等生物查阅这个动作时才会
   读到。`optional` 列出可以省略的参数。KT 会先检查名字和参数再调用 `act()`，生物会读到它的
   返回值。
@@ -531,7 +570,7 @@ class MyChat(ChatApp):
 
 ## 子代理
 
-子代理由 `SubAgentConfig` (一个 config dataclass) 定义，你很少需要直接继承 `SubAgent`。通常的做法是写一支 Python 模块、export 一个 config 物件：
+子代理由 `SubAgentConfig` 描述，很少需要自己继承 `SubAgent`。通常是写一个 Python 模块，里面放一个设置对象：
 
 ```python
 # subagents/specialist.py
@@ -567,7 +606,7 @@ subagents:
     config: SPECIALIST_CONFIG
 ```
 
-很多专家不需要 Python 模块。省略 `module` 和 `config`，即可在 YAML 中内联同一份配置：
+很多子代理连 Python 模块都不需要。不写 `module` 和 `config`，直接把同样的设置写在 YAML 里：
 
 ```yaml
 subagents:
@@ -585,7 +624,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-如果子代理要包另一个完整的自定义代理 (例如接别的框架，或纯 Python 实作)，就继承 `SubAgent` 实作 `async run(input_text) -> SubAgentResult`。见 [概念 / Sub-agent](../concepts/modules/sub-agent.md)。
+要把工作交给别的框架或你自己写的 Agent 时，写一个执行它的工具，或把它加成[外部生物](external-creatures.md)。见 [子代理](../concepts/modules/sub-agent.md)。
 
 ## 打包自定义模块
 
@@ -617,25 +656,44 @@ python_dependencies:
   - httpx>=0.27
 ```
 
-其他 config 就能用 `type: package` 参照，框架会从 `my_pack.tools.my_tool:MyTool` 把 class 拉出来。
+其他设置就能用 `type: package` 使用它，KT 会从 `my_pack.tools.my_tool:MyTool` 加载类。
 
 见 [包指南](packages.md)。
 
 ## 测试自定义模块
 
-建一只真的 agent，模型换成一份脚本，把你的模块交给它，就像上面[工具的测试](#工具)。`Agent.build` 接受 `tools=[...]`、`plugins=[...]`、`subagents=[...]`、`outputs={"name": ...}` 与 `input_module=`；触发器单独测，用 `await trigger.wait_for_trigger()`。
+建一只真的 Agent，模型换成一份脚本，把你的模块交给它，就像上面[工具的测试](#工具)。`Agent.build` 接受 `tools=[...]`、`plugins=[...]`、`subagents=[...]`、`outputs={"name": ...}` 与 `input_module=`；触发器单独测，用 `await trigger.wait_for_trigger()`。
 
 `ScriptedLLM`、`OutputRecorder` 与其他工具见[测试](../dev/testing.md)。
 
+## 让别人也有机会运行
+
+同一个进程里的生物共用一个事件循环。耗时的工作要放在 `await` 后面；会卡住的函数放进线程：
+
+```python
+async def _execute(self, args, **kwargs):
+    found = await asyncio.to_thread(self.index.search, args["query"])
+    return ToolResult(output=found)
+```
+
+模块或插件拖累别人时，KT 会照常继续，并指出是谁、来自哪个包：
+
+| 代码做了什么 | 会怎样 |
+|---|---|
+| 一直运行或睡眠，没有 `await` | 一分钟内超过 3 秒，对话会说是谁让大家等。60 秒后那次调用会被[结束](serving.md#服务器停止响应时)；停在同一个调用里的则是 10 分钟后。 |
+| 输入每次都马上返回 | 会问得慢一点，下一个事件也会等前一个做完。日志会指出它。 |
+| 输出抛出错误 | 对话会说一次；其他输出照样收到全部内容。 |
+| `pre_llm_call` 每次请求都加上同一段文字 | 对话会说一次。模型应该一直有的文字，请用 [`get_prompt_content`](plugins.md)。 |
+
 ## 疑难排解
 
-- **Module not found**。 `module:` 路径是相对于生物目录。如果会有歧义就用绝对路径。
-- **工具没有出现在 prompt 里**。 跑 `kt info path/to/creature`。八成是被默默拒绝了，请确认 YAML 的 `class:` 值有对上模组里实际的 class 名称。(YAML key 是 `class`，不是 `class_name`；只有插件为了向后兼容也接受 `class_name`，tools/inputs/outputs/triggers/sub-agents 都必须用 `class`。)
-- **触发器不会 resume**。 在类别将 `resumable = True` 并实作 `to_resume_dict()`。
+- **找不到模块。** `module:` 的路径从生物的文件夹算起。不确定时就写绝对路径。
+- **模型看不到工具。** 运行 `kt info path/to/creature`。多半是 `class:` 的名称和文件里的类对不上。（要写 `class`，不是 `class_name`；只有插件两种都接受。）
+- **触发器恢复之后不见了。** 在类上设 `resumable = True`，并实现 `to_resume_dict()`。
 
 ## 延伸阅读
 
-- [插件指南](plugins.md)：模块之间 **接缝** 的行为 (pre/post hook)。
-- [包指南](packages.md)：把模块打包出去重用。
+- [插件](plugins.md)：在模块*之间*加上行为。
+- [包](packages.md)：把模块打包，给别的生物或别人使用。
 - [Reference / Python API 参考](../reference/python.md)：`BaseTool`、`BaseInputModule`、`BaseOutputModule`、`BaseTrigger`、`SubAgentConfig`。
 - [概念 / 模块](../concepts/modules/README.md)：每个模块一页。

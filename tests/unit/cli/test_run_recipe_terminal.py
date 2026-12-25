@@ -2,13 +2,20 @@
 
 import asyncio
 import io
+import json
 import sys
+import time
 
 import pytest
 import yaml
 
+from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.builtins.inputs.cli import CLIInput
+from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.cli import run
+from kohakuterrarium.cli.task.given import Task
+from kohakuterrarium.cli.task.work import TaskRun
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 pytest.importorskip("kohakutui")
 
@@ -95,7 +102,7 @@ async def test_a_person_talks_to_the_root(tmp_path, keyboard, terminal, capsys):
     assert await _run(_recipe(tmp_path / "r", root={})) == 0
     out = capsys.readouterr()
     assert "OK" in out.out
-    assert "talking to root" in out.err and "--mode tui" in out.err
+    assert "root" in out.err and "kt ui" in out.err
     assert len(keyboard.readers) == 2 and len(set(map(id, keyboard.readers))) == 1
 
 
@@ -184,7 +191,7 @@ async def test_a_recipe_something_wakes_runs_as_it_is(
     path = _recipe(tmp_path / "r", root=root, worker=worker)
     assert await goes_on(_run(path))
     assert keyboard.readers == []
-    assert "--mode" not in capsys.readouterr().err
+    assert "kt ui" not in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -198,7 +205,7 @@ async def test_nothing_reads_in_the_background_or_when_told_not_to(
     path = _recipe(tmp_path / "r", root={})
     assert await goes_on(_run(path, io_mode=io_mode))
     assert keyboard.readers == []
-    assert "--mode" not in capsys.readouterr().err
+    assert "kt ui" not in capsys.readouterr().err
 
 
 async def test_a_creature_configured_without_input_gets_only_the_hint(
@@ -208,7 +215,7 @@ async def test_a_creature_configured_without_input_gets_only_the_hint(
     path = _recipe(tmp_path / "r", worker={"input": {"type": "none"}})
     assert await goes_on(_run(path))
     assert keyboard.readers == []
-    assert "add --mode tui to talk to it" in capsys.readouterr().err
+    assert "kt ui" in capsys.readouterr().err
 
 
 async def test_a_recipe_with_an_input_of_its_own_runs_as_it_is(
@@ -253,12 +260,13 @@ async def test_a_screen_that_shows_questions_asks_and_a_task_does_not(
         for member in engine.list_creatures():
             gates[member.name] = member.agent.plugins.is_enabled("permgate")
 
-    async def task(agent, *_args):
-        gates["task"] = agent.plugins.is_enabled("permgate")
-        return 0
+    class Watched(TaskRun):
+        def __init__(self, engine, focus, task):
+            super().__init__(engine, focus, task)
+            gates["task"] = focus.agent.plugins.is_enabled("permgate")
 
     monkeypatch.setattr(ktui, "run_engine_with_ktui", screen)
-    monkeypatch.setattr(run, "_run_task", task)
+    monkeypatch.setattr(run, "TaskRun", Watched)
     team = _recipe(tmp_path / "team", root={}, worker={"triggers": TIMER})
     solo = tmp_path / "solo"
     solo.mkdir()
@@ -266,5 +274,149 @@ async def test_a_screen_that_shows_questions_asks_and_a_task_does_not(
 
     assert await _run(team, io_mode="ktui") == 0
     assert await _run(str(solo), io_mode="ktui", extra=[str(solo)]) == 0
-    assert await _run(str(solo), task="work") == 0
+    assert await _run(str(solo), task=Task("work")) == 0
     assert gates == {"root": True, "worker": True, "solo": True, "task": False}
+
+
+@pytest.mark.parametrize(
+    ("answer", "written"),
+    [
+        ("1", True),
+        ("perhaps\ny", True),
+        ("", False),
+        ("/exit", False),
+        ("/stop", False),
+    ],
+)
+async def test_a_typed_line_answers_what_permgate_asks_a_teammate(
+    tmp_path, keyboard, terminal, capsys, monkeypatch, answer, written
+):
+    """Enter alone refuses, and who leaves meanwhile is not held up."""
+    terminal()
+    target = tmp_path / "made.txt"
+    write = f"[/write]\n@@path={target.as_posix()}\nhello\n[write/]"
+    script = [ScriptEntry(write, match="go"), ScriptEntry("Finished.")]
+    monkeypatch.setattr(
+        agent_init, "create_llm_provider", lambda *_args: ScriptedLLM(list(script))
+    )
+    answers = answer.split("\n")
+
+    def types(module):
+        """A person who answers once a question stands there."""
+        if keyboard.lines:
+            return keyboard.lines.pop(0)
+        end = time.monotonic() + 10
+        while prompt_line.prompt != "? " and time.monotonic() < end:
+            time.sleep(0.01)
+        return answers.pop(0) if answers and prompt_line.prompt == "? " else "/exit"
+
+    monkeypatch.setattr(CLIInput, "_read_line", types)
+    keyboard.lines[:] = ["go"]
+    asks = {
+        "tool_format": "bracket",
+        "tools": ["write"],
+        "plugins": [{"name": "permgate"}],
+    }
+    assert await _run(_recipe(tmp_path / "r", root=asks), io_mode="plain") == 0
+    said = capsys.readouterr().out
+    assert target.exists() is written
+    assert "made.txt" in said and "Finished." in said
+
+
+@pytest.mark.parametrize(
+    ("typed", "made"), [("Yes", True), ("yes, but tidy it first", False), ("no", False)]
+)
+async def test_the_word_a_card_names_is_its_yes_and_other_words_are_not(
+    tmp_path, keyboard, terminal, capsys, monkeypatch, typed, made
+):
+    """The card promises that its calls run unasked after a yes."""
+    terminal()
+    target = tmp_path / "made.txt"
+    call = f"echo hello > {target.as_posix()}"
+    card = f"[/ask]\n@@title=Make it?\n@@then={json.dumps([call])}\n[ask/]"
+    script = [
+        ScriptEntry(card, match="go"),
+        ScriptEntry("Handed in."),
+        ScriptEntry(f"[/bash]\n@@command={call}\n[bash/]"),
+        ScriptEntry("Finished."),
+    ]
+    monkeypatch.setattr(
+        agent_init, "create_llm_provider", lambda *_args: ScriptedLLM(list(script))
+    )
+    lines = ["go", typed]
+    printed = ""
+
+    def types(module):
+        """A person who reads what stands there; a permission is refused by Enter alone."""
+        nonlocal printed
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            printed += capsys.readouterr().out
+            if prompt_line.prompt == "? ":
+                return ""
+            waits = len(lines) == 2 or "Handed in." in printed
+            if prompt_line.prompt and waits:
+                break
+            time.sleep(0.01)
+        if lines:
+            return lines.pop(0)
+        time.sleep(0.5)
+        return "" if prompt_line.prompt == "? " else "/exit"
+
+    monkeypatch.setattr(CLIInput, "_read_line", types)
+    asks = {
+        "tool_format": "bracket",
+        "tools": ["ask", "bash"],
+        "plugins": [{"name": "permgate"}],
+    }
+    assert await _run(_recipe(tmp_path / "r", root=asks), io_mode="plain") == 0
+    assert target.exists() is made
+
+
+@pytest.mark.parametrize(
+    ("answer", "told"),
+    [("2", 'picked "Large"'), ("Neither of them", "Neither of them"), ("/exit", "")],
+)
+async def test_a_typed_line_answers_what_a_teammate_asks(
+    tmp_path, keyboard, terminal, capsys, monkeypatch, answer, told
+):
+    """The answer goes to who asked, not to the creature the person talks to."""
+    terminal()
+    ask = {"title": "Which room?", "wait": True, "options": ["Small", "Large"]}
+    script = [
+        ScriptEntry("", match="tick", calls=[("ask", ask)]),
+        ScriptEntry("Thanks."),
+    ]
+    models = []
+
+    def model(*_args):
+        models.append(ScriptedLLM(list(script)))
+        return models[-1]
+
+    monkeypatch.setattr(agent_init, "create_llm_provider", model)
+    lines = [answer, "/exit"]
+
+    def types(module):
+        end = time.monotonic() + 10
+        while lines[0] == answer and prompt_line.prompt != "? ":
+            if time.monotonic() > end:
+                break
+            time.sleep(0.01)
+        if lines[0] != answer:
+            while "Thanks." not in heard() and time.monotonic() < end:
+                time.sleep(0.01)
+        return lines.pop(0)
+
+    shown = []
+
+    def heard():
+        shown.append(capsys.readouterr().out)
+        return "".join(shown)
+
+    monkeypatch.setattr(CLIInput, "_read_line", types)
+    asks = {"tools": ["ask"], "startup_trigger": {"prompt": "tick"}}
+    team = _recipe(tmp_path / "r", root={}, worker=asks)
+    assert await _run(team, io_mode="plain") == 0
+    assert heard().count("Which room?") == 1 and "worker: Which room?" in heard()
+    read = [str(m.last_messages) for m in models if m.last_messages]
+    assert len(read) == 1 and told in read[0]

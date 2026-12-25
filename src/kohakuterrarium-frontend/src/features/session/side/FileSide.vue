@@ -14,6 +14,7 @@
       <button v-if="text && machine && !isCompact" class="kt-file-btn" :title="t('side.file.workspace')" data-test="file-workspace" @click="openInWorkspace"><span class="i-carbon-edit" /></button>
       <button class="kt-file-btn" :title="t('side.file.reload')" data-test="file-reload" @click="load"><span class="i-carbon-renew" :class="{ 'animate-spin': loading }" /></button>
     </div>
+    <p v-if="isElsewhere && !error" class="shrink-0 px-3 py-1 border-b kt-v2-line kt-text-caption text-warm-500" data-test="file-elsewhere">{{ t("side.file.elsewhere") }}</p>
     <div class="flex-1 min-h-0">
       <div v-if="error" class="h-full flex flex-col items-center justify-center gap-2 px-6 text-center" role="alert" data-test="file-error">
         <span class="i-carbon-document-unknown text-2xl text-warm-400" />
@@ -28,7 +29,7 @@
         </CodeFileView>
       </div>
       <div v-else-if="view === 'markdown' && text" class="md-document h-full overflow-auto px-5 py-4 kt-text-emphasis text-warm-800 dark:text-warm-200" :style="textZoom('fileText')" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
-      <AppFrame v-else-if="view === 'html' && text" :key="text.modified" :html="text.content" :title="name" fill />
+      <AppFrame v-else-if="view === 'html' && text" :key="text.modified" :html="text.content" :title="name" bridge fill />
       <template v-else-if="url || kind === 'binary'">
         <div v-if="kind === 'image'" class="h-full overflow-auto flex p-4 bg-warm-100 dark:bg-warm-950"><img :src="url" :alt="name" class="m-auto rounded shadow-sm cursor-zoom-in" :class="actualSize ? 'max-w-none cursor-zoom-out' : 'max-w-full max-h-full object-contain'" data-test="file-image" @click="actualSize = !actualSize" /></div>
         <iframe v-else-if="kind === 'pdf' && canShowPdf" :src="pdfUrl" :title="name" class="w-full h-full border-0" data-test="file-pdf" />
@@ -46,11 +47,12 @@
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from "vue"
 
-import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { findPlace, quoteText } from "@/features/canvas/pointing/fileReference"
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
-import { readablePath } from "@/features/chat/widgets/ktui/fileSource"
+import { readablePath } from "@/features/chat/widgets/ktui/uiFiles"
+import { useSettled } from "@/features/session/model/changes/useSettled"
 import { fileKind, hasSource } from "@/features/session/model/files/fileKind"
 import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
 import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
@@ -61,12 +63,12 @@ import { baseName } from "@/features/session/model/workspace/languageOf"
 import AskAboutButton from "@/features/session/side/file/AskAboutButton.vue"
 import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
 import OldLines from "@/features/session/side/file/OldLines.vue"
-import { fullPath as wholePath } from "@/features/session/touch/files/changes"
+import { fullPath as wholePath, pathBelow } from "@/features/session/model/files/paths"
 import { useDensity } from "@/platform/device/useDensity"
 import { useCopy } from "@/platform/clipboard/useCopy"
 import { provideFileLinks } from "@/features/chat/markdown/fileLinks"
 import { useEditorStore } from "@/features/editor/store/editor"
-import { THIS_SERVER, filesAt } from "@/features/session/model/files/filesAt"
+import { THIS_SERVER } from "@/features/session/model/files/filesAt"
 import { useI18n } from "@/platform/i18n/i18n"
 import { downloadWorkspaceFile, fileErrorText, imageUrl, readWorkspaceBlob, readWorkspaceText } from "@/platform/api/workspaceFiles"
 import { textZoom } from "@/platform/textSize/sizes"
@@ -75,6 +77,7 @@ import { vTextPlace } from "@/platform/textSize/textPlace"
 /**
  * One file named in the conversation, read-only beside the chat. `payload`:
  * {path, line, endLine, place, machine, scope: {session, creature}, from, back}.
+ * With `machine` the file is any one there, by its whole path.
  * `from` is the file whose text named it, so the path is tried beside that file
  * first; `back` is the side view ({kind, payload}) to return to. `place` is what a
  * reference says of its lines, which are looked for when the file changed. `bare`
@@ -146,6 +149,14 @@ const BLOB_TYPES = { pdf: "application/pdf" }
 // Where the file lies, and what of it the user marked.
 const about = useAskAbout(ctx)
 const own = computed(() => creaturePlace(ctx, props.payload.scope?.creature || ""))
+/** Whether the file lies outside the folder in which the creature that named it works. */
+const isElsewhere = computed(() => {
+  const { pwd } = own.value
+  if (!pwd || props.payload.machine || isArtifact.value) return false
+  const path = shownPath.value
+  const whole = wholePath(pwd, path)
+  return path.startsWith("~") || pathBelow(pwd, whole) === whole
+})
 const mark = shallowRef(null)
 const fileAt = (lines) => ({
   path: wholePath(own.value.pwd, fullPath.value),
@@ -170,24 +181,27 @@ function dropUrl() {
   url.value = ""
 }
 
+// On whose behalf the file is read.
+const whose = computed(() => (props.payload.machine ? { machine: props.payload.machine } : props.payload.scope))
 const locate = (read) => readBeside(props.payload.from, props.payload.path, read)
 
-async function load() {
+/** Read the file; with `again` a text that did not change stays as it stands, marks and all. */
+async function load({ again = false } = {}) {
   request?.abort()
   const mine = new AbortController()
   request = mine
   if (kind.value === "binary") return
   loading.value = true
   const asText = wantsText.value
-  const { scope, machine: elsewhere } = props.payload
   const options = { signal: mine.signal, type: BLOB_TYPES[kind.value] || "" }
   try {
-    const read = elsewhere ? (_, path) => filesAt(elsewhere).readFile(path) : asText ? readWorkspaceText : readWorkspaceBlob
-    const found = await locate((path) => read(scope, path, options))
+    const read = asText ? readWorkspaceText : readWorkspaceBlob
+    const found = await locate((path) => read(whose.value, path, options))
     const shown = asText ? "" : await imageUrl(found.value)
     if (request !== mine) return void URL.revokeObjectURL(shown)
     dropUrl()
-    text.value = asText ? found.value : null
+    const same = again && asText && text.value?.content === found.value.content
+    if (!same) text.value = asText ? found.value : null
     url.value = shown
     foundPath.value = found.path
     error.value = null
@@ -219,6 +233,10 @@ watch(
   },
   { immediate: true },
 )
+// What creatures or the reader do to the file shows here too.
+const refresh = () => load({ again: true })
+useSettled(ctx.chat, refresh)
+watch(ctx.undo.times, refresh)
 onBeforeUnmount(() => {
   request?.abort()
   request = null
@@ -240,7 +258,7 @@ const copyPath = () => copy(fullPath.value)
 
 async function download() {
   try {
-    const { value } = await locate((path) => downloadWorkspaceFile(props.payload.scope, path))
+    const { value } = await locate((path) => downloadWorkspaceFile(whose.value, path))
     const link = document.createElement("a")
     link.href = URL.createObjectURL(value)
     link.download = name.value

@@ -1,16 +1,13 @@
 """``group_add_node`` on another machine: the order that the host carries out."""
 
 import asyncio
-import hashlib
-import os
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.config.load import config_folders, load_agent_config
+from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.bundle import read_folder, wire_files
+from kohakuterrarium.laboratory.bundle import name_of_files, wire_files
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.packages.resolve import package_ref, resolve_any_path
 from kohakuterrarium.terrarium.child_model import (
@@ -19,16 +16,17 @@ from kohakuterrarium.terrarium.child_model import (
     resolve_spawn_model,
     spawn_llm_args,
 )
+from kohakuterrarium.terrarium.recipe.carried import carried_creature
 from kohakuterrarium.terrarium.tools.across import HOST_SILENT
 from kohakuterrarium.terrarium.tools.common import err, ok
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.deliver import explained
 from kohakuterrarium.terrarium.tools.inherit import (
     child_workspace_refusal,
+    kept_by_hand,
     passed_on,
     runs_plugin,
 )
-from kohakuterrarium.utils.limits import require_open
 
 MODEL_STAYS = (
     "Your model has no name in the settings, so it cannot be used on another machine. "
@@ -69,6 +67,7 @@ async def spawn_elsewhere(
         model.selector,
         child_models=gctx.caller.agent.config.child_models,
     )
+    args = spawn_llm_args(choice, model.selector)
     order = {
         "name": asked.name or loaded.name,
         "task": explained(gctx.caller, asked.task, machine=link.machine),
@@ -77,9 +76,10 @@ async def spawn_elsewhere(
         "pwd": asked.pwd or None,
         "config": config,
         # False: neither the config nor the caller names a model to use there.
-        "own_model": choice.source != "default_model",
-        **spawn_llm_args(choice, model.selector),
+        "own_model": choice.source == "config" or bool(args["llm"]),
+        **args,
         "plugins": _plugins_for(gctx.caller.agent, loaded, asked.pwd),
+        "by_hand": kept_by_hand(gctx.caller.agent),
     }
     if files := config.pop("files", None):
         failed = await link.send_folder(
@@ -110,25 +110,13 @@ def packed_config(config_path: str) -> dict[str, Any]:
     # Without a name it is the project of this machine alone.
     if ref is not None and ref.partition("/")[0] != "@":
         return {"ref": ref}
-    folders = config_folders(start) or [start if start.is_dir() else start.parent]
-    root = Path(os.path.commonpath(folders))
-    if len(folders) > 1:
-        # ``creatures/<name>`` is looked up from the folder above ``creatures``.
-        root = root.parent
-    found: dict[str, bytes] = {}
-    for folder in folders:
-        require_open(folder)
-        for rel, data in read_folder(folder).items():
-            require_open(folder / rel)
-            found[(folder / rel).relative_to(root).as_posix()] = data
-    files = wire_files(found)
-    marks = "\n".join(f"{rel} {files[rel][0]}" for rel in sorted(files))
-    name = re.sub(r"[^A-Za-z0-9_-]+", "-", folders[0].name).strip("-") or "creature"
-    path = start.relative_to(root).as_posix()
+    carried = carried_creature(start)
+    files = wire_files(carried.files)
+    folder = start if start.is_dir() else start.parent
     return {
         "files": files,
-        "folder": f"{name}-{hashlib.sha256(marks.encode()).hexdigest()[:12]}",
-        "path": "" if path == "." else path,
+        "folder": name_of_files(folder.name, files),
+        "path": carried.path,
     }
 
 

@@ -1,0 +1,240 @@
+"""The sentences of the launcher, in the language of the system.
+
+The English sentence is the key; its translations follow the order of ``TRANSLATED``.
+"""
+
+from kohakuterrarium.launcher.trouble.language import TRANSLATED, system_language
+
+NO_RELEASE = (
+    "KohakuTerrarium cannot run as it is installed here. Install it again from {site}. "
+    "Sessions, settings and packages stay."
+)
+PACKAGE_BROKEN = (
+    "KohakuTerrarium cannot start as it is installed. Repair it with: {command}"
+)
+NO_DOWNLOAD = (
+    "KohakuTerrarium could not be downloaded. Check the internet connection, then try "
+    "again."
+)
+PROXY_SIGN_IN = (
+    "KohakuTerrarium could not be downloaded: the proxy of this network wants a name "
+    "and a password. Put them into its address, "
+    "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, then try again."
+)
+PROXY_REFUSED = (
+    "KohakuTerrarium could not be downloaded: the proxy of this network does not let "
+    "it through. Check HTTPS_PROXY, or ask whoever runs the network to allow "
+    "github.com."
+)
+NOT_ALLOWED = (
+    "KohakuTerrarium could not be downloaded: this network shows a page of its own "
+    "instead. Ask whoever runs it to allow github.com and githubusercontent.com."
+)
+NOT_TRUSTED = (
+    "KohakuTerrarium could not be downloaded: this network uses a certificate of its "
+    "own that this computer does not know. Ask for its file and add it to the "
+    "certificates of the system, or set SSL_CERT_FILE to it, then try again."
+)
+DISK_FULL = (
+    "The disk is full. KohakuTerrarium needs more room in {folder}. Free some space, "
+    "then try again."
+)
+NOT_WRITABLE = (
+    "KohakuTerrarium may not write to {folder}. Give your account the right to write "
+    "there, then try again."
+)
+BUSY = (
+    "KohakuTerrarium is already being started or updated. Wait until that is done, then "
+    "try again."
+)
+ONLY_MANAGER = "KohakuTerrarium was installed by {manager}. Use: {command}"
+CHECKING = "Looking for a newer KohakuTerrarium"
+DOWNLOADING = "Downloading KohakuTerrarium {version}: {size}"
+UNPACKING = "Unpacking version {version}, only this once; the next start takes seconds."
+TRYING = "Trying it out"
+INSTALLED = "KohakuTerrarium {version} is installed"
+FIRST_START = "Starting. The first time takes a little longer."
+
+WORDS: dict[str, tuple[str, ...]] = {
+    NO_RELEASE: (
+        "這裡安裝的 KohakuTerrarium 無法執行。請從 {site} 重新安裝；"
+        "工作階段、設定和套件都會保留。",
+        "这里安装的 KohakuTerrarium 无法运行。请从 {site} 重新安装；"
+        "会话、设置和包都会保留。",
+        "ここに入っている KohakuTerrarium は起動できません。{site} から"
+        "入れ直してください。セッション、設定、パッケージは残ります。",
+        "여기에 설치된 KohakuTerrarium을 실행할 수 없습니다. {site}에서 다시 "
+        "설치하세요. 세션, 설정, 패키지는 그대로 남습니다.",
+        "KohakuTerrarium läuft so, wie es hier installiert ist, nicht. Installiere es "
+        "neu von {site}. Sitzungen, Einstellungen und Pakete bleiben erhalten.",
+    ),
+    PACKAGE_BROKEN: (
+        "安裝的 KohakuTerrarium 無法啟動。請用這個指令修復：{command}",
+        "安装的 KohakuTerrarium 无法启动。请用这个命令修复：{command}",
+        "インストールされている KohakuTerrarium を起動できません。次のコマンドで修復して"
+        "ください: {command}",
+        "설치된 KohakuTerrarium을 시작할 수 없습니다. 다음 명령으로 복구하세요: {command}",
+        "KohakuTerrarium startet so, wie es installiert ist, nicht. Repariere es mit: "
+        "{command}",
+    ),
+    NO_DOWNLOAD: (
+        "無法下載 KohakuTerrarium。請檢查網路連線，然後再試一次。",
+        "无法下载 KohakuTerrarium。请检查网络连接，然后再试一次。",
+        "KohakuTerrarium をダウンロードできませんでした。インターネット接続を確認して、"
+        "もう一度試してください。",
+        "KohakuTerrarium을 다운로드하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요.",
+        "KohakuTerrarium konnte nicht heruntergeladen werden. Prüfe die "
+        "Internetverbindung und versuche es noch einmal.",
+    ),
+    PROXY_SIGN_IN: (
+        "無法下載 KohakuTerrarium：這個網路的代理需要帳號和密碼。請把它們寫進代理的位址，"
+        "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，然後再試一次。",
+        "无法下载 KohakuTerrarium：这个网络的代理需要用户名和密码。请把它们写进代理的地址，"
+        "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，然后再试一次。",
+        "KohakuTerrarium をダウンロードできませんでした。このネットワークのプロキシは名前と"
+        "パスワードを求めています。アドレスに入れて "
+        "(HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT)、もう一度試してください。",
+        "KohakuTerrarium을 다운로드하지 못했습니다. 이 네트워크의 프록시에 이름과 비밀번호가 "
+        "필요합니다. 프록시 주소에 넣은 뒤(HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT) "
+        "다시 시도하세요.",
+        "KohakuTerrarium konnte nicht heruntergeladen werden: Der Proxy dieses Netzes "
+        "verlangt Name und Passwort. Schreibe sie in seine Adresse, "
+        "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, und versuche es noch einmal.",
+    ),
+    PROXY_REFUSED: (
+        "無法下載 KohakuTerrarium：這個網路的代理不放行。請檢查 HTTPS_PROXY，"
+        "或請管理網路的人放行 github.com。",
+        "无法下载 KohakuTerrarium：这个网络的代理不放行。请检查 HTTPS_PROXY，"
+        "或请管理网络的人放行 github.com。",
+        "KohakuTerrarium をダウンロードできませんでした。このネットワークのプロキシが通して"
+        "くれません。HTTPS_PROXY を確かめるか、ネットワークの管理者に github.com の許可を"
+        "頼んでください。",
+        "KohakuTerrarium을 다운로드하지 못했습니다. 이 네트워크의 프록시가 막고 있습니다. "
+        "HTTPS_PROXY를 확인하거나 네트워크 관리자에게 github.com을 허용해 달라고 하세요.",
+        "KohakuTerrarium konnte nicht heruntergeladen werden: Der Proxy dieses Netzes "
+        "lässt es nicht durch. Prüfe HTTPS_PROXY, oder bitte die Verwaltung des Netzes, "
+        "github.com zu erlauben.",
+    ),
+    NOT_ALLOWED: (
+        "無法下載 KohakuTerrarium：這個網路擋下了它，改為顯示自己的頁面。請管理網路的人放行 "
+        "github.com 和 githubusercontent.com。",
+        "无法下载 KohakuTerrarium：这个网络拦下了它，改为显示自己的页面。请管理网络的人放行 "
+        "github.com 和 githubusercontent.com。",
+        "KohakuTerrarium をダウンロードできませんでした。このネットワークが代わりに独自のページを"
+        "返しています。管理者に github.com と githubusercontent.com の許可を頼んでください。",
+        "KohakuTerrarium을 다운로드하지 못했습니다. 이 네트워크가 대신 자체 페이지를 보여 줍니다. "
+        "네트워크 관리자에게 github.com과 githubusercontent.com을 허용해 달라고 하세요.",
+        "KohakuTerrarium konnte nicht heruntergeladen werden: Dieses Netz zeigt "
+        "stattdessen eine eigene Seite. Bitte die Verwaltung des Netzes, github.com und "
+        "githubusercontent.com zu erlauben.",
+    ),
+    NOT_TRUSTED: (
+        "無法下載 KohakuTerrarium：這個網路用自己的憑證，而這台電腦不認得它。請索取憑證檔案，"
+        "加到系統的憑證裡，或把 SSL_CERT_FILE 設成它的路徑，然後再試一次。",
+        "无法下载 KohakuTerrarium：这个网络用自己的证书，而这台电脑不认识它。请索取证书文件，"
+        "加到系统的证书里，或把 SSL_CERT_FILE 设成它的路径，然后再试一次。",
+        "KohakuTerrarium をダウンロードできませんでした。このネットワークは独自の証明書を使って"
+        "いて、このコンピューターはそれを知りません。証明書ファイルをもらってシステムの証明書に"
+        "加えるか、SSL_CERT_FILE に指定して、もう一度試してください。",
+        "KohakuTerrarium을 다운로드하지 못했습니다. 이 네트워크는 자체 인증서를 쓰는데 이 "
+        "컴퓨터가 알지 못합니다. 인증서 파일을 받아 시스템 인증서에 추가하거나 SSL_CERT_FILE에 "
+        "지정한 뒤 다시 시도하세요.",
+        "KohakuTerrarium konnte nicht heruntergeladen werden: Dieses Netz benutzt ein "
+        "eigenes Zertifikat, das dieser Computer nicht kennt. Lass dir die Datei geben "
+        "und füge sie den Zertifikaten des Systems hinzu, oder setze SSL_CERT_FILE "
+        "darauf, und versuche es noch einmal.",
+    ),
+    DISK_FULL: (
+        "磁碟已滿。KohakuTerrarium 在 {folder} 需要更多空間；請先清出一些空間，再試一次。",
+        "磁盘已满。KohakuTerrarium 在 {folder} 需要更多空间；请先清出一些空间，再试一次。",
+        "ディスクがいっぱいです。KohakuTerrarium は {folder} にもっと空きが必要です。"
+        "空きを作ってから、もう一度試してください。",
+        "디스크가 가득 찼습니다. KohakuTerrarium은 {folder}에 공간이 더 필요합니다. "
+        "공간을 비운 뒤 다시 시도하세요.",
+        "Die Festplatte ist voll. KohakuTerrarium braucht mehr Platz in {folder}. "
+        "Schaffe Platz und versuche es noch einmal.",
+    ),
+    NOT_WRITABLE: (
+        "KohakuTerrarium 無法寫入 {folder}。請讓你的帳號可以寫入這個資料夾，再試一次。",
+        "KohakuTerrarium 无法写入 {folder}。请让你的账号可以写入这个文件夹，再试一次。",
+        "KohakuTerrarium は {folder} に書き込めません。お使いのアカウントで書き込めるように"
+        "してから、もう一度試してください。",
+        "KohakuTerrarium이 {folder}에 쓸 수 없습니다. 사용 중인 계정에 쓰기 권한을 준 뒤 "
+        "다시 시도하세요.",
+        "KohakuTerrarium darf nicht in {folder} schreiben. Gib deinem Konto dort das "
+        "Recht zum Schreiben und versuche es noch einmal.",
+    ),
+    BUSY: (
+        "KohakuTerrarium 已經在啟動或更新。請等它完成，再試一次。",
+        "KohakuTerrarium 已经在启动或更新。请等它完成，再试一次。",
+        "KohakuTerrarium はすでに起動中か更新中です。終わるまで待ってから、もう一度試して"
+        "ください。",
+        "KohakuTerrarium이 이미 시작 중이거나 업데이트 중입니다. 끝날 때까지 기다린 뒤 "
+        "다시 시도하세요.",
+        "KohakuTerrarium wird gerade schon gestartet oder aktualisiert. Warte, bis das "
+        "fertig ist, und versuche es noch einmal.",
+    ),
+    ONLY_MANAGER: (
+        "KohakuTerrarium 是用 {manager} 安裝的。請使用：{command}",
+        "KohakuTerrarium 是用 {manager} 安装的。请使用：{command}",
+        "KohakuTerrarium は {manager} でインストールされています。次を使ってください: "
+        "{command}",
+        "KohakuTerrarium은 {manager}(으)로 설치되었습니다. 다음을 사용하세요: {command}",
+        "KohakuTerrarium wurde mit {manager} installiert. Benutze: {command}",
+    ),
+    CHECKING: (
+        "正在看有沒有新版的 KohakuTerrarium",
+        "正在看有没有新版的 KohakuTerrarium",
+        "KohakuTerrarium の新しい版を探しています",
+        "KohakuTerrarium 새 버전을 찾는 중",
+        "Suche nach einem neueren KohakuTerrarium",
+    ),
+    DOWNLOADING: (
+        "正在下載 KohakuTerrarium {version}：{size}",
+        "正在下载 KohakuTerrarium {version}：{size}",
+        "KohakuTerrarium {version} をダウンロードしています: {size}",
+        "KohakuTerrarium {version} 다운로드 중: {size}",
+        "KohakuTerrarium {version} wird heruntergeladen: {size}",
+    ),
+    UNPACKING: (
+        "正在解開 {version} 版，只需要這一次，下次幾秒就能啟動。",
+        "正在解压 {version} 版，只需要这一次，下次几秒就能启动。",
+        "バージョン {version} を展開しています。この一度だけで、次は数秒で起動します。",
+        "버전 {version}의 압축을 푸는 중입니다. 이번 한 번뿐이며 다음에는 몇 초 만에 "
+        "시작합니다.",
+        "Version {version} wird entpackt, nur dieses eine Mal; der nächste Start dauert "
+        "Sekunden.",
+    ),
+    TRYING: (
+        "正在試用",
+        "正在试用",
+        "動作を確認しています",
+        "동작을 확인하는 중",
+        "Wird ausprobiert",
+    ),
+    INSTALLED: (
+        "KohakuTerrarium {version} 已安裝",
+        "KohakuTerrarium {version} 已安装",
+        "KohakuTerrarium {version} をインストールしました",
+        "KohakuTerrarium {version} 설치 완료",
+        "KohakuTerrarium {version} ist installiert",
+    ),
+    FIRST_START: (
+        "正在啟動，第一次會久一點。",
+        "正在启动，第一次会久一点。",
+        "起動しています。初回は少し時間がかかります。",
+        "시작하는 중입니다. 처음에는 조금 더 걸립니다.",
+        "Wird gestartet. Beim ersten Mal dauert es etwas länger.",
+    ),
+}
+
+
+def say(sentence: str, /, **values: str) -> str:
+    """``sentence`` in the language of the system, filled in with ``values``."""
+    language = system_language()
+    if language in TRANSLATED:
+        sentence = WORDS[sentence][TRANSLATED.index(language)]
+    return sentence.format(**values)
+
+
+__all__ = ["WORDS", "say"]

@@ -33,19 +33,18 @@ TEXTS: dict[str, tuple[str, str]] = {
         "longer have.",
     ),
     "reach.public_allowed": (
-        "Requests from the internet and of websites are answered without a login",
+        "Requests from the internet and from websites are answered without a login",
         "“I protect it myself” is chosen. Whoever your tunnel or proxy lets through, and "
         "a website open in a browser on this computer, can run commands here.",
     ),
     "reach.token_local": (
         "This computer is not asked for the server token",
-        "Requests from this computer are answered without it, also those of a website "
-        "open in a browser here. Other computers need the token.",
+        "Requests from this computer are answered without it, also those from a website open in a browser here. Other computers need the token.",
     ),
     "reach.page_refused": (
-        "Refused: requests of the website {page} ({count})",
+        "Refused: requests from the website {page} ({count})",
         "It is the website that was refused last since KohakuTerrarium started. If it is "
-        "yours, allow it with a code under Use from outside.",
+        "yours, allow it with a code under Phone and remote.",
     ),
     "settings.unread": (
         "Settings with a value that KohakuTerrarium does not know",
@@ -61,6 +60,11 @@ TEXTS: dict[str, tuple[str, str]] = {
         "They can run commands and in effect read everything on this computer. A "
         "limited account gets only the folders you name.",
     ),
+    "accounts.unsaved_logins": (
+        "The disk is full: {count} logins are not saved",
+        "They work until KohakuTerrarium stops; after that these people log in again. "
+        "Free some space, then they are saved by themselves.",
+    ),
     "lab.unencrypted": (
         "Machines connected without encryption",
         "Others on the network between can read what is sent: the laboratory token, "
@@ -68,11 +72,11 @@ TEXTS: dict[str, tuple[str, str]] = {
     ),
     "approvals.off": (
         "New sessions do not ask before creatures change something",
-        "Files are changed and commands run without a question to you.",
+        "Files are changed and commands run without asking you.",
     ),
     "creatures.free": (
         "Running creatures that change things without asking",
-        "They change files and run commands without a question to you.",
+        "They change files and run commands without asking you.",
     ),
     "approvals.remembered": (
         "Tools you always allow",

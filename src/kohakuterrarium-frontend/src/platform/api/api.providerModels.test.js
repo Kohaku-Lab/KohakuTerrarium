@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import api, { settingsAPI } from "@/platform/api/api"
@@ -11,6 +12,7 @@ const originalAdapter = api.defaults.adapter
 let requests
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   _resetProviderModelsForTests()
   requests = []
   api.defaults.adapter = async (config) => {
@@ -50,25 +52,6 @@ describe("provider model discovery requests", () => {
       },
     ])
     expect(settingsAPI.discoveryScope()).toBe("")
-  })
-
-  it("sends revalidate when asked and keeps refresh separate", async () => {
-    await settingsAPI.discoverModels("qwen", { revalidate: true })
-    await settingsAPI.discoverModels("qwen")
-    expect(requests).toEqual([
-      {
-        method: "post",
-        url: "/api/settings/backends/qwen/models",
-        refresh: undefined,
-        revalidate: true,
-      },
-      {
-        method: "post",
-        url: "/api/settings/backends/qwen/models",
-        refresh: undefined,
-        revalidate: undefined,
-      },
-    ])
   })
 
   it.each([

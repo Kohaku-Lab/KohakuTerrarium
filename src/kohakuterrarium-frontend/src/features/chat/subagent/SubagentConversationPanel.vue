@@ -60,7 +60,7 @@
       </div>
       <div v-else class="kt-text-micro text-warm-400 italic">{{ t("chat.subagent.readOnly") }}</div>
     </template>
-    <div v-if="sideProcessing" data-test="side-processing" class="kt-transcript-processing shrink-0" role="status" aria-live="polite">
+    <div v-if="sideProcessing" data-test="side-processing" class="kt-transcript-processing shrink-0" role="status">
       <span class="kt-transcript-processing__dot" aria-hidden="true" />
       <span class="kt-transcript-processing__label">{{ t("chat.processing") }}</span>
     </div>
@@ -481,7 +481,8 @@ async function runSideCommand(args) {
 }
 
 async function submitSend() {
-  const content = sendText.value.trim()
+  const typed = sendText.value
+  const content = typed.trim()
   if (!content || sending.value || !props.live || !canReceive.value) return
   const generation = requestGeneration
   sending.value = true
@@ -494,7 +495,7 @@ async function submitSend() {
     if (isSideThread.value) await runSideCommand(`--continue ${props.jobId} ${content}`)
     else await terrariumAPI.sendSubagentMessage(props.sessionId, props.parent, props.name, content, props.jobId)
     if (disposed || generation !== requestGeneration) return
-    sendText.value = ""
+    if (sendText.value.startsWith(typed)) sendText.value = sendText.value.slice(typed.length).trimStart()
     if (isSideThread.value) followupPhase.value = "refreshing"
     await loadConversation()
   } catch (err) {

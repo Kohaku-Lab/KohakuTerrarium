@@ -26,6 +26,7 @@ from kohakuterrarium.mcp_server.management import (
 )
 from kohakuterrarium.mcp_server.origins import answer_at
 from kohakuterrarium.mcp_server.records import write_json
+from kohakuterrarium.serving.quiet_server import QuietServer
 from kohakuterrarium.serving.tunnel.cloudflared.program import kept_program
 from kohakuterrarium.serving.tunnel.cloudflared.temporary import TemporaryAddress
 from kohakuterrarium.serving.tunnel.openai.client import (
@@ -43,6 +44,7 @@ logger = logging.getLogger(__name__)
 # How often to look whether the page has the same address open, in seconds.
 _LOOK_SECONDS = 3
 _STOP_SECONDS = 10
+_JUST_OPENED_SECONDS = 15
 
 
 async def _publish(store, snapshot):
@@ -83,6 +85,13 @@ async def probe_public(record, instance_id: str) -> tuple[bool, str | None]:
             return True, None
     except (httpx.HTTPError, ValueError, AttributeError):
         return False, "Public endpoint unavailable or not an MCP JSON response"
+
+
+def _until_next_look(reached: bool, running_for: float) -> float:
+    """Seconds; a way in that was opened just now is looked at more often."""
+    if reached:
+        return 10
+    return 0.5 if running_for < _JUST_OPENED_SECONDS else 2
 
 
 async def _probe(
@@ -285,7 +294,7 @@ async def _monitor(
                 if ok and record.tunnel != "external" and ingress_alive:
                     snapshot["tunnel_state"] = "online"
                     retry_delay = 1
-                next_probe = now + (10 if ok else 2)
+                next_probe = now + _until_next_look(ok, now - opened)
                 snapshot["state"] = "ready" if snapshot["public_ready"] else "offline"
             if not ingress_alive and server.started:
                 snapshot["state"] = "offline"
@@ -349,7 +358,7 @@ async def serve(store: EndpointStore, run_id: str) -> None:
         snapshot["instance_id"] = app.state.mcp_instance_id
         logging.getLogger("httpx").setLevel(logging.WARNING)
         logging.getLogger("httpcore").setLevel(logging.WARNING)
-        server = uvicorn.Server(
+        server = QuietServer(
             uvicorn.Config(
                 app,
                 access_log=False,

@@ -89,6 +89,19 @@ describe("pearl store", () => {
     expect(again().drafts).toEqual({})
   })
 
+  it("keeps the list, the draft and the choice of a creature that gets another name", async () => {
+    pearlsAPI.list.mockResolvedValue(answer(version(1)))
+    const store = usePearlStore(null)
+    await store.load("alice", scope)
+    store.setDraft(pearlKey("alice", "w1"), { version: "v1", content: "mine" })
+    store.select(pearlKey("alice", "w1"))
+    store.renameCreature("alice", "anna")
+    expect(store.pearls.map((one) => one.key)).toEqual(["pearl:anna:w1"])
+    expect(store.activeKey).toBe("pearl:anna:w1")
+    expect(store.drafts["pearl:anna:w1"]).toMatchObject({ content: "mine" })
+    expect(store.drafts["pearl:alice:w1"]).toBeUndefined()
+  })
+
   it("follows the restored version, and remembers what was open for this view", async () => {
     pearlsAPI.list.mockResolvedValue(answer(version(1), version(2)))
     pearlsAPI.restore.mockResolvedValue(answer(version(1), version(2), version(3)))

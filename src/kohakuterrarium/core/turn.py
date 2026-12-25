@@ -1,12 +1,14 @@
 """Typed turn results, streamed events, and non-destructive output capture."""
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.modules.output.router.turn import fails_turn
 
-_ERROR_KINDS = ("processing_error", "turn_error")
 _TOOL_KINDS = ("tool_start", "tool_done", "tool_error")
 
 
@@ -30,9 +32,11 @@ class Activity:
 class TurnResult:
     """Describe one complete turn, including output, activity, usage, and failure.
 
+    ``text`` holds all that was said, a paragraph between two messages.
     ``correlation_id`` lets out-of-band callers match settlement to the event that
     initiated the turn. ``rejected`` means the event never ran, and ``stopped``
-    that a plugin ended the turn; ``error`` then says why.
+    that a plugin ended the turn; ``error`` then says why. ``error_details`` is what
+    is known of a failure besides its text, ``refusal`` what a model's service refused.
     """
 
     status: str
@@ -44,6 +48,7 @@ class TurnResult:
     duration_s: float = 0.0
     correlation_id: str | None = None
     interrupted_by_user: bool = False
+    error_details: dict[str, Any] = field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
@@ -69,9 +74,10 @@ class TurnCapture(BaseOutputModule):
 
     def __init__(self, queue: "asyncio.Queue[TurnEvent] | None" = None) -> None:
         super().__init__()
-        self.chunks: list[str] = []
+        self._said = SpokenText()
         self.activities: list[Activity] = []
         self.error: str | None = None
+        self.error_details: dict[str, Any] = {}
         self.stopped = False
         self.ended = False
         self._queue = queue
@@ -82,7 +88,7 @@ class TurnCapture(BaseOutputModule):
     async def write_stream(self, chunk: str) -> None:
         if not chunk:
             return
-        self.chunks.append(chunk)
+        self._said.add(chunk)
         if self._queue is not None:
             self._queue.put_nowait(TextChunk(chunk))
 
@@ -108,15 +114,20 @@ class TurnCapture(BaseOutputModule):
 
     def _record(self, activity: Activity) -> None:
         self.activities.append(activity)
-        if activity.kind in _ERROR_KINDS and self.error is None:
+        self._said.note(activity.kind, activity.metadata)
+        # A creature that reached one of its limits has given this answer all the same.
+        ended = activity.metadata.get("creature_ended")
+        fault = fails_turn(activity.kind, activity.metadata | {"stopped": False})
+        if fault and self.error is None and not ended:
             self.error = activity.detail or activity.kind
+            self.error_details = dict(activity.metadata)
             self.stopped = bool(activity.metadata.get("stopped"))
         if self._queue is not None:
             self._queue.put_nowait(activity)
 
     @property
     def text(self) -> str:
-        return "".join(self.chunks)
+        return self._said.text
 
     def build_result(self, status: str, *, duration_s: float = 0.0) -> TurnResult:
         """Assemble the :class:`TurnResult` for the captured turn."""
@@ -136,6 +147,7 @@ class TurnCapture(BaseOutputModule):
             activities=list(self.activities),
             usage=usage,
             duration_s=duration_s,
+            error_details=self.error_details,
         )
 
 
@@ -143,34 +155,75 @@ class FollowUpCapture(TurnCapture):
     """Record the turns that follow a driven turn, one reply per turn.
 
     Attach it before the driven turn: it records nothing until ``driven``, the
-    capture of that turn, has ended.
+    capture of that turn, has ended, and keeps nothing of a turn for which
+    ``is_of_others`` was true in the end.
     """
 
-    def __init__(self, driven: TurnCapture) -> None:
+    def __init__(
+        self, driven: TurnCapture, is_of_others: Callable[[], bool] | None = None
+    ) -> None:
         super().__init__()
         self.driven = driven
         self.turns = 0
-        self.replies: list[str] = []
+        self._is_of_others = is_of_others
+        self._in_turn = False
+        self._leaves_out = False
+        self._turns_said: list[SpokenText] = []
+        # What was recorded before the running turn.
+        self._before: dict[str, Any] = {}
+
+    @property
+    def replies(self) -> list[str]:
+        return [said.text for said in self._turns_said]
 
     async def on_processing_start(self) -> None:
         if self.driven.ended:
+            self._drop_of_others()
             self.turns += 1
-            self.replies.append("")
+            self._in_turn = True
+            self._turns_said.append(SpokenText())
+            self._before = {
+                "activities": list(self.activities),
+                "error": self.error,
+                "error_details": self.error_details,
+                "stopped": self.stopped,
+            }
         await super().on_processing_start()
 
+    async def on_processing_end(self) -> None:
+        await super().on_processing_end()
+        self._drop_of_others()
+
     async def write_stream(self, chunk: str) -> None:
-        if not self.driven.ended:
+        if not self._takes():
             return
-        if chunk and self.replies:
-            self.replies[-1] += chunk
+        if self._turns_said:
+            self._turns_said[-1].add(chunk)
         await super().write_stream(chunk)
 
     def _record(self, activity: Activity) -> None:
-        if self.driven.ended:
+        if self._takes():
+            if self._turns_said:
+                self._turns_said[-1].note(activity.kind, activity.metadata)
             super()._record(activity)
+
+    def _takes(self) -> bool:
+        """Whether to record what comes; a message can join a turn at any time."""
+        if self._in_turn:
+            self._leaves_out = self._is_of_others is not None and self._is_of_others()
+            return True
+        return self.driven.ended and not self._leaves_out
+
+    def _drop_of_others(self) -> None:
+        """End the record of a turn, without it when it was of others."""
+        if self._in_turn and self._leaves_out:
+            self._turns_said[-1] = SpokenText()
+            vars(self).update(self._before)
+        self._in_turn = False
 
     def fold_into(self, first: TurnResult, failure: str | None) -> TurnResult:
         """``first`` extended by the recorded turns; ``failure`` = a timeout."""
+        self._drop_of_others()
         later = self.build_result("timeout" if failure else "ok")
         said = [text for text in (first.text, *self.replies) if text.strip()]
         return replace(
@@ -178,6 +231,7 @@ class FollowUpCapture(TurnCapture):
             status=later.status,
             text=said[-1] if said else "",
             error=failure or later.error,
+            error_details=later.error_details,
             tool_calls=first.tool_calls + later.tool_calls,
             activities=first.activities + later.activities,
             usage=later.usage or first.usage,
@@ -187,6 +241,7 @@ class FollowUpCapture(TurnCapture):
 class ReplyCapture(BaseOutputModule):
     """Collect the text of the turn(s) that answer one request.
 
+    The chunks joined are the whole text, with a paragraph between two messages.
     A capture stays open while a turn is attached or its event still waits
     in the inbox.
     """
@@ -195,13 +250,25 @@ class ReplyCapture(BaseOutputModule):
         super().__init__()
         self.chunks: "asyncio.Queue[str | None]" = asyncio.Queue()
         self.joined = False
+        self._said = SpokenText()
         self._turns = 0
         self._queued = False
         self._closed = False
 
     async def write(self, content: str) -> None:
-        if content and not self._closed:
-            self.chunks.put_nowait(content)
+        if not self._closed and (piece := self._said.add(content)):
+            self.chunks.put_nowait(piece)
+
+    def on_activity(self, activity_type: str, detail: str) -> None:
+        self._said.note(activity_type)
+
+    def on_activity_with_metadata(
+        self, activity_type: str, detail: str, metadata: dict | None
+    ) -> None:
+        self._said.note(activity_type, metadata)
+
+    async def on_processing_start(self) -> None:
+        self._said.part()
 
     @property
     def closed(self) -> bool:

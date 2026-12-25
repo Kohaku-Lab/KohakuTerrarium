@@ -81,11 +81,86 @@ component draws what, and each loads on first use:
 `provideSessionV2` gives every part the session's context (`features/session/model/sessionContext.js`): the instance, the
 open page, and the functions that open a widget or a side view.
 
+## One conversation, one column
+
+Every place that shows a conversation draws it with `features/chat/column/ChatTranscript.vue`, and
+`useConversation.js` beside it loads the messages, older pages and the details of a record. A repair of how messages are
+drawn, loaded or scrolled is made there once.
+
+| Part | For |
+| --- | --- |
+| `ChatColumn.vue` | the open session: transcript, questions, queue and the message box. The session page, the two-column chat, Workspace, a node of the graph, Studio's talk, the phone and VS Code use it |
+| `SavedConversation.vue` | a session of the history, to read, on a desktop and on a phone. `features/history/viewer/saved/` finds its pictures, changes and pearls |
+| `features/session/side/ConversationPeekSide.vue` | another conversation beside the chat |
+
+`features/chat/transcript/` holds which rows are mounted, following the end, the place of the reader and paging. A place
+that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
+`features/session/chat/ChatComposer.vue`.
+
+Of a conversation that goes on for hours the page holds the newest part (`chat/store/history/held.js`); what comes before
+it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
+conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.
+
+What a turn changed is one card, `features/session/chat/TurnChanges.vue`, on every surface: whole where there is room, one
+line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
+change. The answer to a command that a person typed is a row of the log (`session/command_answers.py`), so a reloaded and a
+saved conversation show it. It also goes to every window that has the conversation open, which knows by `answer_id` one it has
+already; until the log is read the page shows its own copy (`chat/store/commandResults.js`).
+
+When a tool fails with a sentence that KT itself wrote, `chat/tools/saidErrors.js` finds its text, and
+the opened call has what the tool said below. The sentences and their texts are in `builtins/tool_words/` of the Python
+package, which the terminals read as well. The test reads the tools: who changes a sentence there changes it in that folder.
+What a program or a service says is never translated.
+
+A row keeps its message object when the log takes the place of the live stream (`chat/store/continuedRows.js`), so what the
+reader opened or marked in it stays. State of a row is therefore never kept under the id of its message.
+
+Scrolling up a long conversation stays smooth because a row that did not change is not drawn again:
+
+- `keptRows` gives Vue the same vnode for a row until its message, or something reactive that `draw` read, changes. So
+  `draw` must not read the whole list; what a row needs from it goes through `perMessage` (`transcript/places.js`), which
+  tells the row only when the answer for its message changes.
+- What appears only under the pointer (`useLaterParts`) is drawn once the rows stand still, or at once under the pointer
+  and the keyboard.
+- What the list itself asks of every row at each drawing goes through `rowFacts`, which reads a message once until it
+  changes.
+- One batch of rows is mounted between two frames, a smaller one on a slow computer. While the reader scrolls up, rows
+  far below leave as others come; once they rest, those far away on either side leave a few in each frame.
+- An older page is replayed before it is shown (`readyOlderHistory`), in parts with frames between them. It counts only
+  for the records and the branches it was made from: after a change, putting the page in replays it again.
+- A row is contained (`.kt-conversation-row`), so rows that come above it only move it. A part of a row that covers the
+  whole page has to be named in that rule.
+
 ## Where a file goes
 
 A file belongs to the feature whose subject it is about. `design/` takes what has no subject, `platform/` what every
 feature needs and that knows none of them. `platform` imports only `platform`; `design` imports `design` and
 `platform`. A folder holds at most about 25 files; split it by subject before that.
+
+## What a screen reader hears
+
+`platform/announce/` says what happens without being asked; the rest is told by names. `tests/helpers/ears.py` reads the
+browser's accessibility tree and names what could not be told: the page and phone journeys of `tests/e2e/` call it at
+every stop and expect nothing.
+
+- Every button, field, tab, picture and dialog has a name in the language of the page. Two of a kind in one place have
+  two names: a button in a row says of which row it is (`aria-describedby`, or the name of the thing in its own).
+- The name comes first, then what it is, how it stands and what is new: `rowWords` in `design/stateWords.js`.
+- A colour, a dot or an icon that means something has words too. What only decorates is `aria-hidden`; an `ElIcon` is
+  hidden by itself (`platform/announce/heardParts.js`).
+- A tooltip that repeats the name is not read a second time; the same file sees to it.
+- `say(text)` from `platform/announce/say.js` waits for its turn, `{ urgent: true }` interrupts: only questions,
+  approvals and refusals do.
+- A running reply is told in whole paragraphs, a long one in sentences, code and tables at once
+  (`features/session/chat/spokenPieces.js`). While nothing comes, "still working" is said now and then, but not while
+  the turn waits for the user.
+- What asks is a group whose name is the question and what its answer waits for, so that whoever comes to its first button
+  hears both.
+- Readers say of a button only its name, so no control lies inside another. A row that is pressed as a whole has a
+  `RowButton` (`design/`) over it as its first child; the other buttons of the row lie beside that.
+- Where the arrow keys do something of their own, the place that takes the focus is a `toolbar` (the graph) inside an
+  `application`: Orca passes the keys on inside one, and says nothing of an application that takes the focus itself.
+- A page has one `main`. What opens over it takes the focus and gives it back.
 
 ## Sizes of text
 
@@ -102,6 +177,48 @@ A text takes its size from what it is, with a class of the scale (`uno.config.js
 | `kt-text-title`, `-h2`, `-h1` | 18, 20, 24 px | titles |
 
 `src/style.text-scale.test.js` fails for a size written by hand and lists the places that have sizes of their own.
+
+## Width of a page
+
+A tab may stand in a split pane, so a page asks for its own width and not for that of the window. The root of a page
+has the class `kt-pane`; inside it `narrow:` (below 48 rem) and `tight:` (below 40 rem) hold when the pane is narrow,
+and on a phone. A script asks `useNarrow(element, rem)` in `design/split/`; a side panel that folds by itself uses
+`useSidePanel`. A dialog or menu of a page with `kt-pane` goes to `body`: older browsers place `position: fixed`
+inside the pane.
+
+## Lines of a page
+
+Things stand on common lines by what is drawn, not by the invisible room of a button: the ink of an icon below the
+first letter of a text. On a phone every page has one line at 16 px on each side. `scripts/page_lines/measure.py`
+opens a page in Chromium, lists edges that are 2 to 12 px apart and middles of one row that differ, and draws them on
+a picture; a hit is a place to look at, not always a fault.
+
+The eye takes a round thing by its weight, not by its box. `--seen` measures it so: the ink blurred by 3 % of its
+height, its edge where the weight reaches 20 %. At the sizes of our pages that comes to one rule each:
+
+| Thing | Rule | Class |
+| --- | --- | --- |
+| circle or full round pill under or above square things | 1 px over the line | `round-left`, `round-right` |
+| icon that points to the right, alone in its button | 1 px to the right | `points-right` |
+| round corner inside a round corner | inner radius = outer radius - gap, while the gap is under half the outer radius | |
+| box with a radius under a third of its height, text, icons in a column | on the line, by the ink | |
+
+Words are never moved by their weight: "gypsy" would stand higher than "limiter".
+
+```bash
+python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[data-test=rail-settings]" --out page-lines
+```
+
+## Names and paths without room
+
+A name is cut with its beginning readable: `truncate` or `line-clamp-*`, also for a name written from right to left.
+A line that joins several names with an arrow gets `dir="ltr"`. A path is cut with its end readable: use
+`design/PathText.vue`. The whole text is the tooltip of whatever is cut (`design/dom/cutWords.js`).
+
+## Keys, tokens and logins
+
+A field for one is `design/text/SecretInput.vue`: it shows dots, and no browser offers to save it as the password of
+KT. The type `password` is only for people who sign in to KT (`features/accounts/`); `npm run lint` refuses it elsewhere.
 
 ## Choosing one of several
 
@@ -127,12 +244,13 @@ Upstream model recovery uses transient `type: "model_recovery"` frames with
 `session_info.model_recovery` field carries the current snapshot on local and
 remote attach. `features/chat/store/recovery.js` rejects stale request/sequence markers and
 clears at turn end; the chat store gates display by the viewed branch. These
-frames are excluded from the event replay ring and session transcript. They
+frames are excluded from the session transcript. They
 describe the model connection, independently of the browser's `wsStatus`.
 
 ### Logs (`/ws/logs`)
 Server process log tail. Messages: `{type: "meta"|"line"|"error", ...}`.
-Lines parsed into `{source, ts, level, module, text}`; `source` is `server` or `creatures`.
+Lines parsed into `{source, ts, level, module, text}`; `source` is `server`
+(administrators only) or `creatures`.
 
 ### Terminal (`/ws/sessions/{session_id}/creatures/{creature_id}/pty`)
 PTY shell in the agent's working directory. Messages:

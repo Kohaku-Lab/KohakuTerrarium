@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
-from kohakuterrarium.studio.gems.rhythm.plan import EVENING, LOOK, MORNING
+from kohakuterrarium.studio.gems.rhythm.plan import EVENING, FIRST, LOOK, MORNING
 from kohakuterrarium.studio.gems.talk.wake_text import wake_text
 from kohakuterrarium.studio.manage.record.entries import ITEMS_SHOWN
 from kohakuterrarium.studio.manage.record.work import WorkItem
@@ -30,6 +30,12 @@ def test_a_quiet_wake_has_only_what_applies():
     assert "Your list:\n- empty" in text
 
 
+def test_what_goes_on_is_told_where_it_is_known():
+    text = _text(around=("Ada: idle", "- none"))
+    assert "What runs now:\nAda: idle\n" in text
+    assert "What runs now" not in _text()
+
+
 def test_only_a_wake_for_nothing_in_particular_is_time_of_its_own():
     own = "this time is your own"
     news = [{"kind": "failed", "session": "", "title": "", "creature": "x"}]
@@ -39,11 +45,26 @@ def test_only_a_wake_for_nothing_in_particular_is_time_of_its_own():
     assert own not in _text(reasons=[EVENING])
 
 
+def test_a_first_wake_speaks_to_the_user_also_when_it_is_tried_again():
+    for reasons in ([FIRST], [MORNING, FIRST]):
+        text = _text(reasons=reasons)
+        assert "looking at your page" in text and "one short sentence" not in text
+    assert "looking at your page" not in _text(reasons=[MORNING])
+
+
 def test_a_late_wake_after_a_failure():
     text = _text(since=NOW - 7200, error="no model")
     assert "This was due at" in text and "15:00" in text
     assert "The wake before did not finish: no model" in text
     assert "This was due" not in _text(since=NOW - 60)
+
+
+def test_what_nobody_opened_is_told_once():
+    assert "results" not in _text()
+    text = _text(unopened=[f"finding {n} " + "x" * 300 for n in range(7)])
+    assert "has not opened them" in text and "- and 2 older ones" in text
+    assert '- "finding 0' in text and "finding 5" not in text
+    assert max(map(len, text.splitlines())) < 200
 
 
 def test_news_and_entries_are_told_and_long_ones_cut():

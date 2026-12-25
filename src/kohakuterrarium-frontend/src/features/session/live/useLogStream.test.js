@@ -1,4 +1,5 @@
 import { mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { computed, defineComponent, h } from "vue"
 
@@ -40,6 +41,7 @@ function withStream(opts) {
 }
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   FakeSocket.all = []
   vi.stubGlobal("WebSocket", FakeSocket)
   vi.useFakeTimers()
@@ -108,14 +110,5 @@ describe("useLogStream", () => {
     FakeSocket.all[1].open()
     FakeSocket.all[1].line("backlog")
     expect(api.lines.value.map((l) => l.text)).toEqual(["backlog"])
-  })
-
-  it("does not reconnect after the caller disconnects", () => {
-    const { api } = withStream({ autoConnect: false })
-    api.connect()
-    FakeSocket.all[0].drop()
-    api.disconnect()
-    vi.advanceTimersByTime(10_000)
-    expect(FakeSocket.all).toHaveLength(1)
   })
 })

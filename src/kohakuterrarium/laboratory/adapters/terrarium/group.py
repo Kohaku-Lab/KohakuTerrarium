@@ -1,5 +1,7 @@
 """The group tools of a graph on several machines, between the machines and the host."""
 
+import asyncio
+import uuid
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
@@ -47,7 +49,7 @@ _RESERVE = "reserve"
 _RELEASE = "release"
 _FILES = "files"
 _SPAWN = "spawn"
-_RUNS_ON = "runs_on"
+_CALL_OFF = "call_off"
 _NOT_THERE = "not_there"
 
 REQUEST_SECONDS = 15.0
@@ -98,9 +100,9 @@ class TerrariumGroupHostAdapter:
                     )
                 case "is_awaited":
                     return {"awaited": self._group.is_awaited(msg.sender_node, **body)}
-                case "runs_on":
-                    return {"machine": await self._group.runs_on(**body)}
-                case "machines" | "reserve" | "release" | "files" | "spawn":
+                case (
+                    "machines" | "reserve" | "release" | "files" | "spawn" | "call_off"
+                ):
                     return await self._spawning(msg.sender_node, msg.type, body)
         except PermissionError as exc:
             return error_body(_NOT_THERE, str(exc))
@@ -123,6 +125,9 @@ class TerrariumGroupHostAdapter:
             case "release":
                 spawns.release(machine, body["ticket"])
                 return {}
+            case "call_off":
+                await spawns.call_off(machine, body["order_id"])
+                return {}
             case "files":
                 return await spawns.take_files(
                     machine,
@@ -136,6 +141,7 @@ class TerrariumGroupHostAdapter:
             creature_id=body["creature_id"],
             to=body["to"],
             order=body["order"],
+            order_id=body.get("order_id", ""),
         )
 
 
@@ -175,6 +181,8 @@ class TerrariumGroupAdapter:
         self._held = HeldMessages(
             self._deliver, self._give_up, pack=_packed, unpack=_unpacked
         )
+        # What tells the host that a start is called off.
+        self._telling: set[asyncio.Task[Any]] = set()
         engine._group_link = self
 
     def detach(self) -> None:
@@ -189,6 +197,11 @@ class TerrariumGroupAdapter:
     def _has_host(self) -> bool:
         """Whether this is the host, or a worker that is connected to it."""
         return self.machine == HOST_NODE_ID or bool(self._node.link)
+
+    @property
+    def reaches_managers(self) -> bool:
+        """Whether the host may know a manager that this machine does not."""
+        return self.machine != HOST_NODE_ID and self._has_host()
 
     async def parts(self, creature_id: str) -> list[dict[str, Any]] | None:
         try:
@@ -278,11 +291,6 @@ class TerrariumGroupAdapter:
         body = {"creature_id": caller.creature_id, "tool": tool, "args": args}
         return await self._carry_out(type_, body, CHANGE_SECONDS)
 
-    async def runs_on(self, session_id: str) -> str:
-        """The connected machine that runs a session, empty when none is known to."""
-        answer = await self._look_up(_RUNS_ON, {"session_id": session_id}) or {}
-        return answer.get("machine", "")
-
     async def machines(self, caller: Any) -> list[str]:
         answer = await self._look_up(_MACHINES, {}) or {}
         return answer.get("machines", [])
@@ -318,8 +326,18 @@ class TerrariumGroupAdapter:
     ) -> dict[str, Any] | None:
         if not self._has_host():
             return None
+        order_id = uuid.uuid4().hex
         body = {"creature_id": caller.creature_id, "to": to, "order": order}
-        answer = await self._carry_out(_SPAWN, body, SPAWN_SECONDS)
+        body["order_id"] = order_id
+        try:
+            answer = await self._carry_out(_SPAWN, body, SPAWN_SECONDS)
+        except asyncio.CancelledError:
+            telling = asyncio.create_task(
+                self._look_up(_CALL_OFF, {"order_id": order_id})
+            )
+            self._telling.add(telling)
+            telling.add_done_callback(self._telling.discard)
+            raise
         if answer is None or not isinstance(answer.get("error"), dict):
             return answer
         return {"refused": answer["error"]["message"]}
@@ -404,7 +422,7 @@ class TerrariumGroupAdapter:
         )
         return Delivery.LOST
 
-    def _give_up(self, _key: Any, direct: _Direct) -> bool:
+    async def _give_up(self, _key: Any, direct: _Direct) -> bool:
         """Tell the sender of a held message that it did not arrive."""
         logger.warning(
             "direct message given up", to=direct.to, message_id=direct.message_id
@@ -413,7 +431,7 @@ class TerrariumGroupAdapter:
             f"Your message {direct.message_id} to {direct.to!r} was not delivered: "
             f"{direct.refusal}."
         )
-        return tell_sender(
+        return await tell_sender(
             self._engine, direct.caller_id, direct.graph_id, text, direct.content
         )
 

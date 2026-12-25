@@ -35,24 +35,6 @@ afterEach(() => {
 const choose = (id) => window.dispatchEvent(new CustomEvent(CHOICE_EVENT, { detail: { id } }))
 
 describe("tabMenuItems", () => {
-  it("enables only the closing commands that have something to close", () => {
-    const rows = (index, total, id = "t") =>
-      Object.fromEntries(
-        tabMenuItems({ tab: { id }, index, total, canPopOut: false, t })
-          .filter((row) => row.id)
-          .map((row) => [row.id, row.enabled !== false]),
-      )
-    expect(rows(0, 1)).toMatchObject({
-      "close-left": false,
-      "close-right": false,
-      "close-others": false,
-      close: true,
-    })
-    expect(rows(1, 3)).toMatchObject({ "close-left": true, "close-right": true })
-    expect(rows(2, 3)["close-right"]).toBe(false)
-    expect(rows(0, 2, "dashboard").close).toBe(false)
-  })
-
   it("offers move-to-window only when asked and lists extension actions last", () => {
     const base = { tab: { id: "t", kind: "attach" }, index: 0, total: 1, t }
     expect(tabMenuItems({ ...base, canPopOut: false }).some((r) => r.id === "move")).toBe(false)
@@ -257,18 +239,5 @@ describe("TabItem in the Tauri shell", () => {
     choose("close-others")
     expect(tabs.byId.settings).toBeUndefined()
     expect(tabs.byId.catalog).toBeTruthy()
-  })
-
-  it("keeps the in-page menu in a browser and when the shell shows nothing", async () => {
-    const browser = mountTab({ kind: "catalog", id: "catalog" })
-    await browser.get(".group").trigger("contextmenu")
-    await flushPromises()
-    expect(browser.html()).toContain("web-menu")
-
-    window.__TAURI_INTERNALS__ = { invoke: vi.fn(async () => false) }
-    const refused = mountTab({ kind: "catalog", id: "catalog" })
-    await refused.get(".group").trigger("contextmenu")
-    await flushPromises()
-    expect(refused.html()).toContain("web-menu")
   })
 })

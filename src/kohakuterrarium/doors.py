@@ -1,0 +1,70 @@
+"""Where every console command begins, and ``kt`` for the launcher (``-m`` this module).
+
+Nothing but the standard library is needed to get here, so an install that is not whole
+is told in sentences.
+"""
+
+import functools
+import sys
+import threading
+from collections.abc import Callable
+
+from kohakuterrarium.errors import NoHomeError
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.logging import (
+    configure_utf8_stdio,
+    disable_stderr_logging,
+    get_logger,
+)
+
+explained = deferred("kohakuterrarium.utils.install.trouble:explained")
+translated = deferred("kohakuterrarium.core.config.words:translated")
+note_start = deferred("kohakuterrarium.launcher.keeping:note_start")
+tidy = deferred("kohakuterrarium.launcher.keeping:tidy")
+
+logger = get_logger(__name__)
+
+
+def told_of_install(command: Callable[..., int]) -> Callable[..., int]:
+    """``command``, saying in sentences when it cannot run for an install not whole, or
+    for a user without a home folder."""
+
+    @functools.wraps(command, updated=())
+    def run(*args, **kwargs) -> int:
+        try:
+            return command(*args, **kwargs)
+        except NoHomeError as error:
+            print(translated(str(error)), file=sys.stderr)
+            return 1
+        except Exception as error:
+            if not (lines := explained(error)):
+                raise
+            disable_stderr_logging()
+            logger.info("the install is not whole", error=str(error), exc_info=True)
+            configure_utf8_stdio(log=False)
+            print("\n".join(lines), file=sys.stderr)
+            return 1
+
+    return run
+
+
+kt = told_of_install(deferred("kohakuterrarium.cli:main"))
+ui = told_of_install(deferred("kohakuterrarium.cli.entry.ui:main"))
+cli = told_of_install(deferred("kohakuterrarium.cli.entry.cli:main"))
+tui = told_of_install(deferred("kohakuterrarium.cli.entry.tui:main"))
+legacy_cli = told_of_install(deferred("kohakuterrarium.cli.entry.cli:legacy_main"))
+legacy_tui = told_of_install(deferred("kohakuterrarium.cli.entry.tui:legacy_main"))
+aio = told_of_install(deferred("kohakuterrarium.cli._aio_entrypoint:run"))
+
+
+def main() -> int:
+    """``kt`` of a release that the launcher unpacked, which looks after the older ones."""
+    threading.Thread(target=tidy, name="kt-old-releases", daemon=True).start()
+    code = kt()
+    if not code:
+        note_start()
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

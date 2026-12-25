@@ -46,6 +46,12 @@
   contain-intrinsic-size: auto 6rem;
 }
 
+/* A row is laid out and painted by itself, so rows that come above it only move it. What lies
+   over the whole page takes its row out of this while it is open. */
+.kt-conversation-row:not(:has(.ktui-gallery-zoom, .app-frame-max)) {
+  contain: layout style;
+}
+
 .kt-conversation-message--user {
   align-self: flex-end;
   width: min(80%, 46rem);
@@ -59,6 +65,11 @@
   padding: 0.55rem 0.875rem 0.75rem;
   border-radius: 0.75rem;
   background: var(--kt-conversation-surface);
+}
+
+.kt-conversation-user-bubble.is-sticker {
+  padding: 0;
+  background: none;
 }
 
 .kt-conversation-author {
@@ -324,6 +335,12 @@
   content: "";
   flex: 1;
   border-top: 1px dashed var(--kt-conversation-border);
+}
+
+.kt-conversation-stopped {
+  padding-inline: 0.5rem;
+  color: var(--kt-conversation-muted);
+  font-size: var(--kt-fs-caption);
 }
 
 .kt-conversation-file-note {

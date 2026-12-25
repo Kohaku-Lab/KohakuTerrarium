@@ -16,11 +16,15 @@ class TextEvent:
 
 @dataclass
 class ToolCallEvent:
-    """Represent a parsed tool call and its original block content."""
+    """Represent a parsed tool call and its original block content.
+
+    With a ``fault`` the call is answered with that text and does not run.
+    """
 
     name: str
     args: dict[str, Any] = field(default_factory=dict)
     raw: str = ""
+    fault: str = ""
 
     def __repr__(self) -> str:
         return f"ToolCallEvent(name={self.name!r}, args={self.args})"
@@ -28,11 +32,15 @@ class ToolCallEvent:
 
 @dataclass
 class SubAgentCallEvent:
-    """Represent a parsed sub-agent call and its original block content."""
+    """Represent a parsed sub-agent call and its original block content.
+
+    With a ``fault`` the call is answered with that text and does not run.
+    """
 
     name: str
     args: dict[str, Any] = field(default_factory=dict)
     raw: str = ""
+    fault: str = ""
 
     def __repr__(self) -> str:
         return f"SubAgentCallEvent(name={self.name!r}, args={self.args})"
@@ -63,23 +71,6 @@ class OutputCallEvent:
             f"OutputCallEvent(target={self.target!r}, "
             f"content={self.content[:50]!r}...)"
         )
-
-
-@dataclass
-class BlockStartEvent:
-    """Signal a block start so consumers can allocate resources early."""
-
-    block_type: str  # One of "tool", "subagent", or "command".
-    name: str | None = None
-
-
-@dataclass
-class BlockEndEvent:
-    """Signal block completion and its parse outcome."""
-
-    block_type: str
-    success: bool = True
-    error: str | None = None
 
 
 @dataclass
@@ -115,17 +106,5 @@ ParseEvent = (
     | CommandEvent
     | CommandResultEvent
     | OutputCallEvent
-    | BlockStartEvent
-    | BlockEndEvent
     | AssistantImageEvent
 )
-
-
-def is_action_event(event: ParseEvent) -> bool:
-    """Return whether an event requires controller action."""
-    return isinstance(event, (ToolCallEvent, SubAgentCallEvent, CommandEvent))
-
-
-def is_text_event(event: ParseEvent) -> bool:
-    """Return whether an event contains plain text."""
-    return isinstance(event, TextEvent)

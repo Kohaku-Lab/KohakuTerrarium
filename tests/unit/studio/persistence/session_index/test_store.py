@@ -2,6 +2,7 @@
 
 import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from pathlib import Path
 
 import pytest
 from kohakuvault import KVault, TextVault
@@ -70,7 +71,10 @@ def idx(tmp_path):
 
 @pytest.mark.parametrize("version", [1, SCHEMA_VERSION])
 def test_an_index_with_older_columns_is_built_anew(tmp_path, version):
-    """Also one that a broken upgrade marked with the version of today."""
+    """Also one that a broken upgrade marked with the version of today.
+
+    The rows of another version stay to be shown, each as one that is still to be read.
+    """
     side = tmp_path / ".kt-index.kvault"
     marks = KVault(str(side), table="meta")
     marks.put("schema_version", version)
@@ -84,12 +88,21 @@ def test_an_index_with_older_columns_is_built_anew(tmp_path, version):
         entry.terrarium_name = "research"
         index.upsert(entry)
         assert [row["name"] for row in index.list(search="research").rows] == ["alice"]
+        assert not index.has_older_rows
         index.meta_put("schema_version", SCHEMA_VERSION - 1)
+        index._entries.put("odd.kohakutr", {"filename": "odd.kohakutr"})
+        index._entries.put("bare.kohakutr", "not a row")
     finally:
         index.close()
     index = SessionIndex(side)
     try:
-        assert index.list().total == 0
+        assert index.has_older_rows
+        assert [row["name"] for row in index.list(search="research").rows] == ["alice"]
+        assert index.list().total == 1
+        assert index.fingerprint("alice.kohakutr") != (1.0, 100)
+        index.upsert(entry)
+        assert index.list(search="research").total == 1
+        assert index.fingerprint("alice.kohakutr") == (1.0, 100)
     finally:
         index.close()
 
@@ -226,6 +239,38 @@ class TestMutations:
         assert idx.get("a.kohakutr") is None
 
 
+class TestTwoProcesses:
+    def test_each_shows_what_the_other_wrote(self, idx):
+        """Two that are open on one file are what two processes have."""
+        idx.upsert(_entry(filename="a.kohakutr", name="First"))
+        other = SessionIndex(Path(idx.path))
+        try:
+
+            def shows(index):
+                return sorted(row["name"] for row in index.matching())
+
+            assert shows(other) == ["First"]
+            before = idx.shown_stamp()
+            other.upsert(_entry(filename="a.kohakutr", name="Second"))
+            other.upsert(_entry(filename="b.kohakutr", name="Third"))
+            assert idx.shown_stamp() != before
+            assert shows(idx) == ["Second", "Third"]
+            # At the same time as something of its own.
+            other.delete("b.kohakutr")
+            idx.upsert(_entry(filename="c.kohakutr", name="Fourth"))
+            assert shows(idx) == shows(other) == ["Fourth", "Second"]
+        finally:
+            other.close()
+
+    def test_the_stamp_tells_what_a_list_shows_and_not_the_time_of_use(self, idx):
+        idx.upsert(_entry(filename="a.kohakutr"))
+        before = idx.shown_stamp()
+        idx.upsert(_entry(filename="a.kohakutr", last_active="2026-02-02T00:00:00"))
+        assert idx.shown_stamp() == before
+        idx.upsert(_entry(filename="a.kohakutr", status="running"))
+        assert idx.shown_stamp() != before
+
+
 class TestHelpers:
 
     def test_strip_internal_judges_stop_reason_against_this_boot(self, monkeypatch):
@@ -239,6 +284,15 @@ class TestHelpers:
             for lc in (live_here, live_before, drained, stopped)
         ]
         assert reasons == [None, "crash", "shutdown", "user"]
+
+    @pytest.mark.parametrize("stopped_at, shown", [(1.0, "crash"), (3.0, "user")])
+    def test_a_team_stopped_after_its_first_part_was_cut_off(self, stopped_at, shown):
+        """Fault: a team its user stopped was listed as cut off."""
+        cut = {"live": False, "stop_reason": "crash", "updated_at": 2.0}
+        rest = {"live": False, "stop_reason": "user", "updated_at": stopped_at}
+        parts = [{"lifecycle": cut, "node_id": "desk"}, {"lifecycle": rest}]
+        row = _strip_internal({"lifecycle": rest, "parts": parts})
+        assert row["stop_reason"] == shown
 
 
 class TestConcurrentUpdates:
@@ -350,3 +404,23 @@ class TestLocations:
         assert page.total == 1
         assert idx.list(locations=set()).total == 0
         assert idx.list(locations=None).total == 3
+
+
+def test_what_another_process_writes_is_in_the_next_list(tmp_path):
+    """The node beside the server writes rows; projects are counted without a scan."""
+    server = SessionIndex(tmp_path / "index.kvault")
+    node = SessionIndex(tmp_path / "index.kvault")
+    try:
+        server.upsert(_entry(filename="one.kohakutr", node_id="a"))
+        assert [set(ix.location_counts()) for ix in (server, node)] == [{("a", "")}] * 2
+        node.upsert(_entry(filename="one.kohakutr", node_id="b"))
+        node.upsert(_entry(filename="two.kohakutr", node_id="b"))
+        assert server.location_counts()[("b", "")][0] == 2
+        assert server.list().total == 2
+        server.delete("two.kohakutr")
+        assert node.names() == {"one"}
+        node.clear()
+        assert server.location_counts() == {}
+    finally:
+        server.close()
+        node.close()

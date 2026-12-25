@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from kohakuterrarium.mcp_server.records import workspace_identity, write_json
 from kohakuterrarium.utils.file.lock import FileLock
+from kohakuterrarium.utils.moved import now_at
 
 
 class WorkspaceRegistration(BaseModel):
@@ -15,6 +16,14 @@ class WorkspaceRegistration(BaseModel):
     workspace_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
     path: str
     registration_id: str = Field(default_factory=lambda: uuid.uuid4().hex)
+
+
+def _now(saved: object) -> WorkspaceRegistration:
+    """One saved registration, with its folder where it is after KT was moved."""
+    found = WorkspaceRegistration.model_validate(saved)
+    if (path := now_at(found.path)) == found.path:
+        return found
+    return found.model_copy(update={"path": workspace_identity(Path(path))})
 
 
 class WorkspaceRegistry:
@@ -35,7 +44,7 @@ class WorkspaceRegistry:
             or not isinstance(raw.get("workspaces"), list)
         ):
             raise ValueError("Invalid workspace registry")
-        values = [WorkspaceRegistration.model_validate(v) for v in raw["workspaces"]]
+        values = [_now(v) for v in raw["workspaces"]]
         result = {v.workspace_id: v for v in values}
         if len(result) != len(values):
             raise ValueError("Duplicate workspace registration")

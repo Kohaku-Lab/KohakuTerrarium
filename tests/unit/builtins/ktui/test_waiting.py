@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.replay import replay
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import WAITING_ROWS, Inbound
+from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.session.history.inbound import RESTARTED
 
 
@@ -18,6 +19,13 @@ def app():
     app = App(backend="test", size=(90, 30), interrupt="event").start()
     yield app
     app.stop()
+
+
+@pytest.fixture
+def page(app):
+    """The same terminal in full screen."""
+    app.set_mode("fullscreen")
+    return app
 
 
 def _until(read, wanted, budget: float = 5.0) -> str:
@@ -114,102 +122,81 @@ def _opened(app: App) -> str:
     return _until(app.screen, lambda s: "The notes are written." in s)
 
 
-def test_messages_taken_together_are_one_cell_that_opens_in_their_order():
-    app = App(backend="test", size=(90, 30), mode="fullscreen").start()
-    try:
-        view = CreatureView(app, "bob", "bob")
-        view.render("inbound", THREE[0])
-        _until(app.screen, lambda s: "← alice: The notes are written." in s)
-        for message in THREE[1:]:
-            view.render("inbound", message)
-        seen = _until(app.screen, lambda s: "alice · 3 messages" in s)
-        assert "Can it move to Tuesday?" in seen
-        assert "The notes are written." not in seen
-        rows = _opened(app).splitlines()
-        [first] = [i for i, row in enumerate(rows) if "The notes" in row]
-        assert [row.split() for row in rows[first : first + 4]] == [
-            "direct The notes are written.".split(),
-            "#team Carol is away.".split(),
-            "direct Can it move to Tuesday?".split(),
-            "Or Friday.".split(),
-        ]
-        assert rows[first].index("The") == rows[first + 3].index("Or")
+def test_messages_taken_together_are_one_cell_that_opens_in_their_order(page):
+    view = CreatureView(page, "bob", "bob")
+    view.render("inbound", THREE[0])
+    _until(page.screen, lambda s: "← alice: The notes are written." in s)
+    for message in THREE[1:]:
+        view.render("inbound", message)
+    seen = _until(page.screen, lambda s: "alice · 3 messages" in s)
+    assert "Can it move to Tuesday?" in seen
+    assert "The notes are written." not in seen
+    rows = _opened(page).splitlines()
+    [first] = [i for i, row in enumerate(rows) if "The notes" in row]
+    assert [row.split() for row in rows[first : first + 4]] == [
+        "direct The notes are written.".split(),
+        "#team Carol is away.".split(),
+        "direct Can it move to Tuesday?".split(),
+        "Or Friday.".split(),
+    ]
+    assert rows[first].index("The") == rows[first + 3].index("Or")
 
-        # Words of the creature or a trigger between them part two groups.
-        view.render("text", "I see.")
-        view.render("inbound", _direct("one more"))
-        view.render("notice", "⚡ clock: tick", "attention", None)
-        view.render("inbound", _direct("the last"))
-        view.render("assistant_end")
-        seen = _until(app.screen, lambda s: "alice: the last" in s)
-        words = ("3 messages", "I see.", "alice: one more", "clock: tick")
-        assert _order(seen, "alice: the last", *words) == [*words, "alice: the last"]
-    finally:
-        app.stop()
-
-
-def test_a_long_message_alone_is_folded_without_a_count(app):
-    view = CreatureView(app, "bob", "bob")
-    view.render("inbound", Inbound("alice", "team", "The plan.\nMonday: freeze."))
+    # Words of the creature or a trigger between them part two groups.
+    view.render("text", "I see.")
+    view.render("inbound", _direct("one more"))
+    view.render("notice", "⚡ clock: tick", "attention", None)
+    view.render("inbound", _direct("the last"))
     view.render("assistant_end")
-    seen = _until(app.history, lambda s: "The plan." in s)
-    assert "← #team · alice" in seen
-    assert "message" not in seen and "Monday" not in seen
+    seen = _until(page.screen, lambda s: "alice: the last" in s)
+    words = ("3 messages", "I see.", "alice: one more", "clock: tick")
+    assert _order(seen, "alice: the last", *words) == [*words, "alice: the last"]
 
 
-def test_a_message_says_whom_it_answers_alone_and_in_a_group():
-    app = App(backend="test", size=(90, 30), mode="fullscreen").start()
-    try:
-        view = CreatureView(app, "bob", "bob")
-        answer = {
-            "channel": "team",
-            "sender": "human",
-            "content": "Yes, do.",
-            "quote": {"sender": "bob", "text": "Shall I start?"},
-        }
-        waits = _waiting("channel", "e1", "Yes, do.", channel="team", **{"from": "you"})
-        view.wait_for([waits | {"quote": answer["quote"]}])
-        _until(app.screen, lambda s: "you ↳ bob" in s)
-        view.wait_for([])
-        output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view)
-        output.on_activity_with_metadata("trigger_fired", "", answer)
-        seen = _until(app.screen, lambda s: "Yes, do." in s and "queued" not in s)
-        [quote] = [row for row in seen.splitlines() if "↳ bob: Shall I start?" in row]
-        assert _order(seen, quote, "Yes, do.") == [quote, "Yes, do."]
-        output.on_activity_with_metadata("trigger_fired", "", answer)
-        _until(app.screen, lambda s: "2 messages" in s and "↳ bob · Yes, do." in s)
-        app.inject({"key": "ctrl+o"})
-        _until(app.screen, lambda s: s.count("↳ bob: Shall I start?") == 2)
-    finally:
-        app.stop()
+def test_a_message_says_whom_it_answers_alone_and_in_a_group(page):
+    view = CreatureView(page, "bob", "bob")
+    answer = {
+        "channel": "team",
+        "sender": "human",
+        "content": "Yes, do.",
+        "quote": {"sender": "bob", "text": "Shall I start?"},
+    }
+    waits = _waiting("channel", "e1", "Yes, do.", channel="team", **{"from": "you"})
+    view.wait_for([waits | {"quote": answer["quote"]}])
+    _until(page.screen, lambda s: "you ↳ bob" in s)
+    view.wait_for([])
+    output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view)
+    output.on_activity_with_metadata("trigger_fired", "", answer)
+    seen = _until(page.screen, lambda s: "Yes, do." in s and "queued" not in s)
+    [quote] = [row for row in seen.splitlines() if "↳ bob: Shall I start?" in row]
+    assert _order(seen, quote, "Yes, do.") == [quote, "Yes, do."]
+    output.on_activity_with_metadata("trigger_fired", "", answer)
+    _until(page.screen, lambda s: "2 messages" in s and "↳ bob · Yes, do." in s)
+    page.inject({"key": "ctrl+o"})
+    _until(page.screen, lambda s: s.count("↳ bob: Shall I start?") == 2)
 
 
-def test_messages_that_wait_together_share_a_row_that_stays_open():
-    app = App(backend="test", size=(90, 30), mode="fullscreen").start()
-    try:
-        view = CreatureView(app, "bob", "bob")
-        alice = {"from": "alice"}
-        waits = [
-            _waiting("trigger", "t1", "tick"),
-            _waiting("message", "e1", "one", **alice),
-            _waiting("channel", "e2", "two", channel="team", **alice),
-        ]
-        view.wait_for(waits)
-        seen = _until(app.screen, lambda s: "alice · 2 messages" in s)
-        assert "queued · trigger: tick" in seen
-        cell = view._waiting_rows[1].node
-        view.wait_for([*waits, _waiting("wire", "e3", "three", **alice)])
-        seen = _until(app.screen, lambda s: "alice · 3 messages" in s)
-        assert "three" in seen
-        assert view._waiting_rows[1].node is cell
-        assert view.queued_count == 4
-        view.wait_for(waits[:2])
-        seen = _until(app.screen, lambda s: "queued · alice: one" in s)
-        assert "messages" not in seen
-        view.wait_for([])
-        _until(app.screen, lambda s: "tick" not in s and "alice" not in s)
-    finally:
-        app.stop()
+def test_messages_that_wait_together_share_a_row_that_stays_open(page):
+    view = CreatureView(page, "bob", "bob")
+    alice = {"from": "alice"}
+    waits = [
+        _waiting("trigger", "t1", "tick"),
+        _waiting("message", "e1", "one", **alice),
+        _waiting("channel", "e2", "two", channel="team", **alice),
+    ]
+    view.wait_for(waits)
+    seen = _until(page.screen, lambda s: "alice · 2 messages" in s)
+    assert "queued · trigger: tick" in seen
+    cell = view._waiting_rows[1].node
+    view.wait_for([*waits, _waiting("wire", "e3", "three", **alice)])
+    seen = _until(page.screen, lambda s: "alice · 3 messages" in s)
+    assert "three" in seen
+    assert view._waiting_rows[1].node is cell
+    assert view.queued_count == 4
+    view.wait_for(waits[:2])
+    seen = _until(page.screen, lambda s: "queued · alice: one" in s)
+    assert "messages" not in seen
+    view.wait_for([])
+    _until(page.screen, lambda s: "tick" not in s and "alice" not in s)
 
 
 def test_many_waiting_events_take_few_rows_and_leave_with_the_creature(app):
@@ -236,6 +223,22 @@ def test_background_work_that_ends_while_a_reply_is_written_follows_it(app):
         "first half second half",
         "build",
     ]
+
+
+@pytest.mark.parametrize("order", [1, -1], ids=["stop first", "end first"])
+def test_a_stopped_call_says_who_stopped_it_whenever_its_end_is_told(app, order):
+    view = CreatureView(app, "bob", "bob")
+    output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view)
+    ended = {"job_id": "bash_1", "error": USER_STOPPED, "final_state": "interrupted"}
+    output.on_activity_with_metadata("tool_start", "[bash] ls", {"job_id": "bash_1"})
+    for told in (
+        ("interrupt", "", {"stopped_by": "user"}),
+        ("tool_error", "[bash]", ended),
+    )[::order]:
+        output.on_activity_with_metadata(*told)
+    view.render("divider", "end")
+    seen = _until(app.history, lambda s: "end" in s)
+    assert "⎿  Stopped by you." in seen and "interrupted" not in seen
 
 
 def test_a_resumed_history_shows_taken_events_at_the_same_place(app):

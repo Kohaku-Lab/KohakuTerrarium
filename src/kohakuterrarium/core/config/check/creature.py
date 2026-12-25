@@ -4,6 +4,11 @@ from collections.abc import Callable, Iterator
 from os import PathLike
 from typing import Any
 
+from kohakuterrarium.core.config.check.limits import (
+    MODEL_KEYS,
+    compact_mistakes,
+    model_mistakes,
+)
 from kohakuterrarium.core.config.check.wording import (
     A_LIST,
     A_MAPPING,
@@ -44,6 +49,7 @@ _ENTRY_EXAMPLES = {
 }
 # Trigger types that a name alone cannot stand for: what each needs, and an example.
 TRIGGERS_WITH_NEEDS = {
+    "schedule": ("a time", "- {type: schedule, daily_at: '09:00', prompt: Look}"),
     "channel": ("`channel`", "- {type: channel, channel: tasks}"),
     "custom": (
         "`module` and `class`",
@@ -145,7 +151,12 @@ def _output(key: str, value: Any) -> Mistakes:
 
 def _controller(key: str, value: Any) -> Mistakes:
     yield from _strictly_mapping(key, value)
-    chosen = value.get("variation_selections") if isinstance(value, dict) else None
+    if not isinstance(value, dict):
+        return
+    for name in MODEL_KEYS:
+        if (given := value.get(name)) is not None:
+            yield from model_mistakes(f"{key}.{name}", given)
+    chosen = value.get("variation_selections")
     if chosen and not isinstance(chosen, dict):
         example = _EXAMPLES["variation_selections"]
         yield wrong_kind(f"{key}.variation_selections", chosen, A_MAPPING, example)
@@ -192,6 +203,11 @@ def _output_wiring(key: str, value: Any) -> Mistakes:
             yield f"`{key}[{i}]`: {exc}"
 
 
+def _look(key: str, value: Any) -> Mistakes:
+    if not isinstance(value, str):
+        yield wrong_kind(key, value, A_NAME, f"{key}: jade")
+
+
 Rule = Callable[[str, Any], Mistakes]
 
 
@@ -204,7 +220,10 @@ def _if_set(rule: Rule) -> Rule:
 _RULES: dict[str, Rule] = {
     "base_config": _if_set(_base),
     "system_prompt_file": _if_set(_file),
+    "look": _if_set(_look),
     "controller": _controller,
+    **dict.fromkeys(MODEL_KEYS, model_mistakes),
+    "compact": compact_mistakes,
     "input": _strictly_mapping,
     "output": _output,
     "triggers": _triggers,
@@ -231,7 +250,7 @@ def _unread(key: str, data: dict[str, Any]) -> bool:
     if key == "framework_hints":
         return bool(data.get("framework_hint_overrides"))
     controller = data.get("controller")
-    return key == "variation_selections" and key in (
+    return key in ("variation_selections", *MODEL_KEYS) and key in (
         controller if isinstance(controller, dict) else ()
     )
 

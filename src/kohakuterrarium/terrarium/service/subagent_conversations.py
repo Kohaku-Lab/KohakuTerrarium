@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.modules.subagent.record import as_read
 
 _JOB_ID_RE = re.compile(r"^agent_(?P<name>.+)_[0-9a-f]{8}$")
 
@@ -19,11 +20,8 @@ def _side_enabled(agent: Any) -> bool:
     return bool(getattr(getattr(agent, "config", None), "fork_enabled", True))
 
 
-def _side_running(manager: Any, job_id: str, child: Any = None) -> bool:
-    task = getattr(manager, "_tasks", {}).get(job_id)
-    return bool(task is not None and not task.done()) or bool(
-        getattr(child, "is_running", False)
-    )
+def _side_running(manager: Any, job_id: str) -> bool:
+    return manager is not None and manager.is_running(job_id)
 
 
 def _subagent_name_from_job_id(job_id: str) -> str | None:
@@ -78,25 +76,7 @@ def read_subagent_conversation(
     if job_id:
         subagent = manager.get_live_subagent(job_id) if manager is not None else None
         if subagent is not None:
-            conversation = getattr(subagent, "conversation", None)
-            messages = conversation.to_messages() if conversation is not None else []
-            user_side = getattr(subagent, "_audience", None) == "user"
-            running = bool(getattr(subagent, "is_running", False))
-            snapshot = getattr(subagent, "_snapshot", None)
-            meta = (
-                {
-                    "audience": "user",
-                    "inherited_message_count": getattr(
-                        subagent, "_inherited_message_count", 0
-                    ),
-                    "source": snapshot.provenance if snapshot is not None else {},
-                }
-                if user_side
-                else None
-            )
-            if user_side and callable(getattr(manager, "side_conversation", None)):
-                _, side_meta = manager.side_conversation(job_id)
-                meta.update(side_meta)
+            user_side = subagent.audience == "user"
             return _payload(
                 creature_id,
                 session_id,
@@ -105,13 +85,12 @@ def read_subagent_conversation(
                 job_id=job_id,
                 live=True,
                 can_receive=(
-                    _side_enabled(agent)
-                    and not _side_running(manager, job_id, subagent)
+                    _side_enabled(agent) and not _side_running(manager, job_id)
                     if user_side
-                    else running
+                    else subagent.is_running
                 ),
-                messages=messages,
-                meta=meta,
+                messages=subagent.conversation.to_messages(preserve_pending_tail=True),
+                meta=manager.side_conversation(job_id)[1] if user_side else None,
             )
         fallback = _read_persisted_by_job_id(agent, creature_id, session_id, job_id)
         if fallback is not None:
@@ -148,6 +127,9 @@ def _read_persisted(
         raise NotFoundError(f"sub-agent run {parent}:{name}:{run} not found")
     messages = Conversation.from_json(conv_json).to_messages() if conv_json else []
     job_id = meta.get("job_id") if isinstance(meta, dict) else None
+    running = bool(job_id) and _side_running(
+        getattr(agent, "subagent_manager", None), job_id
+    )
     return _payload(
         creature_id,
         session_id,
@@ -159,10 +141,10 @@ def _read_persisted(
             job_id
             and meta.get("audience") == "user"
             and _side_enabled(agent)
-            and not _side_running(getattr(agent, "subagent_manager", None), job_id)
+            and not running
         ),
         messages=messages,
-        meta=meta,
+        meta=meta if meta is None or running else as_read(meta),
     )
 
 
@@ -209,12 +191,12 @@ async def send_to_subagent(
     if manager is not None:
         child = manager.get_live_subagent(job_id) if job_id else None
         if not job_id:
-            named_child = manager._live_task_by_name(name)
-            if getattr(named_child, "_audience", None) == "user":
+            named_child = manager.find_live(name)
+            if named_child is not None and named_child.audience == "user":
                 raise ConflictError(
                     "Side conversations require an exact job_id and must be idle"
                 )
-        user_side = getattr(child, "_audience", None) == "user"
+        user_side = child is not None and child.audience == "user"
         if job_id and child is None:
             store = getattr(agent, "session_store", None)
             find_run = getattr(store, "find_subagent_run", None)
@@ -225,7 +207,7 @@ async def send_to_subagent(
             )
             user_side = bool(row and (row.get("meta") or {}).get("audience") == "user")
         if user_side:
-            if _side_running(manager, job_id, child):
+            if _side_running(manager, job_id):
                 raise ConflictError("Side conversation is still running")
             try:
                 continued_id = await manager.continue_side(job_id, content)

@@ -8,6 +8,8 @@ those payloads report.
 
 from typing import Any
 
+from kohakuterrarium.core.child_costs import ChildCosts
+from kohakuterrarium.core.given.part import given_rules
 from kohakuterrarium.llm.cost import (
     add_cost,
     call_cost,
@@ -17,6 +19,10 @@ from kohakuterrarium.llm.cost import (
     no_cost,
 )
 from kohakuterrarium.llm.profiles.backends import is_subscription
+from kohakuterrarium.llm.room import room_of
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 TOKEN_FIELDS = ("prompt", "completion", "cached", "total")
 
@@ -50,10 +56,12 @@ class TokenLedger:
     lifetime figures. ``context_tokens`` is the prompt size of the most recent
     LLM call and drops to zero when the conversation is compacted or cleared.
     ``total`` is always ``prompt + completion``. ``cost`` holds what the tokens
-    cost, in the shape of :mod:`kohakuterrarium.llm.cost`.
+    cost, in the shape of :mod:`kohakuterrarium.llm.cost`. ``children`` holds what
+    sub-agents and helpers cost, which is not in the totals.
     """
 
     def __init__(self) -> None:
+        self.children = ChildCosts()
         self.prompt = 0
         self.completion = 0
         self.cached = 0
@@ -130,6 +138,13 @@ class TokenLedger:
         }
 
 
+def usage_beside(used: dict[str, Any]) -> dict[str, int | float]:
+    """Tokens spent beside a conversation in the ``token_usage`` shape."""
+    ledger = TokenLedger()
+    ledger.add_beside(used)
+    return ledger.totals()
+
+
 def ledger_for(agent: Any) -> TokenLedger:
     """Return ``agent``'s ledger, seeded from its current session store."""
     ledger = getattr(agent, "_token_ledger", None)
@@ -155,10 +170,33 @@ def token_snapshot(agent: Any) -> dict[str, Any]:
     return {"token_usage": ledger.totals(), "context_tokens": ledger.context_tokens}
 
 
+async def whole_cost(agent: Any) -> dict[str, float]:
+    """What ``agent`` and its sub-agents cost in this session, also before a resume."""
+    ledger = ledger_for(agent)
+    children, store = ledger.children, getattr(agent, "session_store", None)
+    if store is not None and not children.is_whole:
+        try:
+            events = await store.run(store.subagent_events, agent.config.name)
+        except Exception as exc:  # noqa: BLE001 - what is known still counts
+            logger.warning(
+                "What earlier sub-agents cost could not be read",
+                agent_name=agent.config.name,
+                error=str(exc),
+            )
+            events = []
+        children.take_saved(events)
+    total = children.total()
+    add_cost(total, ledger.cost)
+    return total
+
+
 def count_beside(agent: Any, used: dict[str, Any]) -> dict[str, Any]:
     """Count what ``agent`` spent beside its conversation; gives the new totals."""
     if agent is None:
         return {}
+    checker = getattr(agent, "_termination_checker", None)
+    if checker is not None:
+        checker.count_tokens(used)
     ledger = ledger_for(agent)
     ledger.add_beside(used)
     return {"totals": ledger.totals(), "context_tokens": ledger.context_tokens}
@@ -187,16 +225,17 @@ def context_window(agent: Any) -> tuple[int, int]:
     cfg = getattr(getattr(agent, "compact_manager", None), "config", None)
     compact_max = _as_int(getattr(cfg, "max_tokens", 0))
     llm = getattr(agent, "llm", None)
-    max_context = _as_int(getattr(llm, "_profile_max_context", 0)) or compact_max
+    max_context = room_of(llm).tokens or compact_max
     compact_at = _as_int(getattr(cfg, "starts_at", 0)) if compact_max else 0
     return max_context, compact_at
 
 
-def context_figures(agent: Any) -> dict[str, int | None]:
+def context_figures(agent: Any) -> dict[str, Any]:
     """The context sizes of ``agent`` that its status and its frames carry.
 
     ``context_limit`` is what its conversation is measured against: ``at_most`` of
-    its compaction where that comes first, else ``max_context``.
+    its compaction where that comes first, else ``max_context``. ``given`` tells what it
+    gets of files, see :func:`given_rules`.
     """
     max_context, compact_at = context_window(agent)
     cfg = getattr(getattr(agent, "compact_manager", None), "config", None)
@@ -206,4 +245,5 @@ def context_figures(agent: Any) -> dict[str, int | None]:
         "context_window": model_context_window(agent),
         "compact_threshold": compact_at,
         "context_limit": compact_at if kept else max_context,
+        "given": given_rules(agent),
     }

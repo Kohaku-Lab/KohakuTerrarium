@@ -56,7 +56,7 @@ export default {
     "cluster.login.chosen":
       "Er verbindet sich sofort und läuft im Hintergrund, ohne Terminal. Unter Linux endet er beim Abmelden; der Befehl zeigt, wie er weiterläuft.",
     "cluster.login.linux":
-      "Auf dieser Linux-Maschine nicht möglich: Ihr Benutzer hat kein eigenes systemd. Läuft dort systemd, verbindet sie sich mit sudo kt service install --client bei jedem Start.",
+      "Auf dieser Linux-Maschine nicht möglich: Ihr Nutzer hat kein eigenes systemd. Läuft dort systemd, verbindet sie sich mit sudo kt service install --client bei jedem Start.",
     "cluster.login.away": "Nicht verbunden: lässt sich ändern, sobald er zurück ist.",
     "cluster.login.gone": "Seine Dateien fehlen. Schalte es aus und wieder ein.",
   },

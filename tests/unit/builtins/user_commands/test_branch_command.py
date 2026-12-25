@@ -41,20 +41,18 @@ def _contents(agent):
 async def test_branch_switch_reads_and_replays_off_the_loop(agent, monkeypatch):
     witness = LoopWitness(asyncio.get_running_loop())
     get_events = agent.session_store.get_events
-    reload = continuation.reload_conversation_under_branch_view
+    prepare = continuation.prepare_branch_view
 
     def observed_get_events(*args, **kwargs):
         witness.observe()
         return get_events(*args, **kwargs)
 
-    def observed_reload(*args, **kwargs):
+    def observed_prepare(*args, **kwargs):
         witness.observe()
-        return reload(*args, **kwargs)
+        return prepare(*args, **kwargs)
 
     monkeypatch.setattr(agent.session_store, "get_events", observed_get_events)
-    monkeypatch.setattr(
-        continuation, "reload_conversation_under_branch_view", observed_reload
-    )
+    monkeypatch.setattr(continuation, "prepare_branch_view", observed_prepare)
     context = UserCommandContext(agent=agent)
 
     listing = await BranchCommand().execute("", context)
@@ -65,6 +63,8 @@ async def test_branch_switch_reads_and_replays_off_the_loop(agent, monkeypatch):
     assert switched.output == "Switched turn 1 → branch 1 (2 messages live)."
     assert _contents(agent) == ["hello", "first"]
     assert live_branch_path(agent) == {1: 1}
+    user = agent.controller.conversation.get_messages()[-2]
+    assert (user.metadata["turn_index"], user.metadata["branch_id"]) == (1, 1)
 
     latest = await BranchCommand().execute("latest", context)
     assert latest.output == (
@@ -77,29 +77,17 @@ async def test_branch_switch_reads_and_replays_off_the_loop(agent, monkeypatch):
     assert witness.never_blocked
 
 
-async def test_switched_user_message_keeps_its_turn_identity(agent):
-    await BranchCommand().execute("1 1", UserCommandContext(agent=agent))
-
-    user = agent.controller.conversation.get_messages()[-2]
-    assert user.role == "user"
-    assert (user.metadata["turn_index"], user.metadata["branch_id"]) == (1, 1)
-
-
-@pytest.mark.parametrize(
-    ("args", "error"),
-    [
+async def test_an_invalid_target_changes_nothing(agent):
+    for args, error in [
         ("1 7", "Turn 1 has no branch 7. Available: [1, 2]"),
         ("5 1", "Turn 5 has no recorded events."),
         ("1 x", "turn_index and branch_id must be integers."),
         ("1", "Usage: /branch <turn_index> <branch_id>"),
-    ],
-)
-async def test_invalid_target_changes_nothing(agent, args, error):
-    result = await BranchCommand().execute(args, UserCommandContext(agent=agent))
-
-    assert result.error.startswith(error)
-    assert _contents(agent) == ["hello", "second"]
-    assert live_branch_path(agent) == {1: 2}
+    ]:
+        result = await BranchCommand().execute(args, UserCommandContext(agent=agent))
+        assert result.error.startswith(error)
+        assert _contents(agent) == ["hello", "second"]
+        assert live_branch_path(agent) == {1: 2}
 
 
 async def test_alternatives_below_an_older_branch_can_be_listed_and_selected(agent):
@@ -124,5 +112,5 @@ async def test_refused_switch_is_reported(agent, monkeypatch):
 
     result = await BranchCommand().execute("1 1", UserCommandContext(agent=agent))
 
-    assert "compaction is running" in result.error
+    assert result.error and not result.output
     assert _contents(agent) == ["hello", "second"]

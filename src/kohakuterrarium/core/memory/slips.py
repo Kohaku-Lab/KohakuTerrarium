@@ -11,7 +11,9 @@ from kohakuterrarium.core.memory.model import (
     CREATURE,
     KEPT,
     OUTSIDE,
+    SESSION,
     TEAM,
+    TOOL_NAME,
     NoteChange,
     Pair,
 )
@@ -26,6 +28,7 @@ from kohakuterrarium.core.memory.render import (
 from kohakuterrarium.core.memory.store import Notes, notes_of, told_ids
 from kohakuterrarium.core.memory.team.board import team_of
 from kohakuterrarium.core.memory.team.notes import TeamNotes
+from kohakuterrarium.core.memory.steps import left_behind, step_id
 from kohakuterrarium.core.memory.where import find_note, shared_places
 from kohakuterrarium.core.slips.model import Slip
 
@@ -33,6 +36,7 @@ NOTES_SOURCE = "memory"
 BLOCK_KEY = "block"
 _CHANGE_KEY = "change"
 TEAM_KEY = "team"
+STEPS_KEY = "steps"
 
 
 def mark_slip(agent: Any, slip: Slip, pair: Pair | None) -> None:
@@ -40,6 +44,16 @@ def mark_slip(agent: Any, slip: Slip, pair: Pair | None) -> None:
     if slip.source == NOTES_SOURCE:
         ids = [*(slip.meta.get("changes") or ()), *(slip.meta.get("told") or ())]
         notes_of(agent).mark_ids(ids, pair)
+
+
+def start_notes(agent: Any) -> tuple[list[NoteChange], list[NoteChange]]:
+    """All notes of ``agent``, and those that fit whole into the block with them."""
+    notes = notes_of(agent)
+    if notes is None:
+        return [], []
+    current, shared = list(notes.current().values()), shared_notes(agent)
+    whole = render_block(current, _budget(agent), PLAIN, **shared)[1]
+    return [*current, *all_of(shared)], whole
 
 
 def block_slip(agent: Any) -> Slip | None:
@@ -73,8 +87,10 @@ def note_slips(agent: Any, waiting: Iterable[Slip] = ()) -> list[Slip]:
     has_block = BLOCK_KEY in {slip.key for slip in (*slips, *waiting)}
     if not has_block:
         slips += _change_slips(agent, notes)
-        if (team := team_of(agent)) and (news := _team_slip(team, notes)):
-            slips.append(news)
+        if (team := team_of(agent)) is not None:
+            slips += _team_slips(team, notes)
+        if (steps := _steps_slip(agent, notes)) is not None:
+            slips.append(steps)
     return slips
 
 
@@ -92,11 +108,14 @@ def _change_slips(agent: Any, notes: Notes) -> list[Slip]:
         head = _head(change, notes)
         other = find_note(notes, shared_places(agent), change.name)
         if change.text is None and other is not None:
-            slips.append(_moved_slip(change, head, other.where))
+            slips.append(_moved_slip(change, head, other.where, [change.id]))
         else:
             slips.append(_change_slip(change, head, [change.id], budget))
     for change in kept.unseen() if kept is not None else ():
-        if not notes.was_told(change):
+        if change.text is None and notes.get(change.name) is not None:
+            head, ids = _head(change, notes), kept.ids(change)
+            slips.append(_moved_slip(change, head, SESSION, ids))
+        elif not notes.was_told(change):
             # A new note of another session is only named, a changed one is shown.
             other = change.by.startswith(f"{CREATURE}:") and not kept.knows(change.name)
             ids, size = kept.ids(change), 0 if other else budget
@@ -104,11 +123,42 @@ def _change_slips(agent: Any, notes: Notes) -> list[Slip]:
     return slips
 
 
-def _team_slip(team: TeamNotes, notes: Notes) -> Slip | None:
-    """One line that names the team notes others changed, without their texts."""
-    news = [change for change in team.unseen() if not notes.was_told(change)]
-    if not news:
+def _steps_slip(agent: Any, notes: Notes) -> Slip | None:
+    """Names once the steps of plans that are open though the work went on."""
+    if agent.registry.get_tool(TOOL_NAME) is None:
         return None
+    lines, told = [], []
+    for note in (*notes.current().values(), *all_of(shared_notes(agent))):
+        if not notes.has_seen(note):
+            continue
+        steps = [(step_id(note, step), step) for step in left_behind(notes, note)]
+        new = [(mark, step) for mark, step in steps if not notes.has_read(mark)]
+        told += [mark for mark, _ in new]
+        lines += [f"- '{note.name}': [ ] {first_line(step.words)}" for _, step in new]
+    if not lines:
+        return None
+    text = (
+        "[Steps still open in your notes, though the work has gone on since:\n"
+        + "\n".join(lines)
+        + "\nTick with `edit` what is done and leave what is not. This is said once.]"
+    )
+    return Slip(text, NOTES_SOURCE, STEPS_KEY, meta={"told": told})
+
+
+def _team_slips(team: TeamNotes, notes: Notes) -> list[Slip]:
+    """One for each team note that moved into the session, one line for the others."""
+    slips, news = [], []
+    for change in team.unseen():
+        if change.text is None and notes.get(change.name) is not None:
+            head, ids = _head(change, notes), team.ids(change)
+            slips.append(_moved_slip(change, head, SESSION, ids))
+        elif not notes.was_told(change):
+            news.append(change)
+    return [*slips, *([_team_slip(team, news)] if news else ())]
+
+
+def _team_slip(team: TeamNotes, news: list[NoteChange]) -> Slip:
+    """One line that names the team notes others changed, without their texts."""
     parts = []
     for change in news:
         if former := team.former_name(change):
@@ -137,15 +187,16 @@ def _head(change: NoteChange, notes: Notes) -> str:
     return f"[{who[:1].upper()}{who[1:]} changed your memory."
 
 
-def _moved_slip(change: NoteChange, head: str, place: str) -> Slip:
-    """A note of the session is gone while a team or kept one of that name is there."""
-    who = "your team has" if place == TEAM else "later sessions have"
-    text = (
-        f"{head} Of '{change.name}' there is now only the {place} note, which {who} "
-        "too.]"
-    )
+def _moved_slip(change: NoteChange, head: str, place: str, ids: list[str]) -> Slip:
+    """A note is gone in one place while there is one of that name in another."""
+    if place == SESSION:
+        only = "your own note of this session"
+    else:
+        who = "your team has" if place == TEAM else "later sessions have"
+        only = f"the {place} note, which {who} too"
+    text = f"{head} Of '{change.name}' there is now only {only}.]"
     key = f"{_CHANGE_KEY}:{change.where}:{change.name}"
-    meta = {"name": change.name, "where": place, "changes": [change.id]}
+    meta = {"name": change.name, "where": place, "changes": ids}
     return Slip(text, NOTES_SOURCE, key, meta=meta)
 
 

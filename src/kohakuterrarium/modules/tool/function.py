@@ -1,41 +1,56 @@
 """``@tool`` — turn a plain Python function into an agent tool (E7).
 
 Function signatures supply names, descriptions, schemas, and optional tool context.
+``Annotated[str, "fern or moss"]`` describes an argument.
 """
 
 import asyncio
 import inspect
 from collections.abc import Iterable
-from typing import Any, Callable
+from typing import Any, Callable, Mapping, get_type_hints
 
-from kohakuterrarium.llm.message import ContentPart, TextPart
+from pydantic import PydanticSchemaGenerationError, PydanticUserError, TypeAdapter
+
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
     ToolContext,
     ToolResult,
+    as_output,
 )
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_TYPE_MAP = {
-    str: "string",
-    int: "integer",
-    float: "number",
-    bool: "boolean",
-    list: "array",
-    dict: "object",
-}
+_PLAIN = {one.__name__: one for one in (str, int, float, bool, list, dict)}
 
 
-def _annotation_to_json_type(annotation: Any) -> str:
-    if annotation in _TYPE_MAP:
-        return _TYPE_MAP[annotation]
-    origin = getattr(annotation, "__origin__", None)
-    if origin in _TYPE_MAP:
-        return _TYPE_MAP[origin]
-    return "string"
+def _annotations(fn: Callable[..., Any]) -> dict[str, Any]:
+    """The types that ``fn`` names for its arguments, also those written as text."""
+    try:
+        return get_type_hints(fn, include_extras=True)
+    except (NameError, TypeError, AttributeError):
+        written = getattr(fn, "__annotations__", {})
+        return {
+            name: _PLAIN.get(one) if isinstance(one, str) else one
+            for name, one in written.items()
+        }
+
+
+def _schema_of(annotation: Any) -> dict[str, Any]:
+    """The JSON schema of an argument; a text where the type is not known."""
+    if annotation is None:
+        return {"type": "string"}
+    try:
+        schema = TypeAdapter(annotation).json_schema()
+    except (PydanticUserError, PydanticSchemaGenerationError, TypeError):
+        return {"type": "string"}
+    if "$defs" in schema or "$ref" in schema:
+        return {"type": "object"}
+    if schema.get("additionalProperties") is True:
+        del schema["additionalProperties"]
+    said = [one for one in getattr(annotation, "__metadata__", ()) if type(one) is str]
+    return {**schema, "description": said[0]} if said else schema
 
 
 def _names(value: Iterable[str]) -> tuple[str, ...]:
@@ -43,17 +58,6 @@ def _names(value: Iterable[str]) -> tuple[str, ...]:
     if isinstance(value, str):
         return (value,)
     return tuple(str(item) for item in value)
-
-
-def _as_output(out: Any) -> str | list[ContentPart]:
-    """What a function returned as tool output: text, or parts when it has any."""
-    items = list(out) if isinstance(out, (list, tuple)) else [out]
-    if not any(isinstance(item, ContentPart) for item in items):
-        return "" if out is None else str(out)
-    return [
-        item if isinstance(item, ContentPart) else TextPart(text=str(item))
-        for item in items
-    ]
 
 
 class FunctionTool(BaseTool):
@@ -71,8 +75,12 @@ class FunctionTool(BaseTool):
         url_arguments: Iterable[str] = (),
         network_hosts: Iterable[str] = (),
         network_access: bool = False,
+        path_arguments: Mapping[str, str] | None = None,
+        touches: Callable[[dict[str, Any]], Iterable[tuple[str, Any]]] | None = None,
     ) -> None:
         super().__init__()
+        self.path_arguments = dict(path_arguments or {})
+        self._touches = touches
         self.url_arguments = _names(url_arguments)
         self.network_hosts = _names(network_hosts)
         self.network_access = bool(network_access)
@@ -91,6 +99,21 @@ class FunctionTool(BaseTool):
         return self._name
 
     @property
+    def function(self) -> Callable[..., Any]:
+        """The function the tool was made from."""
+        return self._fn
+
+    @property
+    def says_more(self) -> bool:
+        """Whether ``touches`` was given for the function."""
+        return self._touches is not None
+
+    def touches(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> Iterable[tuple[str, Any]]:
+        return self._touches(args) if self._touches is not None else ()
+
+    @property
     def description(self) -> str:
         return self._description
 
@@ -99,6 +122,7 @@ class FunctionTool(BaseTool):
         return self._execution_mode
 
     def get_parameters_schema(self) -> dict:
+        types = _annotations(self._fn)
         properties: dict[str, Any] = {}
         required: list[str] = []
         for pname, param in self._signature.parameters.items():
@@ -106,7 +130,7 @@ class FunctionTool(BaseTool):
                 continue
             if param.kind in (param.VAR_POSITIONAL, param.VAR_KEYWORD):
                 continue
-            properties[pname] = {"type": _annotation_to_json_type(param.annotation)}
+            properties[pname] = _schema_of(types.get(pname))
             if param.default is param.empty:
                 required.append(pname)
         return {
@@ -138,7 +162,7 @@ class FunctionTool(BaseTool):
             return ToolResult(error=f"{type(exc).__name__}: {exc}")
         if isinstance(out, ToolResult):
             return out
-        return ToolResult(output=_as_output(out))
+        return ToolResult(output=as_output(out))
 
 
 def tool(
@@ -150,11 +174,14 @@ def tool(
     url_arguments: Iterable[str] = (),
     network_hosts: Iterable[str] = (),
     network_access: bool = False,
+    path_arguments: Mapping[str, str] | None = None,
+    touches: Callable[[dict[str, Any]], Iterable[tuple[str, Any]]] | None = None,
 ) -> "FunctionTool | Callable[[Callable[..., Any]], FunctionTool]":
     """Return a function-backed tool through decorator or direct-call syntax.
 
-    ``url_arguments`` / ``network_hosts`` / ``network_access`` declare the
-    tool's network use, as the same-named :class:`BaseTool` attributes do.
+    ``path_arguments``, ``url_arguments``, ``network_hosts`` and ``network_access``
+    declare what the tool reaches, as the same-named :class:`BaseTool` attributes do;
+    ``touches`` is given the arguments and answers as :meth:`BaseTool.touches`.
     """
 
     def _wrap(f: Callable[..., Any]) -> FunctionTool:
@@ -166,6 +193,8 @@ def tool(
             url_arguments=url_arguments,
             network_hosts=network_hosts,
             network_access=network_access,
+            path_arguments=path_arguments,
+            touches=touches,
         )
 
     if fn is not None:

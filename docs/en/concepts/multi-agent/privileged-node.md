@@ -79,6 +79,23 @@ A privileged node sends on every channel of the group, closed ones and those
 that only creatures on another machine use included. Wiring says who hears
 whom, and that it does not change: it hears only the channels it listens to.
 
+**When work is done.** A creature is told who created it, and sends that one its
+result with `group_send`. Its creator need not ask or wait in a call: it ends its
+turn, and the answer starts the next one. A creator is also told
+
+- when the first task of a creature ended without an answer, with the last text of
+  that creature's own chat, once nothing below it works any more and nobody who
+  could still write to it on a channel does;
+- when a turn of it fails or reaches a limit, once until a turn ends well again;
+- when KT ended in the middle of the first task and the creature waits for the user to
+  have it go on. This starts no turn of the creator: it reads it with its next one. The
+  creature is shown as cut off, with **Continue**, and still owes its answer.
+
+A turn that the user asked for or stopped is not told. An output wire that already
+brings the turn to the creator takes the place of the note, and so does what the
+creature says in that turn on a channel its creator hears. Whoever creates a channel
+is on it.
+
 **Removal.** The children and the channels of a removed creature go to the
 creature that spawned it. `subtree: true` removes everything below it too.
 Without a creator above, they belong to no creature: privileged nodes and the
@@ -125,7 +142,8 @@ terrarium:
     controller:
       reasoning_effort: high
   creatures:
-    - ...
+    - name: coder
+      base_config: "@kt-biome/creatures/swe"
 ```
 
 The recipe loader builds the node, marks it privileged, opens (or
@@ -152,6 +170,8 @@ several workers, with a separate user-facing root.
 ### 3. Adding a creature yourself
 
 ```python
+from kohakuterrarium import Terrarium
+
 async with Terrarium() as engine:
     sup = await engine.add_creature("@kt-biome/creatures/general")
     assert sup.is_privileged

@@ -14,6 +14,7 @@
 #   KT_CONFIG_DIR     another home than %USERPROFILE%\.kohakuterrarium
 #   KT_NO_MODIFY_PATH set to leave the user PATH alone
 #   KT_NO_SETUP       set to not open `kt setup` at the end, which connects a model
+#   HTTPS_PROXY       a proxy, where Windows has none set or it wants a name and a password
 # Update later with `kt self-update`; remove with `kt self-uninstall`.
 
 function Install-KohakuTerrarium {
@@ -51,7 +52,7 @@ function Install-KohakuTerrarium {
     if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
     New-Item -ItemType Directory -Path $staging | Out-Null
     try {
-        $sums = (Invoke-WebRequest -UseBasicParsing -Uri "$base/$name.sha256").Content
+        $sums = (Get-KtFile "$base/$name.sha256").Content
         if ($sums -is [byte[]]) { $sums = [System.Text.Encoding]::UTF8.GetString($sums) }
         $wanted = ($sums.Trim() -split "\s+")[0].ToLower()
         if (Test-KtRuntime $terminal $wanted) {
@@ -59,7 +60,7 @@ function Install-KohakuTerrarium {
         } else {
             Write-Host "Downloading the KohakuTerrarium runtime ($channel, $platform)..."
             $archive = Join-Path $staging $name
-            Invoke-WebRequest -UseBasicParsing -Uri "$base/$name" -OutFile $archive
+            Get-KtFile "$base/$name" $archive
             # .NET directly: Get-FileHash is missing where PSModulePath points elsewhere
             $stream = [System.IO.File]::OpenRead($archive)
             try {
@@ -132,8 +133,70 @@ function Install-KohakuTerrarium {
         & (Join-Path $bin "kt.cmd") setup --if-needed  # leaving it is no failure
         $global:LASTEXITCODE = 0
     }
-    Write-Host "Start with:  kt-ui"
+    Show-KtLostSettings
+    Write-Host "Start with:  kt-ui in the terminal, or kt web in the browser"
     Write-Host "(open a new terminal if 'kt-ui' is not found yet)"
+}
+
+# The settings of this window that KT needs in every one, and how to keep them.
+function Show-KtLostSettings {
+    $lost = "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "PIP_INDEX_URL", "KT_MARKETPLACE_SOURCES" | Where-Object {
+        [Environment]::GetEnvironmentVariable($_) -and
+        -not [Environment]::GetEnvironmentVariable($_, "User") -and
+        -not [Environment]::GetEnvironmentVariable($_, "Machine")
+    }
+    if (-not $lost) { return }
+    Write-Host "KT needs these settings of this window in new ones too: $($lost -join ', '). To keep them:"
+    foreach ($name in $lost) {
+        Write-Host "    [Environment]::SetEnvironmentVariable('$name', `$env:$name, 'User')"
+    }
+}
+
+# Download $uri, to $file when one is given, or say what stands in the way.
+function Get-KtFile([string] $uri, [string] $file) {
+    $way = Get-KtProxy $uri
+    if ($file) { $way.OutFile = $file }
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $uri @way
+    } catch {
+        $said = "$($_.Exception.Message) $($_.Exception.InnerException.Message)".Trim()
+        $helps = if ($said -match "407") {
+            'The proxy of this network wants a name and a password: $env:HTTPS_PROXY = "http://NAME:PASSWORD@HOST:PORT", then run this again.'
+        } elseif ($said -match "403") {
+            $there = if (([uri] $uri).Host -eq "github.com") { "github.com and githubusercontent.com" } else { ([uri] $uri).Host }
+            "The network does not let you there. Ask whoever runs it to allow $there, then run this again."
+        } elseif ($said -match "SSL|TLS|certificate|trust") {
+            "This network may use a certificate of its own. Ask for its file, add it to the trusted root certificates of Windows, then run this again."
+        } elseif ($said -match "404") {
+            "Nothing is there. Check KT_INSTALL_BASE and KT_CHANNEL."
+        } else {
+            'Check the connection. If this network needs a proxy: $env:HTTPS_PROXY = "http://HOST:PORT", then run this again.'
+        }
+        throw "could not download $uri`n  $said`n  $helps"
+    }
+}
+
+# The proxy to $uri as Invoke-WebRequest takes it: HTTPS_PROXY, else that of Windows,
+# where the user signs in as in Windows.
+function Get-KtProxy([string] $uri) {
+    $target = [uri] $uri
+    $spared = "$env:NO_PROXY" -split "[, ]+" | Where-Object { $_ }
+    if ($target.IsLoopback -or $spared -contains $target.Host -or $spared -contains "*") { return @{} }
+    $given = if ($target.Scheme -eq "https") { $env:HTTPS_PROXY } else { $env:HTTP_PROXY }
+    if (-not $given) {
+        $found = [System.Net.WebRequest]::GetSystemWebProxy().GetProxy($target)
+        if (-not $found -or $found -eq $target) { return @{} }
+        return @{ Proxy = $found; ProxyUseDefaultCredentials = $true }
+    }
+    if ($given -notmatch "://") { $given = "http://$given" }
+    $proxy = [uri] $given
+    $way = @{ Proxy = [uri] $proxy.GetLeftPart([System.UriPartial]::Scheme).Insert($proxy.Scheme.Length + 3, $proxy.Authority) }
+    if ($proxy.UserInfo) {
+        $name, $password = $proxy.UserInfo -split ":", 2 | ForEach-Object { [uri]::UnescapeDataString($_) }
+        $secret = (New-Object System.Net.NetworkCredential($name, $password)).SecurePassword
+        $way.ProxyCredential = New-Object System.Management.Automation.PSCredential($name, $secret)
+    }
+    return $way
 }
 
 # Whether somebody is at this terminal to answer questions.

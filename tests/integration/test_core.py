@@ -29,7 +29,6 @@ import copy
 import json
 import re
 import time
-from collections import deque
 from contextlib import closing
 from pathlib import Path
 from typing import Callable
@@ -39,16 +38,20 @@ from PIL import Image
 
 import kohakuterrarium.core.agent.history.message_history as branch_history
 import kohakuterrarium.core.compact.writing as compact_writing
-import kohakuterrarium.core.jobs.serial_lock as serial_lock
+import kohakuterrarium.core.agent.tools.dispatch as tools_dispatch
+import kohakuterrarium.core.jobs.call_order as call_order
 from kohakuterrarium.errors import ConflictError, ShutdownIncompleteError
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
+from kohakuterrarium.builtins.tools.delete_trigger import DeleteTriggerTool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.builtins.tools.stop_task import StopTaskTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.turn.requests import cut_off_slip
+from kohakuterrarium.core.compact.words import with_words
+from kohakuterrarium.core.compact.window import note_request, record_prompt_usage
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
     load_persisted_branch_view,
@@ -72,6 +75,7 @@ from kohakuterrarium.core.events import (
     create_user_input_event,
 )
 from kohakuterrarium.core.conversation.pinned import pin_message
+from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.turn import Activity, TurnCapture
 from kohakuterrarium.llm.message import (
     FilePart,
@@ -83,6 +87,7 @@ from kohakuterrarium.llm.media.artifacts import (
     resolve_artifact_url,
     resolve_message_image_urls,
 )
+from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.codex.format import to_responses_input
 from kohakuterrarium.core.token_ledger import ledger_for
@@ -136,11 +141,26 @@ from tests.helpers.two_job_protocol import (
 )
 from tests.helpers.response_stream import InterruptedResponseLLM
 from tests.helpers.memory_journey import exercise_memory
+from tests.helpers.shown_branch import show_branch
 from tests.helpers.stable_compact_history import exercise_compact_media_history
 
 # ---------------------------------------------------------------------------
 # Deterministic tool stubs — real BaseTool subclasses, no faked methods.
 # ---------------------------------------------------------------------------
+
+
+SUMMARIZED = "[Previous context summary (compact round 1)]\n\nsummary "
+
+
+def _said_by_user(rows):
+    """What the user wrote in ``rows`` of role and text, without the news of jobs."""
+    return [
+        row[1]
+        for row in rows
+        if row[0] == "user"
+        and "background-finished" not in row[1]
+        and not row[1].startswith(("[Tool ", "[Sub-agent "))
+    ]
 
 
 class _HistoryReplayLLM(ScriptedLLM):
@@ -334,9 +354,7 @@ class _SlowBackgroundTool(BaseTool):
 class _FailingTool(BaseTool):
     """DIRECT tool that always returns an error result.
 
-    Drives the executor's error-result path and the
-    ``_emit_direct_completion_activity`` / ``_format_text_results``
-    error branches — distinct from a tool that *raises*.
+    Drives the executor's error-result path, distinct from a tool that *raises*.
     """
 
     @property
@@ -772,12 +790,16 @@ async def _exercise_user_attachment_history(tmp_path):
     replacement = [part.to_dict() for part in original_parts]
     replacement[4]["file"]["content"] = "FILE_C"
 
-    def assert_media_request(provider, expected_second):
+    def assert_media_request(provider, expected_second, first_now="FILE_A"):
         content = next(
             m["content"]
             for m in provider.last_messages
             if m["role"] == "user" and isinstance(m["content"], list)
         )
+        place, content = content[1]["text"], [content[0], *content[2:]]
+        name, path = place.split("\nPath: ", 1)
+        assert name == "Attached picture: pic.png"
+        assert Path(path).read_bytes() == b"ABC"
         assert [p["type"] for p in content] == [
             "text",
             "image_url",
@@ -796,7 +818,7 @@ async def _exercise_user_attachment_history(tmp_path):
         assert content[7]["text"] == "after files"
         paths = [Path(content[idx]["text"].split("\nPath: ", 1)[1]) for idx in (2, 5)]
         assert paths[0] != paths[1]
-        assert [path.read_text() for path in paths] == ["FILE_A", expected_second]
+        assert [path.read_text() for path in paths] == [first_now, expected_second]
         return paths
 
     async with Terrarium() as media_engine:
@@ -815,29 +837,50 @@ async def _exercise_user_attachment_history(tmp_path):
         first_paths = assert_media_request(media_llm, "FILE_B")
         first_paths[0].write_bytes(b"CHANGED_DERIVED_FILE")
         await media_agent.regenerate_last_response(turn_index=1)
-        rerun_paths = assert_media_request(media_llm, "FILE_B")
-        assert rerun_paths[0] != first_paths[0]
-        assert first_paths[0].read_bytes() == b"CHANGED_DERIVED_FILE"
+        # The creature changed its file; the message still says what was given.
+        rerun_paths = assert_media_request(
+            media_llm, "FILE_B", first_now="CHANGED_DERIVED_FILE"
+        )
+        assert rerun_paths == first_paths
         original_view = dict(live_branch_path(media_agent))
         await media_agent.edit_and_rerun(
             -1, replacement, turn_index=1, branch_view=original_view
         )
         edited_view = dict(live_branch_path(media_agent))
         assert edited_view != original_view
-        assert_media_request(media_llm, "FILE_C")
+        # Given once more, it is there as it was given.
+        assert assert_media_request(media_llm, "FILE_C")[0] != first_paths[0]
         await media_agent.inject_input("continue original", branch_view=original_view)
-        assert_media_request(media_llm, "FILE_B")
+        assert_media_request(media_llm, "FILE_B", first_now="CHANGED_DERIVED_FILE")
         await media_agent.inject_input("continue edited", branch_view=edited_view)
         assert_media_request(media_llm, "FILE_C")
         saved_events = media_agent.session_store.get_events("mediahistory")
-        assert [
+        given = [
             resolve_message_image_urls([e], session_path=media_path)[0]["content"]
             for e in saved_events
             if e["type"] == "user_message" and e["turn_index"] == 1
-        ] == [
-            raw_original,
-            raw_original,
-            replacement,
+        ]
+        kept = [
+            [
+                (
+                    session_media_path(
+                        part["file"]["path"], session_path=media_path
+                    ).read_text()
+                    if part["type"] == "file"
+                    else part
+                )
+                for part in content
+            ]
+            for content in given
+        ]
+        first, picture, _, between, _, after = raw_original
+        assert kept == [
+            [first, picture, a, between, b, after]
+            for a, b in (
+                ("FILE_A", "FILE_B"),
+                ("FILE_A", "FILE_B"),
+                ("FILE_A", "FILE_C"),
+            )
         ]
         saved_media_view = selected_branch_view(media_agent)
         saved_media_path = dict(live_branch_path(media_agent))
@@ -867,13 +910,13 @@ async def _exercise_user_attachment_history(tmp_path):
             FilePart,
             TextPart,
         ]
-        assert first_user.content[4].content == "FILE_C"
+        assert "FILE_C" in str(first_user.content[4].shown)
         await cold_agent.start()
         cold_agent.controller.config.include_job_status = False
         await cold_agent.inject_input("after cold restore")
         assert_media_request(cold_llm, "FILE_C")
         await cold_agent.inject_input("back to original", branch_view=original_view)
-        assert_media_request(cold_llm, "FILE_B")
+        assert_media_request(cold_llm, "FILE_B", first_now="CHANGED_DERIVED_FILE")
         assert (
             cold_store.get_events("mediahistory")[: len(saved_events)] == saved_events
         )
@@ -918,11 +961,7 @@ async def _exercise_direct_media_history(tmp_path, monkeypatch):
         assert parts[1]["image_url"]["provider_token"] == f"token_{version}"
         assert parts[1]["extension"] == {"payload": [version]}
         if prepared:
-            assert [part["type"] for part in parts] == (
-                ["text", "image_url", "text"]
-                if version == "B"
-                else ["text", "image_url", "text", "text"]
-            )
+            assert [p["type"] for p in parts] == ["text", "image_url", "text", "text"]
             assert (
                 base64.b64decode(
                     resolve_artifact_url(parts[1]["image_url"]["url"]).split(",", 1)[1]
@@ -936,8 +975,11 @@ async def _exercise_direct_media_history(tmp_path, monkeypatch):
             ]
             if version == "B":
                 assert file_markers == []
-                assert parts[2]["text"].startswith("[File read failed: same.bin:")
-                assert "binary" in parts[2]["text"].lower()
+                name, path = parts[2]["text"].split("\nPath: ", 1)
+                assert name == "Attached file: same.bin"
+                assert Path(path).read_bytes() == b"\x00\xffFILE_B"
+                assert parts[3]["text"].startswith("Not shown here")
+                assert "binary" in parts[3]["text"].lower()
                 assert base64.b64encode(b"\x00\xffFILE_B").decode() not in str(parts)
             else:
                 assert len(file_markers) == 1, parts
@@ -967,11 +1009,6 @@ async def _exercise_direct_media_history(tmp_path, monkeypatch):
         )
         if expected_parts is not None:
             assert parts == expected_parts
-        if version == "B":
-            assert any(
-                Path(path).read_bytes() == b"\x00\xffFILE_B"
-                for path in agent.controller._inline_file_paths
-            )
         return copy.deepcopy(parts)
 
     async with Terrarium(session_dir=tmp_path / "result-media") as engine:
@@ -1196,7 +1233,9 @@ async def _exercise_assistant_media_history(tmp_path):
             Path(file_marker.split("Path: ", 1)[1]).read_bytes()
             == f"ASSISTANT_FILE_{version}".encode()
         )
-        return copy.deepcopy(expected)
+        said = copy.deepcopy(expected)
+        del said["content"][3]["shown"]
+        return said
 
     async with Terrarium(session_dir=assistant_dir) as engine:
         creature = await engine.add_creature(
@@ -1400,10 +1439,11 @@ async def _exercise_settled_media_history(tmp_path):
             assert stored[0]["name"] == prepared[0]["name"] == "slowbg"
             stored_parts, parts = stored[0]["content"], prepared[0]["content"]
             if error:
-                failure = {"type": "text", "text": f"Error: {error}"}
+                failure = {"type": "text", "text": f"Error: {error}\n"}
                 assert stored_parts[0] == parts[0] == failure
                 stored_parts, parts = stored_parts[1:], parts[1:]
-            assert stored_parts == expected
+            said = [{k: v for k, v in p.items() if k != "shown"} for p in stored_parts]
+            assert said == expected
             assert [part["type"] for part in parts] == [
                 "text",
                 "image_url",
@@ -1430,6 +1470,32 @@ async def _exercise_settled_media_history(tmp_path):
                 if part.get("text", "").startswith("Attached file: same.txt\nPath: ")
             )
             assert Path(marker.split("Path: ", 1)[1]).read_bytes() == b"SETTLED_FILE"
+
+        def assert_first_media(agent, llm, expected):
+            """The view in which the result came: by itself, if the model was told."""
+            if not notify:
+                assert_settled_media(agent, llm, expected)
+                return
+            for messages in (
+                agent.controller.conversation.to_messages(),
+                llm.last_messages,
+            ):
+                [told] = [m for m in messages if "settled caption" in str(m["content"])]
+                assert told["role"] == "user"
+                assert error in told["content"][0]["text"]
+                assert [part["type"] for part in told["content"]][1] == "image_url"
+                assert "same.txt" in str(told["content"][2:])
+            [stored] = [
+                m
+                for m in agent.controller.conversation.to_messages()
+                if "settled caption" in str(m["content"])
+            ]
+            picture, file = stored["content"][1:]
+            assert picture == expected[1]
+            kept = session_media_path(
+                file["file"]["path"], session_path=Path(agent.session_store.path)
+            )
+            assert kept.read_bytes() == b"SETTLED_FILE"
 
         async with Terrarium(session_dir=settled_dir) as engine:
             node = await engine.add_creature(
@@ -1503,7 +1569,7 @@ async def _exercise_settled_media_history(tmp_path):
             await media_agent.inject_input(
                 "original continuation", branch_view=original_view
             )
-            assert_settled_media(media_agent, media_llm, saved_parts)
+            assert_first_media(media_agent, media_llm, saved_parts)
             await media_agent.inject_input(
                 "sibling continuation", branch_view=sibling_view
             )
@@ -1535,6 +1601,9 @@ async def _exercise_settled_media_history(tmp_path):
                 ("excluded", excluded_view, True),
             ]:
                 await restored_bg.inject_input(f"cold {label}", branch_view=view)
+                if label == "original":
+                    assert_first_media(restored_bg, cold_bg_llm, saved_parts)
+                    continue
                 assert_settled_media(
                     restored_bg, cold_bg_llm, saved_parts, excluded=excluded
                 )
@@ -1621,16 +1690,16 @@ class TestCoreIntegration:
             # The plugin's pre_tool_dispatch rewrite landed: the executed
             # tool saw the appended marker, so its output carries it.
             assert "echoed:ping-rewritten" in convo_text
-            # A chat input carries no pending id, so the tool saw none.
-            assert echo.turn_input_ids == [()]
+            # The tool is told which message its turn answers, and only while it runs.
+            assert [len(ids) for ids in echo.turn_input_ids] == [1]
             assert agent.turn_input_ids == ()
             # The controller looped exactly twice for turn 1 (call, wrap-up).
             assert agent.llm.call_count == 2
             hint = agent.skill_path_scanner.format_hint([agent.skills.get("inspect")])
             assert [
-                [m["content"] for m in call if m.get("content") == hint]
+                [m["role"] for m in call if hint in str(m.get("content"))]
                 for call in agent.llm.call_log
-            ] == [[hint], [hint]]
+            ] == [["user"], ["user"]]
 
             # --- Turn 2 + 3: background tool promote + completion -------
             # A BACKGROUND tool is promoted immediately, so turn 2 is a
@@ -1645,9 +1714,8 @@ class TestCoreIntegration:
             # assistant text acknowledges the real background output.
             await _settle(lambda: "background acknowledged" in _assistant_text(agent))
             assert "background acknowledged" in _assistant_text(agent)
-            assert agent.executor._event_queue.qsize() == 0
             assert all(
-                sum(m.get("content") == hint for m in call) == 1
+                sum(hint in str(m.get("content")) for m in call) == 1
                 for call in agent.llm.call_log[:4]
             )
             agent.skills.disable("inspect")
@@ -1703,7 +1771,7 @@ class TestCoreIntegration:
                     ScriptEntry("processed media", match="caption-for-the-snapshot"),
                     # Turn 7b: the model calls a tool that is turned off.
                     ScriptEntry("[/fail][fail/]", match="fail while off"),
-                    ScriptEntry("fail is off", match="is turned off for this agent"),
+                    ScriptEntry("fail is off", match="The user turned 'fail' off"),
                     # Turn 8: framework commands — ##jobs## lists jobs,
                     # ##info## fetches a tool's docs, ##read_job## on a
                     # ghost id errors, ##info## on an unknown tool errors.
@@ -1862,7 +1930,7 @@ class TestCoreIntegration:
             assert "elided" in convo7
             # The huge tool's output was byte-capped — the truncation
             # note landed and the full 5000-char blob did not.
-            assert "truncated to 100 bytes" in convo7
+            assert "output truncated: " in convo7
             assert "A" * 5000 not in convo7
             # The executor's job_store recorded the truncation metadata.
             huge_status = next(
@@ -1878,7 +1946,7 @@ class TestCoreIntegration:
             # call is refused with a tool error, and toggling turns it on.
             service = LocalTerrariumService(engine)
             off = await service.execute_command("solo", "module", "disable fail")
-            assert off["output"] == "Tool 'fail' turned off."
+            assert "'fail' turned off" in off["output"]
             assert agent.disabled_tools == frozenset({"fail"})
             schema_names = {s.name for s in agent.controller._get_native_tool_schemas()}
             assert "fail" not in schema_names and "echo" in schema_names
@@ -1894,7 +1962,7 @@ class TestCoreIntegration:
                 m.get_text_content()
                 for m in agent.controller.conversation.get_messages()
             )
-            assert "Tool 'fail' is turned off for this agent" in convo7b
+            assert "The user turned 'fail' off" in convo7b
             assert convo7b.count("deliberate failure") == failures_before
             on = await service.toggle_module("solo", "tool", "fail")
             assert on == {"name": "fail", "enabled": True, "warning": ""}
@@ -2231,7 +2299,7 @@ class TestCoreIntegration:
             await _drain_chat(creature, "please have it written")
             await _settle(lambda: "scribe finished" in _assistant_text(agent))
             assert [e.payload["prompt"] for e in asked] == [
-                "Allow tool: write? (sub-agent scribe)"
+                f"Allow it to write {target.name}? (sub-agent scribe)"
             ]
             assert not target.exists()
 
@@ -2240,7 +2308,7 @@ class TestCoreIntegration:
             # budget's walltime counts model time only.
             monkeypatch.setattr(agent.output_router, "emit_and_wait", real_ask)
             frames: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("solo", frames, deque(maxlen=200), agent=agent)
+            web = StreamOutput("solo", frames, agent=agent)
             agent.output_router.add_secondary(web)
             patient_cfg = SubAgentConfig(
                 name="patient",
@@ -2254,7 +2322,7 @@ class TestCoreIntegration:
             agent.subagent_manager.register(patient_cfg)
             agent.registry.register_subagent("patient", patient_cfg)
             agent.subagent_manager.llm = ScriptedLLM(
-                [f"[/write]\n@@path={target}\nhello\n[write/]", "patient:done"]
+                [f"I ask.[/write]\n@@path={target}\nhello\n[write/]", "patient:done"]
             )
             pending = agent.output_router._pending_replies
             turn = asyncio.create_task(_drain_chat(creature, "ask the patient one"))
@@ -2264,6 +2332,9 @@ class TestCoreIntegration:
             agent.output_router.submit_reply(UIReply(next(iter(pending)), "allow_once"))
             await turn
             await _settle(lambda: "patient finished" in _assistant_text(agent))
+            conversation = agent.controller.conversation.get_messages()
+            read = [message.get_text_content() for message in conversation]
+            assert any("I ask.\n\npatient:done" in text for text in read)
             assert target.read_text().strip() == "hello"
 
             # --- Turn 7: a sub-agent stopped during its question ---
@@ -2297,16 +2368,16 @@ class TestCoreIntegration:
 
         Mirrors: long-running creature behaviour — ``Agent.start`` builds
         the compact manager and termination checker; the controller loop
-        fires ``_maybe_trigger_compact`` and ``_check_termination`` every
-        iteration.
+        asks for both after every iteration.
         """
+        counted = {"prompt_tokens": 10, "completion_tokens": 2}
         creature, recorder = make_creature(
             script=[
-                ScriptEntry("answer one", match="one"),
-                ScriptEntry("answer two", match="two"),
-                ScriptEntry("answer three", match="three"),
-                ScriptEntry("answer four", match="four"),
-                ScriptEntry("ALL DONE now", match="five"),
+                ScriptEntry("answer one", match="one", usage=counted),
+                ScriptEntry("answer two", match="two", usage=counted),
+                ScriptEntry("answer three", match="three", usage=counted),
+                ScriptEntry("answer four", match="four", usage=counted),
+                ScriptEntry("ALL DONE now", match="five", usage=counted),
             ],
             # Tiny budget so a few hundred tokens trips the threshold.
             compact={
@@ -2329,19 +2400,26 @@ class TestCoreIntegration:
             assert agent._termination_checker.is_active is True
             pin_message(agent, "persona", "user", "PINNED-PERSONA")
             summarizer_inputs: list[str] = []
-            real_summarize = agent.compact_manager._summarize
 
-            async def spy_summarize(text):
-                summarizer_inputs.append(text)
-                summary = await real_summarize(text)
-                if "K12179" in str(conversation_now()) or not summary:
-                    return summary
-                return f"{summary}\n\n### Key Facts\n- Valve serial number K12179"
+            class Summarizer(ScriptedLLM):
+                async def chat(self, messages, **kwargs):
+                    summarizer_inputs.append(messages[-1]["content"])
+                    yield "What was said."
+                    if "K12179" not in str(conversation_now()):
+                        yield "\n\n### Key Facts\n- Valve serial number K12179"
 
             def conversation_now():
                 return agent.controller.conversation.snapshot_messages()
 
-            agent.compact_manager._summarize = spy_summarize
+            def answered(agent, tokens):
+                """The last message answered a request of ``tokens``."""
+                host = agent.controller
+                note_request(host)
+                reply = host.conversation.get_last_message()
+                record_prompt_usage(host, reply, {"prompt_tokens": tokens})
+                agent.compact_manager.compact_if_due()
+
+            agent.compact_manager._llm = Summarizer([])
 
             # Run several turns to build a conversation long enough for
             # the compact manager to have something to summarize.
@@ -2349,7 +2427,7 @@ class TestCoreIntegration:
                 await _drain_chat(creature, f"turn {word}")
             sent = agent.controller.llm.call_log[-1]
             assert sent[1]["content"] == "PINNED-PERSONA"
-            agent._reload_conversation_under_branch_view({1: 1})
+            show_branch(agent, {1: 1})
             conversation = agent.controller.conversation
             before_drop = conversation.snapshot_messages()
             assert any(msg.get("metadata", {}).get("turn_index") for msg in before_drop)
@@ -2420,11 +2498,9 @@ class TestCoreIntegration:
             assert len(summarizer_inputs) == summaries_before
             assert not manager.is_compacting
 
-            # Force the controller's recorded usage above the 50-token
-            # compact threshold, then fire the turn-end hook.
-            agent.controller._last_usage = {"prompt_tokens": 5000}
+            # A request above the 50-token compact threshold.
             compacts_before = agent.compact_manager._compact_count
-            agent._maybe_trigger_compact(agent.controller)
+            answered(agent, 5000)
             # The compact job runs as a background task — await it.
             await agent.compact_manager.wait_for_current()
             assert agent.compact_manager._compact_count == compacts_before + 1
@@ -2432,6 +2508,9 @@ class TestCoreIntegration:
             # replaced the older turns, so the message count dropped.
             msgs_after = len(agent.controller.conversation.get_messages())
             assert msgs_after < msgs_before
+            # What the user wrote stays, each message in one place.
+            left = str(agent.controller.conversation.to_messages())
+            assert [left.count(f"turn {word}") for word in ("three", "four")] == [1, 1]
             # The pin stayed out of the summary and out of the history.
             assert summarizer_inputs
             assert all("PINNED-PERSONA" not in text for text in summarizer_inputs)
@@ -2443,7 +2522,6 @@ class TestCoreIntegration:
             # A second trigger right after a successful compaction with
             # usage still high fires another compaction (cooldown is 0s),
             # proving the compact path is re-entrant within a session.
-            agent.controller._last_usage = {"prompt_tokens": 5000}
             count_after_first = agent.compact_manager._compact_count
             event_offset = len(compact_events())
             entered, release = asyncio.Event(), asyncio.Event()
@@ -2451,7 +2529,7 @@ class TestCoreIntegration:
 
             async def gated_flush(function, *args, **kwargs):
                 if (
-                    asyncio.current_task() is manager._compact_task
+                    manager.is_compacting
                     and manager._compact_count == count_after_first + 1
                 ):
                     entered.set()
@@ -2460,15 +2538,14 @@ class TestCoreIntegration:
 
             with monkeypatch.context() as patch:
                 patch.setattr(store, "run", gated_flush)
-                agent._maybe_trigger_compact(agent.controller)
-                compact_task = manager._compact_task
+                answered(agent, 5000)
                 try:
                     await asyncio.wait_for(entered.wait(), 3)
                     assert manager.is_compacting
                     await manager.cancel()
                 finally:
                     release.set()
-                    await asyncio.gather(compact_task, return_exceptions=True)
+                    await manager.wait_for_current()
             await store.run(lambda: None)
             assert [
                 (e["type"], e["round"]) for e in compact_events()[event_offset:]
@@ -2504,8 +2581,7 @@ class TestCoreIntegration:
                     ],
                 )
                 conversation.append("tool", "app w_1 shown", tool_call_id=call_id)
-            agent.controller._last_usage = {"prompt_tokens": 5000}
-            agent._maybe_trigger_compact(agent.controller)
+            answered(agent, 5000)
             await agent.compact_manager.wait_for_current()
             app_args = {
                 call["id"]: json.loads(call["function"]["arguments"])
@@ -2516,13 +2592,9 @@ class TestCoreIntegration:
             assert app_args["app_new"]["html"] == "<b>"
             assert app_args["app_old"]["html"].startswith("[canvas content")
 
-            # With usage BELOW the threshold, the turn-end hook is a
-            # no-op — the compact count stays put.
-            agent.controller._last_usage = {"prompt_tokens": 10}
-            steady = agent.compact_manager._compact_count
-            agent._maybe_trigger_compact(agent.controller)
-            await asyncio.sleep(0.05)
-            assert agent.compact_manager._compact_count == steady
+            # A request below the threshold starts none.
+            answered(agent, 10)
+            assert not agent.compact_manager.is_compacting
 
             # The setting for all creatures counts from the next compaction on:
             # its model writes the summary, and the session keeps whose tokens
@@ -2674,7 +2746,7 @@ class TestCoreIntegration:
         # the deadline sealed the conversation: nothing may splice or persist.
         sealed_creature, _ = make_creature(
             script=[
-                ScriptEntry(f"sealed answer {word}", match=word)
+                ScriptEntry(f"sealed answer {word}", match=word, usage=counted)
                 for word in ("one", "two", "three", "four", "five")
             ],
             compact={
@@ -2697,34 +2769,35 @@ class TestCoreIntegration:
             s_conversation = s_agent.controller.conversation
             entered, release = asyncio.Event(), asyncio.Event()
 
-            async def stubborn_summarize(text):
-                entered.set()
-                while not release.is_set():
-                    try:
-                        await release.wait()
-                    except asyncio.CancelledError:
-                        continue
-                return "ABANDONED_SUMMARY"
+            class Stubborn(ScriptedLLM):
+                async def chat(self, messages, **kwargs):
+                    entered.set()
+                    while not release.is_set():
+                        try:
+                            await release.wait()
+                        except asyncio.CancelledError:
+                            continue
+                    yield "ABANDONED_SUMMARY"
 
-            s_manager._summarize = stubborn_summarize
+            s_manager._llm = Stubborn([])
             await s_store.run(lambda: None)
             persisted_before = s_store.load_conversation(s_agent.config.name)
             history_before = s_conversation.snapshot_messages()
             assert persisted_before
-            s_agent.controller._last_usage = {"prompt_tokens": 5000}
-            s_agent._maybe_trigger_compact(s_agent.controller)
-            stubborn_task = s_manager._compact_task
-            assert stubborn_task is not None
+            reads = LocalTerrariumService(engine_s)
+            page = await reads.chat_history_page(sealed_creature.creature_id)
+            assert not page["compacting"]
+            answered(s_agent, 5000)
             await asyncio.wait_for(entered.wait(), 5)
+            page = await reads.chat_history_page(sealed_creature.creature_id)
+            assert page["compacting"]
             with pytest.raises(ShutdownIncompleteError) as sealed_info:
                 await s_agent.stop(grace=0.3)
             assert sealed_info.value.report.abandoned
             assert s_conversation.sealed
             assert s_agent.output_router.revoked
             release.set()
-            await asyncio.wait_for(
-                asyncio.gather(stubborn_task, return_exceptions=True), 5
-            )
+            await asyncio.wait_for(s_manager.wait_for_current(), 5)
             await wait_until(
                 lambda: not s_agent._shutdown_state.live_abandoned(), timeout=5
             )
@@ -2740,7 +2813,6 @@ class TestCoreIntegration:
             )
             assert s_manager._compact_count == 0
             assert not s_manager.is_compacting
-            assert s_manager._compact_task is None
             with pytest.raises(ShutdownIncompleteError) as settled:
                 await s_agent.stop()
             assert settled.value.report.terminated
@@ -2860,6 +2932,14 @@ class TestCoreIntegration:
             ]
         )
         agent = creature.agent
+        stopped = []
+
+        def with_metadata(kind, detail, metadata):
+            recorder.on_activity(kind, detail)
+            if kind == "interrupt" and metadata:
+                stopped.append(metadata["stopped_by"])
+
+        recorder.on_activity_with_metadata = with_metadata
         block = _BlockingTool()
         stop_task = StopTaskTool()
         bgboom = _BackgroundRaisingTool()
@@ -2878,7 +2958,7 @@ class TestCoreIntegration:
                 )
             )
             following = asyncio.create_task(
-                agent.run("discard following", timeout=10, raise_on_error=False)
+                agent.run("held following", timeout=10, raise_on_error=False)
             )
             # Wait until the blocking tool is actually executing.
             await asyncio.wait_for(block.started.wait(), timeout=5.0)
@@ -2901,28 +2981,13 @@ class TestCoreIntegration:
             # inject_input itself returns without raising.
             try:
                 await asyncio.wait_for(inject_task, timeout=5.0)
-                assert agent._active_event_run[0].event.content == "discard following"
+                assert agent._active_event_run[0].event.content == "held following"
                 assert first_frames.empty(), "Previous input marked a claimed run idle"
                 assert agent.is_processing
-                agent.interrupt()
+                agent.interrupt(send_now=True)
+                block.release_cleanup.set()
                 assert (await following).interrupted_by_user
                 assert not agent.is_processing
-                frames = asyncio.Queue()
-                web = asyncio.create_task(
-                    _process_input(
-                        agent, "discard web input", frames, "test", "fenced-id"
-                    )
-                )
-                await wait_until(
-                    lambda: agent._active_event_run
-                    and agent._active_event_run[0].event.content == "discard web input",
-                    timeout=5,
-                )
-                agent.interrupt(send_now=True)
-                await asyncio.wait_for(web, 5)
-                assert [frames.get_nowait()["type"] for _ in range(frames.qsize())] == [
-                    "idle"
-                ]
             finally:
                 block.release_cleanup.set()
                 await asyncio.gather(following, return_exceptions=True)
@@ -2932,6 +2997,8 @@ class TestCoreIntegration:
             assert agent._processing_task is None
             # An interrupt activity was surfaced to the output router.
             assert len(recorder.activities_of_type("interrupt")) >= 1
+            # The stopped turn says so once; "Send now" does not say that the user stopped.
+            assert stopped == ["user"]
             # Only one LLM call happened — the blocked turn never looped.
             assert agent.llm.call_count == 1
 
@@ -2941,7 +3008,8 @@ class TestCoreIntegration:
             assert agent.llm.call_count == 2
             # Only what "Send now" cut off is named; the plain stops say nothing.
             asked = agent.llm.call_log[-1][-1]["content"]
-            assert asked == f'{cut_off_slip(["discard web input"])}\n\nare you ok'
+            assert asked == f'{cut_off_slip(["held following"])}\n\nare you ok'
+            assert any(m["content"] == "held following" for m in agent.llm.call_log[-1])
             assert (
                 sum(
                     "echoed:saved-before-interrupt" in str(message.get("content", ""))
@@ -3043,6 +3111,7 @@ class TestCoreIntegration:
                     ScriptEntry("owned answer one", match="owned input one"),
                     ScriptEntry("owned answer two", match="owned input two"),
                     ScriptEntry("[/block][block/]", match="launch failed settlement"),
+                    ScriptEntry("went on", match="after the fault"),
                 ]
             )
             agent.llm = owned_llm
@@ -3105,14 +3174,10 @@ class TestCoreIntegration:
                 (finalizer,) = agent._interrupt_finalizers
                 finalizer.cancel()
                 await asyncio.gather(finalizer, return_exceptions=True)
-                before = owned_llm.call_count
-                await _process_input(agent, "not queued", frames, "test", "failed-id")
-                error = frames.get_nowait()
-                assert (
-                    error["type"] == "error" and "settlement failed" in error["content"]
-                )
-                assert frames.empty() and not agent.cancel_pending("failed-id")
-                assert owned_llm.call_count == before
+                # A stopped call that was never settled does not lock the creature.
+                block.release_cleanup.set()
+                after = await agent.run("after the fault", timeout=8)
+                assert after.text == "went on"
             finally:
                 block.release_cleanup.set()
                 await asyncio.gather(owner, return_exceptions=True)
@@ -3303,8 +3368,8 @@ class TestCoreIntegration:
                 promoted.run("launch", timeout=5, raise_on_error=False)
             )
             await asyncio.wait_for(promoted_tool.started.wait(), 5)
-            job_id, handle = next(iter(promoted_agent._active_handles.items()))
-            assert handle.promote()
+            job_id = next(iter(promoted_agent._active_handles))
+            assert promoted_agent._promote_handle(job_id)
             await promoted_agent.stop()
             await turn
             paired = [
@@ -3313,7 +3378,7 @@ class TestCoreIntegration:
                 if m.get("tool_call_id") == "promoted_call"
             ]
             assert len(paired) == 1
-            assert "Agent stopped" in paired[0]["content"]
+            assert "running in background" in paired[0]["content"]
             results = [
                 event
                 for event in promoted_agent.session_store.get_events("promoted_stop")
@@ -3340,10 +3405,11 @@ class TestCoreIntegration:
             await resumed.stop()
             store.close()
 
-        # A command without a time limit moves to the background and keeps the lock:
-        # a write that waits too long says which job to wait for or stop.
-        monkeypatch.setattr(serial_lock, "SHOW_AFTER_SECONDS", 0.05)
+        # A command without a time limit moves to the background: the call behind it
+        # in the same answer starts then, and one of a later answer at once.
+        monkeypatch.setattr(call_order, "SHOW_AFTER_SECONDS", 0.05)
         build = "while [ ! -f go ]; do sleep 0.05; done; echo built"
+        behind = {"path": "behind.txt", "content": "hi"}
         note = {"path": "note.txt", "content": "hi"}
         workspace = tmp_path / "long_command"
         workspace.mkdir()
@@ -3364,12 +3430,12 @@ class TestCoreIntegration:
                         [
                             NativeToolCall(
                                 "build", "bash", json.dumps({"command": build})
-                            )
+                            ),
+                            NativeToolCall("behind", "write", json.dumps(behind)),
                         ],
                         [NativeToolCall("early", "write", json.dumps(note))],
                         "waiting for the build",
-                        [NativeToolCall("later", "write", json.dumps(note))],
-                        "built and written",
+                        "built",
                     ],
                 ),
                 io="headless",
@@ -3377,13 +3443,14 @@ class TestCoreIntegration:
                 start=True,
             )
             agent = builder.agent
-            agent.executor.lock_wait_seconds = 0.5
-            waits = []
+            waits, moved = [], []
             notify = agent.output_router.notify_activity
 
             def seen(kind, detail, metadata=None):
                 if kind == "tool_waiting":
                     waits.append(metadata["waiting_for"])
+                if kind == "task_promoted":
+                    moved.append(metadata["job_id"])
                 notify(kind, detail, metadata)
 
             monkeypatch.setattr(agent.output_router, "notify_activity", seen)
@@ -3396,19 +3463,20 @@ class TestCoreIntegration:
             }
             (job_id,) = agent._active_handles
             assert f"running in background as job {job_id}" in answers["build"]
-            assert f'stop_task(job_id="{job_id}")' in answers["build"]
-            assert f"job {job_id} (bash: while" in answers["early"]
-            assert not (workspace / "note.txt").exists()
+            assert agent.executor.get_status(job_id).is_running
+            assert (workspace / "behind.txt").exists()
+            assert (workspace / "note.txt").exists()
             assert waits == [job_id, ""]
+            assert moved == [job_id]
             (workspace / "go").touch()
-            await wait_until(lambda: (workspace / "note.txt").exists(), timeout=15)
-            await wait_until(lambda: agent.llm.call_count == 5, timeout=15)
+            await wait_until(lambda: agent.llm.call_count == 4, timeout=15)
             assert "built" in str(agent.llm.call_log[3])
             recorded = agent.session_store.get_events("builder")
             assert not [e for e in recorded if "tool_waiting" in e["type"]]
 
-        # A server never ends: every edit behind it is answered, none is lost, and
-        # each of the tools gets past the lock when the creature asks for it.
+        # A server in the background never ends and holds back no other tool, in its
+        # own answer or later. Commands of one answer keep their order, also when the
+        # user writes meanwhile and all of them go on in the background.
         notebook = {
             "cells": [
                 {
@@ -3454,19 +3522,33 @@ class TestCoreIntegration:
                 if path.suffix == ".txt"
             }
 
-        serve = {"command": "echo ready; while true; do sleep 0.05; done"}
+        def command(call_id, text, **more):
+            args = json.dumps({"command": text, **more})
+            return NativeToolCall(call_id, "bash", args)
+
+        serve = "echo ready; while true; do sleep 0.05; done"
+        reviewer_llm = ScriptedLLM(["looks good"] * 9)
+        wait_for_go = "while [ ! -f go ]; do sleep 0.05; done"
         async with Terrarium(session_dir=tmp_path / "saved") as engine:
+            reviewer = await engine.add_creature(
+                AgentConfig(name="reviewer", system_prompt="plain"),
+                llm=reviewer_llm,
+                io="headless",
+                start=True,
+            )
             developer = await engine.add_creature(
                 AgentConfig(
                     name="developer",
                     system_prompt="plain",
                     tool_format="native",
                     tools=[
-                        ToolConfigItem(name="bash", options={"background_after": 0.3}),
+                        ToolConfigItem(name="bash"),
                         *(ToolConfigItem(name=name) for name, _ in edits[:-1]),
                         ToolConfigItem(name="read"),
                     ],
+                    output_wiring=[OutputWiringEntry(to=reviewer.creature_id)],
                 ),
+                graph=reviewer.graph_id,
                 llm=_HistoryReplayLLM(
                     True,
                     plan=[
@@ -3474,10 +3556,17 @@ class TestCoreIntegration:
                             NativeToolCall(f"r{i}", "read", json.dumps({"path": name}))
                             for i, name in enumerate(("a.txt", "b.txt", "n.ipynb"))
                         ],
-                        [NativeToolCall("serve", "bash", json.dumps(serve))],
-                        calls("early"),
-                        calls("again", allow_concurrent=True),
+                        [
+                            command("serve", serve, run_in_background=True),
+                            *calls("beside"),
+                        ],
+                        [command("old", "echo ran", allow_concurrent=True)],
                         "all changed",
+                        [
+                            command("one", f"{wait_for_go}; echo one >> order.log"),
+                            command("two", "echo two >> order.log"),
+                        ],
+                        "I see",
                     ],
                 ),
                 io="headless",
@@ -3485,48 +3574,59 @@ class TestCoreIntegration:
                 start=True,
             )
             agent = developer.agent
-            agent.executor.lock_wait_seconds = 0.5
-            unchanged = contents()
-            at_the_fourth_request = []
-            chat = agent.llm.chat
-
-            async def watched(messages, **kwargs):
-                if agent.llm.call_count == 3:
-                    at_the_fourth_request.append(contents())
-                async for chunk in chat(messages, **kwargs):
-                    yield chunk
-
-            monkeypatch.setattr(agent.llm, "chat", watched)
             turn = await developer.run("change them", timeout=60)
             assert turn.text == "all changed"
+            # That goes over the wire although the server runs on.
+            await wait_until(lambda: reviewer_llm.call_count == 1, timeout=15)
+            assert "all changed" in str(reviewer_llm.call_log[0])
             (server,) = agent._active_handles
-            answers = {
-                m["tool_call_id"]: m["content"]
-                for m in agent.controller.conversation.to_messages()
-                if m.get("tool_call_id")
-            }
-            for name, _ in edits:
-                early = answers[f"early_{name}"]
-                assert "Not started." in early and f"job {server} (bash:" in early
-                assert "allow_concurrent=true" in early
-                assert "Not started." not in answers[f"again_{name}"]
-            ended = [
-                event.get("final_state")
+            assert agent.executor.get_status(server).is_running
+            ended = {
+                event["call_id"]: event.get("final_state")
                 for event in agent.session_store.get_events("developer")
                 if event["type"] == "tool_result"
-            ]
-            assert ended.count("not_started") == len(edits) and "error" not in ended
-            assert at_the_fourth_request == [unchanged]
+            }
+            assert len(ended) == 3 + len(edits) + 1
+            assert not {"not_started", "error"} & set(ended.values())
             assert contents() == dict.fromkeys(
                 ("a.txt", "b.txt", "c.txt", "d.txt"), "new"
             )
             changed = json.loads((workspace / "n.ipynb").read_text(encoding="utf-8"))
             assert "".join(changed["cells"][0]["source"]) == "new"
-            # The server still runs and still holds the lock until it is stopped.
+
+            def running():
+                return agent.executor.job_store.get_running_jobs()
+
+            work = asyncio.create_task(developer.run("two steps", timeout=60))
+            await wait_until(lambda: len(running()) == 3, timeout=15)
+            await agent.inject_input("how is it going?")
+            await wait_until(lambda: agent.llm.call_count >= 6, timeout=15)
+            assert not (workspace / "order.log").exists()
+            (workspace / "go").touch()
+            await work
+            order = workspace / "order.log"
+            await wait_until(
+                lambda: order.exists() and "two" in order.read_text(), timeout=15
+            )
+            assert order.read_text().split() == ["one", "two"]
+
+            # The one before never ends: the order holds for a while only.
+            monkeypatch.setattr(tools_dispatch, "ORDER_AFTER_MESSAGE_S", 0.2)
+            await wait_until(
+                lambda: set(agent._active_handles) == {server}
+                and not agent.is_processing,
+                timeout=15,
+            )
+            endless = command("endless", serve, timeout=0)
+            behind = command("after", "echo after > after.log")
+            agent.llm.plan = [[endless, behind], "I see that too"]
+            agent.llm.call_count = 0
+            work = asyncio.create_task(developer.run("serve again", timeout=60))
+            await wait_until(lambda: len(running()) == 3, timeout=15)
+            await agent.inject_input("and now?")
+            await wait_until((workspace / "after.log").exists, timeout=15)
+            await work
             assert agent.executor.get_status(server).is_running
-            assert await agent.executor.cancel(server)
-            await agent.executor.wait_for(server, timeout=15)
-            assert not agent.executor._serial_lock.locked()
 
         # Bounded stop: a cooperative cleanup that never finishes returns at
         # the deadline, reports honestly, and cannot write history late.
@@ -3573,6 +3673,85 @@ class TestCoreIntegration:
             with pytest.raises(ShutdownIncompleteError) as again:
                 await hung_agent.stop()
             assert again.value.report.terminated
+
+    @pytest.mark.timeout(120)
+    async def test_a_server_beside_the_work(self, tmp_path):
+        """A creature starts a server for the background, goes on beside it in the
+        same turn, edits, stops it, and hears nothing more of it.
+        """
+
+        def call(name, call_id, **args):
+            return NativeToolCall(call_id, name, json.dumps(args))
+
+        serve = "echo ready on 8765; while true; do sleep 0.05; done"
+        job = {}
+        plan = [
+            [call("bash", "serve", command=serve, run_in_background=True)],
+            [call("write", "note", path="note.txt", content="beside it")],
+            [call("bash", "brief", command="echo at once", run_in_background=True)],
+            [],
+            "all done",
+        ]
+
+        class _Creature(_HistoryReplayLLM):
+            async def chat(self, messages, **kwargs):
+                if self.call_count == 3:
+                    (job["id"],) = agent._active_handles
+                    plan[3] = [call("stop_task", "stop", job_id=job["id"])]
+                async for chunk in super().chat(messages, **kwargs):
+                    yield chunk
+
+        async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+            creature = await engine.add_creature(
+                AgentConfig(
+                    name="server",
+                    system_prompt="plain",
+                    tool_format="native",
+                    tools=[
+                        ToolConfigItem(name=name)
+                        for name in ("bash", "write", "stop_task")
+                    ],
+                ),
+                llm=_Creature(True, plan=plan),
+                io="headless",
+                pwd=str(tmp_path),
+                start=True,
+            )
+            agent = creature.agent
+            agent.executor.start_seconds = 1.0
+            turn = await creature.run("show me the page", timeout=60)
+            assert turn.text == "all done"
+            answers = {
+                m["tool_call_id"]: m["content"]
+                for m in agent.controller.conversation.to_messages()
+                if m.get("tool_call_id")
+            }
+            assert job["id"] in answers["serve"]
+            assert "ready on 8765" in answers["serve"]
+            assert (tmp_path / "note.txt").read_text(encoding="utf-8") == "beside it"
+            assert (
+                "at once" in answers["brief"] and "background" not in answers["brief"]
+            )
+            assert not agent.executor.get_status(job["id"]).is_running
+            # The list of running jobs is told once, not with every result.
+            told = [
+                m
+                for m in agent.controller.conversation.to_messages()
+                if m["role"] == "user" and "Still running in" in str(m["content"])
+            ]
+            assert len(told) <= 1
+            asked = agent.llm.call_count
+            turn = await creature.run("and now?", timeout=30)
+            assert turn.text == "all done" and agent.llm.call_count == asked + 1
+            assert not any(
+                "[Tool " in str(m.get("content")) for m in agent.llm.call_log[-1]
+            )
+            (ended,) = [
+                event
+                for event in agent.session_store.get_events("server")
+                if event["type"] == "tool_result" and event.get("call_id") == job["id"]
+            ]
+            assert ended["final_state"] == "cancelled"
 
     @pytest.mark.timeout(120)
     async def test_history_ops(self, make_creature, tmp_path, monkeypatch):
@@ -3812,7 +3991,6 @@ class TestCoreIntegration:
                     assert failed.status == "error" and failed.text == "partial"
                     assert job_id not in agent._active_handles
                     assert agent.executor.get_result(job_id).output == tool.output
-                    assert not agent._interrupt_finalizer_error
                     if following is not None:
                         assert (await following).text == "continued"
                         assert llm.call_count == 2
@@ -4327,7 +4505,7 @@ class TestCoreIntegration:
                 TriggerEvent(type="note", content="plugin note")
             )
             await _settle(lambda: len(agent.waiting_events) == 5)
-            assert (await run).text == "run answerlast answer"
+            assert (await run).text == "run answer\n\nlast answer"
             await slow
             await _settle(lambda: agent.llm.call_count == calls_before + 4)
             asked = [
@@ -4379,9 +4557,23 @@ class TestCoreIntegration:
                 target = [e for e in events if e["type"] == "user_message"][-1]
                 recorded_call = next(e for e in events if e["type"] == "tool_call")
                 assert recorded_call["name"] == "scratchpad"
-                expected_id = (
-                    "call_history_1" if llm.native else recorded_call["call_id"]
-                )
+                job = recorded_call["call_id"]
+
+                def told(messages):
+                    """The calls among ``messages``, or the jobs that a text names."""
+                    if not llm.native:
+                        texts = [str(message.get("content")) for message in messages]
+                        assert not any("tool_calls" in message for message in messages)
+                        return [job for text in texts if f"## {job} - OK" in text]
+                    results = [message.get("tool_call_id") for message in messages]
+                    return [
+                        call["function"]["name"]
+                        for message in messages
+                        for call in message.get("tool_calls") or []
+                        if results.count(call["id"]) == 1
+                    ]
+
+                expected = ["scratchpad"] if llm.native else [job]
                 selector = UserMessageSelector(
                     target["event_id"], target["turn_index"], target["branch_id"]
                 )
@@ -4389,17 +4581,7 @@ class TestCoreIntegration:
                     creature.creature_id, 0, "edited", target=selector
                 )
                 assert result["branch_id"] == 2
-                calls = [
-                    call
-                    for message in llm.last_messages
-                    for call in message.get("tool_calls") or []
-                ]
-                assert [(call["id"], call["function"]["name"]) for call in calls] == [
-                    (expected_id, "scratchpad")
-                ]
-                assert any(
-                    m.get("tool_call_id") == expected_id for m in llm.last_messages
-                )
+                assert told(llm.last_messages) == expected
                 assert (await creature.run("followup", timeout=5)).text == "OK"
                 session_path = agent.session_store.path
             resumed = await Terrarium.resume(
@@ -4416,14 +4598,7 @@ class TestCoreIntegration:
                     await restored.run("after resume", timeout=5)
                 ).text == "resumed OK"
                 messages = restored.agent.controller.conversation.to_messages()
-                calls = [
-                    call
-                    for message in messages
-                    for call in message.get("tool_calls") or []
-                ]
-                assert [(call["id"], call["function"]["name"]) for call in calls] == [
-                    (expected_id, "scratchpad")
-                ]
+                assert told(messages) == expected
 
         def prefix(messages):
             rows = []
@@ -4645,13 +4820,19 @@ class TestCoreIntegration:
                             ("assistant", "later done"),
                             ("user", "save ack snapshot"),
                         ]
-                    original_tail = (
-                        [("assistant", "later done"), ("assistant", "completion done")]
-                        if notify
-                        else [("assistant", "snapshot done")]
-                    )
+                    if notify:
+                        # There the result was told by itself, after the answer.
+                        first = expected.copy()
+                        first[-2] = ("tool", "b1", "slowbg", ack.content)
+                        first += [
+                            ("assistant", "later done"),
+                            ("user", f"[Tool {job_id} completed]\nbackground-finished"),
+                            ("assistant", "completion done"),
+                        ]
+                    else:
+                        first = [*expected, ("assistant", "snapshot done")]
                     await agent.inject_input("continue original", branch_view=original)
-                    assert prefix(llm.last_messages) == expected + original_tail + [
+                    assert prefix(llm.last_messages) == first + [
                         ("user", "continue original")
                     ]
                     await agent.inject_input("continue sibling", branch_view=sibling)
@@ -4691,12 +4872,9 @@ class TestCoreIntegration:
                     )
                     if notify:
                         assert [3, 1] not in compact_event["compact_source_path"]
-                    selected = prefix(messages)
-                    assert selected[-3:] == [
-                        (
-                            "assistant",
-                            "[Previous context summary (compact round 1)]\n\nsummary SIBLING",
-                        ),
+                    said, selected = _said_by_user(selected[:-2]), prefix(messages)
+                    assert said and selected[-3:] == [
+                        ("assistant", with_words(SUMMARIZED + "SIBLING", said, 9999)),
                         ("user", "continue sibling"),
                         ("assistant", "sib cont"),
                     ]
@@ -4774,9 +4952,14 @@ class TestCoreIntegration:
                 raw_before = list(store.get_events("settled"))
                 sibling_checkpoint = store.load_branch_snapshot("settled", sibling_view)
                 if notify:
+                    ledger = ledger_for(switch_agent)
+                    ledger.add({"prompt_tokens": 5000, "completion_tokens": 50})
                     await ClearCommand()._execute(
                         "--force", UserCommandContext(agent=switch_agent)
                     )
+                    # an empty context fills nothing, what was spent stays spent
+                    assert ledger.context_tokens == 0
+                    assert ledger.totals()["total"] >= 5050
                 else:
                     await switch_agent.rewind_to(0)
                 assert prefix(switch_agent.controller.conversation.to_messages()) == []
@@ -4980,13 +5163,16 @@ class TestCoreIntegration:
                 )
                 await creature.run("third", timeout=8)
                 if compact_origin != "known":
-                    # A legal injected feedback event, not edited storage or a
-                    # fabricated compact: the real producer marks origin unknown.
-                    await agent.inject_event(
-                        TriggerEvent(
-                            type=EventType.SUBAGENT_OUTPUT,
-                            content="subagent feedback before compact",
-                        )
+                    # A result that came together with a message of the user: the real
+                    # producer marks its origin unknown.
+                    await asyncio.gather(
+                        agent.inject_input("and this"),
+                        agent.inject_event(
+                            create_tool_complete_event(
+                                job_id="agent_late",
+                                content="subagent feedback before compact",
+                            )
+                        ),
                     )
                     feedback = next(
                         message
@@ -5005,16 +5191,16 @@ class TestCoreIntegration:
                 manager.config.keep_recent_turns = 1
                 summary_llm = ScriptedLLM(["summary OLD_LAUNCH"])
                 manager._llm = summary_llm
+                said = _said_by_user(
+                    prefix(agent.controller.conversation.to_messages())[:-2]
+                )
                 assert manager.trigger_compact()
                 await asyncio.wait_for(manager.wait_for_current(), 8)
                 await agent._session_output.drain()
                 assert manager._compact_count == 1
                 compacted = prefix(agent.controller.conversation.to_messages())
-                assert compacted == [
-                    (
-                        "assistant",
-                        "[Previous context summary (compact round 1)]\n\nsummary OLD_LAUNCH",
-                    ),
+                assert said and compacted == [
+                    ("assistant", with_words(SUMMARIZED + "OLD_LAUNCH", said, 9999)),
                     ("user", "fourth"),
                     ("assistant", "fourth done"),
                 ]
@@ -5023,7 +5209,7 @@ class TestCoreIntegration:
                 compact_event = [
                     event for event in raw if event["type"] == "compact_complete"
                 ][-1]
-                assert compact_event["summary"] == "summary OLD_LAUNCH"
+                assert compact_event["summary"].startswith("summary OLD_LAUNCH")
                 expected_source = (
                     [[t, 1] for t in range(1, 4)] if compact_origin == "known" else None
                 )
@@ -5494,11 +5680,20 @@ class TestCoreIntegration:
             assert agent._turn_index == 1
 
             # --- Remove the trigger on the running creature -------------
-            removed = await agent.remove_trigger(trigger_id)
-            assert removed is True
+            # The creature does it with its own tool.
+            agent.executor.register_tool(DeleteTriggerTool())
+
+            async def delete(given):
+                call = {"trigger_id": given}
+                job = await agent.executor.submit(
+                    "delete_trigger", call, is_direct=True
+                )
+                return await agent.executor.wait_for(job)
+
+            assert trigger_id in (await delete(trigger_id)).output
             assert agent.trigger_manager.get(trigger_id) is None
-            # Removing a non-existent trigger is a clean False.
-            assert await agent.remove_trigger("trigger_nonexistent") is False
+            assert "not found: trigger_no" in (await delete("trigger_no")).error
+            assert (await delete(" ")).error == "trigger_id is required"
 
             # --- post_llm_call plugin rewrites the assistant text ------
             # Register a plugin whose ``post_llm_call`` appends a suffix.
@@ -5554,7 +5749,7 @@ class TestCoreIntegration:
 
             # --- multimodal user input through inject_input ------------
             # ``inject_input`` accepts a list of ContentParts; the
-            # controller's ``_format_events_for_context`` keeps the text
+            # controller's ``format_events_for_context`` keeps the text
             # part and threads image parts through as multimodal content.
             mm_llm = ScriptedLLM(
                 [ScriptEntry("saw the picture", match="describe-this")]
@@ -5701,7 +5896,7 @@ class TestCoreIntegration:
                 "data:image/png;base64," + png_b64
             )
             assert not any(
-                "File read failed" in str(part.get("text", ""))
+                "Not shown here" in str(part.get("text", ""))
                 for part in image_call_parts
             )
             image_path = next(
@@ -5711,7 +5906,7 @@ class TestCoreIntegration:
                 and "Attached file: pixel.png\nPath: " in part.get("text", "")
             )
             assert Path(image_path).is_file()
-            resolved_again = await agent.controller._resolve_message_files(
+            resolved_again = await agent.controller.given.resolved(
                 agent.controller.conversation.to_messages()
             )
             assert any(

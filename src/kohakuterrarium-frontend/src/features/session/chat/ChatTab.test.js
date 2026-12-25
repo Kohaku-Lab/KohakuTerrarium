@@ -16,7 +16,7 @@ vi.mock("@/platform/device/useDensity", () => ({
   }),
 }))
 
-import ChatColumnSource from "./ChatColumn.vue?raw"
+import ChatColumnSource from "@/features/chat/column/ChatColumn.vue?raw"
 import ChatTab from "./ChatTab.vue"
 import ChatTabSource from "./ChatTab.vue?raw"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
@@ -97,7 +97,8 @@ describe("the dock of the chat tab", () => {
       if (test === "v2-dock-slot") return { top: 570, bottom: 604, left: 600, right: 700 }
       return { top: 0, bottom: 0, left: 0, right: 0 }
     })
-    const floor = () => host().element.style.getPropertyValue("--kt-v2-dock-floor")
+    const stack = () => wrapper.find("[data-test='v2-dock-stack']").element
+    const floor = () => stack().style.getPropertyValue("--kt-v2-dock-floor")
     const row = () => host().classes().includes("kt-v2-dock-row")
     const remeasure = async () => {
       observers.forEach((observer) => observer.callback())

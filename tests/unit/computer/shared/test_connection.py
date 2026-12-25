@@ -11,12 +11,19 @@ from kohakuterrarium.computer.linux.screen import LinuxScreen
 
 # Answers like the hand: ``slow`` runs until ``cancel`` arrives.
 PROGRAM = """
-import json, queue, sys, threading
+import json, os, queue, sys, threading
 asked, stop = queue.Queue(), threading.Event()
 def read():
     for line in sys.stdin:
         request = json.loads(line)
-        stop.set() if request["op"] in ("cancel", "hurry") else asked.put(request)
+        if request["op"] == "aside":
+            print(json.dumps({"id": request["id"], "said": request["text"]}), flush=True)
+        elif request["op"] == "end":
+            os._exit(3)
+        elif request["op"] in ("cancel", "hurry"):
+            stop.set()
+        else:
+            asked.put(request)
     asked.put(None)
 threading.Thread(target=read, daemon=True).start()
 while (request := asked.get()) is not None:
@@ -75,6 +82,27 @@ async def test_a_request_that_gives_way_ends_for_the_next_one(hand):
         assert (await waiting)["ended"]
         step, again, last = await asyncio.gather(*asked)
     assert (step["said"], again["ended"], last["said"]) == ("step", True, "on")
+
+
+async def test_a_question_aside_does_not_wait_for_the_running_request(hand):
+    slow = asyncio.create_task(hand.ask("slow"))
+    await asyncio.sleep(0.1)
+    async with asyncio.timeout(10):
+        answers = await asyncio.gather(*(hand.aside("aside", text=n) for n in range(3)))
+    assert [answer["said"] for answer in answers] == [0, 1, 2] and not slow.done()
+    slow.cancel()
+    await asyncio.gather(slow, return_exceptions=True)
+    assert (await hand.ask("echo", text="on"))["said"] == "on"
+
+
+async def test_every_question_that_waits_hears_that_the_program_ended(hand):
+    slow = asyncio.create_task(hand.ask("slow"))
+    await asyncio.sleep(0.1)
+    async with asyncio.timeout(10):
+        said = await asyncio.gather(slow, hand.aside("end"), return_exceptions=True)
+    assert [type(one) for one in said] == [ScreenLostError] * 2
+    with pytest.raises(ScreenLostError):
+        await hand.aside("aside", text="on")
 
 
 async def test_the_end_of_the_program_is_a_lost_screen_with_its_last_words(hand):

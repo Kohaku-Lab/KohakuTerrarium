@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.core.agent.history.selection`."""
 
 import json
+from contextlib import closing
 
 import pytest
 
@@ -10,6 +11,7 @@ from kohakuterrarium.core.agent.history.selection import (
     persist_plugin_selection,
     restore_selections,
 )
+from kohakuterrarium.core.agent.history.settings import keep_settings, saved_settings
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -30,7 +32,8 @@ class _Plugin:
 
 
 class _PluginManager:
-    def __init__(self, plugins):
+    def __init__(self, plugins, by_default=()):
+        self._by_default = set(by_default)
         self._plugins = [p if isinstance(p, _Plugin) else _Plugin(p) for p in plugins]
         self._disabled = set()
 
@@ -42,8 +45,12 @@ class _PluginManager:
 
     def enable(self, name, *, by_hand=True):
         self._disabled.discard(name)
+        self._by_default.discard(name)
 
-    def disable(self, name):
+    def default_on_names(self):
+        return self._by_default - self._disabled
+
+    def disable(self, name, *, by_hand=True):
         self._disabled.add(name)
 
     def list_plugins(self):
@@ -145,6 +152,26 @@ class TestRestore:
         on = [name for name in names if agent.plugins.is_enabled(name)]
         assert on == ["ui.apps", "persistent", "computer"]
 
+    @pytest.mark.parametrize(
+        "known, on, chosen",
+        [
+            (None, ["browser"], True),
+            (None, [], False),
+            (["browser"], ["browser"], True),
+            (["browser"], [], False),
+        ],
+    )
+    def test_the_browser_of_an_older_session(self, known, on, chosen):
+        """It was off until somebody turned it on, and is on by default today."""
+        store = _Store()
+        store.state["alice:plugin_selection"] = json.dumps(on)
+        if known is not None:
+            store.state["alice:plugins_known"] = json.dumps(known)
+        plugins = _PluginManager(["browser"], by_default=["browser"])
+        restore_selections(_Agent(store=store, plugins=plugins))
+        assert plugins.is_enabled("browser")
+        assert ("browser" not in plugins.default_on_names()) is chosen
+
     def test_restore_no_plugin_snapshot_keeps_defaults(self):
         agent = _Agent(plugins=_PluginManager(["budget"]))
         restore_selections(agent)
@@ -165,6 +192,24 @@ class TestRestore:
         agent = _Agent(store=store, plugins=_PluginManager(["budget"]))
         restore_selections(agent)
         assert agent.plugins.is_enabled("budget") is False
+
+
+def test_a_copy_of_the_session_has_all_of_the_choice(tmp_path):
+    """What nobody chose is on by default there too, not a choice of the user."""
+    names = ["browser", "budget", "ui.apps"]
+    with (
+        closing(SessionStore(tmp_path / "one.kohakutr")) as store,
+        closing(SessionStore(tmp_path / "copy.kohakutr")) as copy,
+    ):
+        store.meta["agents"] = ["alice"]
+        plugins = _PluginManager(names, by_default=["browser"])
+        persist_plugin_selection(_Agent(store=store, plugins=plugins), ["browser"])
+        keep_settings(copy, saved_settings(store))
+        assert dict(copy.state.items()) == dict(store.state.items())
+        restored = _PluginManager(names, by_default=["browser"])
+        restore_selections(_Agent(store=copy, plugins=restored))
+        assert restored.is_enabled("browser") and not restored.is_enabled("budget")
+        assert "browser" in restored.default_on_names()
 
 
 class TestRuntimeToggleIsPersisted:

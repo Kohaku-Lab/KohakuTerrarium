@@ -17,7 +17,5 @@ output:
   type: stdout
 
 tools:
-  - name: send_message
-    type: builtin
   - name: write
     type: builtin

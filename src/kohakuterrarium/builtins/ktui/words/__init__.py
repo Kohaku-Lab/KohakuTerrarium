@@ -7,33 +7,53 @@ a translation it stays in English.
 
 from typing import Any
 
-import kohakutui
-
+from kohakuterrarium.builtins.command_words import standing as standing_words
 from kohakuterrarium.builtins.command_words import translations
 from kohakuterrarium.builtins.ktui.words import (
+    around,
+    asked,
     blocks,
+    changed,
     chat,
     debug,
     dialogs,
     engine,
-    files,
+    gems,
     graph,
     keys,
     providers,
+    saving,
+    server,
     settings,
     states,
     work,
 )
+from kohakuterrarium.builtins.ktui.words.older import drives, talk
+from kohakuterrarium.builtins.ktui.words.older import settings as older_settings
+from kohakuterrarium.builtins.plain_words import TABLES as PLAIN
+from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.laboratory.node.apart import words as node_words
+from kohakuterrarium.llm import discovery_words
+from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.session.repair import words as damage_words
 from kohakuterrarium.studio.gems.talk import kinds
+from kohakuterrarium.session import open_words
+from kohakuterrarium.session.machines import words as machine_words
+from kohakuterrarium.studio.usage import words as usage_words
 from kohakuterrarium.terrarium.service.node import words as unanswered_words
+from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.template import values_of
 
 # the order of the translations of a sentence
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
 TABLES = (
+    around,
+    gems,
+    changed,
+    usage_words,
+    *PLAIN,
+    asked,
     states,
     keys,
     chat,
@@ -45,14 +65,23 @@ TABLES = (
     settings,
     blocks,
     engine,
-    files,
+    saving,
+    server,
+    talk,
+    drives,
+    older_settings,
     kinds,
     damage_words,
     node_words,
     unanswered_words,
+    machine_words,
+    newer_words,
+    standing_words,
+    discovery_words,
 )
 # what the server says by itself
 OF_THE_SERVER = (
+    *server.ANSWERS,
     *damage_words.WORDS,
     *node_words.WORDS,
     *unanswered_words.WORDS,
@@ -81,7 +110,16 @@ def said_by_server(detail: str) -> str:
     for known in OF_THE_SERVER:
         if (values := values_of(known, detail)) is not None:
             return say(known, **values)
-    return detail
+    return (
+        open_words.translated(detail)
+        or discovery_words.translated(detail)
+        or config_words.translated(detail)
+    )
+
+
+def reason_of(error: BaseException) -> str:
+    """Why something did not work, in the language of the user where that is known."""
+    return said_by_server(str(computer_refusal(error) or error) or type(error).__name__)
 
 
 def many(n: int, one: str, more: str, /, **values: Any) -> str:
@@ -89,10 +127,4 @@ def many(n: int, one: str, more: str, /, **values: Any) -> str:
     return say(one if n == 1 else more, n=n, **values)
 
 
-def tell(app: kohakutui.App) -> None:
-    """Has the terminal engine write its own words in the language of the user."""
-    if hasattr(app, "set_words"):
-        app.set_words({sentence: say(sentence) for sentence in kohakutui.WORDS})
-
-
-__all__ = ["LANGUAGES", "TABLES", "WORDS", "many", "say", "tell"]
+__all__ = ["LANGUAGES", "TABLES", "WORDS", "many", "said_by_server", "say"]

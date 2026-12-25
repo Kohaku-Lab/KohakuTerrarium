@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest"
+import { flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { filesAPI } from "@/platform/api/api"
 import { useEditorStore } from "./editor"
@@ -69,7 +70,7 @@ it("preserves a newer edit before debounced text reaches the store", async () =>
       }),
   )
   const pending = store.saveFile("a")
-  await Promise.resolve()
+  await flushPromises()
   store.markEdited("a", store.openFiles.a)
   saved()
   await pending
@@ -93,18 +94,21 @@ it("waits for an existing save before refreshing and ignores reads overtaken by 
       }),
   )
   const saved = store.saveFile("a")
-  await Promise.resolve()
+  await flushPromises()
   const reverted = store.revertFile("a")
   expect(reads).toHaveLength(0)
   done()
   await saved
-  await Promise.resolve()
+  await flushPromises()
   reads[0].resolve({ content: "A" })
   await reverted
   expect(store.openFiles.a.dirty).toBe(false)
   const stale = store.revertFile("a")
   const nextSave = store.saveFile("a")
-  await Promise.resolve()
+  await flushPromises()
+  // A save first looks whether the file changed on the disk.
+  reads[2].resolve({ content: "A" })
+  await flushPromises()
   done()
   await nextSave
   reads[1].resolve({ content: "old" })

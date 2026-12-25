@@ -20,6 +20,22 @@ Colors shift as the context window fills:
 from rich.text import Text
 
 from kohakuterrarium.builtins.cli_rich.theme import COLOR_FOOTER
+from kohakuterrarium.builtins.ktui.words import say
+
+_WHILE_WORKING = (
+    ("esc", "interrupt"),
+    ("ctrl+b", "to background"),
+    ("ctrl+x", "cancel the newest in the background"),
+)
+_WHILE_IDLE = (
+    ("/help", "commands"),
+    ("shift+enter", "new line"),
+    ("ctrl+d", "quit"),
+)
+
+
+def _keys(pairs: tuple[tuple[str, str], ...]) -> str:
+    return "  ".join(f"{key}={say(what)}" for key, what in pairs)
 
 
 def _fmt_tokens(n: int) -> str:
@@ -125,7 +141,8 @@ class FooterBlock:
             tok = Text()
             tok.append(f"{_fmt_tokens(self._input_tokens)}↑")
             if self._cached_tokens > 0:
-                tok.append(f" (cache {_fmt_tokens(self._cached_tokens)})")
+                cached = _fmt_tokens(self._cached_tokens)
+                tok.append(f" ({say('cache {n}', n=cached)})")
             tok.append(f" {_fmt_tokens(self._output_tokens)}↓")
             _push_sep()
             line.append(tok)
@@ -136,23 +153,27 @@ class FooterBlock:
 
         if self._compacting:
             _push_sep()
-            line.append("⟳ compacting", style="bold yellow")
+            line.append(f"⟳ {say('summarizes older messages')}", style="bold yellow")
 
         if self._cursor_total_lines >= 2:
             _push_sep()
             line.append(
-                f"ln {self._cursor_line}/{self._cursor_total_lines} "
-                f"col {self._cursor_col}",
+                say(
+                    "line {line}/{lines} column {column}",
+                    line=self._cursor_line,
+                    lines=self._cursor_total_lines,
+                    column=self._cursor_col,
+                ),
                 style="dim",
             )
 
         # Keep mode hints last so narrow terminals discard them first.
         _push_sep()
         if self._processing:
-            line.append("esc=interrupt  ctrl+b=bg  ctrl+x=cancel-bg")
+            line.append(_keys(_WHILE_WORKING))
         else:
-            line.append("/help  /exit  shift+enter=newline  ctrl+d=quit")
+            line.append(_keys(_WHILE_IDLE))
 
         if first:
-            return Text("ready", style=COLOR_FOOTER)
+            return Text(say("ready"), style=COLOR_FOOTER)
         return line

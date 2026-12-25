@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import threading
 from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
@@ -9,31 +10,32 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from kohakuterrarium.api.auth.account_changes import account_changes, watch_accounts
+from kohakuterrarium.api.account_mode import AccountMode
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
-from kohakuterrarium.api.auth.idle import end_idle_nodes
-from kohakuterrarium.api.boot_restore import (
-    restore_on_boot,
-    settle_rows,
-    take_over,
-)
-from kohakuterrarium.api.deps import (
-    _session_dir,
-    open_shared,
-    stop_shared,
-)
+from kohakuterrarium.api.at_work import sessions_at_work
+from kohakuterrarium.api.boot_restore import restore_on_boot
+from kohakuterrarium.api.deps import _session_dir, stop_shared
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
-from kohakuterrarium.laboratory.node.settings import load_settings, runs_separate
+from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
+from kohakuterrarium.session.own.seals import look_first
+from kohakuterrarium.studio.persistence.kept_aside import bring_back_kept
+from kohakuterrarium.studio.persistence.moved import follow_home
 from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
     get_session_index_default,
 )
+from kohakuterrarium.studio.persistence.session_index.said.reader import SaidReader
 from kohakuterrarium.utils.config_dir import speaks_from
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
+
+keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
+bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
+release_started = deferred("kohakuterrarium.launcher.keeping:release_started")
 
 logger = get_logger(__name__)
 
@@ -79,7 +81,26 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     parts.stops_with("texts for others", speaks_from("server"))
     # The first event of the first turn counts too.
     get_aggregator()
+    try:
+        await asyncio.to_thread(follow_home)
+    except Exception:  # A record that cannot be followed is no reason not to start.
+        logger.exception("what KT kept was not followed to its new place")
+    # Before the lists and the restored sessions read the files.
+    try:
+        await asyncio.to_thread(bring_back_kept)
+    except Exception:
+        logger.exception("what was kept aside of sessions was not looked at")
+    # The sessions that are here now are those of this KT.
+    await asyncio.to_thread(look_first)
     parts.stops_with("session index", _read_index(Path(_session_dir())))
+    words = SaidReader(lambda: _is_busy(app))
+    words.start()
+    parts.stops_with("words of the sessions", words.stop)
+    if is_wanting():
+        # creatures that start meanwhile wait for it
+        libraries = asyncio.create_task(asyncio.to_thread(bring_back))
+        parts.ends("libraries of packages", libraries)
+    parts.ends("newer packages", asyncio.create_task(keep_looking()))
     watchdog = LoopWatchdog()
     watchdog.start()
     parts.stops_with("watchdog", watchdog.stop)
@@ -92,13 +113,11 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
         logger.exception("auth: schema migration failed at startup")
         raise
 
-    has_accounts = app.state.auth_config.multi_user_enabled
+    mode: AccountMode = app.state.account_mode
     app.state.scopes.loop = asyncio.get_running_loop()
     parts.stops_with("nodes of the accounts", app.state.scopes.evict_all_async)
-    await asyncio.to_thread(settle_rows, app)
-    if not has_accounts:
-        await open_shared()
-        parts.stops_with("node", stop_shared)
+    parts.stops_with("node", stop_shared)
+    await mode.open()
     parts.stops_with("machines", app.state.joining.stop)
     await app.state.joining.start()
     mark_startup(
@@ -111,27 +130,27 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     keepers = {"gems": app.state.gem_keeper, "symbionts": app.state.symbiont_keeper}
     for name, keeper in keepers.items():
         parts.stops_with(name, keeper.stop)
+    parts.stops_with("restore", mode.end_restore)
+    parts.stops_with("notifications", app.state.push.stop)
     if auto_resume_enabled():
         restore_task = asyncio.create_task(restore_on_boot(app))
-        parts.ends("restore", restore_task)
     app.state.restore_task = restore_task
     parts.stops_with("remote access", app.state.remote_access.shut_down)
-    if has_accounts:
-
-        async def follow_accounts() -> None:
-            await asyncio.to_thread(app.state.missing_admin.look)
-            await take_over(app)
-            for keeper in keepers.values():
-                keeper.look()
-
-        watching = await watch_accounts(account_changes(app), follow_accounts)
-        parts.ends("accounts", watching)
-        if runs_separate() and (minutes := load_settings().idle_minutes):
-            idle = end_idle_nodes(app.state.scopes, minutes * 60)
-            parts.ends("idle nodes", asyncio.create_task(idle))
+    parts.stops_with("accounts", mode.stop)
+    await mode.follow()
     await app.state.remote_access.reopen()
     for keeper in keepers.values():
         keeper.start(after=restore_task)
+    await app.state.push.start()
+    # The server does not wait for the deletion of older releases, not at its end either.
+    threading.Thread(
+        target=release_started, name="kt-old-releases", daemon=True
+    ).start()
+
+
+async def _is_busy(app: FastAPI) -> bool:
+    """Whether a creature works or somebody asks for something."""
+    return app.state.asked.lately or await sessions_at_work(app.state)
 
 
 def _read_index(session_dir: Path) -> Callable[[], Awaitable[None]]:

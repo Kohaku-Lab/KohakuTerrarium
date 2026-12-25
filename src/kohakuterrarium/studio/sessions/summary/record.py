@@ -8,12 +8,12 @@ replaced by a weaker fallback of a different source.
 import time
 from typing import Any
 
-from kohakuterrarium.modules.trigger.channel_text import said_in_channel
 from kohakuterrarium.studio.identity.session_summary import (
     COMPACTION,
     HEURISTIC,
     LLM,
 )
+from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 
 SUMMARY_KEY = "summary"
 USER = "user"
@@ -21,14 +21,14 @@ _RANK = {HEURISTIC: 1, COMPACTION: 2, LLM: 3, USER: 4}
 
 
 def read_summary(store_or_meta: Any) -> dict:
+    """The saved summary record; empty without one that says what the session is about."""
     meta = getattr(store_or_meta, "meta", store_or_meta)
     try:
         value = meta.get(SUMMARY_KEY)
     except Exception:  # noqa: BLE001
         return {}
-    if not isinstance(value, dict) or not value.get("text"):
-        return {}
-    return {**value, "text": said_in_channel(str(value["text"]))}
+    text = saved_summary({SUMMARY_KEY: value})["text"]
+    return {**value, "text": text} if text else {}
 
 
 def should_replace(current: dict, source: str, configured: str) -> bool:
@@ -55,6 +55,13 @@ def write_summary(store: Any, text: str, source: str, at_turn: int) -> dict:
     }
     store.meta[SUMMARY_KEY] = record
     return record
+
+
+def tried_at(store: Any, turn: int) -> None:
+    """Note that no better summary could be written at ``turn`` (requires blocking)."""
+    held = store.meta.get(SUMMARY_KEY)
+    if isinstance(held, dict) and held.get("source") != USER:
+        store.meta[SUMMARY_KEY] = {**held, "at_turn": int(turn)}
 
 
 def clear_summary(store: Any) -> None:

@@ -7,7 +7,7 @@ import { drawnFrom, loadMade, madeLimits } from "@/features/looks/store/madeLook
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 
 export const PARTS = ["still", "work", "wait", "idle", "sleep", "face"]
-export const NEEDED = ["still", "work"]
+export const NEEDED = ["still"]
 /** The name of the file of each part in a zip file. */
 export const FILE_NAMES = {
   still: "still.png",
@@ -25,7 +25,7 @@ export function useMaker() {
   // What is being read: "zip" or a part, "" for nothing.
   const reading = ref("")
   const zipFault = shallowRef(null)
-  // Files that were too large to be sent, by part.
+  // Files that were too large to be sent, by part, an act by its file.
   const unsent = ref({})
   const error = ref("")
   const name = ref("")
@@ -67,13 +67,22 @@ export function useMaker() {
   const take = (part, file) =>
     during(part, async () => {
       zipFault.value = null
-      const { [part]: _, ...others } = unsent.value
+      const key = part === "act" ? `act:${file.name}` : part
+      const { [key]: _, ...others } = unsent.value
       const fault = tooHeavy(file, madeLimits()?.picture_bytes, "heavy")
-      unsent.value = fault ? { ...others, [part]: { file: file.name, fault } } : others
+      unsent.value = fault ? { ...others, [key]: { file: file.name, fault } } : others
       if (fault) return
       const id = draft.value?.id || (await looksAPI.begin()).id
       show(await looksAPI.put(id, part, file))
     })
+
+  /** Takes each file as an act, called as the file, until the server refuses one. */
+  async function takeActs(files) {
+    for (const file of files) {
+      await take("act", file)
+      if (error.value) return
+    }
+  }
 
   const drop = (part) =>
     during(part, async () => {
@@ -100,6 +109,8 @@ export function useMaker() {
   }
 
   const parts = computed(() => ({ ...draft.value?.parts, ...unsent.value }))
+  /** The acts so far, as `[part, one]`. */
+  const acts = computed(() => Object.entries(parts.value).filter(([part]) => !PARTS.includes(part)))
   const missing = computed(() => draft.value?.missing || NEEDED)
   const canKeep = computed(
     () => !missing.value.length && !!name.value.trim() && !reading.value && !keeping.value,
@@ -108,6 +119,7 @@ export function useMaker() {
     draft,
     look,
     parts,
+    acts,
     missing,
     reading,
     zipFault,
@@ -117,6 +129,7 @@ export function useMaker() {
     canKeep,
     takeZip,
     take,
+    takeActs,
     drop,
     keep,
   }

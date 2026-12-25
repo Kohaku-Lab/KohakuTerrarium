@@ -3,7 +3,7 @@ import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { chatPx, looksShown } from "@/features/looks/store/shown"
+import { chatPx, facesShown, looksShown } from "@/features/looks/store/shown"
 import { useDensity } from "@/platform/device/useDensity"
 import { _resetShellKindForTests } from "@/platform/device/useShellKind"
 
@@ -20,33 +20,36 @@ beforeEach(() => {
 })
 afterEach(() => _resetShellKindForTests())
 
-const layout = (wrapper) => wrapper.find("[data-test='settings-layout']").find(".el-segmented")
+const layout = (wrapper) => wrapper.find("[data-test='settings-layout']")
 
 it("picks this device's layout, and names a pinned desktop density as the desktop", async () => {
   useDensity().setOverride("regular")
   const wrapper = mount(AppearanceSection, { global: { plugins: [ElementPlus] } })
-  const chosen = () => layout(wrapper).find("input:checked").element.closest("label").textContent
+  const chosen = () => layout(wrapper).get("[aria-pressed=true]").text()
   expect(chosen()).toBe("Desktop")
-  await layout(wrapper).findAll("input")[1].setValue()
+  await layout(wrapper).findAll("button")[1].trigger("click")
   expect(useDensity().isCompact.value).toBe(true)
   expect(localStorage.getItem("kt.density.override")).toBe("compact")
   expect(chosen()).toBe("Phone")
-  await layout(wrapper).findAll("input")[0].setValue()
+  await layout(wrapper).findAll("button")[0].trigger("click")
   expect(localStorage.getItem("kt.density.override")).toBe(null)
   wrapper.unmount()
 })
 
-it("one switch takes the pictures away, and the size counts while they are there", async () => {
+it("one switch takes all pictures away; the figure in the chat and the faces go each by itself", async () => {
   const wrapper = mount(AppearanceSection, { global: { plugins: [ElementPlus] } })
   const size = () => wrapper.find("[data-test='settings-looks-size']")
   expect(looksShown.value).toBe(true)
   expect(chatPx.value).toBe(160)
-  await size().findAll("input")[2].setValue()
-  expect(chatPx.value).toBe(240)
+  await size().findAll("button")[0].trigger("click")
+  expect([chatPx.value, facesShown.value, looksShown.value]).toEqual([0, true, true])
+  await size().findAll("button")[3].trigger("click")
+  await wrapper.get("[data-test='settings-looks-faces'] .el-switch").trigger("click")
+  expect([chatPx.value, facesShown.value, looksShown.value]).toEqual([240, false, true])
   await wrapper.get("[data-test='settings-looks'] .el-switch").trigger("click")
-  expect(looksShown.value).toBe(false)
+  expect([looksShown.value, facesShown.value]).toEqual([false, false])
   expect(size().exists()).toBe(false)
   await wrapper.get("[data-test='settings-looks'] .el-switch").trigger("click")
-  expect([looksShown.value, chatPx.value]).toEqual([true, 240])
+  expect([looksShown.value, facesShown.value, chatPx.value]).toEqual([true, false, 240])
   wrapper.unmount()
 })

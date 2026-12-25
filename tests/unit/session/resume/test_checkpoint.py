@@ -11,15 +11,14 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.resume.checkpoint import prepare_clean_checkpoint
 from kohakuterrarium.session.store import SessionStore
+from tests.helpers.resume_point import stage_turn
 from tests.helpers.session_formats import rewrite_records
-from tests.unit.session.store.records.test_resume_point import staged_store
 
 
 @pytest.fixture
 def clean_point(tmp_path):
     path = tmp_path / "point.kohakutr"
-    store = staged_store(path)
-    store.close(update_status=False)
+    stage_turn(SessionStore(path)).close(update_status=False)
     with closing(SessionStore(path)) as reopened:
         agent = SimpleNamespace(
             config=AgentConfig(name="plain"), output_router=OutputRouter(NoneOutput())

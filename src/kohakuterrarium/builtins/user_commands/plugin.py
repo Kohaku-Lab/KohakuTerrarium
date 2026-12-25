@@ -1,6 +1,7 @@
 """List, enable, disable, or toggle runtime plugins."""
 
 from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.builtins.module_words import ModuleWords, together
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -23,7 +24,7 @@ class PluginCommand(BaseUserCommand):
     ) -> UserCommandResult:
         say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
 
         mgr = context.agent.plugins
         if not mgr:
@@ -72,16 +73,21 @@ class PluginCommand(BaseUserCommand):
 
         lines = []
         options = []
-        for p in plugins:
+        entries = together({**p, "type": "plugin"} for p in plugins)
+        for at, p in ((at, p) for entry in entries for at, p in enumerate(entry)):
             status = "enabled" if p["enabled"] else "disabled"
-            description = p.get("description") or say("No description")
+            words = ModuleWords(p, say.language)
+            description = words.about or say("No description")
+            if words.group and at == 0:
+                lines.append(" · ".join(filter(None, (words.group, words.group_about))))
+            indent = "  " if words.group else ""
             lines.append(
-                f"{say.enabled(p['enabled'])}  {p['name']:<24} p{p['priority']}  {description}"
+                f"{indent}{say.enabled(p['enabled'])}  {p['name']:<24} p{p['priority']}  {description}"
             )
             options.append(
                 {
                     "value": f"toggle {p['name']}",
-                    "label": p["name"],
+                    "label": words.called,
                     "description": description,
                     "status": status,
                     "priority": p["priority"],
@@ -94,7 +100,7 @@ class PluginCommand(BaseUserCommand):
             say("Select a plugin to toggle it, or use /plugin enable|disable <name>")
         )
         lines.append(
-            say("Tip: /module covers plugins + provider-native tools in one surface.")
+            say("Tip: /module covers plugins + provider-native tools in one place.")
         )
 
         return UserCommandResult(

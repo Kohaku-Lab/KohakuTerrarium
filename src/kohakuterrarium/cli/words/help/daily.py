@@ -1,6 +1,20 @@
 """``--help`` of setting KT up, of packages and of the web page."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "What your sessions used and cost in the last days": (
+        "最近幾天各個工作階段用了多少、花了多少",
+        "最近几天各个会话用了多少、花了多少",
+        "ここ数日のセッションの使用量と費用",
+        "최근 며칠 동안 세션이 쓴 양과 비용",
+        "Was deine Sitzungen in den letzten Tagen verbraucht und gekostet haben",
+    ),
+    "How many days, today included (default: 7)": (
+        "幾天，包含今天（預設 7）",
+        "几天，包含今天（默认 7）",
+        "日数、今日を含む（既定: 7）",
+        "며칠 동안인지, 오늘 포함(기본값: 7)",
+        "Wie viele Tage, heute eingeschlossen (Standard: 7)",
+    ),
     # kt setup
     "Connect a model. Asks in a terminal; with --source it asks nothing.": (
         "連接模型。在終端機裡會一步步問你；加上 --source 就不問。",
@@ -19,9 +33,9 @@ WORDS: dict[str, tuple[str, ...]] = {
     "the company of the key, e.g. openai": (
         "金鑰是哪一家的，例如 openai",
         "密钥是哪一家的，例如 openai",
-        "キーの会社。例：openai",
+        "キーの提供元。例：openai",
         "키의 회사. 예: openai",
-        "die Firma des Schlüssels, z. B. openai",
+        "von welcher Firma der Schlüssel ist, z. B. openai",
     ),
     "environment variable that holds the key": (
         "存放金鑰的環境變數",
@@ -37,7 +51,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "모델 서버의 주소(--source server와 함께)",
         "Adresse eines Modellservers (mit --source server)",
     ),
-    "kind of API behind --url; told from the address without it": (
+    "Forget the sign-in kept on this computer for the server at --url": (
+        "忘記這台電腦為 --url 的伺服器記住的登入",
+        "忘记这台电脑为 --url 的服务器记住的登录",
+        "--url のサーバー用にこのコンピューターに保存したログインを消す",
+        "--url 서버용으로 이 컴퓨터에 남겨 둔 로그인을 지우기",
+        "Die auf diesem Computer gemerkte Anmeldung beim Server unter --url vergessen",
+    ),
+    "kind of API behind --url; without it, KT tells from the address": (
         "--url 的 API 種類；不寫就從位址判斷",
         "--url 的 API 种类；不写就从地址判断",
         "--url の API の種類。省略するとアドレスから判断",
@@ -52,8 +73,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "das Modell",
     ),
     "begin with the creatures of kt-biome, or with one of your own": (
-        "用 kt-biome 現成的生物開始，或自己做一個",
-        "用 kt-biome 现成的生物开始，或自己做一个",
+        "用 kt-biome 現成的生物開始，或自己做一隻",
+        "用 kt-biome 现成的生物开始，或自己做一只",
         "kt-biome のクリーチャーで始めるか、自分のもので始めるか",
         "kt-biome의 크리처로 시작할지, 직접 만든 것으로 시작할지",
         "mit den Kreaturen aus kt-biome beginnen oder mit einer eigenen",
@@ -69,7 +90,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "在練習資料夾裡的五堂短課；沒有模型時是示範",
         "在练习文件夹里的五节短课；没有模型时是演示",
         "練習用フォルダーでの短い 5 レッスン。モデルがなければデモ",
-        "연습 폴더에서 하는 짧은 수업 다섯 개. 모델이 없으면 데모",
+        "연습 폴더에서 하는 짧은 레슨 다섯 개. 모델이 없으면 데모",
         "fünf kurze Lektionen in einem Übungsordner; ohne Modell als Demo",
     ),
     "only say whether a model is connected": (
@@ -108,17 +129,39 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Sprache der Texte",
     ),
     # kt doctor, kt login
-    "Also check this creature: a folder, or @package/creatures/name": (
-        "也檢查這個生物：資料夾，或 @套件/creatures/名稱",
-        "也检查这个生物：文件夹，或 @包/creatures/名称",
-        "このクリーチャーも確認：フォルダー、または @パッケージ/creatures/名前",
-        "이 크리처도 점검: 폴더 또는 @패키지/creatures/이름",
-        "Auch diese Kreatur prüfen: ein Ordner oder @paket/creatures/name",
+    "Also check this package, creature or recipe: a folder, or @package/creatures/name": (
+        "也檢查這個套件、生物或配方：資料夾，或 @套件/creatures/名稱",
+        "也检查这个包、生物或配方：文件夹，或 @包/creatures/名称",
+        "このパッケージ、クリーチャー、レシピも確認：フォルダー、または @パッケージ/creatures/名前",
+        "이 패키지, 크리처, 레시피도 점검: 폴더 또는 @패키지/creatures/이름",
+        "Auch dieses Paket, diese Kreatur oder dieses Rezept prüfen: ein Ordner oder @paket/creatures/name",
+    ),
+    # kt validate
+    "Check a package before you share it: one line for each fault": (
+        "分享套件之前先檢查：每個錯誤一行",
+        "分享包之前先检查：每个错误一行",
+        "公開する前にパッケージを確認：問題 1 件につき 1 行",
+        "공유하기 전에 패키지를 점검: 문제마다 한 줄",
+        "Ein Paket prüfen, bevor du es teilst: eine Zeile je Fehler",
+    ),
+    "Check a package, a creature or a recipe without a model. It need not be installed, and its code is imported. Each fault is one line, file:line: what is wrong. The exit code is 0 without faults, else 1.": (
+        "不用模型就能檢查套件、生物或配方。不必先安裝；它的程式碼會被載入。每個錯誤一行：檔案:行號: 哪裡不對。沒有錯誤時結束碼是 0，否則是 1。",
+        "不用模型就能检查包、生物或配方。不必先安装；它的代码会被加载。每个错误一行：文件:行号: 哪里不对。没有错误时退出码是 0，否则是 1。",
+        "モデルなしでパッケージ、クリーチャー、レシピを確認します。インストールは不要で、コードは読み込まれます。問題は 1 件 1 行で、ファイル:行: 内容 と表示します。終了コードは問題がなければ 0、あれば 1 です。",
+        "모델 없이 패키지, 크리처, 레시피를 점검합니다. 설치하지 않아도 되며, 코드는 불러옵니다. 문제마다 한 줄로 파일:줄: 내용을 보여 줍니다. 문제가 없으면 종료 코드가 0, 있으면 1입니다.",
+        "Prüft ein Paket, eine Kreatur oder ein Rezept ohne Modell. Es muss nicht installiert sein; sein Code wird geladen. Jeder Fehler ist eine Zeile, Datei:Zeile: was nicht stimmt. Der Exit-Code ist 0 ohne Fehler, sonst 1.",
+    ),
+    "A folder, or @package/creatures/name (default: this folder)": (
+        "資料夾，或 @套件/creatures/名稱（預設：目前的資料夾）",
+        "文件夹，或 @包/creatures/名称（默认：当前文件夹）",
+        "フォルダー、または @パッケージ/creatures/名前（既定：今のフォルダー）",
+        "폴더 또는 @패키지/creatures/이름(기본값: 현재 폴더)",
+        "Ein Ordner oder @paket/creatures/name (Standard: dieser Ordner)",
     ),
     "The model to check (default: your default model)": (
         "要檢查的模型（預設：你的預設模型）",
         "要检查的模型（默认：你的默认模型）",
-        "確認するモデル（既定：いつものモデル）",
+        "確認するモデル（省略すると既定のモデル）",
         "점검할 모델(기본값: 기본 모델)",
         "Das zu prüfende Modell (Standard: dein Standardmodell)",
     ),
@@ -133,13 +176,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "供應商，例如 codex、openai、anthropic、openrouter（kt config key list 會列出全部）",
         "供应商，例如 codex、openai、anthropic、openrouter（kt config key list 会列出全部）",
         "プロバイダー。例：codex、openai、anthropic、openrouter（すべては kt config key list）",
-        "공급자. 예: codex, openai, anthropic, openrouter(전체는 kt config key list)",
+        "제공자. 예: codex, openai, anthropic, openrouter(전체는 kt config key list)",
         "Der Anbieter, zum Beispiel codex, openai, anthropic oder openrouter (kt config key list zeigt alle)",
     ),
     "Codex: sign in with a code on any device instead of this computer's browser": (
         "Codex：不用這台電腦的瀏覽器，改用代碼在任何裝置上登入",
         "Codex：不用这台电脑的浏览器，改用代码在任何设备上登录",
-        "Codex：このコンピューターのブラウザーではなく、どの端末でもコードでサインイン",
+        "Codex：このコンピューターのブラウザーの代わりに、どのデバイスからでもコードでログイン",
         "Codex: 이 컴퓨터의 브라우저 대신 아무 기기에서나 코드로 로그인",
         "Codex: mit einem Code auf einem beliebigen Gerät anmelden statt im Browser dieses Computers",
     ),
@@ -161,8 +204,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     "@name from the marketplace (also @name@version, @source/name), a git address, or a folder": (
         "市集裡的 @名稱（也可以是 @名稱@版本、@來源/名稱）、git 位址，或資料夾",
         "市场里的 @名称（也可以是 @名称@版本、@来源/名称）、git 地址，或文件夹",
-        "マーケットの @名前（@名前@バージョン、@提供元/名前 も可）、git のアドレス、またはフォルダー",
-        "마켓의 @이름(@이름@버전, @출처/이름도 가능), git 주소 또는 폴더",
+        "マーケットプレイスの @名前（@名前@バージョン、@取得元/名前 も可）、git のアドレス、またはフォルダー",
+        "마켓플레이스의 @이름(@이름@버전, @출처/이름도 가능), git 주소 또는 폴더",
         "@Name aus dem Marktplatz (auch @Name@Version, @Quelle/Name), eine git-Adresse oder ein Ordner",
     ),
     "Use the folder where it is instead of a copy": (
@@ -172,9 +215,9 @@ WORDS: dict[str, tuple[str, ...]] = {
         "복사하지 않고 원래 폴더를 그대로 사용",
         "Den Ordner dort nutzen, wo er liegt, statt ihn zu kopieren",
     ),
-    "Call the package so": (
+    "Use this name for the package": (
         "套件用這個名稱",
-        "包用这个名称",
+        "给包用这个名称",
         "パッケージをこの名前にする",
         "패키지를 이 이름으로 부름",
         "Das Paket so nennen",
@@ -208,23 +251,23 @@ WORDS: dict[str, tuple[str, ...]] = {
         "접속을 받을 주소(기본값: 이 컴퓨터만, 0.0.0.0: 집 네트워크도)",
         "Unter welcher Adresse es erreichbar ist (Standard: nur dieser Computer; 0.0.0.0: auch das Heimnetz)",
     ),
-    "The port; the next free one when it is taken": (
-        "連接埠；被佔用就用下一個空的",
-        "端口；被占用就用下一个空的",
-        "ポート。使用中なら次に空いているもの",
-        "포트. 사용 중이면 다음 빈 포트",
-        "Der Port; ist er belegt, der nächste freie",
+    "The port (default: 8001); also starts another KT beside one that runs": (
+        "連接埠（預設：8001）；已經有 KT 在執行時，也會在旁邊再開一個",
+        "端口（默认：8001）；已经有 KT 在运行时，也会在旁边再开一个",
+        "ポート（既定：8001）。KT がすでに動いていても、その横にもう一つ起動します",
+        "포트(기본값: 8001). 이미 실행 중인 KT 옆에 하나 더 시작합니다",
+        "Der Port (Standard: 8001); startet auch neben einem laufenden KT ein weiteres",
     ),
     "Without the web page (for developers of KT)": (
         "不含網頁（給開發 KT 的人）",
         "不含网页（给开发 KT 的人）",
-        "Web 画面なし（KT の開発者向け）",
+        "ウェブ画面なし（KT の開発者向け）",
         "웹 화면 없이(KT 개발자용)",
         "Ohne Weboberfläche (für Entwickler von KT)",
     ),
     "End a KT that goes on without a window because a Gems lives in it": (
-        "結束因為有 Gems 而沒有視窗仍繼續執行的 KT",
-        "结束因为有 Gems 而没有窗口仍继续运行的 KT",
+        "結束沒有視窗、因為有 Gems 才繼續執行的 KT",
+        "结束没有窗口、因为有 Gems 才继续运行的 KT",
         "Gems がいるためにウィンドウなしで動き続けている KT を終了する",
         "Gems가 살고 있어 창 없이 계속 실행 중인 KT를 종료",
         "Ein KT beenden, das ohne Fenster weiterläuft, weil ein Gems darin lebt",

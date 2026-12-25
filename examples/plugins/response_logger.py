@@ -1,7 +1,7 @@
 """Response Logger Plugin — log every LLM response and key events to a file.
 
 Demonstrates:
-  - post_llm_call: observe LLM responses (cannot modify)
+  - post_llm_call: observe LLM responses (a returned string would replace the text)
   - on_event: observe every incoming trigger event
   - on_interrupt: detect user interrupts
   - on_compact_end: detect context compaction
@@ -13,7 +13,7 @@ Usage in config.yaml:
         module: ./plugins/response_logger.py
         class: ResponseLoggerPlugin
         options:
-          path: ./logs/responses.log
+          path: ./logs/responses.log   # below the folder KT was started in
           include_full_response: false
           max_preview: 500
 """

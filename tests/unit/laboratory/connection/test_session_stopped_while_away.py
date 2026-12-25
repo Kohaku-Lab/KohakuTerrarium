@@ -10,7 +10,7 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.node import take_in
-from kohakuterrarium.api.routes.persistence import open_sessions
+from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.api.routes.sessions_v2 import active
@@ -18,7 +18,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import ctl
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.manage.change import sessions
-from kohakuterrarium.studio.manage.targets import Target
+from kohakuterrarium.studio.manage.change.subject import Subject
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.record import (
@@ -26,6 +26,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
     put_back,
     resumed_on,
 )
+from kohakuterrarium.terrarium.multi_node.stopped_sessions import stop_later
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
@@ -74,6 +75,24 @@ def _saved(one, session_id):
 
 async def _is_done(one):
     await wait_until(lambda: not one.service._record.removed_creatures, timeout=10)
+
+
+async def test_a_stop_given_as_the_machine_comes_back_needs_no_page(
+    tmp_path, monkeypatch
+):
+    """The machine has listed what it runs already, and nobody asks for a list again."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        first = await _session(one, "first")
+        await one.service.list_creatures()
+        await one.leave()
+        await one.come_back()
+        record = one.service._record
+        await wait_until(
+            lambda: "w1" in record.listed and "w1" not in record.joining, timeout=10
+        )
+        stop_later(one.service, first.graph_id, "w1", end=False)
+        await wait_until(lambda: first.creature_id not in one.engine, timeout=15)
+        await _is_done(one)
 
 
 @pytest.mark.parametrize("restart", [False, True], ids=["same host", "next host"])
@@ -163,21 +182,6 @@ async def test_what_is_there_of_a_team_stops_at_once(tmp_path, monkeypatch, by):
         await _is_done(one)
 
 
-async def test_the_conversation_of_an_away_part_ends_without_its_team(
-    tmp_path, monkeypatch
-):
-    async with _team_apart(tmp_path, monkeypatch) as (one, http, lead, far):
-        rows = (await http.get("/sessions/open")).json()
-        (row,) = [r for r in rows if r["saved_name"] == far.graph_id]
-        ended = await http.post(f"/sessions/open/{row['conversation_id']}/end")
-        assert [w["machine"] for w in ended.json()["waiting"]] == ["w1"]
-        assert _shown(one)[0] == {far.graph_id: "end_session"}
-        await one.come_back()
-        await wait_until(lambda: not far.is_running, timeout=10)
-        await _is_done(one)
-        assert lead.is_running
-
-
 @pytest.mark.parametrize("first", ["host", "worker"])
 @pytest.mark.parametrize("asked", ["end", "end and keep", "stop", "pause", "remove"])
 async def test_what_was_asked_of_an_away_part_wins_over_its_return(
@@ -247,11 +251,13 @@ async def test_what_was_asked_of_an_away_part_wins_over_its_return(
 
 async def test_who_manages_kt_is_told_that_it_waits(tmp_path, monkeypatch):
     async with _team_apart(tmp_path, monkeypatch) as (one, _http, lead, far):
-        target = Target(session_id=lead.graph_id, name="lead")
+        subject = Subject(
+            lead.graph_id, "lead", lead.graph_id, lead.creature_id, "lead"
+        )
         for change, what in ((sessions.stop, "stops"), (sessions.end, "ends")):
             if change is sessions.end:
-                target = replace(target, session_id=far.graph_id)
-            told = await change(one.service, None, target, {})
+                subject = replace(subject, session_id=far.graph_id)
+            told = await change(one.service, subject, {})
             assert f"lead {what} on w1 once" in told
 
 

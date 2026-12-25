@@ -1,17 +1,14 @@
 <template>
   <SectionShell :title="t('settings.section.appearance')" :hint="t('settings.desc.appearance')" bare>
     <div class="flex flex-col gap-6" data-test="settings-appearance">
-      <SettingsGroup data-place="look" :title="t('settings.appearance.look')">
+      <SettingsGroup data-place="look">
         <SettingsRow :title="t('common.theme')" inline>
           <el-switch :model-value="theme.dark" :active-text="t('common.dark')" :inactive-text="t('common.light')" @change="theme.toggle()" />
         </SettingsRow>
-        <SettingsRow :title="t('common.language')" :hint="t('settings.languageHint')">
+        <SettingsRow :title="t('common.language')">
           <el-select :model-value="localeStore.locale" size="small" class="!w-40" @change="localeStore.setLocale">
             <el-option v-for="option in localeOptions" :key="option.value" :label="option.label" :value="option.value" />
           </el-select>
-        </SettingsRow>
-        <SettingsRow data-test="settings-layout" :title="t('density.layout')" :hint="t('density.layoutHint')">
-          <el-segmented :model-value="layout" :options="layoutOptions" size="small" @change="setOverride" />
         </SettingsRow>
       </SettingsGroup>
 
@@ -19,34 +16,44 @@
         <SettingsRow data-test="settings-looks" :title="t('looks.shown')" :hint="t('looks.hint')" inline>
           <el-switch v-model="looksShown" />
         </SettingsRow>
+        <SettingsRow v-if="looksShown" data-test="settings-looks-faces" :title="t('looks.faces')" :hint="t('looks.facesHint')" inline>
+          <el-switch v-model="facesShown" />
+        </SettingsRow>
         <SettingsRow v-if="looksShown" data-test="settings-looks-size" :title="t('looks.size')" :hint="t('looks.sizeHint')">
-          <el-segmented v-model="chatSize" :options="sizeOptions" size="small" />
+          <Segments v-model="chatSize" :options="sizeOptions" :label="t('looks.size')" />
         </SettingsRow>
       </SettingsGroup>
 
       <SettingsGroup data-place="display" :title="t('settings.appearance.display')">
-        <SettingsRow :title="isCompact ? t('settings.prefs.mobileZoom') : t('settings.prefs.desktopZoom')" :hint="t('settings.appearance.zoomHint')">
+        <SettingsRow :title="zoomTitle">
           <KButton size="sm" variant="ghost" icon="i-carbon-subtract" :aria-label="t('settings.appearance.zoomOut')" :disabled="zoom <= MIN_UI_ZOOM" @click="setZoom(zoom - ZOOM_STEP)" />
-          <input type="range" :value="zoom" :min="MIN_UI_ZOOM" :max="MAX_UI_ZOOM" :step="ZOOM_STEP" class="w-28 accent-iolite" :aria-label="t('settings.prefs.desktopZoom')" @input="setZoom(parseFloat($event.target.value))" />
+          <input type="range" :value="zoom" :min="MIN_UI_ZOOM" :max="MAX_UI_ZOOM" :step="ZOOM_STEP" class="w-28 accent-iolite" :aria-label="zoomTitle" @input="setZoom(parseFloat($event.target.value))" />
           <KButton size="sm" variant="ghost" icon="i-carbon-add" :aria-label="t('settings.appearance.zoomIn')" :disabled="zoom >= MAX_UI_ZOOM" @click="setZoom(zoom + ZOOM_STEP)" />
           <span class="w-10 text-right font-mono kt-text-caption text-warm-500">{{ Math.round(zoom * 100) }}%</span>
           <KButton v-if="isCompact" size="sm" variant="ghost" icon="i-carbon-reset" :aria-label="t('common.reset')" :disabled="zoom === defaultZoom" @click="setZoom(defaultZoom)" />
           <KButton v-else size="sm" variant="ghost" :disabled="zoom === defaultZoom" @click="setZoom(defaultZoom)">{{ t("common.reset") }}</KButton>
         </SettingsRow>
-        <SettingsRow :title="t('settings.prefs.readingSize')" :hint="t('settings.prefs.readingSizeHint')">
-          <el-segmented :model-value="theme.readingSize" :options="readingSizeOptions" size="small" @change="theme.setReadingSize" />
+        <SettingsRow :title="t('settings.prefs.readingSize')">
+          <Segments :model-value="theme.readingSize" :options="readingSizeOptions" :label="t('settings.prefs.readingSize')" @update:model-value="theme.setReadingSize" />
+        </SettingsRow>
+        <SettingsRow data-test="settings-layout" :title="t('density.layout')" :hint="t('density.layoutHint')">
+          <Segments :model-value="layout" :options="layoutOptions" :label="t('density.layout')" @update:model-value="setOverride" />
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup data-place="text-size" :title="t('textSize.places')" :description="isCompact ? t('textSize.placesHint') : `${t('textSize.placesHint')} ${t('textSize.keys')}`">
-        <SettingsRow v-for="(_, place) in TEXT_PLACES" :key="place" :title="t(`textSize.place.${place}`)" inline><TextSizeSteps :place="place" /></SettingsRow>
-      </SettingsGroup>
+      <section v-if="overlays.size" class="flex flex-col gap-0.5" data-place="overlays">
+        <h3 class="m-0 kt-text-micro uppercase tracking-wider text-warm-500">{{ t("overlays.section.title") }}</h3>
+        <OverlaysSettings />
+      </section>
 
-      <SettingsGroup data-place="open-file" :title="t('settings.workspace.title')">
-        <SettingsRow data-test="settings-open-file" :title="t('settings.workspace.openFile')" :hint="t('settings.workspace.openFileHint')" inline>
-          <el-switch :model-value="tellsOpenFile" @change="tellsOpenFile = $event" />
-        </SettingsRow>
-      </SettingsGroup>
+      <!-- Who may not see the audit page finds what they allowed here. -->
+      <PageHosts v-if="!auth.mayChangeHost" />
+
+      <SettingsFold :inside="[t('textSize.places')]" :places="['text-size']">
+        <SettingsGroup data-place="text-size" :title="t('textSize.places')" :description="isCompact ? t('textSize.placesHint') : `${t('textSize.placesHint')} ${t('textSize.keys')}`">
+          <SettingsRow v-for="(_, place) in TEXT_PLACES" :key="place" :title="t(`textSize.place.${place}`)" inline><TextSizeSteps :place="place" /></SettingsRow>
+        </SettingsGroup>
+      </SettingsFold>
     </div>
   </SectionShell>
 </template>
@@ -54,13 +61,18 @@
 <script setup>
 import { computed } from "vue"
 
+import Segments from "@/design/choice/Segments.vue"
 import TextSizeSteps from "@/design/textSize/TextSizeSteps.vue"
-import { CHAT_SIZES, chatSize, looksShown } from "@/features/looks/store/shown"
-import { tellsOpenFile } from "@/features/session/model/files/reference/tellsOpenFile"
+import { CHAT_SIZES, chatSize, facesShown, looksShown } from "@/features/looks/store/shown"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import KButton from "@/design/ActionButton.vue"
+import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
+import PageHosts from "@/features/settings/audit/PageHosts.vue"
+import { overlays } from "@/ext/overlay/overlays"
+import OverlaysSettings from "@/ext/overlay/OverlaysSettings.vue"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
 import { LOCALE_DISPLAY_NAMES, SUPPORTED_LOCALES, useLocaleStore } from "@/platform/i18n/locale"
 import { DEFAULT_DESKTOP_ZOOM, DEFAULT_MOBILE_ZOOM, MAX_UI_ZOOM, MIN_UI_ZOOM, READING_SIZES, useThemeStore } from "@/platform/theme/theme"
@@ -70,19 +82,21 @@ import { TEXT_PLACES } from "@/platform/textSize/places"
 const ZOOM_STEP = 0.05
 
 const theme = useThemeStore()
+const auth = useAuthStore()
 const localeStore = useLocaleStore()
 const { t } = useI18n()
 const { isCompact, override, setOverride } = useDensity()
 
 const localeOptions = SUPPORTED_LOCALES.map((value) => ({ value, label: LOCALE_DISPLAY_NAMES[value] || value }))
 const LAYOUTS = ["auto", "compact", "desktop"]
-const layoutOptions = computed(() => LAYOUTS.map((value) => ({ value, label: t(`density.${value}`) })))
+const layoutOptions = computed(() => LAYOUTS.map((value) => ({ id: value, label: t(`density.${value}`) })))
 const layout = computed(() => (LAYOUTS.includes(override.value) ? override.value : "desktop"))
-const sizeOptions = computed(() => CHAT_SIZES.map((value) => ({ value, label: t(`looks.size.${value}`) })))
-const readingSizeOptions = computed(() => READING_SIZES.map((value) => ({ value, label: t(`settings.prefs.readingSize.${value}`) })))
+const sizeOptions = computed(() => CHAT_SIZES.map((value) => ({ id: value, label: t(`looks.size.${value}`) })))
+const readingSizeOptions = computed(() => READING_SIZES.map((value) => ({ id: value, label: t(`settings.prefs.readingSize.${value}`) })))
 
 // Zoom is kept per device class; the row shows the one this screen uses.
 const zoom = computed(() => (isCompact.value ? theme.mobileZoom : theme.desktopZoom))
+const zoomTitle = computed(() => t(isCompact.value ? "settings.prefs.mobileZoom" : "settings.prefs.desktopZoom"))
 const defaultZoom = computed(() => (isCompact.value ? DEFAULT_MOBILE_ZOOM : DEFAULT_DESKTOP_ZOOM))
 
 function setZoom(value) {

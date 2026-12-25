@@ -31,6 +31,7 @@ export const SIDES = {
   screen: lazy(() => import("@/features/session/side/ScreenSide.vue")),
   graph: lazy(() => import("@/features/session/side/GraphSide.vue")),
   widgets: lazy(() => import("@/features/session/side/WidgetsSide.vue")),
+  question: lazy(() => import("@/features/session/side/QuestionSide.vue")),
 }
 
 /** Whole-page session tabs other than Chat. */

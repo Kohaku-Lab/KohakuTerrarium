@@ -4,6 +4,10 @@
  * again and deny.
  */
 
+import { baseName } from "@/design/folders/paths"
+import { generationText } from "@/features/shell/waiting/generationText"
+import { creaturesOf, shownWho } from "@/features/shell/waiting/shownWho"
+
 export const LONG_LINES = 8
 const LONG_CHARS = 600
 // The part of a long call a card has room for.
@@ -22,8 +26,8 @@ export function callText(args) {
 
 /**
  * The approval `message` asks for, or null when it is another kind of question:
- * `{ tool, subagent, cwd, truncated, text, lines, long, allow, always, never, deny }`.
- * A card shows only the `excerptOf` a `long` one.
+ * `{ tool, covers, subagent, cwd, truncated, text, lines, long, allow, always, never, deny }`.
+ * `covers` is what "always" holds for. A card shows only the `excerptOf` a `long` one.
  */
 export function approvalOf(message) {
   const payload = message?.payload || {}
@@ -38,6 +42,7 @@ export function approvalOf(message) {
   const lines = text.split("\n")
   return {
     tool: payload.tool,
+    covers: payload.always || payload.tool,
     subagent: payload.subagent || "",
     cwd: payload.cwd || "",
     truncated: Boolean(payload.truncated),
@@ -51,6 +56,47 @@ export function approvalOf(message) {
   }
 }
 
+const FAMILIES = {
+  "browser_*": "touch.ask.allBrowser",
+  "computer_*": "touch.ask.allComputer",
+  group_add_node: "touch.ask.allAdding",
+}
+
+/** What an "always allow" holds for, in words: a family such as `browser_*`, adding creatures, or a tool by its name. */
+export const allowedName = (covers, t) => (FAMILIES[covers] ? t(FAMILIES[covers]) : covers)
+
+const value = (args, name) => args?.find((arg) => arg.name === name)?.value || ""
+// Where only the first words of a call are known, they are the path of a file tool.
+const FILE_NAME = /\.\w+$/
+const toFile = (id) => (args, text) => {
+  const path = args ? value(args, "path") : FILE_NAME.test(text) ? text : ""
+  return { id, what: baseName(path) }
+}
+const COMMAND = () => ({ id: "command", what: "" })
+// What a call of a tool is for the user; any other tool is asked about by its name.
+const DEEDS = {
+  write: toFile("write"),
+  edit: toFile("change"),
+  multi_edit: toFile("change"),
+  notebook_edit: toFile("change"),
+  bash: COMMAND,
+  python: COMMAND,
+  group_add_node: (args) => ({ id: "addCreature", what: value(args, "name") }),
+  group_channel: (args) => ({
+    id: value(args, "action") === "create" ? "addChannel" : "",
+    what: value(args, "channel"),
+  }),
+}
+
+/** What a call does, in words such as "write recipes.html"; "" when only the tool can be named. */
+export function deedOf({ tool, args = null, text = "" }, t) {
+  const { id = "", what = "" } = DEEDS[tool]?.(args, text) || {}
+  return id && (what || id === "command") ? t(`touch.ask.do.${id}`, { what }) : ""
+}
+
+/** The deed when it names all that is asked; of a command its beginning says more. */
+export const wholeDeedOf = (ask, t) => (DEEDS[ask.tool] !== COMMAND && deedOf(ask, t)) || ""
+
 const OPTIONS = {
   allow_once: "touch.ask.allow",
   allow_session: "touch.ask.always",
@@ -63,18 +109,18 @@ const OPTIONS = {
  * `{ prompt, options }`. Of anything but a tool approval they are as they came.
  */
 export function confirmWords(payload, t) {
-  const { tool, subagent, prompt = "", options = [] } = payload || {}
+  const { tool, always: covers, subagent, prompt = "", options = [] } = payload || {}
   if (!tool || !options.some(({ id }) => id === "allow_once")) return { prompt, options }
   const always = subagent ? "touch.ask.alwaysRun" : OPTIONS.allow_session
   const label = ({ id, label }) => {
     const key = id === "allow_session" ? always : OPTIONS[id]
-    return key ? t(key, { tool }) : label
+    const named = id === "allow_session" ? allowedName(covers || tool, t) : tool
+    return key ? t(key, { tool: named }) : label
   }
+  const what = deedOf(payload, t)
+  const question = `chat.widget.${what ? "allowThat" : "allowTool"}${subagent ? "Sub" : ""}`
   return {
-    prompt: t(subagent ? "chat.widget.allowToolSub" : "chat.widget.allowTool", {
-      tool,
-      name: subagent,
-    }),
+    prompt: t(question, { tool, what, name: subagent }),
     options: options.map((option) => ({ ...option, label: label(option) })),
   }
 }
@@ -104,36 +150,60 @@ export function pathEnd(path, max = 40) {
   return `…${end}`
 }
 
+/** The first line of an argument; of a list of steps the whole first one. The server's list has the same. */
+function startOf(value) {
+  const lines = value.split("\n").filter((line) => line.trim())
+  if (!lines[0]?.startsWith("- ")) return lines[0]?.trim() || ""
+  const next = lines.findIndex((line, i) => i > 0 && !line.startsWith("  "))
+  const first = next < 0 ? lines : lines.slice(0, next)
+  return first.map((line, i) => (i ? line : line.slice(2)).trim()).join(", ")
+}
+
 /** The first words of a question, for a row. */
 export function promptSummary(message) {
   const approval = approvalOf(message)
-  if (approval) {
-    const lines = message.payload.args.flatMap(({ value }) => value.split("\n"))
-    return lines.find((line) => line.trim())?.trim() || ""
-  }
+  if (approval) return message.payload.args.map(({ value }) => startOf(value)).find(Boolean) || ""
   const payload = message?.payload || {}
   return String(payload.prompt || payload.title || "").split("\n")[0]
 }
 
 /**
- * What `item` asks in short, `{ tool, subagent, text }` with no tool when it
+ * What `item` asks in short, `{ tool, args, subagent, text }` with no tool when it
  * is no approval; null when only who waits is known.
  */
 export function askOf(item) {
   if (!item.message) return item.asked || null
   const { tool = "", subagent = "" } = approvalOf(item.message) || {}
-  return { tool, subagent, text: promptSummary(item.message) }
+  return { tool, args: item.message.payload?.args, subagent, text: promptSummary(item.message) }
 }
+
+/** Who asks `item`, with the generation of the creature that does in a comparison. */
+export const speakerOf = (item, t) =>
+  [shownWho(item), item.generation && generationText(item.generation, t)]
+    .filter(Boolean)
+    .join(" · ")
 
 /**
  * One line for a place that already shows `name`: what is asked, after who
  * asks unless that is `name` too, or just that someone waits.
  */
 export function waitLine(item, name, t) {
-  const { tool = "", text = "" } = askOf(item) || {}
-  const what = [tool && text ? `${tool}:` : tool, text].filter(Boolean).join(" ")
-  if (what) return item.who === name ? what : `${item.who} · ${what}`
-  if (item.who !== name) return t("touch.lab.waits", { who: item.who })
+  const ask = askOf(item) || {}
+  const { tool = "", text = "" } = ask
+  if (item.cutOff) {
+    const line = t("node.cutOff.line")
+    const isNamed = shownWho(item) === name || creaturesOf(item).includes(name)
+    return isNamed ? line : `${shownWho(item)} · ${line}`
+  }
+  const who = item.who === name ? name : speakerOf(item, t)
+  if (item.drive) {
+    const line = t("drive.stop.line", { status: t("drive.status.stopped"), why: text })
+    return who === name ? line : `${who} · ${line}`
+  }
+  const what =
+    wholeDeedOf(ask, t) || [tool && text ? `${tool}:` : tool, text].filter(Boolean).join(" ")
+  if (what) return who === name ? what : `${who} · ${what}`
+  if (who !== name) return t("touch.lab.waits", { who })
   const waits = t("touch.ask.waits")
   return waits[0].toUpperCase() + waits.slice(1)
 }

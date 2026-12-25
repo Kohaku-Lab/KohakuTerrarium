@@ -1,0 +1,52 @@
+import { afterAll, beforeAll, expect, it, vi } from "vitest"
+
+import { onClock, stir } from "@/features/looks/figure/clock"
+
+beforeAll(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] }))
+afterAll(() => vi.useRealTimers())
+
+/** A drawing that wants to be called again after `ms`, with the times it was called at. */
+function drawing(ms) {
+  const at = []
+  const draw = (now) => {
+    at.push(now)
+    return now + ms
+  }
+  return { at, draw, leave: onClock(draw) }
+}
+
+it("leaves the page alone until a drawing is due, and answers what happens at once", () => {
+  const slow = drawing(10_000)
+  const fast = drawing(1000)
+  vi.advanceTimersByTime(9500)
+  expect([slow.at.length, fast.at.length]).toEqual([1, 10])
+  fast.leave()
+  expect(vi.getTimerCount()).toBe(1)
+  stir()
+  vi.advanceTimersByTime(60)
+  expect([slow.at.length, fast.at.length]).toEqual([2, 10])
+  slow.leave()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it("does not call more than 18 times a second, whatever happens", () => {
+  const { at, leave } = drawing(0)
+  for (let ms = 0; ms < 1000; ms += 5) {
+    stir()
+    vi.advanceTimersByTime(5)
+  }
+  leave()
+  expect(at.length).toBeGreaterThan(15)
+  expect(at.length).toBeLessThan(21)
+})
+
+it("forgets a drawing that leaves while it draws", () => {
+  let calls = 0
+  const leave = onClock((now) => {
+    calls++
+    leave()
+    return now
+  })
+  vi.advanceTimersByTime(1000)
+  expect(calls).toBe(1)
+})

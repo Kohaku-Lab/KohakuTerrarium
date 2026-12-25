@@ -14,10 +14,10 @@
         </div>
       </div>
       <div v-if="failed.length" class="px-3 py-2 flex items-center gap-2 text-coral" :class="showKilled ? 'kt-v2-line border-t' : ''"><span class="i-carbon-warning-alt" />{{ t("lab.restore.failed", { n: failed.length }) }}</div>
-      <ul v-if="failed.length" class="kt-v2-line border-t">
+      <ul v-if="failed.length" class="list-none kt-v2-line border-t">
         <li v-for="row in failed" :key="row.path" class="px-3 py-1.5" :data-test="`lab-restore-${row.session_id}`">
-          <ReturnFailed :failed="{ error: row.failed, againAt: row.again_at ? row.again_at * 1000 : null, path: row.path }" @done="load">
-            <div class="kt-text-caption text-warm-700 dark:text-warm-200 truncate" :class="row.names?.length ? 'font-medium' : 'font-mono'" :title="row.path">{{ nameOf(row) }}</div>
+          <ReturnFailed :failed="{ error: row.failed, said: row.said, againAt: row.again_at ? row.again_at * 1000 : null, path: row.path }" @done="load">
+            <div class="kt-text-caption text-warm-700 dark:text-warm-200 truncate" :class="row.names?.length || row.title ? 'font-medium' : 'font-mono'" :title="row.path">{{ nameOf(row) }}</div>
           </ReturnFailed>
         </li>
       </ul>
@@ -88,9 +88,10 @@ function hideKilled() {
   }
 }
 
-/** The creatures of a session of another machine with that machine, else the name of its file. */
+/** The creatures of a session of another machine with that machine, else its title or file. */
 function nameOf(row) {
   if (row.names?.length) return `${row.names.join(", ")} · ${row.node_id}`
+  if (row.title) return row.title
   return String(row.path || "")
     .split(/[\\/]/)
     .pop()

@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium import Terrarium, TurnEnded
-from kohakuterrarium.errors import AgentNotRunningError, ConflictError, TurnError
+from kohakuterrarium import Terrarium
+from kohakuterrarium.errors import AgentNotRunningError, ConflictError
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -24,7 +24,7 @@ from kohakuterrarium.core.conversation.continuation import (
     selected_branch_view,
     selected_history,
 )
-from kohakuterrarium.core.jobs.job import JobState
+from kohakuterrarium.core.jobs.job import USER_STOPPED, JobState
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.session.resume.resume import resume_agent
@@ -32,6 +32,7 @@ from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
 
 import tests.helpers.history_protocol as history_protocol
 from tests.helpers.edge_cover import edge_cover
+from tests.helpers.shown_branch import show_branch
 from tests.helpers.waiting import wait_until
 from tests.helpers.history_protocol import (
     HistoryState,
@@ -46,13 +47,14 @@ from tests.helpers.two_job_protocol import (
 )
 
 
-@pytest.mark.parametrize("pending,error", [(True, None), (False, "failed")])
-def test_history_mutation_rejects_pending_interruption_settlement(pending, error):
-    agent = SimpleNamespace(
-        _interrupt_finalizers={object()} if pending else set(),
-        _interrupt_finalizer_error=error,
-    )
-    with pytest.raises(ConflictError, match="interruption settlement"):
+def _refused(code: str):
+    """That it was refused for ``code``."""
+    return lambda error: error.code == code
+
+
+def test_history_mutation_rejects_pending_interruption_settlement():
+    agent = SimpleNamespace(_interrupt_finalizers={object()})
+    with pytest.raises(ConflictError, check=_refused("interrupt_settling")):
         require_no_running_jobs(agent)
 
 
@@ -393,9 +395,8 @@ async def test_stop_during_direct_interrupt_does_not_duplicate_result(tmp_path):
             )
 
 
-@pytest.mark.parametrize("error_message", ["cannot deliver interrupted result", ""])
-async def test_finalizer_exception_blocks_following_turn(
-    tmp_path, monkeypatch, error_message
+async def test_a_stopped_call_that_cannot_be_settled_does_not_lock_the_creature(
+    tmp_path, monkeypatch
 ):
     tool = history_protocol._Work("promoted", False)
     provider = history_protocol._Provider("promoted")
@@ -418,12 +419,9 @@ async def test_finalizer_exception_blocks_following_turn(
             await asyncio.wait_for(tool.started.wait(), 8)
 
             def broken(*args, **kwargs):
-                raise RuntimeError(error_message)
+                raise RuntimeError("cannot deliver interrupted result")
 
-            recorder = OutputRecorder()
-            agent.output_router.add_secondary(recorder)
-            job_id = next(iter(agent._active_handles))
-            monkeypatch.setattr(agent, "_append_interrupted_tool_message", broken)
+            monkeypatch.setattr(agent, "_answer_stopped_call", broken)
             agent.interrupt()
             await asyncio.wait_for(tool.cleanup.wait(), 8)
             await asyncio.wait_for(turn, 8)
@@ -442,22 +440,15 @@ async def test_finalizer_exception_blocks_following_turn(
             finally:
                 tool.release.set()
                 outcomes = await asyncio.wait_for(batch, 8)
-            assert all(
-                isinstance(exc, TurnError) and "settlement failed" in str(exc)
-                for exc in outcomes
+            assert outcomes == [True, False]
+            assert provider.call_count == before + 1
+            asked = [m["content"] for m in provider.call_log[-1] if m["role"] == "user"]
+            assert "primary" in asked[-1] and "folded" in asked[-1]
+            assert not agent._interrupt_finalizers and not agent._active_handles
+            assert await agent.inject_input(
+                "on this branch", branch_view=live_branch_path(agent)
             )
-            await wait_until(lambda: not agent._interrupt_finalizers, timeout=8)
-            agent._cancel_job(job_id, tool.tool_name)
-            with pytest.raises(RuntimeError, match="settlement failed"):
-                await agent._await_interrupt_finalizers()
-            assert recorder.activity_types().count("tool_error") == 1
-            result = await creature.run("next request", timeout=3, raise_on_error=False)
-            assert result.status == "error"
-            with pytest.raises(TurnError, match="Interrupted job settlement failed"):
-                await agent.inject_input(
-                    "not buffered", branch_view=live_branch_path(agent)
-                )
-            assert provider.call_count == before
+            assert provider.call_count == before + 2
         finally:
             tool.release.set()
             await asyncio.gather(turn, return_exceptions=True)
@@ -496,11 +487,6 @@ async def test_full_turn_interrupt_finalizer_fences_next_turn(tmp_path):
                 timeout=3,
             )
 
-        async def streamed(text):
-            async for event in creature.run_stream(text, timeout=8):
-                if isinstance(event, TurnEnded):
-                    return event.result
-
         try:
             await asyncio.wait_for(tool.started.wait(), 8)
             agent.interrupt()
@@ -508,37 +494,19 @@ async def test_full_turn_interrupt_finalizer_fences_next_turn(tmp_path):
             await asyncio.wait_for(turn, 8)
             (finalizer,) = agent._interrupt_finalizers
             before = provider.call_count
-            outcomes = []
-            for text, request in (
-                ("discard run", creature.run),
-                ("discard stream", streamed),
-            ):
-                task = asyncio.create_task(request(text))
-                tasks.append(task)
-                await wait_claim(text)
-                agent.interrupt()
-                result = await asyncio.wait_for(task, 3)
-                outcomes.append((result.status, result.interrupted_by_user))
-            assert outcomes == [("interrupted", True)] * 2
-
             batched = [
                 asyncio.create_task(agent.inject_input(text))
-                for text in ("discard primary", "discard folded")
+                for text in ("held primary", "held folded")
             ]
             tasks.extend(batched)
-            await wait_claim("discard primary")
+            await wait_claim("held primary")
             assert [env.event.content for env in agent._active_event_run] == [
-                "discard primary",
-                "discard folded",
+                "held primary",
+                "held folded",
             ]
             agent.interrupt()
-            assert await asyncio.wait_for(asyncio.gather(*batched), 3) == [True, False]
-            assert provider.call_count == before
-            assert not finalizer.done()
-
             next_turn = asyncio.create_task(creature.run("next request", timeout=8))
             tasks.append(next_turn)
-            await wait_claim("next request")
 
             async def switch_after_settlement():
                 await finalizer
@@ -548,8 +516,9 @@ async def test_full_turn_interrupt_finalizer_fences_next_turn(tmp_path):
             switch = asyncio.create_task(switch_after_settlement())
             tasks.append(switch)
             tool.release.set()
-            with pytest.raises(ConflictError, match="while a turn is active"):
+            with pytest.raises(ConflictError, check=_refused("turn_active")):
                 await asyncio.wait_for(switch, 8)
+            assert await asyncio.wait_for(asyncio.gather(*batched), 3) == [True, False]
             next_result = await next_turn
             assert next_result.ok
             assert not any(
@@ -561,8 +530,8 @@ async def test_full_turn_interrupt_finalizer_fences_next_turn(tmp_path):
                 if m.get("role") == "user"
             ]
             assert "edited branch" in users and "original branch" not in users
-            assert "next request" in users
-            assert not any("discard " in str(content) for content in users)
+            assert "held primary" in users[-2] and "held folded" in users[-2]
+            assert users[-1] == "next request" and provider.call_count == before + 1
             assert await agent.inject_input("switch after turn", branch_view={1: 1})
             assert live_branch_path(agent)[1] == 1
         finally:
@@ -842,7 +811,7 @@ async def test_user_input_folded_behind_a_channel_message_opens_its_turn(tmp_pat
             ("user", "U3"),
             ("assistant", "A4"),
         ]
-        agent._reload_conversation_under_branch_view(live_branch_path(agent))
+        show_branch(agent, live_branch_path(agent))
         assert _non_system(agent) == live
     finally:
         provider.release.set()
@@ -1129,7 +1098,7 @@ async def test_running_job_keeps_same_view_and_rejects_history_change(
             assert results[0]["final_state"] == "cancelled"
             assert agent.executor.get_result(job_id).cancelled is True
         feedback = (
-            f"[Tool {job_id} cancelled]"
+            f"[Tool {job_id} cancelled]\nCancelled: {USER_STOPPED}"
             if cancelled
             else f"[Tool {job_id} completed]\nRESULT_reviewbg"
         )
@@ -1480,14 +1449,14 @@ async def test_refused_switch_changes_nothing_and_frees_the_input_queue(
         before = _snapshot(agent, provider)
         with monkeypatch.context() as patched:
             patched.setattr(type(agent.compact_manager), "is_compacting", True)
-            with pytest.raises(ConflictError, match="compaction"):
+            with pytest.raises(ConflictError, check=_refused("compaction_running")):
                 await agent.select_branch(1, 1)
         assert _snapshot(agent, provider) == before
         assert agent._consumer_hold is None
 
         turn = asyncio.create_task(creature.run("U2", timeout=8))
         await asyncio.wait_for(provider.entered.wait(), 5)
-        with pytest.raises(ConflictError, match="turn is active"):
+        with pytest.raises(ConflictError, check=_refused("turn_active")):
             await agent.select_branch(1, 1)
         provider.release.set()
         await turn

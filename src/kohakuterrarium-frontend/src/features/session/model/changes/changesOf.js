@@ -2,7 +2,7 @@
 
 import { changeCounts } from "@/features/chat/tools/change/changeHunks"
 import { startsTurn } from "@/features/chat/message/answers"
-import { fullPath, pathKey } from "@/features/session/touch/files/changes"
+import { fullPath, pathKey } from "@/features/session/model/files/paths"
 import { toolCommand } from "@/features/session/model/workspace/touchedFiles"
 
 const COMMANDS = new Set(["bash", "python"])
@@ -31,6 +31,18 @@ function turnAt(messages, index) {
   let start = index
   while (start > 0 && !startsTurn(messages[start])) start -= 1
   return messages.slice(start, index + 1)
+}
+
+/** `turnAt` that gives the same array for a turn as long as its messages are the same. */
+export function keptTurns() {
+  const known = new WeakMap()
+  return (messages, index) => {
+    const turn = turnAt(messages, index)
+    const before = known.get(turn.at(-1))
+    if (before?.length === turn.length && before.every((one, at) => one === turn[at])) return before
+    known.set(turn.at(-1), turn)
+    return turn
+  }
 }
 
 /**

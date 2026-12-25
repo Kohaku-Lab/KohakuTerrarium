@@ -187,7 +187,7 @@ class SubAgentConfig:
         extra = {k: v for k, v in data.items() if k not in known_fields}
 
         if extra:
-            filtered.setdefault("extra", {}).update(extra)
+            filtered["extra"] = {**(filtered.get("extra") or {}), **extra}
 
         return cls(**filtered)
 

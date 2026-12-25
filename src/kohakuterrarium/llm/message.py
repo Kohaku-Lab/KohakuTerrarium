@@ -2,11 +2,24 @@
 Define typed text, file, image, and conversation message structures.
 """
 
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from kohakuterrarium.utils.text import clean_text
+
 Role = Literal["system", "user", "assistant", "tool"]
+
+# Field of a request's user message: schemas of tools the model may call from there on.
+# Only a provider whose ``takes_added_tools()`` is true gets such a request.
+ADDED_TOOLS_KEY = "_kt_added_tools"
+# Field of an assistant message: its content blocks as Anthropic sent them.
+KT_CONTENT_KEY = "_kt_anthropic_content"
+
+
+def _ordered_like(fields: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+    """``values`` in the key order of ``fields``, whatever order a store gave them."""
+    return {key: values[key] for key in (*fields, *values) if key in values}
 
 
 def _part_wire(part: Any, fields: dict[str, Any]) -> dict[str, Any]:
@@ -17,15 +30,17 @@ def _part_wire(part: Any, fields: dict[str, Any]) -> dict[str, Any]:
     initial = part._initial_fields
     for key, value in fields.items():
         if isinstance(value, dict):
-            nested = result.setdefault(key, {})
+            nested = result[key] = result.get(key) or {}
             for subkey, subvalue in value.items():
                 if subkey in nested or subvalue != initial.get(key, {}).get(subkey):
                     nested[subkey] = subvalue
-            if not nested:
+            if nested:
+                result[key] = _ordered_like(value, nested)
+            else:
                 result.pop(key)
         elif key in result or value != initial.get(key):
             result[key] = value
-    return result
+    return _ordered_like(fields, result)
 
 
 @dataclass
@@ -51,12 +66,21 @@ class FilePart:
     data_base64: str | None = None
     encoding: Literal["utf-8", "base64"] | None = None
     is_inline: bool = False
+    # Of a sound or a video, from which second on and how many; None for all of it.
+    start: float | None = None
+    seconds: float | None = None
+    # What the model gets of it: its ``path`` on this machine and the ``parts``; also
+    # ``whole``, all parts when these are cut for a small context, and for how
+    # ``much``: the tokens, and whether the model sees.
+    shown: dict[str, Any] | None = None
     type: Literal["file"] = "file"
 
     def to_dict(self) -> dict[str, Any]:
+        part = {"start": self.start, "seconds": self.seconds}
         return _part_wire(
             self,
             {
+                **({"shown": self.shown} if self.shown else {}),
                 "type": "file",
                 "file": {
                     "path": self.path,
@@ -66,6 +90,7 @@ class FilePart:
                     "data_base64": self.data_base64,
                     "encoding": self.encoding,
                     "is_inline": self.is_inline,
+                    **{key: value for key, value in part.items() if value},
                 },
             },
         )
@@ -81,6 +106,8 @@ class ImagePart:
         None  # Identifies the display source, such as an attachment, emoji, or frame.
     )
     source_name: str | None = None  # Filename or source identifier shown to users.
+    # The path the model was told for a picture that was given to a creature.
+    place: str | None = None
     type: Literal["image_url"] = "image_url"
 
     def to_dict(self) -> dict[str, Any]:
@@ -95,11 +122,13 @@ class ImagePart:
         if (
             self.source_type
             or self.source_name
+            or self.place
             or getattr(self, "_persisted_fields", {}).get("meta")
         ):
             result["meta"] = {
                 "source_type": self.source_type,
                 "source_name": self.source_name,
+                **({"place": self.place} if self.place else {}),
             }
         return _part_wire(self, result)
 
@@ -129,6 +158,7 @@ def content_part_from_dict(data: dict[str, Any]) -> ContentPart | None:
             detail=img_data.get("detail", "low"),
             source_type=meta.get("source_type"),
             source_name=meta.get("source_name"),
+            place=meta.get("place"),
         )
     elif part_type == "file":
         file_data = data.get("file", {})
@@ -140,6 +170,9 @@ def content_part_from_dict(data: dict[str, Any]) -> ContentPart | None:
             data_base64=file_data.get("data_base64"),
             encoding=file_data.get("encoding"),
             is_inline=bool(file_data.get("is_inline", False)),
+            start=file_data.get("start"),
+            seconds=file_data.get("seconds"),
+            shown=data.get("shown"),
         )
     else:
         return None
@@ -148,10 +181,52 @@ def content_part_from_dict(data: dict[str, Any]) -> ContentPart | None:
     return part
 
 
+def clean_content(content: Any) -> Any:
+    """Message content whose text UTF-8 can hold; the same object when it is."""
+    if isinstance(content, str):
+        return clean_text(content)
+    if not isinstance(content, list):
+        return content
+    parts = [_clean_part(part) for part in content]
+    return parts if any(a is not b for a, b in zip(parts, content)) else content
+
+
+def _clean_part(part: Any) -> Any:
+    is_raw = isinstance(part, dict)
+    if not is_raw and not isinstance(part, TextPart):
+        return part
+    text = part.get("text") if is_raw else part.text
+    if not isinstance(text, str) or (cleaned := clean_text(text)) is text:
+        return part
+    if is_raw:
+        return {**part, "text": cleaned}
+    part = copy(part)
+    part.text = cleaned
+    return part
+
+
+def says_nothing(message: dict[str, Any]) -> bool:
+    """Whether a wire message is an answer without text, calls or provider state."""
+    if message.get("role") != "assistant" or any(
+        value
+        for key, value in message.items()
+        if key not in ("role", "content", "name")
+    ):
+        return False
+    content = message.get("content")
+    if not isinstance(content, list):
+        return not (content or "").strip()
+    return all(
+        part.get("type") == "text" and not (part.get("text") or "").strip()
+        for part in content
+    )
+
+
 def normalize_content_parts(
     content: str | list[ContentPart | RawContentPart] | None,
 ) -> str | list[ContentPart] | None:
-    """Normalize content into typed parts where applicable."""
+    """Normalize content into typed parts whose text UTF-8 can hold."""
+    content = clean_content(content)
     if content is None or isinstance(content, str):
         return content
 
@@ -240,6 +315,17 @@ def _detached(value: Any, memo: dict[int, Any]) -> Any:
     return copied
 
 
+@dataclass(frozen=True)
+class FittedText:
+    """Texts that stand for longer ones, by their place in the content of a message.
+
+    ``known`` tells for which content and which limit they were made.
+    """
+
+    known: str
+    texts: dict[int, str]
+
+
 @dataclass
 class Message:
     """Conversation message with multimodal content and provider-owned extra fields."""
@@ -251,6 +337,8 @@ class Message:
     tool_calls: list[dict[str, Any]] | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     extra_fields: dict[str, Any] = field(default_factory=dict)
+    # What the model gets of texts that its context has no room for; never saved.
+    fitted: FittedText | None = field(default=None, repr=False, compare=False)
 
     def __deepcopy__(self, memo: dict[int, Any]) -> "Message":
         """A copy that shares no mutable value with this message."""
@@ -306,6 +394,21 @@ class Message:
             tool_calls=data.get("tool_calls"),
             extra_fields=extras,
         )
+
+    def as_sent(self) -> "Message":
+        """This message as the model gets it, with its overlong texts cut."""
+        if self.fitted is None:
+            return self
+        sent, texts = copy(self), self.fitted.texts
+        sent.fitted = None
+        if isinstance(self.content, str):
+            sent.content = texts.get(0, self.content)
+        else:
+            sent.content = [
+                TextPart(text=texts[at]) if at in texts else part
+                for at, part in enumerate(self.content)
+            ]
+        return sent
 
     def get_text_content(self) -> str:
         """Extract text, joining text parts from multimodal content."""

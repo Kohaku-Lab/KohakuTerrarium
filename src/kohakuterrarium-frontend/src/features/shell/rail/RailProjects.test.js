@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
     listOpen: vi.fn(),
     endConversation: vi.fn(),
     setTitle: vi.fn(),
+    setMarks: vi.fn(),
     delete: vi.fn(),
   },
 }))
@@ -47,9 +48,10 @@ vi.mock("element-plus", () => ({
 vi.mock("@/features/shell/newSession/NewSessionDialog.vue", () => ({
   default: {
     name: "NewSessionDialog",
-    props: ["initialPwd"],
+    props: ["initialPwd", "initialNode"],
     emits: ["close"],
-    template: "<div data-test='new-dialog' :data-pwd='initialPwd' @click=\"$emit('close')\" />",
+    template:
+      "<div data-test='new-dialog' :data-pwd='initialPwd' :data-node='initialNode' @click=\"$emit('close')\" />",
   },
 }))
 vi.mock("@/design/folders/DirectoryPickerDialog.vue", () => ({
@@ -66,6 +68,7 @@ import RailProjects from "./RailProjects.vue"
 import { DirectoryPicker } from "@/design/dialog/laterDialogs"
 import { loadView } from "@/platform/pageVersion/lazyView"
 import { nativeMenuSupported, showNativeMenu } from "@/platform/desktop/nativeMenu"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
@@ -102,9 +105,9 @@ beforeEach(() => {
   server = {
     projects: [
       P("pinned", { pinned: true, saved: true }),
-      P("busy", { running_count: 2 }),
+      P("busy", { running_count: 2, above: "shop" }),
       P("gone", { exists: false }),
-      P("far", { node: "worker-1" }),
+      P("far", { node: "worker-1", above: "worker-1" }),
     ],
     unassigned: { session_count: 5, running_count: 0, last_active: null },
   }
@@ -141,6 +144,9 @@ describe("RailProjects: list", () => {
     expect(api.projects.list).toHaveBeenCalledWith({ includeHidden: false })
     const names = w.findAll('[data-test="project-name"]').map((n) => n.text())
     expect(names).toEqual(["PINNED", "BUSY", "GONE", "FAR"])
+    expect(projectRow(w, "busy").find('[data-test="project-above"]').text()).toBe("shop")
+    // Its machine stands there already.
+    expect(projectRow(w, "far").find('[data-test="project-above"]').exists()).toBe(false)
     expect(projectRow(w, "pinned").find('[data-test="project-pinned"]').exists()).toBe(true)
     expect(projectRow(w, "busy").find('[data-test="project-running"]').text()).toBe("2")
     expect(projectRow(w, "pinned").find('[data-test="project-running"]').exists()).toBe(false)
@@ -159,6 +165,20 @@ describe("RailProjects: list", () => {
     w.unmount()
   })
 
+  it("says that it loads, and that it could not, with a way to try again", async () => {
+    api.projects.list.mockRejectedValueOnce(new Error("no answer"))
+    const w = mountRail()
+    expect(w.find('[data-test="loading-line"]').text()).toBe("common.loading")
+    await flushPromises()
+    expect(w.find('[data-test="loading-line"]').exists()).toBe(false)
+    expect(w.find('[data-test="projects-error"]').text()).toContain("no answer")
+    await w.find('[data-test="projects-error"] button').trigger("click")
+    await flushPromises()
+    expect(w.find('[data-test="projects-error"]').exists()).toBe(false)
+    expect(projectRow(w, "busy").exists()).toBe(true)
+    w.unmount()
+  })
+
   it("leaves out the No project row when no session is unassigned, and shows a hint with Add folder when empty", async () => {
     server = { projects: [], unassigned: { session_count: 0, running_count: 0, last_active: null } }
     const w = mountRail()
@@ -173,25 +193,19 @@ describe("RailProjects: list", () => {
     w.unmount()
   })
 
-  it("adds a folder from the header and reports a refused one", async () => {
-    const w = mountRail()
-    await flushPromises()
-    api.projects.add.mockRejectedValueOnce({
-      response: { status: 400, data: { detail: "missing" } },
-    })
-    await w.find('[data-test="projects-add"]').trigger("click")
-    await w.find('[data-test="picker-pick"]').trigger("click")
-    await flushPromises()
-    expect(messages.error).toHaveBeenCalled()
-    w.unmount()
-  })
-
-  it("re-reads when the number of running sessions changes", async () => {
+  it("re-reads when a running session begins, but not for one a Gem lives in", async () => {
     const w = mountRail()
     await flushPromises()
     const calls = api.projects.list.mock.calls.length
     const conversations = useConversationsStore()
     conversations.rows = [{ id: "c1", saved_name: "live_s", is_live: true, runtime_id: "rt1" }]
+    await flushPromises()
+    expect(api.projects.list.mock.calls.length).toBe(calls + 1)
+    const kept_by = { kind: "gem", id: "ruby" }
+    conversations.rows = [
+      ...conversations.rows,
+      { id: "c2", saved_name: "ruby_1", is_live: true, runtime_id: "rt2", kept_by },
+    ]
     await flushPromises()
     expect(api.projects.list.mock.calls.length).toBe(calls + 1)
     w.unmount()
@@ -245,7 +259,7 @@ describe("RailProjects: a project's sessions", () => {
     createSession.mockRejectedValueOnce(new Error("nope"))
     await old.trigger("click")
     await flushPromises()
-    expect(messages.error).toHaveBeenCalledWith("sessions.resumeFailed")
+    expect(messages.error.mock.lastCall[0].message).toBe("sessions.resumeFailed")
 
     expect(projectRow(w, "busy").find('[data-test="project-show-all"]').exists()).toBe(false)
     expect(JSON.parse(localStorage.getItem("kt.rail.projects.expanded"))).toEqual(["busy"])
@@ -325,17 +339,29 @@ describe("RailProjects: a saved session's context menu", () => {
     w.unmount()
   })
 
-  it("does not open the menu at all on a remote node's session", async () => {
+  it("pins a session on top and puts it away, with a way back beside the hidden projects", async () => {
     const w = mountRail()
     await flushPromises()
-    await expand(w, "far")
-    const event = new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true })
-    const row = sessionRow(w, "old_s")
-    row.element.dispatchEvent(event)
+    await expand(w)
+    const choose = async (action, marks) => {
+      api.sessions.setMarks.mockResolvedValueOnce({ pinned: [], hidden: [], ...marks })
+      await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
+      await menu(w).find(`[data-test="session-action-${action}"]`).trigger("click")
+      await flushPromises()
+    }
+    const names = () =>
+      w
+        .findAll('[data-test^="project-session-"][data-test$="_s"]')
+        .map((r) => r.attributes("data-test"))
+    expect(names()).toEqual(["project-session-live_s", "project-session-old_s"])
+    await choose("pin", { pinned: ["old_s"] })
+    expect(api.sessions.setMarks).toHaveBeenLastCalledWith(["old_s"], { pinned: true })
+    expect(names()).toEqual(["project-session-old_s", "project-session-live_s"])
+    await choose("hide", { hidden: ["old_s"] })
+    expect(sessionRow(w, "old_s").exists()).toBe(false)
+    useProjectsStore().includeHidden = true
     await flushPromises()
-    expect(event.defaultPrevented).toBe(false)
-    expect(menu(w).exists()).toBe(false)
-    expect(api.sessions.delete).not.toHaveBeenCalled()
+    expect(sessionRow(w, "old_s").exists()).toBe(true)
     w.unmount()
   })
 
@@ -375,14 +401,16 @@ describe("RailProjects: a saved session's context menu", () => {
     await flushPromises()
     expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s", { artifacts: false })
     expect(messages.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ props: expect.objectContaining({ name: "old_s" }) }),
+      expect.objectContaining({
+        props: expect.objectContaining({ sessions: [expect.objectContaining({ name: "old_s" })] }),
+      }),
       "common.delete",
       expect.objectContaining({ type: "warning" }),
     )
     expect(messages.success).toHaveBeenCalledWith("sessions.deleted")
     expect(useProjectsStore().sessions.busy.rows).toHaveLength(before - 1)
     expect(useProjectsStore().byId("busy").session_count).toBe(1)
-    expect(useSessionDeleteStore().completed).toEqual({ name: "old_s" })
+    expect(useSessionDeleteStore().completed).toEqual({ names: ["old_s"] })
     expect(sessionRow(w, "old_s").exists()).toBe(false)
     w.unmount()
   })
@@ -447,7 +475,7 @@ describe("RailProjects: a saved session's context menu", () => {
     await flushPromises()
     expect(menu(w).exists()).toBe(false)
     const [items, choose] = showNativeMenu.mock.calls.at(-1)
-    expect(items).toEqual([{ id: "delete", label: "common.delete" }])
+    expect(items.map(({ id }) => id)).toEqual(["pin", "hide", "delete"])
     api.sessions.delete.mockResolvedValueOnce({})
     messages.confirm.mockResolvedValueOnce("confirm")
     choose("delete")
@@ -455,20 +483,6 @@ describe("RailProjects: a saved session's context menu", () => {
     await flushPromises()
     expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s", { artifacts: false })
     expect(messages.success).toHaveBeenCalledWith("sessions.deleted")
-    w.unmount()
-  })
-
-  it("falls back to the in-page menu when the system menu shows nothing", async () => {
-    const w = mountRail()
-    await flushPromises()
-    await expand(w)
-    nativeMenuSupported.mockReturnValueOnce(true)
-    showNativeMenu.mockResolvedValueOnce(false)
-    await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
-    await flushPromises()
-    expect(showNativeMenu).toHaveBeenCalledOnce()
-    expect(menu(w).exists()).toBe(true)
-    expect(deleteButton(w).exists()).toBe(true)
     w.unmount()
   })
 })
@@ -527,7 +541,10 @@ describe("RailProjects: actions", () => {
   })
 
   it("anchors the keyboard more button above the compact drawer and flips a row menu at the pointer", async () => {
-    const w = mountRail()
+    const w = mount(RailProjects, {
+      attachTo: document.body,
+      global: { stubs: { teleport: true } },
+    })
     await flushPromises()
     document.documentElement.style.zoom = "1.5"
     vi.stubGlobal("innerHeight", 600)
@@ -569,7 +586,7 @@ describe("RailProjects: actions", () => {
     w.unmount()
   })
 
-  it("starts a new session in the folder, and not in a missing or remote one", async () => {
+  it("starts a new session in the folder and on its machine, unless one is gone or away", async () => {
     const w = mountRail()
     await flushPromises()
     let menu = await openMenu(w, "busy")
@@ -579,12 +596,20 @@ describe("RailProjects: actions", () => {
     await w.find('[data-test="new-dialog"]').trigger("click")
     expect(w.find('[data-test="new-dialog"]').exists()).toBe(false)
 
+    useClusterStore().connected = ["worker-1"]
+    menu = await openMenu(w, "far")
+    await menu.find('[data-test="project-action-new-session"]').trigger("click")
+    const { pwd, node } = w.find('[data-test="new-dialog"]').element.dataset
+    expect([pwd, node]).toEqual(["/work/far", "worker-1"])
+    await w.find('[data-test="new-dialog"]').trigger("click")
+
+    useClusterStore().connected = []
     for (const id of ["gone", "far"]) {
       menu = await openMenu(w, id)
       const item = menu.find('[data-test="project-action-new-session"]')
       expect(item.element.disabled).toBe(true)
       expect(item.attributes("title")).toBe(
-        id === "gone" ? "lab.rail.projects.newHereMissing" : "lab.rail.projects.newHereRemote",
+        id === "gone" ? "lab.rail.projects.newHereMissing" : "machine.away",
       )
       await item.trigger("click")
       expect(w.find('[data-test="new-dialog"]').exists()).toBe(false)

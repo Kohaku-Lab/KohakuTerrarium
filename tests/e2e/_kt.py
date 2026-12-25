@@ -2,16 +2,17 @@
 
 import json
 import os
-import socket
 import sqlite3
 import subprocess
 import sys
-from contextlib import closing
+from contextlib import closing, suppress
 from pathlib import Path
 
 import httpx
+import psutil
 
 import kohakuterrarium
+from tests.helpers.ports import free_port
 from tests.helpers.session_formats import store_whole
 from tests.helpers.waiting import wait_until_sync
 
@@ -19,12 +20,6 @@ START_LIMIT = 90.0
 # The source under test, whatever else this Python has installed.
 SOURCE = Path(kohakuterrarium.__file__).resolve().parents[1]
 TESTS = Path(__file__).resolve().parents[2]
-
-
-def free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
 
 
 def wait_until_free(path: Path) -> None:
@@ -47,10 +42,14 @@ class Kt:
     """The ``kt`` command of one user on one machine; ``script`` is what the model says.
 
     Without a script it has no key and no model: the test gives it a provider of its own.
+    What its processes print is in ``logs``, by default in its home.
     """
 
-    def __init__(self, home: Path, script: list | None) -> None:
+    def __init__(
+        self, home: Path, script: list | None, logs: Path | None = None
+    ) -> None:
         self.home = home
+        self.logs = logs
         self.work = home / "work"
         self.work.mkdir(parents=True)
         self._logs = 0
@@ -81,6 +80,59 @@ class Kt:
         if script is None:
             del self.env["KT_TEST_LLM_SCRIPT"]
 
+    def move(self, home: Path) -> None:
+        """Take everything to another home folder, once nothing of this runs.
+
+        The process with the creatures outlives a killed server for a moment, and what
+        it saves then would make the old folder again.
+        """
+        wait_until_sync(
+            lambda: not self._processes(), what="the last process", timeout=30
+        )
+        old, self.home, self.work = str(self.home), home, home / "work"
+
+        def is_moved() -> bool:
+            try:
+                Path(old).rename(home)
+            except PermissionError:
+                # Windows moves no folder in which a process that is ending still works.
+                return False
+            return True
+
+        wait_until_sync(is_moved, what=f"{old} to be free", timeout=30)
+        self.env = {
+            name: value.replace(old, str(home)) for name, value in self.env.items()
+        }
+
+    def _processes(self) -> list[int]:
+        """What still runs of this KT, also what a server left behind."""
+        found = []
+        for process in psutil.process_iter():
+            try:
+                if process.environ().get("KT_CONFIG_DIR") == self.env["KT_CONFIG_DIR"]:
+                    found.append(process.pid)
+            except psutil.Error:
+                continue
+        return found
+
+    def runs(self) -> bool:
+        """Whether anything of this KT still runs."""
+        return bool(self._processes())
+
+    def power_off(self) -> None:
+        """End everything of this KT in one moment, what its creatures started too."""
+        found = set()
+        for pid in self._processes():
+            with suppress(psutil.NoSuchProcess):
+                process = psutil.Process(pid)
+                found |= {process, *process.children(recursive=True)}
+        for process in found:
+            try:
+                process.kill()
+            except psutil.NoSuchProcess:
+                continue
+        psutil.wait_procs(found, 20)
+
     def run(
         self, *args: str, limit: float = 120, lines: str = ""
     ) -> subprocess.CompletedProcess:
@@ -96,10 +148,13 @@ class Kt:
             timeout=limit,
         )
 
+    def next_log(self) -> Path:
+        self._logs += 1
+        return (self.logs or self.home) / f"process-{self._logs}.log"
+
     def start(self, *args: str) -> "Running":
         """Start a command that stays."""
-        self._logs += 1
-        return Running(self, args, self.home / f"process-{self._logs}.log")
+        return Running(self, args, self.next_log())
 
     def serve(self, *args: str, port: int | None = None) -> "Server":
         """Start ``kt serve`` in the foreground and wait until it answers."""
@@ -153,11 +208,10 @@ class Server(Running):
     """A running ``kt serve`` and a client of its API."""
 
     def __init__(self, kt: Kt, args: tuple[str, ...], port: int) -> None:
-        kt._logs += 1
         super().__init__(
             kt,
             ("serve", "start", "-f", "--port", str(port), *args),
-            kt.home / f"process-{kt._logs}.log",
+            kt.next_log(),
         )
         self.port = port
         self._model = "scripted" if "KT_TEST_LLM_SCRIPT" in kt.env else None

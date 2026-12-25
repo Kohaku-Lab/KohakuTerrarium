@@ -19,6 +19,8 @@ from kohakuterrarium.core.tools.gate import (
     visible_subagent_names,
     visible_tool_names,
 )
+from kohakuterrarium.llm.tools.build import tool_parameters
+from kohakuterrarium.llm.tools.description import fitting, names_in
 from kohakuterrarium.parsing.format import (
     BRACKET_FORMAT,
     XML_FORMAT,
@@ -45,8 +47,10 @@ from kohakuterrarium.modules.tool.doc_mode import (
 )
 from kohakuterrarium.modules.tool.identity import takes_builtin_doc
 from kohakuterrarium.prompt.presentation import build_presentation_section
+from kohakuterrarium.prompt.sections import BASE, PLUGIN, Section, compose
 from kohakuterrarium.prompt.template import render_template_safe
-from kohakuterrarium.prompt.tool_contributions import build_tool_guidance_section
+from kohakuterrarium.prompt.tool_contributions import tool_guidance_sections
+from kohakuterrarium.prompt.tool_usage import below_heading, beside_schema
 from kohakuterrarium.skills.index import (
     DEFAULT_SKILL_INDEX_BUDGET_BYTES,
     build_skill_index,
@@ -55,6 +59,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# The part that names the tools a user turned off.
+TURNED_OFF = "turned_off"
 
 NAMED_OUTPUTS_SECTION_TEMPLATE = """
 Available: {outputs_list}
@@ -157,7 +163,7 @@ def _has_background_tool(registry: Registry, tool_names: list[str]) -> bool:
     return False
 
 
-def _names_folder(prompt: str, folder: str) -> bool:
+def names_folder(prompt: str, folder: str) -> bool:
     """Whether ``prompt`` spells out ``folder``; the root of a drive is in any path."""
     return len(folder) > 3 and (folder in prompt or folder.replace("\\", "/") in prompt)
 
@@ -223,7 +229,41 @@ def _build_turned_off_tools(registry: Registry) -> str:
     )
 
 
+def _build_tools_aside(registry: Registry) -> str:
+    """Name the tools that a small context has no room for; empty when all fit."""
+    aside = registry.tools_aside
+    names = [*registry.list_tools(), *registry.list_subagents()]
+    listed = ", ".join(f"`{name}`" for name in names if name in aside)
+    if not listed:
+        return ""
+    return (
+        "## More tools\n\n"
+        f"You also have these; your tool list leaves them out to save room: {listed}. "
+        "Call `info` with the name of one when a task needs it: that tells how it works "
+        "and puts it into your list."
+    )
+
+
 def aggregate_system_prompt(
+    base_prompt: str, registry: Registry | None = None, **options: Any
+) -> str:
+    """Build a complete system prompt; the options are those of :func:`prompt_sections`."""
+    result = compose(prompt_sections(base_prompt, registry, **options))
+    logger.debug("Aggregated system prompt", length=len(result))
+    return result
+
+
+def plugin_sections(
+    plugins: PluginManager, context: RuntimePluginContext
+) -> list[Section]:
+    """What the plugins give with ``get_prompt_content`` now."""
+    return [
+        Section(f"{PLUGIN}{name}", text)
+        for name, text in plugins.named_prompt_contributions(context)
+    ]
+
+
+def prompt_sections(
     base_prompt: str,
     registry: Registry | None = None,
     *,
@@ -242,14 +282,16 @@ def aggregate_system_prompt(
     renderers: Container[str] | None = None,
     background_jobs: bool = True,
     working_folder: str = "",
-) -> str:
-    """Build a complete system prompt in stable component order.
+    presentation: bool = True,
+) -> list[Section]:
+    """The parts of a complete system prompt in stable component order.
 
     Sections are gated: ``## Presenting your answer`` exists only when a plugin
     contributes a part, the inventory is skipped when the provider already
     carries it natively, the call-syntax block only exists for text formats,
     inline tool usage appears only for tools resolved to ``full``,
-    ``## Tools turned off`` only while a registered tool is off, and the
+    ``## Tools turned off`` only while a registered tool is off, ``## More tools``
+    only while a small context has no room for all of them, and the
     execution model keeps only the parts about visible sub-agents and
     background-capable tools, and the ``working_folder`` is told while a visible
     tool works in it and the base prompt does not name it. Graph sections are owned
@@ -257,7 +299,7 @@ def aggregate_system_prompt(
     ``visibility`` is the model-visible catalog; every section naming tools
     or sub-agents honours it.
     """
-    parts = []
+    parts: list[Section] = []
 
     context = extra_context or {}
     if registry and include_tools:
@@ -274,44 +316,47 @@ def aggregate_system_prompt(
         ]
 
     rendered_base = render_template_safe(base_prompt, **context)
-    parts.append(rendered_base)
+    # A model hears of another working folder by itself, not through this part.
+    anywhere = (
+        rendered_base.replace(working_folder, "").replace(
+            working_folder.replace("\\", "/"), ""
+        )
+        if names_folder(rendered_base, working_folder)
+        else None
+    )
+    parts.append(Section(BASE, rendered_base, same_as=anywhere))
 
-    presentation = build_presentation_section(runtime_plugins, plugin_context)
     if presentation:
-        parts.append(presentation)
+        how = build_presentation_section(runtime_plugins, plugin_context)
+        if how:
+            parts.append(Section("presentation", how))
 
     is_native = tool_format == "native"
 
     if registry and include_tools and "{{ tools }}" not in base_prompt:
         # Native providers already receive name + description as schema; a
         # second copy in prose is pure duplication.
-        if not is_native or tool_doc_mode == DOC_MODE_FULL:
-            tools_list = _build_tools_list(registry, visibility)
-            if tools_list:
-                parts.append(tools_list)
+        if not is_native:
+            parts += _build_tools_list(registry, visibility)
 
-        inline_docs = _build_inline_tool_docs(registry, tool_doc_mode, visibility)
-        if inline_docs:
-            parts.append(inline_docs)
+        parts += _build_inline_tool_docs(
+            registry, tool_doc_mode, visibility, native=is_native
+        )
 
     # Tool guidance follows inventory and obeys the same inclusion gate.
     if registry and include_tools:
-        guidance = build_tool_guidance_section(
+        parts += tool_guidance_sections(
             registry, visible_tool_names(registry, visibility), renderers
         )
-        if guidance:
-            parts.append(guidance)
         turned_off = _build_turned_off_tools(registry)
         if turned_off:
-            parts.append(turned_off)
+            parts.append(Section(TURNED_OFF, turned_off))
+        if aside := _build_tools_aside(registry):
+            parts.append(Section("aside", aside))
 
     # Plugin guidance shares the tool-guidance position before execution hints.
     if runtime_plugins is not None and plugin_context is not None:
-        for contribution in runtime_plugins.collect_prompt_contributions(
-            plugin_context
-        ):
-            if contribution:
-                parts.append(contribution)
+        parts += plugin_sections(runtime_plugins, plugin_context)
 
     # Shown while the ``skill`` tool is visible; the byte budget bounds its size.
     if skill_registry is not None and is_tool_visible("skill", visibility):
@@ -319,12 +364,12 @@ def aggregate_system_prompt(
             skill_registry, budget_bytes=skill_index_budget_bytes
         )
         if skill_index:
-            parts.append(skill_index)
+            parts.append(Section("skills", skill_index))
 
     if include_hints:
         untrusted = _build_untrusted_content(framework_hint_overrides)
         if untrusted:
-            parts.append(untrusted)
+            parts.append(Section("untrusted", untrusted))
 
         if not is_native:
             syntax = _build_call_syntax(
@@ -334,13 +379,13 @@ def aggregate_system_prompt(
                 visibility=visibility,
             )
             if syntax:
-                parts.append(syntax)
+                parts.append(Section("syntax", syntax))
 
             output_hints = _build_output_hints(
                 known_outputs, overrides=framework_hint_overrides
             )
             if output_hints:
-                parts.append(output_hints)
+                parts.append(Section("output", output_hints))
 
         execution = _build_execution_model(
             registry,
@@ -350,23 +395,17 @@ def aggregate_system_prompt(
             background_jobs=background_jobs,
         )
         if execution:
-            parts.append(execution)
+            parts.append(Section("execution", execution))
 
         if (
             working_folder
-            and not _names_folder(rendered_base, working_folder)
+            and not names_folder(rendered_base, working_folder)
             and works_in_folder(registry, visible_tool_names(registry, visibility))
         ):
-            parts.append(working_folder_line(working_folder))
+            line = working_folder_line(working_folder)
+            parts.append(Section("folder", line, same_as=""))
 
-    result = "\n\n".join(parts)
-    logger.debug(
-        "Aggregated system prompt",
-        length=len(result),
-        tool_doc_mode=tool_doc_mode,
-        tool_format=tool_format,
-    )
-    return result
+    return parts
 
 
 def _build_output_hints(
@@ -400,50 +439,49 @@ def _build_output_hints(
 
 def _build_tools_list(
     registry: Registry, visibility: ToolVisibility | None = None
-) -> str:
-    """List visible tools and sub-agents with concise descriptions."""
+) -> list[Section]:
+    """One part for each visible tool and sub-agent, with a concise description."""
     tool_names = visible_tool_names(registry, visibility)
     subagent_names = visible_subagent_names(registry, visibility)
 
     if not tool_names and not subagent_names:
-        return ""
+        return []
 
-    lines = ["## Available Functions", ""]
+    heading = "## Available Functions\n\n"
+    there = names_in(registry.list_tools(), registry.list_subagents())
+    parts: list[Section] = []
+    for name in tool_names:
+        info = registry.get_tool_info(name)
+        description = fitting(info.description, there) if info else "No description"
+        line = f"- `{name}`: {description}"
+        group = f"{heading}**Tools:**\n"
+        parts.append(Section(f"function:{name}", line, group=group, joint="\n"))
 
-    if tool_names:
-        lines.append("**Tools:**")
-        for name in tool_names:
-            info = registry.get_tool_info(name)
-            description = info.description if info else "No description"
-            lines.append(f"- `{name}`: {description}")
-        lines.append("")
+    for name in subagent_names:
+        subagent = registry.get_subagent(name)
+        desc = (
+            getattr(subagent, "description", "Sub-agent") if subagent else "Sub-agent"
+        )
+        line = f"- `{name}`: {fitting(desc, there)}"
+        group = f"{'' if tool_names else heading}**Sub-agents:**\n"
+        parts.append(Section(f"function:{name}", line, group=group, joint="\n"))
 
-    if subagent_names:
-        lines.append("**Sub-agents:**")
-        for name in subagent_names:
-            subagent = registry.get_subagent(name)
-            desc = (
-                getattr(subagent, "description", "Sub-agent")
-                if subagent
-                else "Sub-agent"
-            )
-            lines.append(f"- `{name}`: {desc}")
-        lines.append("")
-
-    lines.append("Use the `info` tool for full documentation on any function.")
-
-    return "\n".join(lines)
+    more = "Use the `info` tool for full documentation on any function."
+    return [*parts, Section("functions", more)]
 
 
 def _build_inline_tool_docs(
     registry: Registry,
     default_mode: str,
     visibility: ToolVisibility | None = None,
-) -> str:
+    *,
+    native: bool = False,
+) -> list[Section]:
     """Inline the usage tier for every function resolved to ``full``.
 
     Only the usage tier is inlined; reference material stays behind ``info`` in
-    every mode, so ``full`` costs a bounded amount per tool.
+    every mode, so ``full`` costs a bounded amount per tool. A ``native`` model has
+    the schemas, so what they say is left out.
     """
     tool_names = [
         name
@@ -456,53 +494,32 @@ def _build_inline_tool_docs(
         else []
     )
 
-    if not tool_names and not subagent_names:
-        return ""
-
-    parts = ["## Function Documentation", ""]
-
     packaged = [n for n in tool_names if takes_builtin_doc(registry.get_tool(n))]
     tool_docs = get_all_tool_docs(packaged, tier="usage")
+    docs: dict[str, str] = {}
     for name in tool_names:
-        doc = tool_docs.get(name)
-        if doc:
-            parts.append(doc)
-            parts.append("")
-        else:
-            info = registry.get_tool_info(name)
-            if info:
-                parts.append(f"### {name}\n{info.description}")
-                parts.append("")
+        info = registry.get_tool_info(name)
+        if doc := tool_docs.get(name):
+            docs[name] = doc
+        elif info and not native:
+            docs[name] = f"### {name}\n{info.description}"
 
     subagent_docs = get_all_subagent_docs(subagent_names, tier="usage")
     for name in subagent_names:
-        doc = subagent_docs.get(name)
-        if doc:
-            parts.append(doc)
-            parts.append("")
-        else:
-            subagent = registry.get_subagent(name)
-            desc = (
-                getattr(subagent, "description", "Sub-agent")
-                if subagent
-                else "Sub-agent"
-            )
-            parts.append(f"### {name}\n{desc}")
-            parts.append("")
+        subagent = registry.get_subagent(name)
+        desc = getattr(subagent, "description", "Sub-agent") if subagent else ""
+        if doc := subagent_docs.get(name):
+            docs[name] = doc
+        elif not native:
+            docs[name] = f"### {name}\n{desc or 'Sub-agent'}"
+    if native:
+        for name in tool_docs.keys() & docs.keys():
+            # The provider translates such a tool; its schema is not sent.
+            if not getattr(registry.get_tool(name), "is_provider_native", False):
+                docs[name] = beside_schema(docs[name], tool_parameters(registry, name))
 
-    return "\n".join(parts).rstrip()
-
-
-def build_context_message(
-    events_content: str,
-    job_status: str | None = None,
-) -> str:
-    """Combine event content with optional running-job status."""
-    parts = []
-
-    if job_status:
-        parts.append(f"## Running Jobs\n{job_status}")
-
-    parts.append(events_content)
-
-    return "\n\n".join(parts)
+    heading = "## Function Documentation\n\n"
+    return [
+        Section(f"doc:{name}", below_heading(doc).strip(), group=heading)
+        for name, doc in docs.items()
+    ]

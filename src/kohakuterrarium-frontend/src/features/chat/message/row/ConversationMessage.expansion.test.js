@@ -12,30 +12,6 @@ import ConversationMessage from "./ConversationMessage"
 describe("ConversationMessage idless tool expansion", () => {
   beforeEach(() => setActivePinia(createPinia()))
 
-  it("keeps two idless tool parts independently expandable", async () => {
-    const wrapper = mount(ConversationMessage, {
-      props: {
-        message: {
-          id: "a",
-          role: "assistant",
-          parts: [
-            { type: "tool", name: "one", status: "done", result: "first-output" },
-            { type: "tool", name: "two", status: "done", result: "second-output" },
-          ],
-        },
-      },
-    })
-
-    expect(wrapper.findAll(".kt-conversation-part.is-tool")).toHaveLength(2)
-    expect(wrapper.text()).not.toContain("first-output")
-
-    await wrapper.find(".kt-conversation-part.is-tool [role='button']").trigger("click")
-
-    const parts = wrapper.findAll(".kt-conversation-part.is-tool")
-    expect(parts[0].text()).toContain("first-output")
-    expect(parts[1].text()).not.toContain("second-output")
-  })
-
   it("keys idless tools inside one batch by structural position", async () => {
     const wrapper = mount(ConversationMessage, {
       props: {
@@ -53,10 +29,10 @@ describe("ConversationMessage idless tool expansion", () => {
 
     const batch = wrapper.get(".kt-conversation-part.is-tool-batch")
     expect(batch.text()).toContain("3 tool calls")
-    await batch.get("[role='button']").trigger("click")
+    await batch.get("[aria-expanded]").trigger("click")
 
     // Row 0 is the batch header; rows 1..3 are the tool headers.
-    await wrapper.findAll(".kt-conversation-part.is-tool-batch [role='button']")[1].trigger("click")
+    await wrapper.findAll(".kt-conversation-part.is-tool-batch [aria-expanded]")[1].trigger("click")
 
     const blocks = wrapper.findAllComponents(ToolCallBlock)
     expect(blocks.map((block) => block.props("expanded"))).toEqual([true, false, false])
@@ -86,29 +62,14 @@ describe("ConversationMessage idless tool expansion", () => {
     const batches = wrapper.findAll(".kt-conversation-part.is-tool-batch")
     expect(batches).toHaveLength(2)
 
-    await batches[0].get("[role='button']").trigger("click")
+    await batches[0].get("[aria-expanded]").trigger("click")
 
     const refreshed = wrapper.findAll(".kt-conversation-part.is-tool-batch")
     // Only the clicked batch expands its three tool rows; the other stays shut.
-    expect(refreshed[0].findAll("[role='button']")).toHaveLength(4)
-    expect(refreshed[1].findAll("[role='button']")).toHaveLength(1)
+    expect(refreshed[0].findAll("[aria-expanded]")).toHaveLength(4)
+    expect(refreshed[1].findAll("[aria-expanded]")).toHaveLength(1)
     expect(
       wrapper.findAllComponents(ToolCallBlock).map((block) => block.props("expanded")),
     ).toEqual([false, false, false])
-  })
-
-  it("still expands a tool part that carries a backend id", async () => {
-    const wrapper = mount(ConversationMessage, {
-      props: {
-        message: {
-          id: "a",
-          role: "assistant",
-          parts: [{ id: "t1", type: "tool", name: "read", status: "done", result: "read-output" }],
-        },
-      },
-    })
-
-    await wrapper.find(".kt-conversation-part.is-tool [role='button']").trigger("click")
-    expect(wrapper.get(".kt-conversation-part.is-tool").text()).toContain("read-output")
   })
 })

@@ -10,10 +10,25 @@ from collections.abc import Iterable
 IMPLIED_ARGUMENTS = {
     f"group_{action}_node": {"action": action}
     for action in ("start", "stop", "pause", "resume", "kill")
-} | {"canvas_image": {"action": "make", "kind": "image"}}
+} | {
+    "canvas_image": {"action": "make", "kind": "image"},
+    "ask_user": {"wait": True},
+}
 
 # Former names of a part of a tool: one that was turned off leaves the tool on.
 PARTS = frozenset({"canvas_image"})
+
+# Former names with implied arguments that stood for the whole tool all the same.
+_WHOLE = frozenset({"ask_user"})
+
+# Former name -> what the model is told that still calls it. A configuration may
+# name it; nothing is loaded for it.
+REMOVED_TOOLS = {
+    "show_card": (
+        "`show_card` is gone: write what you want to show into your answer, and use "
+        "`ask` for a choice or a yes."
+    ),
+}
 
 # Former name -> current name.
 RENAMED_TOOLS = {
@@ -25,6 +40,7 @@ RENAMED_TOOLS = {
     "search_memory": "search_history",
     "show_app": "canvas",
     "canvas_image": "canvas",
+    "ask_user": "ask",
 }
 
 
@@ -40,4 +56,5 @@ def current_tool_names(names: Iterable[str]) -> list[str]:
 
 def whole_tool_names(names: Iterable[str]) -> list[str]:
     """The current names, without those that stood for one action of a tool."""
-    return current_tool_names(name for name in names if name not in IMPLIED_ARGUMENTS)
+    actions = IMPLIED_ARGUMENTS.keys() - _WHOLE
+    return current_tool_names(name for name in names if name not in actions)

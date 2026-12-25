@@ -5,11 +5,19 @@ event routing; these functions are pure building blocks over session
 events and Textual widgets.
 """
 
+from dataclasses import dataclass, field
+
 from textual.widgets import Markdown
 
 from kohakuterrarium.builtins.command_words.trigger import trigger_name
-from kohakuterrarium.builtins.command_words.turn_error import said_error
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_error,
+    said_service_error,
+    said_subagent_error,
+)
 from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.tui.tool_args import (
     format_args_detail,
     format_args_preview,
@@ -23,8 +31,14 @@ from kohakuterrarium.builtins.tui.widgets import (
     UserMessage,
 )
 from kohakuterrarium.core.compact.shown import signed_summary, skipped_words
+from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
-from kohakuterrarium.session.file_note import file_note_text
+from kohakuterrarium.session.command_answers import (
+    COMMAND_ANSWERS,
+    COMMAND_ERROR,
+    in_order_given,
+)
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -39,7 +53,7 @@ def _group_into_turns(events: list[dict]) -> list[dict]:
     turns: list[dict] = []
     current: dict | None = None
 
-    for evt in map(as_shown, events):
+    for evt in map(as_shown, in_order_given(events)):
         etype = evt.get("type", "")
         eid = evt.get("event_id")
         if isinstance(eid, int) and eid not in live_ids:
@@ -52,6 +66,7 @@ def _group_into_turns(events: list[dict]) -> list[dict]:
                 # Web sessions persist multimodal content-part lists; widgets
                 # require display text.
                 "input": content_display_text(evt.get("content", "")),
+                "written_by": evt.get(WRITTEN_BY, ""),
                 "steps": [],
             }
         elif etype == "trigger_fired":
@@ -77,6 +92,7 @@ def _group_into_turns(events: list[dict]) -> list[dict]:
             "compact_complete",
             "compact_skipped",
             "file_note",
+            *COMMAND_ANSWERS,
         ):
             # Written beside the turns: belongs to the nearest active or prior one.
             target = current if current else (turns[-1] if turns else None)
@@ -117,61 +133,41 @@ def _iter_all_steps(turns: list[dict]):
             yield step
 
 
+@dataclass
+class _Open:
+    """The calls and sub-agents whose end the history has not told yet, by job."""
+
+    tools: dict[str, ToolBlock] = field(default_factory=dict)
+    subagents: dict[str, SubAgentBlock] = field(default_factory=dict)
+
+
 def _build_resume_widgets(turns: list[dict]) -> list:
     """Build resume widgets synchronously without mounting them."""
-    widgets: list = []
-    current_subagent: SubAgentBlock | None = None
-    pending_tools: dict[str, str] = {}
-    sa_pending_tools: dict[str, str] = {}
-
-    for turn in turns:
-        turn_ws, current_subagent, sa_pending_tools = _build_turn_widgets(
-            turn, current_subagent, pending_tools, sa_pending_tools
-        )
-        widgets.extend(turn_ws)
-
-    if current_subagent:
-        current_subagent.mark_interrupted()
-
-    # A restored session cannot retain live tool executions.
-    for w in widgets:
-        if isinstance(w, ToolBlock) and w.state == "running":
-            w.mark_done("")
-
+    running = _Open()
+    widgets = [one for turn in turns for one in _build_turn_widgets(turn, running)]
+    # What ran when the session was last left did not go on.
+    for block in running.subagents.values():
+        block.mark_interrupted()
+    for block in running.tools.values():
+        block.mark_error(say("interrupted"))
     return widgets
 
 
-def _find_matching_block(
-    widgets: list, tool_name: str, call_id: str
-) -> "ToolBlock | None":
-    """Find the newest matching tool block, preferring its call ID."""
+def _take_tool(tools: dict[str, ToolBlock], call_id: str, name: str):
+    """Take out the block of a call; in a history without ids the newest of the tool."""
     if call_id:
-        for w in reversed(widgets):
-            if isinstance(w, ToolBlock) and w.tool_id == call_id:
-                return w
-    # Older histories may lack call IDs, so fall back to the newest running name.
-    for w in reversed(widgets):
-        if (
-            isinstance(w, ToolBlock)
-            and w.tool_name == tool_name
-            and w.state == "running"
-        ):
-            return w
-    return None
+        return tools.pop(call_id, None)
+    named = [key for key, block in tools.items() if block.tool_name == name]
+    return tools.pop(named[-1]) if named else None
 
 
-def _build_turn_widgets(
-    turn: dict,
-    current_subagent: SubAgentBlock | None,
-    pending_tools: dict[str, str],
-    sa_pending_tools: dict[str, str],
-) -> tuple[list, SubAgentBlock | None, dict[str, str]]:
-    """Build one turn's widgets and return its carried sub-agent state."""
+def _build_turn_widgets(turn: dict, running: _Open) -> list:
+    """The widgets of one turn; ``running`` goes from each turn to the next."""
     widgets: list = []
 
     # User/trigger message
     if turn["input_type"] == "user_input":
-        widgets.append(UserMessage(turn["input"]))
+        widgets.append(UserMessage(turn["input"], turn.get("written_by", "")))
     else:
         widgets.append(TriggerMessage(turn["input"], turn.get("trigger_content", "")))
 
@@ -187,80 +183,62 @@ def _build_turn_widgets(
             name = _clean_name(raw_name)
             call_id = data.get("call_id", "")
             args = data.get("args", {})
-            preview = format_args_preview(name, args)
-            detail = format_args_detail(name, args)
-
-            if current_subagent:
-                current_subagent.add_tool_line(name, preview)
-            else:
-                block = ToolBlock(name, preview, call_id, args_detail=detail)
-                widgets.append(block)
-            if call_id:
-                pending_tools[call_id] = name
+            block = ToolBlock(
+                name,
+                format_args_preview(name, args),
+                call_id,
+                args_detail=format_args_detail(name, args),
+            )
+            widgets.append(block)
+            running.tools[call_id or f"#{id(block)}"] = block
 
         elif step_type == "tool_result":
-            call_id = data.get("call_id", "")
-            name = pending_tools.pop(call_id, _clean_name(data.get("name", "tool")))
-            error = data.get("error")
-            output = data.get("output", "")
-            if output.strip() in ("OK", ""):
-                output = ""
-
-            if current_subagent:
-                current_subagent.update_tool_line(
-                    name, done=not error, error=bool(error)
-                )
-            else:
-                matched = _find_matching_block(widgets, name, call_id)
-                if matched is not None:
-                    if error:
-                        matched.mark_error(str(error))
-                    else:
-                        matched.mark_done(output)
+            name = _clean_name(data.get("name", "tool"))
+            ending = ending_of(data.get("call_id", ""), data)
+            output = "" if ending.text.strip() == "OK" else ending.text
+            block = _take_tool(running.tools, ending.job_id, name)
+            if block is not None and not ending.ok:
+                said = said_service_error(ending.error, block.tool_name)
+                block.mark_error(said, output)
+            elif block is not None:
+                block.mark_done(output)
 
         elif step_type == "subagent_call":
-            # Finalize any leftover sub-agent tools from previous sub-agent
-            if current_subagent:
-                for tn in list(sa_pending_tools):
-                    current_subagent.update_tool_line(tn, done=True)
-                sa_pending_tools.clear()
-            raw_name = data.get("name", "subagent")
-            name = _clean_name(raw_name)
-            task = data.get("task", "")
-            block = SubAgentBlock(name, sa_task=task)
-            current_subagent = block
+            name = _clean_name(data.get("name", "subagent"))
+            job_id = data.get("job_id", "")
+            block = SubAgentBlock(name, sa_task=data.get("task", ""), agent_id=job_id)
+            running.subagents[job_id] = block
             widgets.append(block)
 
         elif step_type == "subagent_result":
-            # Mark any remaining sub-agent tools as done
-            if current_subagent:
-                for tn in list(sa_pending_tools):
-                    current_subagent.update_tool_line(tn, done=True)
-                sa_pending_tools.clear()
-            if current_subagent:
-                current_subagent.mark_done(
-                    output=data.get("output", ""),
+            block = running.subagents.pop(data.get("job_id", ""), None)
+            if block is None:
+                continue
+            ending = ending_of(data.get("job_id", ""), data)
+            if ending.stopped:
+                block.mark_interrupted()
+            elif not ending.ok:
+                block.mark_error(said_subagent_error(ending.error))
+            else:
+                block.mark_done(
+                    output=ending.text,
                     tools_used=data.get("tools_used"),
                     turns=data.get("turns", 0),
                     duration=data.get("duration", 0),
                 )
-                current_subagent = None
 
         elif step_type == "subagent_tool":
-            tool_name = data.get("tool_name", "")
+            block = running.subagents.get(data.get("job_id", ""))
+            tool_name, call = data.get("tool_name", ""), data.get("call", "")
             activity = data.get("activity", "")
-            detail = data.get("detail", "")
-            if current_subagent:
-                if activity == "tool_start":
-                    # Pre-mount widgets receive their current state directly.
-                    sa_pending_tools[tool_name] = detail[:50]
-                    current_subagent.add_tool_line(tool_name, detail[:50])
-                elif activity == "tool_done":
-                    sa_pending_tools.pop(tool_name, None)
-                    current_subagent.update_tool_line(tool_name, done=True)
-                elif activity == "tool_error":
-                    sa_pending_tools.pop(tool_name, None)
-                    current_subagent.update_tool_line(tool_name, done=False, error=True)
+            if block is None:
+                continue
+            if activity == "tool_start":
+                block.add_tool_line(tool_name, data.get("detail", "")[:50], call)
+            elif activity in ("tool_done", "tool_error"):
+                block.update_tool_line(
+                    tool_name, error=activity == "tool_error", call=call
+                )
 
         elif step_type == "compact_complete":
             summary = signed_summary(data) if isinstance(data, dict) else ""
@@ -269,21 +247,35 @@ def _build_turn_widgets(
         elif step_type == "compact_skipped":
             reason = data.get("reason", "") if isinstance(data, dict) else ""
             widgets.append(
-                CompactSummaryBlock(f"(skipped: {skipped_words(reason)})", done=True)
+                CompactSummaryBlock(
+                    say(
+                        "compaction skipped: {skipped}",
+                        skipped=say(skipped_words(reason)),
+                    ),
+                    done=True,
+                )
             )
 
         elif step_type == "file_note":
-            widgets.append(SystemNotice(file_note_text(data), command="Session"))
+            widgets.append(SystemNotice(file_note_line(data), command=say("Session")))
+
+        elif step_type in COMMAND_ANSWERS and data.get("detail"):
+            failed, line = step_type == COMMAND_ERROR, str(data.get("command"))
+            widgets.append(SystemNotice(data["detail"], command=line, error=failed))
 
         elif step_type == "processing_error":
             kind = data.get("error_type") or "Error"
             said = said_error(
-                kind, str(data.get("error", "")), returns_at=data.get("returns_at")
+                kind,
+                str(data.get("error", "")),
+                returns_at=data.get("returns_at"),
+                refusal=data.get("refusal"),
+                stop_parts=data.get("stop_parts"),
             )
             text = ": ".join(said)
-            widgets.append(SystemNotice(text, command="Processing Error", error=True))
+            widgets.append(SystemNotice(text, command=say("Error"), error=True))
 
-    return widgets, current_subagent, sa_pending_tools
+    return widgets
 
 
 def _clean_name(raw: str) -> str:

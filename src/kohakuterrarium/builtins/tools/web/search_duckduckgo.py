@@ -11,12 +11,15 @@ from kohakuterrarium.builtins.tools.network import (
     active_policy,
     refusal,
 )
+from kohakuterrarium.launcher.outside.proxies import proxy_for
+from kohakuterrarium.launcher.outside.trust import named_file, system_file
+from kohakuterrarium.llm.recovery.service import ServiceAnswer
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.outside.clients import async_client
+from kohakuterrarium.utils.search_engine import DUCKDUCKGO_HOST
 
 ddgs_package = deferred_module("kohakuterrarium.builtins.tools.web.ddgs_package")
 httpx = deferred_module("httpx")
-
-DUCKDUCKGO_HOST = "duckduckgo.com"
 
 
 def duckduckgo_refusal() -> str | None:
@@ -47,6 +50,16 @@ async def _check_search_hop(request: "httpx.Request") -> None:
         raise HopRefused(reason)
 
 
+def _way() -> dict[str, Any]:
+    """The proxy and the certificates for the package, which knows neither; blocks."""
+    way: dict[str, Any] = {}
+    if proxy := proxy_for(f"https://{DUCKDUCKGO_HOST}/"):
+        way["proxy"] = proxy
+    if file := named_file() or system_file():
+        way["verify"] = file
+    return way
+
+
 async def _search_ddg(query: str, max_results: int, region: str) -> list[dict]:
     """Run the synchronous ``ddgs`` client without blocking the event loop."""
 
@@ -58,7 +71,7 @@ async def _search_ddg(query: str, max_results: int, region: str) -> list[dict]:
             kwargs["backend"] = engines
         if region:
             kwargs["region"] = region
-        with ddgs_package.DDGS() as ddgs:
+        with ddgs_package.DDGS(**_way()) as ddgs:
             return list(ddgs.text(query, **kwargs))
 
     loop = asyncio.get_running_loop()
@@ -120,7 +133,7 @@ async def _search_httpx_ddg(
     if region:
         payload["kl"] = region
 
-    async with httpx.AsyncClient(
+    async with async_client(
         headers=headers,
         follow_redirects=True,
         timeout=15.0,
@@ -128,4 +141,16 @@ async def _search_httpx_ddg(
     ) as client:
         response = await client.post(url, data=payload)
         response.raise_for_status()
-        return _parse_ddg_html(response.text, max_results)
+        results = _parse_ddg_html(response.text, max_results)
+        if not results and _asks_who_it_is(response):
+            raise ServiceAnswer(429)
+        return results
+
+
+# Names in that page; the bare word may be in what was searched for.
+_ROBOT_TEST = re.compile(r"anomaly(?:-modal|\.js)")
+
+
+def _asks_who_it_is(response: "httpx.Response") -> bool:
+    """Whether the page is a test for robots and not a list of results."""
+    return response.status_code == 202 or bool(_ROBOT_TEST.search(response.text))

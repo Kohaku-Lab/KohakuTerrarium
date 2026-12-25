@@ -1,15 +1,17 @@
 """Manage LLM backends, profiles, model defaults, and native-tool metadata."""
 
 import asyncio
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import all_session_dirs
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.llm import discovery_words
 from kohakuterrarium.llm.discovery import ModelDiscoveryError
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.outage import save_outage
@@ -37,8 +39,12 @@ from kohakuterrarium.studio.identity.llm.profiles import (
     remove_profile,
     save_profile_record,
 )
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 
-router = APIRouter()
+config_words = deferred_module("kohakuterrarium.core.config.words")
+look = deferred("kohakuterrarium.studio.setup.connect.look:look")
+
+router = Router()
 
 
 class OutageRequest(BaseModel):
@@ -55,7 +61,9 @@ class BackendRequest(BaseModel):
     name: str
     backend_type: str = "openai"
     base_url: str = ""
-    api_key_env: str = ""
+    api_key_env: str | None = Field(
+        default=None, description="Variable with the key; null keeps what is saved."
+    )
     provider_name: str = ""
     provider_native_tools: list[str] = Field(default_factory=list)
     api_dialect: str | None = None
@@ -90,6 +98,17 @@ class ProfileRequest(BaseModel):
         default=None,
         description="A small model for work beside a creature; null keeps what is saved.",
     )
+    takes: list[Literal["image", "audio", "video"]] | None = Field(
+        default=None,
+        description="What the model takes beside text; null: KT finds out. Left out, it "
+        "keeps what is saved.",
+    )
+
+
+class LookRequest(BaseModel):
+    """What to look for at a provider: the id of a model, or nothing special."""
+
+    model: str = ""
 
 
 class DefaultModelRequest(BaseModel):
@@ -111,7 +130,7 @@ async def get_backends(paths: HostPaths = Depends(get_host_paths)):
 
 @router.post("/backends/{name}/models", dependencies=[Depends(verify_admin_token)])
 async def discover_backend_models(
-    name: str, refresh: bool = False, revalidate: bool = False
+    name: str, refresh: bool = False, revalidate: bool = False, lang: str = "en"
 ):
     """Read the named host provider's catalog without saving presets.
 
@@ -123,12 +142,32 @@ async def discover_backend_models(
     ``refresh=true`` marks a user-initiated refresh: it waits for a fresh
     catalog and may recheck models.dev early (after one hour, never during
     backoff). ``revalidate=true`` is for automatic clients: it waits for a
-    fresh catalog too but never triggers the manual registry recheck.
+    fresh catalog too but never triggers the manual registry recheck. ``lang`` is the
+    language of the reason when there is no list.
     """
     try:
         return await provider_models(name, refresh=refresh, revalidate=revalidate)
     except ModelDiscoveryError as exc:
-        raise HTTPException(exc.status, str(exc)) from None
+        raise HTTPException(exc.status, _said(str(exc), lang)) from None
+
+
+def _said(reason: str, lang: str) -> str:
+    """Why there is no model list, in ``lang`` where that is known."""
+    return discovery_words.translated(reason, lang) or config_words.translated(
+        reason, lang
+    )
+
+
+@router.post("/backends/{name}/look", dependencies=[Depends(verify_admin_token)])
+async def look_at_backend(name: str, req: LookRequest, lang: str = "en"):
+    """Say whether the address, the key and a model of a provider are right.
+
+    Only the model list is read, no model is asked. ``look`` is null for a provider
+    that has no address of its own.
+    """
+    if get_backend(name) is None:
+        raise HTTPException(404, f"Provider not found: {name}")
+    return {"look": await look(name, req.model.strip(), lang)}
 
 
 @router.get("/backend-types")
@@ -225,7 +264,7 @@ async def create_profile(req: ProfileRequest):
             variation_groups=req.variation_groups or {},
             context_aliases=req.context_aliases,
             background=req.background,
-            **req.model_dump(include={"api_dialect"}, exclude_unset=True),
+            **req.model_dump(include={"api_dialect", "takes"}, exclude_unset=True),
         )
     except PresetAlreadyExists as exc:
         raise HTTPException(409, str(exc)) from exc

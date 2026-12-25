@@ -22,7 +22,7 @@ class InputConfig:
     type: str = "cli"  # builtin type or "custom"/"package"
     module: str | None = None  # Custom file path or package module reference.
     class_name: str | None = None  # Class instantiated from ``module``.
-    prompt: str = "> "
+    prompt: str | None = None
     options: dict[str, Any] = field(default_factory=dict)
 
 
@@ -130,11 +130,15 @@ class AgentConfig:
 
     name: str
     version: str = "1.0"
+    # The id of the picture it starts with; empty for one at random.
+    look: str = ""
 
     # LLM profile reference (resolves from ~/.kohakuterrarium/llm_profiles.yaml)
     llm_profile: str = (
         ""  # Profile name or selector; empty = use inline settings or default
     )
+    # The user picked ``llm_profile``, so its options win over the fields below.
+    llm_is_picked: bool = False
 
     # LLM settings (inline, backward compat; overridden by llm_profile if set)
     model: str = ""  # empty = resolve via profile system
@@ -144,9 +148,10 @@ class AgentConfig:
     auth_mode: str = ""  # empty = resolve via profile; "codex-oauth" for ChatGPT sub
     api_key_env: str = ""  # empty = resolve via profile
     base_url: str = ""  # empty = resolve via profile
-    temperature: float = 0.7
+    temperature: float | None = None  # None = that of the model
     max_tokens: int | None = None  # None = let the API decide
-    reasoning_effort: str = "medium"  # none/minimal/low/medium/high/xhigh
+    # none/minimal/low/medium/high/xhigh; None = that of the model
+    reasoning_effort: str | None = None
     service_tier: str | None = None  # None/priority/flex
     extra_body: dict[str, Any] = field(
         default_factory=dict
@@ -194,6 +199,8 @@ class AgentConfig:
     tools: list[ToolConfigItem] = field(default_factory=list)
     subagents: list[SubAgentConfigItem] = field(default_factory=list)
     fork_enabled: bool = True
+    # Whether it has the sub-agents that the folder it works in keeps.
+    project_subagents: bool = True
     output: OutputConfig = field(default_factory=OutputConfig)
 
     # Provider-native tools to skip, e.g. ``["image_gen"]`` on Codex.
@@ -250,6 +257,10 @@ class AgentConfig:
 
     # Limits on the creatures this one spawns in a terrarium graph.
     spawn: SpawnConfig = field(default_factory=SpawnConfig)
+
+    # The servers for every creature that are among ``mcp_servers``; the creature goes on
+    # following them. None for one that has only its own.
+    mcp_registry: list[dict[str, Any]] | None = field(default=None, kw_only=True)
 
     # The files, and in a recipe the creature, this was read from.
     config_place: str = field(default="", kw_only=True)

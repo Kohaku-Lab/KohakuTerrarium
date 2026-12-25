@@ -9,7 +9,7 @@ import argparse
 import os
 import sys
 import textwrap
-import time
+from datetime import datetime
 from typing import Any
 
 import httpx
@@ -57,7 +57,7 @@ def _request(url: str, method: str, path: str, **kwargs: Any) -> Any:
     try:
         detail = answer.json()["detail"]
     except (ValueError, KeyError, TypeError):
-        detail = f"status {answer.status_code}"
+        detail = say("the server answered {code}", code=answer.status_code)
     raise _Failed(str(detail))
 
 
@@ -141,10 +141,12 @@ def _list(url: str, args: argparse.Namespace) -> None:
 def _presence(guest: dict[str, Any]) -> str:
     if not guest["here"]:
         return say("away")
-    minutes = int((time.time() - guest["last_seen"]) / 60)
     if guest["waiting"]:
         return say("waits for messages")
-    return say("seen {minutes} min ago", minutes=minutes)
+    since = datetime.fromtimestamp(guest.get("deaf_since") or guest["last_seen"])
+    said = "busy since {since}" if guest.get("works") else "not listening since {since}"
+    today = since.date() == datetime.now().date()
+    return say(said, since=f"{since:%H:%M}" if today else f"{since:%Y-%m-%d %H:%M}")
 
 
 def _remove(url: str, args: argparse.Namespace) -> None:
@@ -164,7 +166,7 @@ def _remove(url: str, args: argparse.Namespace) -> None:
         nobody = "There is no '{name}' here. Invited: {names}"
         raise _Failed(say(nobody, name=wanted, names=names))
     _request(url, "DELETE", found[0]["path"])
-    print(say("{name} is out.", name=found[0]["who"]["name"]))
+    print(say("{name} is removed.", name=found[0]["who"]["name"]))
 
 
 _RUN = {"invite": _invite, "list": _list, "remove": _remove}

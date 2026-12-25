@@ -27,10 +27,11 @@ USAGE = {
 Output = list[dict[str, Any]]
 
 
-def says(text: str) -> Output:
+def says(text: str, phase: str = "final_answer") -> Output:
     """The output of a turn that answers ``text``."""
     part = {"type": "output_text", "text": text, "annotations": []}
-    return [{"type": "message", "role": "assistant", "content": [part]}]
+    message = {"type": "message", "role": "assistant", "phase": phase}
+    return [{**message, "content": [part]}]
 
 
 def calls(name: str, **arguments: Any) -> Output:
@@ -50,6 +51,8 @@ class FakeChatGPT:
         self.turns: list[Output | Callable[[], Output]] = []
         # (the way it came, its body), for every request of a turn.
         self.asked: list[tuple[str, dict[str, Any]]] = []
+        # What a picture took, as the service counts it.
+        self.drew = {"input_tokens": 100, "output_tokens": 1000}
         self.requests: list[tuple[str, dict[str, Any]]] = []
         # Off: an open socket closes after its answer, and no new one opens.
         self.sockets = True
@@ -134,7 +137,7 @@ class FakeChatGPT:
         async def draw(what: str, request: Request):
             self.requests.append((what, await request.json()))
             picture = {"b64_json": PIXEL, "generation_id": "gen_1"}
-            return {"data": [picture], "output_format": "png"}
+            return {"data": [picture], "output_format": "png", "usage": self.drew}
 
         @app.get("/wham/usage")
         async def usage():

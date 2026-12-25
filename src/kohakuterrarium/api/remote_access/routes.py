@@ -1,13 +1,13 @@
 """``/api/remote-access``: the switch, pairing and devices.
 
-Whoever runs this KT may use them from anywhere, with one exception: a new device is
-allowed at the computer only.
+Whoever runs this KT may use them from anywhere. A new device is allowed by somebody KT
+knows: at the computer, on a paired device, or signed in as an administrator. Somebody
+with an account lets their own phones in, see :mod:`.own_phones`.
 """
 
 from typing import Any
 
 from fastapi import (
-    APIRouter,
     BackgroundTasks,
     Depends,
     HTTPException,
@@ -26,16 +26,20 @@ from kohakuterrarium.api.auth.page_mark import page_of
 from kohakuterrarium.api.auth.caller import is_at_the_computer
 from kohakuterrarium.api.remote_access.agents.routes import router as agents_router
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
+from kohakuterrarium.api.remote_access.own_phones import router as own_phones_router
 from kohakuterrarium.api.remote_access.rules import (
-    at_the_computer,
+    answers,
+    may_answer,
     no_longer_waits,
     refused,
     remote_access,
 )
 from kohakuterrarium.api.remote_access.ways.base import WayError
+from kohakuterrarium.api.routing import Router
 
-router = APIRouter()
+router = Router()
 router.include_router(agents_router, prefix="/agents")
+router.include_router(own_phones_router, prefix="/mine")
 
 
 class OpenRequest(BaseModel):
@@ -167,9 +171,7 @@ async def new_page_code(
     return remote.status()
 
 
-@router.post(
-    "/requests/{request_id}", dependencies=[*_MANAGE, Depends(at_the_computer)]
-)
+@router.post("/requests/{request_id}", dependencies=[*_MANAGE, Depends(answers)])
 async def answer_request(
     request_id: str, body: AnswerRequest, remote: RemoteAccess = Depends(remote_access)
 ) -> dict[str, Any]:
@@ -217,13 +219,16 @@ def _may_manage(
 
 @router.get("/self")
 async def get_self(
-    request: Request, can_manage: bool = Depends(_may_manage)
+    request: Request,
+    can_manage: bool = Depends(_may_manage),
+    known: bool = Depends(may_answer),
 ) -> dict[str, Any]:
     """How the asking page reaches this server: at the computer, paired, or neither."""
     device, page = device_of(request.scope), page_of(request.scope)
     paired = device or page
     return {
         "can_manage": can_manage,
+        "can_answer": can_manage and known,
         "at_computer": is_at_the_computer(request),
         "device": {"id": paired.id, "name": paired.name} if paired else None,
         "page": page.origin if page else None,

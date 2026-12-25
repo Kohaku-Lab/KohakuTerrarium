@@ -34,6 +34,7 @@ from kohakuterrarium.computer.places.protocol import (
 from kohakuterrarium.computer.shared.picture import for_a_person
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.watch import changed
+from kohakuterrarium.computer.sound.recording import Heard, heard
 from kohakuterrarium.computer.steps.kinds import KINDS
 
 SIZE = (400, 300)
@@ -47,6 +48,8 @@ class FakeDesktop:
     # why no words can be read, if they cannot
     wordless: str = ""
     files: set[str] = field(default_factory=set)
+    # what those hold that have something in them
+    logs: dict[str, str] = field(default_factory=dict)
     steps: list[dict[str, Any]] = field(default_factory=list)
     on: dict[str, Callable[["FakeDesktop", dict], Any]] = field(default_factory=dict)
     let_go: int = 0
@@ -56,6 +59,14 @@ class FakeDesktop:
     user_in: str = ""
     # set while the connection is made again; steps wait for its end
     away: asyncio.Event = field(default_factory=asyncio.Event)
+    slow: bool = False
+    # what plays there, 16 bit stereo at 48 kHz, and whether it takes its time
+    plays: Callable[[float], bytes] | None = None
+    plays_on: bool = False
+    # recordings that were ended without being given
+    unheard: int = 0
+    # who hears it live now
+    heard_by: int = 0
 
     def paint(self, box: tuple[int, int, int, int], colour: str) -> None:
         ImageDraw.Draw(self.image).rectangle(box, fill=colour)
@@ -67,12 +78,53 @@ class FakeDesktop:
         return [step["do"] for step in self.steps]
 
 
+class FakeRecording:
+    """One of a desktop whose time passes at once, unless it ``plays_on``."""
+
+    def __init__(self, desktop: FakeDesktop, seconds: float) -> None:
+        self.desktop = desktop
+        self.seconds = seconds
+
+    async def left(self) -> float:
+        return self.seconds if self.desktop.plays_on else 0.0
+
+    async def end(self) -> Heard:
+        part = self.seconds / 2 if self.desktop.plays_on else self.seconds
+        return heard(self.desktop.plays(part))
+
+    async def drop(self) -> None:
+        self.desktop.unheard += 1
+
+
+class FakeHearing:
+    """The live sound of a desktop, a piece at each call."""
+
+    def __init__(self, desktop: FakeDesktop) -> None:
+        self.desktop = desktop
+        desktop.heard_by += 1
+
+    async def next(self) -> bytes:
+        await asyncio.sleep(0.001)
+        if self.desktop.lost:
+            raise ScreenLostError("the connection to the screen ended")
+        if self.desktop.plays is None:
+            raise ScreenError("this desk gives no sound")
+        return self.desktop.plays(0.05)
+
+    async def close(self) -> None:
+        self.desktop.heard_by -= 1
+
+
 class FakeScreen:
     note = ""
 
     @property
     def away(self) -> bool:
         return self.desktop.away.is_set()
+
+    @property
+    def slow(self) -> bool:
+        return self.desktop.slow
 
     def __init__(self, desktop: FakeDesktop) -> None:
         self.desktop = desktop
@@ -114,6 +166,14 @@ class FakeScreen:
         self.asked.append((fit, quality))
         return for_a_person(self.desktop.image, fit, quality)
 
+    async def listen(self, seconds: float) -> FakeRecording:
+        if self._alive().plays is None:
+            raise ScreenError("this desk gives no sound")
+        return FakeRecording(self.desktop, seconds)
+
+    async def hear(self) -> FakeHearing:
+        return FakeHearing(self._alive())
+
     async def windows(self) -> list[Window]:
         return list(self._alive().windows)
 
@@ -131,8 +191,9 @@ class FakeScreen:
             and top <= line.center[1] < top + height
         ]
 
-    async def exists(self, path: str) -> bool:
-        return path in self._alive().files
+    async def exists(self, path: str, text: str = "") -> bool:
+        desktop = self._alive()
+        return path in desktop.files and text in desktop.logs.get(path, "")
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         desktop = self._alive()
@@ -145,7 +206,7 @@ class FakeScreen:
             answer = await answer
         if step["do"] == "run":
             return answer or {"exit": 0, "text": "", "cut": False}
-        return None
+        return answer if step["do"] in ("type", "key") else None
 
     async def let_go(self) -> None:
         self.desktop.let_go += 1
@@ -184,7 +245,11 @@ class FakeSharedScreen(FakeScreen):
 
 class FakePlace:
     def __init__(
-        self, id: str = "fake.desk", shared: bool = False, with_user: bool = False
+        self,
+        id: str = "fake.desk",
+        shared: bool = False,
+        with_user: bool = False,
+        walled: bool = True,
     ) -> None:
         self.id = id
         self.features = Features(
@@ -192,10 +257,13 @@ class FakePlace:
             shared=shared,
             about="a desktop made of values",
             with_user=with_user,
+            walled=walled,
         )
         self.status = PlaceState(READY)
         self.desktops: dict[str, FakeDesktop] = {}
         self.asked: dict[str, Desk] = {}
+        # every desk as it was at the moment it was opened
+        self.opened: list[Desk] = []
         self.running: set[str] = set()
         self.screens: list[FakeScreen] = []
 
@@ -207,6 +275,7 @@ class FakePlace:
 
     async def open(self, desk: Desk) -> FakeScreen:
         name = self.desk_id(desk)
+        self.opened.append(desk)
         self.asked.setdefault(name, desk)
         desktop = self.desktops.setdefault(name, FakeDesktop())
         if desktop.lost:

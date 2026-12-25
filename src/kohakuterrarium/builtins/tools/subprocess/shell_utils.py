@@ -11,6 +11,7 @@ from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.utils.file.long_path import program_folder
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.process_job import (
     CREATE_SUSPENDED,
@@ -27,6 +28,26 @@ _NO_INPUT = (
     "[Commands have no input: a program that waits for some gets the end of it at "
     "once. Put the answer into the command.]"
 )
+
+
+# Programs that read their input when only a pattern or a script is named.
+_FILTERS = ("grep", "egrep", "fgrep", "sed", "awk")
+# How the stand-in of the Microsoft Store for a Python that is not installed ends.
+_STORE_EXIT = 49
+_STORE = (
+    "[This shell finds no Python, only the stand-in of the Microsoft Store. Use the "
+    "python tool, or the full path of a Python.]"
+)
+
+
+def command_env(own: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The environment of a command, with ``own`` variables of the tool's options.
+
+    Python programs write UTF-8 and at once, so that all of it can be read, also of
+    one that is ended.
+    """
+    python = {"PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+    return {**python, **os.environ, **(own or {})}
 
 
 def windows_process_kwargs() -> dict[str, Any]:
@@ -103,12 +124,17 @@ async def finish_start(
         raise
 
 
-def with_input_note(command: str, output: str, exit_code: int) -> str:
+def with_note_on_failure(command: str, output: str, exit_code: int) -> str:
+    """The output, with a word where it does not tell why the command did not work."""
+    if exit_code == _STORE_EXIT and sys.platform == "win32" and not output.strip():
+        return _STORE
+    return with_input_note(command, output)
+
+
+def with_input_note(command: str, output: str) -> str:
     """The output, with a word on the missing input where that may explain it.
 
-    That is output which ends in a question, and none at all from a command that
-    failed or that is a program without arguments (``python``, ``cat``). A command
-    with an input of its own (``|``, ``<``) gets none.
+    A command with an input of its own (``|``, ``<``) gets none.
     """
     if "|" in command or "<" in command:
         return output
@@ -116,7 +142,16 @@ def with_input_note(command: str, output: str, exit_code: int) -> str:
         asked = re.search(r"[?:>)\]] \s*\Z", output)
         return f"{output}\n{_NO_INPUT}" if asked else output
     last = re.split(r"&&|[;\n]", command.strip())[-1].split()
-    return _NO_INPUT if exit_code or len(last) == 1 else output
+    return _NO_INPUT if _reads_input(last) else output
+
+
+def _reads_input(words: list[str]) -> bool:
+    """Whether a silent program read its input: one alone, or a filter without a file."""
+    if len(words) < 2:
+        return bool(words)
+    named = [word for word in words[1:] if not word.startswith("-")]
+    recursive = any(re.match(r"-\w*[rR]|--(dereference-)?recursive", w) for w in words)
+    return words[0] in _FILTERS and len(named) == 1 and not recursive
 
 
 async def _in_job(
@@ -127,6 +162,8 @@ async def _in_job(
     options["creationflags"] = options.get("creationflags", 0) | CREATE_SUSPENDED
     # Python takes NUL for a terminal, and its newer prompt never sees the end.
     options["env"] = {"PYTHON_BASIC_REPL": "1", **(options.get("env") or os.environ)}
+    if options.get("cwd"):
+        options["cwd"] = await asyncio.to_thread(program_folder, options["cwd"])
     process = await create(*argv, **options)
     try:
         job = resume_in_job(process.pid)

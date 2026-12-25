@@ -2,16 +2,25 @@
 
 import asyncio
 import base64
+import time
 from collections.abc import Callable
 from typing import Any
 
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import ConflictError, InvalidRequestError
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.studio.chat.apps import chat_apps
 from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.host.host import GemHost
-from kohakuterrarium.studio.gems.rhythm.times import parse_wake, zone_of
+from kohakuterrarium.studio.gems.rhythm.times import (
+    parse_wake,
+    zone_of,
+    zone_to_keep,
+)
+from kohakuterrarium.studio.gems.uses import a_month, its_own
 from kohakuterrarium.studio.manage.hosts import Hosts, Operation
+from kohakuterrarium.studio.usage.report import DAYS
+from kohakuterrarium.studio.usage.spent import Sum
 
 hosts = Hosts("gems", GemHost)
 
@@ -45,8 +54,21 @@ async def options(host: GemHost) -> dict[str, Any]:
     return view.options(everywhere=host.engine.limits is None, git=git)
 
 
+@hosts.op("month")
+async def month(host: GemHost, *, model: str, gem_id: str) -> dict[str, Any]:
+    """What a month uses with ``model``, of a new Gems where ``gem_id`` is empty."""
+    gem = host.get(gem_id) if gem_id else None
+    return await asyncio.to_thread(a_month, gem, model)
+
+
 @hosts.op("create")
-async def create(host: GemHost, *, values: dict[str, Any]) -> dict[str, Any]:
+async def create(
+    host: GemHost, *, values: dict[str, Any], zone: str = ""
+) -> dict[str, Any]:
+    """A new Gems; its day follows ``zone`` unless its settings name another."""
+    if kept := zone_to_keep(zone, time.time()):
+        settings = {"timezone": kept, **(values.get("settings") or {})}
+        values = {**values, "settings": settings}
     return view.whole(await host.create(values))
 
 
@@ -95,11 +117,33 @@ async def rest(gem: LivingGem, *, until: float | None, end: bool) -> dict[str, A
     return view.row(gem)
 
 
+@_gem_op("user_answers")
+async def user_answers(
+    gem: LivingGem, *, question: str, action: str, values: dict[str, Any]
+) -> dict[str, str]:
+    """The answer of the user to a question of the Gem, as pressed in its session."""
+    creature = gem.session.creature
+    if question not in {one["id"] for one in view.questions(gem)}:
+        raise ConflictError("This has been answered or replaced already.")
+    reply = UIReply(question, action, values, timestamp=time.time())
+    _taken, status = creature.agent.output_router.submit_reply_with_status(reply)
+    return {"status": status}
+
+
 @_gem_op("diary")
 async def diary(gem: LivingGem, *, limit: int, before: int | None) -> dict[str, Any]:
     entries = gem.folder.diary.page(limit, before)
     more = bool(entries) and bool(gem.folder.diary.page(1, entries[-1]["seq"]))
     return {"entries": [view.diary_entry(e) for e in entries], "more": more}
+
+
+@_gem_op("used")
+async def used(gem: LivingGem) -> dict[str, Any]:
+    """Tokens and money of the last days: its own session and those it started."""
+    total = Sum()
+    for _session, one in await asyncio.to_thread(its_own, gem, DAYS):
+        total.add(one)
+    return {"days": DAYS, "tokens": total.tokens, **total.cost}
 
 
 @_gem_op("work")

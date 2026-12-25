@@ -16,6 +16,7 @@ mutation and live channel injection remain coordinated.
 import asyncio
 import time
 import weakref
+from concurrent.futures import Future
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -120,13 +121,13 @@ def _ensure_channel_persistence(
         return
     engine_ref = weakref.ref(engine)
 
-    def _persist(channel_name: str, message: Any) -> None:
+    def _persist(channel_name: str, message: Any) -> Future | None:
         gid = getattr(channel, "_terrarium_graph_id", None)
         if not gid:
-            return
+            return None
         live = engine_ref()
         if live is None:
-            return
+            return None
         ts_attr = getattr(message, "timestamp", None)
         if hasattr(ts_attr, "timestamp"):
             ts = ts_attr.timestamp()
@@ -157,12 +158,16 @@ def _ensure_channel_persistence(
             )
         )
         # Cross-node forwarding (``terrarium.broadcast``): if peers are
-        # subscribed for this (graph, channel), forward the send.  Skip
+        # subscribed for this (graph, channel), or another graph here is a
+        # part of the same team, forward the send.  Skip
         # for messages flagged ``_injected`` — those came FROM a peer
         # via the broadcast adapter; re-forwarding would loop.
         if not getattr(message, "_injected", False):
             broadcast = getattr(live, "_broadcast_adapter", None)
-            if broadcast is not None and broadcast.peers_for(gid, channel_name):
+            if broadcast is not None and (
+                broadcast.peers_for(gid, channel_name)
+                or broadcast.beside(gid, channel_name)
+            ):
                 try:
                     loop = asyncio.get_running_loop()
                     message._forwarding = loop.create_task(
@@ -175,16 +180,12 @@ def _ensure_channel_persistence(
                     pass
         store = getattr(live, "_session_stores", {}).get(gid)
         if store is None:
-            return
+            return None
         try:
-            store.save_channel_message(channel_name, shared)
+            return store.submit(_save_message, store, channel_name, shared)
         except Exception as exc:
-            logger.warning(
-                "channel persistence failed",
-                channel=channel_name,
-                error=str(exc),
-                exc_info=True,
-            )
+            _not_saved(channel_name, exc)
+            return None
 
     async def _find_recorded(message_id: str) -> dict | None:
         live = engine_ref()
@@ -198,6 +199,23 @@ def _ensure_channel_persistence(
     channel.on_send(_persist)
     channel.find_recorded = _find_recorded
     channel._terrarium_persistence_installed = True
+
+
+def _save_message(store: Any, channel_name: str, row: dict) -> None:
+    """Record a message in the file (requires blocking); a failure is only logged."""
+    try:
+        store.save_channel_message(channel_name, row)
+    except Exception as exc:
+        _not_saved(channel_name, exc)
+
+
+def _not_saved(channel_name: str, exc: Exception) -> None:
+    logger.warning(
+        "channel persistence failed",
+        channel=channel_name,
+        error=str(exc),
+        exc_info=True,
+    )
 
 
 def bind_creature_to_environment(creature: Any, env: Environment) -> None:
@@ -266,6 +284,7 @@ def inject_channel_trigger(
     _teardown_existing_trigger(agent, trigger_id)
     agent.trigger_manager._triggers[trigger_id] = trigger
     agent.trigger_manager._created_at[trigger_id] = datetime.now()
+    agent.trigger_manager.bind_hosts()
     trigger.subscribe()
     _spawn_trigger_runner(agent, trigger_id, trigger)
     logger.debug(

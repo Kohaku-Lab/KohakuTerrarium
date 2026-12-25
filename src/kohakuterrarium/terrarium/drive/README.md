@@ -9,12 +9,13 @@ drive/
 ├── __init__.py          stable public vocabulary (errors, models, requests, wire)
 ├── errors.py  models.py  requests.py  config.py  policy.py  acl.py
 ├── status_change.py     who changed the status and when, in words
+├── standing.py          whether a Drive goes on by itself, and if not, why it stopped
 ├── wire.py              primitive-dict (de)serialization of records and DTOs
 ├── goal.py  injection.py  prompt.py  sink.py  lifecycle.py  runtime.py
 ├── topology.py  split_intent.py  partition.py  migration.py  fencing.py  memory.py
 ├── manager/             DriveManager facade
 │   ├── manager.py       DriveManager (mixes in the parts below)
-│   ├── admit.py  ops.py  readiness.py  reconcile.py
+│   ├── admit.py  ops.py  readiness.py  reconcile.py  standing.py
 ├── repository/          storage contract and orchestration
 │   ├── repository.py    contract, row types, pure builders
 │   ├── base.py  ops.py  rows.py
@@ -33,7 +34,7 @@ drive/
 │   ├── delivery.py  failure.py
 │   ├── rest.py          when the next round is due
 └── snapshot/            enabled-registry and saved-session snapshots
-    ├── snapshot.py  saved.py
+    ├── snapshot.py  saved.py  stopped.py
 ```
 
 ## When a graph's drives are looked at
@@ -55,5 +56,9 @@ creature the clock and the creature are asked in memory every 5 seconds, so a
 computer that slept, or a clock that was set, delays nothing further. No other
 process writes to a running session: its lock file admits one writer, and the
 first round after a start sees what changed while it was closed.
+
+A round also leaves behind by which time each creature gets its next turn, as far as a time
+is known (`Rest.expected`, `DriveRuntime.next_turn_at`). A creature is not compacted while
+idle when that is before its provider's cache runs out.
 
 Unit tests mirror the tree under `tests/unit/terrarium/drive/`.

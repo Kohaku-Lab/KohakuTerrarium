@@ -98,4 +98,20 @@ describe("RailRunning", () => {
     expect(useTabsStore().activeTab).toMatchObject({ kind: "attach", target: "s-two" })
     wrapper.unmount()
   })
+
+  it("keeps one of a machine that was not back since the server started, not one that ended", () => {
+    const cluster = useClusterStore()
+    cluster.mode = "lab-host"
+    cluster.connected = []
+    const stopped = { runtime_id: null, is_live: false, node_id: "desk" }
+    useConversationsStore().rows = [
+      OPEN("one", { ...stopped, saved_name: "s-one", stop_reason: "away" }),
+      OPEN("two", { ...stopped, saved_name: "s-two", stop_reason: "coming" }),
+      OPEN("three", { ...stopped, saved_name: "s-three", stop_reason: "" }),
+    ]
+    const wrapper = mountList()
+    expect(wrapper.text().match(/Config (one|two|three)/g)).toEqual(["Config one", "Config two"])
+    expect(wrapper.findAll('[data-test="rail-away"]')).toHaveLength(2)
+    wrapper.unmount()
+  })
 })

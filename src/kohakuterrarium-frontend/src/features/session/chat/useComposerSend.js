@@ -1,11 +1,11 @@
 /**
  * Composer state and actions of the v2 chat column: the draft (persisted
- * per conversation under the same key as `ChatPanel`), attachments,
+ * per conversation), attachments,
  * the slash-command menu, and sending — slash commands, inline command
  * results, compact, clear and confirm flows — through the chat store.
  *
  * `chat` is the scoped chat store; `tabKey` and `instance` are refs;
- * `attachments` is a ref the caller may share across columns; `onSent()`
+ * `attachments` is a ref of the open conversation's, `filesOf(tab)` that of another one; `onSent()`
  * runs once a message leaves (the column follows the reply). `pages` are the
  * places that commands of the slash menu open ({name: open}). `answering` keeps
  * the message each channel's draft answers (`of(tab)`, `drop(tab)`, `set(tab, row)`).
@@ -13,25 +13,28 @@
  */
 
 import { ElMessage, ElMessageBox } from "element-plus"
-import { computed, nextTick, ref, watch } from "vue"
+import { computed, nextTick, onScopeDispose, ref, watch } from "vue"
 
 import { pointedFile } from "@/features/canvas/pointing/fileReference"
 import { useSlashMenu } from "@/features/session/chat/slash/useSlashMenu"
-import { guestOfTab, hasCreatureTab } from "@/features/session/model/sessionModel"
+import { guestOfTab, hasCreatureTab } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useSideConversation } from "@/features/chat/subagent/useSideConversation"
 import { _parseSlashCommand } from "@/features/chat/store/chat"
 import { runsAsCommand } from "@/features/chat/store/commandResults"
+import { forgetUnsure, placeIn } from "@/features/chat/store/sentAgain"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { terrariumAPI } from "@/platform/api/api"
 import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
 import {
   attachmentErrorText,
   buildMessageParts,
+  contentToEditableDraft,
   namePastedFile,
+  unsentFileText,
 } from "@/features/chat/composer/chatAttachments"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
-import { draftKeyFor } from "@/features/session/chat/drafts"
+import { changeDraftOf, changedDraft, draftKeyFor } from "@/features/session/chat/drafts"
 import { useI18n } from "@/platform/i18n/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 
@@ -42,6 +45,7 @@ export function useComposerSend({
   tabKey,
   instance,
   attachments = ref([]),
+  filesOf = () => attachments,
   movePending = ref(false),
   pages = {},
   answering = null,
@@ -52,7 +56,6 @@ export function useComposerSend({
   const { t } = useI18n()
   const v2t = useV2T()
   const inputText = ref("")
-  const composerRevision = ref(0)
   const submitInFlight = ref(false)
   const composerEl = ref(null)
   const sideConversation = useSideConversation({ chat, tabKey })
@@ -64,36 +67,41 @@ export function useComposerSend({
     inputText,
     tabKey: commandTab,
     pages,
-    onPage: () => leavesDraft(),
+    // A page may show another conversation, so the emptied draft is saved first.
+    onPage: () => persistDraft(),
   })
 
   const instanceKey = () => instance.value?.id || chat._instanceId || ""
-  const ownerKey = () => chat.creatureIdsByTab[tabKey.value] || ""
+  const ownerKey = () => chat.creatureIdsByTab?.[tabKey.value] || ""
   const draftKey = () => draftKeyFor(instanceKey(), tabKey.value)
-  // What was typed while the session was still loading goes on in the conversation that opens.
-  function restoreDraft([key, session, owner], [before, sessionBefore, oldOwner] = []) {
-    if (oldOwner && owner !== oldOwner && session === sessionBefore) {
-      composerRevision.value++
-      attachments.value = []
-    }
+  // What was typed while the session was still loading goes on in the conversation that opens,
+  // and is sent there when Send was pressed already.
+  let sendOnceOpen = false
+  function restoreDraft([key, session], [before, sessionBefore] = []) {
     const early = !before && (!sessionBefore || sessionBefore === session) ? inputText.value : ""
     const saved = (key && readLocalPref(key)) || ""
     inputText.value = saved && early ? `${saved}\n${early}` : saved || early
     if (early) persistDraft()
     nextTick(() => composerEl.value?.resize?.())
+    if (!key || !sendOnceOpen) return
+    sendOnceOpen = false
+    // An older draft that comes back is looked at first.
+    if (early && !saved) void nextTick(send)
   }
   function persistDraft() {
     const key = draftKey()
     if (key) writeLocalPref(key, inputText.value || null)
   }
-  // A page may show another conversation, so the emptied draft is saved first.
-  function leavesDraft() {
-    composerRevision.value += 1
-    persistDraft()
-  }
   watch([draftKey, instanceKey, ownerKey], restoreDraft, { immediate: true })
   // At once, so that text never lands in the draft of a conversation that opens in the same moment.
-  watch(inputText, persistDraft, { flush: "sync" })
+  watch(
+    inputText,
+    (text) => {
+      persistDraft()
+      if (!text && !attachments.value.length) forgetUnsure(placeIn(chat, tabKey.value))
+    },
+    { flush: "sync" },
+  )
 
   const processing = computed(() => {
     if (!tabKey.value?.startsWith("ch:") && _parseSlashCommand(inputText.value)?.command === "btw")
@@ -141,7 +149,6 @@ export function useComposerSend({
   }))
 
   function onInputChanged() {
-    composerRevision.value += 1
     chat.markSlashTarget(tabKey.value, null)
   }
 
@@ -194,26 +201,64 @@ export function useComposerSend({
     if (response.output) ElMessage({ message: response.output, type: "info" })
   }
 
-  /** Put a message the channel did not take back into its draft, over what was typed since. */
+  let mounted = true
+  onScopeDispose(() => (mounted = false))
+  watch(
+    changedDraft,
+    ({ key, text }) => {
+      if (key !== draftKey()) return
+      inputText.value = text
+      nextTick(() => composerEl.value?.[text ? "resize" : "resetHeight"]?.())
+    },
+    { flush: "sync" },
+  )
+  /** Change the draft of conversation `tab`, open or not. */
+  function changeDraft(tab, change) {
+    const key = draftKeyFor(instanceKey(), tab)
+    const current = mounted && tabKey.value === tab ? inputText.value : undefined
+    if (key) changeDraftOf(key, change, current)
+    else if (tabKey.value === tab) inputText.value = change(inputText.value)
+  }
+
+  /** Take what was sent out of its draft; what was added since stays. */
+  function takeSent({ tab, text, files, answered }) {
+    changeDraft(tab, (draft) =>
+      draft.startsWith(text) ? draft.slice(text.length).trimStart() : draft,
+    )
+    const added = filesOf(tab)
+    added.value = added.value.filter((one) => !files.includes(one))
+    if (answered && answering.of(tab) === answered) answering.drop(tab)
+  }
+
+  /** Put a message that did not go out back into its draft, over what was typed since. */
   function giveBack({ tab, text, files, answered }) {
-    const join = (draft) => (draft ? `${text}\n${draft}` : text)
     if (answered && !answering.of(tab)) answering.set(tab, answered)
-    if (tabKey.value !== tab) {
-      const key = draftKeyFor(instanceKey(), tab)
-      if (key) writeLocalPref(key, join(readLocalPref(key)))
-      return
-    }
-    inputText.value = join(inputText.value)
-    attachments.value = [...files, ...attachments.value]
-    nextTick(() => composerEl.value?.resize?.())
+    changeDraft(tab, (draft) => (draft ? `${text}\n${draft}` : text))
+    const added = filesOf(tab)
+    added.value = [...files, ...added.value]
+  }
+
+  /** Add the content of a message that was taken back to the draft of its conversation. */
+  function takeBack(tab, content) {
+    const { text, attachments: files } = contentToEditableDraft(content)
+    const added = filesOf(tab)
+    if (files.length) added.value = [...added.value, ...files]
+    if (!text) return
+    changeDraft(tab, (draft) =>
+      draft ? `${draft}${draft.endsWith("\n") ? "" : "\n"}${text}` : text,
+    )
+    if (tabKey.value === tab) onInputChanged()
   }
 
   // The open file goes with what is said to a creature of KT.
   const said = (tab) =>
     viewing && !tab.startsWith("ch:") && !guest.value ? { viewing: viewing.said(tab) } : {}
 
-  // Before the first connection is open, a message waits for it.
-  const connects = () => chat._ws?.readyState === WebSocket.OPEN || chat.awaitsFirstConnection
+  // Without a connection a message waits for the next one.
+  const connects = () =>
+    chat._ws?.readyState === WebSocket.OPEN || chat.awaitsFirstConnection || chat.keepsTrying?.()
+
+  const onPartsError = (err) => ElMessage.error(unsentFileText(err, t) || errorText(err))
 
   /** Send `text` with `files` at once; the draft stays as it is. */
   async function sendBeside(text, files) {
@@ -224,12 +269,12 @@ export function useComposerSend({
       return
     }
     try {
-      const parts = await buildMessageParts(text, files)
-      const pending = chat.send(parts, { tab, ...said(tab) })
+      const parts = await buildMessageParts(text, files, { saveFile: attachmentSaver(chat, tab) })
+      const pending = chat.send(parts, { tab, beside: true, ...said(tab) })
       onSent?.()
       await pending
     } catch (err) {
-      ElMessage.error(errorText(err))
+      onPartsError(err)
     }
   }
 
@@ -248,6 +293,10 @@ export function useComposerSend({
     }
     try {
       const sendTab = tabKey.value
+      if (!sendTab && !chat._instanceId) {
+        sendOnceOpen = true
+        return
+      }
       if (!sendTab) {
         ElMessage.error(v2t("composer.noTab"))
         return
@@ -265,20 +314,16 @@ export function useComposerSend({
         ElMessage.error("/btw accepts text only. Remove attachments first.")
         return
       }
-      const revision = composerRevision.value
+      const sent = { tab: sendTab, text: sendText, files: sendAttachments, answered }
       const generation = chat._instanceGeneration
       const instId = chat._instanceId
       const graphId = chat._instanceGraphId
+      const owner = chat.creatureIdsByTab?.[sendTab]
       const sameSession = () =>
+        (!owner || chat.creatureIdsByTab[sendTab] === owner) &&
         chat._instanceGeneration === generation &&
         chat._instanceId === instId &&
         chat._instanceGraphId === graphId
-      const sameComposer = () =>
-        sameSession() &&
-        tabKey.value === sendTab &&
-        inputText.value === sendText &&
-        attachments.value.length === sendAttachments.length &&
-        attachments.value.every((a, i) => a === sendAttachments[i])
       let ownedSlashTarget = chat._slashTargetByTab?.[sendTab]
       const clearOwnedSlashTarget = () => {
         if (chat._slashTargetByTab?.[sendTab] === ownedSlashTarget)
@@ -298,10 +343,7 @@ export function useComposerSend({
       } catch (err) {
         console.warn("Slash inventory lookup failed; using command fallback:", err)
       }
-      if (!sameComposer()) return clearOwnedSlashTarget()
-      chat.markSlashTarget(sendTab, slashTarget)
-      ownedSlashTarget = chat._slashTargetByTab?.[sendTab]
-
+      if (!sameSession()) return clearOwnedSlashTarget()
       let parts
       try {
         parts = await buildMessageParts(sendText, sendAttachments, {
@@ -309,10 +351,12 @@ export function useComposerSend({
         })
       } catch (err) {
         clearOwnedSlashTarget()
-        ElMessage.error(errorText(err))
+        onPartsError(err)
         return
       }
-      if (!sameComposer()) return clearOwnedSlashTarget()
+      if (!sameSession()) return clearOwnedSlashTarget()
+      chat.markSlashTarget(sendTab, slashTarget)
+      ownedSlashTarget = chat._slashTargetByTab?.[sendTab]
 
       const parsed = isChannel ? null : _parseSlashCommand(parts)
       const inline = !isBtw && runsAsCommand(parsed, slashTarget)
@@ -349,15 +393,11 @@ export function useComposerSend({
           ...said(sendTab),
         })
         let outcome = viaHttp ? null : await pending
-        if (composerRevision.value === revision && sameComposer()) {
+        if (sameSession()) {
           clearedDraft = true
-          inputText.value = ""
-          attachments.value = []
-          if (answered) answering.drop(sendTab)
-          persistDraft()
-          nextTick(() => composerEl.value?.resetHeight?.())
+          takeSent(sent)
         }
-        if (!isBtw) onSent?.()
+        if (!isBtw && tabKey.value === sendTab) onSent?.()
         if (viaHttp) {
           // The next message need not wait for a command that runs a turn.
           release()
@@ -373,25 +413,13 @@ export function useComposerSend({
         if (isProjectMovePendingError(err)) {
           if (target.inline) chat.releaseCommandResultContext(target.tabKey, target.resultContext)
           if (sameSession()) {
-            if (
-              clearedDraft &&
-              composerRevision.value === revision &&
-              tabKey.value === sendTab &&
-              !inputText.value &&
-              !attachments.value.length
-            ) {
-              inputText.value = sendText
-              attachments.value = sendAttachments
-              persistDraft()
-              nextTick(() => composerEl.value?.resize?.())
-            }
+            if (clearedDraft) giveBack(sent)
             ElMessage.warning(t(PROJECT_MOVE_HINT))
             void useConversationsStore().fetchAll({ force: true })
           }
           return
         }
-        if (isChannel && clearedDraft && sameSession())
-          giveBack({ tab: sendTab, text: sendText, files: sendAttachments, answered })
+        if (isChannel && clearedDraft && sameSession()) giveBack(sent)
         console.error("Command failed:", err)
         if (!sameSession()) {
           chat.releaseCommandResultContext(target.tabKey, target.resultContext)
@@ -466,11 +494,11 @@ export function useComposerSend({
     pick: (entry, how) => (slash.choose(entry, how) ? send() : undefined),
     send,
     sendBeside,
+    takeBack,
     compact,
     clear,
     interrupt: () => chat.interrupt(tabKey.value),
     onInputChanged,
-    onAttachmentsChanged: () => (composerRevision.value += 1),
     onAttachmentError,
     transformAttachment: namePastedFile,
   }

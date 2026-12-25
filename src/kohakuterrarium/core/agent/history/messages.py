@@ -4,7 +4,7 @@ Modify past messages, regenerate responses, and replay conversation branches.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import Any, TypeVar
@@ -26,8 +26,8 @@ from kohakuterrarium.core.agent.history.last_answer import (
 from kohakuterrarium.core.agent.history.message_history import (
     live_user_turns as _live_user_turns,
     max_branch_id_for_turn as _max_branch_id_for_turn,
+    prepare_branch_view,
     previous_branch_user_content as _previous_branch_user_content,
-    reload_conversation_under_branch_view as _reload_branch_view,
     resolve_edit_message_index as _resolve_edit_message_index,
     turn_index_for_user_position as _turn_index_for_user_position,
     user_message_content_for_turn as _user_message_content_for_turn,
@@ -38,7 +38,7 @@ from kohakuterrarium.core.agent.history.raw_history import (
     raw_target_content,
     shown_message,
 )
-from kohakuterrarium.core.agent.turn.pictures import keep_pictures
+from kohakuterrarium.core.given.files import keep_given
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
@@ -48,17 +48,16 @@ from kohakuterrarium.core.conversation.continuation import (
     require_switch_admissible,
     select_branch,
 )
-from kohakuterrarium.core.compact.branch import (
-    compact_source_path_from_event,
-    is_summary_message,
-)
+from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.conversation.locator import (
     INBOUND_KIND,
     feedback_jobs,
     is_answerable_message,
+    is_summary_message,
     is_user_turn_message,
     joined_answer,
+    results_before,
     place_in_turn,
 )
 from kohakuterrarium.core.event_inbox import EventEnvelope
@@ -80,7 +79,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.llm.message import content_parts_to_dicts, normalize_content_parts
 from kohakuterrarium.session.history.prefix_window import read_prefix_window
-from kohakuterrarium.session.history.replay import REWOUND_EVENT, replay_conversation
+from kohakuterrarium.session.history.replay import REWOUND_EVENT
 from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
 from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
@@ -100,9 +99,7 @@ def _prepare_selected_branch(
     **stored: Any,
 ) -> PreparedHistorySource:
     """The history of ``branch_view``, built with ``source``'s prompts and limits."""
-    prepared = _reload_branch_view(
-        agent, branch_view, replay=replay_conversation, apply=False, **stored
-    )
+    prepared = prepare_branch_view(agent, branch_view, **stored)
     return prepare_branch_source(agent, source, prepared)
 
 
@@ -289,12 +286,18 @@ class AgentMessagesMixin:
         in_place: bool,
         source: PreparedHistorySource,
         index: int,
+        kept: Sequence[Any] = (),
     ) -> tuple[PreparedHistorySource, int]:
-        """``source`` with the finished results its messages before ``index`` await."""
-        if not needs_saved_results(self, source, index):
+        """``source`` with the finished results its messages before ``index`` await.
+
+        ``kept`` are the messages behind ``index`` that stay; what they tell of
+        a job is not told again.
+        """
+        told = feedback_jobs(kept)
+        if not needs_saved_results(self, source, index, told):
             return source, index
         return await self._prepare(
-            captured, in_place, prepare_mutation_prefix, source, index
+            captured, in_place, prepare_mutation_prefix, source, index, told=told
         )
 
     async def _prepare_changed_summary_inputs(
@@ -400,23 +403,24 @@ class AgentMessagesMixin:
         if last_user < 0:
             logger.warning("No user message to regenerate from")
             return False
+        behind = source.conversation.get_messages()[last_user + 1 :]
+        joined = list(filter(joined_answer, behind))
         source, last_user = await self._with_saved_results(
-            captured, in_place, source, last_user
+            captured, in_place, source, last_user, joined
         )
         prev_content = await self._recorded_content(captured, in_place, source)
         next_branch = self._max_branch_id_for_turn(source.turn_index) + 1
         conv = source.adopt(self, copy=False)
-        removed = conv.truncate_from(last_user + 1)
-        for message in removed:
-            if joined_answer(message):
-                conv.append_message(message)
+        conv.truncate_from(last_user + 1)
+        for message in joined:
+            conv.append_message(message)
         self._branch_id = next_branch
         question = self._move_turn_to_branch(
             conv.get_messages(), last_user, source.branch_id
         )
         logger.info(
             "Regenerating",
-            dropped=len(removed),
+            dropped=len(behind) - len(joined),
             turn_index=self._turn_index,
             branch_id=self._branch_id,
         )
@@ -438,9 +442,10 @@ class AgentMessagesMixin:
             if question is not None:
                 question.metadata["event_id"] = event_id
         opening = self._carry_opening_slips(conv.get_messages())
-        turn = conv.get_messages()[opening:]
+        messages = conv.get_messages()
+        turn = messages[opening:]
         kept_slips = self._keep_slips(turn[1:])
-        jobs = feedback_jobs(conv.get_messages())
+        jobs = feedback_jobs(messages[results_before(messages, opening) :])
         if self.session_store is not None and (
             jobs
             or len(turn) > 1
@@ -515,7 +520,7 @@ class AgentMessagesMixin:
         running and deliver later as separate messages (PR3)."""
         self._validate_busy_options(on_busy)
         self._rerun_branch = None
-        new_content = await keep_pictures(new_content, self.session_store)
+        new_content = await keep_given(new_content, self.session_store)
         if on_busy == "clear":
             return await self._clear_and_edit(
                 message_idx,
@@ -933,12 +938,12 @@ class AgentMessagesMixin:
         input_pending = inbox is not None and len(inbox) > 0
         if getattr(self, "_active_event_run", None) or turn_active:
             raise HistoryMutationConflictError(
-                "Cannot mutate conversation history while a turn is active",
+                "A turn is still running. Stop it, or wait until it has ended.",
                 code="turn_active",
             )
         if input_pending and not tolerate_queued_input:
             raise HistoryMutationConflictError(
-                "Cannot mutate conversation history while a turn is active",
+                "A message still waits for its turn. Try again after that.",
                 code="input_queued",
             )
 
@@ -951,12 +956,12 @@ class AgentMessagesMixin:
         The reject path keeps the strict refusal."""
         if getattr(self, "_paused", False):
             raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is paused",
+                "The creature is paused. Start it again first.",
                 code="paused",
             )
         if getattr(self, "_running", True) is False:
             raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is not running",
+                "The creature is stopped. Start it again first.",
                 code="not_running",
             )
         if not allow_running_jobs:
@@ -968,7 +973,7 @@ class AgentMessagesMixin:
         if consumer is None or consumer.done() or self._consumer_quiescent.is_set():
             return
         raise HistoryMutationConflictError(
-            "Cannot mutate conversation history while input is waiting to run",
+            "A message still waits for its turn. Try again after that.",
             code="input_queued",
         )
 
@@ -1025,12 +1030,12 @@ class AgentMessagesMixin:
         paused agent raises instead of enqueueing into an inbox nobody drains."""
         if not getattr(self, "_running", True):
             raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is not running",
+                "The creature is stopped. Start it again first.",
                 code="not_running",
             )
         if getattr(self, "_paused", False):
             raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is paused",
+                "The creature is paused. Start it again first.",
                 code="paused",
             )
         event = self._build_rerun_event(new_user_content)
@@ -1146,22 +1151,6 @@ class AgentMessagesMixin:
             self,
             turn_index,
             branch_view=branch_view,
-        )
-
-    def _reload_conversation_under_branch_view(
-        self,
-        branch_view: dict[int, int],
-        *,
-        events=None,
-        apply: bool = True,
-    ):
-        """Replay ``branch_view`` and optionally install it on the agent."""
-        return _reload_branch_view(
-            self,
-            branch_view,
-            replay=replay_conversation,
-            events=events,
-            apply=apply,
         )
 
     def _previous_branch_user_content(self):

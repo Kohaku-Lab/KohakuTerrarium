@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import re
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
@@ -29,7 +30,11 @@ class DeployError(RuntimeError):
 
 
 class BundleConflictError(DeployError):
-    """The folder there holds other files under the same names."""
+    """The folder ``target`` there holds other files under the same names."""
+
+    def __init__(self, message: str, target: str) -> None:
+        super().__init__(message)
+        self.target = target
 
 
 def read_folder(root: Path) -> dict[str, bytes]:
@@ -45,18 +50,21 @@ def read_folder(root: Path) -> dict[str, bytes]:
     for entry in root.rglob("*"):
         if any(part in _SKIP_NAMES for part in entry.relative_to(root).parts):
             continue
-        if not entry.is_file():
-            continue
-        size = entry.stat().st_size
-        if size > MAX_BUNDLE_FILE_BYTES:
-            raise DeployError(
-                f"file {entry.relative_to(root)} exceeds {MAX_BUNDLE_FILE_BYTES} bytes; "
-                "chunked upload not yet supported"
-            )
-        files[entry.relative_to(root).as_posix()] = entry.read_bytes()
+        if entry.is_file():
+            files[entry.relative_to(root).as_posix()] = read_file(entry)
     if not files:
         raise DeployError(f"no files found under {root}")
     return files
+
+
+def read_file(path: Path) -> bytes:
+    """The content of ``path``, which must be small enough for one request."""
+    if path.stat().st_size > MAX_BUNDLE_FILE_BYTES:
+        most = MAX_BUNDLE_FILE_BYTES // 1024
+        raise DeployError(
+            f"{path} is larger than {most} KB and cannot be sent to another machine."
+        )
+    return path.read_bytes()
 
 
 def wire_files(files: Mapping[str, bytes]) -> WireFiles:
@@ -65,6 +73,13 @@ def wire_files(files: Mapping[str, bytes]) -> WireFiles:
         rel: [hashlib.sha256(data).hexdigest(), base64.b64encode(data).decode("ascii")]
         for rel, data in files.items()
     }
+
+
+def name_of_files(name: str, files: WireFiles) -> str:
+    """A folder name for these files, another one whenever one of them changed."""
+    plain = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-") or "creature"
+    marks = "\n".join(f"{rel} {files[rel][0]}" for rel in sorted(files))
+    return f"{plain}-{hashlib.sha256(marks.encode()).hexdigest()[:12]}"
 
 
 def in_requests(files: WireFiles) -> Iterator[WireFiles]:
@@ -86,17 +101,24 @@ async def push_bundle(
     name: str,
     files: WireFiles,
     *,
+    keep_changed: bool = False,
     timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
 ) -> str:
     """Put a bundle into the folder ``name`` of a machine; returns its path there.
 
     The machine rejects files that differ from what the folder holds already.
     They surface as :class:`BundleConflictError`, partial commits and errors there as
-    another :class:`DeployError`.
+    another :class:`DeployError`. With ``keep_changed`` the folder is used as it is
+    then: ``name`` stands for these files only, and a creature there changed some.
     """
     target = ""
     for group in in_requests(files):
-        target = await _push(sender, target_node, name, group, timeout)
+        try:
+            target = await _push(sender, target_node, name, group, timeout)
+        except BundleConflictError as exc:
+            if not keep_changed:
+                raise
+            target = exc.target
     return target
 
 
@@ -119,7 +141,8 @@ async def _push(
     conflicts = response.get("conflicts", [])
     if conflicts:
         raise BundleConflictError(
-            f"deploy to {target_node!r} aborted; hash conflicts on: {conflicts}"
+            f"deploy to {target_node!r} aborted; hash conflicts on: {conflicts}",
+            str(response.get("target_path") or ""),
         )
     # A partially committed directory is not a valid creature snapshot.
     if response.get("partial"):
@@ -146,7 +169,9 @@ __all__ = [
     "DeployError",
     "WireFiles",
     "in_requests",
+    "name_of_files",
     "push_bundle",
+    "read_file",
     "read_folder",
     "wire_files",
 ]

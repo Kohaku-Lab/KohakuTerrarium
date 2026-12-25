@@ -11,7 +11,9 @@
 import { defineAsyncComponent, h } from "vue"
 
 import LoadingPart from "@/platform/pageVersion/LoadingPart.vue"
-import { loadLaterTexts } from "@/platform/i18n/locales"
+import { lineIsFree } from "@/platform/api/lineUse"
+import { loadAllTexts, loadLaterTexts } from "@/platform/i18n/locales"
+import { afterFirstList } from "@/platform/pageVersion/firstList"
 import { loadLaterIcons } from "@/platform/pageVersion/laterIcons"
 import MissingPart from "@/platform/pageVersion/MissingPart.vue"
 import { partFailed } from "@/platform/pageVersion/pageVersion"
@@ -45,19 +47,30 @@ const framed = (part, frame, frameProps) =>
 
 /**
  * @param {() => Promise<{default: object}>} loader  dynamic import of the component
- * @param {{prefetch?: boolean | (() => boolean), early?: boolean, quiet?: boolean, frame?: object, frameProps?: object}} [opts]  whether `prefetchViews`
+ * @param {{prefetch?: boolean | (() => boolean), early?: boolean, beside?: boolean, next?: boolean, quiet?: boolean, frame?: object, frameProps?: object}} [opts]  whether `prefetchViews`
  *   loads it, asked at that time; `false` for a large library few pages open. `early` is for a
- *   part of the first screen (`FIRST_SCREEN` in `vite-view-chunks.mjs`), whose texts and icons are here. `frame` is the page
+ *   part of the first screen (`FIRST_SCREEN` in `vite-view-chunks.mjs`), whose texts and icons are here. `beside`
+ *   is for what stands beside the first list and comes after it. `frame` is the page
  *   or sheet the view brings along, drawn around what stands in for it. `quiet` draws nothing in
- *   its place, for a part that is mostly invisible
+ *   its place, for a part that is mostly invisible. `next` is what people open first: it is
+ *   loaded ahead before the others and does not wait for a quiet line
  */
 export function lazyView(
   loader,
-  { prefetch = true, early = false, quiet = false, frame = null, frameProps = {} } = {},
+  {
+    prefetch = true,
+    early = false,
+    beside = false,
+    next = false,
+    quiet = false,
+    frame = null,
+    frameProps = {},
+  } = {},
 ) {
   const view = defineAsyncComponent({
     loader() {
-      const part = (early ? loader() : loadPart(loader)).then((module) => module.default)
+      const load = () => (early ? loader() : loadPart(loader))
+      const part = (beside ? afterFirstList().then(load) : load()).then((module) => module.default)
       if (!ahead) {
         const done = () => opening.delete(part)
         opening.add(part)
@@ -73,9 +86,13 @@ export function lazyView(
       else setTimeout(retry, RETRY_MS * attempts)
     },
   })
-  if (prefetch) views.push({ view, wanted: prefetch === true ? () => true : prefetch })
+  if (prefetch) views.push({ view, next, wanted: prefetch === true ? () => true : prefetch })
   return view
 }
+
+/** Has `prefetchViews` call `loader` as well, for a part that is no view. */
+export const alsoAhead = (loader) =>
+  void views.push({ view: { __asyncLoader: loader }, wanted: () => true })
 
 /** Load `view` now; a component that is not lazy is ready already. */
 export async function loadView(view) {
@@ -106,16 +123,25 @@ function loadAhead(view) {
 /**
  * Load every lazy view, one at a time, unless the browser asks to save data.
  * They wait for `first`, the view this page opens on, and for every view opened
- * meanwhile, so that it has the line to itself.
+ * meanwhile and what it asks the server, so that it has the line to itself.
  */
 export async function prefetchViews(first = null) {
   if (navigator.connection?.saveData) return
   await pageLoaded()
-  await first
-  for (const { view, wanted } of views) {
-    if (!wanted()) continue
-    await idle()
-    while (opening.size) await Promise.allSettled(opening)
+  await Promise.all([first, afterFirstList()])
+  const others = () => opening.size && Promise.allSettled(opening)
+  for (const { view } of views.filter(({ next }) => next)) {
+    await others()
     await loadAhead(view).catch(() => {})
   }
+  for (const { view, wanted, next } of views) {
+    if (next || !wanted()) continue
+    await idle()
+    do {
+      while (opening.size) await others()
+      await lineIsFree()
+    } while (opening.size)
+    await loadAhead(view).catch(() => {})
+  }
+  await loadAllTexts().catch(() => {})
 }

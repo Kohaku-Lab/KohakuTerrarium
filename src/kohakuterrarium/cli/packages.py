@@ -5,14 +5,24 @@ This module is a thin formatter around
 so the HTTP API and the CLI cannot drift.
 """
 
+import sys
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
+from kohakuterrarium.cli.editor import edit_file
 from kohakuterrarium.cli.nearby import refs_of, tell_meant
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
-from kohakuterrarium.packages.locations import is_local_project, shown_name
+from kohakuterrarium.packages.installed.newer import Newer, newer_packages
+from kohakuterrarium.packages.installed.report import Report
+from kohakuterrarium.packages.locations import (
+    is_local_project,
+    missing_links,
+    shown_name,
+)
+from kohakuterrarium.packages.resolve import link_missing
 from kohakuterrarium.studio.catalog.packages.packages import (
-    install_package_op,
+    install_and_tell,
     list_installed_packages,
     load_agent_info,
     normalize_package_name,
@@ -22,28 +32,39 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     update_package_op,
 )
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.editor import edit_file
+from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.template import values_of
 
-untried_note = deferred("kohakuterrarium.packages.install:untried_note")
-
+asking = deferred("kohakuterrarium.packages.git_backend:asking")
 
 _KINDS = ("creatures", "terrariums")
+
+
+def _git_asks() -> AbstractContextManager[None]:
+    """Git may ask for a login while somebody sits at this terminal."""
+    return asking() if sys.stdin.isatty() else nullcontext()
 
 
 def _refused(text: object) -> None:
     print(say("Error: {error}", error=reason(text)))
 
 
+def _newer_line(newer: Newer) -> str:
+    return say(newer.sentence, version=newer.version, command=newer.command)
+
+
 def list_cli(agents_path: str = "agents") -> int:
     """List installed packages and available agents/terrariums."""
     packages = list_installed_packages()
+    newer = newer_packages(packages)
     if packages:
         print(say("Packages"))
         for pkg in packages:
             linked = pkg["editable"] and not is_local_project(pkg["name"])
             editable_tag = f" ({say('used where it is')})" if linked else ""
             print(f"  {shown_name(pkg['name'])} v{pkg['version']}{editable_tag}")
+            if ahead := newer.get(pkg["name"]):
+                print(f"    {_newer_line(ahead)}")
             print(f"    {pkg['path']}")
             if pkg["description"]:
                 print(f"    {pkg['description']}")
@@ -56,7 +77,11 @@ def list_cli(agents_path: str = "agents") -> int:
         if refs:
             start = "To start a creature: {command}"
             print(say(start, command=f"kt ui {refs[0]}") + "\n")
-    else:
+    if missing := missing_links():
+        for name, folder in missing.items():
+            print(reason(link_missing(name, folder)))
+        print()
+    if not packages and not missing:
         none = "No package is installed yet. Ready-made creatures: {command}"
         print(say(none, command="kt install @kt-biome"))
         print()
@@ -91,7 +116,8 @@ def show_agent_info_cli(agent_path: str) -> int:
     info: dict = payload  # type: ignore[assignment]
     rows = [(say(key), info[key]) for key in ("description", "model")]
     print("\n".join([info["name"], *facts(rows)]))
-    for kind, key in (("tools", "tools"), ("sub-agents", "subagents")):
+    parts = (("tools", "tools"), ("sub-agents", "subagents"), ("plugins", "plugins"))
+    for kind, key in parts:
         if info[key]:
             print(f"\n{say(kind)} ({len(info[key])})")
             print("\n".join(f"  - {entry}" for entry in info[key]))
@@ -120,48 +146,74 @@ def install_cli(
     no_deps: bool = False,
     ways: bool = True,
 ) -> int:
-    """Install a creature/terrarium package; ``ways`` says how to start from it."""
+    """Install a creature/terrarium package; ``ways`` says how to start from it.
+
+    The exit code is 1 when it is not installed, or its Python libraries are not.
+    """
     if ways:
-        print(say("Installing {name}…", name=source), flush=True)
+        print(say("Installing {name}…", name=hide_logins(source)), flush=True)
     try:
-        pkg_name = install_package_op(
-            source,
-            editable=editable,
-            name=name,
-            deps="never" if no_deps else "auto",
-        )
+        with _git_asks():
+            done = install_and_tell(
+                source,
+                editable=editable,
+                name=name,
+                deps="never" if no_deps else "auto",
+            )
     except Exception as e:
         _refused(e)
         return 1
     if ways:
         there = "{name} is installed; it is used where it is."
-        print(say(there if editable else "{name} is installed.", name=pkg_name))
-    if note := untried_note(pkg_name):
-        print(reason(note))
+        print(say(there if editable else "{name} is installed.", name=done.name))
+    for note in done.notes:
+        print(f"- {reason(note)}")
+    if not done.complete:
+        again = "Fix that, and install it once more: {command}"
+        print(say(again, command=f"kt install {hide_logins(source)}"))
+        return 1
     if not ways:
         return 0
-    if commands := _ways_to_start(pkg_name):
+    if commands := _ways_to_start(done.name):
         print("\n".join([say("Start with:"), *(f"  {one}" for one in commands)]))
-    elif _connects_models(pkg_name):
+    elif _connects_models(done.name):
         print(say("Connect a model with it: {command}", command="kt setup"))
         return 0
     print(say("See what there is: {command}", command="kt list"))
     return 0
 
 
-def uninstall_cli(name: str) -> int:
-    """Remove an installed package."""
-    if uninstall_package_op(name):
+def uninstall_cli(name: str | None) -> int:
+    """Remove an installed package; without a name, or for KT, say how that is removed."""
+    report = Report()
+    name = normalize_package_name(name) if name else None
+    try:
+        removed = bool(name) and uninstall_package_op(name, report=report)
+    except OSError as error:
+        _refused(error)
+        return 1
+    if removed:
         print(say("{name} is removed.", name=name))
+        for note in report.notes:
+            print(f"- {reason(note)}")
         return 0
-    print(say("There is no package '{name}' here.", name=name))
+    itself = name is None or name.lower() in ("kt", "kohakuterrarium")
+    if not itself:
+        print(say("There is no package '{name}' here.", name=name))
+    if itself:
+        command = "kt self-uninstall"
+        print(say("To remove KohakuTerrarium itself: {command}", command=command))
+        if names := [package["name"] for package in list_installed_packages()]:
+            print(say("To remove a package: {command}", command="kt uninstall NAME"))
+            print("\n".join(f"  {one}" for one in names))
     return 1
 
 
 def update_cli(target: str | None = None, update_all: bool = False) -> int:
     """Update installed git-backed packages."""
     if update_all:
-        rc, messages, updated, skipped = update_all_packages_op()
+        with _git_asks():
+            rc, messages, updated, skipped = update_all_packages_op()
         for msg in messages:
             _print_outcome(msg)
         counted = "{updated} updated, {skipped} left as they are."
@@ -176,7 +228,8 @@ def update_cli(target: str | None = None, update_all: bool = False) -> int:
     if not name:
         print(say(_WHICH, command="kt update --all"))
         return 1
-    rc, msg = update_package_op(name)
+    with _git_asks():
+        rc, msg = update_package_op(name)
     _print_outcome(msg)
     return rc
 
@@ -191,7 +244,10 @@ def _print_outcome(message: str) -> None:
         failed["error"] = reason(failed["error"])
         print(say("Failed to update {name}: {error}", **failed))
         return
-    print("\n".join(map(reason, message.split("\n"))))
+    first, _, notes = message.partition("\n")
+    print(reason(first))
+    if notes:
+        print("\n".join(f"- {reason(note)}" for note in notes.split("\n")))
 
 
 def edit_cli(target: str) -> int:

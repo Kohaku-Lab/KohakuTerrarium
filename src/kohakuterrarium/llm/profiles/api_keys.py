@@ -15,6 +15,7 @@ from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+from kohakuterrarium.utils.file.computer import why_unreadable
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
@@ -30,6 +31,19 @@ _keys_file = ParsedFile(yaml.safe_load)
 def _keys_path() -> Path:
     """Resolve the API key store against the current configuration root."""
     return config_path() / "api_keys.yaml"
+
+
+def keys_stamp() -> tuple:
+    """A value that differs after a key stored on this computer was changed."""
+    return tuple(_file_stamp(p) for p in (_keys_path(), *secret_store.record_paths()))
+
+
+def _file_stamp(path: Path) -> tuple[int, int] | None:
+    try:
+        found = path.stat()
+    except OSError:
+        return None
+    return found.st_mtime_ns, found.st_size
 
 
 # Sent and stored for a server that asks for no key, because every client sends one.
@@ -99,7 +113,10 @@ def save_api_key(provider: str, key: str) -> None:
         )
         return
     keys = _file_keys_to_change()
-    keys[provider] = key
+    if key:
+        keys[provider] = key
+    else:
+        keys.pop(provider, None)
     _write_file_keys(keys)
     logger.info("API key saved", provider=provider)
 
@@ -156,12 +173,7 @@ def get_api_key(provider_or_env: str) -> str:
         if key:
             return key
         # Resolver misses are terminal so credentials never leak from another source.
-        logger.warning(
-            "api-key resolver returned empty; set the key on this "
-            "worker (KT_CONFIG_DIR/api_keys.yaml) OR on the host "
-            "identity store (POST /api/settings/keys)",
-            provider=provider,
-        )
+        logger.debug("no key on this worker, none lent by the host", provider=provider)
         return ""
 
     # Standalone resolution prefers the persisted key over environment fallbacks.
@@ -229,6 +241,11 @@ def usable_key(name: str, env_var: str, base_url: str) -> str:
     return NO_KEY
 
 
+def stored_keys() -> dict[str, str]:
+    """Every key saved on this computer by its name, not those from the environment."""
+    return _load_api_keys()
+
+
 def list_api_keys() -> dict[str, str]:
     """List stored API keys (masked)."""
     keys = _load_api_keys()
@@ -254,6 +271,11 @@ def _write_file_keys(keys: dict[str, str]) -> None:
     write_private_text(path, yaml.dump(keys, default_flow_style=False))
 
 
+def check_keys_readable() -> None:
+    """Raise ``ConfigError`` when there is a key file that cannot be read."""
+    _file_keys_to_change()
+
+
 def _load_file_keys() -> dict[str, str]:
     """Load API keys from file; none when it cannot be read."""
     try:
@@ -275,9 +297,7 @@ def _file_keys_to_change() -> dict[str, str]:
     except FileNotFoundError:
         return {}
     except (OSError, yaml.YAMLError, ValueError) as exc:
-        raise ConfigError(
-            f"Cannot read {path.name}. Check the YAML and file permissions."
-        ) from exc
+        raise ConfigError(why_unreadable(path, exc)) from exc
     if data is not None and not isinstance(data, dict):
         raise ConfigError(f"Cannot read {path.name}: it is not a list of keys by name.")
     return data or {}

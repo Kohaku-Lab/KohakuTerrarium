@@ -10,10 +10,12 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const patchMCP = vi.fn(() => Promise.resolve({}))
+const listMCP = vi.fn()
 
 vi.mock("@/platform/api/api", () => ({
   settingsAPI: {
     patchMCP: (...args) => patchMCP(...args),
+    listMCP: () => listMCP(),
     testMCP: vi.fn(() => Promise.resolve({ ok: true, tool_count: 0, elapsed_ms: 1 })),
     mcpUsage: vi.fn(() => Promise.resolve([])),
   },
@@ -35,7 +37,10 @@ async function mountModal(server) {
   const wrapper = mount(MCPServerEditModal, {
     props: { modelValue: true, server },
     attachTo: document.body,
-    global: { plugins: [pinia] },
+    global: {
+      plugins: [pinia],
+      stubs: { ElDialog: { template: '<div><slot /><slot name="footer" /></div>' } },
+    },
   })
   await flushPromises()
   return wrapper
@@ -136,5 +141,42 @@ describe("MCPServerEditModal transport", () => {
       args: [],
       env: {},
     })
+  })
+})
+
+describe("MCPServerEditModal and another window", () => {
+  const OTHER = { ...REMOTE, url: "http://other/mcp" }
+  const press = async (name) => {
+    document.body.querySelector(`[data-test=${name}]`).click()
+    await flushPromises()
+  }
+
+  async function saveOverNewer() {
+    patchMCP.mockRejectedValueOnce({ response: { status: 409, data: { detail: "changed" } } })
+    listMCP.mockResolvedValue({ servers: [OTHER] })
+    const wrapper = await mountModal(REMOTE)
+    const state = wrapper.vm.$.setupState
+    state.form.url = "http://mine/mcp"
+    await state.save()
+    await flushPromises()
+    expect(patchMCP.mock.lastCall[1].based_on).toEqual(REMOTE)
+    expect(document.body.querySelector("[data-test=mcp-newer]")).not.toBeNull()
+    expect(state.form.url).toBe("http://mine/mcp")
+    expect(wrapper.emitted("saved")).toBeUndefined()
+    return { wrapper, state }
+  }
+
+  it("shows that the server is another one by now and loads it when asked", async () => {
+    const { state } = await saveOverNewer()
+    await press("mcp-load-newer")
+    expect(state.form.url).toBe("http://other/mcp")
+    expect(document.body.querySelector("[data-test=mcp-newer]")).toBeNull()
+  })
+
+  it("saves over it when the user saves again", async () => {
+    const { wrapper, state } = await saveOverNewer()
+    await state.save()
+    expect(patchMCP.mock.lastCall[1]).toMatchObject({ url: "http://mine/mcp", based_on: OTHER })
+    expect(wrapper.emitted("saved")).toHaveLength(1)
   })
 })

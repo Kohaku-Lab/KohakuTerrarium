@@ -1,23 +1,12 @@
 <template>
-  <div class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="lab">
-    <header class="kt-v2-line shrink-0 h-[52px] flex items-center gap-3 px-5 border-b">
+  <div ref="labEl" class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="lab">
+    <header class="kt-v2-line kt-pane shrink-0 h-[52px] flex items-center gap-3 px-5 border-b">
       <h1 class="shrink-0 whitespace-nowrap kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.title") }}</h1>
-      <div class="lt-sm:hidden min-w-0 overflow-hidden whitespace-nowrap flex items-center gap-3 kt-text-caption text-warm-500" data-test="lab-counts">
-        <template v-if="totals.running">
-          <span data-test="lab-count-running"
-            ><span class="font-mono text-warm-700 dark:text-warm-200">{{ totals.running }}</span> {{ t("lab.count.runningWord") }}</span
-          >
-          <span data-test="lab-count-creatures"
-            ><span class="font-mono text-warm-700 dark:text-warm-200">{{ totals.creatures }}</span> {{ t("lab.count.creaturesWord", { n: totals.creatures }) }}</span
-          >
-          <span v-if="totals.busy" data-test="lab-count-busy"
-            ><span class="font-mono text-aquamarine-shadow dark:text-aquamarine-light">{{ totals.busy }}</span> {{ t("lab.count.workingWord") }}</span
-          >
-          <span v-if="totals.machines > 1" data-test="lab-count-machines"
-            ><span class="font-mono text-warm-700 dark:text-warm-200">{{ totals.machines }}</span> {{ t("lab.count.machinesWord", { n: totals.machines }) }}</span
-          >
-        </template>
-        <span v-else-if="!loading">{{ t("lab.nothingRunning") }}</span>
+      <div class="tight:hidden min-w-0 overflow-hidden whitespace-nowrap flex items-center gap-3 kt-text-caption text-warm-500" data-test="lab-counts">
+        <span v-if="busy" data-test="lab-count-busy"
+          ><span class="font-mono text-aquamarine-shadow dark:text-aquamarine-light">{{ busy }}</span> {{ t("lab.count.workingWord") }}</span
+        >
+        <span v-else-if="!loading && !sessions.length">{{ t("lab.nothingRunning") }}</span>
       </div>
       <span class="flex-1" />
       <button v-if="sessions.length && view !== 'graph'" type="button" class="shrink-0 whitespace-nowrap h-8 px-2.5 rounded-lg border kt-text-body flex items-center gap-1.5" :class="previews ? 'border-iolite/50 bg-iolite/10 text-iolite dark:text-iolite-light' : 'kt-v2-edge kt-v2-panel text-warm-700 dark:text-warm-200 hover:border-iolite/50'" :aria-pressed="previews" :title="t('lab.previews.hint')" data-test="lab-previews" @click="togglePreviews"><span class="i-carbon-thumbnail-preview" />{{ t("lab.previews") }}</button>
@@ -26,12 +15,13 @@
     </header>
 
     <div class="relative flex-1 min-h-0 flex">
-      <section class="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 px-5 pt-3.5 pb-4 overflow-hidden">
+      <section class="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 px-5 pt-3.5 pb-4 overflow-hidden" :class="{ 'kt-lab-under': covered }" data-test="lab-under">
         <LabRestoreBanner @restored="live.refresh()" />
+        <NewerPackagesLine />
         <template v-if="sessions.length">
           <ConnectLine />
           <h2 class="shrink-0 flex items-center gap-1.5 kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
-            {{ t("lab.running") }}<span class="font-mono font-normal tracking-normal text-warm-400">{{ sessions.length }}</span>
+            {{ t("lab.running") }}<span class="font-mono font-normal tracking-normal text-warm-400" data-test="lab-count-running">{{ sessions.length }}</span>
           </h2>
           <div ref="benchEl" class="flex-1 min-h-0 overflow-y-auto" data-test="lab-bench">
             <div class="grid content-start items-start" :style="{ gap: `${TILE.gap}px`, gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${TILE.minWidth}px), 1fr))` }">
@@ -44,10 +34,11 @@
           <LabAwayMachines v-if="cluster.away.length" :rows="recent.rows.value" />
           <div class="flex-1 flex"><LabStart :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
         </div>
+        <LabCostLine class="shrink-0" />
       </section>
-      <LabRecentPanel :recent="recent" />
+      <LabRecentPanel :recent="recent" :class="{ 'kt-lab-under': covered }" />
 
-      <Transition name="kt-lab-zoom">
+      <Transition name="kt-lab-zoom" @after-enter="covered = over">
         <LabFocus v-if="focused" :session="focused" :sessions="sessions" class="z-10" @back="focusedId = null" @focus="focusedId = $event" @open="actions.openChat" @inspector="actions.openInspector" />
         <div v-else-if="view === 'graph'" class="kt-v2-canvas absolute inset-0 z-10" data-test="lab-graph">
           <GraphSurface store-key="lab-graph" />
@@ -60,26 +51,30 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import { GraphSurface } from "@/features/graph/lazyGraphSurface"
+import NewerPackagesLine from "@/features/catalog/newer/NewerPackagesLine.vue"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
+import { LabCostLine } from "@/features/lab/cost/lazyCostLine"
 import LabFocus from "@/features/lab/desktop/LabFocus.vue"
 import LabRecentPanel from "@/features/lab/desktop/LabRecentPanel.vue"
 import LabSessionTile from "@/features/lab/desktop/LabSessionTile.vue"
+import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
 import { TILE, graphHeights, tileColumns } from "@/features/lab/model/labSessions"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/setup/LabStart.vue"
 import { railCollapsed } from "@/features/shell/rail/useRailWidth"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useI18n } from "@/platform/i18n/i18n"
+import { byKeys } from "@/platform/keyboard/focus/stops"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 /**
- * The lab on a desktop, one screen with no page scroll: counts, Graph of
- * everything and, while the rail beside it is collapsed, New session on top; running sessions as tiles, in a region
+ * The lab on a desktop, one screen with no page scroll: how many creatures work, Graph of
+ * everything and, while the rail beside it is collapsed, New session on top; running sessions as tiles, the one used last first, in a region
  * that scrolls with the machines that are away below them, beside the Recent panel. The Previews button turns the tiles'
  * graphs on or off, whatever the number of sessions. A tile opens its
  * session's live graph in place; Esc or ← comes back.
@@ -100,12 +95,16 @@ const PREVIEWS_KEY = "kt.lab.previews"
 const LOW_WINDOW = 560
 const { t } = useI18n()
 const live = props.bench.live
-const sessions = computed(() => props.bench.sessions.value)
 const active = computed(() => props.bench.active.value)
 const digests = computed(() => props.bench.digests.value)
-const totals = computed(() => props.bench.totals.value)
+const sessions = useUsedOrder(
+  () => props.bench.sessions.value,
+  (s) => digests.value[s.id]?.lastActive,
+)
+const busy = computed(() => props.bench.busy.value)
 const loading = computed(() => props.bench.loading.value)
 
+const labEl = ref(null)
 const benchEl = ref(null)
 const benchWidth = ref(0)
 const focusedId = ref(null)
@@ -116,6 +115,10 @@ let observer = null
 
 const heights = computed(() => graphHeights(sessions.value, tileColumns(benchWidth.value)))
 const focused = computed(() => sessions.value.find((s) => s.id === focusedId.value) || null)
+// What lies under a graph is drawn again before that leaves.
+const over = computed(() => !!focused.value || view.value === "graph")
+const covered = ref(over.value)
+watch(over, (now) => now || (covered.value = false), { flush: "sync" })
 const menuSession = computed(() => (menu.value ? sessions.value.find((s) => s.id === menu.value.id) || null : null))
 const menuItems = computed(() => [
   { id: "inside", label: t("lab.menu.inside"), icon: "i-carbon-zoom-in" },
@@ -163,6 +166,14 @@ function onMenuPick(id) {
   else if (id === "stop") props.actions.stop(session)
 }
 
+// By keys the focus goes along: to the way back, and from there to the tile.
+watch(focusedId, async (now, before) => {
+  if (!byKeys() || (now && before)) return
+  await nextTick()
+  const to = now ? '[data-test="lab-back"]' : `[data-test="lab-tile-${before}"] .kt-row-button`
+  labEl.value?.querySelector(to)?.focus()
+})
+
 // A session that ends while looked at returns to the bench.
 watch(focused, (session) => {
   if (focusedId.value && !session) focusedId.value = null
@@ -193,6 +204,9 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.kt-lab-under {
+  content-visibility: hidden;
+}
 .kt-lab-zoom-enter-active,
 .kt-lab-zoom-leave-active {
   transition:

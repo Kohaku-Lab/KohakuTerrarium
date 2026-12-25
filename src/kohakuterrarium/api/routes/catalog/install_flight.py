@@ -6,6 +6,7 @@ from typing import Any, TypeVar
 
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import InvalidSpecError
+from kohakuterrarium.utils.secrets import hide_logins
 
 T = TypeVar("T")
 
@@ -50,7 +51,7 @@ class InstallFlight:
             current = None
         if current is not None and current[0] != intent:
             raise InstallConflictError(
-                f"a different install for {identity!r} is already in progress"
+                f"a different install for {hide_logins(identity)!r} is already in progress"
             )
         task = current[1] if current is not None else None
         if task is None:

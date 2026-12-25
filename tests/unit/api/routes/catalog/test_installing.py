@@ -13,6 +13,7 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceNotFoundError,
     MarketplaceUnavailableError,
 )
+from kohakuterrarium.studio.catalog.packages.packages import Installed
 
 
 @pytest.mark.parametrize(
@@ -40,7 +41,7 @@ async def test_a_package_asked_for_several_times_is_installed_once(shelf, monkey
         await release.wait()
         if len(runs) == 1:
             raise RuntimeError("clone failed")
-        return "kt-biome"
+        return Installed("kt-biome")
 
     for module in (marketplace, packages):
         monkeypatch.setattr(module, "run_in_io_executor", installs)
@@ -79,7 +80,7 @@ async def test_an_installation_that_fails_says_why(shelf, monkeypatch, error, st
     def fails(**_):
         raise error
 
-    monkeypatch.setattr(marketplace, "install_package_op", fails)
+    monkeypatch.setattr(marketplace, "install_and_tell", fails)
     answer = await shelf.ask("POST", "/marketplace/install", status, spec="@x")
     assert "why" in answer["detail"]
 
@@ -100,13 +101,15 @@ async def test_a_marketplace_that_cannot_be_read(shelf, monkeypatch):
     [
         ((0, "Updated: a"), 200, "ok"),
         ((0, "Already the newest: a"), 200, "newest"),
+        ((0, "Skipped non-git package: a"), 200, "skipped"),
         ((1, "unknown: a"), 500, None),
     ],
 )
 async def test_an_update_says_whether_it_brought_something(
     shelf, monkeypatch, result, status, said
 ):
-    monkeypatch.setattr(packages, "update_package_op", lambda name: result)
+    outcome = (*result, Installed("a"))
+    monkeypatch.setattr(packages, "update_and_tell", lambda name: outcome)
     answer = await shelf.ask("POST", "/packages/a/update", status)
     assert answer.get("status") == said
     assert result[1] in (answer.get("message") or answer["detail"])

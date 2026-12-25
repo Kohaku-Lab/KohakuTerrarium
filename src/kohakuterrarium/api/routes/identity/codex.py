@@ -8,7 +8,7 @@ import asyncio
 import json
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -18,9 +18,12 @@ from kohakuterrarium.api.routes.identity.node_routing import (
     call_node_identity,
     is_host_target,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 consume_reset_credit_async = deferred(
     "kohakuterrarium.studio.identity.codex.oauth:consume_reset_credit_async"
@@ -33,7 +36,7 @@ login_async = deferred("kohakuterrarium.studio.identity.codex.oauth:login_async"
 
 httpx = deferred_module("httpx")
 
-router = APIRouter()
+router = Router()
 
 # Device-code polling can leave the NDJSON stream idle long enough for mobile
 # clients or NATs to drop it. Periodic frames keep the transport alive; the
@@ -134,7 +137,9 @@ async def codex_login_stream(
                 }
             )
         except Exception as exc:
-            await queue.put({"event": "error", "message": _said(exc)})
+            message = _said(exc)
+            said = in_all_languages(message)
+            await queue.put({"event": "error", "message": message, "said": said})
         finally:
             # A sentinel closes the consumer after every terminal outcome.
             await queue.put(None)

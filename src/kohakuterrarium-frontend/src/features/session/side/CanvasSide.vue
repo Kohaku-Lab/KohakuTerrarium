@@ -26,14 +26,14 @@
       <button v-if="canEdit" type="button" class="canvas-btn" :title="t('pearl.edit')" :aria-label="t('pearl.edit')" data-test="canvas-edit" @click="edit"><span class="i-carbon-edit" /></button>
       <button v-if="hasSource" type="button" class="canvas-btn" :class="{ 'canvas-btn-on': source }" :title="sourceLabel" :aria-label="sourceLabel" :aria-pressed="source" data-test="canvas-source" @click="toggleSource"><span class="i-carbon-code" /></button>
       <button v-if="actions.length" type="button" class="canvas-btn" :title="t('pearl.more')" :aria-label="t('pearl.more')" :aria-expanded="menu === 'more'" data-test="canvas-more" @click="toggle('more')"><span class="i-carbon-overflow-menu-horizontal" /></button>
-      <button v-if="alone" type="button" class="canvas-btn canvas-session" :disabled="alone.opening.value" :title="t('pearl.openSession')" :aria-label="t('pearl.openSession')" data-test="canvas-session" @click="alone.openSession()">
+      <button v-if="alone?.hasSession.value" type="button" class="canvas-btn canvas-session" :disabled="alone.opening.value" :title="t('pearl.openSession')" :aria-label="t('pearl.openSession')" data-test="canvas-session" @click="alone.openSession()">
         <span class="i-carbon-chat" /><span class="canvas-point-text">{{ t(alone.opening.value ? "pearl.list.opening" : "pearl.openSession") }}</span>
       </button>
-      <button v-else-if="active?.pearl" type="button" class="canvas-btn" :title="t('pearl.alone')" :aria-label="t('pearl.alone')" data-test="canvas-alone" @click="canvas.openAlone(active.pearl)"><span class="i-carbon-launch" /></button>
+      <button v-else-if="!alone && active?.pearl" type="button" class="canvas-btn" :title="t('pearl.alone')" :aria-label="t('pearl.alone')" data-test="canvas-alone" @click="canvas.openAlone(active.pearl)"><span class="i-carbon-launch" /></button>
       <button v-if="!alone" type="button" class="canvas-btn" :title="t('pearl.close')" :aria-label="t('pearl.close')" data-test="v2-side-close" @click="canvas.ctx.closeSide()"><span class="i-carbon-close" /></button>
       <template v-if="menu">
         <div class="fixed inset-0 z-20" data-test="canvas-menu-backdrop" @click="menu = ''" />
-        <div class="kt-v2-float kt-v2-edge canvas-pop" :class="menu === 'more' ? 'right-2' : 'left-2'"><CanvasLists v-bind="lists" v-on="listEvents" /></div>
+        <div ref="popEl" class="kt-v2-float kt-v2-edge canvas-pop" :class="menu === 'more' ? 'right-2' : 'left-2'"><CanvasLists v-bind="lists" v-on="listEvents" /></div>
       </template>
     </header>
     <p v-if="alone?.away.value" class="canvas-away" role="status" data-test="canvas-away">{{ t("pearl.awayCopy", { machine: alone.away.value }) }}</p>
@@ -55,8 +55,9 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted } from "vue"
+import { ref } from "vue"
 
+import { useLayer } from "@/design/layer/useLayer"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -82,13 +83,8 @@ const { canvas, viewer, menu, source, comparing, restoring, active, version, old
 // What a page of its own adds, or null beside a conversation.
 const { alone } = canvas
 
-function onKeydown(event) {
-  if (event.key !== "Escape" || !menu.value) return
-  event.stopPropagation()
-  menu.value = ""
-}
-onMounted(() => window.addEventListener("keydown", onKeydown, true))
-onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
+const popEl = ref(null)
+useLayer(popEl, { close: () => (menu.value = "") })
 </script>
 
 <style scoped>
@@ -119,18 +115,20 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
   line-height: 1.25;
   text-align: left;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .canvas-title-text > * {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
 }
 .canvas-title-text > b {
   font-weight: 500;
 }
 .canvas-about {
-  flex-shrink: 4;
+  flex-shrink: 1000;
   color: var(--color-text-muted, #7a7570);
   font-size: var(--kt-fs-caption);
 }

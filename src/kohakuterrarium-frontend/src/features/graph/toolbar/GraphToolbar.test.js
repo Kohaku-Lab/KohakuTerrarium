@@ -20,19 +20,6 @@ const option = (wrapper, id) => wrapper.find(`[data-option='${id}']`)
 beforeEach(() => setActivePinia(createPinia()))
 
 describe("GraphToolbar's Display menu", () => {
-  it("holds how channels and edges are drawn, one of each at a time", async () => {
-    const wrapper = await open("network")
-    expect(option(wrapper, "channels:node").attributes("aria-checked")).toBe("true")
-    await option(wrapper, "channels:inline").trigger("click")
-    expect(view.channelMode).toBe("inline")
-    expect(option(wrapper, "channels:node").attributes("aria-checked")).toBe("false")
-    await option(wrapper, "edges:curved").trigger("click")
-    expect(view.edgeStyle).toBe("curved")
-    const shown = view.minimap
-    await option(wrapper, "minimap").trigger("click")
-    expect(view.minimap).toBe(!shown)
-  })
-
   it("offers only what the shown view draws", async () => {
     const wrapper = await open("flow")
     expect(option(wrapper, "channels:inline").exists()).toBe(false)

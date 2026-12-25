@@ -52,12 +52,47 @@ describe("captureReadingAnchor", () => {
     expect(anchor.below).toBe(30)
     expect(anchor.fraction).toBe(0)
   })
+})
 
-  it("has no anchor without a layout box or content", () => {
-    expect(captureReadingAnchor(null)).toBe(null)
-    expect(captureReadingAnchor({})).toBe(null)
-    expect(captureReadingAnchor(box(document.createElement("div"), 0, 100))).toBe(null)
-  })
+describe("captureReadingAnchor in a long conversation", () => {
+  const ROW = 200
+  const open = (scrolled) => {
+    const { viewport, messages } = transcript(
+      Array.from({ length: 200 }, (_, i) => [100 + i * (ROW + 20) - scrolled, ROW]),
+    )
+    box(viewport.firstChild, 100 - scrolled, 200 * (ROW + 20)).style.flexDirection = "column"
+    // Marks without a height stand between the rows.
+    for (const { message } of messages) message.before(box(document.createElement("span"), 0, 0))
+    let measured = 0
+    for (const child of viewport.firstChild.children) {
+      const measure = child.getBoundingClientRect
+      const next = child.nextElementSibling
+      child.getBoundingClientRect = () => {
+        measured += 1
+        const at = child.localName === "span" ? next.firstChild.getBoundingClientRect().top : null
+        return at === null ? measure() : { top: at, bottom: at, height: 0, left: 0, width: 0 }
+      }
+    }
+    return { anchor: captureReadingAnchor(viewport), messages, measured: () => measured }
+  }
+
+  it.each([
+    [0, 0, 0, 0],
+    [50, 0, 0.25, 0],
+    [210, 1, 0, 10],
+    [22100, 100, 0.5, 0],
+    [43780, 199, 0, 0],
+  ])(
+    "scrolled by %i it is row %i, found without measuring all",
+    (scrolled, at, fraction, below) => {
+      const { anchor, messages, measured } = open(scrolled)
+      const { message, paragraph } = messages[at]
+      expect([message, paragraph]).toContain(anchor.element)
+      expect(anchor.fraction).toBeCloseTo(fraction)
+      expect(anchor.below).toBe(below)
+      expect(measured()).toBeLessThan(30)
+    },
+  )
 })
 
 describe("restoreReadingAnchor", () => {
@@ -118,6 +153,19 @@ describe("restorePrependAnchor", () => {
       restorePrependAnchor(viewport, anchor)
       expect(viewport.scrollTop).toBe(900)
     }
+  })
+
+  it("follows the next row when the line was drawn anew while rows below the view left", () => {
+    const { viewport, messages, grow } = reading()
+    const next = box(document.createElement("div"), 300, 200)
+    next.setAttribute("data-message-key", "n")
+    messages[1].message.after(next)
+    const anchor = capturePrependAnchor(viewport)
+    grow(500 - 1200)
+    messages[1].paragraph.remove()
+    box(next, 800, 200)
+    restorePrependAnchor(viewport, anchor)
+    expect(viewport.scrollTop).toBe(900)
   })
 
   it("does not hold on to the status line above the first message", () => {

@@ -1,7 +1,6 @@
 """Request ownership regressions for the awaited Agent turn driver."""
 
 import asyncio
-from collections import deque
 
 import pytest
 
@@ -9,15 +8,24 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.jobs.label import make_job_label
-from kohakuterrarium.core.turn import Activity, AgentEventStream, TurnCapture
+from kohakuterrarium.core.turn import (
+    Activity,
+    AgentEventStream,
+    ReplyCapture,
+    TurnCapture,
+)
 from kohakuterrarium.core.agent.turn import run as agent_turn
 from kohakuterrarium.errors import TurnError
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.parsing import SubAgentCallEvent
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.testing.llm import ScriptedLLM
+
+from tests.helpers.waiting import wait_until
 
 
 class _GatedLLM(ScriptedLLM):
@@ -264,6 +272,62 @@ class _BlockingTool(BaseTool):
         return ToolResult(output="released")
 
 
+async def test_a_message_that_joined_a_timed_out_request_is_answered(tmp_path):
+    llm = _GatedLLM(gate_request=2, script=["[/owned_block][owned_block/]", "to both"])
+    agent = await _build(tmp_path, llm)
+    tool = _BlockingTool()
+    agent.add_tool(tool)
+    reply = ReplyCapture()
+    try:
+        slow = asyncio.create_task(
+            agent.run("THE REPORT", timeout=1.0, raise_on_error=False)
+        )
+        await asyncio.wait_for(tool.entered.wait(), 10)
+        agent.post_event(create_user_input_event("WHAT TIME IS IT"), capture=reply)
+        tool.release.set()
+        # Both are in the request that never comes back.
+        await asyncio.wait_for(llm.entered.wait(), 10)
+        assert "WHAT TIME IS IT" in str(llm.requests[-1])
+        assert (await asyncio.wait_for(slow, 10)).status == "timeout"
+        await asyncio.wait_for(agent.wait_until_settled(), 10)
+        assert len(llm.requests) == 3
+        last = llm.requests[-1][-1]["content"]
+        assert "THE REPORT" in last and "WHAT TIME IS IT" in last
+        assert reply.closed
+        said = []
+        while (chunk := reply.chunks.get_nowait()) is not None:
+            said.append(chunk)
+        assert "to both" in "".join(said)
+    finally:
+        tool.release.set()
+        llm.release.set()
+        await agent.stop()
+
+
+async def test_a_timeout_leaves_a_turn_that_is_somebody_elses(tmp_path):
+    llm = _GatedLLM(gate_request=2, script=[BACKGROUND_CALL, "half past two"])
+    agent = await _build(tmp_path, llm)
+    tool = _BlockingTool()
+    agent.add_tool(tool)
+    try:
+        settled = asyncio.create_task(
+            agent.run_until_settled("GO", timeout=1.0, raise_on_error=False)
+        )
+        await asyncio.wait_for(tool.entered.wait(), 10)
+        await wait_until(lambda: agent.is_processing is False, timeout=10)
+        other = asyncio.create_task(agent.inject_input("WHAT TIME IS IT"))
+        await asyncio.wait_for(llm.entered.wait(), 10)
+        assert (await asyncio.wait_for(settled, 20)).status == "timeout"
+        assert not llm.cancelled.is_set()
+        llm.release.set()
+        assert await asyncio.wait_for(other, 10)
+        assert agent.conversation_history[-1]["content"] == "half past two"
+    finally:
+        tool.release.set()
+        llm.release.set()
+        await agent.stop()
+
+
 async def test_queued_request_does_not_promote_active_direct_tool(tmp_path):
     llm = ScriptedLLM(["[/owned_block][owned_block/]", "finished", "next"])
     agent = await _build(tmp_path, llm)
@@ -374,7 +438,7 @@ async def test_timeout_leaves_out_a_question_somebody_can_answer(tmp_path, atten
     agent.registry.register_tool(_AskTool())
     router = agent.output_router
     if attended:
-        router.add_secondary(StreamOutput("web", asyncio.Queue(), deque()))
+        router.add_secondary(StreamOutput("web", asyncio.Queue()))
     try:
         first = asyncio.create_task(agent.run("A", timeout=1, raise_on_error=False))
         for _ in range(400):
@@ -412,7 +476,7 @@ async def test_stop_settles_the_request_behind_the_running_one(tmp_path):
         assert len(agent._event_inbox) == 1
         await agent.stop()
         results = await asyncio.wait_for(asyncio.gather(*tasks), 1)
-        assert results[1].status == "rejected"
+        assert [one.status for one in results] == ["interrupted", "rejected"]
         assert len(llm.requests) == 1
     finally:
         llm.release.set()
@@ -421,6 +485,29 @@ async def test_stop_settles_the_request_behind_the_running_one(tmp_path):
                 task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         await agent.stop()
+
+
+async def test_a_creature_that_stops_while_a_turn_opens_asks_no_model(tmp_path):
+    llm = ScriptedLLM(["too late"])
+    agent = await _build(tmp_path, llm)
+    opening, release = asyncio.Event(), asyncio.Event()
+
+    class Slow(BasePlugin):
+        name = "slow"
+
+        async def on_event(self, event=None, **kwargs):
+            opening.set()
+            await release.wait()
+
+    agent.plugins.register(Slow())
+    turn = asyncio.create_task(agent.run("ONE", raise_on_error=False))
+    await asyncio.wait_for(opening.wait(), 10)
+    stop = asyncio.create_task(agent.stop())
+    await wait_until(lambda: not agent.is_running, timeout=10)
+    release.set()
+    await asyncio.wait_for(stop, 20)
+    result = await asyncio.wait_for(turn, 10)
+    assert (result.status, llm.call_count) == ("interrupted", 0)
 
 
 async def test_a_loop_that_ends_takes_the_agent_with_it_in_mid_turn(tmp_path):
@@ -700,6 +787,55 @@ async def test_run_until_settled_returns_the_reply_to_the_background_result(tmp_
         assert llm.call_count == 2
         assert agent._awaited_background == set()
         assert any(a.kind == "tool_done" for a in result.activities)
+    finally:
+        tool.release.set()
+        await asyncio.gather(settled, return_exceptions=True)
+        await agent.stop()
+
+
+async def test_a_result_that_joins_the_turn_of_a_user_is_the_answer(tmp_path):
+    """Fault: a user spoke when the work was done, and the task had no answer."""
+    script = [BACKGROUND_CALL, "Hello to you.", "it said released", "unused"]
+    llm = _GatedLLM(gate_request=2, script=script)
+    agent = await _build(tmp_path, llm)
+    tool = _BlockingTool()
+    agent.add_tool(tool)
+    settled = asyncio.create_task(agent.run_until_settled("GO"))
+    try:
+        await asyncio.wait_for(tool.entered.wait(), 10)
+        await _first_turn_over(agent, llm, 1)
+        agent.post_event(create_user_input_event("HELLO"))
+        await asyncio.wait_for(llm.entered.wait(), 10)
+        tool.release.set()
+        await wait_until(lambda: agent.has_pending_mid_turn_inputs, what="the result")
+        llm.release.set()
+        result = await asyncio.wait_for(settled, 10)
+        assert (result.status, llm.call_count) == ("ok", 3)
+        assert result.text.endswith("it said released")
+        assert any(a.kind == "tool_done" for a in result.activities)
+    finally:
+        tool.release.set()
+        llm.release.set()
+        await asyncio.gather(settled, return_exceptions=True)
+        await agent.stop()
+
+
+async def test_what_a_user_is_told_meanwhile_is_not_the_answer(tmp_path):
+    llm = ScriptedLLM([BACKGROUND_CALL, "Hello to you.", "unused"])
+    agent = await _build(tmp_path, llm)
+    tool = _BlockingTool()
+    agent.add_tool(tool)
+    settled = asyncio.create_task(
+        agent.run_until_settled("GO", idle_timeout=0.3, raise_on_error=False)
+    )
+    try:
+        await asyncio.wait_for(tool.entered.wait(), 10)
+        await _first_turn_over(agent, llm, 1)
+        agent.post_event(create_user_input_event("HELLO"))
+        result = await asyncio.wait_for(settled, 10)
+        assert (result.status, llm.call_count) == ("timeout", 2)
+        assert result.text.strip() == "Started it."
+        assert [a.kind for a in result.activities].count("processing_start") == 1
     finally:
         tool.release.set()
         await asyncio.gather(settled, return_exceptions=True)
@@ -1031,22 +1167,14 @@ class _TurnCounter(BaseOutputModule):
         self.started.append(1)
 
 
-@pytest.mark.parametrize(("background_jobs", "passed"), [(True, None), (False, False)])
+@pytest.mark.parametrize("background_jobs", [True, False])
 async def test_background_jobs_off_starts_sub_agents_in_the_foreground(
-    tmp_path, background_jobs, passed
+    tmp_path, background_jobs
 ):
     agent = await _build(
         tmp_path, ScriptedLLM(["unused"]), background_jobs=background_jobs
     )
-    seen = []
-    pending = asyncio.create_task(asyncio.sleep(30))
-
-    async def spawn(event):
-        seen.append(event.args.get("run_in_background"))
-        agent.subagent_manager._tasks["agent_probe"] = pending
-        return "agent_probe", event.args.get("run_in_background", True)
-
-    agent.subagent_manager.spawn_from_event = spawn
+    agent.subagent_manager.register(SubAgentConfig(name="explore", tools=[]))
     handles, order = {}, []
     try:
         await agent._dispatch_subagent_event(
@@ -1055,11 +1183,7 @@ async def test_background_jobs_off_starts_sub_agents_in_the_foreground(
             handles,
             order,
             {},
-            True,
         )
-        assert seen == [passed]
-        assert ("agent_probe" in handles) is (not background_jobs)
+        assert bool(handles) is not background_jobs
     finally:
-        pending.cancel()
-        await asyncio.gather(pending, return_exceptions=True)
         await agent.stop()

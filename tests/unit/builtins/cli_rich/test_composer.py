@@ -97,6 +97,63 @@ async def test_enter_sends_unless_it_is_a_line_of_a_paste(
     assert (said, box.text_area.text) == (sent, draft)
 
 
+@pytest.mark.parametrize(
+    "open_box, typed, picked, draft",
+    [
+        (True, "2", ["2"], ""),
+        (True, "a2", [], "a2"),
+        (False, "2", [], "2"),
+    ],
+)
+async def test_a_digit_answers_the_question_unless_something_is_written(
+    open_box, typed, picked, draft
+):
+    seen: list[str] = []
+
+    def question(key: str) -> bool:
+        if open_box and key.isdigit():
+            seen.append(key)
+        return open_box and key.isdigit()
+
+    box = composer.Composer(on_submit=seen.append, picker_key_handler=question)
+    with create_pipe_input() as pipe, create_app_session(pipe, DummyOutput()):
+        app = Application(layout=Layout(box.text_area), key_bindings=box.key_bindings)
+        taken = asyncio.Event()
+        app.key_processor.after_key_press += lambda keys: (
+            keys.input_queue or taken.set()
+        )
+        running = asyncio.create_task(app.run_async())
+        pipe.send_text(typed)
+        await asyncio.wait_for(taken.wait(), 10)
+        app.exit()
+        await running
+    assert (seen, box.text_area.text) == (picked, draft)
+
+
+@pytest.mark.parametrize("captures", [True, False], ids=["dialog open", "no dialog"])
+async def test_a_paste_goes_where_the_keys_go(captures):
+    """A key pasted into a form of the settings is not left in the message box."""
+    dialog: list[str] = []
+    box = composer.Composer(
+        on_submit=dialog.append,
+        picker_captures_input=lambda: captures,
+        picker_text_handler=dialog.append,
+    )
+    with create_pipe_input() as pipe, create_app_session(pipe, DummyOutput()):
+        app = Application(layout=Layout(box.text_area), key_bindings=box.key_bindings)
+        taken = asyncio.Event()
+        app.key_processor.after_key_press += lambda keys: (
+            keys.input_queue or taken.set()
+        )
+        running = asyncio.create_task(app.run_async())
+        pipe.send_text(MARKED)
+        await asyncio.wait_for(taken.wait(), 10)
+        app.exit()
+        await running
+    expected = (["a\nb"], "") if captures else ([], "a\nb")
+    assert (dialog, box.text_area.text) == expected
+
+
 def test_existing_enhanced_keyboard_families_remain_registered() -> None:
     assert ANSI_SEQUENCES["\x1b[27u"] == Keys.Escape
     assert ANSI_SEQUENCES["\x1b[13u"] == Keys.ControlM

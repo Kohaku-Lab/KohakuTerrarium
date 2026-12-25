@@ -1,7 +1,10 @@
 """A Gem in a real engine: scripted minds, a clock the test moves, a server's life."""
 
 import asyncio
+import json
+import os
 import time
+from collections.abc import Callable
 from concurrent.futures import Future
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,16 +35,27 @@ pwd_guard: "off"
 input: {{type: none}}
 output: {{type: stdout}}
 tools:
-  - {{name: ask_user, type: builtin}}
+  - {{name: ask, type: builtin}}
+  - {{name: write, type: builtin}}
+  - {{name: read, type: builtin}}
+  - {{name: search_history, type: builtin}}
+subagents:
+  - {{name: explore, type: builtin}}
 plugins:
   - {{name: permgate}}
 """
 
 
-def call(tool: str, body: str = "", **args: str) -> str:
-    """A tool call in the bracket format."""
+def call(tool: str, body: str = "", /, **args: str) -> str:
+    """A call of a tool in the bracket format."""
     lines = [f"@@{key}={value}" for key, value in args.items()]
     return "\n".join([f"[/{tool}]", *lines, *([body] if body else []), f"[{tool}/]"])
+
+
+class NoCredit(RuntimeError):
+    """The account of a model is empty, as a provider's library tells it."""
+
+    status_code = 402
 
 
 class Minds:
@@ -49,7 +63,11 @@ class Minds:
 
     def __init__(self) -> None:
         self.gem: list = []
+        # Answers instead of the queue, by the system prompt and what was said last.
+        self.each: Callable[[str, str], str] | None = None
         self.read: list[str] = []
+        # All that the Gem's model was given with its newest call.
+        self.given = ""
         self.prompts: list[str] = []
         # Every call of the Gem's model is refused.
         self.down = False
@@ -57,9 +75,13 @@ class Minds:
         self.silent = False
         # So many calls of the Gem's model are refused from now on.
         self.fails = 0
+        # Seconds between two pieces of an answer.
+        self.pace = 0.0
         # Whether a call waits for ``hold``.
         self.held = False
         self.hold: asyncio.Event | None = None
+        # Makes every call of another model than the Gem's wait.
+        self.others_hold: asyncio.Event | None = None
 
     def release(self) -> None:
         """Let everybody think on whom ``hold`` stopped."""
@@ -72,12 +94,15 @@ class Minds:
             return self._worker(last)
         self.prompts.append(system)
         self.read.append(last)
+        self.given = "\n".join(str(message["content"]) for message in messages)
         failing = self.fails > 0
         self.fails -= self.fails > 0
         if self.down or failing:
-            raise RuntimeError("the model refuses")
+            raise NoCredit("the model refuses")
         if self.silent:
             raise ConnectionError("the model is not reachable")
+        if self.each is not None:
+            return self.each(system, last)
         said = self.gem.pop(0) if self.gem else "Nothing to do."
         return said(last) if callable(said) else said
 
@@ -86,7 +111,14 @@ class Minds:
         if "[direct from" not in last and "call the gem" not in last:
             return "I went on." if "Question timed out" in last else "All done."
         if "ask first" in last:
-            return call("ask_user", question="Blue or red?")
+            return call("ask", title="Blue or red?", wait=True)
+        if "change the file" in last:
+            file = Path(os.environ["KT_CONFIG_DIR"]) / "colour.txt"
+            return call("write", "blue", path=str(file))
+        if "hand in the fix" in last:
+            return call("ask", title="Take the fix?", yes="It goes to the shop.")
+        if "hand it in" in last:
+            return call("ask", title="Take it in?")
         if "call the gem" in last:
             return call("group_send", to="Ruby", message="please help me")
         return "Work finished: 42."
@@ -98,7 +130,8 @@ class Mind(ScriptedLLM):
         self._minds = minds
 
     def _find_entry(self, messages: list[dict]) -> ScriptEntry:
-        return ScriptEntry(self._minds.answer(messages), usage=dict(CALL_USAGE))
+        said, pace = self._minds.answer(messages), self._minds.pace
+        return ScriptEntry(said, usage=dict(CALL_USAGE), delay_per_chunk=pace)
 
     async def chat(self, messages, **kwargs):
         hold = self._minds.hold
@@ -106,8 +139,55 @@ class Mind(ScriptedLLM):
             self._minds.held = True
             await hold.wait()
             self._minds.held = False
+        if self._minds.others_hold and "Your life as a Gems" not in str(messages[0]):
+            await self._minds.others_hold.wait()
+        if "take your time" in _last_user(messages):
+            await asyncio.Event().wait()
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
+
+
+# What the first KT with Gems wrote of one, and of a link and a place in a chat app.
+_FIRST_GEM = "id name creature model purpose looks_after settings state".split()
+_FIRST_SETTINGS = (
+    "rhythm slots timezone steady_minutes own_ideas worker quiet_from quiet_to "
+    "unanswered_minutes collect_seconds calm_wakes_per_hour longest_collect_seconds "
+    "merge_minutes retry_minutes longest_turn_hours unopened_results keep_done_days "
+    "quote_chars"
+).split()
+_FIRST_STATE = (
+    "created session_path creature_id last_wake last_end used_until chosen_at "
+    "chosen_for rest_until failures unfinished error open_wake news_seen news_tried "
+    "news_handed follows"
+).split()
+_FIRST_LINK = (
+    "id app account_id name owner_id owner_name invite_url code pair_url language"
+).split()
+_FIRST_PLACE = (
+    "link id address where kind everybody people collect_seconds shows_typing seen "
+    "recent sent parts sending moved_to"
+).split()
+
+
+def as_first_written(folder: Path) -> None:
+    """Rewrite the files of a Gems that is not running as the first KT with Gems did."""
+
+    def only(names: list[str], saved: dict) -> dict:
+        return {name: saved[name] for name in names}
+
+    gem = json.loads((folder / "gem.json").read_text("utf-8"))
+    older = only(_FIRST_GEM, gem) | {
+        "color": "#c0392b",
+        "settings": only(_FIRST_SETTINGS, gem["settings"]),
+        "state": only(_FIRST_STATE, gem["state"]),
+    }
+    (folder / "gem.json").write_text(json.dumps(older), "utf-8")
+    door = folder / "chat" / "door.json"
+    saved = json.loads(door.read_text("utf-8"))
+    problem = {"problems": ["Turn on the message content."]}
+    saved["links"] = [only(_FIRST_LINK, one) | problem for one in saved["links"]]
+    saved["places"] = [only(_FIRST_PLACE, one) for one in saved["places"]]
+    door.write_text(json.dumps(saved), "utf-8")
 
 
 def _last_user(messages: list[dict]) -> str:

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.builtins.plugins.permgate import remembered
 from kohakuterrarium.core.memory.model import USER, NoteChange
 from kohakuterrarium.core.memory.team.board import TeamBoard
 from kohakuterrarium.terrarium.multi_node.team import TeamSync
@@ -15,6 +16,7 @@ class _Service:
 
     def __init__(self, *workers):
         self.boards = {worker: TeamBoard() for worker in workers}
+        self.allowed = {worker: {} for worker in workers}
         self.calls, self.broken, self._remotes = [], set(), list(workers)
         ends = [(worker, f"g-{worker}") for worker in workers]
         self._cluster_links = {frozenset(pair) for pair in zip(ends, ends[1:])}
@@ -28,7 +30,13 @@ class _Service:
             if worker in self.broken:
                 raise LookupError(f"no operation {name}")
             assert args["graph_id"] == f"g-{worker}"
-            board = self.boards[worker]
+            board, allowed = self.boards[worker], self.allowed[worker]
+            if name == "approvals.team_read":
+                return remembered.decisions(allowed)
+            if name == "approvals.team_join":
+                return remembered.join(allowed, args["parts"])
+            if name == "rooms.team_read":
+                return {}
             if name == "memory.team_read":
                 return self.odd.get(worker, board.rows())
             return board.join(args["rows"])
@@ -61,7 +69,28 @@ async def test_every_part_has_every_note(three):
     assert sorted(three.texts("w1").values()) == ["A", "B", "C"]
     three.calls.clear()
     await sync.sync("g-w1")
-    assert {name for _, name in three.calls} == {"memory.team_read"}, "nothing to send"
+    asked = {name for _, name in three.calls}
+    assert asked == {
+        "memory.team_read",
+        "approvals.team_read",
+        "rooms.team_read",
+    }, "nothing to send"
+
+
+async def test_what_is_always_allowed_counts_on_every_machine_until_taken_back(three):
+    sync, allowed = TeamSync(three), three.allowed
+    remembered.allow(allowed["w1"], "bash")
+    allowed["w2"]["plugin:permgate:allowed"] = ["write"]  # kept by an older session
+    await sync.sync("g-w1")
+    for state in allowed.values():
+        assert remembered.allowed_tools(state) == ["bash", "write"]
+    remembered.take_back(allowed["w3"], "bash")
+    remembered.take_back(allowed["w3"], "write")
+    await sync.sync("g-w1")
+    assert not any(map(remembered.allowed_tools, allowed.values()))
+    remembered.allow(allowed["w2"], "bash")
+    await sync.sync("g-w3")
+    assert remembered.allowed_tools(allowed["w1"]) == ["bash"]
 
 
 async def test_one_that_is_away_or_too_old_does_not_stop_the_others(three):

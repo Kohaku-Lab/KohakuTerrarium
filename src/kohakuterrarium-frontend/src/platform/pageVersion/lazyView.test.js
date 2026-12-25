@@ -5,11 +5,12 @@ import { h } from "vue"
 const page = (view) => mount({ render: () => h("div", h(view)) })
 const text = (word) => ({ default: { render: () => h("p", word) } })
 
-const { partFailed, loadLaterTexts } = vi.hoisted(() => ({
+const { partFailed, loadAllTexts, loadLaterTexts } = vi.hoisted(() => ({
   partFailed: vi.fn(),
+  loadAllTexts: vi.fn(async () => {}),
   loadLaterTexts: vi.fn(),
 }))
-vi.mock("@/platform/i18n/locales", () => ({ loadLaterTexts, messages: { en: {} } }))
+vi.mock("@/platform/i18n/locales", () => ({ loadAllTexts, loadLaterTexts, messages: { en: {} } }))
 vi.mock("@/platform/pageVersion/pageVersion", () => ({ partFailed }))
 vi.mock("@/platform/pageVersion/MissingPart.vue", () => ({
   default: { template: "<p>missing</p>", render: () => "missing" },
@@ -62,12 +63,6 @@ describe("lazy views", () => {
     await flushPromises()
     expect(loud.text()).toBe("missing")
     expect(quiet.text()).toBe("")
-  })
-
-  it("draws a loaded view at once", async () => {
-    const view = lazy.lazyView(async () => text("chat"))
-    await lazy.loadView(view)
-    expect(page(view).text()).toBe("chat")
   })
 
   it("tries again when a load fails", async () => {
@@ -134,11 +129,6 @@ describe("lazy views", () => {
     expect(shown.text()).toBe("folder 2missing")
     expect(shown.html()).not.toContain("payload")
   })
-
-  it("takes a component that is not lazy as loaded", async () => {
-    await expect(lazy.loadView({ render: () => null })).resolves.toBeUndefined()
-    await expect(lazy.loadView(undefined)).resolves.toBeUndefined()
-  })
 })
 
 describe("prefetch", () => {
@@ -182,6 +172,40 @@ describe("prefetch", () => {
       "settings asked for",
       "settings here",
     ])
+  })
+
+  it("begins with what people open first, and leaves the line to what the page asks its server", async () => {
+    vi.useFakeTimers()
+    const { requestBegins } = await import("@/platform/api/lineUse")
+    const order = []
+    const loader = (name) => async () => (order.push(name), text(name))
+    lazy.lazyView(loader("settings"))
+    lazy.lazyView(loader("session"), { next: true })
+    const ends = requestBegins()
+    const loaded = lazy.prefetchViews()
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(order).toEqual(["session"])
+    ends()
+    await vi.advanceTimersByTimeAsync(2000)
+    await loaded
+    expect(order).toEqual(["session", "settings"])
+  })
+
+  it("waits for the first list, but not for one that does not come", async () => {
+    vi.useFakeTimers()
+    const { awaitFirstList, firstListArrived } = await import("./firstList")
+    const loader = vi.fn(async () => text("rows"))
+    awaitFirstList()
+    const shown = page(lazy.lazyView(loader, { beside: true }))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(loader).not.toHaveBeenCalled()
+    firstListArrived()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(shown.text()).toBe("rows")
+    awaitFirstList()
+    const late = page(lazy.lazyView(loader, { beside: true }))
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(late.text()).toBe("rows")
   })
 
   it("loads nothing ahead when the browser asks to save data", async () => {

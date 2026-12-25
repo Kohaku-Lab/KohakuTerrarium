@@ -38,11 +38,13 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.conversation.sent_prompt import sent_prompt
+from kohakuterrarium.core.conversation.slips import placed_slips
 from kohakuterrarium.core.known_files.record import keep_known_files
 from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.modules.plugin.base import PluginLockedError
-from kohakuterrarium.prompt.aggregator import works_in_folder
+from kohakuterrarium.prompt.aggregator import names_folder, works_in_folder
 from kohakuterrarium.prompt.framework_hints import working_folder_line
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from kohakuterrarium.utils.limits import limits_of
@@ -53,6 +55,11 @@ if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
 
 logger = get_logger(__name__)
+
+_ANOTHER_BEFORE = (
+    "It is another one from now on. What was done before was right for the folder of "
+    "that time: go on here, there is nothing to excuse."
+)
 
 
 class WorkspaceController:
@@ -87,14 +94,12 @@ class WorkspaceController:
     def snapshot_runtime(self) -> tuple:
         agent = self._agent
         executor = agent.executor
-        manager = getattr(agent, "subagent_manager", None)
         return (
             executor._working_dir,
             getattr(agent, "_path_guard", None),
             getattr(executor, "_path_guard", None),
             getattr(agent, "_file_read_state", None),
             getattr(executor, "_file_read_state", None),
-            getattr(manager, "_working_dir", None),
         )
 
     def restore_runtime(self, state: tuple) -> None:
@@ -106,11 +111,7 @@ class WorkspaceController:
             executor._path_guard,
             agent._file_read_state,
             executor._file_read_state,
-            subagent_pwd,
         ) = state
-        manager = getattr(agent, "subagent_manager", None)
-        if manager is not None:
-            manager._working_dir = subagent_pwd
 
     def get(self) -> str:
         """Return the agent's current resolved cwd as a string."""
@@ -135,8 +136,36 @@ class WorkspaceController:
             agent.registry,
             visible_tool_names(agent.registry, agent._visible_catalog()),
         ):
-            text = f"[{working_folder_line(folder)}]"
-            agent.add_slip(text, source="workspace", key="folder", in_summary=True)
+            self._add_slip(folder)
+
+    def _add_slip(self, folder: Path) -> None:
+        text = f"[{working_folder_line(folder)} {_ANOTHER_BEFORE}]"
+        self._agent.add_slip(text, source="workspace", key="folder", in_summary=True)
+
+    def tell_after_resume(self) -> None:
+        """Let the model hear of its folder when the resumed conversation has another."""
+        agent = self._agent
+        messages = agent.controller.conversation.get_messages()
+        if not messages or sent_prompt(messages[0]) is None:
+            return
+        told = next(
+            (
+                slip.text
+                for message in reversed(messages)
+                for slip in reversed(placed_slips(message.metadata))
+                if (slip.source, slip.key) == ("workspace", "folder")
+            ),
+            messages[0].get_text_content(),
+        )
+        folder, now = Path(self.get()), agent.get_system_prompt()
+        line = working_folder_line(folder)
+        if line in now:
+            has_heard = line in told
+        else:
+            has_heard = names_folder(told, str(folder))
+            has_heard = has_heard or not names_folder(now, str(folder))
+        if not has_heard:
+            self._add_slip(folder)
 
     # ── Mutate ──────────────────────────────────────────────────
 
@@ -190,9 +219,6 @@ class WorkspaceController:
         # Paths named so far start in the folder that is left now.
         keep_known_files(agent)
         executor._working_dir = resolved
-        manager = getattr(agent, "subagent_manager", None)
-        if manager is not None:
-            manager._working_dir = resolved
         agent._path_guard = new_guard
         executor._path_guard = new_guard
 
@@ -202,6 +228,9 @@ class WorkspaceController:
         agent._file_read_state = new_state
         executor._file_read_state = new_state
 
+        follow = getattr(agent, "refresh_project_subagents", None)
+        if callable(follow):
+            follow()
         if persist:
             self._tell(resolved)
 

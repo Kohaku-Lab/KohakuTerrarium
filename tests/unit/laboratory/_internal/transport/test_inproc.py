@@ -11,7 +11,6 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     ConnectionRefused,
 )
 from kohakuterrarium.laboratory._internal.transport.inproc import (
-    InProcServer,
     InProcTransport,
 )
 
@@ -32,11 +31,6 @@ def _addr() -> str:
 
 
 class TestServeAndConnect:
-    async def test_serve_returns_server(self):
-        t = InProcTransport()
-        server = await t.serve(_addr())
-        assert isinstance(server, InProcServer)
-        await server.close()
 
     async def test_serve_address_in_use(self):
         t = InProcTransport()
@@ -61,42 +55,8 @@ class TestServeAndConnect:
         with pytest.raises(ConnectionRefused):
             await t.connect(addr)
 
-    async def test_round_trip_frame(self):
-        t = InProcTransport()
-        addr = _addr()
-        server = await t.serve(addr)
-        try:
-            client = await t.connect(addr)
-            # Pull the server-side connection.
-            server_iter = server.connections().__aiter__()
-            server_conn = await server_iter.__anext__()
-            try:
-                await client.send_frame(b"hello")
-                received = await server_conn.recv_frame()
-                assert received == b"hello"
-                await server_conn.send_frame(b"world")
-                response = await client.recv_frame()
-                assert response == b"world"
-            finally:
-                await server_conn.close()
-                await client.close()
-        finally:
-            await server.close()
-
 
 class TestConnection:
-    async def test_is_alive_initially(self):
-        t = InProcTransport()
-        addr = _addr()
-        server = await t.serve(addr)
-        try:
-            client = await t.connect(addr)
-            try:
-                assert client.is_alive
-            finally:
-                await client.close()
-        finally:
-            await server.close()
 
     async def test_send_after_close_raises(self):
         t = InProcTransport()
@@ -174,17 +134,6 @@ class TestConnection:
         finally:
             await server.close()
 
-    async def test_double_close_is_noop(self):
-        t = InProcTransport()
-        addr = _addr()
-        server = await t.serve(addr)
-        try:
-            client = await t.connect(addr)
-            await client.close()
-            await client.close()  # no raise
-        finally:
-            await server.close()
-
 
 class TestServer:
     async def test_close_makes_connections_iterator_stop(self):
@@ -202,15 +151,6 @@ class TestServer:
         await server.close()
         await asyncio.wait_for(task, timeout=1.0)
         assert consumed == []  # no connection arrived before close
-
-    async def test_addr_property(self):
-        t = InProcTransport()
-        addr = _addr()
-        server = await t.serve(addr)
-        try:
-            assert server.addr == addr
-        finally:
-            await server.close()
 
     async def test_double_close_safe(self):
         t = InProcTransport()

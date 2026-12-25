@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+import secrets
 import time
 import zlib
 from collections import deque
@@ -18,6 +19,7 @@ from kohakuterrarium.modules.chat_app.base import (
     ChatRefused,
     Connected,
     Moved,
+    Reachable,
     Reacted,
     SymbolsChanged,
     Typing,
@@ -132,10 +134,10 @@ class Wire:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-        await leave(self._connection, self._take)
-        self._shelf.forget(self.app)
         for delivery in self.deliveries.values():
             await delivery.stop()
+        await leave(self._connection, self._take)
+        self._shelf.forget(self.app)
 
     async def _look(self) -> None:
         """Learn once per process what the bot looks like."""
@@ -166,7 +168,9 @@ class Wire:
         """Greet the owner once, and hear what they wrote before the bot was linked."""
         if self._place(place_id) is not None:
             return
-        place = await self._new_place(place_id)
+        place = await self._new_place(
+            place_id, {self.link.owner_id: self.link.owner_name}
+        )
         try:
             before = await self.app.history(place_id, "")
         except Exception as exc:  # noqa: BLE001 - the greeting goes out all the same
@@ -218,6 +222,9 @@ class Wire:
                 await self._reacted(event)
             case Typing():
                 self._writes(event)
+            case Reachable():
+                if (place := self._place(event.place)) is not None:
+                    self.deliveries[place.key].look()
             case Moved():
                 if (place := self._place(event.place)) is not None:
                     place.moved_to, place.recent = event.to, []
@@ -262,8 +269,8 @@ class Wire:
             )
 
     async def _arrive(self, message: ChatMessage) -> None:
-        message = self._meet(message)
         place = self._place(message.place)
+        message, may_link = self._meet(message, place)
         if message.edited:
             if place is not None:
                 await self._corrected(place, message)
@@ -272,14 +279,11 @@ class Wire:
         if known_as in self._known:
             return
         if place is None:
-            if (
-                message.own
-                or message.automatic
-                or not message.to_bot
-                or message.author_id != self.link.owner_id
-            ):
+            if message.own or message.automatic or not message.to_bot or not may_link:
                 return
-            place = await self._new_place(message.place)
+            is_owner = message.author_id == self.link.owner_id
+            name = self.link.owner_name if is_owner else message.author
+            place = await self._new_place(message.place, {message.author_id: name})
         delivery = self.deliveries[place.key]
         self._known.append(known_as)
         delivery.newest = message.id
@@ -316,17 +320,30 @@ class Wire:
         )
         return list(await asyncio.gather(*taken))
 
-    def _meet(self, message: ChatMessage) -> ChatMessage:
-        """Who sends the code is the owner; the message without the code."""
+    def _meet(
+        self, message: ChatMessage, place: Place | None
+    ) -> tuple[ChatMessage, bool]:
+        """The message without a code of KT, and whether its author may link a place.
+
+        Who sends the first code is the owner; the code for places is good for one.
+        """
         link = self.link
-        if not link.code or link.code not in message.text or message.automatic:
-            return message
-        text = message.text.replace(link.code, "").strip()
-        link.owner_id, link.owner_name = message.author_id, message.author
-        link.code = ""
+        if message.automatic or message.own:
+            return message, False
+        if link.code and link.code in message.text:
+            code, link.code = link.code, ""
+            link.owner_id, link.owner_name = message.author_id, message.author
+            logger.info("The owner of a chat bot is known", app=link.app)
+        elif link.place_code and link.place_code in message.text and message.to_bot:
+            code = link.place_code
+            if place is not None:
+                place.people[message.author_id] = message.author
+        else:
+            return message, message.author_id == link.owner_id
+        link.place_code = new_place_code() if self.app.ids_differ else ""
         self._record.save()
-        logger.info("The owner of a chat bot is known", app=link.app)
-        return replace(message, text=text, to_bot=True)
+        text = message.text.replace(code, "").strip()
+        return replace(message, text=text, to_bot=True), True
 
     def _writes(self, event: Typing) -> None:
         place = self._place(event.place)
@@ -368,8 +385,9 @@ class Wire:
         if changed:
             self._record.save()
 
-    async def _new_place(self, place_id: str) -> Place:
-        """Link the place where the owner spoke to the bot; what it is can be changed."""
+    async def _new_place(self, place_id: str, people: dict[str, str]) -> Place:
+        """Link the place where the owner, one of ``people``, spoke to the bot; what it
+        is can be changed."""
         info = await self.app.describe(place_id)
         taken = {place.address for place in self._record.places}
         address, number = info.name, 1
@@ -385,7 +403,7 @@ class Wire:
             address=address,
             where=info.where,
             kind=MINE if info.alone else GROUP,
-            people={self.link.owner_id: self.link.owner_name},
+            people=people,
             sent=self._outbox.last_seq,
         )
         self._record.places.append(place)
@@ -436,6 +454,10 @@ class Wire:
         return {"name": file.name, "path": str(path)}
 
 
+def new_place_code() -> str:
+    return secrets.token_hex(4)
+
+
 def _kept(
     message: ChatMessage, kept_id: str, text: str, files: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -466,4 +488,4 @@ def _write(path: Path, content: bytes) -> None:
     path.write_bytes(content)
 
 
-__all__ = ["Wire"]
+__all__ = ["Wire", "new_place_code"]

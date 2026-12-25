@@ -55,6 +55,31 @@ const names = (part) => part.findAll("[data-model-row]").map((row) => row.get("s
 
 beforeEach(() => setActivePinia(createPinia()))
 
+it("says at a provider that its package is behind, and that a list of models is what it lacks", () => {
+  const newer = { installed: "0.3.2", version: "0.4.8", linked: false }
+  const of = (name, more) => ({
+    ...{ name, built_in: false, available: true, package: `kt-${name}`, newer },
+    ...more,
+  })
+  const backends = [
+    of("bare"),
+    of("listing", { model_discovery: true }),
+    of("mine", { available: false, newer: { ...newer, linked: true } }),
+    of("current", { newer: null }),
+  ]
+  const list = mount(ModelList, {
+    props: { groups: modelGroups([], backends), usesOf: () => [], query: "" },
+    global: { plugins: [ElementPlus] },
+  })
+  const line = (at) => list.find(`${at} [data-test=older-package]`)
+  expect(line("[data-provider=bare]").text()).toContain("0.4.8 is available")
+  expect(line("[data-provider=listing]").text()).toContain("0.4.8 of kt-listing is available")
+  expect(line("[data-provider=listing]").find("button").exists()).toBe(true)
+  expect(line("[data-locked-provider=mine]").text()).toContain("your own folder")
+  expect(line("[data-locked-provider=mine]").find("button").exists()).toBe(false)
+  expect(line("[data-provider=current]").exists()).toBe(false)
+})
+
 it("shows what can be used first, a long provider by its first models with the ones in use on top", async () => {
   const list = show()
   expect(list.findAll("[data-provider]").map((one) => one.attributes("data-provider"))).toEqual([
@@ -67,6 +92,28 @@ it("shows what can be used first, a long provider by its first models with the o
   expect(names(openai)).toHaveLength(10)
   await list.get("[data-provider=house] [data-provider-add]").trigger("click")
   expect(list.emitted("add")).toEqual([["house"]])
+})
+
+it("shows the recommended models first and says which one is newer than an older one", async () => {
+  const models = [
+    model("openai", "sol-5", { front: false, successor: "openai/sol-6" }),
+    model("openai", "sol-6", { front: true }),
+    model("openai", "sol-4", { front: false, successor: "openai/sol-6" }),
+  ]
+  const inUse = "openai/sol-4"
+  const list = mount(ModelList, {
+    props: {
+      groups: modelGroups(models, BACKENDS, { query: "", inUse: [inUse] }),
+      usesOf: (one) => (`${one.provider}/${one.name}` === inUse ? ["default"] : []),
+      query: "",
+    },
+    global: { plugins: [ElementPlus] },
+  })
+  const openai = list.get("[data-provider=openai]")
+  expect(names(openai)).toEqual(["sol-4", "sol-6"])
+  expect(openai.findAll("[data-newer-model]").map((one) => one.text())).toEqual(["newer: sol-6"])
+  await openai.get("[data-more-models]").trigger("click")
+  expect(names(openai)).toEqual(["sol-4", "sol-6", "sol-5"])
 })
 
 it("keeps a provider without a key on one line, apart from models whose provider is gone", async () => {

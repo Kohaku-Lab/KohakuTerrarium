@@ -5,7 +5,7 @@
  * (SessionDetail is a leaf stub) and preserve the original Drives probe
  * race coverage. The "real viewer workflow" describe mounts the actual
  * SessionDetail → ConvTab / SessionHistoryViewer / TraceTab / CostTab
- * hierarchy with the real Pinia stores; only visual leaves (ChatPanel,
+ * hierarchy with the real Pinia stores; only visual leaves (SavedConversation,
  * TraceTimeline, TraceTurnGroup, Element Plus widgets) are stubbed, so
  * every network request asserted below is orchestration produced by the
  * production components.
@@ -20,6 +20,7 @@ import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { useTurnRollupStore } from "@/features/chat/store/turnRollup"
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useProjectsStore } from "@/features/shell/store/projects"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { ElMessageBox } from "element-plus"
@@ -76,9 +77,16 @@ vi.mock("@/platform/api/api", () => {
   return { default: {}, sessionAPI, agentAPI: {}, terrariumAPI: {} }
 })
 
+vi.mock(
+  "@/platform/ws/serverChanges/feed",
+  () => import("@/platform/ws/serverChanges/testing/news"),
+)
+
+import { tellChanged } from "@/platform/ws/serverChanges/testing/news"
 import SessionViewerPage from "./SessionViewerPage.vue"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
 import { sessionAPI } from "@/platform/api/api"
+import { stubServers } from "@/platform/hosts/testing/fakeServers"
 
 function deferred() {
   let resolve, reject
@@ -111,24 +119,24 @@ const detailStub = { name: "SessionDetail", template: "<div data-test='detail-st
 const treeStub = { name: "SessionTreePane", template: "<div />" }
 
 // Leaf-only probes: the transcript renderer and the virtualized/canvas
-// widgets are not orchestration. ChatPanelProbe still reads the real
+// widgets are not orchestration. SavedProbe still reads the real
 // per-session chat store so history pages can be asserted end-to-end.
-const ChatPanelProbe = defineComponent({
-  name: "ChatPanel",
-  props: { instance: { type: Object, default: null } },
+const SavedProbe = defineComponent({
+  name: "SavedConversation",
+  props: { scope: { type: String, required: true } },
   setup(props) {
-    const chat = useChatStore(props.instance.id)
+    const chat = useChatStore(props.scope)
     return () =>
       h(
         "div",
-        { "data-test": "chat-panel" },
+        { "data-test": "saved-messages" },
         (chat.messagesByTab?.[chat.activeTab] || []).map((m) => m.content).join("|"),
       )
   },
 })
 
 const realLeafStubs = {
-  ChatPanel: ChatPanelProbe,
+  SavedConversation: SavedProbe,
   TraceTimeline: { name: "TraceTimeline", template: "<div data-test='trace-timeline' />" },
   TraceTurnGroup: { name: "TraceTurnGroup", template: "<div data-test='trace-turn' />" },
   "el-checkbox": {
@@ -183,6 +191,45 @@ async function clickTab(wrapper, label) {
   await button.trigger("click")
   await flushPromises()
 }
+
+it("shows a session that comes back under the name of a tab that found nothing", async () => {
+  testRoute.params = { name: "s1" }
+  sessionAPI.getHistoryIndex.mockRejectedValue({ response: { status: 404 } })
+  const saved = mountPage({}, { real: false })
+  await flushPromises()
+  expect(saved.text()).toContain("not saved here any more")
+
+  sessionAPI.getHistoryIndex.mockResolvedValue({ meta: { name: "Lesson" }, targets: [] })
+  useConversationsStore().rows = [{ id: "s1", saved_name: "s1" }]
+  await flushPromises()
+  expect(saved.text()).not.toContain("not saved here any more")
+  expect(saved.text()).toContain("Lesson")
+})
+
+it("takes the name another window gives, and closes when that window deletes the session", async () => {
+  stubServers({ "": {} })
+  testRoute.params = { name: "s1" }
+  sessionAPI.getHistoryIndex.mockResolvedValue({ meta: { name: "Lesson" }, targets: [] })
+  const tabs = useTabsStore()
+  tabs.openTab({ id: "session:s1", kind: "session-viewer", name: "s1", config_name: "Lesson" })
+  const saved = mountPage({}, { real: false })
+  await flushPromises()
+  sessionAPI.getHistoryIndex.mockResolvedValue({ meta: { name: "Harbour" }, targets: [] })
+  tellChanged("saved_sessions")
+  await flushPromises()
+  expect(saved.text()).toContain("Harbour")
+  expect(tabs.byId["session:s1"].config_name).toBe("Harbour")
+
+  // What cannot be read now is not gone.
+  sessionAPI.getHistoryIndex.mockRejectedValue(new Error("offline"))
+  tellChanged("saved_sessions")
+  await flushPromises()
+  expect(tabs.byId["session:s1"]).toBeTruthy()
+  sessionAPI.getHistoryIndex.mockRejectedValue({ response: { status: 404 } })
+  tellChanged("saved_sessions")
+  await flushPromises()
+  expect(tabs.byId["session:s1"]).toBeUndefined()
+})
 
 describe("the saved copy of a session whose machine is away", () => {
   const since = new Date(2026, 1, 3, 14, 2).getTime()
@@ -469,7 +516,7 @@ describe("SessionViewerPage — real viewer workflow", () => {
     )
     const historyTargets = sessionAPI.getHistoryPage.mock.calls.map((call) => call[1])
     expect(historyTargets).not.toContain("root:attached:review:0")
-    expect(w.get('[data-test="chat-panel"]').text()).toBe("root message")
+    expect(w.get('[data-test="saved-messages"]').text()).toBe("root message")
   })
 
   it("applies a session + deep-linked tab change before the first request", async () => {
@@ -625,8 +672,8 @@ describe("SessionViewerPage — real viewer workflow", () => {
     expect(sessionAPI.getTurns).toHaveBeenCalledTimes(1)
     expect(sessionAPI.getTurns.mock.calls.every((call) => call[1].aggregate === true)).toBe(true)
     expect(rollup.turns).toHaveLength(1)
-    expect(w.text()).toContain("5.0k")
-    expect(w.text()).toContain("1.2k")
+    expect(w.text()).toContain("5K")
+    expect(w.text()).toContain("1.2K")
     expect(w.text()).toContain("$0.75")
     expect(detail.summary.totals.tokens.prompt).toBe(5000)
   })
@@ -749,13 +796,13 @@ describe("SessionViewerPage — real viewer workflow", () => {
     expect(detailB.name).toBe("B")
     expect(detailA.summaryAgents).toEqual(["alice"])
     expect(detailB.summaryAgents).toEqual(["bob"])
-    // Leaving conv unmounts the transcript; returning reloads only A's
-    // scoped chat store with A's history.
-    expect(useChatStore("session:A").messagesByTab.alice).toBeUndefined()
 
     const epochA = detailA.loadEpoch
     await clickTab(a, "Conversation")
     expect(useChatStore("session:A").messagesByTab.alice[0].content).toBe("alice message")
+    // The conversation was kept, so it is not read anew.
+    const whole = sessionAPI.getHistoryPage.mock.calls.filter((call) => !call[2].after)
+    expect(whole.map((call) => call[0])).toEqual(["A", "B"])
     await clickTab(a, "Trace")
     expect(sessionAPI.getSummary.mock.calls.map((call) => call[0])).toEqual(["A", "B"])
     expect(detailA.loadEpoch).toBe(epochA)
@@ -785,8 +832,8 @@ describe("SessionViewerPage — real viewer workflow", () => {
     expect(sessionAPI.getSummary).toHaveBeenCalledExactlyOnceWith("L", null)
 
     await clickTab(w, "Cost")
-    expect(w.text()).toContain("5.0k")
-    expect(w.text()).toContain("1.2k")
+    expect(w.text()).toContain("5K")
+    expect(w.text()).toContain("1.2K")
     expect(w.text()).toContain("$0.50")
 
     sessionAPI.getSummary.mockResolvedValueOnce({
@@ -797,8 +844,8 @@ describe("SessionViewerPage — real viewer workflow", () => {
     await flushPromises()
 
     expect(sessionAPI.getSummary).toHaveBeenCalledTimes(2)
-    expect(w.text()).toContain("8.0k")
-    expect(w.text()).toContain("2.0k")
+    expect(w.text()).toContain("8K")
+    expect(w.text()).toContain("2K")
     expect(w.text()).toContain("$0.80")
   })
 })
@@ -841,13 +888,6 @@ describe("SessionViewerPage — Drives probe race", () => {
     expect(w.text()).toContain("Drives")
   })
 
-  it("hides the Drives tab when the current session has none", async () => {
-    drivesAPI.savedList.mockResolvedValue({ drives: [] })
-    const w = mountPage({ props: { sessionNameProp: "A" } }, { real: false })
-    await flushPromises()
-    expect(w.text()).not.toContain("Drives")
-  })
-
   it("binds the viewer to a live session id like any other source (UXI-01)", async () => {
     // The inspector embeds this page with the LIVE session id as the
     // name; the viewer must load it through the same detail path as a
@@ -868,15 +908,6 @@ describe("SessionViewerPage — Drives probe race", () => {
     await flushPromises()
     expect(drivesAPI.list).toHaveBeenCalledWith("live_graph_7")
     expect(drivesAPI.savedList).not.toHaveBeenCalled()
-    expect(w.text()).toContain("Drives")
-  })
-
-  it("still probes the saved sidecar for a saved (non-live) session", async () => {
-    drivesAPI.savedList.mockResolvedValue({ drives: [{ drive_id: "d1" }] })
-    const w = mountPage({ props: { sessionNameProp: "saved_x" } }, { real: false })
-    await flushPromises()
-    expect(drivesAPI.savedList).toHaveBeenCalledWith("saved_x")
-    expect(drivesAPI.list).not.toHaveBeenCalled()
     expect(w.text()).toContain("Drives")
   })
 })

@@ -1,6 +1,7 @@
 """Do a checked list of steps on a screen, one after the other."""
 
 import asyncio
+import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -8,29 +9,44 @@ from typing import Any
 
 from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
 from kohakuterrarium.computer.places.protocol import Region, Screen, Window
+from kohakuterrarium.computer.sound.recording import Heard
 from kohakuterrarium.computer.steps.beside import NOBODY, Doer, Tell
 from kohakuterrarium.computer.steps.conditions import Judge
 from kohakuterrarium.computer.steps.kinds import KINDS, READ, STOP
+from kohakuterrarium.computer.steps.listening import Listening
 from kohakuterrarium.computer.steps.reading import (
     NotPlainError,
     NotReadError,
     find_text,
 )
+from kohakuterrarium.screen.steps import Steps
 
 WAIT_S = 15.0
 CHECK_S = 2.0
 # a window needs a moment to appear after the click that opens it
 WINDOW_MOMENT_S = 0.03
 SETTLE_STILL_MS = 250.0
+# A script may install, build or render; the user can stop it at any time.
+SCRIPT_S = 600.0
 OUT_OF_TIME = (
-    "the script ran out of time and was ended; what it opened with a window stays open"
+    "the script was ended after {seconds:g} s, its `timeout`; "
+    "what it opened with a window stays open"
 )
 WAITS = (
-    "the script goes on when a program it opened is closed; "
-    "Start-Process opens one without waiting"
+    "the script waits for a program it opened and goes on when that is closed; one "
+    "opened beside it (`open`, `setsid`, `Start-Process`) is not waited for"
 )
+# A window that has just come is often still empty.
+OPENED_STILL_MS = 400.0
+OPENED_S = 5.0
 SETTLE_S = 1.5
+# A recording that is shorter than asked for by more than this is told.
+SHORT_S = 0.1
+# Steps after which the screen is as the creature asked for it.
+WATCHES = frozenset({"wait", "check", "picture", "open", "listen"})
 REPEAT_TIMES = 100
+# The plus between two keys that are pressed together, with what spaces it has.
+JOINED = re.compile(r"(?<=[^\s+])\s*\+\s*(?=\S)")
 
 # Called before each step; raises ``StepStopped`` when the list must not go on.
 Gate = Callable[[], None]
@@ -55,6 +71,8 @@ class StepReport:
     opened: list[str] = field(default_factory=list)
     closed: list[str] = field(default_factory=list)
     pictures: list[tuple[str, bytes, Region | None]] = field(default_factory=list)
+    # what was recorded, each with its step
+    sounds: list[tuple[str, Heard]] = field(default_factory=list)
     seconds: float = 0.0
 
 
@@ -66,15 +84,25 @@ class StepRun:
     """
 
     def __init__(
-        self, screen: Screen, *, on_new_window: str, gate: Gate, tell: Tell = NOBODY
+        self,
+        screen: Screen,
+        *,
+        on_new_window: str,
+        gate: Gate,
+        tell: Tell = NOBODY,
+        shown: Steps | None = None,
     ) -> None:
         self._screen = screen
         self._doer = Doer(screen, tell, gate)
         self._judge = Judge(screen)
+        self._listening = Listening(screen)
         self._stops_at_windows = on_new_window == STOP
         self._gate = gate
+        self._shown = shown or Steps()
         self._known: dict[str, str] = {}
         self._remembers = False
+        # steps of which a note was kept
+        self._noted: set[int] = set()
         self._before_first: Callable[[dict[str, Any]], Awaitable[None]] | None = None
         self.report = StepReport()
 
@@ -91,18 +119,25 @@ class StepRun:
         self._known = dict(first)
         try:
             await self._steps(steps, "")
+            await self._listening.wait(self._gate)
         except StepStopped as exc:
             report.stopped = str(exc)
         except ScreenLostError:
+            await self._listening.drop()
             raise
         except ScreenError as exc:
             report.stopped = str(exc)
         except asyncio.CancelledError:
-            await asyncio.shield(self._screen.let_go())
+            await asyncio.shield(self._let_all_go())
             raise
         if report.stopped:
             await self._screen.let_go()
-        await self._judge.wait_for({"still": SETTLE_STILL_MS}, SETTLE_S)
+        await self._take_sounds()
+        if not (report.stopped or report.sounds) and _ends_with_picture(steps):
+            # the look after the list is that picture
+            report.pictures.pop()
+        if report.stopped or steps[-1]["do"] not in WATCHES:
+            await self._judge.wait_for({"still": SETTLE_STILL_MS}, SETTLE_S)
         last = await self._windows()
         report.opened = [title for key, title in last.items() if key not in first]
         report.closed = [title for key, title in first.items() if key not in last]
@@ -113,11 +148,30 @@ class StepRun:
         report.seconds = time.monotonic() - started
         return report
 
+    async def _let_all_go(self) -> None:
+        try:
+            await self._screen.let_go()
+        finally:
+            await self._listening.drop()
+
+    async def _take_sounds(self) -> None:
+        """Keep what was recorded; what a list that stopped began is given as far as it
+        came."""
+        for where, asked, heard in await self._listening.end():
+            self.report.sounds.append((where, heard))
+            short = asked - heard.seconds > SHORT_S
+            self.report.notes.append(
+                f"{where} listen: {heard.seconds:.1f} s recorded"
+                + (f" of {asked:g}" if short else "")
+            )
+
     async def _steps(self, steps: list[dict[str, Any]], path: str) -> None:
         for index, step in enumerate(steps):
             where = f"{path}{index + 1}"
             self.report.stopped_at = where
             self._gate()
+            if "steps" not in step:
+                self._shown.begin(**_told(step))
             if KINDS[step["do"]].acts:
                 await self._ask_first(step)
                 if self._remembers and "steps" not in step:
@@ -163,12 +217,46 @@ class StepRun:
                 region = step.get("region")
                 png = await self._screen.picture(region)
                 self.report.pictures.append((where, png, region))
+            case "listen":
+                await self._listening.begin(where, step["seconds"])
             case "click" if "text" in step:
                 await self._screen.perform(await self._at_text(step))
             case "run":
-                self._note_script(await self._doer.perform(step) or {}, where)
+                step = {"timeout": SCRIPT_S, **step}
+                said = await self._doer.perform(step) or {}
+                self._note_script(said, where, step["timeout"])
+            case "open":
+                said = await self._doer.perform(step) or {}
+                self.report.notes.append(f"{where} open: {said.get('text', '')}")
+                await self._judge.wait_for({"still": OPENED_STILL_MS}, OPENED_S)
+            case "key" if len(row := combinations(step["keys"])) > 1:
+                await self._press_row(step, row, where)
+            case "type" | "key":
+                await self._perform_and_note(step, step, where)
             case _:
                 await self._doer.perform(step)
+
+    async def _press_row(
+        self, step: dict[str, Any], row: list[str], where: str
+    ) -> None:
+        """Press one combination after the other, as if each were a step."""
+        row = row * step.get("count", 1)
+        one = {field: value for field, value in step.items() if field != "count"}
+        for number, keys in enumerate(row, 1):
+            self._gate()
+            await self._perform_and_note({**one, "keys": keys}, step, where)
+            if number == len(row):
+                return
+            try:
+                await self._look_for_windows(step, where, step)
+            except StepStopped as exc:
+                raise StepStopped(f"after key {number} of {len(row)}, {exc}") from None
+
+    async def _perform_and_note(
+        self, action: dict[str, Any], step: dict[str, Any], where: str
+    ) -> None:
+        if said := await self._doer.perform(action):
+            self._note_once(step, f"{where} {step['do']}: {said['text']}")
 
     async def _at_text(self, step: dict[str, Any]) -> dict[str, Any]:
         """The click with the point where its text stands."""
@@ -209,7 +297,13 @@ class StepRun:
             raise StepStopped(f"still not so after {rounds} rounds; {seen}")
         self.report.notes.append(f"{where} repeat: {rounds} rounds")
 
-    def _note_script(self, result: dict[str, Any], where: str) -> None:
+    def _note_once(self, step: dict[str, Any], note: str) -> None:
+        """Keep the first note of ``step``, which a repeat does again and again."""
+        if id(step) not in self._noted:
+            self._noted.add(id(step))
+            self.report.notes.append(note)
+
+    def _note_script(self, result: dict[str, Any], where: str, seconds: float) -> None:
         text = result.get("text", "")
         if result.get("cut"):
             text = "[start left out]\n" + text
@@ -217,7 +311,7 @@ class StepRun:
             self.report.notes.append(f"{where} run: {WAITS}\n{text}".strip())
             return
         if result.get("exit") is None:
-            raise StepStopped(f"{OUT_OF_TIME}\n{text}")
+            raise StepStopped(f"{OUT_OF_TIME.format(seconds=seconds)}\n{text}")
         if result["exit"]:
             raise StepStopped(f"the script ended with code {result['exit']}\n{text}")
         self.report.notes.append(f"{where} run: {text or 'done, no output'}")
@@ -225,8 +319,8 @@ class StepRun:
     async def _look_for_windows(
         self, step: dict[str, Any], where: str, following: dict[str, Any] | None
     ) -> None:
-        if not KINDS[step["do"]].acts or "steps" in step:
-            # what a wait or check was about is no surprise any more
+        if not KINDS[step["do"]].acts or "steps" in step or step["do"] == "open":
+            # what a wait or check was about, or was opened, is no surprise any more
             self._known.update(await self._windows())
             return
         await asyncio.sleep(WINDOW_MOMENT_S)
@@ -243,6 +337,15 @@ class StepRun:
         return {window.id: window.title for window in listed}
 
 
+def combinations(keys: str) -> list[str]:
+    """``ctrl+a delete`` as the combinations to press one after the other."""
+    return JOINED.sub("+", keys).split() or [keys]
+
+
+def _ends_with_picture(steps: list[dict[str, Any]]) -> bool:
+    return steps[-1]["do"] == "picture" and not steps[-1].get("region")
+
+
 def _uses(steps: list[dict[str, Any]], condition: str) -> bool:
     for step in steps:
         for name in ("until", "that"):
@@ -251,3 +354,24 @@ def _uses(steps: list[dict[str, Any]], condition: str) -> bool:
         if _uses(step.get("steps", []), condition):
             return True
     return False
+
+
+def _first_line(code: str) -> str:
+    """The first line of a script that does something."""
+    lines = (line.strip() for line in code.splitlines())
+    return next((line for line in lines if line and not line.startswith("#")), "")
+
+
+def _told(step: dict[str, Any]) -> dict[str, Any]:
+    """The step for the user who watches; of what is typed only the length."""
+    match step["do"]:
+        case "type":
+            return {"kind": "type", "length": len(step["text"])}
+        case "key":
+            # single characters may be typed text too
+            plain = any(len(keys) == 1 for keys in combinations(step["keys"]))
+            return {"kind": "key", "target": "" if plain else step["keys"]}
+        case "run":
+            return {"kind": "run", "target": _first_line(step["code"])}
+        case kind:
+            return {"kind": kind, "target": step.get("text", "")}

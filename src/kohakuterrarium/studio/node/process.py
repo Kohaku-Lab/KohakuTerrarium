@@ -9,19 +9,21 @@ from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as drive_settings
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.spawn import settings as spawn
+from kohakuterrarium.terrarium.spawn.host_settings import HostSettings
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
 from kohakuterrarium.utils.file.look import stat_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-LOOKS_EVERY = 3.0
+# Whoever waits for an answer that is needed no more goes on after so many seconds.
+LOOKS_EVERY = 1.0
 
 
 @node_op("node.metrics")
 async def metrics(service: Any) -> dict[str, Any]:
-    """The counters and times of this process since it started."""
-    return get_aggregator().snapshot()
+    """The numbers of this process, for ``added_up`` with those of others."""
+    return get_aggregator().told()
 
 
 @node_op("node.apply_drive_settings")
@@ -34,6 +36,17 @@ async def apply_drive_settings(service: Any, *, node: str) -> dict[str, Any]:
 async def spawn_settings_changed(service: Any) -> None:
     """Give every creature the spawn tool that the saved limits allow now."""
     service.engine.spawn_settings_changed()
+
+
+@node_op("node.take_settings")
+async def take_settings(service: Any, *, settings: dict[str, Any]) -> None:
+    """Work with what the host has set for all creatures."""
+    engine, now = service.engine, HostSettings.from_dict(settings)
+    before, engine.settings_of_host = engine.settings_of_host, now
+    if before is None or before.spawn != now.spawn:
+        engine.spawn_settings_changed()
+    if now.never_asks:
+        asking.let_through()
 
 
 async def follow_settings(engine: Any) -> None:
@@ -80,4 +93,5 @@ __all__ = [
     "apply_drive_settings",
     "metrics",
     "spawn_settings_changed",
+    "take_settings",
 ]

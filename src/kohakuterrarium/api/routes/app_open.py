@@ -3,18 +3,19 @@
 import asyncio
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import verify_admin_token
 from kohakuterrarium.api.deps import resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.persistence.import_file import (
     SessionImportError,
     import_session_file,
 )
 
-router = APIRouter()
+router = Router()
 
 
 class OpenSessionRequest(BaseModel):

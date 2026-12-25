@@ -9,7 +9,15 @@ from typing import Any
 from fastapi import HTTPException
 
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.session.machines import MACHINE_KEYS, TEAM_KEY, given_to
+from kohakuterrarium.session.machines.holder import (
+    MACHINE_KEYS,
+    TEAM_KEY,
+    TOLD_KEY,
+    given_to,
+    leave_team,
+)
+from kohakuterrarium.session.machines.told import note_told, restore_marks
+from kohakuterrarium.session.own.resuming import is_unread, unread_folders
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.held import check_in_use
 from kohakuterrarium.session.resume.target import current_file
@@ -19,6 +27,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
 from kohakuterrarium.studio.persistence.session_index.hooks import push_index_update
+from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 
 
@@ -44,6 +53,7 @@ _MIRROR_KEYS = (
 class RemoteMirrorSnapshot:
     path: Path
     meta: dict[str, Any]
+    told: dict[str, str]
     index_row: dict[str, Any] | None
 
 
@@ -57,7 +67,8 @@ def snapshot_mirror(path: Path) -> RemoteMirrorSnapshot:
     return RemoteMirrorSnapshot(
         path=path,
         meta={key: original_meta.get(key, _MISSING) for key in _MIRROR_KEYS},
-        index_row=get_session_index_default(path.parent).get(path.name),
+        told=original_meta.get(TOLD_KEY) or {},
+        index_row=get_session_index_default(listing_folder(path)).get(path.name),
     )
 
 
@@ -86,13 +97,14 @@ def persist_remote_workspace_meta(
         )
         if key in worker_meta
     }
-    index = get_session_index_default(path.parent)
+    index = get_session_index_default(listing_folder(path))
     snapshot = snapshot_mirror(path)
     store: SessionStore | None = SessionStore(path, writer_lock=True)
     try:
         store.meta.update(updates | given_to(store.meta, on_node, ends))
+        note_told(store.meta, updates)
         if leaves_team:
-            store.meta[TEAM_KEY] = []
+            leave_team(store.meta)
         store.checkpoint()
         if push_index_update(store, index) is None:
             raise RuntimeError("session index update failed")
@@ -114,7 +126,7 @@ def rollback_remote_workspace_meta(snapshot: RemoteMirrorSnapshot) -> None:
 
     A resume may have converted the session: then its newest file is put back.
     """
-    index = get_session_index_default(snapshot.path.parent)
+    index = get_session_index_default(listing_folder(snapshot.path))
     path = current_file(snapshot.path)
     store: SessionStore | None = None
     try:
@@ -124,6 +136,7 @@ def rollback_remote_workspace_meta(snapshot: RemoteMirrorSnapshot) -> None:
                 store.meta.pop(key, None)
             else:
                 store.meta[key] = value
+        restore_marks(store.meta, snapshot.told, _MIRROR_KEYS)
         store.checkpoint()
         if path != snapshot.path:
             index.delete(snapshot.path.name)
@@ -173,12 +186,17 @@ async def worker_workspace_preflight(
             },
         )
     raw_manifest = meta.get(MANIFEST_KEY)
+    if raw_manifest is None and not pwd_override:
+        if await asyncio.to_thread(is_unread, path, meta):
+            return {"legacy": True, "ready": True, "members": [], "gaps": []}
+    unread = await asyncio.to_thread(unread_folders, path, meta)
     body = (
         {
             "manifest": raw_manifest,
             "workspace_overrides": replacements,
             "pwd_override": pwd_override,
             "closed_members": closed_members or [],
+            "unread": sorted(unread),
         }
         if raw_manifest is not None
         else {"legacy_pwd": meta.get("pwd"), "pwd_override": pwd_override}

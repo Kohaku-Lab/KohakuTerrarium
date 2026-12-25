@@ -9,10 +9,11 @@
       <p v-else class="text-sm text-warm-600 dark:text-warm-400" data-test="drives-off">{{ t("touch.drive.off") }}</p>
     </div>
     <button v-for="record in store.list" :key="record.drive_id" type="button" class="kt-v2-line w-full min-h-[60px] flex items-start gap-3 px-4 py-2.5 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`drive-${record.drive_id}`" @click="ctx.openSide('drive', { driveId: record.drive_id })">
-      <span class="w-5 mt-0.5 shrink-0 text-base" :class="[statusLook(record.status).icon, TONE_TEXT[statusLook(record.status).tone]]" />
+      <span class="w-5 mt-0.5 shrink-0 text-base" :class="[statusLook(record).icon, TONE_TEXT[statusLook(record).tone]]" />
       <span class="flex-1 min-w-0">
         <span class="kt-drive-title text-[15px] leading-[21px] text-warm-800 dark:text-warm-100">{{ record.title || record.drive_id }}</span>
         <span class="block truncate text-[13px] leading-[19px] text-warm-600 dark:text-warm-400">{{ line(record) }}</span>
+        <StoppedLines :record="record" />
         <span v-if="changed(record)" class="block truncate text-[13px] leading-[19px] text-warm-600 dark:text-warm-400" data-test="drive-change">{{ changed(record) }}</span>
         <span v-if="troubles(record)" class="block text-[13px] leading-[19px] text-amber-shadow dark:text-amber-light">{{ troubles(record) }}</span>
       </span>
@@ -23,8 +24,10 @@
 <script setup>
 import { computed, onMounted, ref } from "vue"
 
+import StoppedLines from "@/features/drives/StoppedLines.vue"
 import DrivesAway from "@/features/session/drives/DrivesAway.vue"
 import { machinesAway } from "@/features/session/model/widgets/machinesAway"
+import { creatureNames } from "@/features/session/model/creatureNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { assigneeName, driveTroubles, statusLook } from "@/features/session/touch/drives/driveModel"
@@ -37,7 +40,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /** The session's drives: how each stands and who has it; a row opens it, and a button creates one when this machine runs any kind. */
 const ctx = useSessionV2()
 const { t } = useI18n()
-const { status, change } = useDriveText()
+const { standing, change, kind } = useDriveText()
 const now = useNow(30000)
 const { store } = useSessionDrives(ctx)
 // An empty list may only mean that the machine with the drives is not here.
@@ -47,11 +50,11 @@ const kinds = ref(null)
 onMounted(async () => (kinds.value = await creatableKinds(ctx.instance.value?.home_node)))
 
 function line(record) {
-  const who = assigneeName(record, ctx.instance.value?.creatures)
-  return [status(record.status), who || t("touch.drive.nobody"), record.kind].filter(Boolean).join(" · ")
+  const who = assigneeName(record, names.value)
+  return [standing(record), who || t("touch.drive.nobody"), kind(record.kind)].filter(Boolean).join(" · ")
 }
 
-const names = computed(() => new Map((ctx.instance.value?.creatures || []).map((c) => [c.creature_id, c.name])))
+const names = computed(() => creatureNames(ctx.instance.value))
 const changed = (record) => change(record, names.value, now.value)
 
 const troubles = (record) =>
@@ -66,5 +69,6 @@ const troubles = (record) =>
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
 </style>

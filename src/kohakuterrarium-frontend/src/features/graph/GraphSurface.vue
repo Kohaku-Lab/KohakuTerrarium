@@ -1,6 +1,6 @@
 <template>
-  <div class="kt-graph-surface h-full w-full flex flex-col min-h-0 bg-warm-50 dark:bg-warm-950">
-    <GraphToolbar ref="toolbarEl" :store-key="storeKey" :compact="isCompact" @fit="fit" @relayout="relayout" @quick-add="openQuickAdd" @invite="inviteOpen = true" @new-session="newSessionOpen = true" />
+  <div class="kt-graph-surface kt-tap h-full w-full flex flex-col min-h-0 bg-warm-50 dark:bg-warm-950">
+    <GraphToolbar ref="toolbarEl" :store-key="storeKey" :compact="isCompact" @fit="fit" @relayout="relayout" @find="showFound" @quick-add="openQuickAdd" @invite="inviteOpen = true" @new-session="newSessionOpen = true" />
 
     <div class="flex-1 min-h-0 relative">
       <BusView v-if="view.view === 'bus'" ref="canvasEl" :view="view" :actions="actions" @request-delete="requestDelete()" @menu="openMenu" />
@@ -10,15 +10,15 @@
       </div>
     </div>
 
-    <footer class="h-6 shrink-0 flex items-center gap-3 px-2 kt-text-micro font-mono text-warm-500 border-t border-warm-200 dark:border-warm-700 whitespace-nowrap overflow-hidden">
+    <footer class="h-6 [@media(pointer:coarse)]:h-9 shrink-0 flex items-center gap-3 px-2 kt-text-micro font-mono text-warm-500 border-t border-warm-200 dark:border-warm-700 whitespace-nowrap overflow-hidden">
       <span class="flex items-center gap-1 shrink-0"><span class="w-1.5 h-1.5 rounded-full" :class="wsDot" />{{ wsLabel }}</span>
       <span class="shrink-0">{{ t("graph.summary.counts", view.projection.stats) }}</span>
+      <button v-if="view.projection.stats.asks" type="button" class="kt-tap-around shrink-0 flex items-center gap-1 px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light font-medium hover:bg-amber/30" :title="t('graph.asks.next')" data-test="graph-asks-next" @click="showAsking"><span class="kt-text-body" :class="ASKS_SIGN" />{{ t("graph.asks.count", { n: view.projection.stats.asks }) }}</button>
       <span v-if="view.projection.stats.hosts > 1" class="shrink-0">{{ t("lab.count.machines", { n: view.projection.stats.hosts }) }}</span>
-      <span v-if="view.layoutInfo && view.view !== 'bus'" class="min-w-0 truncate" :title="layoutTitle">{{ t("graph.summary.layout", { name: view.layoutInfo.chosen, crossings: view.layoutInfo.metrics.crossings, hits: view.layoutInfo.metrics.nodeHits, labels: view.layoutInfo.metrics.labelHits ?? 0 }) }}</span>
       <span v-if="view.isSample" class="px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light">{{ t("graph.summary.sample") }}</span>
       <span v-if="live.error" class="text-coral truncate">{{ live.error }}</span>
       <span class="flex-1" />
-      <span class="hidden xl:inline shrink-0">{{ t("graph.summary.keys") }}</span>
+      <span class="hidden xl:inline [@media(pointer:coarse)]:!hidden min-w-0 truncate">{{ t("graph.summary.keys") }}</span>
     </footer>
 
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :flip-y="menu.flipY" :align="menu.align" :title="menu.title" :items="menu.items" @pick="onMenuPick" @close="menu = null" />
@@ -29,9 +29,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, provide, ref, watch } from "vue"
+import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from "vue"
 
 import "@/features/graph/graph.css"
+import { ASKS_SIGN } from "@/design/signs"
 import BusView from "@/features/graph/views/bus/BusView.vue"
 import FlowView from "@/features/graph/views/flow/FlowView.vue"
 import NetworkView from "@/features/graph/views/network/NetworkView.vue"
@@ -43,8 +44,12 @@ import GraphInvite from "@/features/graph/toolbar/GraphInvite.vue"
 import GraphQuickAdd from "@/features/graph/toolbar/GraphQuickAdd.vue"
 import GraphToolbar from "@/features/graph/toolbar/GraphToolbar.vue"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
+import { asksUser } from "@/features/session/model/creatureStatus"
+import { makeCreature, saveTeam } from "@/features/shell/rail/studioDoor"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
+import { askForLook } from "@/features/looks/choose/asked"
 import { useDensity } from "@/platform/device/useDensity"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { actionMenuItems, isActionMenuId, runActionMenuId } from "@/ext/kinds/actions"
 import { graphNodeInfo } from "@/ext/kinds/graphSlots"
 import { useGraphLiveStore } from "@/features/graph/store/live"
@@ -59,6 +64,7 @@ const props = defineProps({
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
+const { hasStudio } = useShellKind()
 const live = useGraphLiveStore()
 const view = useGraphViewStore(props.storeKey)
 const actions = useGraphActions(view)
@@ -88,7 +94,6 @@ const wsDot = computed(() => {
   if (live.wsStatus === "closed") return "bg-warm-400"
   return "bg-amber"
 })
-const layoutTitle = computed(() => (view.layoutInfo?.tried || []).map((c) => (c.metrics ? `${c.name}: cost ${c.metrics.cost}, ${c.metrics.crossings} crossings, ${c.metrics.merged}px shared by unrelated edges, ${c.metrics.nodeHits} through nodes, length ${c.metrics.length} (ink ${c.metrics.ink}), ${c.metrics.width}×${c.metrics.height} (aspect ${c.metrics.aspect} vs view ${view.viewportAspect})` : `${c.name}: ${c.error}`)).join("\n"))
 const wsLabel = computed(() => (view.isSample ? t("graph.summary.sampleData") : t(`graph.ws.${live.wsStatus}`)))
 
 // Said for a moment when a button has nothing to do.
@@ -114,8 +119,43 @@ async function relayout() {
 const asked = ref(null)
 provide("ktGraphParts", { view, actions, asked, goTo: (id, at) => canvasEl.value?.goTo(id, at) })
 
+// The creature whose question was shown last, and one whose group is being laid out.
+let shownAsking = null
+let placing = null
+
+/** Open the chat of the next creature that waits for the user, and its group where that is collapsed. */
+async function showAsking() {
+  const asking = view.projection.creatures.filter(asksUser)
+  const next = asking[(asking.findIndex((c) => c.id === shownAsking) + 1) % asking.length]
+  if (!next) return
+  shownAsking = next.id
+  const held = view.projection.groups.find((g) => g.collapsed && g.creatureIds.includes(next.id))
+  if (held) view.toggleCollapse(held.id)
+  await nextTick()
+  view.select("creature", next.id)
+  placing = !canvasEl.value?.openNode(next.id) && held ? next.id : null
+}
+watch(
+  () => view.layoutInfo,
+  () => {
+    if (placing && canvasEl.value?.openNode(placing)) placing = null
+  },
+  { flush: "post" },
+)
+
+/** Bring the next node whose name matches the search into view. */
+function showFound() {
+  const { nodes, dimmed } = view.projection
+  const found = view.search.trim() ? nodes.filter((n) => !dimmed.has(n.id)) : []
+  const next = found[(found.findIndex((n) => n.id === view.selection?.id) + 1) % found.length]
+  if (!next) return
+  view.select(next.kind === "aggregate" ? "group" : next.kind, next.id)
+  canvasEl.value?.goTo(next.id)
+}
+
 function askToStop(session, at) {
-  canvasEl.value?.showCard(at, { request: sessionStopRequest(view, actions, t, session) })
+  const request = sessionStopRequest(view, actions, t, session)
+  if (request) canvasEl.value?.showCard(at, { request })
 }
 
 function requestDelete(at = null) {
@@ -164,7 +204,8 @@ const shownSession = computed(() => {
 
 function openMenu({ target: clicked, ...anchor }) {
   const target = clicked.kind === "pane" ? { ...clicked, item: shownSession.value } : clicked
-  const own = menuItemsFor(target, view, t)
+  // Phones have no Studio.
+  const own = menuItemsFor(target, view, t).filter((item) => hasStudio.value || item.id !== "make-creature")
   const extra = actionTarget(target) ? actionMenuItems(actionTarget(target)) : []
   const items = extra.length && own.length ? [...own, { id: "ext-divider", divider: true }, ...extra] : [...own, ...extra]
   if (items.length) menu.value = { ...anchor, target, items, title: menuTitle(target) }
@@ -201,10 +242,18 @@ function onMenuPick(id) {
       return openTabFor(target)
     case "inspect":
       return actions.openInspector(target.kind === "group" ? item.key : target.kind === "pane" ? item.id : item.sessionId)
+    case "make-creature":
+      return makeCreature(item.sessionId, item.id)
+    case "save-team":
+      return saveTeam(target.kind === "group" ? item.key : item.id)
     case "interrupt":
     case "start":
     case "stop":
       return actions[id](item)
+    case "rename":
+      return target.kind === "channel" ? actions.renameChannel(item) : actions.renameCreature(item)
+    case "look":
+      return askForLook(item.sessionId, item)
     case "new-channel-from":
       quickAdd.value = { kind: "channel", context: { creatureId: item.id, handle: "send" } }
       return

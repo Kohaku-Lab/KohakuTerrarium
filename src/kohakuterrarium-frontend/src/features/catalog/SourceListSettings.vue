@@ -4,7 +4,7 @@
       <p class="text-warm-500 kt-text-caption">{{ t("library.sources.hint", { file: "registry.yaml" }) }}</p>
 
       <!-- List -->
-      <ul class="flex flex-col gap-1.5">
+      <ul class="list-none flex flex-col gap-1.5">
         <li v-for="src in marketplace.sources" :key="src.url" class="flex items-center gap-2 rounded border border-warm-200 dark:border-warm-700 px-2.5 py-1.5">
           <span class="i-carbon-link text-warm-400 dark:text-warm-500 kt-text-body shrink-0" aria-hidden="true" />
           <div class="flex-1 min-w-0">
@@ -21,7 +21,7 @@
       <!-- Add form -->
       <section class="border-t border-warm-200 dark:border-warm-700 pt-3 flex flex-col gap-2">
         <label class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("library.sources.add") }}</label>
-        <input v-model="form.url" type="url" class="input-field font-mono" placeholder="https://raw.githubusercontent.com/<owner>/<repo>/main/registry.yaml" />
+        <input :aria-label="t('library.sources.add')" v-model="form.url" type="url" class="input-field font-mono" placeholder="https://raw.githubusercontent.com/<owner>/<repo>/main/registry.yaml" />
         <input v-model="form.alias" type="text" class="input-field" :placeholder="t('library.sources.alias')" />
         <p v-if="errorMessage" class="text-coral kt-text-caption">{{ errorMessage }}</p>
         <div class="flex items-center justify-end gap-2">

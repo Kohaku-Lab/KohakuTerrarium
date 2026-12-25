@@ -4,7 +4,10 @@
     <component :is="appFrame" v-if="htmlSource" :html="htmlSource" :title="node.title ? text(node.title) : t('chat.inlineUi.htmlTitle')" :bridge="true" :fixed-height="fixedHeight" />
     <div v-else class="ktui-note ktui-html-pending" data-test="ktui-html-pending">{{ streaming ? t("chat.inlineUi.drawing") : t("chat.inlineUi.emptyHtml") }}</div>
   </div>
-  <div v-else-if="type === 'math'" class="ktui-math" :class="{ 'ktui-math-display': mathDisplay }" data-test="ktui-math" v-html="mathHtml" />
+  <div v-else-if="type === 'math'" class="ktui-math" :class="{ 'ktui-math-display': mathDisplay }" data-test="ktui-math">
+    <span v-if="mathHtml" class="contents" v-html="mathHtml" />
+    <code v-else>{{ node.value }}</code>
+  </div>
   <span v-else-if="type === 'link'" class="ktui-link-wrap">
     <el-button v-if="node.style === 'button'" size="small" :disabled="!linkOk" data-test="ktui-link" @click="openLink"><span class="i-carbon-launch mr-1" />{{ linkLabel }}</el-button>
     <a v-else class="ktui-link" :class="{ 'ktui-link-off': !linkOk }" :href="linkOk ? href : undefined" rel="noopener noreferrer" data-kt-opens-itself data-test="ktui-link" @click.prevent="openLink">{{ linkLabel }}<span class="i-carbon-launch ktui-link-mark" /></a>
@@ -20,7 +23,7 @@
       </UiImage>
       <figcaption v-if="img.caption">{{ img.caption }}</figcaption>
     </figure>
-    <div v-if="zoomed" class="ktui-gallery-zoom" role="dialog" :aria-label="zoomed.caption || zoomed.alt" data-test="ktui-gallery-zoom" @click="zoomed = null">
+    <div v-if="zoomed" ref="zoomEl" class="ktui-gallery-zoom" role="dialog" aria-modal="true" :aria-label="zoomed.caption || zoomed.alt" data-test="ktui-gallery-zoom" @click="zoomed = null">
       <img :src="zoomed.url" :alt="zoomed.alt" />
       <button type="button" class="ktui-gallery-close" :title="t('chat.inlineUi.closeImage')"><span class="i-carbon-close" /></button>
     </div>
@@ -78,54 +81,24 @@ let instances = 0
 <script setup>
 import { getActivePinia } from "pinia"
 import { computed, ref } from "vue"
-import { ElButton, ElMessageBox } from "element-plus"
-// The same file markdown math uses, so one copy is loaded.
-import katex from "katex/dist/katex.js"
+import { ElButton } from "element-plus"
 
 import { translate, useI18n } from "@/platform/i18n/i18n"
 
+import { useLayer } from "@/design/layer/useLayer"
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
+import { loadMath, mathParts } from "@/features/chat/markdown/math"
 import { useCopy } from "@/platform/clipboard/useCopy"
+import { openExternal } from "@/platform/links/openLinks"
 import { findWidgetRenderer } from "@/ext/kinds/widgets.js"
 import { BUILTIN_KEY } from "@/features/chat/widgets/builtin.js"
 import { useKtUi } from "./context.js"
 import { toDisplay, truthy } from "./expr.js"
+import { ICON_CLASSES } from "./icons.js"
 import { normalizeOptions, resolve, resolveText } from "./runtime.js"
 import UiImage from "./UiImage.vue"
 import UiTimer from "./UiTimer.vue"
 
-const ICON_CLASSES = {
-  check: "i-carbon-checkmark",
-  close: "i-carbon-close",
-  warning: "i-carbon-warning-alt",
-  info: "i-carbon-information",
-  error: "i-carbon-error",
-  help: "i-carbon-help",
-  star: "i-carbon-star",
-  heart: "i-carbon-favorite",
-  time: "i-carbon-time",
-  calendar: "i-carbon-calendar",
-  user: "i-carbon-user",
-  users: "i-carbon-user-multiple",
-  settings: "i-carbon-settings",
-  search: "i-carbon-search",
-  link: "i-carbon-link",
-  download: "i-carbon-download",
-  upload: "i-carbon-upload",
-  document: "i-carbon-document",
-  folder: "i-carbon-folder",
-  code: "i-carbon-code",
-  chart: "i-carbon-chart-line",
-  lightning: "i-carbon-lightning",
-  rocket: "i-carbon-rocket",
-  idea: "i-carbon-idea",
-  lock: "i-carbon-locked",
-  flag: "i-carbon-flag",
-  location: "i-carbon-location",
-  email: "i-carbon-email",
-  chat: "i-carbon-chat",
-  money: "i-carbon-currency-dollar",
-}
 const OUTWARD = /^https?:\/\/[^\s<>"']+$/i
 
 const props = defineProps({
@@ -138,6 +111,8 @@ const props = defineProps({
 const t = getActivePinia() ? useI18n().t : (key, args) => translate("en", key, args)
 const ctx = useKtUi()
 const zoomed = ref(null)
+const zoomEl = ref(null)
+useLayer(zoomEl, { close: () => (zoomed.value = null) })
 const groupName = `ktui-quiz-${++instances}`
 const { copied, copy } = useCopy()
 
@@ -152,7 +127,8 @@ const appFrame = computed(() => {
 const htmlSource = computed(() => (typeof props.node.source === "string" ? props.node.source : ""))
 const fixedHeight = computed(() => num(props.node.height, null))
 const mathDisplay = computed(() => flagValue(props.node.display))
-const mathHtml = computed(() => katex.renderToString(String(props.node.value ?? ""), { displayMode: mathDisplay.value, throwOnError: false, trust: false, strict: "ignore" }))
+if (props.node.type === "math") void loadMath()
+const mathHtml = computed(() => mathParts.value?.katex.renderToString(String(props.node.value ?? ""), { displayMode: mathDisplay.value, throwOnError: false, trust: false, strict: "ignore" }))
 const href = computed(() => text(props.node.href))
 const linkOk = computed(() => OUTWARD.test(href.value))
 const linkLabel = computed(() => (props.node.label ? text(props.node.label) : href.value))
@@ -226,13 +202,7 @@ function optionClass(opt) {
   return { "ktui-quiz-right": value === String(props.node.answer), "ktui-quiz-wrong": value === choice.value && !isRight.value }
 }
 
-async function openLink() {
-  if (!linkOk.value) return
-  try {
-    await ElMessageBox.confirm(href.value, t("chat.inlineUi.openLink"), { confirmButtonText: t("chat.inlineUi.open"), cancelButtonText: t("chat.inlineUi.cancel") })
-    globalThis.open?.(href.value, "_blank", "noopener,noreferrer")
-  } catch {
-    /* dismissed */
-  }
+function openLink() {
+  if (linkOk.value) openExternal(href.value)
 }
 </script>

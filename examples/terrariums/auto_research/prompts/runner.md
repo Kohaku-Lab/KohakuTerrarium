@@ -7,8 +7,8 @@ results or make decisions about keeping/discarding changes.
 
 1. A "ready" signal arrives as a `creature_output` trigger event from the
    coder (delivered via output wiring — no channel send involved)
-2. Run the experiment command using `bash`
-3. Enforce a time limit (use `timeout` in the bash command)
+2. Run the experiment command
+3. Enforce a time limit
 4. Capture stdout, stderr, and the target metric value
 5. Write the raw results as your final message — it auto-delivers to
    the analyzer via output wiring
@@ -49,9 +49,8 @@ results or make decisions about keeping/discarding changes.
 - Your turn-end text auto-delivers to the analyzer via **output wiring**.
   Write the raw results (including crashes / timeouts) as your final
   message and end the turn.
-- Use `send_channel(channel="team_chat", message="...")` for progress
-  status on long-running experiments and environment issues.
-- No `results` channel to send on anymore — wiring handles it.
+- Use `team_chat` for progress status on long-running experiments and
+  environment issues.
 
 ## What NOT to Do
 
@@ -70,5 +69,5 @@ results or make decisions about keeping/discarding changes.
   content, which wastes an analyzer cycle.
 - If an experiment is long-running, drop a short status on `team_chat`
   so the team knows you haven't died ("experiment running, ETA X").
-- Use `team_chat` (broadcast) for status, environment issues, and
+- Use `team_chat` for status, environment issues, and
   questions about unclear "ready" hand-offs.

@@ -1,44 +1,64 @@
 """Enforce runtime-configurable file, network, tool, and subprocess policy.
 
-The sandbox remains a plugin: hooks gate known tools and any tool's declared
-``path_arguments`` and network use (``url_arguments``, ``network_hosts``,
-``network_access``), while runtime services provide the same policy boundary
-to subprocess-capable tools and to components that open connections or write
-files outside a tool call.
+The sandbox remains a plugin: hooks gate known tools and what any tool declares
+(``path_arguments``, ``url_arguments``, ``network_hosts``, ``network_access`` and
+``touches``), while runtime services provide the same policy boundary to
+subprocess-capable tools and to components that open connections, write files or
+start programs outside a tool call.
 """
 
-import asyncio
 import os
-import shlex
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import Any
 from urllib.parse import urlparse
 
+from kohakuterrarium.errors import GuardFailedError
 from kohakuterrarium.builtins.plugins.sandbox.confine import (
     ConfinedCommand,
     confine_command,
     confinement_backend,
 )
-from kohakuterrarium.builtins.plugins.sandbox.roots import workspace_roots
-from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
-    start_process_tree,
-    terminate_process_tree,
+from kohakuterrarium.builtins.plugins.sandbox.failing import (
+    SERVICE,
+    refuses_when_it_fails,
 )
+from kohakuterrarium.builtins.plugins.sandbox.holding import gaps_of, limits_of_folder
+from kohakuterrarium.builtins.plugins.sandbox.policies import (
+    SandboxNetworkPolicy,
+    SandboxWritePolicy,
+)
+from kohakuterrarium.builtins.plugins.sandbox.roots import denied_paths, workspace_roots
+from kohakuterrarium.builtins.plugins.sandbox.running import (
+    may_use_network,
+    run_plain_subprocess as _run_plain_subprocess,
+    spawn_failure,
+)
+from kohakuterrarium.builtins.tools.files.glob import split_pattern
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
     PluginContext,
     PluginLockedError,
 )
-from kohakuterrarium.utils.host_api import ports as host_api_ports
-from kohakuterrarium.modules.sandbox.inherit import child_options
+from kohakuterrarium.modules.sandbox.inherit import child_options, is_wider
 from kohakuterrarium.modules.sandbox.parse import parse_profile
 from kohakuterrarium.modules.sandbox.presets import WORKSPACE
-from kohakuterrarium.modules.sandbox.profile import DEFAULT_DENY_PATHS, SandboxProfile
+from kohakuterrarium.modules.sandbox.profile import (
+    DEFAULT_DENY_PATHS,
+    SYSCALL_LEVELS,
+    WITHOUT_EFFECT,
+    SandboxProfile,
+    current_syscall,
+)
+from kohakuterrarium.utils.policies import FolderLimits
 from kohakuterrarium.modules.tool.base import resolve_tool_path
-from kohakuterrarium.utils.file.path import real_path
+from kohakuterrarium.utils.host_api import ports as host_api_ports
+from kohakuterrarium.utils.file.path import coerce_fs_path, real_path
+from kohakuterrarium.utils.file.walk import without_braces
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.switches import SANDBOX_UNLOCK
 from kohakuterrarium.utils.tool_names import current_tool_name, current_tool_names
 
@@ -66,20 +86,35 @@ NETWORK_TOOLS = {"web_search"}
 
 URL_EDGE_CHARS = "".join(map(chr, range(33)))  # C0 controls and space
 
+# The commands of an agent outside, which its own program runs.
+COMMAND_ARGS = {"bash": "command"}
+
 NETWORK_DENIED = "network access denied"
 HOST_API_DENIED = "is a KohakuTerrarium API server on this machine"
 DEFAULT_PORTS = {"http": 80, "https": 443, "ws": 80, "wss": 443}
 
 UNLOCK_ENV = SANDBOX_UNLOCK.name
+NO_KERNEL_RULE = "kernel sandbox is unavailable on this host"
 
 
 class SandboxPlugin(BasePlugin):
     """Enforce a hard sandbox policy through plugin hooks."""
 
     name = "sandbox"
-    description = "Hard sandbox policy for file/network/subprocess execution"
-    priority = 1
+    description = "Limits which files, hosts and programs the tools reach."
+    # Judges the arguments that other plugins leave, before permgate asks about them.
+    priority = 90
     inherit_fork_policy = True
+    guards_calls = True
+
+    @property
+    def refuses_unchecked(self) -> bool:
+        """Whether a call is refused that this sandbox failed to check."""
+        return self._enabled and not self._audit
+
+    # The rules of the creature hold for its sub-agents as they are at each call.
+    copied_to_subagents = False
+    joins_services = True
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
@@ -121,21 +156,12 @@ class SandboxPlugin(BasePlugin):
             },
             "syscall": {
                 "type": "enum",
-                "values": ["default", "pure", "fs", "shell", "any"],
+                "values": ["default", *SYSCALL_LEVELS],
                 "default": "default",
-                "doc": "Override subprocess capability marker.",
-            },
-            "env": {
-                "type": "enum",
-                "values": ["default", "filtered", "inherit"],
-                "default": "default",
-                "doc": "Subprocess environment handling marker.",
-            },
-            "tmp": {
-                "type": "enum",
-                "values": ["default", "private", "shared"],
-                "default": "default",
-                "doc": "Subprocess temporary-directory handling marker.",
+                "doc": (
+                    "Which commands run. pure = none, fs = none while file "
+                    "writing is denied, shell = every one."
+                ),
             },
             "fs_deny": {
                 "type": "list",
@@ -192,11 +218,18 @@ class SandboxPlugin(BasePlugin):
             },
         }
 
+    @classmethod
+    def current_options(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """Leave out the options without effect; ``syscall: any`` is ``shell``."""
+        kept = {k: v for k, v in values.items() if k not in WITHOUT_EFFECT}
+        if "syscall" in kept:
+            kept["syscall"] = current_syscall(kept["syscall"])
+        return kept
+
     def __init__(self, options: dict[str, Any] | None = None, **kwargs: Any) -> None:
         super().__init__()
         opts = {key: spec.get("default") for key, spec in self.option_schema().items()}
-        opts.update(kwargs)
-        opts.update(options or {})
+        opts.update(self.current_options({**kwargs, **(options or {})}))
         self.options = opts
         self._context: PluginContext | None = None
         self._profile = WORKSPACE
@@ -206,6 +239,7 @@ class SandboxPlugin(BasePlugin):
         self._network_allowlist: set[str] = set()
         self._network_policy = SandboxNetworkPolicy(self)
         self._write_policy = SandboxWritePolicy(self)
+        self._joined: SandboxPlugin | None = None
         self.refresh_options()
 
     async def on_load(self, context: PluginContext) -> None:
@@ -216,7 +250,8 @@ class SandboxPlugin(BasePlugin):
 
     def set_options(self, values: dict[str, Any]) -> dict[str, Any]:
         """Apply option overrides unless the plugin is locked against them."""
-        changes = {k: v for k, v in (values or {}).items() if self.options.get(k) != v}
+        values = self.current_options(values or {})
+        changes = {k: v for k, v in values.items() if self.options.get(k) != v}
         if changes and self._locked():
             raise PluginLockedError(
                 "sandbox is locked; restart the server with "
@@ -248,10 +283,21 @@ class SandboxPlugin(BasePlugin):
             self.options,
             configured,
             parent_profile=self._profile,
-            child_profile=_build_profile({**defaults, **configured}),
+            child_profile=_build_profile(
+                {**defaults, **self.current_options(configured)}
+            ),
             parent_may_write=lambda path: self.check_write(path) is None,
             parent_dir=str(self._live_cwd()),
             child_dir=working_dir,
+        )
+
+    def lets_more_through(self, options: dict[str, Any]) -> bool:
+        """Whether this sandbox would hold back less with ``options``."""
+        return self._enabled and is_wider(
+            self.options,
+            options,
+            now_profile=self._profile,
+            then_profile=_build_profile(options),
         )
 
     def refuses_child_workspace(self, path: str) -> str | None:
@@ -271,6 +317,7 @@ class SandboxPlugin(BasePlugin):
 
     def refresh_options(self) -> None:
         """Rebuild policy from runtime-editable plugin options."""
+        self.fault = None
         backend = str(self.options.get("backend") or "auto").lower()
         self._enabled = bool(self.options.get("enabled", True)) and backend != "off"
         self._audit = backend == "audit"
@@ -291,6 +338,7 @@ class SandboxPlugin(BasePlugin):
         """Gate known file/network/tool operations before execution."""
         if not self._enabled:
             return None
+        self._require_whole()
         tool_name = str(kwargs.get("tool_name") or "")
         context = kwargs.get("context")
         if current_tool_name(tool_name) in self._blocked_tools:
@@ -303,7 +351,30 @@ class SandboxPlugin(BasePlugin):
         for path in _iter_tool_paths(tool_name, args, cwd, declared):
             self._check_path(tool_name, path.path, path.operation, cwd)
         self._check_network_tool(tool_name, tool, args)
+        self._check_touches(tool_name, tool, args, context, cwd)
+        if kwargs.get("harness") and tool_name in COMMAND_ARGS:
+            text = str(args.get(COMMAND_ARGS[tool_name]) or "")
+            self._judge_command([tool_name, "-c", text], held=False)
         return None
+
+    def _check_touches(
+        self, tool_name: str, tool: Any, args: dict, context: Any, cwd: Path
+    ) -> None:
+        """Hold what a call says it reaches to the rules of the built-in tools."""
+        touches = getattr(tool, "touches", None)
+        for kind, what in (touches(args, context) or ()) if callable(touches) else ():
+            match kind:
+                case "read" | "write":
+                    self._check_path(tool_name, _resolve(str(what), cwd), kind, cwd)
+                case "url":
+                    self._check_network(tool_name, _network_url(str(what)))
+                case "command":
+                    held = confinement_backend() is not None
+                    self._judge_command(list(what), held=held)
+                case "program":
+                    self._judge_command(list(what))
+                case _:
+                    raise ValueError(f"{tool_name}: touches() has no kind {kind!r}")
 
     def _lookup_tool(self, tool_name: str) -> Any:
         """Find the host agent's tool by name when the hook got no instance."""
@@ -314,14 +385,62 @@ class SandboxPlugin(BasePlugin):
         return registry.get_tool(tool_name)
 
     def runtime_services(self, context: Any) -> dict[str, Any]:
-        """Expose the subprocess runner and the policy services while enabled."""
+        """Expose the subprocess runner and the policy services while enabled.
+
+        In a sub-agent whose creature has a sandbox too, those of both together.
+        """
         if not self._enabled:
             return {}
+        try:
+            return self._services(context)
+        except Exception as exc:
+            if not self.refuses_unchecked:
+                raise
+            return self._refusing(exc)._services(None)
+
+    def _refusing(self, error: Exception) -> "SandboxPlugin":
+        """A sandbox that refuses everything, for this one that failed with ``error``."""
+        guard = SandboxPlugin()
+        guard.fault, guard.report_failure = error, self.report_failure
+        return guard
+
+    def _services(self, context: Any) -> dict[str, Any]:
+        around = getattr(context, "runtime_services", None) or {}
+        outer = around.get("subprocess_runner")
+        if outer is self._joined and outer is not None:
+            return outer._services(None)
+        if isinstance(outer, SandboxPlugin) and outer is not self:
+            return self._joined_services(outer, context)
         return {
             "subprocess_runner": self,
             "network_policy": self._network_policy,
             "write_policy": self._write_policy,
         }
+
+    def _joined_services(self, outer: "SandboxPlugin", context: Any) -> dict[str, Any]:
+        """The services of a sandbox that holds to the tighter of both on every axis."""
+        if self._audit:
+            return {}
+        if outer._audit:
+            return self._services(None)
+        folder = str(_context_cwd(context, self._context))
+        options = outer.options_for_child(self.options, folder, active=True)
+        if self._joined is None or self._joined.options != options:
+            self._joined = SandboxPlugin(options)
+        self._joined._context = outer._context
+        self._joined.report_failure = self.report_failure
+        return self._joined._services(None)
+
+    def _require_whole(self) -> None:
+        """Raise what keeps this sandbox from checking anything."""
+        if self.fault is not None:
+            raise self.fault
+
+    def _failed(self, error: Exception, again: Callable[[], Any]) -> PluginBlockError:
+        """What refuses the work that a service of this sandbox failed to check."""
+        if self.report_failure is None:
+            return GuardFailedError(self.name, str(error) or type(error).__name__)
+        return self.report_failure(error, SERVICE, again)
 
     async def run_subprocess_exec(
         self,
@@ -332,8 +451,13 @@ class SandboxPlugin(BasePlugin):
         timeout: float | None = None,
         input_data: bytes | None = None,
         max_output_bytes: int | None = None,
+        workspace: str | Path | None = None,
     ) -> dict[str, Any]:
-        """Validate subprocess policy before delegating execution to the host OS."""
+        """Validate subprocess policy before delegating execution to the host OS.
+
+        ``workspace`` is the folder whose files the command may write, when it runs
+        in another one than that.
+        """
         if not self._enabled:
             return await _run_plain_subprocess(
                 argv,
@@ -343,13 +467,7 @@ class SandboxPlugin(BasePlugin):
                 input_data=input_data,
                 max_output_bytes=max_output_bytes,
             )
-        if self._profile.syscall == "pure":
-            self._violate("syscall", "spawn", "subprocess execution is denied")
-        if self._profile.syscall == "fs" and self._profile.fs_write == "deny":
-            self._violate("syscall", "spawn", "read-only subprocess is denied")
-        if self._profile.network == "deny" and _argv_may_use_network(argv):
-            self._violate("network", " ".join(argv), "network command denied")
-        command = self._confine(argv, cwd)
+        command = self._allowed(argv, cwd if workspace is None else workspace)
         try:
             return await _run_plain_subprocess(
                 command.argv,
@@ -363,24 +481,100 @@ class SandboxPlugin(BasePlugin):
         except OSError as exc:
             if command.backend is None:
                 raise
-            raise PluginBlockError(_spawn_failure(command, exc)) from exc
+            raise PluginBlockError(spawn_failure(command, exc)) from exc
         finally:
             command.close()
 
-    def _confine(self, argv: list[str], cwd: str | Path | None) -> ConfinedCommand:
+    @refuses_when_it_fails
+    def _allowed(self, argv: list[str], folder: str | Path | None) -> ConfinedCommand:
+        """``argv`` as it may run here."""
+        self._judge_command(argv, shown=" ".join(argv))
+        return self._confine(argv, folder)
+
+    def _judge_command(
+        self, argv: list[str], *, shown: str = "", held: bool = True
+    ) -> None:
+        """Hold a command to the rules about programs and the network.
+
+        It is ``held`` unless it runs here where no kernel rule can hold its writes.
+        """
+        if self._profile.syscall == "pure":
+            self._violate("syscall", "spawn", "subprocess execution is denied")
+        if self._profile.syscall == "fs" and self._profile.fs_write == "deny":
+            self._violate("syscall", "spawn", "read-only subprocess is denied")
+        if self._profile.network == "deny" and may_use_network(argv):
+            shown = shown or " ".join(argv[:1])
+            self._violate("network", shown, "network command denied")
+        if not held and self._os_enforce == "require":
+            self._violate("syscall", "spawn", NO_KERNEL_RULE)
+
+    @refuses_when_it_fails
+    def confined(
+        self,
+        argv: list[str],
+        folder: str | Path | None,
+        *,
+        write_allow: Sequence[str] = (),
+    ) -> list[str]:
+        """See :class:`~kohakuterrarium.utils.policies.ProgramPolicy`."""
+        if not self._enabled:
+            return argv
+        self._judge_command(argv)
+        return self._confine(argv, folder, own=write_allow, started_elsewhere=True).argv
+
+    @refuses_when_it_fails
+    def limits_for(self, folder: Path | None) -> FolderLimits:
+        """See :class:`~kohakuterrarium.utils.policies.ProgramPolicy`."""
+        if not self._enabled or self._audit:
+            return FolderLimits()
+        cwd = self._live_cwd()
+        denied = [_configured(one, cwd) for one in denied_paths(self._profile)]
+        enforced = self._os_enforce != "off" and confinement_backend() is not None
+        rules = (self._profile.fs_write, *map(str, denied), *self._write_allow, cwd)
+        return limits_of_folder(
+            folder,
+            network=self._profile.network != "deny",
+            refuses=lambda path, operation: self._path_denials(path, operation, cwd),
+            denied=map(real_path, denied),
+            confined=self._os_enforce == "require",
+            rules="\n".join(map(str, rules)) if enforced else "",
+        )
+
+    def gaps(self) -> list[dict[str, Any]]:
+        """What this sandbox does not hold back, for the pages that show it."""
+        if not self._enabled:
+            return []
+        if self._audit:
+            return [{"what": "audit", "names": [], "first": True}]
+        profile = self._profile
+        return gaps_of(
+            self._context.host_agent if self._context is not None else None,
+            commands=profile.syscall != "pure"
+            and not (profile.syscall == "fs" and profile.fs_write == "deny")
+            and not (self._os_enforce == "require" and confinement_backend() is None),
+            writes_free=self.leaves_commands_free(),
+            reads=profile.fs_read == "broad",
+            hosts=not self.judges_hosts(),
+        )
+
+    def _confine(
+        self,
+        argv: list[str],
+        folder: str | Path | None,
+        own: Sequence[str] = (),
+        started_elsewhere: bool = False,
+    ) -> ConfinedCommand:
         """Wrap ``argv`` so the kernel enforces the write policy, when it can."""
         if self._audit or self._os_enforce == "off":
             return ConfinedCommand(argv)
         backend = confinement_backend()
         if backend is None:
             if self._os_enforce == "require":
-                self._violate(
-                    "syscall", "spawn", "kernel sandbox is unavailable on this host"
-                )
+                self._violate("syscall", "spawn", NO_KERNEL_RULE)
             return ConfinedCommand(argv)
         workspace = (
-            Path(cwd).resolve()
-            if cwd is not None
+            Path(folder).resolve()
+            if folder is not None
             else _context_cwd(None, self._context)
         )
         return confine_command(
@@ -389,18 +583,30 @@ class SandboxPlugin(BasePlugin):
             self._profile,
             workspace,
             write_allow=self._write_allow,
+            own=tuple(own),
             closed_ports=self._closed_ports(),
+            started_elsewhere=started_elsewhere,
         )
 
     def _closed_ports(self) -> tuple[int, ...]:
         """Ports of local API servers this sandbox may not connect to."""
-        return () if self._host_api == "allow" else host_api_ports()
+        return () if self.opens_own_servers() else host_api_ports()
+
+    def opens_own_servers(self) -> bool:
+        """Whether the servers of this program may be reached."""
+        return self._host_api == "allow"
 
     def _check_glob(self, args: dict[str, Any], context: Any, cwd: Path) -> None:
         """Check the tool's actual base and literal pattern prefix."""
-        base = resolve_tool_path(args.get("path", "."), context)
-        self._check_path("glob", base, "read", cwd, literal=True)
-        pattern = str(args.get("pattern", "")).replace("\\", "/")
+        folder, pattern = split_pattern(
+            args.get("path") or ".", str(args.get("pattern", ""))
+        )
+        base = resolve_tool_path(folder, context)
+        self._check_path("glob", base, "read", cwd)
+        for one in without_braces(pattern.replace("\\", "/")):
+            self._check_glob_pattern(one, base, cwd)
+
+    def _check_glob_pattern(self, pattern: str, base: Path, cwd: Path) -> None:
         if pattern.startswith("/") or PureWindowsPath(pattern).drive:
             self._violate("fs_read", pattern, "glob: pattern must be relative to path")
             return
@@ -418,7 +624,7 @@ class SandboxPlugin(BasePlugin):
             if not wildcard:
                 prefix.append(part)
         if prefix:
-            self._check_path("glob", base.joinpath(*prefix), "read", cwd, literal=True)
+            self._check_path("glob", base.joinpath(*prefix), "read", cwd)
 
     def _check_path(
         self,
@@ -426,22 +632,25 @@ class SandboxPlugin(BasePlugin):
         path: Path,
         operation: str,
         cwd: Path,
-        *,
-        literal: bool = False,
     ) -> None:
-        for axis, reason in self._path_denials(path, operation, cwd, literal):
+        for axis, reason in self._path_denials(path, operation, cwd):
             self._violate(axis, str(path), f"{tool_name}: {reason}")
 
     def _path_denials(
-        self, path: Path, operation: str, cwd: Path, literal: bool = False
+        self, path: Path, operation: str, cwd: Path
     ) -> list[tuple[str, str]]:
         """Every ``(axis, reason)`` the file policy has against ``path``."""
         axis = "fs_write" if operation == "write" else "fs_read"
         level = getattr(self._profile, axis)
-        resolved = real_path(
-            path if literal else Path(os.path.expandvars(str(path))).expanduser()
-        )
         writing = axis == "fs_write"
+        roots = workspace_roots(cwd) if writing else [str(cwd)]
+        outside = (axis, f"path is outside working directory ({cwd})")
+        # A share is not asked where a path leads that is refused whatever it says.
+        if level == "workspace" and _on_other_share(
+            path, [*roots, *(self._write_allow if writing else ())], cwd
+        ):
+            return [outside]
+        resolved = real_path(path)
         if (
             writing
             and level != "deny"
@@ -451,19 +660,25 @@ class SandboxPlugin(BasePlugin):
         denials = [
             (axis, "path is denied")
             for denied in self._profile.fs_deny
-            if _is_relative_to(resolved, _resolve(denied, cwd).resolve())
+            if _is_relative_to(resolved, _configured(denied, cwd).resolve())
         ]
         if level == "deny":
             denials.append((axis, f"{axis}=deny"))
-        roots = workspace_roots(cwd) if writing else [str(cwd)]
         if level == "workspace" and not self._under(resolved, roots, cwd):
-            denials.append((axis, f"path is outside working directory ({cwd})"))
+            denials.append(outside)
         return denials
 
     def check_write(self, path: str | Path) -> str | None:
         """Why writing ``path`` is refused, or ``None`` to allow it."""
         if not self._enabled:
             return None
+        try:
+            return self._write_denial(path)
+        except GuardFailedError as failed:
+            return str(failed)
+
+    @refuses_when_it_fails
+    def _write_denial(self, path: str | Path) -> str | None:
         cwd = self._live_cwd()
         target = _resolve(str(path), cwd)
         denials = self._path_denials(target, "write", cwd)
@@ -485,7 +700,9 @@ class SandboxPlugin(BasePlugin):
     @staticmethod
     def _under(resolved: Path, roots: tuple[str, ...] | list[str], cwd: Path) -> bool:
         """Whether ``resolved`` lies under any of ``roots``."""
-        return any(_is_relative_to(resolved, _resolve(r, cwd).resolve()) for r in roots)
+        return any(
+            _is_relative_to(resolved, _configured(r, cwd).resolve()) for r in roots
+        )
 
     def _check_network_tool(
         self, tool_name: str, tool: Any, args: dict[str, Any]
@@ -539,6 +756,13 @@ class SandboxPlugin(BasePlugin):
         """Why a connection to ``host:port`` is refused, or ``None`` to allow it."""
         if not self._enabled:
             return None
+        try:
+            return self._host_denial(host, port)
+        except GuardFailedError as failed:
+            return str(failed)
+
+    @refuses_when_it_fails
+    def _host_denial(self, host: str, port: int) -> str | None:
         if self._profile.network == "deny":
             reason: str | None = NETWORK_DENIED
         else:
@@ -554,7 +778,15 @@ class SandboxPlugin(BasePlugin):
 
     def network_mode(self) -> str:
         """The network level in force: ``allow`` or ``deny``."""
+        if self.fault is not None and self.refuses_unchecked:
+            return "deny"
         return self._profile.network if self._enabled else "allow"
+
+    def judges_hosts(self) -> bool:
+        """Whether this policy has a rule about which hosts may be reached."""
+        return self._enabled and (
+            self.network_mode() == "deny" or bool(self._network_allowlist)
+        )
 
     def leaves_commands_free(self) -> bool:
         """Whether this policy is on and yet no system rule holds back a command."""
@@ -564,62 +796,16 @@ class SandboxPlugin(BasePlugin):
 
     def requires_os_confinement(self) -> bool:
         """Whether every spawned process must run under kernel confinement."""
-        return self._enabled and not self._audit and self._os_enforce == "require"
+        return self.refuses_unchecked and (
+            self._os_enforce == "require" or self.fault is not None
+        )
 
     def _violate(self, axis: str, requested: str, message: str) -> None:
-        full = f"SandboxViolation[{axis}]: {message} ({requested})"
+        full = f"SandboxViolation[{axis}]: {message} ({hide_logins(requested)})"
         if self._audit:
             logger.warning(full)
             return
         raise PluginBlockError(full)
-
-
-class SandboxNetworkPolicy:
-    """Live network rules of a sandbox plugin, published as ``network_policy``.
-
-    For components that open connections outside the tool hooks, such as a
-    filtering proxy or a ``network_access`` tool. The plugin publishes this one
-    instance for its life and every access reads its current options, so a
-    held instance follows ``set_options``; a plugin-manager disable leaves it
-    on the last options. ``check(host, port)`` returns ``None`` to allow or a
-    short reason to refuse; in audit mode it logs the violation and allows.
-    ``mode`` is the network level in force. ``requires_os_confinement`` is true while
-    ``os_enforce=require`` is enforced: a process launched outside
-    ``run_subprocess_exec`` would escape the kernel confinement it demands.
-    """
-
-    def __init__(self, plugin: SandboxPlugin) -> None:
-        self._plugin = plugin
-
-    def check(self, host: str, port: int) -> str | None:
-        return self._plugin.check_host(host, port)
-
-    @property
-    def mode(self) -> str:
-        return self._plugin.network_mode()
-
-    @property
-    def requires_os_confinement(self) -> bool:
-        return self._plugin.requires_os_confinement()
-
-
-class SandboxWritePolicy:
-    """Live file-write rules of a sandbox plugin, published as ``write_policy``.
-
-    For components that write files outside the tool hooks, such as a browser
-    saving a download. ``check(path)`` gives the decision a write tool's path
-    argument gets, from the current options: ``None`` to allow or a short
-    reason to refuse (audit mode logs and allows). A relative path resolves
-    against the host agent's current working directory, or the directory the
-    plugin was loaded with when the host has no agent. Held like
-    ``network_policy``: one instance for the plugin's life.
-    """
-
-    def __init__(self, plugin: SandboxPlugin) -> None:
-        self._plugin = plugin
-
-    def check(self, path: str | Path) -> str | None:
-        return self._plugin.check_write(path)
 
 
 @dataclass(slots=True)
@@ -631,7 +817,7 @@ class _ToolPath:
 def _build_profile(options: dict[str, Any]) -> SandboxProfile:
     profile = parse_profile(options.get("profile") or "WORKSPACE")
     updates: dict[str, Any] = {}
-    for key in ("fs_read", "fs_write", "network", "syscall", "env", "tmp"):
+    for key in ("fs_read", "fs_write", "network", "syscall"):
         value = options.get(key)
         if value and value != "default":
             updates[key] = value
@@ -708,29 +894,30 @@ def _paths_from_value(value: Any, operation: str, cwd: Path) -> list[_ToolPath]:
             out.extend(_paths_from_value(item, operation, cwd))
         return out
     text = str(value)
-    if operation == "read" and any(ch in text for ch in "*?["):
-        base = _glob_base(text)
-        return [_ToolPath(_resolve(base, cwd), operation)]
     return [_ToolPath(_resolve(text, cwd), operation)]
 
 
-def _glob_base(pattern: str) -> str:
-    parts = Path(pattern).parts
-    safe: list[str] = []
-    for part in parts:
-        if any(ch in part for ch in "*?["):
-            break
-        safe.append(part)
-    if not safe:
-        return "."
-    return str(Path(*safe))
-
-
 def _resolve(path: str, cwd: Path) -> Path:
-    p = Path(os.path.expandvars(path)).expanduser()
-    if not p.is_absolute():
-        p = cwd / p
-    return p
+    """``path`` as a tool that is given it would open it."""
+    try:
+        found = coerce_fs_path(path)
+    except ValueError:
+        found = Path(path)
+    return found if found.is_absolute() else cwd / found
+
+
+def _configured(path: str, cwd: Path) -> Path:
+    """A path of the options, which may name variables."""
+    return _resolve(os.path.expandvars(path), cwd)
+
+
+def _on_other_share(path: Path, roots: Sequence[str], cwd: Path) -> bool:
+    """Whether ``path`` is on a network share of Windows that has none of ``roots``."""
+    drive = os.path.splitdrive(os.path.abspath(path))[0].lower()
+    return drive.startswith("\\\\") and all(
+        os.path.splitdrive(real_path(_configured(one, cwd)))[0].lower() != drive
+        for one in roots
+    )
 
 
 def _is_relative_to(path: Path, base: Path) -> bool:
@@ -739,82 +926,3 @@ def _is_relative_to(path: Path, base: Path) -> bool:
         return True
     except ValueError:
         return False
-
-
-def _argv_may_use_network(argv: list[str]) -> bool:
-    network_bins = {
-        "curl",
-        "wget",
-        "git",
-        "pip",
-        "pip3",
-        "npm",
-        "pnpm",
-        "yarn",
-        "uv",
-        "python",
-        "python3",
-    }
-    first = Path(argv[0]).name if argv else ""
-    joined = " ".join(shlex.quote(a) for a in argv)
-    return first in network_bins or "://" in joined
-
-
-def _spawn_failure(command: ConfinedCommand, exc: OSError) -> str:
-    """The sandbox error for a confined command the OS refused to start."""
-    grants = (
-        f" with {command.grant_count} write grants"
-        if command.grant_count is not None
-        else ""
-    )
-    return (
-        f"SandboxError[spawn]: cannot start the {command.backend}-confined "
-        f"command{grants}: {exc}"
-    )
-
-
-async def _run_plain_subprocess(
-    argv: list[str],
-    *,
-    cwd: str | Path | None,
-    env: dict[str, str] | None,
-    timeout: float | None,
-    input_data: bytes | None,
-    max_output_bytes: int | None,
-    pass_fds: tuple[int, ...] = (),
-) -> dict[str, Any]:
-    """Run a subprocess and return bounded byte streams and timeout state."""
-    spawn_kwargs: dict[str, Any] = {"pass_fds": pass_fds} if pass_fds else {}
-    process = await start_process_tree(
-        *argv,
-        cwd=str(cwd) if cwd is not None else None,
-        env=env,
-        stdin=asyncio.subprocess.PIPE if input_data is not None else None,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-        **spawn_kwargs,
-    )
-    try:
-        stdout, stderr = await asyncio.wait_for(
-            process.communicate(input_data), timeout=timeout if timeout else None
-        )
-    except asyncio.CancelledError:
-        await terminate_process_tree(process)
-        raise
-    except asyncio.TimeoutError:
-        await terminate_process_tree(process)
-        return {
-            "returncode": 124,
-            "stdout": b"",
-            "stderr": f"Command timed out after {timeout} seconds".encode(),
-            "timed_out": True,
-        }
-    if max_output_bytes and len(stdout) + len(stderr) > max_output_bytes:
-        stdout = stdout[:max_output_bytes]
-        stderr = stderr[: max(0, max_output_bytes - len(stdout))]
-    return {
-        "returncode": process.returncode,
-        "stdout": stdout,
-        "stderr": stderr,
-        "timed_out": False,
-    }

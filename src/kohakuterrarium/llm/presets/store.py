@@ -61,6 +61,21 @@ def clear_remote_presets() -> None:
     _remote_presets.clear()
 
 
+# On a worker: the default model of its host, empty while it has none.
+_remote_default = ""
+
+
+def set_remote_default(model: str) -> None:
+    """Use ``model`` where this machine has chosen no default model itself."""
+    global _remote_default
+    _remote_default = model
+
+
+def remote_default() -> str:
+    """The default model of the host this machine works for, empty without one."""
+    return _remote_default
+
+
 def _unreadable_entry(location: str) -> None:
     # Read-only callers can still use the other presets. Editing a partial
     # inventory would permanently discard the entry on the next rewrite.
@@ -156,13 +171,20 @@ def get_compact_model() -> str:
     return saved.strip() if isinstance(saved, str) else ""
 
 
+def get_compact_when_idle() -> int:
+    """The tokens from which an idle conversation is compacted, 0 for never."""
+    saved = _load_yaml().get("compact_when_idle", 0)
+    return saved if type(saved) is int and saved > 0 else 0
+
+
 def model_settings() -> dict[str, Any]:
-    """Which model serves what, as :func:`serialize_user_data` takes it."""
+    """Which model serves what, and when, as :func:`serialize_user_data` takes it."""
     return {
         "default_model": _load_yaml().get("default_model", ""),
         "subagent_models": get_subagent_models(),
         "child_models": get_child_models(),
         "compact_model": get_compact_model(),
+        "compact_when_idle": get_compact_when_idle(),
     }
 
 
@@ -207,6 +229,7 @@ def serialize_user_data(
     subagent_models: dict[str, str] | None = None,
     child_models: dict[str, str] | None = None,
     compact_model: str = "",
+    compact_when_idle: int = 0,
 ) -> dict[str, Any]:
     """Serialize user providers and presets in the current nested schema."""
     _check_preset_dialects(presets, backends)
@@ -219,6 +242,8 @@ def serialize_user_data(
         data["child_models"] = _string_mapping(child_models)
     if compact_model:
         data["compact_model"] = compact_model
+    if compact_when_idle:
+        data["compact_when_idle"] = compact_when_idle
     shipped = shipped_backends()
     user_backends = {
         name: backend.to_dict()
@@ -244,6 +269,7 @@ _SECTIONS = {
     "subagent_models",
     "child_models",
     "compact_model",
+    "compact_when_idle",
     "backends",
     "providers",
     "presets",

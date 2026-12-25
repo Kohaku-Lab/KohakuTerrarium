@@ -86,7 +86,7 @@ class Agents(Audience):
         self._changed = changed
         self.desk = AgentDesk(changed)
         self.store = AgentStore(folder / "agents.json")
-        self.connections = Connections(changed)
+        self.connections = Connections(changed, self.store.ids)
         self._keeper = keeper
         self._sign_ins: dict[str, "SignIn"] = {}
         self._calls: dict[str, deque[Call]] = defaultdict(lambda: deque(maxlen=_CALLS))

@@ -9,10 +9,12 @@ from pathlib import Path
 from kohakuterrarium.computer.places.protocol import Report
 from kohakuterrarium.computer.shared.reader import FINDS, READS
 from kohakuterrarium.computer.shared.wheels import FILES, Wheel, fetched
+from kohakuterrarium.utils.file.atomic import move_to
 
 VERSION = "1.32.0"
 # The runtime for Linux needs this version of the C library.
 OLDEST_GLIBC = (2, 28)
+OLDEST_MACOS = (14,)
 # Where the runtime lies, its SHA-256 and its size, by Python version and system.
 RUNTIMES = {
     (311, "win_amd64"): (
@@ -95,6 +97,26 @@ RUNTIMES = {
         "48b878f9551d465aa79ee94ecaf49a1f6b5d27f2975efa775ded374db14d0af1",
         27_780_528,
     ),
+    (311, "macosx_14_0_arm64"): (
+        "b7/5d/50be370b540a6cb9ea173503f5418e8315dfe5757400ad7720542d348b94",
+        "366b9e53d07812cc5c92822cecf7563b76a8a0f32ba3bb8dd232a206ac3bcb6c",
+        22_506_162,
+    ),
+    (312, "macosx_14_0_arm64"): (
+        "6f/a4/480cd367bc135dd9951c89d461cc6af6be9302cd2ce91e231f6cb0e7ee1b",
+        "d52510bbbcc880c13b826f7d75cdf33ac5cf0bb864d960000fc29ce73f0cb83e",
+        22_519_308,
+    ),
+    (313, "macosx_14_0_arm64"): (
+        "f1/0c/97eb4ac42266545d7630e8231f8cc969f5c3f144d2ee6cb568ef45f81360",
+        "27bf5dad46355a8a435c9c4e1556464d99ca834ea44e0f452909712068b8821b",
+        22_518_865,
+    ),
+    (314, "macosx_14_0_arm64"): (
+        "39/d7/2aaaf8e62912c222cbda5779ffacbea026e4953682680ca3eddd41075774",
+        "ab327b736552324af8d2a38bef5a65ed773f67184a36ff642beec7f5b4e9b03f",
+        22_520_362,
+    ),
 }
 # PP-OCRv6 of PaddleOCR (Apache 2.0) lies in this package.
 NETWORKS = Wheel(
@@ -114,6 +136,9 @@ def _system() -> str:
     machine = platform.machine().lower()
     if sys.platform == "win32":
         return f"win_{machine}"
+    if sys.platform == "darwin":
+        new_enough = _numbers(platform.mac_ver()[0]) >= OLDEST_MACOS
+        return f"macosx_{OLDEST_MACOS[0]}_0_{machine}" if new_enough else ""
     name, version = platform.libc_ver()
     new_enough = name == "glibc" and _numbers(version) >= OLDEST_GLIBC
     if sys.platform.startswith("linux") and new_enough and sys.maxsize > 2**32:
@@ -150,6 +175,11 @@ class ReaderPackage:
         return self.path / "networks"
 
     @property
+    def for_hand(self) -> str:
+        """The networks as a hand is told of them; empty where nothing reads words."""
+        return str(self.networks) if runtime_for_here() is not None else ""
+
+    @property
     def there(self) -> bool:
         return (self.networks / READS).is_file()
 
@@ -174,4 +204,4 @@ class ReaderPackage:
             text.rename(kept / text.name)
         shutil.rmtree(source)
         shutil.rmtree(self.path, ignore_errors=True)
-        fresh.rename(self.path)
+        move_to(fresh, self.path)

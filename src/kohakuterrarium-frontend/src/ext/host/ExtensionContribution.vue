@@ -12,7 +12,7 @@
       <span class="i-carbon-information mt-0.5 shrink-0" />
       <span>
         {{ t("extensions.madeForOther", { pkg, version: findPackage(pkg).version }) }}
-        <button type="button" class="text-iolite hover:underline" @click="openLibrary">{{ t("extensions.openLibrary") }}</button>
+        <button type="button" class="text-iolite hover:underline" @click="openLibrary">{{ t("setup.library") }}</button>
       </span>
     </p>
     <FrameHost v-if="contribution.isolation === 'frame'" :pkg="pkg" :contribution="contribution" :owner="owner" :inline="inline" />
@@ -37,7 +37,6 @@
 <script setup>
 import { computed, onErrorCaptured, onUnmounted, provide, ref, watch } from "vue"
 
-import FrameHost from "@/ext/host/FrameHost.vue"
 import { createOwnerClient } from "@/ext/host/ownerClient"
 import { useOwnerScope } from "@/ext/host/ownerScope"
 import { EXTENSION_INJECT_KEY, OWNER_INJECT_KEY } from "@/ext/sdk/keys"
@@ -47,8 +46,11 @@ import { editorApp, inEditor } from "@/platform/desktop/vscode/editor"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useI18n } from "@/platform/i18n/i18n"
 import { openExternal } from "@/platform/links/openLinks"
+import { lazyView } from "@/platform/pageVersion/lazyView"
 
 defineOptions({ inheritAttrs: false })
+
+const FrameHost = lazyView(() => import("@/ext/host/FrameHost.vue"), { prefetch: false })
 
 const props = defineProps({
   pkg: { type: String, required: true },

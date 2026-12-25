@@ -1,20 +1,14 @@
-# Discord Group Chat Bot Configuration
-# A group chat bot with memory, character, and smart response decisions
+# Discord group chat bot: one creature that sees a snapshot of the chat every time.
+#
+# Set it up as README.md says, then:  kt run examples/agent-apps/discord_bot/config.yaml
 
 name: discord_bot
 version: "1.0"
 
-# LLM Configuration - Controller (orchestration)
+# It runs on your default model; `--llm NAME` picks another one.
 controller:
-  model: "google/gemini-4-argon"
-  api_key_env: OPENROUTER_API_KEY
-  base_url: https://openrouter.ai/api/v1
   tool_format: native
   temperature: 1.0
-  extra_body:
-    reasoning:
-      enabled: true
-      effort: low
 
   # Ephemeral mode - clear conversation after each interaction
   ephemeral: true
@@ -39,8 +33,8 @@ input:
   class: DiscordInputModule
   # Configuration passed to constructor
   token_env: DISCORD_BOT_TOKEN
-  # Channels to listen and respond to
-  channel_ids: [775002061456408576, 1463611251585450118, 1463109951055462527, 1463507270326554747]
+  # Channels to listen and respond to; add more ids to the list
+  channel_ids: ["${DISCORD_CHANNEL_ID:0}"]
   # Read-only channels: observe to learn, but cannot respond
   readonly_channel_ids: []
   # History: older messages for background context
@@ -140,7 +134,7 @@ tools:
     module: ./custom/emoji_search.py
     class: EmojiGetTool
 
-# Sub-agents
+# Sub-agents; both work on the folder memory/ beside this file
 subagents:
   # Memory read - retrieve context and facts
   - name: memory_read
@@ -151,14 +145,3 @@ subagents:
   - name: memory_write
     type: builtin
     notify_controller_on_background_complete: false
-
-# Memory configuration
-memory:
-  path: ./memory
-  init_files:
-    - character.md   # Character definition (read-only)
-    - rules.md       # Protected rules (read-only)
-  writable_files:
-    - context.md     # Current conversation context
-    - facts.md       # Remembered facts about users
-    - group_style.md # Learned group communication patterns

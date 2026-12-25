@@ -23,15 +23,18 @@ def _configure_mcp_environment(argv: list[str]) -> None:
 
 _configure_mcp_environment(sys.argv[1:])
 
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
+from kohakuterrarium.doors import told_of_install
+from kohakuterrarium.serving.ending import begin_command
 from kohakuterrarium.utils.interpreter import executable_is_stub
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import configure_utf8_stdio
+from kohakuterrarium.utils.process_limits import lift_process_limits
 
 
+@told_of_install
 def main() -> int:
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
     keep_log_folder_small()
     if executable_is_stub() and len(sys.argv) <= 1:
         from kohakuterrarium.__briefcase__ import main as briefcase_main
@@ -40,6 +43,8 @@ def main() -> int:
         return 0
 
     from kohakuterrarium.cli import main as cli_main
+
+    begin_command()
 
     return cli_main()
 

@@ -4,14 +4,18 @@ Every change made in the UI (``/theme``, ``/renderer``) is saved at once; comman
 override the file for one run without writing it.
 """
 
-import os
 import json
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
+from typing import Any
 
-from kohakutui import THEMES
 
+from kohakuterrarium.builtins.ktui.frame.ground import AUTO
+from kohakuterrarium.builtins.ktui.frame.look import CHOICES
+from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.language import LANGUAGES as OFFERED
 from kohakuterrarium.utils.language import prefer
 from kohakuterrarium.utils.logging import get_logger
@@ -39,10 +43,12 @@ class KtuiConfig:
     """``renderer``: inline, hybrid (inline chat, full-screen panels) or fullscreen."""
 
     renderer: str = "hybrid"
-    theme: str = "kohaku-dark"
+    theme: str = AUTO
     verbosity: str = "medium"
     links: str = "auto"
     language: str = "auto"
+    # whether the picture of a creature is shown
+    pictures: bool = True
     # full-screen panels ("rail", "side"): {"width": int, "collapsed": bool}
     panes: dict = field(default_factory=dict)
     # attention, as the web's notification settings: the terminal title follows the
@@ -76,18 +82,25 @@ class KtuiConfig:
         """Everything this process says is in the chosen language from now on."""
         prefer(self.language)
 
+    @property
+    def calls(self) -> dict[str, Any]:
+        """How tool calls are drawn: folded, and how many make a batch."""
+        high = self.verbosity == "high"
+        return {"collapse_tools": not high, "batch_size": 0 if high else BATCH_SIZE}
+
     def normalized(self) -> "KtuiConfig":
         """Replaces unknown choices with the defaults."""
         if self.renderer not in RENDERERS:
             self.renderer = "hybrid"
-        if self.theme not in THEMES:
-            self.theme = "kohaku-dark"
+        if self.theme not in CHOICES:
+            self.theme = AUTO
         if self.verbosity not in VERBOSITY:
             self.verbosity = "medium"
         if self.links not in LINKS:
             self.links = "auto"
         if self.language not in LANGUAGES:
             self.language = "auto"
+        self.pictures = self.pictures is not False
         given = self.attention if isinstance(self.attention, dict) else {}
         self.attention = {k: bool(given.get(k, v)) for k, v in ATTENTION.items()}
         if not isinstance(self.taken, dict):
@@ -106,13 +119,18 @@ class KtuiConfig:
         }
         return self
 
+    # Who hears that the settings could not be saved, and whether that still holds.
+    on_unsaved = None
+    _unsaved = False
+
     def save(self, path: Path | None = None) -> None:
-        """Writes the file atomically; failures are logged, never raised into the UI."""
+        """Writes the file atomically; ``on_unsaved`` hears once why it does not work."""
         target = path or self.default_path()
         try:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            tmp = target.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
-            os.replace(tmp, target)
+            write_json(target, asdict(self))
+            self._unsaved = False
         except OSError as exc:
             logger.warning("ktui config not saved", path=str(target), error=str(exc))
+            told, self._unsaved = self._unsaved, True
+            if self.on_unsaved is not None and not told:
+                self.on_unsaved(computer_refusal(exc, target) or exc)

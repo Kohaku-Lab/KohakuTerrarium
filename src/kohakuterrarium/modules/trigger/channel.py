@@ -28,7 +28,8 @@ class ChannelTrigger(BaseTrigger):
 
     setup_tool_name = "watch_channel"
     setup_description = (
-        "Listen on a named channel and wake the agent when a message arrives."
+        "Wake yourself when a message arrives on a named channel. Use it outside a "
+        "group. Not for a channel of your group - use group_channel."
     )
     setup_param_schema = {
         "type": "object",
@@ -53,12 +54,10 @@ class ChannelTrigger(BaseTrigger):
         "required": ["channel_name"],
     }
     setup_full_doc = (
-        "Installs a ChannelTrigger. The agent wakes up whenever a message is "
-        "delivered to `channel_name`. Use `{content}`, `{channel}`, `{sender}`, "
-        "`{message_id}`, `{short_id}`, or message metadata placeholders inside `prompt` to "
-        "inline incoming message details. `filter_sender` limits the trigger "
-        "to a specific sender. The creature's own name is auto-registered as "
-        "the `ignore_sender` to prevent self-triggering."
+        "You are woken whenever a message is delivered to `channel_name`. `prompt` "
+        "may hold `{content}`, `{channel}`, `{sender}`, `{message_id}`, `{short_id}` "
+        "and names of the message's metadata. `filter_sender` limits it to one "
+        "sender. Your own messages do not wake you. `delete_trigger` ends it."
     )
 
     @classmethod
@@ -109,6 +108,8 @@ class ChannelTrigger(BaseTrigger):
         self._registry = registry
         self._session = session
         self._subscription: ChannelSubscription | None = None
+        # Takes what is there, set by the manager that runs the trigger.
+        self.on_arrival: Callable[["ChannelTrigger"], None] | None = None
         # Gives a line to add to the first message that is read.
         self.first_note: Callable[[], str] | None = None
 
@@ -152,8 +153,13 @@ class ChannelTrigger(BaseTrigger):
         channel = self._registry.get(self.channel_name)
         if isinstance(channel, AgentChannel):
             self._subscription = channel.subscribe(
-                self.subscriber_id or f"trigger_{self.channel_name}_{id(self):x}"
+                self.subscriber_id or f"trigger_{self.channel_name}_{id(self):x}",
+                self._arrived,
             )
+
+    def _arrived(self) -> None:
+        if self.on_arrival is not None:
+            self.on_arrival(self)
 
     def release(self) -> list[TriggerEvent]:
         """Stop listening and return what was received but not read yet."""

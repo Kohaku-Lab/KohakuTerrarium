@@ -55,3 +55,9 @@ def test_what_a_turn_did(events, calls, turns):
     tally = TurnTally.of(events)
     assert tally.calls == calls
     assert {turn: tuple(row[:2]) for turn, row in tally.turns.items()} == turns
+
+
+def test_a_plugin_at_work_later_does_not_make_a_turn_longer():
+    late = {"type": "plugin_hook_timing", "turn_index": 1, "ts": 900.0}
+    tally = TurnTally.of([{**CALL, "ts": 10.0}, {**RESULT, "ts": 12.0}, late])
+    assert tally.turns[1][2:] == [10.0, 12.0]

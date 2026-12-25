@@ -27,8 +27,8 @@ engine over the wire is a destructive operation that belongs in
 explicit admin tooling, not the standard service surface.
 """
 
-from collections.abc import AsyncIterator
-from dataclasses import asdict
+from collections.abc import AsyncIterator, Collection
+from dataclasses import asdict, replace
 from typing import Any
 
 from kohakuterrarium.core.conversation.continuation import encode_branch_view
@@ -49,10 +49,15 @@ from kohakuterrarium.laboratory.config import (
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
+    OperationUnknownError,
     RequestEndedError,
     RequestTimeoutError,
 )
-from kohakuterrarium.laboratory.streams import RemoteStream, StreamDemux
+from kohakuterrarium.laboratory.streams import (
+    RemoteStream,
+    RemoteStreamError,
+    StreamDemux,
+)
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.drive.multi_node.remote_ops import (
@@ -94,11 +99,12 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_connection_result,
     unpack_creature_info,
     unpack_disconnection_result,
+    is_known_kind,
     unpack_engine_event,
     unpack_graph_topology,
     unpack_topology_delta,
 )
-from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
+from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.language import DEFAULT
 
@@ -314,10 +320,14 @@ class RemoteTerrariumService(
         name: str | None = None,
         enroll: bool = False,
         defaults: dict[str, Any] | None = None,
+        deployed: str = "",
+        look: str = "",
     ) -> CreatureInfo:
         """Add a creature there and start it, with the module ``defaults`` first.
 
         A worker too old for them leaves it stopped, and ``prepared`` is not set.
+        ``deployed`` is the folder there that was sent for it, ``look`` what it wears
+        when its config names none.
         """
         if isinstance(config, Creature):
             raise TypeError(
@@ -352,6 +362,10 @@ class RemoteTerrariumService(
         }
         if enroll:
             payload["enroll"] = True
+        if deployed:
+            payload["deployed"] = deployed
+        if look:
+            payload["look"] = look
         if defaults:
             payload |= with_defaults(defaults, start)
         body = await self._making_req("add_creature", payload, SPAWN_TIMEOUT)
@@ -397,8 +411,15 @@ class RemoteTerrariumService(
     # Per-creature control
     # ------------------------------------------------------------------
 
-    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
-        body = {"creature_id": creature_id, **({"send_now": True} if send_now else {})}
+    async def interrupt(
+        self, creature_id: str, *, send_now: bool | str = False, by_user: bool = True
+    ) -> None:
+        body = {
+            "creature_id": creature_id,
+            **({"send_now": send_now} if send_now else {}),
+        }
+        if not by_user:
+            body["by_user"] = False
         _maybe_raise(await self._req("interrupt", body))
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:
@@ -658,6 +679,8 @@ class RemoteTerrariumService(
         creature_id: str,
         plugin_name: str,
         enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]:
         body = _maybe_raise(
             await self._req(
@@ -666,6 +689,7 @@ class RemoteTerrariumService(
                     "creature_id": creature_id,
                     "plugin_name": plugin_name,
                     "enabled": enabled,
+                    "by_hand": by_hand,
                 },
             )
         )
@@ -724,18 +748,30 @@ class RemoteTerrariumService(
         creature_id: str,
         module_type: str,
         module_name: str,
+        enabled: bool | None = None,
     ) -> dict[str, Any]:
-        body = _maybe_raise(
-            await self._req(
-                "toggle_module",
-                {
-                    "creature_id": creature_id,
-                    "module_type": module_type,
-                    "module_name": module_name,
-                },
-            )
-        )
-        return body
+        """Turn a module on or off, or flip it (``enabled=None``).
+
+        A worker that only flips is asked for the state first and flips the
+        module when it differs.
+        """
+        which = {
+            "creature_id": creature_id,
+            "module_type": module_type,
+            "module_name": module_name,
+        }
+        if enabled is not None:
+            try:
+                return _maybe_raise(
+                    await self._req("switch_module", {**which, "enabled": enabled})
+                )
+            except OperationUnknownError:
+                pass
+            for module in await self.list_modules(creature_id):
+                if (module["type"], module["name"]) == (module_type, module_name):
+                    if module.get("enabled") is enabled:
+                        return {"name": module_name, "enabled": enabled}
+        return _maybe_raise(await self._req("toggle_module", which))
 
     async def command_inventory(self, creature_id: str) -> dict[str, Any]:
         body = _maybe_raise(
@@ -756,6 +792,7 @@ class RemoteTerrariumService(
         is_operator: bool = False,
         folders: OpenFolders | None = None,
         language: str = DEFAULT,
+        typed: str = "",
     ) -> dict[str, Any]:
         # Args is conventionally a string; accept dict for forward compatibility.
         # The host-authorized principal/operator travel over the trusted
@@ -771,6 +808,7 @@ class RemoteTerrariumService(
                     "is_operator": is_operator,
                     "folders": asdict(folders) if folders is not None else None,
                     "language": language,
+                    "typed": typed,
                 },
             )
         )
@@ -895,10 +933,16 @@ class RemoteTerrariumService(
         )
         return unpack_channel_info(body["channel"])
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        raise ChannelRenameError(
-            "remote_node_unsupported", "The session is owned by a remote node"
-        )
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, team: Collection[str] = ()
+    ) -> str:
+        body = {"graph_id": graph_id, "name": old, "new_name": new}
+        body |= {"team": sorted(team)} if team else {}
+        answer = await self._req("rename_channel", body)
+        error = answer.get("error")
+        if error and error.get("kind") == "conflict" and error.get("code"):
+            raise ChannelRenameError(error["code"], error.get("message", ""))
+        return _maybe_raise(answer)["name"]
 
     async def update_channel(
         self,
@@ -1013,6 +1057,7 @@ class RemoteTerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
+        heard_elsewhere: Collection[str] = (),
     ) -> DisconnectionResult:
         body = _maybe_raise(
             await self._req(
@@ -1021,6 +1066,7 @@ class RemoteTerrariumService(
                     "sender_id": sender_id,
                     "receiver_id": receiver_id,
                     "channel": channel,
+                    "heard_elsewhere": sorted(heard_elsewhere),
                 },
             )
         )
@@ -1092,7 +1138,25 @@ class RemoteTerrariumService(
         self,
         filter: EventFilter | None,
     ) -> AsyncIterator[EngineEvent]:
-        async with await RemoteStream.open(
+        """The events of the machine; between two versions of KT those that both know."""
+        try:
+            stream = await self._open_subscription(filter)
+        except RemoteStreamError as exc:
+            if exc.kind != "invalid" or filter is None or filter.kinds is None:
+                raise
+            # An older KT refuses a filter that names a kind it does not know.
+            stream = await self._open_subscription(replace(filter, kinds=None))
+        async with stream as rs:
+            async for frame in rs:
+                ev = frame.get("event")
+                if ev is None or not is_known_kind(ev["kind"]):
+                    continue
+                event = unpack_engine_event(ev)
+                if filter is None or filter.matches(event):
+                    yield event
+
+    async def _open_subscription(self, filter: EventFilter | None) -> RemoteStream:
+        return await RemoteStream.open(
             demux=self._demux,
             sender=self._sender,
             target_node=self._target_node,
@@ -1100,11 +1164,7 @@ class RemoteTerrariumService(
             start_type="start_subscribe",
             body={"filter": pack_event_filter(filter)},
             timeout=self._timeout,
-        ) as rs:
-            async for frame in rs:
-                ev = frame.get("event")
-                if ev is not None:
-                    yield unpack_engine_event(ev)
+        )
 
     # ------------------------------------------------------------------
     # Internal
@@ -1134,9 +1194,7 @@ class RemoteTerrariumService(
         """A request that makes creatures: the limits of its caller go along."""
         type_, body = addressed(self._target_node, type_, body)
         patience = max(timeout or 0.0, self._timeout)
-        answer = await self._req(type_, body, timeout=patience)
-        require_limits_known(self._target_node, type_, answer)
-        return _maybe_raise(answer)
+        return _maybe_raise(await self._req(type_, body, timeout=patience))
 
     async def _checked_req(self, type_: str, body: dict[str, Any]) -> dict[str, Any]:
         return _maybe_raise(await self._req(type_, body))
@@ -1159,7 +1217,7 @@ class RemoteTerrariumService(
             creature_id = body.get("creature_id")
             if creature_id:
                 try:
-                    await self.interrupt(creature_id)
+                    await self.interrupt(creature_id, by_user=False)
                 except Exception as exc:
                     logger.warning(
                         "Post-timeout interrupt of remote creature failed",

@@ -15,7 +15,7 @@
     <span class="kt-text-micro text-warm-400">{{ stubLabel }}</span>
     <el-button v-if="canReveal" size="small" link type="primary" data-test="widget-stub-open" @click="reveal">{{ t("chat.widget.open") }}</el-button>
   </div>
-  <div v-else-if="placement !== 'hidden'" class="ui-event-wrapper" :class="{ 'ui-event-collapsed-wrapper': collapsed, 'widget-closed': widget.closed && !isLegacy && !bare, 'widget-fill': fill }" :data-widget="widget.renderer">
+  <div v-else-if="placement !== 'hidden'" class="ui-event-wrapper" :class="{ 'ui-event-collapsed-wrapper': collapsed, 'widget-closed': widget.closed && !isLegacy && !bare, 'widget-fill': fill }" :role="bare || collapsed ? null : 'group'" :aria-label="bare || collapsed ? null : summary || widget.title || null" :data-widget="widget.renderer">
     <button v-if="canMoveToCanvas" class="widget-to-canvas" :title="t('chat.openInCanvas')" data-test="widget-open-in-canvas" @click="host.openInCanvas()">
       <span class="i-carbon-launch" />
     </button>
@@ -173,6 +173,10 @@ function reveal() {
     background 0.15s,
     color 0.15s;
 }
+/* On the line of the card's title. */
+.ui-event-wrapper:not(.ui-event-collapsed-wrapper) > :is(.ui-event-minimize, .widget-to-canvas) {
+  top: 0.6875rem;
+}
 .widget-to-canvas {
   position: absolute;
   top: 0.5rem;
@@ -189,6 +193,17 @@ function reveal() {
   cursor: pointer;
   font-size: var(--kt-fs-caption);
   z-index: 1;
+}
+@media (pointer: coarse) {
+  .widget-to-canvas::after,
+  .ui-event-minimize::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem;
+  }
+  .widget-to-canvas {
+    right: 3.25rem;
+  }
 }
 .widget-to-canvas:hover,
 .ui-event-minimize:hover {

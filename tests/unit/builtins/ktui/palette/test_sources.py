@@ -2,7 +2,12 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 import kohakuterrarium.builtins.ktui.palette.sources as sources
+from kohakuterrarium.builtins.ktui.config import KtuiConfig
+from kohakuterrarium.builtins.ktui.kept import Kept
+from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 
@@ -48,12 +53,14 @@ def _shell(mode="fullscreen"):
     module = {"type": "plugin", "name": "repeat_guard", "enabled": True}
     modules = SimpleNamespace(loaded={"id-coder": [module, {**module, "type": "tool"}]})
     listed = SimpleNamespace(presets=PRESETS, lists={})
-    return SimpleNamespace(
+    shell = SimpleNamespace(
         mode=mode,
+        config=KtuiConfig(),
         models=SimpleNamespace(listed=lambda entry: listed, called=str),
         engine=SimpleNamespace(get_graph=lambda gid: graph),
         entries=entries,
         focus_id="id-coder",
+        multi=True,
         focused=entries["id-coder"],
         is_busy=lambda e: e.view.name == "lead",
         interactions=SimpleNamespace(items=asked),
@@ -63,6 +70,8 @@ def _shell(mode="fullscreen"):
             pages=SimpleNamespace(settings=SimpleNamespace(modules=modules)),
         ),
     )
+    shell.kept, shell.settings = Kept(shell), Settings(shell)
+    return shell
 
 
 def test_the_order_with_no_words():
@@ -78,11 +87,14 @@ def test_the_order_with_no_words():
         "creature",
         "channel",
         "new session",
+        "creature",
         "command",
         "model for coder",
         "plugin",
         "settings",
         "page",
+        "on the web page",
+        "documentation",
     ]
 
 
@@ -121,7 +133,22 @@ def test_a_command_that_needs_more_is_filled_in_not_run():
 def test_inline_has_no_pages():
     listed = sources.entries(_shell(mode="inline"))
     assert not [e for e in listed if e.action.startswith("page:")]
-    assert "settings:keys" in [e.action for e in listed]
+    actions = [e.action for e in listed]
+    assert "settings:providers" in actions and "settings:behaviour" in actions
+
+
+@pytest.mark.parametrize(
+    ("mode", "name", "action"),
+    [
+        ("fullscreen", "Log files", "settings:KT itself/logs:"),
+        ("fullscreen", "Language", "settings:look/language"),
+        ("fullscreen", "Layout", "settings:look/pick:renderer"),
+        ("inline", "Language", "settings:display/set:language"),
+    ],
+)
+def test_a_setting_is_gone_to_by_its_own_name(mode, name, action):
+    [found] = [e for e in sources.entries(_shell(mode=mode)) if e.name == name]
+    assert found.action == action
 
 
 def test_a_source_that_fails_leaves_the_others():

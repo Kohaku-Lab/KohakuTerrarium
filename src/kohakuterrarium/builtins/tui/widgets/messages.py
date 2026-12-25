@@ -1,6 +1,7 @@
 from textual.widgets import Collapsible, Static
 
 from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.tui._safe_text import escape_markup, plain
 
 
@@ -16,9 +17,9 @@ class UserMessage(Static):
     }
     """
 
-    def __init__(self, text: str, **kwargs):
+    def __init__(self, text: str, written_by: str = "", **kwargs):
         super().__init__(plain(text), **kwargs)
-        self.border_title = "You"
+        self.border_title = written_by or say("you")
 
 
 class QueuedMessage(Static):
@@ -38,12 +39,12 @@ class QueuedMessage(Static):
 
     def __init__(self, text: str, **kwargs):
         super().__init__(plain(text), **kwargs)
-        self.border_title = "Queued"
+        self.border_title = say("queued")
         self.message_text = text
 
     def promote(self) -> None:
         """Restyle the queued message as accepted user input."""
-        self.border_title = "You"
+        self.border_title = say("you")
         self.remove_class("-queued")
         self.styles.border = ("round", "#5A4FCF")
         self.styles.border_title_color = "#5A4FCF"
@@ -72,7 +73,7 @@ class SystemNotice(Static):
 
     def __init__(self, text: str, command: str = "", error: bool = False, **kwargs):
         super().__init__(plain(text), **kwargs)
-        self.border_title = f"/{escape_markup(command)}" if command else "system"
+        self.border_title = escape_markup(command) if command else "KT"
         if error:
             self.add_class("--error")
 

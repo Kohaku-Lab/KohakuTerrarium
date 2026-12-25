@@ -16,15 +16,20 @@ class _Quiet(SimpleHTTPRequestHandler):
         pass
 
 
+def announce(folder: Path, packages: list[dict]) -> None:
+    """Let the marketplace of :func:`offers` list ``packages`` from now on."""
+    # JSON is YAML too.
+    (folder / "market" / "registry.yaml").write_text(
+        json.dumps({"packages": packages}), encoding="utf-8"
+    )
+
+
 @contextmanager
 def offers(folder: Path, packages: list[dict]):
     """The address of a marketplace that lists ``packages``."""
     site = folder / "market"
     site.mkdir()
-    # JSON is YAML too.
-    (site / "registry.yaml").write_text(
-        json.dumps({"packages": packages}), encoding="utf-8"
-    )
+    announce(folder, packages)
     server = LocalHTTPServer(
         ("127.0.0.1", 0), functools.partial(_Quiet, directory=str(site))
     )

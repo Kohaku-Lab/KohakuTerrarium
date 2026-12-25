@@ -438,9 +438,10 @@ class TestProgStudioJourney:
             # A Drive-enabled Terrarium turns on its always-on Drive plugins on
             # every creature (the ``goal`` composition + the ``drive_runtime``
             # prompt contributor); every other builtin stays off until toggled.
-            # The UI plugins, computer, repeat_guard and persistent are on by default on
-            # every creature.
+            # The UI plugins, browser, computer, repeat_guard and persistent are on by
+            # default on every creature.
             terrarium_defaults = {
+                "browser",
                 "computer",
                 "goal",
                 "drive_runtime",
@@ -492,7 +493,7 @@ class TestProgStudioJourney:
             entry = next(e for e in saved if e["name"] == saved_stem)
             assert entry["config_type"] == "agent"
             assert entry["agents"] == ["scout"]
-            assert entry["preview"] == "ping two"
+            assert entry["preview"] == "ping one"
             saved_path = studio.persistence.resolve_path(saved_stem)
             assert saved_path is not None and saved_path.exists()
 

@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import LLMNotConfiguredError
+from kohakuterrarium.errors import LLMError, LLMNotConfiguredError
 from kohakuterrarium.llm.codex import cli_login
 from kohakuterrarium.llm.codex.claims import end_of_token
 from kohakuterrarium.llm.profiles import login_consent
@@ -22,6 +22,7 @@ from kohakuterrarium.utils.config_dir import config_dir, to_run
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client, client
 
 httpx = deferred_module("httpx")
 
@@ -85,6 +86,26 @@ def clear_codex_lender() -> None:
 
 class BorrowedLoginError(LLMNotConfiguredError):
     """The login of the Codex CLI cannot be used or kept fresh any more."""
+
+
+class LoginExpiredError(LLMNotConfiguredError):
+    """The sign-in server refuses to renew the login, so only a new sign-in helps."""
+
+    refusal = {"kind": "expired"}
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The Codex sign-in has expired. Sign in again: Settings > Models, "
+            f"or {to_run('kt login codex', chr(39))}."
+        )
+
+
+class LoginServiceError(LLMError, ConnectionError):
+    """The sign-in server did not answer, so the login could not be renewed yet."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.refusal = {"kind": "away", "note": message}
 
 
 @dataclass
@@ -204,7 +225,7 @@ async def refresh_tokens(tokens: CodexTokens) -> CodexTokens:
                     "Sign in on the host (kt login codex), then choose the model again."
                 )
             return lent
-        raise RuntimeError("No refresh token available - please re-authenticate")
+        raise LoginExpiredError()
 
     if tokens.source is not None:
         renewal = _cli_renewals.submit(_renew_cli_login, tokens, tokens.source)
@@ -226,7 +247,7 @@ async def refresh_tokens(tokens: CodexTokens) -> CodexTokens:
 
 async def _refresh_own(tokens: CodexTokens) -> CodexTokens:
     """Renew the login that KT keeps in its own file."""
-    async with httpx.AsyncClient(timeout=30) as client:
+    async with async_client(timeout=30) as client:
         resp = await client.post(
             TOKEN_URL,
             data={
@@ -250,6 +271,24 @@ async def _refresh_own(tokens: CodexTokens) -> CodexTokens:
     new_tokens.save()
     logger.info("Tokens refreshed")
     return new_tokens
+
+
+def renewal_fault(error: Exception) -> LLMError:
+    """What a failed :func:`refresh_tokens` means: wait for the server, or sign in."""
+    if isinstance(error, LLMNotConfiguredError):
+        return error
+    status = getattr(getattr(error, "response", None), "status_code", 0)
+    why = str(error).split("\n")[0] or type(error).__name__
+    if isinstance(error, httpx.TransportError) or status == 429 or status >= 500:
+        return LoginServiceError(
+            f"The Codex sign-in has to be renewed, but its server does not answer: {why}"
+        )
+    if status in (400, 401):
+        return LoginExpiredError()
+    return LLMNotConfiguredError(
+        f"The Codex sign-in has expired and could not be renewed ({why}). "
+        f"Sign in with {to_run('kt login codex', chr(39))} or in the web UI's settings."
+    )
 
 
 def _is_refusal(error: "httpx.HTTPStatusError") -> bool:
@@ -315,15 +354,15 @@ def _exchange_cli_login(current: CodexTokens, path: Path) -> CodexTokens:
     """Spend the refresh token of ``current`` and write the new login back."""
     url, client_id = cli_login.token_endpoint(path, TOKEN_URL, CLIENT_ID)
     try:
-        response = httpx.post(
-            url,
-            data={
-                "client_id": client_id,
-                "grant_type": "refresh_token",
-                "refresh_token": current.refresh_token,
-            },
-            timeout=30,
-        )
+        with client(timeout=30) as asking:
+            response = asking.post(
+                url,
+                data={
+                    "client_id": client_id,
+                    "grant_type": "refresh_token",
+                    "refresh_token": current.refresh_token,
+                },
+            )
         response.raise_for_status()
         data = response.json()
     except httpx.HTTPStatusError as exc:
@@ -401,7 +440,7 @@ async def refresh_subscription_tokens(stale: CodexTokens) -> CodexTokens:
             return current
         try:
             return await refresh_tokens(stale)
-        except BorrowedLoginError:
+        except LLMNotConfiguredError:
             raise
         except Exception as exc:
             # Another process may have renewed it in the meantime.
@@ -412,6 +451,4 @@ async def refresh_subscription_tokens(stale: CodexTokens) -> CodexTokens:
                 and current.access_token != stale.access_token
             ):
                 return current
-            raise LLMNotConfiguredError(
-                f"Codex subscription login expired. Run: {to_run('kt login codex')}"
-            ) from exc
+            raise renewal_fault(exc) from exc

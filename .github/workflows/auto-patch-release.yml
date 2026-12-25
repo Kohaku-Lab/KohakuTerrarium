@@ -8,8 +8,8 @@ name: Auto Patch Release
 #
 # The bump commit is pushed to the default branch and tagged.  A tag pushed
 # with GITHUB_TOKEN does NOT fire ``on: push`` workflows, so ``release.yml``
-# and ``android.yml`` are started explicitly via workflow_dispatch — the one
-# event type GitHub exempts from that anti-recursion rule.
+# is started explicitly via workflow_dispatch — the one event type GitHub
+# exempts from that anti-recursion rule.
 #
 # Requires the default branch to accept pushes from github-actions[bot]
 # (branch protection must allow it, or the workflow will fail at the push).
@@ -42,7 +42,7 @@ concurrency:
 
 permissions:
   contents: write
-  # workflow_dispatch of release.yml / android.yml.
+  # workflow_dispatch of release.yml.
   actions: write
 
 jobs:
@@ -140,7 +140,7 @@ jobs:
           git push origin "HEAD:${GITHUB_REF_NAME}"
           git push origin "v${version}"
 
-      - name: Dispatch the release workflows
+      - name: Dispatch the release workflow
         if: steps.preflight.outputs.ok == 'true' && inputs.dry_run != true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -149,7 +149,5 @@ jobs:
           tag="v${{ steps.decide.outputs.next_version }}"
           gh workflow run release.yml --ref "${tag}" \
             -f channel=stable -f dry_run=false -R "${GITHUB_REPOSITORY}"
-          gh workflow run android.yml --ref "${tag}" \
-            -f sign=true -R "${GITHUB_REPOSITORY}"
-          echo "dispatched release.yml + android.yml on ${tag}" \
+          echo "dispatched release.yml on ${tag}" \
             >> "$GITHUB_STEP_SUMMARY"

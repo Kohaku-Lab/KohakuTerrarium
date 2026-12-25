@@ -14,6 +14,7 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.files import same_session, session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.studio.persistence.session_index.entry import STUDIO
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.starting import file_made, store_opened
@@ -23,6 +24,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# In the mark of a session that Studio compares: which generation runs there.
+GENERATION = "generation"
 _LISTENER_ATTR = "_kt_live_listener"
 # The sessions that somebody else in this process loads after a restart, by their
 # keys: a file of each, and who that is.
@@ -52,8 +55,14 @@ def kept_by(
 
     ``started_by`` is what the file says about its start: a session that was joined
     with one of the user belongs to the user, whoever loads it.
-    ``key`` is the :func:`session_key` of the file, when the caller has it.
+    ``key`` is the :func:`session_key` of the file, when the caller has it. Studio
+    keeps what its mark says, whether or not it has loaded the session, and says which
+    ``generation`` of a creature runs in one of a comparison.
     """
+    if isinstance(started_by, dict) and started_by.get("kind") == STUDIO:
+        by = {"kind": STUDIO, "id": str(started_by.get("id") or "")}
+        compared = str(started_by.get(GENERATION) or "")
+        return {**by, GENERATION: compared} if compared else by
     if not _kept:
         return None
     _path, by = _kept.get(key or session_key(path), (None, None))

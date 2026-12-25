@@ -2,7 +2,7 @@ import { ElMessage } from "element-plus"
 import { defineStore } from "pinia"
 
 import { useAuthStore } from "@/platform/hosts/auth"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { readsRunning, useClusterStore } from "@/features/cluster/store/cluster"
 import { resumeNode } from "@/features/history/list/historyRows"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useInstancesStore } from "@/features/shell/store/instances"
@@ -10,6 +10,8 @@ import { useLocaleStore } from "@/platform/i18n/locale"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
+import { noteRuns } from "@/features/shell/store/lastRun"
+import { fromSidebar } from "@/features/shell/store/sidebarStart"
 import { sessionAPI } from "@/platform/api/api"
 import { translate } from "@/platform/i18n/i18n"
 import { projectMoveMessage } from "@/features/shell/store/projectMove"
@@ -22,6 +24,10 @@ const RUNNING_AFTER_MS = 400
 export const useConversationsStore = defineStore("conversations", {
   state: () => ({
     rows: [],
+    // Stands for the server's list these rows are; empty when they are not just that.
+    _mark: "",
+    // When the server said last what they are; a row that did not change is as new as that.
+    readAt: 0,
     loading: false,
     // Whether this server has been asked once, with or without an answer.
     asked: false,
@@ -46,7 +52,7 @@ export const useConversationsStore = defineStore("conversations", {
   getters: {
     isResuming: (state) => (id) => Boolean(state._resumePromises[`${state._hostScope}:${id}`]),
     liveRows: (state) => state.rows.filter((row) => row.is_live),
-    /** Without the sessions a Gem lives in: its own row stands for those. */
+    /** Without the sessions a Gem lives in, whose own row stands for those. */
     ownRows: (state) => state.rows.filter((row) => !row.kept_by),
     ownLiveRows: (state) => state.rows.filter((row) => row.is_live && !row.kept_by),
     keptRuntimeIds: (state) =>
@@ -74,8 +80,11 @@ export const useConversationsStore = defineStore("conversations", {
   },
 
   actions: {
-    /** Read the open conversations; resolves to `false` when the rows were not replaced. */
-    fetchAll({ force = false } = {}) {
+    /**
+     * Read what changed of the open conversations; resolves to `false` when the rows were
+     * not brought up to date. `told`: the change feed has said that something did.
+     */
+    fetchAll({ force = false, told = false } = {}) {
       this._syncHostScope()
       if (this._workspaceMove) return Promise.resolve(false)
       if (this._queuedFetch) return this._queuedFetch
@@ -84,10 +93,10 @@ export const useConversationsStore = defineStore("conversations", {
         if (this.runningKnown) void this._fetchRunning()
         return force ? this._queueFetch() : this._inflightFetch
       }
-      return this._startFetch()
+      return this._startFetch({ told })
     },
 
-    _startFetch() {
+    _startFetch({ told = false } = {}) {
       const generation = this._fetchGeneration
       const hostScope = this._hostScope
       const renameGeneration = useSessionRenameStore().generation
@@ -96,14 +105,19 @@ export const useConversationsStore = defineStore("conversations", {
 
       const task = (async () => {
         try {
-          const conversations = await sessionAPI.listOpen()
+          const ask = () =>
+            sessionAPI.listOpen({ since: this._mark, ...(told ? { told: true } : {}) })
+          const news = await (this.asked ? ask() : fromSidebar("open", ask))
           if (
             !this._ownsFetch(task, generation, hostScope) ||
             renameGeneration !== useSessionRenameStore().generation
           )
             return false
-          this.rows = conversations.map((row) => mapConversation(row, hostScope))
+          this._take(news, hostScope)
           this.runningKnown = true
+          noteRuns(this.liveRows)
+          for (const { runtime_id, saved_name } of this.liveRows)
+            useTabsStore().updateSurfaceMeta(runtime_id, { saved_name })
           this._warnMoveErrors(hostScope)
           return true
         } catch (err) {
@@ -124,6 +138,22 @@ export const useConversationsStore = defineStore("conversations", {
 
       this._inflightFetch = task
       return task
+    },
+
+    /** Put in what the server says is different; a row that is not stays the same object. */
+    _take(news, hostScope) {
+      const list = Array.isArray(news) ? { mark: "", whole: true, rows: news, gone: [] } : news
+      const { mark, whole, rows, gone } = list
+      this._mark = mark
+      this.readAt = Date.now()
+      if (!whole && !rows.length && !gone.length) return
+      const fresh = rows.map((row) => mapConversation(row, hostScope))
+      const left = new Set([...gone, ...rows.map((row) => row.id)])
+      const kept = whole ? [] : this.rows.filter((row) => !left.has(row.id))
+      const at = (row) => row.last_active || ""
+      this.rows = [...fresh, ...kept].sort(
+        (a, b) => (at(a) < at(b)) - (at(a) > at(b)) || b.is_live - a.is_live,
+      )
     },
 
     /** Until the first list is there: read the sessions that run, which needs no wait. */
@@ -198,7 +228,9 @@ export const useConversationsStore = defineStore("conversations", {
       return hostScope
     },
 
+    /** After a change made here: the next answer has every row again. */
     _invalidateListFetches() {
+      this._mark = ""
       this._fetchGeneration++
       this._inflightFetch = null
       this._queuedFetch = null
@@ -220,7 +252,7 @@ export const useConversationsStore = defineStore("conversations", {
       const snapshot = { scope, row, token: Symbol(id) }
       this._workspaceMove = snapshot.token
       this.applyWorkspaceMove(id, {
-        project: { id: project.id, name: project.name },
+        project: { id: project.id, name: project.name, above: project.above },
         pwd: project.path,
       })
       return snapshot
@@ -372,7 +404,7 @@ export const useConversationsStore = defineStore("conversations", {
       this._pollInterval = createChangePoller(
         "open_sessions",
         // A read that somebody else began may be older than the change.
-        () => this.fetchAll({ force: true }),
+        ({ told }) => this.fetchAll({ force: true, told }),
         POLL_INTERVAL_MS,
         { immediate: true },
       )
@@ -400,6 +432,8 @@ export const useConversationsStore = defineStore("conversations", {
   },
 })
 
+readsRunning(() => useConversationsStore().fetchAll({ force: true }))
+
 function mapConversation(data, hostScope) {
   return {
     id: data.id,
@@ -407,20 +441,30 @@ function mapConversation(data, hostScope) {
     runtime_id: data.runtime_id || null,
     saved_name: data.saved_name || null,
     title: data.title,
+    summary: data.summary || "",
+    summary_source: data.summary_source || "",
     config_name: data.config_name || data.saved_name || data.id,
     type: data.type,
     status: data.status,
     is_live: Boolean(data.is_live),
     pwd: data.pwd || "",
     node_id: data.node_id || "_host",
+    parts: data.parts || [],
     creatures: data.creatures || [],
     last_active: data.last_active || null,
     project: data.project || null,
     kept_by: data.kept_by || null,
+    called: data.called || {},
+    generation: data.generation || null,
     started_by: data.started_by || "",
     turn: data.turn || null,
     waiting: data.waiting || [],
     asks: data.asks || [],
+    questions: data.questions || [],
+    stop_reason: data.stop_reason || "",
+    return_failed: data.return_failed || [],
+    stopped_drives: data.stopped_drives || [],
+    cut_off: data.cut_off || [],
     pwd_change_pending: Boolean(data.pwd_change_pending),
     pwd_change_error: data.pwd_change_error || null,
     _receivedAt: Date.now(),

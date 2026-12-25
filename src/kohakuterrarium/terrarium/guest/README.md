@@ -13,13 +13,17 @@ It behaves like a user, not like a saved member:
 - Nothing is held for it. Messages are session records; a returning guest reads
   them again from the point it knows (`record.py`).
 - It leaves when it says so, when it is removed, or after `LEAVES_AFTER` seconds
-  without contact. Its next request seats it again under the same id.
+  without contact, without an open question and with every word of the user read. Its next
+  request seats it again under the same id.
+- The session file names its guests until they are gone for good (`session/store/records/guests.py`):
+  the door finds a merged session by that, and `seat_who_asks` seats those with an open
+  question again when the session is resumed.
 
 | File | Content |
 |---|---|
 | `seat.py` | take a seat, leave, leave after silence, listen to new channels |
 | `record.py` | what a guest can read: every channel and its direct messages, by cursor or time |
-| `talk.py` | send to a creature, a channel or the user; ask and get the answer back |
+| `talk.py` | send to a creature, a channel or the user; ask and get the answer back; put a question to the user |
 | `requests.py` | the verbs of one guest request (`GUEST_VERBS`) |
 
 `terrarium/service/guests.py` carries a request to the machine the graph lives on.

@@ -10,8 +10,8 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.session.pearls.book import KeptVersion
 from kohakuterrarium.session.pearls.read import find_version, version_content
-from kohakuterrarium.session.pearls.record import new_version
-from kohakuterrarium.session.pearls.texts import keep_text
+from kohakuterrarium.session.pearls.record import PICTURES, new_version
+from kohakuterrarium.session.pearls.texts import write_text
 
 
 @dataclass(frozen=True)
@@ -39,8 +39,8 @@ def changed_version(
         raise NotFoundError("This pearl is not in the session.")
     if based_on not in newest.ids:
         raise ConflictError("There is a newer version of this pearl.")
-    if content is not None and newest.kind == "image":
-        raise InvalidRequestError("An image has no text to change.")
+    if content is not None and newest.kind in PICTURES:
+        raise InvalidRequestError("This pearl has no text to change.")
     if content is not None and not content.strip():
         raise InvalidRequestError("A pearl cannot be empty.")
     text = newest.text if content is None else content
@@ -48,10 +48,8 @@ def changed_version(
     if named == newest.title and content in (None, newest.text):
         return None
     raw, artifact = newest.content, newest.artifact
-    if newest.kind != "image":
-        raw, artifact = text.encode("utf-8"), keep_text(store, newest.kind, text)
-        if not artifact:
-            raise OSError("The new version could not be written to the session.")
+    if newest.kind not in PICTURES:
+        raw, artifact = text.encode("utf-8"), write_text(store, newest.kind, text)
     page = {}
     if newest.kind == "page":
         page = {

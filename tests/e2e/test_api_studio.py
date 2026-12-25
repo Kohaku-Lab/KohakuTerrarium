@@ -411,10 +411,11 @@ class TestApiStudioJourney:
         sub_params = {p["name"] for p in resp.json()["params"]}
         assert {"max_turns", "timeout"} <= sub_params
         resp = client.post(
-            "/api/studio/module_schema", json={"kind": "plugins", "type": "builtin"}
+            "/api/studio/module_schema",
+            json={"kind": "plugins", "type": "builtin", "name": "permgate"},
         )
         assert resp.status_code == 200
-        assert "priority" in {p["name"] for p in resp.json()["params"]}
+        assert "gated_tools" in resp.json()["schema"]
         # A custom-type schema request resolves the workspace module
         # source and AST-parses its target class __init__.
         resp = client.post(
@@ -511,10 +512,13 @@ class TestApiStudioJourney:
         bad_result = resp.json()
         assert bad_result["ok"] is False
         assert [e["code"] for e in bad_result["errors"]] == ["unknown_builtin_tool"]
+        assert "no_such_tool" in bad_result["errors"][0]["said"]["ja"]
 
         # 6. Sessions: start a live session from the workspace creature
         #    directory (frontend: agentAPI.create with the creature path).
         creature_dir = workspace_root / "creatures" / "scout"
+        with (creature_dir / "config.yaml").open("a", encoding="utf-8") as config:
+            config.write("\ntrigers: [timer]\n")
         resp = client.post(
             "/api/sessions/active/agents",
             json={"config_path": str(creature_dir)},
@@ -530,6 +534,15 @@ class TestApiStudioJourney:
         resp = client.get("/api/sessions/active")
         assert resp.status_code == 200
         assert [s["session_id"] for s in resp.json()] == [session_id]
+
+        # The session says what the config names in vain, also in the user's language.
+        resp = client.get(f"/api/sessions/active/{session_id}")
+        [note] = resp.json()["creatures"][0]["config_notes"]
+        for text in (note["text"], note["said"]["zh-TW"]):
+            assert (
+                "config.yaml" in text and "`trigers`" in text and "`triggers`" in text
+            )
+        assert note["said"]["zh-TW"] != note["text"]
 
         # Rename the creature through the session-creature rename route;
         # the active-session read reflects the new display name. Rename
@@ -629,9 +642,10 @@ class TestApiStudioJourney:
         # every creature (the ``goal`` composition + the ``drive_runtime``
         # prompt contributor); every other builtin (sandbox, budget, permgate,
         # …) stays off until explicitly toggled.
-        # The UI plugins, computer, repeat_guard and persistent are on by default on
-        # every creature.
+        # The UI plugins, browser, computer, repeat_guard and persistent are on by
+        # default on every creature.
         terrarium_defaults = {
+            "browser",
             "computer",
             "goal",
             "drive_runtime",
@@ -882,13 +896,14 @@ class TestApiStudioJourney:
                     assert page["events"] == expected[index : index + 1]
                     cursor = expected[index]["event_id"]
                     assert page["next_cursor"] == cursor
-                    assert len(reads) == 4
+                    # A saved file is asked for its last row too.
+                    assert len(reads) in (4, 5)
                 reads.clear()
                 response = client.get(url, params={"types": "not-present", "limit": 1})
                 assert response.status_code == 200
                 assert response.json()["events"] == []
                 assert response.json()["next_cursor"] is None
-                assert len(reads) == len(expected)
+                assert len(reads) <= len(expected) + 1
             return expected
 
         live_events = assert_event_pages(session_id)

@@ -53,6 +53,14 @@ class ConflictError(KTError):
     """The operation conflicts with existing state."""
 
 
+class EndedMeanwhileError(ConflictError):
+    """A start or a resume ended because its session was stopped or deleted (``how``)."""
+
+    def __init__(self, how: str, what: str = "The session") -> None:
+        super().__init__(f"{what} was {how} meanwhile")
+        self.how = how
+
+
 class ChannelRenameError(ConflictError):
     """A live channel rename conflicts with the session state."""
 
@@ -80,8 +88,9 @@ class WorkspaceFileError(KTError):
 
     ``code`` is one of ``invalid``, ``outside``, ``missing``, ``directory``,
     ``not_a_folder``, ``exists``, ``denied``, ``too_large``, ``binary``,
-    ``no_space``, ``failed``, ``remote`` (its machine cannot do this), ``away``
-    (its machine is not connected) or ``not_running``.
+    ``no_space``, ``refused`` (this computer cannot read or write it now), ``failed``,
+    ``remote`` (its machine cannot do this), ``away`` (its machine is not connected)
+    or ``not_running``.
     """
 
     def __init__(self, code: str, message: str) -> None:
@@ -90,6 +99,24 @@ class WorkspaceFileError(KTError):
 
     def payload(self) -> dict[str, str]:
         return {"code": self.code, "detail": str(self)}
+
+
+class ComputerRefusedError(KTError, OSError):
+    """This computer refused a file that KT needs, with a sentence for the user.
+
+    ``code`` is one of ``no_space``, ``denied``, ``held``, ``read_only``,
+    ``no_drive``, ``broken``, ``gone``, ``no_locks``, ``in_cloud``, ``too_long`` or
+    ``bad_name``, see :mod:`kohakuterrarium.utils.file.computer`, or ``too_deep`` of a
+    folder that Windows starts no program in.
+    """
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class NoHomeError(KTError, OSError):
+    """KT has no folder of its own to write in; ``KT_CONFIG_DIR`` names one."""
 
 
 class UnansweredError(KTError, ConnectionError):
@@ -156,6 +183,14 @@ class PackageError(KTError, RuntimeError):
     """Base class for package-system errors."""
 
 
+class PackageLibrariesError(PackageError):
+    """A package is in place, but the Python libraries it needs could not be installed."""
+
+    def __init__(self, message: str, *, package: str = "") -> None:
+        super().__init__(message)
+        self.package = package
+
+
 class PackageRefError(PackageError, ValueError):
     """A package reference is malformed or escapes its package root."""
 
@@ -209,11 +244,29 @@ class ResponseStreamError(LLMError):
         return {"code": self.code, "outcome": outcome, "retry_safety": "no_retry"}
 
 
+class ForeignAnswerError(LLMError):
+    """What answered at the address of a model's service is not the answer of one.
+
+    ``body`` is what came, parsed when it was JSON; ``status_code`` the code of an
+    error that the service put into an answer it called good.
+    """
+
+    def __init__(
+        self, address: str, body: object = "", status_code: int | None = None
+    ) -> None:
+        came = " ".join(str(body).split())[:200] if body else "nothing"
+        super().__init__(f"No model answered at {address}. It sent: {came}")
+        self.address = address
+        self.body = body
+        self.status_code = status_code
+
+
 class UnusableResponseError(LLMError):
     """The provider answered with nothing the turn may use, or declined to answer.
 
     ``reason`` is the provider's stop reason or error code, and ``category`` the
-    policy area of a declined request when the provider names one.
+    policy area of a declined request when the provider names one. ``declined``
+    says that it was declined.
     """
 
     def __init__(
@@ -224,8 +277,10 @@ class UnusableResponseError(LLMError):
         category: str = "",
         context_overflow: bool = False,
         keep_text: bool = False,
+        declined: bool = False,
     ) -> None:
         super().__init__(message)
+        self.declined = declined
         self.reason = reason
         self.category = category
         # Text streamed before the end stays in the conversation.
@@ -331,6 +386,43 @@ class SessionLockedError(SessionError, ConflictError, RuntimeError):
         self.holder_pid = holder_pid
 
 
+class HeldUpError(KTError, RuntimeError):
+    """Code of a package that held up everything else in KT and was ended for it.
+
+    It ran for ``seconds`` without an ``await``; ``place`` is the line it was at.
+    """
+
+    def __init__(self, seconds: float, place: str = "") -> None:
+        at = f" at {place}" if place else ""
+        super().__init__(
+            f"its code ran for {seconds:.0f} s without an `await`{at}. Nothing else in "
+            "KT could go on meanwhile, so KT ended it. Long work belongs behind "
+            "`await`, for example `await asyncio.to_thread(function)`"
+        )
+        self.seconds, self.place = seconds, place
+
+
+class PluginBlockError(Exception):
+    """Block a tool or sub-agent call and expose the reason as its result."""
+
+    refused = True
+
+
+class GuardFailedError(PluginBlockError):
+    """The guard ``plugin`` could not check a call, which is refused for that."""
+
+    def __init__(self, plugin: str, error: str) -> None:
+        super().__init__(
+            f"The plugin {plugin} failed while it checked this call, so the call was "
+            f"refused: {error}\nThis is a fault of {plugin} itself, not a judgement "
+            "about the call. Trying again or another way round does not help until the "
+            f"user repairs {plugin} or switches it off; the user sees a warning about "
+            "it. Tell the user what you cannot do meanwhile. You will be told when "
+            "calls go through again."
+        )
+        self.plugin, self.error = plugin, error
+
+
 class ProjectsFileError(KTError, RuntimeError):
     """The saved projects file cannot be read; it is left untouched."""
 
@@ -377,6 +469,10 @@ class MCPCommandNotFoundError(MCPConnectionError, FileNotFoundError):
     """A stdio MCP server's command could not be started."""
 
 
+class MCPToolError(MCPError):
+    """A tool of an MCP server failed; the text is what the server said."""
+
+
 class MCPTimeoutError(MCPConnectionError, TimeoutError):
     """An MCP server did not finish the handshake within its connect timeout."""
 
@@ -411,6 +507,10 @@ class NotDoneError(TurnError):
 
 class AgentNotRunningError(KTError, RuntimeError):
     """An operation needed a started agent but it isn't running."""
+
+
+class WrongLoopError(KTError, RuntimeError):
+    """An agent was asked for a turn from another event loop than the one it runs in."""
 
 
 class ShutdownIncompleteError(KTError, TimeoutError):

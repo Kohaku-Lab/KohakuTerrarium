@@ -2,15 +2,23 @@
 
 import asyncio
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable, Iterable, Coroutine
 from uuid import uuid4
 
+from kohakuterrarium.core.config.foreign.parts import trigger_parts
 from kohakuterrarium.modules.trigger.base import BaseTrigger, weak_reference
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.loop_steps import Tell, in_steps, part
 
 logger = get_logger(__name__)
+
+_vouch = deferred("kohakuterrarium.session.own.parts:vouch")
 
 # Firings later than this threshold record scheduler backlog in the session.
 SCHEDULE_DRIFT_THRESHOLD_S = 1.0
@@ -18,6 +26,9 @@ SCHEDULE_DRIFT_THRESHOLD_S = 1.0
 # Firings in a row without a wait after which a trigger is held to one per turn.
 MAX_UNPACED_FIRINGS = 32
 UNPACED_DELAY_S = 1.0
+
+# In the metadata of a session: no clock wakes its creatures.
+CLOCK_RESTS = "clock_rests"
 
 
 @dataclass
@@ -28,6 +39,11 @@ class TriggerInfo:
     trigger_type: str
     running: bool
     created_at: datetime
+
+
+def _goes_by_clock(trigger: Any) -> bool:
+    event_at = getattr(trigger, "event_at", None)
+    return callable(event_at) and event_at(time.time()) is not None
 
 
 class TriggerManager:
@@ -46,9 +62,16 @@ class TriggerManager:
         self._triggers: dict[str, BaseTrigger] = {}
         self._tasks: dict[str, asyncio.Task] = {}
         self._created_at: dict[str, datetime] = {}
+        # Those of the config, and which of them were taken away since.
+        self._configured: set[str] = set()
+        self._dropped: set[str] = set()
+        # Whether what is there now comes from the session store.
+        self._restoring = False
         self._process_event = process_event
         self._post_event = post_event
         self._running_turn = running_turn
+        # Hears what the user has to know of a trigger from outside KT.
+        self.tell_note: Tell | None = None
         # Observers receive each firing without participating in delivery.
         self.on_trigger_fired: Callable[[str, Any], None] | None = None
         # Pausing blocks loops before they consume another source event.
@@ -56,7 +79,11 @@ class TriggerManager:
         self._resume_gate.set()
         # The agent attaches persistence after session initialization.
         self._session_store: Any = None
+        # The store of a session that comes back, while it is not attached yet.
+        self.returns_to: Any = None
         self._agent_name: str = ""
+        # Saved triggers that are not made here and stay in the session.
+        self.only_kept: list[dict[str, Any]] = []
         self._host_agent_ref: Any = None
         # The engine sets this when a Terrarium hosts the agent.
         self._creature_id: str = ""
@@ -95,7 +122,20 @@ class TriggerManager:
         for trigger in self._triggers.values():
             self._bind_host(trigger)
 
+    def _take_arrived(self, trigger: BaseTrigger) -> None:
+        """Queue what a running ``trigger`` has received; also while triggers pause."""
+        trigger_id = self._id_of(trigger)
+        if self._post_event is not None and trigger.is_running and trigger_id:
+            self._post_backlog(trigger_id, trigger)
+
+    def _id_of(self, trigger: BaseTrigger) -> str:
+        """The id under which ``trigger`` is registered now, or ""."""
+        found = (key for key, value in self._triggers.items() if value is trigger)
+        return next(found, "")
+
     def _bind_host(self, trigger: Any) -> None:
+        if hasattr(trigger, "on_arrival"):
+            trigger.on_arrival = self._take_arrived
         bind = getattr(trigger, "bind_host", None)
         if not callable(bind):
             return
@@ -108,6 +148,21 @@ class TriggerManager:
                 error=str(e),
                 exc_info=True,
             )
+
+    @contextmanager
+    def restoring(self) -> Iterator[None]:
+        """Take in the saved triggers inside of this block, which saves nothing itself."""
+        self._restoring = True
+        try:
+            yield
+        finally:
+            self._restoring = False
+
+    def configure(self, trigger_id: str, trigger: BaseTrigger) -> None:
+        """Register a trigger that the config names; ``start_all`` starts it."""
+        self._triggers[trigger_id] = trigger
+        self._created_at[trigger_id] = datetime.now()
+        self._configured.add(trigger_id)
 
     async def add(
         self,
@@ -152,20 +207,27 @@ class TriggerManager:
 
     def _persist_resumable_triggers(self) -> None:
         """Snapshot every resumable trigger into the session store."""
-        if self._session_store is None:
+        if self._session_store is None or self._restoring:
             return
         try:
+            saved = [
+                {
+                    "trigger_id": tid,
+                    "type": type(t).__name__,
+                    "module": type(t).__module__,
+                    "data": t.to_resume_dict(),
+                }
+                for tid, t in self._triggers.items()
+                if getattr(t, "resumable", False)
+            ]
+            limited = limits_of(self.host_agent) is not None
+            _vouch(self._session_store, trigger_parts(saved), limited=limited)
             self._session_store.save_state(
                 self._agent_name,
                 triggers=[
-                    {
-                        "trigger_id": tid,
-                        "type": type(t).__name__,
-                        "module": type(t).__module__,
-                        "data": t.to_resume_dict(),
-                    }
-                    for tid, t in self._triggers.items()
-                    if getattr(t, "resumable", False)
+                    *saved,
+                    *self.only_kept,
+                    *({"trigger_id": tid, "dropped": True} for tid in self._dropped),
                 ],
             )
         except Exception as e:
@@ -176,6 +238,9 @@ class TriggerManager:
         trigger = self._triggers.pop(trigger_id, None)
         if trigger is None:
             return False
+        if trigger_id in self._configured:
+            self._configured.discard(trigger_id)
+            self._dropped.add(trigger_id)
 
         # Removal was decided above, so converge the persisted snapshot
         # BEFORE any cancellable await: if the caller is cancelled while
@@ -238,6 +303,40 @@ class TriggerManager:
             )
             for tid, trigger in self._triggers.items()
         ]
+
+    @property
+    def clock_rests(self) -> bool:
+        """Whether the session wants its creatures not to be woken by a clock."""
+        store = self.returns_to if self._session_store is None else self._session_store
+        meta = getattr(store, "meta", None)
+        try:
+            return meta is not None and bool(meta.get(CLOCK_RESTS))
+        except Exception as e:
+            # A store that is being closed.
+            logger.debug("Session does not say whether its clock rests", error=str(e))
+            return False
+
+    def next_at(self, trigger: BaseTrigger) -> float | None:
+        """When ``trigger`` wakes the creature next; None where no clock does."""
+        told = getattr(trigger, "next_at", None)
+        rests = self.clock_rests and _goes_by_clock(trigger)
+        return told() if callable(told) and not rests else None
+
+    def clock_times(self) -> dict[str, float]:
+        """When each trigger that goes by a clock is due, also while the clock rests."""
+        clocks = [(k, one) for k, one in self._triggers.items() if _goes_by_clock(one)]
+        times = {key: one.next_at() for key, one in clocks}
+        return {key: at for key, at in times.items() if at is not None}
+
+    def fire(self, trigger_id: str) -> None:
+        """Send now what the clock of a trigger would send when it is due.
+
+        Raises :class:`KeyError` for one that is not there or has no clock.
+        """
+        trigger = self._triggers[trigger_id]
+        event = trigger.event_at(self.clock_times()[trigger_id])
+        logger.info("Trigger fired by hand", trigger_id=trigger_id)
+        self._post_firing(trigger_id, event)
 
     def get_trigger(self, trigger_id: str) -> BaseTrigger | None:
         """Get the raw trigger instance."""
@@ -307,6 +406,7 @@ class TriggerManager:
         events without ever waiting is paced by the turn as well.
         """
         unpaced = 0
+        of = part(trigger_id, trigger, tell=self.tell_note)
         while trigger.is_running:
             try:
                 # Gate before source consumption so pausing cannot lose an event.
@@ -315,17 +415,12 @@ class TriggerManager:
                     break
                 waited: list[bool] = []
                 asyncio.get_running_loop().call_soon(waited.append, True)
-                event = await trigger.wait_for_trigger()
+                event = await in_steps(of, trigger.wait_for_trigger)
                 unpaced = 0 if waited else unpaced + 1
+                if event and self.clock_rests and _goes_by_clock(trigger):
+                    continue
                 if event:
-                    trigger_id = next(
-                        (
-                            key
-                            for key, value in self._triggers.items()
-                            if value is trigger
-                        ),
-                        trigger_id,
-                    )
+                    trigger_id = self._id_of(trigger) or trigger_id
                     logger.info(
                         "Trigger fired",
                         trigger_id=trigger_id,
@@ -334,6 +429,7 @@ class TriggerManager:
                     # Record only material scheduling delays to avoid telemetry noise.
                     self._maybe_emit_schedule_drift(trigger_id, trigger, event)
                     if self._post_event is None:
+                        self._sign(trigger_id, event)
                         self._fire_notification(trigger_id, event)
                         await self._process_event(event)
                         continue
@@ -346,6 +442,9 @@ class TriggerManager:
                         # Others wait for the end of a joined turn as well.
                         if end := turn_end or self._running_turn():
                             await asyncio.wait({end})
+                elif not waited:
+                    # One that returns nothing without waiting leaves time to the rest.
+                    await asyncio.sleep(UNPACED_DELAY_S)
             except asyncio.CancelledError:
                 break
             except Exception as e:
@@ -374,8 +473,15 @@ class TriggerManager:
 
         Returns the future of the turn the event opens, if there is one.
         """
+        self._sign(trigger_id, event)
         self._fire_notification(trigger_id, event)
         return self._post_event(event)
+
+    def _sign(self, trigger_id: str, event: Any) -> None:
+        """Say above a trigger's own prompt that nobody typed it, and what fired."""
+        prompt = getattr(self._triggers.get(trigger_id), "prompt", None)
+        if prompt and event.prompt_override == prompt:
+            event.prompt_override = f"[Trigger {trigger_id} fired]\n{prompt}"
 
     def post_unread(self, trigger_id: str, events: Iterable[Any]) -> None:
         """Queue events that a trigger had received when it was taken away."""

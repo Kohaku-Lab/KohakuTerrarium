@@ -6,6 +6,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  max-height: 32vh;
+  margin-bottom: 0.5rem;
+  overflow-y: auto;
+}
+
+.kt-chat-composer__attachments + .kt-given-notes {
   margin-bottom: 0.5rem;
 }
 
@@ -26,7 +32,14 @@
 .kt-chat-composer__name {
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
+}
+
+.kt-chat-composer__size {
+  flex: none;
+  color: var(--kg-muted);
+  font-size: var(--kt-fs-micro);
 }
 
 .kt-chat-composer__shell {
@@ -52,12 +65,14 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
 }
 
 .kt-chat-composer__shell textarea::placeholder {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
 }
 
 .kt-chat-composer__shell button,
@@ -70,6 +85,14 @@
   cursor: pointer;
 }
 
+/* A button that is only a picture has it in its middle, not on a line of text. */
+.kt-chat-composer__shell button:has(> [class*="i-carbon-"]:only-child) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
 .kt-chat-composer__shell button:disabled,
 .kt-chat-composer__chip button:disabled {
   cursor: not-allowed;
@@ -79,6 +102,17 @@
 /* A press on it goes to the shell, which leaves the focus in the text field. */
 .kt-chat-composer__shell > .kt-chat-composer__primary:disabled {
   pointer-events: none;
+}
+
+/* What is attached stands before the text to the eye, and is reached after it. */
+.kt-chat-composer__shell:not(.is-stacked)
+  > :is(
+    .kt-chat-composer__action--attach,
+    .kt-chat-composer__action--more,
+    .kt-chat-composer__action--file,
+    .kt-chat-composer__action--image
+  ) {
+  order: -1;
 }
 
 /* With a toolbar the textarea takes the first row; every control shares the row below it. */
@@ -98,6 +132,20 @@
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
+}
+
+/* In a narrow column the toolbar has a row of its own between the text and the buttons. */
+@container (max-width: 24rem) {
+  .kt-chat-composer__shell.is-stacked.is-desktop textarea {
+    order: -2;
+  }
+  .is-desktop > .kt-chat-composer__toolbar {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .is-desktop > .kt-chat-composer__action--image {
+    margin-right: auto;
+  }
 }
 
 .kt-chat-composer__file-input {

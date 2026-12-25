@@ -25,7 +25,7 @@ from tests.helpers.history_preparation import (
 )
 
 NAME = "probe"
-STEP = "_reload_branch_view"
+STEP = "prepare_branch_view"
 
 
 @pytest.fixture
@@ -89,12 +89,6 @@ async def test_a_view_that_names_part_of_the_live_path_prepares_nothing(
     with pytest.raises(ValueError, match="branch 9 does not exist for turn 1"):
         await _send(agent, "NOWHERE", {1: 9})
     assert live_branch_path(agent) == {1: 2, 2: 1, 3: 1}
-
-
-async def test_an_agent_without_a_digest_answers_from_the_log(agent, monkeypatch):
-    monkeypatch.setattr(agent.session_store, "event_digest", None)
-    await _send(agent, "ON", {1: 1})
-    assert _said(agent) == [*FIRST_BRANCH, ("user", "ON")]
 
 
 @pytest.mark.parametrize("moves, expected", [(1, (2, 0)), (9, (2, 1))])

@@ -3,8 +3,8 @@
     <p v-if="!entries.length" class="col-span-full kt-text-caption text-warm-400 italic">{{ layout.empty || "This module has no runtime-mutable options." }}</p>
 
     <component :is="group.advanced ? 'details' : 'div'" v-for="group in groups" :key="String(group.advanced)" :class="group.advanced ? 'border-t kt-v2-line pt-3' : ''">
-      <summary v-if="group.advanced" class="cursor-pointer kt-text-caption font-medium text-warm-500 py-1">{{ layout.advancedLabel }}</summary>
-      <div class="grid grid-cols-1 sm:grid-cols-2" :class="[layout.spacious ? 'gap-x-5 gap-y-5' : 'gap-x-3 gap-y-2.5', group.advanced ? 'pt-4' : '']">
+      <FoldSummary v-if="group.advanced" class="kt-text-caption font-medium py-1">{{ layout.advancedLabel }}</FoldSummary>
+      <div class="grid grid-cols-2 tight:grid-cols-1" :class="[layout.spacious ? 'gap-x-5 gap-y-5' : 'gap-x-3 gap-y-2.5', group.advanced ? 'pt-4' : '']">
         <div v-for="entry in group.entries" :key="entry.key" class="flex flex-col min-w-0" :class="[layout.spacious ? 'gap-2' : 'gap-1', isWide(entry) || entry.ui.wide ? 'col-span-full' : 'col-span-1']" :data-field="entry.key">
           <label class="font-medium flex items-center gap-1 min-w-0" :class="layout.spacious ? 'kt-text-body text-warm-600 dark:text-warm-300' : 'kt-text-body text-warm-500'">
             <span :class="entry.ui.label ? '' : 'font-mono'" class="truncate">{{ entry.ui.label || entry.key }}</span>
@@ -15,29 +15,29 @@
           </label>
 
           <!-- enum -->
-          <el-select :disabled="disabled" v-if="entry.spec?.type === 'enum'" v-model="draft[entry.key]" :size="layout.spacious ? 'default' : 'small'" :placeholder="entry.ui.placeholder || String(entry.spec?.default ?? '')">
+          <el-select :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-if="entry.spec?.type === 'enum'" v-model="draft[entry.key]" :size="layout.spacious ? 'default' : 'small'" :placeholder="entry.ui.placeholder || String(entry.spec?.default ?? '')">
             <el-option v-for="v in entry.spec?.values || []" :key="v" :value="v" :label="enumLabel(entry, v)" :disabled="Boolean(entry.spec?.disabled_values?.[v])" />
           </el-select>
 
           <!-- bool -->
-          <el-switch :disabled="disabled" v-else-if="entry.spec?.type === 'bool'" v-model="draft[entry.key]" />
+          <el-switch :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'bool'" v-model="draft[entry.key]" />
 
           <!-- int / float -->
-          <el-input-number :disabled="disabled" v-else-if="entry.spec?.type === 'int' || entry.spec?.type === 'float'" v-model="draft[entry.key]" :min="entry.spec?.min" :max="entry.spec?.max" :step="entry.spec?.type === 'float' ? 0.1 : 1" :precision="entry.spec?.type === 'float' ? undefined : 0" size="small" controls-position="right" class="!w-full" />
+          <el-input-number :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'int' || entry.spec?.type === 'float'" v-model="draft[entry.key]" :min="entry.spec?.min" :max="entry.spec?.max" :step="entry.spec?.type === 'float' ? 0.1 : 1" :precision="entry.spec?.type === 'float' ? undefined : 0" size="small" controls-position="right" class="!w-full" />
 
-          <!-- list of strings (newline-separated textarea) -->
-          <el-input :disabled="disabled" v-else-if="entry.spec?.type === 'list' && (entry.spec?.item_type === 'string' || !entry.spec?.item_type)" :model-value="listToText(draft[entry.key])" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" :placeholder="layout.listPlaceholder || 'One value per line'" @update:model-value="draft[entry.key] = textToList($event)" />
+          <!-- list of words (newline-separated textarea) -->
+          <el-input :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'list' && !isJson(entry.spec)" :model-value="listToText(draft[entry.key])" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" :placeholder="layout.listPlaceholder || 'One value per line'" @update:model-value="draft[entry.key] = textToList($event)" />
 
-          <!-- dict (JSON textarea) -->
-          <el-input :disabled="disabled" v-else-if="entry.spec?.type === 'dict'" :model-value="dictText[entry.key]" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" placeholder='{"soft": 30, "hard": 50}' @update:model-value="onDictInput(entry.key, $event)" />
+          <!-- dict, or a list of them (JSON textarea) -->
+          <el-input :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="isJson(entry.spec)" :model-value="dictText[entry.key]" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" :placeholder="entry.ui.placeholder || entry.spec?.placeholder || (entry.spec?.type === 'list' ? '[]' : '{}')" @update:model-value="onDictInput(entry.key, $event)" />
 
           <!-- string (default) -->
-          <el-input :disabled="disabled" v-else v-model="draft[entry.key]" :size="layout.spacious ? 'default' : 'small'" :placeholder="entry.ui.placeholder || String(entry.spec?.default ?? '')" />
+          <el-input :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else v-model="draft[entry.key]" :size="layout.spacious ? 'default' : 'small'" :placeholder="entry.ui.placeholder || String(entry.spec?.default ?? '')" />
 
           <p v-if="dictErrors[entry.key]" class="kt-text-micro text-coral font-mono">{{ layout.invalidJson || "Invalid JSON" }}: {{ dictErrors[entry.key] }}</p>
           <p v-if="entry.ui.hint || entry.spec?.hint" :class="layout.spacious ? 'kt-text-caption text-warm-500 leading-relaxed' : 'kt-text-micro text-warm-400'">{{ entry.ui.hint || entry.spec.hint }}</p>
           <details v-if="entry.ui.availability && Object.keys(entry.ui.disabledValues || entry.spec?.disabled_values || {}).length" class="kt-text-caption text-warm-500 leading-relaxed">
-            <summary class="cursor-pointer">{{ layout.availabilityLabel }}</summary>
+            <FoldSummary>{{ layout.availabilityLabel }}</FoldSummary>
             <div v-for="notice in unavailableNotices(entry)" :key="notice.reason" class="mt-2 pl-3 border-l kt-v2-line">
               <p class="font-medium">{{ notice.labels.join(" / ") }}</p>
               <p class="mt-1 break-words whitespace-pre-line">{{ notice.reason }}</p>
@@ -49,7 +49,7 @@
     </component>
 
     <!-- status indicator (auto-sync) ─────────────────────────── -->
-    <div v-if="entries.length" class="flex items-center gap-1.5 pt-1" :class="layout.spacious ? 'kt-text-caption text-warm-500 min-h-4' : 'kt-text-micro text-warm-400 italic h-4'">
+    <div v-if="entries.length && (!partOfDraft || status === 'error')" class="flex items-center gap-1.5 pt-1" :class="layout.spacious ? 'kt-text-caption text-warm-500 min-h-4' : 'kt-text-micro text-warm-400 italic h-4'">
       <span v-if="status === 'saving'" class="flex items-center gap-1">
         <span class="i-carbon-renew animate-spin kt-text-micro" />
         {{ layout.saving || "saving…" }}
@@ -69,6 +69,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from "vue"
+import FoldSummary from "@/design/text/FoldSummary.vue"
 
 /**
  * Auto-sync schema-driven options form for a single module.
@@ -86,6 +87,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue"
  */
 
 const SAVE_DEBOUNCE_MS = 500
+const DRAFT_DEBOUNCE_MS = 100
 const SAVED_FLASH_MS = 1500
 
 const props = defineProps({
@@ -99,6 +101,8 @@ const props = defineProps({
   submitFn: { type: Function, required: true },
   presentation: { type: Function, default: null },
   disabled: { type: Boolean, default: false },
+  /** The values belong to a draft that the parent saves, so nothing is said of saving here. */
+  partOfDraft: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(["applied"])
@@ -127,6 +131,11 @@ const entries = computed(() =>
 const groups = computed(() => [false, true].map((advanced) => ({ advanced, entries: entries.value.filter((entry) => Boolean(entry.ui.advanced) === advanced) })).filter((group) => group.entries.length))
 
 const hasDictError = computed(() => Object.values(dictErrors.value).some(Boolean))
+
+/** Whether an option is typed as JSON. */
+function isJson(spec) {
+  return spec?.type === "dict" || (spec?.type === "list" && spec.item_type === "dict")
+}
 
 /**
  * Whether a field needs the full row width.
@@ -223,7 +232,7 @@ function syncFromProps() {
   initial.value = deepClone(next)
   dictText.value = Object.fromEntries(
     Object.entries(props.schema || {})
-      .filter(([, spec]) => spec?.type === "dict")
+      .filter(([, spec]) => isJson(spec))
       .map(([key]) => [key, objToJson(next[key])]),
   )
   dictErrors.value = {}
@@ -300,10 +309,13 @@ async function saveChanges() {
 
 function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => {
-    saveTimer = null
-    flushSave()
-  }, SAVE_DEBOUNCE_MS)
+  saveTimer = setTimeout(
+    () => {
+      saveTimer = null
+      flushSave()
+    },
+    props.partOfDraft ? DRAFT_DEBOUNCE_MS : SAVE_DEBOUNCE_MS,
+  )
 }
 
 watch(

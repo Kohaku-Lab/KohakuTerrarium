@@ -6,11 +6,17 @@ this computer: the host's copy of a session that runs on a worker.
 """
 
 import asyncio
+import time
 from collections.abc import Collection, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.studio.node.sessions.here import ask_here, paths_here
+from kohakuterrarium.studio.persistence.session_index import (
+    open_session_index,
+    read_entry_from_disk,
+)
+from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.members import saved_id, saved_member
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
@@ -33,6 +39,14 @@ logger = get_logger(__name__)
 Place = tuple[str, str]
 
 
+def _show_in_lists(copy: Path) -> None:
+    """Have the lists of saved sessions say what the host's copy of one says now."""
+    entry = read_entry_from_disk(copy) if copy.is_file() else None
+    if entry is not None:
+        index = open_session_index(listing_folder(copy))
+        index.upsert(entry.with_known(index.get(entry.filename)))
+
+
 class SavedTeams:
     """Writes the teams of one service in the background, the newest last.
 
@@ -51,6 +65,8 @@ class SavedTeams:
         self._unsure: set[str] = set()
         self._task: asyncio.Task[None] | None = None
         self._again = False
+        # When what is not written yet began to change.
+        self._since: float | None = None
         self._timer: asyncio.TimerHandle | None = None
         self._closed = False
 
@@ -62,6 +78,7 @@ class SavedTeams:
         if not (self._filed or self._unsure or self._links() or due == 0):
             return
         self._again = True
+        self._since = self._since or time.time()
         if self._task is not None and not self._task.done():
             return
         try:
@@ -104,8 +121,9 @@ class SavedTeams:
     async def _run(self) -> None:
         while self._again:
             self._again = False
+            at, self._since = self._since or time.time(), None
             try:
-                await self._write_changed()
+                await self._write_changed(at)
             except Exception:
                 logger.exception("the teams of sessions were not saved")
             if self._machines.due_in() == 0:
@@ -126,7 +144,7 @@ class SavedTeams:
         except OSError as exc:
             logger.warning("the machines that are here are not saved", error=str(exc))
 
-    async def _write_changed(self) -> None:
+    async def _write_changed(self, at: float) -> None:
         links = self._links()
         places = {graph: (node, graph) for link in links for node, graph in link}
         teams = {
@@ -155,7 +173,7 @@ class SavedTeams:
                     name = await asyncio.to_thread(saved_id, own)
                     entries[one] = saved_member(name, node, own)
                 members.append(entries[one])
-            if await self._write(graph_id, path, members):
+            if await self._write(graph_id, path, members, at):
                 self._filed[path] = (graph_id, team)
                 self._unsure.discard(graph_id)
 
@@ -180,16 +198,16 @@ class SavedTeams:
         return self._service.mirror.path_of(graph_id)
 
     async def _write(
-        self, graph_id: str, path: Path, members: list[dict[str, str]]
+        self, graph_id: str, path: Path, members: list[dict[str, str]], at: float
     ) -> bool:
         """Write the team of one session, empty for none; whether that was done."""
         try:
             if graph_id in paths_here(self._service):
-                await ask_here(
-                    self._service, "sessions.note_team", name=graph_id, members=members
-                )
+                told = {"name": graph_id, "members": members, "at": at}
+                await ask_here(self._service, "sessions.note_team", **told)
             else:
-                await self._service.mirror.note_team(graph_id, members)
+                await self._service.mirror.note_team(graph_id, members, at)
+                await asyncio.to_thread(_show_in_lists, path)
         except Exception as exc:  # noqa: BLE001 - it is tried after the next change
             logger.warning("a team is not saved", path=str(path), error=str(exc))
             return False

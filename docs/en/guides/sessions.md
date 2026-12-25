@@ -20,13 +20,24 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt-ui`) | `kt resume`, `kt resume --last` |
-| Search what was said | **History** → **View** → **Find** | | `kt search <session> <words>` |
-| Copy it into a new one | | `/fork` | |
-| Write the conversation to a file | **History** → **View** → **Export** | `/export` | |
-| Delete it | **History** → the session's menu (`···`) → **Delete** | The launcher | |
+| Find a session by what was said | **History**: a word in the search, a month, a creature, a project; or Ctrl+K | `/resume` | |
+| Search inside one | **History** → **View** → **Find** | | `kt search <session> <words>` |
+| Keep one on top, or out of the way | The session's menu (`···` in **History**, a right click in the sidebar, a long press on a phone) → **Pin**, **Hide** | The launcher, or `/sessions` | |
+| Go on from the middle in a new one | The branch button under an answer, in the chat or in **History** → **View** | `/fork` | |
+| Compare two | **History** → **View** → **Diff** | | |
+| Give it to somebody, or keep it as a file | **History** → the session's menu (`···`) → **Export as a session file**, **a web page** or **Markdown** | `/export` | |
+| Give a copy to another account of the same server | **History** → the session's menu (`···`) → **Give a copy to…**; see [Give somebody a copy](give-a-copy.md) | `/give` | `kt admin users give` |
+| Open one that somebody gave you | **History** → **Open a session file** | | `kt resume <file>` |
+| Delete it | **History** → the session's menu (`···`) → **Delete**; tick the box there to delete its pictures and videos too | The launcher, or `/sessions` | |
+| Delete several | **History** → **Select several**; on a phone it is in the sheet beside the search | | |
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
 | Do not save this one | | | `--no-session` |
-| Choose who writes the one-line summaries | Settings → **Creature runtime** → **Session summaries** | | |
+| Choose who writes the one-line summaries | Settings → **Behaviour** → **Advanced** → **Session summaries** | | |
+
+A branch is the team as it was at that moment. A creature you removed later is in it, with
+its conversation, channels and wiring; one that joined later is not. Without an event,
+`/fork` copies the team as it is now. A session from an older KT may not know enough of
+somebody who left: then the branch says who is missing.
 
 ## When a creature stops
 
@@ -34,15 +45,47 @@ The end of its chat says which of these it is:
 
 | What you see | Why | What to do |
 |---|---|---|
-| It finished its answer | The turn is over; a creature works on only while it has a task | Write to it, or give it a [goal](goal.md) to stay at |
+| It finished its answer | The turn is over; a creature works on only while it has a task | Write to it, or give it a [Drive](goal.md) to stay at |
 | A question with buttons | It [asks before a change](asking-before-changes.md), or has a question for you | Answer |
-| "Asks again at ..." | The service of its model does not answer | [Nothing: it goes on by itself](models-and-keys.md#when-the-model-does-not-answer) |
+| "Trying again at ..." | The service of its model does not answer | [Nothing: it goes on by itself](models-and-keys.md#when-the-model-does-not-answer) |
 | A red error | The model refused: a wrong key, no credit, a model that is not there | Repair it or choose another model, then send the message again |
 | **Stopped** and a reason | A [limit](cost.md#stop-at-a-limit) was reached, or it repeated one call without getting further | Write to it: say what to do instead, or change the limit |
 | **Continue** above the message box | KT ended while it worked | **Continue**, or write to it |
 | The session is only in **History** | It was ended, or KT was closed | **Resume** |
 
 A Gems or an outside agent that manages KT sees the same reasons when you ask it.
+
+## When you close the window
+
+A creature works in KT, not in the window. It goes on as long as the KT it runs in does:
+
+| You close | What your creatures do |
+|---|---|
+| A tab in KT, the browser, the page on the phone | They go on. Open KT again, and you see what they did |
+| The window of the installed desktop app | They stop with it and are saved. With Settings → **Desktop** → **Keep running in the tray** they go on, and also while a [Gems](gems.md) lives there |
+| The window of `kt app` | They stop with it and are saved, unless a Gems lives there |
+| The terminal with `kt web` | They stop and are saved |
+| The terminal after `kt serve start` | They go on until `kt serve stop` |
+| ktui or `kt run` | They stop and are saved. Those that run in a KT server go on there |
+| VS Code | They go on |
+| The lid: the computer sleeps | They stand still and go on when it wakes. **Keep the computer awake** in Settings → **Desktop** prevents that |
+
+Sessions that ran come back when the same KT starts again, and a creature that was in the
+middle of a turn goes on with it. One that you had paused or stopped stays so. Each is told once which of
+its jobs ended with KT, and what others wrote to it that it had not read. Anything else you open from **History** → **Resume**.
+
+## When you deleted a session
+
+A deleted session cannot be recovered or undeleted: KT keeps no copy, there is no trash to restore it from, and the copies
+on other machines go too. What is still there:
+
+- **What it changed in your folders.** Deleting a session touches none of it.
+- **Its pictures, videos and other files**, unless you ticked the box that deletes them too:
+  Settings → **Files** lists them.
+- **What you took out before**: a session you continued in a new one from the middle, an
+  exported session file or page, or a [backup](back-up-and-move.md) of the KT folder.
+
+A session that you only closed is not deleted. It is in **History**.
 
 ## The `.kohakutr` file
 
@@ -57,7 +100,9 @@ A Gems or an outside agent that manages KT sees the same reasons when you ask it
 | `subagents` | sub-agent conversation snapshots keyed by parent + name + run |
 | `jobs` | tool and sub-agent job records |
 | `messages` | saved conversations per agent and branch, in shared segments (for fast resume) |
-| `history_blocks`, `history_vectors` | Keyword (FTS5) and vector index over events (for `kt search`; the vectors come from `kt embedding`) |
+| `conversation` | which messages the newest saved conversation of each agent consists of |
+| `event_paths` | the branch each event is on |
+| `turn_rollup` | tokens and cost of each turn |
 
 The format is append-only for event data and versioned through KohakuVault's auto-pack. Binary artifacts can also live in a sibling `<session>.artifacts/` directory, so when a run generated images or other binary outputs, archive the `.kohakutr` file and its artifacts directory together.
 
@@ -71,7 +116,7 @@ When history is stable, editing and regenerating a user turn rebuild its origina
 
 Saved assistant messages and settled tool results retain their structured content and call/result pairing. A failed tool may return diagnostic media or partial files; its saved output remains structured, with error and exit status recorded separately. Replaying a settled result does not execute the tool again. Different generated image bytes use different artifact paths, so a new sibling does not overwrite the earlier generated image. A settled background result is available to compatible branches that retain its call, but not to a branch that excludes that call; saving a result does not itself continue an unselected branch.
 
-Inline bytes are immutable copies: data URLs and inline file contents, including binary `FilePart.data_base64`, are retained in saved history, so mutating a derived workspace copy of an extracted file does not change later replay. Binary files are not reduced to display placeholders before storage. Request preparation still uses the existing file reader and provider capabilities; saving bytes does not imply that every MIME type is readable by the model, and display previews continue to omit base64 payloads. Live workspace paths (`file://` and similar) remain dynamic and are reread from disk when a request is prepared.
+Inline bytes are immutable copies: data URLs and inline file contents, including binary `FilePart.data_base64`, are retained in saved history, so mutating a derived workspace copy of an extracted file does not change later replay. The bytes of a sound or a video that a tool returns become a file beside the session instead. Binary files are not reduced to display placeholders before storage. Request preparation still uses the existing file reader and provider capabilities; saving bytes does not imply that every MIME type is readable by the model, and display previews continue to omit base64 payloads. Live workspace paths (`file://` and similar) remain dynamic and are reread from disk when a request is prepared.
 
 Generated artifacts live beside the session file in `<session>.artifacts/` (`generated_images/`, `generated_videos/`, `tool_outputs/`). An explicit `--session` path, programmatic `session=`, or `Terrarium(session_dir=...)` owns those artifacts even when `KT_SESSION_DIR` points at a different default directory. Outgoing provider requests resolve stored artifact URLs to data URLs at the provider boundary; the conversation snapshot keeps the compact session-relative reference. Local images are resolved only for the content the provider selects: images removed by an existing request budget, or from roles the provider does not send as images, do not need to be readable for that request.
 
@@ -109,7 +154,8 @@ through the ordinary request and event-writing APIs. It does not execute saved
 tools again.
 
 Sessions with compaction or context cutoffs, pending work, multimodal messages,
-configured plugins, resumable triggers, MCP servers, or a terrarium, files of
+configured or default plugins, configured or resumable triggers, a startup
+trigger, MCP servers, or a terrarium, files of
 older writers, and checkpoints with unsupported or inconsistent metadata use the
 general restoration path.
 
@@ -140,17 +186,33 @@ be downloaded as it is (**Download the file**) and deleted. When its newest chan
 still in a `-wal` file beside it, the download is a zip archive of both; keep the two
 together. KohakuTerrarium removes no damaged session by itself.
 
+### When this computer says no
+
+A full disk, a file held by an antivirus or a sync program such as OneDrive, a read-only folder or a drive that is not there: KT names the file and the reason, on the page, in ktui and in the terminal. While the disk is full the page says so at the top, also when KT was started then: sessions, their history and Pearls can be read, and what has to be saved, such as a new session, says why it does not work. Saving goes on by itself as soon as there is room.
+
+- **While a session runs**: a line in the chat says that it could not be saved. KT keeps what is said in memory, tries again by itself, and takes the line away once everything is in the file. When the session or KT is closed before that, the latest messages are written to KT's own folder, or to the one for temporary files, and go into the session when KT starts or opens it again. The terminal and `kt serve stop` name the session and the file. Only when neither folder has room are they lost.
+- **A setting**: the old file stays as it is. Save again once the file can be written.
+- **A new session**: it does not start when its file cannot be made. Free the folder, or choose another one with `KT_SESSION_DIR`.
+- **The working folder is gone**: a line in the chat says so before the answer. The creature goes on; its commands fail until the folder is back or you choose another.
+- **The computer slept**: the turn goes on after it wakes. A command whose time limit ran out meanwhile tells the creature that the computer slept.
+- **`kt run --task`** prints these lines on stderr, beside the answer.
+
 ### Older session formats
 
 Opening a session of an older format to continue it writes a new file beside it,
 `<name>.kohakutr-v4`, and continues there. The old file stays as it was, so the
-two together need more disk space. KohakuTerrarium 2.x goes on in the old file,
-which holds the session as it was before; what is written there becomes a session
+two together need more disk space. A very long session takes some seconds for this,
+once. Looking at an older session in **History**, searching in it and forking it change
+nothing in its file. The search index of a session is a file of its own in
+`.kt-search` beside the sessions. It can be deleted: the next search builds the part
+for words again, and `kt embedding` the vectors, with what the model costs. KohakuTerrarium 2.x
+goes on in the old file, which holds the session as it was before; what is written there becomes a session
 of its own once a newer version opens or lists it. 2.2 refuses a session that also
 has a `.kohakutr.v3` file; move that file away first. Sessions made with the new
 version are only for the new version.
 
-Settings > Storage lists the old files and what they take, and deletes them when you
+Settings > Files shows what sessions take on the disk, and of it old files, search
+indexes and media. It lists the old files and what they take, and deletes them when you
 ask for it. 2.x can then no longer open these sessions, and KohakuTerrarium can no
 longer repair a damaged session from its old file. Sessions whose old file was written
 to since are not in the list.
@@ -185,11 +247,11 @@ its pictures, videos and other files, not ticked at first, with their number and
 size. Even then they stay when another saved session may show them: a fork, a
 merged or split session, or one of the same team. The pearls of a session are
 deleted with it; a fork keeps its own. What stayed on the
-computer KT runs on is listed under Settings → **Storage** with its size, and can be
+computer KT runs on is listed under Settings → **Files** with its size, and can be
 deleted there: of one session at once, all of it after a question. Use `--no-session` to opt out of session persistence.
 
 A `kt run` in which nothing happened leaves no session file. The file stays as soon
-as there was a turn, a message in a channel, a goal or another drive, a name, a change
+as there was a turn, a message in a channel, a Drive, a name, a change
 to the graph, or a message that still waits. A file named with `--session <path>`
 always stays, and so does one that cannot be read.
 
@@ -265,7 +327,7 @@ On each turn KohakuTerrarium records:
 
 - **Conversation snapshots**: raw message dicts via msgpack, in segments that branches share. Preserves `tool_calls`, multimodal content, and metadata.
 - **Event log**: one entry per chunk, tool call, sub-agent output, trigger fire, channel message, compact, interrupt, or error. This is the canonical history.
-- **Sub-agent conversations**: saved before the sub-agent is destroyed, so you can inspect what it did after the fact.
+- **Sub-agent conversations**: saved while the sub-agent works and when it ends, so you can inspect what it did after the fact.
 - **Memory and channel messages**: per-agent and per-channel.
 - **Job records**: outputs of long-running tools and sub-agents.
 - **Resumable triggers**: any `BaseTrigger` subclass with `resumable: True` serializes to `state` and restores on resume.
@@ -311,15 +373,22 @@ supported operating conditions.
 
 ```bash
 kt resume --last            # most recent session
-kt resume                   # interactive picker (10 most-recent shown)
+kt resume                   # the 10 most recent; Enter takes the newest
 kt resume "Shopping list"  # by title, or a part of it
 kt resume graph_1a2b        # by file name, or a part of it
+kt resume "retry timeout"   # by words that were said in it, when no name fits
 kt resume ~/backup/run.kohakutr
 ```
 
+A session that a [worker](laboratory.md) has goes on on that worker, through the KT that runs on
+this computer; the list names its machine. `--here` goes on with it on this computer.
+
+A session that a KT on this computer runs already is shown from there, as `kt attach` does.
+With `--task`, or with lines on standard input, that KT does the work and the answers come back here.
+
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 
-Flags the same as `kt run`: `--mode`, `--llm`, `--log-level`, plus `--pwd <dir>` to override the working directory.
+Flags the same as `kt run`: `--mode` (`cli`, `plain`, `tui`, `ktui`), `--llm`, `--log-level`, `--log-stderr`. `--pwd <dir>` works in another folder; when the old one is gone and there is no `--pwd`, `kt resume` asks for one. `--missing-images` says what happens with [pictures that are gone](#troubleshooting), and `--all-parts` uses all that [a session from elsewhere](#a-session-from-elsewhere) names.
 
 After graphs merge, resuming a retired source file follows its recorded successor
 to the current graph and its latest conversation. If that graph is already
@@ -333,6 +402,7 @@ history. Retain referenced successor files when archiving a merged run.
 
 Programmatic resume mirrors this (see [Sessions from Python](#sessions-from-python)):
 
+<!-- kt-docs: not run: needs two saved sessions -->
 ```python
 from kohakuterrarium import Terrarium
 
@@ -418,6 +488,11 @@ the session, so a still-live runtime remains in the rail. After the backend
 reports a stopped or disconnected creature as inactive, the row disappears on
 the next refresh. **View** on the **History** page only reads; **Resume** starts the session again.
 
+You do not have to wait for a session, a creature or a Gems that is still starting,
+being resumed or coming back after a restart, here or on another machine: stop, end,
+rename or delete it at once. Nothing stays of a first start that you stop; a saved
+session stays as it was, and does not come back by itself.
+
 Every newly persisted session has a stable `conversation_id`. Runtime graph
 IDs may change after restart or resume, and filenames may be moved or renamed,
 but those changes do not create duplicate records. `GET /api/sessions/open`
@@ -434,44 +509,84 @@ synchronize this marker with the saved store before the rail refreshes.
 
 Resume is singleflight per saved session: concurrent browser requests share
 one server operation, while cancellation of one waiter does not cancel the
-shared resume. A failed operation can be retried. Cluster resume is all-or-error:
-if any member cannot resume or any saved link cannot be restored, the server
+shared resume. A failed operation can be retried. In a team over several
+machines, members whose machine is away do not hold up the others and
+[join later](laboratory.md#resume). For the others the resume is all-or-error:
+if one of them cannot resume or any saved link cannot be restored, the server
 compensates already resumed members, removes partial runtime metadata, preserves
 the original saved lifecycle, and returns a non-success response rather than a
 degraded partial cluster.
 
 ## Finding saved sessions in Studio
 
-The **History** page shows the name of the terrarium or of the primary creature, and
-below it the title. Resume, history, and deletion use the file name. Open chat
-and inspector tabs refresh their names when runtime metadata arrives, without
-closing the tab.
+A row of the **History** page says the title or the name of the session first, below it the
+summary and where that comes from (such as **from the first prompt**), then its creature,
+its turns and its working folder. The small arrow on the row opens the latest exchange.
 
-Listing previews use the latest nonempty user message in the primary creature's
-saved active conversation, excluding tool feedback. Legacy sessions without a
-readable snapshot fall back to their first user-input event. An empty saved
-conversation has an empty preview. This is a short text preview, not an AI summary;
-compacted snapshots may not contain older user messages.
+A session that another KT has open, such as `kt run` in a terminal, says so in its row.
 
-Search, choose a project, and sort by **Recently active** or **Newest** on that page.
-The search covers all saved sessions, not only the ones on the screen.
+Search, choose a project, a month or a creature, and sort by **Recently active**,
+**Newest** or, for a search, **Best match** on that page. The search covers all saved
+sessions, not only the ones on the screen: their titles, summaries, folders and creatures,
+and what you and the creatures said in them. What tools returned is found by the search
+inside a session. A row found by what was said shows that place, and **View** opens the
+**Find** tab with the same words searched. There a click on a result opens the place in the conversation, and the
+small button on it the turn in **Trace**.
+
+The words are read once for each session. After an update KT does that by itself in the
+background, slower while a creature works. A search that comes first shows what it has and
+how many sessions are left.
+
+**Pin** and **Hide** are in the menu of a session, and for several at once under **Select
+several**. Pinned sessions stand first in their project and in **History**, the last used one
+on top. Hidden ones are gone from the sidebar and from the first page on a phone; in
+**History** the eye beside the search shows them, and a search finds them and says so. While a
+hidden session runs or asks you something it is in its place again. Both are kept on the
+server for each user, so every browser, the phone and the terminal UI show the same.
+The list of `kt resume` follows them too, and so does what a Gems sees. When a pinned session
+is merged into another one, that one is pinned.
+
+The conversations in which Studio [raises a creature](raising-creatures.md) are in none of these lists and
+in no search; the same eye in **History** shows them too.
+
+## Going on from the middle
+
+The branch button under an answer copies the session up to that answer into a new one and
+opens it. The first session stays as it is. The new one has the files, turns and token
+counts up to there. **View** → **Diff** compares the two, and **Session tree** beside it
+shows what came from what. The new one starts on the machine of
+the first. A team spread over several machines is copied as a whole: each part stays on its machine
+and ends at the same moment. A creature that joined after that answer is not in the new session.
+There is no button while one of its machines is away, or for the
+session a Gems lives in.
 
 ## Projects
 
-A project is a working folder. The Sessions history page groups saved and
-running sessions by project, so the history of one repository is in one
-place:
+A project is a working folder. The sidebar lists them under **Projects**, each with its
+running and saved sessions, so the history of one repository is in one place. **History**
+lists all sessions, the last used first; **Group by project** sorts them by project, and
+its filter shows one project only.
 
-- Every distinct session folder (`pwd`) is a **found** project. Nothing is
+- Every distinct session folder (`pwd`) is a project. Nothing is
   stored for it. A session in a subfolder of a known project folder belongs
-  to that project; with nested projects the deepest one wins.
-- **Add folder**, rename, pin, or hide makes it a **saved** project. Saved
-  projects persist in `projects.json` in the config folder (per user,
+  to that project; with nested projects the deepest one wins. The folder of an installed
+  package is no project.
+- **New session** offers the folder you worked in last on that machine.
+- The `+` beside **Projects** (**Add folder**), rename, pin, or hide keeps it
+  in `projects.json` in the config folder (per user,
   `users/<id>/projects.json`, when multi-user auth is on).
-- **Forget** removes only the saved record. The sessions stay, and a folder
-  that still has sessions shows again as a found project.
+- **Forget** removes only that record. The sessions stay, and a folder
+  that still has sessions is still listed.
+- Projects of one name show the folder above as well, such as **src** with *shop* or *blog* beside it.
+- **Order:** pinned projects first, then those used last. Drag a project to put it where
+  you want it; a new one then comes first. The sessions of a project are dragged the same way.
+- **Move a session to another project** by dragging it there: its creatures work in that
+  folder from then on. A running one moves when its turn has ended. A
+  session on another machine moves between the projects of that machine while it is connected. Not
+  possible for a team spread over several machines, with [external creatures](external-creatures.md),
+  with creatures in different folders, or with a sandbox that locks the folder.
 - Sessions with no folder (older sessions, terrariums whose creatures use
-  different folders) are listed as **unassigned**.
+  different folders) are listed under **No project**.
 
 A folder on a remote worker node is a different project from the same path
 on this host. See [HTTP API: Projects](../reference/http.md#projects) for the
@@ -536,9 +651,19 @@ In [ktui](ktui.md), Esc twice stops the running turn, and so does Ctrl+C once. L
 
 ## Copying or archiving sessions
 
+The whole of KT with its projects, Gems and settings: [Back up and move](back-up-and-move.md).
+
+**Export as a session file** in the menu of a session gives one file named after its title:
+the `.kohakutr`, or a zip archive of it with its pictures and other files. It holds all of
+the session, also what tools returned. Whoever gets it opens it with **Open a session
+file** and can read it, search it and go on with it; what only the file brings is
+[used once they say so](#a-session-from-elsewhere). A web page is only to be read, in any
+browser. On a server with accounts, [**Give a copy to…**](give-a-copy.md)
+does the same without a file.
+
 ```bash
 # Backup
-cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its goals (.drives)
+cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its Drives (.drives)
 cp -r ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.artifacts ~/backups/   # if present
 
 # Resume from a moved location
@@ -547,6 +672,71 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 
 Inspect without resuming via `SessionReader` (below); it opens the
 file read-only, so inspection never touches `status` or `last_active`.
+
+### Keys and passwords in a session
+
+A session file does not hold the keys of its creatures, so it can be copied, exported
+or attached to a bug report. Where the settings of a creature have a key, a password,
+a login in an address, or a value of the `env` or `headers` of an MCP server, the file
+has the words `[kept out of this file]`. When the session is opened again:
+
+- a value that the config file of the creature gives is read from there, as it is now;
+- any other value, such as one that a program or the page gave, is taken from the
+  [key store](models-and-keys.md) of the computer it was saved on.
+
+On a computer that has neither, the session opens all the same. The creature then works
+without the value, and a line in the chat names it and says where to give it: the config
+file, `kt config key set` with the name in that line, or the options of the plugin.
+
+Deleting a session also takes its values out of the key store, unless another session
+in a folder that KT lists still needs them. A copy that you keep elsewhere, such as a
+backup, then lacks them and asks as described above.
+
+A file saved by an earlier KT may still hold such values. Every view and every export of
+KT leaves them out. The file itself is cleaned when KT opens the session to go on with
+it; the untouched file of an older format, and a file you copy by hand before that, still
+have them. What you or a creature wrote in the conversation is never changed.
+
+### A session from elsewhere
+
+A session file also says how its creatures are built: which programs to start, which code
+to load, which addresses to connect to, and in which folder to work. In a session that
+came from another computer or another person, KT uses of that only what is here already:
+
+- everything that KT brings and that installed packages bring;
+- MCP servers with the same command or address, and model providers with the same address
+  and key, that your settings have, whatever they are called there.
+
+The rest is left out. The session opens all the same, and a bar above the conversation
+lists what is missing with its exact command, module or address. **Use all of it** loads
+the session again with everything. That holds for this session from then on, also when it
+is copied or backed up here. The creature knows what it goes without and tells you when a
+task needs it. Until then the session works in a folder of its own, `work/` in the KT
+folder, unless you choose one when you open it.
+
+The same holds for what guards the creature, such as the sandbox and
+[asking before changes](asking-before-changes.md). A file that switches one of them off,
+gives it looser options or says that a tool is never asked about does not do so by itself:
+until you press the button, they stand as for a new creature with that config on your
+computer. The list says it in words, as **Switches the sandbox off**. Stricter options are
+used at once, and what you change yourself in such a session is yours.
+
+- ktui says it above the input: `/parts` shows the list and asks once.
+- `kt resume` lists it and asks once. Without a terminal, or with `--task`, it goes on
+  without those parts and says so; `--all-parts` uses them.
+- In Python `Terrarium.resume(...)` warns with `LeftOutWarning`; `use_all_parts=True`
+  uses them. `guard_defaults={"permgate": {"enabled": True}}` has the plugins that guard
+  a creature start as you say; without it they are as in the config.
+
+Your own sessions never ask. KT writes a seal for each such part that it ran, and for each guard that
+you switched off or loosened, made with a
+key in the KT folder (`own_sessions.json`), so a file cannot say of itself that it is
+yours. The seals are good in a backup, in a copy given to another account of the same
+server, and on a new computer when the whole KT folder [moved there](back-up-and-move.md).
+What lay in the session folder when this KT first ran counts as yours too. If you take
+only session files to a new computer, each asks once. A session of a connected
+[worker](laboratory.md) is opened with what that worker knows; while the worker is away
+it asks as one from elsewhere does.
 
 ## Sessions from Python
 
@@ -558,8 +748,8 @@ validates the session metadata itself:
 ```python
 from kohakuterrarium import Terrarium
 
-# Autosession: every graph gets <session_dir>/<graph_id>.kohakutr
-# automatically (merge/split children land there too).
+# Autosession: every graph gets a file in session_dir. A creature added alone
+# names it after its id, a recipe, a merge and a split after the graph.
 engine = Terrarium(session_dir="runs/")
 
 # Per-creature control via session=:
@@ -582,10 +772,12 @@ every store the engine minted; until then a file says
 
 ### Resuming
 
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`:
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none", ...)`:
   build a fresh engine and adopt the saved session.
-- `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`:
+- `await engine.adopt_session(store_or_path, *, pwd=None, llm=None, io="none", ...)`:
   resume into a running engine; returns the new `graph_id`.
+
+Both also take `workspace_overrides` and `missing_images`; see the [Python API](../reference/python.md#terrarium-engine).
 
 Resume rebuilds the graph the session holds and runs each creature in
 its own working directory; it does not `os.chdir` your process.
@@ -616,7 +808,7 @@ reading never bumps `last_active` or flips `status`:
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
+with SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
     for turn in r.turns():               # live-branch turns, reassembled
@@ -652,12 +844,31 @@ compact:
   threshold: 0.8              # compact when context hits 80% of window
   target: 0.5                 # aim for 50% after compaction
   keep_recent_turns: 5        # always preserve the last N turns verbatim
-  compact_model: openai/gpt-5.4-mini  # cheaper model for the summarization pass
+  compact_model: openai/gpt-6-luna  # cheaper model for the summarization pass
 ```
 
 Compaction runs in the background (see [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)): the controller keeps running; when the new summary is ready, the conversation is swapped. Each compaction is logged as an event.
 
-The summary costs the full input price of the model that writes it, so a cheaper model can be chosen for every creature: Settings → **Models** → **Model for compaction**, or the same entry on ktui's Settings page. One example that was tried is DeepSeek V4.1 Flash (the preset `openrouter/deepseek-v4.1-flash-1214`, not the dearer `openrouter/deepseek-v4.1-flash`): in a small trial with three long conversations its summaries served the later work as well as those of Claude Sonnet 5.6, for 0.003 to 0.014 USD and one to three minutes each. It counts from the next compaction on, in running creatures and on worker machines too. A creature's own `compact_model` comes first; `inherit` there means the creature's own model. When the chosen model fails, the creature's own model writes the summary, and the line in the chat names both. A window smaller than the creature's is no obstacle: the text is summarized in parts.
+The creature's own model writes the summary in the cheaper of two ways, which KT works out each time:
+
+- **In the conversation itself.** It is asked with one more message. The provider then reads nearly all of the request from its cache, for a tenth of the price of input or less, and the model has every tool result in full.
+- **From the text.** The older part goes out as a new request at the full price, with tool results of more than 500 characters shortened. That costs less where long tool results make up most of a conversation, and it is the only way when the cache has run out. It also follows when the answer in the conversation is no summary; both requests are counted then.
+
+In a small trial with Claude Haiku 5.5 on two conversations of 63,000 and 67,000 tokens the summaries of both ways served the later work equally well. The first way cost 0.0022 USD each. The second cost 0.0041 USD for the one with many short messages, and 0.0015 USD for the one that had mostly read long files.
+
+A cheaper model can also be chosen for every creature; it always reads the text: Settings → **Models** → **Model for compaction**, or the same entry on ktui's Settings page. One example that was tried is DeepSeek V4.1 Flash (the preset `openrouter/deepseek-v4.1-flash-1214`, not the dearer `openrouter/deepseek-v4.1-flash`): in a small trial with three long conversations its summaries served the later work as well as those of Claude Sonnet 5.6, for 0.003 to 0.014 USD and one to three minutes each. It counts from the next compaction on, in running creatures and on worker machines too. A creature's own `compact_model` comes first; `inherit` there means the creature's own model. When the chosen model fails, the creature's own model writes the summary, and the line in the chat names both. A window smaller than the creature's is no obstacle: the text is summarized in parts.
+
+### Compact while idle
+
+A provider keeps a conversation in its cache only for a while: Claude for five minutes, or for an hour where KT asks for it; GPT-5.6 and later for 30 minutes, or for 12 hours with `prompt_cache_options: {ttl: 12h}` in the `extra_body` of the model, where writing costs twice as much (2.5 instead of 1.25 times the price of input). Whoever comes back later pays for all of it anew. **Compact while idle** summarizes a long conversation once, about a minute before that, while the summary can still be read from the cache. It is off at first: a summary loses detail, and it costs money while nobody is there.
+
+- **Where:** Settings → **Models** → **Compact while idle** on the page and the phone, the same entry on ktui's Settings page, `kt config compaction set when_idle <tokens|on|off>`, or `when_idle: 150000` under `compact:` of one creature (`0` = never for this one). You choose from how many tokens on; `on` is 100,000.
+- **What it saves:** a conversation of 200,000 tokens with Claude Opus 5.6 (4 USD per million tokens of input, 5 when written to the cache, 0.20 read from it, 20 for output). Coming back to all of it costs 1.00 USD. The summary costs about 0.30 USD, of which 0.04 are for reading the conversation, and coming back to the 50,000 tokens that are left costs 0.25: 0.55 USD together. If you do not come back at all, the 0.30 USD are spent for nothing.
+- **When it does nothing:** KT works out both ways with the prices it knows. It leaves the conversation alone when the summary would save less than a tenth, when it does not know a price, while anything runs or waits (a turn, a background job, a question to you, a model service that is away), when something is about to wake the creature before the cache is gone (a timer or schedule, a Drive that pauses or waits for a time, a wake planned in `/persistent` mode, a Gems), and when the computer slept until the cache was gone. It happens once in each idle time.
+- **With which models:** only where the provider says how long its cache lasts: Claude at Anthropic (API key) and through OpenRouter, and GPT-5.6 and later with an API key at OpenAI or through OpenRouter. Claude Code too, with a `kt-claude-code` newer than 0.4.10: its answers say how long the cache lasts, an hour within the usage of a subscription and five minutes beyond it. What is saved there is usage of the plan. Anthropic does not publish how it weighs cached tokens, so KT compares list prices there as well. Not with a ChatGPT login, Gemini, DeepSeek or Grok, and not with older Claude models while they think, because these lose their cache with the next message anyway.
+- **Who writes it:** the creature's own model, asked in the conversation itself, so that nearly all of it comes from the cache. A **Model for compaction** that you chose writes it instead. It has none of the conversation in its cache; KT counts it at its full price.
+
+The line in the chat says that it happened while you were away, and opens to the summary. The session keeps every message, and editing or rerunning an older one goes back behind the summary as after every compaction.
 
 Manual compaction:
 
@@ -681,14 +892,19 @@ Query parameters on `GET /api/sessions`:
 
 | Param | Default | Notes |
 |---|---|---|
-| `limit` | `20` | page size |
+| `limit` | `20` | page size, at most `500` |
 | `offset` | `0` | page offset |
-| `search` | `""` | Words of the title, summary, first message, latest exchange, paths and creatures; every word has to be there, its beginning is enough |
+| `search` | `""` | Words of the title, summary, paths, creatures and of what was said; every word has to be there, its beginning is enough |
+| `read` | `false` | with `search`: spend about a second on reading what was said in sessions that no search has seen yet; `unread` in the answer counts those left over |
+| `after`, `before` | (none) | ISO times: last active from `after` on and before `before` |
+| `creature` | (none) | only sessions with a creature of this name |
+| `gems` | `true` | `false` leaves out the sessions that Gems live in |
 | `sort` | `last_active` | `last_active` \| `created_at` \| `name` \| `status` \| `relevance` |
 | `order` | `desc` | `desc` \| `asc` |
 | `status` | (none) | exact match (`running`, `paused`, …) |
 | `config_type` | (none) | exact match (`agent`, `terrarium`) |
 | `node_id` | (none) | exact match; filter by which lab node ran the session |
+| `project` | (none) | the id of a [project](#projects), or `none` for sessions without one |
 | `refresh` | `false` | incremental reconcile before listing; re-reads only files whose `(mtime, size)` changed |
 | `full_rescan` | `false` | force re-read of every file (use after manually editing a `.kohakutr` on disk) |
 
@@ -782,7 +998,7 @@ No `.kohakutr` is created. This also disables compaction's ability to recover pr
 - **`kt resume` can't find a session I just saw.** Sessions are found by their title or file name in `~/.kohakuterrarium/sessions/`. If you moved the file, pass the full path.
 - **Generated images are missing after copying a session.** Copy the sibling `<session>.artifacts/` directory too, not just the `.kohakutr` file.
 - **Large `.kohakutr` files.** The event log is append-only; long sessions grow. Archive old ones or split work across sessions. Compaction shrinks the live conversation but keeps the full event history for search.
-- **Sub-agent output missing from resume.** Sub-agent conversations are saved when the sub-agent completes. If the parent was interrupted mid-sub-agent, the latest snapshot is whatever was persisted at the last checkpoint.
+- **Sub-agent output missing from resume.** A sub-agent is saved when it starts, at most every 15 seconds while it works, and when it ends. If KT was killed meanwhile, you find what it had done until the last of these.
 
 ## See also
 

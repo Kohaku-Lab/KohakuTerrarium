@@ -2,6 +2,7 @@ import { expect, it } from "vitest"
 
 import {
   INDENT,
+  edgeAbove,
   freePlace,
   isUnder,
   lineEnds,
@@ -35,10 +36,14 @@ it.each([
   expect(isUnder([other], card, { ...figure, out: 0, ...at })).toBe(under)
 })
 
-it("counts the helpers beside her", () => {
-  const near = [words(100, 30, 180)]
-  expect(freePlace(card, figure, near)).toEqual({ side: "left", out: 0 })
-  expect(freePlace(card, { ...figure, beside: 46, low: 32 }, near)).toBe(null)
+it("stands on the edge of a group, above its head, over a card of the first row only", () => {
+  const group = { x: -20, y: 156, width: 260, height: 320 }
+  const head = { x: group.x, y: group.y + 2, width: group.width, height: 36 }
+  expect(freePlace(card, figure, [head])).toBe(null)
+  const lift = edgeAbove(card, [{ ...group, x: 400 }, group])
+  expect(freePlace({ ...card, y: card.y - lift }, figure, [head])).toEqual({ side: "left", out: 0 })
+  expect(edgeAbove({ ...card, y: card.y + 120 }, [group])).toBe(0)
+  expect(edgeAbove(card, [{ ...group, x: 400 }])).toBe(0)
 })
 
 it.each([
@@ -116,11 +121,6 @@ it.each([
   const right = card.x + card.width - INDENT + at.out
   expect(right + size * 0.2).toBeLessThanOrEqual(port.x)
   expect(right - size * 1.2).toBeGreaterThan(72)
-})
-
-it("is not in a card whose words leave her no room", () => {
-  const words = [{ x: 12, y: 210, width: 130, height: 16 }]
-  expect(placeInside(card, { size: 80 }, 64, { words })).toBe(null)
 })
 
 it.each([

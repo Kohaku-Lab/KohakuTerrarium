@@ -11,31 +11,47 @@ from pathlib import Path
 from urllib.parse import quote
 
 import yaml
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.link.keys import LinkKeys
+from kohakuterrarium.api.routes.looks import get_looks
+from kohakuterrarium.api.routes.persistence.lists.coming_rows import is_restoring
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
     detachable,
     resume_coordinator,
 )
+from kohakuterrarium.api.routes.persistence.resume.managers import open_saved
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.api.routes.sessions_v2.start_there import Bringer
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import (
     AgentCreate,
     CreatureAdd,
+    LookRequest,
     RecipeApply,
     RenameRequest,
     SpawnBudget,
     TerrariumCreate,
 )
 from kohakuterrarium.api.session_folders import get_session_owner
+from kohakuterrarium.api.start_errors import start_errors_told
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
+from kohakuterrarium.looks.made import MadeLooks
+from kohakuterrarium.studio.node.sessions.here import (
+    ask_here,
+    ask_what_runs_here,
+    runs_here,
+)
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.cluster.fold import home_member
+from kohakuterrarium.studio.sessions.handles import Session
+from kohakuterrarium.studio.sessions.left_out import use_all_parts
 from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
@@ -45,11 +61,17 @@ from kohakuterrarium.terrarium.multi_node.service import (
     MultiNodeTerrariumService,
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.logging import get_logger
 
-router = APIRouter()
+logger = get_logger(__name__)
+
+router = Router()
 
 # Workers that did not answer the list: percent-encoded names, comma-separated.
 UNANSWERED_NODES_HEADER = "X-KT-Unanswered-Nodes"
+
+# How long a request waits for a session that comes back after a restart.
+COMING_SECONDS = 20.0
 
 
 class CreaturePayload(BaseModel):
@@ -95,11 +117,24 @@ async def _run_lifecycle_action(
             key,
             lambda: end(service, session_id),
             intent=f"{verb}:{conversation_id}",
+            ends=True,
         )
     except RuntimeError as exc:
         if "conflicting resume request" in str(exc):
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         raise
+
+
+async def _put_practice_away(service: TerrariumService) -> dict[str, str]:
+    """End a practice session that is over, now that there is a real one: ``put_away``, its id."""
+    if not runs_here(service):
+        return {}
+    try:
+        ended = await ask_here(service, "tutorial.put_away")
+    except Exception as error:  # noqa: BLE001 - the session that was asked for runs
+        logger.warning("The practice session was not ended", error=str(error))
+        ended = ""
+    return {"put_away": ended} if ended else {}
 
 
 @router.post("/creature")
@@ -109,6 +144,7 @@ async def create_creature_session(
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
     work: WorkFolders = Depends(get_work_folders),
+    bringer: Bringer = Depends(),
 ):
     """Start a single-creature session on the host or a selected worker.
 
@@ -116,11 +152,12 @@ async def create_creature_session(
     """
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
-    await work.check_config(req.config_path, service=service, node=node)
-    try:
+    config = await bringer.creature(req.config_path, node)
+    with start_errors_told():
         session = await lifecycle.start_creature(
             service,
-            config_path=req.config_path,
+            config_path=config.config,
+            sent=config.folder,
             llm=req.llm,
             pwd=pwd,
             name=req.name,
@@ -129,9 +166,8 @@ async def create_creature_session(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
-        return {**session.to_dict(), "status": "running"}
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, error_text(e))
+        away = await _put_practice_away(service)
+        return {**session.to_dict(), "status": "running", **away}
 
 
 @router.post("/terrarium")
@@ -141,13 +177,13 @@ async def create_terrarium_session(
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
     work: WorkFolders = Depends(get_work_folders),
+    bringer: Bringer = Depends(),
 ):
     """Start the complete recipe on the explicitly selected runtime node."""
-    # A recipe is read on this server and then copied to its machine.
-    await work.check_config(req.config_path)
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
-    try:
+    await bringer.team(req.config_path, node)
+    with start_errors_told():
         session = await lifecycle.start_terrarium(
             service,
             config_path=req.config_path,
@@ -159,9 +195,8 @@ async def create_terrarium_session(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
-        return {**session.to_dict(), "status": "running"}
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, error_text(e))
+        away = await _put_practice_away(service)
+        return {**session.to_dict(), "status": "running", **away}
 
 
 # Compatibility routes preserve historical response identifiers while using the
@@ -175,14 +210,16 @@ async def create_agent_compat(
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
     work: WorkFolders = Depends(get_work_folders),
+    bringer: Bringer = Depends(),
 ):
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
-    await work.check_config(req.config_path, service=service, node=node)
-    try:
+    config = await bringer.creature(req.config_path, node)
+    with start_errors_told():
         session = await lifecycle.start_creature(
             service,
-            config_path=req.config_path,
+            config_path=config.config,
+            sent=config.folder,
             llm=req.llm,
             pwd=pwd,
             name=req.name,
@@ -198,9 +235,8 @@ async def create_agent_compat(
             "agent_id": creature_id,
             "session_id": session.session_id,
             "status": "running",
+            **await _put_practice_away(service),
         }
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, error_text(e))
 
 
 @router.post("/terrariums")
@@ -210,11 +246,12 @@ async def create_terrarium_compat(
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
     work: WorkFolders = Depends(get_work_folders),
+    bringer: Bringer = Depends(),
 ):
-    await work.check_config(req.config_path)
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
-    try:
+    await bringer.team(req.config_path, node)
+    with start_errors_told():
         session = await lifecycle.start_terrarium(
             service,
             config_path=req.config_path,
@@ -226,9 +263,8 @@ async def create_terrarium_compat(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
-        return {"terrarium_id": session.session_id, "status": "running"}
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, error_text(e))
+        away = await _put_practice_away(service)
+        return {"terrarium_id": session.session_id, "status": "running", **away}
 
 
 @router.post("/agents/{creature_id}/rename")
@@ -273,6 +309,22 @@ async def rename_session_creature(
         raise HTTPException(404, f"creature {creature_id!r} not found")
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+@router.post("/{session_id}/creatures/{creature_id}/look")
+async def set_creature_look(
+    session_id: str,
+    creature_id: str,
+    req: LookRequest,
+    service: TerrariumService = Depends(get_service),
+    looks: MadeLooks = Depends(get_looks),
+):
+    """Show a creature with another picture: the id of a look of KT or of the account."""
+    await asyncio.to_thread(looks.check, req.look)
+    try:
+        return await lifecycle.set_look(service, creature_id, req.look)
+    except KeyError:
+        raise HTTPException(404, f"creature {creature_id!r} not found")
 
 
 async def _resolve_session(service: TerrariumService, identifier: str):
@@ -415,13 +467,42 @@ async def list_active_sessions(
 
 @router.get("/{session_id}")
 async def get_active_session(
-    session_id: str, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    request: Request,
+    service: TerrariumService = Depends(get_service),
 ):
-    """Return one unified session by graph or creature identifier."""
-    try:
-        return await active_session_row(service, session_id)
-    except KeyError as e:
-        raise HTTPException(404, error_text(e))
+    """Return one unified session by graph or creature identifier.
+
+    One that comes back is waited for, up to ``COMING_SECONDS``.
+    """
+    return (await _once_it_is_back(request, service, session_id)).to_dict()
+
+
+async def _once_it_is_back(
+    request: Request, service: TerrariumService, session_id: str
+) -> Session:
+    """A session with all of its creatures; 404 when there is none.
+
+    One that is being resumed is waited for, and one that is not there yet while the
+    sessions of the last run come back, both up to ``COMING_SECONDS``.
+    """
+    ends = asyncio.get_running_loop().time() + COMING_SECONDS
+    asked = False
+    while True:
+        waits = asyncio.get_running_loop().time() < ends
+        # Asked first: it may have come back between the two.
+        restoring = is_restoring(request.app)
+        try:
+            session = await _resolve_session(service, session_id)
+            if not waits or not lifecycle.is_coming(service, session.session_id):
+                return session
+        except KeyError as e:
+            # One that begins just now is not in the last report.
+            if not asked and (asked := await ask_what_runs_here(service)):
+                continue
+            if not waits or not restoring:
+                raise HTTPException(404, error_text(e))
+        await asyncio.sleep(0.1)
 
 
 @router.get("/{session_id}/away")
@@ -476,6 +557,18 @@ async def stop_active_session(
         raise HTTPException(404, error_text(e))
 
 
+@router.post("/{session_id}/use-all-parts")
+@detachable
+async def use_all_session_parts(
+    session_id: str, service: TerrariumService = Depends(get_service)
+):
+    """Load a session from elsewhere again with all that its file names; it stays so."""
+    try:
+        return {"session_id": await use_all_parts(service, session_id, open_saved)}
+    except KeyError as e:
+        raise HTTPException(404, error_text(e))
+
+
 @router.post("/{session_id}/keep")
 async def keep_active_session(
     session_id: str, service: TerrariumService = Depends(get_service)
@@ -486,13 +579,15 @@ async def keep_active_session(
 
 @router.get("/{session_id}/creatures")
 async def list_session_creatures(
-    session_id: str, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    request: Request,
+    service: TerrariumService = Depends(get_service),
 ):
-    """The creatures of a session, those of its team on other machines included."""
-    try:
-        return (await lifecycle.get_session_async(service, session_id)).creatures
-    except KeyError as e:
-        raise HTTPException(404, error_text(e))
+    """The creatures of a session, those of its team on other machines included.
+
+    A session that comes back is waited for, up to ``COMING_SECONDS``.
+    """
+    return (await _once_it_is_back(request, service, session_id)).creatures
 
 
 @router.post("/{session_id}/creatures")
@@ -521,6 +616,7 @@ async def add_session_creature(
                 "config_yaml: 'channels' is a recipe key; pass listen/send channels instead",
             )
         data = {**inline, "name": req.name}
+    session_id = home_member(service, session_id)
     pwd = session_pwd(service, session_id)
     base = Path(pwd) if pwd else None
     if work.limited and req.config_path:
@@ -538,15 +634,23 @@ async def add_session_creature(
         send_channels=req.send_channels,
     )
     try:
-        cid = await lifecycle.add_creature(
-            service, session_id, cfg, watched=req.watched
-        )
+        with start_errors_told():
+            cid = await _added(service, session_id, cfg, watched=req.watched)
     except NotFoundError as e:
         raise HTTPException(404, str(e))
-    except (ValueError, KeyError, FileNotFoundError, TypeError, AttributeError) as e:
-        # TypeError / AttributeError: a mistyped field in user-written config.
-        raise HTTPException(400, error_text(e))
     return {"creature_id": cid, "status": "running"}
+
+
+async def _added(
+    service: TerrariumService, session_id: str, config: CreatureConfig, *, watched: bool
+) -> str:
+    """The id of a creature that joined; a mistyped field in its config is a 400."""
+    try:
+        return await lifecycle.add_creature(
+            service, session_id, config, watched=watched
+        )
+    except (TypeError, AttributeError) as e:
+        raise HTTPException(400, error_text(e)) from e
 
 
 @router.post("/{session_id}/recipes")
@@ -558,6 +662,7 @@ async def apply_session_recipe(
     paths: HostPaths = Depends(get_host_paths),
     work: WorkFolders = Depends(get_work_folders),
 ):
+    session_id = home_member(service, session_id)
     pwd = session_pwd(service, session_id)
     if work.limited:
         await work.check_config(req.config_path, base=pwd)
@@ -566,13 +671,12 @@ async def apply_session_recipe(
         base = Path(pwd) if pwd else None
         await asyncio.to_thread(paths.check_values, named, base=base)
     try:
-        created = await lifecycle.apply_recipe_to_session(
-            service, session_id, config_path=req.config_path
-        )
+        with start_errors_told():
+            created = await lifecycle.apply_recipe_to_session(
+                service, session_id, config_path=req.config_path, watched=req.watched
+            )
     except NotFoundError as e:
         raise HTTPException(404, str(e))
-    except (ValueError, FileNotFoundError) as e:
-        raise HTTPException(400, str(e))
     return {"creature_ids": created}
 
 

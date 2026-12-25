@@ -9,13 +9,13 @@
       <li v-for="item in open" :key="item.id" class="kt-v2-line group border-b last:border-b-0 py-2 flex items-start gap-2" :data-test="`gem-work-${item.id}`">
         <button type="button" class="kt-tap-around mt-[2px] w-[18px] h-[18px] shrink-0 rounded-full border border-solid border-warm-400 dark:border-warm-500 flex items-center justify-center text-transparent hover:text-sage-ink hover:border-sage" :aria-label="t('gems.work.finish', { what: item.what })" @click="$emit('change', item.id, { state: 'done' })"><span class="i-carbon-checkmark kt-text-caption" /></button>
         <span class="flex-1 min-w-0">
-          <span class="block kt-text-body leading-[19px] text-warm-800 dark:text-warm-100 break-words">{{ item.what }}</span>
+          <span class="block kt-text-body leading-[1.1875rem] text-warm-800 dark:text-warm-100 break-words">{{ item.what }}</span>
           <span class="block kt-text-caption text-warm-600 dark:text-warm-400">{{ about(item) }}</span>
         </span>
-        <button type="button" class="kt-tap-around w-6 h-6 shrink-0 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-100 md:opacity-0 group-hover:opacity-100 focus-visible:opacity-100" :aria-label="t('gems.work.remove', { what: item.what })" @click="$emit('remove', item.id)"><span class="i-carbon-close" /></button>
+        <button type="button" class="kt-tap-around w-6 h-6 shrink-0 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-100 md:opacity-0 [@media(pointer:coarse)]:!opacity-100 group-hover:opacity-100 focus-visible:opacity-100" :aria-label="t('gems.work.remove', { what: item.what })" @click="$emit('remove', item.id)"><span class="i-carbon-close" /></button>
       </li>
     </ul>
-    <p v-if="!open.length" class="m-0 py-3 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.work.empty") }}</p>
+    <p v-if="!open.length" class="m-0 py-3 kt-text-body text-warm-600 dark:text-warm-400">{{ t(soon ? "gems.work.emptySoon" : "gems.work.empty") }}</p>
     <details v-if="done.length" class="mt-2 kt-text-caption text-warm-600 dark:text-warm-400">
       <summary class="cursor-pointer py-1">{{ t("gems.work.done", { n: done.length }) }}</summary>
       <ul class="m-0 p-0 list-none">
@@ -35,7 +35,12 @@ import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The list of a Gem, which the user edits as it does itself. */
-const props = defineProps({ items: { type: Array, required: true } })
+const props = defineProps({
+  items: { type: Array, required: true },
+  // Whether a new entry of the user wakes it.
+  soon: { type: Boolean, default: false },
+})
+// `add` comes with a function to call with whether it was taken.
 const emit = defineEmits(["add", "change", "remove"])
 
 const OPEN = ["waiting", "open", "idea"]
@@ -50,9 +55,14 @@ const done = computed(() => props.items.filter((item) => !OPEN.includes(item.sta
 const comesBack = ({ state, wake }) => state === "open" && !!wake && wake.kind !== "once"
 const about = (item) => [comesBack(item) ? "" : t(`gems.work.${item.state}`), ruleText(item.wake, t, locale.locale), item.source === "user" ? t("gems.work.yours") : "", item.note].filter(Boolean).join(" · ")
 
+const adding = ref(false)
 function add() {
-  if (!what.value.trim()) return
-  emit("add", what.value.trim())
-  what.value = ""
+  const said = what.value
+  if (!said.trim() || adding.value) return
+  adding.value = true
+  emit("add", said.trim(), (taken) => {
+    adding.value = false
+    if (taken && what.value === said) what.value = ""
+  })
 }
 </script>

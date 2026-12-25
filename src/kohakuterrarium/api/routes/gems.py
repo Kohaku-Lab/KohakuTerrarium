@@ -2,15 +2,17 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import Depends, Query
 from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import get_optional_user, refuse_anonymous
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.managers.answers import AnswerBody
 from kohakuterrarium.api.managers.keeper import AccountManagers
+from kohakuterrarium.api.routing import Router
 
-router = APIRouter()
+router = Router()
 
 
 class GemBody(BaseModel):
@@ -21,6 +23,12 @@ class GemBody(BaseModel):
     purpose: str | None = None
     looks_after: list[str] | None = None
     settings: dict[str, Any] | None = None
+
+
+class NewGemBody(GemBody):
+    """``page_zone``: the time zone of who sets it up, for settings that name none."""
+
+    page_zone: str = ""
 
 
 class RestBody(BaseModel):
@@ -52,14 +60,27 @@ async def list_gems(gems: AccountManagers = Depends(get_gems)) -> list[dict[str,
 
 @router.post("")
 async def create_gem(
-    body: GemBody, gems: AccountManagers = Depends(get_gems)
+    body: NewGemBody, gems: AccountManagers = Depends(get_gems)
 ) -> dict[str, Any]:
-    return await gems.ask("create", values=body.model_dump(exclude_none=True))
+    values = body.model_dump(exclude_none=True)
+    zone = values.pop("page_zone")
+    return await gems.ask("create", values=values, zone=zone)
 
 
 @router.get("/options")
 async def gem_options(gems: AccountManagers = Depends(get_gems)) -> dict[str, Any]:
     return await gems.ask("options")
+
+
+@router.get("/options/month")
+async def gem_month(
+    model: str = "", gem: str = "", gems: AccountManagers = Depends(get_gems)
+) -> dict[str, Any]:
+    """By rhythm, about what a month uses: tokens, and money where it is paid by use.
+
+    ``model`` left out: the one the Gems ``gem`` has, or a new one gets.
+    """
+    return await gems.ask("month", model=model, gem_id=gem)
 
 
 @router.get("/{gem_id}")
@@ -116,6 +137,14 @@ async def gem_diary(
     return await gems.ask("diary", gem_id=gem_id, limit=limit, before=before)
 
 
+@router.get("/{gem_id}/used")
+async def gem_used(
+    gem_id: str, gems: AccountManagers = Depends(get_gems)
+) -> dict[str, Any]:
+    """Tokens and money of the last ``days``, with the sessions it started."""
+    return await gems.ask("used", gem_id=gem_id)
+
+
 @router.get("/{gem_id}/work")
 async def gem_work(
     gem_id: str, gems: AccountManagers = Depends(get_gems)
@@ -145,6 +174,23 @@ async def remove_work(
 ) -> dict:
     await gems.ask("remove_work", gem_id=gem_id, item_id=item_id)
     return {"status": "removed"}
+
+
+@router.post("/{gem_id}/questions/{question}")
+async def answer_gem(
+    gem_id: str,
+    question: str,
+    body: AnswerBody,
+    gems: AccountManagers = Depends(get_gems),
+) -> dict[str, Any]:
+    """The answer of the user to one version of a question it put."""
+    return await gems.ask(
+        "user_answers",
+        gem_id=gem_id,
+        question=question,
+        action=body.action,
+        values=body.values,
+    )
 
 
 @router.get("/{gem_id}/results")

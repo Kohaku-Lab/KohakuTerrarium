@@ -12,10 +12,13 @@ from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
 )
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.record_json import RecordEncoder
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.known_as import title_in
 from kohakuterrarium.studio.persistence.viewer.export_pictures import (
+    files_of,
     pictures_of,
     with_picture_bytes,
 )
@@ -63,12 +66,23 @@ def _agents_for(meta: dict[str, Any], requested: str | None) -> list[str]:
 
 
 def _conversation(store: SessionStore, agent: str) -> list[dict[str, Any]]:
-    """The agent's messages in the versions chosen with ``/branch``, else the latest ones."""
+    """The agent's messages in the versions chosen with ``/branch``, else the latest ones.
+
+    ``written_by`` names another person than the user who wrote one.
+    """
     events = store.get_events(agent)
     if not events:
         return []
     view = load_persisted_branch_view(store, agent)
-    return replay_conversation(events, branch_view=view)
+    writers = {
+        event["event_id"]: event[WRITTEN_BY] for event in events if WRITTEN_BY in event
+    }
+    messages = replay_conversation(events, branch_view=view, include_metadata=True)
+    for message in messages:
+        written = (message.get("metadata") or {}).get("event_id")
+        if message.get("role") == "user" and written in writers:
+            message[WRITTEN_BY] = writers[written]
+    return messages
 
 
 def _render_markdown(store: SessionStore, session_name: str, agent: str | None) -> str:
@@ -100,6 +114,7 @@ def _render_markdown(store: SessionStore, session_name: str, agent: str | None) 
             role = msg.get("role", "user")
             said = msg.get("content", "")
             names = [f"[image: {name}]" for name, _ in pictures_of(said, store)]
+            names += [f"[file: {name}]" for name, _ in files_of(said, store)]
             content = " ".join(filter(None, [_flatten_content(said), *names]))
             tool_calls = msg.get("tool_calls") or []
             if role == "system":
@@ -111,7 +126,7 @@ def _render_markdown(store: SessionStore, session_name: str, agent: str | None) 
                     lines.append("```")
                 lines.append("")
             elif role == "user":
-                lines.append(f"**User:** {content}")
+                lines.append(f"**{msg.get(WRITTEN_BY) or 'User'}:** {content}")
                 lines.append("")
             elif role == "assistant":
                 if content:
@@ -199,8 +214,8 @@ def _render_html(store: SessionStore, session_name: str, agent: str | None) -> s
             content = _flatten_content(msg.get("content", ""))
             tool_calls = msg.get("tool_calls") or []
             cls = f"role role-{_esc(role)}"
-            label = role.capitalize()
-            out.append(f'<div class="{cls}">{label}:</div>')
+            label = msg.get(WRITTEN_BY) or role.capitalize()
+            out.append(f'<div class="{cls}">{_esc(label)}:</div>')
             if content:
                 if role in ("system", "tool"):
                     out.append(f"<pre>{_esc(content)}</pre>")
@@ -211,6 +226,12 @@ def _render_html(store: SessionStore, session_name: str, agent: str | None) -> s
                     f'<p><img src="{_esc(data)}" alt="{_esc(name)}"></p>'
                     if data
                     else f"<p>[image: {_esc(name)}]</p>"
+                )
+            for name, data in files_of(msg.get("content", ""), store):
+                out.append(
+                    f'<p><a download="{_esc(name)}" href="{_esc(data)}">{_esc(name)}</a></p>'
+                    if data
+                    else f"<p>[file: {_esc(name)}]</p>"
                 )
             for tc in tool_calls:
                 fn = (tc or {}).get("function", {}) or {}
@@ -245,13 +266,17 @@ def _render_jsonl(store: SessionStore, session_name: str, agent: str | None) -> 
 def build_export(
     store: SessionStore, session_name: str, fmt: str, agent: str | None
 ) -> tuple[str, str]:
-    """Return ``(content_type, body)`` for the requested format."""
+    """Return ``(content_type, body)`` for the requested format.
+
+    Its heading is the title of the session, else ``session_name``.
+    """
     if fmt not in SUPPORTED_FORMATS:
         raise InvalidRequestError(
             f"Unsupported export format: {fmt!r}. "
             f"Use one of {', '.join(SUPPORTED_FORMATS)}."
         )
     content_type = CONTENT_TYPES[fmt]
+    session_name = title_in(store) or session_name
     if fmt == "md":
         body = _render_markdown(store, session_name, agent)
     elif fmt == "html":

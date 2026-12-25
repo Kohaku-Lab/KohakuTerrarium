@@ -89,6 +89,13 @@ class TestResolveSessionPath:
         wanted = None if found is None else tmp_path / files[found]
         assert p.resolve_session_path("alice", tmp_path) == wanted
 
+    def test_a_name_is_no_pattern(self, tmp_path):
+        """Deleting the session ``*`` would delete any one of them."""
+        for name in ("alice.kohakutr.v2", "bob.kohakutr.v3"):
+            (tmp_path / name).write_bytes(b"x")
+        for name in ("*", "?lice", "[ab]*"):
+            assert p.resolve_session_path(name, tmp_path) is None, name
+
     def test_exact_lookup_takes_no_part_of_a_name(self, tmp_path):
         path = tmp_path / "alice-in-wonderland.kohakutr"
         path.write_bytes(b"x")

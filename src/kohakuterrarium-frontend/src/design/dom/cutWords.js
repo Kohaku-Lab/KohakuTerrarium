@@ -2,6 +2,8 @@
 
 const LONGEST = 600
 const ABOVE = 4
+// The mouse rests this long (ms) on something before it is measured; a title comes later than that.
+const REST_MS = 120
 
 /** The nearest element around `start` whose words end in "…"; null when they fit. */
 function cutAround(start) {
@@ -20,8 +22,12 @@ function cutAround(start) {
 /** Watch the mouse on the page. Returns what ends that. */
 export function installCutWords(root = document) {
   const ours = new WeakSet()
+  let timer = 0
   const onOver = ({ target }) => {
-    if (!(target instanceof HTMLElement)) return
+    clearTimeout(timer)
+    if (target instanceof HTMLElement) timer = setTimeout(look, REST_MS, target)
+  }
+  const look = (target) => {
     const titled = target.closest("[title], .el-tooltip__trigger")
     if (titled && !ours.has(titled)) return
     if (titled) {
@@ -35,5 +41,8 @@ export function installCutWords(root = document) {
     ours.add(cut)
   }
   root.addEventListener("mouseover", onOver, { passive: true })
-  return () => root.removeEventListener("mouseover", onOver)
+  return () => {
+    clearTimeout(timer)
+    root.removeEventListener("mouseover", onOver)
+  }
 }

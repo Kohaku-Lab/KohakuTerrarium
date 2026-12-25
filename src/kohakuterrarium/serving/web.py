@@ -5,15 +5,15 @@ The native desktop window lives in ``serving/desktop/``.
 
 import asyncio
 import json
+import logging
 import os
 import socket
 import sys
 import threading
 import time
 from collections.abc import Awaitable, Callable
-from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 import uvicorn
@@ -22,26 +22,34 @@ from uvicorn.main import STARTUP_FAILURE
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.laboratory.host_token import host_token_path
 from kohakuterrarium.laboratory.node.apart.process import start_early
-from kohakuterrarium.packages.locations import get_package_root, packages_dir
-from kohakuterrarium.packages.walk import list_packages
-from kohakuterrarium.serving.ending import REQUESTS_SECONDS
-from kohakuterrarium.serving.interpreter import tune_server_interpreter
+from kohakuterrarium.api.started import config_dirs as _resolve_config_dirs
+from kohakuterrarium.api.started import probe_url as _probe_url
+from kohakuterrarium.api.started import server_address_lines
+from kohakuterrarium.serving.ending import REQUESTS_SECONDS, end_process_soon
+from kohakuterrarium.serving.interpreter import (
+    begin_loading,
+    end_loading,
+    tune_server_interpreter,
+)
+from kohakuterrarium.serving.page_socket import PageSocket
+from kohakuterrarium.serving.quiet_server import QuietServer
 from kohakuterrarium.serving.running_server import RunningServer, start_options
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.file.private import restrict_to_owner
 from kohakuterrarium.utils.lan_address import lan_address as _lan_address
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
     get_logger,
+    print_without_room,
     set_level,
 )
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.host_api import announce as announce_host_api
-from kohakuterrarium.utils.host_api import is_loopback
+from kohakuterrarium.utils.host_api import ports as host_api_ports
 from kohakuterrarium.utils.host_api import withdraw as withdraw_host_api
+from kohakuterrarium.utils.process_limits import lift_process_limits
 
 if sys.platform == "win32":
     from kohakuterrarium.utils.stop_event import StopEvent
@@ -52,57 +60,23 @@ names_at_work = deferred("kohakuterrarium.api.at_work:names_at_work")
 
 # At its end a server waits this long to hear who is at work.
 ASK_SECONDS = 2.0
+# Leaves uvicorn's loggers to KT, whose log file gets no line for every request.
+_LOG_TO_FILE = {"log_config": None, "access_log": False}
 
 
 def create_app(**kwargs):
     start_early()
-    from kohakuterrarium.api.app import create_app
+    begin_loading()
+    try:
+        from kohakuterrarium.api.app import create_app
 
-    return create_app(**kwargs)
+        return create_app(**kwargs)
+    finally:
+        end_loading()
 
 
 # Vite places the packaged frontend beside the Python application modules.
 WEB_DIST_DIR = Path(__file__).resolve().parent.parent / "web_dist"
-
-
-def _resolve_config_dirs() -> tuple[list[str], list[str]]:
-    """Merge explicit, installed-package, and working-directory config paths.
-
-    Environment paths have highest discovery precedence, followed by installed
-    packages and conventional local project directories.
-    """
-    creatures: list[str] = []
-    terrariums: list[str] = []
-
-    # Explicit paths lead the discovery order.
-    env_creatures = os.environ.get("KT_CREATURES_DIRS")
-    if env_creatures:
-        creatures.extend(env_creatures.split(","))
-    env_terrariums = os.environ.get("KT_TERRARIUMS_DIRS")
-    if env_terrariums:
-        terrariums.extend(env_terrariums.split(","))
-
-    if packages_dir().exists():
-        for pkg in list_packages():
-            pkg_root = get_package_root(pkg["name"])
-            if pkg_root:
-                c = pkg_root / "creatures"
-                t = pkg_root / "terrariums"
-                if c.is_dir():
-                    creatures.append(str(c))
-                if t.is_dir():
-                    terrariums.append(str(t))
-
-    # Local directories make project configs visible without installation.
-    cwd = Path.cwd()
-    for d in (cwd / "creatures", cwd / "agents"):
-        if d.is_dir() and str(d) not in creatures:
-            creatures.append(str(d))
-    cwd_t = cwd / "terrariums"
-    if cwd_t.is_dir() and str(cwd_t) not in terrariums:
-        terrariums.append(str(cwd_t))
-
-    return creatures, terrariums
 
 
 def find_free_port(
@@ -134,6 +108,18 @@ def _probe_bind(host: str, port: int, *, reuse: bool) -> None:
         if reuse and os.name == "posix":
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind((host, port))
+
+
+class _SavingServer(QuietServer):
+    """A server that says when the app has closed and everything is saved."""
+
+    def __init__(self, config: uvicorn.Config) -> None:
+        super().__init__(config)
+        self.saved = threading.Event()
+
+    async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().shutdown(sockets=sockets)
+        self.saved.set()
 
 
 def _serve_announced(server: "uvicorn.Server") -> None:
@@ -172,9 +158,10 @@ def start_uvicorn_with_port_fallback(
             host=host,
             port=port,
             log_level=log_level,
+            ws=PageSocket,
             timeout_graceful_shutdown=requests_seconds,
         )
-        server = uvicorn.Server(config)
+        server = _SavingServer(config)
         # Uvicorn runs off the main thread here, where Python forbids signal
         # handler installation.
         server.install_signal_handlers = lambda: None  # type: ignore[method-assign]
@@ -183,8 +170,8 @@ def start_uvicorn_with_port_fallback(
         )
         thread.start()
 
-        deadline = time.time() + startup_timeout
-        while time.time() < deadline:
+        deadline = time.monotonic() + startup_timeout
+        while time.monotonic() < deadline:
             if server.started:
                 actual_port = port
                 try:
@@ -206,7 +193,7 @@ def start_uvicorn_with_port_fallback(
                     f"uvicorn thread for port {port} died before binding"
                 )
                 break
-            time.sleep(0.05)
+            time.sleep(0.01)
         else:
             # Request shutdown before retrying so timed-out threads do not accumulate.
             try:
@@ -236,8 +223,10 @@ def _update_state(state_path: str | None, **fields: Any) -> None:
             return
         data.update(fields)
         restrict_to_owner(path)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=True)
+        text = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True)
+        # Over the old text, for which a full disk has room.
+        with open(path, "r+b", buffering=0) as f:
+            f.truncate(f.write(text.encode("utf-8")))
     except Exception:
         pass
 
@@ -254,9 +243,37 @@ def _publish_actual_port(
     _update_state(state_path, port=port, url=url, notes=notes or [], bound=True, **more)
 
 
-class _ListeningServer(uvicorn.Server):
-    """A server that calls ``listening`` once it accepts connections, and awaits
-    ``ending`` before it closes them."""
+class Terminal(Protocol):
+    """The terminal of a person who started the server and waits for its address."""
+
+    def listening(self, url: str, notes: list[str]) -> None:
+        """The server answers at ``url``; ``notes`` say who can reach it."""
+
+    def ending(self) -> None:
+        """The server closes its sessions, which may take some seconds."""
+
+
+class _PagesGone(logging.Filter):
+    """Makes no error of a browser that went away, nor of an end that does not wait for
+    the pages still open in one."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        said = str(record.msg)
+        kind = record.exc_info[0] if record.exc_info else None
+        gone = kind in (ConnectionResetError, ConnectionAbortedError)
+        if said.startswith("Cancel %s running task") or (
+            gone and "_call_connection_lost" in said
+        ):
+            record.levelno, record.levelname = logging.INFO, "INFO"
+        return True
+
+
+class _ListeningServer(_SavingServer):
+    """The server of a process of its own, which ends with it.
+
+    It calls ``listening`` once it accepts connections, and awaits ``ending`` before it
+    closes them.
+    """
 
     def __init__(
         self,
@@ -276,6 +293,7 @@ class _ListeningServer(uvicorn.Server):
     async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
         await self._ending()
         await super().shutdown(sockets=sockets)
+        end_process_soon()
 
 
 async def _tell_who_works(app: Any, state_path: str | None) -> None:
@@ -304,59 +322,6 @@ def _ends_when_asked(server: uvicorn.Server) -> str | None:
     return event.name
 
 
-def _address_lines(host: str, port: int, protected: bool) -> list[str]:
-    """Return the URL of a server bound to ``host``, then notes on who can reach it."""
-    lines = [_probe_url(host, port)]
-    if is_loopback(host):
-        return lines
-    if host in ("", "0.0.0.0", "::"):
-        address = _lan_address()
-        if address:
-            lines.append(f"from other devices: http://{address}:{port}")
-    if not protected:
-        lines.append(
-            "WARNING: no login is set. Anyone who can reach this address can run "
-            "commands on this computer. See the authentication guide, or use "
-            "--host 127.0.0.1."
-        )
-    return lines
-
-
-def server_address_lines(app, host: str, port: int) -> list[str]:
-    """Return the URL of ``app`` bound to ``host``, then notes on who can reach it, on
-    settings that nobody can read and on a missing administrator."""
-    protected = app.state.auth_config.guards_every_request
-    return [
-        *_address_lines(host, port, protected),
-        *_unread_lines(app),
-        *_admin_lines(app),
-    ]
-
-
-def _admin_lines(app) -> list[str]:
-    command = app.state.missing_admin.command()
-    if not command:
-        return []
-    logger.warning("Accounts are on, and there is no administrator", make_one=command)
-    return [
-        "WARNING: accounts are on, and there is no administrator yet. Open the page "
-        f"on this computer to make one, or run: {command}"
-    ]
-
-
-def _unread_lines(app) -> list[str]:
-    lines = []
-    for one in app.state.unread_settings:
-        logger.warning(
-            "A setting is not understood", given=one.setting, takes=one.takes
-        )
-        lines.append(
-            f"WARNING: {one.setting} is not understood and counts as not set. "
-            f"It takes: {one.takes}"
-        )
-    return lines
-
-
 def _forget_once_made(app, state_path: str | None, notes: list[str]) -> None:
     """Take the note on a missing administrator out of the state file once there is one."""
     command = app.state.missing_admin.command()
@@ -365,6 +330,17 @@ def _forget_once_made(app, state_path: str | None, notes: list[str]) -> None:
         app.state.missing_admin.when_made.append(
             lambda: _update_state(state_path, notes=others)
         )
+
+
+def _moved_line(asked: int, port: int) -> str:
+    """Why the server is at ``port`` and not at ``asked``."""
+    if asked in host_api_ports():
+        there = _probe_url("127.0.0.1", asked)
+        return (
+            f"Port {asked} is used by another KT, at {there}, so this one took "
+            f"port {port}."
+        )
+    return f"Port {asked} is used by another program, so KT took port {port}."
 
 
 def worker_join_lines(app) -> list[str]:
@@ -392,6 +368,7 @@ def run_web_server(
     lab_bind: str | None = None,
     lab_token: str | None = None,
     idle_exit: float | None = None,
+    terminal: Terminal | None = None,
 ) -> None:
     """Run the FastAPI service in standalone or authenticated lab-host mode.
 
@@ -400,17 +377,19 @@ def run_web_server(
 
     Development mode starts without a built page and serves one that is there. ``kt serve`` provides
     ``state_path`` to receive the selected port, and ``in_terminal`` when a person
-    reads the output and not a log. Lab-host mode also starts the
+    reads the output and not a log. With ``terminal`` only errors are printed, the rest
+    of the log goes to its file. Lab-host mode also starts the
     WebSocket transport at ``lab_bind``, for workers that present ``lab_token`` or,
     without one, the token the host makes and shows.
     """
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    print_without_room()
+    lift_process_limits(log=True)
 
     set_level(log_level)
     # Daemon stderr is the user-facing service log, so mirror framework logs
     # there alongside uvicorn output. Reconfiguration is idempotent.
-    enable_stderr_logging(log_level)
+    enable_stderr_logging(log_level if terminal is None else "ERROR")
     tune_server_interpreter()
 
     if not dev and not WEB_DIST_DIR.is_dir():
@@ -458,6 +437,7 @@ def run_web_server(
     # The requested port names this server even if the bound port drifts.
     run_state.SERVER_KEY = f"port:{port}"
     # Probe forward so direct web serving can tolerate a busy requested port.
+    asked = port
     try:
         port = find_free_port(start=port, host=host)
     except RuntimeError as e:
@@ -465,6 +445,8 @@ def run_web_server(
         sys.exit(1)
 
     url, *notes = server_address_lines(app, host, port)
+    if port != asked:
+        notes.append(_moved_line(asked, port))
 
     if dev:
         print(f"API-only mode on {url}")
@@ -472,17 +454,31 @@ def run_web_server(
             "Start vite dev server separately: "
             "npm run dev --prefix src/kohakuterrarium-frontend"
         )
-    else:
-        print(f"KohakuTerrarium web UI: {url}")
+    elif terminal is None:
+        print(f"KohakuTerrarium web UI: {url}", flush=True)
 
     join_lines = worker_join_lines(app)
     # The output of a background server is a log, which holds no secrets.
-    for note in notes + join_lines if in_terminal or not state_path else notes:
-        print(f"  {note}")
+    shown = notes + join_lines if in_terminal or not state_path else notes
+    for note in shown if terminal is None else ():
+        print(f"  {note}", flush=True)
 
     mark_startup("web_server_run", surface="web", host=host, port=port)
     _forget_once_made(app, state_path, notes + join_lines)
     announce_host_api(port)
+
+    def listening() -> None:
+        _publish_actual_port(
+            state_path, host, port, notes + join_lines, stop_event=stop_event
+        )
+        if terminal is not None:
+            terminal.listening(url, shown)
+
+    async def ending() -> None:
+        if terminal is not None:
+            terminal.ending()
+        await _tell_who_works(app, state_path)
+
     try:
         activity = _Activity(app) if idle_exit else None
         server = _ListeningServer(
@@ -490,13 +486,17 @@ def run_web_server(
                 activity or app,
                 host=host,
                 port=port,
+                ws=PageSocket,
                 timeout_graceful_shutdown=REQUESTS_SECONDS,
+                **({} if terminal is None else _LOG_TO_FILE),
             ),
-            lambda: _publish_actual_port(
-                state_path, host, port, notes + join_lines, stop_event=stop_event
-            ),
-            partial(_tell_who_works, app, state_path),
+            listening,
+            ending,
         )
+        for name in ("uvicorn.error", "asyncio"):
+            logging.getLogger(name).addFilter(_PagesGone())
+            if terminal is not None:
+                get_logger(name.partition(".")[0])
         stop_event = _ends_when_asked(server) if state_path else None
         if idle_exit:
             threading.Thread(
@@ -542,14 +542,6 @@ class _Activity:
         finally:
             self.open -= 1
             self.last = time.monotonic()
-
-
-def _probe_url(host: str, port: int) -> str:
-    if host in ("0.0.0.0", "", "127.0.0.1"):
-        return f"http://127.0.0.1:{port}"
-    if host == "::":
-        return f"http://[::1]:{port}"
-    return f"http://[{host}]:{port}" if ":" in host else f"http://{host}:{port}"
 
 
 def _exit_when_idle(

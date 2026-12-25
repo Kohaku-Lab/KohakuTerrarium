@@ -8,19 +8,21 @@ HTTP-path detour, or failed turn falls back to a full resend.
 
 import asyncio
 import json
+import time
 from contextlib import aclosing
 from copy import deepcopy
 from importlib import metadata
 from typing import Any, AsyncIterator, Callable, NoReturn
 
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
+from kohakuterrarium.llm.responses.wire import event_field
 from kohakuterrarium.llm.responses.ws_recovery import (
     STATUS_EVENTS,
     ResponsesWSError,
     WSRecovery,
-    event_field,
     oversize_close,
 )
+from kohakuterrarium.llm.stream.signs import Sign, tell_sign
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -39,6 +41,9 @@ def event_bytes(event: dict[str, Any]) -> int:
 
 # Longest a waiting close() blocks on handshakes; unfinished ones stay owned.
 SHUTDOWN_CLOSE_TIMEOUT = 10.0
+
+# Servers end a connection after 60 minutes, also in the middle of an answer.
+CONNECTION_SECONDS = 50 * 60.0
 
 # Hosted tools accepted only on a connection whose first request declared them.
 CONNECTION_GATED_TOOLS = frozenset({"image_generation"})
@@ -77,6 +82,9 @@ class ResponsesWSSession:
         self._sdk_incompatible = False
         self._manager: Any = None
         self._connection: Any = None
+        # Age from which the next request goes over a new connection.
+        self.connection_seconds = CONNECTION_SECONDS
+        self._opened_at = 0.0
         self._lock = asyncio.Lock()
         self._prev_id: str | None = None
         self._sent_items: list[dict[str, Any]] = []
@@ -200,6 +208,7 @@ class ResponsesWSSession:
         recovery: WSRecovery,
     ) -> AsyncIterator[Any]:
         required = gated_tool_types(base_event)
+        tell_sign(Sign.SENDING)
         try:
             connection = await self._ensure_connection()
             if self._connection_tools is not None and not (
@@ -251,6 +260,7 @@ class ResponsesWSSession:
             raise ResponsesWSError(
                 str(detail) or type(detail).__name__, mid_stream=False, transport=True
             ) from exc
+        tell_sign(Sign.SENT)
         if self._connection_tools is None:
             self._connection_tools = required
 
@@ -277,6 +287,7 @@ class ResponsesWSSession:
                     transport=True,
                     last_event_type=last_event_type,
                 ) from exc
+            tell_sign(Sign.WORKS)
             etype = event_field(server_event, "type") or ""
             last_event_type = etype
             if etype in ("response.failed", "response.incomplete"):
@@ -363,8 +374,10 @@ class ResponsesWSSession:
         if self._connection is not None:
             socket = getattr(self._connection, "_connection", self._connection)
             state = getattr(socket, "state", None)
-            if getattr(state, "name", None) in ("CLOSING", "CLOSED") or (
-                getattr(socket, "closed", False) is True
+            if (
+                getattr(state, "name", None) in ("CLOSING", "CLOSED")
+                or getattr(socket, "closed", False) is True
+                or time.monotonic() - self._opened_at >= self.connection_seconds
             ):
                 await self.close()
         if self._connection is None:
@@ -373,6 +386,7 @@ class ResponsesWSSession:
             except TypeError as exc:
                 self._reject_sdk(exc)
             self._connection = await self._manager.enter()
+            self._opened_at = time.monotonic()
             self._connection_tools = None
             self.invalidate()
         return self._connection

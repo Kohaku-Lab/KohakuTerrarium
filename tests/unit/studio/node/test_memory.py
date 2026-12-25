@@ -36,7 +36,7 @@ async def _ask(node, call, **args):
 async def test_the_user_reads_and_changes_notes_and_every_page_hears_of_it(node):
     frames: asyncio.Queue = asyncio.Queue()
     node.agent.output_router.add_secondary(
-        StreamOutput("alice", frames, [], agent=node.agent)
+        StreamOutput("alice", frames, agent=node.agent)
     )
     first = node.agent.scratchpad.notes.write("plan", "one", CREATURE)
     (note,) = (await _ask(node, "memory.read"))["notes"]

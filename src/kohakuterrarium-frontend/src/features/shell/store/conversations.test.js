@@ -57,6 +57,36 @@ describe("conversations store: a server that reads its session files first", () 
   })
 })
 
+describe("conversations store: only what changed", () => {
+  const row = (id, over = {}) => ({ id, is_live: false, last_active: `2026-01-0${id}`, ...over })
+
+  it("puts news into the rows it has, and asks from where they stand", async () => {
+    const store = useConversationsStore()
+    const news = (mark, over) => ({ mark, whole: false, rows: [], gone: [], ...over })
+    const marks = () => sessionAPI.listOpen.mock.calls.map(([ask]) => ask.since)
+    sessionAPI.listOpen.mockResolvedValueOnce(
+      news("m1", { whole: true, rows: [row("3"), row("2"), row("1")] }),
+    )
+    await store.fetchAll()
+    const before = [...store.rows]
+    sessionAPI.listOpen.mockResolvedValueOnce(news("m1"))
+    await store.fetchAll()
+    const changed = row("1", { last_active: "2026-01-09", title: "New" })
+    sessionAPI.listOpen.mockResolvedValueOnce(news("m2", { rows: [changed], gone: ["2"] }))
+    await store.fetchAll()
+    expect(store.rows.map((one) => [one.id, one.title])).toEqual([
+      ["1", "New"],
+      ["3", before[0].title],
+    ])
+    // A row without news stays the same object, so nothing of it is drawn again.
+    expect(store.rows[1]).toBe(before[0])
+    sessionAPI.listOpen.mockResolvedValueOnce(news("m3", { whole: true, rows: [row("4")] }))
+    await store.fetchAll()
+    expect(store.rows.map((one) => one.id)).toEqual(["4"])
+    expect(marks()).toEqual(["", "m1", "m1", "m2"])
+  })
+})
+
 describe("conversations store", () => {
   it("drops open snapshots crossing either end of a rename and accepts later server names", async () => {
     const store = useConversationsStore()
@@ -99,17 +129,6 @@ describe("conversations store", () => {
     expect(store.ownLiveRows.map((row) => row.id)).toEqual(["a"])
     expect(store.ownRows.map((row) => row.id)).toEqual(["a"])
     expect([...store.keptRuntimeIds]).toEqual(["gb"])
-  })
-  it("names the session of a machine that is away like any other", async () => {
-    const store = useConversationsStore()
-    const title = useSessionTitle({ target: () => "graph_1" })
-    const row = { id: "c", runtime_id: null, saved_name: "graph_1", config_name: "notes" }
-    sessionAPI.listOpen.mockResolvedValue([{ ...row, title: "" }])
-    await store.fetchAll()
-    expect(title.label.value).toBe("notes")
-    sessionAPI.listOpen.mockResolvedValue([{ ...row, title: "Meeting notes" }])
-    await store.fetchAll()
-    expect(title.label.value).toBe("Meeting notes")
   })
   it("knows once the server was asked, also when that failed, and forgets it with another server", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
@@ -288,6 +307,28 @@ describe("conversations store", () => {
     expect(tabs.surfaceTabsForTarget("saved-one").chat).toBeUndefined()
   })
 
+  it("continues a team on several machines where each of it was", async () => {
+    const store = useConversationsStore()
+    const createSession = vi.spyOn(useTabsStore(), "createSession").mockResolvedValue("runtime-one")
+    vi.spyOn(useInstancesStore(), "fetchAll").mockResolvedValue()
+    sessionAPI.listOpen.mockResolvedValue([
+      {
+        id: "team",
+        saved_name: "at-gpu",
+        node_id: "_host",
+        parts: [
+          { name: "at-gpu", node_id: "gpu" },
+          { name: "here", node_id: "" },
+        ],
+      },
+    ])
+    await store.fetchAll()
+
+    await store.resume(store.rows[0])
+
+    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ onNode: "" }))
+  })
+
   it("keeps another conversation resume single-flight while a runtime stops", async () => {
     const store = useConversationsStore()
     const tabs = useTabsStore()
@@ -417,6 +458,7 @@ describe("conversations store", () => {
     const initialFetch = store.fetchAll()
     const refreshOne = store.fetchAll({ force: true })
     const refreshTwo = store.fetchAll({ force: true })
+    await flushPromises()
 
     expect(sessionAPI.listOpen).toHaveBeenCalledTimes(1)
 
@@ -500,23 +542,6 @@ describe("conversations store", () => {
     await store.endConversation(store.rows[0])
 
     expect(sessionAPI.endConversation).toHaveBeenCalledWith("conversation-one")
-  })
-
-  it("rejects resume while the same conversation is ending", async () => {
-    const store = useConversationsStore()
-    const end = promiseWithResolvers()
-    sessionAPI.endConversation.mockReturnValueOnce(end.promise)
-    const row = {
-      id: "conversation-one",
-      conversation_id: "conversation-one",
-      saved_name: "saved-one",
-      is_live: false,
-    }
-
-    const ending = store.endConversation(row)
-    await expect(store.openSurface(row, "chat")).rejects.toThrow("still ending")
-    end.resolve({ status: "ended" })
-    await ending
   })
 
   it("rejects end while the same conversation is resuming", async () => {
@@ -653,33 +678,6 @@ describe("conversations store", () => {
     await store.endConversation(row)
 
     expect(sessionAPI.endConversation).toHaveBeenCalledTimes(2)
-  })
-
-  it("allows a failed dormant resume to retry", async () => {
-    const store = useConversationsStore()
-    const tabs = useTabsStore()
-    const instances = useInstancesStore()
-    const createSession = vi
-      .spyOn(tabs, "createSession")
-      .mockRejectedValueOnce(new Error("resume failed"))
-      .mockResolvedValueOnce("runtime-two")
-    vi.spyOn(instances, "fetchAll").mockResolvedValue()
-    sessionAPI.listOpen.mockResolvedValue([])
-    const row = {
-      id: "saved-one",
-      runtime_id: null,
-      saved_name: "saved-one",
-      status: "paused",
-      is_live: false,
-      node_id: "_host",
-    }
-
-    await expect(store.openSurface(row, "chat")).rejects.toThrow("resume failed")
-    await flushPromises()
-    await store.openSurface(row, "chat")
-
-    expect(createSession).toHaveBeenCalledTimes(2)
-    expect(tabs.surfaceTabsForTarget("runtime-two").chat).toBeDefined()
   })
 })
 

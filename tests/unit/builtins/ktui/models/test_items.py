@@ -61,6 +61,24 @@ class TestModelItems:
         assert items[2]["available"] is False
         assert not any(i["current"] for i in items[1:])
 
+    def test_the_recommended_come_first_and_an_older_one_names_the_newer(self):
+        presets = [
+            {
+                "name": "gpt-6-sol",
+                "provider": "codex",
+                "model": "gpt-6-sol",
+                "front": False,
+                "successor": "codex/gpt-6.2-sol",
+            },
+            {"name": "gpt-6.2-sol", "provider": "codex", "front": True},
+        ]
+        newest, older = model_items(presets, "")
+        assert (newest["label"], newest["front"]) == ("gpt-6.2-sol", True)
+        assert older["front"] is False
+        assert "gpt-6.2-sol" in older["detail"]
+        # The model in use is never behind "more".
+        assert all(item["front"] for item in model_items(presets, "codex/gpt-6-sol"))
+
     def test_an_unparsable_current_id_marks_nothing(self):
         items = model_items(PRESETS, "@broken")
         assert not any(i["current"] for i in items)
@@ -83,11 +101,6 @@ class TestSelectorOf:
         assert selector_of(answer) == "codex/gpt-6-astra@reasoning=high"
         only_default = {"value": "codex/gpt-6-astra", "choices": {"speed": "default"}}
         assert selector_of(only_default) == "codex/gpt-6-astra"
-
-    def test_plain_answers_pass_through(self):
-        assert selector_of("codex/gpt-5.4") == "codex/gpt-5.4"
-        assert selector_of({"value": "codex/gpt-5.4", "choices": {}}) == "codex/gpt-5.4"
-        assert selector_of(None) == ""
 
 
 @pytest.mark.parametrize(

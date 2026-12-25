@@ -12,6 +12,7 @@ generic drive from looping within one readiness generation.
 import random
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Any
 
@@ -39,6 +40,7 @@ from kohakuterrarium.terrarium.drive.manager.readiness import ManagerReadinessMi
 from kohakuterrarium.terrarium.drive.manager.reconcile import (
     DriveManagerReconcileMixin,
 )
+from kohakuterrarium.terrarium.drive.manager.standing import ManagerStandingMixin
 from kohakuterrarium.terrarium.drive.models import (
     ActorRef,
     DriveAssignment,
@@ -63,7 +65,12 @@ _TRANSITION_FORBIDDEN_TARGETS = frozenset(
 )
 
 
-class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadinessMixin):
+class DriveManager(
+    DriveManagerOps,
+    DriveManagerReconcileMixin,
+    ManagerReadinessMixin,
+    ManagerStandingMixin,
+):
     """Coordinate authorized drive mutations, readiness, and delivery."""
 
     def __init__(
@@ -81,7 +88,9 @@ class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadiness
         lease_seconds: float = 30.0,
         scan_interval: float = 5.0,
         topology_validator: "Callable[[DriveAssignment], bool] | None" = None,
+        on_stopped: Callable[[list[dict[str, Any]]], None] | None = None,
     ) -> None:
+        self._init_standing_state(on_stopped)
         self._repo = repository
         self._snapshot = snapshot
         self._config = config
@@ -94,6 +103,9 @@ class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadiness
         # live topology. Reconciliation orphans invalid assignments when enabled.
         self._topology_validator = topology_validator
         self._readiness_gen: dict[str, int] = {}
+        # When each creature last had a turn that no drive opened.
+        self._roused: dict[str, datetime] = {}
+        self._began = self._clock()
         self._pending_proposals: dict[str, DriveTransitionProposal] = {}
         self._dispatcher = DriveDispatcher(
             repository=repository,
@@ -105,7 +117,9 @@ class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadiness
             observer=observer,
             owner=owner,
             readiness_generation=self._current_readiness_generation,
+            awaits_user=lambda record: self.pending_proposal_id(record) is not None,
             scan_callback=self._scan_ready,
+            after_round=self._tell_stopped,
             ack_callback=self._on_delivery_acknowledged,
             interrupt_callback=self._on_delivery_user_interrupted,
             lease_seconds=lease_seconds,
@@ -223,6 +237,7 @@ class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadiness
             policy_options=request.policy_options,
         )
         self._validate_spec(request.kind, request.spec)
+        request = replace(request, spec=self._fill_spec(request.kind, request.spec))
         await self._check_create_backpressure(request, graph_id)
         record = await self._repo.create_drive(
             request,
@@ -272,6 +287,8 @@ class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadiness
         )
         if "spec" in changes:
             self._validate_spec(current.kind, changes["spec"])
+            filled = self._fill_spec(current.kind, changes["spec"], current.spec)
+            patch = replace(patch, spec=filled)
         record = await self._repo.update_drive(
             drive_id,
             patch,

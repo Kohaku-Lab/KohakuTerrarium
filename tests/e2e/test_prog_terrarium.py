@@ -55,6 +55,7 @@ from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from kohakuterrarium.terrarium.tools.wire import GroupWireTool
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(30)
 
@@ -206,6 +207,12 @@ async def _events(service: LocalTerrariumService, sink: list) -> asyncio.Task:
     return task
 
 
+def _read_by(engine: Terrarium, creature_id: str) -> str:
+    """All that the model of a creature was given."""
+    controller = engine.get_creature(creature_id).agent.controller
+    return str(controller.conversation.to_messages())
+
+
 async def _settle() -> None:
     """Drain the engine's deferred channel-trigger runner tasks — the
     actual channel ``subscribe()`` runs a few event-loop turns after a
@@ -282,15 +289,9 @@ class TestProgTerrariumJourney:
             "root_findings",
         }
         await findings.send(ChannelMessage(sender="scout", content="found it"))
-        # The send fans the message into every listener's queue before
-        # returning — check the broadcast landed in all three queues
-        # *before* yielding to the running ChannelTriggers (which would
-        # legitimately drain them).
-        for sub_id in ("scout_findings", "writer_findings", "root_findings"):
-            queued = findings._subscribers[sub_id]
-            assert queued.qsize() == 1
-            assert queued.get_nowait().content == "found it"
-        await asyncio.sleep(0.05)  # let the engine event fan out
+        for name in ("writer", "root"):
+            await wait_until(lambda: "found it" in _read_by(engine, name), what=name)
+        assert "found it" not in _read_by(engine, "scout"), "its own message"
         collector.cancel()
         assert findings.history[-1].content == "found it"
         # Exactly one CHANNEL_MESSAGE engine event fired for that send.

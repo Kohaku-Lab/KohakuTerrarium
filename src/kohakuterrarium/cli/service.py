@@ -34,7 +34,9 @@ try:
 except ImportError:  # Windows
     pwd = None
 
+import kohakuterrarium
 from kohakuterrarium.cli.login_service import login_service_cli, starts_at_login
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.serving.at_login.entries import UserUnits, login_entries
 from kohakuterrarium.utils.logging import get_logger
 
@@ -55,7 +57,7 @@ DEFAULT_HOME_ALL = "/var/lib/kohakuterrarium"
 # Below it systemd itself makes the folder of a service and gives it its owner.
 STATE_ROOT = "/var/lib/"
 
-_TEMPLATES = Path(__file__).resolve().parents[1] / "packaging" / "systemd"
+_TEMPLATES = Path(kohakuterrarium.__file__).resolve().parent / "packaging" / "systemd"
 
 
 def _is_supported_platform() -> bool:
@@ -136,8 +138,11 @@ def _account_for(program: str) -> str:
     owner = pwd.getpwuid(folder.stat().st_uid).pw_name
     if owner == "root":
         print(
-            f"WARNING: only root can enter {folder}, so the service cannot start "
-            "KohakuTerrarium. Install it where every user can read it.",
+            say(
+                "Only root can enter {folder}, so the service cannot start "
+                "KohakuTerrarium. Install it where every user can read it.",
+                folder=folder,
+            ),
             file=sys.stderr,
         )
         return ""
@@ -169,28 +174,26 @@ def _make_home(home: str, program: str) -> None:
         shutil.chown(home, account)
 
 
+def _console_script(name: str) -> str:
+    """Absolute path to the console script ``name``; the command ends without it."""
+    if found := _find_console_script(name):
+        return found
+    missing = (
+        "The command {name} was not found. Install KohakuTerrarium so that it is on "
+        "PATH, then run this again."
+    )
+    print(say(missing, name=name), file=sys.stderr)
+    raise SystemExit(1)
+
+
 def _resolve_kt_executable() -> str:
     """Absolute path to the ``kt`` console script."""
-    found = _find_console_script("kt")
-    if found:
-        return found
-    raise FileNotFoundError(
-        "Could not locate `kt` on PATH or in this interpreter's Scripts/bin dir. "
-        "Install KohakuTerrarium globally (or in a venv on PATH) before "
-        "running `kt service install`."
-    )
+    return _console_script("kt")
 
 
 def _resolve_kt_aio_executable() -> str:
     """Absolute path to the ``kt-aio`` console script."""
-    found = _find_console_script("kt-aio")
-    if found:
-        return found
-    raise FileNotFoundError(
-        "Could not locate `kt-aio` on PATH or in this interpreter's "
-        "Scripts/bin dir. The `kt-aio` console script is shipped by "
-        "KohakuTerrarium 1.5+; reinstall the package."
-    )
+    return _console_script("kt-aio")
 
 
 def _render_host_unit(
@@ -242,10 +245,12 @@ def _require_linux() -> None:
     """Exit when service management is requested off Linux."""
     if not _is_supported_platform():
         print(
-            "ERROR: on Windows / macOS `kt service` keeps workers (--client). "
-            "For a host, use the Docker images "
-            "(see docs/en/guides/deployment-docker.md) or run "
-            "`kt serve start --mode lab-host` directly.",
+            say(
+                "On Windows and macOS `kt service` keeps workers (--client). For a host "
+                "use the Docker images ({page}), or run {command}",
+                page="docs/en/guides/deployment-docker.md",
+                command="kt serve start --mode lab-host",
+            ),
             file=sys.stderr,
         )
         raise SystemExit(2)
@@ -254,15 +259,20 @@ def _require_linux() -> None:
 def _require_root(role: str) -> None:
     """Exit when installation lacks permission to write system paths."""
     if os.geteuid() != 0:
+        again = shlex.join([_find_console_script("kt") or "kt", *sys.argv[1:]])
         print(
-            "ERROR: a service of the whole computer needs root. Run it again as:\n"
-            f"  sudo {shlex.join([_find_console_script('kt') or 'kt', *sys.argv[1:]])}",
+            say(
+                "A service of the whole computer needs root. Run it again as: {command}",
+                command=f"sudo {again}",
+            ),
             file=sys.stderr,
         )
         if role == "client":
             print(
-                "A worker that starts when you log in needs no root, but a login of "
-                "your own with systemd: at the screen or over ssh, not with su.",
+                say(
+                    "A worker that starts when you log in needs no root, but a login of "
+                    "your own with systemd: at the screen or over ssh, not with su."
+                ),
                 file=sys.stderr,
             )
         raise SystemExit(2)
@@ -317,12 +327,12 @@ def _systemctl(*args: str) -> int:
 
 def _print_post_install(unit_full_name: str) -> None:
     """Print enablement, log, and status commands for an installed unit."""
-    print(f"\nUnit installed: {unit_full_name}\n")
-    print("Enable on boot and start now:")
+    print(f"\n{say('Unit installed: {name}', name=unit_full_name)}\n")
+    print(say("Start it now, and with the computer:"))
     print(f"  sudo systemctl enable --now {unit_full_name}")
-    print("Tail logs:")
+    print(say("Follow its log:"))
     print(f"  journalctl -fu {unit_full_name}")
-    print("Status:")
+    print(say("See how it is:"))
     print(f"  systemctl status {unit_full_name}")
     _print_restart(unit_full_name)
     print()
@@ -331,8 +341,20 @@ def _print_post_install(unit_full_name: str) -> None:
 def _print_restart(units: str) -> None:
     """Say how units that run already come to use what was just installed."""
     if subprocess.call(["systemctl", "is-active", "--quiet", units]) == 0:
-        print("It runs already, with the settings of before. To use the new ones now:")
+        print(
+            say(
+                "It runs already, with the settings of before. To use the new ones now:"
+            )
+        )
         print(f"  sudo systemctl restart '{units}'")
+
+
+def _tell_written(files: list[Path]) -> None:
+    """Say which files were written without an install; how to install them follows."""
+    print(say("Written, but not installed:"))
+    for file in files:
+        print(f"  {file}")
+    print(f"\n{say('To install it by hand:')}")
 
 
 def _cmd_install(args: argparse.Namespace) -> int:
@@ -350,7 +372,8 @@ def _cmd_install(args: argparse.Namespace) -> int:
         return _install_client(args, out_dir=out_dir, install=install)
     if args.role == "all":
         return _install_all(args, out_dir=out_dir, install=install)
-    print("ERROR: one of --host, --client, --all is required", file=sys.stderr)
+    which = say("Say which one: {choices}", choices="--host, --client, --all")
+    print(which, file=sys.stderr)
     return 2
 
 
@@ -380,10 +403,7 @@ def _install_host(args, *, out_dir: Path, install: bool) -> int:
     )
 
     if not install:
-        print("Rendered (not installed):")
-        for p in written:
-            print(f"  {p}")
-        print("\nTo install manually:")
+        _tell_written(written)
         print(f"  sudo cp {written[0]} {SYSTEMD_UNIT_DIR}/")
         if len(written) > 1:
             print(f"  sudo cp {written[1]} {SYSTEMD_ENV_DIR}/")
@@ -392,7 +412,8 @@ def _install_host(args, *, out_dir: Path, install: bool) -> int:
 
     _make_home(home_dir, _resolve_kt_executable())
     _systemctl("daemon-reload")
-    print(f"\nLab token (write this down — workers need it):\n  {token}\n")
+    kept = say("Token for the workers, keep it: {token}", token=token)
+    print(f"\n{kept}\n")
     _print_post_install("kohakuterrarium-host.service")
     return 0
 
@@ -400,10 +421,10 @@ def _install_host(args, *, out_dir: Path, install: bool) -> int:
 def _install_client(args, *, out_dir: Path, install: bool) -> int:
     """Install or render a lab-client template and environment."""
     if not args.host_url:
-        print("ERROR: --host-url is required for client install", file=sys.stderr)
+        print(say("{flag} is needed.", flag="--host-url"), file=sys.stderr)
         return 2
     if not args.host_token:
-        print("ERROR: --host-token is required for client install", file=sys.stderr)
+        print(say("{flag} is needed.", flag="--host-token"), file=sys.stderr)
         return 2
 
     home_base = args.home_dir or DEFAULT_HOME_CLIENT_BASE
@@ -420,10 +441,7 @@ def _install_client(args, *, out_dir: Path, install: bool) -> int:
     )
 
     if not install:
-        print("Rendered (not installed):")
-        for p in written:
-            print(f"  {p}")
-        print("\nTo install manually:")
+        _tell_written(written)
         print(f"  sudo cp {written[0]} {SYSTEMD_UNIT_DIR}/")
         if len(written) > 1:
             print(f"  sudo cp {written[1]} {SYSTEMD_ENV_DIR}/")
@@ -433,10 +451,10 @@ def _install_client(args, *, out_dir: Path, install: bool) -> int:
 
     _make_home(f"{home_base}/{args.name}", _resolve_kt_executable())
     _systemctl("daemon-reload")
-    print(f"\nWorker name: {args.name}\n")
-    print("Enable + start this worker:")
+    print(f"\n{say('Name of the worker: {name}', name=args.name)}\n")
+    print(say("Start it now, and with the computer:"))
     print(f"  sudo systemctl enable --now kohakuterrarium-client@{args.name}")
-    print("Tail logs:")
+    print(say("Follow its log:"))
     print(f"  journalctl -fu kohakuterrarium-client@{args.name}")
     _print_restart(_service("client", args.name).units)
     print()
@@ -464,10 +482,7 @@ def _install_all(args, *, out_dir: Path, install: bool) -> int:
     )
 
     if not install:
-        print("Rendered (not installed):")
-        for p in written:
-            print(f"  {p}")
-        print("\nTo install manually:")
+        _tell_written(written)
         for p in written:
             target = (
                 SYSTEMD_UNIT_DIR if p.name.endswith(".service") else SYSTEMD_ENV_DIR
@@ -479,12 +494,10 @@ def _install_all(args, *, out_dir: Path, install: bool) -> int:
     _make_home(home_dir, _resolve_kt_aio_executable())
     _systemctl("daemon-reload")
     _print_post_install("kohakuterrarium-all.service")
-    print(
-        "Token will be auto-generated on first boot and logged to "
-        f"{home_dir}/host-token — find it via:\n"
-        f"  sudo cat {home_dir}/host-token\n"
-        "  # or:  journalctl -u kohakuterrarium-all | grep 'Lab token'\n"
-    )
+    token = f"{home_dir}/host-token"
+    made = "It makes a token at its first start and keeps it in {path}. To read it:"
+    print(say(made, path=token))
+    print(f"  sudo cat {token}\n")
     return 0
 
 
@@ -501,8 +514,11 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
     others = _other_workers(service) if args.role == "client" else []
     if others:
         print(
-            "Other workers are still installed; keeping the unit file they share: "
-            + ", ".join(others),
+            say(
+                "Other workers are still installed; the unit file they share stays: "
+                "{names}",
+                names=", ".join(others),
+            ),
             file=sys.stderr,
         )
     else:
@@ -517,27 +533,24 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
     # State removal is a separate destructive decision from unit removal.
     state_dir = Path(home.replace("%i", args.name))
     if state_dir.exists():
-        ans = (
-            input(
-                f"\nAlso remove state directory {state_dir}? "
-                "This includes session history. [y/N] "
-            )
-            .strip()
-            .lower()
+        ask = say(
+            "Delete the folder {folder} too, with its saved sessions? [y/N]: ",
+            folder=state_dir,
         )
-        if ans != "y":
-            print(f"Kept: {state_dir}")
+        if input(f"\n{ask}").strip().lower() != "y":
+            print(say("Kept: {folder}", folder=state_dir))
         elif left := _remove_state(state_dir, shared="%i" in home):
-            print(f"ERROR: could not remove {state_dir}: {left}", file=sys.stderr)
+            failed = "{path} could not be deleted: {reason}"
+            print(say(failed, path=state_dir, reason=left), file=sys.stderr)
             return 1
         else:
-            print(f"Removed: {state_dir}")
+            print(say("Removed: {folder}", folder=state_dir))
     # A folder elsewhere leaves the empty one that systemd made for its owner.
     beside = Path(service.home.replace("%i", args.name))
     if home != service.home and beside.is_dir() and not any(beside.iterdir()):
         _remove_state(beside, shared="%i" in home)
 
-    print(f"\nUninstalled: {service.unit}")
+    print(f"\n{say('Uninstalled: {name}', name=service.unit)}")
     return 0
 
 
@@ -624,7 +637,8 @@ def service_cli(args: argparse.Namespace) -> int:
         return _cmd_status(args)
     if sub == "edit":
         return _cmd_edit(args)
-    print("ERROR: missing service subcommand", file=sys.stderr)
+    usage = "kt service {install|uninstall|status|edit}"
+    print(say("Usage: {usage}", usage=usage), file=sys.stderr)
     return 2
 
 

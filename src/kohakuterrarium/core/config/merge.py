@@ -10,6 +10,8 @@ The rules are deliberately small and apply to every field type:
   and replaces the base entry in place, preserving base order. Items
   without the identity value concatenate.
 - **Other lists** — child replaces base.
+- ``reasoning_effort`` of the base is left out when the child names a thinking
+  level in its model instead (``llm: <model>@reasoning=max``).
 
 Two directives opt out of defaults:
 
@@ -29,6 +31,8 @@ from kohakuterrarium.core.config.check.creature import (
     check_not_inherited,
 )
 from kohakuterrarium.core.config.check.wording import is_name
+from kohakuterrarium.core.config.mcp_shapes import server_entries
+from kohakuterrarium.llm.profiles.efforts import REASONING_GROUPS, REASONING_ORDER
 
 # Identity-keyed lists: items with the identity value present are merged
 # child-wins and replace the base entry in place. Items without an
@@ -54,7 +58,8 @@ _NAMED_LISTS = {
 def with_written_names(config_data: dict[str, Any]) -> dict[str, Any]:
     """``config_data`` where an entry that is only a name is a mapping.
 
-    The name of a trigger that needs more than its name stays as it is written.
+    The name of a trigger that needs more than its name stays as it is written. MCP
+    servers may be written as the README of a server gives them for other programs.
     """
 
     def written(key: str, field: str, entry: Any) -> Any:
@@ -69,7 +74,33 @@ def with_written_names(config_data: dict[str, Any]) -> dict[str, Any]:
         for key, field in _NAMED_LISTS.items()
         if isinstance(config_data.get(key), list)
     }
+    if servers := config_data.get("mcp_servers"):
+        named["mcp_servers"] = server_entries(servers) or servers
     return {**config_data, **named}
+
+
+def _thinks_by_itself(data: dict[str, Any]) -> bool:
+    """Whether a config names a thinking level as an option of its model."""
+    controller = data.get("controller")
+    for block in (data, controller if isinstance(controller, dict) else {}):
+        selections = block.get("variation_selections")
+        named = list(selections) if isinstance(selections, dict) else []
+        written = [str(block.get("variation") or "")]
+        for key in ("llm", "llm_profile", "model"):
+            written += str(block.get(key) or "").partition("@")[2].split(",")
+        for word in written:
+            group, _, option = word.strip().rpartition("=")
+            named.append(group.strip() or option.strip())
+        if any(name in REASONING_GROUPS + REASONING_ORDER for name in named):
+            return True
+    return False
+
+
+def _without_effort(data: dict[str, Any]) -> dict[str, Any]:
+    kept = {k: v for k, v in data.items() if k != "reasoning_effort"}
+    if isinstance(kept.get("controller"), dict):
+        kept["controller"] = _without_effort(kept["controller"])
+    return kept
 
 
 def merge_configs(base_data: dict[str, Any], child_data: dict[str, Any]) -> dict:
@@ -89,6 +120,8 @@ def merge_configs(base_data: dict[str, Any], child_data: dict[str, Any]) -> dict
     drop_prompt_chain = "system_prompt_file" in no_inherit or prompt_mode == "replace"
     drop_inline_prompt = "system_prompt" in no_inherit or prompt_mode == "replace"
 
+    if _thinks_by_itself(child_data):
+        base_data = _without_effort(base_data)
     result: dict[str, Any] = {}
     for k, v in base_data.items():
         if k in no_inherit:

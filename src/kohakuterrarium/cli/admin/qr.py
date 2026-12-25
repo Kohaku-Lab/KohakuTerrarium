@@ -11,10 +11,11 @@ from urllib.parse import quote, urlparse
 
 from kohakuterrarium.api.auth.config import load_auth_config
 from kohakuterrarium.cli.qr_terminal import print_qr
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.utils.config_dir import with_home
 
 
-def show_host_qr(url: str, yes: bool) -> int:
+def show_host_qr(url: str) -> int:
     """Render a ``ktconnect://`` URI as a terminal QR.
 
     The URI encodes ``host_url`` + ``host_token`` so a mobile-app
@@ -24,23 +25,14 @@ def show_host_qr(url: str, yes: bool) -> int:
 
     The mobile client's Add-Host flow understands this scheme and
     pre-populates its form.
-
-    Requires ``--yes`` because the QR encodes the host_token in
-    plaintext — anyone with a camera in line of sight gets full
-    L2 access.  Mirrors the ``show-host-token`` confirmation.
     """
-    if not yes:
-        print(
-            "this command prints the host_token via QR — anyone who "
-            "sees the screen can scan it and connect.",
-            file=sys.stderr,
-        )
-        print("re-run with --yes if you really want to.", file=sys.stderr)
-        return 1
     cfg = load_auth_config()
     if not cfg.host_token:
         print(
-            f"(host_token is not set; run: {with_home('kt admin set-host-token')})",
+            say(
+                "host_token is not set. Set one with: {command}",
+                command=with_home("kt admin set-host-token"),
+            ),
             file=sys.stderr,
         )
         return 1
@@ -49,10 +41,11 @@ def show_host_qr(url: str, yes: bool) -> int:
     uri = build_ktconnect_uri(resolved_url, cfg.host_token)
 
     print_qr(uri)
+    print(say("Everybody who sees this screen can connect."))
     print()
     print(f"URI: {uri}")
     print(f"URL: {resolved_url}")
-    print("On the phone: Settings → Connection → Add host → Scan QR.")
+    print(say("In KT on the phone: Servers → Add a server → Scan a QR code."))
     return 0
 
 

@@ -102,9 +102,14 @@ observer from `creature.attach()` only detaches that observer.
 ```python
 from contextlib import aclosing
 
+from kohakuterrarium import Activity
+
+agent = await Agent.build("@kt-biome/creatures/general", io="headless")
+await agent.start()
+
 async with aclosing(agent.run_stream("Inspect the project.")) as events:
     async for event in events:
-        if should_stop(event):
+        if isinstance(event, Activity) and event.kind == "tool_start":
             break  # aclosing withdraws this stream's request
 ```
 
@@ -114,7 +119,7 @@ The programmatic surface is strict by default:
 
 - **Construction** (`Agent.build`, `engine.add_creature`) raises
   `kt.errors.ConfigNotFoundError` for a missing config or uninstalled
-  package, `LLMNotConfiguredError` for an unresolvable model, and
+  package, `LLMNotConfiguredError` for an unresolvable model or none at all, and
   errors for unknown tools / broken plugins. Interactive frontends pass
   `strict=False` to degrade instead.
 - **Turns** raise `TurnError` on failure and `TurnTimeoutError` on
@@ -153,27 +158,47 @@ thread; async functions are awaited.
 
 ```python
 import kohakuterrarium as kt
+from kohakuterrarium.modules.plugin.base import BasePlugin
 
 @kt.tool
 def check_stock(item: str) -> str:
     """Look up how many units of an item are in stock."""
-    return lookup(item)
+    return f"{item}: 3 in stock"
+
+class Trace(BasePlugin):
+    name = "trace"
+
+    async def post_tool_execute(self, result, **kwargs):
+        print("done:", kwargs["tool_name"])
 
 agent = await kt.Agent.build(
     "@kt-biome/creatures/general",
     llm="default",                 # your default model, or a name; a typo raises here
     tools=[check_stock],           # instances, in the initial prompt
-    plugins=[MyTracePlugin()],
+    plugins=[Trace()],
 )
 ```
 
-After construction you can extend a live agent; each call refreshes
-the system prompt so the controller actually sees the change:
+After construction you can extend a live agent; the model knows of each
+change from its next request on:
 
 ```python
-agent.add_tool(other_tool)
-await agent.add_plugin(plugin)     # on_load fires even post-start
-agent.add_subagent(subagent_cfg)
+from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
+
+@kt.tool
+def order(item: str) -> str:
+    """Order one more unit of an item."""
+    return f"{item}: ordered"
+
+agent.add_tool(order)
+await agent.add_plugin(BudgetPlugin(turn_budget=[40, 60]))     # on_load fires even post-start
+agent.add_subagent(SubAgentConfig(
+    name="buyer",
+    description="Compare the suppliers of an item.",
+    system_prompt="Compare the suppliers and answer in one table.",
+    tools=["web_search"],
+))
 ```
 
 `llm=` accepts four shapes everywhere (`Agent.build`,
@@ -206,7 +231,11 @@ One shared engine, one creature per work folder, each with its own
 
 ```python
 import asyncio
+from pathlib import Path
+
 from kohakuterrarium import Terrarium
+
+PROMPT = "Grade this submission."
 
 async def grade_one(engine, folder, gate):
     async with gate:
@@ -225,11 +254,14 @@ async def grade_one(engine, folder, gate):
             await engine.remove_creature(creature)
 
 async def main():
+    folders = [one for one in Path("submissions").glob("*") if one.is_dir()]
     gate = asyncio.Semaphore(8)
     async with Terrarium() as engine:
         results = await asyncio.gather(*(grade_one(engine, d, gate) for d in folders))
     for name, r in results:
         print(name, r.status, r.duration_s, (r.usage or {}).get("total_tokens"))
+
+asyncio.run(main())
 ```
 
 ### Recipes
@@ -323,10 +355,75 @@ subscribe-then-trigger pattern can't lose its first event.
   `"stopped"` / `"error"`; `creature.get_status()` returns the full dict.
 
 ```python
-async with creature.attach() as stream:
-    async for ev in stream:
-        log(ev)          # tool starts, text, errors: everything
+async def listen(creature):
+    async with creature.attach() as stream:
+        async for ev in stream:
+            print(ev)          # tool starts, text, errors: everything
 ```
+
+## Behind your own web service
+
+`kt serve` is the server with KT's own page. To put a team behind a page or an API of your
+own, start the engine with your service and give each visitor a team:
+
+```python
+import asyncio
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, WebSocket
+
+from kohakuterrarium import Terrarium, TextChunk
+
+@asynccontextmanager
+async def lifespan(app):
+    async with Terrarium() as engine:        # one engine for the whole service
+        app.state.engine = engine
+        yield
+
+app = FastAPI(lifespan=lifespan)
+
+@app.websocket("/team")
+async def talk(socket: WebSocket):
+    await socket.accept()
+    engine = socket.app.state.engine
+    graph = await engine.apply_recipe("@shop/terrariums/counter", io="headless")
+    team = [engine[cid] for cid in graph.creature_ids]
+    clerk = next(member for member in team if member.name == "clerk")
+    tasks = {asyncio.create_task(show(member, socket)) for member in team}
+    try:
+        async for text in socket.iter_text():
+            tasks.add(asyncio.create_task(clerk.run(text, raise_on_error=False)))
+    finally:
+        for task in tasks:
+            task.cancel()
+        for member in team:
+            await engine.remove_creature(member)
+
+async def show(member, socket):
+    async with member.attach() as events:    # also what another creature woke it for
+        async for event in events:
+            if isinstance(event, TextChunk):
+                await socket.send_json({"who": member.name, "text": event.text})
+```
+
+`examples/code/team_web_service.py` is this service with its page, ready to run.
+
+- **Names.** The same recipe twice in one engine gives `clerk` and then an id like
+  `clerk_2`, so `engine["clerk"]` is only the first. Take the members from
+  `graph.creature_ids`, or keep the handles that `add_creature` returned.
+- **When a turn is over.** `attach()` hears the activities `processing_start` and
+  `processing_end` around each turn, and `processing_error` for a failed one.
+  `TurnEnded` comes only from `run_stream()`, which streams your own request alone.
+- **One event loop.** The engine and its creatures run in the loop that started them. A
+  handler in another thread (Flask, a job queue) uses
+  `asyncio.run_coroutine_threadsafe(creature.run(text), loop).result()`; `asyncio.run()`
+  there raises `WrongLoopError`.
+- **More than one process.** Each worker process of a web server would have an engine of
+  its own: run one, or send a visitor always to the same.
+- **Who may talk.** KT asks nobody who they are here. The login is that of your service, and
+  a creature with `bash` works as the user your service runs as.
+- **Stopping.** A page that stays open keeps uvicorn waiting; start it with
+  `--timeout-graceful-shutdown 5`.
 
 ## Sessions from code
 
@@ -337,13 +434,14 @@ The engine owns persistence; a keyword argument turns it on:
 engine = Terrarium(session_dir="runs/")
 
 # Or per creature: exact file, True (default dir), False (off), or a store.
-c = await engine.add_creature("@kt-biome/creatures/general",
-                              session="runs/student-42.kohakutr")
+for student in (42, 43):
+    await engine.add_creature("@kt-biome/creatures/general",
+                              session=f"runs/student-{student}.kohakutr")
 await engine.shutdown()        # one engine at a time has a session file open
 
 # Later: resume into a fresh engine, or into a running one.
 engine2 = await Terrarium.resume("runs/student-42.kohakutr")
-graph_id = await engine2.adopt_session("runs/other.kohakutr")
+graph_id = await engine2.adopt_session("runs/student-43.kohakutr")
 ```
 
 `engine.shutdown()` closes every store it minted. Read a finished file
@@ -358,7 +456,9 @@ Inject a `ScriptedLLM` directly, with no monkeypatching:
 import kohakuterrarium as kt
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-agent = await kt.Agent.build(cfg, llm=ScriptedLLM(["Hello!"]), io="headless")
+agent = await kt.Agent.build(
+    "@kt-biome/creatures/general", llm=ScriptedLLM(["Hello!"]), io="headless"
+)
 await agent.start()
 result = await agent.run("hi")
 assert result.text == "Hello!"
@@ -395,6 +495,12 @@ await agent.stop()
 - **Console noise from N concurrent agents.** Pass `io="headless"` so
   the config's default stdout output is silenced; consume text via
   `run` / `run_stream` / the session store.
+
+- **`TypeError: 'coroutine' object does not support the asynchronous context
+  manager protocol`.** An `await` is missing: `async with await
+  Terrarium.from_recipe(...)`, `agent = await Agent.build(...)`.
+- **`object async_generator can't be used in 'await' expression`.** `run_stream`
+  is read with `async for`, `run` with `await`.
 
 ## See also
 

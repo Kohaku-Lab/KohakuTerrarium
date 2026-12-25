@@ -7,6 +7,7 @@ import ChannelsWidget from "./ChannelsWidget.vue"
 import ConversationRail from "@/features/session/chat/ConversationRail.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useChatStore } from "@/features/chat/store/chat"
 import api, { terrariumAPI } from "@/platform/api/api"
 
@@ -89,7 +90,17 @@ it("renames a shared channel everywhere, retains chat/draft, and restores a 409"
   expect(chat.activeTab).toBe("ch:team")
   expect(error).toHaveBeenCalledExactlyOnceWith("Already used")
   expect(ctx.canRenameChannel(instance.value.channels[1])).toBe(false)
+  // On another machine too, unless that is away.
   instance.value.home_node = "remote"
+  const cluster = useClusterStore()
+  cluster.connected = ["remote"]
+  expect(ctx.canRenameChannel(instance.value.channels[0])).toBe(true)
+  // A team on several machines needs one of them: the others rename it when they are back.
+  const alone = instance.value.creatures
+  instance.value.creatures = [...alone, { name: "far", home_node: "away" }]
+  expect(ctx.canRenameChannel(instance.value.channels[0])).toBe(true)
+  instance.value.creatures = alone
+  cluster.connected = []
   await flushPromises()
   await widget().get(".font-medium").trigger("dblclick")
   expect(widget().find("input").exists()).toBe(false)

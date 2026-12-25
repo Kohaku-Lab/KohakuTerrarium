@@ -19,8 +19,9 @@ import { renderersIn } from "@/ext/kinds/messageRenderers"
 import { blockIdsFor } from "@/features/chat/widgets/ktui/blockId.js"
 import InlineUiBlock from "@/features/chat/widgets/ktui/InlineUiBlock.vue"
 import { usePacedContent } from "./pacedContent.js"
-import { mayHaveMarkup, splitMarkup } from "@/features/chat/widgets/ktui/markup.js"
+import { mayHaveMarkup, splitMarkup } from "@/features/chat/widgets/ktui/markup/index.js"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import { provideAnswerStickers } from "@/features/chat/markdown/stickers"
 
 const props = defineProps({
   content: { type: String, default: "" },
@@ -33,7 +34,10 @@ const props = defineProps({
   uiAddress: { type: Object, default: null },
   // Set where a block's ``send`` must not post (for example a sub-agent view): the tooltip text.
   sayBlocked: { type: String, default: "" },
+  // An answer of the creature itself, which may name a sticker by a mood.
+  answers: { type: Boolean, default: false },
 })
+if (props.answers) provideAnswerStickers()
 
 const emit = defineEmits(["say", "open-canvas"])
 
@@ -46,9 +50,9 @@ const shown = usePacedContent(
 
 const segments = computed(() => {
   const fenceIds = renderersIn(shown.value)
-  const hasMarkup = mayHaveMarkup(shown.value)
+  const hasMarkup = mayHaveMarkup(shown.value, { streaming: props.streaming })
   if (!hasMarkup && !fenceIds.length) return null
-  let parts = hasMarkup ? splitMarkup(shown.value, { holdPartial: props.streaming }) : [{ kind: "markdown", text: shown.value }]
+  let parts = hasMarkup ? splitMarkup(shown.value, { streaming: props.streaming }) : [{ kind: "markdown", text: shown.value }]
   if (fenceIds.length) parts = parts.flatMap((part) => (part.kind === "markdown" ? splitFences(part.text, fenceIds) : [part]))
   if (parts.length === 1 && parts[0].kind === "markdown" && parts[0].text === shown.value) return null
   return parts

@@ -136,6 +136,11 @@ export function showActionNotification(title, body, actions, token) {
   )
 }
 
+/** Take the notification `token` away again. Resolves ``false`` when the shell cannot. */
+export function hideActionNotification(token) {
+  return callBoolean("hide_action_notification", String(token))
+}
+
 /** Whether the shell starts the app at login, or ``null`` when it cannot say. */
 export async function getAutostart() {
   if (!hostSupports("get_autostart")) return null
@@ -194,11 +199,18 @@ export function setSummonShortcut(shortcut) {
   return callBoolean("set_summon_shortcut", shortcut ?? null)
 }
 
-/** Show how many sessions are `waiting`, `failed`, `running` and `finished` on the tray icon and taskbar entry. */
-export function setAttentionState({ waiting = 0, failed = 0, running = 0, finished = 0 } = {}) {
+/** Show how much is `waiting` for the user (`held`: somebody stands still for it) and how many turns `failed`, are `running` and `finished` on the tray icon and taskbar entry. */
+export function setAttentionState({
+  waiting = 0,
+  held = waiting > 0,
+  failed = 0,
+  running = 0,
+  finished = 0,
+} = {}) {
   const count = (value) => Math.max(0, value | 0)
   return callBoolean("set_attention_state", {
     waiting: count(waiting),
+    held: Boolean(held),
     failed: count(failed),
     running: count(running),
     finished: count(finished),
@@ -370,25 +382,25 @@ export async function pickFolderNative(options = {}) {
   }
 }
 
-/** Ask for files: `{ title, defaultPath, filters }`. Resolves paths (empty on cancel) or ``undefined`` without a dialog. */
-export async function pickFilesNative(options = {}) {
-  if (!nativeDialogsSupported()) return undefined
+/**
+ * Ask where to save a picture and write it there: `{ title, fileName, filters, data }`, `data` in
+ * base64. Resolves `{ ok, cancelled?, error? }`, or ``null`` when the shell cannot save one.
+ */
+export async function savePicture(spec) {
+  if (!hostSupports("save_picture")) return null
   try {
-    const paths = await call("pick_files", options)
-    return Array.isArray(paths) ? paths : []
+    return (await call("save_picture", spec)) || null
   } catch {
-    return undefined
+    return null
   }
 }
 
-/** Ask where to save: `{ title, defaultPath, fileName, filters }`. Resolves a path, ``null`` on cancel, ``undefined`` without a dialog. */
-export async function saveFileNative(options = {}) {
-  if (!nativeDialogsSupported()) return undefined
-  try {
-    return (await call("save_file", options)) || null
-  } catch {
-    return undefined
-  }
+/**
+ * Show a picture in a window of its own: `{ title, type, data, dark, width, height }`, `data` in
+ * base64. Resolves ``false`` when the shell cannot.
+ */
+export function openPictureWindow(spec) {
+  return callBoolean("open_picture_window", spec)
 }
 
 /** Whether a newer shell build is published: `{ available, version? }`, or ``null`` if the shell cannot check. */
@@ -521,16 +533,6 @@ export async function resizeOverlayWindow(width, height) {
     width,
     height,
   )
-}
-
-/** Native placement snapshot/restore; never compare these coordinates with WebView screen values. */
-export async function overlayPlacement(operation = "read", placement = null) {
-  if (!(await desktopCapabilities())?.overlayPlacementV1) return null
-  try {
-    return await call("overlay_placement", operation, placement)
-  } catch {
-    return null
-  }
 }
 
 export async function getOverlayBounds() {

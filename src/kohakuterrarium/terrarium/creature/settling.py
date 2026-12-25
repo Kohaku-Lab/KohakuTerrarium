@@ -1,19 +1,23 @@
 """The settings a creature is given when it is added, before it may work.
 
 A mapping with ``defaults`` (module defaults, by kind and name) or ``plugins`` (the
-options a parent passes on, by plugin). Until the creature has them its session records
+options a parent passes on, by plugin; ``by_hand`` names those the user chose). Until the creature has them its session records
 them with it, so that they also reach one whose process ended before it had them.
 """
 
 from collections.abc import Mapping
 from typing import Any, Protocol
 
+from kohakuterrarium.core.agent.part_notes import check_lost_limits, tell_lost_limits
 from kohakuterrarium.terrarium.creature.modules import (
     agent_list_modules,
     agent_set_module_options,
     agent_toggle_plugin,
 )
 from kohakuterrarium.terrarium.tools.inherit import take_options
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class ModuleSettings(Protocol):
@@ -26,14 +30,26 @@ class ModuleSettings(Protocol):
     ) -> dict[str, Any]: ...
 
     async def toggle_plugin(
-        self, creature_id: str, plugin_name: str, enabled: bool
+        self,
+        creature_id: str,
+        plugin_name: str,
+        enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]: ...
 
 
 async def give_settings(agent: Any, settings: Mapping[str, Any]) -> None:
     """Give the creature run by ``agent`` its settings; raises when it cannot have them."""
-    await apply_defaults(_OwnModules(agent), "", settings.get("defaults") or {})
-    await take_options(agent, settings.get("plugins") or {})
+    defaults = settings.get("defaults") or {}
+    await apply_defaults(_OwnModules(agent), "", defaults)
+    for name, saved in (defaults.get("plugin") or {}).items():
+        if saved.get("enabled") and agent.plugins.get_plugin(name) is None:
+            tell_lost_limits(agent, name, saved.get("options"))
+    check_lost_limits(agent)
+    await take_options(
+        agent, settings.get("plugins") or {}, settings.get("by_hand") or ()
+    )
 
 
 async def apply_defaults(
@@ -51,8 +67,10 @@ async def apply_defaults(
         options = {
             key: value
             for key, value in saved.get("options", {}).items()
-            if key not in configured
+            if key not in configured and key in module.get("schema", saved["options"])
         }
+        if left := saved.get("options", {}).keys() - options.keys() - configured.keys():
+            logger.info("a default is not known there", of=name, options=sorted(left))
         if kind == "native_tool" and options:
             options = {**options, **configured}
         if options:
@@ -62,7 +80,9 @@ async def apply_defaults(
             and "enabled" in saved
             and module.get("configured_enabled") is None
         ):
-            await service.toggle_plugin(creature_id, name, saved["enabled"])
+            await service.toggle_plugin(
+                creature_id, name, saved["enabled"], by_hand=False
+            )
 
 
 class _OwnModules:
@@ -80,9 +100,16 @@ class _OwnModules:
         return agent_set_module_options(self._agent, module_type, module_name, values)
 
     async def toggle_plugin(
-        self, _creature_id: str, plugin_name: str, enabled: bool
+        self,
+        _creature_id: str,
+        plugin_name: str,
+        enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]:
-        return await agent_toggle_plugin(self._agent, plugin_name, enabled)
+        return await agent_toggle_plugin(
+            self._agent, plugin_name, enabled, by_hand=by_hand
+        )
 
 
 __all__ = ["ModuleSettings", "apply_defaults", "give_settings"]

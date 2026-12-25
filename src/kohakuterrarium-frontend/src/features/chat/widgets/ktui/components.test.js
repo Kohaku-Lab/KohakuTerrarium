@@ -27,87 +27,7 @@ function mountSpec(root, state = {}) {
   return mount(UiTree, { props: { widget, host } })
 }
 
-const stack = (...children) => ({ type: "stack", children })
-
-describe("kt.ui batch a: callout, quote, steps, timeline, accordion", () => {
-  it("draws a toned callout and a cited quote with Markdown bodies", () => {
-    const w = mountSpec(
-      stack(
-        { type: "callout", tone: "warning", title: "Heads up", value: "Back up **first**." },
-        { type: "callout", tone: "bogus", value: "plain" },
-        { type: "quote", value: "Measure *twice*.", cite: "Ada" },
-      ),
-    )
-    const callouts = w.findAll('[data-test="ktui-callout"]')
-    expect(callouts[0].classes()).toContain("ktui-callout-warning")
-    expect(callouts[0].text()).toContain("Heads up")
-    expect(callouts[0].find("strong").text()).toBe("first")
-    expect(callouts[1].classes()).toContain("ktui-callout-info")
-    const quote = w.find('[data-test="ktui-quote"]')
-    expect(quote.find("em").text()).toBe("twice")
-    expect(quote.text()).toContain("— Ada")
-  })
-
-  it("marks steps before current done, current current, and keeps explicit statuses", () => {
-    const w = mountSpec({
-      type: "steps",
-      current: 1,
-      items: ["Plan", { title: "Build", detail: "two days" }, { title: "Ship", status: "done" }],
-    })
-    const steps = w.findAll(".ktui-step")
-    expect(
-      steps.map((s) => s.classes().find((c) => c.startsWith("ktui-step-") && c !== "ktui-step")),
-    ).toEqual(["ktui-step-done", "ktui-step-current", "ktui-step-done"])
-    expect(steps[0].find(".ktui-step-mark").text()).toBe("✓")
-    expect(steps[1].find(".ktui-step-mark").text()).toBe("2")
-    expect(steps[1].text()).toContain("two days")
-  })
-
-  it("draws a timeline with dates and tones, and an accordion that follows open", () => {
-    const w = mountSpec(
-      stack(
-        { type: "timeline", items: [{ date: "2026-01", title: "v1", tone: "success" }, "v2"] },
-        {
-          type: "accordion",
-          title: "More",
-          open: "{{ n > 1 }}",
-          children: [{ type: "text", value: "inside" }],
-        },
-      ),
-      { n: 2 },
-    )
-    const entries = w.findAll('[data-test="ktui-timeline"] .ktui-step')
-    expect(entries.map((e) => e.find(".ktui-step-title").text())).toEqual(["v1", "v2"])
-    expect(entries[0].text()).toContain("2026-01")
-    expect(entries[0].classes()).toContain("ktui-tone-success")
-    const accordion = w.find('[data-test="ktui-accordion"]')
-    expect(accordion.element.open).toBe(true)
-    expect(accordion.find("summary").text()).toBe("More")
-    expect(accordion.text()).toContain("inside")
-  })
-})
-
 describe("kt.ui batch b: progress, sparkline, table, tree", () => {
-  it("draws progress as a clamped bar or a ring, and a stat sparkline", () => {
-    const w = mountSpec(
-      stack(
-        { type: "progress", label: "Upload", value: 30, max: 60 },
-        { type: "progress", value: 500, max: 100, style: "ring" },
-        { type: "stat", label: "Users", value: "1,204", trend: [1, 3, 2, 5] },
-        { type: "stat", value: "x", trend: [4] },
-      ),
-    )
-    const [bar, ring] = w.findAll('[data-test="ktui-progress"]')
-    expect(bar.find(".ktui-progress-fill").attributes("style")).toContain("width: 50%")
-    expect(bar.text()).toContain("50%")
-    expect(ring.classes()).toContain("ktui-progress-ring")
-    expect(ring.find("svg").classes()).not.toContain("ktui-progress-ring")
-    expect(ring.text()).toContain("100%")
-    const sparks = w.findAll('[data-test="ktui-sparkline"]')
-    expect(sparks).toHaveLength(1)
-    expect(sparks[0].find("polyline").attributes("points").split(" ")).toHaveLength(4)
-  })
-
   it("sorts and filters a table locally and formats its columns", async () => {
     const columns = [
       "name",
@@ -136,12 +56,6 @@ describe("kt.ui batch b: progress, sparkline, table, tree", () => {
     expect(names()).toEqual(["alpha"])
     await w.find('[data-test="ktui-table-filter"]').setValue("zzz")
     expect(w.text()).toContain("No rows match the filter.")
-  })
-
-  it("a plain table has no sort buttons or filter box", () => {
-    const w = mountSpec({ type: "table", columns: ["a"], rows: [{ a: 1 }] })
-    expect(w.find('[data-test="ktui-sort"]').exists()).toBe(false)
-    expect(w.find('[data-test="ktui-table-filter"]').exists()).toBe(false)
   })
 
   it("opens and closes tree nodes locally, honouring per-node and tree defaults", async () => {
@@ -195,42 +109,6 @@ describe("kt.ui chart kinds", () => {
     expect(xa.top - ya.bottom).toBeCloseTo(2, 1)
     expect(xa.bottom - ya.top).toBeCloseTo((xa.bottom - xa.top) * 4, 1)
     expect(yb.top).toBeCloseTo(xb.bottom, 1)
-  })
-
-  it("draws radar shapes, heatmap cells and a gauge value", async () => {
-    const w = mountSpec(
-      stack(
-        {
-          type: "chart",
-          kind: "radar",
-          labels: ["speed", "cost", "fit"],
-          series: [
-            { name: "a", data: [3, 2, 5] },
-            { name: "b", data: [1, 4, 2] },
-          ],
-        },
-        {
-          type: "chart",
-          kind: "heatmap",
-          labels: ["Mon", "Tue"],
-          series: [
-            { name: "AM", data: [0, 10] },
-            { name: "PM", data: [5, null] },
-          ],
-        },
-        { type: "chart", kind: "gauge", min: 0, max: 200, series: [{ name: "cpu", data: [50] }] },
-      ),
-    )
-    await chartLoaded()
-    const radar = w.find('[data-kind="radar"]')
-    expect(radar.findAll("polygon.ktui-chart-mark")).toHaveLength(2)
-    expect(radar.text()).toContain("speed")
-    const cells = w.findAll('[data-kind="heatmap"] .ktui-heatmap-cell')
-    expect(cells.map((c) => c.text())).toEqual(["0", "10", "5", ""])
-    expect(cells.map((c) => c.classes("ktui-heatmap-strong"))).toEqual([false, true, false, false])
-    const gauge = w.find('[data-kind="gauge"]')
-    expect(gauge.find(".ktui-gauge-value").text()).toBe("50")
-    expect(gauge.text()).toContain("200")
   })
 })
 

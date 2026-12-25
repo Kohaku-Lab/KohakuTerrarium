@@ -11,6 +11,7 @@ from typing import Any
 
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.base import ToolSchema
+from kohakuterrarium.llm.tools.description import fitting, names_in
 from kohakuterrarium.modules.tool.doc_mode import (
     DOC_MODE_BRIEF,
     DEFAULT_DOC_MODE,
@@ -29,12 +30,22 @@ _BACKGROUND_ARG = {
     "description": "Run without waiting; the result arrives in a later turn.",
 }
 
+# For a tool whose background call first shows how it started.
+_BESIDE_ARG = {
+    "type": "boolean",
+    "description": (
+        "For a server or long work: go on once it has started; "
+        "the result arrives when it ends."
+    ),
+}
+
 _SUBAGENT_BACKGROUND_ARG = {
     "type": "boolean",
     "description": "Default true. Set false to wait for the result before continuing.",
 }
 
-_GENERIC_PARAMS = {
+# What a tool that describes no arguments is offered with.
+GENERIC_PARAMS = {
     "type": "object",
     "properties": {
         "content": {"type": "string", "description": "Input content for the tool"}
@@ -70,7 +81,7 @@ def tool_parameters(registry: Registry, name: str) -> dict:
             logger.warning(
                 "Failed to get parameters schema", tool_name=name, error=str(e)
             )
-    return params or _GENERIC_PARAMS
+    return params or GENERIC_PARAMS
 
 
 def build_tool_schemas(
@@ -84,6 +95,7 @@ def build_tool_schemas(
     ``background_jobs`` false leaves ``run_in_background`` out of every schema.
     """
     schemas: list[ToolSchema] = []
+    there = names_in(registry.list_tools(), registry.list_subagents())
 
     for name in registry.list_tools():
         info = registry.get_tool_info(name)
@@ -108,11 +120,19 @@ def build_tool_schemas(
             params = dict(params)
             params["properties"] = {
                 **params.get("properties", {}),
-                "run_in_background": dict(_BACKGROUND_ARG),
+                "run_in_background": dict(
+                    _BESIDE_ARG
+                    if getattr(tool, "moves_to_background", False)
+                    else _BACKGROUND_ARG
+                ),
             }
 
         schemas.append(
-            ToolSchema(name=name, description=info.description, parameters=params)
+            ToolSchema(
+                name=name,
+                description=fitting(info.description, there),
+                parameters=params,
+            )
         )
 
     for name in registry.list_subagents():
@@ -133,7 +153,7 @@ def build_tool_schemas(
         schemas.append(
             ToolSchema(
                 name=name,
-                description=desc,
+                description=fitting(desc, there),
                 parameters={
                     "type": "object",
                     "properties": properties,

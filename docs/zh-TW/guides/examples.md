@@ -1,6 +1,6 @@
 ---
 title: 範例
-summary: 快速瀏覽隨附的範例生物、生態瓶與程式碼，了解應該先看哪些內容，以及原因。
+summary: KT 附了哪些可以直接執行的範例，各自教你什麼，先看哪一個。
 tags:
   - guides
   - examples
@@ -8,115 +8,129 @@ tags:
 
 # 範例
 
-適合想找可執行程式碼與設定來學習的讀者。
+`examples/` 裡的東西都能直接執行：單隻的生物、生態瓶、外掛、可以安裝的套件，還有使用 KT 的 Python 程式。找一個和你想做的最像的，複製下來改。
 
-`examples/` 目錄依類型整理可執行內容：獨立代理設定、生態瓶設定、外掛實作，以及將框架嵌入其中的 Python 腳本。每個資料夾都示範了一種你可以直接複製或繼承的模式。
+有些範例刻意做得和一般的 agent 很不一樣，原因見[適用範圍](../concepts/boundaries.md)。
 
-概念導讀：[boundaries](../concepts/boundaries.md)，範例刻意涵蓋系統邊界情況。
+<a id="examplesagent-apps獨立生物"></a>
 
-## `examples/agent-apps/`：獨立生物
+## `examples/agent-apps/`：單隻的生物
 
-單一生物設定。執行方式：
+每個資料夾是一隻生物。執行方式：
 
 ```bash
 kt run examples/agent-apps/<name>
 ```
 
-| Agent | 模式 | 示範內容 |
+| 生物 | 做法 | 看得到什麼 |
 |---|---|---|
-| `swe_agent` | 程式開發代理 | 偏重工具使用的生物，接近 `kt-biome/creatures/swe` |
-| `bounded_agent` | 輪數預算 | `max_iterations`，由生物與它的子代理共用 |
-| `discord_bot` | 群組聊天機器人 | 自訂 Discord I/O、短暫型、原生工具呼叫 |
-| `planner_agent` | 規劃－執行－反思 | 記憶狀態機 + 評審子代理 |
-| `monitor_agent` | 觸發器驅動 | `input: none` + 計時器觸發器，沒有使用者介入 |
-| `conversational` | 串流 ASR/TTS | Whisper 輸入、TTS 輸出、記憶 |
-| `rp_agent` | 角色扮演 | 以記憶為優先的設計、啟動觸發器、角色提示詞 |
-| `compact_test` | 壓縮壓力測試 | 小型上下文 + 自動壓縮，用來驗證壓縮流程 |
-| `web_tester` | 瀏覽器 QA | `browser` 外掛限定只連 `localhost`，用來檢查本機網頁應用程式；見[瀏覽器](browser.md) |
+| `bounded_agent` | 繼承 | `kt-biome` 的 `swe` 加上自己的上限：`max_iterations`，和它的子代理共用 |
+| `discord_bot` | 群組聊天機器人 | 自訂的 Discord 輸入、輸出、工具，以及自己帶觸發器的外掛；需要 `discord.py`，見它的 README |
+| `planner_agent` | 計劃、執行、檢討 | 分別負責計劃、執行和審查的子代理 |
+| `monitor_agent` | 由觸發器叫醒 | `input: none`、計時器，以及發出警報的自訂工具 |
+| `conversational` | 用說的對話 | 自訂的輸入與輸出；在終端機就能執行，換一段設定就改用 Whisper 聽寫 |
+| `rp_agent` | 角色扮演 | 角色寫在自己的檔案裡、一啟動就開口的觸發器、下次的工作階段也還在的記憶 |
+| `compact_test` | 測試壓縮 | 上下文很小又會自動壓縮，很快就能看到壓縮是怎麼進行的 |
+| `web_tester` | 在瀏覽器裡測試 | `browser` 外掛只准連到 `localhost`，檢查你電腦上的網頁應用程式；見[瀏覽器](browser.md) |
 
-它們使用你的預設模型；`--llm NAME` 可以改用別的。`swe_agent`、`bounded_agent` 和 `compact_test` 以 `kt-biome` 為基礎（`kt install @kt-biome`）。
+它們使用你的預設模型；`--llm NAME` 可以改用別的。`bounded_agent` 是從 `kt-biome` 的生物改來的，要先執行 `kt install @kt-biome`。
 
-相關指南：[生物](creatures.md)、[Configuration](configuration.md)。
+相關指南：[做一隻生物](creatures.md)、[設定檔](configuration.md)。
 
-## `examples/terrariums/`：多代理生態瓶設定
+<a id="examplesterrariums多代理生態瓶設定"></a>
+
+## `examples/terrariums/`：一起工作的生物
 
 ```bash
 kt-ui examples/terrariums/<name>
 ```
 
-| 生態瓶 | 拓樸 | 生物 |
+| 生態瓶 | 怎麼合作 | 生物 |
 |---|---|---|
-| `novel_terrarium` | 帶回饋的管線 | brainstorm → planner → writer |
-| `code_review_team` | 帶關卡的迴圈 | developer、reviewer、tester |
-| `research_assistant` | 星狀加協調者 | coordinator + searcher + analyst |
+| `novel_terrarium` | 一個接一個，最後一隻可以把意見送回開頭 | brainstorm → planner → writer |
+| `code_review_team` | 反覆修改，通過審查才結束 | developer、reviewer、tester |
+| `research_assistant` | 一隻分配工作，其他的向它回報 | coordinator、searcher、analyst |
 | `pair_programming` | 兩隻輪流 | driver、navigator |
-| `auto_research` | 不停的迴圈 | ideator → coder → runner → analyzer |
+| `auto_research` | 一直循環，直到你停下它 | ideator → coder → runner → analyzer |
 
 相關指南：[生態瓶](terrariums.md)。
 
-## `examples/plugins/`：外掛 hooks
+<a id="examplesplugins外掛-hooks"></a>
 
-每個 hook 類別各有一個範例。撰寫自己的外掛時，可把它們當成參考。
+## `examples/plugins/`：外掛
 
-| Plugin | Hooks | 等級 |
+每一類 hook 都有一個範例，寫自己的外掛時可以照著做。
+
+| 外掛 | 用到的 hook | 難度 |
 |---|---|---|
-| `hello_plugin` | `on_load`、`on_agent_start/stop` | 初學 |
-| `tool_timer` | `pre/post_tool_execute`、state | 初學 |
-| `tool_guard` | `pre_tool_execute`、`PluginBlockError` | 進階入門 |
-| `prompt_injector` | `get_prompt_content`、`pre_llm_call`（提示詞與訊息） | 進階入門 |
-| `response_logger` | `post_llm_call`、`on_event`、`on_interrupt` | 進階入門 |
-| `budget_enforcer` | `pre/post_llm_call` 搭配阻擋與 state | 進階 |
+| `hello_plugin` | `on_load`、`on_agent_start/stop` | 入門 |
+| `tool_timer` | `pre/post_tool_execute`、狀態 | 入門 |
+| `tool_guard` | `pre_tool_execute`、`PluginBlockError` | 中等 |
+| `prompt_injector` | `get_prompt_content`、`pre_llm_call`（修改訊息） | 中等 |
+| `response_logger` | `post_llm_call`、`on_event`、`on_interrupt` | 中等 |
+| `budget_enforcer` | `pre/post_llm_call`、`on_call_end` 搭配 `StopTurn`、狀態 | 進階 |
 | `subagent_tracker` | `pre/post_subagent_run`、`on_task_promoted` | 進階 |
-| `webhook_notifier` | Fire-and-forget 回呼、`inject_event`、`switch_model` | 進階 |
+| `webhook_notifier` | `on_turn_end`、`on_interrupt`、`on_compact_start/end` | 中等 |
 | `turn_journal` | `on_turn_end`、`background_model`、`data_dir` | 進階 |
 
-相關指南：[Plugins](plugins.md)。完整逐欄位說明請見 `examples/plugins/README.md`。
+相關指南：[外掛](plugins.md)。每一類 hook 可以做什麼，寫在 `examples/plugins/README.md`。
 
 ## `examples/packages/`：可安裝的擴充
 
-套件把 Python 後端模組與網頁介面的 UI 結合起來，不需要修改生物設定。請裝在提供你網頁介面的後端上；安裝與多使用者啟用的細節見各套件的 README。
+這些套件有 Python 的部分，也有網頁介面的部分，不用改任何生物的設定。裝在提供網頁介面的那台電腦上；怎麼安裝、有多個使用者時怎麼啟用，見各套件的 README。
 
-| 套件 | 模式 | 展示什麼 |
+| 套件 | 做法 | 看得到什麼 |
 |---|---|---|
-| [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | 套件自己的設定頁 + 應用程式浮層 | 以使用者為範圍的圖集庫、匯入 Codex V1/V2、知道目前的工作階段、可拖曳 / 懸停 / 點擊的動畫 |
-| [Live2D pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/live2d_pet/README.md) | 有自己設定的浮層 | 跟著工作階段動作的 Live2D 夥伴 |
+| [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | 有自己的設定頁，浮在整個介面上 | 每個使用者有自己的圖庫、可以匯入 Codex V1/V2 的寵物、知道你在看哪個工作階段、拖曳、滑過和點擊時會動 |
+| [Live2D pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/live2d_pet/README.md) | 有自己的設定，浮在整個介面上 | 跟著工作階段的進度動作的 Live2D 夥伴 |
 
 相關指南：[套件](packages.md)、[UI 擴充](ui-extensions.md)。
 
-## `examples/code/`：Python 嵌入
+<a id="examplescodepython-嵌入"></a>
 
-這些腳本示範如何把框架嵌入你的程式中，並由你的程式碼擔任協調者。每個範例都使用 compose algebra 的不同片段，或 `Terrarium` / `Creature` / `Studio` / 底層 `Agent` API。
+## `examples/code/`：在 Python 裡使用 KT
 
-| Script | 模式 | 使用的功能 |
+在這些程式裡，由你的程式碼決定誰做什麼。每一個用到的部分都不同：有的用[組合](composition.md)的運算子，有的直接用 `Studio`、`Terrarium`、`Creature` 或 `Agent`。
+
+| 程式 | 做法 | 用到的功能 |
 |---|---|---|
 | `programmatic_chat.py` | 把 agent 當函式庫用 | `Agent.build()`、`run()` → `TurnResult`、`run_stream()` |
-| `custom_tools.py` | 用程式碼做函式工具 | `@kt.tool`、`tools=[...]`、`add_tool`、`SessionReader` |
-| `batch_grading.py` | 對工作資料夾做批次 | 一個共用引擎、每個資料夾一隻生物、`TurnResult` |
-| `terrarium_solo.py` | 引擎裡的獨立生物 | `Terrarium.with_creature()`、`Creature.chat()` |
-| `terrarium_recipe.py` | 用程式碼跑生態瓶配方 | `Terrarium.from_recipe()`、頻道、引擎事件 |
-| `terrarium_hotplug.py` | 動態拓樸 | `Terrarium.add_creature()`、`connect()`、`disconnect()` |
-| `discord_adventure_bot.py` | 由 Bot 擁有互動流程 | `agent()`、動態建立、遊戲狀態 |
-| `debate_arena.py` | 多代理輪流互動 | `agent()`、`>>`、`async for`、持久代理 |
-| `task_orchestrator.py` | 動態代理拓樸 | `factory()`、`.returns()`、`.each()` |
-| `ensemble_voting.py` | 以多樣性實現冗餘 | `&`、`>>` 自動包裝、`\|`、`*`、`.trace()` |
-| `review_loop.py` | 撰寫 → 審查 → 修訂 | `.until()`、`.returns()`、持久 `agent()` |
-| `smart_router.py` | 分類並派送 | `>> {dict}` 路由、`.returns(Literal)`、`factory()`、`\|` 後備 |
-| `pipeline_transforms.py` | 資料擷取管線 | `.returns()`、`.each()`、`.trace()`、代理 + 函式 |
+| `custom_tools.py` | 把函式變成工具 | `@kt.tool`、`tools=[...]`、`add_tool`、`SessionReader` |
+| `batch_grading.py` | 一次處理很多資料夾 | 共用一個引擎、每個資料夾一隻生物、`TurnResult` |
+| `terrarium_recipe.py` | 從程式碼啟動生態瓶配方 | `Terrarium.from_recipe()`、頻道、引擎事件 |
+| `team_web_service.py` | 你的網頁後面是一個團隊 | 一個引擎、`attach()`、`wire_output()`、`remove_creature()`、FastAPI |
+| `terrarium_hotplug.py` | 執行中加入生物、改變連線 | `Terrarium.add_creature()`、`connect()`、`disconnect()` |
+| `discord_adventure_bot.py` | 由機器人主導互動 | 共用引擎、需要時才建立生物、遊戲狀態 |
+| `debate_arena.py` | 幾隻 agent 輪流發言 | `agent()`、`>>`、`async for`、一直記得對話的 agent |
+| `task_orchestrator.py` | 執行時才決定要哪些 agent | `factory()`、`.returns()`、`.each()` |
+| `ensemble_voting.py` | 問好幾隻，挑最好的答案 | `&`、`>>` 自動包裝、`\|`、`*`、`.trace()` |
+| `review_loop.py` | 撰寫 → 審查 → 修訂 | `.until()`、`.returns()`、一直記得對話的 `agent()` |
+| `smart_router.py` | 先分類，再交給適合的 agent | `>> {dict}` 分派、`.returns(Literal)`、`factory()`、`\|` 失敗時的備案 |
+| `pipeline_transforms.py` | 一步一步取出資料 | `.returns()`、`.each()`、`.trace()`、agent 和函式混用 |
 | `terrarium_flow.py` | 生態瓶裡的生物照固定順序輪流 | `step()`、`.until()`、`.stream()` |
 
-相關指南：[Programmatic Usage](programmatic-usage.md)、[Composition](composition.md)。
+相關指南：[從 Python 使用](programmatic-usage.md)、[組合](composition.md)。
 
-## 新讀者建議閱讀順序
+## `examples/scripts/`：在腳本裡用 `kt run`
 
-1. **先跑一個。** `kt run examples/agent-apps/swe_agent`：先感受生物如何運作。
-2. **再從它繼承。** 複製資料夾、調整 `config.yaml`，然後重新執行。
-3. **加入外掛。** 把 `examples/plugins/tool_timer.py` 複製到生物設定檔旁的 `plugins/` 資料夾，再加上該檔案開頭印出的 `plugins:` 項目。
-4. **進入 Python。** 打開 `examples/code/programmatic_chat.py` 並執行它。
-5. **試試組合。** 用 `examples/code/review_loop.py` 看 compose algebra 如何運作。
-6. **改跑多代理。** 執行 `examples/terrariums/code_review_team`，觀察頻道流量。
+從變更寫出提交訊息、每晚一份報告、一整個資料夾的檔案、在 CI 裡審查，還有把回答當 JSON 讀的 Python。
+每個檔案做什麼，看[清單](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/scripts/README.md)；指南是[腳本裡的 KT](scripts.md)。
 
-## 另請參閱
+<a id="新讀者建議閱讀順序"></a>
 
-- [Getting Started](getting-started.md)：環境設定。
-- [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)：展示用套件；許多範例與它共用相同模式。
-- [Tutorials](../tutorials/README.md)：與這些範例搭配的引導式教學。
+## 第一次看，照這個順序
+
+1. **先執行一個。** `kt run examples/agent-apps/bounded_agent`，看看生物怎麼工作。
+2. **改成你的。** 複製那個資料夾，改 `config.yaml`，再執行一次。
+3. **加一個外掛。** 把 `examples/plugins/tool_timer.py` 複製到生物設定檔旁邊的 `plugins/` 資料夾，再把檔案開頭寫的 `plugins:` 那一段加進設定檔。
+4. **換成 Python。** 打開 `examples/code/programmatic_chat.py` 看一看，再執行它。
+5. **把 agent 組合起來。** `examples/code/review_loop.py` 用運算子把寫作和審查接在一起。
+6. **讓幾隻生物合作。** 執行 `examples/terrariums/code_review_team`，看它們在頻道裡說什麼。
+
+<a id="另請參閱"></a>
+
+## 延伸閱讀
+
+- [快速開始](getting-started.md)：安裝 KT、連接模型。
+- [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)：官方套件，很多範例的做法和它一樣。
+- [教學](../tutorials/README.md)：一步一步帶你做，可以和這些範例一起看。

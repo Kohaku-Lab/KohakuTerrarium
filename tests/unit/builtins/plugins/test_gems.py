@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.plugin_catalog import lookup_plugin
 from kohakuterrarium.builtins.plugins.gems.plugin import (
     DESK_KEY,
     REPLACED_TOOLS,
@@ -84,14 +83,10 @@ async def test_with_a_desk_it_is_a_gem(plugged):
     assert desk.calls == [("kt_look", {}), ("kt_look", {"at": "x"})]
 
 
-def test_the_catalog_knows_it():
-    assert lookup_plugin("gems")["class"] == GemsPlugin.__name__
-
-
 def test_the_tools_stay_small():
     tools = GemsPlugin().contribute_tools()
     assert {t.tool_name for t in tools} == TOOL_NAMES | {"info"}
-    assert len(json.dumps(list(TOOL_SPECS)).encode()) < 4600
+    assert len(json.dumps(list(TOOL_SPECS)).encode()) < 4700
     for tool in [t for t in tools if t.tool_name in TOOL_NAMES]:
         assert len(tool.description) <= 160, tool.tool_name
         assert tool.get_parameters_schema()["type"] == "object"

@@ -13,7 +13,10 @@ _WORK = (
 _TO = "session, session/creature, session/#channel, a question id, or 'user'."
 _REPLY_TO = "Id of a channel message, from kt_look."
 _FILES = "Full paths on the machine of KT; only to 'user'."
-_CHANGE = "Change a session or its graph. Use it when work must stop or its shape must change."
+_CHANGE = (
+    "Stop, end, move or rename a session, change its creatures or when they wake. Use "
+    "it when work must stop, repeat or move."
+)
 
 
 def tools() -> list[dict[str, Any]]:
@@ -23,7 +26,7 @@ def tools() -> list[dict[str, Any]]:
         properties = spec["parameters"]["properties"]
         if spec["name"] == "kt_work":
             spec["description"] = _WORK
-            del properties["wake"]
+            del properties["wake"], properties["figure"]
         elif spec["name"] == "kt_send":
             properties["to"]["description"] = _TO
             properties["files"]["description"] = _FILES

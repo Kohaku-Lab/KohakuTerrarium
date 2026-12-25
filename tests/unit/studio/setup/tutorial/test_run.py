@@ -6,12 +6,16 @@ import re
 import pytest
 import yaml
 
+from kohakuterrarium.cli.session_file import resolve_session, session_dir
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.demo.script import CHECK_DONE, script
+from kohakuterrarium.session import run_state
+from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 from kohakuterrarium.studio.setup import readiness, state
+from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.texts import LANGUAGES
 from kohakuterrarium.studio.setup.tutorial import practice, run
 from kohakuterrarium.studio.setup.tutorial.check import PracticeCheck
@@ -106,6 +110,64 @@ async def test_the_next_step_counts_while_the_reviewer_speaks(monkeypatch):
             while not agent.executor.get_running_jobs():
                 await asyncio.sleep(0.01)
         assert (await lessons.view("en"))["lesson"]["step"] == "meanwhile"
+
+
+@pytest.mark.real_llm_provider
+async def test_the_demo_that_was_left_is_named_with_its_command(monkeypatch, tmp_path):
+    """The command leads to the demo, not to a later session of another creature."""
+    flow, root = SetupFlow(), session_dir()
+    assert flow.way_back("en") == ""
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "config.yaml").write_text(
+        "name: other\ncontroller: {llm: demo/demo-en}\n", encoding="utf-8"
+    )
+    async with Terrarium(session_dir=root) as engine:
+        lessons = run.Tutorial(LocalTerrariumService(engine))
+        await lessons.start("en", demo=True)
+        guide = lessons.guide()
+        demo = guide.agent.session_store.path
+        await lessons.add_reviewer(guide)
+        await engine.add_creature(str(other))
+    command = flow.way_back("en").rpartition("kt resume ")[2]
+    assert command and resolve_session(command).samefile(demo)
+    monkeypatch.setattr(readiness, "usable_model", lambda: "openai/gpt")
+    assert flow.way_back("en") == ""
+
+
+@pytest.mark.real_llm_provider
+async def test_the_practice_does_not_come_back_once_there_is_a_real_session(
+    monkeypatch, tmp_path
+):
+    """After a restart it is left out, unless a lesson is open or nothing else exists."""
+    root = session_dir()
+    (tmp_path / "config.yaml").write_text(
+        "name: other\ncontroller: {llm: demo/demo-en}\n", encoding="utf-8"
+    )
+
+    async def restarted(boot: str) -> set[str]:
+        """What a KT that starts anew makes of the sessions the last one left."""
+        monkeypatch.setattr(run_state, "BOOT_ID", boot)
+        async with Terrarium(session_dir=root) as engine:
+            service = LocalTerrariumService(engine)
+            rows = await restore_live_sessions(lambda _dir: service)
+            return {row["status"] for row in rows} | {
+                creature.name for creature in engine.list_creatures()
+            }
+
+    async with Terrarium(session_dir=root) as engine:
+        service = LocalTerrariumService(engine)
+        await run.Tutorial(service).start("en", demo=True)
+    run.leave()
+    assert await restarted("second") == {"restored", practice.GUIDE}
+    run.begin("en", demo=True)
+    async with Terrarium(session_dir=root) as engine:
+        await run.lifecycle.start_creature(
+            LocalTerrariumService(engine), config_path=str(tmp_path), pwd=str(tmp_path)
+        )
+    assert await restarted("third") == {"restored", practice.GUIDE, "other"}
+    run.leave()
+    assert await restarted("fourth") == {"restored", "practice_over", "other"}
 
 
 def test_lessons_are_skipped_finished_and_left():

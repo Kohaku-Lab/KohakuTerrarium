@@ -1,9 +1,11 @@
 /** What a server refuses, or cannot tell the end of, in the words of the page. */
 
+import { withContact } from "@/platform/hosts/contact"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { translate } from "@/platform/i18n/i18n"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
+import { readSaid } from "@/platform/api/said"
 import { reloadPage } from "@/platform/pageVersion/reloadPage"
 
 const TEXTS = {
@@ -51,6 +53,11 @@ export function reasonOf(error) {
 /** Goes to the pairing page, which the entrance answers a device it no longer knows. */
 export const toPairing = { go: () => reloadPage() }
 
+function refusalOf(code) {
+  const text = translate(useLocaleStore().locale, TEXTS[code], { page: pageOrigin() })
+  return code === "admin_required" ? withContact(text) : text
+}
+
 /** Put readable text into such an answer; a device that was removed leaves the page. */
 export function readRefusal(error) {
   const data = error?.response?.data
@@ -61,6 +68,6 @@ export function readRefusal(error) {
     data.detail = translate(useLocaleStore().locale, "node.stoppedUntil", { time: data.time })
   else if (data?.code === "session_damaged")
     data.detail = translate(useLocaleStore().locale, `history.damage.${data.damage}`)
-  else if (code in TEXTS)
-    data.detail = translate(useLocaleStore().locale, TEXTS[code], { page: pageOrigin() })
+  else if (code in TEXTS) data.detail = refusalOf(code)
+  else readSaid(error)
 }

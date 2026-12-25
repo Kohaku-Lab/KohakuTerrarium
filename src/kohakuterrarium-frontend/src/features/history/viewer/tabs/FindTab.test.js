@@ -3,12 +3,14 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import FindTab from "@/features/history/viewer/tabs/FindTab.vue"
+import { useChatStore } from "@/features/chat/store/chat"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
 
+const router = vi.hoisted(() => ({ replace: vi.fn() }))
 vi.mock("vue-router", () => ({
   useRoute: () => ({ query: {} }),
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => router,
 }))
 vi.mock("@/features/history/viewer/modals/BuildEmbeddingsModal.vue", () => ({
   default: { template: "<div />" },
@@ -48,6 +50,46 @@ async function searched(search, prepare = async () => ({})) {
 }
 
 const chip = (tab, name) => tab.findAll("button").find((b) => b.text() === name)
+
+it("says beside the results why the search went by words only", async () => {
+  setActivePinia(createPinia())
+  const why = "No key for my.host is saved.\nSet the environment variable MY_KEY."
+  const warning = `Embedding unavailable; using keyword search: ${why}`
+  const tab = await searched(async () => ({ results: [hit("user")], warning }))
+  expect(tab.text()).toContain("hit user")
+  const said = tab.get("[data-test=search-reading]").text()
+  expect(said).toMatch(/No key for my\.host is saved[\s\S]*variable MY_KEY\./)
+})
+
+it("goes to the place in the conversation, to the trace by its own button or without one", async () => {
+  setActivePinia(createPinia())
+  const results = [
+    { ...hit("tool_call"), round: 7, content: "grep: pattern=lantern", tool_name: "grep" },
+    { ...hit("text"), agent: "a:attached:b:1", round: 3 },
+  ]
+  const tab = await searched(async () => ({ results }))
+  const detail = useSessionDetailStore()
+  detail.targets = ["a"]
+  await flushPromises()
+  const chat = useChatStore("session:s1")
+  const [talk, attached] = tab.findAll("[data-test=find-result]")
+  expect(tab.findAll("[data-test=find-trace]")).toHaveLength(1)
+
+  await talk.trigger("click")
+  expect(detail.activeTab).toBe("conv")
+  expect(chat.landing).toMatchObject({
+    tab: "a",
+    said: { turn: 7, tool: "grep", words: ["lantern"] },
+  })
+  chat.landing = null
+
+  await tab.get("[data-test=find-trace]").trigger("click")
+  expect(detail.activeTab).toBe("trace")
+  expect(router.replace.mock.lastCall[0].query).toMatchObject({ tab: "trace", turn: 7 })
+  await attached.trigger("click")
+  expect(router.replace.mock.lastCall[0].query).toMatchObject({ tab: "trace", turn: 3 })
+  expect(chat.landing).toBeNull()
+})
 
 describe("FindTab event types", () => {
   beforeEach(() => setActivePinia(createPinia()))

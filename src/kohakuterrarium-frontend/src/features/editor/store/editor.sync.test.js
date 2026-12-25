@@ -65,6 +65,21 @@ describe("editor disk sync", () => {
     expect(editor.openFiles["a.txt"].conflict).toBe(false)
   })
 
+  it("does not write over a change nobody has seen; the next save does", async () => {
+    editor.updateContent("a.txt", "mine")
+    disk["a.txt"] = "agent"
+    await editor.saveFile("a.txt")
+    expect(disk["a.txt"]).toBe("agent")
+    expect(editor.openFiles["a.txt"]).toMatchObject({
+      content: "mine",
+      dirty: true,
+      conflict: true,
+    })
+    await editor.saveFile("a.txt")
+    expect(disk["a.txt"]).toBe("mine")
+    expect(editor.openFiles["a.txt"]).toMatchObject({ dirty: false, conflict: false })
+  })
+
   it("records a failed save on the buffer and clears it on the next success", async () => {
     editor.updateContent("a.txt", "x")
     filesAPI.writeFile.mockRejectedValueOnce({ response: { data: { detail: "read-only" } } })

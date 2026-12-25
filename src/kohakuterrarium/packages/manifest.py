@@ -12,18 +12,33 @@ import sys
 import tempfile
 import threading
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
 
 from kohakuterrarium import __version__
-from kohakuterrarium.errors import PackageError
+from kohakuterrarium.core.config.check.wording import A_MAPPING, parsed, wrong_kind
+from kohakuterrarium.errors import ConfigError, PackageError
 from kohakuterrarium.launcher.interpreter_mode import activate_package_deps
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
+from kohakuterrarium.packages.libraries.state import follow
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.near_words import close_to
+from kohakuterrarium.utils.outside.refused import refusal_by, unreached
+from kohakuterrarium.utils.secrets import hide_logins
+
+program_environment = deferred(
+    "kohakuterrarium.launcher.outside.programs:program_environment"
+)
+pip_is_set = deferred("kohakuterrarium.utils.outside.running:pip_is_set")
+pip_setting = deferred("kohakuterrarium.utils.outside.running:pip_setting")
+run_outside = deferred("kohakuterrarium.utils.outside.running:run_outside")
+way_to = deferred("kohakuterrarium.utils.outside.running:way_to")
 
 package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
 
@@ -45,35 +60,103 @@ def _force_rmtree(path: Path) -> None:
         shutil.rmtree(path, onerror=_on_error)
 
 
+@lru_cache(maxsize=512)
+def _manifest_at(path: str) -> ParsedFile:
+    return ParsedFile(yaml.safe_load)
+
+
 def _load_manifest(pkg_dir: Path) -> dict:
-    """Load kohaku.yaml manifest from a package directory."""
+    """Load kohaku.yaml manifest from a package directory.
+
+    Raises PackageError for one that cannot be read.
+    """
     manifest_file = pkg_dir / "kohaku.yaml"
     if not manifest_file.exists():
         manifest_file = pkg_dir / "kohaku.yml"
     if not manifest_file.exists():
         return {"name": pkg_dir.name}
 
-    with open(manifest_file, encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+    try:
+        manifest = parsed(
+            "YAML", lambda: _manifest_at(str(manifest_file)).read(manifest_file)
+        )
+    except ConfigError as error:
+        raise PackageError(f"{manifest_file}: {error}") from error
+    if manifest is None:
+        return {}
+    if not isinstance(manifest, dict):
+        raise PackageError(
+            f"{manifest_file}: {wrong_kind('the file', manifest, A_MAPPING)}"
+        )
+    return manifest
+
+
+# The parts that a manifest lists, and what it says about the package itself.
+_PARTS = (
+    *("creatures", "terrariums", "tools", "plugins", "subagents", "io", "triggers"),
+    "skills",
+    *("commands", "user_commands", "prompts", "templates", "llm_presets"),
+    *(
+        "llm_backends",
+        "chat_apps",
+        "stickers",
+        "drive_registrations",
+        "framework_hints",
+        "ui",
+    ),
+)
+_ABOUT = (
+    *("name", "version", "description", "description_i18n", "framework"),
+    "python_dependencies",
+    *("author", "authors", "license", "homepage", "repository", "tags", "packages"),
+)
+
+
+# A reference to the local project, in quotes: YAML has no word that begins with ``@``.
+_OF_THE_PROJECT = re.compile(r"""["']@/\w""")
+
+
+def _uses_the_project(pkg_dir: Path) -> list[str]:
+    """The configs of the package that name parts of the user's own project."""
+    configs = [
+        *sorted(pkg_dir.glob("creatures/*/config.y*ml")),
+        *sorted(pkg_dir.glob("terrariums/*/terrarium.y*ml")),
+    ]
+    return [
+        config.relative_to(pkg_dir).as_posix()
+        for config in configs
+        if _OF_THE_PROJECT.search(config.read_text("utf-8", errors="replace"))
+    ]
+
+
+def manifest_notes(pkg_dir: Path) -> list[str]:
+    """What the package in ``pkg_dir`` says in vain: keys with a slip, nothing to use, or
+    parts that only the computer it was made on has."""
+    manifest = _load_manifest(pkg_dir)
+    known = (*_PARTS, *_ABOUT)
+    notes = [
+        f"`{key}` in kohaku.yaml is a key KT does not know; did you mean `{meant}`?"
+        for key in manifest
+        if (meant := close_to(key, known))
+    ]
+    folders = any((pkg_dir / kind).is_dir() for kind in ("creatures", "terrariums"))
+    if not folders and not any(manifest.get(part) for part in _PARTS):
+        notes.append(
+            f"KT finds nothing to use in {pkg_dir}: a package has a kohaku.yaml that "
+            "lists its tools and plugins, or a folder creatures/ or terrariums/"
+        )
+    notes += [
+        f"{file} names the user's own project (`@/…`), which is not there on another "
+        "computer; Studio → Make a package writes one that works anywhere"
+        for file in _uses_the_project(pkg_dir)
+    ]
+    return notes
 
 
 def _validate_package(pkg_dir: Path, name: str) -> None:
-    """Basic validation of a package structure.
-
-    A package is valid if it has at least one of: creatures/, terrariums/,
-    or manifest entries for tools, plugins, llm_presets, llm_backends, or chat_apps.
-    """
-    has_creatures = (pkg_dir / "creatures").is_dir()
-    has_terrariums = (pkg_dir / "terrariums").is_dir()
-    if not has_creatures and not has_terrariums:
-        # Check manifest for extension modules
-        manifest = _load_manifest(pkg_dir)
-        slots = ("tools", "plugins", "llm_presets", "llm_backends", "chat_apps", "ui")
-        if not any(manifest.get(slot) for slot in slots):
-            logger.warning(
-                "Package has no creatures/, terrariums/, or extension modules",
-                package=name,
-            )
+    """Log what :func:`manifest_notes` finds."""
+    for note in manifest_notes(pkg_dir):
+        logger.warning(note, package=name)
 
 
 DEP_POLICIES = ("auto", "never")
@@ -81,15 +164,45 @@ DEP_POLICIES = ("auto", "never")
 
 NO_PIP = "No module named pip"
 
+# Where pip gets libraries, unless its own settings name a mirror.
+INDEX = "https://pypi.org/simple/pip/"
+_NOT_REACHED = (
+    *("proxyerror", "newconnectionerror", "connecttimeouterror", "sslerror"),
+    *("nameresolutionerror", "failed to resolve", "error sending request"),
+    *("connection to", "client error (connect)", "connection broken by"),
+    *("tunnel connection failed", "certificate verify failed"),
+)
+# What pip says as well when an index does not have the library, or refuses the page.
+_FOUND_NONE = "(from versions: none)"
+
 DEPS_MISSING = "The package files are installed but its Python dependencies are not."
 
 
 def _run(cmd: list[str]) -> None:
-    subprocess.run(cmd, check=True, capture_output=True)
+    env = program_environment(INDEX, hurried=True)
+    run_outside(cmd, INDEX, _has_own_index, env=env)
+
+
+def own_index() -> str:
+    """The setting of pip or uv that names an index, or ``""``; blocks."""
+    given = (os.environ.get(name) for name in ("UV_DEFAULT_INDEX", "UV_INDEX_URL"))
+    return next(filter(None, given), "") or pip_setting("index-url")
+
+
+def _asks_no_index() -> bool:
+    """Whether pip or uv is told to ask no index at all; blocks."""
+    told = os.environ.get("UV_NO_INDEX") or pip_setting("no-index")
+    return told.lower() in ("1", "true", "yes", "on")
+
+
+def _has_own_index() -> bool:
+    if any(name.startswith("UV_") and "INDEX" in name for name in os.environ):
+        return True
+    return pip_is_set("index-url", "find-links", "proxy")
 
 
 def _stderr_of(error: subprocess.CalledProcessError) -> str:
-    return (error.stderr or b"").decode(errors="replace")
+    return hide_logins((error.stderr or b"").decode(errors="replace"))
 
 
 def _install_without_pip(python: list[str], args: list[str]) -> None:
@@ -266,6 +379,43 @@ def _redirected_install_target(python: list[str], what: str) -> _InstallTarget |
     )
 
 
+# What pip says of each try.
+_BROKEN_BY = re.compile(r"connection broken by '(.*'.*)': ")
+_ADDRESS = re.compile(r"https?://[^\s'\"<>)]+")
+
+
+def _short(stderr: str) -> str:
+    """Why pip or uv gave up, without what they say about themselves."""
+    lines = [line.rstrip() for line in stderr.splitlines() if line.strip()]
+    errors = [line for line in lines if line.startswith("ERROR:")]
+    if not errors:
+        start = next((i for i, line in enumerate(lines) if "\u00d7" in line), 0)
+        errors = lines[start:]
+    return "\n".join(errors)[-500:]
+
+
+def _not_reached(stderr: str) -> str:
+    """The refusal in what pip or uv wrote when it did not get to an index."""
+    lines = [one for one in stderr.splitlines() if _names_no_answer(one)]
+    refused = [one for one in stderr.splitlines() if "403" in one]
+    if not lines and not refused and _FOUND_NONE not in stderr:
+        return ""
+    named = _ADDRESS.search("\n".join([*lines, *refused]))
+    if not named and _asks_no_index():
+        return ""
+    address = named[0] if named else own_index() or INDEX
+    if not pip_is_set("proxy") and (way := way_to(address)):
+        return refusal_by(way).plain()
+    if not lines:
+        return ""
+    said = _BROKEN_BY.search(lines[-1])
+    return unreached(said[1] if said else lines[-1].strip(), address).plain()
+
+
+def _names_no_answer(line: str) -> bool:
+    return any(mark in line.lower() for mark in _NOT_REACHED)
+
+
 def _conflict_detail(stderr: str) -> str:
     marker = "The conflict is caused by"
     index = stderr.find(marker)
@@ -329,11 +479,12 @@ def _pip_install(args: list[str], *, what: str) -> bool:
                 "ResolutionImpossible" in stderr or "No solution found" in stderr
             ):
                 raise _dependency_conflict_error(what, stderr) from e
-            tail = stderr[-500:]
+            if refused := _not_reached(stderr):
+                raise PackageError(f"{refused}\n{DEPS_MISSING}") from e
             raise PackageError(
                 f"Dependency install failed ({what}). The package files are "
                 f"installed but its Python dependencies are not — install them "
-                f"manually or re-run with the issue fixed.\npip stderr: {tail}"
+                f"manually or re-run with the issue fixed.\npip stderr: {_short(stderr)}"
             ) from e
     return target is not None
 
@@ -367,8 +518,11 @@ def _install_python_deps(pkg_dir: Path, *, deps: str = "auto") -> None:
                 "Skipping Python dependency install (deps='never')",
                 package=pkg_dir.name,
             )
+            follow(pkg_dir, wanted=False)
         return
 
+    if declared or req_file.exists():
+        follow(pkg_dir, wanted=True)
     redirected = False
     if declared:
         logger.info("Installing Python dependencies", count=len(declared))

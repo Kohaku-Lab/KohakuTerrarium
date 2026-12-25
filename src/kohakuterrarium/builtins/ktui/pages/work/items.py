@@ -4,19 +4,22 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import TERMINAL_STATUSES
-from kohakuterrarium.builtins.ktui.format import clock, one_line
-from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
+from kohakuterrarium.builtins.command_words.drive import said_change
+from kohakuterrarium.builtins.ktui.format import clock, one_line, waited
+from kohakuterrarium.builtins.ktui.pages.work.memory import day_of, notes_in
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
+from kohakuterrarium.builtins.ktui.signs import ASKS
 from kohakuterrarium.builtins.ktui.trace import STATUS_ICON
-from kohakuterrarium.terrarium.drive.status_change import actor_text, change_text
+from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
     from kohakuterrarium.builtins.ktui.view_state import Job
 
-NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "goals"
+NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "drives"
+ELSEWHERE = "needs you in other sessions"
 MEMORY = "memory"
 TEAM_MEMORY = "memory, shared with the team"
 KEPT_MEMORY = "memory, kept for later sessions"
@@ -42,13 +45,15 @@ def groups(
     ``at``: the entry the list is on, ``read``: its call; it stays while the list is on it.
     """
     over = [d for d in drives if d["status"] in TERMINAL_STATUSES]
+    open_ones = [d for d in drives if d["status"] not in TERMINAL_STATUSES]
+    held = [d for d in open_ones if (d["stopped"] or {}).get("asks")]
+    going = [d for d in open_ones if d not in held]
+    cut_off = [one.entry() for one in shell.elsewhere.cut_off]
     found = [
-        (NEEDS_YOU, waiting(shell)),
+        (NEEDS_YOU, waiting(shell) + cut_off + [_goal(shell, d) for d in held]),
+        (ELSEWHERE, [one.entry() for one in shell.elsewhere.items]),
         (RUNNING, running(shell)),
-        (
-            GOALS,
-            [_goal(shell, d) for d in drives if d["status"] not in TERMINAL_STATUSES],
-        ),
+        (GOALS, [_goal(shell, d) for d in going]),
         (MEMORY, memory(shell)),
         (TEAM_MEMORY, shared_memory(shell, TEAM)),
         (KEPT_MEMORY, shared_memory(shell, KEPT)),
@@ -61,34 +66,35 @@ def groups(
 
 
 def waiting(shell: "KtuiShell") -> list[Entry]:
-    """Approvals and questions, the oldest first."""
+    """Approvals and questions, those that somebody stands still for first."""
     now = time.monotonic()
     return [
         Entry(
             name=p.view.name or "ktui",
             about=p.title,
-            kind=clock(now - p.created),
+            kind=waited(now - p.created),
             action=f"ask:{p.id}",
-            icon="!",
-            tone="attention",
+            icon=ASKS,
+            tone="attention" if p.waits else "accent",
         )
         for p in shell.interactions.items
     ]
 
 
-def running(shell: "KtuiShell") -> list[Entry]:
-    """Tool calls and sub-agents at work, the oldest first."""
-    now = time.monotonic()
+def running(shell: "KtuiShell", of: str = "") -> list[Entry]:
+    """Tool calls and sub-agents at work, the oldest first (``of``: only one creature's)."""
     found = []
     for cid, entry in shell.entries.items():
+        if of and cid != of:
+            continue
         for job in entry.view.jobs.values():
             if job.asks:
                 continue
             agent = job.kind == "subagent"
             made = Entry(
                 name=job.name,
-                about=one_line(job.where if job.waiting_for else job.detail, 120),
-                kind=clock(now - job.started),
+                about=one_line(job.told or job.detail, 120),
+                kind=clock(job.so_far()),
                 action=f"{'trace' if agent else 'job'}:{cid}:{job.job_id}",
                 icon="◆" if agent else "⚙",
                 tone="running",
@@ -100,7 +106,7 @@ def running(shell: "KtuiShell") -> list[Entry]:
 def finished(
     shell: "KtuiShell", drives: list[dict], at: str = "", read: "Job | None" = None
 ) -> list[Entry]:
-    """Tool calls that took a while, sub-agents and goals, the newest first, with the one
+    """Tool calls that took a while, sub-agents and drives, the newest first, with the one
     the list is on (see :func:`groups`)."""
     found = []
     for cid, entry in shell.entries.items():
@@ -135,21 +141,21 @@ def _goal(shell: "KtuiShell", drive: dict[str, Any]) -> Entry:
     change = drive.get("status_change")
     names = {cid: entry.view.name for cid, entry in shell.entries.items()}
     moved = change and change["what"] != "started"
+    about = changed(change, names) if moved else ""
+    if stopped := drive["stopped"]:
+        about = " · ".join(filter(None, (stop_text(stopped, say), stopped["last"])))
     return Entry(
         name=one_line(str(drive["title"]), 60),
-        about=changed(change, names) if moved else "",
-        kind=say(str(drive["status"])),
+        about=about,
+        kind=say(standing_word(drive)),
         action=f"drive:{drive['drive_id']}",
         icon="◇",
     )
 
 
 def changed(change: dict[str, Any], names: dict[str, str]) -> str:
-    """What happened to a goal last and who did it."""
-    text, who = change_text(change, names), actor_text(change["by"], names)
-    if text.endswith(f" by {who}"):
-        return say(text.removesuffix(who) + "{who}", who=say(who))
-    return say(text)
+    """What happened to a drive last and who did it."""
+    return said_change(say, change, names)
 
 
 def memory(shell: "KtuiShell") -> list[Entry]:
@@ -159,7 +165,7 @@ def memory(shell: "KtuiShell") -> list[Entry]:
         Entry(
             name=one_line(note["name"], 60),
             about=one_line(note["text"], 120),
-            kind=entry.view.name if several else "",
+            kind=" ".join(filter(None, (several and entry.view.name, day_of(note)))),
             action=f"note:{cid}:{note['name']}",
             icon="≡",
         )
@@ -178,6 +184,7 @@ def shared_memory(shell: "KtuiShell", place: str) -> list[Entry]:
                 row = Entry(
                     name=one_line(note["name"], 60),
                     about=one_line(note["text"], 120),
+                    kind=day_of(note),
                     action=f"{place}:{cid}:{note['name']}",
                     icon="≡",
                 )

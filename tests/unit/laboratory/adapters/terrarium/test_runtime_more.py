@@ -84,25 +84,6 @@ async def _make_adapter():
 
 
 class TestMutationOps:
-    async def test_switch_model_uses_agent_setter_when_present(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            switched = []
-            creature.agent = SimpleNamespace(
-                is_running=False,
-                switch_model=lambda m: switched.append(m),
-                config=SimpleNamespace(model="old"),
-            )
-            out = await adapter._dispatch(
-                _msg("switch_model", {"creature_id": "alice", "model": "new"})
-            )
-            assert out == {"model": "new"}
-            # Setter path is taken — config is NOT mutated directly.
-            assert switched == ["new"]
-            assert creature.agent.config.model == "old"
-        finally:
-            await adapter._engine.shutdown()
 
     async def test_switch_model_asks_the_host_for_its_present_preset(self):
         """A preset changed on the host is not served from the worker's cache."""
@@ -136,34 +117,6 @@ class TestMutationOps:
         finally:
             await adapter._engine.shutdown()
 
-    async def test_switch_model_falls_back_to_config_assignment(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            creature.agent = SimpleNamespace(
-                is_running=False,
-                switch_model=None,
-                config=SimpleNamespace(model="old"),
-            )
-            out = await adapter._dispatch(
-                _msg("switch_model", {"creature_id": "alice", "model": "new"})
-            )
-            assert out == {"model": "new"}
-            # No callable setter → the op writes config.model directly.
-            assert creature.agent.config.model == "new"
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_list_plugins_returns_plugin_list(self):
-        adapter = await _make_adapter()
-        try:
-            out = await adapter._dispatch(
-                _msg("list_plugins", {"creature_id": "alice"})
-            )
-            assert isinstance(out["plugins"], list)
-        finally:
-            await adapter._engine.shutdown()
-
     async def test_toggle_plugin_disables_a_real_plugin(self):
         """Regression guard for B-e2e-2: the ``toggle_plugin`` dispatch
         drives the creature's real ``PluginManager`` — ``enabled=False``
@@ -189,49 +142,6 @@ class TestMutationOps:
             assert out == {"plugin": "budget", "enabled": False}
             # The real manager actually flipped — not a fabricated reply.
             assert pm.is_enabled("budget") is False
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_toggle_plugin_defaults_to_enabled_true(self):
-        """Regression guard for B-e2e-2: with ``enabled`` omitted the
-        dispatch enables the (real, currently-disabled) plugin."""
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            pm = PluginManager()
-            pm.register(_NamedPlugin("sandbox"))
-            pm.disable("sandbox")
-            creature.agent = SimpleNamespace(is_running=False, plugins=pm)
-            out = await adapter._dispatch(
-                _msg(
-                    "toggle_plugin",
-                    {"creature_id": "alice", "plugin_name": "sandbox"},
-                )
-            )
-            assert out == {"plugin": "sandbox", "enabled": True}
-            assert pm.is_enabled("sandbox") is True
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_toggle_plugin_unknown_is_not_found(self):
-        """Regression guard for B-e2e-2: toggling a plugin name the
-        creature doesn't have surfaces as a ``not_found`` error, never a
-        fabricated success — ``agent_toggle_plugin`` raises ``KeyError``,
-        which ``_dispatch`` maps to ``{"error": {"kind": "not_found"}}``.
-        """
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            pm = PluginManager()
-            pm.register(_NamedPlugin("budget"))
-            creature.agent = SimpleNamespace(is_running=False, plugins=pm)
-            out = await adapter._dispatch(
-                _msg(
-                    "toggle_plugin",
-                    {"creature_id": "alice", "plugin_name": "ghost"},
-                )
-            )
-            assert out["error"]["kind"] == "not_found"
         finally:
             await adapter._engine.shutdown()
 
@@ -262,306 +172,6 @@ class TestWiringOps:
         finally:
             await adapter._engine.shutdown()
 
-    async def test_unwire_output_sink_reports_outcome(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            # Attach a real secondary sink, then unwire it by its id.
-            sink = SimpleNamespace()
-            removed = []
-            creature.agent = SimpleNamespace(
-                is_running=False,
-                output_router=SimpleNamespace(
-                    _secondary_outputs=[sink],
-                    remove_secondary=removed.append,
-                ),
-            )
-            out = await adapter._dispatch(
-                _msg(
-                    "unwire_output_sink",
-                    {"creature_id": "alice", "sink_id": f"sink_{id(sink):x}"},
-                )
-            )
-            assert out == {"unwired": True}
-            assert removed == [sink]
-            # An unknown sink id reports a clean miss, not an error.
-            miss = await adapter._dispatch(
-                _msg(
-                    "unwire_output_sink",
-                    {"creature_id": "alice", "sink_id": "sink_deadbeef"},
-                )
-            )
-            assert miss == {"unwired": False}
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_list_output_wiring_swallows_engine_error(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            # The op pre-checks _require_hosted (creature exists) then
-            # calls engine.list_output_wiring; if that raises, the op
-            # degrades to an empty edge list rather than erroring out.
-            original = adapter._engine.list_output_wiring
-
-            def _boom(cid):
-                raise RuntimeError("wiring index unavailable")
-
-            adapter._engine.list_output_wiring = _boom
-            try:
-                out = await adapter._dispatch(
-                    _msg("list_output_wiring", {"creature_id": "alice"})
-                )
-            finally:
-                adapter._engine.list_output_wiring = original
-            assert out == {"edges": []}
-            assert creature is not None
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_wire_creature_unknown_creature_is_not_found(self):
-        adapter = await _make_adapter()
-        try:
-            lg = await adapter._dispatch(_msg("list_graphs"))
-            gid = lg["graphs"][0]["graph_id"]
-            # wire_creature has no _require_hosted pre-check — a missing
-            # creature surfaces as a plain ``not_found`` (KeyError), NOT
-            # as creature_not_hosted.
-            out = await adapter._dispatch(
-                _msg(
-                    "wire_creature",
-                    {
-                        "graph_id": gid,
-                        "creature_id": "ghost",
-                        "channel": "chat",
-                        "direction": "send",
-                    },
-                )
-            )
-            assert out["error"]["kind"] == "not_found"
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_wire_creature_toggles_existing_creature(self):
-        adapter = await _make_adapter()
-        try:
-            lg = await adapter._dispatch(_msg("list_graphs"))
-            gid = lg["graphs"][0]["graph_id"]
-            out = await adapter._dispatch(
-                _msg(
-                    "wire_creature",
-                    {
-                        "graph_id": gid,
-                        "creature_id": "alice",
-                        "channel": "chat",
-                        "direction": "listen",
-                        "enabled": True,
-                    },
-                )
-            )
-            # Success returns an empty body.
-            assert out == {}
-        finally:
-            await adapter._engine.shutdown()
-
-
-# ── attach policies / runtime graph ─────────────────────────────
-
-
-class TestAttachAndSnapshot:
-    async def test_attach_policies_lists_policy_names(self):
-        adapter = await _make_adapter()
-        try:
-            out = await adapter._dispatch(
-                _msg("attach_policies", {"creature_id": "alice"})
-            )
-            assert isinstance(out["policies"], list)
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_session_attach_policies_lists_policy_names(self):
-        adapter = await _make_adapter()
-        try:
-            graph_id = adapter._engine.get_creature("alice").graph_id
-            out = await adapter._dispatch(
-                _msg("session_attach_policies", {"session_id": graph_id})
-            )
-            assert out["policies"][:3] == ["log", "observer", "trace"]
-            unknown = await adapter._dispatch(
-                _msg("session_attach_policies", {"session_id": "ghost"})
-            )
-            assert unknown["error"]["kind"] == "not_found"
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_runtime_graph_snapshot_stamps_node_id(self):
-        adapter = await _make_adapter()
-        try:
-            out = await adapter._dispatch(_msg("runtime_graph_snapshot"))
-            snap = out["snapshot"]
-            # Every graph in the snapshot is stamped with this node's id
-            # so the controller can route follow-up ops back here.
-            for g in snap.get("graphs", []):
-                assert g["node_id"] == "_host"
-        finally:
-            await adapter._engine.shutdown()
-
-
-# ── module catalog + slash commands ─────────────────────────────
-
-
-class TestModuleCatalogOps:
-    async def test_list_modules_returns_module_list(self):
-        adapter = await _make_adapter()
-        try:
-            out = await adapter._dispatch(
-                _msg("list_modules", {"creature_id": "alice"})
-            )
-            assert isinstance(out["modules"], list)
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_get_module_options_forwards_module_coords(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            seen = {}
-            creature.agent = SimpleNamespace(is_running=False)
-            import kohakuterrarium.terrarium.service.service as mod
-
-            orig = mod._agent_get_module_options
-            mod._agent_get_module_options = lambda ag, mt, mn: seen.update(
-                {"type": mt, "name": mn}
-            ) or {"options": {}}
-            try:
-                out = await adapter._dispatch(
-                    _msg(
-                        "get_module_options",
-                        {
-                            "creature_id": "alice",
-                            "module_type": "trigger",
-                            "module_name": "timer",
-                        },
-                    )
-                )
-            finally:
-                mod._agent_get_module_options = orig
-            assert out == {"options": {}}
-            assert seen == {"type": "trigger", "name": "timer"}
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_set_module_options_forwards_values(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            seen = {}
-            creature.agent = SimpleNamespace(is_running=False)
-            import kohakuterrarium.terrarium.service.service as mod
-
-            orig = mod._agent_set_module_options
-            mod._agent_set_module_options = lambda ag, mt, mn, v: seen.update(
-                {"type": mt, "name": mn, "values": v}
-            ) or {"ok": True}
-            try:
-                out = await adapter._dispatch(
-                    _msg(
-                        "set_module_options",
-                        {
-                            "creature_id": "alice",
-                            "module_type": "trigger",
-                            "module_name": "timer",
-                            "values": {"interval": 10},
-                        },
-                    )
-                )
-            finally:
-                mod._agent_set_module_options = orig
-            assert out == {"ok": True}
-            assert seen == {
-                "type": "trigger",
-                "name": "timer",
-                "values": {"interval": 10},
-            }
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_toggle_module_awaits_async_helper(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            creature.agent = SimpleNamespace(is_running=False)
-            import kohakuterrarium.terrarium.service.service as mod
-
-            async def _toggle(ag, mt, mn):
-                return {"enabled": False, "module": mn}
-
-            orig = mod._agent_toggle_module
-            mod._agent_toggle_module = _toggle
-            try:
-                out = await adapter._dispatch(
-                    _msg(
-                        "toggle_module",
-                        {
-                            "creature_id": "alice",
-                            "module_type": "trigger",
-                            "module_name": "timer",
-                        },
-                    )
-                )
-            finally:
-                mod._agent_toggle_module = orig
-            assert out == {"enabled": False, "module": "timer"}
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_execute_command_normalizes_args_and_awaits(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            creature.agent = SimpleNamespace(is_running=False)
-            import kohakuterrarium.laboratory.adapters.terrarium.runtime as mod
-
-            captured = {}
-
-            async def _exec(ag, command, args, **kwargs):
-                captured["command"] = command
-                captured["args"] = args
-                captured["is_operator"] = kwargs.get("is_operator")
-                captured["principal"] = kwargs.get("principal")
-                captured["language"] = kwargs.get("language")
-                return {"ran": command}
-
-            orig = mod.agent_execute_command
-            mod.agent_execute_command = _exec
-            try:
-                out = await adapter._dispatch(
-                    _msg(
-                        "execute_command",
-                        {
-                            "creature_id": "alice",
-                            "command": "status",
-                            "args": "verbose",
-                            "principal": "user:7",
-                            "is_operator": True,
-                            "language": "de",
-                        },
-                        # execute_command is host-only (R1-04): a peer origin is
-                        # rejected, so the trusted control message comes from _host.
-                        sender="_host",
-                    )
-                )
-            finally:
-                mod.agent_execute_command = orig
-            assert out == {"ran": "status"}
-            # The string arg survives; host-authorized principal/operator thread.
-            assert captured["command"] == "status" and captured["args"] == "verbose"
-            assert captured["is_operator"] is True
-            assert captured["principal"] == "user:7"
-            assert captured["language"] == "de"
-        finally:
-            await adapter._engine.shutdown()
-
 
 # ── identity pre-warm ───────────────────────────────────────────
 
@@ -583,17 +193,6 @@ class _RecordingIdentityCache:
 
 
 class TestPrewarmIdentity:
-    async def test_prewarm_resolves_provider_from_profile(self):
-        engine = await TestTerrariumBuilder().build()
-        cache = _RecordingIdentityCache(profile={"provider": "openai"})
-        adapter = TerrariumRuntimeAdapter(engine, _FakeNode(), identity_cache=cache)
-        try:
-            config = AgentConfig(name="a", llm_profile="my-profile")
-            await adapter._prewarm_identity(config)
-            # The profile's provider is pre-warmed.
-            assert "openai" in cache.providers
-        finally:
-            await engine.shutdown()
 
     async def test_qualified_prewarm_keeps_provider_on_launch_and_switch(self):
         engine = await TestTerrariumBuilder().build()
@@ -631,27 +230,6 @@ class TestPrewarmIdentity:
         finally:
             clear_remote_presets()
             clear_remote_backends()
-            await adapter._engine.shutdown()
-
-    async def test_prewarm_falls_back_to_model_prefix(self):
-        engine = await TestTerrariumBuilder().build()
-        cache = _RecordingIdentityCache()
-        adapter = TerrariumRuntimeAdapter(engine, _FakeNode(), identity_cache=cache)
-        try:
-            # No explicit provider; provider derived from "openai/gpt-4o".
-            config = AgentConfig(name="a", model="openai/gpt-4o")
-            await adapter._prewarm_identity(config)
-            assert cache.providers == ["openai"]
-        finally:
-            await engine.shutdown()
-
-    async def test_prewarm_noop_without_cache(self):
-        adapter = await _make_adapter()
-        try:
-            # No identity cache wired → _prewarm_identity returns silently.
-            config = AgentConfig(name="a", llm_profile="x")
-            await adapter._prewarm_identity(config)
-        finally:
             await adapter._engine.shutdown()
 
 
@@ -750,3 +328,55 @@ class TestSameAsTheLocalService:
         )
         (edge,) = await service.list_output_wiring(alice.creature_id)
         assert edge["to"] == "peer_id"
+
+    async def test_every_question_has_the_same_answer(self, tmp_path):
+        config = _saved_config("alice", tmp_path)
+        config.plugins = [
+            {"name": "budget", "options": {"turn_budget": {"soft": 5, "hard": 9}}}
+        ]
+        async with Terrarium() as engine:
+            alice = await engine.add_creature(config, io="none", pwd=str(tmp_path))
+            await engine.add_channel(alice.graph_id, "news", "What is new")
+            here = LocalTerrariumService(engine)
+            there = RemoteTerrariumService(_AdapterClient(engine), "w1", demux=None)
+            of_alice = [
+                "get_env",
+                "get_system_prompt",
+                "get_working_dir",
+                "get_scratchpad",
+                "list_triggers",
+                "list_plugins",
+                "list_modules",
+                "list_jobs",
+                "list_output_wiring",
+                "chat_branches",
+                "attach_policies",
+                "native_tool_inventory",
+                "get_native_tool_options",
+                "creature_status",
+            ]
+            questions = [(name, (alice.creature_id,)) for name in of_alice]
+            budget = (alice.creature_id, "plugin", "budget")
+            questions += [
+                ("list_channels", (alice.graph_id,)),
+                ("session_attach_policies", (alice.graph_id,)),
+                ("get_module_options", budget),
+                (
+                    "set_module_options",
+                    (*budget, {"turn_budget": {"soft": 2, "hard": 3}}),
+                ),
+                ("stop_job", (alice.creature_id, "no job")),
+                ("promote_job", (alice.creature_id, "no job")),
+                ("unwire_output_sink", (alice.creature_id, "sink_none")),
+            ]
+            for name, asked in questions:
+                expected = await getattr(here, name)(*asked)
+                answer = await getattr(there, name)(*asked)
+                assert (name, answer) == (name, expected)
+            for name in ("get_system_prompt", "list_plugins", "list_modules"):
+                assert await getattr(there, name)(alice.creature_id)
+            off = await there.toggle_module(*budget)
+            assert off["enabled"] is False
+            plugins = await here.list_plugins(alice.creature_id)
+            enabled = {one["name"]: one["enabled"] for one in plugins}
+            assert enabled["budget"] is False

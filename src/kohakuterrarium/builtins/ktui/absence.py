@@ -1,10 +1,11 @@
-"""Creatures of a session in a server whose machine is away."""
+"""Creatures of a session in a server that do not run now: their machine is away, or could
+not bring them back."""
 
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.studio.persistence.listed.reach import left_at
 
 MARK = "–"
 LATER = {
@@ -31,6 +32,15 @@ class Absence:
     since: float
     # what the machine does to the creature once it is back; empty for nothing
     held: str
+    # why the machine, which is there, could not bring it back; empty: that is away
+    failed: str = ""
+
+    @property
+    def why(self) -> str:
+        """What there is to say when something is asked of it."""
+        if self.failed:
+            return say("did not come back on {machine}", machine=self.machine)
+        return say("{machine} is away", machine=self.machine)
 
     @property
     def stop_waits(self) -> bool:
@@ -43,6 +53,8 @@ class Absence:
     @property
     def brief(self) -> str:
         """Both on two short lines, for a narrow column."""
+        if self.failed:
+            return f"{say('did not come back')}\n"
         then = say(THEN[self.held]) if self.held else ""
         return (
             f"{say('away {left}', left=self._left()).rstrip()}\n{then}"
@@ -53,20 +65,18 @@ class Absence:
     @property
     def kept(self) -> str:
         """Up to when what is shown of it reaches, and why."""
-        if left := self._left():
+        if not self.failed and (left := self._left()):
             return say(
                 "as of {left}; {machine} is away", left=left, machine=self.machine
             )
-        return say("{machine} is away", machine=self.machine)
+        return self.why
 
     def _left(self) -> str:
-        if not self.since:
-            return ""
-        left = datetime.fromtimestamp(self.since)
-        today = left.date() == datetime.now().date()
-        return f"{left:%H:%M}" if today else f"{left:%m-%d %H:%M}"
+        return left_at(self.since)
 
     def __str__(self) -> str:
+        if self.failed:
+            return say("did not come back")
         return (
             say("away since {left}", left=self._left()) if self.since else say("away")
         )
@@ -74,10 +84,21 @@ class Absence:
 
 def absence_in(info: dict[str, Any]) -> Absence | None:
     """What a server's creature row says; None for one that is there."""
-    if info.get("away_since") is None:
+    if not is_missed(info):
         return None
     machine, held = str(info.get("home_node") or ""), str(info.get("held") or "")
-    return Absence(machine, float(info["away_since"]), held)
+    since, why = float(info.get("away_since") or 0), ""
+    if "return_failed" in info:
+        why = str(
+            (info["return_failed"] or {}).get("error") or say("did not come back")
+        )
+    return Absence(machine, since, held, why)
+
+
+def is_missed(info: dict[str, Any]) -> bool:
+    """Whether a server's creature row is of one that does not run now: its machine is
+    away or could not bring it back."""
+    return info.get("away_since") is not None or "return_failed" in info
 
 
 def session_away(machines: list[dict[str, Any]], session_id: str) -> Absence | None:

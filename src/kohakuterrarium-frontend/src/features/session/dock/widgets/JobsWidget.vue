@@ -2,7 +2,7 @@
   <div class="h-full min-h-0 overflow-y-auto py-1" data-test="v2-widget-jobs">
     <div v-if="error" class="px-3 py-1 kt-text-caption text-coral">{{ error }}</div>
     <div v-if="!rows.length" class="px-3 py-6 text-center kt-text-caption text-warm-400">{{ t("widget.jobs.empty") }}</div>
-    <div v-for="j in rows" :key="j.id" class="flex items-center gap-2.5 px-3 py-2 hover:bg-warm-100 dark:hover:bg-warm-800/60">
+    <div v-for="j in rows" :key="j.id" class="flex items-center gap-2.5 px-3 py-2 hover:bg-warm-200/60 dark:hover:bg-warm-800/60">
       <span class="shrink-0 w-6 flex justify-center">
         <HelperMark :kind="helperKind(j)"><span class="kt-text-body" :class="j.type === 'subagent' ? 'i-carbon-bot text-taaffeite' : 'i-carbon-tool-kit text-sapphire dark:text-sapphire-light'" /></HelperMark>
       </span>
@@ -31,7 +31,7 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { jobRows } from "@/features/session/model/status/statusModel"
 import { useStopJob } from "@/features/session/model/status/useStopJob"
 import { useV2T } from "@/features/session/model/v2Strings"
-import { elapsedLabel } from "@/features/session/model/widgets/widgetData"
+import { elapsedLabel } from "@/platform/time/elapsedLabel"
 
 /** Running tools and sub-agents of the session with elapsed time; stop one, or open a sub-agent beside the chat. */
 defineProps({ mode: { type: String, default: "widget" } })

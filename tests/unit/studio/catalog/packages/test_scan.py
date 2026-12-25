@@ -4,6 +4,7 @@ import pytest
 
 from kohakuterrarium.packages.locations import packages_dir
 from kohakuterrarium.packages.resolve import resolve_package_path
+from kohakuterrarium.packages.walk import manifest_entry_rel_path
 from kohakuterrarium.studio.catalog.packages import scan
 
 
@@ -74,7 +75,7 @@ def test_a_worker_offers_its_packages_and_its_own_folders(tmp_path, monkeypatch)
     ],
 )
 def test_where_an_entry_of_a_manifest_leads(entry, path):
-    assert scan.manifest_entry_rel_path(entry, "creatures") == path
+    assert manifest_entry_rel_path(entry, "creatures") == path
 
 
 def test_a_name_leads_back_to_the_package_it_is_from(tmp_path):
@@ -151,3 +152,16 @@ def test_the_whole_catalog(place):
     assert rows["shorty"].as_registry_dict()["tools"] == ["bash"]
     assert rows["other"].description == "From the file."
     assert rows["two"].as_registry_dict()["creatures"] == ["a", "b"]
+
+
+def test_a_creature_is_listed_with_what_its_base_gives_it(place):
+    _write(
+        place / "creatures" / "elder", "name: elder\nmodel: m\ntools: [{name: read}]\n"
+    )
+    _write(
+        place / "creatures" / "young",
+        "name: young\ndescription: Writes.\nbase_config: ../elder\ntools: [{name: write}]\n",
+    )
+    [young] = [one for one in scan.scan_catalog() if one.name == "young"]
+    assert (young.description, young.model) == ("Writes.", "m")
+    assert set(young.tools) == {"read", "write"}

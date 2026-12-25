@@ -1,59 +1,81 @@
 """Create independent session forks with event-range and lineage controls."""
 
-import shutil
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
+from contextlib import ExitStack
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
-
-from kohakuterrarium.session.pearls.record import is_deletion
-from kohakuterrarium.session.repair.mark import SOURCE_KEY
-from kohakuterrarium.session.store.records.artifacts import (
-    artifacts_dir_for,
-    artifacts_folder,
-    is_incoming,
+from kohakuterrarium.session.building import (
+    building_name,
+    copy_artifacts,
+    discard,
+    discard_abandoned,
+    fold_in,
+    place,
 )
+from kohakuterrarium.session.own.seals import goes_on_as
+from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
+from kohakuterrarium.session.file_note import NOT_IN_BRANCH
+from kohakuterrarium.session.repair.mark import SOURCE_KEY
+from kohakuterrarium.session.repair.note import add_file_note
+from kohakuterrarium.session.store.records.allowed import GRANTED
+from kohakuterrarium.session.store.records.artifacts import is_incoming
+from kohakuterrarium.session.store.records.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
+from kohakuterrarium.session.store.records.guests import GUESTS
+from kohakuterrarium.session.store.records.questions import (
+    OPEN_QUESTIONS,
+    STOPPED_DRIVES,
+)
 from kohakuterrarium.session.store.records.snapshot import (
     clear_checkpoints,
     is_checkpoint_key,
     saved_agents,
 )
+from kohakuterrarium.session.store.records.state_rows import is_of_one_file
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
     InvalidBranchViewError,
     _coerce_branch_view,
     resolve_branch_view_strict,
 )
-from kohakuterrarium.session.store.identity import new_conversation_id
-from kohakuterrarium.session.machines import HEARD_BY_KEY, TEAM_KEY
-from kohakuterrarium.session.occupancy.gate import acquire_legacy
-from kohakuterrarium.session.run_state import LIFECYCLE_KEY
-from kohakuterrarium.session.store.events.counters import (
-    EXACT_EVENT_ID_KEY,
-    MAX_EVENT_ID_KEY,
+from kohakuterrarium.session.store.cut import Cut, agent_of, moment_of
+from kohakuterrarium.session.store.events.digest import job_of
+from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
+from kohakuterrarium.session.given import GIVEN_KEY
+from kohakuterrarium.session.machines.holder import (
+    HEARD_BY_KEY,
+    TEAM_KEY,
+    TEAM_WAS_KEY,
+    TOLD_KEY,
 )
-from kohakuterrarium.session.store.events.digest_store import is_digest_key
+from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.protocol import SessionStoreLike
+from kohakuterrarium.session.store.team.latecomers import meta_without
+from kohakuterrarium.session.store.team.steps import is_team_row
+from kohakuterrarium.session.store.team.then import left_unsaid, team_then
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
+from kohakuterrarium.session.unread_mail import MAIL_PREFIX
 from kohakuterrarium.session.vault.io import (
     copy_rows,
     read_prefix,
     scan_keys,
     write_rows,
 )
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
-# manager of the whole KT started it, its team on other machines and who of it hears its
-# channels, and whether it runs.
+# manager of the whole KT started it, whether its clock rests, who gave it, its team on other
+# machines, what its machine told of it and who hears its channels, who visits it from outside,
+# what it asks the user, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
         "format_version",
@@ -61,9 +83,16 @@ _PARENT_ONLY_META = frozenset(
         "forked_children",
         "resume_successor",
         "started_by",
+        "clock_rests",
+        GIVEN_KEY,
         "lent_name",
         TEAM_KEY,
+        TEAM_WAS_KEY,
+        TOLD_KEY,
         HEARD_BY_KEY,
+        GUESTS,
+        OPEN_QUESTIONS,
+        STOPPED_DRIVES,
         LIFECYCLE_KEY,
     }
 )
@@ -113,15 +142,6 @@ def _decode_key(key_bytes: bytes | str) -> str:
     return key_bytes
 
 
-def _call_id_for(evt: dict[str, Any]) -> str:
-    """Extract a stable identifier for a call event.
-
-    Tool calls prefer ``call_id`` and fall back to ``job_id``; sub-agent calls
-    use ``job_id``. Unidentified calls cannot participate in span matching.
-    """
-    return str(evt.get("call_id") or evt.get("job_id") or "")
-
-
 def check_fork_stability(
     events_in_range: list[tuple[str, dict[str, Any]]],
     *,
@@ -142,11 +162,11 @@ def check_fork_stability(
     for _key, evt in events_in_range:
         etype = evt.get("type", "")
         if etype in _OPEN_CALL_TYPES:
-            call_id = _call_id_for(evt)
+            call_id = job_of(evt)
             if call_id:
                 opened[call_id] = evt
         elif etype in _CLOSE_RESULT_TYPES.values():
-            call_id = _call_id_for(evt)
+            call_id = job_of(evt)
             if call_id:
                 closed.add(call_id)
 
@@ -265,33 +285,18 @@ def _record_child_in_parent(
     parent_meta_table["forked_children"] = existing
 
 
-def _copy_artifacts(source_path: Path, dest_path: Path) -> None:
-    """Copy the parent's artifact tree into independent child storage.
-
-    Physical copies keep relative references valid after detachment and avoid
-    shared mutable files. A missing source directory is a no-op.
-    """
-    source_art = artifacts_folder(source_path)
-    if not source_art.exists():
-        return
-    dest_art = artifacts_dir_for(dest_path)
-    for item in source_art.iterdir():
-        target = dest_art / item.name
-        if target.exists() or is_incoming(item.name):
-            continue
-        if item.is_dir():
-            shutil.copytree(item, target)
-        else:
-            shutil.copy2(item, target)
+def _on_its_way(folder: str, names: list[str]) -> set[str]:
+    """What of an artifact folder has not arrived in it yet."""
+    return {name for name in names if is_incoming(name)}
 
 
 def _collect_copy_range(
-    source: SessionStoreLike,
-    at_event_id: int,
+    source: SessionStoreLike, at_event_id: int, *, whole: bool = False
 ) -> tuple[list[tuple[str, dict[str, Any]]], dict[str, Any] | None]:
     """Return ordered events through the fork point and that point's event.
 
-    A pearl deleted later is gone from the fork too, for its files are.
+    A pearl deleted later is gone from the fork too, for its files are. ``whole`` gives
+    all events, for a file where the id alone does not say which were before.
     """
     source.events.flush_cache()
     in_range: list[tuple[str, dict[str, Any]]] = []
@@ -303,7 +308,7 @@ def _collect_copy_range(
         eid = evt.get("event_id")
         if not isinstance(eid, int):
             continue
-        if eid > at_event_id and not is_deletion(evt):
+        if eid > at_event_id and not whole and not is_deletion(evt):
             continue
         in_range.append((key, dict(evt)))
         if eid == at_event_id:
@@ -313,10 +318,233 @@ def _collect_copy_range(
     return in_range, fork_point
 
 
+@dataclass
+class _Place:
+    """Where a session is cut: ``who`` by the id of the event, the others also by the time."""
+
+    at_event_id: int
+    who: str
+    # When that is; None where no event says it, and all are cut by the id.
+    moment: float | None
+    # Whether other files were copied into this one: ids rise within a creature only.
+    is_mixed: bool
+    # The id before the first event of each agent that stays behind.
+    ends: dict[str, int] = field(default_factory=dict)
+
+    def split(self, events: list[tuple[str, dict[str, Any]]]) -> list[tuple[str, dict]]:
+        """The events before the cut."""
+        taken = []
+        for key, event in events:
+            agent = agent_of(key)
+            if self._is_before(agent, event):
+                taken.append((key, event))
+            else:
+                before = event["event_id"] - 1
+                self.ends[agent] = min(self.ends.get(agent, before), before)
+        return taken
+
+    def _is_before(self, agent: str, event: dict[str, Any]) -> bool:
+        if not self._is_by_time(agent) and event["event_id"] > self.at_event_id:
+            return False
+        if self.moment is None or (
+            _creature_of(agent) == _creature_of(self.who)
+            and not self._is_by_time(agent)
+        ):
+            return True
+        return (event.get("ts") or 0.0) <= self.moment
+
+    def _is_by_time(self, agent: str) -> bool:
+        return self.is_mixed and agent != self.who and self.moment is not None
+
+    def end_of(self, agent: str, last: int) -> int:
+        """The last id that counts for ``agent``, where ``last`` is that of the file."""
+        end = self.ends.get(agent, last)
+        return end if self._is_by_time(agent) else min(end, self.at_event_id)
+
+
+def _place_of(
+    source: SessionStoreLike,
+    events: list[tuple[str, dict[str, Any]]],
+    at_event_id: int,
+    moment: float | None,
+) -> _Place:
+    who = ""
+    if moment is None:
+        keys = (key for key, one in events if one["event_id"] == at_event_id)
+        if who := agent_of(next(keys, "")):
+            moment = moment_of(events, at_event_id)
+    return _Place(at_event_id, who, moment, _is_mixed(source))
+
+
+def _creature_of(agent: str) -> str:
+    """The creature whose log or whose attached agent's log this is."""
+    return agent.partition(":attached:")[0]
+
+
+def _is_mixed(source: SessionStoreLike) -> bool:
+    return bool(source.meta.get("merged_at") or source.meta.get("split_at"))
+
+
 def new_child_id(parent_session_id: str) -> str:
     """Build a child session identifier from its parent and a short UUID."""
     short = uuid.uuid4().hex[:8]
     return f"{parent_session_id}-fork-{short}"
+
+
+def _fill_child(
+    source: SessionStoreLike,
+    dest: SessionStoreLike,
+    in_range: list[tuple[str, dict[str, Any]]],
+    parent_meta: dict[str, Any],
+    *,
+    child_session_id: str,
+    taken: list[tuple[str, dict[str, Any]]],
+    at: _Place,
+    fork_point_event: dict[str, Any] | None,
+    mutate: Callable[[dict[str, Any]], dict[str, Any]] | None,
+    created_at: str,
+    name: str | None,
+) -> None:
+    """Write everything that the child has beside its artifacts."""
+    dest.meta["format_version"] = FORMAT_VERSION
+    at_event_id = at.at_event_id
+    cut = Cut(source, taken)
+    moment = moment_of(taken, at_event_id) if at.moment is None else at.moment
+    then = team_then(source, moment, _creature_of(at.who))
+    later = cut.latecomers() | then.apart
+    of_later = tuple(f"{agent}:" for agent in later)
+    in_range = [one for one in in_range if not one[0].startswith(_logs_of(then.apart))]
+    child_meta = dict(parent_meta)
+    then.change_meta(child_meta)
+    child_meta = meta_of_its_own(child_meta)
+    # Child identity and lineage replace parent-local metadata after copying;
+    # some records belong only to the parent.
+    write_rows(
+        dest.meta,
+        list(meta_without(child_meta, later).items()),
+        what="child meta key",
+    )
+
+    parent_session_id = str(parent_meta.get("session_id") or source.session_id)
+    dest.meta["session_id"] = child_session_id
+    dest.meta["conversation_id"] = new_conversation_id()
+    dest.meta["created_at"] = created_at
+    dest.meta["last_active"] = created_at
+    dest.meta["status"] = "paused"
+    if name is not None:
+        dest.meta["name"] = name
+
+    lineage = _build_lineage(
+        parent_meta={**parent_meta, "__parent_path__": source.path},
+        parent_session_id=parent_session_id,
+        at_event_id=at_event_id,
+        mutate=mutate,
+        created_at=created_at,
+        turn=(fork_point_event or {}).get("turn_index"),
+    )
+    dest.meta["lineage"] = lineage
+
+    # Only the fork-point event may be rewritten or dropped.
+    mutated_fork_event: dict[str, Any] | None = None
+    if mutate is not None and fork_point_event is not None:
+        try:
+            result = mutate(dict(fork_point_event))
+        except Exception as exc:
+            raise RuntimeError(f"Fork mutate callable raised: {exc}") from exc
+        if result is None:
+            mutated_fork_event = None
+        elif isinstance(result, dict):
+            mutated_fork_event = result
+        else:
+            raise TypeError(
+                "mutate callable must return a dict or None; "
+                f"got {type(result).__name__}"
+            )
+
+    fork_point_key: str | None = None
+    if fork_point_event is not None:
+        for key, evt in in_range:
+            if evt.get("event_id") == at_event_id:
+                fork_point_key = key
+                break
+
+    if any(is_by_others(evt) for _, evt in in_range):
+        dest.note_pearls_by_others(True)
+    if mutate is None or fork_point_event is None:
+        write_rows(dest.events, in_range, what="event")
+    else:
+        # Reinsert the fork point only when the mutator returns an event.
+        write_rows(
+            dest.events,
+            [(key, evt) for key, evt in in_range if key != fork_point_key],
+            what="non-fork event",
+        )
+        if mutated_fork_event is not None and fork_point_key is not None:
+            # Preserve replay-critical identity when the mutator omits it.
+            payload = dict(mutated_fork_event)
+            payload.setdefault("event_id", at_event_id)
+            payload.setdefault("type", fork_point_event.get("type", "user_message"))
+            dest.events[fork_point_key] = payload
+
+    # Caches and event counters describe the parent's log; the child rebuilds
+    # them from its truncated copy.
+    state_keys = [
+        k
+        for k in _iter_keys(source.state)
+        if not is_of_one_file(k)
+        and not k.startswith(of_later)
+        and cut.keeps_state(k)
+        and not is_checkpoint_key(k)
+        and not is_team_row(k)
+        and not k.endswith(":branch_view")
+        and not stays_when_forked(k)
+        # What waits for its turn waits in the parent, and only that one runs. A call
+        # that a yes lets run once runs there too.
+        and not k.startswith((TYPED_PREFIX, MAIL_PREFIX, RUN_PREFIX))
+        and not k.endswith(GRANTED)
+    ]
+    _copy_table(source.state, dest.state, keys=state_keys)
+    write_rows(dest.state, list(then.rows.items()), what="step of a team")
+    for agent in saved_agents(source):
+        if agent in later:
+            continue
+        clear_checkpoints(dest, agent)
+        end = at.end_of(agent, source.global_max_event_id)
+        # The event at the fork point may be another one now.
+        through = end if mutate is None else min(end, at_event_id - 1)
+        carry_checkpoints(source, dest, agent, through)
+        # Its requests begin like those of the parent, and find them cached.
+        key = f"{agent}:{CACHE_KEY}"
+        dest.state[key] = source.state.get(key) or parent_session_id
+    cut.say_usage(dest)
+    cut.copy_channels(dest)
+    _copy_table(source.subagents, dest.subagents)
+    _copy_table(source.jobs, dest.jobs)
+    cut.copy_turn_rollups(dest)
+    if source.joined and JOINED_KEY not in dest.meta:
+        dest.record_joined(source.joined)
+
+    dest.flush()
+
+    # Counters must reflect the child's copied rows before further appends.
+    dest._event_seq.clear()
+    dest._channel_seq.clear()
+    dest._subagent_runs.clear()
+    dest._global_event_id = 0
+    dest._restore_counters()
+    _copy_branch_views(source, dest)
+    were, maybe = left_unsaid(source, then, moment, cut.wrote, cut.behind)
+    if were or maybe:
+        add_file_note(dest, NOT_IN_BRANCH, were=were, maybe=maybe)
+        lineage["fork"]["missing"] = [*were, *maybe]
+        dest.meta["lineage"] = lineage
+    dest.flush()
+
+
+def _logs_of(agents: Collection[str]) -> tuple[str, ...]:
+    """What the keys of the events of ``agents``, and of who is attached to them, begin
+    with."""
+    return tuple(f"{agent}:{of}" for agent in agents for of in ("e", "attached:"))
 
 
 def perform_fork(
@@ -327,21 +555,34 @@ def perform_fork(
     mutate: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
     name: str | None = None,
     pending_job_ids: set[str] | None = None,
+    may_be_empty: bool = False,
+    moment: float | None = None,
 ) -> SessionStoreLike:
     """Fork a session through one event, optionally rewriting that event.
 
     The child receives independent metadata, events, state, artifacts, and
-    lineage while excluding stale snapshots and all Drive commitments: only the
-    tables of a session are copied.
+    lineage, and the saved conversations up to the fork point, without any Drive
+    commitment. It has its name once it is complete. With ``may_be_empty`` 0 stands for
+    the place before the first event.
+
+    The child has the team that there was at the cut. ``moment`` is the time of the cut
+    where the event does not say it: that of another part of the team, or infinity for
+    the team as it is now.
     """
-    if at_event_id < 1:
+    if at_event_id < (0 if may_be_empty else 1):
         raise ValueError(
             f"at_event_id must be >= 1 (event_ids start at 1, got {at_event_id})"
         )
 
     source.flush()
-    in_range, fork_point_event = _collect_copy_range(source, at_event_id)
-    if not in_range:
+    events, fork_point_event = _collect_copy_range(
+        source, at_event_id, whole=_is_mixed(source)
+    )
+    at = _place_of(source, events, at_event_id, moment)
+    taken = at.split(events)
+    keys = {key for key, _event in taken}
+    in_range = [one for one in events if one[0] in keys or is_deletion(one[1])]
+    if not in_range and not may_be_empty:
         raise ValueError(
             f"No events found with event_id <= {at_event_id}; refusing to fork"
         )
@@ -366,144 +607,57 @@ def perform_fork(
     child_session_id = new_child_id(parent_session_id)
     child_name = name or child_session_id
 
-    dest = type(source)(str(target))
-    try:
-        dest.meta["format_version"] = FORMAT_VERSION
-        # Child identity and lineage replace parent-local metadata after copying;
-        # some records belong only to the parent.
-        write_rows(
-            dest.meta,
-            list(meta_of_its_own(parent_meta).items()),
-            what="child meta key",
-        )
-
-        dest.meta["session_id"] = child_session_id
-        dest.meta["conversation_id"] = new_conversation_id()
-        dest.meta["created_at"] = created_at
-        dest.meta["last_active"] = created_at
-        dest.meta["status"] = "paused"
-        if name is not None:
-            dest.meta["name"] = name
-
-        lineage = _build_lineage(
-            parent_meta={**parent_meta, "__parent_path__": source.path},
-            parent_session_id=parent_session_id,
-            at_event_id=at_event_id,
-            mutate=mutate,
-            created_at=created_at,
-            turn=fork_turn,
-        )
-        dest.meta["lineage"] = lineage
-
-        # Only the fork-point event may be rewritten or dropped.
-        mutated_fork_event: dict[str, Any] | None = None
-        if mutate is not None and fork_point_event is not None:
-            try:
-                result = mutate(dict(fork_point_event))
-            except Exception as exc:
-                raise RuntimeError(f"Fork mutate callable raised: {exc}") from exc
-            if result is None:
-                mutated_fork_event = None
-            elif isinstance(result, dict):
-                mutated_fork_event = result
-            else:
-                raise TypeError(
-                    "mutate callable must return a dict or None; "
-                    f"got {type(result).__name__}"
-                )
-
-        fork_point_key: str | None = None
-        if fork_point_event is not None:
-            for key, evt in in_range:
-                if evt.get("event_id") == at_event_id:
-                    fork_point_key = key
-                    break
-
-        if mutate is None or fork_point_event is None:
-            write_rows(dest.events, in_range, what="event")
-        else:
-            # Reinsert the fork point only when the mutator returns an event.
-            write_rows(
-                dest.events,
-                [(key, evt) for key, evt in in_range if key != fork_point_key],
-                what="non-fork event",
-            )
-            if mutated_fork_event is not None and fork_point_key is not None:
-                # Preserve replay-critical identity when the mutator omits it.
-                payload = dict(mutated_fork_event)
-                payload.setdefault("event_id", at_event_id)
-                payload.setdefault("type", fork_point_event.get("type", "user_message"))
-                dest.events[fork_point_key] = payload
-
-        # Snapshot markers, caches and event counters describe the parent's log;
-        # the child rebuilds them from its truncated copy.
-        state_keys = [
-            k
-            for k in _iter_keys(source.state)
-            if k not in (MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY)
-            and not is_digest_key(k)
-            and not is_checkpoint_key(k)
-            and not k.endswith(":branch_view")
-            and not stays_when_forked(k)
-            # What waits for its turn waits in the parent.
-            and not k.startswith(TYPED_PREFIX)
-        ]
-        _copy_table(source.state, dest.state, keys=state_keys)
-        for agent in saved_agents(source):
-            clear_checkpoints(dest, agent)
-        _copy_table(source.channels, dest.channels)
-        _copy_table(source.subagents, dest.subagents)
-        _copy_table(source.jobs, dest.jobs)
-        _copy_table(source.turn_rollup, dest.turn_rollup)
-        if source.joined and JOINED_KEY not in dest.meta:
-            dest.record_joined(source.joined)
-
-        dest.flush()
-
-        # Counters must reflect the child's copied rows before further appends.
-        dest._event_seq.clear()
-        dest._channel_seq.clear()
-        dest._subagent_runs.clear()
-        dest._global_event_id = 0
-        dest._restore_counters()
-        _copy_branch_views(source, dest)
-        dest.flush()
-    except Exception:
+    discard_abandoned(target, held=False)
+    building = building_name(target)
+    with ExitStack() as cleanup:
+        cleanup.callback(discard, building)
+        dest = type(source)(str(building))
         try:
-            dest.close(update_status=False)
+            _fill_child(
+                source,
+                dest,
+                in_range,
+                parent_meta,
+                child_session_id=child_session_id,
+                fork_point_event=fork_point_event,
+                mutate=mutate,
+                created_at=created_at,
+                name=name,
+                taken=taken,
+                at=at,
+            )
         finally:
-            if target.exists():
-                lease = acquire_legacy(target, "fork_failed_output_delete")
-                try:
-                    target.unlink()
-                except OSError as cleanup_exc:
-                    logger.warning(
-                        "Failed to remove partial fork output",
-                        path=str(target),
-                        error=str(cleanup_exc),
-                    )
-                finally:
-                    lease.finish(source_released=True)
-        raise
-
-    _copy_artifacts(Path(source.path), target)
-
-    # Parent metadata provides the reverse edge for lineage traversal.
-    try:
-        _record_child_in_parent(
-            source.meta,
-            child_session_id=child_session_id,
-            child_path=str(target),
-            at_event_id=at_event_id,
-            created_at=created_at,
-            turn=fork_turn,
+            dest.close(update_status=False)
+        fold_in(building)
+        copy_artifacts(
+            Path(source.path),
+            target,
+            Path(f"{building}.artifacts"),
+            leave_out=_on_its_way,
         )
-    except Exception as e:
-        logger.warning(
-            "Fork could not update parent forked_children",
-            parent_path=source.path,
-            error=str(e),
-        )
+        if target.exists():
+            raise FileExistsError(target)
+        place(building, target)
+    goes_on_as(source.path, target)
+
+    # A file of an older format belongs to the KT that wrote it; the child names it.
+    version = parent_meta.get("format_version", FORMAT_VERSION)
+    if version == FORMAT_VERSION and not source.read_only:
+        try:
+            _record_child_in_parent(
+                source.meta,
+                child_session_id=child_session_id,
+                child_path=str(target),
+                at_event_id=at_event_id,
+                created_at=created_at,
+                turn=fork_turn,
+            )
+        except Exception as e:
+            logger.warning(
+                "Fork could not update parent forked_children",
+                parent_path=source.path,
+                error=str(e),
+            )
 
     logger.info(
         "Session forked",
@@ -514,4 +668,4 @@ def perform_fork(
         child_name=child_name,
     )
 
-    return dest
+    return type(source)(str(target))

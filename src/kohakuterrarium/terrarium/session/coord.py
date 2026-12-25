@@ -58,15 +58,25 @@ from kohakuterrarium.terrarium.session.split_name import (
 from kohakuterrarium.terrarium.session.successor import stage_successor
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.attach.service import attached_outputs
+from kohakuterrarium.session.machines.holder import TEAM_WAS_KEY
+from kohakuterrarium.session.own.parts import (
+    OWN_PARTS,
+    comes_from_elsewhere,
+    is_from_here,
+    share_seals,
+)
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.owners import OWNERS_KEY, add_owners, owners_of
+from kohakuterrarium.session.store.records.guests import places_of
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.team.steps import BEFORE_KEY, graph_before
 from kohakuterrarium.terrarium.creature.naming import (
     is_renamed,
     pin_wiring,
     record_key,
     set_record_key,
 )
+from kohakuterrarium.terrarium.graph.manifest import LEFT_KEY
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -93,6 +103,9 @@ _RESUMABLE_META_KEYS: tuple[str, ...] = (
     "terrarium_creatures",
     "viewer_default_agent",
     OWNERS_KEY,
+    LEFT_KEY,
+    TEAM_WAS_KEY,
+    OWN_PARTS,
 )
 
 # Per source store, the id every copied event has in the new store.
@@ -210,7 +223,10 @@ def merge_session_stores(
             new_identity=False,
         )
         _join_owners(new_store, old_stores)
+        _join_left(new_store, old_stores)
+        _join_guests(new_store, old_stores)
         _join_starters(new_store, old_stores)
+        _join_parts(new_store, old_stores)
     except Exception:
         logger.warning("merge: meta write failed", exc_info=True)
     logger.info(
@@ -224,6 +240,32 @@ def merge_session_stores(
 def _join_owners(store: SessionStore, sources: list[SessionStore]) -> None:
     """Give a merged session every owner of the sessions in it."""
     add_owners(store, [name for source in sources for name in owners_of(source.meta)])
+
+
+def _join_left(store: SessionStore, sources: list[SessionStore]) -> None:
+    """Give a merged session the names of who left any of the sessions in it."""
+    left = {}
+    for source in sources:
+        left |= source.meta.get(LEFT_KEY) or {}
+    if left:
+        store.meta[LEFT_KEY] = left
+
+
+def _join_guests(store: SessionStore, sources: list[SessionStore]) -> None:
+    """Let the agents outside KT find a merged session, also those away just now."""
+    for source in sources:
+        store.note_guests(source.guests_noted())
+
+
+def _join_parts(store: SessionStore, sources: list[SessionStore]) -> None:
+    """A merged session knows the parts that any of the sessions in it knew.
+
+    With one from elsewhere in it, it is one from elsewhere too.
+    """
+    for source in sources:
+        share_seals(source, store)
+    if not all(is_from_here(source) for source in sources):
+        comes_from_elsewhere(store)
 
 
 def _join_starters(store: SessionStore, sources: list[SessionStore]) -> None:
@@ -461,6 +503,7 @@ def apply_merge(
         for gid, store in source_stores.items()
     }
     event_ids: EventIds = {}
+    before = graph_before(old_stores, changed)
     _flush_graph_outputs(engine, old_stores)
     owned = getattr(engine, "_owned_sessions", None)
     owned_source_gids = {
@@ -512,7 +555,9 @@ def apply_merge(
                 kept.meta["parent_session_ids"] = parents
                 kept.meta["merged_at"] = time.time()
                 _join_owners(kept, old_stores)
+                _join_guests(kept, old_stores)
                 _join_starters(kept, old_stores)
+                _join_parts(kept, old_stores)
             except Exception:
                 logger.warning("merge: meta write failed", exc_info=True)
             kept_owned = keep_gid in owned_source_gids
@@ -529,6 +574,7 @@ def apply_merge(
             _call_like(kept, named, metas.get(named.graph_id, {}))
         name_joined(kept, [m for gid, m in metas.items() if gid != named.graph_id])
         _refresh_graph_meta(engine, keep_gid, kept)
+        _begin_after(kept, before)
     except BaseException:
         prepared.abandon()
         raise
@@ -615,6 +661,7 @@ def apply_split(
         called.update(_shown_names(engine, gid))
     base = base_name(before, called)
     event_ids: list[EventIds] = []
+    whole = graph_before([parent])
     new_stores = (
         split_session_store(
             parent, [p for _, p in fresh], live, event_ids, _prepared(engine)
@@ -628,6 +675,7 @@ def apply_split(
         else:
             name_split_off(store, base, _shown_names(engine, gid))
         _refresh_meta_for_split_graph(engine, gid, store)
+        _begin_after(store, whole)
         engine._session_stores[gid] = store
     for (gid, _), store, copied in zip(fresh, new_stores, event_ids):
         _attach_store_to_graph(engine, gid, store, copied)
@@ -653,6 +701,11 @@ def apply_split(
         if reuse_gid is not None and parent_owned:
             owned.add(reuse_gid)
     _topo_leftovers.distribute_leftovers(engine, parent_gid, list(delta.new_graph_ids))
+
+
+def _begin_after(store: SessionStore, before: dict[str, Any]) -> None:
+    """Have a file that others were copied into say how the team was until then."""
+    store.state[BEFORE_KEY] = before
 
 
 def _meta_of(store: SessionStore) -> dict:
@@ -744,7 +797,9 @@ def _merge_into_existing_store(
     destination.meta["parent_session_ids"] = sorted(parent_ids)
     destination.meta["merged_at"] = time.time()
     _join_owners(destination, sources)
+    _join_guests(destination, sources)
     _join_starters(destination, [destination, *sources])
+    _join_parts(destination, sources)
     destination.flush()
 
 
@@ -843,3 +898,6 @@ def _attach_store_to_graph(
             )
         elif hasattr(c.agent, "session_store"):
             c.agent.session_store = store
+    if store is not None and g.guests:
+        there = filter(None, map(engine._creatures.get, g.guests))
+        store.note_guests(places_of(there))

@@ -325,8 +325,12 @@ At the moment the worker attaches the store, it also installs a
    before the session counts as sent, because a resume reads it from
    the mirror. A value over 8 MiB, or one that is no plain data, stays
    on the worker, and its log says so.
+   The conversation as the model reads it goes the same way (types
+   `conversation` and `conversation_piece`; a row up to 48 MiB). A
+   session that goes on elsewhere sends the same system prompt and
+   messages again, so the provider's cache of them still applies.
    The Drives beside the session file go the same way, row by row
-   (types `drives` and `drives_piece`). So the goals can be read while
+   (types `drives` and `drives_piece`). So the Drives can be read while
    the machine is away, and they are there wherever the session is
    resumed. The mirror wakes nobody for them: only the machine that
    runs the session does.
@@ -457,7 +461,9 @@ worker's `_ensure_store_meta`
 (`src/kohakuterrarium/laboratory/adapters/_worker_session.py`)
 captures the full `AgentConfig` via `pack_agent_config` and stores it
 under `meta["config_snapshot"]`. The graph manifest of the session holds
-the same for every creature, and resume rebuilds from it. Only a session
+the same for every creature, and resume rebuilds from it. Both have marks where
+a key was ([Keys and passwords](../guides/sessions.md#keys-and-passwords-in-a-session)):
+another machine needs the config file or its own copy of the key. Only a session
 without a manifest uses `config_path` when the folder exists, and the
 snapshot otherwise (`session/resume/resume.py::_rebuild_agent`).
 
@@ -538,7 +544,8 @@ session after every change, and a resume rebuilds from it. See
 | Cluster of 3+ workers | ⚠ untested (same mechanism, just more members) |
 | Cluster with multiple creatures per worker | ⚠ untested but should work; each worker's resume rebuilds its own graph independently |
 | Per-creature `on_node` inside a recipe file | ❌ not supported: recipe schema has no node field. Compose manually via individual `add_creature(on_node=…)` + `service.connect` |
-| Resume while a target worker is offline | ❌ returns 404 with the missing worker's name; reconnect it or name another worker |
+| Resume a team while a machine of it is away | ✅ the others resume, its creatures join once it is back |
+| Resume on a worker that is named in the request and is offline | ❌ returns 404 with the missing worker's name; reconnect it or name another worker |
 
 ## Identity: local-first
 
@@ -640,8 +647,8 @@ fold happens in two places:
 - **Listings** (`studio.sessions.cluster_fold`). Saved-sessions list,
   active-sessions list, runtime-graph snapshot all union members of
   the same cluster under the primary sid (lex-smallest member sid =
-  primary). The frontend never sees N separate sessions for one
-  cluster.
+  primary), also while the worker of that member is away. The frontend
+  never sees N separate sessions for one cluster.
 - **Operational** (chat WebSocket, channels, memory, group tools).
   Per-creature targeting is resolved through the `_home` registry,
   so `chat` and `inject_input` reach the right worker even when the
@@ -659,7 +666,7 @@ fold happens in two places:
 | **`TerrariumService`** | the Protocol Studio calls. Three impls: `Local`, `Remote`, `MultiNode`. |
 | **Cluster** | a set of cross-node-connected graphs. Tracked in `MultiNodeTerrariumService._cluster_links`. One logical session from the user's perspective. |
 | **Mirror** | the host-side replica of a worker's session file, populated by `SessionEventTee` → `SessionMirrorWriter`. Source of all read APIs. |
-| **Cluster fold** | union-find over `_cluster_links` to map every member sid to the cluster's primary sid; used everywhere the frontend lists or addresses a cluster. |
+| **Cluster fold** | union-find over `_cluster_links` and the links kept for workers that are away, to map every member sid to the cluster's primary sid; used everywhere the frontend lists or addresses a cluster. |
 
 ## Further reading
 

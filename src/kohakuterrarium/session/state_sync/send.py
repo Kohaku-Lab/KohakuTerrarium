@@ -11,7 +11,7 @@ from kohakuterrarium.laboratory._internal.client import RequestFailedError
 from kohakuterrarium.laboratory.delivery.pace import last_to
 from kohakuterrarium.session.following import Follower, NotTakenError
 from kohakuterrarium.session.state_sync.shelves import Kept, Shelf
-from kohakuterrarium.session.state_sync.values import MOST_BYTES, digest, to_text
+from kohakuterrarium.session.state_sync.values import digest, to_text
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
 
@@ -75,12 +75,13 @@ class StateTee(Follower):
                 named = None
         await self._free()
         try:
-            there, rows = self._at_close or await self._read(
-                partial(self._shelf.read, named=named)
-            )
+            there, rows = self._at_close or await self._rows(named)
+            while named and (more := self._referred(rows) - there.keys()):
+                named = named | more
+                there, rows = await self._rows(named)
             if named is not None and not all(there.values()):
                 named = None
-                there, rows = await self._read(partial(self._shelf.read, named=None))
+                there, rows = await self._rows(None)
         except Exception as exc:
             self._not_there(exc)
             return False
@@ -106,6 +107,14 @@ class StateTee(Follower):
             self._sent_at = time.monotonic()
         return True
 
+    async def _rows(self, named: set[str] | None) -> Kept:
+        return await self._read(partial(self._shelf.read, named=named))
+
+    def _referred(self, rows: dict[str, Any]) -> set[str]:
+        """The rows without which these are of no use, and which the copy may lack."""
+        found = {name for row in rows.values() for name in self._shelf.refers(row)}
+        return found - self._held.keys()
+
     def _not_there(self, exc: Exception) -> None:
         logger.warning(
             "kept state not in the controller's copy",
@@ -127,8 +136,8 @@ class StateTee(Follower):
         for key, value in rows.items():
             try:
                 text = to_text(value)
-                if len(text) > MOST_BYTES:
-                    raise ValueError(f"{len(text)} bytes are more than {MOST_BYTES}")
+                if len(text) > (most := self._shelf.most):
+                    raise ValueError(f"{len(text)} bytes are more than {most}")
             except (TypeError, ValueError, RecursionError) as exc:
                 if key not in self._told:
                     self._told.add(key)

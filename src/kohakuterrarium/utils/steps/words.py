@@ -105,6 +105,7 @@ class Field:
 
 # By the browser's word for the kind.
 FIELDS: dict[str, tuple[Field, ...]] = {
+    "open": (Field("url", "text"),),
     "press": (Field("key", "keys", browser_keys),),
     "click": (
         Field("double", "count", _double, _count),
@@ -167,7 +168,7 @@ def _other(tool: str) -> str:
 
 def _translated(kind: str, of: str, to: str) -> str:
     """The word ``to`` uses for a kind that may be written in the words of ``of``."""
-    if to == BROWSER and kind in OPEN_WORDS:
+    if kind in OPEN_WORDS:
         return "open"
     column = 0 if of == BROWSER else 1
     return next((pair[1 - column] for pair in KINDS if pair[column] == kind), kind)

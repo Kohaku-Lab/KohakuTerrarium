@@ -47,7 +47,7 @@ class _Probe:
         self.agent, self.llm, self.job, self.startup = agent, llm, job, startup
         self.frames: asyncio.Queue = asyncio.Queue()
         agent.output_router.add_secondary(
-            StreamOutput("probe", self.frames, [], agent=agent)
+            StreamOutput("probe", self.frames, agent=agent)
         )
 
     async def boot(self):
@@ -270,9 +270,10 @@ async def test_background_subagent_dispatched_by_startup_stays_startup_output(
         e["type"] for e in woken
     }
     assert {e.get("turn_index") for e in woken} == {None, 0}
-    assert {e.get("branch_id") for e in woken} == {None}
+    said = [e for e in woken if e["type"] != "slip"]
+    assert {e.get("branch_id") for e in said} == {None}
     turn, branch, follow_up = (await probe.texts())[-1]
-    assert (turn, branch) == (None, None) and follow_up.startswith("<[Tool")
+    assert (turn, branch) == (None, None) and follow_up.startswith("<[Sub-agent")
 
 
 async def test_startup_job_outliving_the_next_user_turn_reports_to_it(make_probe):

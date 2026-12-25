@@ -9,6 +9,7 @@ from typing import Any
 from kohakuterrarium.studio.node.find import find_creature
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.modules import (
+    agent_get_plugin_options,
     agent_toggle_plugin,
 )
 from kohakuterrarium.studio._runtime import as_engine
@@ -50,24 +51,7 @@ def get_plugin_options(
     """
     engine = as_engine(service)
     agent = find_creature(engine, session_id, creature_id).agent
-    if not agent.plugins:
-        raise KeyError(plugin_name)
-    plugin = agent.plugins.get_plugin(plugin_name)
-    if plugin is None:
-        raise KeyError(plugin_name)
-    schema_fn = getattr(type(plugin), "option_schema", None)
-    schema: dict[str, dict[str, Any]] = {}
-    if callable(schema_fn):
-        try:
-            schema = schema_fn() or {}
-        except Exception:
-            schema = {}
-    values = plugin.get_options() if hasattr(plugin, "get_options") else {}
-    return {
-        "name": plugin_name,
-        "schema": schema,
-        "options": values,
-    }
+    return agent_get_plugin_options(agent, plugin_name)
 
 
 def set_plugin_options(
@@ -93,9 +77,13 @@ def set_plugin_options(
 
 
 async def toggle_plugin(
-    service: "TerrariumService", session_id: str, creature_id: str, plugin_name: str
+    service: "TerrariumService",
+    session_id: str,
+    creature_id: str,
+    plugin_name: str,
+    enabled: bool | None = None,
 ) -> dict:
-    """Flip a plugin's enabled state.  Returns ``{name, enabled}``.
+    """Turn a plugin on or off, or flip it (``enabled=None``); ``{name, enabled}``.
 
     Delegates to :func:`agent_toggle_plugin` so the studio path shares
     the terrarium path's contract: ``ValueError`` when the creature has
@@ -104,4 +92,4 @@ async def toggle_plugin(
     """
     engine = as_engine(service)
     agent = find_creature(engine, session_id, creature_id).agent
-    return await agent_toggle_plugin(agent, plugin_name)
+    return await agent_toggle_plugin(agent, plugin_name, enabled)

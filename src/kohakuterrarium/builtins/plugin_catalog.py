@@ -1,5 +1,6 @@
 """Built-in plugin catalog and default-pack expansion."""
 
+import importlib
 from typing import Any
 
 from kohakuterrarium.utils.logging import get_logger
@@ -63,14 +64,29 @@ _PLUGINS: dict[str, dict[str, str]] = {
 
 # Catalog plugins discovered enabled. The ui.* pair gates itself on the attached
 # clients' renderers; repeat_guard adds no prompt or tool, only a block message;
-# persistent adds its prompt and tool only while the user has the mode on, and
-# computer only once the user chose a place to work in.
+# persistent adds its prompt and tool only while the user has the mode on, browser
+# and computer only once the user opened them in the settings.
 _DEFAULT_ON: frozenset[str] = frozenset(
-    {"computer", "persistent", "repeat_guard", "ui.apps", "ui.declarative"}
+    {
+        "browser",
+        "computer",
+        "persistent",
+        "repeat_guard",
+        "ui.apps",
+        "ui.declarative",
+    }
 )
 
+# Those of them that a sub-agent has too: the others give tools and commands, or
+# teach what a client draws, and a sub-agent answers its creature only.
+_IN_SUBAGENTS: frozenset[str] = frozenset({"repeat_guard"})
+
 # Those of them that a selection saved by KohakuTerrarium 2 could not name.
-NEW_SINCE_2: frozenset[str] = frozenset({"computer", "persistent"})
+NEW_SINCE_2: frozenset[str] = frozenset({"browser", "computer", "persistent"})
+
+# Those that used to be off until somebody turned them on: on in an older
+# selection, they were chosen; off, nobody had turned them off.
+ONCE_OPT_IN: frozenset[str] = frozenset({"browser"})
 
 # Plugin packs are syntactic sugar for opting into multiple plugins by
 # name. Budget is intentionally NOT bundled into any default pack — it
@@ -79,6 +95,15 @@ NEW_SINCE_2: frozenset[str] = frozenset({"computer", "persistent"})
 _PACKS: dict[str, list[str]] = {
     "auto-compact": ["compact.auto"],
 }
+
+
+def import_plugins() -> None:
+    """Import every plugin of the catalog; one that cannot be is told of when used."""
+    for spec in _PLUGINS.values():
+        try:
+            importlib.import_module(spec["module"])
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("A plugin does not import", module=spec["module"], error=exc)
 
 
 def lookup_plugin(name: str) -> dict[str, str] | None:
@@ -90,6 +115,11 @@ def lookup_plugin(name: str) -> dict[str, str] | None:
 def is_default_on(name: str) -> bool:
     """Whether catalog discovery registers ``name`` enabled."""
     return name in _DEFAULT_ON
+
+
+def in_subagents(name: str) -> bool:
+    """Whether every sub-agent has the default-on plugin ``name``."""
+    return name in _IN_SUBAGENTS
 
 
 def list_catalog_plugins() -> list[dict[str, Any]]:

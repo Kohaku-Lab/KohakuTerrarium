@@ -25,6 +25,8 @@ def test_an_app_of_a_package(chat):
         "title": "Fake",
         "package": "chat-package",
         "steps": ["Make a bot.", "Copy its token."],
+        "token_parts": [],
+        "catches_up": True,
         "steps_i18n": {"zh-TW": ["建立機器人。", "複製它的 token。"]},
         "errors_i18n": {"zh-TW": {"token": "{app} 不認得這個 token。再複製一次。"}},
     }
@@ -39,6 +41,16 @@ def test_a_class_in_the_folder_of_the_package():
     )
     assert chat_app_class("own").__module__ == "own_chat_mod"
     assert chat_apps()[0]["title"] == "Own"
+
+
+def test_an_app_that_loses_what_is_written_while_kt_is_off():
+    root = _package("lossy", name="lossy", module="lossy_chat_mod", **{"class": "App"})
+    (root / "lossy_chat_mod.py").write_text(
+        "from kohakuterrarium.modules.chat_app import ChatApp\n"
+        "class App(ChatApp): ...\n",
+        encoding="utf-8",
+    )
+    assert chat_apps()[0]["catches_up"] is False
 
 
 def test_what_cannot_be_used_is_said(chat):

@@ -18,7 +18,7 @@ export function usePlaces() {
   const tabs = useTabsStore()
   const gemStore = useGemsStore()
   const auth = useAuthStore()
-  const { compact } = useShellKind()
+  const { hasStudio } = useShellKind()
 
   /** An entry with the words of `find.words.<id>` and, unless it says another, `find.about.<id>`. */
   const entry = (id, icon, label, run, description = t(`find.about.${id}`)) => ({
@@ -48,6 +48,7 @@ export function usePlaces() {
     ),
     page("history", "i-carbon-recently-viewed", t("lab.history.title"), ["history"]),
     page("pearls", "i-carbon-paint-brush", t("pearl.list.title"), ["pearls"]),
+    page("waiting", "i-carbon-help", t("question.list"), ["waiting"]),
     page("library", "i-carbon-catalog", t("lab.library.title"), ["library"]),
     entry(
       "graph",
@@ -56,9 +57,9 @@ export function usePlaces() {
       () => openTab({ kind: "graph", id: "graph" }),
       t("lab.graphAll.hint"),
     ),
-    ...(compact.value
-      ? []
-      : [page("studio", "i-carbon-tool-box", t("lab.rail.studio"), ["studio"])]),
+    ...(hasStudio.value
+      ? [page("studio", "i-carbon-tool-box", t("lab.rail.studio"), ["studio"])]
+      : []),
     page("settings", "i-carbon-settings", t("common.settings"), ["settings"], ""),
     entry("stats", "i-carbon-chart-bar", t("shell.stats.title"), () =>
       openTab({ kind: "stats", id: "stats" }),

@@ -220,8 +220,8 @@ class TestOtherTurns:
         first.put_nowait("words")
         await asyncio.sleep(0)
         first.put_nowait(None)
-        assert await asyncio.wait_for(reply, 10) == "after words<JOIN>"
-        assert await asyncio.wait_for(first_reply, 10) == "before after words<JOIN>"
+        assert await asyncio.wait_for(reply, 10) == "after words\n\n<JOIN>"
+        assert await asyncio.wait_for(first_reply, 10) == "before after words\n\n<JOIN>"
         assert llm.requests == ["FIRST", "JOIN"]
 
     async def test_message_to_a_paused_creature_waits_for_resume(self, engine):

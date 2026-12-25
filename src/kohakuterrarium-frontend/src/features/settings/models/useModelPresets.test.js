@@ -4,7 +4,11 @@ import { ElMessage } from "element-plus"
 
 vi.mock("@/platform/api/api", () => ({
   configAPI: { getModels: vi.fn() },
-  settingsAPI: { saveProfile: vi.fn(), deleteProfile: vi.fn() },
+  settingsAPI: {
+    saveProfile: vi.fn(),
+    deleteProfile: vi.fn(),
+    lookAtBackend: vi.fn(async () => null),
+  },
 }))
 
 vi.mock("@/platform/i18n/i18n", () => ({
@@ -54,6 +58,21 @@ describe("useModelPresets", () => {
     vi.spyOn(ElMessage, "success").mockImplementation(() => {})
     vi.spyOn(ElMessage, "error").mockImplementation(() => {})
     vi.spyOn(ElMessage, "info").mockImplementation(() => {})
+  })
+
+  it("leaves the model open that was opened while another one was being saved", async () => {
+    serve([user])
+    const models = useModelPresets()
+    await models.load()
+    models.select(user)
+    let done
+    settingsAPI.saveProfile.mockReturnValue(new Promise((resolve) => (done = resolve)))
+    const saving = models.save({ ...user, max_context: 9 })
+    models.select(models.presets.value.find((one) => one.name === builtin.name))
+    done()
+    await saving
+    expect(models.editing.value.name).toBe(builtin.name)
+    expect(models.selectedKey.value).toBe("anthropic/claude-opus-4.8")
   })
 
   it("adds an offered model at once, and only opens one that is there already", async () => {

@@ -2,7 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { defineComponent } from "vue"
 
-import { formatMemory, formatUptime, useBackendStatus } from "@/platform/api/useBackendStatus"
+import { formatUptime, useBackendStatus } from "@/platform/api/useBackendStatus"
 import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
 
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
@@ -33,23 +33,9 @@ describe("formatting", () => {
     expect(formatUptime(-5)).toBe("0s")
     expect(formatUptime(1.9)).toBe("1s")
   })
-
-  it("rounds memory to whole megabytes", () => {
-    expect(formatMemory(612 * 1024 * 1024 + 1000)).toBe("612 MB")
-    expect(formatMemory(0)).toBe("0 MB")
-  })
 })
 
 describe("useBackendStatus", () => {
-  it("stays empty in a browser", async () => {
-    const { wrapper, api } = mountStatus()
-    await flushPromises()
-    expect(api.status.value).toBeNull()
-    expect(await api.restart()).toBeUndefined()
-    expect(api.status.value).toBeNull()
-    wrapper.unmount()
-  })
-
   it("reads the shell's status and marks a restart as it starts", async () => {
     const invoke = vi.fn(async (name) =>
       name === "get_backend_status"

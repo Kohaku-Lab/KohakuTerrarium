@@ -16,11 +16,15 @@ import { useHostWords } from "@/features/accounts/hosts/hostWords"
 import HostList from "@/features/accounts/hosts/list/HostList.vue"
 import { useHostAnswers } from "@/features/accounts/hosts/useHostAnswers"
 import { useConnectIntent } from "@/features/accounts/hosts/useConnectIntent"
+import { settleDeletions } from "@/features/attention/deleteWithUndo"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The servers this device knows: choose one, add one, change its logins. A link from outside opens the adding page. */
 const emit = defineEmits(["close"])
+
+// A server that does not answer keeps nobody.
+const SETTLE_MS = 1500
 
 const { t } = useI18n()
 const { hostName } = useHostWords()
@@ -44,14 +48,14 @@ function show(next, host = null) {
   if (next !== "add") link.value = ""
 }
 
-function use(host) {
-  hosts.setActive(host.id)
+/** Go to another server, which loads the page again; what was just deleted here is deleted before. */
+async function goTo(id) {
   emit("close")
-}
-function saved(id) {
+  if (id !== hosts.activeHostId) await Promise.race([settleDeletions(), new Promise((done) => setTimeout(done, SETTLE_MS))])
   hosts.setActive(id)
-  emit("close")
 }
+const use = (host) => goTo(host.id)
+const saved = goTo
 
 watch(
   pendingUri,

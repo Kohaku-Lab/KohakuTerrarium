@@ -7,23 +7,25 @@ operators can still see cluster membership and degraded status.
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
+from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.machines.workers import has_workers
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.deploy import DeployError, deploy_creature_to_node
 from kohakuterrarium.terrarium import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.node.unanswered import text_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 def nodes_service(
-    request: Request, service: TerrariumService = Depends(get_service)
+    request: HTTPConnection, service: TerrariumService = Depends(get_service)
 ) -> MultiNodeTerrariumService:
     """Dependency: the service of the caller; 404 while it has no workers."""
     if not has_workers(request.app.state, service):
@@ -36,12 +38,17 @@ def nodes_service(
 
 @router.get("")
 async def list_nodes(multi: MultiNodeTerrariumService = Depends(nodes_service)):
-    """List this computer and the connected workers with best-effort creature counts.
+    """List this computer and the connected workers with best-effort creature counts."""
+    return {"nodes": await node_rows(multi)}
+
+
+async def node_rows(multi: MultiNodeTerrariumService) -> list[dict[str, Any]]:
+    """This computer and the connected workers, with how many creatures each has.
 
     Nodes are asked concurrently, so the answer takes one request timeout at most.
     """
     nodes = [multi.node_id, *multi.connected_nodes()]
-    return {"nodes": await asyncio.gather(*(_node_entry(multi, n) for n in nodes))}
+    return await asyncio.gather(*(_node_entry(multi, n) for n in nodes))
 
 
 async def _node_entry(multi: Any, node_id: str) -> dict[str, Any]:

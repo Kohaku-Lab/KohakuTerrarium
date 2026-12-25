@@ -14,6 +14,7 @@ from kohakuterrarium.terrarium.drive.models import ActorRef, DriveRecord
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.service.reads import DriveHistoryReadMixin
 from kohakuterrarium.terrarium.drive.service.wire import DriveView
+from kohakuterrarium.terrarium.drive.snapshot.stopped import stop_in
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_path
 from kohakuterrarium.terrarium.drive.store.store import SqliteDriveRepository
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -108,6 +109,7 @@ class KeptDrives(DriveHistoryReadMixin):
 
 async def _view(graph: _KeptGraph, record: DriveRecord) -> DriveView:
     assignment = await graph.repository.get_assignment(record.drive_id)
+    stopped = await stop_in(graph.repository, record, assignment)
     return DriveView(
         record=record,
         assignee_creature_id=getattr(assignment, "assignee_creature_id", None),
@@ -115,6 +117,7 @@ async def _view(graph: _KeptGraph, record: DriveRecord) -> DriveView:
         # What can be done with it is up to its machine.
         availability=None,
         durability=graph.repository.durability,
+        stopped=stopped.to_dict() if stopped else None,
     )
 
 

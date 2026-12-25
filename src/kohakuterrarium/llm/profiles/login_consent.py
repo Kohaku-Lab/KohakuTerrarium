@@ -20,6 +20,7 @@ from typing import Any
 import yaml
 
 from kohakuterrarium.utils.config_dir import config_path, to_run
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.saved_sessions import any_saved_session
@@ -168,7 +169,9 @@ def _store(answers: dict[str, str]) -> None:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 json.dump({"version": 1, "allowed": answers}, stream, indent=2)
-            os.replace(staging, path)
+                stream.flush()
+                os.fsync(stream.fileno())
+            replace_file(staging, path)
         finally:
             Path(staging).unlink(missing_ok=True)
     except OSError as e:

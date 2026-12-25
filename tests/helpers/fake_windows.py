@@ -9,11 +9,13 @@ from typing import Any
 
 from PIL import Image
 
+from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.hand.menus import Entry
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
 from kohakuterrarium.computer.windows.hand.documents import Document, Documents
-from kohakuterrarium.computer.windows.hand.driver import Answer
+from kohakuterrarium.computer.behind.hand.driver import Answer
+from kohakuterrarium.computer.windows.hand.own.pointer import BorrowedPointer
 
 USERS, OURS = 10, 77
 LOST = Answer(False, text="UIA pixel click timeout")
@@ -28,6 +30,11 @@ class FakeWindow:
     colour: str = "white"
     owner: int = 0
     enabled: bool = True
+    # the name of its class; what lies above ``client`` is the bar with its title
+    kind: str = ""
+    # the window it is a part of
+    part_of: int = 0
+    client: int = 0
     minimised: bool = False
     # asks about unsaved work instead of closing
     unsaved: bool = False
@@ -60,6 +67,8 @@ class FakeApi:
     files: dict[int, str] = field(default_factory=dict)
     # the part of a window that gets the keys, and the parts that are gone
     parts: dict[int, int] = field(default_factory=dict)
+    # where the page of a program that is a browser underneath lies in its window
+    pages: dict[int, tuple[int, int, int, int]] = field(default_factory=dict)
     gone_parts: set[int] = field(default_factory=set)
     began: dict[int, float] = field(default_factory=dict)
 
@@ -127,6 +136,9 @@ class FakeApi:
     def pointer(self):
         return self.pointer_at
 
+    def put_pointer(self, at):
+        self.pointer_at = at
+
     def button_is_down(self):
         return self.button
 
@@ -145,8 +157,26 @@ class FakeApi:
     def frame(self, window):
         return self.there[window].box
 
+    def class_of(self, window):
+        return self.there[window].kind
+
+    def parts_at(self, window, x, y):
+        parts = [part for part, about in self.there.items() if about.part_of == window]
+        return [part for part in parts if self.is_inside(part, x, y)]
+
+    def is_inside(self, window, x, y):
+        left, top, width, height = self.there[window].box
+        below = top + self.there[window].client <= y < top + height
+        return left <= x < left + width and below
+
+    def works_in(self, window):
+        return next(iter(self.parts), 0)
+
     def owner(self, window):
         return self.there[window].owner
+
+    def page_box(self, window):
+        return self.pages.get(window)
 
     def is_enabled(self, window):
         return self.there[window].enabled
@@ -198,12 +228,13 @@ class FakeApi:
     def minimise(self, window):
         self.parts.pop(window, None)
         self.there[window].minimised = True
-        if self.main_of(self.front_window) == window:
+        if window in (self.front_window, self.main_of(self.front_window)):
             left = [w for w in self.order if not self._is_away(w)]
             self.front_window = left[0] if left else 0
 
     def _is_away(self, window):
-        return self.there[self.main_of(window)].minimised
+        main = self.main_of(window)
+        return self.there[window].minimised or self.there[main].minimised
 
     def idle_ms(self):
         return self.idle
@@ -248,6 +279,7 @@ class FakeDriver:
     on: dict[str, Callable[[], None]] = field(default_factory=dict)
     # windows that give no picture now
     silent: set[int] = field(default_factory=set)
+    pictures: int = 0
 
     async def act(self, tool, process, window, **values):
         assert self.api.process_of(window) == process
@@ -259,10 +291,43 @@ class FakeDriver:
 
     async def picture(self, process, window):
         assert self.api.process_of(window) == process
+        self.pictures += 1
         if window in self.silent:
             return None
         there = self.api.there[window]
         return Image.new("RGB", there.box[2:], there.colour)
+
+
+@dataclass
+class FakePage:
+    """Notes what it is told; ``fault`` is raised instead."""
+
+    told: list[tuple[Any, ...]] = field(default_factory=list)
+    words: list[tuple[str, float, float, float, float]] = field(default_factory=list)
+    fault: Exception | None = None
+
+    def __getattr__(self, name):
+        async def tell(*values):
+            if self.fault:
+                raise self.fault
+            self.told.append((name, *values))
+
+        return tell
+
+    async def pieces(self):
+        return self.words
+
+
+@dataclass
+class FakeEntrances:
+    """Windows with a page that takes orders."""
+
+    api: FakeApi
+    pages: dict[int, FakePage] = field(default_factory=dict)
+
+    async def page_at(self, window, process, title):
+        box = self.api.page_box(window)
+        return (self.pages[window], box) if window in self.pages and box else None
 
 
 @dataclass
@@ -294,3 +359,120 @@ class FakeScrolling:
                 self.api.there[window].colour = "green"
 
         return [partial(told, way) for way in range(3)]
+
+
+@dataclass
+class FakeKeyboard:
+    """Windows that get keys; text turns them green, except in those that lose it."""
+
+    api: FakeApi
+    told: list[tuple[Any, ...]] = field(default_factory=list)
+    deaf: set[int] = field(default_factory=set)
+    losing: set[int] = field(default_factory=set)
+    # whether all windows are of one program, with one state of the keys
+    one_program: bool = False
+
+    def shared_with(self, window):
+        return self.api.front() if self.one_program else 0
+
+    def press(self, window, held, key):
+        if window not in self.deaf:
+            self.told.append((window, held, key))
+        return window not in self.deaf
+
+    def turn_to(self, window):
+        self.told.append((window, "turned to"))
+        return True
+
+    def type(self, window, text, ms=0):
+        if window not in self.deaf:
+            self.told.append((window, text))
+        if window not in self.deaf | self.losing:
+            self.api.there[window].colour = "green"
+        return window not in self.deaf
+
+
+@dataclass
+class FakeMouse:
+    told: list[tuple[Any, ...]] = field(default_factory=list)
+
+    def __getattr__(self, name):
+        def tell(*values):
+            self.told.append((name, *values))
+            return True
+
+        return tell
+
+
+@dataclass
+class FakePopups:
+    """Draws menus that the driver leaves out."""
+
+    api: FakeApi
+
+    def picture(self, window):
+        there = self.api.there[window]
+        return None if there.title else Image.new("RGB", there.box[2:], there.colour)
+
+
+@dataclass
+class FakePages:
+    """Windows with a page that moves when it is told."""
+
+    moved: dict[int, list[tuple[int, ...]]] = field(default_factory=dict)
+
+    def scroll(self, window, *values):
+        if window in self.moved:
+            self.moved[window].append(values)
+        return window in self.moved
+
+
+class Silence:
+    """The sound of a desk where nothing plays."""
+
+    def read(self) -> bytes:
+        return bytes(4800)
+
+    def close(self) -> None:
+        pass
+
+
+def own_ways(api: FakeApi) -> dict[str, Any]:
+    """What KT does by itself beside the driver, for a hand."""
+    ways = {"keyboard": FakeKeyboard(api), "mouse": FakeMouse()}
+    ways |= {"popups": FakePopups(api), "pages": FakePages()}
+    return {**ways, "takes": Takes(Silence), "pointer": BorrowedPointer(api)}
+
+
+@dataclass
+class FakePrint:
+    """How a window looks, drawn by Windows: those in ``black`` are black inside, and
+    those in ``frozen`` stay as they were, until the driver looks where it is ``woken``.
+    """
+
+    api: FakeApi
+    window: int
+    black: set[int]
+    frozen: set[int]
+    asked: list[int]
+    freed: list[int]
+    woken: set[int] = field(default_factory=set)
+    last: tuple[Any, ...] | None = None
+
+    def take(self, frame):
+        self.asked.append(self.window)
+        there = self.api.there[self.window]
+        now = there.colour, frame[2:]
+        old = self.window in self.frozen - self.woken
+        if now == self.last or (self.last and old):
+            return False, None
+        self.woken.discard(self.window)
+        self.last = now
+        image = Image.new("RGB", frame[2:], there.colour)
+        if self.window in self.black:
+            image.paste("black", (0, 40, *frame[2:]))
+        return True, image
+
+    def free(self):
+        self.freed.append(self.window)
+        self.last = None

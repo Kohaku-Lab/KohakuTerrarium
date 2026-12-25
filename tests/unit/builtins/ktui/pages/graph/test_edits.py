@@ -9,7 +9,8 @@ import pytest
 from kohakuterrarium.builtins.ktui.absence import Absence
 from kohakuterrarium.builtins.ktui.pages.graph.edits import GraphEdit
 from kohakuterrarium.builtins.ktui.pages.graph.team import read
-from kohakuterrarium.core.config.types import SpawnConfig
+from kohakuterrarium import Terrarium
+from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
 from tests.unit.builtins.ktui.pages.graph.shell import entry, shell
 
 
@@ -83,6 +84,31 @@ async def test_undo_stays_in_the_graph_of_the_change(edits, monkeypatch):
     assert asked == ["g", "g"]
 
 
+async def test_undo_brings_back_who_left_the_session_with_its_line():
+    """The creature on screen keeps the graph's id, the channel stays with the other."""
+    async with Terrarium() as engine:
+        ben, ann = [
+            await engine.add_creature(AgentConfig(name=name), io="headless")
+            for name in ("ben", "ann")
+        ]
+        await engine.connect(ann, ben, channel="talk")
+        here = shell(entry("ben"), entry("ann"))
+        here.engine = engine
+        known = {"ben": ben, "ann": ann}
+        here.entries = {
+            one.creature_id: SimpleNamespace(
+                creature=one, view=SimpleNamespace(name=name)
+            )
+            for name, one in known.items()
+        }
+        here.focus_id = ben.creature_id
+        edits = GraphEdit(here)
+        await edits._run(edits.toggle(ben.creature_id, "talk", "listen"))
+        assert ben.graph_id != ann.graph_id and ann.send_channels == ["talk"]
+        await edits._run(edits.undo())
+        assert ben.graph_id == ann.graph_id and ben.listen_channels == ["talk"]
+
+
 async def test_a_change_of_a_creature_that_left_is_not_reversed(edits):
     await edits._run(edits.toggle("b", "tasks", "send"))
     del edits.shell.entries["b"]
@@ -139,7 +165,7 @@ async def test_one_whose_machine_is_away_is_changed_for_when_it_is_back(edits):
     when = "far on 'w1', as soon as that machine is back."
     assert len(asked) == 1 and here.said == [
         f"Still to be stopped: {when}",
-        "far is not stopped any more",
+        "far will not be stopped",
         f"removed far. Still to be removed: {when}",
     ]
     await edits._run(edits.toggle("far", "tasks", "send"))

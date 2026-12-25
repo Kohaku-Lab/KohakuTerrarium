@@ -3,6 +3,7 @@
 import asyncio
 from typing import Any
 
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabNode
@@ -13,7 +14,9 @@ from kohakuterrarium.terrarium.service.node.jobs import jobs_of
 from kohakuterrarium.terrarium.service.node.link import (
     NAMESPACE,
     CreatureNotHostedHere,
+    NodeFailedError,
     pack_error,
+    unpack_error,
     pack_value,
     unpack_value,
 )
@@ -26,6 +29,13 @@ logger = get_logger(__name__)
 
 # Frames that wait together travel in one message.
 FRAMES_PER_MESSAGE = 64
+
+
+def _is_fault(error: Exception) -> bool:
+    """Whether the host answers with an error of the server, not with a refusal."""
+    if isinstance(error, KTError):
+        return isinstance(error, NodeFailedError)
+    return isinstance(error, (RuntimeError, TypeError))
 
 
 class TerrariumNodeAdapter:
@@ -77,8 +87,13 @@ class TerrariumNodeAdapter:
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            logger.debug("node request refused", kind=msg.type, error=str(exc))
-            return {"failure": pack_error(exc)}
+            failure = pack_error(exc)
+            if _is_fault(unpack_error(failure)):
+                # The host only has its text, so it is explained here.
+                logger.exception("node request failed", kind=msg.type)
+            else:
+                logger.debug("node request refused", kind=msg.type, error=str(exc))
+            return {"failure": failure}
 
     async def _handle(self, kind: str, body: dict[str, Any]) -> dict[str, Any] | None:
         match kind:

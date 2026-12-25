@@ -1,31 +1,36 @@
 """Manage workspace creatures and prompt files without blocking the event loop."""
 
 import asyncio
+from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
     get_workspace_to_read,
     not_written,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.editors.starters import UnknownStarterError
-from kohakuterrarium.studio.editors.utils_paths import UnsafePath
+from kohakuterrarium.studio.editors.utils_paths import UnsafePath, sanitize_name
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.studio.editors.yaml.creature import InvalidConfig
+from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.utils.deferred import deferred
 
 _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
 )
 
-router = APIRouter()
+router = Router()
 
 
 class ScaffoldBody(BaseModel):
@@ -47,6 +52,8 @@ class ScaffoldBody(BaseModel):
 class SaveBody(BaseModel):
     config: dict = Field(default_factory=dict)
     prompts: dict[str, str] = Field(default_factory=dict)
+    #: The settings that go, each as the keys that lead to it.
+    removed: list[list[str]] = Field(default_factory=list)
 
 
 class PromptBody(BaseModel):
@@ -165,6 +172,7 @@ async def save_creature(
             {
                 "config": body.config,
                 "prompts": body.prompts,
+                "removed": body.removed,
             },
         )
     except OSError as e:
@@ -180,6 +188,7 @@ async def delete_creature(
     name: str,
     confirm: bool = Query(False),
     ws: Workspace = Depends(get_workspace),
+    service: Callable[[], Any] = Depends(get_service_factory),
 ):
     if not confirm:
         raise HTTPException(
@@ -201,6 +210,10 @@ async def delete_creature(
         )
     except ValueError as e:
         raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})
+    at = {"folder": str(ws.creatures_dir / sanitize_name(name)), "workspace": ws.root}
+    # A server without an engine here has loaded nothing of it.
+    with suppress(KeyError):
+        await ask_here(service(), "raising.forget", at=at)
     return {"ok": True}
 
 

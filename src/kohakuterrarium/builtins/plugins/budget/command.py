@@ -1,0 +1,30 @@
+"""``/more``: go on beyond the money limit that ended the turn."""
+
+from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.modules.user_command.base import (
+    BaseUserCommand,
+    CommandLayer,
+    UserCommandContext,
+    UserCommandResult,
+)
+
+
+class MoreCommand(BaseUserCommand):
+    """Allow as much again as the limit, and have the creature go on."""
+
+    name = "more"
+    description = "Go on beyond the money limit that ended the turn"
+    layer = CommandLayer.AGENT
+
+    async def _execute(
+        self, args: str, context: UserCommandContext
+    ) -> UserCommandResult:
+        say = Say.to(context)
+        if context.agent is not None and context.agent.allow_more():
+            return UserCommandResult(output=say("The creature goes on."))
+        return UserCommandResult(
+            output=say("The money limit is not reached, so nothing was changed.")
+        )
+
+
+__all__ = ["MoreCommand"]

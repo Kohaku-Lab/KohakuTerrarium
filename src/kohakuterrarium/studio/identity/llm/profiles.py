@@ -10,7 +10,10 @@ from typing import Any
 from kohakuterrarium.llm.dialect import configured_api_dialect
 from kohakuterrarium.llm.discovery import DiscoveredModel
 from kohakuterrarium.llm.profiles.backend_registry import exclusive_to
-from kohakuterrarium.llm.profiles.backends import profile_snapshot
+from kohakuterrarium.llm.profiles.backends import (
+    check_profiles_readable,
+    profile_snapshot,
+)
 from kohakuterrarium.llm.profiles.resolve import (
     create_preset,
     LLMPreset,
@@ -50,6 +53,7 @@ def list_profiles_payload() -> list[dict[str, Any]]:
             "max_context": p.max_context,
             "context_window": p.context_window,
             "background": presets[key].background if key in presets else None,
+            "takes": p.takes,
             "max_output": p.max_output,
             "temperature": p.temperature,
             "reasoning_effort": p.reasoning_effort or "",
@@ -110,12 +114,14 @@ def save_profile_record(
     api_dialect: str | None | _Unset = _Unset.VALUE,
     catalog_model_id: str | None = None,
     background: bool | None = None,
+    takes: list[str] | None | _Unset = _Unset.VALUE,
 ) -> LLMPreset:
     """Validate and persist a preset, raising ``ValueError`` for bad input.
 
     An omitted ``context_window`` keeps the one the stored or built-in preset has;
     so do its context aliases and a legacy ``context`` group it was folded from.
-    An omitted ``api_dialect`` preserves the override; ``None`` clears it.
+    An omitted ``api_dialect`` preserves the override; ``None`` clears it. The same
+    holds for ``takes``, what the model gets beside text.
     An omitted ``background`` or ``provider_native_tools`` keeps what is saved.
     A create-only catalog save conflicts if another client saved a matching alias.
     """
@@ -127,6 +133,7 @@ def save_profile_record(
         raise ValueError(
             "A catalog save requires create_only and its original model ID"
         )
+    check_profiles_readable()
     if provider not in load_backends():
         raise ValueError(f"Provider not found: {provider}")
     stored = None if create_only else _get_preset_definition(name, provider)
@@ -134,6 +141,8 @@ def save_profile_record(
         context_window = stored.context_window if stored else None
     if provider_native_tools is None and stored is not None:
         provider_native_tools = stored.provider_native_tools
+    if takes is _Unset.VALUE:
+        takes = stored.takes if stored else None
     preset = LLMPreset(
         name=name,
         model=model,
@@ -150,6 +159,7 @@ def save_profile_record(
         context_aliases=dict(context_aliases or {}),
         api_dialect=None if api_dialect is _Unset.VALUE else api_dialect,
         background=background,
+        takes=takes,
     )
     preset.inherit_context_fold(stored)
     if stored is not None and preset.retry_policy is None:

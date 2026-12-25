@@ -12,9 +12,11 @@ vi.mock("@/platform/clipboard/clipboard", () => ({ copyText: vi.fn(async () => {
 import AgentsTable from "./AgentsTable.vue"
 import ChannelsTable from "./ChannelsTable.vue"
 import CompactionsTable from "./CompactionsTable.vue"
+import DrivesTable from "./DrivesTable.vue"
 import JobsTable from "./JobsTable.vue"
 import SessionCard from "./SessionCard.vue"
 import UsageCard from "./UsageCard.vue"
+import { drivesAPI } from "@/features/drives/store/drivesApi"
 import { mountInSession, PHONE_INSTANCE, phoneChat } from "@/features/session/testing/phoneHost"
 import PhoneAgentSheet from "@/features/session/phone/PhoneAgentSheet.vue"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
@@ -48,7 +50,7 @@ describe("compactions", () => {
         { events: [done(3, 100)], next_cursor: 3 },
         { events: [done(9, 300, { type: "compact_skipped", summary: "", reason: "too short" })] },
       ],
-      worker: [{ events: [done(5, 200)] }],
+      worker: [{ events: [done(5, 200, { because: "idle" })] }],
     }
     sessionAPI.getEvents.mockImplementation(async (_name, { agent, cursor }) =>
       cursor ? pages[agent][1] : pages[agent][0],
@@ -60,7 +62,7 @@ describe("compactions", () => {
     const rows = () => wrapper.findAll("[data-test='status-compaction']").map((r) => r.text())
     expect(rows()).toHaveLength(3)
     expect(rows()[0]).toMatch(/^lead.*skipped.*too short$/)
-    expect(rows()[1]).toMatch(/^worker.*12 messages.*Summary 5$/)
+    expect(rows()[1]).toMatch(/^worker.*12 messages.*while you were away.*Summary 5$/)
     expect(rows()[2]).toMatch(/Summary 3$/)
 
     sessionAPI.getEvents.mockClear()
@@ -158,5 +160,37 @@ describe("cards while the session loads", () => {
     }
     const { wrapper } = mountInSession(UsageCard, { instance, tab: "status" })
     expect(wrapper.text()).not.toMatch(/0/)
+  })
+})
+
+describe("drives", () => {
+  it("shows the open ones of a long list first, a page at a time, and opens one by its title", async () => {
+    const drive = (i, status) => ({
+      drive_id: `d${i}`,
+      title: `Drive ${i}`,
+      revision: 1,
+      kind: "goal",
+      status,
+    })
+    const ended = Array.from({ length: 48 }, (_, i) => drive(i, "completed"))
+    vi.spyOn(drivesAPI, "list").mockResolvedValue([
+      ...ended,
+      drive(48, "paused"),
+      drive(49, "active"),
+    ])
+    const { wrapper, ctx } = mountInSession(DrivesTable, { chat: phoneChat(SESSION) })
+    await flushPromises()
+    const titles = () => wrapper.findAll("tbody td:first-child").map((cell) => cell.text())
+    expect(titles().slice(0, 3)).toEqual(["Drive 49", "Drive 48", "Drive 0"])
+    expect(titles()).toHaveLength(20)
+    const more = () => wrapper.find("[data-test='status-drives-more']")
+    await more().trigger("click")
+    expect(titles()).toHaveLength(40)
+    await more().trigger("click")
+    expect(titles()).toHaveLength(50)
+    expect(more().exists()).toBe(false)
+
+    await wrapper.find("[data-test='status-drive-d48'] button").trigger("click")
+    expect(ctx.side.value).toMatchObject({ kind: "drive", payload: { driveId: "d48" } })
   })
 })

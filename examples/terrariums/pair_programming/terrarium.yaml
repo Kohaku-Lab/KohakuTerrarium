@@ -23,7 +23,7 @@
 # default model.
 #
 # Usage:
-#   kt run examples/terrariums/pair_programming/ --mode tui
+#   kt ui examples/terrariums/pair_programming
 
 terrarium:
   name: pair_programming

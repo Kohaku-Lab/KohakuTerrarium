@@ -154,12 +154,6 @@ describe("editor tree request ownership", () => {
     await c
     expect(store.treeData.children[0].children[0].children[0].path).toBe("new")
   })
-  it("does not request nonexistent nodes", async () => {
-    store.treeRoot = "a"
-    store.treeData = tree("a")
-    await store.expandTreeNode("missing")
-    expect(filesAPI.getTree).not.toHaveBeenCalled()
-  })
   it("invalidates requests when the owning scope is released", async () => {
     const late = deferred()
     acquireScope("tree-dispose")

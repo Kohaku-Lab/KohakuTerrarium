@@ -120,6 +120,9 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "turn": c.turn,
         "capabilities": dict(c.capabilities),
         "place": c.place,
+        "screens": list(c.screens),
+        "stopped_drives": list(c.stopped_drives),
+        "pwd": c.pwd,
         **({"prepared": True} if c.prepared else {}),
         **({"guest": dict(c.guest)} if c.guest else {}),
     }
@@ -160,6 +163,9 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         capabilities=normalize_capabilities(d.get("capabilities")),
         guest=dict(d["guest"]) if d.get("guest") else None,
         place=d.get("place"),
+        screens=tuple(str(one) for one in d.get("screens") or ()),
+        stopped_drives=tuple(d.get("stopped_drives") or ()),
+        pwd=str(d.get("pwd") or ""),
         prepared=bool(d.get("prepared")),
     )
 
@@ -177,6 +183,7 @@ def pack_channel_info(c: ChannelInfo) -> dict[str, Any]:
         "creator": c.creator,
         "closed": c.closed,
         "attendance": c.attendance and [list(astuple(one)) for one in c.attendance],
+        "former": list(c.former),
     }
 
 
@@ -189,6 +196,7 @@ def unpack_channel_info(d: dict[str, Any]) -> ChannelInfo:
         closed=bool(d.get("closed", False)),
         attendance=d.get("attendance")
         and tuple(Attendance(*line) for line in d["attendance"]),
+        former=tuple(d.get("former") or ()),
     )
 
 
@@ -304,6 +312,11 @@ def pack_engine_event(e: EngineEvent) -> dict[str, Any]:
     }
 
 
+def is_known_kind(kind: str) -> bool:
+    """Whether this KT knows a kind of event that another one names."""
+    return kind in EventKind._value2member_map_
+
+
 def unpack_engine_event(d: dict[str, Any]) -> EngineEvent:
     return EngineEvent(
         kind=EventKind(d["kind"]),
@@ -334,7 +347,11 @@ def unpack_event_filter(d: dict[str, Any] | None) -> EventFilter | None:
     graph_ids = d.get("graph_ids")
     channels = d.get("channels")
     return EventFilter(
-        kinds={EventKind(v) for v in kinds} if kinds is not None else None,
+        kinds=(
+            {EventKind(v) for v in kinds if is_known_kind(v)}
+            if kinds is not None
+            else None
+        ),
         creature_ids=set(creature_ids) if creature_ids is not None else None,
         graph_ids=set(graph_ids) if graph_ids is not None else None,
         channels=set(channels) if channels is not None else None,
@@ -559,6 +576,7 @@ __all__ = [
     "unpack_creature_build_input",
     "unpack_creature_info",
     "unpack_disconnection_result",
+    "is_known_kind",
     "unpack_engine_event",
     "unpack_event_filter",
     "unpack_graph_topology",

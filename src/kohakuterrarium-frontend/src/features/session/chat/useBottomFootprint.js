@@ -2,7 +2,8 @@
  * How far an element reaches up from the bottom edge of its host, as a
  * CSS custom property: `{ [name]: "<px>px" }`, or null while either element
  * is absent or the element does not reach above the host's bottom. Re-measured
- * when the host or the element resizes. With `beside`, an element ref, it
+ * when the host or the element resizes, or when `moved`, a ref, changes. With
+ * `beside`, an element ref, it
  * counts only while the element spans part of that element's width: the chat
  * tab publishes the composer's as `--kt-v2-dock-floor` where the dock would
  * cover it.
@@ -10,7 +11,7 @@
 
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 
-export function useBottomFootprint(hostEl, el, name, { beside = null } = {}) {
+export function useBottomFootprint(hostEl, el, name, { beside = null, moved = null } = {}) {
   const footprint = ref(0)
   let observer = null
 
@@ -42,6 +43,7 @@ export function useBottomFootprint(hostEl, el, name, { beside = null } = {}) {
     },
     { flush: "post", immediate: true },
   )
+  if (moved) watch(moved, measure, { flush: "post" })
   onBeforeUnmount(stop)
 
   return computed(() => (footprint.value > 0 ? { [name]: `${footprint.value}px` } : null))

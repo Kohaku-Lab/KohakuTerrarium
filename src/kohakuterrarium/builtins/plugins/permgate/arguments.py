@@ -2,8 +2,12 @@
 
 import json
 import unicodedata
+from collections.abc import Callable
 from textwrap import indent
 from typing import Any
+
+from kohakuterrarium.core.jobs.label import SUBJECT_ARGS
+from kohakuterrarium.utils.language import english
 
 # The most of one value that a question carries, in UTF-8 bytes.
 MAX_VALUE_BYTES = 64 * 1024
@@ -13,38 +17,48 @@ _FRAMEWORK_KEYS = frozenset({"_tool_call_id"})
 _HIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 
 
-def shown_args(args: dict[str, Any]) -> list[dict[str, Any]]:
-    """The call's arguments in order, each as ``{"name", "value"}`` text.
+def shown_args(args: dict[str, Any], within: bool = False) -> list[dict[str, Any]]:
+    """The call's arguments, each as ``{"name", "value"}`` text: its command or file, then the rest in order.
 
     Characters that a display would hide or act on are written as escapes. A
     value over ``MAX_VALUE_BYTES`` holds its start only and has ``truncated``
-    set and ``size``, the bytes of the whole value.
+    set and ``size``, the bytes of the whole value. A list of objects shown
+    whole has ``items`` too: the arguments of each of them (``within``: not so).
     """
     shown = []
-    for key, value in args.items():
+    for key, value in sorted(args.items(), key=lambda arg: arg[0] not in SUBJECT_ARGS):
         if key in _FRAMEWORK_KEYS:
             continue
         text, size = _cut(_as_text(value))
         entry = {"name": _visible(str(key)), "value": _visible(text)}
         if size is not None:
             entry |= {"truncated": True, "size": size}
+        elif not within and _is_list_of_objects(value):
+            entry["items"] = [shown_args(item, within=True) for item in value]
         shown.append(entry)
     return shown
 
 
-def describe_args(shown: list[dict[str, Any]]) -> str:
+def describe_args(
+    shown: list[dict[str, Any]], say: Callable[..., str] = english
+) -> str:
     """The arguments from :func:`shown_args`, one ``name: value`` entry per line.
 
     Values of several lines are indented under their name; one that was cut
-    ends with a line that says so.
+    ends with a line that says so, in the language of ``say``.
     """
     entries = []
     for arg in shown:
         text = arg["value"]
         if "size" in arg:
-            text += f"\n[cut: {_kb(MAX_VALUE_BYTES)} of {_kb(arg['size'])} KB shown]"
+            part, size = _kb(MAX_VALUE_BYTES), _kb(arg["size"])
+            text += "\n" + say("[cut: {part} of {size} KB shown]", part=part, size=size)
         entries.append(_entry(arg["name"], text))
     return "\n".join(entries)
+
+
+def _is_list_of_objects(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(v, dict) for v in value)
 
 
 def _entry(name: str, text: str) -> str:

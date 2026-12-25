@@ -40,30 +40,34 @@ studio/
 │   ├── search/                build, search
 │   ├── cluster/               fold, paths
 │   ├── live/  summary/        live run tracking, session summaries
+│   ├── giving/                the pictures a copy for another person brings along
 │   ├── stop/                  marks of stopped sessions, stopping on other machines
 │   └── lifecycle.py  registry.py  topology.py  ...
 ├── persistence/               saved sessions: store, fork, history, resume, artifacts, viewer,
-│                              projects (working-folder groups)
+│                              projects (working-folder groups), giving (a copy for another person)
 ├── editors/                   creature / module / workspace editing
 │   ├── codegen/               common, init, io, pending, plugin, subagent, tool, trigger
-│   ├── workspace/             fs, manifest, wiring
+│   ├── workspace/             fs, manifest, wiring, package (parts of a workspace as a package)
 │   ├── yaml/                  creature, manifest
 │   └── creatures_crud.py  modules_crud.py  templates.py  validators.py  ...
 ├── setup/                     setup and tutorial for every screen (see setup/README.md)
 ├── manage/                    operations on the whole KT for a manager: look, start, send, change/,
 │                              adjust (settings; know/settings/write says how each is changed); its
-│                              list (record/), what it hears (watch/), letters
+│                              list (record/), what it hears (watch/), letters, and sessions that
+│                              run on other machines (afar/)
+├── raising/                   a creature being made: its trial, and the keeper that builds it
+│                              (see raising/README.md)
 ├── gems/                      creatures that look after the whole KT (see gems/README.md)
 ├── symbionts/                 agents outside KT that manage it (see symbionts/README.md)
 ├── chat/                      doors to chat apps: links, places, inbox, outbox (see chat/README.md)
 ├── attach/                    the caller's side of live views: io, io_cluster, bridge, log,
-│   │                          trace, policies
+│   │                          trace, policies, given_task (a task followed over a lost line)
 │   └── workspace/             files, roots, scoped, machine (files of a node), source
 └── node/                      what runs where the creature lives (see below)
     ├── operations.py          the list of modules that offer operations
     ├── owners.py  find.py     plugin / tool / trigger pages; resolving an addressed creature
-    ├── creature/              command, model, modules, plugins, runtime, state
-    ├── sessions/              start, stopping, members, moving, recipe, reading, editing, ...
+    ├── creature/              command, model, modules, plugins, runtime, state, task
+    ├── sessions/              start, stopping, reading, ... ; changing/ = members, folder, wiring, configs
     ├── audit.py               what a node leaves open, from `audit/` (one function per finding)
     ├── files/                 actions (files.*: list, read, change, send), access, conversation
     └── attach/                chat, terminal, file_watch, input_ops, event_stream, pty/

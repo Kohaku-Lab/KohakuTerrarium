@@ -114,6 +114,21 @@ def add_config_subparser(subparsers):
     s_set.add_argument("field", choices=["first", "ratio"])
     s_set.add_argument("value", help="a number, 'unlimited' (first) or 'default'")
 
+    compaction_parser = sub.add_parser(
+        "compaction", help="How long conversations are summarized"
+    )
+    compaction_sub = compaction_parser.add_subparsers(dest="config_compaction_command")
+    compaction_sub.add_parser("show", help="Show the settings")
+    c_set = compaction_sub.add_parser(
+        "set", help="Set the model, or from where on idle conversations are summarized"
+    )
+    c_set.add_argument("field", choices=["model", "when_idle"])
+    c_set.add_argument(
+        "value",
+        help="model: provider/name or 'default' (each creature's own); when_idle: a "
+        "number of tokens, 'on' or 'off'",
+    )
+
     node_parser = sub.add_parser("node", help="Where the creatures of a server run")
     node_sub = node_parser.add_subparsers(dest="config_node_command")
     node_sub.add_parser("show", help="Show the setting")
@@ -132,11 +147,26 @@ def add_config_subparser(subparsers):
     g_set.add_argument("field", choices=["keep_days"])
     g_set.add_argument("value", help="a number of days, 0 (keep all) or 'default'")
 
+    moved_parser = sub.add_parser("moved", help="Tell KT that a folder was moved")
+    moved_parser.add_argument(
+        "old", nargs="?", default="", help="where the folder was, as KT shows it"
+    )
+    moved_parser.add_argument(
+        "new", nargs="?", default="", help="where it is now; the old place to forget it"
+    )
+
     mcp_parser = sub.add_parser("mcp", help="Manage MCP servers")
     mcp_sub = mcp_parser.add_subparsers(dest="config_mcp_command")
     mcp_sub.add_parser("list", help="List MCP servers")
     m_add = mcp_sub.add_parser("add", help="Add or update an MCP server")
-    m_add.add_argument("name", nargs="?", default=None)
+    m_add.add_argument(
+        "words",
+        nargs=argparse.REMAINDER,
+        metavar="[NAME] COMMAND | URL | JSON",
+        help="what the README of the server gives; without it, kt asks",
+    )
+    m_test = mcp_sub.add_parser("test", help="Start an MCP server once")
+    m_test.add_argument("name")
     m_edit = mcp_sub.add_parser("edit", help="Edit an existing MCP server")
     m_edit.add_argument("name")
     m_del = mcp_sub.add_parser("delete", help="Delete an MCP server")

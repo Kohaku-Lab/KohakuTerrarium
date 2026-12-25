@@ -1,5 +1,5 @@
 <template>
-  <section class="max-w-[90%] overflow-hidden rounded-lg border bg-warm-50 dark:bg-warm-800" :class="message.error ? 'border-coral/35 dark:border-coral/40' : 'border-iolite/20 dark:border-iolite/25'" aria-live="polite">
+  <section class="kt-command-answer kt-answer-width max-w-[90%] overflow-hidden rounded-lg border bg-warm-50 dark:bg-warm-800" :class="message.error ? 'border-coral/35 dark:border-coral/40' : 'border-iolite/20 dark:border-iolite/25'" aria-live="polite">
     <header class="flex items-center gap-2 border-b px-3 py-2" :class="message.error ? 'border-coral/20 dark:border-coral/25' : 'border-iolite/15 dark:border-iolite/20'">
       <span class="i-carbon-terminal kt-text-body" :class="message.error ? 'text-coral' : 'text-iolite dark:text-iolite-light'" />
       <code class="min-w-0 truncate kt-text-body font-semibold text-warm-700 dark:text-warm-200">{{ message.command }}</code>
@@ -17,7 +17,7 @@
       </template>
     </dl>
 
-    <ul v-else-if="payload?.type === 'list'" class="max-h-64 overflow-y-auto px-3 py-1.5">
+    <ul v-else-if="payload?.type === 'list'" class="list-none max-h-64 overflow-y-auto px-3 py-1.5">
       <li v-for="(item, index) in payload.items || []" :key="`${item.label || 'item'}:${index}`" class="border-b border-warm-200/70 py-1.5 last:border-b-0 dark:border-warm-700/70">
         <div class="break-words kt-text-body text-warm-700 dark:text-warm-200">{{ item.label }}</div>
         <div v-if="item.description" class="break-words kt-text-caption text-warm-500">{{ item.description }}</div>

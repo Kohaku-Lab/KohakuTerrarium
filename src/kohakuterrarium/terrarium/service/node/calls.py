@@ -16,12 +16,11 @@ from kohakuterrarium.terrarium.service.node.jobs import (
     jobs_of,
 )
 from kohakuterrarium.terrarium.service.node.link import (
-    NAMESPACE,
     pack_value,
     unpack_value,
 )
 from kohakuterrarium.terrarium.service.node.registry import operation, stream_handler
-from kohakuterrarium.terrarium.service.node.remote import RemoteNodeStream, checked
+from kohakuterrarium.terrarium.service.node.remote import RemoteNodeStream, ask_node
 from kohakuterrarium.terrarium.service.node.stream import LocalNodeStream, NodeStream
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress
@@ -309,15 +308,8 @@ class RemoteNodeCallsMixin:
         self, kind: str, body: dict[str, Any], *, timeout: float | None = None
     ) -> dict[str, Any]:
         kind, body = addressed(self._target_node, kind, body)
-        return checked(
-            await self._sender.request(
-                to_node=self._target_node,
-                namespace=NAMESPACE,
-                type=kind,
-                body=body,
-                timeout=self._timeout if timeout is None else timeout,
-            )
-        )
+        within = self._timeout if timeout is None else timeout
+        return await ask_node(self._sender, self._target_node, kind, body, within)
 
 
 class NodeLink(RemoteNodeCallsMixin):

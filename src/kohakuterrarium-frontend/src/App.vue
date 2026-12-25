@@ -4,6 +4,7 @@
       <MacroShell @vue:mounted="goToFirstPlace" />
       <DeviceRequest />
       <NodeStoppedBar />
+      <DiskFullBar />
     </AuthGate>
     <CommandPalette />
     <ShortcutHelp />
@@ -17,6 +18,8 @@
     <EditorBar v-if="framed" />
     <UpdateProgress />
     <DeepLinkInstallDialog />
+    <CreatureLook v-if="lookAsked" />
+    <GiveDialog v-if="given.asking" />
     <ToastCenter />
     <PagePointer />
     <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
@@ -35,6 +38,7 @@ import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
 import ServerSilentBar from "@/features/shell/macro/ServerSilentBar.vue"
 import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
 import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
+import DiskFullBar from "@/features/shell/macro/DiskFullBar.vue"
 import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
 import UpdateBar from "@/features/shell/update/UpdateBar.vue"
@@ -43,6 +47,7 @@ import UpdateProgress from "@/features/shell/update/UpdateProgress.vue"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
 import DeepLinkInstallDialog from "@/features/shell/macro/DeepLinkInstallDialog.vue"
 import DesktopOpenHost from "@/features/shell/macro/DesktopOpenHost.vue"
+import { lookAsked } from "@/features/looks/choose/asked"
 import MacroShell from "@/features/shell/macro/MacroShell.vue"
 import ResumeImagesDialog from "@/features/shell/resume/ResumeImagesDialog.vue"
 import WorkspaceResumeDialog from "@/features/shell/resume/WorkspaceResumeDialog.vue"
@@ -63,10 +68,14 @@ import { useDesktopTrayMenu } from "@/features/shell/desktop/useDesktopTrayMenu"
 import { useDesktopPopout } from "@/features/shell/popout/useDesktopPopout"
 import { useDesktopSummon } from "@/features/shell/desktop/useDesktopSummon"
 import { useDocumentAttention } from "@/features/attention/store/useDocumentAttention"
+import { useGivenStore } from "@/features/accounts/giving/given"
+import { useGiven } from "@/features/accounts/giving/useGiven"
 import { useWaitingNotices } from "@/features/shell/waiting/notices"
 import { useBrowserLanguage } from "@/features/setup/browserLanguage"
 import { useFollowSettings } from "@/features/settings/store/followSettings"
+import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useAttentionEffects } from "@/features/attention/store/useAttentionEffects"
+import { usePush } from "@/features/attention/push/usePush"
 import { useKeyboardShortcuts } from "@/features/shell/commands/useKeyboardShortcuts"
 import { useAccess } from "@/platform/hosts/useAccess"
 import { useAuthStore } from "@/platform/hosts/auth"
@@ -81,10 +90,12 @@ import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { lazyView, loadPart } from "@/platform/pageVersion/lazyView"
 
-const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, early: true, quiet: true })
-const PagePointer = lazyView(() => import("@/features/pointing/PagePointer.vue"), { prefetch: false, early: true, quiet: true })
+const CreatureLook = lazyView(() => import("@/features/looks/choose/CreatureLook.vue"), { prefetch: false, beside: true, quiet: true })
+const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, early: true, beside: true, quiet: true })
+const PagePointer = lazyView(() => import("@/features/pointing/PagePointer.vue"), { prefetch: false, early: true, beside: true, quiet: true })
 const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.vue"))
 const AdminTokenModal = lazyView(() => import("@/features/accounts/auth/AdminTokenModal.vue"))
+const GiveDialog = lazyView(() => import("@/features/accounts/giving/GiveDialog.vue"), { prefetch: false })
 const DesktopFirstRun = lazyView(() => import("@/features/shell/desktop/DesktopFirstRun.vue"), { prefetch: false })
 const LoginPromptModal = lazyView(() => import("@/features/accounts/auth/LoginPromptModal.vue"))
 
@@ -102,7 +113,7 @@ useDesktopPublisher(
 )
 const openOverlaySettings = (event) => {
   const section = event.detail?.section
-  if (section === "ext:virtual-pet/pets" || section === "overlays") useTabsStore().openTab({ kind: "settings", id: "settings", section })
+  if (section === "ext:virtual-pet/pets" || section === "overlays") openSettingsSection(section)
 }
 window.addEventListener("kt:overlay-settings", openOverlaySettings)
 onBeforeUnmount(() => window.removeEventListener("kt:overlay-settings", openOverlaySettings))
@@ -129,6 +140,8 @@ watch(
 )
 
 useAccess()
+useGiven()
+const given = useGivenStore()
 useBrowserLanguage()
 
 const instances = useInstancesStore()
@@ -146,6 +159,7 @@ useDesktopTrayItems()
 useDesktopTrayMenu()
 useDocumentAttention()
 useAttentionEffects()
+usePush()
 useWaitingNotices()
 useWaitingPearls()
 useFollowSettings()

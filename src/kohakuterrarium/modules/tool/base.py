@@ -1,26 +1,26 @@
 """Define tool protocols, execution context, and multimodal results."""
 
-import traceback
+import inspect
 from abc import abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Protocol, runtime_checkable
+from typing import Any, ClassVar, Protocol, runtime_checkable
 
 from kohakuterrarium.builtin_skills import get_builtin_tool_doc
+from kohakuterrarium.llm.message import ContentPart, TextPart
+from kohakuterrarium.llm.room import Room, current_room
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.tool.identity import own_schema, takes_builtin_doc
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
+from kohakuterrarium.modules.tool.mistakes import mistake_metadata, tool_fault_text
 from kohakuterrarium.modules.tool.request_replay import RequestReplay
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-if TYPE_CHECKING:
-    from kohakuterrarium.llm.message import ContentPart
 
 
 class ExecutionMode(Enum):
@@ -35,6 +35,34 @@ class DefaultTimeout(float):
     """A time limit nobody asked for; an asked-for limit is an ordinary number."""
 
 
+class DefaultMaxOutput(int):
+    """An output limit nobody asked for, in bytes; it also holds for tokens.
+
+    An asked-for limit is an ordinary number.
+    """
+
+    def fitted(self, room: Room | None = None) -> "DefaultMaxOutput":
+        """This limit for ``room``, else for that of the model that runs the tool now."""
+        room = room or current_room()
+        limit = room.of(self)
+        if room.round is not None:
+            limit = min(limit, self.of_tokens(room.round.share))
+        return DefaultMaxOutput(limit)
+
+    @classmethod
+    def of_tokens(cls, tokens: int) -> "DefaultMaxOutput":
+        """The limit that holds for ``tokens``."""
+        return cls(tokens * int(DEFAULT_MAX_OUTPUT) // OUTPUT_TOKENS)
+
+
+# The tokens that :data:`DEFAULT_MAX_OUTPUT` holds for.
+OUTPUT_TOKENS = 25_000
+DEFAULT_MAX_OUTPUT = DefaultMaxOutput(96 * 1024)
+# Of a text file, so many lines at once, each up to so many characters.
+MAX_DEFAULT_LINES = 2000
+MAX_LINE_CHARS = 2000
+
+
 @dataclass
 class ToolConfig:
     """Configure execution limits, environment, and background notification."""
@@ -43,7 +71,7 @@ class ToolConfig:
     # Seconds after which a call without a time limit of its own moves to the
     # background; 0 keeps it in its turn, where the default limit ends it.
     background_after: float = 60.0
-    max_output: int = 256 * 1024
+    max_output: int = DEFAULT_MAX_OUTPUT
     working_dir: str | None = None
     env: dict[str, str] = field(default_factory=dict)
     notify_controller_on_background_complete: bool = True
@@ -78,6 +106,8 @@ class ToolContext:
     job_id: str = ""
     # a tool whose command writes to a file tells which one, so its output can be read live
     report_output_file: Callable[[Path], None] | None = None
+    # and which process runs it
+    report_process: Callable[[Any], None] | None = None
 
     @property
     def channels(self) -> Any:
@@ -129,7 +159,7 @@ def has_interactive_responder(router: Any) -> bool:
 class ToolResult:
     """Represent text or multimodal tool output and execution status."""
 
-    output: "str | list[ContentPart]" = ""
+    output: str | list[ContentPart] = ""
     exit_code: int | None = None
     error: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -208,6 +238,70 @@ def _argument_list(tool: Any) -> str:
     return "\n## Arguments\n\n" + "\n".join(lines) + "\n" if lines else ""
 
 
+# What makes a class a tool.
+TOOL_PARTS = "a tool has a `tool_name`, a `description` and an `_execute`"
+
+
+def as_output(value: Any) -> str | list[ContentPart]:
+    """A Python value as tool output: text, or parts when it has any."""
+    items = list(value) if isinstance(value, (list, tuple)) else [value]
+    if not any(isinstance(item, ContentPart) for item in items):
+        return "" if value is None else str(value)
+    return [
+        item if isinstance(item, ContentPart) else TextPart(text=str(item))
+        for item in items
+    ]
+
+
+def _as_result(tool: str, value: Any) -> Any:
+    """What ``_execute`` of the class ``tool`` returned, as a result.
+
+    TypeError when it returned nothing, or a coroutine that nobody awaited.
+    """
+    if value is None:
+        raise TypeError(
+            f"{tool}._execute returned nothing; it has to return ToolResult(output=...)"
+        )
+    if not hasattr(value, "output"):
+        return ToolResult(output=as_output(value), exit_code=0)
+    if inspect.iscoroutine(value.output):
+        value.output.close()
+        raise TypeError(
+            f"{tool}._execute returned a coroutine as `output`; an `await` is missing"
+        )
+    if value.output is not None and not isinstance(value.output, (str, list)):
+        value.output = as_output(value.output)
+    return value
+
+
+def not_a_tool(value: Any) -> str:
+    """Why ``value`` cannot be used as a tool, or an empty text."""
+    if isinstance(value, type):
+        name = value.__name__
+        return f"{name} is a class, and a tool is an instance of it: {name}()"
+    if inspect.isroutine(value):
+        return (
+            f"{value.__name__} is a function; put `@kohakuterrarium.tool` above it to "
+            "make it a tool"
+        )
+    if not callable(getattr(value, "execute", None)):
+        return f"{type(value).__name__} is not a tool; it has to subclass BaseTool"
+    try:
+        lacks = "" if value.tool_name else "tool_name"
+        value.description
+    except NotImplementedError as exc:
+        return str(exc)
+    kind = type(value)
+    if (
+        isinstance(value, BaseTool)
+        and not value.is_provider_native
+        and kind._execute is BaseTool._execute
+        and kind.execute is BaseTool.execute
+    ):
+        lacks = "_execute"
+    return f"{kind.__name__} has no `{lacks}`; {TOOL_PARTS}" if lacks else ""
+
+
 class BaseTool(UIOwnerMixin):
     """Provide common configuration, error handling, and documentation lookup."""
 
@@ -243,12 +337,16 @@ class BaseTool(UIOwnerMixin):
         """Declare runtime-mutable options for an ordinary local tool."""
         return {}
 
-    # Unsafe tools share a serial lock while safe tools may remain parallel.
+    # False: a call waits for the direct ones written before it in the same answer that
+    # are not safe either. Calls in the background hold back nobody.
     is_concurrency_safe: bool = True
 
-    # A call only reads, talks to the user or the group, or keeps the agent's own
-    # notes; approvals may let it run without asking.
+    # A call only reads, talks to the user or the group, says who hears whom there, or
+    # keeps the agent's own notes; approvals may let it run without asking.
     changes_nothing: bool = False
+
+    # A call is itself a question that the user answers: approvals ask nothing before it.
+    asks_the_user: ClassVar[bool] = False
 
     # Clients show what :meth:`draft` finds in a call the model still writes.
     shows_draft: ClassVar[bool] = False
@@ -258,6 +356,10 @@ class BaseTool(UIOwnerMixin):
 
     # A call that takes long goes on in the background instead of being ended.
     moves_to_background: bool = False
+
+    # The result is what a command printed: without a configured limit, the beginning
+    # and the end of a long one, together this many bytes.
+    printed_limit: ClassVar[int] = 0
 
     # How inline media in results is transported and shown; a result may
     # override it through ``ToolResult.metadata["media_policy"]``.
@@ -278,11 +380,37 @@ class BaseTool(UIOwnerMixin):
     # cannot; check each host with runtime_services["network_policy"].check().
     network_access: bool = False
 
+    def touches(
+        self, args: dict[str, Any], context: "ToolContext | None" = None
+    ) -> Iterable[tuple[str, Any]]:
+        """What a call reaches that the declared arguments do not say, for the sandbox.
+
+        Pairs of a kind and what it is about: ``("read", path)``, ``("write", path)``,
+        ``("url", address)``, ``("command", argv)`` for a program that the tool starts
+        on this computer by itself, and ``("program", argv)`` for one in a container or
+        on another computer. ``args`` are as the model wrote them, maybe wrong.
+        """
+        return ()
+
+    # False for work that has nothing to do with the working directory, as on a screen;
+    # an approval then does not name the directory.
+    runs_in_folder: ClassVar[bool] = True
+
+    # A user who always allows this tool in a session allows every tool of this
+    # pattern, such as ``browser_*``; empty for this tool alone.
+    allowed_as: ClassVar[str] = ""
+
     # Widget renderer ids that must be attached for the model to see this tool.
     requires_renderers: ClassVar[frozenset[str]] = frozenset()
 
     # Renderers :meth:`prompt_contribution` is about: without one, it is left out.
     guidance_renderers: ClassVar[frozenset[str]] = frozenset()
+
+    def __new__(cls, *args: Any, **kwargs: Any) -> "BaseTool":
+        """Make a tool whole also when its own ``__init__`` does not call this one."""
+        tool = super().__new__(cls)
+        BaseTool.__init__(tool)
+        return tool
 
     def __init__(self, config: ToolConfig | None = None):
         self.config = config or ToolConfig()
@@ -304,12 +432,28 @@ class BaseTool(UIOwnerMixin):
             or self.config.background_after <= 0
         )
 
+    @property
+    def output_limit(self) -> int:
+        """Bytes of text that a result may hold; 0 for any number."""
+        limit = self.config.max_output
+        if isinstance(limit, DefaultMaxOutput):
+            return DefaultMaxOutput(self.printed_limit or limit).fitted()
+        return limit
+
     def only_reads(self, args: dict[str, Any]) -> bool:
         """Whether this call changes nothing, for a tool whose other calls do.
 
         A call that does several things only reads when each of them does.
         """
         return False
+
+    def explained(self, args: dict[str, Any], context: Any) -> dict[str, Any]:
+        """``args`` as the user reads them in the question before the call.
+
+        For arguments that mean something to the model only: adds what they stand for
+        and leaves nothing out.
+        """
+        return args
 
     def stands_for(self, args: dict[str, Any]) -> tuple[str, ...]:
         """Other tools whose work this call does too.
@@ -335,18 +479,18 @@ class BaseTool(UIOwnerMixin):
     @abstractmethod
     def tool_name(self) -> str:
         """Tool identifier."""
-        raise NotImplementedError
+        raise NotImplementedError(self._lacks("tool_name"))
 
     @property
     @abstractmethod
     def description(self) -> str:
         """One-line description."""
-        raise NotImplementedError
+        raise NotImplementedError(self._lacks("description"))
 
     @property
     def execution_mode(self) -> ExecutionMode:
-        """Default to background execution."""
-        return ExecutionMode.BACKGROUND
+        """Whether the turn waits for the result, which is the default."""
+        return ExecutionMode.DIRECT
 
     async def execute(
         self, args: dict[str, Any], context: ToolContext | None = None
@@ -362,26 +506,23 @@ class BaseTool(UIOwnerMixin):
             )
         try:
             if self.needs_context:
-                result = await self._execute(args, context=context)
+                result = self._execute(args, context=context)
             else:
-                result = await self._execute(args)
-            # Preserve compatibility with tools that predate the ToolResult contract.
-            if isinstance(result, str):
-                logger.warning(
-                    "Tool _execute returned str instead of ToolResult",
-                    tool_name=self.tool_name,
-                    result_preview=result[:100],
-                    stack="".join(traceback.format_stack()[-4:-1]),
-                )
-                return ToolResult(output=result, exit_code=0)
-            return result
-        except Exception as e:
-            return ToolResult(error=str(e), metadata=refusal_metadata(e))
+                result = self._execute(args)
+            if inspect.isawaitable(result):
+                result = await result
+            return _as_result(type(self).__name__, result)
+        except (Exception, SystemExit) as e:
+            about = {**refusal_metadata(e), **mistake_metadata(e)}
+            return ToolResult(error=tool_fault_text(e), metadata=about)
 
     @abstractmethod
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
         """Implement tool behavior while the base class handles failures."""
-        raise NotImplementedError
+        raise NotImplementedError(self._lacks("_execute"))
+
+    def _lacks(self, part: str) -> str:
+        return f"{type(self).__name__} has no `{part}`; {TOOL_PARTS}"
 
     def get_full_documentation(self, tool_format: str = "native") -> str:
         """Return built-in documentation or a minimal generated fallback."""
@@ -408,7 +549,7 @@ class ToolInfo:
 
     tool_name: str
     description: str
-    execution_mode: ExecutionMode = ExecutionMode.BACKGROUND
+    execution_mode: ExecutionMode = ExecutionMode.DIRECT
     documentation: str = ""
     _tool: "Tool | None" = None
 

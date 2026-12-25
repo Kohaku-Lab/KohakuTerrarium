@@ -20,16 +20,21 @@ Why programmatic access?
 
 Requirements:
     pip install discord.py kohakuterrarium
+
+Set DISCORD_BOT_TOKEN to the token of your bot, turn on its Message Content Intent
+in the Discord developer portal, and run:
+    python discord_adventure_bot.py
 """
 
 import asyncio
+import os
 from dataclasses import dataclass, field
 
 import discord
 from discord import app_commands
 
 from kohakuterrarium import Terrarium
-from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.terrarium.creature.host import Creature
 
 # One engine hosts every NPC creature for the whole bot process.
@@ -73,19 +78,16 @@ async def create_npc(
     Each NPC gets a unique personality and knowledge set based on the
     current adventure state.
     """
-    config = load_agent_config("@kt-biome/creatures/general")
-
-    # NPCs only converse, so remove orchestration capabilities.
-    config.name = f"npc-{name}"
-    config.tools = []
-    config.subagents = []
-    config.system_prompt = (
-        f"You are {name}, {role} in a fantasy RPG.\n\n"
-        f"Personality: {personality}\n\n"
-        f"What you know:\n{knowledge}\n\n"
-        f"Current situation:\n{game_context}\n\n"
-        "Stay in character. Respond in 1-3 sentences. "
-        "Never break the fourth wall."
+    config = AgentConfig(
+        name=f"npc-{name}",
+        system_prompt=(
+            f"You are {name}, {role} in a fantasy RPG.\n\n"
+            f"Personality: {personality}\n\n"
+            f"What you know:\n{knowledge}\n\n"
+            f"Current situation:\n{game_context}\n\n"
+            "Stay in character. Respond in 1-3 sentences. "
+            "Never break the fourth wall."
+        ),
     )
 
     # Headless I/O keeps NPC speech inside TurnResult for Discord rendering.
@@ -322,6 +324,4 @@ async def end_adventure(interaction: discord.Interaction):
 
 
 if __name__ == "__main__":
-    import os
-
-    bot.run(os.environ["DISCORD_TOKEN"])
+    bot.run(os.environ["DISCORD_BOT_TOKEN"])

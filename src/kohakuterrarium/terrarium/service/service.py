@@ -30,14 +30,14 @@ DTOs vs live objects:
 """
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
 from contextlib import aclosing
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
 from kohakuterrarium.core.jobs.job import running_jobs
 from kohakuterrarium.session.history.raw import UserMessageSelector
-from kohakuterrarium.terrarium.creature.model_names import model_names_read
+from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.service.service import DriveServiceMixin
 from kohakuterrarium.terrarium.drive.service.protocol import DriveServiceProtocol
@@ -61,6 +61,9 @@ from kohakuterrarium.terrarium.service.dto import (
 )
 from kohakuterrarium.terrarium.channels.answers import add_answers
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
+from kohakuterrarium.terrarium.channels.lifecycle import (
+    unwire_creature as _unwire_creature,
+)
 from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
     agent_workspace_diff,
@@ -91,6 +94,7 @@ from kohakuterrarium.terrarium.creature.ops import (
     build_runtime_graph_snapshot_for as _build_runtime_graph_snapshot_for,
     chat_branches_for as _chat_branches_for,
     chat_history_for as _chat_history_for,
+    member_to_wire as _member_to_wire,
     normalize_command_args,
     session_attach_policies_for as _session_attach_policies_for,
     wire_creature_on_engine as _wire_creature_on_engine,
@@ -252,7 +256,11 @@ class TerrariumService(
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta: ...
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str: ...
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, team: Collection[str] = ()
+    ) -> str:
+        """Rename a channel; ``team`` are the graphs of its team on all machines."""
+        ...
 
     async def channel_history(
         self,
@@ -283,10 +291,12 @@ class TerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
+        message_id: str = "",
         reply_to: str | None = None,
     ) -> SentToChannel:
         """Send a message into a channel; the answer names the machines without it.
 
+        ``message_id`` is the id it shall have: one that comes again counts once.
         ``reply_to`` is the id of the message it answers.
 
         Routes to the graph's home node so lab-host mode can deliver to
@@ -311,7 +321,13 @@ class TerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
-    ) -> DisconnectionResult: ...
+        heard_elsewhere: Collection[str] = (),
+    ) -> DisconnectionResult:
+        """Have the receiver no longer hear the sender.
+
+        ``heard_elsewhere`` are channels that creatures on other machines listen to.
+        """
+        ...
 
     # === Interaction ===
 
@@ -333,11 +349,15 @@ class TerrariumService(
 
     # === Per-creature control ===
 
-    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
+    async def interrupt(
+        self, creature_id: str, *, send_now: bool | str = False, by_user: bool = True
+    ) -> None:
         """Interrupt the creature's current controller turn.
 
-        ``send_now`` makes way for a message of the user; the creature is told
-        which requests that cut off. Without it the turn is only stopped.
+        ``send_now`` makes way for a message of the user, as its pending id for that
+        one alone while the others go on waiting; the creature is told
+        which requests that cut off. Without it the turn is only stopped, and its
+        conversation says that the user did it, unless not ``by_user``.
 
         Cancels every direct (non-promoted) job; promoted/background
         jobs keep running. Idempotent — a no-op if nothing is in
@@ -471,6 +491,8 @@ class TerrariumService(
         creature_id: str,
         plugin_name: str,
         enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]: ...
 
     # Module catalog (plugin / native_tool / future MCP) — uses a
@@ -501,6 +523,7 @@ class TerrariumService(
         creature_id: str,
         module_type: str,
         module_name: str,
+        enabled: bool | None = None,
     ) -> dict[str, Any]: ...
 
     async def command_inventory(self, creature_id: str) -> dict[str, Any]: ...
@@ -515,6 +538,7 @@ class TerrariumService(
         is_operator: bool = False,
         folders: OpenFolders | None = None,
         language: str = DEFAULT,
+        typed: str = "",
     ) -> dict[str, Any]: ...
 
     async def wire_creature(
@@ -630,7 +654,7 @@ class LocalTerrariumService(
     # === Topology / status reads ===
 
     async def list_creatures(self) -> tuple[CreatureInfo, ...]:
-        async with model_names_read(self._engine.list_creatures()):
+        async with status_read(self._engine.list_creatures()):
             return tuple(creature_to_info(c) for c in self._engine.list_creatures())
 
     async def get_creature_info(self, creature_id: str) -> CreatureInfo | None:
@@ -638,7 +662,7 @@ class LocalTerrariumService(
             creature = self._engine.get_creature(creature_id)
         except KeyError:
             return None
-        async with model_names_read([creature]):
+        async with status_read([creature]):
             return creature_to_info(creature)
 
     async def list_graphs(self) -> tuple[GraphTopology, ...]:
@@ -659,13 +683,13 @@ class LocalTerrariumService(
 
     async def creature_status(self, creature_id: str) -> dict[str, Any] | None:
         try:
-            async with model_names_read([self._engine.get_creature(creature_id)]):
+            async with status_read([self._engine.get_creature(creature_id)]):
                 return self._engine.status(creature_id)
         except KeyError:
             return None
 
     async def status_snapshot(self) -> dict[str, Any]:
-        async with model_names_read(self._engine.list_creatures()):
+        async with status_read(self._engine.list_creatures()):
             return self._engine.status()
 
     # === Lifecycle ===
@@ -705,7 +729,7 @@ class LocalTerrariumService(
         )
         if enroll:
             await self._engine.enroll_members(creature.graph_id)
-        async with model_names_read([creature]):
+        async with status_read([creature]):
             return creature_to_info(creature)
 
     async def remove_creature(
@@ -754,8 +778,10 @@ class LocalTerrariumService(
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
         return await self._engine.remove_channel(graph_id, name)
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        return await self._engine.rename_channel(graph_id, old, new)
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, team: Collection[str] = ()
+    ) -> str:
+        return await self._engine.rename_channel(graph_id, old, new, team=team)
 
     async def channel_history(
         self,
@@ -773,7 +799,9 @@ class LocalTerrariumService(
             raise KeyError(f"channel {name!r} not in graph {graph_id!r}")
         store = readable_store(self._engine, graph_id) if recorded else None
         if store is not None:
-            rows = await store.run(store.get_channel_messages, name)
+            rows = await store.run(
+                lambda: store.with_decisions(store.get_channel_messages(name))
+            )
             messages = [recorded_channel_message(name, row) for row in rows]
             await add_answers(self._engine, graph_id, store, messages)
         else:
@@ -801,10 +829,18 @@ class LocalTerrariumService(
         if ch is None:
             available = env.shared_channels.list_channels()
             raise ValueError(f"Channel {name!r} not found. Available: {available}")
-        msg = _ChannelMessage(sender=sender, content=content, reply_to=reply_to)
-        if message_id:
-            msg.message_id = message_id
-        return await send_and_confirm(ch, msg)
+        if message_id and any(m.message_id == message_id for m in ch.history):
+            sent = SentToChannel(message_id)
+        else:
+            msg = _ChannelMessage(sender=sender, content=content, reply_to=reply_to)
+            if message_id:
+                msg.message_id = message_id
+            sent = await send_and_confirm(ch, msg)
+        store = self._engine._session_stores.get(graph_id)
+        if store is not None and not store.closed:
+            # Told as sent once it outlasts a power cut.
+            await store.run(store.secure)
+        return sent
 
     async def connect(
         self,
@@ -824,8 +860,11 @@ class LocalTerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
+        heard_elsewhere: Collection[str] = (),
     ) -> DisconnectionResult:
-        return await self._engine.disconnect(sender_id, receiver_id, channel=channel)
+        return await self._engine.disconnect(
+            sender_id, receiver_id, channel=channel, heard_elsewhere=heard_elsewhere
+        )
 
     # === Interaction ===
 
@@ -860,9 +899,11 @@ class LocalTerrariumService(
 
     # === Per-creature control ===
 
-    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
+    async def interrupt(
+        self, creature_id: str, *, send_now: bool | str = False, by_user: bool = True
+    ) -> None:
         agent = self._engine.get_creature(creature_id).agent
-        await agent.interrupt_and_wait(send_now=send_now)
+        await agent.interrupt_and_wait(send_now=send_now, by_user=by_user)
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:
         agent = self._engine.get_creature(creature_id).agent
@@ -1055,9 +1096,11 @@ class LocalTerrariumService(
         creature_id: str,
         plugin_name: str,
         enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]:
         result = await _agent_toggle_plugin(
-            self._agent(creature_id), plugin_name, enabled
+            self._agent(creature_id), plugin_name, enabled, by_hand=by_hand
         )
         return {"plugin": result["name"], "enabled": result["enabled"]}
 
@@ -1095,9 +1138,10 @@ class LocalTerrariumService(
         creature_id: str,
         module_type: str,
         module_name: str,
+        enabled: bool | None = None,
     ) -> dict[str, Any]:
         return await _agent_toggle_module(
-            self._agent(creature_id), module_type, module_name
+            self._agent(creature_id), module_type, module_name, enabled
         )
 
     async def wire_creature(
@@ -1110,17 +1154,17 @@ class LocalTerrariumService(
         enabled: bool = True,
         join: bool = False,
     ) -> None:
-        if join and enabled:
+        if not enabled:
+            edge = (channel, direction)
+            member = _member_to_wire(self._engine, graph_id, creature_id, *edge)
+            await _unwire_creature(self._engine, member.creature_id, *edge)
+            return
+        if join:
             graph_id = await self._engine.join_channel_graph(
                 creature_id, graph_id, channel
             )
         _wire_creature_on_engine(
-            self._engine,
-            graph_id,
-            creature_id,
-            channel,
-            direction,
-            enabled=enabled,
+            self._engine, graph_id, creature_id, channel, direction
         )
         await self._engine.checkpoint_graph(graph_id)
 
@@ -1174,7 +1218,7 @@ class LocalTerrariumService(
         # doesn't import studio.  Absent on remote services and tests
         # — the snapshot still works with default fields.
         meta_fn = getattr(self, "_meta_lookup", None)
-        async with model_names_read(self._engine.list_creatures()):
+        async with status_read(self._engine.list_creatures()):
             snap = _build_runtime_graph_snapshot_for(self._engine, meta_lookup=meta_fn)
         for graph in snap.get("graphs", []):
             graph.setdefault("node_id", self._node_id)

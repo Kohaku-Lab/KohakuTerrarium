@@ -1,8 +1,12 @@
 """Open, summarize, and close the catalog workspace of the caller."""
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+import asyncio
+from pathlib import Path
 
+from fastapi import Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
@@ -11,10 +15,12 @@ from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
     get_workspace_optional,
     get_workspace_owner,
+    get_workspace_to_read,
+    not_written,
     set_workspace,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import PackageError
-from kohakuterrarium.packages.locations import is_local_project
 from kohakuterrarium.packages.resolve import is_package_ref, resolve_package_path
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.utils.deferred import deferred
@@ -23,7 +29,9 @@ _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
 )
 
-router = APIRouter()
+router = Router()
+
+OWN_PROJECT = "@"
 
 
 class OpenBody(BaseModel):
@@ -33,15 +41,23 @@ class OpenBody(BaseModel):
     unless_open: bool = False
 
 
+class PackageBody(BaseModel):
+    """A package to make in ``folder``; ``parts`` are paths in the workspace."""
+
+    name: str
+    folder: str
+    parts: list[str] = Field(default_factory=list)
+
+
 def _resolve_root(path: str, paths: HostPaths) -> str:
-    """A filesystem path, or an ``@pkg/...`` ref; ``@`` creates the caller's project."""
+    """A filesystem path, or an ``@pkg/...`` ref.
+
+    ``@`` alone creates the caller's project; ``@/...`` is the server's, as in configs.
+    """
     if not is_package_ref(path):
         return path
-    package, _, inside = path[1:].partition("/")
-    if is_local_project(package):
-        project = paths.own_project(create=True)
-        if paths.limited:
-            return str(project / inside)
+    if path == OWN_PROJECT:
+        return str(paths.own_project(create=True))
     try:
         return str(resolve_package_path(path))
     except PackageError as e:
@@ -49,9 +65,17 @@ def _resolve_root(path: str, paths: HostPaths) -> str:
 
 
 def _summary(ws: Workspace, paths: HostPaths, auth: AuthConfig) -> dict:
-    """What Studio lists, and the package it is of."""
+    """What Studio lists, the package it is of, and whether it is the caller's project.
+
+    ``own_project``: that one is another than the project of the server.
+    """
     summary = ws.summary()  # type: ignore[attr-defined]
-    return {**summary, "package": about_package(ws, paths, auth)}
+    return {
+        **summary,
+        "is_project": Path(ws.root) == paths.own_project().resolve(),
+        "own_project": paths.has_own_project,
+        "package": about_package(ws, paths, auth),
+    }
 
 
 @router.get("")
@@ -102,6 +126,32 @@ async def open_workspace(
         )
     set_workspace(ws, owner)
     return _summary(ws, paths, auth)
+
+
+@router.post("/package", status_code=201, dependencies=[Depends(verify_admin_token)])
+async def make_package(
+    body: PackageBody,
+    ws: Workspace = Depends(get_workspace_to_read),
+    paths: HostPaths = Depends(get_host_paths),
+) -> dict:
+    """Make a package of parts of the open workspace, and link it as an installed one.
+
+    Answers with its ``name``, its ``root`` and the other packages it ``needs``.
+    """
+    if paths.limited:
+        paths.check(body.folder, "write")
+    try:
+        return await asyncio.to_thread(
+            ws.make_package, body.name, body.folder, body.parts  # type: ignore[attr-defined]
+        )
+    except FileExistsError as e:
+        raise HTTPException(409, detail={"code": "name_exists", "message": str(e)})
+    except FileNotFoundError as e:
+        raise HTTPException(404, detail={"code": "not_found", "message": str(e)})
+    except OSError as e:
+        raise not_written(e)
+    except ValueError as e:
+        raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})
 
 
 @router.post("/close", status_code=204)

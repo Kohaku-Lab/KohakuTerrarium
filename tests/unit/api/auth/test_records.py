@@ -12,6 +12,7 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
+from kohakuterrarium.api.auth.logins import begin_login
 
 
 def _ago(**time):
@@ -30,6 +31,11 @@ def conn(tmp_path, monkeypatch):
 
 def _user(conn, name="alice", **more):
     return users.create_user(conn, name, "pw", bcrypt_rounds=4, **more)
+
+
+def _login(conn, user, hours=24):
+    login, _ = begin_login(conn, user.id, expire_hours=hours)
+    return login.session_id
 
 
 class TestUsers:
@@ -65,7 +71,10 @@ class TestUsers:
         users.set_password(conn, alice.id, "new", bcrypt_rounds=4)
         assert check(conn, "alice", "pw") is None and check(conn, "alice", "new")
         users.set_active(conn, alice.id, False)
-        assert check(conn, "alice", "new") is None
+        # Only who knows the password hears that the account is there and off.
+        assert check(conn, "alice", "pw") is None
+        with pytest.raises(users.UserInactiveError):
+            check(conn, "alice", "new")
 
     @pytest.mark.parametrize("stored", ["", "not-a-bcrypt-hash"])
     def test_a_broken_hash_lets_nobody_in(self, stored):
@@ -106,7 +115,7 @@ class TestSessions:
     )
     def test_how_long_one_lasts(self, conn, hours, seen, idle, alive):
         alice = _user(conn)
-        sid, _ = sessions.create_session(conn, alice.id, expire_hours=hours)
+        sid = _login(conn, alice, hours)
         if seen:
             conn.execute("UPDATE sessions SET last_seen = ?", (_ago(**seen),))
         found = sessions.get_session_user(conn, sid, idle_minutes=idle)
@@ -118,7 +127,7 @@ class TestSessions:
         alice = _user(conn)
         now = datetime.now(timezone.utc)
         stored = None if age is None else _ago(seconds=age)
-        sid, _ = sessions.create_session(conn, alice.id, expire_hours=24)
+        sid = _login(conn, alice)
         before = sessions.session_expiry(conn, sid, alice.id)
         conn.execute("UPDATE sessions SET last_seen = ?", (stored,))
         # A row without a time locks nobody out.
@@ -162,7 +171,7 @@ class TestTokens:
     def test_an_account_that_goes_takes_its_logins_along(self, conn, gone):
         alice = _user(conn)
         plain, _ = tokens.create_token(conn, alice.id, "cli")
-        sid, _ = sessions.create_session(conn, alice.id, expire_hours=24)
+        sid = _login(conn, alice)
         if gone:
             users.delete_user(conn, alice.id)
         else:

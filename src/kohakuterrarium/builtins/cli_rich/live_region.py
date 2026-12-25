@@ -12,6 +12,7 @@ Renders to ANSI text via ``to_ansi(width)`` so the prompt_toolkit
 
 import time
 from io import StringIO
+from typing import Any
 
 from rich.console import Console, Group, RenderableType
 from rich.panel import Panel
@@ -31,6 +32,8 @@ from kohakuterrarium.builtins.cli_rich.theme import (
     THINKING_LABEL,
     spinner_frame,
 )
+from kohakuterrarium.builtins.command_words.silence import silence_line, silence_of
+from kohakuterrarium.builtins.ktui.words import say
 
 
 def render_to_ansi(renderable: RenderableType, width: int) -> str:
@@ -65,6 +68,8 @@ class LiveRegion:
         self._active_started_at: float = 0.0
         # Since when nothing works because a model's service is silent.
         self._held_since: float | None = None
+        # The creature's own request that a service has not begun to answer.
+        self._silence: dict[str, Any] | None = None
         self._sa_child_counter = 0
         # Injected inputs remain visible here until acknowledged by the agent.
         self._queued_inputs: list[str] = []
@@ -149,11 +154,13 @@ class LiveRegion:
         block.set_done(output, **metadata)
         return self._finalize_block(block)
 
-    def update_tool_error(self, job_id: str, error: str = "") -> RenderableType | None:
+    def update_tool_error(
+        self, job_id: str, error: str = "", output: str = ""
+    ) -> RenderableType | None:
         block = self.tool_blocks.get(job_id)
         if block is None:
             return None
-        block.set_error(error)
+        block.set_error(error, output)
         return self._finalize_block(block)
 
     def _finalize_block(self, block: ToolCallBlock) -> RenderableType | None:
@@ -175,7 +182,7 @@ class LiveRegion:
         self.tool_blocks.pop(block.job_id, None)
 
     def add_subagent_tool(
-        self, parent_id: str, tool_name: str, args_preview: str = ""
+        self, parent_id: str, tool_name: str, args_preview: str = "", call: str = ""
     ) -> str | None:
         """Add a child tool block under a sub-agent's parent block.
 
@@ -185,7 +192,8 @@ class LiveRegion:
         if parent is None:
             return None
         self._sa_child_counter += 1
-        child_id = f"{parent_id}::sub::{tool_name}::{self._sa_child_counter}"
+        own = call or f"{tool_name}::{self._sa_child_counter}"
+        child_id = f"{parent_id}::sub::{own}"
         child = ToolCallBlock(
             job_id=child_id,
             name=tool_name,
@@ -198,9 +206,11 @@ class LiveRegion:
         return child_id
 
     def _find_open_subagent_tool(
-        self, parent_id: str, tool_name: str
+        self, parent_id: str, tool_name: str, call: str
     ) -> ToolCallBlock | None:
-        """Find the oldest matching child because sub-agent tools finish FIFO."""
+        """Find the block of ``call``, or the oldest running one of the tool."""
+        if call:
+            return self.tool_blocks.get(f"{parent_id}::sub::{call}")
         parent = self.tool_blocks.get(parent_id)
         if parent is None:
             return None
@@ -210,17 +220,17 @@ class LiveRegion:
         return None
 
     def update_subagent_tool_done(
-        self, parent_id: str, tool_name: str, output: str = ""
+        self, parent_id: str, tool_name: str, output: str = "", call: str = ""
     ) -> None:
-        block = self._find_open_subagent_tool(parent_id, tool_name)
+        block = self._find_open_subagent_tool(parent_id, tool_name, call)
         if block is None:
             return
         block.set_done(output)
 
     def update_subagent_tool_error(
-        self, parent_id: str, tool_name: str, error: str = ""
+        self, parent_id: str, tool_name: str, error: str = "", call: str = ""
     ) -> None:
-        block = self._find_open_subagent_tool(parent_id, tool_name)
+        block = self._find_open_subagent_tool(parent_id, tool_name, call)
         if block is None:
             return
         block.set_error(error)
@@ -252,7 +262,7 @@ class LiveRegion:
         block = self.tool_blocks.get(job_id)
         if block is None:
             return None
-        block.set_error("cancelled")
+        block.set_error(say("cancelled"))
         return self._finalize_block(block)
 
     def toggle_latest_tool_expand(self) -> bool:
@@ -323,7 +333,7 @@ class LiveRegion:
     def _render_compaction_banner(self) -> RenderableType:
         return Panel(
             Text(
-                f"{ICON_COMPACT} Compacting conversation history…",
+                f"{ICON_COMPACT} {say('summarizes older messages')}…",
                 style=COLOR_COMPACT_BANNER,
             ),
             border_style="yellow",
@@ -372,10 +382,16 @@ class LiveRegion:
         if running:
             names = ", ".join(running[:2])
             suffix = f" (+{len(running) - 2})" if len(running) > 2 else ""
-            return f"running {names}{suffix}"
+            return say("running {names}", names=f"{names}{suffix}")
         if self.assistant_msg is not None and not self.assistant_msg.is_empty:
-            return "generating"
-        return "thinking"
+            return say("generating")
+        return say("thinking")
+
+    def show_silence(self, told: list[dict[str, Any]]) -> None:
+        """Take the requests that a service has not begun to answer."""
+        self._silence = silence_of(told)
+        for job_id, block in self.tool_blocks.items():
+            block.silence = silence_of(told, job_id)
 
     def _render_activity_line(self) -> RenderableType:
         """Render the turn-wide activity pulse and elapsed time."""
@@ -384,12 +400,13 @@ class LiveRegion:
         started = self._active_started_at or until
         elapsed = max(0.0, until - started)
         frame = spinner_frame(now)
-        label = self._activity_label()
+        silence = self._silence
+        label = silence_line(silence) if silence else self._activity_label()
         line = Text()
         line.append(f"{frame} ", style="bold magenta")
         line.append(f"{THINKING_LABEL}…", style=COLOR_AI)
         line.append(f"  {label}", style="dim")
-        if elapsed >= 1.0:
+        if elapsed >= 1.0 and not silence:
             line.append(f"  ({elapsed:.0f}s)", style="dim")
         return line
 
@@ -405,7 +422,7 @@ class LiveRegion:
         if not bg_blocks:
             return None
         lines: list[RenderableType] = [
-            Text(f"{ICON_BG} Background ({len(bg_blocks)})", style=COLOR_BG),
+            Text(f"{ICON_BG} {say('background')} ({len(bg_blocks)})", style=COLOR_BG),
         ]
         for block in bg_blocks:
             lines.append(block.build_compact_line())
@@ -430,7 +447,7 @@ class LiveRegion:
             body = Text()
             body.append(f"{ICON_USER} ", style=COLOR_USER)
             body.append(text, style="dim")
-            body.append("  (queued)", style="dim italic")
+            body.append(f"  ({say('queued')})", style="dim italic")
             lines.append(body)
         return Group(*lines)
 

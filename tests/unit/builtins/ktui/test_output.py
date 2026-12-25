@@ -8,7 +8,10 @@ import pytest
 from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_state import Job
+from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.testing.output import OutputRecorder
 
 
 def _shell():
@@ -16,10 +19,15 @@ def _shell():
         app=SimpleNamespace(batch=nullcontext),
         chrome=SimpleNamespace(chatting=True),
         refresh=lambda: None,
+        interactions=SimpleNamespace(
+            hold=lambda *args: None, answered_already=lambda *args: None
+        ),
     )
 
 
 class _View:
+    tell_wait = CreatureView.tell_wait
+
     def __init__(self):
         names = ("bash_6ebd80", "read_fbce44", "keep_1")
         self.jobs = {name: Job(name, name, "tool") for name in names}
@@ -127,7 +135,8 @@ async def test_a_lost_connection_counts_no_money_twice(shown, anew):
     running = {"job_id": "agent_explore_1", "total_tokens": 9, "cost_usd": 0.25}
     view.usage.report(running)
     output = KtuiOutput(_shell(), view)
-    output.agent = SimpleNamespace(processing=False)
+    router = OutputRouter(OutputRecorder())
+    output.agent = SimpleNamespace(processing=False, output_router=router)
     events = [
         {"type": "user_input", "content": "hello", "turn_index": 1, "event_id": 1},
         {"type": "token_usage", "prompt_tokens": 1000, "cost_usd": 0.5, "event_id": 2},
@@ -166,6 +175,25 @@ async def test_resumed_history_shows_the_selected_version(agent, shown, version)
     await output.on_resume(events)
     users = [args[1] for args in view.rendered if args[0] == "user_message"]
     assert (users, view.versions) == ([shown], {1: version})
+
+
+async def test_resumed_history_names_who_gave_the_copy():
+    view = _View()
+    view.usage = SimpleNamespace()
+    typed = {"type": "user_input", "branch_id": 1}
+    events = [
+        {
+            **typed,
+            "content": "hi",
+            "event_id": 1,
+            "turn_index": 1,
+            "written_by": "mira",
+        },
+        {**typed, "content": "ho", "event_id": 2, "turn_index": 2},
+    ]
+    await KtuiOutput(_shell(), view, None).on_resume(events)
+    drawn = [args for args in view.rendered if args[0] == "user_message"]
+    assert [(args[1], *args[4:]) for args in drawn] == [("hi", "mira"), ("ho",)]
 
 
 async def test_resumed_history_shows_how_a_turn_failed():

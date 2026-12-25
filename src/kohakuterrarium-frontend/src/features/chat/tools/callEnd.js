@@ -8,11 +8,39 @@ const REFUSED = [
 ]
 const STOPPED = {
   "Agent stopped while this job was still running.": "chat.call.stoppedWithCreature",
+  "The creature stopped this job.": "chat.call.stoppedByCreature",
   "User manually interrupted this job.": "chat.call.stoppedByYou",
 }
 
-/** The `key` and `values` of one line for the user, or null when `result` is something else. */
-export function plainEnd(result) {
+/** What stands instead when the user of then was another person. */
+const BY_OTHERS = {
+  "chat.call.denied": "chat.call.deniedBy",
+  "chat.call.stoppedByYou": "chat.call.stoppedBy",
+}
+
+const EXITED = /^(?:ERROR|Error): (?:Command|Python|Tool) exited with code (-?\d+)\s*(?:\n|$)/
+
+/** The code a program ended with when that alone is why the call failed, or null. */
+export function exitCode(result) {
+  return typeof result === "string" ? (EXITED.exec(result.trim())?.[1] ?? null) : null
+}
+
+/** Whether `result` says that the call was refused, so that it never ran. */
+export function wasRefused(result) {
+  return Boolean(plainEnd(result)?.values.tool)
+}
+
+/**
+ * The `key` and `values` of one line for the user, or null when `result` is something else.
+ * `user` is the name of the person who was the user then, if that is not the reader.
+ */
+export function plainEnd(result, user = "") {
+  const end = endOf(result)
+  const other = user && end && BY_OTHERS[end.key]
+  return other ? { key: other, values: { ...end.values, name: user } } : end
+}
+
+function endOf(result) {
   if (typeof result !== "string") return null
   const said = result.trim().replace(/^(?:ERROR|INTERRUPTED|CANCELLED): /, "")
   if (STOPPED[said]) return { key: STOPPED[said], values: {} }

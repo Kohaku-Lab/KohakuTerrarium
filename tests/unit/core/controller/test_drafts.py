@@ -2,12 +2,12 @@
 
 import asyncio
 import json
-from collections import deque
 from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
+from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
 from kohakuterrarium.core.controller.drafts import CallReports
 from kohakuterrarium.core.registry import Registry
@@ -31,7 +31,7 @@ class Page:
     def __init__(self, router: OutputRouter) -> None:
         self.agent = SimpleNamespace(_turn_index=1, _branch_id=1, output_router=router)
         self.queue: asyncio.Queue = asyncio.Queue()
-        self.output = StreamOutput("w", self.queue, deque(), agent=self.agent)
+        self.output = StreamOutput("w", self.queue, agent=self.agent)
         router.add_secondary(self.output)
         self.text, self.part, self.parts, self.frames = "", None, 0, []
 
@@ -58,7 +58,7 @@ def _args(text, **more):
 
 async def test_parts_add_up_and_a_late_viewer_gets_the_whole(registry):
     router = OutputRouter(SimpleNamespace(emit=None))
-    router.default_output = StreamOutput("x", asyncio.Queue(), deque())
+    router.default_output = StreamOutput("x", asyncio.Queue())
     page, reports = Page(router), CallReports(router, registry)
     assert reports.wants_text("canvas") and not reports.wants_text("nothing")
 
@@ -92,7 +92,7 @@ async def test_parts_add_up_and_a_late_viewer_gets_the_whole(registry):
 
 
 async def test_a_call_without_text_shows_its_size_only(registry):
-    router = OutputRouter(StreamOutput("x", asyncio.Queue(), deque()))
+    router = OutputRouter(StreamOutput("x", asyncio.Queue()))
     page = Page(router)
     edits = '{"action": "edit", "pearl": "p", "edits": [{"find": "a"'
     for name, raw in (("canvas", edits), ("canvas", '{"path": "a.html"')):
@@ -124,7 +124,7 @@ async def test_a_call_in_the_text_is_shown_while_it_is_written(
     llm = ScriptedLLM([ScriptEntry(response=f"Here:\n{call}\nthen <b>[/b] text")])
     config = ControllerConfig(tool_format=tool_format)
     controller = Controller(llm, config, registry=registry)
-    router = OutputRouter(StreamOutput("x", asyncio.Queue(), deque()))
+    router = OutputRouter(StreamOutput("x", asyncio.Queue()))
     controller.output_router = router
     page, calls = Page(router), []
     async for event in controller._run_text_completion(
@@ -140,3 +140,17 @@ async def test_a_call_in_the_text_is_shown_while_it_is_written(
     assert [event.args["content"] for event in calls] == [body.strip()]
     # The words after the call are no part of it.
     assert len({frame["index"] for frame in page.frames}) == 1
+
+
+async def test_a_call_that_writes_a_file_tells_the_file_and_its_lines():
+    registry = Registry()
+    registry.register_tool(WriteTool())
+    router = OutputRouter(StreamOutput("x", asyncio.Queue()))
+    page, reports = Page(router), CallReports(router, registry)
+    assert reports.wants_text("write")
+    raw = json.dumps({"path": "tools/a.py", "content": "one\ntwo\nthree"})
+    said = {"index": 0, "name": "write", "chars": len(raw)}
+    await reports.report({**said, "arguments": raw[: raw.index("three")]})
+    page.read()
+    assert (page.frames[-1]["file"], page.frames[-1]["lines"]) == ("tools/a.py", 3)
+    assert "arguments" not in page.frames[-1] and "draft" not in page.frames[-1]

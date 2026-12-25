@@ -44,7 +44,6 @@ function show(tab, Component) {
         labels: ref({}),
         send: vi.fn(),
         onInputChanged: vi.fn(),
-        onAttachmentsChanged: vi.fn(),
         named: useNamedFiles(useSessionV2(), tabKey),
       }
       const { chat } = useSessionV2()

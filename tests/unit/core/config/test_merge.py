@@ -1,5 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.core.config.merge`."""
 
+import pytest
+
 from kohakuterrarium.core.config.merge import merge_configs
 
 # ── scalars / dicts ──────────────────────────────────────────────
@@ -19,6 +21,25 @@ class TestScalarOverride:
         assert "base_config" not in out
         assert "no_inherit" not in out
         assert "prompt_mode" not in out
+
+
+@pytest.mark.parametrize(
+    ("child", "kept"),
+    [
+        ({"controller": {"llm": "acme/m@reasoning=max"}}, False),
+        ({"controller": {"llm": "acme/m@max"}}, False),
+        ({"controller": {"variation_selections": {"reasoning": "low"}}}, False),
+        ({"llm": "acme/m@reasoning=max"}, False),
+        ({"controller": {"llm": "acme/m@speed=fast"}}, True),
+        ({"controller": {"llm": "acme/m"}}, True),
+        ({}, True),
+    ],
+)
+def test_the_effort_of_the_base_yields_to_a_level_the_child_names(child, kept):
+    base = {"controller": {"reasoning_effort": "medium", "temperature": 0.5}}
+    out = merge_configs(base, child)["controller"]
+    assert (out.get("reasoning_effort") == "medium") is kept
+    assert out["temperature"] == 0.5
 
 
 class TestDictShallowMerge:

@@ -9,12 +9,21 @@ The agent's output router calls into this module:
 
 from typing import Any
 
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_service_error,
+    said_subagent_error,
+)
+
 from kohakuterrarium.builtins.kt_ui.terminal import TEXT_PROFILE, TerminalUiRenderer
+from kohakuterrarium.builtins.ktui.call_ends import plain_end
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.terminal_attention import set_attention
-from kohakuterrarium.core.compact.shown import writer_words
+from kohakuterrarium.core.compact.shown import because_words, writer_words
 from kohakuterrarium.core.jobs.label import delivery_labels, delivery_summary
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.model import as_card, left_open
 from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -139,6 +148,8 @@ class RichCLIOutput(BaseOutputModule):
                 )
             case "resume_batch":
                 await self.on_resume(event.payload.get("events", []))
+            case "ask_text" | "selection" if (card := as_card(event, say)) is not None:
+                self._render_card(card)
             case "ask_text" | "confirm" | "selection":
                 self._open_bus_overlay(event)
                 self._refresh_attention()
@@ -179,6 +190,9 @@ class RichCLIOutput(BaseOutputModule):
             self._kt_ui.on_widget(event)
             if self.app is not None:
                 self.app._invalidate()
+            return
+        if left_open(event):
+            self.on_supersede(event.update_target)
             return
         await render_widget_as_legacy(self, event)
 
@@ -271,10 +285,14 @@ class RichCLIOutput(BaseOutputModule):
         name_from_label = self._extract_name(detail)
         args_preview = self._extract_args_preview(metadata)
 
-        if activity_type in ("btw_started", "btw_result"):
+        if activity_type == "btw_started":
+            # the answer to /btw tells it
+            return
+
+        if activity_type == "btw_result":
             self.app.on_notification_event(
                 {
-                    "title": f"btw · side conversation {job_id}",
+                    "title": say("btw · side conversation {id}", id=job_id),
                     "text": detail or str(metadata.get("error") or ""),
                     "level": "error" if metadata.get("error") else "info",
                 }
@@ -292,8 +310,13 @@ class RichCLIOutput(BaseOutputModule):
             return
 
         if activity_type == "file_note":
+            note = metadata.get("note")
             self.app.on_notification_event(
-                {"title": "Session", "text": detail, "level": "warning"}
+                {
+                    "title": say("Session"),
+                    "text": file_note_line(note) if note else detail,
+                    "level": "warning",
+                }
             )
             return
 
@@ -312,6 +335,7 @@ class RichCLIOutput(BaseOutputModule):
                 parent_id=job_id,
                 tool_name=tool_name,
                 args_preview=child_args,
+                call=metadata.get("call", ""),
             )
             return
 
@@ -319,15 +343,22 @@ class RichCLIOutput(BaseOutputModule):
             tool_name = metadata.get("tool", "") or name_from_label
             output = metadata.get("detail", "") or ""
             self.app.on_subagent_tool_done(
-                parent_id=job_id, tool_name=tool_name, output=output
+                parent_id=job_id,
+                tool_name=tool_name,
+                output=output,
+                call=metadata.get("call", ""),
             )
             return
 
         if activity_type == "subagent_tool_error":
             tool_name = metadata.get("tool", "") or name_from_label
-            error_text = metadata.get("detail", "") or ""
+            said = metadata.get("detail") or ""
+            error_text = plain_end(said) or said_service_error(said, tool_name)
             self.app.on_subagent_tool_error(
-                parent_id=job_id, tool_name=tool_name, error=error_text
+                parent_id=job_id,
+                tool_name=tool_name,
+                error=error_text,
+                call=metadata.get("call", ""),
             )
             return
 
@@ -397,8 +428,16 @@ class RichCLIOutput(BaseOutputModule):
             return
 
         if activity_type in ("tool_error", "subagent_error"):
-            error_text = metadata.get("error") or detail
-            self.app.on_tool_error(job_id=job_id, error=str(error_text))
+            error_text = str(metadata.get("error") or detail)
+            if activity_type == "subagent_error":
+                error_text = said_subagent_error(error_text)
+            else:
+                tool = job_id.rsplit("_", 1)[0]
+                error_text = plain_end(error_text) or said_service_error(
+                    error_text, tool
+                )
+            output = metadata.get("output_preview") or metadata.get("output") or ""
+            self.app.on_tool_error(job_id=job_id, error=error_text, output=str(output))
             return
 
         if activity_type == "token_usage":
@@ -416,7 +455,9 @@ class RichCLIOutput(BaseOutputModule):
 
         if activity_type in ("compact_complete", "compact_done"):
             count = int(metadata.get("messages_compacted") or 0)
-            self.app.on_compact_end(count, writer_words(metadata))
+            why = because_words(metadata)
+            told = (say(why) if why else "", writer_words(metadata))
+            self.app.on_compact_end(count, " · ".join(filter(None, told)))
             return
 
         if activity_type == "compact_skipped":
@@ -430,11 +471,17 @@ class RichCLIOutput(BaseOutputModule):
                 error_type=error_type,
                 error=str(error_msg),
                 returns_at=metadata.get("returns_at"),
+                refusal=metadata.get("refusal"),
+                stop_parts=metadata.get("stop_parts"),
             )
             return
 
         if activity_type == "service_outage":
             self.app.on_service_outage(metadata["outage"])
+            return
+
+        if activity_type == "service_silence":
+            self.app.on_service_silence(metadata["silence"])
             return
 
         if activity_type == "interrupt":

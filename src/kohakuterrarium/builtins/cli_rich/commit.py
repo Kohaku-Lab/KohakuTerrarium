@@ -19,11 +19,23 @@ from kohakuterrarium.builtins.cli_rich.blocks.message import AssistantMessageBlo
 from kohakuterrarium.builtins.cli_rich.blocks.tool import ToolCallBlock
 from kohakuterrarium.builtins.cli_rich.live_region import render_to_ansi
 from kohakuterrarium.builtins.cli_rich.runtime import spawn
-from kohakuterrarium.builtins.command_words.turn_error import said_error
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_error,
+    said_service_error,
+    said_subagent_error,
+)
 from kohakuterrarium.builtins.cli_rich.theme import COLOR_USER, ICON_USER
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.outputs.stdout import _write_safe
+from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
-from kohakuterrarium.session.file_note import file_note_text
+from kohakuterrarium.session.command_answers import (
+    COMMAND_ANSWERS,
+    COMMAND_ERROR,
+    in_order_given,
+)
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
@@ -34,6 +46,9 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.cli_rich.app.app import RichCLIApp
 
 logger = get_logger(__name__)
+
+# Clear scrollback, move home, then clear the visible screen.
+_CLEAR = "\x1b[3J\x1b[H\x1b[2J"
 
 
 class ScrollbackCommitter:
@@ -49,6 +64,9 @@ class ScrollbackCommitter:
         self._capture_target: str | None = None
         self._captures: dict[str, list[tuple[str, tuple]]] = {}
         self._replaying: bool = False
+        # What the next write brings to the terminal, all at once.
+        self._unwritten: list[str] = []
+        self._write_waits: bool = False
 
     def set_capture_target(self, creature_id: str | None) -> None:
         """Capture subsequent commits under a creature, or disable capture."""
@@ -136,7 +154,9 @@ class ScrollbackCommitter:
         self.ansi(ansi)
         self.blank_line()
 
-    def user_message(self, text: str) -> None:
+    def user_message(self, text: str, written_by: str = "") -> None:
+        """Print a message of the user, or of the other person ``written_by``."""
+        text = f"{written_by}: {text}" if written_by else text
         if not self._record("user_message", (text,)):
             return
         self.flush_block_close()
@@ -176,6 +196,13 @@ class ScrollbackCommitter:
             self._raw_ansi("\n")
             self._last_was_blank = True
 
+    def new_page(self) -> None:
+        """Clear the terminal; what was not written yet belongs to the page before."""
+        self._unwritten.clear()
+        self._pending_block_close = False
+        self._raw_ansi(_CLEAR)
+        self._last_was_blank = True
+
     def ansi(self, ansi: str) -> None:
         if not ansi:
             return
@@ -186,36 +213,38 @@ class ScrollbackCommitter:
         """Write ANSI without mutating the public blank-line tracker."""
         if not ansi:
             return
-
-        def _emit() -> None:
-            try:
-                _write_safe(sys.stdout, ansi)
-                if not ansi.endswith("\n"):
-                    _write_safe(sys.stdout, "\n")
-                sys.stdout.flush()
-            except Exception as e:
-                logger.exception("scrollback write failed", error=str(e))
-
+        self._unwritten.append(ansi if ansi.endswith("\n") else f"{ansi}\n")
         if self.app.app is None:
             # Before Application startup, stdout already maps to real scrollback.
-            _emit()
-            return
-        try:
-            spawn(self._run_in_terminal(_emit))
-        except Exception as e:
-            logger.exception("commit failed", error=str(e))
+            self._write_out()
+        elif not self._write_waits:
+            self._write_waits = True
+            spawn(self._write_above())
 
-    async def _run_in_terminal(self, fn) -> None:
+    def _write_out(self) -> None:
+        """Bring everything unwritten to the terminal."""
+        self._write_waits = False
+        text = "".join(self._unwritten)
+        self._unwritten.clear()
+        try:
+            _write_safe(sys.stdout, text)
+            sys.stdout.flush()
+        except Exception as e:
+            logger.exception("scrollback write failed", error=str(e))
+
+    async def _write_above(self) -> None:
+        """Write above the live area, once the terminal is free."""
         if self.app.app is None:
-            try:
-                fn()
-            except Exception as e:
-                logger.exception("scrollback emit failed", error=str(e))
+            self._write_out()
             return
         try:
-            await run_in_terminal(fn, in_executor=False)
+            await run_in_terminal(self._write_out, in_executor=False)
         except Exception as e:
             logger.exception("run_in_terminal failed", error=str(e))
+        finally:
+            # A write that failed must not keep the next one from starting.
+            if self._unwritten:
+                self._write_waits = False
 
 
 class SessionReplay:
@@ -242,14 +271,14 @@ class SessionReplay:
             soft_wrap=False,
             emoji=False,
         )
-        scroll.print(Text("--- resumed session history ---", style="dim"))
+        scroll.print(Text(f"--- {say('resumed session')} ---", style="dim"))
         scroll.print()
 
         events = dedupe_adjacent_duplicate_events(events)
         # Resume displays only the live branch after regeneration or edit-and-rerun.
         live_ids = select_live_event_ids(events)
 
-        for event in events:
+        for event in in_order_given(events):
             eid = event.get("event_id")
             if isinstance(eid, int) and eid not in live_ids:
                 continue
@@ -263,7 +292,7 @@ class SessionReplay:
         self._pending_tool_blocks.clear()
         self._committer.flush_block_close()
 
-        scroll.print(Text("--- resume complete ---", style="dim"))
+        scroll.print(Text(f"--- {say('it goes on here')} ---", style="dim"))
         scroll.print()
 
     def _handle_event(self, event: dict) -> None:
@@ -275,7 +304,7 @@ class SessionReplay:
             # only accepts str, so render display text first.
             content = content_display_text(data.get("content", ""))
             if content:
-                self._committer.user_message(content)
+                self._committer.user_message(content, data.get(WRITTEN_BY, ""))
                 self._committer.blank_line()
             return
 
@@ -321,13 +350,12 @@ class SessionReplay:
                     args_preview="",
                     kind="tool",
                 )
-            output = str(data.get("output", ""))
-            error = data.get("error")
-            exit_code = data.get("exit_code", 0)
-            if error or exit_code not in (0, None):
-                block.set_error(str(error or output or f"exit {exit_code}"))
+            ending = ending_of(call_id, data)
+            if ending.ok:
+                block.set_done(ending.text)
             else:
-                block.set_done(output)
+                said = said_service_error(ending.error, block.name)
+                block.set_error(said, ending.text)
             # Match live tool separator behavior during replay.
             self._committer.block_renderable(block.to_committed())
             return
@@ -358,9 +386,11 @@ class SessionReplay:
             activity = data.get("activity", "")
             tool_name = data.get("tool_name", "")
             detail = data.get("detail", "")
+            call = data.get("call", "")
             if activity == "tool_start":
+                own = call or f"{tool_name}::{len(parent.children)}"
                 child = ToolCallBlock(
-                    job_id=f"{parent_id}::sub::{tool_name}::{len(parent.children)}",
+                    job_id=f"{parent_id}::sub::{own}",
                     name=tool_name,
                     args_preview=detail,
                     kind="tool",
@@ -369,9 +399,11 @@ class SessionReplay:
                 parent.add_child(child)
             elif activity in ("tool_done", "tool_error"):
                 for child in parent.children:
+                    if call and child.job_id != f"{parent_id}::sub::{call}":
+                        continue
                     if child.name == tool_name and child.status == "running":
                         if activity == "tool_error":
-                            child.set_error(detail)
+                            child.set_error(said_service_error(detail, tool_name))
                         else:
                             child.set_done(detail)
                         break
@@ -389,11 +421,12 @@ class SessionReplay:
                     args_preview="",
                     kind="subagent",
                 )
-            if data.get("error"):
-                block.set_error(str(data.get("error", "")))
+            ending = ending_of(job_id, data)
+            if not ending.ok:
+                block.set_error(said_subagent_error(ending.error), ending.text)
             else:
                 block.set_done(
-                    str(data.get("output", "")),
+                    ending.text,
                     tools_used=data.get("tools_used", []),
                     turns=data.get("turns", 0),
                     total_tokens=data.get("total_tokens", 0),
@@ -405,14 +438,27 @@ class SessionReplay:
 
         if etype == "file_note":
             self._flush_text_buffer()
-            line = escape(file_note_text(data))
+            line = escape(file_note_line(data))
             self._committer.text(f"[dim]{line}[/dim]")
+            return
+
+        if etype in COMMAND_ANSWERS and data.get("detail"):
+            self._flush_text_buffer()
+            tone = "red" if etype == COMMAND_ERROR else "dim"
+            said = escape(f"{data.get('command')}\n{data['detail']}")
+            self._committer.text(f"[{tone}]{said}[/{tone}]")
             return
 
         if etype == "processing_error":
             self._flush_text_buffer()
             kind, error = data.get("error_type") or "Error", data.get("error", "")
-            said = said_error(str(kind), str(error), returns_at=data.get("returns_at"))
+            said = said_error(
+                str(kind),
+                str(error),
+                returns_at=data.get("returns_at"),
+                refusal=data.get("refusal"),
+                stop_parts=data.get("stop_parts"),
+            )
             label, text = map(escape, said)
             self._committer.text(f"[red]✗ {label}:[/red] {text}")
             return

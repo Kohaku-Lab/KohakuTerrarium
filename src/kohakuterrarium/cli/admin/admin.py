@@ -11,13 +11,14 @@ Verb surface:
 |---|---|
 | ``set-host-token``        | Generate + save host_token (32 random bytes) |
 | ``set-admin-token``       | Generate + save admin_token |
-| ``show-host-token``       | Print current host_token (gated behind ``--yes``) |
+| ``show-host-token``       | Print current host_token |
 | ``rotate-host-token``     | Generate new, save, hint about restarting |
 | ``users add``             | Interactive password prompt; sets role and kind |
 | ``users list``            | Tabular list of all users |
 | ``users grant``           | Promote a user to admin |
 | ``users trust``           | Everything works for the account |
 | ``users limit``           | Own work folder and named folders, no commands |
+| ``users give``            | A copy of a session for an account |
 | ``users disable``         | Set ``is_active=0`` |
 | ``users reset-password``  | Prompt for a new password; the user is signed out |
 | ``users delete``          | Drop the user row (cascades sessions + tokens) |
@@ -50,33 +51,45 @@ from kohakuterrarium.api.auth.namespace import (
     user_config_dir,
 )
 from kohakuterrarium.api.auth.sessions import delete_user_sessions
+from kohakuterrarium.cli.admin.give import give
 from kohakuterrarium.cli.admin.migrate import migrate
 from kohakuterrarium.cli.admin.qr import show_host_qr
+from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.cli.words.layout import facts, moment, table
+from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_COMMANDS = (
+    "set-host-token",
+    "set-admin-token",
+    "show-host-token",
+    "show-host-qr",
+    "rotate-host-token",
+    "users",
+    "invitations",
+    "migrate",
+)
 
 
 def admin_cli(args: argparse.Namespace) -> int:
     """Top-level dispatch for ``kt admin <verb>``."""
     verb = getattr(args, "admin_command", None)
     if verb is None:
-        print("usage: kt admin <command> ...")
-        print(
-            "commands: set-host-token, set-admin-token, show-host-token, "
-            "rotate-host-token, users, invitations, migrate"
-        )
+        print(say("Usage: {usage}", usage="kt admin COMMAND"))
+        print(say("Commands: {names}", names=", ".join(_COMMANDS)))
         return 0
     if verb == "set-host-token":
         return _set_host_token(rotate=False)
     if verb == "set-admin-token":
         return _set_admin_token()
     if verb == "show-host-token":
-        return _show_host_token(args.yes)
+        return _show_host_token()
     if verb == "rotate-host-token":
         return _set_host_token(rotate=True)
     if verb == "show-host-qr":
-        return show_host_qr(getattr(args, "url", ""), getattr(args, "yes", False))
+        return show_host_qr(getattr(args, "url", ""))
     if verb == "users":
         return _dispatch_users(args)
     if verb == "invitations":
@@ -84,7 +97,7 @@ def admin_cli(args: argparse.Namespace) -> int:
     if verb == "migrate":
         _ensure_db()
         return migrate(args)
-    print(f"unknown admin verb: {verb}", file=sys.stderr)
+    print(say("There is no command '{name}' here.", name=verb), file=sys.stderr)
     return 2
 
 
@@ -102,16 +115,15 @@ def _write_token_or_complain(field: str, value: str) -> int:
     try:
         write_auth_section({field: value})
     except ValueError as e:
-        print(
-            "error: config.toml contains a TOML shape the minimal "
-            "writer cannot preserve (top-level scalar or nested table).",
-            file=sys.stderr,
+        lines = (
+            say(
+                "config.toml has values that KT cannot write back: a value above the "
+                "first section, or a section inside another."
+            ),
+            say("Reason: {reason}", reason=e),
+            say("Put them into a section of their own, then run this again."),
         )
-        print(f"writer detail: {e}", file=sys.stderr)
-        print(
-            "fix: move any top-level keys into a [section] and re-run.",
-            file=sys.stderr,
-        )
+        print("\n".join(lines), file=sys.stderr)
         return 2
     return 0
 
@@ -122,15 +134,24 @@ def _set_host_token(*, rotate: bool) -> int:
     rc = _write_token_or_complain("host_token", token)
     if rc != 0:
         return rc
-    action = "rotated" if rotate else "saved"
-    print(f"host_token {action} (length {len(token)} chars).")
-    print(f"written to: {config_toml_path()}")
-    if rotate:
-        print(
-            "note: existing clients will lose access on next request — "
-            "restart any running 'kt serve' to pick up the new token."
+    if not rotate:
+        _tell_saved("host_token", len(token))
+        return 0
+    changed = "{name} is a new one now ({count} characters)."
+    print(say(changed, name="host_token", count=len(token)))
+    print(say("Written to {path}", path=config_toml_path()))
+    print(
+        say(
+            "Devices and workers with the old one are refused from then on. A server "
+            "that runs uses the new one after a restart."
         )
+    )
     return 0
+
+
+def _tell_saved(name: str, count: int) -> None:
+    print(say("{name} is saved ({count} characters).", name=name, count=count))
+    print(say("Written to {path}", path=config_toml_path()))
 
 
 def _set_admin_token() -> int:
@@ -139,26 +160,15 @@ def _set_admin_token() -> int:
     rc = _write_token_or_complain("admin_token", token)
     if rc != 0:
         return rc
-    print(f"admin_token saved (length {len(token)} chars).")
-    print(f"written to: {config_toml_path()}")
+    _tell_saved("admin_token", len(token))
     return 0
 
 
-def _show_host_token(yes: bool) -> int:
-    """Print the host token after explicit confirmation."""
-    if not yes:
-        print(
-            "this command prints the host_token in cleartext.",
-            file=sys.stderr,
-        )
-        print(
-            "re-run with --yes if you really want to see it.",
-            file=sys.stderr,
-        )
-        return 1
+def _show_host_token() -> int:
+    """Print the host token."""
     cfg = load_auth_config()
     if not cfg.host_token:
-        print("(host_token is not set)")
+        print(say("(host_token is not set)"))
         return 0
     print(cfg.host_token)
     return 0
@@ -169,15 +179,20 @@ def _ensure_db() -> None:
     ensure_migrated()
 
 
-def _read_password_twice(prompt: str = "Password: ") -> str | None:
+def _read_password_twice(prompt: str) -> str | None:
     """Prompt twice; return the password or ``None`` if mismatched."""
     pw1 = getpass.getpass(prompt)
-    pw2 = getpass.getpass("Confirm password: ")
+    pw2 = getpass.getpass(say("The same password again: "))
     if pw1 != pw2:
-        print("passwords don't match — aborting.", file=sys.stderr)
+        print(
+            say("The two passwords are not the same. Nothing was changed."),
+            file=sys.stderr,
+        )
         return None
     if not pw1:
-        print("password must not be empty — aborting.", file=sys.stderr)
+        print(
+            say("The password cannot be empty. Nothing was changed."), file=sys.stderr
+        )
         return None
     return pw1
 
@@ -197,6 +212,9 @@ def _dispatch_users(args: argparse.Namespace) -> int:
         return _users_set_kind(args.username, TRUSTED)
     if cmd == "limit":
         return _users_set_kind(args.username, LIMITED, args.folders)
+    if cmd == "give":
+        _ensure_db()
+        return give(args)
     if cmd == "disable":
         return _users_set_active(args.username, False)
     if cmd == "enable":
@@ -205,7 +223,7 @@ def _dispatch_users(args: argparse.Namespace) -> int:
         return _users_reset_password(args.username)
     if cmd == "delete":
         return _users_delete(args.username, args.yes)
-    print(f"unknown users command: {cmd}", file=sys.stderr)
+    print(say("There is no command '{name}' here.", name=cmd), file=sys.stderr)
     return 2
 
 
@@ -231,9 +249,9 @@ def _users_add(
     try:
         kind, named = _kind_and_folders(limited, list(folders))
     except ValueError as e:
-        print(str(e), file=sys.stderr)
+        print(reason(e), file=sys.stderr)
         return 1
-    password = _read_password_twice()
+    password = _read_password_twice(say("Password: "))
     if password is None:
         return 1
     cfg = load_auth_config()
@@ -249,38 +267,63 @@ def _users_add(
                 bcrypt_rounds=cfg.bcrypt_rounds,
             )
     except users_db.UsernameInUseError as e:
-        print(str(e), file=sys.stderr)
+        print(reason(e), file=sys.stderr)
         return 1
     except users_db.InvalidUsernameError as e:
-        print(str(e), file=sys.stderr)
+        print(reason(e), file=sys.stderr)
         return 1
     print(
-        f"user created: id={user.id} username={user.username} role={user.role} "
-        f"kind={_kind_text(user.kind, user.role, user.folders)}"
+        say(
+            "The account {name} is there (id {id}, role {role}, kind {kind}).",
+            name=user.username,
+            id=user.id,
+            role=user.role,
+            kind=_kind_text(user.kind, user.role, user.folders),
+        )
     )
     return 0
 
 
 def _users_list() -> int:
-    """List users in a fixed-width terminal table."""
+    """List the accounts in a table."""
     _ensure_db()
     with connection() as conn:
         users = users_db.list_users(conn)
     if not users:
-        print("(no users)")
+        print(say("There is no account yet."))
         return 0
-    print(
-        f"{'ID':<4}  {'USERNAME':<24}  {'ROLE':<8}  {'ACTIVE':<8}  {'LAST_LOGIN':<32}  KIND"
-    )
-    print("-" * 100)
-    for u in users:
-        print(
-            f"{u.id:<4}  {u.username:<24}  {u.role:<8}  "
-            f"{'yes' if u.is_active else 'no':<8}  "
-            f"{u.last_login_at or '-':<32}  "
-            f"{_kind_text(u.kind, u.role, u.folders)}"
+    head = ("id", "name", "role", "can sign in", "last login", "kind")
+    rows = [
+        (
+            u.id,
+            u.username,
+            u.role,
+            say("yes" if u.is_active else "no"),
+            moment(u.last_login_at),
+            _kind_text(u.kind, u.role, u.folders),
         )
+        for u in users
+    ]
+    print("\n".join(table(map(say, head), rows)))
     return 0
+
+
+def _tell_no_account(username: str) -> None:
+    print(say("There is no account {name}.", name=username), file=sys.stderr)
+
+
+def _tell_signed_out(devices: int) -> None:
+    one, more = "Signed out on one device.", "Signed out on {count} devices."
+    print(say(one) if devices == 1 else say(more, count=devices))
+
+
+def _tell_only_admin() -> None:
+    only = (
+        "This is the only active administrator. Make another account one first: "
+        "{command}"
+    )
+    command = to_run("kt admin users grant NAME")
+    print(say(only, command=command), file=sys.stderr)
 
 
 def _users_set_role(username: str, role: str) -> int:
@@ -289,7 +332,7 @@ def _users_set_role(username: str, role: str) -> int:
     with connection() as conn:
         user = users_db.get_user_by_username(conn, username)
         if user is None:
-            print(f"user not found: {username}", file=sys.stderr)
+            _tell_no_account(username)
             return 1
         # At least one active administrator must remain.
         if (
@@ -297,14 +340,10 @@ def _users_set_role(username: str, role: str) -> int:
             and role != "admin"
             and users_db.count_admins(conn) <= 1
         ):
-            print(
-                "refusing: this is the only active admin — promote another "
-                "user first.",
-                file=sys.stderr,
-            )
+            _tell_only_admin()
             return 1
         users_db.set_role(conn, user.id, role)
-    print(f"user {username!r} role set to {role}")
+    print(say("{name} has the role {role} now.", name=username, role=role))
     return 0
 
 
@@ -314,23 +353,26 @@ def _users_set_kind(username: str, kind: str, folders: Sequence[str] = ()) -> in
     try:
         named = checked_folders(list(folders))
     except ValueError as e:
-        print(str(e), file=sys.stderr)
+        print(reason(e), file=sys.stderr)
         return 1
     with connection() as conn:
         user = users_db.get_user_by_username(conn, username)
         if user is None:
-            print(f"user not found: {username}", file=sys.stderr)
+            _tell_no_account(username)
             return 1
         users_db.set_kind(conn, user.id, kind)
         if kind == LIMITED:
             users_db.set_folders(conn, user.id, named)
-    print(f"user {username!r} is {_kind_text(kind, 'user', named)}")
+    shown = _kind_text(kind, "user", named)
+    print(say("{name} is {kind} now.", name=username, kind=shown))
     if user.role == "admin":
-        print("note: this has no effect while the account is an administrator.")
+        print(say("This has no effect while the account is an administrator."))
     elif kind == LIMITED:
         print(
-            "note: on a running server its creatures stop at the account's next "
-            "request; their sessions stay saved."
+            say(
+                "On a running server its creatures stop at the account's next request; "
+                "their sessions stay saved."
+            )
         )
     return 0
 
@@ -341,22 +383,21 @@ def _users_set_active(username: str, is_active: bool) -> int:
     with connection() as conn:
         user = users_db.get_user_by_username(conn, username)
         if user is None:
-            print(f"user not found: {username}", file=sys.stderr)
+            _tell_no_account(username)
             return 1
         if user.role == "admin" and not is_active and users_db.count_admins(conn) <= 1:
-            print(
-                "refusing: this is the only active admin.",
-                file=sys.stderr,
-            )
+            _tell_only_admin()
             return 1
         users_db.set_active(conn, user.id, is_active)
         if not is_active:
             # Revocation must take effect immediately rather than at cookie expiry.
             removed = delete_user_sessions(conn, user.id)
             if removed:
-                print(f"  (dropped {removed} active session(s))")
-    state = "enabled" if is_active else "disabled"
-    print(f"user {username!r} {state}")
+                _tell_signed_out(removed)
+    now = (
+        "{name} can sign in again." if is_active else "{name} cannot sign in any more."
+    )
+    print(say(now, name=username))
     return 0
 
 
@@ -366,9 +407,9 @@ def _users_reset_password(username: str) -> int:
     with connection() as conn:
         user = users_db.get_user_by_username(conn, username)
     if user is None:
-        print(f"user not found: {username}", file=sys.stderr)
+        _tell_no_account(username)
         return 1
-    password = _read_password_twice("New password: ")
+    password = _read_password_twice(say("New password: "))
     if password is None:
         return 1
     rounds = load_auth_config().bcrypt_rounds
@@ -376,8 +417,8 @@ def _users_reset_password(username: str) -> int:
         users_db.set_password(conn, user.id, password, bcrypt_rounds=rounds)
         removed = delete_user_sessions(conn, user.id)
     if removed:
-        print(f"  (dropped {removed} active session(s))")
-    print(f"user {username!r} has a new password")
+        _tell_signed_out(removed)
+    print(say("{name} has a new password.", name=username))
     return 0
 
 
@@ -387,31 +428,34 @@ def _users_delete(username: str, yes: bool) -> int:
     with connection() as conn:
         user = users_db.get_user_by_username(conn, username)
         if user is None:
-            print(f"user not found: {username}", file=sys.stderr)
+            _tell_no_account(username)
             return 1
         if user.role == "admin" and users_db.count_admins(conn) <= 1:
-            print(
-                "refusing: this is the only active admin.",
-                file=sys.stderr,
-            )
+            _tell_only_admin()
             return 1
     if not yes:
         confirm = input(
-            f"delete user {username!r}? this cascades sessions + tokens. "
-            "type the username to confirm: "
+            say(
+                "This deletes the account {name} and signs it out everywhere. Type its "
+                "name to go on: ",
+                name=username,
+            )
         )
         if confirm.strip() != username:
-            print("aborted.")
+            print(say("Cancelled."))
             return 1
     with connection() as conn:
         users_db.delete_user(conn, user.id)
-    print(f"user {username!r} deleted (id={user.id}).")
+    print(say("The account {name} is deleted.", name=username))
     # Filesystem data survives account deletion until the operator removes it.
     nspace = user_config_dir(user.id)
     if nspace.exists():
         print(
-            f"note: per-user dir {nspace} kept (rm -rf to discard the "
-            "user's sessions / prefs)."
+            say(
+                "Its sessions and settings are still in {folder}. Delete that folder if "
+                "nobody needs them.",
+                folder=nspace,
+            )
         )
     return 0
 
@@ -427,7 +471,7 @@ def _dispatch_invitations(args: argparse.Namespace) -> int:
         return _invitations_list()
     if cmd == "revoke":
         return _invitations_revoke(args.invite_id)
-    print(f"unknown invitations command: {cmd}", file=sys.stderr)
+    print(say("There is no command '{name}' here.", name=cmd), file=sys.stderr)
     return 2
 
 
@@ -442,7 +486,7 @@ def _invitations_create(
     try:
         kind, named = _kind_and_folders(limited, list(folders))
     except ValueError as e:
-        print(str(e), file=sys.stderr)
+        print(reason(e), file=sys.stderr)
         return 1
     with connection() as conn:
         plaintext, invite = invitations_db.create(
@@ -454,14 +498,14 @@ def _invitations_create(
             expires_in_hours=expires_in_hours,
         )
     shown = _kind_text(invite.kind, invite.role, invite.folders)
-    print(f"invitation created (id={invite.id}, role={invite.role}, kind={shown}):")
-    print(f"  token: {plaintext}")
-    if invite.expires_at:
-        print(f"  expires_at: {invite.expires_at}")
-    else:
-        print("  expires_at: never")
+    made = "Invitation {id} is there (role {role}, kind {kind})."
+    print(say(made, id=invite.id, role=invite.role, kind=shown))
+    until = moment(invite.expires_at) if invite.expires_at else say("used up")
+    print("\n".join(facts([("token", plaintext), (say("valid until"), until)])))
     print()
-    print("share this token with the user — it grants one-shot registration.")
+    print(
+        say("Give the token to the person: it is good for making one account."),
+    )
     return 0
 
 
@@ -471,16 +515,20 @@ def _invitations_list() -> int:
     with connection() as conn:
         unused = invitations_db.list_unused(conn)
     if not unused:
-        print("(no unused invitations)")
+        print(say("There is no unused invitation."))
         return 0
-    print(f"{'ID':<4}  {'ROLE':<8}  {'EXPIRES_AT':<32}  {'CREATED_AT':<32}  KIND")
-    print("-" * 100)
-    for inv in unused:
-        print(
-            f"{inv.id:<4}  {inv.role:<8}  "
-            f"{(inv.expires_at or '-'):<32}  {inv.created_at:<32}  "
-            f"{_kind_text(inv.kind, inv.role, inv.folders)}"
+    head = ("id", "role", "valid until", "made", "kind")
+    rows = [
+        (
+            inv.id,
+            inv.role,
+            moment(inv.expires_at),
+            moment(inv.created_at),
+            _kind_text(inv.kind, inv.role, inv.folders),
         )
+        for inv in unused
+    ]
+    print("\n".join(table(map(say, head), rows)))
     return 0
 
 
@@ -490,9 +538,10 @@ def _invitations_revoke(invite_id: int) -> int:
     with connection() as conn:
         ok = invitations_db.revoke(conn, invite_id)
     if not ok:
-        print(f"invitation not found or already used: id={invite_id}", file=sys.stderr)
+        gone = "Invitation {id} is not there, or it was used already."
+        print(say(gone, id=invite_id), file=sys.stderr)
         return 1
-    print(f"invitation revoked: id={invite_id}")
+    print(say("Invitation {id} is taken back.", id=invite_id))
     return 0
 
 

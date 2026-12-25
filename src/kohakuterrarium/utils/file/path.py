@@ -1,6 +1,7 @@
 """Paths from strings of a user (``file://`` URLs too), and where they really lead."""
 
 import os
+import re
 import stat
 from pathlib import Path
 from urllib.parse import urlparse
@@ -9,6 +10,7 @@ from kohakuterrarium.utils.deferred import deferred
 
 url2pathname = deferred("urllib.request:url2pathname")
 
+_GIT_BASH = re.compile(r"/([A-Za-z])(?:/(.*))?$", re.DOTALL)
 _JUNCTION = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0)
 _LONG = "\\\\?\\"
 _LONG_SHARE = "\\\\?\\UNC\\"
@@ -17,10 +19,16 @@ _LONG_SHARE = "\\\\?\\UNC\\"
 def real_path(path: str | Path) -> Path:
     """The absolute ``path`` with its links followed, to be compared with others.
 
-    Windows leaves its long-path prefix on what appears at that moment.
+    Windows leaves its long-path prefix on what appears at that moment. A path into a
+    network share that does not answer stays as written.
     """
     path = Path(path)
-    text = str(path.resolve())
+    try:
+        text = str(path.resolve())
+    except OSError:
+        text = os.path.abspath(path)
+        if not text.startswith("\\\\"):
+            raise
     if text.startswith(_LONG) and not str(path).startswith(_LONG):
         if text.startswith(_LONG_SHARE):
             return Path("\\\\" + text[len(_LONG_SHARE) :])
@@ -57,7 +65,29 @@ def coerce_fs_path(value: str | Path) -> Path:
         raise ValueError("path must be non-empty")
     if text.startswith("file:"):
         return _path_from_file_uri(text)
-    return Path(text).expanduser()
+    return _on_its_drive(text) or Path(text).expanduser()
+
+
+def file_reference_path(url: str) -> Path | None:
+    """Return the path of a local file URL, excluding files of other computers."""
+    if not isinstance(url, str) or not url.startswith("file://"):
+        return None
+    try:
+        if urlparse(url).netloc.lower() not in ("", "localhost"):
+            return None
+        path = coerce_fs_path(url)
+    except ValueError:
+        return None
+    return None if str(path).startswith(("\\\\", "//")) else path
+
+
+def _on_its_drive(text: str) -> Path | None:
+    """``C:/...`` for the ``/c/...`` that Git Bash prints on Windows, where one exists."""
+    match = _GIT_BASH.match(text) if os.name == "nt" else None
+    if match is None or os.path.lexists(text):
+        return None
+    drive = Path(f"{match[1]}:/")
+    return drive / (match[2] or "") if drive.exists() else None
 
 
 def env_fs_path_text(raw: str) -> str:

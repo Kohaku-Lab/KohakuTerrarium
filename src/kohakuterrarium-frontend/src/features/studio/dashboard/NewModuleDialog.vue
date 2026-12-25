@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="localOpen" :title="t('studio.newModule.title')" width="520px" :close-on-click-modal="!submitting" :close-on-press-escape="!submitting">
+  <el-dialog v-model="localOpen" class="kt-tap" :title="t('studio.newModule.title')" width="520px" :close-on-click-modal="!submitting" :close-on-press-escape="!submitting">
     <form class="flex flex-col gap-3" @submit.prevent="onSubmit">
       <KField :label="t('studio.newModule.kind')">
         <KSelect v-model="form.kind" :options="kindOptions" :disabled="submitting" />

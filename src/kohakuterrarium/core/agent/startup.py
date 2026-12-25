@@ -15,15 +15,15 @@ from kohakuterrarium.core.agent.mcp import (
     register_tools_for_servers,
 )
 from kohakuterrarium.core.agent.mcp_start import McpStart
+from kohakuterrarium.core.agent.observability import wire_plugin_failures
+from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
 from kohakuterrarium.core.channel import quoted
-from kohakuterrarium.core.compact.manager import (
-    CompactConfig,
-    CompactManager,
-    compact_config,
-)
+from kohakuterrarium.core.compact.config import CompactConfig, compact_config
+from kohakuterrarium.core.compact.manager import CompactManager
 from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
 from kohakuterrarium.core.events import EventNotice
+from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.client_slot import prepare_in_background
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.plugin.base import PluginContext
@@ -41,6 +41,8 @@ class AgentStartupMixin:
     """Bring a built agent's modules up: ``start`` and the steps it runs."""
 
     _mcp_start: McpStart | None = None
+    _idle_compacting: asyncio.Task[None] | None = None
+    spawn_for_plugin = staticmethod(spawn_child_agent)
 
     async def start(self) -> None:
         """Start all agent modules."""
@@ -51,7 +53,6 @@ class AgentStartupMixin:
         # can ``call_soon_threadsafe`` on it without ``get_event_loop()``
         # (which raises in sync contexts on Python 3.14+).
         self._loop = asyncio.get_running_loop()
-        self._configure_tui_tabs()
 
         await self.input.start()
         await self.output_router.start()
@@ -68,6 +69,7 @@ class AgentStartupMixin:
         self._wire_completion_callbacks()
 
         self._running = True
+        self.ended_itself = False
         self._paused = False
         self._stopped = False
         self._shutdown_event.clear()
@@ -79,8 +81,9 @@ class AgentStartupMixin:
         # A running agent keeps what its triggers bring until the consumer starts.
         await self.trigger_manager.start_all()
 
+        self.missing_keys.tell(self)
         make_mcp_manager(self)
-        self._mcp_start = McpStart(self) if self.config.mcp_servers else None
+        self._mcp_start = McpStart(self)
 
         self._init_compact_manager()
         if self.plugins and self.compact_manager is not None:
@@ -101,6 +104,10 @@ class AgentStartupMixin:
         if self._termination_checker:
             self._termination_checker.attach_waits(self._turn_waits, self.outage.waits)
             self._termination_checker.start()
+            self._watch_idle()
+        self._idle_compacting = asyncio.create_task(
+            self.idle_compaction.run(), name=f"idle_compaction_{self.config.name}"
+        )
 
         self._loop.call_later(PREPARE_MODEL_AFTER_S, self._prepare_model)
 
@@ -108,25 +115,6 @@ class AgentStartupMixin:
         """Get the model's client ready while nobody has asked anything yet."""
         if self._running:
             prepare_in_background(self.llm)
-
-    def _configure_tui_tabs(self) -> None:
-        """Configure TUI with terrarium tabs if available (set by the
-        engine TUI launcher).
-
-        ``terrarium.engine_cli.run_engine_with_tui`` writes tab /
-        runtime info onto ``session.extra`` before invoking the agent
-        loop. This method is a no-op hook that confirms the data is
-        already in place for ``TUIInput`` to read.
-        """
-        # Data is written to session.extra by the engine TUI launcher
-        # before agent.run_forever() -> agent.start() -> here, so nothing
-        # needs to be copied. Just verify presence for debug logging.
-        terrarium_tabs = self.session.extra.get("terrarium_tui_tabs")
-        if terrarium_tabs and hasattr(self.input, "_tui"):
-            logger.debug(
-                "Terrarium TUI tabs configured via session.extra",
-                tab_count=len(terrarium_tabs),
-            )
 
     def _wire_trigger_notifications(self) -> None:
         """Give each fired event the notice that is shown when a turn takes it."""
@@ -161,7 +149,7 @@ class AgentStartupMixin:
         # Background tool completions are delivered through the executor's
         # _on_complete callback. Sub-agent completions flow through the
         # BackgroundifyHandle wrapper instead — see
-        # ``modules/subagent/manager.py._run_subagent`` and
+        # ``SubAgentManager`` and
         # ``core/agent/tools/dispatch.py._on_backgroundify_complete``.
         self.executor._on_complete = self._on_bg_complete
 
@@ -177,6 +165,10 @@ class AgentStartupMixin:
             }
             if extra:
                 meta.update(extra)
+            if activity_type == "token_update":
+                ledger_for(self).children.report(sa_job_id, meta)
+                if self._termination_checker:
+                    self._termination_checker.count_job_tokens(sa_job_id, meta)
             self.output_router.notify_activity(
                 f"subagent_{activity_type}",
                 f"[{sa_name}] [{tool_name}] {detail}",
@@ -184,6 +176,7 @@ class AgentStartupMixin:
             )
 
         self.subagent_manager._on_tool_activity = _on_sa_tool_activity
+        self.subagent_manager.on_note = lambda note: tell_note(self.output_router, note)
 
     def _inject_mcp_tools_into_prompt(self) -> None:
         """Offer the connected servers: their meta-tools and the prompt section."""
@@ -207,6 +200,8 @@ class AgentStartupMixin:
         self.compact_manager._agent_name = self.config.name
         self._wire_overflow_rescue()
         self.controller.fit_context = self.compact_manager.ensure_fits
+        self.controller.asks = self.silence.asks
+        self.controller.elapsed = lambda: self.outage.clock.elapsed()
         if self.session_store:
             self.compact_manager._session_store = self.session_store
             restore_compact_state_from_session(
@@ -216,44 +211,27 @@ class AgentStartupMixin:
             restore_resume_compact_state(self.compact_manager, None, self.config.name)
 
     def _init_plugins(self) -> None:
-        """Initialize plugins from config + discover from packages."""
-        if self.plugins:
-            if hasattr(self, "controller"):
-                self.controller.plugins = self.plugins
-            if self.compact_manager is not None:
-                self.compact_manager._plugins = self.plugins
-            if self._termination_checker is not None:
-                self._termination_checker.attach_plugins(self.plugins)
-                self._termination_checker.attach_scratchpad(
-                    getattr(self, "scratchpad", None)
-                )
-            if hasattr(self, "subagent_manager") and self.subagent_manager is not None:
-                self.subagent_manager._parent_plugins = self.plugins
-            track_plugin_selection(self)
-            return
-        plugin_cfgs = getattr(self.config, "plugins", []) or []
-        self.plugins = init_plugins(
-            plugin_cfgs,
-            self._loader,
-            default_plugins=getattr(self.config, "default_plugins", []) or [],
-            strict=self._strict,
-        )
+        """Make the plugins of the config and the packages, unless a program gave some,
+        and hand them to everything that asks them."""
+        if not self.plugins:
+            self.plugins = init_plugins(
+                getattr(self.config, "plugins", []) or [],
+                self._loader,
+                default_plugins=getattr(self.config, "default_plugins", []) or [],
+                strict=self._strict,
+            )
         if not self.plugins:
             return
         track_plugin_selection(self)
         if hasattr(self, "controller"):
             self.controller.plugins = self.plugins
-        # Compact manager uses on_compact_start as a veto point + on_compact_end callback.
         if self.compact_manager is not None:
             self.compact_manager._plugins = self.plugins
-        # Plugin-supplied termination checkers (cluster 3.2/3.3).
         if self._termination_checker is not None:
             self._termination_checker.attach_plugins(self.plugins)
             self._termination_checker.attach_scratchpad(
                 getattr(self, "scratchpad", None)
             )
-        # Sub-agent manager fires parent's ``post_subagent_run`` hook
-        # at result collection — give it a reference to our plugins.
         if hasattr(self, "subagent_manager") and self.subagent_manager is not None:
             self.subagent_manager._parent_plugins = self.plugins
 
@@ -267,8 +245,8 @@ class AgentStartupMixin:
             working_dir=wd,
             model=getattr(self.llm, "model", ""),
             _host_agent=self,
-            _spawn_child_agent_helper=spawn_child_agent,
         )
+        wire_plugin_failures(self)
         await self.plugins.load_all(ctx)
         # Pluggable ##xxx## commands (cluster C.1) — after on_load so
         # plugins can lazy-build their command handlers.

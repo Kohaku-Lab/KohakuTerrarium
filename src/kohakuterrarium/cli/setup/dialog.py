@@ -1,7 +1,6 @@
 """The questions of ``kt setup``, one numbered list at a time."""
 
 import asyncio
-import webbrowser
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +18,7 @@ from kohakuterrarium.studio.setup.connect.choice import (
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.programs import not_installed
+from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.config_dir import config_path
 
 DEMO = {"type": "demo"}
@@ -79,19 +79,20 @@ class Dialog:
             f"{option['title']['text']}\n     {option['detail']['text']}"
             for option in start["options"]
         ]
-        lessons = [
-            view["texts"][name]["text"] for name in ("tutorial_title", "tutorial")
-        ]
-        options.append("\n     ".join(lessons))
+        offers = not view["lessons_over"]
+        if offers:
+            texts = view["texts"]
+            lessons = [texts[name]["text"] for name in ("tutorial_title", "tutorial")]
+            options.append("\n     ".join(lessons))
         later = [self._prompts.text(name) for name in ("ktui.later", "cli.later_start")]
         options.append("\n     ".join(later))
         while True:
             self._prompts.say()
             number = self._prompts.pick(start["title"]["text"], options)
+            if number == len(options) - 1:
+                raise Left
             if number == len(start["options"]):
                 return ""
-            if number > len(start["options"]):
-                raise Left
             picked = start["options"][number]["id"]
             if picked != "ready" or start["available"]:
                 return asyncio.run(self._flow.choose_start(picked))
@@ -110,6 +111,8 @@ class Dialog:
         say()
         say(texts["title"]["text"])
         say(texts["intro"]["text"])
+        if back := self._flow.way_back(self._lang):
+            say(back)
         sources = [*view["found"], *view["other"]]
         for number, source in enumerate(sources, start=1):
             if number == 1 or number == len(view["found"]) + 1:
@@ -199,7 +202,7 @@ class Dialog:
                 case name if name in PAGES:
                     prompts.say(action["url"])
                     if has_browser():
-                        webbrowser.open(action["url"])
+                        shown_in_browser(action["url"])
                 case name if name in INFORM:
                     prompts.say(action.get("text") or f"  {action['command']}")
                 case "open_settings_file":

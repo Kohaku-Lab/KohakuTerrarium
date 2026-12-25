@@ -133,11 +133,13 @@ def test_a_paired_device_reaches_every_route(app, tmp_path):
     assert kt.devices == {"iPhone, Safari"}
 
 
-def test_only_allowing_somebody_new_is_kept_for_the_computer(app, tmp_path):
+def test_no_page_about_use_from_outside_is_kept_from_a_paired_device(app, tmp_path):
     base = "/api/remote-access"
     entrance = Entrance(app, tmp_path)
     paired = entrance.pair()
     own = {r for r in served_routes(app) if r[1].startswith(base) and r[0] != "HEAD"}
+    # The own phone of an account, which this server has none of.
+    own = {route for route in own if not route[1].startswith(f"{base}/mine")}
     assert ("GET", base) in own and ("POST", f"{base}/public") in own
     with entrance.client() as client:
         kept = [
@@ -146,7 +148,4 @@ def test_only_allowing_somebody_new_is_kept_for_the_computer(app, tmp_path):
             for answer in [client.request(*route, headers=paired, json={"allow": True})]
             if answer.status_code in (401, 403)
         ]
-    assert kept == [
-        ("POST", f"{base}/agents/requests/x"),
-        ("POST", f"{base}/requests/x"),
-    ]
+    assert kept == []

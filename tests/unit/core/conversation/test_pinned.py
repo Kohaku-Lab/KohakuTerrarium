@@ -40,15 +40,13 @@ class TestPinnedContext:
         pins.pin("b", "user", "second")
         wire = pins.apply(_wire([("system", "S"), ("user", "hi"), ("assistant", "yo")]))
         assert [m["content"] for m in wire] == ["S", "first", "second", "hi", "yo"]
-        assert pins.context_end(wire) == 3
 
-    def test_context_end_with_system_role_pins(self):
+    def test_system_role_pins_join_the_system_block(self):
         pins = PinnedContext()
         pins.pin("rule", "system", "R")
         pins.pin("persona", "user", "P")
         wire = pins.apply(_wire([("system", "S"), ("user", "hi")]))
         assert [m["content"] for m in wire] == ["S", "R", "P", "hi"]
-        assert pins.context_end(wire) == 3
 
     def test_replace_keeps_position_and_unpin_removes(self):
         pins = PinnedContext()
@@ -65,7 +63,6 @@ class TestPinnedContext:
         pins = PinnedContext()
         wire = _wire([("system", "S"), ("user", "hi")])
         assert pins.apply(wire) is wire
-        assert pins.context_end(wire) == 1
 
     def test_no_system_block_puts_pins_first(self):
         pins = PinnedContext()

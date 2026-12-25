@@ -1,18 +1,21 @@
 /**
  * Viewport fitting that keeps the drawing out from under the minimap: the
  * drawing is fitted to the whole canvas when that clears the minimap, else
- * to the larger of the band above it and the band beside it. A drawing too
- * big even at the legible floor keeps its top-left in view. Pure.
+ * to the larger of the band above it and the band beside it. One that is a
+ * little too big at the legible floor goes a little below it to be whole; a
+ * bigger one keeps its top-left in view. Pure.
  */
 
 export const FIT_PAD = 0.12
 export const FIT_MAX = 1.1
 const MAP_GAP = 12
 const EDGE = 16
+/** How far below the legible floor a drawing may go to be whole. */
+const BELOW_FLOOR = 0.8
 
 /** Offset along one axis: centred when the drawing fits, else its start (top / left) kept in view. */
 function axisOffset(start, span, areaStart, areaSpan, zoom) {
-  if (span * zoom + 2 * EDGE <= areaSpan)
+  if (span * zoom + 2 * EDGE <= areaSpan + 0.01)
     return areaStart + areaSpan / 2 - (start + span / 2) * zoom
   return areaStart + EDGE - start * zoom
 }
@@ -20,7 +23,12 @@ function axisOffset(start, span, areaStart, areaSpan, zoom) {
 function fitInto(bounds, area, minZoom) {
   const pad = 1 + 2 * FIT_PAD
   const raw = Math.min(area.width / (bounds.width * pad), area.height / (bounds.height * pad))
-  const zoom = Math.max(minZoom, Math.min(FIT_MAX, raw))
+  const whole = Math.min(
+    (area.width - 2 * EDGE) / bounds.width,
+    (area.height - 2 * EDGE) / bounds.height,
+  )
+  const floor = whole >= minZoom * BELOW_FLOOR ? Math.min(minZoom, whole) : minZoom
+  const zoom = Math.max(floor, Math.min(FIT_MAX, raw))
   return {
     zoom,
     x: axisOffset(bounds.x, bounds.width, area.x, area.width, zoom),

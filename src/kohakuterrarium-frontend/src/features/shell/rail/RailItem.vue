@@ -1,32 +1,37 @@
 <template>
-  <div :draggable="!editingName" class="group flex items-center gap-2 px-3 py-1.5 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 cursor-pointer" :class="{ 'opacity-70': resuming }" @click="onRowClick" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
-    <!-- Status dot -->
-    <LookPair v-if="faces.length" :creatures="faces" class="[--look-under:var(--kt-shell-rail)] dark:[--look-under:#272421]"><span class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" /></LookPair>
-    <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" />
+  <div :draggable="!editingName" class="rail-item group flex items-center gap-2 [@media(pointer:coarse)]:gap-x-1.5 px-3 py-1.5 [@media(pointer:coarse)]:py-0.5 [@media(pointer:coarse)]:min-h-11 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 cursor-pointer" :class="{ 'opacity-70': resuming }" @click="onRowClick" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
+    <!-- What it does now -->
+    <LookPair v-if="faces.length" :creatures="faces" class="[--look-under:var(--kt-shell-rail)] dark:[--look-under:#272421]"
+      ><span class="flex kt-text-micro"><CreatureMark :state="mark" aria-hidden="true" :data-test="instance.is_live ? 'project-session-running' : undefined" /></span
+    ></LookPair>
+    <span v-else class="w-3 h-3 -mx-0.5 shrink-0 flex items-center justify-center kt-text-caption"><CreatureMark :state="mark" aria-hidden="true" :data-test="instance.is_live ? 'project-session-running' : undefined" /></span>
 
     <div class="flex-1 min-w-0">
-      <button type="button" class="block w-full min-w-0 text-left disabled:cursor-wait" :title="label || instance.config_name" :disabled="resuming" @click.stop="onRowClick">
+      <button type="button" class="block w-full min-w-0 text-left disabled:cursor-wait" :title="shownName" :disabled="resuming" @click.stop="onRowClick">
         <InlineName :defer-click="!instance.is_live" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="shownName" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @activate="onRowClick" @editing="editingName = $event" />
         <span v-if="resuming" class="block truncate kt-text-micro text-warm-500" data-test="rail-resuming">{{ resumeLabel(t, instance.saved_name) }}</span>
-        <span v-if="turnState && !asks.length" class="flex items-center gap-2 kt-text-micro" :class="statusColor" data-test="rail-turn">
-          <span class="truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ t(statusKey) }}</span>
+        <!-- One line: the time wraps out of it when the state needs the room. -->
+        <span v-if="turnState && !asks.length" class="flex flex-wrap gap-x-2 h-[1lh] overflow-hidden kt-text-micro" :class="statusColor" data-test="rail-turn">
+          <span class="max-w-full truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ turnState === "idle" && rested ? rested : t(statusKey) }}</span>
           <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
+          <span v-else-if="rested && turnState !== 'idle'" class="shrink-0 text-warm-500" data-test="rail-turn-ended">{{ rested }}</span>
         </span>
-        <span v-if="away" class="block truncate kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ sessionLine(useClusterStore().stoppingOf(instance.saved_name)) }}</span>
+        <span v-if="away" class="block truncate kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ sessionLine(useClusterStore().stoppingOf(instance.saved_name), away) }}</span>
       </button>
-      <WaitingLine :asks="asks" :name="shownName" class="w-full kt-text-micro" @pick="waiting.show" />
+      <WaitingLine :asks="asks" :marked="mark === 'waiting'" :name="shownName" class="w-full kt-text-micro" @pick="waiting.show" />
     </div>
 
+    <span v-if="marked?.pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" role="img" :aria-label="t('marks.pinned')" data-test="session-pinned" />
     <span v-if="instance.pwd_change_pending" class="shrink-0 kt-text-micro text-amber-shadow dark:text-amber-light" data-test="project-move-pending">{{ t("projectDrag.pendingBadge") }}</span>
 
     <!-- Surface indicators — Chat / Inspector -->
-    <button class="w-5 h-5 flex items-center justify-center rounded kt-text-micro font-mono shrink-0 disabled:cursor-wait" :disabled="resuming" :class="chatOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" :aria-label="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" @click.stop="toggleChat">C</button>
-    <button class="w-5 h-5 flex items-center justify-center rounded kt-text-micro font-mono shrink-0 disabled:cursor-wait" :disabled="resuming" :class="inspectorOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" :aria-label="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" @click.stop="toggleInspector">I</button>
+    <button class="rail-item__surface w-5 h-5 flex items-center justify-center rounded kt-text-caption shrink-0 disabled:cursor-wait" :disabled="resuming" :class="chatOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" :aria-label="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" @click.stop="toggleChat"><span class="i-carbon-chat" /></button>
+    <button class="rail-item__surface w-5 h-5 flex items-center justify-center rounded kt-text-caption shrink-0 disabled:cursor-wait" :disabled="resuming" :class="inspectorOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" :aria-label="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" @click.stop="toggleInspector"><span class="i-carbon-radar" /></button>
 
-    <button type="button" class="w-5 h-5 flex items-center justify-center shrink-0 rounded text-warm-500 hover:bg-warm-300 dark:hover:bg-warm-700" :title="t('lab.rail.turn.actions')" data-test="rail-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
+    <button type="button" class="[@media(pointer:coarse)]:-ml-1.5 [@media(pointer:coarse)]:-mr-3 w-5 h-5 flex items-center justify-center shrink-0 rounded text-warm-500 hover:bg-warm-300 dark:hover:bg-warm-700" :title="t('lab.rail.turn.actions')" data-test="rail-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
 
     <Teleport to="body">
-      <RailContextMenu v-if="menuPosition" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" @end="endConversation" />
+      <RailContextMenu v-if="menuPosition" :name="shownName" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" :marks="marked" @end="endConversation" @leave="keepOf" @mark="setMark" />
     </Teleport>
   </div>
 </template>
@@ -36,58 +41,69 @@ import { resumeLabel } from "@/platform/api/resumeProgress"
 import { computed, ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import CreatureMark from "@/design/CreatureMark.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
+import { MARKS } from "@/features/history/list/markEntries"
+import { whenLabel } from "@/features/history/list/historyRows"
+import { allStopped } from "@/features/session/model/creatures"
 import InlineName from "@/design/InlineName.vue"
 import RailContextMenu from "@/features/shell/rail/RailContextMenu.vue"
 import LookPair from "@/features/looks/figure/LookPair.vue"
-import { looksShown } from "@/features/looks/store/shown"
+import { facesShown } from "@/features/looks/store/shown"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import { railMenuItems } from "@/features/shell/rail/railMenu"
 import { popOutInstance } from "@/features/shell/popout/useDesktopPopout"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { runActionMenuId } from "@/ext/kinds/actions"
 import { useRailTurn } from "@/features/shell/rail/useRailTurn"
+import { useLeaving } from "@/features/shell/rail/useOpenStudio"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { asksOf } from "@/features/shell/waiting/asks"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { someoneWorks } from "@/features/graph/model/working"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { namesOf, useSessionMarksStore } from "@/features/shell/store/sessionMarks"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { popoutWindowsSupported } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
 import { nativeMenuSupported, showNativeMenu } from "@/platform/desktop/nativeMenu"
 
-const props = defineProps({ instance: { type: Object, required: true }, label: { type: String, default: "" } })
+const props = defineProps({ instance: { type: Object, required: true }, label: { type: String, default: "" }, session: { type: Object, default: null } })
 const tabs = useTabsStore()
 const conversations = useConversationsStore()
 const { t } = useI18n()
 const menuPosition = ref(null)
 const editingName = ref(false)
-const sessionTitle = useSessionTitle({ savedName: () => props.instance.saved_name })
+const sessionTitle = useSessionTitle({ savedName: () => props.instance.saved_name, given: () => [props.label, props.instance.config_name] })
 
 const { awaySentence, sessionLine } = useMachineTexts()
-const away = computed(() => (props.instance.is_live ? null : useClusterStore().awayOf(props.instance.saved_name)))
-const runtimeTarget = computed(() => (props.instance.is_live ? props.instance.runtime_id : away.value ? props.instance.saved_name : null))
+const away = computed(() => useClusterStore().waitsFor(props.instance))
+// One that this computer still brings back is opened as a saved one.
+const awayElsewhere = computed(() => Boolean(away.value) && away.value.nodeId !== "_host")
+const runtimeTarget = computed(() => (props.instance.is_live ? props.instance.runtime_id : awayElsewhere.value ? props.instance.saved_name : null))
 const surfaces = computed(() => (runtimeTarget.value ? tabs.surfaceTabsForTarget(runtimeTarget.value) : {}))
 const chatOpen = computed(() => Boolean(surfaces.value.chat))
 const inspectorOpen = computed(() => Boolean(surfaces.value.inspector))
 const resuming = computed(() => conversations.isResuming(props.instance.conversation_id || props.instance.id))
 
-const { state: turnState, elapsed } = useRailTurn(() => props.instance)
-const shownName = computed(() => sessionTitle.label.value || props.label || props.instance.config_name || "")
+const { state: turnState, elapsed, restsSince } = useRailTurn(() => props.instance)
+const rested = computed(() => whenLabel(restsSince.value, t))
+const shownName = sessionTitle.name
+const marks = useSessionMarksStore()
+const savedName = computed(() => props.session?.name || props.instance.saved_name)
+const marked = computed(() => (savedName.value ? { pinned: marks.isPinned(savedName.value), hidden: marks.isHidden(savedName.value), live: props.instance.is_live } : null))
 const waiting = useWaiting()
 const asks = computed(() => (runtimeTarget.value ? asksOf(waiting.items.value, runtimeTarget.value) : []))
-const faces = computed(() => (looksShown.value ? (props.instance.creatures || []).filter((one) => one.look) : []))
-const statusDot = computed(() => {
-  if (!props.instance.is_live) return "bg-warm-400"
-  return (
-    {
-      running: "bg-aquamarine",
-      paused: "bg-amber",
-      errored: "bg-coral",
-    }[props.instance.status] ?? "bg-warm-400"
-  )
+const faces = computed(() => (facesShown.value ? (props.instance.creatures || []).filter((one) => one.look) : []))
+const MARKS_OF_TURNS = { running: "processing", waiting: "waiting", outage: "outage", failed: "error" }
+/** The state its mark shows: what its turn does, else idle. */
+const mark = computed(() => {
+  if (!props.instance.is_live || allStopped(props.instance)) return "stopped"
+  if (props.instance.status === "errored") return "error"
+  return MARKS_OF_TURNS[turnState.value] || "idle"
 })
 const statusKey = computed(() => (turnState.value === "outage" ? "outage.waiting" : `lab.rail.turn.${turnState.value}`))
 const statusColor = computed(
@@ -102,7 +118,12 @@ const statusColor = computed(
     })[turnState.value] || "text-warm-500",
 )
 
+function setMark(id) {
+  void marks.mark(namesOf(savedName.value, props.session?.parts), MARKS[id])
+}
+
 function runMenuChoice(id) {
+  if (MARKS[id]) return setMark(id)
   switch (id) {
     case "toggle-chat":
       return void toggleChat()
@@ -114,9 +135,19 @@ function runMenuChoice(id) {
       return onDetach()
     case "end":
       return void endConversation()
+    case "make-creature":
+    case "save-team":
+      return void keepOf(id)
     default:
       return void runActionMenuId(id, { id: props.instance.id ?? "", name: props.instance.config_name || "" })
   }
+}
+
+const { saveTeam, makeCreature } = useLeaving()
+
+function keepOf(id) {
+  const { runtime_id: session, creatures } = props.instance
+  return id === "save-team" ? saveTeam(session) : makeCreature(session, creatures[0].creature_id)
 }
 
 async function openMenu(position) {
@@ -126,6 +157,7 @@ async function openMenu(position) {
       chatOpen: chatOpen.value,
       inspectorOpen: inspectorOpen.value,
       canPopOut: popoutWindowsSupported(),
+      marks: marked.value,
       t,
     })
     if (await showNativeMenu(items, runMenuChoice)) return
@@ -165,8 +197,7 @@ async function openSurface(surface) {
       await conversations.openSurface(props.instance, surface)
     }
   } catch (err) {
-    const message = err?.response?.data?.detail || err?.message || String(err)
-    ElMessage.error(t("sessions.resumeFailed", { message }))
+    tellNotResumed(t, err)
   }
 }
 
@@ -180,15 +211,17 @@ const sayWhatWaits = useWaitingToast()
 async function endConversation() {
   const instance = props.instance
   const initialTarget = runtimeTarget.value
-  const action = t("shell.rail.endConversation")
-  try {
-    await ElMessageBox.confirm(t("shell.rail.endConfirm"), action, {
-      type: "warning",
-      confirmButtonText: action,
-      cancelButtonText: t("common.cancel"),
-    })
-  } catch {
-    return
+  if (instance.is_live && (await someoneWorks({ session: instance.runtime_id }))) {
+    const action = t("shell.rail.endConversation")
+    try {
+      await ElMessageBox.confirm(t("shell.rail.endConfirm"), action, {
+        type: "warning",
+        confirmButtonText: action,
+        cancelButtonText: t("common.cancel"),
+      })
+    } catch {
+      return
+    }
   }
 
   const target = runtimeTarget.value || initialTarget
@@ -202,3 +235,22 @@ async function endConversation() {
   }
 }
 </script>
+
+<style scoped>
+.rail-item {
+  container-type: inline-size;
+}
+/* In a narrow rail their room goes to the name; the row opens the chat, its menu both. */
+@container (max-width: 199px) {
+  .rail-item__surface {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  @container (max-width: 319px) {
+    .rail-item__surface {
+      display: none;
+    }
+  }
+}
+</style>

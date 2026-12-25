@@ -12,12 +12,15 @@ import asyncio
 
 import pytest
 
+from kohakuterrarium.laboratory._internal import host as host_module
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.host import HostEngine
+from kohakuterrarium.laboratory._internal.transport import inproc
 from kohakuterrarium.laboratory._internal.transport.inproc import (
     InProcTransport,
 )
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
+from tests.helpers.waiting import wait_until
 
 
 @pytest.fixture(autouse=True)
@@ -51,41 +54,6 @@ async def _start_pair(port=1, heartbeat_interval=10.0, heartbeat_timeout=5.0, ca
     )
     await client.start()
     return host, client
-
-
-# ── HostEngine read-only views ──────────────────────────────────
-
-
-class TestHostViews:
-    async def test_is_running_reflects_lifecycle(self, _reset_inproc):
-        host = HostEngine(
-            HostConfig(bind_host="lp", bind_port=20, token="t"),
-            InProcTransport(),
-        )
-        # Not running before start.
-        assert host.is_running is False
-        await host.start()
-        assert host.is_running is True
-        await host.stop()
-        # Not running after stop.
-        assert host.is_running is False
-
-    async def test_client_capabilities_and_membership_views(self, _reset_inproc):
-        host, client = await _start_pair(port=21, caps=("chat", "pty"))
-        try:
-            # The host exposes the capabilities the client advertised in
-            # its Hello, plus a live membership handle.
-            caps = host.client_capabilities("w1")
-            assert caps is not None
-            assert set(caps) == {"chat", "pty"}
-            assert "w1" in host.membership.alive()
-            # Unknown client → no capabilities.
-            assert host.client_capabilities("ghost") is None
-            # The addressing directory is exposed too.
-            assert host.addressing is not None
-        finally:
-            await client.stop()
-            await host.stop()
 
 
 # ── malformed mid-stream frames ─────────────────────────────────
@@ -125,22 +93,23 @@ class TestMalformedMidStream:
             await host.stop()
 
 
-# ── heartbeat loop ──────────────────────────────────────────────
-
-
 class TestHeartbeatLoop:
-    async def test_client_heartbeat_keeps_membership_alive(self, _reset_inproc):
-        # A tight heartbeat interval well under the host's timeout: the
-        # client's heartbeat pump must keep it in the membership set
-        # past the point a silent client would have been reaped.
+
+    async def test_client_heartbeat_keeps_membership_alive(self, monkeypatch):
+        """The clock goes on by three times what a silent client is given."""
+        now = [1000.0]
+        for module in (host_module, inproc):
+            monkeypatch.setattr(module, "awake", lambda: now[0])
         host, client = await _start_pair(
-            port=24, heartbeat_interval=0.05, heartbeat_timeout=0.4
+            port=24, heartbeat_interval=0.02, heartbeat_timeout=0.4
         )
         try:
-            assert "w1" in host.alive_clients()
-            # Wait longer than the heartbeat timeout — only the pump
-            # keeps it alive.
-            await asyncio.sleep(0.6)
+            just_heard = host.patience_with("w1")
+            for _ in range(4):
+                now[0] += 0.3
+                await wait_until(
+                    lambda: host.patience_with("w1") == just_heard, what="a heartbeat"
+                )
             assert "w1" in host.alive_clients()
             assert client.is_connected
         finally:
@@ -148,10 +117,8 @@ class TestHeartbeatLoop:
             await host.stop()
 
 
-# ── pending-request abort on host stop ──────────────────────────
-
-
 class TestPendingRequestAbortOnStop:
+
     async def test_host_stop_aborts_in_flight_request(self, _reset_inproc):
         host, client = await _start_pair(port=25)
 

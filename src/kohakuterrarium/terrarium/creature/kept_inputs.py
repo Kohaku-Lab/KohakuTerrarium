@@ -7,9 +7,9 @@ from typing import Any
 from uuid import uuid4
 
 import kohakuterrarium.session.typed_inputs as typed_inputs
-from kohakuterrarium.core.agent.turn.pictures import (
-    drop_unused_pictures,
-    pictures_as_files,
+from kohakuterrarium.core.given.files import (
+    drop_unused,
+    as_session_files,
 )
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.llm.message import content_parts_to_dicts
@@ -24,6 +24,8 @@ KEPT_FIELDS = ("content", "branch_view", "viewing", "way")
 
 # Input that still runs; it belongs to the engine and outlives its client.
 _running: set[asyncio.Task] = set()
+# Those of each creature, by its identity.
+_running_of: dict[int, set[asyncio.Task]] = {}
 
 
 def run_detached(work: Coroutine[Any, Any, Any]) -> asyncio.Task:
@@ -32,6 +34,26 @@ def run_detached(work: Coroutine[Any, Any, Any]) -> asyncio.Task:
     _running.add(task)
     task.add_done_callback(_running.discard)
     return task
+
+
+def run_input(creature: Any, work: Coroutine[Any, Any, Any]) -> None:
+    """Run the input ``work`` of ``creature``, which :func:`has_input` knows at once."""
+    key, task = id(creature), run_detached(work)
+    _running_of.setdefault(key, set()).add(task)
+
+    def over(_: asyncio.Task) -> None:
+        # Holds the creature, so that its identity is no other's meanwhile.
+        left = _running_of[id(creature)]
+        left.discard(task)
+        if not left:
+            del _running_of[id(creature)]
+
+    task.add_done_callback(over)
+
+
+def has_input(creature: Any) -> bool:
+    """Whether an input of a client is on its way to ``creature`` or runs."""
+    return id(creature) in _running_of
 
 
 class NoClient:
@@ -66,7 +88,8 @@ class KeptInput:
     async def take(self) -> bool:
         """Write it down; False when the input sent under this id was here before.
 
-        The pictures of ``entry`` are files of the session afterwards.
+        It outlasts a power cut then. The pictures and files of ``entry`` are files of
+        the session afterwards.
         """
         inbox = getattr(self._creature.agent, "_event_inbox", None)
         waiting = inbox.envelopes() if inbox is not None else ()
@@ -76,30 +99,38 @@ class KeptInput:
     def _take(self, store: Any, agent: str, queued: set[str]) -> bool:
         entry = None
         if self.entry is not None:
-            self.entry["content"] = pictures_as_files(self.entry["content"], store)
+            self.entry["content"] = as_session_files(self.entry["content"], store)
             entry = {"id": self.input_id, **self.entry}
-        return typed_inputs.take(
+        is_new = typed_inputs.take(
             store, agent, entry, sent_as=self.sent_as, queued=queued
         )
+        store.secure()
+        return is_new
+
+    async def is_there(self) -> None:
+        """Return once what was taken before outlasts a power cut."""
+        await self._on_disk(lambda store, _agent: store.secure())
 
     async def settle(self) -> None:
         await self._on_disk(typed_inputs.settle, self.input_id)
 
     async def withdraw(self) -> None:
-        """Forget an input that was taken back, and the pictures only it had."""
+        """Forget an input that was taken back, and the pictures and files only it had."""
         await self._on_disk(self._withdraw, self._waiting())
 
     def _withdraw(self, store: Any, agent: str, waiting: list[Any]) -> None:
         content = typed_inputs.settle(store, agent, self.input_id)
-        drop_unused_pictures(content, store, waiting)
+        store.secure()
+        drop_unused(content, store, waiting)
 
     async def change(self, content: Any) -> None:
         await self._on_disk(self._change, content, self._waiting())
 
     def _change(self, store: Any, agent: str, content: Any, waiting: list[Any]) -> None:
-        content = pictures_as_files(content, store)
+        content = as_session_files(content, store)
         before = typed_inputs.change(store, agent, self.input_id, content)
-        drop_unused_pictures(before, store, waiting)
+        store.secure()
+        drop_unused(before, store, waiting)
 
     def _waiting(self) -> list[Any]:
         """What the creatures of this session file have yet to answer."""
@@ -120,7 +151,7 @@ class KeptInput:
 
     def _leave_unsent(self, store: Any, agent: str) -> None:
         entry = {"id": self.input_id, "boot_id": "", "ts": 0.0, **(self.entry or {})}
-        entry["content"] = pictures_as_files(entry.get("content"), store)
+        entry["content"] = as_session_files(entry.get("content"), store)
         typed_inputs.leave_unsent(store, agent, entry)
 
     async def _on_disk(
@@ -149,9 +180,25 @@ async def run_kept(
 
     They leave the file afterwards; when the creature cannot start, they are left unsent.
     """
+    await give_kept(creature, await keep_inputs(creature, entries), wake)
+
+
+async def keep_inputs(
+    creature: Any, entries: list[dict[str, Any]]
+) -> list[tuple[KeptInput, dict[str, Any]]]:
+    """Write inputs down as those of this process, for :func:`give_kept`."""
     inputs = [(KeptInput.of(creature, entry), entry) for entry in entries]
     for kept, _ in inputs:
         await kept.take()
+    return inputs
+
+
+async def give_kept(
+    creature: Any,
+    inputs: list[tuple[KeptInput, dict[str, Any]]],
+    wake: Callable[[], Awaitable[Any]],
+) -> None:
+    """The part of :func:`run_kept` that follows when the inputs are on disk."""
     try:
         await wake()
     except Exception as exc:
@@ -225,9 +272,13 @@ __all__ = [
     "KeptInput",
     "NoClient",
     "drop_unsent",
+    "has_input",
+    "give_kept",
     "inject_typed",
+    "keep_inputs",
     "plain_content",
     "run_detached",
+    "run_input",
     "run_kept",
     "send_unsent",
 ]

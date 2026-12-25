@@ -39,6 +39,10 @@ class UserNotFoundError(UserError):
     """Raised when a CRUD op targets a missing user."""
 
 
+class UserInactiveError(UserError):
+    """Raised when the right password was given for an account that is switched off."""
+
+
 def _iso_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -129,10 +133,18 @@ def get_user_by_username(conn: sqlite3.Connection, username: str) -> User | None
     return user_from_row(row)
 
 
+def _somebodys_hash(conn: sqlite3.Connection) -> str:
+    row = conn.execute("SELECT password_hash FROM users ORDER BY id LIMIT 1").fetchone()
+    return str(row["password_hash"]) if row else ""
+
+
 def verify_user_password(
     conn: sqlite3.Connection, username: str, password: str
 ) -> User | None:
-    """Return an active user only when the supplied password verifies."""
+    """The user whose password this is, else ``None``.
+
+    Raises :class:`UserInactiveError` when that account is switched off.
+    """
     row = conn.execute(
         "SELECT id, username, password_hash, role, is_active, "
         "created_at, last_login_at, kind, folders FROM users "
@@ -140,11 +152,13 @@ def verify_user_password(
         ((username or "").strip(),),
     ).fetchone()
     if row is None:
-        return None
-    if not row["is_active"]:
+        # As much work as for a known name, so that the time does not tell names.
+        verify_password(password, _somebodys_hash(conn))
         return None
     if not verify_password(password, str(row["password_hash"])):
         return None
+    if not row["is_active"]:
+        raise UserInactiveError("this account is switched off")
     return user_from_row(row)
 
 
@@ -209,14 +223,6 @@ def set_active(conn: sqlite3.Connection, user_id: int, is_active: bool) -> None:
     conn.commit()
 
 
-def touch_last_login(conn: sqlite3.Connection, user_id: int) -> None:
-    conn.execute(
-        "UPDATE users SET last_login_at = ? WHERE id = ?",
-        (_iso_now(), user_id),
-    )
-    conn.commit()
-
-
 def delete_user(conn: sqlite3.Connection, user_id: int) -> bool:
     """Returns True if a row was deleted, False if nothing matched."""
     cur = conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
@@ -249,7 +255,6 @@ __all__: Iterable[str] = (
     "set_kind",
     "set_password",
     "set_role",
-    "touch_last_login",
     "validate_username",
     "verify_user_password",
 )

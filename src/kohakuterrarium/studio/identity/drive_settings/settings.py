@@ -12,6 +12,7 @@ concurrency. Saving persists configuration only; :func:`apply_runtime` performs
 the separate live-application operation.
 """
 
+import errno
 import hashlib
 import json
 from dataclasses import dataclass, field, replace
@@ -32,7 +33,6 @@ from kohakuterrarium.studio.identity.drive_settings.io import (
     _check_expected_revision,
 )
 from kohakuterrarium.terrarium.drive.config import (
-    DriveRetentionConfig,
     DriveRetryConfig,
     DriveRuntimeConfig,
     DriveRuntimeSpec,
@@ -49,6 +49,7 @@ from kohakuterrarium.terrarium.drive.registration.options import (
 )
 from kohakuterrarium.terrarium.drive.snapshot.snapshot import EnabledRegistrySnapshot
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.computer import disk_full
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -168,16 +169,11 @@ def _parse_runtime(raw: dict[str, Any]) -> DriveRuntimeConfig:
         if name in raw:
             kwargs[name] = raw[name]
     retry_raw = _require_dict(raw.get("retry"), "runtime.retry")
-    retention_raw = _require_dict(raw.get("retention"), "runtime.retention")
     # Nested runtime dataclasses enforce their own field invariants in
     # ``__post_init__`` and raise ``DriveValidationError`` for malformed values.
     if retry_raw:
         kwargs["retry"] = DriveRetryConfig(
             **_filter_dataclass(DriveRetryConfig, retry_raw)
-        )
-    if retention_raw:
-        kwargs["retention"] = DriveRetentionConfig(
-            **_filter_dataclass(DriveRetentionConfig, retention_raw)
         )
     return DriveRuntimeConfig(**kwargs)
 
@@ -263,14 +259,6 @@ def settings_to_dict(settings: DriveSettings) -> dict[str, Any]:
                 "max_backoff_s": runtime.retry.max_backoff_s,
                 "jitter": runtime.retry.jitter,
             },
-            "retention": {
-                "terminal_days": runtime.retention.terminal_days,
-                "acknowledged_delivery_days": runtime.retention.acknowledged_delivery_days,
-                "superseded_delivery_days": runtime.retention.superseded_delivery_days,
-                "dead_letter_days": runtime.retention.dead_letter_days,
-                "progress_max_count": runtime.retention.progress_max_count,
-                "progress_max_age_days": runtime.retention.progress_max_age_days,
-            },
         },
         "registrations": {
             name: {
@@ -298,7 +286,8 @@ def load_settings() -> DriveSettings:
     """Load and validate Drive settings, initializing defaults when absent.
 
     Initialization is atomic and followed by a normal load so the result always
-    includes its content-hash revision. Malformed files remain untouched and
+    includes its content-hash revision; where nothing can be written, also because the
+    disk is full, the defaults are returned without a file. Malformed files remain untouched and
     raise :class:`DriveValidationError`.
     """
     path = drive_settings_path()
@@ -310,6 +299,11 @@ def load_settings() -> DriveSettings:
             # file; lock failures without a resulting file remain visible.
             if not path.exists():
                 raise
+        except OSError as exc:
+            refused = exc.errno in (errno.EACCES, errno.EPERM, errno.EROFS)
+            if not refused and disk_full(exc) is None:
+                raise
+            return default_settings()
     data = path.read_bytes()
     try:
         raw = yaml.safe_load(data.decode("utf-8"))

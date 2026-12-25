@@ -28,7 +28,7 @@ def _worker_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
+        help="Default: WARNING in a terminal, else INFO",
     )
     parser.add_argument(
         "--heartbeat-interval",
@@ -115,8 +115,7 @@ def add_client_alias(subparsers) -> None:
         "client",
         help="Run a lab-client worker (alias for `kt lab-client`)",
         description=(
-            "Connect to a lab-host as a worker. Hosts creatures the controller "
-            "schedules onto this node. Outbound-only — does NOT expose ports."
+            "Connect to a lab-host as a worker and run the creatures it sends here. Only connects outward; opens no ports."
         ),
     )
     _worker_options(parser)

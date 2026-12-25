@@ -12,7 +12,7 @@
     </div>
     <div data-control="setup.value:key">
       <label :class="LABEL" :for="`${id}-key`">{{ t("setup.value.key") }}</label>
-      <input :id="`${id}-key`" v-model="key" type="password" :class="INPUT" v-bind="PLAIN" :aria-describedby="`${id}-hint`" data-test="setup-value-key" />
+      <SecretInput :id="`${id}-key`" v-model="key" :class="INPUT" :aria-describedby="`${id}-hint`" data-test="setup-value-key" />
       <p :id="`${id}-hint`" :class="HINT" class="!mt-1">{{ t("connect.key.optional") }}</p>
     </div>
     <button type="submit" :class="PRIMARY" class="sm:self-start" :disabled="!address.trim()" data-control="setup.send" data-test="setup-value-send">{{ t("setup.value.send") }}</button>
@@ -22,6 +22,7 @@
 <script setup>
 import { onMounted, ref, useId } from "vue"
 
+import SecretInput from "@/design/text/SecretInput.vue"
 import { HINT, INPUT, LABEL, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 import { useI18n } from "@/platform/i18n/i18n"
 

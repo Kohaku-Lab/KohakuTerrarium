@@ -8,7 +8,8 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.studio.identity.session_summary import load_settings
+from kohakuterrarium.modules.plugin.usage import last_rows
+from kohakuterrarium.studio.identity.session_summary import settings_now
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
@@ -21,7 +22,11 @@ from kohakuterrarium.studio.sessions.summary.record import (
     write_summary,
 )
 from kohakuterrarium.studio.sessions.summary.sources import one_line
-from kohakuterrarium.studio.sessions.summary.tracking import hook_of, summary_llm
+from kohakuterrarium.studio.sessions.summary.tracking import (
+    ROLE,
+    hook_of,
+    summary_llm,
+)
 from kohakuterrarium.studio.sessions.summary.writer import (
     MANUAL,
     count_turns,
@@ -59,22 +64,42 @@ async def set_user_summary(store: Any, text: str) -> dict:
 
 
 async def regenerate(store: Any) -> dict:
-    """Write a fresh summary from the configured source, replacing any summary."""
-    settings = load_settings()
+    """Write a fresh summary from the configured source, replacing any summary.
+
+    ``failed`` of the answer, which is not stored, says why the model did not write it.
+    """
+    settings = await settings_now()
     hook = hook_of(store)
+    agent = primary_agent(await store.run(store.load_meta))
+    used: list[dict] = []
     if hook is not None:
-        meta = await store.run(store.load_meta)
-        agent = primary_agent(meta)
 
         def factory() -> Any:
             return hook.llm_for(agent, settings)
+
+        def count(llm: Any) -> None:
+            hook.count(agent, llm)
 
     else:
 
         def factory() -> Any:
             return summary_llm(None, settings)
 
-    record = await summarize(store, settings, llm_factory=factory, reason=MANUAL)
+        def count(llm: Any) -> None:
+            used.extend(last_rows(ROLE, llm))
+
+    why: list[str] = []
+    record = await summarize(
+        store,
+        settings,
+        llm_factory=factory,
+        reason=MANUAL,
+        failed=why.append,
+        count=count,
+    )
+    for row in used:
+        row["name"] = row.pop("subagent")
+        await store.run(store.append_event, agent, "subagent_token_usage", row)
     if record is None:
-        return read_summary(await store.run(store.load_meta))
-    return record
+        record = read_summary(await store.run(store.load_meta))
+    return {**record, "failed": why[0]} if why else record

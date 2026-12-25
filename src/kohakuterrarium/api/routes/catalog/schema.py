@@ -1,6 +1,7 @@
 """Schema route — returns the param list for a module entry.
 
-Built-in schemas are pure-Python introspection (cheap). Custom/package
+Built-in schemas are pure-Python introspection (cheap). A plugin of KT or of a package
+says its own in ``schema``, as its editor in the settings has it. Custom/package
 schemas read source files + optional ``<stem>.schema.json`` sidecars,
 so the resolution path goes through ``asyncio.to_thread``.
 """
@@ -9,21 +10,23 @@ import asyncio
 import json
 from pathlib import Path
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_to_read
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.catalog.introspect import (
     builtin_schema,
     custom_schema,
+    plugin_schema,
     resolve_module_source,
 )
 from kohakuterrarium.studio.editors.codegen.module_class import class_of_module
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.studio.editors.workspace.wiring import declared_class
 
-router = APIRouter()
+router = Router()
 
 
 class ModuleSchemaRequest(BaseModel):
@@ -76,6 +79,11 @@ async def module_schema(
     # Trigger tools expose no editable options because runtime add_* calls supply them.
     if req.type == "trigger":
         return builtin_schema("tools")
+
+    if req.kind == "plugins" and req.type in ("builtin", "package"):
+        declared = await asyncio.to_thread(plugin_schema, req.name, req.module)
+        if declared is not None:
+            return declared
 
     if req.type == "builtin":
         return builtin_schema(req.kind)

@@ -6,6 +6,7 @@ managers go on there; those of a closed account stop.
 """
 
 import asyncio
+import contextlib
 from pathlib import Path
 from typing import Any
 
@@ -19,13 +20,14 @@ from kohakuterrarium.api.auth.first_admin import (
 )
 from kohakuterrarium.api.auth.host_paths import HostPaths, user_paths
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.scopes import _user_session_dir
+from kohakuterrarium.api.auth.scopes import AccountShutError, _user_session_dir
 from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.deps import _session_dir, has_accounts, service_of
 from kohakuterrarium.api.managers.facts import server_facts
 from kohakuterrarium.laboratory._internal.client import RequestAbortedError
-from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
+from kohakuterrarium.laboratory.node.apart.stopped import NodeStoppedError
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
+from kohakuterrarium.studio.node.sessions.news import tell_asked
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.logging import get_logger
 
@@ -34,6 +36,8 @@ logger = get_logger(__name__)
 TEND_EVERY_S = 60
 STOP_WITHIN_S = 20
 SHARED = ""
+# The node process is about to end, or has ended, and its managers with it.
+_PROCESS_ENDS = (NodeStoppedError, NodeLostError, RequestAbortedError)
 
 
 class AccountManagers:
@@ -68,6 +72,8 @@ class Keeper:
         # The service whose node was asked last, and how many managers are there.
         self._asked: dict[str, Any] = {}
         self._living: dict[str, int] = {}
+        # What those of each account asked the user when they were last heard of.
+        self._asks: dict[str, list[str]] = {}
         self._task: asyncio.Task | None = None
         self._has_looked = False
         self._look = asyncio.Event()
@@ -79,6 +85,7 @@ class Keeper:
 
     def start(self, after: asyncio.Task | None = None) -> None:
         """Bring everyone in, once ``after`` has restored the sessions."""
+        self._has_looked = False
         self._task = asyncio.create_task(self._keep(after), name=type(self).__name__)
 
     def has_any(self) -> bool:
@@ -127,6 +134,9 @@ class Keeper:
             service, f"{self.KIND}.{operation}", account=account, **args
         )
         self._living[name] = found["living"]
+        if found["asks"] != self._asks.get(name, []):
+            self._asks[name] = found["asks"]
+            tell_asked(service)
         return found["answer"]
 
     async def _move_to(self, name: str, service: Any) -> None:
@@ -144,6 +154,7 @@ class Keeper:
         ``closed``.
         """
         self._living.pop(name, None)
+        self._asks.pop(name, None)
         service = self._asked.pop(name, None)
         if service is None or (directory_of(service) is not None and not closed):
             return
@@ -151,6 +162,9 @@ class Keeper:
             await asyncio.wait_for(
                 ask_here(service, f"{self.KIND}.stop"), STOP_WITHIN_S
             )
+        except _PROCESS_ENDS:
+            # They ended with it.
+            return
         except Exception:  # noqa: BLE001 - the others stop all the same
             logger.exception("The managers of an account did not stop", kind=self.KIND)
 
@@ -184,11 +198,15 @@ class Keeper:
         ]
         for user in needed:
             # Their node processes start side by side.
-            self._service(user)
+            with contextlib.suppress(AccountShutError):
+                self._service(user)
         for user in needed:
             try:
                 await self.ask(user, "tend")
-            except (NodeStoppedError, NodeLostError, RequestAbortedError):
+            except AccountShutError:
+                # It was shut since the accounts were read; the next look parts from it.
+                continue
+            except _PROCESS_ENDS:
                 # There are some, and their process calls for a look when it is back.
                 self._living.setdefault(_name(user), 1)
             except Exception:  # noqa: BLE001 - the others are looked after all the same

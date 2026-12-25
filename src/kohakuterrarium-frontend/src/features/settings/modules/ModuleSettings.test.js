@@ -11,7 +11,13 @@ vi.mock("@/platform/api/api", () => ({
   moduleDefaultsAPI: { list: vi.fn(), patch: vi.fn() },
 }))
 vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
-vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
+vi.mock("@/platform/i18n/i18n", () => ({
+  useI18n: () => ({
+    t: (key) => key,
+    describe: (module) => module.description || "",
+    locale: { value: "en" },
+  }),
+}))
 
 const modules = () => [
   {
@@ -240,7 +246,7 @@ it.each([
     expect(wrapper.find("select").exists()).toBe(true)
     await open("settings.modules.plugins")
     const row = (name) =>
-      wrapper.findAll(".rounded-lg.border").find((entry) => entry.text().includes(name))
+      wrapper.findAll("[data-module]").find((entry) => entry.text().includes(name))
     for (const name of ["goal", "no_schema"]) {
       expect(row(name).find("[aria-expanded]").exists()).toBe(false)
       expect(row(name).find(".i-carbon-chevron-down").exists()).toBe(false)
@@ -250,7 +256,8 @@ it.each([
     expect(row("goal").text()).toContain("Goal guidance")
     await row("goal").find("button").trigger("click")
     await flushPromises()
-    if (props.sessionId) expect(moduleAPI.toggle).toHaveBeenCalledWith("s", "a", "plugin", "goal")
+    if (props.sessionId)
+      expect(moduleAPI.toggle).toHaveBeenCalledWith("s", "a", "plugin", "goal", true)
     else expect(moduleDefaultsAPI.patch).toHaveBeenCalledWith("plugin", "goal", { enabled: true })
     await open("configurable")
     await row("configurable").find("input").setValue("20")
@@ -523,7 +530,7 @@ it("turns a tool off, then refreshes the list so a changed origin shows", async 
     .find((b) => b.text() === "on")
     .trigger("click")
   await flushPromises()
-  expect(moduleAPI.toggle).toHaveBeenCalledWith("s", "a", "tool", "lab_query")
+  expect(moduleAPI.toggle).toHaveBeenCalledWith("s", "a", "tool", "lab_query", false)
   expect(moduleAPI.list).toHaveBeenCalledTimes(2)
   expect(row("lab_query").find("[data-test='off-label']").exists()).toBe(true)
   expect(row("read").find("[data-test='origin-badge']").text()).toBe("plugin:fs")

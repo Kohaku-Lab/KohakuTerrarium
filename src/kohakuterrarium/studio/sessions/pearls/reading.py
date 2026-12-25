@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.pearls.read import version_detail
+from kohakuterrarium.session.pearls.record import PICTURES
 from kohakuterrarium.session.pearls.shelf import (
     pearl_of_file,
     pearl_stamp,
@@ -31,13 +32,14 @@ async def pearl_of(
     goes on with the session, and ``away`` says that it is not connected.
     """
     found = await asyncio.to_thread(pearl_of_file, path, creature, pearl_id)
-    running = await _running(service, path, found["creature"])
+    running = await running_as(service, path, found["creature"])
     away = "" if running else await away_machine(service, path)
     machine = await asyncio.to_thread(owner_of, path)
     return found | {"running": running, "machine": machine, "away": bool(away)}
 
 
-async def _running(service: Any, path: Path, creature: str) -> dict[str, str] | None:
+async def running_as(service: Any, path: Path, creature: str) -> dict[str, str] | None:
+    """The ``session`` and ``creature`` ids of a creature of the session at ``path`` that runs."""
     if (found := await where_running(service, path)) is None:
         return None
     for one in await service.list_creatures():
@@ -76,8 +78,8 @@ async def pearl_text_of(
     asked = path, creature, pearl_id, version_id
     pearl, version = await asyncio.to_thread(version_of_file, *asked)
     content = b""
-    if pearl["kind"] != "image":
-        content = await _bytes_of(await _source(service, path, version))
+    if pearl["kind"] not in PICTURES:
+        content = await bytes_of(await source_of(service, path, version))
     return version_detail(pearl, version, content)
 
 
@@ -87,18 +89,20 @@ async def pearl_file_of(
     """The content file of one version."""
     asked = path, creature, pearl_id, version_id
     _, version = await asyncio.to_thread(version_of_file, *asked)
-    source = await _source(service, path, version)
+    source = await source_of(service, path, version)
     return replace(source, media_type=version["media_type"])
 
 
-async def _source(service: Any, path: Path, version: dict[str, Any]) -> FileSource:
+async def source_of(service: Any, path: Path, version: dict[str, Any]) -> FileSource:
+    """The content of a version, from here or the machine of its session."""
     source = await artifact_source(service, path, version["artifact"])
     if source is None:
         raise NotFoundError("The content of this version is not in the session.")
     return source
 
 
-async def _bytes_of(source: FileSource) -> bytes:
+async def bytes_of(source: FileSource) -> bytes:
+    """All that ``source`` holds."""
     if source.path is not None:
         return await asyncio.to_thread(source.path.read_bytes)
     return b"".join([part async for part in source.read(0, source.size)])
@@ -115,4 +119,13 @@ async def stamp_of(service: Any, path: Path | None, creature: str, pearl_id: str
     ]
 
 
-__all__ = ["pearl_file_of", "pearl_of", "pearl_text_of", "saved_as", "stamp_of"]
+__all__ = [
+    "bytes_of",
+    "pearl_file_of",
+    "pearl_of",
+    "pearl_text_of",
+    "running_as",
+    "saved_as",
+    "source_of",
+    "stamp_of",
+]

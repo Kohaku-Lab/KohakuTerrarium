@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from kohakuvault import KohakuVaultError
 
+from kohakuterrarium.session.building import ABANDONED_SECONDS
 from kohakuterrarium.session.migrations import MIGRATORS, ensure_latest_version
 import kohakuterrarium.session.migrations.v4.migrate as migrate_module
 from kohakuterrarium.session.migrations.v4 import conversations, copying
@@ -25,7 +26,7 @@ from kohakuterrarium.session.store.records.snapshot import (
 )
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.vault.io import read_prefix
-from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
+from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE, page_size
 from kohakuterrarium.studio.persistence.viewer.paths import is_session_file_name
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
@@ -202,6 +203,38 @@ def test_migrated_file_reads_the_same_and_stores_nodes(tmp_path):
         store.close(update_status=False)
 
 
+@both
+def test_a_damaged_row_does_not_come_over_and_is_counted(tmp_path, version):
+    source, target = tmp_path / "s.kohakutr", tmp_path / "s.v4.kohakutr"
+    _build(source, version, turns=3)
+    with closing(SessionStore(source)) as store:
+        store.meta["extra"] = store.state["alice:extra"] = {"kept": "x" * 90}
+        store.save_channel_message("ops", {"content": "y" * 90})
+        store.save_subagent(AGENT, "explore", 0, {"task": "z" * 90})
+        store.save_job("job-2", {"status": "w" * 90})
+    damaged = {
+        "meta": "extra",
+        "state": "alice:extra",
+        "channels": "ops:m000001",
+        "subagents": "alice:explore:0:meta",
+        "jobs": "job-2",
+    }
+    with closing(sqlite3.connect(source)) as db, db:
+        for table, key in damaged.items():
+            change = f"UPDATE {table} SET value = x'894B0101' WHERE key = ?"
+            assert db.execute(change, (key.encode(),)).rowcount == 1
+    {2: migrate_v2, 3: migrate_v3}[version](str(source), str(target))
+    with closing(sqlite3.connect(target)) as db:
+        for table, key in damaged.items():
+            query = f"SELECT count(*) FROM {table} WHERE key = ?"
+            assert db.execute(query, (key.encode(),)).fetchone() == (0,), table
+    with closing(SessionStore(target)) as store:
+        notes = [e for _, e in store.get_all_events() if e["type"] == "file_note"]
+        assert [note["others"] for note in notes] == [len(damaged)]
+        assert store.load_job("job-1")["status"] == "completed"
+        assert store.get_channel_messages("ops")[0]["content"] == "channel note"
+
+
 def test_refuses_a_missing_source_and_an_existing_target(tmp_path):
     source = tmp_path / "s.kohakutr.v2"
     target = tmp_path / "s.kohakutr-v4"
@@ -357,7 +390,7 @@ def test_only_long_abandoned_copies_are_cleared(tmp_path):
     recent = tmp_path / ".other.migrating"
     for path in (stale, stale_wal, recent):
         path.write_bytes(b"partial")
-    old = time.time() - copying.ABANDONED_SECONDS - 60
+    old = time.time() - ABANDONED_SECONDS - 60
     os.utime(stale, (old, old))
     os.utime(stale_wal, (old, old))
     migrate_v2(str(source), str(tmp_path / "s.kohakutr-v4"))
@@ -410,7 +443,7 @@ def test_a_disk_that_is_full_leaves_only_the_source(tmp_path, monkeypatch):
     _build(source, 2, turns=2)
     before = source.read_bytes()
 
-    def full(_, building):
+    def full(_, building, *_options):
         for name in ("", "-journal"):
             Path(f"{building}{name}").write_bytes(b"partial")
         raise sqlite3.OperationalError("database or disk is full")
@@ -480,7 +513,7 @@ def test_the_new_file_has_small_pages_and_no_search_tables(tmp_path, version):
     before = source.read_bytes()
     target = Path(ensure_latest_version(source))
     assert source.read_bytes() == before
-    assert page_size(target) == PAGE_SIZE
+    assert page_size(target) == SESSION_PAGE_SIZE
     with closing(sqlite3.connect(target)) as db:
         names = {row[0] for row in db.execute("SELECT name FROM sqlite_master")}
         (empty,) = db.execute("PRAGMA freelist_count").fetchone()

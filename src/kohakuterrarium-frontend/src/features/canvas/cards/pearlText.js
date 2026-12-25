@@ -25,6 +25,7 @@ const ICONS = {
   doc: "i-carbon-document",
   code: "i-carbon-code",
   image: "i-carbon-image",
+  video: "i-carbon-video",
 }
 
 export const pearlIcon = (kind) => ICONS[kind] || ICONS.page
@@ -34,7 +35,8 @@ const codeExtension = (title) => /\.([a-z]\w*)$/i.exec(title)?.[1] || ""
 
 /** The language id of a pearl's text; that of code follows from a title like "rate.py". */
 export function pearlLanguage(pearl) {
-  if (pearl.kind !== "code") return { page: "html", doc: "markdown" }[pearl.kind] || "plaintext"
+  if (pearl.kind !== "code")
+    return { page: "html", doc: "markdown", image: "xml" }[pearl.kind] || "plaintext"
   const known = languageOf(pearl.title)
   return known === "plaintext" ? codeExtension(pearl.title) || known : known
 }
@@ -44,6 +46,7 @@ const EXTENSIONS = {
   "text/markdown": "md",
   "text/plain": "txt",
   "image/jpeg": "jpg",
+  "image/svg+xml": "svg",
 }
 
 /** A download name: the title made safe, with the extension of its media type. */

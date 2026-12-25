@@ -1,0 +1,112 @@
+"""``kt shims``: install, show and remove the commands on the terminal."""
+
+import argparse
+
+from kohakuterrarium.cli.installs import kt_commands
+from kohakuterrarium.cli.shims import (
+    MODE_DEFER_PIPX,
+    SHIM_SUBCOMMANDS,
+    apply_plan,
+    build_plan,
+    is_ours,
+    shim_path,
+)
+from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words.layout import facts
+from kohakuterrarium.launcher.package_install import package_install
+
+
+def install_shims() -> int:
+    """Install terminal shims for the current runtime."""
+    plan = build_plan()
+    for line in apply_plan(plan):
+        print(line)
+    if plan.mode != MODE_DEFER_PIPX and not plan.on_path:
+        print()
+        missing = "{folder} is not on your PATH. To add it:"
+        print(say(missing, folder=plan.target_dir))
+        if plan.system == "Windows":
+            print(
+                "  [Environment]::SetEnvironmentVariable('Path', "
+                f"[Environment]::GetEnvironmentVariable('Path', 'User') + ';{plan.target_dir}', "
+                "'User')"
+            )
+        else:
+            startup = "in the startup file of your shell (~/.bashrc, ~/.zshrc, ...):"
+            print(f"  {say(startup)}")
+            print(f'  export PATH="{plan.target_dir}:$PATH"')
+    return 0
+
+
+def shims_status() -> int:
+    """Print shim installation and PATH status."""
+    plan = build_plan()
+    where = "{folder} (on PATH)" if plan.on_path else "{folder} (NOT on PATH)"
+    rows = (
+        ("way", plan.mode),
+        ("folder", say(where, folder=plan.target_dir)),
+        ("note", plan.note),
+    )
+    print("\n".join(facts(((say(name), value) for name, value in rows), indent="")))
+    for name in SHIM_SUBCOMMANDS:
+        dest = shim_path(plan, name)
+        state = "installed" if (dest.exists() and is_ours(dest)) else "missing"
+        print(f"  {name:<7} {say(state)}  ({dest})")
+    return 0
+
+
+def shims_uninstall() -> int:
+    """Remove only shims recognized as owned by KohakuTerrarium."""
+    plan = build_plan()
+    removed = 0
+    for name in SHIM_SUBCOMMANDS:
+        dest = shim_path(plan, name)
+        if dest.exists() or dest.is_symlink():
+            if is_ours(dest):
+                try:
+                    dest.unlink()
+                    print(say("removed {path}", path=dest))
+                    removed += 1
+                except OSError as exc:
+                    failed = "{path} could not be deleted: {reason}"
+                    print(say(failed, path=dest, reason=exc))
+            else:
+                print(say("{path} stays: it is not a command of KT", path=dest))
+    if removed == 0:
+        print(say("There is nothing to remove."))
+    return 0
+
+
+def shims_summary() -> str:
+    """One-line status for ``kt doctor`` (never raises)."""
+    own = package_install()
+    for command in kt_commands() if own else ():
+        if command.package == own:
+            return f"{command.path} ({own.manager})"
+    try:
+        plan = build_plan()
+    except Exception as exc:  # pragma: no cover - defensive
+        return say("unavailable ({reason})", reason=exc)
+    installed = [
+        name
+        for name in SHIM_SUBCOMMANDS
+        if (lambda d: d.exists() and is_ours(d))(shim_path(plan, name))
+    ]
+    if not installed:
+        return say("not installed (run `kt shims install`)")
+    where = "on PATH" if plan.on_path else "NOT on PATH"
+    return say(
+        f"{{names}} -> {{folder}} ({where})",
+        names=", ".join(installed),
+        folder=plan.target_dir,
+    )
+
+
+def shims_cli(args: argparse.Namespace) -> int:
+    """Dispatch shim management commands."""
+    command = getattr(args, "shims_command", None)
+    if command == "install":
+        return install_shims()
+    if command == "uninstall":
+        return shims_uninstall()
+    return shims_status()

@@ -217,6 +217,15 @@ def _undo_story(user: _User, llm: ScriptedLLM, cart: Path) -> None:
     assert cart.read_bytes().decode() == text.replace("LINE 9b", "LINE 9 of mine")
     assert not new.exists()
 
+    # Two changes of one file whose path is spelled in two ways.
+    again = {**helped, "path": f"{cart.parent}/there/../{cart.name}"}
+    cart.write_bytes(text.replace("line 3\r\n", "LINE 3\r\n").encode())
+    answer = user.undo({**edited, "only": [0]}, again)
+    assert (len(answer["done"]), answer["refused"]) == (2, [])
+    text = text.replace("LINE 9\r\nLINE 9b\r\n", "line 9\r\n")
+    assert cart.read_bytes().decode() == text
+    text = text.replace("line 9\r\n", "LINE 9\r\nLINE 9b\r\n")
+
     # An unsaved text of the editor is changed along, and never written.
     cart.write_bytes(text.encode())
     typed = text.replace("\r\n", "\n") + "typed\n"

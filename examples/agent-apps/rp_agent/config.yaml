@@ -1,59 +1,27 @@
-# RP Agent Configuration
-# A role-playing chatbot that keeps its character and facts in memory
+# A character to chat with, which remembers you.
+#
+#   kt run examples/agent-apps/rp_agent
+#
+# The character is a file of its own; write another one into
+# prompts/character.md and the rest stays.
 
 name: rp_agent
 version: "1.0"
 
-# It runs on your default model; `--llm NAME` picks another one.
 controller:
   temperature: 0.7
 
-# System prompt (loaded from file)
 system_prompt_file: prompts/system.md
 
-# Startup trigger - initialize character on start
+# {{ character }} in the prompt becomes the text of this file.
+prompt_context_files:
+  character: prompts/character.md
+
+# The first turn of a session, before you write anything.
 startup_trigger:
-  prompt: "Agent starting. Use memory_read to get your character definition and rules. Then greet as your character."
+  prompt: "The user just opened the chat. Greet them as your character."
 
-# Input configuration
-input:
-  type: cli
-  prompt: "User: "
-
-# Available tools (for the character and its sub-agents)
-tools:
-  - name: tree
-    type: builtin
-  - name: read
-    type: builtin
-  - name: write
-    type: builtin
-  - name: edit
-    type: builtin
-  - name: grep
-    type: builtin
-  - name: glob
-    type: builtin
-
-# Sub-agents
-subagents:
-  # Memory agents - background memory operations
-  - name: memory_read
-    type: builtin
-  - name: memory_write
-    type: builtin
-
-# Output configuration
-output:
-  type: stdout
-
-# Memory configuration
+# What it notes with `where: kept` belongs to this creature, whatever folder you
+# start it in.
 memory:
-  path: ./memory
-  init_files:
-    - character.md  # Role/character definition (read-only)
-    - rules.md      # Protected rules
-  writable_files:
-    - context.md
-    - facts.md
-    - preferences.md
+  folder: creature

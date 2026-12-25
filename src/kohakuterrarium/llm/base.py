@@ -8,7 +8,15 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, AsyncIterator, Callable, Protocol, runtime_checkable
 
-from kohakuterrarium.llm.message import Message
+from kohakuterrarium.llm.cache_lifetime import UNSTATED
+from kohakuterrarium.llm.endpoint import is_near
+from kohakuterrarium.llm.message import ADDED_TOOLS_KEY, Message
+from kohakuterrarium.llm.recovery.added_tools import (
+    AddedToolsRefused,
+    has_refused,
+    may_refuse_added_tools,
+    remember_refusal,
+)
 from kohakuterrarium.llm.recovery.context_repair import (
     CONTENT_REPAIR_LADDER,
     ContextRepair,
@@ -16,8 +24,15 @@ from kohakuterrarium.llm.recovery.context_repair import (
 from kohakuterrarium.llm.recovery.errors import (
     ErrorClass,
     RetryPolicy,
+    complaint_of,
     drop_last_tool_round,
-    provider_error_text,
+    own_words,
+    told_room,
+)
+from kohakuterrarium.llm.recovery.recordings import (
+    refusal_of,
+    refused_by,
+    remember_refused,
 )
 from kohakuterrarium.llm.recovery.request_budget import (
     MAX_REQUEST_SHRINKS,
@@ -26,7 +41,10 @@ from kohakuterrarium.llm.recovery.request_budget import (
     effective_target,
     fit_request,
 )
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.llm.scripted_model import refuse_real_provider
+from kohakuterrarium.llm.served import Served, ask_server
+from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -87,6 +105,11 @@ class ToolSchema:
                 "parameters": self.parameters,
             },
         }
+
+
+def added_schemas(message: dict[str, Any]) -> list[ToolSchema]:
+    """The tools that one request message brings."""
+    return [ToolSchema(**tool) for tool in message.get(ADDED_TOOLS_KEY) or ()]
 
 
 @dataclass
@@ -156,14 +179,20 @@ class LLMProvider(Protocol):
         ...
 
 
-def fork_llm(llm: "LLMProvider") -> "LLMProvider":
+def fork_llm(llm: "LLMProvider", *, same_cache: bool = False) -> "LLMProvider":
     """Give a new conversation its own provider sibling when the provider can fork.
 
     A fork shares credentials and the HTTP client but owns its transport
-    session and per-turn state, so it never contends with its origin.
+    session and per-turn state, so it never contends with its origin. With
+    ``same_cache`` its requests go where those of ``llm`` are cached.
     """
     fork = getattr(llm, "fork", None)
-    return fork() if callable(fork) else llm
+    if not callable(fork):
+        return llm
+    sibling = fork()
+    if same_cache and callable(keep := getattr(sibling, "keep_cache_route", None)):
+        keep(llm)
+    return sibling
 
 
 @dataclass
@@ -181,6 +210,7 @@ class OverflowRecoveryState:
 _FORK_FRESH_STATE: dict[str, Callable[[], Any]] = {
     "_last_tool_calls": list,
     "_last_usage": dict,
+    "lost_usage": tuple,
     "_answer_cut": bool,
     "_last_assistant_parts": list,
     "_last_assistant_extra_fields": dict,
@@ -212,9 +242,26 @@ class BaseLLMProvider:
     # A fork uses its origin's SDK client; closing the fork leaves it open.
     _borrowed_client: bool = False
 
+    # What the last answer used, and what requests without one used, until it is counted.
+    _last_usage: dict[str, Any] = {}
+    lost_usage: tuple[dict[str, Any], ...] = ()
+    # The context size that a refusal for length named, or that the server of the
+    # model tells; 0 until one did.
+    told_window: int = 0
+
+    # Whether the model takes no tools and writes its calls as text.
+    calls_in_text: bool = False
+
     # Configured whole-request byte target for inline images; ``None`` disables it.
     _request_max_bytes: int | None = None
     _last_request_measure: RequestMeasure | None = None
+
+    # What the model takes beside text, as names in ``types.TAKES``: ``takes`` from its
+    # preset, ``told_takes`` from the server that runs it; None where nothing says it.
+    takes: tuple[str, ...] | None = None
+    told_takes: tuple[str, ...] | None = None
+    # The kinds of recordings that requests of this provider have a place for.
+    plays: frozenset[str] = frozenset()
 
     # Supported native tools auto-register unless the creature explicitly disables them.
     provider_native_tools: frozenset[str] = frozenset()
@@ -230,6 +277,67 @@ class BaseLLMProvider:
         # Host compaction gets one chance to shrink context before destructive recovery.
         self._overflow_rescue: Callable[[], Any] | None = None
         self._request_ceiling = RequestCeiling()
+
+    def cache_lifetime(self) -> float:
+        """Seconds after a request in which its prompt may still be in a cache."""
+        return UNSTATED
+
+    def cache_promise(self) -> float | None:
+        """Seconds after a request in which its prompt is in a cache; None: unknown."""
+        return None
+
+    def keep_cache_route(self, origin: Any) -> None:
+        """Send the requests of this fork to where those of ``origin`` are cached."""
+
+    def takes_added_tools(self) -> bool:
+        """Whether a user message may bring tools, as ``ADDED_TOOLS_KEY`` holds them.
+
+        Without it a new tool changes the tool list, which begins the cached prompt.
+        """
+        return self._can_add_tools() and not has_refused(self._endpoint())
+
+    def _can_add_tools(self) -> bool:
+        """Whether the API and model are documented to take added tools."""
+        return False
+
+    @property
+    def refused_kinds(self) -> frozenset[str]:
+        """The kinds of recordings that the service refused for this model."""
+        return refused_by(self._endpoint())
+
+    def is_at(self, endpoint: tuple[str, str, str]) -> bool:
+        """Whether its requests go to the model that ``endpoint`` names."""
+        return self._endpoint() == endpoint
+
+    def _endpoint(self) -> tuple[str, str, str]:
+        base = str(getattr(self, "base_url", "") or "")
+        return type(self).__name__, base, self.config.model
+
+    def _place_added_tools(
+        self, messages: list[dict[str, Any]], tools: list[ToolSchema] | None
+    ) -> tuple[list[dict[str, Any]], list[ToolSchema] | None]:
+        """The request with added tools in the list, for a provider that takes no others."""
+        added = [tool for message in messages for tool in added_schemas(message)]
+        if not added or self.takes_added_tools():
+            return messages, tools
+        plain = [
+            {key: value for key, value in message.items() if key != ADDED_TOOLS_KEY}
+            for message in messages
+        ]
+        return plain, [*(tools or ()), *added]
+
+    async def learn_room(self) -> Served | None:
+        """Ask the server of the model how much context it gives; None for others."""
+        return None
+
+    async def _ask_room(self, base_url: str, key: str) -> Served | None:
+        """The answer of a server on this network, whose context holds from now on."""
+        if not is_near(base_url):
+            return None
+        served = await ask_server(base_url, self.config.model, key, load=True)
+        if served is not None:
+            self.told_window, self.told_takes = served.room, served.takes
+        return served
 
     async def close(self) -> None:
         """No-op cleanup for providers without persistent resources."""
@@ -274,7 +382,9 @@ class BaseLLMProvider:
             return None
         if not rescued:
             return None
-        if current is not None and len(rescued) >= len(current):
+        # With a small context the system prompt or what was given became shorter instead.
+        shorter = room_of(self).small and rescued != current
+        if current is not None and len(rescued) >= len(current) and not shorter:
             logger.warning(
                 "overflow rescue did not shrink the conversation; ignoring",
                 rescued_messages=len(rescued),
@@ -321,16 +431,32 @@ class BaseLLMProvider:
         written into the reduced request reports the provider's own refusal text,
         including a non-JSON response body.
         """
+        if (
+            any(message.get(ADDED_TOOLS_KEY) for message in current)
+            and self.takes_added_tools()
+            and may_refuse_added_tools(exc, cls)
+        ):
+            logger.warning(
+                "provider_added_tools_refused",
+                model=self.config.model,
+                error=own_words(exc)[:300],
+            )
+            remember_refusal(self._endpoint())
+            raise AddedToolsRefused from exc
+        if cls in (ErrorClass.CONTENT, ErrorClass.USER_ERROR, ErrorClass.SERVER):
+            if refused := refusal_of(own_words(exc), current):
+                logger.warning(
+                    "provider_recording_refused", kinds=sorted(refused.kinds)
+                )
+                remember_refused(self._endpoint(), refused.kinds)
+                raise refused from exc
         if cls is ErrorClass.OVERFLOW:
+            self.told_window = told_room(complaint_of(exc))[0] or self.told_window
             return await self._recover_from_overflow(current, state)
         if cls is ErrorClass.OVERSIZE:
-            return await self._recover_from_oversize(
-                current, state, provider_error_text(exc)
-            )
+            return await self._recover_from_oversize(current, state, own_words(exc))
         if cls is ErrorClass.CONTENT:
-            return self._recover_from_content_error(
-                current, state, provider_error_text(exc)
-            )
+            return self._recover_from_content_error(current, state, own_words(exc))
         return None
 
     def request_ceiling(self) -> RequestCeiling:
@@ -457,7 +583,13 @@ class BaseLLMProvider:
     @property
     def last_usage(self) -> dict[str, int]:
         """Return provider-specific token usage from the last completion."""
-        return getattr(self, "_last_usage", {})
+        return self._last_usage
+
+    def _begin_usage(self) -> None:
+        """A request begins or was given up: what the one before it used is lost."""
+        if self._last_usage:
+            self.lost_usage = (*self.lost_usage, self._last_usage)
+        self._last_usage = {}
 
     @property
     def answer_was_cut(self) -> bool:
@@ -536,25 +668,54 @@ class BaseLLMProvider:
     ) -> AsyncIterator[str]:
         """Normalize messages and delegate streaming or completion to the provider."""
         self._last_tool_calls = []
-        normalized = self._normalize_messages(messages)
+        self._last_usage = {}
+        answered = False
+        try:
+            asked = self._chat_chunks(
+                self._normalize_messages(messages),
+                stream,
+                tools,
+                provider_native_tools,
+                kwargs,
+            )
+            async with closed_after(asked):
+                async for chunk in asked:
+                    yield chunk
+            answered = True
+        finally:
+            if not answered:
+                self._begin_usage()
 
-        if stream:
+    async def _chat_chunks(
+        self,
+        normalized: list[dict[str, Any]],
+        stream: bool,
+        tools: list[ToolSchema] | None,
+        provider_native_tools: list[Any] | None,
+        kwargs: dict[str, Any],
+    ) -> AsyncIterator[str]:
+        """Yield the answer, asked again where the endpoint refuses added tools."""
+        if not stream:
+            yield (await self._complete(normalized, kwargs)).content
+            return
+        while True:
+            sent, offered = self._place_added_tools(normalized, tools)
             provider_stream = self._stream_chat(
-                normalized,
-                tools=tools,
+                sent,
+                tools=offered,
                 provider_native_tools=provider_native_tools,
                 **kwargs,
             )
             try:
                 async for chunk in provider_stream:
                     yield chunk
+                return
+            except AddedToolsRefused:
+                continue
             finally:
                 close = getattr(provider_stream, "aclose", None)
                 if close is not None:
                     await close()
-        else:
-            response = await self._complete_chat(normalized, **kwargs)
-            yield response.content
 
     async def chat_complete(
         self,
@@ -562,8 +723,27 @@ class BaseLLMProvider:
         **kwargs: Any,
     ) -> ChatResponse:
         """Default complete implementation."""
-        normalized = self._normalize_messages(messages)
-        return await self._complete_chat(normalized, **kwargs)
+        self._last_usage = {}
+        answered = False
+        try:
+            answer = await self._complete(self._normalize_messages(messages), kwargs)
+            answered = True
+        finally:
+            if not answered:
+                self._begin_usage()
+        return answer
+
+    async def _complete(
+        self, messages: list[dict[str, Any]], kwargs: dict[str, Any]
+    ) -> ChatResponse:
+        while True:
+            sent, offered = self._place_added_tools(messages, kwargs.get("tools"))
+            # A request that offers no tools stays one without them.
+            tools = {"tools": offered} if "tools" in kwargs else {}
+            try:
+                return await self._complete_chat(sent, **{**kwargs, **tools})
+            except AddedToolsRefused:
+                continue
 
     async def _stream_chat(
         self,

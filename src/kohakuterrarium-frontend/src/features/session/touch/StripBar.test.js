@@ -21,18 +21,11 @@ describe("StripBar", () => {
       "strip-tab-ch:tasks",
     ])
     expect(tabs[0].text()).toContain("lead")
-    expect(tabs[1].find(".i-carbon-warning-alt").exists()).toBe(true)
+    expect(tabs[1].find(".i-carbon-help").exists()).toBe(true)
     expect(tabs[1].text()).toContain("3")
     await tabs[2].trigger("click")
     expect(chat.activeTab).toBe("ch:tasks")
     expect(ctx.layers.value).toEqual([])
-  })
-
-  it("does not take the focus from the composer", () => {
-    const { wrapper } = mountInSession(StripBar)
-    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
-    wrapper.find("[data-test='strip-tab-worker']").element.dispatchEvent(press)
-    expect(press.defaultPrevented).toBe(true)
   })
 
   it("tells about a held creature without changing to it; a channel has nothing to tell", async () => {

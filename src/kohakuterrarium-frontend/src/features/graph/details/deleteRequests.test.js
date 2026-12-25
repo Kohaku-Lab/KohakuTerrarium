@@ -138,26 +138,24 @@ describe("delete requests", () => {
     expect(req.lines.some((l) => l.startsWith("graph.confirm.splits"))).toBe(false)
   })
 
-  it("flags a privileged creature", () => {
-    const a = model.creatures.find((c) => c.id === "a")
-    const req = deleteRequestForSelection(viewWith({ kind: "creature", item: a }), actionsMock(), t)
-    expect(req.lines).toContain("graph.confirm.privileged")
-  })
-
-  it("removes an edge immediately without a confirmation", () => {
+  it("stops a session in which nobody works at once", () => {
     const actions = actionsMock()
-    const wire = model.edges.find((e) => e.kind === "wire")
-    expect(deleteRequestForSelection(viewWith({ kind: "edge", item: wire }), actions, t)).toBeNull()
-    expect(actions.removeEdge).toHaveBeenCalledWith(wire)
+    const graphs = [{ graph_id: "quiet", creatures: [creature("a"), creature("b")] }]
+    const resting = buildGraphModel({ graphs })
+    const selected = { kind: "group", item: { kind: "session", key: "quiet" } }
+    const view = { model: resting, index: indexModel(resting), selected }
+    expect(deleteRequestForSelection(view, actions, t)).toBeNull()
+    expect(actions.stopSession).toHaveBeenCalledExactlyOnceWith("quiet")
   })
 
-  it("asks before stopping a whole session from its group", async () => {
+  it("asks before stopping a whole session in which a creature works", async () => {
     const actions = actionsMock()
     const req = deleteRequestForSelection(
       viewWith({ kind: "group", item: { kind: "session", key: "g" } }),
       actions,
       t,
     )
+    expect(actions.stopSession).not.toHaveBeenCalled()
     await req.run()
     expect(actions.stopSession).toHaveBeenCalledWith("g")
     expect(

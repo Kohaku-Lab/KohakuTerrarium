@@ -1,6 +1,7 @@
 """What a creature says in a channel before the others can listen to it again."""
 
 import asyncio
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -28,11 +29,13 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumOutputWireAdapter,
 )
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
-from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.host_and_worker import another_worker, host_and_worker
 from tests.helpers.two_workers import read_by
 from tests.helpers.waiting import wait_until
 
@@ -114,6 +117,60 @@ async def test_they_arrive_once_and_in_order(tmp_path, monkeypatch, speaker):
         assert heard() == ["one", "two", "three"]
 
 
+async def test_a_machine_that_joins_while_the_hearer_starts_is_heard(
+    tmp_path, monkeypatch
+):
+    """Fault: a session of which only the first creature ran again, without its
+    channels, counted as one that had left the channel, and heard it never again."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    add, halfway, go_on = Terrarium.add_creature, asyncio.Event(), asyncio.Event()
+
+    async def add_slowly(engine, config, **how):
+        if how.get("name") == "late":
+            halfway.set()
+            await go_on.wait()
+        return await add(engine, config, **how)
+
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        async with another_worker(one, "w2", tmp_path / "w2") as engine:
+            made = {}
+            for name, node in (("tom", "w1"), ("lea", "w2")):
+                session = await lifecycle.start_creature(
+                    one.service, config=AgentConfig(name=name), on_node=node
+                )
+                made[name] = session.creatures[0]["creature_id"]
+            session_id = engine.get_creature(made["lea"]).graph_id
+            await engine.add_creature(AgentConfig(name="late"), graph=session_id)
+            await one.service.list_creatures()
+            await one.service.connect(made["tom"], made["lea"], channel="talk")
+            await _say(one.engine, "tom", "one")
+            lea = engine.get_creature(made["lea"])
+            await wait_until(lambda: "one" in read_by(lea), timeout=10)
+            await wait_until(one.service.mirror.path_of(session_id).exists, timeout=10)
+            await one.service.saved_teams.settled()
+        await one.leave()
+        await one.restart_host()
+
+        monkeypatch.setattr(Terrarium, "add_creature", add_slowly)
+        async with another_worker(one, "w2", tmp_path / "w2") as engine:
+            await asyncio.wait_for(halfway.wait(), 10)
+            assert [c.name for c in engine.list_creatures()] == ["lea"]
+            await one.come_back()
+            await take_in(one.service, "w1")
+            await _say(one.engine, "tom", "two")
+            go_on.set()
+            await wait_until(lambda: len(engine.list_creatures()) == 2, timeout=10)
+            await _say(one.engine, "tom", "three")
+
+            def heard():
+                _lea, channel = _channel(engine, "lea")
+                return [m.content for m in channel.history] if channel else []
+
+            await wait_until(lambda: "three" in heard(), timeout=10)
+            assert heard()[-2:] == ["two", "three"]
+            assert heard().count("two") == 1
+
+
 @pytest.fixture
 def no_service_left():
     yield
@@ -135,11 +192,18 @@ async def test_what_the_host_says_outlasts_restarts_before_a_worker_joins(
         await asyncio.sleep(0.3)
         return done
 
+    add = Terrarium.add_creature
+
+    async def add_slowly(engine, *args, **how):
+        # What waited is tried again while its sender is still being built.
+        await asyncio.sleep(0.3)
+        return await add(engine, *args, **how)
+
     monkeypatch.setattr(Terrarium, "adopt_session", adopt_slowly)
+    monkeypatch.setattr(Terrarium, "add_creature", add_slowly)
     app = SimpleNamespace(state=SimpleNamespace(scopes=None, auth_config=AuthConfig()))
     async with host_and_worker(tmp_path, monkeypatch) as one:
         _lead, far = await _team(one)
-        TerrariumOutputWireAdapter(one.engine, one.client)
 
         async def say(text):
             engine = one.node.engine
@@ -210,3 +274,57 @@ async def test_whoever_speaks_is_told_when_nobody_will_listen_again(
         await wait_until(lambda: "did not reach" in read_by(far), timeout=10)
         assert "is anybody there" in read_by(far)
         assert one.engine._broadcast_adapter.waiting_of(far.creature_id) == []
+
+
+@pytest.mark.parametrize("way", ["directly", "by a wire", "in a channel"])
+async def test_words_have_arrived_when_the_file_of_the_receiver_has_them(
+    tmp_path, monkeypatch, way
+):
+    """Fault: a worker killed just after its answer has lost what nobody sends again."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        lead, far = await _team(one)
+        engine, writes = one.node.engine, threading.Event()
+        # The disk of the worker is slow.
+        far.agent.session_store.submit(writes.wait, 20)
+        if way == "directly":
+            sending = engine._group_link.send(lead, "far", "hello")
+        elif way == "in a channel":
+            message = ChannelMessage("lead", "hello", sender_id=lead.creature_id)
+            sending = send_and_confirm(_channel(engine, "lead")[1], message)
+        else:
+            sending = engine._output_wire_adapter.forward_event(
+                target_name="far",
+                event={"type": "creature_output", "content": "hello"},
+                source_creature_id=lead.creature_id,
+                source_graph_id=lead.graph_id,
+            )
+        sent = asyncio.create_task(sending)
+        await asyncio.wait([sent], timeout=0.5)
+        arrived_early = sent.done()
+        writes.set()
+        assert await sent
+        assert not arrived_early
+        await wait_until(lambda: "hello" in read_by(far))
+
+
+async def test_an_output_is_on_disk_before_its_turn_ends(tmp_path):
+    """Fault: a kill between the end of the turn and the first try loses the output."""
+    node = SimpleNamespace(
+        client_id="w1", register_app_extension=lambda *_: None, request=None
+    )
+    engine = SimpleNamespace(_creatures={})
+    node.unregister_app_extension = node.register_app_extension
+    adapter = TerrariumOutputWireAdapter(engine, node)
+    shelf = MessageShelf(tmp_path / "waiting.db")
+    adapter.keep_on(shelf)
+    sending = adapter.forward_event(
+        target_name="far",
+        event={"content": "hello"},
+        source_creature_id="lead",
+        source_graph_id="graph",
+    )
+    [kept] = shelf.line("output").everything()
+    assert kept.message["body"]["event"] == {"content": "hello"}
+    sending.close()
+    adapter.detach()
+    shelf.close()

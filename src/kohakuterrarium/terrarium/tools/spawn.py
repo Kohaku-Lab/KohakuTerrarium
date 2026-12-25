@@ -1,13 +1,18 @@
 """``group_add_node`` — spawn a creature below the caller."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
 import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
+from kohakuterrarium.core.agent.missing_folder import missing_folder
 from kohakuterrarium.core.config.load import load_agent_config
-from kohakuterrarium.modules.tool.base import ToolResult
+from kohakuterrarium.errors import EndedMeanwhileError
+from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
+from kohakuterrarium.packages.resolve import is_package_ref
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.child_model import (
     caller_model,
     model_payload,
@@ -16,6 +21,7 @@ from kohakuterrarium.terrarium.child_model import (
     spawn_llm_args,
 )
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.terrarium.spawn.answer import SPAWN_KIND
 from kohakuterrarium.terrarium.spawn.budget import (
     room_below,
     spawn_limit,
@@ -30,11 +36,7 @@ from kohakuterrarium.terrarium.tools.context import (
     GroupToolError,
     engine_is_in_cluster,
 )
-from kohakuterrarium.terrarium.tools.deliver import (
-    SPAWN_KIND,
-    deliver_direct,
-    explained,
-)
+from kohakuterrarium.terrarium.tools.deliver import deliver_direct, explained
 from kohakuterrarium.terrarium.tools.inherit import (
     child_working_dir,
     child_workspace_refusal,
@@ -56,8 +58,8 @@ class GroupAddNodeTool(GroupTool):
     @property
     def description(self) -> str:
         return (
-            "Spawn a creature into your group, with an optional first task. Use it "
-            "when work needs its own inbox and session."
+            "Spawn a creature that works beside you, with an optional first task. Use "
+            "it to share out work too large for one, or work that goes on."
         )
 
     def get_parameters_schema(self) -> dict:
@@ -71,7 +73,8 @@ class GroupAddNodeTool(GroupTool):
             "channels": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "Existing channels it listens and sends on",
+                "description": "Existing channels to put it on, with those whose "
+                "work touches its own",
             },
             "spawn_limit": {
                 "type": "integer",
@@ -93,6 +96,12 @@ class GroupAddNodeTool(GroupTool):
             "properties": properties,
             "required": ["config_path"],
         }
+
+    def touches(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> list[tuple[str, Any]]:
+        ref = str(args.get("config_path") or args.get("config_ref") or "").strip()
+        return [("read", ref)] if ref and not is_package_ref(ref) else []
 
     async def _run(self, gctx: GroupContext, args: dict[str, Any]) -> ToolResult:
         try:
@@ -144,7 +153,7 @@ async def _spawn_here(gctx: GroupContext, asked: SpawnAsked) -> ToolResult:
         refusal = child_workspace_refusal(gctx.caller.agent, pwd)
         if refusal:
             return err(f"cannot spawn a creature in {pwd!r}: {refusal}")
-        return await _start_here(gctx, asked, pwd, place)
+        return await _started_here(gctx, asked, pwd, place)
 
 
 @asynccontextmanager
@@ -188,13 +197,28 @@ def _refusal(gctx: GroupContext, asked: SpawnAsked) -> str:
 
 
 def _failed(asked: SpawnAsked, exc: Exception) -> str:
-    return f"failed to spawn creature from {asked.config_path!r}: {exc}"
+    unknown = isinstance(exc, FileNotFoundError)
+    hint = ". group_status lists what you can spawn" if unknown else ""
+    return f"failed to spawn creature from {asked.config_path!r}: {exc}{hint}"
+
+
+async def _started_here(
+    gctx: GroupContext, asked: SpawnAsked, pwd: str, place: dict[str, Any]
+) -> ToolResult:
+    """:func:`_start_here`, which ends when its session is stopped or deleted."""
+    try:
+        return await gctx.engine.arrivals.run(_start_here(gctx, asked, pwd, place))
+    except EndedMeanwhileError as exc:
+        return err(_failed(asked, exc))
 
 
 async def _start_here(
     gctx: GroupContext, asked: SpawnAsked, pwd: str, place: dict[str, Any]
 ) -> ToolResult:
-    """Build, start and wire the creature, and give it its task."""
+    """Build, start and wire the creature, and give it its task.
+
+    When the call is cut off before the task is given, the creature is removed.
+    """
     caller, ref = gctx.caller, asked.config_path
     graph_id = caller.graph_id
 
@@ -227,6 +251,7 @@ async def _start_here(
             start=False,
             settings=lambda built: inherited_settings(caller.agent, built.agent, pwd),
             _admit=admit,
+            _look=place.get("look", ""),
             **spawn_llm_args(choice, model.selector, model.live),
         )
     except GroupToolError as exc:
@@ -236,30 +261,13 @@ async def _start_here(
     if model.live is not None and child.agent.llm is caller.agent.llm:
         child.agent.share_llm()
 
-    await group_hooks.attach_session_store(
-        gctx.engine, child, config_path=ref, config_type="agent"
-    )
-    undone = await _settle_then_start(gctx, child)
-    if undone:
-        return err(undone)
-    gctx.engine._emit(
-        EngineEvent(
-            kind=EventKind.PARENT_LINK_CHANGED,
-            creature_id=child.creature_id,
-            graph_id=child.graph_id,
-            payload={"parent": caller.creature_id, "change": "added"},
-        )
-    )
-    for channel in asked.channels:
-        failure = await _wire(gctx, child, channel, across=bool(place))
-        if failure:
-            return err(
-                f"spawned {child.name!r} ({child.creature_id}) but could not wire "
-                f"it to {channel!r}; no task was delivered: {failure}"
-            )
-    if asked.task:
-        task = explained(caller, asked.task, to=child)
-        deliver_direct(caller, child, task, SPAWN_KIND)
+    try:
+        failure = await _set_to_work(gctx, child, asked, across=bool(place))
+    except asyncio.CancelledError:
+        await _remove_shielded(gctx, child)
+        raise
+    if failure:
+        return err(failure)
     await gctx.engine.checkpoint_graph(child.graph_id)
     limit = spawn_limit(child)
     return ok(
@@ -273,9 +281,55 @@ async def _start_here(
             or room_below(gctx.engine, caller).in_words,
             "task_delivered": bool(asked.task),
             "channels": asked.channels,
+            **({"folder": gone} if (gone := missing_folder(pwd)) else {}),
             **model_payload(choice),
         }
     )
+
+
+async def _set_to_work(
+    gctx: GroupContext, child: Any, asked: SpawnAsked, *, across: bool
+) -> str:
+    """Start and wire the added ``child`` and give it its task; why not, or empty."""
+    caller = gctx.caller
+    await group_hooks.attach_session_store(
+        gctx.engine, child, config_path=asked.config_path, config_type="agent"
+    )
+    undone = await _settle_then_start(gctx, child)
+    if undone:
+        return undone
+    gctx.engine._emit(
+        EngineEvent(
+            kind=EventKind.PARENT_LINK_CHANGED,
+            creature_id=child.creature_id,
+            graph_id=child.graph_id,
+            payload={"parent": caller.creature_id, "change": "added"},
+        )
+    )
+    for channel in asked.channels:
+        failure = await _wire(gctx, child, channel, across=across)
+        if failure:
+            return (
+                f"spawned {child.name!r} ({child.creature_id}) but could not wire "
+                f"it to {channel!r}; no task was delivered: {failure}"
+            )
+    if asked.task:
+        task = explained(caller, asked.task, to=child)
+        deliver_direct(caller, child, task, SPAWN_KIND)
+        await until_kept(child.agent)
+    return ""
+
+
+async def _remove_shielded(gctx: GroupContext, child: Any) -> None:
+    """Remove a new creature, also when the call is cut off once more."""
+    if child.creature_id not in gctx.engine:
+        return
+    removal = asyncio.create_task(gctx.engine.remove_creature(child, split=False))
+    try:
+        await asyncio.shield(removal)
+    except asyncio.CancelledError:
+        await removal
+        raise
 
 
 async def _wire(gctx: GroupContext, child: Any, channel: str, *, across: bool) -> str:
@@ -312,7 +366,7 @@ async def _settle_then_start(gctx: GroupContext, child: Any) -> str:
         await gctx.engine.settle(child)
         await gctx.engine.start(child)
     except Exception as exc:
-        await gctx.engine.remove_creature(child, split=False)
+        await _remove_shielded(gctx, child)
         return (
             f"spawned {child.name!r} could not take its parent's plugin "
             f"policies and was removed: {exc}"

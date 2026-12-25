@@ -1,14 +1,18 @@
 """Restore completed background results before truncating stable history."""
 
+from collections.abc import Collection
+
 from kohakuterrarium.core.agent.history.message_history import (
-    reload_conversation_under_branch_view,
+    prepare_branch_view,
     snapshot_needs_settled_tool_replay,
 )
+from kohakuterrarium.core.conversation.locator import feedback_jobs
 from kohakuterrarium.core.conversation.source import (
     PreparedHistorySource,
     prepare_branch_source,
 )
 from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.session.history.told import JOB_TOLD
 
 
 def _pending_prefix(agent, source: PreparedHistorySource, index: int) -> list[dict]:
@@ -24,12 +28,49 @@ def _pending_prefix(agent, source: PreparedHistorySource, index: int) -> list[di
     return prefix if pending else []
 
 
-def needs_saved_results(agent, source: PreparedHistorySource, index: int) -> bool:
-    """Whether a result before ``index`` is pending, so the log may hold it."""
-    return agent.session_store is not None and any(
-        (message.metadata or {}).get("tool_result_phase") == "pending"
-        for message in source.conversation.get_messages()[:index]
+def needs_saved_results(
+    agent, source: PreparedHistorySource, index: int, told: Collection[str] = ()
+) -> bool:
+    """Whether a result before ``index`` is pending, so the log may hold it.
+
+    Results that a later message before ``index`` hands over, and those of the
+    jobs in ``told``, are not.
+    """
+    if agent.session_store is None:
+        return False
+    messages = source.conversation.get_messages()[:index]
+    told = feedback_jobs(messages).union(told)
+    return any(
+        metadata.get("tool_result_phase") == "pending"
+        and metadata.get("job_id") not in told
+        for metadata in (message.metadata or {} for message in messages)
     )
+
+
+def _told_before(
+    events: list[dict], pair: tuple[int, int], told: Collection[str]
+) -> list[dict]:
+    """``events`` where only results told before the message of ``pair`` are told.
+
+    Those of the jobs in ``told`` stay too, because their message does.
+    """
+    opened = next(
+        (
+            event["event_id"]
+            for event in events
+            if event.get("type") in ("user_message", "inbound_message")
+            and (event.get("turn_index"), event.get("branch_id")) == pair
+        ),
+        float("inf"),
+    )
+
+    def stays(event: dict) -> bool:
+        if event["event_id"] < opened or not told.isdisjoint(event["jobs"]):
+            return True
+        own = (event.get("turn_index"), event.get("branch_id")) == pair
+        return bool(own and event.get("ahead"))
+
+    return [e for e in events if e.get("type") != JOB_TOLD or stays(e)]
 
 
 def prepare_mutation_prefix(
@@ -37,10 +78,14 @@ def prepare_mutation_prefix(
     source: PreparedHistorySource,
     index: int,
     *,
+    told: Collection[str] = frozenset(),
     events: list[dict] | None = None,
     records: list[dict] | None = None,
 ) -> tuple[PreparedHistorySource, int]:
-    """Prepare saved results for a detached pending prefix and locate its target."""
+    """Prepare saved results for a detached pending prefix and locate its target.
+
+    ``told`` are jobs whose results the caller keeps behind the target.
+    """
     prefix = _pending_prefix(agent, source, index)
     if not prefix:
         return source, index
@@ -54,9 +99,8 @@ def prepare_mutation_prefix(
     branch = target.metadata.get("branch_id")
     if not isinstance(turn, int) or not isinstance(branch, int):
         raise ConflictError("Cannot identify pending-history mutation target")
-    prepared = reload_conversation_under_branch_view(
-        agent, view, events=events, records=records, apply=False
-    )
+    events = _told_before(events, (turn, branch), frozenset(told))
+    prepared = prepare_branch_view(agent, view, events=events, records=records)
     matches = [
         i
         for i, message in enumerate(prepared["messages"])
@@ -83,12 +127,3 @@ def prepare_mutation_prefix(
         and message.metadata.get("turn_index") == turn
         and message.metadata.get("branch_id") == branch
     )
-
-
-def refresh_mutation_prefix(agent, index: int) -> int:
-    """Refresh a live pending prefix using a detached candidate."""
-    source = PreparedHistorySource.capture(agent)
-    result, index = prepare_mutation_prefix(agent, source, index)
-    if result is not source:
-        result.adopt(agent)
-    return index

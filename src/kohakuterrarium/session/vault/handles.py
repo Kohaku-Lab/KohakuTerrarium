@@ -6,9 +6,8 @@ A wrapper names the table it stands for ``raw``.
 import gc
 from typing import Any
 
-from kohakuvault import KVault, TextVault, VectorKVault
-
 from kohakuterrarium.session.vault.lenient import is_file_damage
+from kohakuterrarium.session.vault.library import KVault, TextVault, VectorKVault
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -23,9 +22,20 @@ def _close(handle: KVault) -> None:
         if not is_file_damage(error):
             raise
         logger.warning("Table of a damaged file let go", error=str(error))
-    handle._closed = True
-    handle._inner = None
-    handle._stop_daemon_thread()
+    let_go(handle)
+
+
+def let_go(handle: Any) -> None:
+    """Release the connections of a table that cannot be closed; nothing is flushed."""
+    match handle:
+        case TextVault():
+            dispose(handle)
+        case KVault():
+            handle._closed = True
+            handle._inner = None
+            handle._stop_daemon_thread()
+        case _:
+            return
     # The frames of errors met before hold the connection until they are collected.
     gc.collect()
 

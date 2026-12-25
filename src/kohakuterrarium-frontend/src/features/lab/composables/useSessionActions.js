@@ -1,6 +1,6 @@
 /**
  * What the lab does to one running session: open its chat or inspector tab,
- * and stop it after the user confirms.
+ * and stop it, after asking while a creature works.
  */
 
 import { ElMessage, ElMessageBox } from "element-plus"
@@ -8,6 +8,7 @@ import { ElMessage, ElMessageBox } from "element-plus"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useGraphLiveStore } from "@/features/graph/store/live"
+import { useRoomsStore } from "@/features/room/store/rooms"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -16,10 +17,14 @@ export function useSessionActions() {
   const { t } = useI18n()
   const tabs = useTabsStore()
   const live = useGraphLiveStore()
+  const rooms = useRoomsStore()
   const sayWhatWaits = useWaitingToast()
 
+  /** Open its conversation, or the channel in which something was said that the user has not seen. */
   function openChat(session) {
-    tabs.openSurface(session.id, "chat", { config_name: session.name })
+    const room = rooms.newIn(session.id) ? rooms.newestOf(session.id).name : ""
+    const initialTab = room && `ch:${room}`
+    tabs.openSurface(session.id, "chat", { config_name: session.name, ...(room && { initialTab }) })
   }
 
   function openInspector(session) {
@@ -27,18 +32,20 @@ export function useSessionActions() {
   }
 
   async function stop(session) {
-    try {
-      await ElMessageBox.confirm(
-        t("graph.confirm.stopSessionBody", { n: session.size }),
-        t("graph.confirm.stopSession", { name: session.name }),
-        {
-          type: "warning",
-          confirmButtonText: t("graph.action.stopSession"),
-          cancelButtonText: t("graph.action.cancel"),
-        },
-      )
-    } catch {
-      return
+    if (session.counts.busy) {
+      try {
+        await ElMessageBox.confirm(
+          t("graph.confirm.stopSessionBody", { n: session.size }),
+          t("graph.confirm.stopSession", { name: session.name }),
+          {
+            type: "warning",
+            confirmButtonText: t("graph.action.stopSession"),
+            cancelButtonText: t("graph.action.cancel"),
+          },
+        )
+      } catch {
+        return
+      }
     }
     try {
       const stopped = await sessionAPI.stopActive(session.id)

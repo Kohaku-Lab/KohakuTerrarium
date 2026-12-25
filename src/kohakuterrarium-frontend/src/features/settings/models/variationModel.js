@@ -306,6 +306,7 @@ const scale = (name, target, levels) =>
 export const VARIATION_TEMPLATES = [
   {
     id: "reasoningTop",
+    field: "reasoning_effort",
     build: () => scale("reasoning", "reasoning_effort", ["low", "medium", "high", "xhigh"]),
   },
   {
@@ -320,6 +321,7 @@ export const VARIATION_TEMPLATES = [
   },
   {
     id: "speed",
+    field: "service_tier",
     build: () =>
       knob("speed", "service_tier", "text", [
         ["normal", null],

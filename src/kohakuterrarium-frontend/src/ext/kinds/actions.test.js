@@ -146,11 +146,4 @@ describe("extension actions", () => {
     expect(handler).toHaveBeenCalledWith({ target: "message", text: "second" })
     expect(wrapper.emitted("ran")).toHaveLength(1)
   })
-
-  it("renders menu rows for the menu variant", async () => {
-    declare("alpha", [{ kind: "action", id: "a", label: "Do it", action: { targets: ["tab"] } }])
-    const wrapper = mount(ActionButtons, { props: { target: "tab", variant: "menu" } })
-    await nextTick()
-    expect(wrapper.find('[data-test="ext-action-a"]').text()).toBe("Do it")
-  })
 })

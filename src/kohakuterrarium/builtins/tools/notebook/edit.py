@@ -9,14 +9,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.builtins.tools.files.edit import build_result_diff
-from kohakuterrarium.builtins.tools.files.missing import file_not_found
+from kohakuterrarium.builtins.tools.files.edit import brief_diff
+from kohakuterrarium.builtins.tools.files.missing import file_not_found, refused
 from kohakuterrarium.builtins.tools.notebook.utils import (
     NotebookEditFailure,
     NotebookError,
     cell_display_id,
     load_notebook,
     make_cell,
+    new_notebook,
     resolve_cell,
     set_cell_type,
     source_to_text,
@@ -29,6 +30,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.file.atomic import wait_until_free
 from kohakuterrarium.utils.file.guard import check_read_before_write
 from kohakuterrarium.utils.file.change import text_change
 from kohakuterrarium.utils.logging import get_logger
@@ -38,7 +40,6 @@ logger = get_logger(__name__)
 _VALID_MODES = {"replace", "insert", "delete"}
 _VALID_CELL_TYPES = {"code", "markdown", "raw"}
 _VALID_LOCATIONS = {"after", "before", "beginning", "end"}
-MAX_RESULT_DIFF_LINES = 200
 
 
 @dataclass(slots=True)
@@ -239,12 +240,8 @@ def _build_output(
     header.append("")
     header.extend(stats.statuses)
 
-    diff_text = build_result_diff(file_path, original, final_content)
+    diff_text = brief_diff(original, final_content)
     if diff_text:
-        diff_lines = diff_text.splitlines()
-        if len(diff_lines) > MAX_RESULT_DIFF_LINES:
-            diff_text = "\n".join(diff_lines[:MAX_RESULT_DIFF_LINES])
-            diff_text += f"\n... (diff truncated at {MAX_RESULT_DIFF_LINES} lines)"
         header.extend(["", diff_text])
     return "\n".join(header)
 
@@ -298,13 +295,15 @@ class NotebookEditTool(BaseTool):
         guard = _check_notebook_edit_guards(file_path, context)
         if guard:
             return guard
-        if not file_path.exists():
+        is_new = not file_path.exists()
+        if is_new and any(edit["edit_mode"] != "insert" for edit in edits):
             return ToolResult(error=await file_not_found(path, file_path, context))
-        if not file_path.is_file():
+        if not is_new and not file_path.is_file():
             return ToolResult(error=f"Not a file: {path}")
 
         try:
-            notebook = await asyncio.to_thread(load_notebook, file_path)
+            load = new_notebook if is_new else load_notebook
+            notebook = await asyncio.to_thread(load, file_path)
             original = notebook.raw_content
             original_data = copy.deepcopy(notebook.data)
             stats = EditStats(statuses=[])
@@ -358,12 +357,15 @@ class NotebookEditTool(BaseTool):
             metadata = {}
             if file_changed:
                 change = await asyncio.to_thread(
-                    text_change, file_path, original, final_content
+                    text_change, file_path, None if is_new else original, final_content
                 )
+                if not is_new:
+                    await asyncio.to_thread(wait_until_free, file_path)
                 if stale := _check_notebook_edit_guards(file_path, context):
                     return stale
+                file_path.parent.mkdir(parents=True, exist_ok=True)
                 # Nothing is awaited from here on: a written file has its change.
-                final_content = write_notebook(file_path, notebook.data)
+                final_content = write_notebook(file_path, notebook.data, notebook.form)
                 metadata["change"] = change
                 if context and context.file_read_state:
                     mtime_ns = os.stat(file_path).st_mtime_ns
@@ -398,8 +400,8 @@ class NotebookEditTool(BaseTool):
             return ToolResult(output=output, exit_code=0, metadata=metadata)
         except NotebookError as e:
             return ToolResult(error=str(e))
-        except PermissionError:
-            return ToolResult(error=f"Permission denied: {path}")
+        except OSError as e:
+            return ToolResult(error=refused(path, e))
         except Exception as e:
             logger.error("Notebook edit failed", error=str(e))
             return ToolResult(error=str(e))

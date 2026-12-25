@@ -17,6 +17,8 @@ logger = get_logger(__name__)
 _INHERIT_CALLER = frozenset({"default", "inherit", "parent"})
 _USE_CHILD_TABLE = frozenset({"", "child-default", "child_default"})
 _GLOBAL_CHILD_KEY = "default"
+# Sources where somebody chose the model for this very child.
+_PICKED = frozenset({"explicit", "child_models"})
 
 
 @dataclass(frozen=True)
@@ -79,6 +81,11 @@ def choose_child_model(
     if configured and lowered not in _USE_CHILD_TABLE:
         return ChildModelChoice("", "config")
     return _caller_or_global(caller)
+
+
+def names_own_model(config: AgentConfig) -> bool:
+    """Whether the config names a model, not one of the words for another's."""
+    return _is_concrete((config.llm_profile or config.model or "").strip())
 
 
 def _is_concrete(configured: str) -> bool:
@@ -177,12 +184,14 @@ def spawn_llm_args(
         return {"llm": None, "fallback_llm": caller}
     if choice.source == "default_model":
         return {"llm": None, "fallback_llm": None}
+    if choice.source not in _PICKED:
+        return {"llm": None, "fallback_llm": choice.selector or caller}
     return {"llm": choice.selector or None, "fallback_llm": caller}
 
 
 def spawn_config(config_ref: str, loaded, choice: ChildModelChoice):
-    """Pass a path unless a sentinel would be reloaded as a profile name."""
-    if choice.source != "default_model":
+    """Pass a path, unless the model that the config names must not be used."""
+    if choice.source != "default_model" and not choice.fallback_from:
         return config_ref
     loaded.llm_profile = ""
     loaded.model = ""

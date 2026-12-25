@@ -87,7 +87,6 @@ class EventReadMixin:
         self, agent: str, since_event_id: int | None = None, *, strict: bool = False
     ) -> Iterator[tuple[Any, dict]]:
         """Read physical keys and payloads in the owning store operation."""
-        self._flush_events_cache()
         keys = scan_keys(self.events, f"{agent}:e")
         return _iter_event_rows(self.events, keys, since_event_id, strict=strict)
 
@@ -109,7 +108,6 @@ class EventReadMixin:
         The first lookup scans historical values; subsequent lookups read only
         the matching payload. Appends update locators, including mirrored ids.
         """
-        self._flush_events_cache()
         return self._event_keys.get(self.events, agent, event_id)
 
     def get_resumable_events(
@@ -137,15 +135,17 @@ class EventReadMixin:
     def get_all_events(self) -> list[tuple[str, dict]]:
         """Get ALL events across all agents, sorted by timestamp.
 
-        Returns list of (key, event_dict) tuples.
+        Returns list of (key, event_dict) tuples. The events of one agent stay in the
+        order they were recorded in, also where the clock was set back.
         """
-        self.events.flush_cache()
-        all_events = [
-            (key_text(key), evt)
-            for key, evt in read_prefix(self.events, what="event in get_all_events")
-        ]
-        all_events.sort(key=lambda x: x[1].get("ts", 0))
-        return all_events
+        timed, latest = [], {}
+        for key, evt in read_prefix(self.events, what="event in get_all_events"):
+            name = key_text(key)
+            agent = name.rpartition(":")[0]
+            latest[agent] = max(latest.get(agent, 0), evt.get("ts", 0))
+            timed.append((latest[agent], name, evt))
+        timed.sort(key=lambda one: one[0])
+        return [(name, evt) for _ts, name, evt in timed]
 
     def discover_agents_from_events(self) -> list[str]:
         """Return the names of agents that recorded events, in key order.
@@ -167,6 +167,5 @@ class EventReadMixin:
         return written
 
     def _event_key_names(self) -> list[str]:
-        """Event keys as text; buffered keys are flushed so they are visible."""
-        self._flush_events_cache()
+        """Event keys as text."""
         return [key_text(key) for key in scan_keys(self.events)]

@@ -10,12 +10,13 @@ from typing import Any
 import httpx
 
 from kohakuterrarium.cli.program_download import (
-    agreed_to_download,
     show_progress,
+    tell_download,
 )
 from kohakuterrarium.cli.qr_terminal import print_qr
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import facts, wrapped
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.host_api import ports as announced_ports
 from kohakuterrarium.utils.config_dir import config_dir, with_home
 from kohakuterrarium.utils.remote_control_key import sign_request
@@ -45,7 +46,7 @@ REASONS = {
     "name_invalid": "this is not a name like kt.example.com",
     "name_taken": "your domain already uses this name; choose another one",
     "network_changed": "this computer has another network address now",
-    "only_at_computer": "the server does not listen on this computer's 127.0.0.1",
+    "not_known_here": "the server does not listen on this computer's 127.0.0.1",
     "ngrok_missing": "ngrok is not installed; get it from https://ngrok.com/download",
     "ngrok_refused": "ngrok refused; see the code at https://ngrok.com/docs/errors",
     "no_network": "this computer is not on a network",
@@ -197,7 +198,7 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         status = server.ask("POST", "/code")
     if status["code"]:
         _print_code(status["code"])
-    if not sys.stdin.isatty():
+    if not is_terminal(sys.stdin):
         return 0
     if not _wait_and_ask(server, lambda now: now["code"]):
         return 1
@@ -230,7 +231,7 @@ def _allow_page(server: _Server, page: str) -> int:
         anywhere = "Or open this link: {url}"
         print(say(here if code["only_here"] else anywhere, url=code["link"]))
     print(say("The code is valid for 5 minutes and for one page."))
-    if not sys.stdin.isatty():
+    if not is_terminal(sys.stdin):
         return 0
     if not _wait_and_ask(server, lambda now: now["pages"]["code"]):
         return 1
@@ -240,7 +241,7 @@ def _allow_page(server: _Server, page: str) -> int:
 
 
 def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
-    """Whether the way's program is there, after asking to download it if not."""
+    """Whether the way's program is there, after downloading it if not."""
     download = _part(status, way, "download")
     missing = _part(status, way, "missing")
     if download is None and missing in ("ngrok_missing", "not_supported"):
@@ -248,9 +249,8 @@ def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
         return False
     if download is None:
         return True
-    if not agreed_to_download(download["name"], download["source"], download["size"]):
-        return False
     size = download["size"]
+    tell_download(download["name"], download["source"], size)
     status = server.ask("POST", f"/ways/{way}/download")
     download = _part(status, way, "download")
     while download is not None and download["done"] is not None:
@@ -270,7 +270,7 @@ def _set_up(server: _Server, way: str) -> bool:
         if setup["reason"]:
             why = _reason(setup["reason"], setup["detail"])
             print(say("Not done: {reason}.", reason=why))
-        if not sys.stdin.isatty():
+        if not is_terminal(sys.stdin):
             print(say("Not set up: run this in a terminal to answer."))
             return False
         match setup["step"]:
@@ -328,6 +328,7 @@ def _print_wrapped(sentence: str, **values: str) -> None:
 def _print_code(code: dict[str, Any]) -> None:
     print_qr(code["link"])
     print(say("\nScan it with the phone, or open there: {url}", url=code["link"]))
+    print(say("Or enter this code there: {code}", code=code["text"]))
     print(say("The code is valid for 5 minutes and for one device."))
 
 
@@ -339,7 +340,7 @@ def _wait_and_ask(server: _Server, code_of: Callable[[dict], Any]) -> bool:
         if request is not None:
             break
         if code_of(status) is None:
-            print(say("The code is over. Run the command again for a new one."))
+            print(say("The code has expired. Run the command again for a new one."))
             return False
         time.sleep(_POLL_SECONDS)
     device = request["device"] or say("an unknown device")
@@ -410,7 +411,7 @@ def _print_status(status: dict[str, Any]) -> None:
         print(say(checked, command=with_home("kt serve tunnel allow-public")))
     page = status["pages"]["refused"]
     if page:
-        refused = "Refused: {count} requests of the website {page}."
+        refused = "Refused: {count} requests from the website {page}."
         print(say(refused, count=page["count"], page=page["name"]))
         print(
             say("If it is yours: {command}", command=with_home("kt serve tunnel page"))

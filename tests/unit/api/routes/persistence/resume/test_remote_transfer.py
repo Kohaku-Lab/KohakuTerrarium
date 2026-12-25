@@ -14,7 +14,7 @@ from kohakuterrarium.api.routes.persistence.resume import (
     remote_transfer as transfer_mod,
 )
 from kohakuterrarium.api.routes.persistence.resume import remote as remote_mod
-from kohakuterrarium.session.machines import TEAM_KEY
+from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.store import SessionStore
 from tests.helpers.other_process import run_elsewhere
@@ -25,6 +25,13 @@ class _Host:
 
     def expect(self, *_request, within):
         return SimpleNamespace(close=lambda: None)
+
+
+def _saved(path):
+    """The closed file of a session at ``path``."""
+    with closing(SessionStore(path)) as store:
+        store.append_event("a", "user_message", {"content": "one"})
+    return path
 
 
 def _request_without_mirror():
@@ -85,8 +92,7 @@ def test_undoing_a_resume_reaches_the_file_the_session_was_converted_into(tmp_pa
 async def test_source_close_error_is_404_and_aborts_before_commit(
     tmp_path, monkeypatch
 ):
-    source = tmp_path / "close-error.kohakutr"
-    source.write_bytes(b"archive")
+    source = _saved(tmp_path / "close-error.kohakutr")
     original_exit = AiofilesContextManager.__aexit__
 
     async def close_error(manager, *args):
@@ -120,6 +126,19 @@ async def test_source_close_error_is_404_and_aborts_before_commit(
     source.unlink()
 
 
+async def test_a_worker_that_cannot_read_the_file_is_not_sent_it(tmp_path):
+    source, host = _saved(tmp_path / "s.kohakutr"), _Host()
+    host.lab_version_of = {"desk": "1.0"}.get
+    with pytest.raises(HTTPException, match="'desk'.*`kt self-update`") as refused:
+        await transfer_mod.push_and_resume_member(
+            host=host,
+            request=_request_without_mirror(),
+            path=source,
+            on_node="desk",
+        )
+    assert refused.value.status_code == 409
+
+
 _WRITE_AND_DIE = """
 import os, sqlite3, sys
 db = sqlite3.connect(sys.argv[1])
@@ -132,9 +151,7 @@ os._exit(0)
 
 
 async def test_what_is_only_in_the_log_is_sent_too(tmp_path):
-    source, sent = tmp_path / "s.kohakutr", bytearray()
-    with closing(SessionStore(source)) as store:
-        store.append_event("a", "user_message", {"content": "one"})
+    source, sent = _saved(tmp_path / "s.kohakutr"), bytearray()
     run_elsewhere(_WRITE_AND_DIE, source)
 
     class Host(_Host):
@@ -161,8 +178,7 @@ async def test_what_is_only_in_the_log_is_sent_too(tmp_path):
 
 
 async def test_transport_os_error_is_502_and_source_handle_is_closed(tmp_path):
-    source = tmp_path / "source.kohakutr"
-    source.write_bytes(b"archive")
+    source = _saved(tmp_path / "source.kohakutr")
 
     class Host(_Host):
         async def request(self, **kwargs):

@@ -29,10 +29,12 @@ Contract (`kohakuterrarium.modules.tool.base`):
 - implement `tool_name`, `description`, and `_execute(args, **kwargs) -> ToolResult`
 - describe the arguments for the model in `parameters`, a JSON schema (or return it from `get_parameters_schema()`)
 - set `needs_context = True` if you want `context=ToolContext`
-- optionally override `execution_mode`
+- set `execution_mode = ExecutionMode.BACKGROUND` for work of minutes; without it the turn waits for the result
 - optionally provide `prompt_contribution()` for a short prompt hint
-- optionally mark `is_concurrency_safe = False` if this tool should be serialized against other unsafe tools
+- optionally mark `is_concurrency_safe = False` if its calls must keep their order with those of other unsafe tools in the same answer
 - set `changes_nothing = True` when a call only reads, talks to the user or the team, or keeps the agent's own notes; approvals (`permgate` with `skip_unchanging`) then let it run without asking. When only some calls of the tool do, override `only_reads(args)` and return `True` for those
+- optionally override `explained(args, context)` when arguments mean something to the model only: the question before the call shows what it returns (`browser_act` adds the name of a control behind its ref). Set `runs_in_folder = False` when the work has nothing to do with the working directory
+- optionally set `allowed_as = "myfamily_*"` on tools that belong together: an "Always allow" for one of them then covers every tool of that pattern (all browser tools have `browser_*`)
 - set `shows_draft = True` and override `draft(arguments)` to let clients show what a call writes while the model still writes it (`canvas` does)
 - optionally set `media_policy = MediaPolicy(...)` to say how images / video / audio in results are stored and shown
 - optionally override `get_full_documentation()` (loaded by the `info` framework command)
@@ -73,15 +75,21 @@ tools:
     class: MyTool
 ```
 
+`class` also takes a function with `@kohakuterrarium.tool` above it, for a tool without
+options, and any object that the module has ready, such as `MY_TOOL = MyTool(limit=3)`. Each
+creature gets a copy of its own. The same goes for plugins, triggers, inputs, outputs and commands,
+here and in a `kohaku.yaml`. See [`@kt.tool`](../reference/python.md#kttool--functiontool).
+
 Tool execution modes (set via `BaseTool.execution_mode`):
 
-- **direct**: awaited within the turn, result becomes a `tool_complete` event.
-- **background** (the default): submitted, returns a job id; result arrives later.
+- **direct** (the default): awaited within the turn, result becomes a `tool_complete` event.
+- **background**: submitted, returns a job id; result arrives later.
 - **stateful**: generator-like, yields intermediate results over multiple turns.
 
 Concurrency is a separate knob: set `is_concurrency_safe = False` on tools
 that mutate shared state unsafely (destructive shell commands, writes to the
-same resource, etc.). The executor will serialize those behind one shared lock.
+same resource, etc.). The executor runs the direct calls of such tools in the order of the answer; what
+goes to the background holds back no other call.
 
 Provider-native tools are a different category again. If you build one, set
 `is_provider_native = True` and `provider_support = frozenset({...})`; the
@@ -136,11 +144,27 @@ class MirrorTool(BaseTool):
   each connection and refuse it when that returns a reason. The service
   is absent while no sandbox is enabled.
 
+What depends on the arguments in another way is said by `touches`, for each call:
+
+```python
+class ReportTool(BaseTool):
+    def touches(self, args, context=None):
+        yield "read", args["template"]           # or "write"
+        yield "url", f"https://{args['site']}/"
+        yield "command", ["pandoc", args["template"]]
+```
+
+`"command"` is a program the tool starts on this computer without the
+`subprocess_runner` service, `"program"` one it starts in a container or on another
+computer. A tool that starts programs through `subprocess_runner` need not name them. What a
+tool leaves out, no rule holds; the settings list tools that declare nothing below the
+switch of the sandbox.
+
 The declarations add to the sandbox's built-in name tables, which gate
 `web_fetch` and `web_search` by name. Any other tool that declares none
 of them is not gated on the network axis. A
 `@kt.tool` function takes the same names as keyword arguments:
-`@kt.tool(url_arguments=["url"])`.
+`@kt.tool(url_arguments=["url"])`, and `touches=` as a function of the arguments.
 
 ### Use by limited accounts
 
@@ -183,11 +207,15 @@ the guidance is left out while none of the listed renderers is attached.
 
 ### Media in tool results
 
+An `ImagePart` shows the model a picture. A `FilePart` with the `path` of a sound or a video, or with its bytes in
+`data_base64` and its `mime`, plays it to a model that takes it, and gives others its length, loudness and
+pictures: a spectrogram of the sound, or some from the video. `start` and `seconds` choose a part.
+
 A tool that returns `ImagePart` / `FilePart` media declares a
 `MediaPolicy` (`kohakuterrarium.modules.tool.media_policy`) with three
 independent switches:
 
-- `persist` (default `True`): inline `data:` images are copied into the
+- `persist` (default `True`): inline `data:` images and the bytes of sounds and videos are copied into the
   session's artifact store and listed under "Saved artifacts". With
   `persist=False`, nothing is written and the part travels through as-is.
 - `pinned` (default `True`): the preview stays visible under the tool
@@ -302,7 +330,7 @@ Contract (`kohakuterrarium.modules.output.base`):
 - `def on_activity(activity_type: str, detail: str)`: tool/subagent events
 - optional `async on_user_input(text)`, `async on_resume(events)`
 - class attribute `supports_interactive`: `True` when a person at this output can
-  answer questions (approvals, `ask_user`). Time limits then stand still while a
+  answer questions (approvals, `ask`). Time limits then stand still while a
   question is open. `False` means nobody can answer
 
 ```python
@@ -506,9 +534,12 @@ locale and then by key, where `{name}` stands for one of its `values`. Without t
 key the page shows the English sentence.
 
 ```python
-errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
+class MyChat(ChatApp):
+    errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
 
-raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": PAGE})
+    async def check(self):
+        page = "https://chat.example.com/bots"
+        raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": page})
 ```
 
 - `receive()` connects and yields messages. Yield `Connected()` after every new
@@ -517,17 +548,29 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
   `Moved(place, to)` when a place has got another id.
 - `send()` returns the id of the message. Raise `ChatRefused(message, fix)` when the
   user has to do something, `MessageRefused(message)` when the app will never take this
-  one message, and `NotNow(again_in=...)` when it takes nothing at present; without a
-  time KT tries again after the next message from that place. Any other error means that
+  one message, and `NotNow(message, again_in=...)` when it takes nothing at present; without
+  a time KT tries again after the next message from that place, or when you yield
+  `Reachable(place)`. What waits is kept, also over a restart: the page shows how much and
+  your `message` (with `key` as above), the creature is told, and short texts that waited go
+  out as one. Any other error means that
   the message may have arrived: KT looks for it with `history()` before it sends it
   again. `key` stays the same for the same message.
-- `history()` is optional. Without it a message whose arrival is unclear is sent again.
+- `message.last` and `message.last_at` are the last message of somebody who is heard there and
+  its time, for an app that takes answers only for a while. For one that takes a last message
+  from the bot there: `message.interim` says that the answer is still to come, and
+  `message.if_last` holds words to put below the text, because more waits in KT.
+- `history()` is optional. Without it a message whose arrival is unclear is sent again, and
+  without `confirms` as well the user is told that what is written while KT is off is lost.
 - `confirms = True` is for apps that keep a message until the bot confirms it: KT asks
   `receive()` for the next event only when it has stored the last one, so confirm a
   message when your generator goes on after its `yield`.
 - An app that does not tell who owns the bot leaves `owner_id` empty. The owner is then
   the first one who sends the bot the code that KT shows. `pair_url` is a link that does
-  so, with `{code}` in it.
+  so, with `{code}` in it; write `pair_link(code)` when your app has to make that link.
+- A token of several parts: `token_parts = ("App ID", "Secret")`. KT asks for each and gives
+  you them joined with `:`.
+- `ids_differ = True` is for an app in which a person has another id in every group. The owner
+  then links a group by writing a short code of KT to the bot there.
 - `message.speaker` is set when the words are the user's, written in KT. Set
   `shows_user = False` when your app cannot show them.
 - `private_place(owner_id)` opens the chat with the owner alone, for an app in which a
@@ -549,7 +592,10 @@ there is no picture (`ref=None`).
 from kohakuterrarium.modules.chat_app import ChatSymbol, replace_tokens
 
 wave = ChatSymbol(":wave:", key="emoji/7", ref={"url": "https://chat.example.com/e/7"})
-ChatMessage(..., text="hi :wave:", symbols=(wave,))
+ChatMessage(
+    id="8", place="garden", author_id="u1", author="Eve",
+    text="hi :wave:", at=time.time(), symbols=(wave,),
+)
 ```
 
 - `picture(symbol)` loads from the servers of the app only. Without it KT calls `fetch()`.
@@ -590,6 +636,11 @@ class MyChat(ChatApp):
   file is only named), `REACT` for `react()`, and `REPLY`, a message that answers another
   one: its id is `message.reply_to` in `send()`. Send the words without it when that
   message is gone.
+- `STREAM` is for an app that can show an answer while it is written: KT calls
+  `write(place, message, draft)` with the text so far, about every half second. Return an id
+  for it, which is `draft` in the next call, or `""` when that place cannot do it. Every text
+  begins with the one before. `send()` with `message.draft` completes the answer; KT calls it
+  also when the answer breaks off.
 - `actions` are your app's own. The second text says when to use it, in half a sentence;
   the creature reads the arguments when it looks the action up. `optional` names those
   that may be left out. KT checks names and arguments before it calls `act()`, whose
@@ -654,7 +705,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-For a sub-agent that wraps an entire custom agent (e.g. a different framework, or a Python-first implementation), subclass `SubAgent` and implement `async run(input_text) -> SubAgentResult`. See [concepts/modules/sub-agent](../concepts/modules/sub-agent.md).
+To hand work to a different framework or to an agent of your own, write a tool that runs it, or add it as an [external creature](external-creatures.md). See [concepts/modules/sub-agent](../concepts/modules/sub-agent.md).
 
 ## Packaging custom modules
 
@@ -695,6 +746,27 @@ See [Packages](packages.md).
 Build a real agent whose model is a script, and hand your module in, as in the [test of the tool](#tools) above. `Agent.build` takes `tools=[...]`, `plugins=[...]`, `subagents=[...]`, `outputs={"name": ...}` and `input_module=`; a trigger you test alone, with `await trigger.wait_for_trigger()`.
 
 [Testing](../dev/testing.md) describes `ScriptedLLM`, `OutputRecorder` and the other helpers.
+
+## Leave the others their turn
+
+All creatures of a process share one event loop. Long work belongs behind an `await`; a function
+that blocks goes into a thread:
+
+```python
+async def _execute(self, args, **kwargs):
+    found = await asyncio.to_thread(self.index.search, args["query"])
+    return ToolResult(output=found)
+```
+
+When a module or plugin does something that costs the others, KT goes on without it and names it
+with its package:
+
+| What the code does | What happens |
+|---|---|
+| Runs or sleeps without an `await` | After 3 seconds within a minute the conversation says who holds everything up. After 60 seconds the call is [ended](serving.md#when-the-server-stops-responding), after 10 minutes if it waits in one call. |
+| An input that returns at once every time | It is asked more slowly, and the next event waits for the one before. The log names it. |
+| An output that raises | The conversation says so once; the other outputs get everything. |
+| `pre_llm_call` that adds the same text with every request | The conversation says so once. For text the model should always have, use [`get_prompt_content`](plugins.md#prompt-contributions). |
 
 ## Troubleshooting
 

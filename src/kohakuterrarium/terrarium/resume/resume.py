@@ -19,8 +19,17 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.session.file_note import GOES_ON_HERE
 from kohakuterrarium.session.last_run import leave_open_turns
-from kohakuterrarium.session.machines import (
+from kohakuterrarium.session.own.resuming import (
+    Asked,
+    building_known,
+    known_of,
+    legacy_folder,
+    readable,
+    unread_folders,
+)
+from kohakuterrarium.session.machines.holder import (
     HOST_NODE,
     is_of_worker,
     take_from_worker,
@@ -31,6 +40,7 @@ from kohakuterrarium.session.resume.images import (
     MissingImagesPolicy,
     apply_resume_image_policy,
 )
+from kohakuterrarium.session.resume.kept import bring_up_to_date
 from kohakuterrarium.session.resume.target import (
     active_resume_graph,
     resolve_resume_path,
@@ -41,6 +51,7 @@ from kohakuterrarium.session.resume.resume import (
     detect_session_type,
     preflight_legacy_workspace,
 )
+from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.resume.async_flow import (
     inject_saved_state_async,
     resume_agent_async,
@@ -53,7 +64,7 @@ from kohakuterrarium.session.store.workspace_move import (
     read_resume_workspace_meta,
     settle_stopped_path,
 )
-from kohakuterrarium.session.unanswered import cut_short, note_unanswered
+from kohakuterrarium.session.machines.unanswered import cut_short, note_unanswered
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
@@ -69,6 +80,7 @@ from kohakuterrarium.terrarium.resume.manifest import (
     resume_manifest_into_engine as _resume_manifest_into_engine,
     schedule_drive_reconcile as _schedule_drive_reconcile,
 )
+from kohakuterrarium.terrarium.resume.not_restored import tell_left_out
 from kohakuterrarium.terrarium.session.autosession import sweep_session_dir
 from kohakuterrarium.terrarium.resume.workspace_move import (
     preview_workspace_move,
@@ -141,6 +153,7 @@ def prepare_resume_workspace(
         replacements,
         allow_valid_targets=pwd is not None,
         closed_members=closed_members,
+        unread=unread_folders(path, meta),
     )
 
 
@@ -157,6 +170,8 @@ async def resume_new_engine(
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
     io: str = "none",
+    use_all_parts: bool = False,
+    guard_defaults: Mapping[str, Any] | None = None,
 ) -> "Terrarium":
     """Preflight, construct, and adopt into a fresh engine.
 
@@ -192,6 +207,8 @@ async def resume_new_engine(
             "missing_images": missing_images,
             "image_repair_confirmation": image_repair_confirmation,
             "io": io,
+            "use_all_parts": use_all_parts,
+            "guard_defaults": guard_defaults,
         }
         if workspace_overrides is not None:
             resume_kwargs["workspace_overrides"] = workspace_overrides
@@ -199,11 +216,13 @@ async def resume_new_engine(
         if from_worker:
             store = engine._session_stores[graph_id]
             await store.run(_take_over, store, ends)
-            await _note_unanswered(engine, store, cut)
+            if cut:
+                await _note_what_is_there(engine, store, cut)
         engine._runtime_prompt.attach()
     except BaseException:
         await engine.shutdown()
         raise
+    tell_left_out(engine.list_creatures())
     return engine
 
 
@@ -213,12 +232,20 @@ def _take_over(store: SessionStore, ends: Mapping[str, int] | None) -> None:
     store.meta.pop(LIFECYCLE_KEY, None)
 
 
-async def _note_unanswered(
+async def _note_what_is_there(
     engine: "Terrarium", store: SessionStore, cut: Mapping[str, Any]
 ) -> None:
-    """Note the questions left open, also for the terminal that shows the history next."""
-    noted = await store.run(note_unanswered, store, **cut) if cut else ()
-    for creature in engine.list_creatures():
+    """Note where the session was running, and the questions left open there.
+
+    The terminal that shows the history next shows the notes too.
+    """
+    creatures = sorted(engine.list_creatures(), key=lambda one: not one.is_privileged)
+    noted = {record_key(one) for one in creatures[:1]}
+    for name in noted:
+        there = partial(add_file_note, agent=name, machine=cut["machine"])
+        await store.run(there, store, GOES_ON_HERE)
+    noted.update(await store.run(note_unanswered, store, **cut))
+    for creature in creatures:
         name = record_key(creature)
         if name in noted:
             creature.agent._defer_resume_events(
@@ -239,16 +266,23 @@ async def resume_into_engine(
     image_repair_confirmation: str | None = None,
     graph_id: str | None = None,
     closed_members: Collection[str] = (),
+    use_all_parts: bool = False,
+    known_parts: Collection[str] = (),
+    guard_defaults: Mapping[str, Any] | None = None,
 ) -> str:
     """Adopt a saved session into ``engine`` and return its graph ID.
 
     One that runs in ``engine`` already stays as it is, and its graph is the answer.
     ``graph_id`` is the ID to use unless another live graph has it. The saved
     folders of ``closed_members`` may not be used and need a replacement.
+    What only its file names, and nothing here, is left out unless ``use_all_parts``;
+    ``known_parts`` are the fingerprints of parts that another machine knows, and
+    ``guard_defaults`` what the user has new creatures start with, by plugin.
     """
     check_io(io)
     if pwd is not None and workspace_overrides:
         raise ValueError("pwd and workspace_overrides are mutually exclusive")
+    asked = Asked(use_all_parts, known_parts, guard_defaults)
     await asyncio.to_thread(sweep_session_dir, engine)
     path = _resolve_store_path(store)
     path = await asyncio.to_thread(resolve_resume_path, path)
@@ -263,6 +297,8 @@ async def resume_into_engine(
         "missing_images": missing_images,
         "image_repair_confirmation": image_repair_confirmation,
     }
+    # It may change the team, which is read next.
+    await asyncio.to_thread(bring_up_to_date, path)
     meta = await asyncio.to_thread(read_session_meta, path)
     if meta.get(PENDING_KEY):
         await settle_stopped_path(path, settle_saved_move)
@@ -274,7 +310,8 @@ async def resume_into_engine(
             "Session has an incomplete workspace rollback and must be repaired before resume"
         )
     raw_manifest = meta.get(_manifest.MANIFEST_KEY)
-    if raw_manifest is None and await rebuild_lost_manifest(path, meta):
+    known = await asyncio.to_thread(known_of, path, meta, asked)
+    if raw_manifest is None and await rebuild_lost_manifest(path, meta, known):
         path = await asyncio.to_thread(resolve_resume_path, path)
         meta = await asyncio.to_thread(read_session_meta, path)
         raw_manifest = meta.get(_manifest.MANIFEST_KEY)
@@ -295,6 +332,7 @@ async def resume_into_engine(
             replacements,
             allow_valid_targets=pwd is not None,
             closed_members=closed_members,
+            unread=await asyncio.to_thread(unread_folders, path, meta),
         )
         resumed = await _resume_manifest_into_engine(
             engine,
@@ -306,6 +344,7 @@ async def resume_into_engine(
             llm=llm,
             io=io,
             graph_id=graph_id,
+            asked=asked,
             **media_kwargs,
         )
         if resumed is not None:
@@ -313,28 +352,36 @@ async def resume_into_engine(
         # Tombstoned between the read-only probe and writer-lock revalidation.
     await asyncio.to_thread(preflight_legacy_workspace, path, pwd)
     session_type = await asyncio.to_thread(detect_session_type, path)
-
-    if session_type == "agent":
-        return await _resume_agent_into_engine(
-            engine,
-            path,
-            pwd=pwd,
-            llm=llm,
-            io=io,
-            graph_id=graph_id,
-            **media_kwargs,
-        )
-    if session_type == "terrarium":
-        return await _resume_terrarium_into_engine(
-            engine,
-            path,
-            pwd=pwd,
-            llm=llm,
-            io=io,
-            graph_id=graph_id,
-            **media_kwargs,
-        )
+    stays_out_of = ""
+    if pwd is None:
+        named = str(meta.get("pwd") or "")
+        pwd = await asyncio.to_thread(legacy_folder, path, named, known)
+        stays_out_of = named if pwd is not None else ""
+    resumes = {
+        "agent": _resume_agent_into_engine,
+        "terrarium": _resume_terrarium_into_engine,
+    }
+    if session_type in resumes:
+        with building_known(known):
+            return await resumes[session_type](
+                engine,
+                path,
+                pwd=pwd,
+                stays_out_of=stays_out_of,
+                llm=llm,
+                io=io,
+                graph_id=graph_id,
+                **media_kwargs,
+            )
     raise SessionNotResumableError(f"Unknown saved-session type: {session_type!r}")
+
+
+def _tell_left_out(creature: Creature, stays_out_of: str) -> None:
+    """Have a creature know what of its session it goes without."""
+    agent = creature.agent
+    if stays_out_of:
+        agent.left_out.stay_out_of(stays_out_of, creature.build_pwd)
+    agent.left_out.tell_model(agent)
 
 
 def _resolve_store_path(store: SessionStore | str | Path) -> Path:
@@ -393,6 +440,7 @@ async def _resume_agent_into_engine(
     path: Path,
     *,
     pwd: str | None,
+    stays_out_of: str = "",
     llm: Any,
     io: str = "none",
     missing_images: MissingImagesPolicy = "warn",
@@ -464,6 +512,7 @@ async def _resume_agent_into_engine(
             ),
             build_pwd=effective_pwd,
         )
+        _tell_left_out(creature_obj, stays_out_of)
         # ``session=False``: the SAVED store attaches below — autosession
         # minting a fresh sibling file here would orphan it on disk.
         # ``start=False``: ``add_creature`` inserts into the topology +
@@ -492,7 +541,7 @@ async def _resume_agent_into_engine(
         _schedule_drive_reconcile(engine, creature)
         if pwd is not None and hasattr(store, "meta"):
             workspace_publish_started = True
-            store.meta["pwd"] = effective_pwd
+            store.meta["pwd"] = stays_out_of or effective_pwd
         workspace_publish_started = True
         await _checkpoint.save_beside(engine, creature.graph_id)
         if not await _checkpoint.checkpoint(engine, creature.graph_id):
@@ -521,6 +570,7 @@ async def _resume_terrarium_into_engine(
     path: Path,
     *,
     pwd: str | None,
+    stays_out_of: str = "",
     llm: Any = None,
     io: str = "none",
     missing_images: MissingImagesPolicy = "warn",
@@ -550,6 +600,7 @@ async def _resume_terrarium_into_engine(
             created,
             graph=graph,
             pwd=pwd,
+            stays_out_of=stays_out_of,
             llm=llm,
             io=io,
             read=read,
@@ -567,6 +618,7 @@ async def _resume_terrarium_body(
     *,
     graph: GraphTopology | None = None,
     pwd: str | None,
+    stays_out_of: str = "",
     llm: Any = None,
     io: str = "none",
     read: dict[str, SavedConversation],
@@ -584,6 +636,11 @@ async def _resume_terrarium_body(
     config_path = meta.get("config_path", "")
     if not config_path:
         raise SessionNotResumableError("Saved terrarium has no config_path in metadata")
+    if not readable(config_path):
+        raise SessionNotResumableError(
+            f"The recipe of this session is on another computer: {config_path}. "
+            "Resume it with everything it names to have KT read it there."
+        )
 
     # ``pwd`` flows into ``apply_recipe`` for per-creature workspaces;
     # resume must not change the process-wide working directory.
@@ -676,6 +733,7 @@ async def _resume_terrarium_body(
         creature.name = agent_name
         if creature.config is not None:
             creature.config.name = agent_name
+        _tell_left_out(creature, stays_out_of)
         creature.agent.attach_session_store(store)
 
     # Attach at graph level. Each creature was already attached just
@@ -714,7 +772,7 @@ async def _resume_terrarium_body(
     try:
         if requested_pwd is not None:
             workspace_publish_started = True
-            store.meta["pwd"] = pwd
+            store.meta["pwd"] = stays_out_of or pwd
         if sid in engine._topology.graphs:
             workspace_publish_started = True
             await _checkpoint.save_beside(engine, sid)

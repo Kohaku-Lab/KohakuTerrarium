@@ -20,7 +20,9 @@ from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
 from kohakuterrarium.studio.setup.problems import (
     SetupProblem,
     action,
+    explain,
     problem,
+    program_actions,
     without_secrets,
 )
 from kohakuterrarium.utils.deferred import deferred
@@ -112,6 +114,9 @@ async def check_program(program: Program) -> None:
 
 def program_problem(program: Program, error: BaseException) -> SetupProblem:
     """The problem behind a failed check of ``program``."""
+    found = explain(error, provider=program.provider)
+    if found.id in ("signed_out", "program_failed"):
+        return SetupProblem(found)
     texts = []
     current: BaseException | None = error
     while current is not None and len(texts) < 6:
@@ -125,8 +130,7 @@ def program_problem(program: Program, error: BaseException) -> SetupProblem:
         )
     return problem(
         "program_failed",
-        "retry",
-        "other_way",
+        *program_actions(program.provider),
         detail=without_secrets(raw),
         program=program.name,
     )

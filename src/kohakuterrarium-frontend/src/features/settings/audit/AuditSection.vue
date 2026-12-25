@@ -5,9 +5,9 @@
     </template>
     <p v-if="loaded && !others" class="kt-text-body text-warm-600 dark:text-warm-300" data-test="audit-none-others">{{ t("audit.noneForOthers") }}</p>
     <div v-if="audit.findings.length" class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
-      <article v-for="finding in audit.findings" :key="`${finding.id}@${finding.node}`" class="px-4 py-3 flex max-md:flex-wrap items-start gap-3" :data-finding="finding.id">
+      <article v-for="finding in audit.findings" :key="`${finding.id}@${finding.node}`" class="px-4 py-3 flex tight:flex-wrap items-start gap-3" :data-finding="finding.id">
         <span class="mt-1.5 w-2 h-2 rounded-full shrink-0" :class="DOTS[finding.level] || DOTS.owner" role="img" :aria-label="t(`audit.level.${finding.level}`)" :title="t(`audit.level.${finding.level}`)" />
-        <div class="flex-1 min-w-0 max-md:basis-[calc(100%-1.25rem)]">
+        <div class="flex-1 min-w-0 tight:basis-[calc(100%-1.25rem)]">
           <h3 class="kt-text-body font-medium text-warm-800 dark:text-warm-100">
             {{ say(finding, "title") }}<span v-if="finding.node" class="ml-2 chip-iolite">{{ finding.node }}</span>
           </h3>
@@ -15,7 +15,7 @@
           <ul v-if="finding.items.length" class="mt-2 flex flex-col gap-1">
             <li v-for="item in shownItems(finding)" :key="item.device || `${item.creature}/${item.label}`" class="flex items-center gap-2 min-h-7 kt-text-caption text-warm-700 dark:text-warm-200">
               <span class="min-w-0 flex flex-wrap gap-x-2 [&>*]:[overflow-wrap:anywhere]">
-                <span class="font-mono">{{ item.label }}</span>
+                <span class="font-mono">{{ item.tool ? allowedName(item.tool, t) : item.label }}</span>
                 <span v-if="item.detail" class="text-warm-500">{{ item.detail }}</span>
                 <span v-if="item.brought" class="text-warm-500">{{ t("audit.brought") }}</span>
               </span>
@@ -24,10 +24,11 @@
           </ul>
           <button v-if="finding.items.length > shownItems(finding).length" type="button" class="mt-1 kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="audit-more" @click="opened.add(finding.id)">{{ t("audit.more", { n: finding.items.length - FEW }) }}</button>
         </div>
-        <KButton v-if="FIXES[finding.fix]" class="shrink-0 max-md:ml-5" size="sm" :disabled="busy" :data-fix="finding.fix" @click="run(FIXES[finding.fix], finding)">{{ t(`audit.fix.${finding.fix}`) }}</KButton>
+        <KButton v-if="FIXES[finding.fix]" class="shrink-0 tight:ml-5" size="sm" :disabled="busy" :data-fix="finding.fix" @click="run(FIXES[finding.fix], finding)">{{ t(`audit.fix.${finding.fix}`) }}</KButton>
       </article>
     </div>
     <p v-for="node in audit.silent" :key="node" class="kt-text-caption text-warm-500" data-test="audit-silent">{{ t("audit.silent", { node }) }}</p>
+    <PageHosts />
     <AccountReach v-if="auth.isAdmin" />
   </SectionShell>
 </template>
@@ -38,8 +39,10 @@ import { computed, onMounted, reactive, ref } from "vue"
 import AccountReach from "@/features/accounts/admin/AccountReach.vue"
 import KButton from "@/design/ActionButton.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
-import { onShownAgain } from "@/features/session/settings/useSectionTarget"
+import { onShownAgain } from "@/design/settings/useSectionLoad"
+import PageHosts from "@/features/settings/audit/PageHosts.vue"
 import { useAuditStore } from "@/features/settings/audit/audit"
+import { allowedName } from "@/features/shell/waiting/approval"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -101,7 +104,7 @@ const FIXES = {
   ask: (finding) => auditAPI.ask(finding.node),
   invite_only: inviteOnly,
   library: () => tabs.openTab({ kind: "catalog", id: "catalog", view: "installed" }),
-  guide: () => openGuide("authentication"),
+  login: () => openSettingsSection("account", { anchor: "people" }),
   lab_guide: () => openGuide("laboratory", ENCRYPTION),
   remote: () => openSettingsSection("remote"),
   machines: () => openSettingsSection("sites"),
@@ -113,7 +116,7 @@ const ITEM_FIXES = {
   remove_device: (_finding, item) => remoteAccessAPI.removeDevice(item.device),
   session: (_finding, item) => openSessionScope(item.session),
 }
-const LEAVES = new Set(["library", "guide", "lab_guide", "remote", "machines", "accounts", "session"])
+const LEAVES = new Set(["library", "login", "lab_guide", "remote", "machines", "accounts", "session"])
 
 async function look() {
   busy.value = true

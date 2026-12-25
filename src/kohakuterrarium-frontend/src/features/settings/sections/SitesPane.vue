@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-pane flex flex-col gap-6 max-w-3xl">
+  <div class="settings-pane flex flex-col gap-6 max-w-4xl">
     <template v-if="auth.mayChangeHost && joining.status">
       <JoinSwitch />
       <AddMachine v-if="joining.address" />
@@ -25,7 +25,7 @@
           </thead>
           <tbody>
             <template v-for="site in cluster.sites" :key="site.nodeId">
-              <tr :class="line(site.nodeId)" class="hover:bg-warm-100/50 dark:hover:bg-warm-800/30">
+              <tr :class="line(site.nodeId)" class="hover:bg-warm-200/60 dark:hover:bg-warm-800/30">
                 <td class="py-2 px-3">
                   <SiteChip :node-id="site.nodeId" always-show />
                 </td>
@@ -44,11 +44,12 @@
                 </td>
               </tr>
               <LoginNoteRow :state="logins[site.nodeId]" :data-test="`login-note-${site.nodeId}`" />
+              <NoteRow v-if="clock(site.nodeId)" :data-test="`clock-note-${site.nodeId}`">{{ clock(site.nodeId) }}</NoteRow>
             </template>
             <template v-for="machine in absent" :key="`away:${machine.nodeId}`">
               <tr :class="line(machine.nodeId)" :data-test="`site-away-${machine.nodeId}`">
-                <td class="py-2 px-3 text-warm-600 dark:text-warm-300 font-mono kt-text-caption">
-                  <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 kt-text-body text-warm-500" />{{ machine.nodeId }}</span>
+                <td class="py-2 px-3 text-warm-600 dark:text-warm-300">
+                  <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 kt-text-body text-warm-500" />{{ machineName(machine.nodeId, t) }}</span>
                 </td>
                 <td class="py-2 px-3 text-warm-500" data-test="site-absent-status">{{ blocked.includes(machine.nodeId) ? t("cluster.settings.isBlocked") : awayShort(machine) }}</td>
                 <td class="py-2 px-3 text-right text-warm-500 whitespace-nowrap">{{ machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "—" }}</td>
@@ -68,6 +69,7 @@
       <div v-if="cluster.error" class="text-coral kt-text-caption">{{ cluster.error }}</div>
     </div>
     <p v-else-if="joining.address || !auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="no-machines">{{ t("joining.none") }}</p>
+    <p v-if="!auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="machines-ask">{{ withContact(t("joining.none.ask")) }}</p>
   </div>
 </template>
 
@@ -78,6 +80,8 @@ import { ElMessage, ElMessageBox } from "element-plus"
 import KButton from "@/design/ActionButton.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { clockNote } from "@/features/cluster/clockNote"
+import { machineName } from "@/features/cluster/machineName"
 import { machineStatus } from "@/features/cluster/machineStatus"
 import AddMachine from "@/features/settings/lab/joining/AddMachine.vue"
 import { useJoiningStore } from "@/features/settings/lab/joining/joining"
@@ -86,17 +90,20 @@ import LoginNoteRow from "@/features/settings/lab/LoginNoteRow.vue"
 import LoginSwitch from "@/features/settings/lab/LoginSwitch.vue"
 import MachineCards from "@/features/settings/lab/machines/MachineCards.vue"
 import MachineMenu from "@/features/settings/lab/machines/MachineMenu.vue"
+import NoteRow from "@/features/settings/lab/machines/NoteRow.vue"
 import { cannotStartAtLogin } from "@/features/settings/lab/startAtLogin"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
 import { labAPI } from "@/platform/api/api"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { someoneWorks } from "@/features/graph/model/working"
+import { withContact } from "@/platform/hosts/contact"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const cluster = useClusterStore()
 const joining = useJoiningStore()
 const auth = useAuthStore()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { isCompact } = useDensity()
 const { awayShort } = useMachineTexts()
 const refreshing = ref(false)
@@ -104,17 +111,19 @@ const blocked = ref([])
 /** Per machine whether it joins again when its user logs in, as it said last. */
 const logins = ref({})
 
-/** The machines that are not connected: those that left, and blocked ones that never were here. */
+/** The machines that are not connected: those that left, and blocked or newer ones that never were here. */
 const absent = computed(() => {
   const away = cluster.away.map((machine) => machine.nodeId)
-  const others = blocked.value.filter((nodeId) => !away.includes(nodeId))
-  return [...cluster.away, ...others.map((nodeId) => ({ nodeId, since: null, sessions: [] }))]
+  const others = new Set([...blocked.value, ...cluster.newer].filter((nodeId) => !away.includes(nodeId)))
+  const machines = [...cluster.away, ...[...others].map((nodeId) => ({ nodeId, since: null, sessions: [] }))]
+  return machines.map((machine) => ({ ...machine, newer: cluster.newer.includes(machine.nodeId) }))
 })
 
 const hasMachines = computed(() => cluster.workerSites.length > 0 || absent.value.length > 0)
 
 /** The line under a machine; one with a note has it under the note. */
-const line = (nodeId) => (cannotStartAtLogin(logins.value[nodeId]) ? "" : "border-b border-warm-100 dark:border-warm-800")
+const clock = (nodeId) => clockNote(cluster.clocks[nodeId], t, locale.value)
+const line = (nodeId) => (cannotStartAtLogin(logins.value[nodeId]) || clock(nodeId) ? "" : "border-b border-warm-100 dark:border-warm-800")
 
 async function readBlocked() {
   try {
@@ -167,14 +176,16 @@ async function refresh() {
 
 async function onRowCommand(cmd, site) {
   if (cmd === "disconnect") {
-    try {
-      await ElMessageBox.confirm(t("cluster.settings.disconnectConfirm", { node: site.nodeId }), {
-        confirmButtonText: t("cluster.settings.disconnect"),
-        cancelButtonText: t("common.cancel"),
-        type: "warning",
-      })
-    } catch {
-      return
+    if (await someoneWorks({ node: site.nodeId })) {
+      try {
+        await ElMessageBox.confirm(t("cluster.settings.disconnectConfirm", { node: site.nodeId }), {
+          confirmButtonText: t("cluster.settings.disconnect"),
+          cancelButtonText: t("common.cancel"),
+          type: "warning",
+        })
+      } catch {
+        return
+      }
     }
     try {
       await labAPI.disconnectClient(site.nodeId)
@@ -184,15 +195,6 @@ async function onRowCommand(cmd, site) {
       ElMessage.error(e?.response?.data?.detail || e.message || "disconnect failed")
     }
   } else if (cmd === "block") {
-    try {
-      await ElMessageBox.confirm(t("cluster.settings.blockConfirm", { node: site.nodeId }), {
-        confirmButtonText: t("cluster.settings.block"),
-        cancelButtonText: t("common.cancel"),
-        type: "warning",
-      })
-    } catch {
-      return
-    }
     try {
       await labAPI.blockClient(site.nodeId, "operator-block")
       ElMessage.success(t("cluster.settings.blocked", { node: site.nodeId }))

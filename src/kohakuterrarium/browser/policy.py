@@ -1,4 +1,4 @@
-"""Network policy decisions for browser traffic: URLs, host lists, addresses.
+"""What a browser may open: URLs, host lists, addresses, local files.
 
 Pure decision logic with no I/O. The filtering proxy and the navigate tool
 ask a :class:`NetworkPolicy` whether a URL, a host or a resolved address may
@@ -9,7 +9,7 @@ import ipaddress
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, unquote, urlsplit
 
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 ExternalCheck = Callable[[str, int], str | None]
@@ -50,8 +50,27 @@ _NAT64 = _V6("64:ff9b::/96")
 _GLOBAL_UNICAST = _V6("2000::/3")
 _SIX_TO_FOUR = _V6("2002::/16")
 
+# The authority of a ``file:`` URL that names this computer: none, or a drive letter.
+_LOCAL_FILE = re.compile(r"(localhost|[a-z][:|])?", re.IGNORECASE)
 _LABEL = re.compile(r"[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?|[a-z0-9_]")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+
+@dataclass(frozen=True)
+class Reach:
+    """What a browser may open besides pages of the web.
+
+    ``more`` is local files and addresses with a login in them, ``own_servers`` the
+    servers of this program on this machine.
+    """
+
+    more: bool = False
+    own_servers: bool = False
+
+
+WEB_ONLY = Reach()
+EVERYTHING = Reach(more=True, own_servers=True)
+ReachNow = Callable[[], Reach]
 
 
 @dataclass(frozen=True)
@@ -233,8 +252,9 @@ class NetworkPolicy:
 
     ``external_check(host, port)`` returns ``None`` to allow or a reason to
     deny; it is consulted after the host lists. ``own_server(address, port)``
-    tells a server of this program, which pages may not reach. Host patterns
-    are parsed and validated at construction.
+    tells a server of this program; ``reach()`` says at each check whether pages may
+    open those, local files and addresses with a login. Host patterns are parsed and
+    validated at construction.
     """
 
     allow_hosts: tuple[HostPattern, ...] = ()
@@ -243,6 +263,7 @@ class NetworkPolicy:
     allow_private: bool = False
     external_check: ExternalCheck | None = field(default=None, compare=False)
     own_server: OwnServerCheck | None = field(default=None, compare=False)
+    reach: ReachNow = field(default=lambda: WEB_ONLY, compare=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "allow_hosts", _patterns(self.allow_hosts))
@@ -253,7 +274,7 @@ class NetworkPolicy:
         return replace(self, external_check=check)
 
     def check_url(self, url: str) -> Decision:
-        """Judge a navigation target: web scheme, well-formed, host lists."""
+        """Judge a navigation target: a file, or web scheme, well-formed, host lists."""
         if _CONTROL.search(url):
             return _deny("control_char", "the URL contains control characters")
         if url.strip().lower() == "about:blank":
@@ -264,10 +285,17 @@ class NetworkPolicy:
         except ValueError:
             return _deny("malformed", "the URL cannot be parsed")
         scheme = parts.scheme.lower()
+        if scheme == "file" and self.reach().more:
+            return _check_file(parts)
         if scheme not in WEB_SCHEMES:
             return _deny("scheme", f"only http and https URLs are allowed, not {url!r}")
         if parts.username is not None or parts.password is not None:
-            return _deny("credentials", "URLs with embedded credentials are refused")
+            if not self.reach().more:
+                return _deny(
+                    "credentials", "URLs with embedded credentials are refused"
+                )
+            if "\\" in parts.netloc:
+                return _deny("malformed", "the URL cannot be parsed")
         try:
             port = parts.port
         except ValueError:
@@ -328,11 +356,24 @@ class NetworkPolicy:
         flag = FLAG_CLASSES.get(kind)
         if kind is None or (flag is not None and getattr(self, flag)):
             if port and self.own_server is not None and self.own_server(same, port):
-                return _deny(
-                    "own_server",
-                    f"port {port} is KohakuTerrarium's own server on this machine "
-                    "(set allow_host_api to permit)",
-                )
+                return self._check_own(port)
             return ALLOWED
         hint = f" (set {flag} to permit)" if flag else ""
         return _deny(kind, f"address {address} is {kind.replace('_', '-')}{hint}")
+
+    def _check_own(self, port: int) -> Decision:
+        if self.reach().own_servers:
+            return ALLOWED
+        return _deny(
+            "own_server",
+            f"port {port} is KohakuTerrarium's own server on this machine (to permit, "
+            "set allow_host_api of the browser, and host_api: allow of a sandbox)",
+        )
+
+
+def _check_file(parts: SplitResult) -> Decision:
+    """A file of this computer; one of another computer is a share and refused."""
+    path = unquote(parts.path).replace("\\", "/")
+    if path.startswith("//") or not _LOCAL_FILE.fullmatch(parts.netloc):
+        return _deny("share", "only files of this computer open, not network shares")
+    return ALLOWED

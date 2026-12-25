@@ -20,6 +20,15 @@ def function_tool(schema: ToolSchema) -> dict[str, Any]:
     }
 
 
+def added_tools_item(schemas: list[ToolSchema]) -> dict[str, Any]:
+    """The input item that gives the model ``schemas`` from its place on."""
+    return {
+        "type": "additional_tools",
+        "role": "developer",
+        "tools": [function_tool(schema) for schema in schemas],
+    }
+
+
 def prepare_request_tools(body: dict) -> tuple[dict, list[str]]:
     """Copy the final tool list, strip replay metadata, and identify blockers."""
     body = dict(body)

@@ -69,8 +69,10 @@ describe("the message a session starts with", () => {
     const { inputText } = composer
     const sent = []
     composer.send.mockImplementation(async () => {
-      sent.push(inputText.value)
-      inputText.value = ""
+      const said = inputText.value
+      sent.push(said)
+      await Promise.resolve()
+      inputText.value = inputText.value.slice(said.length).trimStart()
     })
     inputText.value = "and then"
     leaveFirstMessage(`s${id}`, { text: "do it", onTaken })
@@ -110,13 +112,6 @@ describe("the message a session starts with", () => {
 
   it("does not go to another session", async () => {
     leaveFirstMessage("other", { text: "not here" })
-    const { chat, composer } = open()
-    await connect(chat)
-    expect(composer.send).not.toHaveBeenCalled()
-  })
-
-  it("is nothing when the text is blank", async () => {
-    leaveFirstMessage(`s${id}`, { text: "  " })
     const { chat, composer } = open()
     await connect(chat)
     expect(composer.send).not.toHaveBeenCalled()

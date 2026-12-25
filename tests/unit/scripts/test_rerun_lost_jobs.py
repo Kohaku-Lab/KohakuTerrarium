@@ -1,16 +1,13 @@
 """Only runs that failed purely for want of a runner are re-run, a bounded number of times."""
 
-import importlib.util
 import subprocess
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "rerun_lost_jobs.py"
-_spec = importlib.util.spec_from_file_location("rerun_lost_jobs", SCRIPT)
-rerun = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(rerun)
+from tests.helpers.scripts import load_script
+
+rerun = load_script("scripts/rerun_lost_jobs.py")
 
 LOST = "The job was not acquired by Runner of type hosted even after multiple attempts"
 CANCELLED = "The run was canceled by @someone."
@@ -45,7 +42,10 @@ def _run(**changes) -> dict:
 class FakeGitHub:
     """Answers the API paths the script reads and records what it posts."""
 
-    def __init__(self, runs, jobs, notes=None, heads=(), refuse=False):
+    def __init__(
+        self, runs, jobs, notes=None, heads=(), refuse=False, workflow="ci.yml"
+    ):
+        self.workflow = workflow
         self.runs, self.jobs, self.notes = runs, jobs, notes or {}
         self.heads, self.refuse = heads, refuse
         self.posted: list[str] = []
@@ -60,7 +60,7 @@ class FakeGitHub:
             job_id = int(path.split("/check-runs/")[1].split("/")[0])
             return [{"message": self.notes.get(job_id, LOST)}]
         if "/workflows/" in path:
-            return {"workflow_runs": self.runs if "/ci.yml/" in path else []}
+            return {"workflow_runs": self.runs if f"/{self.workflow}/" in path else []}
         if path.endswith("/pulls"):
             return [{"head": {"sha": sha}} for sha in self.heads]
         return {"jobs": self.jobs}
@@ -100,11 +100,21 @@ def test_any_other_unsuccessful_job_keeps_the_run_as_it_is(job, notes):
     assert github.posted == []
 
 
-@pytest.mark.parametrize("attempt", [3, 4, 5])
-def test_attempts_are_bounded(attempt):
-    github = FakeGitHub([_run(run_attempt=attempt)], [_job(2, "cancelled")])
+@pytest.mark.parametrize(
+    ("workflow", "attempt", "expected"),
+    [
+        ("ci.yml", 3, True),
+        ("ci.yml", 4, False),
+        # the macOS files of a release that is out: tried as long as GitHub allows
+        ("release.yml", 40, True),
+        ("release.yml", 50, False),
+    ],
+)
+def test_attempts_are_bounded(workflow, attempt, expected):
+    runs = [_run(run_attempt=attempt)]
+    github = FakeGitHub(runs, [_job(2, "cancelled")], workflow=workflow)
     _sweep(github)
-    assert bool(github.posted) is (attempt < rerun.MAX_ATTEMPTS)
+    assert bool(github.posted) is expected
 
 
 @pytest.mark.parametrize(

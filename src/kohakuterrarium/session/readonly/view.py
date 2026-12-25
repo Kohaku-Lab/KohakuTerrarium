@@ -7,20 +7,22 @@ buffered events flushed first so the view observes them. Occupancy is
 enrolled before any handle opens.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
-
 from kohakuterrarium.session.errors import SessionNotReadyError, SessionViewClosedError
+from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
+from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
+from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.store.events.discovery import (
     discover_agents as find_agents,
     discover_namespaces,
 )
 from kohakuterrarium.session.store.events.path_codec import coded_events
+from kohakuterrarium.session.store.events.seq_index import event_seq
 from kohakuterrarium.session.store.joined.chains import live_creatures
 from kohakuterrarium.session.store.joined.names import (
     JOINED_KEY,
@@ -29,10 +31,12 @@ from kohakuterrarium.session.store.joined.names import (
     has_messages,
     resolve_joined,
 )
+from kohakuterrarium.session.store.records.secret_rows import SettingsTable
 from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.handles import dispose
-from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
+from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.session.vault.lenient import LenientTable
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.session.vault.read import AbsentTable, OpenedOnUse, open_read_table
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -40,9 +44,20 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 _TABLES = frozenset(
-    {"meta", "events", "state", "conversation", "messages", "channels", "subagents"}
+    {
+        "meta",
+        "events",
+        "state",
+        "conversation",
+        "messages",
+        "channels",
+        "subagents",
+        VECTORS,
+        STATE_TABLE,
+    }
 )
 _LENIENT = frozenset({"meta", "state", "messages"})
+_SETTINGS = frozenset({"meta", "state"})
 _PATHS = "event_paths"
 
 
@@ -88,9 +103,16 @@ class SessionReadView:
             raise ValueError(f"unsupported session table: {table}")
         self._check_open()
         if table not in self._handles:
-            self._handles[table] = open_read_table(self._source, table, snapshot=True)
+            try:
+                opened = open_read_table(self._source, table, snapshot=True)
+            except Exception as exc:
+                if self._source.exists():
+                    raise
+                raise FileNotFoundError(f"Session is gone: {self._source}") from exc
+            self._handles[table] = opened
             if table in _LENIENT and self._handles[table] is not None:
-                self._handles[table] = LenientTable(self._handles[table])
+                kind = SettingsTable if table in _SETTINGS else LenientTable
+                self._handles[table] = kind(self._handles[table])
             if table == "events" and self._handles[table] is not None:
                 self._handles[table] = self._with_paths(self._handles[table])
                 joined = self._joined_names()
@@ -161,10 +183,26 @@ class SessionReadView:
         found = self._table(table)
         return found is not None and next(iter(found.keys()), None) is not None
 
-    def items(self, table: str, *, prefix: str = "") -> Iterator[tuple[str, Any]]:
+    def events_from(self, agent: str, start: int) -> Iterator[tuple[int, Any]]:
+        """``(seq, event)`` of ``agent`` from ``start`` on, in key order."""
+
+        def later(key: str) -> bool:
+            return (seq := event_seq(key, agent)) is not None and seq >= start
+
+        for key, event in self.items("events", prefix=f"{agent}:e", wanted=later):
+            yield event_seq(key, agent), event
+
+    def items(
+        self,
+        table: str,
+        *,
+        prefix: str = "",
+        wanted: Callable[[str], bool] | None = None,
+    ) -> Iterator[tuple[str, Any]]:
         """Yield decoded rows in key order, skipping unreadable ones.
 
-        A generator outliving ``close`` stops instead of reading further.
+        With ``wanted`` only the rows whose key it says yes to are decoded. A generator
+        outliving ``close`` stops instead of reading further.
         """
         vault = self._table(table)
         if vault is None:
@@ -178,7 +216,10 @@ class SessionReadView:
                 error=str(exc),
             )
 
-        rows = read_prefix(vault, prefix or None, on_unreadable=unreadable)
+        keys = scan_keys(vault, prefix or None)
+        if wanted is not None:
+            keys = [key for key in keys if wanted(key_text(key))]
+        rows = read_values(vault, keys, on_unreadable=unreadable)
         while not self._closed:
             try:
                 key, value = next(rows)
@@ -192,6 +233,12 @@ class SessionReadView:
                 return
             yield key_text(key), value
 
+    def channel_names(self) -> list[str]:
+        """The channels something was said in."""
+        vault = self._table("channels")
+        keys = scan_keys(vault, None) if vault is not None else ()
+        return sorted({key_text(key).rpartition(":m")[0] for key in keys})
+
     def load_meta(self, *, discover_agents: bool = True) -> dict[str, Any]:
         meta = dict(self.items("meta"))
         known = list(meta.get("agents") or [])
@@ -199,7 +246,7 @@ class SessionReadView:
             found = find_agents(self._namespaces())
             known += [name for name in found if name not in known]
         meta["agents"] = known
-        return self._joined_names().meta(meta)
+        return followed_meta(self._joined_names().meta(meta))
 
     def _namespaces(self) -> list[str]:
         """Every event namespace; a store writing the file here knows them already."""

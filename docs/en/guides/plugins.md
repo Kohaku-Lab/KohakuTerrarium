@@ -22,7 +22,7 @@ Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/
 | Switch a plugin on or off for a running creature, change its options | The session's **Settings** → **Tools & Plugins** | `/plugin` | |
 | Default for every new session | Settings → **Tools & Plugins** | | |
 | Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | `/module` | |
-| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
 | Install one of a package | **Library** → **Browse** | | `kt install @<name>` |
 
 ## When to write a plugin vs a tool vs a module
@@ -60,6 +60,11 @@ class ProjectHeaderPlugin(BasePlugin):
         return f"## Project Header\n\n{self.text}"
 ```
 
+The text may change while the creature runs. KT asks for it before each request, and
+the model reads a new version beside the newest message; the plugin has nothing to
+report. Text that is different with every request, such as the time, goes to
+`context.inject_message_before_llm("user", text)` instead.
+
 The prompt aggregator collects these contributions in priority order into
 the `## Plugin contributions` position of the system prompt, for both parent
 agents and sub-agents. The framework's own sections (tool inventory, tool
@@ -73,8 +78,9 @@ collected in priority order into `## Presenting your answer`, placed right
 after the creature's base prompt; the section is absent when no plugin
 returns a part. When a part depends on what the attached clients can draw,
 list those renderer ids in the class attribute `prompt_renderers`
-(`frozenset({"kt.ui"})`): the prompt is rebuilt when one of them comes or
-goes, as it is for tools gated by `requires_renderers`.
+(`frozenset({"kt.ui"})`): KT asks for the part again when one of them comes or
+goes, as it does for tools gated by `requires_renderers`, and tells the model the
+difference beside the newest message.
 
 Separate from plugins, tools themselves contribute short prompt-guidance
 paragraphs via `prompt_contribution()`. Those land in the aggregated
@@ -93,7 +99,7 @@ Subclass `BasePlugin` and implement any of these hooks. The `pre_*`, `post_*` an
 | `on_disable()` | sync; after a runtime disable took effect | Notification, not a teardown barrier: release what the plugin owns; the manager does not wait for cleanup, so order it against a later re-enable's `on_load` and await it in `on_unload` |
 | `keeps_awake()` | sync; return `bool` | Whether something of the plugin would be missed or lost if an [idle process](serving.md#creatures-in-a-process-of-their-own) ended now. Its tasks and triggers count by themselves; say so for threads, programs and connections |
 | `should_apply(context)` | return `bool` | Dynamic per-agent/model gating |
-| `pre_llm_call(messages, **kwargs)` | return `list[dict] \| None` | Replace messages sent to LLM |
+| `pre_llm_call(messages, **kwargs)` | return `list[dict] \| None` | Replace messages sent to LLM. Add at the end, [never at the beginning](../reference/plugin-hooks.md#llm-hooks) |
 | `post_llm_call(messages, response, usage, **kwargs)` | return `str \| None` | Rewrite final assistant text |
 | `pre_tool_dispatch(call, context)` | return rewritten call or raise `PluginBlockError` | Rewrite or veto a parsed tool call before executor submission |
 | `pre_tool_execute(args, **kwargs)` | return `dict \| None`; or raise `PluginBlockError` | Replace args or block the call |
@@ -104,6 +110,14 @@ Subclass `BasePlugin` and implement any of these hooks. The `pre_*`, `post_*` an
 | `contribute_termination_check()` | return callable or `None` | Vote on whether the run should stop |
 | `get_tool_visibility(context)` | return `ToolVisibility \| None` | Restrict the tool catalog the model sees, in native schemas and in the prompt (`allowed_tools` / `allowed_subagents`, `None` = unrestricted; `hidden_tools` hides only the named ones) |
 | `contribute_tools()` | return `list[BaseTool]` | Add tools that exist while the plugin is enabled |
+| `contribute_subagents(folders)` | return `list[SubAgentConfig]` | Add sub-agents, also some that depend on the project the agent works in |
+| `contribute_user_commands()` | return `dict[name, UserCommand]` | Add slash commands for the user |
+| `runtime_services(context)` | return `dict[str, Any]` | Give tools something to use, through their `ToolContext` |
+| `get_prompt_content(context)`, `presentation_contribution(context)` | return `str \| None` | [Prompt contributions](#prompt-contributions) |
+| `doc_topics(context)`, `doc_topic(topic, context)` | return `list[str]`; `str \| None` | [Documentation topics](#documentation-topics-infoprefixtopic) |
+| `on_call_end(call)` | return `StopTurn \| None` | After each tool or sub-agent call; `StopTurn(reason)` ends the turn |
+| `on_request()` | return `StopTurn \| None` | Before each request to the model, those of sub-agents too; `StopTurn(reason)` ends the turn instead |
+| `on_compact_start(context_length)` | return `bool \| None` | Before a compaction; `False` prevents this one |
 
 `pre_tool_execute` / `post_tool_execute` receive keyword arguments that
 include `tool_name`, `tool` (the tool instance) and, in the main agent,
@@ -114,19 +128,91 @@ Fire-and-forget callbacks (no return value, no ability to modify):
 - `on_agent_start`, `on_agent_stop`
 - `on_event`, `on_turn_end`, `on_interrupt`, `on_task_promoted`
 - `on_session_attach`
-- `on_compact_start`, `on_compact_end`
+- `on_compact_end`
 
 You can also declare a cheap static gate with `applies_to = {agent_names: [...], model_patterns: [...]}`.
+
+### Settings of a plugin
+
+`options:` of a config entry arrive as arguments of `__init__`. To have them checked and
+shown in the session's **Settings** → **Tools & Plugins** and in the creature's **Habits** in
+Studio, name them in `option_schema()`:
+
+```python
+class ToolGuard(BasePlugin):
+    name = "tool_guard"
+
+    @classmethod
+    def option_schema(cls) -> dict:
+        return {
+            "most": {"type": "int", "default": 5, "min": 1, "doc": "Calls per turn."},
+            "mode": {"type": "enum", "values": ["block", "log"], "default": "block"},
+        }
+
+    def __init__(self, most: int = 5, mode: str = "block"):
+        super().__init__()
+        self.set_options({"most": most, "mode": mode})
+```
+
+- `type` is `string`, `int`, `float`, `bool`, `enum` (with `values`), `list` (with
+  `item_type`) or `dict`; `min` and `max` bound a number. `label` is the name the user sees and `doc`
+  the text beside it, both also [in other languages](packages.md#options-in-other-languages).
+- An option that is emptied is at its `default` again. A text, also one in a list, has at
+  most 256 characters unless `max_length` says otherwise.
+- Read `self.options["most"]` in the hook. A value changed while the creature runs then
+  counts from the next call. Whatever you compute from the options goes into
+  `refresh_options()`, which runs after each change.
+- A wrong value in a config is an error when the creature is built: `'most' must be an
+  integer`.
+
+### How lists show a plugin
+
+`listed` says how a plugin appears wherever plugins are listed or switched: Settings, the
+chat's right column, Studio, the phone, ktui and `/plugin`.
+
+| `listed` | Shown as |
+|---|---|
+| `True`, the default | an entry of its own |
+| a name, such as `"Weather"` | one entry of that name for all plugins that say it, with a switch for each inside |
+| `False` | not at all: for a plugin with nothing that a user decides |
+
+```python
+class Forecast(BasePlugin):
+    name = "forecast"
+    listed = "Weather"
+    group_order = 1
+    settings_at = "ext:my-weather/stations"
+```
+
+- `group_order` sorts the switches of such an entry, the lowest first.
+- `settings_at` names the section of the settings page that has what the plugin needs, KT's
+  or one a package adds, also as `section/card`; the entry gets a button that opens it.
+- Unlisted means only not shown. Configs, `/plugin enable <name>`, `/module show <name>` and
+  the API know the plugin as before, and Studio shows every plugin that a creature's own
+  config names.
+- In a package the entry in `kohaku.yaml` may say the same three keys, and has the last word.
+  A plugin with `gone` or `replaced_by` there is not listed. The Library and `kt extension`
+  leave out what the manifest does not list.
+- `standing()` returns one word for what the plugin does for its creature now. KT shows a text
+  for it where it has one.
+
+Of KT's own plugins, `computer` and `browser` are one entry, and `sandbox` and `budget` have
+one each. `permgate`, `compact.auto`, `repeat_guard`, `goal`, `persistent`, `gems`, `ui.apps`,
+`ui.declarative` and `ui.view` are not listed.
 
 ### Persistent plugin state
 
 `context.get_session_state(key)` / `set_session_state(key, value)` keep state that all creatures
-of the session share.
+of the session share. In a team on several machines each machine keeps its own; what the user
+always allows (`permgate`) is brought together by KT.
 
 Use `context.get_state(key)` and `context.set_state(key, value)` for state that
 should survive session resume. New writes are private to the creature name and
 plugin name, even when several creatures share one session store. Without an
 attached store, reads return `None` and writes are no-ops.
+
+A value is plain data: texts, numbers, lists, dicts, and also sets, dates, paths and arrays
+of numpy. An object of a class of your own cannot be read back; save its fields.
 
 The state goes along when the session is opened on another machine. A path or a
 process number in it may mean nothing there, or something else: check that it is
@@ -150,6 +236,28 @@ and the system prompt when the plugin is loaded or enabled, and leave when it
 is disabled or removed; enabling it again restores the same instances.
 
 ```python
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+
+class ShowAppTool(BaseTool):
+    tool_name = "show_app"
+    description = "Show a web app to the user."
+    parameters = {
+        "type": "object",
+        "properties": {"host": {"type": "string", "description": "Where the app is."}},
+        "required": ["host"],
+    }
+
+    def __init__(self, allowed_hosts: list[str]):
+        super().__init__()
+        self.allowed_hosts = allowed_hosts
+
+    async def _execute(self, args: dict, **kwargs) -> ToolResult:
+        if args["host"] not in self.allowed_hosts:
+            return ToolResult(error=f"{args['host']} is not one of the allowed hosts")
+        return ToolResult(output=f"https://{args['host']}/")
+
+
 class AppsPlugin(BasePlugin):
     name = "apps"
 
@@ -219,12 +327,22 @@ Pins are kept outside the conversation history:
 - forked sub-agents and side conversations inherit them as part of the
   parent's context.
 
-Pins are sent on every request, so keep them small; with provider prompt
-caching their fixed position keeps the cached prefix stable.
+Pins are sent on every request, so keep them small. In a conversation that is under
+way the pins of the sent requests stay as they are: the model reads a new, changed or
+removed text pin beside its newest message, and the pins themselves change with the
+next compaction. A changed pin with a picture builds the system prompt anew.
 
 ```python
+from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.modules.plugin.base import PluginContext
+
+
 class Persona(BasePlugin):
     name = "persona"
+
+    def __init__(self, picture: str):
+        super().__init__()
+        self.picture = picture          # an address or a data: URL
 
     async def on_load(self, context: PluginContext) -> None:
         self.ctx = context
@@ -233,7 +351,7 @@ class Persona(BasePlugin):
         self.ctx.pin_message(
             "persona",
             "user",
-            [TextPart(text="This is your appearance."), ImagePart(url=data_url)],
+            [TextPart(text="This is your appearance."), ImagePart(url=self.picture)],
         )
 ```
 
@@ -286,18 +404,24 @@ A plugin can end the turn itself: return `StopTurn(reason)` from `on_call_end`.
 The user reads the reason and the agent waits for the next input. See the
 [hook reference](../reference/plugin-hooks.md#tool-hooks).
 
+To hold back the next request itself, return it from `on_request`. `context.cost()` tells what the
+session has cost so far, sub-agents included. Options named in `kept_by_creature` stay with the creature:
+the copy of the plugin in a sub-agent does not get them.
+
 ## Example: token accounting
 
 ```python
 class TokenAccountant(BasePlugin):
     name = "token_accountant"
 
+    def __init__(self):
+        super().__init__()
+        self.tokens = {"in": 0, "out": 0, "cached": 0}
+
     async def post_llm_call(self, messages, response, usage, **kwargs):
-        my_db.record(
-            tokens_in=usage.get("prompt_tokens"),
-            tokens_out=usage.get("completion_tokens"),
-            cached=usage.get("cached_tokens", 0),
-        )
+        self.tokens["in"] += usage.get("prompt_tokens", 0)
+        self.tokens["out"] += usage.get("completion_tokens", 0)
+        self.tokens["cached"] += usage.get("cached_tokens", 0)
         return None   # don't rewrite the response
 ```
 
@@ -311,7 +435,7 @@ reports the tokens with `context.record_usage("journal", usage, llm)` and writes
 
 ## Example: seamless memory (agent inside plugin)
 
-A `pre_llm_call` plugin that retrieves relevant past events and prepends them to the messages. You can call a small nested agent to decide what's relevant; plugins are plain Python, so agents are legal inside them. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
+A `pre_llm_call` plugin that retrieves relevant past events and adds them behind the newest message, with `self.ctx.add_slip(text)` for what the model should keep or by appending a `user` message for this request only. At the beginning of the messages they would make the provider's cache of the whole conversation useless. You can call a small nested agent to decide what's relevant; plugins are plain Python, so agents are legal inside them. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
 
 ## Built-in runtime plugins
 
@@ -323,13 +447,18 @@ plugins do. Full reference:
 | Name | Kind | Hooks | Use |
 |---|---|---|---|
 | `sandbox` | plugin | `pre_tool_execute`, `runtime_services` | Hard capability gate: filesystem read / write scope, network allowlist, subprocess syscall level. Capability profile (`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`) plus per-axis overrides. Hot-reconfigurable. |
-| `budget` | plugin | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Multi-axis budget accounting and enforcement (turns, tool calls, walltime). Configure axes under `options`. |
+| `budget` | plugin | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `post_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Multi-axis budget accounting and enforcement (turns, tool calls, walltime). Configure axes under `options`. |
 | `repeat_guard` | plugin | `pre_tool_execute`, `post_tool_execute`, `on_call_end`, `on_event` | On by default. Ends the turn after the same call was refused 10 times (option `repeat_refusals`). Blocks a tool call after it failed 3 times in a row (option `repeat_failures`) with the same arguments and the same error, until the arguments change or a new turn opens. |
 | `persistent` | plugin | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `on_turn_end` | On by default. `/persistent on` keeps the agent on its task until it is done: the model schedules its own wakes with `wake_later`, and the plugin wakes it when background work runs with nothing scheduled. See the [reference](../reference/builtin-plugins.md#persistent). |
 | `permgate` | plugin | `pre_tool_execute`, `on_load` | Interactive user approval for tool calls; emits a confirmation prompt to the output bus and waits on the reply. |
 | `compact.auto` | plugin | `post_llm_call`, `on_load` | Trigger context compaction after high-token LLM calls. |
-| `ui.apps` | plugin | `contribute_tools`, `presentation_contribution` | Adds `canvas`: pages, documents, code and images beside the chat. See [Chat widgets](chat-widgets.md). |
-| `ui.declarative` | plugin | `presentation_contribution`, `pre_llm_call` | Inline UI: the agent writes tables, charts, diagrams and controls in its replies. See [Chat widgets](chat-widgets.md#inline-ui). |
+| `ui.apps` | plugin | `contribute_tools`, `presentation_contribution` | On by default. Adds `canvas`: pages, documents, code and images beside the chat. See [Chat widgets](chat-widgets.md). |
+| `ui.declarative` | plugin | `presentation_contribution`, `pre_llm_call` | On by default. Inline UI: the agent writes tables, charts, diagrams and controls in its replies. See [Chat widgets](chat-widgets.md#inline-ui). |
+| `ui.view` | plugin | `contribute_tools` | The agent proposes a change to a view of the web page; you apply it. See the [reference](../reference/builtin-plugins.md#uiview). |
+| `computer` | plugin | `contribute_tools`, `contribute_user_commands`, `get_tool_visibility`, `runtime_services`, `get_prompt_content`, `pre_llm_call` | On by default; shows nothing until a place is turned on in the settings. A desktop to work on. See [Computer use](computer-use.md). |
+| `browser` | plugin | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content` | A browser for the creature. See [Browser](browser.md). |
+| `goal` | plugin | `contribute_user_commands` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Drives and /goal](goal.md). |
+| `gems` | plugin | `contribute_tools`, `get_tool_visibility`, `get_prompt_content` | What makes a creature a [Gems](gems.md). KT adds it by itself. |
 | `auto-compact` | pack | (none) | Expands to `compact.auto`. The only built-in runtime pack. |
 
 Use them in a creature:
@@ -457,20 +586,21 @@ Plugins are loaded once at agent start; enable/disable is a runtime flag, not a 
 
 ## Tool origins and turning tools off
 
-Every registered tool carries an origin label that says who put it there:
+Every registered tool and sub-agent carries an origin label that says who put it there:
 
 | Label | Source |
 |-------|--------|
 | `builtin` | A framework tool: a built-in tool declared in the config, a trigger tool, a provider-native tool, or a tool the framework registers itself (`skill`, `send_channel`, `group_*`). |
 | `package:<pkg>` | A `package` or `custom` tool shipped by the installed package `<pkg>` (a `@<pkg>/...` module, or a module file inside the package's folder). A `package` module that no installed package claims is labelled with its top-level Python module name. |
 | `custom:<creature>` | A `custom` tool from a module file outside every installed package (for example, the creature's own `custom/` folder). |
+| `project:<file>` | A sub-agent that the project keeps in this file; see [sub-agents of a project](sub-agents.md#sub-agents-of-a-project). |
 | `plugin:<name>` | A tool contributed by the plugin `<name>` through `contribute_tools()`. |
 | `mcp:<server>` | A tool registered with `ToolOrigin("mcp", "<server>")`, for a tool that forwards to an MCP server. |
 | `runtime` | A tool added from Python: `Agent.build(tools=...)` or `agent.add_tool(tool)` without an origin. |
 
 `/module` lists every tool with its origin and state (`●` on, `○` off).
 Provider-native tools are listed under *Native tools*; ordinary tools under
-*Tools*. Any tool can be turned off for one agent, including a tool that a
+*Tools*, sub-agents under *Sub-agents*. Any of them can be turned off for one agent, including a tool that a
 plugin did not replace:
 
 ```
@@ -482,17 +612,18 @@ plugin did not replace:
 A turned-off tool:
 
 - leaves the catalog the model sees: the native tool schemas and every prompt
-  section that names tools. The system prompt is rebuilt at once.
+  section that names tools. In a running conversation the model hears of it with its
+  next request, and the sent system prompt changes with the next compaction.
 - is refused when the model calls it anyway. The call returns this tool
-  error, and the tool does not run: `Tool 'bash' is turned off for this agent.
-  Use another tool, or turn it on with /module enable bash.`
+  error, and the tool does not run: `The user turned 'bash' off. Use another tool, or ask the
+  user to turn it on with /module enable bash.`
 - stays off by name. A tool that is removed and registered again (a plugin
   disabled and enabled, `add_tool` with the same name) is still off.
 - is saved with the session and turned off again on resume, before the agent
   runs anything.
 
-The switch applies to this agent only. Sub-agents build their own tool set
-from their config and keep every tool they list. Framework tools (`info`,
+The switch applies to this agent and its sub-agents: the `tools` of a sub-agent
+only narrow down what is on for the agent. Framework tools (`info`,
 `skill`, `send_channel`, `group_send`) can be turned off too; `/module`
 prints a warning that says what stops working. While `info` is off, tools
 that would require reading their documentation first are not blocked.
@@ -507,6 +638,7 @@ to `agent.add_tool` to label a tool you register for an MCP server.
 
 Bundle into a package:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # my-pack/kohaku.yaml
 name: my-pack
@@ -518,11 +650,12 @@ plugins:
 
 Consumers enable it in their creature:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_guard
     type: package
-    options: { deny_patterns: [...] }
+    options: { deny_patterns: ["rm -rf /"] }
 ```
 
 See [Packages](packages.md).
@@ -535,8 +668,12 @@ When multiple plugins implement the same hook:
 - Each `pre_*` hook gets the value the plugin before it returned, and each `post_*` hook the
   previous plugin's result. Returning `None` keeps the value.
 - Fire-and-forget hooks all run.
-- An error in a hook is logged and the plugin skipped for that call; only `PluginBlockError`
-  from a `pre_*` hook stops it.
+- An error in a hook leaves the plugin out for that call, and the call goes on; only
+  `PluginBlockError` from a `pre_*` hook stops it. The first failure of each hook is a line
+  in the conversation, one while the plugin loads a warning of `kt run` and the page. Every
+  failure is in the log with its traceback (`~/.kohakuterrarium/logs/`; `KT_LOG_STDERR=1`
+  shows it in the terminal). A `pre_*` hook that returns another type than the table above
+  names counts as failed.
 
 Raising `PluginBlockError` from any `pre_*` hook short-circuits the operation for all subsequent plugins.
 
@@ -564,7 +701,8 @@ last one shows what the model read after the block.
 ## Troubleshooting
 
 - **Plugin class not found.** Check `class` (not `class_name`; plugins use `class`). The config loader accepts both, but the package manifest uses `class`.
-- **Hook never fires.** Confirm the hook name; typos in `pre_llm_call` vs `pre_tool_execute` silently do nothing.
+- **Hook never fires.** Run `kt doctor <creature>`: it names a method that looks like a hook and is none.
+- **The plugin does nothing, and the conversation says that it failed.** The line names the hook and the error; the traceback is in the log.
 - **`PluginBlockError` raised but call still executes.** The error was raised from a `post_*` hook. Use `pre_tool_execute` to block.
 - **Order-sensitive stacking misbehaves.** Hooks run by `priority`; change it, or for equal priorities the order of the `plugins:` list.
 

@@ -278,11 +278,9 @@ class TestCrossNodeChannelReplication:
         assert sub["graph_id"] == "g_a"
         assert sub["channel"] == "my_channel"
         # 3. cross-sub bookkeeping recorded
-        assert svc._cross_subs.get(("w2", "w1", "g_a", "my_channel"), 0) == 1
+        assert svc._cross_subs == {("w2", "w1", "g_a", "my_channel"): {"g_b"}}
         # 4. the actual wire call still went to the target node
-        w2.wire_creature.assert_awaited_once_with(
-            "g_b", "b", "my_channel", "listen", enabled=True
-        )
+        w2.wire_creature.assert_awaited_once_with("g_b", "b", "my_channel", "listen")
 
     async def test_wire_creature_no_replication_when_channel_already_local(self):
         # The channel is ALREADY on the target's graph — no replication,
@@ -459,7 +457,7 @@ class TestClusterGraphSnapshot:
 
         # The wire call MUST go to w2 with g_b (b's actual graph_id),
         # not g_a.
-        assert wired == [(("g_b", "b", "ch2", "send"), {"enabled": True})]
+        assert wired == [(("g_b", "b", "ch2", "send"), {})]
 
     async def test_ensure_channel_replicated_records_cluster_link(self):
         # End-to-end at the unit tier: ``_ensure_channel_replicated``

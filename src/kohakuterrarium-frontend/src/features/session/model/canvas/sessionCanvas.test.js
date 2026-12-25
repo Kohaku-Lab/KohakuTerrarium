@@ -259,9 +259,12 @@ describe("session canvas", () => {
     expect(busy.ctx.side.value.kind).toBe("file")
   })
 
-  it.each([false, true])(
-    "comes back after a reload at the pearl and version that were open (phone: %s)",
-    async (phone) => {
+  it.each([
+    [false, "canvas"],
+    [true, undefined],
+  ])(
+    "comes back after a reload at the pearl and version that were open, on a phone behind the chat (phone: %s)",
+    async (phone, side) => {
       listed.c1 = [pearl("w1", 3), pearl("w2", 9)]
       const before = await open({ phone })
       before.canvas.show("pearl:lead:w1", "w1-v2")
@@ -270,11 +273,23 @@ describe("session canvas", () => {
 
       setActivePinia(createPinia())
       const after = await open({ phone })
-      expect(after.ctx.side.value?.kind).toBe("canvas")
+      expect(after.ctx.side.value?.kind).toBe(side)
       expect(after.canvas.active.value.key).toBe("pearl:lead:w1")
       expect(after.canvas.version.value.number).toBe(2)
     },
   )
+
+  it("goes on showing the pearl of a creature that another window gave another name", async () => {
+    listed = { c1: [pearl("w1")] }
+    const { canvas, instance, ctx } = await open()
+    canvas.show("pearl:lead:w1")
+    expect(canvas.active.value.key).toBe("pearl:lead:w1")
+    ctx.chat._rootSourceName = "chief"
+    instance.value = { ...instance.value, creatures: [{ name: "chief", creature_id: "c1" }] }
+    await flushPromises()
+    expect(canvas.active.value.key).toBe("pearl:chief:w1")
+    expect(ctx.side.value.kind).toBe("canvas")
+  })
 
   it("follows new versions unless an earlier one was chosen", async () => {
     listed.c1 = [pearl("w1", 2)]

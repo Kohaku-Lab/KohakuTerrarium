@@ -7,18 +7,25 @@ Creatures of other sessions on the same nodes take no part.
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
 from fastapi import WebSocket
 
-from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE
+from kohakuterrarium.studio.attach.bridge import (
+    NODE_LOST,
+    NODE_LOST_CLOSE_CODE,
+    next_frame,
+)
 from kohakuterrarium.studio.attach.held_inputs import ChatPlace
 from kohakuterrarium.studio.attach.inputs import TypedInputs
+from kohakuterrarium.studio.attach.parts import SessionParts
 from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_creature
 from kohakuterrarium.studio.node.attach.widget_frames import WIDGET_CLIENT_FRAMES
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.multi_node.routing import creatures_in
 from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
@@ -26,6 +33,15 @@ from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_INPUTS = ("input", "input_edit", "input_cancel", "input_send")
+
+# Awaited once a client is attached to a creature, before its first frame.
+Attached = Callable[[], Awaitable[None]]
+
+
+async def nobody_waits() -> None:
+    """For a client whose connection is open from the start."""
 
 
 @dataclass(frozen=True)
@@ -67,7 +83,7 @@ async def _forward_queue(queue: asyncio.Queue, ws: WebSocket) -> None:
     try:
         while (msg := await queue.get()) is not None:
             await ws.send_json(msg)
-        await ws.close(NODE_LOST_CLOSE_CODE, "node lost")
+        await ws.close(NODE_LOST_CLOSE_CODE, NODE_LOST)
     except Exception as e:
         logger.warning("cluster mux: forward queue error", error=str(e), exc_info=True)
 
@@ -131,6 +147,8 @@ async def attach_io_cluster(
     primary_sid: str,
     bound_creature_id: str,
     authority: CommandAuthority = CommandAuthority(),
+    attached: Attached = nobody_waits,
+    parts: SessionParts | None = None,
 ) -> None:
     """Serve one client of a cluster until it leaves.
 
@@ -139,8 +157,9 @@ async def attach_io_cluster(
     the event. A lost member ends the connection, so that the client comes back to
     what is left.
 
-    Raises :class:`KeyError` when the cluster does not hold the creature or its node
-    cannot be reached.
+    ``attached`` is awaited once every stream is open, and ``parts`` looks at each
+    frame first. Raises :class:`KeyError` when the cluster does not hold the creature
+    or its node cannot be reached.
     """
     members_fn = getattr(service, "_cluster_members_for", None)
     members: list[tuple[str, str]] = []
@@ -167,6 +186,11 @@ async def attach_io_cluster(
     if default is None:
         await _close_members(opened)
         raise KeyError(bound_creature_id)
+    try:
+        await attached()
+    except BaseException:
+        await _close_members(opened)
+        raise
     routes = _routes(roster, opened)
 
     queue: asyncio.Queue = asyncio.Queue()
@@ -181,7 +205,8 @@ async def attach_io_cluster(
         try:
             async for frame in member.stream:
                 if not inputs.came(frame) and not copies.is_copy(frame):
-                    queue.put_nowait(frame)
+                    ahead = clock_ahead(service, member.node_id)
+                    queue.put_nowait(goes_on_here(frame, ahead))
         except NodeLostError:
             queue.put_nowait(None)
         except Exception as exc:
@@ -196,7 +221,12 @@ async def attach_io_cluster(
     tasks.append(asyncio.create_task(_forward_queue(queue, websocket)))
     try:
         while True:
-            frame = await websocket.receive_json()
+            frame = await next_frame(websocket)
+            if parts is not None:
+                parts.check(frame)
+            if frame.get("type") in _INPUTS and _target(frame) not in {"", *routes}:
+                # It may have been added since.
+                routes = _routes(await creatures_in(service, graph_ids), opened)
             for member in _receivers(frame, routes, default, opened, queue):
                 await _send(inputs, member, frame)
     finally:
@@ -204,6 +234,11 @@ async def attach_io_cluster(
             task.cancel()
         await _close_members(opened)
         inputs.close()
+
+
+def _target(frame: dict[str, Any]) -> str:
+    """The creature a client frame names, empty for the one of the connection."""
+    return str(frame.get("target") or "").strip()
 
 
 def _receivers(
@@ -216,10 +251,11 @@ def _receivers(
     """The members a client frame goes to; an unknown target is answered at once."""
     kind = frame.get("type")
     if kind in ("ui_reply", "ui_dismiss") or kind in WIDGET_CLIENT_FRAMES:
-        return opened
-    if kind not in ("input", "input_edit", "input_cancel", "input_send"):
+        home = routes.get(_target(frame))
+        return [home] if home is not None else opened
+    if kind not in _INPUTS:
         return []
-    target = (frame.get("target") or "").strip()
+    target = _target(frame)
     if not target:
         return [default]
     if target in routes:
@@ -247,4 +283,4 @@ async def _send(inputs: TypedInputs, member: _Member, frame: dict[str, Any]) -> 
         )
 
 
-__all__ = ["attach_io_cluster"]
+__all__ = ["Attached", "attach_io_cluster", "nobody_waits"]

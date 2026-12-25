@@ -23,7 +23,7 @@ import asyncio
 from pydantic import BaseModel
 
 from kohakuterrarium.compose import factory, pure
-from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 
 
 class Person(BaseModel):
@@ -36,29 +36,25 @@ class Person(BaseModel):
 
 def make_extractor_config():
     """Build a tool-free agent configuration that finds people and their roles."""
-    config = load_agent_config("@kt-biome/creatures/general")
-    config.name = "extractor"
-    config.tools = []
-    config.subagents = []
-    config.system_prompt = (
-        "You are a data extractor. Given text, extract all mentioned people "
-        "and their roles. Leave their descriptions empty."
+    return AgentConfig(
+        name="extractor",
+        system_prompt=(
+            "You are a data extractor. Given text, extract all mentioned people "
+            "and their roles. Leave their descriptions empty."
+        ),
     )
-    return config
 
 
 def make_enricher_config():
     """Build a tool-free agent configuration that describes one role."""
-    config = load_agent_config("@kt-biome/creatures/general")
-    config.name = "enricher"
-    config.tools = []
-    config.subagents = []
-    config.system_prompt = (
-        "You are a data enricher. Given a person's name and role, "
-        "provide a one-sentence description of what that role typically involves. "
-        "Output ONLY the description, no commentary."
+    return AgentConfig(
+        name="enricher",
+        system_prompt=(
+            "You are a data enricher. Given a person's name and role, "
+            "provide a one-sentence description of what that role typically involves. "
+            "Output ONLY the description, no commentary."
+        ),
     )
-    return config
 
 
 def format_report(people: list[Person]) -> str:

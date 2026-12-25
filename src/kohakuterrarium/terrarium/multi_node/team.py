@@ -1,10 +1,15 @@
-"""Keep the team notes of a graph the same on every machine that holds a part of it."""
+"""Keep what a team shares the same on every machine that holds a part of its graph.
+
+These are its notes, what the user always allows in the session and what the user
+called decisions in its channels.
+"""
 
 import asyncio
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.memory.team.board import TeamBoard
 from kohakuterrarium.core.memory.team.record import TeamRecord
+from kohakuterrarium.session.store.records.rooms import newer_mark
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.utils.logging import get_logger
@@ -20,7 +25,7 @@ ANSWER_SECONDS = 5.0
 
 
 class TeamSync:
-    """Reads the notes of every part, joins them, and gives each part what it lacks.
+    """Reads what every part has, joins it, and gives each part what it lacks.
 
     A machine that is away is asked again when it is back.
     """
@@ -36,7 +41,7 @@ class TeamSync:
         if graph_id in self._running:
             self._running[graph_id] = True
             return
-        if not cluster_members_for(self._service, graph_id):
+        if len(cluster_members_for(self._service, graph_id)) < 2:
             return
         try:
             loop = asyncio.get_running_loop()
@@ -70,12 +75,34 @@ class TeamSync:
             self._running.pop(graph_id, None)
 
     async def sync(self, graph_id: str) -> None:
-        """Read, join and hand out the notes of a graph once."""
+        """Read, join and hand out what a graph shares once."""
         members = [
             member
             for member in cluster_members_for(self._service, graph_id)
             if member[0] in self._service._remotes
         ]
+        await asyncio.gather(
+            self._share_notes(members),
+            self._share_approvals(members),
+            self._share_decisions(members),
+        )
+
+    async def _share_decisions(self, members: list[tuple[str, str]]) -> None:
+        parts = await self._ask(members, "rooms.team_read", {})
+        newest: dict[str, list[Any]] = {}
+        for marks in parts.values():
+            for message_id, mark in marks.items():
+                newest[message_id] = newer_mark(newest.get(message_id, mark), mark)
+        behind = [one for one, marks in parts.items() if marks != newest]
+        await self._ask(behind, "rooms.team_join", {"marks": newest})
+
+    async def _share_approvals(self, members: list[tuple[str, str]]) -> None:
+        parts = await self._ask(members, "approvals.team_read", {})
+        told = list(parts.values())
+        behind = [one for one, part in parts.items() if any(part != p for p in told)]
+        await self._ask(behind, "approvals.team_join", {"parts": told})
+
+    async def _share_notes(self, members: list[tuple[str, str]]) -> None:
         answers = await self._ask(members, "memory.team_read", {})
         parts = {m: rows for m, rows in answers.items() if isinstance(rows, list)}
         board = TeamBoard()
@@ -105,7 +132,12 @@ class TeamSync:
         found = {}
         for member, answer in answers:
             if isinstance(answer, BaseException):
-                logger.info("team notes not shared", node=member[0], error=str(answer))
+                logger.info(
+                    "team not brought together",
+                    node=member[0],
+                    asked=name,
+                    error=str(answer),
+                )
             else:
                 found[member] = answer
         return found

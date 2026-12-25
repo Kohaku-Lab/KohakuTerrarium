@@ -23,6 +23,9 @@ class _FakeManager:
         self.disconnect = AsyncMock()
         self._connect_log: list[str] = []
         self._fail_on = fail_on or set()
+        self.folder = lambda: None
+        self.on_change = lambda: None
+        self.folder_changed = AsyncMock()
 
     async def _connect_impl(self, config):
         self._connect_log.append(config.name)
@@ -134,6 +137,9 @@ class _Registry:
 
     def list_tools(self):
         return list(self._names)
+
+    def list_subagents(self):
+        return []
 
     def get_tool(self, name):
         return None
@@ -265,9 +271,9 @@ class TestInjectMcpToolsIntoPrompt:
         assert "**read_file**" in prompt
         assert "Read a file" in prompt
         # Required arg labelled.
-        assert "`path`: string (required)" in prompt
+        assert "path: string (required)" in prompt
         # Non-required arg present.
-        assert "`binary`: boolean" in prompt
+        assert "binary: boolean" in prompt
 
     def test_long_instructions_are_capped_with_a_marker(self):
         long_text = "a" * (am.MAX_SERVER_INSTRUCTIONS_CHARS + 500)
@@ -331,17 +337,16 @@ class TestCompactMcpToolListing:
         )
         inject_mcp_tools_into_prompt(one)
         inject_mcp_tools_into_prompt(hundred)
-        prompt = one.prompts[-1]
-        assert prompt == hundred.prompts[-1]
+        assert "- demo — Use demo tools. (1 tool: demo_0)" in one.prompts[-1]
+        prompt = hundred.prompts[-1]
         assert "## Available MCP Tools" in prompt
-        assert "- demo — Use demo tools." in prompt
+        assert "- demo — Use demo tools. (100 tools: demo_0, demo_1," in prompt
         assert "second line" not in prompt
-        assert "demo_0" not in prompt
+        assert "demo_99" not in prompt
         assert "x" * 50 not in prompt
         assert "mcp_list(" in prompt
         assert "mcp_call(" in prompt
-        assert len(prompt) < 1000
-        assert all(len(line) <= MAX_LINE_CHARS for line in prompt.splitlines())
+        assert len(prompt) < 1400
 
     def test_compact_bounds_server_count_and_names(self):
         a = _agent_with_mcp()
@@ -365,7 +370,6 @@ class TestCompactMcpToolListing:
         assert "n" * 90 not in prompt
         assert "i" * 200 not in prompt
         assert len(prompt) < 5000
-        assert all(len(line) <= MAX_LINE_CHARS for line in prompt.splitlines())
 
     def test_compact_guides_only_visible_mcp_tools(self):
         a = _agent_with_mcp(

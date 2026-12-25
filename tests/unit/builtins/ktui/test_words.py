@@ -1,4 +1,5 @@
-"""What ktui says in the six languages: nothing is left in English, and a thing has one name."""
+"""What ktui and the older front ends say in the six languages: nothing is left in English,
+and a thing has one name."""
 
 import ast
 from collections import Counter
@@ -8,8 +9,10 @@ from string import Formatter
 import pytest
 from rich.cells import cell_len
 
-from kohakuterrarium.builtins import ktui
+from kohakuterrarium.builtins import cli_rich, ktui, terminal_attention, tui
 from kohakuterrarium.builtins.command_words import translations
+from kohakuterrarium.builtins.inputs import cli as typed
+from kohakuterrarium.builtins.ktui.asked.card import shown_message
 from kohakuterrarium.builtins.ktui.keys import table
 from kohakuterrarium.builtins.ktui.keys.arming import Arm, ctrl_c, escape
 from kohakuterrarium.builtins.ktui.keys.line import key_line
@@ -19,13 +22,17 @@ from kohakuterrarium.builtins.ktui.words import (
     LANGUAGES,
     TABLES,
     WORDS,
-    many,
     said_by_server,
-    say,
 )
-from kohakuterrarium.cli.gem.words import refused
+from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.builtins.outputs import stdout
+from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
+from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
+from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
+from kohakuterrarium.studio.gems.words import refused
 from kohakuterrarium.core.compact.shown import SKIPPED
 from kohakuterrarium.laboratory.node.apart.words import STOPPED_UNTIL
+from kohakuterrarium.modules.output.questions.model import Answer, answer_message
 from kohakuterrarium.terrarium.engine import cli
 from kohakuterrarium.utils.language import LANGUAGES as OFFERED
 from kohakuterrarium.utils.language import prefer
@@ -76,8 +83,9 @@ def _texts(node: ast.AST) -> set[str]:
 
 
 def _said() -> set[str]:
-    files = [*Path(ktui.__file__).parent.rglob("*.py")]
-    files += Path(cli.__file__).parent.glob("ktui*.py")
+    files = [Path(one.__file__) for one in (stdout, terminal_attention, typed)]
+    for front_end in (cli, cli_rich, ktui, tui):
+        files += Path(front_end.__file__).parent.rglob("*.py")
     found = set().union(*(_sentences(ast.parse(f.read_text("utf-8"))) for f in files))
     states = [KeyState(page=page, **more) for page in PAGES for more in SITUATIONS]
     found |= {key.hint(state) for state in states for key in table.KEYS if key.hint}
@@ -109,17 +117,6 @@ def test_a_sentence_has_one_translation():
     assert [english for english, times in found.items() if times > 1] == []
 
 
-def test_the_line_speaks_the_language_and_keeps_the_keys():
-    state = KeyState(draft=True, waiting=1)
-    english = key_line(state, 200)
-    prefer("de")
-    left, right = key_line(state, 200)
-    assert left == "F2 Antwort   enter senden   shift+enter neue Zeile"
-    assert right == "esc leeren"
-    prefer("en")
-    assert key_line(state, 200) == english
-
-
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_the_way_back_stays_on_a_narrow_terminal(lang):
     prefer(lang)
@@ -149,16 +146,27 @@ def test_a_first_press_says_in_the_language_what_the_second_does():
     prefer("de")
     arm = Arm()
     escape(KeyState(working="coder"), arm, 1.0)
-    assert arm.text(1.1) == "noch einmal esc stoppt coder"
+    assert arm.text(1.1) == "noch einmal esc hält coder an"
     ctrl_c(KeyState(), arm, 2.0)
     assert arm.text(2.1) == "noch einmal ctrl+c beendet"
 
 
-def test_a_word_nobody_translated_stays_and_a_number_chooses_its_sentence():
+@pytest.mark.parametrize(
+    ("answer", "shown"),
+    [
+        (Answer("option", "gern", options=("Ton", "Kork")), "Ton, Kork\ngern"),
+        (Answer("yes", "bald", pressed=True), "ja\nbald"),
+        (Answer("no"), "nicht jetzt"),
+        (Answer("text", "yesterday"), "yesterday"),
+    ],
+)
+def test_a_pressed_answer_is_shown_in_the_language_not_as_the_creature_reads_it(
+    answer, shown
+):
     prefer("de")
-    assert say("somebody's own word") == "somebody's own word"
-    assert many(1, "{n} day", "{n} days") == "1 Tag"
-    assert many(3, "{n} day", "{n} days") == "3 Tage"
+    asked = {"title": "Welcher Topf?", "then": ["pytest -q"]}
+    said = answer_message("q_0a1b2c", asked, answer)
+    assert shown_message(said) == f"Welcher Topf?\n→ {shown}"
 
 
 @pytest.mark.parametrize("say_refusal", [said_by_server, refused])
@@ -171,3 +179,23 @@ def test_a_stopped_process_is_told_in_the_language_of_the_user(say_refusal):
         assert say_refusal("no such session") == "no such session"
     finally:
         prefer(None)
+
+
+@pytest.mark.parametrize("lang", [one for one in OFFERED if one != "en"])
+def test_every_built_in_tool_and_plugin_is_described_in_the_language(lang):
+    built_in = [("tool", name) for name in list_builtin_tools()]
+    built_in += [("plugin", one["name"]) for one in list_catalog_plugins()]
+    built_in += [("subagent", name) for name in list_builtin_subagents()]
+    left = []
+    for kind, name in built_in:
+        module = {"type": kind, "name": name, "description": "as the code says"}
+        module["origin"] = {"kind": "builtin"}
+        english = ModuleWords(module, "en").about
+        if ModuleWords(module, lang).about in ("as the code says", english):
+            left.append(f"{kind} {name}")
+    assert not left
+    own = {"type": "subagent", "name": "critic", "description": "of a project"}
+    assert (
+        ModuleWords(own | {"origin": {"kind": "project"}}, lang).about
+        == own["description"]
+    )

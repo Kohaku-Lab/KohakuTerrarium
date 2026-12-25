@@ -1,13 +1,11 @@
 import importlib.metadata
-import os
-import platform
 import site
 import subprocess
-import sys
 from pathlib import Path
 
+import kohakuterrarium
 from kohakuterrarium import __version__
-from kohakuterrarium.cli.installs import several_lines
+from kohakuterrarium.cli.installs_words import say
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 
@@ -15,15 +13,16 @@ from kohakuterrarium.launcher.package_install import package_install
 def detect_install_source() -> str:
     """Best-effort detection of how KohakuTerrarium is installed."""
     if package := package_install():
-        return f"{package.manager} package {package.package}"
+        packaged = "{manager} package {name}"
+        return say(packaged, manager=package.manager, name=package.package)
     # a release tree the launcher installed (one-line installer, desktop app): its pip
     # metadata only says how the tree was built
     if is_launcher_install():
-        return "launcher-managed release (kt self-update)"
+        return say("by its own installer (kt self-update)")
     try:
         dist = importlib.metadata.distribution("KohakuTerrarium")
     except importlib.metadata.PackageNotFoundError:
-        return "source checkout (not installed as a distribution)"
+        return say("from source, not installed")
 
     direct_url = None
     try:
@@ -34,11 +33,11 @@ def detect_install_source() -> str:
     if direct_url:
         direct_url_lower = direct_url.lower()
         if '"editable": true' in direct_url_lower:
-            return "editable install"
+            return say("from source, editable")
         if '"url": "file://' in direct_url_lower:
-            return "local path install"
+            return say("from a folder")
         if '"vcs_info"' in direct_url_lower:
-            return "vcs install"
+            return say("from git")
 
     package_path = Path(__file__).resolve()
     site_roots = []
@@ -51,8 +50,8 @@ def detect_install_source() -> str:
         site_roots.append(Path(user_site).resolve())
 
     if any(root in package_path.parents for root in site_roots):
-        return "installed distribution"
-    return "source checkout"
+        return say("with pip or its like")
+    return say("from source")
 
 
 def get_package_version() -> str:
@@ -65,7 +64,7 @@ def get_package_version() -> str:
 
 def _repo_root() -> Path:
     """Return the expected source repository root."""
-    return Path(__file__).resolve().parents[3]
+    return Path(kohakuterrarium.__file__).resolve().parents[2]
 
 
 def get_git_info() -> dict[str, str | bool]:
@@ -130,40 +129,3 @@ def get_git_info() -> dict[str, str | bool]:
             "dirty": False,
             "summary": "unknown",
         }
-
-
-def format_version_report(verbose: bool = False) -> str:
-    """Format package, runtime, and optional environment identity details."""
-    package_path = Path(__file__).resolve().parents[1]
-    git = get_git_info()
-    lines = [
-        "KohakuTerrarium",
-        f"  version:      {get_package_version()}",
-        f"  install:      {detect_install_source()}",
-        f"  package path: {package_path}",
-        f"  python:       {platform.python_version()}",
-        f"  executable:   {sys.executable}",
-        f"  git commit:   {git['summary']}",
-    ]
-
-    if git.get("available") and git.get("branch"):
-        lines.append(f"  git branch:   {git['branch']}")
-
-    if verbose:
-        lines.extend(
-            [
-                f"  full commit:  {git['commit'] or 'n/a'}",
-                f"  platform:     {platform.platform()}",
-                f"  system:       {platform.system()} {platform.release()} ({platform.machine()})",
-                f"  processor:    {platform.processor() or 'unknown'}",
-                f"  cwd:          {Path.cwd()}",
-            ]
-        )
-        virtual_env = os.environ.get("VIRTUAL_ENV")
-        if virtual_env:
-            lines.append(f"  venv:         {virtual_env}")
-
-    if others := several_lines():
-        lines += ["", *others]
-
-    return "\n".join(lines)

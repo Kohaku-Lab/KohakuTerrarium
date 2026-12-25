@@ -36,17 +36,20 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import new_child_id
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.owners import add_owners
-from kohakuterrarium.session.unanswered import note_unanswered
+from kohakuterrarium.session.machines.unanswered import note_unanswered
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
+    read_last_words,
+    read_restart,
     read_run_classes,
+    read_unread_mail,
     read_waiting_inputs,
 )
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
-from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
+from kohakuterrarium.terrarium.session.observers import announce_change
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.terrarium.resume.workspace import (
@@ -59,6 +62,7 @@ from kohakuterrarium.terrarium.resume.workspace import (
 from kohakuterrarium.terrarium.service.limited import received
 from kohakuterrarium.terrarium.service.node.jobs import jobs_of
 from kohakuterrarium.terrarium.service.node.registry import NodeOperation
+from kohakuterrarium.terrarium.guest.seat import seat_who_asks
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import progress_sink
@@ -106,9 +110,12 @@ def _last_run(
         found = {
             "classes": read_run_classes(copy),
             "inputs": read_waiting_inputs(copy),
+            "mail": read_unread_mail(copy),
+            "words": read_last_words(copy),
         }
         if ran_in is not None and ended_with(copy, ran_in):
             found["jobs"] = read_killed_jobs(copy)
+            found["restart"] = read_restart(copy)
         return found
     except Exception as exc:  # noqa: BLE001 - the session resumes without it
         logger.warning("last run of a session unreadable", error=str(exc))
@@ -138,7 +145,7 @@ class TerrariumSessionAdapter:
 
     ``session_attacher`` mirrors the engine's sessions to the controller.
     ``prepare_model`` gets what a model selector needs before a resume builds it,
-    ``prepare_compactions`` what the model for compactions needs.
+    ``prepare_shared_models`` what the default model and compactions need.
     """
 
     NAMESPACE = "terrarium.session"
@@ -150,11 +157,11 @@ class TerrariumSessionAdapter:
         *,
         session_attacher: Any = None,
         prepare_model: Callable[[str], Awaitable[None]] | None = None,
-        prepare_compactions: Callable[[], Awaitable[None]] | None = None,
+        prepare_shared_models: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._engine = engine
         self._prepare_model = prepare_model
-        self._prepare_compactions = prepare_compactions
+        self._prepare_shared_models = prepare_shared_models
         self._session_attacher = session_attacher
         self._node = lab_node
         self._resume_tokens: dict[str, tuple[str, str, float]] = {}
@@ -292,15 +299,18 @@ class TerrariumSessionAdapter:
         if not session_id or not owner:
             raise ValueError("session_id and owner are required")
         owners = add_owners(self._resolve_store(session_id), [owner])
-        stores = self._engine._session_stores
-        if isinstance(stores, ObservingSessionStores):
-            stores.announce_save(session_id)
+        announce_change(self._engine, session_id)
         return {"ok": True, "owners": owners}
 
     async def _op_unload(self, body: dict[str, Any]) -> dict[str, Any]:
         graph_id = str(body.get("graph_id") or "")
         if not graph_id:
             raise ValueError("unload requires graph_id")
+        ended = await self._engine.arrivals.end_in(graph_id)
+        if ended and graph_id not in self._engine._topology.graphs:
+            # It had only begun to start or to resume.
+            self._forget_graph_tokens(graph_id)
+            return {"ok": True, "removed": []}
         store = self._engine._session_stores.get(graph_id)
         path = body.get("session_path")
         if store is None and graph_id not in self._engine._topology.graphs:
@@ -506,8 +516,9 @@ class TerrariumSessionAdapter:
                     item.creature_id: pwd_override for item in manifest.creatures
                 }
             closed = body.get("closed_members") or ()
+            unread = body.get("unread") or ()
             if not replacements:
-                preflight = preflight_workspace_resume(manifest, closed)
+                preflight = preflight_workspace_resume(manifest, closed, unread)
                 return {"legacy": False, **preflight_to_dict(preflight)}
             try:
                 plan = plan_workspace_resume(
@@ -515,6 +526,7 @@ class TerrariumSessionAdapter:
                     replacements,
                     allow_valid_targets=pwd_override is not None,
                     closed_members=closed,
+                    unread=unread,
                 )
             except WorkspaceResumeError as exc:
                 return {
@@ -524,7 +536,7 @@ class TerrariumSessionAdapter:
                     "gaps": [],
                     "error": {"code": exc.code.value, "message": str(exc)},
                 }
-            preflight = preflight_workspace_resume(plan.manifest)
+            preflight = preflight_workspace_resume(plan.manifest, unread=unread)
             return {"legacy": False, **preflight_to_dict(preflight)}
         saved_pwd = body.get("legacy_pwd")
         if "legacy_pwd" in body:
@@ -631,8 +643,8 @@ class TerrariumSessionAdapter:
         if self._prepare_model is not None:
             for selector in dict.fromkeys(body.get("models") or ()):
                 await self._prepare_model(selector)
-        if self._prepare_compactions is not None:
-            await self._prepare_compactions()
+        if self._prepare_shared_models is not None:
+            await self._prepare_shared_models()
         attacher, cut = self._session_attacher, body.get("cut")
         ran_in = attacher.left_in(body.get("graph_id")) if attacher else None
         left = await asyncio.to_thread(_last_run, local, ran_in, cut)
@@ -651,6 +663,9 @@ class TerrariumSessionAdapter:
                     image_repair_confirmation=body.get("image_repair_confirmation"),
                     graph_id=body.get("graph_id"),
                     closed_members=body.get("closed_members") or (),
+                    use_all_parts=bool(body.get("use_all_parts")),
+                    known_parts=body.get("known_parts") or (),
+                    guard_defaults=body.get("guard_defaults"),
                     io="hosted",
                 )
         except MissingResumeImagesError as exc:
@@ -676,6 +691,7 @@ class TerrariumSessionAdapter:
             for creature in self._engine.list_creatures()
             if getattr(creature, "graph_id", None) == sid
         ]
+        await seat_who_asks(self._engine, sid)
         # Path validity must be evaluated here; the controller cannot stat the
         # worker's filesystem.
         saved_pwd = str(meta.get("pwd", "") or "")

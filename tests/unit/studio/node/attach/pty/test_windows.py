@@ -1,6 +1,7 @@
 """A Windows terminal ends with everything that ran in it."""
 
 import asyncio
+import ctypes
 import json
 import os
 import re
@@ -117,6 +118,31 @@ async def test_the_host_of_a_shell_is_never_this_process_or_its_console(tmp_path
     windows._stop(shell.pid)
     windows._stop(host)
     await asyncio.sleep(windows._RELEASE_SECONDS)
+
+
+WAITS = """import os, time
+print(f"kt-{os.getpid()}-end", flush=True)
+try:
+    time.sleep(60)
+except KeyboardInterrupt:
+    print("interrupted", flush=True)
+"""
+
+
+async def test_ctrl_c_ends_a_program_also_where_kt_itself_ignores_it(tmp_path):
+    ctypes.WinDLL("kernel32").SetConsoleCtrlHandler(None, True)
+    script = tmp_path / "waits.py"
+    script.write_text(WAITS, encoding="utf-8")
+    client = _Client()
+    session = asyncio.create_task(windows.conpty_session(client, str(tmp_path)))
+    client.type(f'cmd /c ""{sys.executable}" "{script}""\r')
+    await _shown_pid(client)
+    client.type("\x03")
+    async with asyncio.timeout(10):
+        while "interrupted" not in client.shown:
+            await asyncio.sleep(0.05)
+    client.leave()
+    await session
 
 
 READS_LINES = """import os, sys

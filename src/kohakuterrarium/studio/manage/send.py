@@ -1,29 +1,38 @@
 """``kt_send``: words to a creature, a channel, a question, a chat place or the user."""
 
 import json
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.turn import ReplyCapture
-from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.studio._runtime import as_engine
-from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Post, Reach
-from kohakuterrarium.studio.manage.targets import (
-    Target,
-    Targets,
-    running,
-    session_name,
-    session_path,
+from kohakuterrarium.errors import (
+    ConflictError,
+    InvalidRequestError,
+    NotFoundError,
 )
+from kohakuterrarium.modules.output.questions.model import is_question_id
+from kohakuterrarium.session.unread_mail import until_kept
+from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage import letters
+from kohakuterrarium.studio.manage.afar import link
+from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Post, Reach
+from kohakuterrarium.studio.manage.point.point import beside_a_link
+from kohakuterrarium.studio.manage.targets import Target, Targets
+from kohakuterrarium.studio.manage.views import Member, SessionView, sessions
 from kohakuterrarium.studio.sessions import topology
 from kohakuterrarium.terrarium.service.direct import (
+    Question,
     answer_question,
-    find_question,
     question_of,
     send_direct,
+    waits_with,
 )
+from kohakuterrarium.utils.page_links import page_address
 
 WOKEN = "You are woken when the session ends its turn, fails or asks something."
+WAITING = page_address("waiting")
 
 
 async def send(
@@ -52,7 +61,9 @@ async def send(
     if to == "user" and not post.only_chat:
         if not text:
             raise InvalidRequestError("Say in 'text' what the files are")
-        return book.tell(text, files)
+        told = book.tell(text, files)
+        hint = beside_a_link(service, text)
+        return replace(told, text=f"{told.text} {hint}") if hint else told
     posted = await book.post(to, post)
     if posted is not None:
         return posted
@@ -67,78 +78,239 @@ async def send(
         raise InvalidRequestError(
             "Files go to the user or a chat app. To a creature, write their paths"
         )
-    engine = as_engine(service)
-    try:
-        # The id alone says which question it is; an address may stand before it.
-        question = find_question(engine, to.rpartition("/")[2])
-    except NotFoundError:
-        question = None
-    if question is not None:
-        if question.is_approval:
-            raise InvalidRequestError(
-                "This approval is for the user to give"
-                if caller.kind == "gem"
-                else "This is an approval, not a question to answer in words"
-            )
-        answer_question(question, text, user=caller.name)
-        where = question.creature.graph_id
-        book.follow(session_path(service, where), always=False)
-        word = session_name(service, where)
-        title = running(service).get(where, "")
-        did = {"do": "answered", "session": word, "title": title, "text": text}
-        return Outcome(f"{question.creature.name} has your answer.", did=did)
+    if written := _to_manager(service, caller, to, text):
+        return written
+    views = await sessions(service)
+    # The id alone says which question it is; an address may stand before it.
+    session, _, named = to.rpartition("/")
+    asked = _asked(views, named)
+    if asked is None and session and is_question_id(named):
+        asked = _asked([await targets.bring_back(session)], named)
+        if asked is None:
+            raise NotFoundError(f"{named} has been answered or closed already")
+    if asked is not None:
+        return await _answer(service, caller, book, *asked, text)
 
-    target = await targets.resolve(to)
-    if target.session_id == caller.home:
+    target = await targets.resolve(to, views)
+    view = target.view
+    if caller.home and caller.home in view.graphs:
         raise InvalidRequestError("That is your own session. To the user: to='user'")
-    hears = book.follow(session_path(service, target.session_id), always=False)
-    title = running(service).get(target.session_id, "")
-    did = {"do": "wrote", "session": target.name, "title": title, "text": text}
+    if target.member is not None:
+        lives = letters.manager_of(as_engine(service), target.member.id)
+        if written := _to_manager(service, caller, lives, text):
+            return written
+    hears = book.follow(view, always=False)
+    did = {"do": "wrote", "session": view.word, "title": view.title, "text": text}
     if target.channel:
+        said = await _say(service, caller, target, text, answers)
+        return Outcome(said, did=did)
+    member = target.member
+    said = await speak(service, caller, view, member, text)
+    who = f"{member.name} in {view.word}"
+    if said.asks:
+        answer = f"{who} reads it later: it still waits for "
+        if said.asks.get("for_user"):
+            answer += f"the user to decide {said.asks['id']}: {said.asks['text']}"
+        else:
+            answer += (
+                f"the answer to {said.asks['id']}: {said.asks['text']} To answer, "
+                f"send to {said.asks['id']}."
+            )
+        return Outcome(answer, did=did)
+    if said.held_for:
+        answer = f"{who} {waits_for(said.held_for)}"
+    else:
+        answer = (
+            f"{who} {'reads it during its current turn' if said.busy else 'has it'}."
+        )
+    return Outcome(f"{answer} {WOKEN}" if hears else answer, did=did)
+
+
+def _to_manager(service: Any, caller: Caller, name: str, text: str) -> Outcome | None:
+    """Leave a letter for another manager, ``None`` when nobody is called so."""
+    if not letters.write(as_engine(service), name, caller.name, text):
+        return None
+    return Outcome(
+        f"{name} has it and reads it when it wakes next. It writes back if your words "
+        "ask for something; do not wait for it.",
+        did={
+            "do": "wrote",
+            "session": name,
+            "title": name,
+            "text": text,
+            "letter_to": name,
+        },
+    )
+
+
+def waits_for(machine: str) -> str:
+    """What became of words to a creature whose machine is away."""
+    return (
+        f"is on {machine}, which is away now. The message waits and is delivered "
+        f"once {machine} is back."
+    )
+
+
+def _asked(
+    views: Sequence[SessionView], question_id: str
+) -> tuple[SessionView, Question] | None:
+    """The open question of that id, and the session it is of."""
+    for view in views:
+        for member in view.members:
+            for question in member.questions:
+                if question.is_called(question_id):
+                    return view, question
+    return None
+
+
+async def _answer(
+    service: Any,
+    caller: Caller,
+    book: Book,
+    view: SessionView,
+    question: Question,
+    text: str,
+) -> Outcome:
+    if question.is_approval:
+        raise InvalidRequestError(
+            "This approval is for the user to give"
+            if caller.kind == "gem"
+            else "This is an approval, not a question to answer in words"
+        )
+    if isinstance(question.creature, Member):
+        await answer_there(service, caller.name, question, text=text)
+    else:
+        answer_question(question, text, user=caller.name)
+    book.follow(view, always=False)
+    did = "wrote" if question.for_user else "answered"
+    did = {"do": did, "session": view.word, "title": view.title, "text": text}
+    who = question.creature.name
+    if not question.for_user:
+        return Outcome(f"{who} has your answer.", did=did)
+    kept = (
+        f"Your words are on the card of {question.id}, under your name, for the user to "
+        f"read. The user decides this one; it is open under [For you to decide]({WAITING}). "
+        f"{who} has not read them: to tell it something, send to {view.word}/{who}."
+    )
+    return Outcome(kept, did=did)
+
+
+async def answer_there(
+    service: Any, user: str, question: Question, **answer: Any
+) -> None:
+    """Answer what a creature of another machine asks, or close it."""
+    member = question.creature
+    if member.away:
+        raise ConflictError(
+            f"{member.name} is on {member.machine}, which is away now, so it cannot be "
+            f"answered. Try again once {member.machine} is back"
+        )
+    await link.ask(
+        as_engine(service),
+        "answer",
+        machine=member.machine,
+        creature_id=member.id,
+        question_id=question.id,
+        user=user,
+        **answer,
+    )
+
+
+async def _say(
+    service: Any, caller: Caller, target: Target, text: str, answers: str
+) -> str:
+    """Send to a channel; what the caller is told."""
+    view, channel = target.view, target.channel
+    if view.far:
+        engine = as_engine(service)
+        sent = await link.ask(
+            engine,
+            "say",
+            session_id=view.id,
+            channel=channel,
+            text=text,
+            sender=caller.name,
+            reply_to=answers or None,
+        )
+        message_id, held_for = sent["message_id"], sent["held_for"]
+    else:
         sent = await topology.send_to_channel(
             service,
-            target.session_id,
-            target.channel,
+            view.id,
+            channel,
             text,
             sender=caller.name,
             reply_to=answers or None,
         )
-        said = f"Sent to #{target.channel} in {target.name}."
-        if answers and not await _quotes(service, target, sent.message_id):
-            said += f" It quotes nothing: there is no message #{answers}."
-        return Outcome(said, did=did)
-    creature = target.creature
-    asks = question_of(creature)
-    busy = (creature.turn_status() or {}).get("state") == "running"
-    await speak(engine, caller, creature, text)
-    if asks is not None and not asks.is_approval:
-        return Outcome(
-            f"{creature.name} in {target.name} reads it later: it still waits for the "
-            f"answer to {asks.id}: {asks.text} To answer, send to {asks.id}.",
-            did=did,
-        )
-    when = "reads it during its current turn" if busy else "has it"
-    answer = f"{creature.name} in {target.name} {when}."
-    return Outcome(f"{answer} {WOKEN}" if hears else answer, did=did)
+        message_id, held_for = sent.message_id, sent.held_for
+    said = f"Sent to #{channel} in {view.word}."
+    if held_for:
+        machines = " and ".join(held_for)
+        return f"{said} {machines} is away now and gets it once it is back."
+    if answers and not await _quotes(service, target, message_id):
+        said += f" It quotes nothing: there is no message #{answers}."
+    return said
 
 
 async def _quotes(service: Any, target: Target, message_id: str) -> bool:
     """Whether the message just sent found the one it answers."""
-    rows = await service.channel_history(target.session_id, target.channel, limit=20)
+    view, channel = target.view, target.channel
+    if view.far:
+        engine = as_engine(service)
+        rows = await link.ask(
+            engine, "channel", session_id=view.id, channel=channel, last=20
+        )
+    else:
+        rows = await service.channel_history(view.id, channel, limit=20)
     return any(r["message_id"] == message_id and r.get("quote") for r in rows)
 
 
+@dataclass(frozen=True)
+class Spoken:
+    """How words to a creature fared: what it does, or the machine they wait for."""
+
+    busy: bool = False
+    # The question that it waits with, see :func:`waits_with`.
+    asks: dict[str, Any] | None = None
+    held_for: str = ""
+
+
 async def speak(
-    engine: Any,
+    service: Any,
     caller: Caller,
-    creature: Any,
+    view: SessionView,
+    member: Member,
     text: str,
+    *,
+    kind: str = "kt_send",
     reply: ReplyCapture | None = None,
-) -> None:
-    """Write to one creature, which is started if it is stopped."""
+) -> Spoken:
+    """Write to one creature, which is started if it is stopped.
+
+    ``reply`` collects the answer of one on this computer. For a machine that is away
+    the message waits.
+    """
+    engine, creature = as_engine(service), member.creature
+    if creature is None:
+        said = await link.ask(
+            engine,
+            "write",
+            machine=member.machine,
+            session_id=member.graph_id,
+            creature_id=member.id,
+            text=text,
+            sender=caller.name,
+            kind=kind,
+        )
+        return Spoken(**said)
+    question = question_of(creature)
+    asks = question is not None and not question.is_approval
+    busy = (creature.turn_status() or {}).get("state") == "running"
     if not creature.is_running:
         await engine.start(creature.creature_id)
-    send_direct(creature, text, sender=caller.name, kind="kt_send", reply=reply)
+    send_direct(creature, text, sender=caller.name, kind=kind, reply=reply)
+    await until_kept(creature.agent)
+    return Spoken(busy, waits_with(question) if asks else None)
 
 
 def _actions(given: Any) -> dict[str, dict[str, Any]]:
@@ -170,4 +342,4 @@ def _files(reach: Reach, named: Any) -> list[str]:
     return named
 
 
-__all__ = ["send", "speak"]
+__all__ = ["WOKEN", "Spoken", "answer_there", "send", "speak", "waits_for"]

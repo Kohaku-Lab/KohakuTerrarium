@@ -3,13 +3,14 @@
     <!-- The list, and the open model as a page in its place. -->
     <div v-show="!open" class="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]" data-models-scroll>
       <SectionShell :title="title" :hint="hint" bare>
+        <LoadingLine v-if="!ready" />
         <ModelsInUse v-if="ready" :in-use="inUse" :models="models.presets.value" />
         <ModelList v-if="ready" v-model:query="query" v-bind="list" @open="models.select" @use="use" @duplicate="(model) => models.startFrom(model)" @remove="models.remove" @add="add" @configure="configure" />
       </SectionShell>
     </div>
     <div v-if="open" class="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]">
-      <div class="max-w-4xl mx-auto w-full px-8 pt-6 max-md:px-3 max-md:pt-3 flex flex-col gap-4 min-h-full">
-        <KButton variant="ghost" class="self-start -ml-3 max-md:!hidden" data-models-back @click="models.back"><span class="i-carbon-arrow-left" />{{ title }}</KButton>
+      <div class="max-w-4xl mx-auto w-full px-8 pt-6 tight:px-4 tight:pt-3 flex flex-col gap-4 min-h-full">
+        <KButton v-if="!isCompact" variant="ghost" class="self-start -ml-3 max-md:!hidden" data-models-back @click="models.back"><span class="i-carbon-arrow-left" />{{ title }}</KButton>
         <ModelEditor class="flex-1 pb-6" v-bind="editor" @save="models.save" @cancel="models.close" @clone="(model) => models.startFrom(model)" @delete="models.remove" @use="(kind) => use(kind, models.editing.value)" @configure="configure" />
       </div>
     </div>
@@ -22,6 +23,7 @@
 import { computed, onMounted, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import LoadingLine from "@/design/text/LoadingLine.vue"
 import DiscoveryPicker from "@/features/settings/models/DiscoveryPicker.vue"
 import { modelGroups } from "@/features/settings/models/list/modelGroups"
 import ModelEditor from "@/features/settings/models/ModelEditor.vue"
@@ -33,6 +35,7 @@ import { useModelPresets } from "@/features/settings/models/useModelPresets"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import { useInnerPage } from "@/features/settings/layout/innerPage"
 import { connectModel } from "@/features/setup/state"
+import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
@@ -45,6 +48,8 @@ const props = defineProps({
 const emit = defineEmits(["configure"])
 
 const { t } = useI18n()
+// The header of the touch shell has the way back.
+const { isCompact } = useDensity()
 const models = useModelPresets()
 const inUse = useModelsInUse()
 const query = ref("")

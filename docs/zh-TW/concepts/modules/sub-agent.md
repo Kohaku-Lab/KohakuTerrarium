@@ -29,10 +29,10 @@ tags:
 
 - 它會繼承父生物的 LLM 與工具格式；
 - 它會拿到一部分工具（定義於子代理設定中的 `tools` 清單）；
-- 它會跑完整的 Agent 生命週期（start → event-loop → stop）；
+- 它像生物一樣詢問模型、執行工具，直到某個回答不再呼叫工具；
 - 它可以有自己的統一 `budget` 外掛選項（`turn_budget`、`tool_call_budget`，以及可選的 `walltime_budget`）；
 - 它也可以繼承父級舊式 iteration budget、拿到自己的 `budget_allocation`，或完全不共享預算；
-- 它的結果會以父層上的 `subagent_output` 事件送達。
+- 它的結果像工具的結果一樣送到父生物：父生物在等它時在同一輪次裡，否則作為 `tool_complete` 事件。
 
 子代理執行到完成，只回傳一次。使用者讀到的是父生物的回答；子代理自己的對話可在網頁的子代理面板中查看。
 
@@ -42,7 +42,7 @@ tags:
 
 `SubAgentManager`（`modules/subagent/manager.py`）會把 `SubAgent`（`modules/subagent/base.py`）派生成 `asyncio.Task`，依 job id 追蹤它們，並把完成結果作為 `TriggerEvent` 送出。
 
-子代理是父生物的一個工具，本身不能再產生子代理；巢狀協作由生態瓶圖負責。取消採合作式機制：父生物可以呼叫 `stop_task` 中斷正在執行的子代理。
+子代理是父生物的一個工具，本身不能再產生子代理；巢狀協作由生態瓶圖負責。父生物可以用 `stop_task` 停止它，使用者可以在介面上停止它：還在執行的工具呼叫會被停止，結果裡留有它到那時為止說過的話。
 
 執行期預算由統一的 `budget` 外掛執行，並透過 `plugins[].options` 設定 `turn_budget`、`tool_call_budget` 以及可選的 `walltime_budget`。自動壓縮另外透過 `auto-compact` 外掛包啟用（它展開為 `compact.auto`）。舊式共享 iteration budget 在派生時解析：`budget_allocation` 優先，否則 `budget_inherit: true` 會在存在父級預算時複用同一個預算物件。
 
@@ -62,4 +62,4 @@ tags:
 - [工具](tool.md)：「它也是一種工具」這個視角。
 - [多代理概覽](../multi-agent/README.md)：縱向（子代理）與橫向（生態瓶）的差異。
 - [子代理指南](../../guides/sub-agents.md)：設定內建/內聯子代理、預算與執行期外掛。
-- [reference/builtins.md：Sub-agents](../../reference/builtins.md)：內建子代理工具包。
+- [內建功能參考：子代理](../../reference/builtins.md)：內建子代理工具包。

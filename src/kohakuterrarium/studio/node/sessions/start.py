@@ -2,14 +2,17 @@
 
 import asyncio
 from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.serde import unpack_agent_config
+from kohakuterrarium.core.trigger_manager import CLOCK_RESTS
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.studio.node.sessions.handles import session_handle
+from kohakuterrarium.studio.persistence.kept_keys import drop_unused, keys_of
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions import summary as _summary
@@ -19,7 +22,6 @@ from kohakuterrarium.studio.sessions.naming import persist_session_name
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,
-    session_dir,
 )
 from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
 from kohakuterrarium.terrarium.creature.host import Creature
@@ -28,6 +30,7 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.session.autosession import (
     announce_opening,
+    default_session_dir,
     end_failed_session,
 )
 from kohakuterrarium.terrarium.session.joined_name import write_name
@@ -59,14 +62,17 @@ async def start_creature(
     name: str | None = None,
     watched: bool = False,
     comes_back: bool = True,
+    clock_rests: bool = False,
 ) -> Session:
     """Start a session of one creature; a failed start leaves nothing behind.
 
-    ``comes_back`` as in :func:`~kohakuterrarium.studio.sessions.live.starting.starting`.
+    ``comes_back`` as in :func:`~kohakuterrarium.studio.sessions.live.starting.as_start`.
+    With ``clock_rests`` its timers and schedules wake nobody in this session.
     """
     _live.track(service.engine)
-    with _live.starting(comes_back=comes_back):
-        return await _start_creature(
+    return await _live.as_start(
+        service.engine,
+        _start_creature(
             service,
             config_path=config_path,
             config=config,
@@ -74,7 +80,11 @@ async def start_creature(
             pwd=pwd,
             name=name,
             watched=watched,
-        )
+            clock_rests=clock_rests,
+        ),
+        partial(_take_back, service),
+        comes_back=comes_back,
+    )
 
 
 async def _start_creature(
@@ -86,6 +96,7 @@ async def _start_creature(
     pwd: str | None,
     name: str | None,
     watched: bool,
+    clock_rests: bool,
 ) -> Session:
     source = config_path or config
     if source is None:
@@ -117,6 +128,9 @@ async def _start_creature(
             persist_session_name(
                 service, creature.graph_id, creature.name, chosen=False
             )
+        if clock_rests:
+            store = engine._session_stores[creature.graph_id]
+            await store.run(store.meta.__setitem__, CLOCK_RESTS, True)
         await engine.settle(cid)
         await engine.start(cid)
     except BaseException:
@@ -124,7 +138,8 @@ async def _start_creature(
         raise
     sid = creature.graph_id
     meta_for(service)[sid] = {
-        "name": creature.name,
+        # The user may have renamed it meanwhile.
+        "name": (meta_for(service).get(sid) or {}).get("name") or creature.name,
         "config_path": config_path or "",
         "pwd": pwd or str(default_workdir()),
         "created_at": now_iso(),
@@ -146,8 +161,9 @@ async def start_terrarium(
 ) -> Session:
     """Apply a recipe into a fresh graph and start every creature."""
     _live.track(service.engine)
-    with _live.starting():
-        return await _start_terrarium(
+    return await _live.as_start(
+        service.engine,
+        _start_terrarium(
             service,
             config_path=config_path,
             config=config,
@@ -155,7 +171,9 @@ async def start_terrarium(
             name=name.strip() if name else "",
             llm=llm,
             watched=watched,
-        )
+        ),
+        partial(_take_back, service),
+    )
 
 
 async def _start_terrarium(
@@ -202,8 +220,7 @@ async def _start_terrarium(
 
     # Recipe sessions persist Studio-specific topology metadata.
     try:
-        sess_dir = session_dir()
-        path = Path(sess_dir) / f"{sid}.kohakutr"
+        path = default_session_dir(engine) / f"{sid}.kohakutr"
         if is_new := not path.exists():
             announce_opening(engine, sid, path)
         store = await _recipe_store(
@@ -217,7 +234,7 @@ async def _start_terrarium(
         engine._owned_sessions.add(sid)
         created = str(store.path) if is_new else None
         stores_for(service)[sid] = store
-        _index_hooks.attach(sid, store, sess_dir)
+        _index_hooks.attach(sid, store)
         for cid in graph.creature_ids:
             await engine.settle(cid)
     except Exception as exc:
@@ -229,14 +246,13 @@ async def _start_terrarium(
         await _undo_start(service, engine, members, created)
         raise
     try:
-        for creature in members:
-            await engine.start(creature)
+        await engine.start_all(members)
     except BaseException:
         await _undo_start(service, engine, members, created)
         raise
 
     meta_for(service)[sid] = {
-        "name": name or cfg.name,
+        "name": (meta_for(service).get(sid) or {}).get("name") or name or cfg.name,
         "config_path": config_path or "",
         "pwd": pwd or str(default_workdir()),
         "created_at": now_iso(),
@@ -299,6 +315,15 @@ def _open_recipe_store(path: Path, name: str, **meta: Any) -> SessionStore:
     return store
 
 
+async def _take_back(service: Any, session: Session) -> None:
+    """Remove a session that has just started and that nobody waits for."""
+    engine, sid = service.engine, session.session_id
+    store = engine._session_stores.get(sid)
+    members = [one for one in engine.list_creatures() if one.graph_id == sid]
+    await _undo_start(service, engine, members, store and str(store.path))
+    meta_for(service).pop(sid, None)
+
+
 async def _undo_start(
     service: Any,
     engine: Terrarium,
@@ -314,6 +339,8 @@ async def _undo_start(
             await engine.remove_creature(creature, split=False)
     files = {c.created_session for c in creatures} | {created}
     names = [record_key(creature) for creature in creatures]
+    paths = [Path(file) for file in files - {None}]
+    keys = await asyncio.to_thread(keys_of, *paths)
     for sid in {creature.graph_id for creature in creatures}:
         if sid in engine._topology.graphs:
             continue
@@ -322,6 +349,8 @@ async def _undo_start(
         if hook is not None:
             await asyncio.to_thread(hook.detach)
         await end_failed_session(engine, sid, files - {None}, names)
+    gone = [path for path in paths if not path.exists()]
+    await asyncio.to_thread(drop_unused, keys, *gone)
 
 
 @node_op("sessions.start_creature")

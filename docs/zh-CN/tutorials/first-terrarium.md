@@ -1,20 +1,20 @@
 ---
-title: 第一个生态瓶（Terrarium）
-summary: 用频道和输出连线组合两只生物，再加入 root 提供交互入口。
+title: 第一个生态瓶
+summary: 用频道和输出接线让两只生物合作，再加一只和你对话的生物。
 tags:
   - tutorials
   - terrarium
   - multi-agent
 ---
-# 第一个生态瓶（Terrarium）
+# 第一个生态瓶
 
-你想让两只生物协同工作：writer 先写，reviewer 再给出意见。你还想亲眼看到消息如何在它们之间来回流动。
+**问题：** 你想让两只生物合作，一只写（writer），一只看稿给意见（reviewer），还想看到消息怎么在它们之间来回。
 
-完成这篇教程后，你会得到一个生态瓶配置：其中包含两只生物、多个 channels，可以在 TUI 中运行，消息会从一个传到另一个。
+做完之后，你会有一份生态瓶配置文件，里面是两只生物和几个频道。在终端界面里运行，就看得到消息从一只传到另一只。
 
-**前置条件** ： 先看过 [第一只生物](first-creature.md)。你还需要安装好 `kt-biome`，并且已经能用 `kt run` 运行单只生物。
+**先决条件：** [第一只生物](first-creature.md)。你已经安装好 `kt-biome`，也能用 `kt ui` 启动一只生物。
 
-生态瓶是**运行时引擎**：它持有频道图、生物生命周期、输出接线、以及在图变化时跟着走的拓扑 + session 记账。它本身不执行 LLM、也没有推理回圈，LLM 与推理都活在它内部的生物里。完整契约请参阅 [生态瓶概念](../concepts/multi-agent/terrarium.md)。
+生态瓶是**运行引擎**：谁连着谁、输出送到哪里、生物什么时候开始和结束、会话存在哪里，都由它管。它自己不问模型，也不做判断；思考的是里面的生物。详细的说明在[生态瓶](../concepts/multi-agent/terrarium.md)。
 
 ## 第 1 步：创建文件夹
 
@@ -22,7 +22,7 @@ tags:
 mkdir -p terrariums
 ```
 
-生态瓶配置实际可以放在任意位置。通常会放在与生物并列的 `terrariums/` 目录中。
+配置文件放哪里都可以，习惯上放在生物旁边的 `terrariums/` 文件夹。
 
 ## 第 2 步：编写生态瓶配置
 
@@ -64,41 +64,43 @@ terrarium:
     feedback: "送回作者的审阅意见"
 ```
 
-这套接线的作用如下：
+这段配置的意思：
 
-- `listen` 会为生物挂上 `ChannelTrigger`。消息一旦到达这些 channel，生物就会被唤醒并看到这条消息。
-- `can_send` 列出了该生物的 `send_channel` 工具允许写入哪些 channel。一般生物不能向未列出的 channel 发送；特权生物能在所有 channel 上发送。
-- Channels 只需要在 `channels:` 中定义一次（带可选的一行描述）。所有频道都是广播：每个 listener 都会收到每一次 send。
+- `listen`：这只生物收听的频道。有消息进来，它就醒来处理。
+- `can_send`：这只生物的 `send_channel` 工具能送到哪些频道。没写在这里的，一般生物送不进去；特权生物哪里都能送。
+- 频道只在 `channels:` 里写一次，可以加一行说明。每一条消息，所有收听的生物都会收到。
 
-这里直接把 `system_prompt:` 写在配置中，是为了让教程能在一页内看完。实际长期使用时，更推荐使用 `system_prompt_file:`。
+`system_prompt:` 会接在继承来的提示词后面。这里直接写在配置文件里，是为了让整个例子在同一页；平常建议用 `system_prompt_file:`。
 
 ## 第 3 步：运行起来
 
 ```bash
-kt run terrariums/writer-team.yaml --mode tui
+kt ui terrariums/writer-team.yaml
 ```
 
-TUI 打开后，每只生物都有一个标签页，每个 channel 也有一个 `#channel` 标签页。在生物的标签页输入 `/channels`，会打印它监听与可发送的 channel，可以快速确认接线符合预期。
+ktui 里每只生物、每个频道都是一个对话，用 `alt+↑` 与 `alt+↓` 切换（在 Mac 上要先[让终端送出 Option 键](../guides/ktui.md)，或改用 `ctrl+k`）。在生物的对话里输入 `/channels`，会列出它收听哪些频道、能送到哪些频道，正好拿来检查接得对不对。
 
 ## 第 4 步：给团队一个任务
 
-打开 `#tasks` 标签页，输入需求：
+切换到 `tasks` 频道，或用 `ctrl+k` 找到它，输入需求：
 
 ```text
 write a one-paragraph product description for a smart kettle
 ```
 
-在 channel 标签页输入的内容，会以 `human` 的身份发送到该 channel。writer 会被唤醒，写出草稿并发送到 `review`；reviewer 随后被唤醒，给出修改意见并发到 `feedback`；writer 再次被唤醒并继续修改。
+你在频道里写的话，会以 `human` 的名字发出。writer 醒来写草稿，送到 `review`；reviewer 醒来看稿，把意见送到 `feedback`；writer 再醒来修改。
 
-你可以在 channel 标签页中查看原始消息流，也可以在生物标签页中查看各自的推理过程。
+频道里看得到来往的消息，每只生物的对话里看得到它自己怎么想。
 
-## 第 5 步：把交接改成更稳妥的输出路由
+<a id="第-5-步把交接改成更稳妥的输出路由"></a>
 
-channel 很适合处理条件式、可选式或广播式消息流。比如 reviewer 最终是“通过”还是“打回重写”，这种分支判断就很适合留在 channel 中。但 writer → reviewer 这条边其实是 **确定性的**：writer 每次一轮结束后，reviewer 都应该看到它刚写出的内容。依赖 writer 的 LLM 记得调用 `send_channel("review", ...)`，就是这类拓扑最常见的故障点。
+## 第 5 步：用输出接线让交接更可靠
 
-框架提供了一个更直接的方式：**输出路由**。你在生物配置中声明这条边，runtime 就会在回合结束时，直接向目标生物的事件队列写入一个 `creature_output` 事件，两边都不需要自己调用 `send_channel`。
+要看情况决定的事，适合用频道，例如 reviewer 要说“可以了”还是“再改”。但 writer 到 reviewer 这一段**每次都一样**：writer 一写完，reviewer 就该看到。如果要靠模型记得调用 `send_channel("review", ...)`，团队最常就是在这里卡住。
 
-把 `terrariums/writer-team.yaml` 改成这样：
+这种时候用**输出接线**：在配置文件里写明这条线，writer 每一轮结束，引擎就把它的回答直接交给 reviewer（一个 `creature_output` 事件），两边都不用调用 `send_channel`。
+
+把 `terrariums/writer-team.yaml` 改成：
 
 ```yaml
 terrarium:
@@ -111,7 +113,7 @@ terrarium:
         and a critique on `feedback`. When you receive feedback, revise
         your draft based on it.
       output_wiring:
-        - reviewer                # 每次 writer 回合结束 -> reviewer
+        - reviewer                # writer 每一轮结束 -> reviewer
       channels:
         listen: [tasks, feedback]
         can_send: []              # 不再需要自己往 `review` 发
@@ -123,26 +125,28 @@ terrarium:
         `approved`. If not, send specific revision requests on
         `feedback`.
       channels:
-        listen: []                # writer 的输出通过 wiring 收到
-        can_send: [feedback, approved]  # reviewer 的决定是条件式的，继续使用 channel
+        listen: []                # writer 的输出通过接线收到
+        can_send: [feedback, approved]  # reviewer 的决定要看情况，继续使用频道
   channels:
     tasks:    "送给作者的待办工作"
     feedback: "送回作者的审阅意见"
     approved: "完成的文案"
 ```
 
-这次改动中最关键的点：
+改了什么：
 
-- writer 的 `output_wiring: [reviewer]` 取代了原先由 writer 主动向 `review` channel 发送消息的做法。
-- `review` channel 这一整条边被删除，因为这段交接由框架自动完成。
-- reviewer 仍然使用 channel，因为“通过还是修改”本身就是条件分支，输出路由不会自动分支。
-- 没有人监听 `approved`，来回就在这里结束。如果把通过的结论发到 `feedback`，writer 会再被唤醒，它的下一轮又会送到 reviewer，永远停不下来。
+- writer 的 `output_wiring: [reviewer]` 取代了它自己往 `review` 发消息。
+- `review` 频道不见了，这一段改由接线负责。
+- reviewer 还是用频道，因为“可以了”还是“再改”要看情况，接线不会选。
+- 没有人收听 `approved`，来回到这里就停。如果把“可以了”送到 `feedback`，writer 又会醒来，写完又送给 reviewer，永远停不下来。
 
-再运行一次，并在 `#tasks` 再给一次任务：writer 不必记得调用 `send_channel`，草稿也会到达 reviewer，完成的文字会出现在 `#approved` 标签页。
+重新运行，再到 `tasks` 给一次任务。这次 writer 不用记得送，草稿也会到 reviewer 那里，完成的文字出现在 `approved`。
 
-## 第 6 步：如果需要交互入口，再加 root（可选）
+<a id="第-6-步如果需要交互入口再加-root可选"></a>
 
-有了 channel 和输出路由，你已经拥有了一个可以自行协作的无头小团队。如果你还想要一个统一的对话入口（用户只和一个 Agent 对话，再由它驱动整个团队），那就再加一个 **root**：
+## 第 6 步：加一只和你对话的 root（可选）
+
+到这里，团队自己就能工作。如果你想只跟一只生物说话，由它去带整个团队，就加一个 **root**：
 
 ```yaml
 terrarium:
@@ -154,22 +158,24 @@ terrarium:
     # 第 5 步的 writer 与 reviewer
 ```
 
-在生态瓶 yaml 旁边新建一份 `prompts/root.md`。这里主要写委派风格和团队口吻即可；框架会自动补上一段团队拓扑说明，把有哪些生物、有哪些 channels 写进去，同时还会强制注入[组工具](../concepts/glossary.md#group-tools--组工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等），让 root 可以从图内管理团队。
+在配置文件旁边建立 `prompts/root.md`，只要写它怎么分派工作；团队里有哪些生物和频道，引擎会自己告诉它。每只生物都有管理自己团队的[组工具](../concepts/glossary.md#group-tools--组工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等）；root 是特权节点，这些工具对整张图都能用。
 
-这样一来，TUI 主标签页挂载的就是 root。你直接和 root 对话，再由 root 去驱动 writer 和 reviewer。更完整的模式说明请参阅 [特权节点概念](../concepts/multi-agent/privileged-node.md)。
+打开 ktui 就是 root：你跟它说，它再跟团队说。更多说明在[特权节点](../concepts/multi-agent/privileged-node.md)。
 
 ## 你学到了什么
 
-- 生态瓶只负责接线，不负责思考。
-- 生物仍然各自独立；生态瓶只是规定谁能听见什么、谁能往哪里发送消息，以及谁在回合结束后把输出自动流向谁。
-- 横向协作有两种机制，而且可以混合使用：
-  - **channel**：适合条件分支、可选消息和广播。
-  - **输出路由**：适合确定性的流水线边；每轮结束自动触发，不依赖生物自己记得发送。
-- root 是可选的。做无头工作流时可以不要；如果想给用户一个统一入口，就加上它。
+- 生态瓶是运行引擎：它管谁连着谁、频道、接线和会话，自己不问模型。
+- 每只生物还是独立的；引擎只决定它听得到什么、能送到哪里、每一轮的输出交给谁。
+- 合作的方式有两种，可以一起用：
+  - **频道**：看情况。送不送、送到哪里，由生物决定；所有收听的都收到。
+  - **输出接线**：每次都一样。每一轮结束就送，不靠生物记得。
+- root 可有可无。团队自己跑就不用；想有一个说话的对象就加。
 
-## 接下来可以看什么
+<a id="接下来可以看什么"></a>
 
-- [生态瓶概念](../concepts/multi-agent/terrarium.md)：介绍生态瓶的边界与约定。
-- [特权节点概念](../concepts/multi-agent/privileged-node.md)：由 `root:` 指定、面向用户的那个特权生物。
-- [生态瓶指南](../guides/terrariums.md)：更偏实操的参考文档。
-- [Channel 概念](../concepts/modules/channel.md)：广播语意、observers，以及 channel 如何跨模块工作。
+## 接下来读什么
+
+- [生态瓶](../concepts/multi-agent/terrarium.md)：它负责什么、不负责什么。
+- [特权节点](../concepts/multi-agent/privileged-node.md)：`root:` 指定的那只、和你说话的生物。
+- [生态瓶指南](../guides/terrariums.md)：实际怎么用。
+- [频道](../concepts/modules/channel.md)：消息怎么送到每个收听者、怎么从旁边看，以及频道怎么连到其他模块。

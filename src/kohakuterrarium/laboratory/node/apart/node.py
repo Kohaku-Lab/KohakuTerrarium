@@ -148,6 +148,10 @@ class ApartNode(HostNode):
     def is_limited(self) -> bool:
         return self._rights.folders is not None
 
+    @property
+    def acts_for_host(self) -> bool:
+        return self._rights.host_resources and self._rights.folders is None
+
     def wake(self) -> None:
         if self.keeper.status.state == ASLEEP and self._membership is not None:
             loop = self._membership.get_loop()
@@ -198,6 +202,8 @@ class ApartNode(HostNode):
         if status.exit_code is not None and status.pid is None:
             self.record.own_node_ended(self.service)
         self.directory.asleep = status.state == ASLEEP
+        if status.pid is None:
+            self.directory.is_current = False
         if status.state == STOPPED:
             end_node_boot(self._boot)
 

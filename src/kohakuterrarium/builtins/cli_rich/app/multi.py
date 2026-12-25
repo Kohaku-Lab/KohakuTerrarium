@@ -58,8 +58,11 @@ from kohakuterrarium.builtins.cli_rich.live_state import LiveRegionState
 from kohakuterrarium.builtins.cli_rich.multiplex import MultiplexedRichOutput
 from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
 from kohakuterrarium.builtins.cli_rich.roster import RosterWidget
+from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -150,7 +153,7 @@ class AppMultiCreatureMixin:
                 model = ""
             if model:
                 widget.update_footer_model(model)
-            max_ctx = getattr(getattr(agent, "llm", None), "_profile_max_context", 0)
+            max_ctx = room_of(getattr(agent, "llm", None)).tokens
             if max_ctx:
                 widget.footer._max_context = max_ctx
 
@@ -291,7 +294,7 @@ class AppMultiCreatureMixin:
             model = ""
         if model:
             self.live_region.update_footer_model(model)
-        max_ctx = getattr(agent.llm, "_profile_max_context", 0) or 0
+        max_ctx = room_of(agent.llm).tokens
         if max_ctx:
             self.live_region.footer._max_context = max_ctx
 
@@ -312,17 +315,15 @@ class AppMultiCreatureMixin:
             return
         focus = self._get_focus_creature()
         if focus is None or not getattr(focus, "is_privileged", False):
-            self.on_processing_error("@all", "requires a privileged focused creature")
+            why = say("only a privileged creature may write to all")
+            self.on_processing_error("@all", why)
             return
-        for c in self.engine.list_creatures():
-            try:
-                await inject_typed(c, text, "cli")
-            except Exception as e:  # pragma: no cover - defensive
-                logger.exception(
-                    "broadcast inject failed",
-                    creature_id=c.creature_id,
-                    error=str(e),
-                )
+        await asyncio.gather(
+            *(
+                self.inject_to_creature(c.creature_id, text)
+                for c in self.engine.list_creatures()
+            )
+        )
 
     async def _handle_creature_event(
         self, creature_id: str, kind: str, payload: dict
@@ -452,9 +453,6 @@ class AppMultiCreatureMixin:
             self._scroll_console.print(renderable, end="", width=width)
         return cap.get()
 
-    # Clear scrollback, move home, then clear the visible screen.
-    _CLEAR_SCROLLBACK = "\x1b[3J\x1b[H\x1b[2J"
-
     def redraw_focused(self) -> None:
         """Replace shared scrollback with the focused creature's captured log."""
         if not self.multi_creature_enabled:
@@ -462,16 +460,7 @@ class AppMultiCreatureMixin:
         cid = self.focus_controller.focus_id
         if not cid:
             return
-        try:
-            self.committer.ansi(self._CLEAR_SCROLLBACK)
-        except Exception:
-            pass
-        # Replay starts from the same whitespace state as an empty terminal.
-        try:
-            self.committer._last_was_blank = True
-            self.committer._pending_block_close = False
-        except Exception:
-            pass
+        self.committer.new_page()
         # Preserve creature and model identity after clearing scrollback.
         try:
             self._print_banner()
@@ -696,10 +685,13 @@ class AppMultiCreatureMixin:
         try:
             result = await cmd.execute(args, ctx)
         except Exception as e:
-            self._commit_text(f"[red]Command error:[/red] {escape(str(e))}")
+            self._commit_text(f"[red]✗[/red] {escape(str(e))}")
             return True
+        if result is not None:
+            keep_answer(self.agent, f"/{name} {args}", result)
         if result is None:
-            self._commit_text(f"[red]Unknown command:[/red] /{escape(name)}")
+            unknown = say("Unknown command: /{name}", name=name)
+            self._commit_text(f"[red]{escape(unknown)}[/red]")
         elif result.error:
             self._commit_text(f"[red]{escape(str(result.error))}[/red]")
         elif result.output:

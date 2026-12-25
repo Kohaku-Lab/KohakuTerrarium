@@ -15,7 +15,7 @@ function deferred() {
   return { promise, resolve, reject }
 }
 
-function setup(names = ["mimo", "qwen"], loaded = true, savedFirst = false) {
+function setup(names = ["mimo", "qwen"], loaded = true) {
   const pending = []
   const api = {
     getBackends: vi.fn(async () => ({
@@ -31,7 +31,7 @@ function setup(names = ["mimo", "qwen"], loaded = true, savedFirst = false) {
   const provider = ref(names[0])
   const scope = effectScope()
   const inventory = { catalog: api, models: ref([]), hasLoaded: ref(loaded) }
-  const catalog = scope.run(() => useSwitcherCatalog(inventory, open, provider, savedFirst))
+  const catalog = scope.run(() => useSwitcherCatalog(inventory, open, provider))
   return { api, pending, open, provider, inventory, catalog, scope }
 }
 
@@ -49,15 +49,30 @@ afterEach(() => {
 })
 
 describe("useSwitcherCatalog", () => {
+  it("knows that the package of a provider without a list is behind", async () => {
+    const { api, open, provider, catalog, scope } = setup(["mimo"])
+    const newer = { installed: "0.3.2", version: "0.4.8", linked: false }
+    api.getBackends.mockResolvedValue({
+      backends: [{ name: "claude", package: "kt-claude", newer }, { name: "mimo" }],
+    })
+    provider.value = "claude"
+    open.value = true
+    await flushPromises()
+    expect(catalog.behind.value).toMatchObject({ package: "kt-claude", newer, listed: false })
+    expect(catalog.visible.value).toBe(false)
+    provider.value = "mimo"
+    expect(catalog.behind.value).toBe(null)
+    scope.stop()
+  })
+
   it.each([
     ["user preset", [{ provider: "mimo", name: "mine", source: "user" }], 0],
     ["empty inventory", [], 1],
-    ["built-in preset", [{ provider: "mimo", name: "shipped", source: "preset" }], 1],
-    ["built-in preset for a setting", [{ provider: "mimo", name: "x", source: "preset" }], 0, true],
-    ["empty inventory for a setting", [], 1, true],
+    ["built-in preset", [{ provider: "mimo", name: "shipped", source: "preset" }], 0],
+    ["preset of another provider", [{ provider: "qwen", name: "x", source: "preset" }], 1],
   ])("waits for the first saved inventory before discovering: %s", async (...row) => {
-    const [, presets, count, savedFirst] = row
-    const { api, open, inventory, scope } = setup(["mimo"], false, savedFirst)
+    const [, presets, count] = row
+    const { api, open, inventory, scope } = setup(["mimo"], false)
     open.value = true
     await flushPromises()
     expect(api.getBackends).toHaveBeenCalledOnce()
@@ -65,18 +80,6 @@ describe("useSwitcherCatalog", () => {
     inventory.models.value = presets
     inventory.hasLoaded.value = true
     expect(api.discoverModels).toHaveBeenCalledTimes(count)
-    scope.stop()
-  })
-
-  it("honors an explicit catalog choice before the saved inventory loads", async () => {
-    const { api, open, inventory, catalog, scope } = setup(["mimo"], false)
-    open.value = true
-    await flushPromises()
-    catalog.showSaved.value = false
-    expect(api.discoverModels).toHaveBeenCalledExactlyOnceWith("mimo")
-    inventory.models.value = [{ provider: "mimo", name: "mine", source: "user" }]
-    inventory.hasLoaded.value = true
-    expect(catalog.visible.value).toBe(true)
     scope.stop()
   })
 

@@ -11,6 +11,7 @@ mod dialogs;
 mod dragout;
 mod files;
 mod hud;
+mod leave;
 mod material;
 mod menu;
 mod navigation;
@@ -25,6 +26,7 @@ mod overlay_store;
 mod overlay_viewport;
 #[cfg(windows)]
 mod page_drop;
+mod pictures;
 mod popout;
 #[cfg(windows)]
 mod popout_chip;
@@ -67,6 +69,11 @@ pub fn run() {
     glib::set_prgname(Some(LINUX_APP_ID));
     development::initialize().expect("invalid desktop development configuration");
     let headless = smoke::output_path().is_some();
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    // an icon given to a window hides those of `use_icons_of_every_size`
+    #[cfg(target_os = "linux")]
+    context.set_default_window_icon(None);
     let mut builder = tauri::Builder::default();
     if !headless {
         builder = builder
@@ -83,7 +90,9 @@ pub fn run() {
                             & !tauri_plugin_window_state::StateFlags::VISIBLE,
                     )
                     .with_filter(|label| {
-                        !overlay::is_overlay_label(label) && label != popout::CHIP_LABEL
+                        !overlay::is_overlay_label(label)
+                            && !pictures::is_picture_label(label)
+                            && label != popout::CHIP_LABEL
                     })
                     .build(),
             );
@@ -118,6 +127,13 @@ pub fn run() {
         .manage(overlay_store::OverlayGeometry::default())
         .manage(tray::TrayState::default())
         .manage(popout::PopoutRegistry::default())
+        .manage(pictures::Pictures::default())
+        .register_uri_scheme_protocol(pictures::SCHEME, |context, request| {
+            pictures::answer(
+                &context.app_handle().state::<pictures::Pictures>(),
+                request.uri().path(),
+            )
+        })
         .manage(os::keep_awake::KeepAwakeState::default())
         .invoke_handler(tauri::generate_handler![
             development::source_page_ready,
@@ -127,6 +143,7 @@ pub fn run() {
             commands::open_sandbox_file,
             commands::show_notification,
             notify::show_action_notification,
+            notify::hide_action_notification,
             commands::get_autostart,
             commands::set_autostart,
             commands::set_desktop_theme,
@@ -181,6 +198,8 @@ pub fn run() {
             dialogs::pick_folder,
             dialogs::pick_files,
             dialogs::save_file,
+            pictures::save_picture,
+            pictures::open_picture_window,
             settings::get_shell_settings,
             settings::patch_shell_settings,
         ])
@@ -191,6 +210,12 @@ pub fn run() {
             },
         )
         .on_window_event(|window, event| {
+            if pictures::is_picture_label(window.label()) {
+                if matches!(event, tauri::WindowEvent::Destroyed) {
+                    pictures::forget(window.app_handle(), window.label());
+                }
+                return;
+            }
             if overlay::is_overlay_label(window.label())
                 && matches!(event, tauri::WindowEvent::Destroyed)
             {
@@ -240,7 +265,9 @@ pub fn run() {
                         .hides_on_close() =>
                 {
                     api.prevent_close();
-                    let _ = window.hide();
+                    if let Some(main) = window.app_handle().get_webview_window("main") {
+                        crate::window::hide(&main);
+                    }
                 }
                 // Windows reports file drops through `page_drop` instead.
                 tauri::WindowEvent::DragDrop(drag) => {
@@ -251,7 +278,7 @@ pub fn run() {
                 tauri::WindowEvent::Destroyed => {
                     #[cfg(windows)]
                     crate::popout_chip::close(window.app_handle());
-                    window.app_handle().exit(0)
+                    leave::exit(window.app_handle(), 0)
                 }
                 _ => {}
             }
@@ -260,6 +287,10 @@ pub fn run() {
             if let Ok(directory) = app.path().app_config_dir() {
                 app.state::<ShellSettings>().load(directory);
             }
+            // Python and the page of the shell load side by side.
+            backend::start(app.handle().clone());
+            #[cfg(target_os = "linux")]
+            window::use_icons_of_every_size();
             window::create(app)?;
             development::watch_owner(app.handle().clone())?;
             menu::install(app.handle())?;
@@ -284,17 +315,17 @@ pub fn run() {
                     deliver_deep_link(&handle, url.to_string());
                 }
             });
-            backend::start(app.handle().clone());
+            // the link this start came from was read before anybody listened
+            for url in app.deep_link().get_current()?.into_iter().flatten() {
+                deliver_deep_link(app.handle(), url.to_string());
+            }
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("failed to build the KohakuTerrarium desktop app");
 
     app.run(|app, event| match event {
-        RunEvent::Exit => {
-            popout::remember(app);
-            app.state::<Backend>().stop();
-        }
+        RunEvent::Exit => leave::loop_ended(app),
         #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => opens::deliver(app, opens::from_file_urls(&urls)),
         _ => {}

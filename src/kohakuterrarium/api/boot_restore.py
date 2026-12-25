@@ -8,7 +8,7 @@ A node process brings its sessions back itself; here it is only asked how that w
 """
 
 import asyncio
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import ExitStack, contextmanager
 from functools import partial
 from pathlib import Path
@@ -26,8 +26,8 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.first_admin import first_admin
 from kohakuterrarium.api.auth.scopes import (
+    AccountShutError,
     _user_session_dir,
-    is_deleted,
     user_id_for_session_dir,
 )
 from kohakuterrarium.api.auth.db import connection
@@ -39,14 +39,19 @@ from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.laboratory.node.settings import runs_separate
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.persistence.saved_folders import saved_folders
+from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
+from kohakuterrarium.studio.sessions.live.registry import hosted_by_another_server
 from kohakuterrarium.studio.sessions.live.restore import (
     drop_merged,
-    hosted_by_another_server,
+    folder_is_away,
     restore_live_sessions,
 )
 
 logger = get_logger(__name__)
+
+# How often it is looked whether the folder of a session has come back.
+AWAY_LOOK_S = 5.0
 
 
 def service_resolver(app: Any):
@@ -66,20 +71,15 @@ def service_resolver(app: Any):
                 if first is None:
                     return None
                 user_id = first.id
-            elif user_id is not None and is_deleted(user_id):
+            try:
+                return app.state.scopes.get_or_create(user_id).service
+            except AccountShutError:
                 return None
-            return app.state.scopes.get_or_create(user_id).service
         if path_key(session_dir) == shared:
             return get_service_legacy()
         return None
 
     return resolve
-
-
-def _folder_with(path: str | Path) -> Path:
-    """The session folder of a file, also of one in its copies of other machines."""
-    folder = Path(path).parent
-    return folder.parent if folder.name == "mirror" else folder
 
 
 def _new_home(app: Any) -> Callable[[dict], Path | None]:
@@ -90,7 +90,7 @@ def _new_home(app: Any) -> Callable[[dict], Path | None]:
         return path_key(folder) == path_key(shared)
 
     if not has_accounts(app.state):
-        return lambda row: shared if is_shared(_folder_with(row["path"])) else None
+        return lambda row: shared if is_shared(listing_folder(row["path"])) else None
     first = first_admin() if needs_login(app.state) else None
     if first is None:
         return lambda row: None
@@ -172,7 +172,7 @@ async def _rejoin_teams(resolve: Callable[[str], Any], restored: list[dict]) -> 
     for outcome in restored:
         path = Path(outcome["path"])
         row = live_sessions().get(path) or {}
-        session_dir = row.get("session_dir") or str(_folder_with(path))
+        session_dir = row.get("session_dir") or str(listing_folder(path))
         service = await asyncio.to_thread(resolve, session_dir)
         if service is not None:
             await bring_back(service, path)
@@ -207,17 +207,85 @@ async def restore_on_boot(app: Any) -> list[dict]:
         logger.info(
             "Boot session restore done", restored=len(restored), failed=len(failed)
         )
+    _wait_for_drives(app)
     return outcomes
 
 
-async def take_over(app: Any) -> None:
-    """Bring back what waited for the first administrator, once there is one."""
+def _away(app: Any) -> set[str]:
+    """The files of the sessions that did not come back as their folder is not there."""
+    return {one["path"] for one in app.state.restore_outcomes if one.get("away")}
+
+
+def _wait_for_drives(app: Any) -> None:
+    task = getattr(app.state, "away_task", None)
+    if _away(app) and (task is None or task.done()):
+        app.state.away_task = asyncio.create_task(bring_when_there(app))
+
+
+async def bring_when_there(app: Any) -> None:
+    """Bring back the sessions whose drive was not connected, once it is."""
+    while waiting := _away(app):
+        await asyncio.sleep(AWAY_LOOK_S)
+        there = await asyncio.to_thread(_there_again, waiting)
+        app.state.restore_outcomes = [
+            one for one in app.state.restore_outcomes if one["path"] not in there
+        ]
+        # One that the user removed from the list or opened meanwhile is left alone.
+        back = [path for path, waits in sorted(there.items()) if waits]
+        for path in back:
+            live_sessions().update(path, claimed_by=None)
+        if back:
+            await _bring_over(app, back, None)
+
+
+def _there_again(waiting: Collection[str]) -> dict[str, bool]:
+    """Which files need no more waiting, and whether their sessions are still to come."""
+    waits = {path: _still_waits(live_sessions().get(path)) for path in waiting}
+    return {
+        path: still
+        for path, still in waits.items()
+        if not still or not folder_is_away(path)
+    }
+
+
+def _still_waits(row: dict | None) -> bool:
+    return row is not None and not run_state.is_this_boot(row.get("boot_id"))
+
+
+def _rows_of(user_ids: Collection[int]) -> list[str]:
+    """The files of the sessions of these accounts that should run and do not."""
+    return [
+        row["path"]
+        for row in live_sessions().rows()
+        if user_id_for_session_dir(row.get("session_dir") or ".")[1] in user_ids
+        and not run_state.is_this_boot(row.get("boot_id"))
+    ]
+
+
+async def take_over(app: Any, back: Collection[int] = ()) -> None:
+    """Bring back what waited for the first administrator, once there is one, and the
+    sessions of the accounts ``back``, which are active again.
+    """
     moved = await asyncio.to_thread(settle_rows, app)
+    if back:
+        await app.state.scopes.all_stopped()
+        moved += await asyncio.to_thread(_rows_of, back)
     if not moved or not auto_resume_enabled():
         return
     before = getattr(app.state, "restore_task", None)
     app.state.restore_task = asyncio.create_task(_bring_over(app, moved, before))
     await app.state.restore_task
+
+
+async def bring_everything(app: Any) -> None:
+    """Restore every session that should run and does not, of this server."""
+    paths = [
+        row["path"]
+        for row in await asyncio.to_thread(live_sessions().rows)
+        if not run_state.is_this_boot(row.get("boot_id"))
+        and not hosted_by_another_server(row)
+    ]
+    await _bring_over(app, paths, None)
 
 
 async def _bring_over(app: Any, moved: list[str], before: asyncio.Task | None) -> None:
@@ -241,7 +309,8 @@ async def _bring_over(app: Any, moved: list[str], before: asyncio.Task | None) -
         app.state.restore_outcomes = [*others, *outcomes]
         restored = [o for o in outcomes if o.get("status") == "restored"]
         await _rejoin_teams(resolve, restored)
-    logger.info("The first administrator has the sessions", restored=len(restored))
+    logger.info("Sessions came back to their account", restored=len(restored))
+    _wait_for_drives(app)
 
 
 async def _brought_later(resolve: Callable[[str], Any], rows: list[dict]) -> list[dict]:
@@ -249,13 +318,17 @@ async def _brought_later(resolve: Callable[[str], Any], rows: list[dict]) -> lis
     rows, outcomes = await asyncio.to_thread(drop_merged, rows)
     for row in rows:
         service = await asyncio.to_thread(resolve, row["session_dir"])
+        if service is None:
+            continue
         # What it brought back when it started is not brought back twice.
         found = {
             path_key(outcome["path"]): outcome
             for outcome in await ask_here(service, "sessions.brought_back")
         }
+        before = found.get(path_key(row["path"]))
         outcomes.append(
-            found.get(path_key(row["path"]))
-            or await ask_here(service, "sessions.bring_one_back", path=row["path"])
+            before
+            if before is not None and not before.get("away")
+            else await ask_here(service, "sessions.bring_one_back", path=row["path"])
         )
     return outcomes

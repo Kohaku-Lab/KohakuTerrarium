@@ -1,8 +1,10 @@
 """Unit tests for :mod:`kohakuterrarium.studio.node.attach.widget_frames`."""
 
 import asyncio
-from collections import deque
+import errno
 from types import SimpleNamespace
+
+import pytest
 
 from kohakuterrarium.builtins.kt_ui.inline_state import InlineUiStates, block_ids
 from kohakuterrarium.builtins.tools.view.adjust import AdjustViewTool
@@ -20,6 +22,7 @@ from kohakuterrarium.studio.node.attach.widget_frames import (
     handle_widget_state,
 )
 from kohakuterrarium.testing.output import OutputRecorder
+from tests.helpers.waiting import wait_until
 
 
 class _Agent:
@@ -38,8 +41,8 @@ class _Agent:
 
 
 def test_hello_reaches_every_stream_output_and_tolerates_bad_maps():
-    a = StreamOutput("a", asyncio.Queue(), [])
-    b = StreamOutput("b", asyncio.Queue(), [])
+    a = StreamOutput("a", asyncio.Queue())
+    b = StreamOutput("b", asyncio.Queue())
     apply_client_hello({"renderers": {"kt.app": 1}}, [a, b, object()])
     assert a.ui_renderers() == b.ui_renderers() == {"kt.app": 1}
     apply_client_hello({"renderers": ["kt.app"]}, [a])
@@ -48,7 +51,7 @@ def test_hello_reaches_every_stream_output_and_tolerates_bad_maps():
 
 async def test_a_pearl_version_reaches_the_client_without_the_pages_data():
     queue = asyncio.Queue()
-    stream = StreamOutput("alice", queue, [])
+    stream = StreamOutput("alice", queue)
     version = new_version(
         "w1", "page", "Plan", "apps/docs/x.html", media_type="text/html", data={"n": 1}
     )
@@ -98,9 +101,31 @@ async def test_message_edge_cases():
     assert agent.injected[0].context["data"] == {}
 
 
+@pytest.mark.parametrize("full", [False, True])
+async def test_a_state_is_confirmed_only_when_the_session_has_it(full):
+    agent, sent, done = _Agent(), [], []
+
+    def flush():
+        done.append(list(sent))
+        if full:
+            raise OSError(errno.ENOSPC, "No space left")
+
+    async def run(fn, *args):
+        return fn(*args)
+
+    agent.session_store = SimpleNamespace(run=run, flush=flush, path="x.kohakutr")
+    frame = {"event_id": "w1", "state": {"a": 1}, "confirm": "c1"}
+    handle_widget_state(frame, agent, None, "alice", sent.append)
+    await wait_until(lambda: done and (full or sent))
+    assert done == [[]]
+    assert [(s["status"], s["confirm"]) for s in sent] == (
+        [] if full else [("accepted", "c1")]
+    )
+
+
 async def test_state_acks_only_failures_and_skips_the_source():
     agent = _Agent()
-    source = StreamOutput("src", asyncio.Queue(), [])
+    source = StreamOutput("src", asyncio.Queue())
     agent.output_router.add_secondary(source)
     sent = []
     handle_widget_state(
@@ -138,8 +163,8 @@ async def test_inline_ui_state_frames_merge_broadcast_and_ack_failures():
     )
     agent.output_router.inline_ui = InlineUiStates(agent.output_router)
     agent.output_router.inline_ui.bind_agent(agent)
-    source = StreamOutput("src", asyncio.Queue(), [])
-    other = StreamOutput("other", asyncio.Queue(), [])
+    source = StreamOutput("src", asyncio.Queue())
+    other = StreamOutput("other", asyncio.Queue())
     agent.output_router.add_secondary(source)
     agent.output_router.add_secondary(other)
     ((block, _),) = block_ids(_Message.content)
@@ -218,8 +243,7 @@ async def test_two_windows_get_the_proposal_and_only_the_first_answer_counts():
     agent = _ViewAgent()
     queues = {name: asyncio.Queue() for name in ("a", "b")}
     outputs = {
-        name: StreamOutput(name, queue, deque(maxlen=50), agent)
-        for name, queue in queues.items()
+        name: StreamOutput(name, queue, agent=agent) for name, queue in queues.items()
     }
     for output in outputs.values():
         agent.output_router.add_secondary(output)

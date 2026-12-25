@@ -20,9 +20,8 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.events import create_user_input_event
-from kohakuterrarium.core.jobs.job import JobResult
-from kohakuterrarium.llm.message import ImagePart
-from kohakuterrarium.modules.subagent.result import SubAgentResult
+from kohakuterrarium.core.jobs.ending import Ending
+from kohakuterrarium.core.jobs.job import JobResult, JobStore
 from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
 
 # ── fake agent harness ───────────────────────────────────────────
@@ -42,30 +41,34 @@ class _Controller:
         self.conversation.append("system", "sys")
 
 
-class _SubAgentJob:
-    def __init__(self):
-        self.subagent = MagicMock()
-        self.subagent.cancel = MagicMock()
-
-
 class _SubAgentManager:
     def __init__(self):
-        self._jobs: dict[str, _SubAgentJob] = {}
         self._results: dict[str, Any] = {}
+        self.job_store = JobStore()
 
     def get_result(self, job_id):
         return self._results.get(job_id)
+
+    def get_status(self, job_id):
+        return None
 
 
 class _FakeExecutor:
     def __init__(self):
         self._results: dict[str, Any] = {}
+        self.job_store = JobStore()
 
     def get_result(self, jid):
         return self._results.get(jid)
 
     def background_note(self, jid):
         return f" Note on {jid}."
+
+    def waits_for_user(self, jid):
+        return False
+
+    def let_go_later(self, jid, seconds):
+        """Nothing here waits for another call."""
 
 
 class _FakeAgent(AgentToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
@@ -81,8 +84,8 @@ class _FakeAgent(AgentToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
         self._active_handles = {}
         self._interrupt_finalizers = set()
         self._interrupt_fence_wakeup = asyncio.Event()
-        self._interrupt_finalizer_error = None
         self._bg_controller_notify = {}
+        self._turn_dispatched_bg = set()
         self._termination_checker = None
         self._running = True
 
@@ -237,113 +240,6 @@ async def test_promotion_rechecks_finalizer_ownership(agent, monkeypatch, schedu
         await asyncio.gather(task, *agent._interrupt_finalizers, return_exceptions=True)
 
 
-# ── _emit_direct_completion_activity ─────────────────────────────
-
-
-class TestEmitDirectCompletion:
-
-    def test_tool_done_preserves_structured_media_result(self, agent):
-        agent._register_direct_job(
-            "grok_image_gen_x", kind="tool", name="grok_image_gen"
-        )
-        parts = [ImagePart(url="/api/sessions/g/artifacts/generated_images/a.jpeg")]
-        result = JobResult(job_id="grok_image_gen_x", output=parts, exit_code=0)
-
-        agent._emit_direct_completion_activity("grok_image_gen_x", result)
-
-        meta = next(
-            c[2] for c in agent.output_router.activity_calls if c[0] == "tool_done"
-        )
-        assert meta["result"] == [part.to_dict() for part in parts]
-        assert meta["output"] == parts
-
-    def test_tool_done_only_forwards_explicit_session_metadata(self, agent):
-        agent._register_direct_job("web_search_x", kind="tool", name="web_search")
-        result = JobResult(
-            job_id="web_search_x",
-            output="answer",
-            exit_code=0,
-            metadata={
-                "secret": "must-not-persist",
-                "session_metadata": {
-                    "backend": "deepseek",
-                    "citation_status": "verified",
-                },
-            },
-        )
-
-        agent._emit_direct_completion_activity("web_search_x", result)
-
-        meta = next(
-            c[2] for c in agent.output_router.activity_calls if c[0] == "tool_done"
-        )
-        assert meta["tool_metadata"] == {
-            "backend": "deepseek",
-            "citation_status": "verified",
-        }
-        assert "must-not-persist" not in repr(meta)
-
-    def test_a_call_that_never_ran_ends_as_not_started(self, agent):
-        said = {"error": "Not started. The lock is held."}
-        for metadata, state, text in (
-            ({"command_started": False}, "not_started", "[bash[x]] Not started. "),
-            ({"command_started": True}, "error", "[bash[x]] ERROR: Not started. "),
-        ):
-            result = JobResult(job_id="bash_x", output="", metadata=metadata, **said)
-            agent._register_direct_job("bash_x", kind="tool", name="bash")
-            agent._emit_direct_completion_activity("bash_x", result)
-            kind, detail, meta = agent.output_router.activity_calls[-1]
-            assert (kind, meta["final_state"]) == ("tool_error", state)
-            assert detail.startswith(text) and meta["error"] == said["error"]
-
-
-# ── _add_native_results_to_conversation ──────────────────────────
-
-
-class TestAddNativeResults:
-    @pytest.mark.parametrize(
-        "result, words",
-        [
-            (dict(output="hello", exit_code=0), ["hello"]),
-            (dict(error="boom", output="partial"), ["Error", "boom", "partial"]),
-            (RuntimeError("crash"), ["Error", "crash"]),
-            (SubAgentResult(error="stopped", interrupted=True), ["Interrupted"]),
-            (dict(error="stopped", cancelled=True), ["Cancelled"]),
-        ],
-    )
-    def test_a_result_answers_its_call(self, agent, result, words):
-        if isinstance(result, dict):
-            result = JobResult(job_id="bash_x", **result)
-        agent._add_native_results_to_conversation(
-            agent.controller, ["bash_x"], {"bash_x": result}, {"bash_x": "call_1"}
-        )
-        last = agent.controller.conversation.get_messages()[-1]
-        assert (last.role, last.tool_call_id) == ("tool", "call_1")
-        assert all(word in last.content for word in words)
-
-
-# ── _format_text_results ─────────────────────────────────────────
-
-
-class TestFormatTextResults:
-    @pytest.mark.parametrize(
-        "result, words",
-        [
-            (dict(output="hello", exit_code=0), ["bash_x", "OK", "hello"]),
-            (dict(output="bad", exit_code=2), ["exit=2", "bad"]),
-            (dict(error="boom"), ["ERROR", "boom"]),
-            (RuntimeError("oops"), ["FAILED", "oops"]),
-            (SubAgentResult(error="stopped", interrupted=True), ["INTERRUPTED"]),
-            (dict(error="stopped", cancelled=True), ["CANCELLED"]),
-        ],
-    )
-    def test_a_result_as_text(self, agent, result, words):
-        if isinstance(result, dict):
-            result = JobResult(job_id="bash_x", **result)
-        out = agent._format_text_results(["bash_x"], {"bash_x": result})
-        assert all(word in out for word in words)
-
-
 # ── _wait_handles ────────────────────────────────────────────────
 
 
@@ -421,22 +317,6 @@ class TestOnBackgroundifyComplete:
 
 
 class TestFinalizeInterruptedDirectJob:
-    async def test_cancelled_error_is_not_reported_as_success(self, agent):
-        job_id = "bash_preentry"
-        agent._register_direct_job(
-            job_id, kind="tool", name="bash", tool_call_id="call_preentry"
-        )
-        result = asyncio.CancelledError()
-        agent._emit_direct_completion_activity(job_id, result)
-        assert [call[0] for call in agent.output_router.activity_calls] == [
-            "tool_error"
-        ]
-        agent._add_native_results_to_conversation(
-            agent.controller, [job_id], {job_id: result}, {job_id: "call_preentry"}
-        )
-        assert "Interrupted" in agent.controller.conversation.get_messages()[-1].content
-        assert "INTERRUPTED" in agent._format_text_results([job_id], {job_id: result})
-
     async def test_full_turn_finalizer_preserves_failure_after_cancel(self, agent):
         agent.controller.conversation.append(
             "assistant", "", tool_calls=[{"id": "call_fail"}]
@@ -516,10 +396,9 @@ class TestFinalizeInterruptedDirectJob:
         agent._register_direct_job(
             "bash_new", kind="tool", name="bash", tool_call_id="shared"
         )
-        agent._append_interrupted_tool_message(
-            "bash_new",
+        agent._answer_stopped_call(
             agent._direct_job_meta["bash_new"],
-            JobResult(job_id="bash_new", error="cancelled", cancelled=True),
+            Ending("bash_new", "interrupted", "cancelled"),
         )
         assert agent.controller.conversation.get_messages()[-1].role == "tool"
         assert "Interrupted" in agent.controller.conversation.get_messages()[-1].content
@@ -667,7 +546,6 @@ class TestFinalizeInterruptedDirectJob:
             finalizer.cancel()
             await asyncio.gather(finalizer, return_exceptions=True)
             await asyncio.sleep(0)
-            assert agent._interrupt_finalizer_error
             assert not agent.output_router.activity_calls
             assert not any(
                 m.role == "tool" for m in agent.controller.conversation.get_messages()
@@ -722,31 +600,6 @@ class TestFinalizeInterruptedDirectJob:
             ]
             assert len(replies) == 1
             assert "background" in replies[0].content.lower()
-        finally:
-            release.set()
-            await asyncio.gather(task, return_exceptions=True)
-
-    async def test_cancel_handles_does_not_interrupt_existing_cleanup(self, agent):
-        started, cleanup, release = asyncio.Event(), asyncio.Event(), asyncio.Event()
-
-        async def runner():
-            started.set()
-            try:
-                await asyncio.Event().wait()
-            except asyncio.CancelledError:
-                cleanup.set()
-                await release.wait()
-                return "finished"
-
-        task = asyncio.create_task(runner())
-        handle = BackgroundifyHandle(task=task, job_id="direct")
-        try:
-            await started.wait()
-            task.cancel()
-            await cleanup.wait()
-            agent._cancel_handles({"direct": handle})
-            release.set()
-            assert await task == "finished"
         finally:
             release.set()
             await asyncio.gather(task, return_exceptions=True)

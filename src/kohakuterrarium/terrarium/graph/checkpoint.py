@@ -130,7 +130,7 @@ async def _save(engine: "Terrarium", graph_id: str) -> bool:
         return False
     if graph is None or not graph.resident_ids:
         if hasattr(store, "meta"):
-            store.meta[_manifest.MANIFEST_KEY] = None
+            _manifest.drop_manifest(store, graph_id)
             flush = getattr(store, "flush_or_hold", None)
             if flush is not None:
                 flush()

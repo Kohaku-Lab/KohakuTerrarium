@@ -1,6 +1,8 @@
 """Locate canonical user messages without relying on conversation positions."""
 
 import json
+from collections.abc import Mapping
+from typing import Any
 
 from kohakuterrarium.core.conversation.slips import LOOSE_KIND
 from kohakuterrarium.llm.message import TextPart, normalize_content_parts
@@ -30,6 +32,21 @@ def is_user_turn_message(message: object) -> bool:
 def is_answerable_message(message: object) -> bool:
     """Whether the user or someone else says something to the model here."""
     return _user_role_kind(message) not in _NOT_ANSWERABLE
+
+
+def is_summary_message(message: object) -> bool:
+    """Whether a message is the summary that a compaction left."""
+    return is_summary(vars(message))
+
+
+def is_summary(message: Mapping[str, Any]) -> bool:
+    """:func:`is_summary_message` for a message as it is written down."""
+    content = message.get("content")
+    return bool((message.get("metadata") or {}).get("compact_summary")) or (
+        message.get("role") == "assistant"
+        and isinstance(content, str)
+        and content.startswith("[Previous context summary (compact round ")
+    )
 
 
 def joined_answer(message: object) -> bool:
@@ -63,6 +80,13 @@ def feedback_jobs(messages: list[object]) -> set[str]:
         if _user_role_kind(message) == TOOL_FEEDBACK_KIND
         for job in message.metadata.get("job_ids") or ()
     }
+
+
+def results_before(messages: list[object], index: int) -> int:
+    """Where the results begin that were handed over right before ``index``."""
+    while index and _user_role_kind(messages[index - 1]) == TOOL_FEEDBACK_KIND:
+        index -= 1
+    return index
 
 
 def turn_opening_index(messages: list[object], turn_index: int) -> int:

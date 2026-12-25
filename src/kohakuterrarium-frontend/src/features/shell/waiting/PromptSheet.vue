@@ -1,9 +1,9 @@
 <template>
-  <AppSheet full :depth="depth" body-class="flex flex-col" test-id="prompt-sheet" @close="$emit('close')" @back="$emit('back')">
+  <AppSheet full :title="title" :depth="depth" body-class="flex flex-col" test-id="prompt-sheet" @close="$emit('close')" @back="$emit('back')">
     <template #title>
-      <h2 class="flex-1 min-w-0 py-2 kt-text-emphasis leading-[21px] text-warm-800 dark:text-warm-100 font-normal"><PromptTitle :item="item" wrap /></h2>
+      <h2 class="flex-1 min-w-0 py-2 kt-text-emphasis leading-[1.3125rem] text-warm-800 dark:text-warm-100 font-normal"><PromptTitle :item="item" wrap /></h2>
     </template>
-    <div v-if="!approval" class="p-4"><UIEventBlock v-if="item.message" :message="item.message" @reply="({ actionId, values }) => $emit('answer', actionId, values)" /></div>
+    <div v-if="!approval" class="p-4"><UIEventBlock v-if="item.message" :message="item.message" :away-at="item.awayAt" @reply="({ actionId, values }) => $emit('answer', actionId, values)" /></div>
     <template v-else>
       <p class="kt-v2-line m-0 px-4 py-2.5 border-b kt-text-caption leading-5 text-warm-600 dark:text-warm-400 break-words" data-test="prompt-where">
         <template v-if="session">{{ session }}<br /></template>
@@ -11,13 +11,14 @@
       </p>
       <p v-if="approval.truncated" class="m-0 px-4 pt-3 kt-text-body text-coral-shadow dark:text-coral-light" data-test="prompt-cut">{{ t("interaction.cut") }}</p>
       <ol class="kt-prompt-lines m-0 py-3 pr-4 list-none font-mono kt-text-body leading-5 text-warm-800 dark:text-warm-100" data-test="prompt-lines">
-        <li v-for="(line, i) in approval.lines" :key="i">{{ line || " " }}</li>
+        <li v-for="(line, i) in approval.lines" :key="i" :style="{ '--hang': `${hangOf(line)}ch` }"><WholeWords :text="line || ' '" /></li>
       </ol>
       <p class="m-0 px-4 pb-3 text-center kt-text-caption text-warm-500" data-test="prompt-end">{{ t(approval.truncated ? "touch.ask.endCut" : "touch.ask.end") }}</p>
-      <button v-if="approval.always" type="button" class="kt-v2-line shrink-0 min-h-[46px] mt-auto px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-always" @click="guard(() => $emit('answer', approval.always))">{{ t(approval.subagent ? "touch.ask.alwaysRun" : "touch.ask.always", { tool: approval.tool }) }}</button>
+      <button v-if="approval.always" type="button" class="kt-v2-line shrink-0 min-h-[46px] mt-auto px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-always" @click="guard(() => $emit('answer', approval.always))">{{ t(approval.subagent ? "touch.ask.alwaysRun" : "touch.ask.always", { tool: allowedName(approval.covers, t) }) }}</button>
       <button v-if="approval.never" type="button" class="kt-v2-line shrink-0 min-h-[46px] px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
     </template>
     <template v-if="approval" #footer>
+      <p v-if="item.awayAt" class="m-0 mb-2 kt-text-caption text-warm-600 dark:text-warm-400" data-test="prompt-sheet-later">{{ t("interaction.getsLater", { machine: item.awayAt }) }}</p>
       <div class="flex gap-2.5">
         <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" data-test="prompt-sheet-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
         <button type="button" :class="[BUTTON, 'flex-[1.7] bg-iolite text-white active:bg-iolite-shadow']" data-test="prompt-sheet-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
@@ -30,9 +31,11 @@
 import { computed } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
-import { UIEventBlock } from "@/features/shell/touch/lazyParts"
+import WholeWords from "@/design/text/WholeWords"
+import { UIEventBlock } from "@/features/chat/message/lazyBlock"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
-import { approvalOf } from "@/features/shell/waiting/approval"
+import { allowedName, approvalOf, askOf, deedOf } from "@/features/shell/waiting/approval"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 import { useSettledTap } from "@/features/shell/waiting/useSettledTap"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -51,7 +54,14 @@ const BUTTON = "kt-v2-b min-h-[46px] px-3 rounded-[11px] kt-text-emphasis font-m
 
 const { t } = useI18n()
 const { guard } = useSettledTap()
+// The rest of a long line stands two letters further in than its beginning.
+const hangOf = (line) => Math.min(line.search(/\S|$/), 12) + 2
 const approval = computed(() => approvalOf(props.item.message))
+const title = computed(() => {
+  const ask = askOf(props.item)
+  const deed = ask?.tool ? deedOf(ask, t) : ""
+  return [shownWho(props.item), t(deed ? "touch.ask.wantsTo" : ask?.tool ? "touch.ask.wantsToRun" : ask ? "touch.ask.asksYou" : "touch.ask.waits"), deed || ask?.tool].filter(Boolean).join(" ")
+})
 </script>
 
 <style scoped>
@@ -60,7 +70,8 @@ const approval = computed(() => approvalOf(props.item.message))
 }
 .kt-prompt-lines li {
   position: relative;
-  padding-left: 3.25rem;
+  padding-left: calc(3.25rem + var(--hang));
+  text-indent: calc(-1 * var(--hang));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -70,6 +81,7 @@ const approval = computed(() => approvalOf(props.item.message))
   position: absolute;
   left: 0;
   width: 2.5rem;
+  text-indent: 0;
   text-align: right;
   color: var(--kt-color-warm-500);
 }

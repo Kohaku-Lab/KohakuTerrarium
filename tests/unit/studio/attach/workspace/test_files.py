@@ -3,13 +3,13 @@
 import asyncio
 import errno
 import threading
-import time
 from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as wf
+from kohakuterrarium.utils.file import atomic
 from tests.helpers.fake_drives import FakeDrives
 from tests.helpers.links import link_folder
 from tests.helpers.loop_witness import LoopWitness
@@ -106,13 +106,14 @@ async def test_what_cannot_be_done_has_a_reason_and_changes_nothing(folder, act,
 
 
 @pytest.mark.parametrize(
-    "error, code", [(PermissionError("no"), "denied"), (OSError("disk"), "failed")]
+    "error, code",
+    [(PermissionError(errno.EACCES, "no"), "denied"), (OSError("disk"), "failed")],
 )
 @pytest.mark.parametrize(
     "step, act",
     [
         ("open", lambda at: wf.read_file(f"{at}/x.txt")),
-        ("write_text", lambda at: wf.write_file(f"{at}/x.txt", "new")),
+        ("open", lambda at: wf.write_file(f"{at}/x.txt", "new")),
         ("rename", lambda at: wf.rename_file(f"{at}/x.txt", f"{at}/y.txt")),
         ("unlink", lambda at: wf.delete_file(f"{at}/x.txt")),
         ("mkdir", lambda at: wf.make_directory(f"{at}/newd")),
@@ -123,7 +124,7 @@ async def test_what_the_system_refuses(folder, monkeypatch, step, act, error, co
         raise error
 
     monkeypatch.setattr(Path, step, refuse)
-    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(atomic, "PATIENCE_SECONDS", 0)
     assert await _refused(act(folder)) == code
 
 
@@ -159,7 +160,9 @@ async def test_a_file_address_means_the_path_it_names(tmp_path, monkeypatch):
 
 
 def _drive_letters(listing: dict) -> list[str]:
-    return [root["path"][0] for root in listing["roots"]]
+    """The letters of the drives; the home folder stands before them."""
+    assert listing["roots"][0]["path"] == str(Path.home())
+    return [root["path"][0] for root in listing["roots"][1:]]
 
 
 class TestBrowseDirectoriesWithSlowDrives:
@@ -208,7 +211,7 @@ class TestUpload:
         "error, code",
         [
             (OSError(errno.ENOSPC, "No space left on device"), "no_space"),
-            (PermissionError("locked"), "denied"),
+            (PermissionError(errno.EACCES, "locked"), "denied"),
             (OSError("broken"), "failed"),
         ],
     )

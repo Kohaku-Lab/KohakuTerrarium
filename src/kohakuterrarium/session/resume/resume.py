@@ -13,8 +13,11 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.history.compact import stage_resume_compact_state
 from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
 from kohakuterrarium.core.agent.history.selection import restore_selections
+from kohakuterrarium.core.agent.history.settings import OPTION_ROWS
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
-from kohakuterrarium.core.config.serde import unpack_agent_config
+from kohakuterrarium.core.config.foreign.parts import option_parts, trigger_parts
+from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
+from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.core.conversation.elide import (
     elide_stale_tool_results,
     estimate_tokens,
@@ -24,7 +27,16 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.packages.resolve import resolve_any_path
+from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.session.file_note import is_over
+from kohakuterrarium.session.own.allowed import hold_allowed
+from kohakuterrarium.session.own.parts import vouch
+from kohakuterrarium.session.own.resuming import (
+    built_known,
+    readable,
+    sifted_config,
+    sifted_snapshot,
+)
 from kohakuterrarium.session.repair.note import note_unreadable
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -33,13 +45,15 @@ from kohakuterrarium.session.history.replay import (
     resolve_selected_branches,
 )
 from kohakuterrarium.session.pearls.deletion import record_hidden
+from kohakuterrarium.session.pearls.read import session_agents
+from kohakuterrarium.session.pearls.untold import leave_untold
 from kohakuterrarium.session.resume.count import (
     PREPARED,
     READ,
     REBUILT,
     RestoreCount,
 )
-from kohakuterrarium.session.resume.memory import restore_scratchpad
+from kohakuterrarium.core.memory.saved import restore_scratchpad
 from kohakuterrarium.session.resume.open import (
     # Re-exported for callers that import them from this module.
     detect_session_type as detect_session_type,  # noqa: F401
@@ -69,7 +83,10 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.snapshot import (
     holds_checkpoints,
     load_records,
+    saved_through,
 )
+from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
+from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -183,7 +200,7 @@ def _load_conversation_result(
         if isinstance(eid, int) and eid > last_event_id:
             last_event_id = eid
     try:
-        cached_up_to = store.state.get(f"{agent_name}:snapshot_event_id")
+        cached_up_to = saved_through(store, agent_name)
     except (KeyError, TypeError):
         cached_up_to = None
     if snapshot is not None and isinstance(cached_up_to, int):
@@ -649,7 +666,7 @@ def inject_saved_state(
         agent._pending_resume_events = resume_events
         logger.info("Resume events loaded", agent=agent_name, count=len(resume_events))
 
-    saved_triggers = store.load_triggers(agent_name)
+    saved_triggers = _allowed_triggers(agent, store.load_triggers(agent_name))
     if saved_triggers:
         agent._pending_resume_triggers = saved_triggers
         logger.info(
@@ -661,7 +678,12 @@ def inject_saved_state(
         restore_selections(agent, store, keep_model=keep_model)
     except Exception:  # pragma: no cover - resume continues without selections
         logger.warning("selection restore failed", agent=agent_name, exc_info=True)
+    try:
+        _vouch_rows(agent, store, agent_name)
+    except Exception:
+        logger.warning("Rows of a session not looked at", exc_info=True)
     rebuild_system_prompt(agent, store)
+    agent.workspace.tell_after_resume()
 
     stage_resume_compact_state(agent, store, agent_name, prepared)
     unread = 0 if clean_checkpoint else saved.unread_events
@@ -672,6 +694,39 @@ def inject_saved_state(
         saved.installed()
 
 
+def _vouch_rows(agent: Any, store: SessionStore, agent_name: str) -> None:
+    """Have the session say of what it keeps for ``agent`` beside its config, and what
+    that may use, that it is known here."""
+    left = getattr(agent, "left_out", None)
+    if left is None:
+        return
+    left.search(store.state.get(EMBEDDING_KEY))
+    parts = []
+    for row in OPTION_ROWS:
+        saved = store.state.get(f"{agent_name}:{row}") or {}
+        parts += [
+            one
+            for one in option_parts(row, saved)
+            if left.may_use(one, saved[one.name])
+        ]
+    saved = store.load_triggers(agent_name)
+    parts += [one for one in trigger_parts(saved) if left.may_use(one, None)]
+    parts += left.guards.standing_here(agent)
+    limited = limits_of(agent) is not None
+    vouch(store, parts, limited=limited)
+    left.guards.allowed = hold_allowed(store, agent_name, left.may_use, limited=limited)
+
+
+def _allowed_triggers(agent: Any, saved: list[dict]) -> list[dict]:
+    """The saved triggers that may be made again; the others are only kept."""
+    left = getattr(agent, "left_out", None)
+    if left is None:
+        return saved
+    allowed = left.triggers(saved)
+    agent.trigger_manager.only_kept = left.held_triggers()
+    return allowed
+
+
 def _rebuild_agent(
     *,
     config_path: str,
@@ -679,30 +734,46 @@ def _rebuild_agent(
     llm: Any,
     io_kwargs: dict[str, Any],
     pwd: str | None = None,
+    saved_model: str | None = None,
 ) -> Agent:
     """Build the ``Agent`` from saved meta.
 
     Prefer a resolvable config path, then fall back to the embedded snapshot for
     cross-node or inline-spawn sessions. Non-strict construction lets users open
     saved history even when the original model profile is unavailable.
+    ``saved_model`` runs it unless ``llm`` is given: picked, or that of its config.
     """
-    if config_path:
+    if config_path := readable(config_path):
         try:
             path_obj = resolve_any_path(config_path)
         except (FileNotFoundError, ValueError):
             path_obj = None
         if path_obj is not None and path_obj.exists():
-            return Agent.from_path(
-                str(path_obj), llm=llm, pwd=pwd, strict=False, **io_kwargs
-            )
+            with package_snapshot():
+                cfg, left_out = sifted_config(load_agent_config(str(path_obj)))
+                llm = llm or _pick_of(saved_model, cfg)
+                agent = Agent(cfg, llm=llm, pwd=pwd, strict=False, **io_kwargs)
+                agent.left_out = left_out or agent.left_out
+                return agent
     if not config_snapshot:
         # Without a snapshot, callers must deploy the original config before retrying.
         raise FileNotFoundError(
             f"Agent config folder not found at {config_path!r} and the "
             "session has no config_snapshot to rebuild from"
         )
-    cfg = unpack_agent_config(config_snapshot)
-    return Agent(cfg, llm=llm, pwd=pwd, strict=False, **io_kwargs)
+    known = built_known()
+    filled, missing, left = sifted_snapshot(config_snapshot, known)
+    cfg = saved_agent_config(filled)
+    llm = llm or _pick_of(saved_model, cfg)
+    agent = Agent(cfg, llm=llm, pwd=pwd, strict=False, **io_kwargs)
+    agent.missing_keys.marks = missing
+    agent.left_out.take(known, left)
+    return agent
+
+
+def _pick_of(saved_model: str | None, config: AgentConfig) -> str | None:
+    """``saved_model``, unless it is only what the config names itself."""
+    return None if saved_model == config.llm_profile else saved_model
 
 
 def _rebuild_resumed_agent(
@@ -754,10 +825,10 @@ def _rebuild_resumed_agent(
         io_kwargs["input_module"] = inp
         io_kwargs["output_module"] = out
 
-    effective_llm = llm
-    if not effective_llm:
+    saved_model = None
+    if not llm:
         try:
-            effective_llm = store.state.get(
+            saved_model = store.state.get(
                 f"{meta.get('agents', ['agent'])[0]}:llm_profile"
             )
         except (KeyError, Exception):
@@ -766,7 +837,8 @@ def _rebuild_resumed_agent(
     agent = _rebuild_agent(
         config_path=config_path,
         config_snapshot=config_snapshot,
-        llm=effective_llm,
+        llm=llm,
+        saved_model=saved_model,
         io_kwargs=io_kwargs,
         pwd=pwd,
     )
@@ -787,6 +859,7 @@ def _attach_resumed_agent(
         _mark_conversation_open(store)
         store.update_status("running")
         record_hidden(store)
+        leave_untold(store, session_agents(store, agent_name))
     agent.attach_session_store(store)
 
     logger.info("Agent resumed", agent=agent_name, session=str(session_path))

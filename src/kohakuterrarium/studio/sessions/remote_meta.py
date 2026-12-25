@@ -7,6 +7,9 @@ model switches can update the cache eagerly.
 
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.terrarium.multi_node.names import graph_homes
+from kohakuterrarium.terrarium.multi_node.record import record_of
+
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
 
@@ -29,6 +32,30 @@ def is_away(service: "TerrariumService", meta: dict[str, Any]) -> bool:
     if not meta.get("on_node") or not callable(connected_nodes):
         return False
     return meta["on_node"] not in connected_nodes()
+
+
+def is_missing(
+    service: "TerrariumService", session_id: str, meta: dict[str, Any]
+) -> bool:
+    """Whether the session of ``meta`` does not run now, as part of a team that does.
+
+    Its machine is away, or is there again and did not say yet what it runs, or just
+    brings it back.
+    """
+    place = (str(meta.get("on_node") or ""), session_id)
+    record = record_of(service)
+    if is_away(service, meta) or place[0] in record.left:
+        return True
+    return record.is_expected(place) and session_id not in graph_homes(service)
+
+
+def missing_error(
+    service: "TerrariumService", session_id: str, meta: dict[str, Any]
+) -> KeyError:
+    """What a caller hears about the session of ``meta`` that ``is_missing``."""
+    if is_away(service, meta):
+        return KeyError(f"machine {meta['on_node']!r} is not connected")
+    return KeyError(f"session {session_id!r} does not run on {meta['on_node']!r} now")
 
 
 def update_remote_creature_model_meta(

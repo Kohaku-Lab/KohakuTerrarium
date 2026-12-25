@@ -262,10 +262,11 @@ class TestPluginVisibilityChanges:
             assert calls == [], "nothing changed"
             plugin.chosen = True
             await agent.run("hi")
-            assert "SWITCHED-SECTION" in agent.llm.call_log[-1][0]["content"]
+            assert "SWITCHED-SECTION" in agent.get_system_prompt()
+            assert "SWITCHED-SECTION" in agent.llm.call_log[-1][-1]["content"]
             plugin.chosen = False
             await agent.run("hi")
-            assert "SWITCHED-SECTION" not in agent.llm.call_log[-1][0]["content"]
+            assert "SWITCHED-SECTION" not in agent.get_system_prompt()
             assert calls == [1, 1]
         finally:
             await agent.stop()
