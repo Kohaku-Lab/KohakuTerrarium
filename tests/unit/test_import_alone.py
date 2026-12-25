@@ -4,9 +4,9 @@ import subprocess
 import sys
 
 IMPORTED_FIRST = (
-    "kohakuterrarium.api.routes.nodes",
-    "kohakuterrarium.laboratory.adapters",
-    "kohakuterrarium.laboratory.adapters.terrarium.files",
+    "kohakuterrarium.api.routes.machines.nodes",
+    "kohakuterrarium.machines.answers",
+    "kohakuterrarium.machines.answers.terrarium.files",
     "kohakuterrarium.laboratory.file_transfer",
     "kohakuterrarium.studio.deploy",
     "kohakuterrarium.studio.nodes",

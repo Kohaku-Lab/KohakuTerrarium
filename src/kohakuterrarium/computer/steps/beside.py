@@ -8,7 +8,7 @@ from typing import Any
 
 from kohakuterrarium.computer.errors import UserWorksHereError
 from kohakuterrarium.computer.places.protocol import AtWork, Screen, SharedScreen
-from kohakuterrarium.utils.work_clock import waiting_for_person
+from kohakuterrarium.utils.timing.work_clock import waiting_for_person
 
 ASK_EVERY_S = 0.3
 

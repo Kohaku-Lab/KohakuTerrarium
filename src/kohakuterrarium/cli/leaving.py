@@ -3,8 +3,8 @@
 import asyncio
 import contextlib
 
-from kohakuterrarium.builtins.ktui.logtail import LogTail
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.terminal.ktui.logs.logtail import LogTail
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

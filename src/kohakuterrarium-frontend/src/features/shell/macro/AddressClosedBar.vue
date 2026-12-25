@@ -5,7 +5,7 @@
 <script setup>
 import { ref } from "vue"
 
-import { useTopBar } from "@/features/shell/macro/useTopBar"
+import { useTopBar } from "@/design/dom/useTopBar"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useI18n } from "@/platform/i18n/i18n"
 import { addressClosed } from "@/platform/ws/addressClosed"

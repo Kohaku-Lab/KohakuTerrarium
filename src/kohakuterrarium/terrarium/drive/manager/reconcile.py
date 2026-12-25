@@ -24,11 +24,11 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveNotFoundError,
     DriveValidationError,
 )
-from kohakuterrarium.terrarium.drive.lifecycle import classify_uncertain
 from kohakuterrarium.terrarium.drive.manager.admit import (
     RecoveryAdmission,
     recovery_admission_version,
 )
+from kohakuterrarium.terrarium.drive.manager.lifecycle import classify_uncertain
 from kohakuterrarium.terrarium.drive.manager.readiness import (
     _PENDING_DELIVERY_STATES,
     ReadinessOutcome,

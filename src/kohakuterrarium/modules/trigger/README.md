@@ -17,7 +17,7 @@ controller's event queue.
 | `context.py`  | `ContextUpdateTrigger`: fire when external context changes (with debounce)           |
 | `channel.py`  | `ChannelTrigger`: fire when a named channel receives a message                       |
 
-Both timers wait in short steps on `utils/clock.py`: a time that was slept through comes
+Both timers wait in short steps on `utils/timing/clock.py`: a time that was slept through comes
 once when the computer wakes, and a schedule follows a clock or time zone that is changed.
 
 `event_at(at)` is what a trigger with a clock sends at that time. In a session whose metadata

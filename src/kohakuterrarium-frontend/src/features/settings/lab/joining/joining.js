@@ -4,7 +4,7 @@ import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
 import { labJoinAddress } from "@/features/cluster/joinAddress"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useClusterStore } from "@/state/machines/cluster"
 import { joiningAPI } from "@/features/settings/lab/joining/api"
 import { labAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"

@@ -4,7 +4,7 @@ import ctypes
 from ctypes import wintypes
 
 from kohakuterrarium.computer.windows.hand import qt
-from kohakuterrarium.computer.windows.hand.programs import MAY_ASK, Programs
+from kohakuterrarium.computer.windows.hand.programs.programs import MAY_ASK, Programs
 
 SHOW_NOT_ACTIVE = 4
 MINIMISE = 6

@@ -19,7 +19,7 @@ from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
 from kohakuterrarium.session.readonly.metadata import (
     read_session_meta as read_meta_strict,
 )
-from kohakuterrarium.session.resume.target import resolve_resume_path
+from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import (

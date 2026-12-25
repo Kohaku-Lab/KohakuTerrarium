@@ -11,7 +11,7 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.label import make_job_label
-from kohakuterrarium.core.outage import go_on_event
+from kohakuterrarium.core.recovery.outage import go_on_event
 from kohakuterrarium.core.tools.results import call_end
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.session.history.inbound import MORE_ALLOWED

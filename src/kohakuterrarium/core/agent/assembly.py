@@ -16,15 +16,15 @@ from kohakuterrarium.core.agent.history.clear_way import AgentClearWayMixin
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
 from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
-from kohakuterrarium.core.agent.left_out import LeftOut
-from kohakuterrarium.core.agent.missing_keys import MissingKeys
+from kohakuterrarium.core.config.foreign.left_out import LeftOut
+from kohakuterrarium.core.agent.notes.missing_keys import MissingKeys
 from kohakuterrarium.core.agent.model import AgentModelMixin
 from kohakuterrarium.core.agent.observability import (
     init_branch_state,
     wire_memory,
     wire_plugin_failures,
 )
-from kohakuterrarium.core.agent.part_notes import tell_lost_limits, wire_part_notes
+from kohakuterrarium.core.agent.notes.parts import tell_lost_limits, wire_part_notes
 from kohakuterrarium.core.agent.prompt.mixin import AgentPromptMixin
 from kohakuterrarium.core.agent.session import AgentSessionMixin
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
@@ -35,7 +35,7 @@ from kohakuterrarium.core.agent.tools.plugin_tools import AgentPluginToolsMixin
 from kohakuterrarium.core.agent.tools.project_subagents import (
     AgentProjectSubagentsMixin,
 )
-from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
+from kohakuterrarium.core.recovery.budget import attach_recovery_hooks
 from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
 from kohakuterrarium.core.agent.turn.ending import AgentEndingMixin
 from kohakuterrarium.core.agent.turn.drive import AgentDriveMixin
@@ -46,7 +46,7 @@ from kohakuterrarium.core.agent.turn.requests import AgentRequestsMixin
 from kohakuterrarium.core.agent.turn.run import AgentTurnMixin
 from kohakuterrarium.core.agent.turn.waiting import AgentWaitingMixin
 from kohakuterrarium.core.compact.idle.watch import IdleCompaction
-from kohakuterrarium.core.config.check.wording import told_with
+from kohakuterrarium.utils.wording.config_values import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.session import Session

@@ -14,7 +14,7 @@ from kohakuterrarium.terrarium.session.coord import (
     merge_session_stores,
     split_session_store,
 )
-from tests.helpers.event_keys import listed_namespaces, no_key_list
+from tests.helpers.sessions.event_keys import listed_namespaces, no_key_list
 
 ATTACHED = "alice:attached:helper:1"
 # Key order: a name that starts like another one's keys sorts after it.

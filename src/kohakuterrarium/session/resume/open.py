@@ -19,7 +19,7 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.repair.mend import mend_if_broken
 from kohakuterrarium.session.repair.older import keep_older_writes
-from kohakuterrarium.session.resume.target import reject_retired_writer
+from kohakuterrarium.session.readonly.target import reject_retired_writer
 from kohakuterrarium.session.store.lifecycle.version import SessionFormatError
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress

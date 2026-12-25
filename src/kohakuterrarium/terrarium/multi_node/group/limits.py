@@ -4,8 +4,8 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.graph.ownership import descendants
+from kohakuterrarium.terrarium.multi_node.away.line_limits import LineLimits
 from kohakuterrarium.terrarium.multi_node.group.parts import is_there
-from kohakuterrarium.terrarium.multi_node.line_limits import LineLimits
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger

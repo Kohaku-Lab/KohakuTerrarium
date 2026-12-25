@@ -24,8 +24,8 @@ import { computed } from "vue"
 
 import InlineName from "@/design/InlineName.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { rosterPending } from "@/features/session/model/creatures"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { rosterPending } from "@/state/sessions/members/creatures"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { channelRows } from "@/features/session/model/widgets/widgetData"
 import { useI18n } from "@/platform/i18n/i18n"
 

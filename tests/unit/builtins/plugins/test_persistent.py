@@ -1,7 +1,7 @@
 """When persistent mode wakes a creature, and when it must stay quiet.
 
 Switching it on, waking, an interruption and a restart are a journey in
-``tests/integration/test_modules.py``; here are the cases beside that road.
+``tests/integration/creature/test_modules.py``; here are the cases beside that road.
 """
 
 import asyncio

@@ -4,9 +4,9 @@ import os
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.run_state import RUN_PREFIX
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.studio.persistence.store import delete_when

@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, watch } from "vue"
 
-import { TRAY_ITEM_EVENT, runTrayItem, trayItemList } from "@/ext/kinds/trayItems"
+import { TRAY_ITEM_EVENT, runTrayItem, trayItemList } from "@/ext/kinds/actions/trayItems"
 import { setTrayItems } from "@/platform/desktop/hostBridge"
 
 /** Keep the tray menu's extension items in step with the registered `tray-item` contributions and run the one chosen. */

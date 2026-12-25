@@ -9,8 +9,8 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from kohakuterrarium.browser.refs import frame_prefix
-from kohakuterrarium.browser.snapshot import SUMMARY_ROLES, Node, normalize, walk
+from kohakuterrarium.browser.page.refs import frame_prefix
+from kohakuterrarium.browser.page.snapshot import SUMMARY_ROLES, Node, normalize, walk
 
 FRAME_ROLE = "iframe"
 

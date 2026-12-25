@@ -13,7 +13,7 @@ from typing import Any
 
 from kohakuterrarium.computer.windows.environment import KEPT
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
-from kohakuterrarium.computer.windows.hand.scripts import run_script
+from kohakuterrarium.computer.windows.hand.programs.scripts import run_script
 from kohakuterrarium.computer.behind.hand.words import WordReader
 from kohakuterrarium.computer.sound.live import Listeners
 from kohakuterrarium.computer.sound.takes import Source, Takes

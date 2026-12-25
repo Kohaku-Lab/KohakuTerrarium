@@ -8,7 +8,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
+import { saidOfService } from "@/features/chat/message/refused/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Says how much of a long session a search has seen so far, in percent, and that it goes by words only. */

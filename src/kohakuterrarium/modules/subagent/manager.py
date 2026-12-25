@@ -49,7 +49,7 @@ from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.parsing.events import SubAgentCallEvent
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.text import fault_text, says_yes
+from kohakuterrarium.utils.wording.carried import fault_text, says_yes
 
 logger = get_logger(__name__)
 

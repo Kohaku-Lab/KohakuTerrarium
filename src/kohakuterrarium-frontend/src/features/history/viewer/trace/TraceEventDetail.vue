@@ -90,7 +90,7 @@ import { computed } from "vue"
 import { useRoute } from "vue-router"
 
 import { mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
-import { extractTextPreview, listAttachments } from "@/features/chat/message/multimodal"
+import { extractTextPreview, listAttachments } from "@/state/message/multimodal"
 import { useI18n } from "@/platform/i18n/i18n"
 import { dateText } from "@/platform/time/dateText"
 

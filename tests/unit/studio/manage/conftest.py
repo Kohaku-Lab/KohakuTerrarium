@@ -6,7 +6,7 @@ from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 
-from tests.helpers.gem_life import MONDAY, new_life
+from tests.helpers.managers.gem_life import MONDAY, new_life
 
 
 class NoteBook:

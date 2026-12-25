@@ -1,6 +1,6 @@
 /** What the user answered to a question of any kind, in words. */
 
-import { confirmWords } from "@/features/shell/waiting/approval"
+import { confirmWords } from "@/state/waiting/approval"
 import { endOf } from "@/features/questions/model"
 
 /** What an answer that was not told to its creature yet waits for: its `machine`, or the server. */

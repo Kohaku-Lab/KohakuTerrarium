@@ -3,11 +3,11 @@
 import { computed, onMounted, onUnmounted, ref } from "vue"
 
 import { useChatStore } from "@/features/chat/store/chat"
-import { tabKeyFor } from "@/features/session/model/creatureKeys"
+import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
-import { setAppMode } from "@/features/shell/rail/useAppMode"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { setAppMode } from "@/state/tabs/useAppMode"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { acquireScope, provideScope, releaseScope } from "@/platform/scope/useScope"
 
 /**

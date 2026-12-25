@@ -3,8 +3,8 @@
 import re
 from pathlib import Path
 
-from kohakuterrarium.cli.service import SYSTEMD_ENV_DIR, SYSTEMD_UNIT_DIR
 from kohakuterrarium.cli.uninstall.own import is_inside, own_folders
+from kohakuterrarium.cli.worker.service import SYSTEMD_ENV_DIR, SYSTEMD_UNIT_DIR
 from kohakuterrarium.utils.install.kind import started_by
 
 _STARTS = re.compile(r"^ExecStart=(\S+)", re.MULTILINE)

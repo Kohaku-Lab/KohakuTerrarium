@@ -27,7 +27,7 @@ import { Handle, Position } from "@vue-flow/core"
 import { ASKS_SIGN } from "@/design/signs"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { groupIcon, groupTitle } from "@/features/graph/graphTheme"
-import GraphSlots from "@/ext/kinds/GraphSlots.vue"
+import GraphSlots from "@/ext/kinds/graph/GraphSlots.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

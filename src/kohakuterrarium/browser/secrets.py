@@ -13,7 +13,7 @@ from types import MappingProxyType
 from typing import Any
 from urllib.parse import SplitResult, quote, quote_plus, unquote, urlsplit
 
-from kohakuterrarium.browser.policy import normalize_host
+from kohakuterrarium.browser.network.policy import normalize_host
 from kohakuterrarium.errors import ConfigError, NotFoundError
 
 MIN_REDACT_LENGTH = 4

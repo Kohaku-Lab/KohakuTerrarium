@@ -4,7 +4,7 @@ import argparse
 
 import pytest
 
-from kohakuterrarium.cli._config_layers import (
+from kohakuterrarium.cli.serve.config_layers import (
     apply_cli_to_overrides,
     load_layered_config,
 )

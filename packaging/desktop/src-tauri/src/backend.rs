@@ -23,7 +23,7 @@ use crate::overlay;
 use crate::popout::{self, PopoutRegistry};
 use crate::smoke;
 
-/// Must equal `utils/desktop_launch.py`; a Python test compares the two.
+/// Must equal `hosting/desktop_launch.py`; a Python test compares the two.
 pub const LAUNCH_ENV: &str = "KT_DESKTOP_LAUNCH_TOKEN";
 pub const QUERY_PARAM: &str = "kt_launch";
 
@@ -35,7 +35,7 @@ const POLL: Duration = Duration::from_millis(100);
 const START_POLL: Duration = Duration::from_millis(20);
 /// How long the page of the shell may take before the start goes on without it.
 const SHELL_TIMEOUT: Duration = Duration::from_secs(5);
-/// The backend saves the sessions first: `END_SECONDS` in `serving/ending.py`.
+/// The backend saves the sessions first: `END_SECONDS` in `hosting/ending.py`.
 pub const END_TIMEOUT: Duration = Duration::from_secs(15);
 
 const RECOVER_WINDOW: Duration = Duration::from_secs(120);

@@ -52,5 +52,5 @@ limits and overflow are never learnt from.
 | Any | Its own words for a full context, with its size | Compacts, and from then on earlier |
 | Any | `x-ratelimit-reset-*` instead of `retry-after` | Waits that long |
 
-`tests/helpers/model_manners.py` holds these services as stand-ins, and
-`tests/integration/test_their_manners.py` runs a creature through each.
+`tests/helpers/models/model_manners.py` holds these services as stand-ins, and
+`tests/integration/models/test_their_manners.py` runs a creature through each.

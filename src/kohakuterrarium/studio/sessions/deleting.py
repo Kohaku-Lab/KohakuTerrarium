@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.session.machines.holder import HOST_NODE
-from kohakuterrarium.studio.persistence.artifact_use import (
+from kohakuterrarium.studio.persistence.artifacts.use import (
     is_shared,
     shared_with_others,
 )
@@ -26,8 +26,8 @@ from kohakuterrarium.studio.persistence.store import session_targets_of
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import older_worker
 from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import one_look

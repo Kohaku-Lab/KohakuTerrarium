@@ -17,7 +17,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
-import FoldSummary from "@/design/text/FoldSummary.vue"
+import FoldSummary from "@/design/FoldSummary.vue"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({ backend: { type: Object, required: true } })

@@ -1,6 +1,6 @@
 /** Where the session of a `historyRow` stands, in words of `t`; the server names what else has it open. */
 
-import { awayOn } from "@/features/history/list/historyRows"
+import { awayOn } from "@/state/sessions/saved/historyRows"
 import { inPageLanguage } from "@/platform/api/said"
 
 export function statusText(row, t) {

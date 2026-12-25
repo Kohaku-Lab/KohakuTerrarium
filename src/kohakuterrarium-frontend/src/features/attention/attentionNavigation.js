@@ -1,8 +1,8 @@
 import { loadChatStores } from "@/features/chat/store/chatStores"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { matchesInstance } from "@/features/shell/store/matchesInstance"
-import { useSessionNames } from "@/features/shell/store/useSessionNames"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { matchesInstance } from "@/state/sessions/matchesInstance"
+import { useSessionNames } from "@/state/sessions/names/useSessionNames"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 /** Show the session ``scope`` in its own tab, opening the tab when it is not open. */
 export function openSessionScope(scope) {

@@ -9,8 +9,9 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity import api_keys, llm
-from kohakuterrarium.llm import catalog_cache, discovery
-from kohakuterrarium.llm.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery import cache as catalog_cache
+from kohakuterrarium.llm.discovery import discovery
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
 from kohakuterrarium.llm.profiles import resolve as profiles
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem

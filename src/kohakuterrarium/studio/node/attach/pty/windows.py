@@ -17,8 +17,8 @@ from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
 )
 from kohakuterrarium.studio.node.attach.pty.console_host import console_host_of
 from kohakuterrarium.studio.node.attach.pty.router import _find_shell
-from kohakuterrarium.utils.file.long_path import program_folder
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.long_path import program_folder
 
 logger = get_logger(__name__)
 

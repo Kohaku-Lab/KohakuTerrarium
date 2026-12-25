@@ -5,7 +5,7 @@ import pytest
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
-from tests.helpers.lab_sockets import laboratory
+from tests.helpers.machines.lab_sockets import laboratory
 
 pytestmark = pytest.mark.timeout(60)
 

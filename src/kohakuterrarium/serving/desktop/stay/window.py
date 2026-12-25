@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Protocol
 
+from kohakuterrarium.hosting.ending import END_SECONDS
 from kohakuterrarium.llm.scripted_model import scripted_models
 from kohakuterrarium.serving.desktop.stay.record import (
     CLOSED,
@@ -22,11 +23,10 @@ from kohakuterrarium.serving.desktop.stay.record import (
     server_records,
     write_record,
 )
-from kohakuterrarium.serving.ending import END_SECONDS
 from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.process_identity import Match, identity
+from kohakuterrarium.utils.process.identity import Match, identity
 
 logger = get_logger(__name__)
 

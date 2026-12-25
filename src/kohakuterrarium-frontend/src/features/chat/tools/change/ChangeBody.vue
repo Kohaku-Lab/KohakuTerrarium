@@ -24,13 +24,13 @@
 import { computed, ref } from "vue"
 
 import UnifiedDiff from "@/design/diff/UnifiedDiff.vue"
-import { useFileLinks } from "@/features/chat/markdown/fileLinks"
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import { useFileLinks } from "@/features/markdown/fileLinks"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import ChangeCounts from "@/features/chat/tools/change/ChangeCounts.vue"
 import UndoButton from "@/features/chat/tools/change/UndoButton.vue"
 import { useChangeHost } from "@/features/chat/tools/change/changeHost"
 import { changeCounts, changeHunks, madeText } from "@/features/chat/tools/change/changeHunks"
-import { languageOf } from "@/features/session/model/workspace/languageOf"
+import { languageOf } from "@/features/files/languageOf"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Body of a call that changed a file: the lines before and after, each place with its undo, then what the tool said. */

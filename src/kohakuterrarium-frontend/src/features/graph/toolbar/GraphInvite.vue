@@ -17,7 +17,7 @@
 import { ref } from "vue"
 
 import ModalShell from "@/design/ModalShell.vue"
-import InvitePanel from "@/features/guests/InvitePanel.vue"
+import InvitePanel from "@/features/symbionts/guests/InvitePanel.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The graph's "Invite an agent": the invite panel for one of the sessions on screen, or for the whole KT. */

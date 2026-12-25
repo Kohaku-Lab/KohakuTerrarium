@@ -24,7 +24,7 @@ from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.terrarium.channels.channels import register_drive_service
-from kohakuterrarium.terrarium.creature.ids import (
+from kohakuterrarium.session.creature_ids import (
     _clean_creature_name,
     _decode_creature_name,
 )

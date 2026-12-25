@@ -2,7 +2,7 @@
 
 import { ElMessage, ElMessageBox } from "element-plus"
 
-import { saidOfUpdate } from "@/features/chat/message/row/refusedTool.js"
+import { saidOfUpdate } from "@/features/chat/message/refused/refusedTool.js"
 import { inPageLanguage } from "@/platform/api/said"
 
 const box = (t, text, title) =>

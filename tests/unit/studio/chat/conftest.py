@@ -7,9 +7,9 @@ import pytest
 
 from kohakuterrarium.studio.chat import connections, delivery, record
 from kohakuterrarium.studio.chat.door import ChatDoor
-from kohakuterrarium.utils.clock import Clock
+from kohakuterrarium.utils.timing.clock import Clock
 
-from tests.helpers.fake_chat import install_fake_chat, until
+from tests.helpers.managers.fake_chat import install_fake_chat, until
 
 
 class Listener:

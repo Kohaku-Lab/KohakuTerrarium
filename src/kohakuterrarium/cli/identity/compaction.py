@@ -1,12 +1,12 @@
 """``kt config compaction``: who summarizes long conversations, and idle ones too."""
 
 from kohakuterrarium.cli.words import reason, say
-from kohakuterrarium.llm.profiles.compact_idle import (
+from kohakuterrarium.llm.profiles.compaction.idle import (
     DEFAULT_TOKENS,
     get_compact_when_idle,
     set_compact_when_idle,
 )
-from kohakuterrarium.llm.profiles.compact_model import get_compact_model
+from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.studio.identity.llm.default import choose_compact_model
 
 _NUMBERS = {"on": DEFAULT_TOKENS, "off": 0, "default": 0}

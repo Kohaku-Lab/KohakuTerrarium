@@ -12,7 +12,6 @@ from typing import Any, Protocol
 from kohakuterrarium.session.vault.handles import let_go
 from kohakuterrarium.session.vault.lenient import is_busy
 from kohakuterrarium.session.vault.unopened import UnopenedTable
-from kohakuterrarium.utils.clock import elapsed
 from kohakuterrarium.utils.file.computer import (
     DENIED,
     FULL,
@@ -22,6 +21,7 @@ from kohakuterrarium.utils.file.computer import (
     file_gone,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.clock import elapsed
 
 logger = get_logger(__name__)
 

@@ -1,7 +1,7 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import { catalogAPI } from "@/features/studio/api/api"
+import { catalogAPI } from "@/features/studio/store/api"
 
 /**
  * Studio catalog — cached lists of what the core framework and

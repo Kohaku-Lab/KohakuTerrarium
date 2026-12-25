@@ -7,8 +7,8 @@ import stat
 import subprocess
 import sys
 
-from kohakuterrarium.launcher.dpi import configure_process_dpi
 from kohakuterrarium.launcher.log import get_logger
+from kohakuterrarium.launcher.splash.dpi import configure_process_dpi
 from kohakuterrarium.launcher.terminal import in_terminal
 
 TITLE = "KohakuTerrarium"

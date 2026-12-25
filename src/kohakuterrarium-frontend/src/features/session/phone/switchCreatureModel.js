@@ -5,7 +5,7 @@
  * canonical selector.
  */
 
-import { tabKeyFor } from "@/features/session/model/creatureKeys"
+import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { modelOfCreature } from "@/features/session/model/phone/phoneModel"
 import { rememberModels } from "@/features/session/touch/pick/recentModels"
 import { terrariumAPI } from "@/platform/api/api"

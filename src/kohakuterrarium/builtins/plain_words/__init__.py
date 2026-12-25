@@ -8,8 +8,8 @@ from typing import Any
 
 from kohakuterrarium.builtins.command_words import translations
 from kohakuterrarium.builtins.plain_words import asked, notes, typed
-from kohakuterrarium.utils.language import system_language
-from kohakuterrarium.utils.sentences import speaker
+from kohakuterrarium.utils.wording.language import system_language
+from kohakuterrarium.utils.wording.sentences import speaker
 
 TABLES = (typed, notes, asked)
 WORDS = typed.WORDS | notes.WORDS | asked.WORDS

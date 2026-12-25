@@ -5,7 +5,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 
-from kohakuterrarium.browser.protocol import (
+from kohakuterrarium.browser.driver.protocol import (
     DialogDriver,
     DownloadDriver,
     EventSink,

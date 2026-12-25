@@ -13,15 +13,15 @@
 <script setup>
 import { computed } from "vue"
 
-import ExtensionFenceBlock from "@/ext/kinds/ExtensionFenceBlock.vue"
-import { splitFences } from "@/ext/kinds/fenceSplit"
-import { renderersIn } from "@/ext/kinds/messageRenderers"
-import { blockIdsFor } from "@/features/chat/widgets/ktui/blockId.js"
+import ExtensionFenceBlock from "@/ext/kinds/chat/ExtensionFenceBlock.vue"
+import { splitFences } from "@/ext/kinds/chat/fenceSplit"
+import { renderersIn } from "@/ext/kinds/chat/messageRenderers"
+import { blockIdsFor } from "@/features/chat/widgets/ktui/check/blockId.js"
 import InlineUiBlock from "@/features/chat/widgets/ktui/InlineUiBlock.vue"
 import { usePacedContent } from "./pacedContent.js"
 import { mayHaveMarkup, splitMarkup } from "@/features/chat/widgets/ktui/markup/index.js"
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
-import { provideAnswerStickers } from "@/features/chat/markdown/stickers"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
+import { provideAnswerStickers } from "@/features/markdown/stickers"
 
 const props = defineProps({
   content: { type: String, default: "" },

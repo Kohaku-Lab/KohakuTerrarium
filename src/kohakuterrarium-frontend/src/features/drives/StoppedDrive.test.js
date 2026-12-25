@@ -12,9 +12,9 @@ vi.mock("@/features/drives/store/drivesApi", () => ({
 }))
 vi.mock("element-plus", () => ({ ElMessage: { error: vi.fn() } }))
 
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import WaitingList from "@/features/shell/waiting/WaitingList.vue"
-import { _resetWaitingForTests, useWaiting } from "@/features/shell/waiting/useWaiting"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import WaitingList from "@/features/waiting/WaitingList.vue"
+import { _resetWaitingForTests, useWaiting } from "@/features/waiting/useWaiting"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 const stop = (extra) => ({

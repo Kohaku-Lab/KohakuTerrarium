@@ -10,10 +10,10 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium import __version__
-from kohakuterrarium.cli.version import get_git_info
+from kohakuterrarium.hosting.installs.version import get_git_info
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import read_json, remove_file, write_json
-from kohakuterrarium.utils.process_identity import Match, identity, match
+from kohakuterrarium.utils.process.identity import Match, identity, match
 
 #: Written by the server: a window can load it, nobody has it open, it did not start.
 READY, WAITING, ERROR = "ready", "waiting", "error"

@@ -16,7 +16,7 @@ from urllib.parse import quote
 
 from kohakuterrarium.core.constants import TOOL_OUTPUT_PREVIEW_CHARS
 from kohakuterrarium.core.given.shelf import called, inline_bytes, keep_file
-from kohakuterrarium.core.pointing import is_pointing, pointing_text
+from kohakuterrarium.core.incoming.pointing import is_pointing, pointing_text
 from kohakuterrarium.core.tools.output_size import beginning, ending, output_size
 from kohakuterrarium.core.tools.whole_output import keep_whole, shown_file
 from kohakuterrarium.llm.message import (
@@ -29,7 +29,7 @@ from kohakuterrarium.llm.message import (
 )
 from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.text import clean_text
+from kohakuterrarium.utils.wording.carried import clean_text
 from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT, BaseTool
 from kohakuterrarium.modules.tool.media_policy import (
     METADATA_KEY as MEDIA_POLICY_KEY,

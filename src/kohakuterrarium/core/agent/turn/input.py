@@ -2,7 +2,7 @@
 
 import asyncio
 
-from kohakuterrarium.core.agent.part_notes import teller
+from kohakuterrarium.core.agent.notes.parts import teller
 from kohakuterrarium.packages.installed.at_fault import package_of
 from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.utils.logging import get_logger

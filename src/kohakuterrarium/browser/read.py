@@ -1,8 +1,8 @@
 """One-shot page reads for callers without a session: launch, read, close."""
 
+from kohakuterrarium.browser.driver.protocol import Driver
+from kohakuterrarium.browser.network.policy import ExternalCheck
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import ExternalCheck
-from kohakuterrarium.browser.protocol import Driver
 from kohakuterrarium.browser.session.assembly import BrowserSession
 from kohakuterrarium.browser.session.reading import READ_MAX_CHARS, PageRead
 

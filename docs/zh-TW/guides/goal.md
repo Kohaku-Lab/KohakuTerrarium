@@ -218,5 +218,5 @@ KT 不會叫生物直接重做一次。如果某個步驟絕對不能做兩次�
 
 - [驅力的概念](../concepts/multi-agent/drive.md)：驅力怎麼運作。
 - [從 Python 使用驅力](programmatic-drive.md)：工具和 API。
-- 原始碼：`kohakuterrarium.terrarium.drive.goal` 裡的 `GoalDriveRegistration`，和 `kohakuterrarium.builtins.plugins.goal` 裡的 `GoalPlugin`。
+- 原始碼：`kohakuterrarium.terrarium.drive.goal` 裡的 `GoalDriveRegistration`，和 `kohakuterrarium.terrarium.drive.goal_plugin` 裡的 `GoalPlugin`。
 - [設定檔參考](../reference/configuration.md)：在 `drive-settings.yaml` 裡打開或關掉註冊項。

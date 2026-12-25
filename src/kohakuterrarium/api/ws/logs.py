@@ -8,12 +8,12 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth import User, get_optional_user
+from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
 from kohakuterrarium.api.auth.host_paths import (
     HostPaths,
     get_host_paths,
     require_unlimited,
 )
-from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import present_node
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.attach.log import follow_logs

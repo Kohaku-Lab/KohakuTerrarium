@@ -20,7 +20,7 @@ package, with the family prefix dropped from file names.
 | `cost.py`                | What tokens cost: one shape for a call, a turn, a sub-agent and a session, with the part a subscription pays and the tokens without a known price |
 | `cache_lifetime.py`      | How long each provider keeps the beginning of a request in its cache, by the setting KT sends: one table |
 | `litellm_provider.py`    | LiteLLM provider (optional dep)                                                                                           |
-| `discovery.py`, `discovery_words.py` | The model list of a provider (`discover_models`), and why it was not read, in the six languages |
+| `discovery/discovery.py`, `discovery/words.py` | The model list of a provider (`discover_models`), and why it was not read, in the six languages |
 | `deferred_provider.py`   | Placeholder provider for the "no model configured yet" state                                                              |
 | `openai/`                | `provider.py` (`OpenAIProvider`: OpenAI/OpenRouter/compatible), `manners` (what a service refuses), `reshape`, `thinking`, `helpers`, `sanitize`, `tool_calls`, `ws` (Responses WebSocket driver); see [openai/README.md](openai/README.md) |
 | `anthropic/`             | `provider.py` (native Messages API, official SDK), `format`, `pairing`, `cache`, `images` (outgoing image dimension limits) |

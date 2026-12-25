@@ -10,7 +10,7 @@ vi.mock("@/platform/api/api", async (importOriginal) => ({
   packagesAPI: { list: vi.fn(async () => []) },
 }))
 
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import CatalogTab from "./CatalogTab.vue"
 
 const SPEC = { kind: "catalog", id: "catalog" }

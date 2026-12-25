@@ -21,6 +21,10 @@ from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from kohakuterrarium.api.auth.accounts.first_admin import first_admin
+from kohakuterrarium.api.auth.accounts.kinds import HOST, folders_on
+from kohakuterrarium.api.auth.accounts.models import User
+from kohakuterrarium.api.auth.accounts.users import get_user_by_id
 from kohakuterrarium.api.auth.db import auth_db_path, connection
 from kohakuterrarium.api.auth.dependencies import (
     USER_SCOPE_KEY,
@@ -29,13 +33,9 @@ from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     holds_admin_token,
 )
-from kohakuterrarium.api.auth.first_admin import first_admin
-from kohakuterrarium.api.auth.kinds import HOST, folders_on
-from kohakuterrarium.api.auth.link_paths import LINK_PATHS
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.open_sockets import open_sockets
-from kohakuterrarium.api.auth.socket_ticket import ticket_of
-from kohakuterrarium.api.auth.users import get_user_by_id
+from kohakuterrarium.api.auth.gates.link_paths import LINK_PATHS
+from kohakuterrarium.api.auth.gates.socket_ticket import ticket_of
+from kohakuterrarium.api.auth.nodes.open_sockets import open_sockets
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.packages.locations import (
     ensure_local_project,

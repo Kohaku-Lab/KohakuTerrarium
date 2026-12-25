@@ -1,6 +1,6 @@
 import pytest
 
-from tests.helpers.recording import Recording
+from tests.helpers.creatures.recording import Recording
 
 
 @pytest.fixture

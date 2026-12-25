@@ -23,15 +23,15 @@
 import { computed, ref, watch } from "vue"
 
 import { rowWords } from "@/design/stateWords"
-import CreatureMark from "@/design/CreatureMark.vue"
+import CreatureMark from "@/design/marks/CreatureMark.vue"
 import LookFace from "@/features/looks/figure/LookFace.vue"
-import GuestMark from "@/design/GuestMark.vue"
+import GuestMark from "@/design/marks/GuestMark.vue"
 import InlineName from "@/design/InlineName.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/creatures"
+import { conversationOptions, creatureState, creatureWork, otherMachine } from "@/state/sessions/members/creatures"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

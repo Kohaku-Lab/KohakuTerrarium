@@ -34,10 +34,10 @@
 <script setup>
 import { computed, onMounted } from "vue"
 
-import { HINT, LABEL } from "@/features/gems/setup/words"
+import { HINT, LABEL } from "@/design/settings/formText"
 import AppStays from "@/features/gems/stay/AppStays.vue"
 import WithComputer from "@/features/gems/stay/WithComputer.vue"
-import { useStays } from "@/features/gems/stay/stays"
+import { useStays } from "@/state/gems/stays"
 import DeviceNotices from "@/features/gems/tell/DeviceNotices.vue"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { useI18n } from "@/platform/i18n/i18n"

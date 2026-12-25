@@ -22,12 +22,12 @@ vi.mock("@/platform/api/api", () => {
 
 import { changeHunks, findChange } from "@/features/chat/tools/change/changeHunks"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
-import TurnChanges from "@/features/session/chat/TurnChanges.vue"
+import TurnChanges from "@/features/chat/changes/TurnChanges.vue"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
 import { useFileMarks } from "@/features/session/model/changes/fileMarks"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { useEditorLink } from "@/features/session/model/editor/useEditorLink"
-import { useEditorStore } from "@/features/editor/store/editor"
+import { useEditorStore } from "@/features/editor/editor"
 import { filesAPI, terrariumAPI } from "@/platform/api/api"
 
 import WorkspaceTab from "./WorkspaceTab.vue"

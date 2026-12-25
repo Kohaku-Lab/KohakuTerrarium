@@ -17,8 +17,8 @@ from kohakuterrarium.core.tools.gate import (
     visible_subagent_names,
     visible_tool_names,
 )
+from kohakuterrarium.core.tools.schemas import build_tool_schemas
 from kohakuterrarium.llm.room import Room
-from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.tool.doc_mode import DOC_MODE_FULL, DOC_MODE_STANDARD
 from kohakuterrarium.prompt.sections import Section
 from kohakuterrarium.utils.logging import get_logger

@@ -6,7 +6,7 @@ from copy import copy, deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from kohakuterrarium.utils.text import clean_text
+from kohakuterrarium.utils.wording.carried import clean_text
 
 Role = Literal["system", "user", "assistant", "tool"]
 

@@ -3,8 +3,8 @@
 import { computed, onBeforeUnmount, watch } from "vue"
 
 import { textsChanged, waitingTexts } from "@/features/canvas/waiting/waitingTexts"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { useInstancesStore } from "@/features/shell/store/instances"
+import { useClusterStore } from "@/state/machines/cluster"
+import { useInstancesStore } from "@/state/sessions/instances"
 import { loadPart } from "@/platform/pageVersion/lazyView"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 

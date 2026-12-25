@@ -25,7 +25,7 @@
 import { computed, onMounted } from "vue"
 
 import { NO_QUIET, QUIET } from "@/features/gems/model/draft"
-import { HINT, LABEL } from "@/features/gems/setup/words"
+import { HINT, LABEL } from "@/design/settings/formText"
 import { loadStickers, stickersHere } from "@/features/stickers/store"
 import { useI18n } from "@/platform/i18n/i18n"
 

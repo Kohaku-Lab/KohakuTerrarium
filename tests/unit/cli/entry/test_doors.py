@@ -7,11 +7,12 @@ import sys
 import pytest
 
 from kohakuterrarium import cli as kt
-from kohakuterrarium.cli import resume, run
 from kohakuterrarium.cli.entry import cli, tui, ui
-from kohakuterrarium.cli.select import cli as inline_list
+from kohakuterrarium.cli.resume import resume
+from kohakuterrarium.cli.run import run
 from kohakuterrarium.packages.locations import packages_dir
-from kohakuterrarium.terrarium.engine.cli.ktui_support import RENDERER_ENV
+from kohakuterrarium.terminal.launch.ktui_support import RENDERER_ENV
+from kohakuterrarium.terminal.select import cli as inline_list
 
 pytest.importorskip("kohakutui")
 

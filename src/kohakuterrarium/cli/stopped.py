@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from types import FrameType
 
 from kohakuterrarium.cli.words import say
-from kohakuterrarium.serving.ending import end_command_soon
+from kohakuterrarium.hosting.ending import end_command_soon
 
 INTERRUPTED = 130
 # ``timeout``, ``docker stop``, systemd and a cancelled CI job; a terminal that closes;

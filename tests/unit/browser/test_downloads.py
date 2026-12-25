@@ -13,7 +13,7 @@ from kohakuterrarium.browser.downloads import (
     reserve_path,
     safe_filename,
 )
-from tests.helpers.browser_driver import ScriptedDownload
+from tests.helpers.browser.driver import ScriptedDownload
 
 
 @pytest.mark.parametrize(

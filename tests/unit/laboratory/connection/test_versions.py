@@ -8,9 +8,9 @@ import pytest
 from fastapi import HTTPException
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.host_paths import HostPaths
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.work_folders import WorkFolders
+from kohakuterrarium.api.caller.work_folders import WorkFolders
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal import client as client_module
@@ -24,13 +24,13 @@ from kohakuterrarium.laboratory._internal.protocol import (
     LAB_PROTOCOL_VERSION,
     host_can_serve,
 )
-from kohakuterrarium.laboratory.adapters import TerrariumEventsAdapter
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.machines.answers import TerrariumEventsAdapter
 from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
-from tests.helpers.lab_sockets import join, laboratory, make_older
-from tests.helpers.two_workers import read_by, team_of_two, two_workers
+from tests.helpers.machines.lab_sockets import join, laboratory, make_older
+from tests.helpers.machines.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

@@ -1,7 +1,7 @@
 import { onScopeDispose, toRaw, watch } from "vue"
 
 import { rowText } from "@/features/chat/message/answers"
-import { loadMath, mathParts, mayHoldFormula } from "@/features/chat/markdown/math"
+import { loadMath, mathParts, mayHoldFormula } from "@/features/markdown/math"
 import { notWhenIdle, whenIdle } from "@/features/chat/transcript/idle"
 
 const hasFormula = (message) => {

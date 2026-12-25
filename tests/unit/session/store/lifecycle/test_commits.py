@@ -6,7 +6,7 @@ import pytest
 
 from kohakuterrarium.session.run_state import RunTracker
 from kohakuterrarium.session.store import SessionStore
-from tests.helpers.other_process import run_elsewhere
+from tests.helpers.system.other_process import run_elsewhere
 
 FOUND = """
 import json, sys

@@ -21,8 +21,8 @@ from typing import Any
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.agent.standing import standing_of
-from kohakuterrarium.core.agent.turn.startup_output import startup_work_running
+from kohakuterrarium.core.agent.notes.standing import standing_of
+from kohakuterrarium.core.incoming.startup_output import startup_work_running
 from kohakuterrarium.core.config.load import (
     AgentConfig,
     build_agent_config,
@@ -34,14 +34,14 @@ from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.job import JobType
-from kohakuterrarium.core.outage import go_on_event, service_back_event
+from kohakuterrarium.core.recovery.outage import go_on_event, service_back_event
 from kohakuterrarium.core.token_ledger import (
     context_figures,
     token_snapshot,
 )
 from kohakuterrarium.core.turn import AgentEventStream, ReplyCapture, TurnResult
 from kohakuterrarium.errors import AgentNotRunningError, EndedMeanwhileError
-from kohakuterrarium.external.access import creature_capabilities, selection_status
+from kohakuterrarium.llm.profiles.access import creature_capabilities, selection_status
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
 from kohakuterrarium.packages.installed.at_fault import package_in
@@ -53,10 +53,10 @@ from kohakuterrarium.session.own.resuming import sifted_config
 from kohakuterrarium.terrarium.child_model import names_own_model
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
-from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
+from kohakuterrarium.session.creature_ids import _safe_creature_id
 from kohakuterrarium.terrarium.creature.naming import set_record_key
 from kohakuterrarium.terrarium.creature.screens import screens_of
-from kohakuterrarium.terrarium.engine.cli.terminal_input import (
+from kohakuterrarium.builtins.inputs.terminal import (
     TERMINAL_INPUT_TYPES,
     reads_terminal,
     replace_input,

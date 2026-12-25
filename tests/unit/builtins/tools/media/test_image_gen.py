@@ -20,7 +20,7 @@ from kohakuterrarium.llm.message import ImagePart, Message
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.store import SessionStore
-from tests.helpers.pearl_agents import RecordedAgent
+from tests.helpers.creatures.pearl_agents import RecordedAgent
 
 PNG = "data:image/png;base64,iVBORw0KGgo="
 

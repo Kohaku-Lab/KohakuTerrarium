@@ -9,15 +9,15 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.remote_access.agents.tools.folders import Folders
+from kohakuterrarium.hosting.records import CALLER_SCOPE_KEY, SECRET_HEADER
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig
-from kohakuterrarium.mcp_server.records import CALLER_SCOPE_KEY, SECRET_HEADER
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.api.remote_access.agents.tools.extras import Extras
 
-create_app = deferred("kohakuterrarium.api.mcp_tools:create_app")
+create_app = deferred("kohakuterrarium.api.mcp.tools:create_app")
 
 logger = get_logger(__name__)
 

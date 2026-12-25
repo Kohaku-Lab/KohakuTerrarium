@@ -11,15 +11,15 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.external.access import normalize_capabilities
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.llm.profiles.access import normalize_capabilities
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.here import creatures_here, is_session_here
 from kohakuterrarium.studio.sessions.cluster.members import saved_id, saved_member
 from kohakuterrarium.studio.sessions.handles import SessionListing
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.remote_meta import is_missing, own_name
-from kohakuterrarium.terrarium.multi_node.absent import absent_rows, known_row
+from kohakuterrarium.terrarium.multi_node.away.absent import absent_rows, known_row
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups, groups_of
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService

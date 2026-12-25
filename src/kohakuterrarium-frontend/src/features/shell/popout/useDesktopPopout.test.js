@@ -11,9 +11,9 @@ import {
   popOutInstance,
   useDesktopPopout,
 } from "@/features/shell/popout/useDesktopPopout"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { usePaletteStore } from "@/features/shell/palette/palette"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { usePaletteStore } from "@/state/palette/palette"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { _resetForTests, useSplitDrag } from "@/features/shell/tabs/strip/useSplitDrag"
 import {
   POPOUT_HOVER_EVENT,

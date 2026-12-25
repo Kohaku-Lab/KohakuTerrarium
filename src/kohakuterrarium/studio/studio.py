@@ -52,7 +52,7 @@ from kohakuterrarium.studio.identity import (
 )
 from kohakuterrarium.studio.identity.codex import oauth as _identity_codex
 from kohakuterrarium.studio.identity.drive_settings import settings as _identity_drives
-from kohakuterrarium.llm.discovery import discover_models
+from kohakuterrarium.llm.discovery.discovery import discover_models
 from kohakuterrarium.llm.profiles.removal import DeletedProvider
 from kohakuterrarium.studio.identity.llm import backends as _identity_backends
 from kohakuterrarium.studio.identity.llm import default as _identity_default

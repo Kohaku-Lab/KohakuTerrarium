@@ -13,7 +13,7 @@
 import { computed } from "vue"
 
 import { authorName } from "@/features/memory/author"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 
 /** What a note says now, when it is not what the user edited: keep theirs or save one's own. */
 const props = defineProps({

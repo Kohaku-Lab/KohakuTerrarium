@@ -25,14 +25,14 @@
 import { computed, onErrorCaptured, ref, shallowRef, watch } from "vue"
 import { ElButton } from "element-plus"
 
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { readMarkup } from "./markup/index.js"
-import UiTree from "./UiTree.vue"
-import { repairSpec } from "./repair.js"
-import { spokenWords } from "./spoken.js"
+import UiTree from "./elements/UiTree.vue"
+import { repairSpec } from "./check/repair.js"
+import { spokenWords } from "./live/spoken.js"
 import { useSharedT } from "@/platform/i18n/sharedT"
-import { buildScope } from "./runtime.js"
-import { shareSpec } from "./shareSpec.js"
+import { buildScope } from "./live/runtime.js"
+import { shareSpec } from "./check/shareSpec.js"
 
 const t = useSharedT()
 

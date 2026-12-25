@@ -17,8 +17,8 @@ from kohakuterrarium.session.migrations.v4.migrate import migrate_v2, migrate_v3
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.occupancy.gate import resource_gate
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.segments import Segments
-from kohakuterrarium.session.store.records.snapshot import (
+from kohakuterrarium.session.store.records.conversation.segments import Segments
+from kohakuterrarium.session.store.records.conversation.snapshot import (
     holds_checkpoints,
     load_records,
     records_checkpoints,

@@ -18,8 +18,8 @@ from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.sound.takes import SoundError, Takes
 from kohakuterrarium.computer.windows.hand.api import Box
-from kohakuterrarium.computer.windows.hand.arrivals import Arrivals, Step
-from kohakuterrarium.computer.windows.hand.desk import WindowsDesk, DeskWindow
+from kohakuterrarium.computer.windows.hand.desk.arrivals import Arrivals, Step
+from kohakuterrarium.computer.windows.hand.desk.desk import WindowsDesk, DeskWindow
 from kohakuterrarium.computer.windows.hand.entrance.entrances import Entrances
 from kohakuterrarium.computer.windows.hand.entrance.page import Page
 from kohakuterrarium.computer.windows.hand.entrance.pipe import (
@@ -40,7 +40,7 @@ from kohakuterrarium.computer.windows.hand.own.pointer import BorrowedPointer
 from kohakuterrarium.computer.windows.hand.own.pages import ScrolledPages
 from kohakuterrarium.computer.windows.hand.own.popups import Popups
 from kohakuterrarium.computer.windows.hand.scrolling import Scrolling
-from kohakuterrarium.computer.windows.hand.user import UserWatch
+from kohakuterrarium.computer.windows.hand.desk.user import UserWatch
 
 BACKGROUND = (38, 36, 34)
 PNG_LEVEL = 1

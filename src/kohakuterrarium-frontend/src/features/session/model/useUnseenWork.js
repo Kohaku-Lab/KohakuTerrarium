@@ -6,8 +6,8 @@
 
 import { computed, watch } from "vue"
 
-import { tabKeyFor } from "@/features/session/model/creatureKeys"
-import { useConversationsStore } from "@/features/shell/store/conversations"
+import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
+import { useConversationsStore } from "@/state/sessions/conversations"
 import { terrariumAPI } from "@/platform/api/api"
 
 /** Jobs as the server lists them, by id, as the chat store keeps them. */

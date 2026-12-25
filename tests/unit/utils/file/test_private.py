@@ -18,7 +18,7 @@ from kohakuterrarium.api.auth import config_write
 from kohakuterrarium.api.auth.config import load_auth_config
 from kohakuterrarium.api.auth.db import connection, ensure_migrated
 from kohakuterrarium.api.routes.identity import config_files
-from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
+from kohakuterrarium.core.config.mcp_servers import load_global_mcp_servers
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles import api_keys, login_consent
 from kohakuterrarium.studio.identity.mcp.servers import save_servers

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { h } from "vue"
 
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { loadStickers, mixFigures } from "@/features/stickers/store"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 

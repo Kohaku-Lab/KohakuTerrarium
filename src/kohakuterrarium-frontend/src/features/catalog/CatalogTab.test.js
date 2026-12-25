@@ -17,8 +17,8 @@ vi.mock("@/platform/api/api", () => ({
   runtimeGraphAPI: { snapshot },
 }))
 
-import { openStudioWith } from "@/features/shell/rail/studioDoor"
-import { _resetAppModeForTests, useAppMode } from "@/features/shell/rail/useAppMode"
+import { openStudioWith } from "@/state/tabs/studioDoor"
+import { _resetAppModeForTests, useAppMode } from "@/state/tabs/useAppMode"
 import CatalogTab from "./CatalogTab.vue"
 
 beforeEach(() => setActivePinia(createPinia()))

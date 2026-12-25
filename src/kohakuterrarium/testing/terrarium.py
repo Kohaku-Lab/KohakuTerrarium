@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
-from kohakuterrarium.core.agent.left_out import LeftOut
+from kohakuterrarium.core.config.foreign.left_out import LeftOut
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.modules.output.base import OutputModule

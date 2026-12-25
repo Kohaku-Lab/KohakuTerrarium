@@ -19,8 +19,8 @@ from kohakuterrarium.session.machines.holder import (
 from kohakuterrarium.session.machines.told import note_told, restore_marks
 from kohakuterrarium.session.own.resuming import is_unread, unread_folders
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.resume.held import check_in_use
-from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import (
     SessionIndexEntry,

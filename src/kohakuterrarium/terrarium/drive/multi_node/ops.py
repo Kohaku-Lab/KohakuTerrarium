@@ -38,7 +38,7 @@ from kohakuterrarium.terrarium.drive.service.wire import (
     DriveView,
 )
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
-from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
 
 
 class MultiNodeDriveServiceMixin:

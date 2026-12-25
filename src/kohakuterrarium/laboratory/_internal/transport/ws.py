@@ -24,7 +24,7 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     ConnectionRefused,
     Server,
 )
-from kohakuterrarium.utils.clock import awake
+from kohakuterrarium.utils.timing.clock import awake
 from kohakuterrarium.utils.logging import get_logger
 
 to_socket = deferred("kohakuterrarium.utils.outside.sockets:to_socket")

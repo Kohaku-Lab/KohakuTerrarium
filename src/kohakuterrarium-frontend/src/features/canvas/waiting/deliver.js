@@ -1,13 +1,13 @@
 /** Brings waiting texts to their pearls, and says what became of those that cannot be saved. */
 
-import { useNotificationsStore } from "@/features/attention/store/notifications"
-import { pearlTab } from "@/features/canvas/alone/pearlTab"
+import { useNotificationsStore } from "@/state/attention/notifications"
+import { pearlTab } from "@/state/tabs/pearlTab"
 import { pearlFileName } from "@/features/canvas/cards/pearlText"
 import { parsePearlKey, usePearlStore } from "@/features/canvas/store/pearls"
 import { claim, release } from "@/features/canvas/waiting/claim"
 import { waitingIn } from "@/features/canvas/waiting/waitingTexts"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { saveBlob } from "@/platform/clipboard/clipboardMedia"
 import { useI18n } from "@/platform/i18n/i18n"

@@ -7,19 +7,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.tokens import create_token
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.tokens import create_token
-from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service, shared_node
 from kohakuterrarium.api.routes.identity.audit import login_findings, machine_findings
 from kohakuterrarium.laboratory._internal.transport import ws
 from kohakuterrarium.studio.setup import approvals
-from tests.helpers.lab_sockets import join, laboratory
+from tests.helpers.machines.lab_sockets import join, laboratory
 
 
 def _ids(*args):

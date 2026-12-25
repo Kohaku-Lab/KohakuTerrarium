@@ -21,7 +21,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
+import { creatureNameFor, tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import JobMark from "@/features/session/touch/work/JobMark.vue"
 import { durationLabel, jobLine, jobList } from "@/features/session/touch/work/jobs"

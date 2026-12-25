@@ -17,7 +17,7 @@ from kohakuterrarium.builtins.tools.browser.screenshot import BrowserScreenshotT
 from kohakuterrarium.builtins.tools.browser.snapshot import BrowserSnapshotTool
 from kohakuterrarium.builtins.tools.browser.tabs import BrowserTabsTool
 from kohakuterrarium.core.registry import Registry
-from kohakuterrarium.llm.tools.build import build_tool_schemas
+from kohakuterrarium.core.tools.schemas import build_tool_schemas
 
 TOOLS = {
     tool.tool_name: tool

@@ -10,4 +10,6 @@ const firstPart = (name) =>
 export const TouchShell = firstPart("TouchShell")
 export const LabTouch = firstPart("LabTouch")
 /** Every project, behind a row of the first page. */
-export const RailProjects = lazyTouch(() => import("@/features/shell/rail/RailProjects.vue"))
+export const RailProjects = lazyTouch(
+  () => import("@/features/shell/rail/projects/RailProjects.vue"),
+)

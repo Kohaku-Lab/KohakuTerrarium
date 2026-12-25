@@ -1,6 +1,6 @@
 /** What a card shows of the text of its pearl. Pure. */
 
-import { plainLine } from "@/features/chat/message/plainText"
+import { plainLine } from "@/state/message/plainText"
 
 const escaped = (word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 

@@ -31,7 +31,7 @@ from kohakuterrarium.builtins.subagent_catalog import (
 )
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool, list_builtin_tools
 from kohakuterrarium.core.registry import Registry
-from kohakuterrarium.llm.tools.build import build_tool_schemas
+from kohakuterrarium.core.tools.schemas import build_tool_schemas
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
 from kohakuterrarium.modules.trigger.universal import list_universal_trigger_classes
 from kohakuterrarium.skill_docs import load_skill_doc

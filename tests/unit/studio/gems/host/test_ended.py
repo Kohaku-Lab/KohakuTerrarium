@@ -6,7 +6,7 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.studio.gems.host import session as gem_session
 from kohakuterrarium.studio.node.ended import was_doing
 from kohakuterrarium.studio.sessions.live import live_sessions, restore
-from tests.helpers.gem_life import HOUR
+from tests.helpers.managers.gem_life import HOUR
 from tests.helpers.waiting import wait_until
 
 

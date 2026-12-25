@@ -37,20 +37,20 @@ import secrets
 import sys
 from collections.abc import Sequence
 
-from kohakuterrarium.api.auth import invitations as invitations_db
-from kohakuterrarium.api.auth import users as users_db
+from kohakuterrarium.api.auth.accounts import invitations as invitations_db
+from kohakuterrarium.api.auth.accounts import users as users_db
+from kohakuterrarium.api.auth.accounts.kinds import LIMITED, TRUSTED
+from kohakuterrarium.api.auth.accounts.sessions import delete_user_sessions
 from kohakuterrarium.api.auth.config import load_auth_config
 from kohakuterrarium.api.auth.config_write import (
     config_toml_path,
     write_auth_section,
 )
 from kohakuterrarium.api.auth.db import connection, ensure_migrated
-from kohakuterrarium.api.auth.kinds import LIMITED, TRUSTED
 from kohakuterrarium.api.auth.named_folders import checked_folders
 from kohakuterrarium.api.auth.namespace import (
     user_config_dir,
 )
-from kohakuterrarium.api.auth.sessions import delete_user_sessions
 from kohakuterrarium.cli.admin.give import give
 from kohakuterrarium.cli.admin.migrate import migrate
 from kohakuterrarium.cli.admin.qr import show_host_qr

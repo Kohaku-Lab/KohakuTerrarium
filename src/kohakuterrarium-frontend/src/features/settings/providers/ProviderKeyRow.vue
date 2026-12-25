@@ -33,8 +33,8 @@
 <script setup>
 import { computed } from "vue"
 import { ElMessageBox } from "element-plus"
-import FoldSummary from "@/design/text/FoldSummary.vue"
-import SecretInput from "@/design/text/SecretInput.vue"
+import FoldSummary from "@/design/FoldSummary.vue"
+import SecretInput from "@/design/settings/SecretInput.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 import { providerName } from "@/features/models/inventory/providerName"
 import ProviderRow from "./ProviderRow.vue"

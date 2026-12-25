@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const { gems, market } = vi.hoisted(() => ({ gems: {}, market: {} }))
-vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
+vi.mock("@/state/gems/api", () => ({ gemsAPI: gems }))
 vi.mock("@/features/catalog/store/marketplaceApi", () => ({ marketplaceAPI: market }))
 
 import ChatApps from "@/features/gems/tell/chat/ChatApps.vue"
