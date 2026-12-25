@@ -135,6 +135,9 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "이벤트 {event}에서 분기 → {path}\n이어서 하기: kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": (
+        "분기에 없음: {names}. 이유는 분기 안에 적혀 있습니다."
+    ),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "--continue, --open, --stop 뒤에는 곁가지 대화의 작업 ID를 붙이세요"
