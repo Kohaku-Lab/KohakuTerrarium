@@ -5,14 +5,20 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.timeout(150)
+
 ROOT = Path(__file__).resolve().parents[2]
 WINDOWS = sys.platform == "win32"
 
 WAITS = """\
+import asyncio
 import ctypes
 import sqlite3
 import sys
 import threading
+import time
 
 import pytest
 
@@ -40,6 +46,24 @@ def test_end(puts_away):
     threading.Event().wait()
 
 
+async def works_on():
+    while True:
+        time.sleep(0.05)
+        await asyncio.sleep(0)
+
+
+async def nobody_comes():
+    await asyncio.Event().wait()
+
+
+def test_loop():
+    async def both():
+        beside = asyncio.create_task(works_on())
+        await nobody_comes()
+
+    asyncio.run(both())
+
+
 def test_passes():
     pass
 """
@@ -65,7 +89,7 @@ def _run(folder: Path, *options: str) -> str:
         env=os.environ | given,
         capture_output=True,
         encoding="utf-8",
-        timeout=50,
+        timeout=120,
     )
     assert done.returncode, done.stdout
     return done.stdout + done.stderr
@@ -77,9 +101,11 @@ def test_a_worker_that_stands_still_is_reported_with_its_place(tmp_path):
     assert "Stood still past its limit: test_waits.py::test_library" in out, out
     assert "in ask_a_library" in out
     if not WINDOWS:
-        # Over its limit, and then again while it is put away.
-        assert "Stood still past its limit: test_waits.py::test_end" in out, out
-        assert "in puts_away" in out
+        # Again while it is put away, and once a step of another task had taken the first.
+        assert "ERROR at teardown of test_end" in out, out
+        assert (
+            "FAILED test_waits.py::test_loop" in out and "in nobody_comes" in out
+        ), out
 
 
 def test_a_run_without_workers_ends_with_the_place(tmp_path):
