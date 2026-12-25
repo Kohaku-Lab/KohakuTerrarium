@@ -100,6 +100,15 @@ async def begin(ws: Workspace = Depends(get_workspace)) -> dict[str, str]:
     return {"name": await asyncio.to_thread(make)}
 
 
+@router.get("/creatures")
+async def marks(
+    ws: Workspace = Depends(get_workspace), service: Any = Depends(get_service)
+) -> dict[str, str]:
+    """Which creatures wait for the user (``asks``) or are at work (``busy``)."""
+    folder = str(Path(ws.root) / "creatures")
+    return await ask_here(service, "raising.marks", creatures=folder)
+
+
 @router.get("/creatures/{name}")
 async def look(
     at: dict[str, str] = Depends(raised_creature), service: Any = Depends(get_service)

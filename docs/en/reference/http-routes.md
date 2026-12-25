@@ -349,6 +349,7 @@ server shows the types.
 | `GET /api/catalog/creatures` |  |  |
 | `POST /api/catalog/creatures` |  | `{name*, base_config, description, starter, purpose, model, fork_from}` |
 | `GET /api/catalog/creatures-scan` | Discover configurations for the selected execution node. | `?on_node` |
+| `GET /api/catalog/creatures-scan/before-start` | The description of a creature or recipe, and when it would first wake by itself. | `?path*` |
 | `DELETE /api/catalog/creatures/{name}` |  | `?confirm` |
 | `GET /api/catalog/creatures/{name}` |  |  |
 | `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed}` |
@@ -700,6 +701,7 @@ server shows the types.
 |---|---|---|
 | `GET /api/configs/commands` | List builtin slash commands with aliases and access layers. |  |
 | `GET /api/configs/creatures` | Discover configurations for the selected execution node. | `?on_node` |
+| `GET /api/configs/creatures/before-start` | The description of a creature or recipe, and when it would first wake by itself. | `?path*` |
 | `GET /api/configs/models` | Load profile availability without blocking the event loop on config reads. |  |
 | `GET /api/configs/server-info` | Return server environment info (cwd, platform, etc.). | `?on_node` |
 | `GET /api/configs/server-info/diagnostics` | Return a paste-ready snapshot of runtime, paths, and daemon state. |  |
@@ -779,6 +781,7 @@ server shows the types.
 | `POST /api/studio/modules/{kind}/{name}/unplug` | Remove the module from the named workspace creatures. | `{creatures*}` |
 | `POST /api/studio/modules/{kind}/{name}/view` | Unsaved edits as source and as form: what a save would write, not written. | `{mode, form, execute_body, raw_source}` |
 | `GET /api/studio/modules/{kind}/{name}/wiring` | How a creature config loads this module, and which creatures do. |  |
+| `GET /api/studio/raise/creatures` | Which creatures wait for the user (`asks`) or are at work (`busy`). |  |
 | `POST /api/studio/raise/creatures` | Make an empty creature under a name that is free, for the keeper to fill. |  |
 | `GET /api/studio/raise/creatures/{name}` | Both conversations of a creature; `moved_to` alone when it has another name. |  |
 | `GET /api/studio/raise/creatures/{name}/before` | The creature as it was when the user last asked the keeper for something. |  |
