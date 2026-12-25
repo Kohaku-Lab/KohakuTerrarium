@@ -56,10 +56,11 @@ const kind = computed(() => {
     if (d !== null && typeof d === "object") return "json"
     return "string"
   }
+  if (/list\[(dict|list|any)/.test(h)) return "json"
+  if (h.startsWith("list") || h.includes("list[")) return "list"
   if (h.includes("bool")) return "bool"
   if (/(^|[^a-z])int([^a-z]|$)/.test(h)) return "int"
   if (/(^|[^a-z])float([^a-z]|$)/.test(h)) return "float"
-  if (h.startsWith("list") || h.includes("list[")) return "list"
   if (h.startsWith("dict") || h.includes("dict[") || h === "any") return "json"
   if (h.startsWith("str") || h.includes("str")) return "string"
   return "string"
@@ -133,7 +134,8 @@ function onListText(e) {
     .split("\n")
     .map((s) => s.trim())
     .filter(Boolean)
-  emit("change", lines.length ? lines : undefined)
+  const numbers = /\b(int|float|number)\b/i.test(props.param.type_hint || "") && lines.every((one) => !Number.isNaN(Number(one)))
+  emit("change", lines.length ? (numbers ? lines.map(Number) : lines) : undefined)
 }
 
 function onJsonText(e) {

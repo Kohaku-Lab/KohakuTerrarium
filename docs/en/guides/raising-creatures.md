@@ -82,6 +82,23 @@ what it was and leaves the others.
 When its files cannot be read or it does not start after a change, the page says why. **Let the
 keeper mend it** beside it has that repaired.
 
+## Change one part yourself
+
+Press a part under **What it is made of** to open it. What you change there is saved by itself.
+
+- **A tool** shows what it is given and what comes back, and when the creature uses it. Below
+  that you run it once with values of your own; no model takes part in that.
+- **A plugin** shows at which point of a turn it steps in, and its settings. **With it and
+  without it** asks the creature your question twice and puts both answers beside each other,
+  so that you see what the plugin changes.
+- **A sub-agent** shows who it is, when it is sent, its tools and its model.
+- **A skill** shows its text and when the creature reads it.
+
+Code that belongs to you is changed right there. For a part of KT or of a package, **Make its
+own one** starts a message to the keeper, who writes a version only this creature has. The end
+of the page lists who else in the project has the part: a file that several creatures
+share changes for all of them.
+
 ## Compare two generations
 
 Every change makes a new generation, and the earlier ones are kept. **Try both** loads the
