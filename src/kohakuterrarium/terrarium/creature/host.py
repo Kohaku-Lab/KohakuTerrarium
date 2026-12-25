@@ -63,6 +63,7 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
 )
 from kohakuterrarium.terrarium.output_log import LogEntry, OutputLogCapture
 from kohakuterrarium.terrarium.spawn.budget import spawn_facts
+from kohakuterrarium.terrarium.spawn.duty import Duty
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -156,6 +157,8 @@ class Creature:
     # Its creator was told that its turns fail or that a restart cut its first task off,
     # and none has ended well since.
     failure_told: bool = False
+    # What that one heard of it on channels.
+    duty: Duty = field(default_factory=Duty, repr=False)
     # How many creators were above it when it was made, a privileged one counting
     # as none, and its spawn limits; read both through ``spawn/budget.py``.
     generation: int = 1
@@ -302,6 +305,7 @@ class Creature:
         """Know from its run ``record`` whether it still owes its creator an answer."""
         self.owes_answer = record.get("owes_answer")
         self.failure_told = bool(record.get("failure_told"))
+        self.duty.heard = bool(record.get("answer_heard"))
 
     @property
     def goes_on(self) -> bool:

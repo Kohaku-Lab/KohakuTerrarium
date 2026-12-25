@@ -11,6 +11,8 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_whole_run,
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.guest.seat import take_seat
+from kohakuterrarium.terrarium.guest.talk import send
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
 
@@ -34,10 +36,16 @@ def call(tool, **args):
     return ScriptEntry(calls=[(tool, args)], usage=USED)
 
 
-def spawn(root, name):
+def spawn(root, name, *channels):
     """The call that starts the member ``name``, whose folder is in ``root``."""
     path = (root / name).as_posix()
-    return "group_add_node", {"config_path": path, "name": name, "task": f"do {name}"}
+    args = {"config_path": path, "name": name, "task": f"do {name}"}
+    return "group_add_node", args | ({"channels": list(channels)} if channels else {})
+
+
+def on(words, tool, **args):
+    """What a creature calls when it reads ``words``."""
+    return ScriptEntry(match=words, calls=[(tool, args)], usage=USED)
 
 
 # What each member does with its first task.
@@ -69,6 +77,47 @@ MEMBERS = {
 }
 DIRECT = ("writes", "forgets", "breaks", "leads")
 
+# Members whose parts touch: what each does with what it reads, then its last text.
+TALKING = {
+    "keeps": [
+        on("which format", "send_channel", channel="parts", message="JSON LINES"),
+        on("do keeps", "group_send", to="lead", message="RESULT of keeps"),
+        ScriptEntry("told both"),
+    ],
+    "asks": [
+        on("do asks", "send_channel", channel="parts", message="which format?"),
+        on("JSON LINES", "group_send", to="lead", message="RESULT of asks"),
+        ScriptEntry("asks waits for keeps"),
+    ],
+    "right": [ScriptEntry("right did not care")],
+    "left": [
+        on("do left", "send_channel", channel="pair", message="anybody there?"),
+        ScriptEntry("left got no answer"),
+    ],
+    "reports": [
+        on("do reports", "send_channel", channel="news", message="may I start?"),
+        on("START NOW", "group_status"),
+        ScriptEntry("the end of reports"),
+    ],
+    # Its own member answers it on a channel, and then it ends without a word itself.
+    "between": [
+        ScriptEntry("SPAWNS", match="do between"),
+        ScriptEntry("the end of between"),
+    ],
+    "speaks": [
+        on("do speaks", "send_channel", channel="low", message="RESULT of speaks"),
+        ScriptEntry("said it"),
+    ],
+}
+
+
+class Reader(ScriptedLLM):
+    """Finds its cue in every message, also when several arrive together."""
+
+    @staticmethod
+    def _last_user(messages):
+        return read(messages)
+
 
 class Broken(ScriptedLLM):
     async def chat(self, messages, **kwargs):
@@ -78,17 +127,22 @@ class Broken(ScriptedLLM):
 
 @pytest.fixture
 def models(monkeypatch, tmp_path):
-    for name in MEMBERS:
+    for name in (*MEMBERS, *TALKING):
         (tmp_path / name).mkdir()
         text = CONFIG.format(name=name)
         (tmp_path / name / "config.yaml").write_text(text, encoding="utf-8")
     built = {}
-    scripts = {name: list(script) for name, script in MEMBERS.items()}
+    scripts = {name: list(script) for name, script in (MEMBERS | TALKING).items()}
     scripts["middle"][0] = ScriptEntry(calls=[spawn(tmp_path, "stuck")])
     scripts["leads"][0] = ScriptEntry(calls=[spawn(tmp_path, "below")], usage=USED)
+    low = ("group_channel", {"action": "create", "channel": "low"})
+    scripts["between"][0] = ScriptEntry(
+        match="do between", calls=[low, spawn(tmp_path, "speaks", "low")], usage=USED
+    )
 
     def create(config, llm=None):
-        kind = Broken if config.name == "breaks" else ScriptedLLM
+        kind = Reader if config.name in TALKING else ScriptedLLM
+        kind = Broken if config.name == "breaks" else kind
         return built.setdefault(config.name, kind(scripts[config.name]))
 
     monkeypatch.setattr(bootstrap_llm, "create_llm_provider", create)
@@ -96,10 +150,13 @@ def models(monkeypatch, tmp_path):
     return built
 
 
+def read(messages) -> str:
+    return "\n".join(str(m["content"]) for m in messages if m["role"] == "user")
+
+
 def read_by(llm) -> str:
     """All that the creature of a model was sent beside its own words."""
-    asked = llm.call_log[-1] if llm.call_log else []
-    return "\n".join(str(m["content"]) for m in asked if m["role"] == "user")
+    return read(llm.call_log[-1] if llm.call_log else [])
 
 
 def lead_config(folder):
@@ -153,6 +210,91 @@ async def test_a_lead_hears_of_every_member_and_lets_them_go(models, tmp_path):
         assert set(left) == {"below", *DIRECT}
         assert left["writes"] == {"prompt": 200, "completion": 20, "cached": 0}
         assert left["below"] == {"prompt": 100, "completion": 10, "cached": 0}
+
+
+async def test_members_ask_each_other_and_the_lead_hears_the_end_of_each(
+    models, tmp_path
+):
+    # The lead leaves the channels of the others alone and stays on the one it made last.
+    channels = [
+        ("group_channel", {"action": action, "channel": name})
+        for name in ("parts", "pair", "news")
+        for action in ("create", "unwire")
+    ][:-1]
+    spawns = [
+        spawn(tmp_path, "keeps", "parts"),
+        spawn(tmp_path, "asks", "parts"),
+        spawn(tmp_path, "right", "pair"),
+        spawn(tmp_path, "left", "pair"),
+        spawn(tmp_path, "reports", "news"),
+        spawn(tmp_path, "between"),
+    ]
+    model = Reader(
+        [
+            ScriptEntry(match="too much", calls=channels + spawns, usage=USED),
+            on("may I start?", "group_send", to="reports", message="START NOW"),
+            ScriptEntry("I wait", usage=USED),
+        ]
+    )
+    config = AgentConfig(name="lead", tool_format="native", agent_path=tmp_path)
+    async with Terrarium(
+        pwd=str(tmp_path), session_dir=tmp_path / "sessions"
+    ) as engine:
+        lead = await engine.add_creature(
+            config, llm=model, is_privileged=True, io="headless"
+        )
+        await lead.run("too much for one")
+        told = (
+            "RESULT of keeps",
+            "RESULT of asks",
+            "right did not care",
+            "left got no answer",
+            "the end of reports",
+            "the end of between",
+        )
+        await wait_until(
+            lambda: all(text in read_by(model) for text in told),
+            what="the end of every member",
+            timeout=30,
+        )
+        await wait_until(
+            lambda: all(one.status == "idle" for one in engine.list_creatures()),
+            what="the team to rest",
+        )
+        heard = read_by(model)
+        assert [heard.count(text) for text in told] == [1] * len(told)
+        # One that waits for another is not done.
+        assert "asks waits for keeps" not in heard
+        assert "START NOW" in read_by(models["reports"])
+        assert "RESULT of speaks" in read_by(models["between"])
+
+
+async def test_an_outside_agent_on_the_channel_does_not_hide_a_silent_end(
+    models, tmp_path
+):
+    opens = ("group_channel", {"action": "create", "channel": "pair"})
+    model = Reader(
+        [
+            ScriptEntry(match="open it", calls=[opens], usage=USED),
+            ScriptEntry(match="now right", calls=[spawn(tmp_path, "right", "pair")]),
+            ScriptEntry("fine", usage=USED),
+        ]
+    )
+    async with Terrarium(pwd=str(tmp_path)) as engine:
+        lead = await engine.add_creature(
+            lead_config(tmp_path), llm=model, is_privileged=True, io="headless"
+        )
+        await lead.run("open it")
+        guest = await take_seat(engine, lead.graph_id, guest_id="g", name="outside")
+        await send(engine, guest, "#pair", "hello from outside")
+        await wait_until(
+            lambda: "hello from outside" in read_by(model) and lead.status == "idle",
+            what="the word of the guest",
+        )
+        await lead.run("now right")
+        await wait_until(
+            lambda: "right did not care" in read_by(model), what="the silent end"
+        )
 
 
 async def test_what_the_user_or_a_wire_brings_is_not_told_again(models, tmp_path):

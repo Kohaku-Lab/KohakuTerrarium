@@ -2116,6 +2116,46 @@ class TestKtuiWorkflow:
         with real_llm_providers():
             await _lessons(monkeypatch, tmp_path)
 
+    async def test_the_conversation_of_one_that_left_opens_over_the_input(
+        self, monkeypatch, tmp_path
+    ):
+        used = {"prompt_tokens": 1200, "completion_tokens": 30}
+        answer = [ScriptEntry("the newt has slept", usage=used)]
+        app = App(backend="test", size=(100, 30), interrupt="event", report_keys=True)
+
+        def screen():
+            return "\n".join(app.screen())
+
+        async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+            root = _creature(monkeypatch, tmp_path, ["root here"], "root")
+            await engine.add_creature(root)
+            newt = _creature(monkeypatch, tmp_path, answer, "newt")
+            await engine.add_creature(newt, graph=root.graph_id)
+            shell = KtuiShell(engine, "root", KtuiConfig(renderer="inline"), app=app)
+            shell.attach(root)
+            shell.attach(newt)
+            run = asyncio.create_task(shell.run())
+            await _until(lambda: shell.composer is not None, "the composer")
+            await _type(app, "@newt how did you sleep")
+            await _until(
+                lambda: newt.status == "idle" and newt.agent.llm.call_log, "it"
+            )
+            await engine.remove_creature(newt)
+            await _until(lambda: "newt" not in shell.entries, "the newt gone")
+            app.inject({"key": "ctrl+k"})
+            await _until(lambda: shell.palette.covers, "the palette")
+            await _type(app, "newt")
+            await _until(
+                lambda: "newt left" in screen()
+                and "how did you sleep" in screen()
+                and "the newt has slept" in screen(),
+                "what it said",
+            )
+            app.inject({"key": "esc"})
+            await _until(lambda: "message root" in screen(), "the input box back")
+            shell.exit()
+            await asyncio.wait_for(run, 10)
+
     @pytest.mark.timeout(120)
     async def test_second_creature_buffers_until_focused(self, monkeypatch, tmp_path):
         """``@name`` talks to another creature; its reply waits off-screen until /focus.
