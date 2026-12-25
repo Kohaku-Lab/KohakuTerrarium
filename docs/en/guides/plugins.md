@@ -568,8 +568,8 @@ A turned-off tool:
   section that names tools. In a running conversation the model hears of it with its
   next request, and the sent system prompt changes with the next compaction.
 - is refused when the model calls it anyway. The call returns this tool
-  error, and the tool does not run: `Tool 'bash' is turned off for this agent.
-  Use another tool, or turn it on with /module enable bash.`
+  error, and the tool does not run: `The user turned 'bash' off. Use another tool, or ask the
+  user to turn it on with /module enable bash.`
 - stays off by name. A tool that is removed and registered again (a plugin
   disabled and enabled, `add_tool` with the same name) is still off.
 - is saved with the session and turned off again on resume, before the agent

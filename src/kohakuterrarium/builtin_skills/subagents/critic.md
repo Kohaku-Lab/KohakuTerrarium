@@ -13,9 +13,8 @@ Quick means narrow scope, not unsupported conclusions.
 ## Task shape
 
 Supply the artifact or location, relevant requirements, and review boundaries.
-For change reviews, include the diff in the task or a readable file. The preset
-has no shell access and cannot obtain a git diff itself. Supply conversation
-constraints explicitly; the sub-agent does not see the parent conversation.
+For change reviews, include the diff in the task or a readable file: it has no shell
+and cannot make a git diff itself.
 
 ## Returns
 
@@ -28,6 +27,8 @@ the whole system is correct. Partial or blocked reviews are explicit.
 
 - Inspection tools only: read, glob, grep, tree. No modifications or delegation.
 - Does not run builds or test suites; reading tests does not establish they pass.
-- Reminded to finish every 12 model calls and every 40 tool calls; nothing stops it.
-- No automatic compaction or extension is enabled by this preset.
-- Inherits the parent's model unless the creature explicitly overrides it.
+
+## Reference
+
+A run is reminded to finish every 12 model calls and every 40 tool calls; nothing
+stops it.

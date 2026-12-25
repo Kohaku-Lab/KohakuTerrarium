@@ -1,6 +1,7 @@
 """Unit tests for the ``delete_trigger`` builtin tool."""
 
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -17,6 +18,8 @@ class _StubAgent:
         self._remove_result = remove_result
         self._raises = raises
         self.calls: list[str] = []
+        there = SimpleNamespace(trigger_id="trigger_a")
+        self.trigger_manager = SimpleNamespace(list=lambda: [there])
 
     async def remove_trigger(self, trigger_id: str) -> bool:
         self.calls.append(trigger_id)
@@ -62,6 +65,7 @@ class TestDeleteTrigger:
         assert result.exit_code == 1
         assert result.error and "missing" in result.error
         assert "not found" in result.error.lower()
+        assert "trigger_a" in result.error
 
     async def test_empty_trigger_id_is_rejected_without_calling_agent(self, tool):
         # Defensive: empty / whitespace must not reach ``remove_trigger``.

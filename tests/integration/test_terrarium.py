@@ -939,7 +939,7 @@ class TestTerrariumIntegration:
             context=ctx,
         )
         assert bad_target.error is not None
-        assert "not a creature in caller" in bad_target.error
+        assert "there is no creature 'ghost_creature'" in bad_target.error
         # unwire a channel not in the graph is rejected.
         bad_unwire = await GroupChannelTool()._execute(
             {

@@ -1480,7 +1480,7 @@ class TestDispatchSubAgentEventDirect:
                 if m.role == "user"
             )
             assert user_text == (
-                f"[Tool {jid} completed]\nscouted\n\nafter settlement"
+                f"[Sub-agent {jid} completed]\nscouted\n\nafter settlement"
                 if notify
                 else "after settlement"
             )

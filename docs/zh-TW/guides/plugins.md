@@ -460,7 +460,7 @@ Sandbox 用兩個 hook：
 
 - 從模型看到的目錄中移除：原生工具 schema 以及每個列出工具的提示詞段落。對話進行中時，模型在下一次請求得知，已送出的系統提示詞在下一次壓縮時改變。
 - 模型仍然呼叫時會被拒絕。呼叫會回傳下列工具錯誤，工具本身不會執行：
-  `Tool 'bash' is turned off for this agent. Use another tool, or turn it on with /module enable bash.`
+  `The user turned 'bash' off. Use another tool, or ask the user to turn it on with /module enable bash.`
 - 以名稱保持關閉。被移除後再次註冊的工具（外掛停用後再啟用、以相同名稱呼叫 `add_tool`）仍然是關閉的。
 - 會隨工作階段儲存，恢復（resume）時在 agent 執行任何東西之前再次關閉。
 

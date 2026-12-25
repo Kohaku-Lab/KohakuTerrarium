@@ -34,7 +34,9 @@ from kohakuterrarium.core.conversation.conversation import (
     ConversationConfig,
 )
 from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.output import OutputRecorder
+from tests.helpers.queued_turns import CALL_GATE, queued_turns
 from tests.helpers.waiting import wait_until
 
 # ── agent_lifecycle.AgentLifecycleMixin ──────────────────────────
@@ -621,3 +623,16 @@ class TestBoundedShutdown:
             stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
         assert not agent._processing_lock.locked()
+
+
+async def test_a_call_that_ends_with_its_creature_does_not_name_the_user(tmp_path):
+    """After a restart the model would read that the user had stopped its work."""
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        async with queued_turns(tmp_path, [CALL_GATE, "x"], store=store) as turns:
+            await turns.start("go")
+            await turns.agent.stop()
+        ends = [e for e in store.get_events("queued") if e["type"] == "tool_result"]
+        assert [end["error"] for end in ends] == [AGENT_STOPPED]
+    finally:
+        store.close()

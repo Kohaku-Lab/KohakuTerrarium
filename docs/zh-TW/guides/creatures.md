@@ -232,9 +232,9 @@ tools:
     options:
       backend: duckduckgo
   # 讓生物可以在執行中自己裝上這個觸發器：
-  # 它會多一個這個名稱的工具，說明前面寫著
-  # 「**Trigger**: 」，表示裝上之後會一直在，
-  # 而不是做一次就結束。
+  # 它會多一個這個名稱的工具；裝上之後會一直在，
+  # 每次觸發都收到 `[Trigger <id> fired]`，
+  # 直到用 `delete_trigger` 拿掉。
   - { name: add_timer, type: trigger }
   - { name: watch_channel, type: trigger }
   - { name: add_schedule, type: trigger }

@@ -262,7 +262,6 @@ class SendChannelTool(BaseTool):
         sent = await send_and_confirm(ch, msg)
         result = {
             "channel": channel_name,
-            "caller_graph_id": gctx.graph.graph_id,
             **sent.to_dict(),
         }
         if sent.held_for:

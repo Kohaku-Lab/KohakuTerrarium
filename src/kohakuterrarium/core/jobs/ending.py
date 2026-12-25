@@ -84,12 +84,14 @@ class Ending:
 
     def delivery_line(self) -> str:
         """The line above a result that comes to the model by itself."""
+        subagent = self.run is not None or self.job_id.startswith("agent_")
+        who = "Sub-agent" if subagent else "Tool"
         if self.ok:
-            return f"[Tool {self.job_id} completed]"
+            return f"[{who} {self.job_id} completed]"
         if self.stopped:
-            return f"[Tool {self.job_id} cancelled]"
+            return f"[{who} {self.job_id} cancelled]"
         code = f", exit {self.exit_code}" if self.exit_code else ""
-        return f"[Tool {self.job_id} failed{code}]"
+        return f"[{who} {self.job_id} failed{code}]"
 
     def activity(self, subagent: bool) -> tuple[str, str, dict[str, Any]]:
         """Type, line and data of the activity that tells of this end."""

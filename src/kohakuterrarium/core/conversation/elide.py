@@ -4,9 +4,8 @@ Tool results are kept verbatim only until the model has answered them:
 those behind its last message stay. Every earlier round is
 reduced in place to a short head plus a recovery notice that names the
 originating tool call (name + arguments), so the controller sees WHAT
-it called and can re-run exactly that call instead of guessing. Full
-outputs stay in the session event log, so the agent can re-run the tool
-or use ``search_history`` to get them back.
+it called. Full outputs stay in the session event log, where
+``search_history`` finds them.
 """
 
 from typing import Any
@@ -23,8 +22,8 @@ logger = get_logger(__name__)
 ELISION_MARKER = "[tool output elided"
 
 HEAD_CHARS = 200
-# Below this size a stub saves nothing — leave the message alone.
-MIN_ELIDABLE_CHARS = 320
+# A stub longer than this part of the output saves too little to lose it.
+WORTH_IT = 0.75
 MAX_DESC_CHARS = 80
 
 
@@ -61,8 +60,8 @@ def _is_tool_feedback(msg: Any) -> bool:
 def _stub(text: str, desc: str = "a tool") -> str:
     dropped = len(text) - HEAD_CHARS
     return (
-        f"{text[:HEAD_CHARS]}\n… {ELISION_MARKER} — {dropped} chars dropped "
-        f"from {desc}. Re-run the tool or use search_history if the full output is needed again]"
+        f"{text[:HEAD_CHARS]}\n… {ELISION_MARKER}: {dropped} more characters of "
+        f"{desc}. search_history has them; repeat only a call that changes nothing]"
     )
 
 
@@ -88,12 +87,13 @@ def elide_stale_tool_results(conversation: Any) -> int:
         if isinstance(meta, dict) and meta.get("tool_results_elided"):
             continue
         text = extract_message_text(msg) or ""
-        if len(text) < MIN_ELIDABLE_CHARS or ELISION_MARKER in text[: HEAD_CHARS + 80]:
+        if len(text) <= HEAD_CHARS or ELISION_MARKER in text[: HEAD_CHARS + 80]:
             continue
-        msg.content = _stub(
-            text,
-            _describe_tool_call(conversation, getattr(msg, "tool_call_id", None)),
-        )
+        call_id = getattr(msg, "tool_call_id", None)
+        stub = _stub(text, _describe_tool_call(conversation, call_id))
+        if len(stub) > WORTH_IT * len(text):
+            continue
+        msg.content = stub
         if isinstance(meta, dict):
             meta["tool_results_elided"] = True
         elided += 1

@@ -6,7 +6,7 @@ from kohakuterrarium.core.conversation.elide import ELISION_MARKER, TOOL_FEEDBAC
 from kohakuterrarium.core.tools.output import render_content_text
 
 _DELIVERY_HEADER = re.compile(
-    r"(?:\A|\n\n)\[Tool ([^\]\n]+?) "
+    r"(?:\A|\n\n)\[(?:Tool|Sub-agent) ([^\]\n]+?) "
     r"(?:completed|failed(?:, exit [^\]\n]+)?|cancelled)\](?=\n|\Z)"
 )
 _BACKGROUND_PLACEHOLDER = re.compile(

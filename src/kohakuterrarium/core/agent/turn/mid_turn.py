@@ -34,6 +34,7 @@ from kohakuterrarium.core.controller.context import (
 from kohakuterrarium.core.conversation.slips import slips_metadata
 from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.jobs.job import not_named, running_jobs, still_running
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.viewing import note_viewing
@@ -246,7 +247,7 @@ class AgentMidTurnMixin:
         combined = join_user_contents([contents[id(evt)] for evt in results])[0]
         # A single completion arriving while siblings still run reads
         # as "the others failed" without explicit status.
-        hint = self._background_status_hint()
+        hint = self._still_running(controller.conversation.get_messages())
         if hint and isinstance(combined, str):
             combined = f"{combined}\n\n{hint}"
         elif hint:
@@ -355,31 +356,8 @@ class AgentMidTurnMixin:
             return f"[trigger fired: {trigger_id}]"
         return f"[{evt.type} event: {trigger_id}]"
 
-    def _background_status_hint(self) -> str:
-        """Status line for still-running background jobs plus a
-        don't-duplicate / don't-assume-failed hint; "" when idle."""
-        jobs: list[Any] = []
-        executor = getattr(self, "executor", None)
-        if executor is not None and hasattr(executor, "get_running_jobs"):
-            jobs.extend(executor.get_running_jobs())
-        manager = getattr(self, "subagent_manager", None)
-        if manager is not None and hasattr(manager, "get_running_jobs"):
-            jobs.extend(manager.get_running_jobs())
-        seen: set[str] = set()
-        names: list[str] = []
-        for status in jobs:
-            job_id = getattr(status, "job_id", None)
-            if not job_id or job_id in seen or getattr(status, "answered", False):
-                continue
-            seen.add(job_id)
-            label = getattr(status, "type_name", "") or job_id
-            names.append(f"{label} ({job_id})")
-        if not names:
-            return ""
-        return (
-            "[background status] Still running: "
-            + ", ".join(names)
-            + ". Their results arrive automatically in later turns — do "
-            "NOT restart or duplicate them, and do NOT treat them as "
-            "failed."
-        )
+    def _still_running(self, messages: list[Any]) -> str:
+        """The background jobs whose results are to come and that the newest results
+        in ``messages`` do not name."""
+        jobs = [job for job in running_jobs(self) if not job.answered]
+        return still_running(not_named(jobs, messages))
