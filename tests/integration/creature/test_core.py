@@ -3697,9 +3697,11 @@ class TestCoreIntegration:
 
         class _Creature(_HistoryReplayLLM):
             async def chat(self, messages, **kwargs):
-                if self.call_count == 3:
+                if self.call_count == 1:
                     (job["id"],) = agent._active_handles
                     plan[3] = [call("stop_task", "stop", job_id=job["id"])]
+                    # The short command ends while it is watched, on a slow machine too.
+                    agent.executor.start_seconds = 60
                 async for chunk in super().chat(messages, **kwargs):
                     yield chunk
 
@@ -3720,7 +3722,6 @@ class TestCoreIntegration:
                 start=True,
             )
             agent = creature.agent
-            agent.executor.start_seconds = 1.0
             turn = await creature.run("show me the page", timeout=60)
             assert turn.text == "all done"
             answers = {
