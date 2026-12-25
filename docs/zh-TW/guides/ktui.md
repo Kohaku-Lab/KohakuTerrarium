@@ -75,7 +75,7 @@ kt run my-creature --mode ktui         # 從 kt run 啟動，結果相同
 | `alt+v` | 附上剪貼簿裡的圖片或檔案。`/attach <path>` 附檔案或資料夾。把圖片拖進終端機、或貼上它的路徑也行。見[把檔案交給生物](giving-files.md)。 |
 | `ctrl+g` | 用 `$EDITOR` 寫訊息。 |
 | `alt+t`、`alt+x` | 模型服務沒回應時：現在就試，或不再試。 |
-| `alt+n` | 伺服器上的生物超過一分鐘都沒回應，或跑它們的 process 停掉時：[重新啟動它們](serving.md#讓生物在自己的程序裡執行)。 |
+| `alt+n` | 伺服器上的生物超過一分鐘都沒回應，或跑它們的 process 停掉時：[重新啟動它們](serving.md#讓生物在自己的-process-裡執行)。 |
 | `alt+m` | 因為金額上限結束這一輪時：加錢繼續。 |
 | `alt+g` | 在跑生物的電腦上，下載能[打開各種聲音和影片](giving-files.md)的元件。 |
 | `esc` | 退一步：關掉、離開頁面、清掉草稿。 |

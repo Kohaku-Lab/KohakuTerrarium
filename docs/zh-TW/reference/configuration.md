@@ -737,7 +737,7 @@ worker 上的生物用主機的值。頻道和成員各自的設定在頻道的�
 
 伺服器在啟動時讀取；環境變數 `KT_NODE_PROCESS` 優先於檔案。Android 上一切都在同一個程序裡。
 `kt run` 不使用它。程序結束時會發生什麼，見
-[Serving](../guides/serving.md#讓生物在自己的程序裡執行)。
+[Serving](../guides/serving.md#讓生物在自己的-process-裡執行)。
 
 ---
 

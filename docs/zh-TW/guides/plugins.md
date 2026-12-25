@@ -83,7 +83,7 @@ class ProjectHeaderPlugin(BasePlugin):
 | `on_load(context)` | agent 啟動時初始化 |（無）|
 | `on_unload()` | 停止時清理 |（無）|
 | `on_disable()` | 同步；執行期停用生效後呼叫 | 在這裡放掉外掛佔用的東西。KT 不會等你清理完：之後重新啟用時的 `on_load` 可能更早開始，順序要自己處理，並在 `on_unload` 裡等它做完 |
-| `keeps_awake()` | 同步；回傳 `bool` | [閒置的程序](serving.md#讓生物在自己的程序裡執行)現在結束的話，是否會錯過或失去外掛的什麼。它的 task 與觸發器會自動算進去；執行緒、程式與連線由它說明 |
+| `keeps_awake()` | 同步；回傳 `bool` | [閒置的程序](serving.md#讓生物在自己的-process-裡執行)現在結束的話，是否會錯過或失去外掛的什麼。它的 task 與觸發器會自動算進去；執行緒、程式與連線由它說明 |
 | `should_apply(context)` | 回傳 `bool` | 依 agent 或模型動態決定是否適用 |
 | `pre_llm_call(messages, **kwargs)` | 回傳 `list[dict] \| None` | 取代送往 LLM 的訊息。請加在最後，[不要加在開頭](../reference/plugin-hooks.md#llm-hooks) |
 | `post_llm_call(messages, response, usage, **kwargs)` | 回傳 `str \| None` | 改寫助理最後的文字 |

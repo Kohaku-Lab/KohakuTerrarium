@@ -66,7 +66,7 @@ DeepSeek 和 Qwen 已經在供應商清單裡，直接輸入金鑰就行。其�
 照順序，用第一個有設的：
 
 1. `--llm` 指定的，或在對話裡選的模型；
-2. 生物[設定檔](configuration.md#怎麼換-model)裡的 `controller.llm`（或 `controller.model`）；
+2. 生物[設定檔](configuration.md#怎麼換模型)裡的 `controller.llm`（或 `controller.model`）；
 3. 預設模型。
 
 在對話裡換模型，只換那一隻生物；同一段對話裡的其他生物、之後開的新對話都不變。

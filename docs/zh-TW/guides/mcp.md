@@ -261,7 +261,7 @@ await manager.disconnect("git")
 
 | 訊息 | 怎麼辦 |
 | --- | --- |
-| `HTTP 401 Unauthorized from <url>; check the headers/token`（或 403） | `Authorization` 沒寫或不對。用了 `${VAR}` 時確認跑 KT 的環境有這個變數。伺服器要登入時看[上面](#需要登入的伺服器)。 |
+| `HTTP 401 Unauthorized from <url>; check the headers/token`（或 403） | `Authorization` 沒寫或不對。用了 `${VAR}` 時確認跑 KT 的環境有這個變數。伺服器要登入時看[上面](#要登入的伺服器)。 |
 | `HTTP 404 Not Found from <url>; check the URL path (for example /mcp)` | 網址路徑不對。FastMCP 的 streamable HTTP 在 `/mcp`，SSE 在 `/sse`。 |
 | `HTTP 5xx ...; server error: check the MCP server's logs` | 伺服器自己出錯，看它的 log。 |
 | `cannot connect to <url>: <reason>` | 那個位址和埠沒東西在跑，或找不到網域。 |

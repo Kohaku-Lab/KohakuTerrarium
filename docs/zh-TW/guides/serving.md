@@ -25,7 +25,7 @@ tags:
 | 登入時自動啟動 | 設定 → **啟動** → **登入時啟動**，用手機也行 | `kt serve at-login on` |
 | 開機時自動啟動（Linux） | | `kt service install` |
 | 從其他裝置用 | 設定 → **手機與遠端** | `kt serve tunnel` |
-| [讓生物在伺服器裡跑，而不是自己的 process](#讓生物在自己的程序裡執行) | 設定 → **行為** → **進階** → **生物在哪裡執行** | `kt config node set process same` |
+| [讓生物在伺服器裡跑，而不是自己的 process](#讓生物在自己的-process-裡執行) | 設定 → **行為** → **進階** → **生物在哪裡執行** | `kt config node set process same` |
 | 有自己的 process 時：重啟生物、頁面不受影響 | 設定 → **行為** → **重新啟動生物** | |
 
 ## 我該用哪一個？
