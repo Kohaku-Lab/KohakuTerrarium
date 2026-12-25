@@ -9,6 +9,7 @@
 import { computed } from "vue"
 
 import ModuleSettings from "@/features/settings/modules/ModuleSettings.vue"
+import { homeOf } from "@/state/sessions/members/creatures"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import CreaturePicker from "@/features/session/settings/CreaturePicker.vue"
 import SectionShell from "@/design/settings/SectionShell.vue"
@@ -18,10 +19,6 @@ import { useI18n } from "@/platform/i18n/i18n"
 const { t } = useI18n()
 const session = useSessionV2()
 const target = useSectionTarget(session)
-const home = computed(() => {
-  const { creatures = [], home_node: node } = session.instance.value || {}
-  const creature = creatures.find((one) => [one.name, one.creature_id].includes(target.value))
-  return creature?.home_node || node || "_host"
-})
+const home = computed(() => homeOf(session.instance.value, target.value))
 const sessionId = computed(() => session.sessionId.value)
 </script>

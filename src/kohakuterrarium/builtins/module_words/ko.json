@@ -288,6 +288,8 @@
   "settings.moduleInfo.plugin.browser.standing.limited": "네트워크가 제한되어 있어 전용 빈 브라우저를 사용합니다. 설정에서 한 로그인은 적용되지 않습니다.",
   "settings.moduleInfo.plugin.browser.standing.own": "옵션에 따라 전용 브라우저를 사용합니다. 설정에서 한 로그인은 적용되지 않습니다.",
   "settings.moduleInfo.plugin.browser.standing.apart": "계정이 이 컴퓨터의 프로그램을 쓸 수 없어 전용 빈 브라우저를 사용합니다.",
+  "settings.moduleHeld": "지금은 플러그인 {name}이(가) 제공하지 않습니다.",
+  "settings.moduleInfo.plugin.browser.standing.off": "이 크리처는 브라우저를 쓰지 않습니다. 옵션이 꺼짐으로 되어 있습니다.",
   "settings.moduleInfo.plugin.browser.standing.closed": "브라우저가 켜져 있지 않습니다.",
   "settings.moduleInfo.plugin.browser.standing.missing": "브라우저는 켜져 있지만 아직 프로그램이 없습니다.",
   "settings.moduleInfo.plugin.computer.standing.closed": "작업할 컴퓨터가 켜져 있지 않습니다.",
