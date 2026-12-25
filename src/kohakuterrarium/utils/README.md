@@ -39,6 +39,7 @@ tasks and blocking calls.
 | `gitview/` | What changed in a working tree since its last commit, read without running anything the repository names (see `gitview/README.md`) |
 | `file/hold.py` | `FileHold`: keeps an open SQLite file with a write-ahead log locked for its readers, whatever else this process closes (Linux only) |
 | `network/listening.py` | `keep_listening`: a server on Windows outlives a client that breaks off while it connects; Python up to 3.13 closes the listener. Everything of KT that listens calls it first |
+| `network/staying.py` | `stay`: the local address of a sign-in that ended answers for a while longer, so that its page can be loaded again; `end_stays` before the next one, which may need the port |
 | `platform/disk_room.py` | `is_full`, `has_no_room`, `connect_still`: whether a disk has room, and reading a database without any |
 | `file/outlast.py` | `force_commits_to_disk`, `force_to_disk`: wait until the drive has what was written, so that a power cut does not take it |
 | `file/share.py` | `on_share`, `journal_mode`, `can_lock`, `on_this_computer`: databases on a network share go without a write-ahead log, and what can be made again is kept on this computer; `beside_program`: whether a file is on the drive the program runs from |
