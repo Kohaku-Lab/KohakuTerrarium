@@ -23,7 +23,7 @@ import { onMounted, provide, ref } from "vue"
 
 import StudioCreate from "@/features/studio/app/create/StudioCreate.vue"
 import StudioStart from "@/features/studio/start/StudioStart.vue"
-import { goOnStudio, goStudio, pageOf, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { goOnStudio, goStudio, pageOf, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
 import StudioCreaturePage from "@/features/studio/pages/StudioCreaturePage.vue"
 import StudioModulePage from "@/features/studio/pages/StudioModulePage.vue"

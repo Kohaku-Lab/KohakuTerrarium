@@ -21,7 +21,7 @@
 <script setup>
 import { computed, provide } from "vue"
 
-import { goStudio } from "@/features/studio/app/useStudioRoute"
+import { goStudio } from "@/state/tabs/useStudioRoute"
 import StudioHomePage from "@/features/studio/pages/StudioHomePage.vue"
 import StudioWorkspacePage from "@/features/studio/pages/StudioWorkspacePage.vue"
 import StudioCreaturePage from "@/features/studio/pages/StudioCreaturePage.vue"

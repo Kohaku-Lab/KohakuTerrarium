@@ -31,7 +31,7 @@ vi.mock("@/features/newSession/NewSessionDialog.vue", () => ({
 }))
 
 import StudioRailNav from "./StudioRailNav.vue"
-import { _resetStudioRouteForTests, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { _resetStudioRouteForTests, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 
 const SUMMARY = {

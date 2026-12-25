@@ -41,7 +41,7 @@ import { computed } from "vue"
 
 import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.vue"
 import { CREATURE_ICON, MODULE_KINDS, TERRARIUM_ICON, folderOf, teamFolderOf, workspaceModules } from "@/features/studio/app/studioKinds"
-import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { goStudio, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import SideMark from "@/features/studio/design/frame/SideMark.vue"
 import { useMarks } from "@/features/studio/raise/useMarks"
 import { askForSentence } from "@/features/studio/start/sentence"

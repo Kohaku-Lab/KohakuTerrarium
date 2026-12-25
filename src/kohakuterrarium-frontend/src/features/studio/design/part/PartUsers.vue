@@ -17,7 +17,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { goStudio } from "@/features/studio/app/useStudioRoute"
+import { goStudio } from "@/state/tabs/useStudioRoute"
 import PartHead from "@/features/studio/design/part/PartHead.vue"
 import { useDesign } from "@/features/studio/design/useDesign"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"

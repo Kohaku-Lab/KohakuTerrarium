@@ -38,7 +38,7 @@ import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.
 import ElsewhereSection from "@/features/studio/app/package/ElsewhereSection.vue"
 import { isInstalled, toOwnProject } from "@/features/studio/app/ownProject"
 import { folderOf, teamFolderOf, workspaceModules } from "@/features/studio/app/studioKinds"
-import { goStudio } from "@/features/studio/app/useStudioRoute"
+import { goStudio } from "@/state/tabs/useStudioRoute"
 import { beginWith } from "@/features/studio/raise/beginWith"
 import MakePart from "@/features/studio/start/MakePart.vue"
 import OwnThings from "@/features/studio/start/OwnThings.vue"

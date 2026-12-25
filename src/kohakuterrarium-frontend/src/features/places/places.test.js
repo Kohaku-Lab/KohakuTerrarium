@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 
 import { pearlTab, readPearlTab } from "@/state/tabs/pearlTab"
 import { gemsAPI } from "@/state/gems/api"
-import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { goStudio, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import { useGemsStore } from "@/state/gems/gems"
 import { activeSection } from "@/state/settings/settingsNav"
 import { useAppMode } from "@/state/tabs/useAppMode"
