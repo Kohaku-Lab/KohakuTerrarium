@@ -19,6 +19,7 @@ from kohakuterrarium.llm.media.played import SOUND
 from kohakuterrarium.llm.openai.helpers import (
     delta_field,
     delta_field_present,
+    delta_thinks,
     extract_usage,
     merge_reasoning_detail_stream,
     move_tool_result_recordings,
@@ -31,6 +32,7 @@ from kohakuterrarium.llm.openai.sanitize import (
 )
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.stream.segments import TurnSegmentsBuilder
+from kohakuterrarium.llm.stream.signs import Sign, tell_sign
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -111,6 +113,8 @@ class LiteLLMProvider(BaseLLMProvider):
                     if delta is None:
                         continue
                     outcome.consume(chunk.choices[0], delta)
+                    if delta_thinks(delta):
+                        tell_sign(Sign.THINKS)
 
                     if delta_field_present(delta, "reasoning_content"):
                         reasoning_text_seen = True

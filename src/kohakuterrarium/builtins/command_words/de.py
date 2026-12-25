@@ -159,6 +159,9 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "Bei Ereignis {event} abgezweigt → {path}\nFortsetzen mit: kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": (
+        "Nicht in der Abzweigung: {names}. Warum, steht in ihr."
+    ),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "Nach --continue, --open oder --stop gehört die Aufgaben-ID eines Nebengesprächs"
@@ -588,6 +591,9 @@ WORDS = {
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual: jetzt eine Runde; die nächste weckt /goal resume"
     ),
+    "goes on by itself until it is reached; /goal pause holds it": (
+        "macht von selbst weiter, bis es erreicht ist; /goal pause hält es an"
+    ),
     "(+{n} more)": "(und {n} weitere)",
     "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "{n} weiterer offener Drive bleibt hier: {drives}; pausieren oder abbrechen mit /goal pause|cancel <id>",
     "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "{n} weitere offene Drives bleiben hier: {drives}; pausieren oder abbrechen mit /goal pause|cancel <id>",
@@ -654,6 +660,16 @@ WORDS = {
     "The service of the model cannot be reached": "Der Dienst des Modells ist nicht erreichbar",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "Verbinde eins mit {command} und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten."
+    ),
+    # While a service has a request and has not begun to answer
+    "The service of {service} has the request and has not begun to answer": (
+        "Der Dienst von {service} hat die Anfrage und hat noch nicht zu antworten begonnen"
+    ),
+    "The service of {service} is at work and has not begun to answer": (
+        "Der Dienst von {service} arbeitet und hat noch nicht zu antworten begonnen"
+    ),
+    "The model of {service} is thinking and has not begun to answer": (
+        "Das Modell von {service} denkt nach und hat noch nicht zu antworten begonnen"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "Der Dienst von {service} antwortet nicht.",

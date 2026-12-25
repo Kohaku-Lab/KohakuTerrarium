@@ -91,7 +91,7 @@ def copy_for_others(path: Path) -> Path:
     packed = building_name(path.with_name(f"clean-{path.name}"))
     try:
         with closing(connect_private(copy)) as db, db:
-            forget_allowed(db)
+            forget_allowed(copy, db)
         if not _has_secrets(copy):
             return copy
         for name in _SETTINGS:

@@ -109,10 +109,12 @@ def primary_agent(meta: dict) -> str:
     return agents[0] if agents else ""
 
 
-def primary_run(get_state: Callable[[str], Any], meta: dict) -> dict | None:
-    """The run record of the primary creature; ``get_state`` reads the state table."""
-    run = get_state(f"{RUN_PREFIX}{primary_agent(meta)}")
-    return run if isinstance(run, dict) else None
+def saved_runs(get_state: Callable[[str], Any], meta: dict) -> dict[str, dict]:
+    """The run records of the creatures of a session, the primary one's first;
+    ``get_state`` reads the state table."""
+    names = dict.fromkeys((primary_agent(meta), *(meta.get("agents") or ())))
+    found = ((name, get_state(f"{RUN_PREFIX}{name}")) for name in names if name)
+    return {name: run for name, run in found if isinstance(run, dict)}
 
 
 def messages_of(snapshot: Any) -> list | None:

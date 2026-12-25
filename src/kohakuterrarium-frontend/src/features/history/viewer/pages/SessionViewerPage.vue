@@ -66,6 +66,7 @@ import { historyRow } from "@/features/history/list/historyRows"
 import SessionDetail from "@/features/history/viewer/SessionDetail.vue"
 import SessionTreePane from "@/features/history/viewer/SessionTreePane.vue"
 import ResumeBar from "@/features/history/viewer/pages/ResumeBar.vue"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { provideScope } from "@/platform/scope/useScope"
 import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/features/shell/store/useSavedSessionTitle"
@@ -153,7 +154,12 @@ async function readAgain() {
   await detail.loadMeta()
   if (sessionName.value !== name) return
   if (gone.value) {
-    if (forgetSaved([name])) ElMessage.info(t("sessions.deletedNamed", { name: called }))
+    // A server that knows this login no more says the same.
+    await useAuthStore().check()
+    if (openedWith !== getRuntimeScope()) return
+    await detail.loadMeta()
+    if (sessionName.value !== name || !gone.value || openedWith !== getRuntimeScope()) return
+    if (await forgetSaved([name])) ElMessage.info(t("sessions.deletedNamed", { name: called }))
   }
 }
 useServerChanged(["saved_sessions"], readAgain)

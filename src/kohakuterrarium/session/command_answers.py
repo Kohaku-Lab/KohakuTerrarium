@@ -15,15 +15,14 @@ COMMAND_ANSWERS = frozenset({COMMAND_RESULT, COMMAND_ERROR})
 _NOT_SHOWN = frozenset({"confirm", "select", "side_conversation"})
 
 
-def keep_answer(agent: Any, line: str, result: Any) -> str:
+def keep_answer(agent: Any, line: str, result: Any, tell: bool = False) -> str:
     """Record what ``line``, as it was typed, was answered; the id of the answer.
 
-    Empty when nothing is recorded: without a session, and for a ``result`` that says
-    nothing or does not stand in the conversation.
+    With ``tell`` all who watch the creature get it too. Empty when there is nothing to
+    record: for a ``result`` that says nothing or does not stand in the conversation.
     """
-    output = getattr(agent, "_session_output", None)
     data = result.data if isinstance(result.data, dict) else None
-    if output is None or not result.consumed:
+    if not result.consumed:
         return ""
     if not (result.error or result.output or data):
         return ""
@@ -37,7 +36,14 @@ def keep_answer(agent: Any, line: str, result: Any) -> str:
         **({"shown": data} if data and not result.error else {}),
         **({"given_at": result.given_at} if result.given_at else {}),
     }
-    output.record_answer(COMMAND_ERROR if result.error else COMMAND_RESULT, row)
+    kind = COMMAND_ERROR if result.error else COMMAND_RESULT
+    if (output := getattr(agent, "_session_output", None)) is not None:
+        output.record_answer(kind, row)
+    router = getattr(agent, "output_router", None)
+    if tell and router is not None:
+        # Whole under a name of its own: a detail may begin like the label of an activity.
+        told = {**row, "answer": row["detail"], "logged": True}
+        router.notify_activity(kind.partition(":")[2], row["detail"], metadata=told)
     return answer_id
 
 

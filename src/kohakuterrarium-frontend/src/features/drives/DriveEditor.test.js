@@ -160,7 +160,7 @@ describe("DriveEditor — goal kind form", () => {
       objective: "Ship the release",
       success_criteria: ["tests green", "changelog written"],
       constraints: [],
-      autonomy: "manual",
+      autonomy: "continue_when_ready",
       completion_policy: "self_propose",
       budgets: { max_turns: null, max_tool_calls: null, max_walltime_s: null },
     })

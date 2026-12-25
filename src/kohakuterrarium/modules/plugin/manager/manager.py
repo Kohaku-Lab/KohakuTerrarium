@@ -7,9 +7,10 @@ runtime contribution refresh share the same applicability rules.
 import asyncio
 import functools
 import time
+from functools import partial
 from typing import Any, Callable
 
-from kohakuterrarium.errors import ComputerRefusedError
+from kohakuterrarium.errors import ComputerRefusedError, GuardFailedError
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -28,6 +29,7 @@ from kohakuterrarium.modules.plugin.listing import SAID, place_in_lists
 from kohakuterrarium.modules.plugin.manager.commands import (
     PluginCommandRefreshMixin,
 )
+from kohakuterrarium.modules.plugin.manager.guards import BrokenGuards
 from kohakuterrarium.modules.plugin.repeats import REPEATED, copies_added, texts_of
 from kohakuterrarium.modules.plugin.tool_visibility import (
     ToolVisibilityCollectorMixin,
@@ -70,6 +72,7 @@ class PluginManager(
         # (plugin, hook) -> what it said, and which of them the observer knows.
         self._failures: dict[tuple[str, str], str] = {}
         self._told: set[tuple[str, str]] = set()
+        self.guards = BrokenGuards()
 
     def set_failure_callback(self, cb: Callable[..., None] | None) -> None:
         """Attach an observer receiving plugin, hook and error, once for each hook.
@@ -168,6 +171,9 @@ class PluginManager(
             self.unregister(name)
         self._plugins.append(plugin)
         self._plugins.sort(key=lambda p: getattr(p, "priority", 50))
+        if isinstance(plugin, BasePlugin):
+            plugin.report_failure = partial(self.guards.report, plugin)
+            self.guards.look_at(plugin)
         logger.info(
             "Plugin registered",
             plugin_name=getattr(plugin, "name", "?"),
@@ -208,13 +214,21 @@ class PluginManager(
                 raise
             logger.info("Plugin enabled", plugin_name=name)
             plugin = self.get_plugin(name)
-            if by_hand and isinstance(plugin, BasePlugin):
-                self.ask(plugin, "turned_on_by_hand")
+            if isinstance(plugin, BasePlugin):
+                self.guards.look_at(plugin)
+            self._told_by_hand(name, "turned_on_by_hand", by_hand)
             self._notify_selection_change()
             return True
+        self._told_by_hand(name, "turned_on_by_hand", by_hand)
         return any(getattr(p, "name", "") == name for p in self._plugins)
 
-    def disable(self, name: str) -> bool:
+    def _told_by_hand(self, name: str, hook: str, by_hand: bool) -> None:
+        plugin = self.get_plugin(name)
+        if by_hand and isinstance(plugin, BasePlugin):
+            self.ask(plugin, hook)
+
+    def disable(self, name: str, *, by_hand: bool = True) -> bool:
+        """Disable a plugin; ``by_hand`` as in :meth:`enable`."""
         for p in self._plugins:
             if getattr(p, "name", "") == name:
                 if self.ask(p, "refuses_disable"):
@@ -228,6 +242,8 @@ class PluginManager(
                     self._restore_host_inventories()
                     raise
                 logger.info("Plugin disabled", plugin_name=name)
+                self.guards.forget(name)
+                self._told_by_hand(name, "turned_off_by_hand", by_hand)
                 if changed:
                     self.ask(p, "on_disable")
                     self._notify_selection_change()
@@ -405,6 +421,7 @@ class PluginManager(
         self._plugin_contexts.clear()
         for plugin in self._active_plugins():
             await self._load(plugin, strict)
+        self.guards.watch()
 
     async def _load(self, plugin: BasePlugin, strict: bool = False) -> None:
         name = getattr(plugin, "name", "unnamed")
@@ -442,6 +459,7 @@ class PluginManager(
         attempts every cleanup, then raises the first failure, a cancellation too.
         """
         errors = []
+        self.guards.leave()
         for plugin in reversed(self._plugins):
             pending = getattr(plugin, "name", "") in self._needs_load
             if id(plugin) not in self._loaded and not pending:
@@ -469,6 +487,11 @@ class PluginManager(
         of = self._part(plugin, hook)
         return await in_steps(of, _call_method, plugin, hook, *args, **kw)
 
+    async def _answer(
+        self, plugin: BasePlugin, hook: str, *args: Any, **kwargs: Any
+    ) -> Any:
+        return _checked(hook, await self._run(plugin, hook, *args, **kwargs))
+
     async def call(
         self,
         plugin: BasePlugin,
@@ -480,17 +503,28 @@ class PluginManager(
     ) -> Any:
         """What one hook answers, ``None`` when it fails.
 
-        With ``may_block`` its ``PluginBlockError`` goes on to the caller.
+        With ``may_block`` its ``PluginBlockError`` goes on to the caller, and so does
+        the one that refuses a call its guard could not check.
         """
         start = time.perf_counter()
         blocked = False
+        guard = hook == "pre_tool_execute" and plugin.guards_calls
+        check = partial(self._answer, plugin, hook, *args, **kwargs)
         try:
-            return _checked(hook, await self._run(plugin, hook, *args, **kwargs))
+            answer = await check()
+            if guard:
+                self.guards.worked(plugin, kwargs.get("tool_name", ""))
+            return answer
         except Exception as e:
             if may_block and isinstance(e, PluginBlockError):
                 blocked = True
+                if guard and not isinstance(e, GuardFailedError):
+                    self.guards.worked(plugin, kwargs.get("tool_name", ""))
                 raise
-            guard = hook == "pre_tool_execute" and plugin.guards_calls
+            if may_block and guard and plugin.refuses_unchecked:
+                blocked = True
+                tool_name = kwargs.get("tool_name", "")
+                raise self.guards.report(plugin, e, tool_name, check) from e
             self.hook_failed(
                 plugin, hook, e, kwargs.get("tool_name", "") if guard else None
             )

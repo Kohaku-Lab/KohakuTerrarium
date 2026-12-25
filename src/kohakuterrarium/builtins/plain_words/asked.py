@@ -1,0 +1,77 @@
+"""The text of a card of ``ask`` where there are no buttons."""
+
+WORDS = {
+    "{who} says: {text}": (
+        "{who} 說：{text}",
+        "{who} 说：{text}",
+        "{who} の意見：{text}",
+        "{who}의 의견: {text}",
+        "{who} sagt: {text}",
+    ),
+    "(Type a number, or your own words.)": (
+        "（輸入編號，或用自己的話回答。）",
+        "（输入编号，或用自己的话回答。）",
+        "（番号、または自分の言葉で入力してください。）",
+        "(번호를 입력하거나 직접 써서 답하세요.)",
+        "(Tippe eine Nummer oder deine eigenen Worte.)",
+    ),
+    "(Type {yes}, {no}, or what should be different.)": (
+        "（輸入「{yes}」、「{no}」，或說要改什麼。）",
+        "（输入“{yes}”、“{no}”，或说要改什么。）",
+        "（「{yes}」「{no}」、または直してほしい点を入力してください。）",
+        "(‘{yes}’, ‘{no}’ 또는 바꿀 점을 입력하세요.)",
+        "(Tippe {yes}, {no} oder was anders sein soll.)",
+    ),
+    "To undo: {how}": (
+        "要還原：{how}",
+        "要还原：{how}",
+        "元に戻すには：{how}",
+        "되돌리려면: {how}",
+        "Rückgängig: {how}",
+    ),
+    "failed": ("失敗", "失败", "失敗", "실패", "fehlgeschlagen"),
+    "It ran:": (
+        "它執行過：",
+        "它执行过：",
+        "実行済み：",
+        "실행한 명령:",
+        "Ausgeführt:",
+    ),
+    "yes": ("是", "是", "はい", "예", "ja"),
+    "no": ("不要", "不要", "いいえ", "아니요", "nein"),
+    "After a yes, without asking again:": (
+        "你同意後直接執行，不再問：",
+        "你同意后直接执行，不再问：",
+        "「はい」の後、確認なしで実行：",
+        "‘예’ 이후 다시 묻지 않고 실행:",
+        "Nach einem Ja, ohne nochmals zu fragen:",
+    ),
+    "After a yes, in its own program:": (
+        "你同意後，在它自己的程式裡執行：",
+        "你同意后，在它自己的程序里执行：",
+        "「はい」の後、自分のプログラムで実行：",
+        "‘예’ 이후 자기 프로그램에서 실행:",
+        "Nach einem Ja, in seinem eigenen Programm:",
+    ),
+    "Yes means: {what}": (
+        "同意的話：{what}",
+        "同意的话：{what}",
+        "はいの場合：{what}",
+        "예라고 하면: {what}",
+        "Ja heißt: {what}",
+    ),
+    "Until: {when}": (
+        "期限：{when}",
+        "期限：{when}",
+        "期限：{when}",
+        "기한: {when}",
+        "Bis: {when}",
+    ),
+    "(Write your answer, now or later.)": (
+        "（寫下你的回答，現在或之後都可以。）",
+        "（写下你的回答，现在或之后都可以。）",
+        "（答えを書いてください。今でも後でもかまいません。）",
+        "(답을 적어 주세요. 지금이든 나중이든 괜찮습니다.)",
+        "(Schreib deine Antwort, jetzt oder später.)",
+    ),
+}

@@ -162,7 +162,7 @@ def add_release(package: Package, home: Path, tree: Path) -> None:
         # checked by nobody at run time: the package manager guards the files, and a
         # source that Python 2 or a template wrote may fail to compile
         subprocess.run(
-            [home / "python/bin/python3", "-m", "compileall", "-qq", "-j0"]
+            [home / "python/bin/python3", "-m", "compileall", "-qq", "-f", "-j0"]
             + ["--invalidation-mode", "unchecked-hash", folder],
             stdout=subprocess.DEVNULL,
         )

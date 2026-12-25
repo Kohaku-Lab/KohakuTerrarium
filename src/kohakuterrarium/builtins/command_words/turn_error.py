@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.builtins import tool_words
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.command_words.refused import said_in_result, said_refusal
 from kohakuterrarium.builtins.command_words.refused_tools import (
@@ -86,8 +87,16 @@ def said_subagent_error(text: str) -> str:
 
 
 def said_service_error(text: str, tool: str = "") -> str:
-    """An error of ``tool``, a search or an install, with a refusal in it translated."""
-    return said_tool_error(text, Say(system_language()), tool)
+    """An error of ``tool``, a search or an install, with a refusal in it translated.
+
+    Before a sentence that KT itself wrote for a tool stands what it says to the user.
+    """
+    language = system_language()
+    said = said_tool_error(text, Say(language), tool)
+    if not tool or language == "en" or said != text:
+        return said
+    in_words = tool_words.said_error(text, tool, language)
+    return f"{in_words}\n{text}" if in_words else text
 
 
 def said_in_short(text: str) -> str:

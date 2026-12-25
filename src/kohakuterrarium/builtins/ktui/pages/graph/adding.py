@@ -91,7 +91,7 @@ async def _ask_folder(shell: "KtuiShell", adding: Any, machine: str) -> str:
     question = say("Its folder on {machine}", machine=named(machine))
     folder = await adding.folder(machine)
     while True:
-        typed = await shell.panel(Prompt(question=question, value=folder))
+        typed = await shell.panel(Prompt(question=question, value=folder, marked=True))
         folder = str(typed or "").strip()
         if not folder or await adding.has_folder(machine, folder):
             return folder

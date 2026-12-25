@@ -135,6 +135,9 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "이벤트 {event}에서 분기 → {path}\n이어서 하기: kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": (
+        "분기에 없음: {names}. 이유는 분기 안에 적혀 있습니다."
+    ),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "--continue, --open, --stop 뒤에는 곁가지 대화의 작업 ID를 붙이세요"
@@ -522,6 +525,9 @@ WORDS = {
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual: 지금 한 턴 진행합니다. 다음 턴은 /goal resume으로 깨웁니다"
     ),
+    "goes on by itself until it is reached; /goal pause holds it": (
+        "이룰 때까지 스스로 계속합니다. /goal pause로 멈춥니다"
+    ),
     "(+{n} more)": "(외 {n}개)",
     "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "여기에 진행 중인 다른 드라이브가 {n}개 있습니다: {drives}. /goal pause|cancel <id>로 일시 중지하거나 취소하세요",
     "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "여기에 진행 중인 다른 드라이브가 {n}개 있습니다: {drives}. /goal pause|cancel <id>로 일시 중지하거나 취소하세요",
@@ -582,6 +588,16 @@ WORDS = {
     "The service of the model cannot be reached": "모델 서비스에 연결할 수 없습니다",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command}(으)로 모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다."
+    ),
+    # While a service has a request and has not begun to answer
+    "The service of {service} has the request and has not begun to answer": (
+        "{service} 서비스가 요청을 받았고 아직 답을 시작하지 않았습니다"
+    ),
+    "The service of {service} is at work and has not begun to answer": (
+        "{service} 서비스가 처리 중이며 아직 답을 시작하지 않았습니다"
+    ),
+    "The model of {service} is thinking and has not begun to answer": (
+        "{service} 모델이 생각하는 중이며 아직 답을 시작하지 않았습니다"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} 서비스가 응답하지 않습니다.",

@@ -46,6 +46,7 @@ server shows the types.
 | `POST /api/sessions/active/{session_id}/end` | Explicitly end a conversation and remove its runtime. | `?wait, operation` |
 | `POST /api/sessions/active/{session_id}/keep` | Take back that a session stops or ends once its machine is back. |  |
 | `POST /api/sessions/active/{session_id}/recipes` |  | `?wait, operation` `{config_path*, watched}` |
+| `POST /api/sessions/active/{session_id}/use-all-parts` | Load a session from elsewhere again with all that its file names; it stays so. | `?wait, operation` |
 | `GET /api/sessions/open` | Return conversations that are live or not explicitly ended by the user. | `?running, since, told` |
 | `POST /api/sessions/open/{conversation_id}/end` | End a live or dormant conversation without implicitly resuming it. | `?wait, operation` |
 | `GET /api/sessions/restore-state` |  |  |
@@ -78,10 +79,12 @@ server shows the types.
 
 | Route | Purpose | Takes |
 |---|---|---|
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/asking` | `asks` (null for a creature that cannot), and `whose` choice that is: made `here`, in `settings`, or when it was `start`ed; `settings` is what new creatures do. |  |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/asking` | Have this creature `ask`, go ahead (`free`), or do as `settings` say. | `{choice*}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/branches` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/changes` | List the files that differ from the last commit where the creature works. | `?root` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/chat` | Non-streaming HTTP chat fallback — collects the streaming chunks. | `{message, content}` |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/command` | Execute a user command against a creature. | `?wait, operation` `{command*, args, language}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/command` | Execute a user command against a creature. | `?wait, operation` `{command*, args, language, typed}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/command-inventory` | Return live commands and skills for one creature. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/diff` | Return one changed file's hunks; `path` is relative to the repository. | `?path*, old_path, root, context` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/env` | The environment of the creature's machine; not for limited accounts. |  |
@@ -202,6 +205,7 @@ server shows the types.
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read a channel; `changed` when that was not known yet. | `{message_id}` |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members of a channel at once; `stopped` when somebody was at work. |  |
 | `GET /api/sessions/stats` | Return aggregations over the sessions of the caller's list. |  |
+| `POST /api/sessions/{session_id}/go-on` | Have every creature of a session go on that one restart of KT cut off. | `{id*}` |
 | `POST /api/sessions/{session_id}/task` | Have the creature a user would talk to work on a task. | `{text*, timeout, background_wait, commands, language}` |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
@@ -656,7 +660,7 @@ server shows the types.
 | `PUT /api/app/at-login` | Switch it; the server itself runs on. | `{on*}` |
 | `POST /api/app/check` | Probe what would be installed without doing it. |  |
 | `POST /api/app/feeds/probe` | Fetch the channel manifest and list compatible releases newest first; for a package those for every Python, as it brings its own. |  |
-| `GET /api/app/old-copies` | Releases of KT and libraries for another Python that this KT no longer uses. |  |
+| `GET /api/app/old-copies` | Older releases of KT and libraries for another Python that this KT can do without. |  |
 | `POST /api/app/old-copies/delete` | Delete them; the new list, with the ids of those a program uses in `kept`. | `{ids*}` |
 | `POST /api/app/open-session` | Make a `.kohakutr` file of the server's machine available as a saved session. | `?wait, operation` `{path*}` |
 | `POST /api/app/rollback` | Roll a launcher-managed installation back to its previous pointer. |  |
@@ -813,6 +817,7 @@ server shows the types.
 | `POST /api/studio/raise/creatures/{name}/restore` | Make files of the creature what they were then. | `{files*}` |
 | `POST /api/studio/raise/creatures/{name}/start-over` |  | `{kind*}` |
 | `POST /api/studio/raise/creatures/{name}/values` | Keep values for the `${VAR}` of its config in the key store of KT. | `{values*}` |
+| `POST /api/studio/raise/creatures/{name}/wake` | Send the trial now what one of its timers or schedules sends when it is due. | `{trigger*}` |
 | `POST /api/studio/raise/creatures/{name}/works-in` | Have the trial work in another folder. | `{folder*}` |
 | `GET /api/studio/raise/sessions/{session_id}` | The name its team would be saved under, and whether that is taken. |  |
 | `POST /api/studio/raise/sessions/{session_id}/creature` | Make a creature of one in the session, with a file of what was said. | `{creature_id*}` |
@@ -857,3 +862,4 @@ server shows the types.
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/usage` | Return tokens and cost since a moment, in total and by session, largest first. | `?since*` |
+| `GET /api/usage/report` | The use of the last `days` days as `text`, as `kt usage` prints it. | `?days, language` |

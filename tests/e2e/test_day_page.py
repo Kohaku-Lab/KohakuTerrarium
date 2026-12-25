@@ -131,10 +131,20 @@ def test_a_conversation_is_the_same_while_written_and_when_read_again(
         assert "lost.txt is not there" in lost.locator("p").first.inner_text()
 
         is_whole(view)
+        # A second window that is open beside it has the answer without reading again.
+        other = browser.new_page(
+            viewport={"width": 1280, "height": 700}, locale="en-US"
+        )
+        other.goto(f"{server.url}/?open=session/{sid}")
+        other.locator("img[alt=shelf]").wait_for(timeout=SHOWN)
         box.fill("/status")
         page.keyboard.press("Enter")
         answered = view.locator("section", has=page.locator("code", has_text="/status"))
         answered.get_by_text("Messages").first.wait_for(timeout=SHOWN)
+        beside = other.locator("section", has=other.locator("code", has_text="/status"))
+        beside.get_by_text("Messages").first.wait_for(timeout=SHOWN)
+        assert (answered.count(), beside.count()) == (1, 1)
+        other.close()
         page.reload()
         answered.get_by_text("Messages").first.wait_for(timeout=SHOWN)
         assert answered.count() == 1

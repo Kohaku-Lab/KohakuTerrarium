@@ -22,7 +22,12 @@ from typing import TYPE_CHECKING, Literal
 from kohakuterrarium.cli.kept_aside import tell_unsaved
 from kohakuterrarium.cli.leaving import Leaving
 from kohakuterrarium.cli.missing_pictures import NotRepaired, ask_about
-from kohakuterrarium.cli.notes import packages_watched, tell_config_notes
+from kohakuterrarium.cli.left_out import ask_about_parts
+from kohakuterrarium.cli.notes import (
+    packages_watched,
+    tell_config_notes,
+    tell_guards,
+)
 from kohakuterrarium.cli.piped_input import PipedRun, stdin_is_piped
 from kohakuterrarium.cli.resume_progress import progress_line
 from kohakuterrarium.cli.session_file import (
@@ -38,6 +43,7 @@ from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.file.scope import share_of
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
@@ -71,6 +77,8 @@ resolve_drive_kwargs = deferred(
 )
 join_running = deferred("kohakuterrarium.cli.resume_there:join_running")
 resume_there = deferred("kohakuterrarium.cli.resume_there:resume_there")
+go_on_in_server = deferred("kohakuterrarium.cli.resume_there:go_on_in_server")
+gem_of = deferred("kohakuterrarium.studio.gems.saved:gem_of")
 TaskRun = deferred("kohakuterrarium.cli.task.work:TaskRun")
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 _run_classes = deferred_module("kohakuterrarium.studio.sessions.live.run_classes")
@@ -118,11 +126,15 @@ def resume_cli(
     missing_images: "MissingImagesPolicy | None" = None,
     here: bool = False,
     task: Task | None = None,
+    all_parts: bool = False,
 ) -> int:
     """Resume an agent or terrarium session via the engine.
 
-    One that a worker has is resumed on that machine by the running KT; ``here`` goes
-    on with the copy on this computer.
+    One that a worker has is resumed on that machine by the running KT, and that of a
+    Gems by the KT server; ``here`` goes on with the file on this computer.
+
+    ``all_parts`` uses what only the file of a session from elsewhere names; without it
+    a person at the terminal is asked once.
 
     ``io_mode`` selects the resumed surface (see the module); no mode opens
     ktui. ``log_stderr="auto"`` skips stderr mirroring because every surface
@@ -170,11 +182,17 @@ def resume_cli(
                 missing_images=missing_images,
                 by_script=by_script,
                 task=task,
+                all_parts=all_parts,
             ),
         )
         if code is not None:
             return code
         path = row.here
+    if not (here or _reads_lines(io_mode) or ktui_unavailable()):
+        if gem := gem_of(path):
+            home = "{name} is a Gems: it lives in the KT server, and so its conversation opens there."
+            print(say(home, name=gem), file=sys.stderr)
+            return go_on_in_server(str(path), llm)
 
     try:
         path = resolve_resume_path(path)
@@ -187,7 +205,12 @@ def resume_cli(
         code = _in_server(
             stopped,
             lambda: join_running(
-                path, llm=llm, io_mode=io_mode, by_script=by_script, task=task
+                path,
+                llm=llm,
+                io_mode=io_mode,
+                by_script=by_script,
+                task=task,
+                all_parts=all_parts,
             ),
         )
         if code is not None:
@@ -209,7 +232,11 @@ def resume_cli(
     try:
         check_picked_model(llm)
         with stopped.watched(signals=by_script):
-            run = _run(path, resolved_pwd, llm, io_mode, missing_images, task)
+            if not all_parts:
+                all_parts = ask_about_parts(path, resolved_pwd, asks=not by_script)
+            run = _run(
+                path, resolved_pwd, llm, io_mode, missing_images, task, all_parts
+            )
             result = asyncio.run(watched(stopped.ends_with(run)))
     except KeyboardInterrupt:
         result = stopped.told()
@@ -266,7 +293,7 @@ def _resolve_missing_pwd(path, pwd_override: str | None) -> str | None | Literal
         saved = (read_session_meta(path) or {}).get("pwd", "")
     except Exception:
         return pwd_override
-    if not saved or os.path.isdir(saved):
+    if not saved or share_of(saved) or os.path.isdir(saved):
         return pwd_override
     if not is_terminal(sys.stdin):
         gone = (
@@ -292,6 +319,7 @@ async def _run(
     io_mode: str | None,
     missing_images: "MissingImagesPolicy | None" = None,
     task: Task | None = None,
+    all_parts: bool = False,
 ) -> int:
     """Resume the engine and run the task or the selected interactive surface."""
     surface = io_mode or "lines"
@@ -316,6 +344,7 @@ async def _run(
                     llm=llm,
                     missing_images=missing_images or "error",
                     image_repair_confirmation=confirmation,
+                    use_all_parts=all_parts,
                     **resolve_drive_kwargs(),
                 )
             break
@@ -342,6 +371,7 @@ async def _run(
         # — alias it to the rich inline CLI.
         if io_mode != "ktui":
             tell_config_notes(engine.list_creatures())
+            tell_guards(engine.list_creatures())
         if task is not None:
             members = engine.list_creatures()
             for member in members:

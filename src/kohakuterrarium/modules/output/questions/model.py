@@ -13,16 +13,25 @@ _VERSION_ID = re.compile(r"(q_[0-9a-f]{6})-(\d+)")
 _ADDRESS = re.compile(r'\[answer to q_[0-9a-f]{6} "[^\n]*?"(?: from [^\n\]]*)?\] ')
 # What follows a pressed yes to a card with calls: alone, and with words or remarks.
 _RUNS = (
-    ". The calls you listed run without asking again.",
-    ", with what is said below. Do that first; then the calls you listed run without "
-    "asking again.",
+    ". Now make each call you listed as a call of its own, word for word: only so they "
+    "run without asking again. A look at the result is a further call.",
+    ", with what is said below. Do that first; then make each call you listed that "
+    "still fits as a call of its own, word for word: only so they run without asking "
+    "again. A look at the result is a further call.",
 )
 _RUN_THEM = (
     ". Now run the commands you listed, just as they stand on the card.",
     ", with what is said below. Do that first; then run the commands you listed.",
 )
-_ORDERS = (*_RUNS, *_RUN_THEM)
+# As sessions of earlier versions hold them.
+_FORMER = (
+    ". The calls you listed run without asking again.",
+    ", with what is said below. Do that first; then the calls you listed run without "
+    "asking again.",
+)
+_ORDERS = (*_RUNS, *_RUN_THEM, *_FORMER)
 YES = "yes"
+NOT_NOW = "no, or not now"
 NO = "no"
 SUBMIT = "submit"
 # Source of the slips about questions.
@@ -121,9 +130,9 @@ def answer_words(answer: Answer) -> str:
     """The answer as the creature reads it."""
     match answer.kind:
         case "yes":
-            said = "yes"
+            said = YES
         case "no":
-            said = "no, or not now"
+            said = NOT_NOW
         case "option":
             said = f'picked "{", ".join(answer.options)}"'
         case _:
@@ -225,8 +234,23 @@ def without_orders(said: str) -> str:
 def in_full(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
     """The question with its numbered options, for a place that has no buttons."""
     lines = [as_text(spec, say)]
-    lines += map(_option_line, spec.get("options") or ())
+    for option in spec.get("options") or ():
+        lines.append(_option_line(option))
+        lines += [f"   {_shown_line(one)}" for one in option.get("show") or ()]
     return "\n".join(lines)
+
+
+def how_to_answer(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
+    """What to type, for a place that has no buttons."""
+    if spec.get("options"):
+        return say("(Type a number, or your own words.)")
+    if spec.get("takes_yes"):
+        return say(
+            "(Type {yes}, {no}, or what should be different.)",
+            yes=say("yes"),
+            no=say("no"),
+        )
+    return say("(Write your answer, now or later.)")
 
 
 def in_short(spec: dict[str, Any]) -> str:
@@ -248,8 +272,7 @@ def as_card(event: OutputEvent, say: Callable[..., str] = _plain) -> OutputEvent
     if not spec.get("question_id") or spec.get("wait"):
         return None
     title, _, body = in_full(spec, say).partition("\n")
-    how = say("(Write your answer, now or later.)")
-    body = f"{body.strip()}\n\n{how}".strip()
+    body = f"{body.strip()}\n\n{how_to_answer(spec, say)}".strip()
     return OutputEvent(type="card", payload={"title": title, "body": body})
 
 
@@ -270,10 +293,12 @@ def _shown_line(one: dict[str, Any]) -> str:
         case "link":
             return f'- {one["url"]}'
         case _:
-            return f'- {one["name"]}'
+            command = (one.get("git") or {}).get("command")
+            return f'- {one["name"]}{f"  ({command})" if command else ""}'
 
 
 __all__ = [
+    "NOT_NOW",
     "ANSWER_PREFIX",
     "MAX_TITLE",
     "NO",
@@ -284,6 +309,7 @@ __all__ = [
     "answer_message",
     "as_card",
     "as_text",
+    "how_to_answer",
     "in_full",
     "is_proposal",
     "is_question_id",

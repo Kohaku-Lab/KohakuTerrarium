@@ -186,21 +186,28 @@ class Chat:
         return [(one["machine"], one["waits"]) for one in self._notes("answering")]
 
 
+def _said_in(path) -> list[str]:
+    store = SessionStore.open_readonly(path)
+    try:
+        return _said(store.get_events("bay"), {})
+    finally:
+        store.close(update_status=False)
+
+
 def _has_all(desk: Kt) -> bool:
     """Whether the file of the desk has the whole long answer."""
     [path] = desk.sessions(".kohakutr")
-    store = SessionStore.open_readonly(path)
-    try:
-        return _said(store.get_events("bay"), {})[-1] == "".join(STEPS)
-    finally:
-        store.close(update_status=False)
+    return _said_in(path)[-1] == "".join(STEPS)
 
 
 class Machines:
     """A host and a worker, ``desk``, whose cable was pulled in the middle of an answer."""
 
-    def __init__(self, server: Server, desk: Kt, cable: Cable, join: tuple) -> None:
+    def __init__(
+        self, server: Server, host: Kt, desk: Kt, cable: Cable, join: tuple
+    ) -> None:
         self.server, self.desk, self.cable, self._join = server, desk, cable, join
+        self._host = host
         self.worker = desk.start(*join)
         self.chat: Chat | None = None
 
@@ -232,11 +239,17 @@ class Machines:
             self._join_team(made, mate)
         chat.say("Do all the steps")
         wait_until_sync(lambda: chat.shown() == ASKED, what="the question")
+        wait_until_sync(self._host_has_question, what="the question on the host")
         self.cable.pull()
         wait_until_sync(lambda: not self.connected(), what="the desk to be away")
         [path] = self.desk.sessions(".kohakutr")
         artifacts_folder(path).mkdir(exist_ok=True)
         (artifacts_folder(path) / "cat.png").write_bytes(PICTURE)
+
+    def _host_has_question(self) -> bool:
+        """Whether the question is in the host's own copy; the page reads the desk."""
+        [path] = self._host.sessions(f"{self.chat.session_id}.kohakutr")
+        return _said_in(path)[:3] == ASKED
 
     def _join_team(self, made: dict, mate) -> None:
         body = {"config_path": str(mate), "pwd": str(mate), "on_node": "_host"}
@@ -356,7 +369,7 @@ def _two_machines(host: Kt, desk: Kt):
     with host.serve(*options) as server, Cable(door) as cable:
         address = ("--host", f"ws://127.0.0.1:{cable.port}", "--token", TOKEN)
         join = ("lab-client", *address, "--name", "desk")
-        both = Machines(server, desk, cable, join)
+        both = Machines(server, host, desk, cable, join)
         both.door = f"ws://127.0.0.1:{door}"
         try:
             yield both

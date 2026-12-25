@@ -133,6 +133,7 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "已从事件 {event} 分支 → {path}\n用这个继续：kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": ("分支里没有：{names}。原因写在分支里。"),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "--continue、--open 或 --stop 后面要接旁支对话的任务编号"
@@ -514,6 +515,9 @@ WORDS = {
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual：现在进行一轮，用 /goal resume 进行下一轮"
     ),
+    "goes on by itself until it is reached; /goal pause holds it": (
+        "会自己一直做到达成为止；用 /goal pause 暂停"
+    ),
     "(+{n} more)": "（还有 {n} 个）",
     "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "这里还有 {n} 个进行中的驱力：{drives}；可用 /goal pause|cancel <id> 暂停或取消",
     "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "这里还有 {n} 个进行中的驱力：{drives}；可用 /goal pause|cancel <id> 暂停或取消",
@@ -570,6 +574,16 @@ WORDS = {
     "The service of the model cannot be reached": "连不上模型的服务",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "先用 {command} 连接模型，再把消息发一次。对话都还在。"
+    ),
+    # While a service has a request and has not begun to answer
+    "The service of {service} has the request and has not begun to answer": (
+        "{service} 的服务收到了请求，还没有开始回答"
+    ),
+    "The service of {service} is at work and has not begun to answer": (
+        "{service} 的服务正在处理，还没有开始回答"
+    ),
+    "The model of {service} is thinking and has not begun to answer": (
+        "{service} 的模型正在思考，还没有开始回答"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} 的服务没有回应。",

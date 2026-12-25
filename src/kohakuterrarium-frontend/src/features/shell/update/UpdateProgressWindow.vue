@@ -23,9 +23,12 @@ const { t } = useI18n()
 /** The parts of an update the launcher tells of, each with its own text. */
 const PARTS = ["resolve", "download", "extract", "smoke", "done", "failed"]
 const title = computed(() => t(`software.progress.${PARTS.includes(progress.phase) ? progress.phase : "starting"}`))
-/** How much has come, or why it ended: the rest of what the launcher says is what the title says. */
+/** The size at the end of what the launcher says, which speaks the language of its computer. */
+const SIZE = /\d+(?: \/ \d+)? MB$/
+/** How much has come, or why it ended. */
 const detail = computed(() => {
   if (progress.status === "lost") return t("software.progress.lost")
-  return progress.phase === "download" || progress.status === "failed" ? progress.message : ""
+  if (progress.status === "failed") return progress.message
+  return progress.phase === "download" ? (progress.message.match(SIZE)?.[0] ?? "") : ""
 })
 </script>

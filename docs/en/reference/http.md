@@ -145,7 +145,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | Show a creature with another picture: `{look}`, the id of a look of KT or one of `GET /api/looks`. 400 names those there are. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
-| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason, did not come back; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
+| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason (`said`: in the languages of the page), did not come back, `title` names its session; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
 | `POST /api/sessions/restore-state/retry`, `POST /api/sessions/restore-state/dismiss` | Try one of those sessions again, or stop listing it: `{path}`. |
 
 A session is `{"session_id", "name", "creatures", "channels", "created_at",
@@ -376,11 +376,15 @@ Copy a session up to one place into a new one.
 - Body: `at_turn` with `agent` (default: the primary creature) and `branch` (the version of
   the turn, when it has several), or `at_event_id`; optional `name` and `mutate`
   (`{"kind", "args"}`).
-- Response: `{"session_id", "fork_point", "path", "name", "on_node"}`; the new session is opened by
-  `name`, on the machine `on_node` (empty for this one).
+- Response: `{"session_id", "fork_point", "path", "name", "on_node", "missing", "machines_missing"}`;
+  the new session is opened by `name`, on the machine `on_node` (empty for this one).
 - A team on several machines is copied as a whole: each part on its machine, up to the same moment.
-- A creature that joined after that place is not in the new session, nor are the channels it made.
   `at_event_id` counts in the session that is asked. The answer is about the copy of that one.
+- The new session has the team as it was at that place: who joined later is not in it, who left
+  later is, and channels, wiring, names and creators are those of then.
+- `missing` names creatures that were in the team then, or may have been, and are not in the new
+  session because the first one, from an older KT, does not know enough of them.
+  `machines_missing` names machines whose files of the team are gone. The new session says so too.
 - Status codes: `201`, `400` (no such place), `404`, `409` (a job runs across that place, or what
   another machine wrote last has not arrived here yet).
 
@@ -406,7 +410,8 @@ away has that machine in `away_at`; its answer waits here until the machine is b
 `parts_away` names the machines that are away with a part of a running team; `turn` tells
 only of the other parts.
 A row that Studio keeps (`kept_by.kind` is `studio`) has `called`, the name to show for who
-speaks there: `{"keeper": "tea-friend"}`.
+speaks there: `{"keeper": "tea-friend"}`. One of a comparison has `generation` as well, the
+generation of the creature that speaks: `{"id", "at", "by", "why", "now"}`.
 
 With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that
 changed since the answer with that `mark`, and the `id` of each that is gone. For an empty
@@ -486,9 +491,9 @@ the old file) or `damaged` (the newer file is).
 
 ### `GET /api/app/old-copies`
 
-What KT itself no longer uses on this computer: `{"items", "bytes"}`. An item has `id`,
-`kind`, `version`, `path` and `bytes`. `kind` is `release` (a KT from before apt or dnf
-installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
+What KT itself can do without on this computer: `{"items", "bytes"}`. An item has `id`,
+`kind`, `version`, `path` and `bytes`. `kind` is `kept` (a KT that stays after an update to go
+back to), `release` (a KT from before apt or dnf installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
 For the administrator.
 
 ### `POST /api/app/old-copies/delete`
@@ -835,6 +840,12 @@ like `GET /api/node`, and `409` when the creatures run in the server.
 Have a creature go on with the turn that was cut off (its turn status has
 `"cut_off": true`). Response: `{"going": bool}`, `false` when there is none.
 
+### `POST /api/sessions/{session_id}/go-on`
+
+Have every creature of the session go on that one restart of KT cut off. Body `{"id"}`: that of
+an entry of `cut_off` (`{id, creatures, at}`) in `GET /api/sessions/open`. Response:
+`{"going": [names]}`, empty when nothing of it waits any more.
+
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
 End the wait of a creature whose model's service does not answer. Body `{"stop": bool}`:
@@ -844,6 +855,12 @@ End the wait of a creature whose model's service does not answer. Body `{"stop":
 how many there are (0: no end) and the sub-agent that waits, or an empty text. `waits_since`
 (or null) and `waited_s` say how much of the turn was no work. The chat socket sends the
 same as a `service_outage` frame, with `null` when the wait is over.
+
+A request that a service has had for 20 seconds without beginning to answer is no such wait. The
+chat socket tells it as a `service_silence` frame, `"silence": [{"service", "waits_since", "how",
+"job"}]`, whenever that list changes, empty once all have an answer; `session_info` carries it too.
+`how` is `silent`, `works` (the service sends signs of life) or `thinks`; `job` is the job id of
+the sub-agent that asks, or an empty text for the creature itself.
 
 ## Gems
 

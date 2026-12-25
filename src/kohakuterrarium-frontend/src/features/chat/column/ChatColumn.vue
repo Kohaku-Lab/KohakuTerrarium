@@ -6,7 +6,7 @@
       <RoomEmpty v-if="room.channel.value" />
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
-    <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :reconnecting="chat.wsStatus === 'reconnecting' && !(chat.awaitsFirstConnection && opening) && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw">
+    <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :processing-quiet="silent" :reconnecting="chat.wsStatus === 'reconnecting' && !(chat.awaitsFirstConnection && opening) && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw">
       <template v-if="room.channel.value" #over>
         <RoomScreens @shown="viewport.isNearBottom.value && viewport.followAfterSend()" />
         <RoomPill v-if="room.pill.value || newBelow" :has-new="newBelow" @latest="conversation.jumpToLatest" />
@@ -83,6 +83,7 @@ import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
 import { popupOpen } from "@/platform/keyboard/focus/popups"
 import { openModel } from "@/features/session/chat/slash/commandPages"
 import { useOutage } from "@/features/session/chat/outage/useOutage"
+import { useSilence } from "@/features/session/chat/outage/useSilence"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
 import { commandPages } from "@/features/session/chat/slash/commandPages"
 import { useComposerSend } from "@/features/session/chat/useComposerSend"
@@ -207,6 +208,7 @@ const silentMachine = computed(() => {
   return cluster.isSilent(machine) ? machine : ""
 })
 const unsaved = computed(() => (chat.unsavedByTab?.[tabKey.value] && (viewport.messages.value || []).findLast(isSavingNote)?.note) || null)
+const silence = useSilence(tabKey, () => chat)
 // Nothing is known of the work while the server does not answer.
 const answerWaits = computed(() => Object.values(chat.answersOut || {}).some((answer) => !answer.ended && answer.tab === tabKey.value))
 const showProcessing = computed(() => !serverSilent.value && !answerWaits.value && (!!outage.line.value || !!room.workingLine.value || !!recovery.value || (!waitingBelow.value.length && (runningJobs.value > 0 || streaming.value))))
@@ -220,9 +222,10 @@ const processingLabel = computed(() => {
   const n = runningJobs.value
   if (recovery.value) return recoveryLabel(recovery.value, n, it)
   if (asked.value) return it("chat.processingAsk")
+  if (silentMachine.value) return it("machine.silent", { machine: silentMachine.value })
+  if (silence.line.value) return silence.line.value
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
-  if (silentMachine.value) return it("machine.silent", { machine: silentMachine.value })
   if (streaming.value && n) return it("chat.processingStreamingBg", { n })
   if (streaming.value && quiet.value) return it("chat.processingStreamingFor", { n: quiet.value })
   if (streaming.value) return it("chat.processingStreaming")
@@ -250,7 +253,8 @@ const watchDraft = computed(() => {
   return key && !pearlHost.isShown(key) ? { label: it("pearl.watch"), run: () => pearlHost.show(key) } : null
 })
 
-const lineActions = computed(() => (outage.line.value ? outage.actions.value : watchDraft.value ? [watchDraft.value] : []))
+const silent = computed(() => !!silence.line.value && processingLabel.value === silence.line.value)
+const lineActions = computed(() => (outage.line.value ? outage.actions.value : silent.value ? silence.actions.value : watchDraft.value ? [watchDraft.value] : []))
 
 // With a look the creature itself stands at the end of the conversation, also when it rests.
 const look = computed(() => (looksShown.value && !room.channel.value && lookOf(creature.value?.look)) || null)

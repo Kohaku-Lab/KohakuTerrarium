@@ -204,9 +204,7 @@ class TestGoalCommand:
         # as an operator (graph-authority is denied downstream, not defaulted on).
         assert svc.create_call.operator is False
 
-    async def test_set_defaults_to_manual_autonomy(self):
-        # The command shares the registration default: no self-continuing
-        # loop unless the user asks for one.
+    async def test_a_goal_goes_on_by_itself_unless_the_user_says_manual(self):
         svc = _FakeService(views=[])
         res = await GoalCommand()._execute(
             "set Fix the auth race",
@@ -218,9 +216,21 @@ class TestGoalCommand:
             ),
         )
         assert res.success, res.error
-        assert svc.create_call.request.spec["autonomy"] == "manual"
+        assert svc.create_call.request.spec["autonomy"] == "continue_when_ready"
         assert svc.wake_call.drive_id == "d1"
-        assert "note: autonomy=manual" in res.output
+
+        svc = _FakeService(views=[])
+        res = await GoalCommand()._execute(
+            "set autonomy=manual Fix the auth race",
+            _ctx(
+                service=svc,
+                creature_id="worker",
+                principal="user:alice",
+                is_operator=True,
+            ),
+        )
+        assert res.success, res.error
+        assert svc.create_call.request.spec["autonomy"] == "manual"
 
     async def test_set_reports_other_live_goals(self):
         svc = _FakeService(

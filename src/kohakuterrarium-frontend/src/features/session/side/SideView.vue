@@ -2,12 +2,12 @@
   <aside ref="panelEl" class="kt-v2-panel kt-v2-edge relative h-full shrink-0 flex flex-col border-l" :style="{ width: isPinnedWidget ? `${widgetPx}px` : `${widthPct}%`, maxWidth: `${MAX_PCT}%` }" data-region :aria-label="showsMembers ? `# ${channel}` : title" data-test="v2-side">
     <!-- The canvas draws its own header line. -->
     <header v-if="side.kind !== 'canvas'" class="kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b kt-text-body font-medium text-warm-700 dark:text-warm-200">
-      <HelperMark :kind="side.kind === 'subagent' ? 'axolotl' : ''"><span :class="showsMembers ? 'i-carbon-user-multiple' : icon" class="text-warm-500" /></HelperMark>
+      <HelperMark :kind="side.kind === 'subagent' ? 'axolotl' : ''"><span :class="showsMembers ? 'i-carbon-user-multiple' : icon" class="shrink-0 text-warm-500" /></HelperMark>
       <span class="truncate">{{ showsMembers ? `# ${channel}` : title }}</span>
       <span class="flex-1" />
       <button v-if="isPinnedWidget && channel" class="i-carbon-user-multiple" :class="showsMembers ? 'text-iolite dark:text-iolite-light' : 'text-warm-400 hover:text-warm-700 dark:hover:text-warm-200'" :title="t(showsMembers ? 'members.hide' : 'members.show')" :aria-label="t('members.show')" :aria-pressed="showsMembers" data-test="v2-side-members" @click="membersWanted = !membersWanted" />
       <button v-if="isPinnedWidget" class="i-carbon-pin-filled text-iolite dark:text-iolite-light hover:text-warm-700 dark:hover:text-warm-200" :title="t('side.unpin')" :aria-label="t('side.unpin')" data-test="v2-side-unpin" @click="unpin" />
-      <button class="i-carbon-close text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('side.close')" data-test="v2-side-close" @click="ctx.closeSide()" />
+      <button class="i-carbon-close shrink-0 text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('side.close')" data-test="v2-side-close" @click="ctx.closeSide()" />
     </header>
     <div class="flex-1 min-h-0 overflow-hidden">
       <MembersPanel v-if="showsMembers" inside :channel="channel" />

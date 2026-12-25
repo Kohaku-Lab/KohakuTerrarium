@@ -21,7 +21,7 @@ from kohakuterrarium.studio.manage.unattended import mark_started
 from kohakuterrarium.studio.node.sessions.start import start_creature
 from kohakuterrarium.studio.raising.generations import Generations
 from kohakuterrarium.studio.raising.keeper.ordered import by_trial
-from kohakuterrarium.studio.sessions.live.tracking import STUDIO, keep
+from kohakuterrarium.studio.sessions.live.tracking import GENERATION, STUDIO, keep
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -95,7 +95,8 @@ async def _start(
         comes_back=False,
     )
     store = raising.engine._session_stores[session.session_id]
-    await mark_started(store, STUDIO, str(raising.folder), COMPARED)
+    about = {GENERATION: key}
+    await mark_started(store, STUDIO, str(raising.folder), COMPARED, about=about)
     path = session_path(raising.service, session.session_id)
     await asyncio.to_thread(keep, path, raising.mark())
     creature = raising.live(path)

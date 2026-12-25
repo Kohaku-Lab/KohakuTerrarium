@@ -44,7 +44,7 @@
         <StickerButton v-if="!guest" v-model:open="choosing" class="shrink-0 -mr-1 [@media(pointer:coarse)]:!mr-0 text-warm-500" :disabled="movePending" />
         <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :row="guestRow" @stop="stopGuest" @leave="removeGuest" />
         <PhoneModelChip v-else-if="isCompact" :tab-key="tabKey" />
-        <ComposerModelPicker v-else :tab-key="tabKey" />
+        <template v-else><ComposerModelPicker :tab-key="tabKey" /><ComposerAsking :tab-key="tabKey" /></template>
         <ActionButtons target="composer" :context="composerActionContext" button-class="w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10" icon-class="kt-text-body" />
         <span class="flex-1" />
         <ComposerContextMeter v-if="!guest" :tab-key="tabKey" />
@@ -87,6 +87,7 @@ import AnswersOut from "@/features/questions/AnswersOut.vue"
 import ComposerContextMeter from "@/features/session/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/features/session/chat/ComposerModelPicker.vue"
 import AttachmentMark from "@/features/session/chat/AttachmentMark.vue"
+import ComposerAsking from "@/features/session/asking/ComposerAsking.vue"
 import MentionList from "@/features/session/chat/mention/MentionList.vue"
 import { useMentionPick } from "@/features/session/chat/mention/useMentionPick"
 import QueueEdit from "@/features/session/chat/QueueEdit.vue"
@@ -112,8 +113,8 @@ import { waitingCount, waitingRows } from "@/features/chat/store/inbound/waiting
 
 /**
  * The v2 composer: queued messages and other events that wait for the creature, the pending-question banner, and the
- * chat composer with the slash menu, the model pill and the context
- * meter in its toolbar. On phones the pill is the model chip and compact /
+ * chat composer with the slash menu, the model pill, whether the creature asks
+ * before changes, and the context meter in its toolbar. On phones the pill is the model chip and compact /
  * clear live in the session menu. State and actions come from the
  * column's `useComposerSend` (the `composer` prop). Emits `show-pending`
  * with the newest unanswered question's message id, and `pick-file` to choose

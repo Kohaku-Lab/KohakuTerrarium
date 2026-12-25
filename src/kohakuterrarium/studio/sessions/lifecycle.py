@@ -366,8 +366,7 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
     A session that is still being resumed is not listed: creatures of it are missing.
     """
     meta_registry = meta_for(service)
-    out = listings_here(service)
-    coming = {one.session_id for one in out if is_coming_here(service, one.session_id)}
+    out, coming = listings_here(service)
     seen = {listing.session_id for listing in out}
     for sid in list(meta_registry.keys()):
         meta = meta_registry.get(sid)
@@ -646,7 +645,12 @@ async def set_look(
     ):
         if is_creature_here(service, creature_id):
             return await ask_here(service, "sessions.set_look", **asked)
-        return await service.node_call("sessions.set_look", asked, creature=creature_id)
+        given = await service.node_call(
+            "sessions.set_look", asked, creature=creature_id
+        )
+        # The host gives nobody else in the team this look.
+        await service.list_creatures()
+        return given
 
 
 async def stop_session(
@@ -692,19 +696,19 @@ async def _stop_session(
 ) -> list[dict[str, str]]:
     """Stop a session with its team; what of it is just being resumed gives way."""
     how = "ended" if end_conversation else "stopped"
-    coming = _being_resumed(service, session_id)
-    async with one_end(*coming, how=how):
+    files = _files_elsewhere(service, session_id)
+    async with one_end(*files, how=how) as gave_way:
         try:
             return await _stop_now(
                 service, session_id, end_conversation=end_conversation
             )
         except KeyError:
-            if not coming:
+            if not gave_way:
                 raise
             # Nothing of it ran yet.
-            await asyncio.to_thread(leave_closed, coming, ended=end_conversation)
+            await asyncio.to_thread(leave_closed, files, ended=end_conversation)
             returns = record_of(service).returns
-            returns.settle_graphs({normalize_session_stem(path) for path in coming})
+            returns.settle_graphs({normalize_session_stem(path) for path in files})
             return []
 
 
@@ -713,6 +717,18 @@ def _missed_graph(service, creature_id: str) -> str:
     if not isinstance(service, MultiNodeTerrariumService):
         return ""
     return record_of(service).returns.graph_of(creature_id)
+
+
+def _files_elsewhere(service, session_id: str) -> list[Path]:
+    """The files here of the session and its team, but for those that run here."""
+    if not isinstance(service, MultiNodeTerrariumService):
+        return []
+    team = record_of(service).team_of(service, session_id)
+    return [
+        service.mirror.path_of(one)
+        for one in sorted(team)
+        if not is_session_here(service, one)
+    ]
 
 
 def _being_resumed(service, session_id: str) -> list[Path]:
@@ -759,7 +775,8 @@ async def _stop_now(
 
 
 def _is_partly_away(service, session_id: str) -> bool:
-    """Whether a part of the session's team is on a machine that is away."""
+    """Whether a part of the session's team is on a machine that is away, or on one that
+    was started again and does not run it yet."""
     if not isinstance(service, MultiNodeTerrariumService):
         return False
     record = record_of(service)

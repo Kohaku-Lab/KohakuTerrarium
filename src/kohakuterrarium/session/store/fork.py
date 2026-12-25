@@ -1,8 +1,9 @@
 """Create independent session forks with event-range and lineage controls."""
 
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from contextlib import ExitStack
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -15,8 +16,11 @@ from kohakuterrarium.session.building import (
     fold_in,
     place,
 )
+from kohakuterrarium.session.own.seals import goes_on_as
 from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
+from kohakuterrarium.session.file_note import NOT_IN_BRANCH
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
+from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.store.records.allowed import GRANTED
 from kohakuterrarium.session.store.records.artifacts import is_incoming
 from kohakuterrarium.session.store.records.forked import carry_checkpoints
@@ -38,16 +42,23 @@ from kohakuterrarium.session.history.replay import (
     _coerce_branch_view,
     resolve_branch_view_strict,
 )
-from kohakuterrarium.session.store.cut import Cut
+from kohakuterrarium.session.store.cut import Cut, agent_of, moment_of
 from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
-from kohakuterrarium.session.store.latecomers import meta_without
 from kohakuterrarium.session.given import GIVEN_KEY
-from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY, TOLD_KEY
+from kohakuterrarium.session.machines.holder import (
+    HEARD_BY_KEY,
+    TEAM_KEY,
+    TEAM_WAS_KEY,
+    TOLD_KEY,
+)
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.protocol import SessionStoreLike
+from kohakuterrarium.session.store.team.latecomers import meta_without
+from kohakuterrarium.session.store.team.steps import is_team_row
+from kohakuterrarium.session.store.team.then import left_unsaid, team_then
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.unread_mail import MAIL_PREFIX
 from kohakuterrarium.session.vault.io import (
@@ -62,8 +73,9 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
-# manager of the whole KT started it or who gave it, its team on other machines, what its machine told
-# of it and who hears its channels, who visits it from outside, what it asks the user, and whether it runs.
+# manager of the whole KT started it, whether its clock rests, who gave it, its team on other
+# machines, what its machine told of it and who hears its channels, who visits it from outside,
+# what it asks the user, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
         "format_version",
@@ -71,9 +83,11 @@ _PARENT_ONLY_META = frozenset(
         "forked_children",
         "resume_successor",
         "started_by",
+        "clock_rests",
         GIVEN_KEY,
         "lent_name",
         TEAM_KEY,
+        TEAM_WAS_KEY,
         TOLD_KEY,
         HEARD_BY_KEY,
         GUESTS,
@@ -277,12 +291,12 @@ def _on_its_way(folder: str, names: list[str]) -> set[str]:
 
 
 def _collect_copy_range(
-    source: SessionStoreLike,
-    at_event_id: int,
+    source: SessionStoreLike, at_event_id: int, *, whole: bool = False
 ) -> tuple[list[tuple[str, dict[str, Any]]], dict[str, Any] | None]:
     """Return ordered events through the fork point and that point's event.
 
-    A pearl deleted later is gone from the fork too, for its files are.
+    A pearl deleted later is gone from the fork too, for its files are. ``whole`` gives
+    all events, for a file where the id alone does not say which were before.
     """
     source.events.flush_cache()
     in_range: list[tuple[str, dict[str, Any]]] = []
@@ -294,7 +308,7 @@ def _collect_copy_range(
         eid = evt.get("event_id")
         if not isinstance(eid, int):
             continue
-        if eid > at_event_id and not is_deletion(evt):
+        if eid > at_event_id and not whole and not is_deletion(evt):
             continue
         in_range.append((key, dict(evt)))
         if eid == at_event_id:
@@ -302,6 +316,73 @@ def _collect_copy_range(
     # Match replay ordering, using the storage key only as a stable tiebreaker.
     in_range.sort(key=lambda pair: (pair[1].get("event_id", 0), pair[0]))
     return in_range, fork_point
+
+
+@dataclass
+class _Place:
+    """Where a session is cut: ``who`` by the id of the event, the others also by the time."""
+
+    at_event_id: int
+    who: str
+    # When that is; None where no event says it, and all are cut by the id.
+    moment: float | None
+    # Whether other files were copied into this one: ids rise within a creature only.
+    is_mixed: bool
+    # The id before the first event of each agent that stays behind.
+    ends: dict[str, int] = field(default_factory=dict)
+
+    def split(self, events: list[tuple[str, dict[str, Any]]]) -> list[tuple[str, dict]]:
+        """The events before the cut."""
+        taken = []
+        for key, event in events:
+            agent = agent_of(key)
+            if self._is_before(agent, event):
+                taken.append((key, event))
+            else:
+                before = event["event_id"] - 1
+                self.ends[agent] = min(self.ends.get(agent, before), before)
+        return taken
+
+    def _is_before(self, agent: str, event: dict[str, Any]) -> bool:
+        if not self._is_by_time(agent) and event["event_id"] > self.at_event_id:
+            return False
+        if self.moment is None or (
+            _creature_of(agent) == _creature_of(self.who)
+            and not self._is_by_time(agent)
+        ):
+            return True
+        return (event.get("ts") or 0.0) <= self.moment
+
+    def _is_by_time(self, agent: str) -> bool:
+        return self.is_mixed and agent != self.who and self.moment is not None
+
+    def end_of(self, agent: str, last: int) -> int:
+        """The last id that counts for ``agent``, where ``last`` is that of the file."""
+        end = self.ends.get(agent, last)
+        return end if self._is_by_time(agent) else min(end, self.at_event_id)
+
+
+def _place_of(
+    source: SessionStoreLike,
+    events: list[tuple[str, dict[str, Any]]],
+    at_event_id: int,
+    moment: float | None,
+) -> _Place:
+    who = ""
+    if moment is None:
+        keys = (key for key, one in events if one["event_id"] == at_event_id)
+        if who := agent_of(next(keys, "")):
+            moment = moment_of(events, at_event_id)
+    return _Place(at_event_id, who, moment, _is_mixed(source))
+
+
+def _creature_of(agent: str) -> str:
+    """The creature whose log or whose attached agent's log this is."""
+    return agent.partition(":attached:")[0]
+
+
+def _is_mixed(source: SessionStoreLike) -> bool:
+    return bool(source.meta.get("merged_at") or source.meta.get("split_at"))
 
 
 def new_child_id(parent_session_id: str) -> str:
@@ -317,7 +398,8 @@ def _fill_child(
     parent_meta: dict[str, Any],
     *,
     child_session_id: str,
-    at_event_id: int,
+    taken: list[tuple[str, dict[str, Any]]],
+    at: _Place,
     fork_point_event: dict[str, Any] | None,
     mutate: Callable[[dict[str, Any]], dict[str, Any]] | None,
     created_at: str,
@@ -325,14 +407,21 @@ def _fill_child(
 ) -> None:
     """Write everything that the child has beside its artifacts."""
     dest.meta["format_version"] = FORMAT_VERSION
-    cut = Cut(source, [one for one in in_range if one[1]["event_id"] <= at_event_id])
-    later = cut.latecomers()
+    at_event_id = at.at_event_id
+    cut = Cut(source, taken)
+    moment = moment_of(taken, at_event_id) if at.moment is None else at.moment
+    then = team_then(source, moment, _creature_of(at.who))
+    later = cut.latecomers() | then.apart
     of_later = tuple(f"{agent}:" for agent in later)
+    in_range = [one for one in in_range if not one[0].startswith(_logs_of(then.apart))]
+    child_meta = dict(parent_meta)
+    then.change_meta(child_meta)
+    child_meta = meta_of_its_own(child_meta)
     # Child identity and lineage replace parent-local metadata after copying;
     # some records belong only to the parent.
     write_rows(
         dest.meta,
-        list(meta_without(meta_of_its_own(parent_meta), later).items()),
+        list(meta_without(child_meta, later).items()),
         what="child meta key",
     )
 
@@ -406,6 +495,7 @@ def _fill_child(
         and not k.startswith(of_later)
         and cut.keeps_state(k)
         and not is_checkpoint_key(k)
+        and not is_team_row(k)
         and not k.endswith(":branch_view")
         and not stays_when_forked(k)
         # What waits for its turn waits in the parent, and only that one runs. A call
@@ -414,12 +504,14 @@ def _fill_child(
         and not k.endswith(GRANTED)
     ]
     _copy_table(source.state, dest.state, keys=state_keys)
+    write_rows(dest.state, list(then.rows.items()), what="step of a team")
     for agent in saved_agents(source):
         if agent in later:
             continue
         clear_checkpoints(dest, agent)
+        end = at.end_of(agent, source.global_max_event_id)
         # The event at the fork point may be another one now.
-        through = at_event_id if mutate is None else at_event_id - 1
+        through = end if mutate is None else min(end, at_event_id - 1)
         carry_checkpoints(source, dest, agent, through)
         # Its requests begin like those of the parent, and find them cached.
         key = f"{agent}:{CACHE_KEY}"
@@ -441,7 +533,18 @@ def _fill_child(
     dest._global_event_id = 0
     dest._restore_counters()
     _copy_branch_views(source, dest)
+    were, maybe = left_unsaid(source, then, moment, cut.wrote, cut.behind)
+    if were or maybe:
+        add_file_note(dest, NOT_IN_BRANCH, were=were, maybe=maybe)
+        lineage["fork"]["missing"] = [*were, *maybe]
+        dest.meta["lineage"] = lineage
     dest.flush()
+
+
+def _logs_of(agents: Collection[str]) -> tuple[str, ...]:
+    """What the keys of the events of ``agents``, and of who is attached to them, begin
+    with."""
+    return tuple(f"{agent}:{of}" for agent in agents for of in ("e", "attached:"))
 
 
 def perform_fork(
@@ -453,6 +556,7 @@ def perform_fork(
     name: str | None = None,
     pending_job_ids: set[str] | None = None,
     may_be_empty: bool = False,
+    moment: float | None = None,
 ) -> SessionStoreLike:
     """Fork a session through one event, optionally rewriting that event.
 
@@ -460,6 +564,10 @@ def perform_fork(
     lineage, and the saved conversations up to the fork point, without any Drive
     commitment. It has its name once it is complete. With ``may_be_empty`` 0 stands for
     the place before the first event.
+
+    The child has the team that there was at the cut. ``moment`` is the time of the cut
+    where the event does not say it: that of another part of the team, or infinity for
+    the team as it is now.
     """
     if at_event_id < (0 if may_be_empty else 1):
         raise ValueError(
@@ -467,7 +575,13 @@ def perform_fork(
         )
 
     source.flush()
-    in_range, fork_point_event = _collect_copy_range(source, at_event_id)
+    events, fork_point_event = _collect_copy_range(
+        source, at_event_id, whole=_is_mixed(source)
+    )
+    at = _place_of(source, events, at_event_id, moment)
+    taken = at.split(events)
+    keys = {key for key, _event in taken}
+    in_range = [one for one in events if one[0] in keys or is_deletion(one[1])]
     if not in_range and not may_be_empty:
         raise ValueError(
             f"No events found with event_id <= {at_event_id}; refusing to fork"
@@ -505,11 +619,12 @@ def perform_fork(
                 in_range,
                 parent_meta,
                 child_session_id=child_session_id,
-                at_event_id=at_event_id,
                 fork_point_event=fork_point_event,
                 mutate=mutate,
                 created_at=created_at,
                 name=name,
+                taken=taken,
+                at=at,
             )
         finally:
             dest.close(update_status=False)
@@ -523,6 +638,7 @@ def perform_fork(
         if target.exists():
             raise FileExistsError(target)
         place(building, target)
+    goes_on_as(source.path, target)
 
     # A file of an older format belongs to the KT that wrote it; the child names it.
     version = parent_meta.get("format_version", FORMAT_VERSION)
