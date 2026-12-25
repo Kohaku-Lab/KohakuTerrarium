@@ -14,6 +14,7 @@ from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
 from kohakuterrarium.errors import PluginBlockError as PluginBlockError
 from kohakuterrarium.llm.profiles.background import BackgroundModel
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
+from kohakuterrarium.llm.room import Room, room_of
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
@@ -164,6 +165,12 @@ class PluginContext:
         if llm is None:
             return ModelIdentity(model=self.model or None)
         return model_identity_for(llm)
+
+    @property
+    def room(self) -> Room:
+        """The context of the model, which tells how much a plugin may add to it."""
+        llm = getattr(self.controller, "llm", None)
+        return room_of(llm or getattr(self._host_agent, "llm", None))
 
     @property
     def session_store(self) -> "SessionStore | None":
