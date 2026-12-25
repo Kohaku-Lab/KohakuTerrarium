@@ -22,7 +22,10 @@ async def brought_to(service: Any, node: str, ref: str) -> Brought:
     packed = await asyncio.to_thread(packed_config, ref)
     if "ref" in packed:
         return Brought(packed["ref"])
-    root = await push_bundle(service.host, node, packed["folder"], packed["files"])
+    # A creature there may have written into its folder since.
+    root = await push_bundle(
+        service.host, node, packed["folder"], packed["files"], keep_changed=True
+    )
     return Brought("/".join(filter(None, (root, packed["path"]))), root)
 
 

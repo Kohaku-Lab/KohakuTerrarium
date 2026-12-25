@@ -8,7 +8,7 @@
             ><span class="i-carbon-chevron-down text-xs text-warm-400 shrink-0"
           /></span>
           <span class="flex items-center gap-1.5 min-w-0 text-[12.5px] leading-4 text-warm-600 dark:text-warm-400"
-            ><span v-if="waiters.length" class="i-carbon-warning-alt text-amber shrink-0" /><CreatureMark v-else-if="!about" :state="state" data-test="touch-session-mark" /><span class="truncate" data-test="touch-session-state"><span v-if="about" class="font-semibold text-aquamarine-shadow dark:text-aquamarine-light"># </span>{{ line }}</span></span
+            ><span v-if="waiters.length" class="shrink-0" :class="ASKS_SIGN" /><CreatureMark v-else-if="!about" :state="state" data-test="touch-session-mark" /><span class="truncate" data-test="touch-session-state"><span v-if="about" class="font-semibold text-aquamarine-shadow dark:text-aquamarine-light"># </span>{{ line }}</span></span
           >
         </button>
       </template>
@@ -19,6 +19,7 @@
     </TouchHeader>
     <MachineNotice v-if="machine" v-show="!room.keyboard.value" strip :machine="machine" :session-name="sessionName" />
     <SplitNotice v-show="!room.keyboard.value" />
+    <StandingNotes v-show="!room.keyboard.value" />
     <ConfigNotes v-show="!room.keyboard.value" />
     <div class="flex-1 min-h-0 relative overflow-hidden">
       <ChatTab class="absolute inset-0">
@@ -36,6 +37,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import { channelOf } from "@/features/room/model/rows"
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import CreatureMark from "@/design/CreatureMark.vue"
@@ -48,6 +50,7 @@ import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import SplitNotice from "@/features/session/SplitNotice.vue"
+import StandingNotes from "@/features/session/StandingNotes.vue"
 import StripBar from "@/features/session/touch/StripBar.vue"
 import TouchLayers from "@/features/session/touch/TouchLayers.vue"
 import ApprovalDock from "@/features/session/touch/ask/ApprovalDock.vue"

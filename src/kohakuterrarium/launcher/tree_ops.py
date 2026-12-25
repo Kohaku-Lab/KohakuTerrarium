@@ -2,8 +2,7 @@
 
 Installed releases live under ``runtime/versions`` while an atomically replaced
 JSON pointer selects the release to launch. Partial directories are promoted
-only after structural validation, and rollback and garbage collection operate
-without mutating release contents.
+only after structural validation, and rollback does not touch their contents.
 """
 
 import datetime as _dt
@@ -14,7 +13,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from kohakuterrarium.launcher.feeds import current_py_abi_tag
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.paths import (
     manifest_path,
@@ -29,6 +27,7 @@ from kohakuterrarium.launcher.pointer import (
     read_active_pointer,
     write_active_pointer,
 )
+from kohakuterrarium.launcher.tags import current_py_abi_tag
 from kohakuterrarium.launcher.versions import version_key
 
 COMPILE_SECONDS = 300
@@ -205,30 +204,6 @@ def compile_release(version_root: Path) -> None:
         get_logger().warning("tree_ops: no bytecode for %s: %s", modules, e)
 
 
-def gc_old_versions(*, keep: int, always_keep: set[str]) -> list[str]:
-    """Delete old releases while retaining required and recent versions.
-
-    Return the names of directories removed. ``keep`` counts additional recent
-    releases beyond the versions in ``always_keep``.
-    """
-    log = get_logger()
-    installed = list_installed_versions()
-    kept = set(always_keep)
-    for ptr in installed:
-        if len(kept) >= len(always_keep) + keep:
-            break
-        kept.add(ptr.version)
-    removed: list[str] = []
-    for ptr in installed:
-        if ptr.version in kept:
-            continue
-        target = version_dir(ptr.version)
-        log.info("tree_ops: gc removing %s", target)
-        shutil.rmtree(target, ignore_errors=True)
-        removed.append(ptr.version)
-    return removed
-
-
 def revert_active_pointer() -> ActivePointer:
     """Find the latest non-active version that runs here and point at it.
 
@@ -279,7 +254,6 @@ __all__ = [
     "runs_here",
     "smoke_test_tree",
     "compile_release",
-    "gc_old_versions",
     "revert_active_pointer",
     "active_install_path",
     "python_for_active",

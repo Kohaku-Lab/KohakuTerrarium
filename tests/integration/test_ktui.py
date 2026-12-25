@@ -37,6 +37,7 @@ from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui import channels as ktui_channels
+from kohakuterrarium.builtins.ktui.around import kt as ktui_kt
 from kohakuterrarium.builtins.ktui import everywhere, guests, interactions
 from kohakuterrarium.builtins.ktui import shell as ktui_shell
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
@@ -836,11 +837,12 @@ async def _type(app: App, text: str, key: str = "enter") -> None:
     await asyncio.sleep(0.05 + 0.012 * len(text))
 
 
-async def _first_run(monkeypatch, tmp_path) -> None:
+async def test_the_first_start_without_a_model(monkeypatch, tmp_path) -> None:
     """No model yet: the offer opens once and then waits, as does the first message; a wrong address is put right
     and the creature answers the message."""
     creature = _creature(monkeypatch, tmp_path, [], "newcomer")
     creature.agent._adopt_llm(DeferredLLMProvider("No key. Run something."), "")
+    monkeypatch.setattr(everywhere, "LOOKS_EVERY", 0.1)
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "new-install"))
     monkeypatch.setenv("LC_ALL", "en")
     monkeypatch.setattr(local_servers, "_ADDRESSES", {})
@@ -914,9 +916,12 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             await asyncio.wait_for(run, 10)
 
 
-async def _lessons(monkeypatch, tmp_path) -> None:
+@pytest.mark.real_llm_provider
+async def test_the_tutorial_without_a_model(monkeypatch, tmp_path) -> None:
     """Without a model the tutorial plays its script: five lessons, one waiting question
     each, the last one in the session that was closed and resumed."""
+    monkeypatch.setattr(everywhere, "LOOKS_EVERY", 0.1)
+    monkeypatch.setattr(lessons, "CHECK_SECONDS", 0.05)
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "learner"))
     monkeypatch.setenv("LC_ALL", "en")
     monkeypatch.setattr(DemoProvider, "chunk_seconds", 0)
@@ -1584,7 +1589,7 @@ class TestKtuiWorkflow:
             second = approval(
                 "ask-1b", "Allow tool: edit?", tool="edit", args=shown_args(change)
             )
-            await _until(lambda: "! 2 waiting" in screen(), "both waiting")
+            await _until(lambda: "? 2 waiting" in screen(), "both waiting")
             assert "Allow tool: bash?" in screen() and "1 of 2" in screen()
             app.inject({"key": "alt+j"}, {"text": "1"}, {"key": "alt+j"})
             await _until(lambda: "fix 2 files y1221" in screen(), "still the input's")
@@ -1605,7 +1610,7 @@ class TestKtuiWorkflow:
 
             # ctrl+k lists what waits first, the oldest on top; enter opens it, nothing more
             third = approval("ask-1c", "Allow tool: glob?")
-            await _until(lambda: "! 2 waiting" in screen(), "two again")
+            await _until(lambda: "? 2 waiting" in screen(), "two again")
             app.inject({"key": "ctrl+k"})
             await _until(lambda: "needs you · solo" in screen(), "the palette")
             assert "fix 2 files" not in screen(), "in place of the input"
@@ -1643,7 +1648,7 @@ class TestKtuiWorkflow:
             # is pressed before it was seen is lost
             monkeypatch.setattr(interactions, "UNSEEN_SECONDS", 600)
             row = [approval(f"row-{n}", f"Allow tool: row{n}?") for n in range(1, 5)]
-            await _until(lambda: "! 4 waiting" in screen(), "four waiting")
+            await _until(lambda: "? 4 waiting" in screen(), "four waiting")
             await _settled()
             # enter opens it too, with nothing typed
             app.inject({"key": "enter"})
@@ -1838,21 +1843,21 @@ class TestKtuiWorkflow:
             app.inject({"key": "esc"})
             await _until(lambda: "message solo" in screen(), "the input box back")
 
-            # whoever looks for a Gem is told how to get one, not led to the plugin inside it
+            # whoever looks for a Gems is led to the list of them, not to the plugin inside
+            # it; without a KT to ask it says why, and the input is there again
+            def no_server() -> dict:
+                raise RuntimeError("KT has no room here")
+
+            monkeypatch.setattr(ktui_kt, "ensure_server", no_server)
             app.inject({"key": "ctrl+k"})
             await asyncio.sleep(0.2)
             app.inject({"text": "gem"})
             await _until(lambda: "›   /gems " in screen(), "the command found first")
             app.inject({"key": "enter"})
-            await _until(lambda: "kt gems connect Ruby" in screen(), "what to type")
-            assert "17M tokens" in screen(), "and what it uses in a month"
-            app.inject({"key": "enter"})
+            await _until(
+                lambda: "KT has no room here" in screen(), "why there is no list"
+            )
             await _until(lambda: "message solo" in screen(), "the input box again")
-            # the former name of the command leads there too
-            await _type(app, "/gem")
-            await _until(lambda: "kt gems connect Ruby" in screen(), "the same card")
-            app.inject({"key": "enter"})
-            await _until(lambda: "message solo" in screen(), "the input box once more")
 
             # bare /model opens the picker (not a printed list); esc leaves the model alone
             before = creature.agent.llm_identifier()
@@ -2111,9 +2116,46 @@ class TestKtuiWorkflow:
             assert (
                 creature.agent.output_router.default_output is not shell.focused.output
             )
-        await _first_run(monkeypatch, tmp_path)
-        with real_llm_providers():
-            await _lessons(monkeypatch, tmp_path)
+
+    async def test_the_conversation_of_one_that_left_opens_over_the_input(
+        self, monkeypatch, tmp_path
+    ):
+        used = {"prompt_tokens": 1200, "completion_tokens": 30}
+        answer = [ScriptEntry("the newt has slept", usage=used)]
+        app = App(backend="test", size=(100, 30), interrupt="event", report_keys=True)
+
+        def screen():
+            return "\n".join(app.screen())
+
+        async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+            root = _creature(monkeypatch, tmp_path, ["root here"], "root")
+            await engine.add_creature(root)
+            newt = _creature(monkeypatch, tmp_path, answer, "newt")
+            await engine.add_creature(newt, graph=root.graph_id)
+            shell = KtuiShell(engine, "root", KtuiConfig(renderer="inline"), app=app)
+            shell.attach(root)
+            shell.attach(newt)
+            run = asyncio.create_task(shell.run())
+            await _until(lambda: shell.composer is not None, "the composer")
+            await _type(app, "@newt how did you sleep")
+            await _until(
+                lambda: newt.status == "idle" and newt.agent.llm.call_log, "it"
+            )
+            await engine.remove_creature(newt)
+            await _until(lambda: "newt" not in shell.entries, "the newt gone")
+            app.inject({"key": "ctrl+k"})
+            await _until(lambda: shell.palette.covers, "the palette")
+            await _type(app, "newt")
+            await _until(
+                lambda: "newt left" in screen()
+                and "how did you sleep" in screen()
+                and "the newt has slept" in screen(),
+                "what it said",
+            )
+            app.inject({"key": "esc"})
+            await _until(lambda: "message root" in screen(), "the input box back")
+            shell.exit()
+            await asyncio.wait_for(run, 10)
 
     @pytest.mark.timeout(120)
     async def test_second_creature_buffers_until_focused(self, monkeypatch, tmp_path):
@@ -2253,9 +2295,13 @@ class TestKtuiWorkflow:
             def newts():
                 return [e for e in shell.entries.values() if e.view.name == "newt"]
 
-            await _until(newts, "the added creature")
+            await _until(lambda: "added newt" in screen(), "the added creature")
             [newt] = [e.creature for e in newts()]
+            # it stays in the session the user put it in, without a line too
+            await engine.connect(helper, newt, channel="passing")
+            await engine.disconnect(helper, newt, channel="passing")
             assert newt.graph_id == helper.graph_id
+            await engine.remove_channel(helper.graph_id, "passing")
             await engine.remove_creature(newt)
             await _until(lambda: not newts(), "it gone again")
 
@@ -2516,6 +2562,7 @@ class TestKtuiWorkflow:
             # the Graph page: who sends and who listens, changed where the picture shows it
             other = _creature(monkeypatch, tmp_path, [], "other")
             await engine.add_creature(other, graph=helper.graph_id)
+            await engine.enroll_members(helper.graph_id)
             await _until(lambda: "other" in shell.entries, "another creature")
             graph = engine.get_graph(helper.graph_id)
             app.inject({"key": "alt+2"})
@@ -2548,7 +2595,7 @@ class TestKtuiWorkflow:
             app.inject({"key": "up"}, {"key": "up"})
             await says("t stop")
             app.inject({"key": "t"})
-            await says("t start", "○ other", "stopped")
+            await says("t start", "● other", "stopped")
             assert not other.is_running
             app.inject({"key": "t"})
             await says("t stop", "● other")
@@ -2678,7 +2725,7 @@ class TestKtuiWorkflow:
             with monkeypatch.context() as plain:
                 plain.setenv("NO_COLOR", "1")
                 shell.refresh()
-                await _until(lambda: "○ helper" in "\n".join(app.screen()), "stopped")
+                await _until(lambda: "● helper" in "\n".join(app.screen()), "stopped")
                 assert "● root" in "\n".join(app.screen())
             app.inject({"resize": (100, 30)})
             await _until(lambda: "creatures" in "\n".join(app.screen()), "the rail")
@@ -2828,6 +2875,7 @@ class TestKtuiWorkflow:
             ScriptEntry("bob is greeted", match="Say hello to bob."),
             ScriptEntry("said while away", match="meanwhile"),
             ending,
+            between := ScriptEntry("word by word " * 12, "slowly now", 0.3),
             still := ScriptEntry("still at it " * 12, "take long", 0.3),
             ScriptEntry(
                 "[/ask]\n@@title=Left or right?\n@@wait=true\n[ask/]", match="show bob"
@@ -2881,7 +2929,7 @@ class TestKtuiWorkflow:
                 json={"config_path": str(creature)},
                 timeout=30,
             ).json()
-            slow = (slow, still)
+            slow = (slow, still, between)
             story = self._attached(
                 url, created["session_id"], tmp_path, slow, ending, monkeypatch
             )
@@ -2897,7 +2945,7 @@ class TestKtuiWorkflow:
         ending: ScriptEntry,
         monkeypatch,
     ) -> None:
-        slow, still = slow
+        slow, still, between = slow
         app = App(
             backend="test",
             size=(100, 30),
@@ -3056,6 +3104,27 @@ class TestKtuiWorkflow:
         monkeypatch.setattr(ktui_remote, "ws_connect", connect)
         await _until(lambda: not shell.is_busy(shell.focused), "the end of the turn")
 
+        # a reply that ends after the link is up and before its history is read stands there
+        # once
+        history = session.history
+
+        async def late_history(*args, **kwargs):
+            between.delay_per_chunk = 0
+            while (await session.get(members))[0]["turn"]["state"] == "running":
+                await asyncio.sleep(0.05)
+            return await history(*args, **kwargs)
+
+        await _type(app, "slowly now")
+        await _until(lambda: "word by word" in screen(), "the first words")
+        monkeypatch.setattr(session, "history", late_history)
+        redrawn.clear()
+        await session.drop()
+        await _until(lambda: bool(redrawn), "the history read late")
+        monkeypatch.setattr(session, "history", history)
+        await _until(lambda: not shell.is_busy(shell.focused), "the end of that turn")
+        texts = [m.text for m in shell.focused.view.messages.values()]
+        assert sum(text.count("word by word") for text in texts) == 12
+
         # nor is anything drawn twice when a creature joins while another one works; what it
         # asks shows at once. One that is gone cannot be written to, and what was typed stands
         # in the input box again
@@ -3076,7 +3145,7 @@ class TestKtuiWorkflow:
         chat = f"/api/sessions/{session_id}/creatures/{gone}/input"
         await session.post(chat, {"content": "show bob", "event_id": "to-bob"})
         await _until(lambda: "Left or right?" in screen(), "what bob asks")
-        await _until(lambda: "! bob" in _left(app), "his mark in the list")
+        await _until(lambda: "? bob" in _left(app), "his mark in the list")
         assert shell.is_busy(shell.focused)
         assert shell.focused.view.doc is shown
         # who works is not stopped without a question
@@ -3235,7 +3304,8 @@ class TestKtuiWorkflow:
         (info,) = await session.get(f"/api/sessions/active/{session_id}/creatures")
         assert info["llm_name"] == "acme/fresh-model"
 
-        # another session joined to this one and cut off again: ktui says where it went
+        # another session joined to this one, and its line taken off: ktui says where it
+        # went, and undo brings it back
         config = tmp_path / "alice"
         other = await session.post(
             "/api/sessions/active/agents", {"config_path": str(config), "name": "bob"}
@@ -3243,8 +3313,20 @@ class TestKtuiWorkflow:
         base = f"/api/sessions/topology/{session_id}"
         await session.post(f"{base}/merge/{other['session_id']}?channel=tips")
         await _until(lambda: len(shell.entries) == 2, "both in one session", 20)
-        await session.delete(f"{base}/channels/tips")
-        await _until(lambda: "of its own" in screen(), "where the other went", 20)
+        (bob,) = [cid for cid in shell.entries if cid != focus.creature_id]
+        edits = shell.chrome.pages.graph.edits
+        for again in (False, True):
+            edits.start(edits.toggle(bob, "tips", "listen"))
+            await _until(lambda: bob not in shell.entries, "the other gone", 20)
+            await _until(lambda: "of its own" in screen(), "where the other went", 20)
+            if not again:
+                edits.start(edits.undo())
+                await _until(
+                    lambda: bob in shell.entries
+                    and session.creatures[bob].listen_channels == ["tips"],
+                    "the other back on its line",
+                    20,
+                )
         assert len(shell.entries) == 1
         ((_, there),) = session.moved.items()
         assert there.session_id not in ("", session_id)
@@ -3586,10 +3668,36 @@ async def _goes_on_with_another(url: str, session_id: str) -> None:
             "the other conversation",
             30,
         )
-        # a pearl is not drawn here: its call says where it can be seen
-        assert f"to see it: {url}" in "\n".join(apps[1].screen())
+        await _what_all_sessions_have(apps[1])
         await _type(apps[1], "/exit")
         assert await asyncio.wait_for(run, 10) == 0
+
+
+async def _what_all_sessions_have(app: App) -> None:
+    """A call that made a pearl names ``/pearls``, where its text is read; ``/sessions`` pins
+    the other session, and says so."""
+    screen = lambda: "\n".join(app.screen())  # noqa: E731
+    assert "to see it: /pearls" in screen()
+    await _type(app, "/pearls")
+    await _until(lambda: "Kelp" in _picked_from(app), "the pearl in the list")
+    app.inject({"key": "enter"})
+    await _until(lambda: "b open in the browser" in screen(), "the pearl")
+    app.inject({"key": "esc"})
+    await _until(lambda: "b open in the browser" not in screen(), "it closed")
+    await _type(app, "/sessions")
+    await _until(lambda: "enter: rename, pin, hide" in screen(), "the saved sessions")
+    assert "Is this brief?" not in _picked_from(app), "the one that is open is left out"
+    app.inject({"key": "enter"})
+    await _until(lambda: "‹ back" in screen(), "what can be done with it")
+    await _type(app, "pin")
+    await _until(lambda: "pinned ·" in _picked_from(app), "that it is pinned")
+    app.inject({"key": "esc"})
+    await _until(lambda: "enter: rename" not in screen(), "the list closed")
+
+
+def _picked_from(app: App) -> str:
+    """The rows of the list over the input."""
+    return "\n".join(app.screen()).rpartition("╰")[2]
 
 
 def _every_frame(monkeypatch, app: App) -> list[str]:

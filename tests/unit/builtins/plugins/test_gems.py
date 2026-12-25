@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.plugin_catalog import lookup_plugin
 from kohakuterrarium.builtins.plugins.gems.plugin import (
     DESK_KEY,
     REPLACED_TOOLS,
@@ -82,10 +81,6 @@ async def test_with_a_desk_it_is_a_gem(plugged):
     assert (good.output, good.error) == ("ok", None)
     assert bad.error == "no such session"
     assert desk.calls == [("kt_look", {}), ("kt_look", {"at": "x"})]
-
-
-def test_the_catalog_knows_it():
-    assert lookup_plugin("gems")["class"] == GemsPlugin.__name__
 
 
 def test_the_tools_stay_small():

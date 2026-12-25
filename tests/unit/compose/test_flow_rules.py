@@ -1,4 +1,4 @@
-"""What holds in every place of a flow: a stop, commands, ends of rounds and of time."""
+"""What holds in every place of a flow: a stop, commands, failures, ends of time."""
 
 import asyncio
 
@@ -149,6 +149,56 @@ async def test_a_failed_item_stops_the_others():
     assert slow.working == 0
     left_out = (Router({"bad": pure(fail)}) | (lambda x: None)).each()
     assert await left_out(["bad", "bad"]) == [None, None]
+
+
+async def test_a_failed_branch_stops_the_others():
+    slow = _Slow()
+
+    async def fail(x):
+        while not slow.working:
+            await asyncio.sleep(0)
+        raise ValueError("bad branch")
+
+    with pytest.raises(ValueError, match="bad branch"):
+        await (slow & fail)("x")
+    assert slow.working == 0
+
+
+async def test_a_failed_fallback_names_the_first_failure():
+    def fail(error):
+        def raising(x):
+            raise error
+
+        return pure(raising)
+
+    with pytest.raises(RuntimeError, match="backup") as failure:
+        await (fail(ValueError("primary")) | fail(RuntimeError("backup")))("x")
+    assert str(failure.value.__cause__) == "primary"
+
+
+@pytest.mark.parametrize(
+    "again, waits",
+    [
+        (lambda flow: flow * 4, []),
+        # No wait after the last attempt.
+        (lambda flow: flow.retry(4, backoff=1.0, max_backoff=3.0), [1.0, 2.0, 3.0]),
+    ],
+    ids=["no wait", "longer each time, up to the most"],
+)
+async def test_the_waits_between_attempts(monkeypatch, again, waits):
+    asked, waited = [], []
+
+    async def sleep(seconds):
+        waited.append(seconds)
+
+    def fail(x):
+        asked.append(x)
+        raise ValueError("nope")
+
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    with pytest.raises(ValueError, match="nope"):
+        await again(pure(fail))("x")
+    assert (len(asked), waited) == (4, waits)
 
 
 async def test_time_runs_out_but_not_while_a_person_is_asked():

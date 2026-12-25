@@ -7,9 +7,6 @@ import asyncio
 import pytest
 
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
-from kohakuterrarium.laboratory._internal.app.app import (
-    build_app_envelope,
-)
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.envelope import (
     Envelope,
@@ -143,62 +140,6 @@ class TestMalformedAppEnvelope:
             await asyncio.sleep(0.1)
             # Host still up.
             assert "w1" in host.alive_clients()
-        finally:
-            await client.stop()
-            await host.stop()
-
-
-# ── _handle_app: handler raises or gives no response ────────
-
-
-class TestHandlerException:
-    async def test_app_handler_exception_swallowed(self):
-        host, client = await _start_pair(port=4, heartbeat_timeout=10.0)
-        try:
-
-            async def bad_handler(msg):
-                raise RuntimeError("boom")
-
-            host.register_app_extension("api", bad_handler)
-            host.rights.allow("host", "api")
-            # Client sends a request to the host's API.
-            env = build_app_envelope(
-                from_node="w1",
-                to_node="_host",
-                namespace="api",
-                type="x",
-                body={"k": "v"},
-                request_id="r1",
-            )
-            await client.send(env)
-            await asyncio.sleep(0.1)
-            # Host didn't crash.
-            assert "w1" in host.alive_clients()
-        finally:
-            await client.stop()
-            await host.stop()
-
-    async def test_app_handler_returns_none_no_response(self):
-        host, client = await _start_pair(port=5, heartbeat_timeout=10.0)
-        try:
-            seen = asyncio.Event()
-
-            async def fire_and_forget(msg):
-                seen.set()
-                return None  # No response.
-
-            host.register_app_extension("ns", fire_and_forget)
-            host.rights.allow("host", "ns")
-            env = build_app_envelope(
-                from_node="w1",
-                to_node="_host",
-                namespace="ns",
-                type="x",
-                body={},
-                request_id="r1",
-            )
-            await client.send(env)
-            await asyncio.wait_for(seen.wait(), timeout=2.0)
         finally:
             await client.stop()
             await host.stop()

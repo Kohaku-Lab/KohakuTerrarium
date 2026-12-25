@@ -145,6 +145,7 @@ export function useAttentionEffects() {
       return { title: event.title, body: prefs.state.notificationPreview ? event.body : "" }
     const waiting = event.kind === "waiting-input"
     const target = labelOf(event)
+    if (event.body) return { title: t("attention.notify.waitingTitle"), body: event.body }
     const title = waiting
       ? t("attention.notify.waitingTitle")
       : t("attention.notify.completedTitle")
@@ -358,8 +359,8 @@ export function useAttentionEffects() {
     const badgeUrl =
       prefs.state.faviconBadge && count
         ? faviconDataUrl(
-            count > 9 ? "9+" : String(count),
-            waiting.held.value ? "#dc2626" : "#2563eb",
+            waiting.held.value ? "?" : count > 9 ? "9+" : String(count),
+            waiting.held.value ? "#d4920a" : "#2563eb",
           )
         : null
     favicons.forEach((favicon, index) => {

@@ -189,6 +189,10 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
         ),
         (say("completion"), say("{n} tokens", n=tokens(usage.tokens_out))),
     ]
+    if shell.asks.now(entry) is None:
+        shell.asks.look(entry)
+    asks = shell.asks.words(entry)
+    rows += [(say("before changes"), asks)] if asks else []
     rows += [(say("cost"), money(cost, 3))] if any(cost.values()) else []
     if entry.view.queued_count:
         rows.append(

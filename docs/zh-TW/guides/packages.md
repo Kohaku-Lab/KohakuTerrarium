@@ -138,6 +138,7 @@ my-pack/
 你的套件以前有、現在沒有的外掛，把它的項目留在清單裡，寫上 `replaced_by: <現在該用的外掛>`。設定裡還寫著它的生物照樣啟動，使用者會讀到該換成哪一個，各處的列表不再列出舊的。沒有別的外掛接替時改寫 `gone: true`，使用者讀到的就是這個條目的 `description`，`description_i18n` 裡有的話用他的語言：
 
 ```yaml
+# kohaku.yaml
 plugins:
   - name: old_jar
     module: my_pack.plugins.old_jar     # 設定裡寫的
@@ -303,6 +304,15 @@ class MyProvider(BaseLLMProvider):
 - `credentials: external` (或 `none`) 表示後端自行處理登入：
   KohakuTerrarium 不會為它索取、儲存或檢查 API 金鑰，`kt login <name>`
   只會印出提示。
+- 20 秒都沒有回答時，聊天會說明對服務所知的情形。供應商可以在 `_stream_chat` 裡告知；沒有告知時，時間從呼叫開始算：
+
+  ```python
+  from kohakuterrarium.llm.stream.signs import Sign, tell_sign
+
+  tell_sign(Sign.SENT)    # 服務收到了請求
+  tell_sign(Sign.WORKS)   # 有動靜
+  tell_sign(Sign.THINKS)  # 模型在思考
+  ```
 - 錯誤可以用屬性 `refusal`（一個字典）說明自己是什麼。聊天、終端機和首次設定就會用使用者的語言顯示標題和處理辦法：
 
   ```python

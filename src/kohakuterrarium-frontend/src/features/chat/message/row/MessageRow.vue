@@ -65,7 +65,7 @@
   </div>
 
   <!-- User message -->
-  <div v-else-if="message.role === 'user'" class="ml-auto group relative" :class="editing ? 'w-[min(760px,92%)] max-w-[92%]' : 'kt-conversation-row max-w-[80%]'" @pointerenter="showActions" @focusin="showActions">
+  <div v-else-if="message.role === 'user'" class="ml-auto group relative" :class="[editing ? 'w-[min(760px,92%)] max-w-[92%]' : 'kt-conversation-row max-w-[80%]', { 'has-actions': hasActions }]" @pointerenter="showActions" @focusin="showActions">
     <MessageDecorators position="header" :message="messageInfo" />
     <div class="kt-conversation-user-bubble" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing, 'is-sticker': sticker }" @click="onBubbleTap">
       <div v-if="!sticker || message.queued" class="kt-text-caption text-warm-500 mb-1 flex items-center gap-1.5">
@@ -133,9 +133,9 @@
       </p>
     </div>
     <MessageDecorators position="footer" :message="messageInfo" />
-    <button v-if="!editing && !message.queued && !message.injectedMidTurn && messageIdx != null" type="button" class="chat-msg-ask sr-only" :aria-label="t('said.message')" :aria-expanded="actionsAsked || !!hasUserGroups" data-test="message-more" @click="actionsAsked = !actionsAsked" />
+    <button v-if="hasActions && !editing" type="button" class="chat-msg-ask sr-only" :aria-label="t('said.message')" :aria-expanded="actionsAsked || !!hasUserGroups" data-test="message-more" @click="actionsAsked = !actionsAsked" />
     <!-- Hover actions for user messages -->
-    <div v-if="actionsShown && !editing && !message.queued && !message.injectedMidTurn && messageIdx != null" class="absolute -bottom-5 right-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--right" :class="{ 'is-quiet': !actionsAsked && !hasUserGroups }">
+    <div v-if="hasActions && actionsShown && !editing" class="absolute -bottom-5 right-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--right" :class="{ 'is-quiet': !actionsAsked && !hasUserGroups }">
       <!-- Branch navigator on user message: shown only when this turn
            has multiple distinct user contents (i.e. an edit produced
            a sibling branch at this divergence point). -->
@@ -164,7 +164,7 @@
        parts, text, and images break the run — the batch identity is
        keyed on the first tool's id so streaming new tools into an
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
-  <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-conversation-row kt-answer-width max-w-[90%] group relative" @pointerenter="showActions" @focusin="showActions">
+  <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-conversation-row kt-answer-width max-w-[90%] group relative" :class="{ 'has-actions': hasActions }" @pointerenter="showActions" @focusin="showActions">
     <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden" :class="message.stopped ? 'is-stopped' : 'is-error'">
       <NoModelRow v-if="noModel !== null" :reason="noModel" :machine="chat.machineOfTab?.(messageTab) || ''" />
       <RefusedRow v-else-if="refused" :message="message" />
@@ -184,6 +184,7 @@
       <div v-if="noModel === null && !refused && errorHasMore && errorExpanded" class="px-3 pb-2 kt-text-caption font-mono whitespace-pre-wrap" :class="errorDetailTone">
         {{ errorText }}
       </div>
+      <MoreStep v-if="message.stopParts?.more" :message="message" />
     </div>
     <template v-else>
       <MessageDecorators position="header" :message="messageInfo" />
@@ -193,7 +194,7 @@
       <MessageDecorators position="footer" :message="messageInfo" />
     </template>
     <!-- Hover actions -->
-    <div v-if="actionsShown && endsAnswer && (message.parts?.length || message.isResponse)" class="absolute -bottom-5 left-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--left">
+    <div v-if="hasActions && actionsShown" class="absolute -bottom-5 left-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--left">
       <!-- Branch navigator on the assistant bubble: shown only when
            the current user-content group has more than one regen
            alternative. Edit-only branching does NOT light this up —
@@ -272,6 +273,7 @@ import { askerOf } from "./asker.js"
 import { errorText as wholeError, errorTitle, noModelReason } from "./messageError.js"
 import { useLaterParts } from "./laterParts.js"
 import NoModelRow from "./NoModelRow.vue"
+import MoreStep from "./MoreStep.vue"
 import RefusedRow from "./RefusedRow.vue"
 import { knowsRefusal } from "./refusal.js"
 import { isSettled } from "@/features/chat/message/fileNote.js"
@@ -567,6 +569,12 @@ const { editing, editText, editAttachments, editTextRestricted, editTextareaEl, 
 // On a touch screen a tap on one's own message shows its buttons, another hides them.
 const actionsAsked = ref(false)
 const { shown: actionsShown, show: showActions } = useLaterParts()
+/** Whether buttons belong below this row, also while they are not drawn yet. */
+const hasActions = computed(() => {
+  const { role, queued, injectedMidTurn, parts, isResponse } = props.message
+  if (role === "user") return !queued && !injectedMidTurn && props.messageIdx != null
+  return props.endsAnswer && !!(parts?.length || isResponse)
+})
 function onBubbleTap(event) {
   const busy = event.target.closest("a, button, input, textarea, img, video, [role='button']")
   if (!busy && !editing.value && !String(window.getSelection() || "")) actionsAsked.value = !actionsAsked.value

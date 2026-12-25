@@ -1,6 +1,6 @@
 <template>
   <div class="contents">
-    <div v-if="instance" class="min-w-0" :style="{ gridRow: 1, gridColumn: column }"><ConfigNotes /></div>
+    <div v-if="instance" class="min-w-0" :style="{ gridRow: 1, gridColumn: column }"><StandingNotes /><ConfigNotes /></div>
     <SideRounds v-if="instance && tab" :tab-key="tab" :column="column" @questions="$emit('questions', $event)" />
   </div>
 </template>
@@ -9,6 +9,7 @@
 import { toRef } from "vue"
 
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
+import StandingNotes from "@/features/session/StandingNotes.vue"
 import { useShowsSession } from "@/features/shell/waiting/shownBeside"
 import SideRounds from "@/features/studio/raise/compare/SideRounds.vue"
 import { useRaiseSession } from "@/features/studio/raise/talk/useRaiseSession"

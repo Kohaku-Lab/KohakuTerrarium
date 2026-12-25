@@ -306,6 +306,11 @@ class TestSubmitWaitFor:
             "inline_fallback": False,
         }
 
+    async def test_unknown_tool_raises(self):
+        ex = Executor()
+        with pytest.raises(ValueError, match="nope"):
+            await ex.submit("nope", {})
+
 
 # ── error paths ──────────────────────────────────────────────────
 
@@ -800,6 +805,21 @@ class TestWaitTimeouts:
         completed = await ex.wait_for(jid, timeout=1.0)
         assert completed is not None
         assert completed.output == "done"
+
+    async def test_wait_for_returns_cached_result(self):
+        ex = Executor()
+        ex.register_tool(_EchoTool())
+        jid = await ex.submit("echo", {"msg": "x"})
+        await ex.wait_for(jid)
+        await asyncio.sleep(0)
+        assert ex.get_task(jid) is None
+        cached = await ex.wait_for(jid)
+        assert cached is not None
+        assert cached.output == "x"
+
+    async def test_waiting_for_what_never_comes_ends(self):
+        ex = Executor()
+        assert await ex.wait_for("ghost") is None
 
 
 # ── output normalisation hook ────────────────────────────────────

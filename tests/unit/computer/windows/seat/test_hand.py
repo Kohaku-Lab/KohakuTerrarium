@@ -10,6 +10,7 @@ from PIL import Image
 if sys.platform != "win32":
     pytest.skip("the hand in the seat of Windows", allow_module_level=True)
 
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.windows.seat.hand.eyes import Eyes
 from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.seat.hand.hand import HandError, SeatHand, split
@@ -89,7 +90,9 @@ class FakeDevices:
 
 
 @pytest.fixture
-def seat():
+def seat(monkeypatch):
+    for name in ("TYPED_S", "PRESSED_S"):
+        monkeypatch.setattr(effect, name, 0.02)
     api = FakeApi()
     api.open(1, "Chat of the user", (0, 0, 400, 300), process=USERS, colour="red")
     api.open(2, "Paint", (500, 100, 600, 500))

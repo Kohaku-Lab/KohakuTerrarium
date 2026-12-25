@@ -30,7 +30,7 @@ from kohakuterrarium.core.conversation.pinned import (
 )
 from kohakuterrarium.core.known_files.record import load_known_files
 from kohakuterrarium.core.memory.slips import start_notes
-from kohakuterrarium.core.token_ledger import context_figures
+from kohakuterrarium.core.token_ledger import context_figures, whole_cost
 from kohakuterrarium.llm.recovery.recordings import when_refused
 from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
 from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to_session
@@ -42,6 +42,7 @@ from kohakuterrarium.session.history.conversation_log import (
     read_conversation,
 )
 from kohakuterrarium.session.output.output import SessionOutput
+from kohakuterrarium.session.own.parts import vouch_search as _vouch_search
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.terrarium.creature.host_resources import engine_of
 from kohakuterrarium.utils.logging import get_logger
@@ -104,6 +105,7 @@ class AgentSessionMixin:
         if self.session_store:
             if embed_cfg := history_embedding(self.config):
                 self.session_store.state["embedding_config"] = embed_cfg
+                _vouch_search(self.session_store, embed_cfg)
 
         # Get the actual model name from the LLM provider
         model = (
@@ -210,6 +212,7 @@ class AgentSessionMixin:
         embedding = history_embedding(self.config)
         if embedding and store.state.get("embedding_config") is None:
             store.state["embedding_config"] = embedding
+            _vouch_search(store, embedding)
         sync_pinned_with_store(self, store)
         self.load_waiting_slips()
         load_known_files(self)
@@ -290,6 +293,10 @@ class AgentSessionMixin:
             await self._session_output.drain()
         view = live_branch_path(self)
         return await read_beside(store, read_conversation, self.config.name, view)
+
+    async def whole_cost(self) -> dict[str, float]:
+        """What this agent and its sub-agents cost in the session, see ``llm.cost``."""
+        return await whole_cost(self)
 
     async def memory_notes(self) -> list[MemoryNote]:
         """The notes of the session, the team and the kept ones, as they are now."""

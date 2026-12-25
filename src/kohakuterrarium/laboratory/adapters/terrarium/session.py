@@ -41,6 +41,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
     read_last_words,
+    read_restart,
     read_run_classes,
     read_unread_mail,
     read_waiting_inputs,
@@ -114,6 +115,7 @@ def _last_run(
         }
         if ran_in is not None and ended_with(copy, ran_in):
             found["jobs"] = read_killed_jobs(copy)
+            found["restart"] = read_restart(copy)
         return found
     except Exception as exc:  # noqa: BLE001 - the session resumes without it
         logger.warning("last run of a session unreadable", error=str(exc))
@@ -514,8 +516,9 @@ class TerrariumSessionAdapter:
                     item.creature_id: pwd_override for item in manifest.creatures
                 }
             closed = body.get("closed_members") or ()
+            unread = body.get("unread") or ()
             if not replacements:
-                preflight = preflight_workspace_resume(manifest, closed)
+                preflight = preflight_workspace_resume(manifest, closed, unread)
                 return {"legacy": False, **preflight_to_dict(preflight)}
             try:
                 plan = plan_workspace_resume(
@@ -523,6 +526,7 @@ class TerrariumSessionAdapter:
                     replacements,
                     allow_valid_targets=pwd_override is not None,
                     closed_members=closed,
+                    unread=unread,
                 )
             except WorkspaceResumeError as exc:
                 return {
@@ -532,7 +536,7 @@ class TerrariumSessionAdapter:
                     "gaps": [],
                     "error": {"code": exc.code.value, "message": str(exc)},
                 }
-            preflight = preflight_workspace_resume(plan.manifest)
+            preflight = preflight_workspace_resume(plan.manifest, unread=unread)
             return {"legacy": False, **preflight_to_dict(preflight)}
         saved_pwd = body.get("legacy_pwd")
         if "legacy_pwd" in body:
@@ -659,6 +663,9 @@ class TerrariumSessionAdapter:
                     image_repair_confirmation=body.get("image_repair_confirmation"),
                     graph_id=body.get("graph_id"),
                     closed_members=body.get("closed_members") or (),
+                    use_all_parts=bool(body.get("use_all_parts")),
+                    known_parts=body.get("known_parts") or (),
+                    guard_defaults=body.get("guard_defaults"),
                     io="hosted",
                 )
         except MissingResumeImagesError as exc:

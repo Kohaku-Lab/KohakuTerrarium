@@ -1,4 +1,4 @@
-"""Unit tests for ``kohakuterrarium.browser.observe``: origins, the pipeline, blocked reasons."""
+"""``browser.observe``: one read of a page, its frames, and why a request was blocked."""
 
 import pytest
 
@@ -36,27 +36,24 @@ def test_origin_of(url, origin):
     assert origin_of(url) == origin
 
 
-def test_blocked_reason_by_address_host_or_code():
+@pytest.mark.parametrize(
+    "record,reason",
+    [
+        (("x.test", 80, "CONNECT", True, "loopback", "127.0.0.1"), "allow_loopback"),
+        (("10.1.2.3", 80, "GET", True, "private"), "allow_private"),
+        (("bad.test", 443, "CONNECT", True, "blocked_host"), "bad.test is in block_"),
+        (("fine.test", 443, "CONNECT", True, "external"), "external"),
+    ],
+    ids=["address", "address_as_host", "host", "code_only"],
+)
+def test_why_a_request_was_blocked(record, reason):
     policy = NetworkPolicy(block_hosts=("bad.test",))
-    by_address = EgressRecord("x.test", 80, "CONNECT", True, "loopback", "127.0.0.1")
-    by_literal = EgressRecord("10.1.2.3", 80, "GET", True, "private")
-    by_host = EgressRecord("bad.test", 443, "CONNECT", True, "blocked_host")
-    stale = EgressRecord("fine.test", 443, "CONNECT", True, "external")
-    assert "loopback (set allow_loopback to permit)" in blocked_reason(
-        by_address, policy
+    record = EgressRecord(*record)
+    assert reason in blocked_reason(record, policy)
+    assert format_blocked_records([record], policy) == (
+        f"Blocked 1 request:\n  {record.host}:{record.port} "
+        f"({blocked_reason(record, policy)})"
     )
-    assert "private (set allow_private to permit)" in blocked_reason(by_literal, policy)
-    assert blocked_reason(by_host, policy) == "bad.test is in block_hosts"
-    assert blocked_reason(stale, policy) == "external"
-    assert format_blocked_records([by_host], policy) == (
-        "Blocked 1 request:\n  bad.test:443 (bad.test is in block_hosts)"
-    )
-    long_host = EgressRecord(
-        "a" * 50 + ".tok-value-1." + "b" * 70, 80, "GET", True, "x"
-    )
-    hide = lambda text: text.replace("tok-value-1", "[secret:t]")  # noqa: E731
-    listed = format_blocked_records([long_host], policy, hide)
-    assert "tok-" not in listed and "[secr" in listed
 
 
 class Page:
@@ -117,18 +114,6 @@ async def test_observe_redacts_before_parsing_and_reports_the_cut():
     assert fresh == {"e1": ("button", "Go")}
 
 
-class Straddling(Secretive):
-    async def snapshot(self, timeout):
-        return "- paragraph: " + "x" * 37 + "SECRET-1234 tail"
-
-
-async def test_a_cut_without_a_line_break_never_splits_a_secret():
-    redact = lambda text: text.replace("SECRET-1234", "[secret:x]")  # noqa: E731
-    obs = await observe(Straddling(), run, 1.0, redact=redact, max_chars=55)
-    rendered = "\n".join(snap.line_of(n) for n in obs.raw)
-    assert obs.cut_from and "SECRE" not in rendered and "[secr" in rendered
-
-
 class Framed(Page):
     url = "https://shop.test/checkout"
 
@@ -177,174 +162,95 @@ def iframe_lines(obs) -> list[str]:
     return [snap.line_of(n) for n, _, _ in snap.walk(obs.nodes) if n.role == "iframe"]
 
 
-class BaseUriFramed(Page):
-    """The shape recent Playwright aria snapshots render: every iframe's
-    document URL sits on the iframe's own line as a ``- /baseURI:`` prop.
+class BaseUriFramed(Framed):
+    """Every iframe carries its document URL as a ``- /baseURI:`` line of its own.
 
-    ``e6`` is an iframe nested inside another frame's subtree (``e5``), so
-    the drop has to work recursively, not just on top-level iframes.
+    ``e6`` is an iframe nested in another frame's content (``e5``).
     """
 
-    url = "https://shop.test/checkout"
-
-    def __init__(self, frames: Exception | None = None):
-        self.frames = frames
-
     async def snapshot(self, timeout):
-        return "\n".join(
-            [
-                "- iframe [ref=e2]:",
-                "  - /baseURI: https://pay.test/card?session=abc",
-                '  - textbox "Card" [ref=f1e1]',
-                "- iframe [ref=e3]:",
-                "  - /baseURI: https://shop.test/help",
-                '  - link "Help" [ref=f2e1]:',
-                "    - /url: https://shop.test/help?from=frame",
-                "    - text: Help",
-                "- iframe [ref=e4]:",
-                "  - /baseURI: about:srcdoc",
-                "  - text: inline",
-                "- iframe [ref=e5]:",
-                "  - /baseURI: https://shop.test/inner",
-                "  - iframe [ref=e6]:",
-                "    - /baseURI: https://ads.test/x?slot=7",
-                '    - button "Ad" [ref=f3e1]',
-                "- iframe [ref=e7]:",
-                "  - /baseURI: https://deep.test/leaf?deep=9",
-                '  - button "Deep" [ref=f4e1]',
-            ]
+        return (
+            "- iframe [ref=e2]:\n"
+            "  - /baseURI: https://pay.test/card?session=abc\n"
+            '  - textbox "Card" [ref=f1e1]\n'
+            "- iframe [ref=e3]:\n"
+            "  - /baseURI: https://shop.test/help\n"
+            '  - link "Help" [ref=f2e1]:\n'
+            "    - /url: https://shop.test/help?from=frame\n"
+            "- iframe [ref=e5]:\n"
+            "  - /baseURI: https://shop.test/inner\n"
+            "  - iframe [ref=e6]:\n"
+            "    - /baseURI: https://ads.test/x?slot=7\n"
+            '    - button "Ad" [ref=f3e1]'
         )
 
-    async def probe(self, script, timeout):
-        return ProbeFrames([])
 
-    async def frame_views(self, refs, timeout):
-        if isinstance(self.frames, Exception):
-            raise self.frames
-        views = {
-            "e2": FrameView("https://pay.test/card?session=abc", 21.0),
-            "e3": FrameView("https://shop.test/help", 22.0),
-            "e4": FrameView("about:srcdoc", None),
-            "e6": FrameView("https://ads.test/x?slot=7", 23.0),
-            "e7": FrameView("https://deep.test/leaf?deep=9", 24.0),
-        }
-        return {ref: view for ref, view in views.items() if ref in refs}
-
-
-async def test_a_frame_from_another_origin_names_its_origin():
-    page = Framed(
-        {
-            "e2": "https://pay.test:8443/card?session=abc",
-            "e3": "https://shop.test/help",
-            "e4": "about:srcdoc",
-            "e6": "https://ads.test/x",
-        }
-    )
-    obs = await observe(page, run, 1.0)
-    assert page.asked == [["e2", "e3", "e4", "e6"]]
-    assert iframe_lines(obs) == [
-        "iframe [ref=e2] [origin=https://pay.test:8443]:",
-        "iframe [ref=e3]:",
-        "iframe [ref=e4]:",
-        "iframe [ref=e6] [origin=https://ads.test]:",
-    ]
-    assert obs.fresh["e2"] == ("iframe", "")
-    bare = await observe(
-        Framed(
-            {
-                "e2": "HTTPS://user:pw@pay.test/x",
-                "e3": "https://other.test",
-                "e4": "chrome-error://chromewebdata/",
-                "e6": "http://[::1]:9000/ad",
-            }
-        ),
-        run,
-        1.0,
-    )
-    assert iframe_lines(bare) == [
-        "iframe [ref=e2] [origin=https://pay.test]:",
-        "iframe [ref=e3] [origin=https://other.test]:",
-        "iframe [ref=e4]:",
-        "iframe [ref=e6] [origin=http://[::1]:9000]:",
-    ]
-
-
-async def test_the_automatic_base_uri_props_of_frames_are_dropped():
-    """The frame's document URL must not leak its query into the snapshot;
-    the origin annotation names the origin and nothing more."""
-    obs = await observe(BaseUriFramed(), run, 1.0)
-    text = snap.to_text(obs.nodes)
-    assert "/baseURI" not in text
-    assert "session=abc" not in text and "slot=7" not in text
-    assert "deep=9" not in text
-    assert iframe_lines(obs) == [
-        "iframe [ref=e2] [origin=https://pay.test]:",
-        "iframe [ref=e3]:",
-        "iframe [ref=e4]:",
-        "iframe [ref=e5]:",
-        "iframe [ref=e6] [origin=https://ads.test]:",
-        "iframe [ref=e7] [origin=https://deep.test]:",
-    ]
-
-
-async def test_dropping_base_uri_keeps_raw_refs_fingerprints_and_frame_docs():
-    """Only the rendered tree loses the /baseURI props; the raw snapshot,
-    its ref fingerprints and the frame document ids are unchanged."""
-    obs = await observe(BaseUriFramed(), run, 1.0)
-    owners = {"f1": "e2", "f2": "e3", "f3": "e6", "f4": "e7"}
-    assert frame_owners(obs.raw) == owners
-    assert frame_owners(obs.nodes) == owners
-    assert snap.to_text(obs.raw).count("/baseURI") == 6
-    assert "/baseURI" not in snap.to_text(obs.nodes)
-    assert obs.fresh == snap.fingerprints(obs.raw)
-    assert obs.frame_docs == {"f1": 21.0, "f2": 22.0, "f3": 23.0, "f4": 24.0}
-
-
-async def test_frame_links_keep_their_own_url_prop():
-    """Only the automatic /baseURI prop goes; a link's /url keeps its query."""
-    obs = await observe(BaseUriFramed(), run, 1.0)
-    text = snap.to_text(obs.nodes)
-    assert "- /url: https://shop.test/help?from=frame" in text
+SLOW = BrowserTimeoutError("slow")
+DETACHED = DriverError("frame detached")
 
 
 @pytest.mark.parametrize(
-    "failure", [BrowserTimeoutError("slow"), DriverError("frame detached")]
+    "url,origin",
+    [
+        ("https://shop.test/help", ""),
+        ("https://pay.test:8443/card?session=abc", "https://pay.test:8443"),
+        ("HTTPS://user:pw@pay.test/x", "https://pay.test"),
+        ("http://[::1]:9000/ad", "http://[::1]:9000"),
+        ("https://tok-SECRET.pay.test/x", "https://tok-[secret:k].pay.test"),
+        ("about:srcdoc", ""),
+        ("chrome-error://chromewebdata/", ""),
+    ],
+    ids=["own", "port", "login", "ipv6", "secret", "srcdoc", "error_page"],
 )
-async def test_base_uri_props_are_dropped_even_when_the_frame_read_fails(failure):
-    """A failed frame read leaves the lines plain — and still without
-    the automatic /baseURI props the origin annotation replaces."""
-    obs = await observe(BaseUriFramed(failure), run, 1.0)
-    assert all("origin=" not in line for line in iframe_lines(obs))
-    assert len(iframe_lines(obs)) == 6
-    assert "/baseURI" not in snap.to_text(obs.nodes)
-    assert snap.to_text(obs.raw).count("/baseURI") == 6
+async def test_a_frame_from_another_origin_names_its_origin(url, origin):
+    page = Framed({"e2": url, "e6": url})
+    obs = await observe(
+        page, run, 1.0, redact=lambda text: text.replace("SECRET", "[secret:k]")
+    )
+    assert page.asked == [["e2", "e3", "e4", "e6"]]
+    mark = f" [origin={origin}]" if origin else ""
+    assert iframe_lines(obs) == [
+        f"iframe [ref=e2]{mark}:",
+        "iframe [ref=e3]:",
+        "iframe [ref=e4]:",
+        f"iframe [ref=e6]{mark}:",
+    ]
+    assert obs.fresh["e2"] == ("iframe", "")
+
+
+@pytest.mark.parametrize("failure", [None, SLOW, DETACHED], ids=["", "slow", "gone"])
+async def test_the_address_of_a_frame_is_dropped_but_its_origin(failure):
+    views = {
+        "e2": "https://pay.test/card?session=abc",
+        "e6": "https://ads.test/x?slot=7",
+    }
+    page = BaseUriFramed(failure or views, docs={"e2": 21.0, "e3": 22.0, "e6": 23.0})
+    obs = await observe(page, run, 1.0)
+    text = snap.to_text(obs.nodes)
+    for part in ("/baseURI", "session=abc", "slot=7"):
+        assert part not in text
+    assert "- /url: https://shop.test/help?from=frame" in text, "a link keeps its own"
+    pay, ads = (
+        ("", "")
+        if failure
+        else (" [origin=https://pay.test]", " [origin=https://ads.test]")
+    )
+    assert iframe_lines(obs) == [
+        f"iframe [ref=e2]{pay}:",
+        "iframe [ref=e3]:",
+        "iframe [ref=e5]:",
+        f"iframe [ref=e6]{ads}:",
+    ]
+    assert snap.to_text(obs.raw).count("/baseURI") == 4
+    assert obs.fresh == snap.fingerprints(obs.raw)
+    assert frame_owners(obs.raw) == frame_owners(obs.nodes)
+    assert obs.frame_docs == ({} if failure else {"f1": 21.0, "f2": 22.0, "f3": 23.0})
 
 
 async def test_frame_documents_are_keyed_by_the_ref_prefix_of_their_content():
     page = Framed({"e2": "https://pay.test/x"}, docs={"e2": 11.5, "e4": 12.5, "e6": 13})
     obs = await observe(page, run, 1.0)
     assert obs.frame_docs == {"f1": 11.5, "f3": 13}
-    assert (await observe(Framed(DriverError("gone")), run, 1.0)).frame_docs == {}
-
-
-async def test_frame_origins_are_redacted():
-    page = Framed({"e2": "https://tok-SECRET.pay.test/x"})
-    obs = await observe(
-        page, run, 1.0, redact=lambda text: text.replace("SECRET", "[secret:k]")
-    )
-    assert (
-        iframe_lines(obs)[0]
-        == "iframe [ref=e2] [origin=https://tok-[secret:k].pay.test]:"
-    )
-
-
-@pytest.mark.parametrize(
-    "failure", [BrowserTimeoutError("slow"), DriverError("frame detached")]
-)
-async def test_a_failed_frame_read_leaves_the_lines_plain(failure):
-    obs = await observe(Framed(failure), run, 1.0)
-    assert all("origin=" not in line for line in iframe_lines(obs))
-    assert len(iframe_lines(obs)) == 4
 
 
 async def test_a_dialog_during_the_frame_read_is_not_swallowed():

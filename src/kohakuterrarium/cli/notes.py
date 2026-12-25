@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from typing import Any
 
+from kohakuterrarium.builtins.command_words.standing import guard_lines, guards_in
 from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.packages.installed.newer_words import NEWER_ONES
@@ -14,6 +15,7 @@ from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 
 keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
+standing_of = deferred("kohakuterrarium.core.agent.standing:standing_of")
 to_tell = deferred("kohakuterrarium.packages.installed.newer:to_tell")
 updates_for = deferred("kohakuterrarium.packages.installed.newer:updates_for")
 
@@ -31,6 +33,13 @@ def tell_config_notes(creatures: Iterable[Any]) -> None:
     for name, new in updates_for(notes).items():
         there = say(new.sentence, version=new.version, command=new.command)
         print(f"{name}: {there}", file=sys.stderr)
+
+
+def tell_guards(creatures: Iterable[Any]) -> None:
+    """The guards of a team that cannot check anything, and what helps."""
+    for creature in creatures:
+        for guard in guards_in(standing_of(creature.agent)):
+            warn(" ".join(guard_lines(creature.name, guard, say)))
 
 
 @asynccontextmanager
@@ -56,4 +65,4 @@ async def _tell_newer() -> None:
         print(line, file=sys.stderr)
 
 
-__all__ = ["packages_watched", "tell_config_notes", "warn"]
+__all__ = ["packages_watched", "tell_config_notes", "tell_guards", "warn"]

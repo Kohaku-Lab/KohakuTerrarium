@@ -23,6 +23,12 @@ from kohakutui.ui import Button, Card, Component, Composer, Node
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.builtins.ktui.absence import absence_of
+from kohakuterrarium.builtins.ktui.around.gems.gems import Gems
+from kohakuterrarium.builtins.ktui.around.kt import Kt
+from kohakuterrarium.builtins.ktui.around.looks import Pictures
+from kohakuterrarium.builtins.ktui.around.made import Made
+from kohakuterrarium.builtins.ktui.around.pearls import Pearls
+from kohakuterrarium.builtins.ktui.asks import Asks
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
 import kohakuterrarium.builtins.ktui.frame.data as data
@@ -53,6 +59,7 @@ from kohakuterrarium.builtins.ktui.room.lines import called
 from kohakuterrarium.builtins.ktui.sessions import Sessions
 from kohakuterrarium.builtins.ktui.setup.setup import Setup
 from kohakuterrarium.builtins.ktui.splits import Splits
+from kohakuterrarium.builtins.ktui.standing import Standing
 from kohakuterrarium.builtins.ktui.starting import Starting
 from kohakuterrarium.builtins.ktui.sign_in import SignIn
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
@@ -139,6 +146,7 @@ class KtuiShell(ShellInput):
         self.board = Board(self)
         self.chrome = Chrome(self)
         self.kept = Kept(self)
+        self.asks = Asks(self)
         self.gone = Gone(self)
         self.converter = ConverterOffer(self)
         self.settings = Settings(self)
@@ -149,12 +157,20 @@ class KtuiShell(ShellInput):
         self.forms = Forms(self)
         self.config_edit = ConfigEdit(self)
         self.sign_in = SignIn(self)
+        self.kt = Kt(self)
         self.guests = Guests(self)
         self.splits = Splits(self)
+        self.gems = Gems(self)
+        self.pearls = Pearls(self)
+        self.pictures = Pictures(self)
+        self.made = Made(self)
+        self.standing = Standing(self)
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
         # this session, when it goes on in the KT server after this
-        self.next_in_server: str | None = None
+        self.next_in_server: tuple[str, str] | None = None
+        # a session of the KT server to show after this one: address, id, creature
+        self.next_there: tuple[str, str, str] | None = None
         # said once the screen is there
         self.opening_note = ""
         # the session of the same server to attach to after this one
@@ -313,7 +329,7 @@ class KtuiShell(ShellInput):
         for cid in gone:
             entry = self.entries.pop(cid)
             left.append(entry.view)
-            self.gone.left(entry.view)
+            self.gone.left(entry.view, entry.agent.config.name)
             # its rows leave the shared live region with it
             entry.view.set_focused(False)
             entry.view.doc.remove()
@@ -331,9 +347,13 @@ class KtuiShell(ShellInput):
         self.refresh()
 
     async def _tick(self) -> None:
-        """Full screen: the chrome's clocks and log tail move once a second."""
+        """Once a second: what stands over the creatures and the times on screen; in full
+        screen the chrome's clocks and log tail too."""
         while True:
+            self.standing.look()
             await asyncio.sleep(1.0)
+            for entry in self.entries.values():
+                entry.view.time_passes()
             if self.mode == "fullscreen":
                 self.refresh()
 
@@ -627,6 +647,8 @@ class KtuiShell(ShellInput):
                 self.focused.agent.outage.try_now()
             case "outage_stop":
                 self.focused.agent.outage.stop_trying()
+            case "allow_more":
+                self.focused.agent.allow_more()
             case "get_converter":
                 self.spawn(self.converter.for_shown())
             case "unqueue":
@@ -753,6 +775,8 @@ class KtuiShell(ShellInput):
             if channel.answering is not None:
                 name = f"{name} ↳ {called(channel.answering)}".strip()
             return name, say("you send as human")
+        if guest_of(self.focused.creature) is not None:
+            return name, say("outside KT")
         pct = view.usage.context_pct()
         model = self.models.called(view.usage.model)
         parts = (model, say("ctx {pct}%", pct=pct) if pct is not None else "")

@@ -145,6 +145,11 @@ FOR_USERS = {
     "/api/studio/workspace/close": "files",
     "/api/studio/workspace/manifest/sync": "files",
 }
+# Under one of these prefixes, but for operators.
+FOR_OPERATORS = {
+    # The key store is of the whole KT.
+    "/api/studio/raise/creatures/x/values",
+}
 
 
 # What the admin token protects also where nobody has an account.
@@ -256,6 +261,8 @@ class TestEveryRoute:
 
 def _for_users(path) -> str | None:
     """The ``FOR_USERS`` entry that covers ``path``."""
+    if path in FOR_OPERATORS:
+        return None
     return next(
         (e for e in FOR_USERS if path == e or e.endswith("/") and path.startswith(e)),
         None,
@@ -338,6 +345,7 @@ class TestHostWideRoutes:
                 undeclared == []
             ), "refuse these to users, or declare them in FOR_USERS"
             assert [r for r in refused if _for_users(r[1])] == []
+            assert FOR_OPERATORS <= {path for _method, path in refused}
             used = {_for_users(path) for _method, path in routes}
             assert set(FOR_USERS) - used == set()
 

@@ -21,6 +21,7 @@
         <StoppedDrive v-else-if="item.drive && item.row.is_live" class="mx-3 mb-3" :session-id="item.sessionId" :drive="item.drive" @decided="waiting.decided">
           <PromptTitle class="flex-1" :item="item" /><span class="shrink-0" data-test="waiting-since">{{ whenLabel(askedAt(item), t) }}</span>
         </StoppedDrive>
+        <CutOffRow v-else-if="item.cutOff" :item="item" @open="waiting.show(item)" />
         <div v-else class="flex items-stretch">
           <WaitingRow class="flex-1 min-w-0" :item="item" :now="since[questionId(item)]" :beside="!!questionId(item)" @click="waiting.show(item)" />
           <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 pl-3 pr-4 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
@@ -38,11 +39,13 @@ import { provideQuestionHost } from "@/features/questions/questionHost"
 import { isAsked } from "@/features/questions/model"
 import { whenLabel } from "@/features/history/list/historyRows"
 import { UIEventBlock } from "@/features/chat/message/lazyBlock"
+import CutOffRow from "@/features/shell/waiting/CutOffRow.vue"
 import PromptCard from "@/features/shell/waiting/PromptCard.vue"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import SinceAsked from "@/features/shell/waiting/SinceAsked.vue"
 import WaitingRow from "@/features/shell/waiting/WaitingRow.vue"
-import { askedAt, bySession, shownWho } from "@/features/shell/waiting/model"
+import { askedAt, bySession } from "@/features/shell/waiting/model"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 import { questionId, useSinceAsked } from "@/features/shell/waiting/sinceAsked"
 import { useSettledTap } from "@/features/shell/waiting/useSettledTap"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
@@ -52,7 +55,8 @@ import { lazyView } from "@/platform/pageVersion/lazyView"
 /**
  * Everything that is open for the user, by session, those someone stands still for first.
  * What this window follows is answered here (`answer(item, id, values)`; `read(item)` for a
- * whole call), the rest leads to its session or is declined from here. A proposal says
+ * whole call), the rest leads to its session or is declined from here. What a restart cut
+ * off goes on from here, all creatures of its session at once. A proposal says
  * when its work is in already or gone. Answers that are not sent yet stand first.
  */
 defineEmits(["answer", "read"])

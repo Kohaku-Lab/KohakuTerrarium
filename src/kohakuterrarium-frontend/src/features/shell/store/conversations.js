@@ -26,6 +26,8 @@ export const useConversationsStore = defineStore("conversations", {
     rows: [],
     // Stands for the server's list these rows are; empty when they are not just that.
     _mark: "",
+    // When the server said last what they are; a row that did not change is as new as that.
+    readAt: 0,
     loading: false,
     // Whether this server has been asked once, with or without an answer.
     asked: false,
@@ -143,6 +145,7 @@ export const useConversationsStore = defineStore("conversations", {
       const list = Array.isArray(news) ? { mark: "", whole: true, rows: news, gone: [] } : news
       const { mark, whole, rows, gone } = list
       this._mark = mark
+      this.readAt = Date.now()
       if (!whole && !rows.length && !gone.length) return
       const fresh = rows.map((row) => mapConversation(row, hostScope))
       const left = new Set([...gone, ...rows.map((row) => row.id)])
@@ -452,6 +455,7 @@ function mapConversation(data, hostScope) {
     project: data.project || null,
     kept_by: data.kept_by || null,
     called: data.called || {},
+    generation: data.generation || null,
     started_by: data.started_by || "",
     turn: data.turn || null,
     waiting: data.waiting || [],
@@ -460,6 +464,7 @@ function mapConversation(data, hostScope) {
     stop_reason: data.stop_reason || "",
     return_failed: data.return_failed || [],
     stopped_drives: data.stopped_drives || [],
+    cut_off: data.cut_off || [],
     pwd_change_pending: Boolean(data.pwd_change_pending),
     pwd_change_error: data.pwd_change_error || null,
     _receivedAt: Date.now(),

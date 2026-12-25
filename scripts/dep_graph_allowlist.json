@@ -61,7 +61,7 @@
   },
   {
     "file": "src/kohakuterrarium/launcher/downloader.py",
-    "function": "_open_tarball",
+    "function": "_opened_archive",
     "target": "zstandard",
     "reason": "zstandard is an optional launcher-only dep (briefcase bundles it; framework wheel doesn't require it). Lazy import so .tar.gz fallback path still works without zstandard installed."
   },
@@ -130,12 +130,6 @@
     "function": "_drive_call",
     "target": "kohakuterrarium.studio.sessions.drives",
     "reason": "Drive persistence is a Studio-only runtime path; deferring it keeps core Agent imports from pulling the full Studio session graph."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/entry/daemon.py",
-    "function": "attach_cli",
-    "target": "kohakuterrarium.terrarium.engine.cli.ktui_remote",
-    "reason": "kohakutui is loaded only after kt-ui checked it is installed."
   },
   {
     "file": "src/kohakuterrarium/cli/picker.py",

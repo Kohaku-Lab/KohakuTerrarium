@@ -100,8 +100,8 @@ class DriveCreateTool(DriveTool):
                             "type": "string",
                             "enum": ["manual", "continue_when_ready"],
                             "description": (
-                                "continue_when_ready: the goal goes on by itself. "
-                                "manual (default): each turn needs a wake."
+                                "continue_when_ready (default): the goal goes on by "
+                                "itself. manual: each turn needs a wake."
                             ),
                         },
                         "success_criteria": {
@@ -175,8 +175,7 @@ class DriveCreateTool(DriveTool):
             if kind == "goal":
                 return _err(
                     f"invalid goal spec: {exc}; kind='goal' requires a spec with "
-                    "a non-empty 'objective' — e.g. spec={'objective': '...', "
-                    "'autonomy': 'continue_when_ready'}"
+                    "a non-empty 'objective' — e.g. spec={'objective': '...'}"
                 )
             return _drive_error_result(exc)
         except DriveError as exc:

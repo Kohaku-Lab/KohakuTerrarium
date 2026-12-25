@@ -1,229 +1,142 @@
-"""Feed resolution: manifest fetch + release/artifact picking + caching.
+"""feeds: the address of a channel, the release in it for this machine, the kept copy."""
 
-Network is monkeypatched at the ``opened`` boundary —
-no loopback server, no thread. Keeps the test deterministic across
-every OS / CI sandbox.
-"""
-
-import json
+import urllib.error
 
 import pytest
 
-from kohakuterrarium.launcher import feeds as _f
-from kohakuterrarium.launcher import settings as _s
+from kohakuterrarium.launcher import feeds
+from kohakuterrarium.launcher.feeds import FeedError, OtherPythonError
+from kohakuterrarium.launcher.settings import AppSettings, FeedConfig
 
-# ── Fixtures ────────────────────────────────────────────────────────
-
-
-@pytest.fixture
-def cfg_home(monkeypatch, tmp_path):
-    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-    return tmp_path
+FEED = FeedConfig(kind="custom", url="https://m.example/kt/")
+STABLE = "https://m.example/kt/stable.json"
+HERE = {"platform_tag": "linux-x64", "py_abi_tag": "cp313"}
 
 
-def _manifest(version="1.5.1", plat="linux-x64", abi="cp313") -> dict:
-    return {
-        "schema": 1,
-        "channel": "stable",
-        "generated_at": "2026-05-19T00:00:00+00:00",
-        "releases": [
-            {
-                "version": version,
-                "build_id": "b1",
-                "release_notes_url": "https://example.test/notes",
-                "artifacts": [
-                    {
-                        "platform": plat,
-                        "py_abi": abi,
-                        "url": f"https://example.test/{version}/x.tar.zst",
-                        "sha256": "f" * 64,
-                        "size_bytes": 12345,
-                    }
-                ],
-            }
-        ],
+def _release(version: str, platform="linux-x64", abi="cp313") -> dict:
+    artifact = {
+        "platform": platform,
+        "py_abi": abi,
+        "url": f"https://example.test/{version}.tar.zst",
+        "sha256": "f" * 64,
+        "size_bytes": 12345,
     }
+    return {"version": version, "build_id": "b", "artifacts": [artifact]}
 
 
-# ── Which release and archive a system gets ─────────────────────────
-
-
-def _release(version: str, *platforms: str, abi: str = "cp313") -> dict:
-    artifacts = [
-        _manifest(version, plat, abi)["releases"][0]["artifacts"][0]
-        for plat in platforms
-    ]
-    return {"version": version, "build_id": "b", "artifacts": artifacts}
+MANIFEST = {
+    "schema": 1,
+    "channel": "stable",
+    "releases": [
+        _release("1.5.1"),
+        _release("1.5.0"),
+        _release("1.4.0", platform="win-x64"),
+        _release("1.3.0", abi="cp312"),
+    ],
+}
 
 
 @pytest.mark.parametrize(
-    ("plat", "pinned", "expected"),
+    ("feed", "url"),
     [
-        ("linux-x64", None, "3.0.0"),
-        # a release goes out before its macOS files are there
-        ("macos-arm64", None, "2.9.0"),
-        ("linux-x64", "2.9.0", "2.9.0"),
-        ("macos-arm64", "3.0.0", _f.FeedError),
-        ("linux-x64", "9.9.9", _f.FeedError),
-        ("macos-x64", None, _f.FeedError),
-        ("win-x64", None, _f.OtherPythonError),
+        (
+            FeedConfig(kind="github_releases", repo="a/b"),
+            "https://github.com/a/b/releases/download/manifests-nightly/nightly.json",
+        ),
+        (FEED, "https://m.example/kt/nightly.json"),
     ],
+    ids=["github", "custom"],
 )
-def test_a_system_gets_the_newest_release_with_files_for_it(
-    monkeypatch, cfg_home, plat, pinned, expected
-):
-    manifest = {
-        "schema": 1,
-        "channel": "stable",
-        "releases": [
-            _release("3.0.0", "linux-x64"),
-            _release("2.9.0", "linux-x64", "macos-arm64"),
-        ],
-    }
-    # a newer Python is something to say, not a reason to offer an older release
-    manifest["releases"][0]["artifacts"] += _release("3.0.0", "win-x64", abi="cp314")[
-        "artifacts"
-    ]
-    manifest["releases"][1]["artifacts"] += _release("2.9.0", "win-x64")["artifacts"]
-    settings = _s.AppSettings(channel="stable", pinned_version=pinned)
-    if isinstance(expected, str):
-        target = _f.pick_target(
-            manifest, settings, platform_tag=plat, py_abi_tag="cp313"
-        )
-        assert (target.version, target.platform) == (expected, plat)
-        assert target.url == f"https://example.test/{expected}/x.tar.zst"
-    else:
-        with pytest.raises(expected) as raised:
-            _f.pick_target(manifest, settings, platform_tag=plat, py_abi_tag="cp313")
-        assert type(raised.value) is expected
-    # what a package manager's KT is told about
-    monkeypatch.setattr(_f, "current_platform_tag", lambda: plat)
-    _patch_opened(monkeypatch, json.dumps(manifest).encode("utf-8"))
-    if pinned is None and plat != "macos-x64":
-        told = {"macos-arm64": "2.9.0"}.get(plat, "3.0.0")
-        assert _f.newest_version(settings) == told
-
-
-# ── Manifest URL composition ────────────────────────────────────────
-
-
-class TestManifestUrl:
-    def test_github_releases_url_pattern(self):
-        s = _s.AppSettings(
-            feed=_s.FeedConfig(kind="github_releases", repo="a/b"),
-            channel="stable",
-        )
-        url = _f.manifest_url(s)
-        assert (
-            url
-            == "https://github.com/a/b/releases/download/manifests-stable/stable.json"
-        )
-
-    def test_custom_url_pattern(self):
-        s = _s.AppSettings(
-            feed=_s.FeedConfig(kind="custom", url="https://m.example/kt"),
-            channel="nightly",
-        )
-        url = _f.manifest_url(s)
-        assert url == "https://m.example/kt/nightly.json"
-
-
-# ── Manifest fetch + cache (urlopen monkeypatched) ─────────────────
-
-
-class _FakeResponse:
-    """Stand-in for what ``urlopen()`` yields under ``with``."""
-
-    def __init__(self, body: bytes, headers: dict | None = None, code: int = 200):
-        self._body = body
-        self._code = code
-        # urllib's headers object exposes .get(); a dict suffices.
-        self.headers = headers or {
-            "ETag": '"abc"',
-            "Content-Length": str(len(body)),
-        }
-
-    def read(self) -> bytes:
-        return self._body
-
-    def getcode(self) -> int:
-        return self._code
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        return False
-
-
-def _patch_opened(monkeypatch, body: bytes, *, code: int = 200):
-    def fake(req, *_, **__):
-        return _FakeResponse(body, code=code)
-
-    monkeypatch.setattr(_f, "opened", fake)
-
-
-def _patch_opened_raises(monkeypatch, exc: Exception):
-    def boom(*_, **__):
-        raise exc
-
-    monkeypatch.setattr(_f, "opened", boom)
-
-
-def test_fetch_manifest_writes_cache(monkeypatch, cfg_home):
-    _patch_opened(monkeypatch, json.dumps(_manifest()).encode("utf-8"))
-    s = _s.AppSettings(channel="stable")
-    data = _f.fetch_manifest(s)
-    assert data["releases"][0]["version"] == "1.5.1"
-    assert (cfg_home / "runtime" / "manifest-cache" / "stable.json").is_file()
-
-
-def test_fetch_manifest_uses_cache_on_network_error(monkeypatch, cfg_home):
-    cached_path = cfg_home / "runtime" / "manifest-cache" / "stable.json"
-    cached_path.parent.mkdir(parents=True, exist_ok=True)
-    cached_path.write_text(json.dumps(_manifest(version="1.0.0")), encoding="utf-8")
-    _patch_opened_raises(monkeypatch, _f.urllib.error.URLError("dns-bombed"))
-    s = _s.AppSettings(channel="stable")
-    data = _f.fetch_manifest(s)
-    assert data["releases"][0]["version"] == "1.0.0"
-
-
-def test_resolve_feed_end_to_end(monkeypatch, cfg_home):
-    _patch_opened(monkeypatch, json.dumps(_manifest()).encode("utf-8"))
-    s = _s.AppSettings(channel="stable")
-    target = _f.resolve_feed(s, platform_tag="linux-x64", py_abi_tag="cp313")
+def test_a_channel_is_read_from_the_address_of_its_feed(cfg_home, web, feed, url):
+    web.serve(url, MANIFEST | {"channel": "nightly"})
+    settings = AppSettings(feed=feed, channel="nightly")
+    target = feeds.resolve_feed(settings, **HERE)
     assert target.version == "1.5.1"
+    assert target.url == "https://example.test/1.5.1.tar.zst"
     assert target.sha256 == "f" * 64
-    assert target.url == "https://example.test/1.5.1/x.tar.zst"
 
 
-# ── Platform / ABI tags are stable ──────────────────────────────────
+@pytest.mark.parametrize(
+    ("pinned", "version"),
+    [("1.5.0", "1.5.0"), ("9.9.9", None), ("1.4.0", None), ("1.3.0", None)],
+    ids=["present", "absent", "other-platform", "other-python"],
+)
+def test_a_pinned_release_is_taken_or_the_reason_told(cfg_home, web, pinned, version):
+    web.serve(STABLE, MANIFEST)
+    settings = AppSettings(feed=FEED, pinned_version=pinned)
+    if version is None:
+        with pytest.raises(FeedError):
+            feeds.resolve_feed(settings, **HERE)
+    else:
+        assert feeds.resolve_feed(settings, **HERE).version == version
 
 
-def test_current_platform_tag_is_known():
-    assert (
-        _f.current_platform_tag()
-        in (
-            "linux-x64",
-            "linux-arm64",
-            "macos-x64",
-            "macos-arm64",
-            "win-x64",
-        )
-        or "-" in _f.current_platform_tag()
-    )
+@pytest.mark.parametrize(
+    ("platform", "expected"),
+    [
+        ("linux-x64", "3.0.0"),
+        ("macos-arm64", "2.9.0"),
+        ("macos-x64", FeedError),
+        ("win-x64", OtherPythonError),
+    ],
+    ids=["all files", "its files come later", "no files", "a newer Python"],
+)
+def test_a_system_gets_the_newest_release_with_files_for_it(platform, expected):
+    newest = _release("3.0.0")
+    newest["artifacts"] += _release("3.0.0", "win-x64", "cp314")["artifacts"]
+    older = _release("2.9.0")
+    for one in ("macos-arm64", "win-x64"):
+        older["artifacts"] += _release("2.9.0", one)["artifacts"]
+    here = {"platform_tag": platform, "py_abi_tag": "cp313"}
+    manifest = MANIFEST | {"releases": [newest, older]}
+    if isinstance(expected, str):
+        target = feeds.pick_target(manifest, AppSettings(), **here)
+        assert (target.version, target.platform) == (expected, platform)
+    else:
+        with pytest.raises(expected) as told:
+            feeds.pick_target(manifest, AppSettings(), **here)
+        assert type(told.value) is expected
 
 
-def test_current_py_abi_tag_pattern():
-    t = _f.current_py_abi_tag()
-    assert t.startswith(("cp", "pp")) or any(ch.isdigit() for ch in t)
+def test_only_releases_for_this_machine_are_listed():
+    listed = feeds.list_available_releases(MANIFEST, **HERE)
+    assert [release["version"] for release in listed] == ["1.5.1", "1.5.0"]
 
 
-def test_list_available_releases_filters_to_match():
-    m = _manifest(plat="linux-x64", abi="cp313")
-    out = _f.list_available_releases(m, platform_tag="linux-x64", py_abi_tag="cp313")
-    assert len(out) == 1
-    assert out[0]["version"] == "1.5.1"
+@pytest.mark.parametrize(
+    "error",
+    [
+        urllib.error.URLError("no network"),
+        urllib.error.HTTPError(STABLE, 503, "down", {}, None),
+        urllib.error.HTTPError(STABLE, 304, "not modified", {}, None),
+    ],
+    ids=["offline", "server-error", "not-modified"],
+)
+def test_the_kept_manifest_serves_when_no_new_one_comes(cfg_home, web, error):
+    settings = AppSettings(feed=FEED)
+    web.fail(STABLE, error)
+    with pytest.raises(FeedError):
+        feeds.fetch_manifest(settings)
+    web.serve(STABLE, MANIFEST)
+    feeds.fetch_manifest(settings)
+    web.fail(STABLE, error)
+    assert feeds.fetch_manifest(settings) == MANIFEST
 
-    miss = _f.list_available_releases(m, platform_tag="win-x64", py_abi_tag="cp313")
-    assert miss == []
+
+@pytest.mark.parametrize(
+    ("body", "landed"),
+    [
+        (b"<html>", None),
+        ({"schema": 2, "releases": []}, None),
+        (MANIFEST, "http://m.example/kt/stable.json"),
+    ],
+    ids=["not-json", "other-schema", "redirect-to-plain-http"],
+)
+def test_a_manifest_that_cannot_be_used_is_not_kept(cfg_home, web, body, landed):
+    settings = AppSettings(feed=FEED)
+    web.serve(STABLE, body, landed=landed)
+    with pytest.raises(FeedError):
+        feeds.fetch_manifest(settings)
+    web.fail(STABLE, urllib.error.URLError("no network"))
+    with pytest.raises(FeedError):
+        feeds.fetch_manifest(settings)

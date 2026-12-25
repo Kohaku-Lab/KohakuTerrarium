@@ -85,10 +85,8 @@ async def attach_transport(provider: Any, respond: Any) -> None:
     await previous.close()
 
 
-async def chat_provider(
-    replies: list[dict[str, Any]], requests: list[dict[str, Any]], **kwargs: Any
-) -> OpenAIProvider:
-    """A provider that gives each reply once, and the last one from then on."""
+def replying(replies: list[dict[str, Any]], requests: list[dict[str, Any]]) -> Any:
+    """A network that gives each reply once, and the last one from then on."""
 
     def respond(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
@@ -96,11 +94,18 @@ async def chat_provider(
         reply = replies[min(len(requests), len(replies)) - 1]
         return answer(body.get("stream", False), **reply)
 
+    return respond
+
+
+async def chat_provider(
+    replies: list[dict[str, Any]], requests: list[dict[str, Any]], **kwargs: Any
+) -> OpenAIProvider:
+    """A provider that gives each reply once, and the last one from then on."""
     provider = OpenAIProvider(
         api_key="test-key",
         model="test-model",
         retry_policy=RetryPolicy(max_retries=2, base_delay=0, jitter=0),
         **kwargs,
     )
-    await attach_transport(provider, respond)
+    await attach_transport(provider, replying(replies, requests))
     return provider

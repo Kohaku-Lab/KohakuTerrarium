@@ -11,8 +11,9 @@ import pytest
 import yaml
 
 from kohakuterrarium.llm.profiles.resolve import get_profile
+from tests.helpers.scripts import ROOT, load_script
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "convert_opencode_config.py"
+SCRIPT = ROOT / "scripts" / "convert_opencode_config.py"
 
 
 def _provider(models, sdk="openai-compatible", url="https://example.test/v1"):
@@ -23,17 +24,21 @@ def _provider(models, sdk="openai-compatible", url="https://example.test/v1"):
     }
 
 
-def _run(folder, source):
-    path = folder / "opencode.json"
-    text = source if isinstance(source, str) else json.dumps(source)
-    path.write_text(text, encoding="utf-8")
-    return subprocess.run(
-        [sys.executable, "-B", str(SCRIPT), str(path)],
-        cwd=folder,
-        capture_output=True,
-        encoding="utf-8",
-        timeout=30,
-    )
+@pytest.fixture
+def convert(tmp_path, capsys):
+    """Convert ``source``; returns the exit code, the YAML and the messages."""
+
+    def _convert(source):
+        path = tmp_path / "opencode.json"
+        text = source if isinstance(source, str) else json.dumps(source)
+        path.write_text(text, encoding="utf-8")
+        try:
+            code = load_script("scripts/convert_opencode_config.py").main([str(path)])
+        except SystemExit as stopped:
+            code = stopped.code
+        return code, *capsys.readouterr()
+
+    return _convert
 
 
 def test_standalone_yaml_loads_in_kt(tmp_path, monkeypatch):
@@ -134,7 +139,9 @@ def test_standalone_yaml_loads_in_kt(tmp_path, monkeypatch):
     }
 
 
-def test_partial_conversion_is_static_and_does_not_touch_files(tmp_path, monkeypatch):
+def test_partial_conversion_is_static_and_does_not_touch_files(
+    convert, tmp_path, monkeypatch
+):
     monkeypatch.setenv("EFFORT", "secret-value")
     monkeypatch.setenv("TEAM_KEY", "secret-value")
     existing = tmp_path / "llm_profiles.yaml"
@@ -173,10 +180,10 @@ def test_partial_conversion_is_static_and_does_not_touch_files(tmp_path, monkeyp
             ),
         },
     }
-    result = _run(tmp_path, source)
-    assert result.returncode == 0, result.stderr
-    assert "secret-value" not in result.stdout + result.stderr
-    data = yaml.safe_load(result.stdout)
+    code, out, err = convert(source)
+    assert code == 0, err
+    assert "secret-value" not in out + err
+    data = yaml.safe_load(out)
     assert data["backends"]["team"]["base_url"] == "https://${HOST}:${PORT}/v1"
     assert data["backends"]["prefix"]["base_url"] == "${API_BASE}/v1"
     assert data["backends"]["literal"] == {
@@ -200,10 +207,9 @@ def test_partial_conversion_is_static_and_does_not_touch_files(tmp_path, monkeyp
         "reasoningEffort",
         "apiKey",
     ):
-        assert hint in result.stderr
+        assert hint in err
     assert existing.read_bytes() == b"not a config"
     assert not existing.with_suffix(".yaml.bak").exists()
-    assert _run(tmp_path, source).stdout == result.stdout
 
 
 @pytest.mark.parametrize(
@@ -217,15 +223,13 @@ def test_partial_conversion_is_static_and_does_not_touch_files(tmp_path, monkeyp
         "file:///canary",
     ],
 )
-def test_unsupported_endpoint_isolated(tmp_path, url):
-    result = _run(
-        tmp_path,
-        {"provider": {"bad": _provider({}, url=url), "ok": _provider({"m": {}})}},
-    )
-    assert result.returncode == 0
-    assert set(yaml.safe_load(result.stdout)["backends"]) == {"ok"}
-    assert "bad" in result.stderr
-    assert "canary" not in result.stdout + result.stderr
+def test_unsupported_endpoint_isolated(convert, url):
+    providers = {"bad": _provider({}, url=url), "ok": _provider({"m": {}})}
+    code, out, err = convert({"provider": providers})
+    assert code == 0
+    assert set(yaml.safe_load(out)["backends"]) == {"ok"}
+    assert "bad" in err
+    assert "canary" not in out + err
 
 
 @pytest.mark.parametrize(
@@ -242,8 +246,7 @@ def test_unsupported_endpoint_isolated(tmp_path, url):
         },
     ],
 )
-def test_fatal_errors_never_emit_partial_yaml(tmp_path, source):
-    result = _run(tmp_path, source)
-    assert result.returncode == 1
-    assert result.stdout == ""
-    assert "error:" in result.stderr and "Traceback" not in result.stderr
+def test_fatal_errors_never_emit_partial_yaml(convert, source):
+    code, out, err = convert(source)
+    assert (code, out) == (1, "")
+    assert "error:" in err

@@ -2,6 +2,20 @@
 
 WORDS: dict[str, tuple[str, ...]] = {
     # the places
+    "this server": (
+        "這台伺服器",
+        "这台服务器",
+        "このサーバー",
+        "이 서버",
+        "diesem Server",
+    ),
+    "this machine": (
+        "這台機器",
+        "这台机器",
+        "このマシン",
+        "이 컴퓨터",
+        "dieser Maschine",
+    ),
     "the file": ("這個檔案", "这个文件", "このファイル", "이 파일", "Die Datei"),
     "the config": ("這份設定", "这份配置", "この設定", "이 설정", "Die Konfiguration"),
     "an output_wiring entry": (

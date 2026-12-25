@@ -41,7 +41,6 @@ from kohakuterrarium.launcher.tree_ops import (
     TreeOpError,
     clear_active_pointer,
     compile_release,
-    gc_old_versions,
     highest_runnable,
     partial_dir_for,
     promote_partial,
@@ -98,26 +97,56 @@ def _safe_progress(cb: ProgressCallback, phase: str, percent: float, msg: str) -
         get_logger().debug("progress callback raised: %s", e)
 
 
-# Where the bar stands while the release that came with the app is unpacked.
-UNPACK_FROM = 5.0
-UNPACK_TO = 70.0
+# Where the bar stands when a release is unpacked, and while one is downloaded before.
+UNPACKED = 95.0
+DOWNLOAD_FROM = 5.0
+DOWNLOADED = 60.0
+
+MEGABYTE = 1_000_000
 
 
-def _unpack(tarball: Path, partial: Path, version: str, cb: ProgressCallback) -> None:
-    """Unpack the release that came with the app; the bar moves with it."""
+def _unpacking(
+    version: str, cb: ProgressCallback, start: float
+) -> Callable[[int, int], None]:
+    """Moves the bar from ``start`` to ``UNPACKED`` as far as an archive is unpacked."""
     message = words.say(words.UNPACKING, version=version)
-    shown = UNPACK_FROM
-    _safe_progress(cb, "extract", shown, message)
+    shown = start - 1
 
     def unpacked(done: int, total: int) -> None:
         nonlocal shown
-        percent = UNPACK_FROM + (UNPACK_TO - UNPACK_FROM) * done / max(total, 1)
+        percent = start + (UNPACKED - start) * done / max(total, 1)
         if percent - shown >= 1:
             shown = percent
             _safe_progress(cb, "extract", percent, message)
 
+    return unpacked
+
+
+def _downloading(version: str, cb: ProgressCallback) -> Callable[[int, int], None]:
+    """Moves the bar from ``DOWNLOAD_FROM`` to ``DOWNLOADED``, megabyte by megabyte."""
+    shown = -1
+
+    def downloaded(done: int, total: int) -> None:
+        nonlocal shown
+        now = done // MEGABYTE
+        if now == shown and done != total:
+            return
+        shown = now
+        part = done / total if total else 0.5
+        size = f"{now} / {total // MEGABYTE} MB" if total else f"{now} MB"
+        message = words.say(words.DOWNLOADING, version=version, size=size)
+        percent = DOWNLOAD_FROM + (DOWNLOADED - DOWNLOAD_FROM) * part
+        _safe_progress(cb, "download", percent, message)
+
+    return downloaded
+
+
+def _unpack(tarball: Path, partial: Path, version: str, cb: ProgressCallback) -> None:
+    """Unpack the release that came with the app; the bar moves with it."""
+    unpacked = _unpacking(version, cb, 0.0)
+    unpacked(0, 1)
     extract_tarball(tarball, partial, progress=unpacked)
-    _safe_progress(cb, "smoke", UNPACK_TO, words.say(words.TRYING))
+    _safe_progress(cb, "smoke", UNPACKED, words.say(words.TRYING))
 
 
 def _pick_bundled_tarball(root: Path | None = None) -> Path | None:
@@ -187,7 +216,7 @@ def _install_from_bundled(progress: ProgressCallback) -> UpdateResult:
         return _failed(e)
     write_active_pointer(version, build_id="bundled")
     log.info("runner: bundled first_install promoted %s", final)
-    _safe_progress(progress, "done", 100.0, f"Installed {version}")
+    _safe_progress(progress, "done", 100.0, words.say(words.INSTALLED, version=version))
     return UpdateResult(ok=True, version=version, build_id="bundled")
 
 
@@ -206,7 +235,7 @@ def _install_from_feed(
     already active, or is not newer than it unless the user pinned a version.
     ``ahead`` as :func:`run_update` takes it.
     """
-    _safe_progress(progress, "resolve", 5.0, "Checking for updates")
+    _safe_progress(progress, "resolve", 0.0, words.say(words.CHECKING))
     current = read_active_pointer()
     usable = current is not None and runs_here(version_dir(current.version))
     # What was newest some day answers no one who asks now.
@@ -229,7 +258,12 @@ def _install_from_feed(
             not cfg.pinned_version and not is_newer(target.version, current.version)
         )
         if stale:
-            _safe_progress(progress, "done", 100.0, f"Already on {target.version}")
+            _safe_progress(
+                progress,
+                "done",
+                100.0,
+                words.say(words.INSTALLED, version=target.version),
+            )
             return UpdateResult(
                 ok=True,
                 version=target.version,
@@ -249,13 +283,14 @@ def _download_smoke_swap(
     cache_dir.mkdir(parents=True, exist_ok=True)
     tarball = cache_dir / Path(target.url).name
 
-    def _dl_progress(done: int, total: int) -> None:
-        pct = (done * 60.0 / total + 10.0) if total > 0 else 35.0
-        _safe_progress(progress, "download", pct, f"{done // 1024} KiB")
-
     try:
         fetch_and_extract(
-            target.url, target.sha256, tarball, partial, progress=_dl_progress
+            target.url,
+            target.sha256,
+            tarball,
+            partial,
+            progress=_downloading(target.version, progress),
+            unpacking=_unpacking(target.version, progress, DOWNLOADED),
         )
     except DownloadError as e:
         remove_partial(target.version)
@@ -266,7 +301,7 @@ def _download_smoke_swap(
                 pass
         return _failed(e)
 
-    _safe_progress(progress, "smoke", 80.0, "Smoke testing")
+    _safe_progress(progress, "smoke", UNPACKED, words.say(words.TRYING))
     try:
         smoke_test_tree(partial)
     except TreeOpError as e:
@@ -280,7 +315,6 @@ def _download_smoke_swap(
         return _failed(e)
 
     if ahead:
-        _safe_progress(progress, "smoke", 85.0, "Preparing its first start")
         compile_release(final)
     write_active_pointer(target.version, target.build_id)
     log.info("runner: promoted %s (build %s)", final, target.build_id)
@@ -288,7 +322,9 @@ def _download_smoke_swap(
         tarball.unlink()
     except OSError:
         pass
-    _safe_progress(progress, "done", 100.0, f"Installed {target.version}")
+    _safe_progress(
+        progress, "done", 100.0, words.say(words.INSTALLED, version=target.version)
+    )
     return UpdateResult(
         ok=True,
         version=target.version,
@@ -407,7 +443,9 @@ def _unpack_package_release(
     for tree in [final, *before[1:]]:
         shutil.rmtree(tree, ignore_errors=True)
     partial.replace(final)
-    _safe_progress(progress, "done", 100.0, f"Installed {final.name}")
+    _safe_progress(
+        progress, "done", 100.0, words.say(words.INSTALLED, version=final.name)
+    )
 
 
 def package_channel(cfg: _settings.AppSettings, tree: Path) -> _settings.AppSettings:
@@ -467,15 +505,6 @@ def run_update(
                 cfg.runtime.active_version = result.version
                 cfg.runtime.active_build_id = result.build_id
                 cfg.runtime.last_check_error = None
-                # Collection runs only after activation so the live release is retained.
-                ptr = read_active_pointer()
-                installed = []
-                if ptr is not None:
-                    installed.append(ptr.version)
-                gc_old_versions(
-                    keep=cfg.update.keep_versions,
-                    always_keep=set(installed),
-                )
             elif not result.ok:
                 cfg.runtime.last_check_error = result.error
             else:

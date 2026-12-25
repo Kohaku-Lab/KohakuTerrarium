@@ -96,6 +96,13 @@ export function inOrderGiven(events) {
   return shown
 }
 
+/** Where in `rows` an answer given at `givenAt` belongs: before what came of its command (`began`). */
+export function placeGiven(rows, givenAt) {
+  let at = rows.length
+  if (givenAt) while (at && rows[at - 1].began >= givenAt) at -= 1
+  return at
+}
+
 /** The `results` that no row of the log tells; the row that tells one goes on under its id. */
 function notLogged(rows, results) {
   const logged = new Map(

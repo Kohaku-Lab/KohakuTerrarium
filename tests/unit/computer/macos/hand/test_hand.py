@@ -238,7 +238,7 @@ async def test_what_came_of_a_step_is_told_as_it_is(paint, mac, driver):
     await step(paint, "click", x=310, y=195)
     del driver.act
     said = await step(paint, "key", keys="f5")
-    assert "nothing is seen to have changed" in said["note"]["text"]
+    assert "nothing was seen to change" in said["note"]["text"]
 
 
 async def test_a_script_shows_its_window_and_a_region_is_cut(hand):

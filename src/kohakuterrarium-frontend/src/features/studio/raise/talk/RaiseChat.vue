@@ -1,5 +1,6 @@
 <template>
   <div ref="body" class="h-full min-h-0 flex flex-col" tabindex="-1" data-test="raise-chat" @focusin="focused = true" @focusout="focused = false">
+    <StandingNotes v-if="instance" />
     <ConfigNotes v-if="instance" v-slot="{ said }">
       <button v-if="mendable" type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 text-iolite dark:text-iolite-light hover:underline" data-test="raise-mend-notes" @click="$emit('mend', said)">{{ t("raise.talk.mend") }}</button>
     </ConfigNotes>
@@ -16,6 +17,7 @@ import { ref, watch } from "vue"
 import { useNearView } from "@/design/dom/useNearView"
 import ChatColumn from "@/features/chat/column/ChatColumn.vue"
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
+import StandingNotes from "@/features/session/StandingNotes.vue"
 import { useShowsSession } from "@/features/shell/waiting/shownBeside"
 import { useRaiseSession } from "@/features/studio/raise/talk/useRaiseSession"
 import { useI18n } from "@/platform/i18n/i18n"

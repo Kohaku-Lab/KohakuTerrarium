@@ -137,6 +137,8 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | `pre_tool_execute` | `async pre_tool_execute(args: dict, **kwargs) -> dict \| None` | 即將執行工具時。 | `None` 保留 `args`；回傳新 dict 則取代。可丟出 `PluginBlockError`。`kwargs` 包含 `tool_name`、`job_id`。 |
 | `post_tool_execute` | `async post_tool_execute(result: ToolResult, **kwargs) -> ToolResult \| None` | 工具完成後（包含錯誤結果）。 | `None` 保留結果；回傳新 `ToolResult` 則取代。`kwargs` 包含 `tool_name`、`job_id`、`args`。 |
 | `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | 工具或子代理呼叫結束後（包含被拒絕的呼叫），在下一次請求模型之前。 | `None` 不改變任何東西；`StopTurn(reason)` 結束該輪：不再請求模型，使用者會看到 `Stopped: <reason>`，agent 等待下一個輸入。 |
+| `on_request` | `async on_request() -> StopTurn \| None` | 每次請求模型之前，子代理的也一樣；外部代理則在每一輪之前。 | `None` 放行；`StopTurn(reason)` 改為結束該輪，即使使用者寫了新的內容。 |
+| `allow_more` | `allow_more() -> bool` | 使用者讓生物超過結束該輪的上限繼續做。`StopTurn` 的 `parts` 裡有 `more` 時才會提供。 | 這個外掛有這樣的上限並且提高了，就回傳 `True`；生物接著做下去。 |
 
 `CallEnd` 與 `StopTurn` 來自 `kohakuterrarium.modules.plugin`。`CallEnd` 包含
 `kind`（`"tool"` 或 `"subagent"`）、`name`、`args`、`ran`（呼叫被拒絕或無法啟動時為
@@ -162,7 +164,12 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 
 執行期會在每次子代理的工具呼叫時，於子代理自己的參數轉換之後，依父代理當下啟用且適用的外掛檢查。檢查可以是同步或非同步。改動參數、改寫回傳值與未預期的例外都會阻擋該次呼叫：繼承來的檢查只負責授權，不負責轉換。非同步核准還在等待時，如果適用的父代理策略或其選項改變，該次呼叫會以要求重試的錯誤被阻擋，不會依過時的核准執行。父代理的預算計算、上下文 hook 與生命週期 hook 不會繼承。
 
-負責檢查的外掛可以設 `guards_calls = True`，`sandbox` 與 `permgate` 都設了：生物自己的呼叫在 `pre_tool_execute` 丟出 `PluginBlockError` 以外的例外時會繼續，而每一次這樣的呼叫，使用者都會讀到它沒有經過檢查。子代理的呼叫這時會被拒絕。
+負責檢查的外掛設 `guards_calls = True`，`sandbox` 與 `permgate` 都設了。它丟出 `PluginBlockError` 以外的例外時，呼叫會怎樣由 `refuses_unchecked` 決定：
+
+- `False`（預設，`permgate` 也是）：生物自己的呼叫會繼續，而每一次這樣的呼叫，使用者都會讀到它沒有經過檢查。子代理的呼叫會被拒絕。
+- `True`（會阻擋呼叫的 `sandbox`）：所有呼叫都以 `GuardFailedError` 拒絕。生物會讀到是檢查本身出錯，再試也沒有用；使用者會看到生物的警告，直到它恢復正常或被關掉。KT 每隔幾秒會再問一次出錯的檢查。
+
+其他外掛在 hook 裡丟出例外時，使用者會被告知，呼叫照常繼續。
 
 內建的 `sandbox` 與 `permgate` 採用這個機制。`permgate` 遵守父代理當下的策略，「這個工作階段都允許」對整個工作階段有效：父代理、子代理，以及同一張圖裡的其他生物。
 
@@ -170,7 +177,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 
 用 `group_add_node` 衍生的生物有自己的外掛。`options_for_child(configured, working_dir, *, active) -> dict | None` 回傳它執行此外掛時必須使用的選項，在它啟動前套用並存進它的工作階段；`configured` 是子生物設定裡的項目，`active` 表示該設定是否啟用此外掛。預設的 `None` 不傳遞任何設定。`sandbox` 與 `permgate` 實作了它。
 
-這是針對檢查函式所理解的工具的授權約定，不是作業系統層級的沙箱，也不會自動限制任意的自訂工具程式碼。
+這是針對檢查函式所理解的工具的授權約定，不是作業系統層級的沙盒，也不會自動限制任意的自訂工具程式碼。
 
 ---
 

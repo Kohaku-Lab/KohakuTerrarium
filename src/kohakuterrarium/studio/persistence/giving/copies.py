@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+from kohakuterrarium.core.config.foreign.parts import folder_part
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.external.harness import HARNESS_STATE_SUFFIX
 from kohakuterrarium.session.building import (
@@ -30,6 +31,8 @@ from kohakuterrarium.session.given import GIVEN_KEY, given_by
 from kohakuterrarium.session.machines.holder import MACHINE_KEYS
 from kohakuterrarium.session.migrations import path_for_version
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, PAGE_RENDERER
+from kohakuterrarium.session.own.parts import vouch
+from kohakuterrarium.session.own.seals import goes_on_as
 from kohakuterrarium.session.repair.damage import damaged_error, shows_damage
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.run_sync.leave_out import copy_for_others
@@ -43,6 +46,7 @@ from kohakuterrarium.session.store.records.artifacts import (
 )
 from kohakuterrarium.session.store.records.secret_rows import MOVED_KEY, is_secret_row
 from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
+from kohakuterrarium.session.store.team.steps import CONFIG_PREFIX, is_team_row
 from kohakuterrarium.session.store.workspace_move import commit_workspace_move
 from kohakuterrarium.session.vault.io import (
     key_text,
@@ -164,7 +168,9 @@ def _give_session(
             if isinstance(content, Path):
                 content = content.read_bytes()
             write_artifact_bytes(artifacts_folder(made), artifact, content)
-        return replace(given, session=put_into(to.sessions, made, name))
+        session = put_into(to.sessions, made, name)
+        goes_on_as(source, _file_named(to.sessions, session))
+        return replace(given, session=session)
 
 
 @contextmanager
@@ -230,7 +236,7 @@ def _copy_conversation(
             names |= {name for name, _artifact in addresses_in(str(event))}
         if not last:
             raise InvalidRequestError("Nothing was said in this session yet.")
-        child = store.fork(str(made), at_event_id=last)
+        child = store.fork(str(made), at_event_id=last, moment=float("inf"))
         try:
             if places:
                 _name_places(child, places)
@@ -284,6 +290,7 @@ def _make_own(made: Path, mark: dict[str, Any], writer: str, to: Receiver) -> Co
                 store.meta.delete(key)
         _change_state(store, harmless=not to.giver_runs_code)
         store.meta[GIVEN_KEY] = mark
+        vouch(store, [folder_part(str(to.work))])
         store.meta["last_active"] = datetime.now(timezone.utc).isoformat()
         left = _go_to_work_folder(store, meta, writer, to)
         title = title_in(store)
@@ -320,6 +327,13 @@ def _go_to_work_folder(
     records = manifest.get("creatures") or [] if isinstance(manifest, dict) else []
     if records:
         updates[MANIFEST_KEY] = {**manifest, "creatures": [*map(creature, records)]}
+    # What stays behind of a creature that left already is not told.
+    told = len(left)
+    gone = [
+        (key, creature(row)) for key, row in read_prefix(store.state, CONFIG_PREFIX)
+    ]
+    write_rows(store.state, gone, what="config of a creature that left")
+    del left[told:]
     before = {one["name"]: str(one.get("pwd") or "") for one in records}
     before = before or dict.fromkeys(
         meta.get("agents") or ["agent"], str(meta.get("pwd") or "")
@@ -348,7 +362,7 @@ def _change_state(store: Any, *, harmless: bool) -> None:
             name == EMBEDDING_KEY
             # An agent outside KT goes on with one conversation of its own.
             or setting == HARNESS_STATE_SUFFIX
-            or (harmless and setting not in _HARMLESS_ROWS)
+            or (harmless and setting not in _HARMLESS_ROWS and not is_team_row(name))
         ):
             store.state.delete(key)
         elif is_secret_row(name):

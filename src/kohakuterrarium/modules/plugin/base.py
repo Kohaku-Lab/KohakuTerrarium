@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
 from kohakuterrarium.errors import PluginBlockError as PluginBlockError
+from kohakuterrarium.llm.cost import no_cost, selector_of, uncounted_for
 from kohakuterrarium.llm.profiles.background import BackgroundModel
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.llm.room import Room, room_of
@@ -437,6 +438,26 @@ class PluginContext:
         name, folder = self.agent_name, self.working_dir
         return CreatureInfo(name, name, project_key(folder), folder, name)
 
+    async def cost(self) -> dict[str, float]:
+        """What the creature and its sub-agents cost in this session so far, in the shape
+        of ``llm.cost``; in a sub-agent what this run of it cost."""
+        read = getattr(self._host_agent, "whole_cost", None)
+        return await read() if read is not None else no_cost()
+
+    @property
+    def uncounted(self) -> tuple[str, str]:
+        """The model of the creature and why money for it cannot be counted, see
+        :func:`~kohakuterrarium.llm.cost.uncounted_for`; empty when it can."""
+        llm = getattr(self._host_agent, "llm", None)
+        why = uncounted_for(llm) if llm is not None else ""
+        return (selector_of(llm), why) if why else ("", "")
+
+    def tell_user(self, note: dict[str, Any]) -> None:
+        """Show ``note``, of a kind in ``session.file_note``, as a line of the session."""
+        manager = getattr(self._host_agent, "plugins", None)
+        if manager is not None and manager.tell_note is not None:
+            manager.tell_note(note, manager.get_plugin(self._plugin_name))
+
     def data_dir(self) -> Path:
         """A folder of the plugin's own that outlives sessions, one per account."""
         account_dir = getattr(self._host_agent, "account_dir", None)
@@ -480,10 +501,15 @@ class BasePlugin(UIOwnerMixin):
     inherit_fork_policy: bool = False
     # Whether the user is told of every call that went on because its check failed.
     guards_calls: bool = False
+    # Whether a call is refused then, and does not go on.
+    refuses_unchecked: bool = False
     # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
     runs_code: bool | None = None
     # Whether a parent's default plugins give each sub-agent an instance of its own.
     copied_to_subagents: bool = True
+    # Options that the creature's own instance holds for its sub-agents too, so a copy
+    # goes without them.
+    kept_by_creature: frozenset[str] = frozenset()
     # In a sub-agent, whether its runtime services go before those of the creature,
     # which it is given in the context.
     joins_services: bool = False
@@ -526,6 +552,10 @@ class BasePlugin(UIOwnerMixin):
                 )
         # Runtime option mutation is validated before derived state is refreshed.
         self.options: dict[str, Any] = {}
+        # Why a guard cannot check anything at all, set by whoever made it.
+        self.fault: Exception | None = None
+        # Keeps for the user that this guard failed, and gives the error that refuses.
+        self.report_failure: Callable[..., PluginBlockError] | None = None
 
     def fork_tool_policy(self) -> Callable[..., Any]:
         """Return a validation-only pre-tool hook for one sub-agent run.
@@ -586,8 +616,18 @@ class BasePlugin(UIOwnerMixin):
         return self.get_options()
 
     def turned_on_by_hand(self) -> None:
-        """A user switched this plugin on in a running creature; ``on_load`` follows."""
+        """A user switched this plugin on in a running creature, also when it was on;
+        ``on_load`` follows when it was not loaded."""
         return None
+
+    def turned_off_by_hand(self) -> None:
+        """A user switched this plugin off in a running creature, also when it was off."""
+        return None
+
+    def is_kept_on_by_hand(self) -> bool:
+        """Whether a creature that this one spawns has this plugin on by the user's hand
+        too."""
+        return False
 
     def standing(self) -> str:
         """What a page says beside this plugin of its state now: a key that it has
@@ -633,6 +673,12 @@ class BasePlugin(UIOwnerMixin):
     def refuses_child_workspace(self, path: str) -> str | None:
         """Why the host may not spawn a creature working in ``path``, or ``None``."""
         return None
+
+    def lets_more_through(self, options: dict[str, Any]) -> bool:
+        """Whether a plugin with ``guards_calls`` would let more calls through with all
+        of ``options`` than it does now. One that cannot tell says so of every change.
+        """
+        return options != self.get_options()
 
     def refresh_options(self) -> None:
         """Re-derive internal state after validated option changes."""
@@ -788,6 +834,18 @@ class BasePlugin(UIOwnerMixin):
         Returning ``StopTurn`` ends the turn instead of asking the model again.
         """
         return None
+
+    async def on_request(self) -> StopTurn | None:
+        """Called before each request to the model, those of sub-agents too.
+
+        A :class:`~kohakuterrarium.modules.plugin.calls.StopTurn` ends the turn instead,
+        and with it the sub-agent that was about to ask.
+        """
+
+    def allow_more(self) -> bool:
+        """The user lets the creature go on beyond a limit that ended its turn; whether
+        this plugin has such a limit and raised it."""
+        return False
 
     async def on_agent_start(self) -> None:
         """Called after agent.start() completes."""

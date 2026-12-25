@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import threading
 from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
@@ -18,6 +19,7 @@ from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
+from kohakuterrarium.session.own.seals import look_first
 from kohakuterrarium.studio.persistence.kept_aside import bring_back_kept
 from kohakuterrarium.studio.persistence.moved import follow_home
 from kohakuterrarium.studio.persistence.session_index import (
@@ -33,6 +35,7 @@ from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
+release_started = deferred("kohakuterrarium.launcher.keeping:release_started")
 
 logger = get_logger(__name__)
 
@@ -87,6 +90,8 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
         await asyncio.to_thread(bring_back_kept)
     except Exception:
         logger.exception("what was kept aside of sessions was not looked at")
+    # The sessions that are here now are those of this KT.
+    await asyncio.to_thread(look_first)
     parts.stops_with("session index", _read_index(Path(_session_dir())))
     words = SaidReader(lambda: _is_busy(app))
     words.start()
@@ -137,6 +142,10 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     for keeper in keepers.values():
         keeper.start(after=restore_task)
     await app.state.push.start()
+    # The server does not wait for the deletion of older releases, not at its end either.
+    threading.Thread(
+        target=release_started, name="kt-old-releases", daemon=True
+    ).start()
 
 
 async def _is_busy(app: FastAPI) -> bool:

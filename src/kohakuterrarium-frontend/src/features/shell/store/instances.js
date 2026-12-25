@@ -308,6 +308,8 @@ function _mapSession(data) {
     config_name: c.config_name || "",
     config_ref: c.config_ref || "",
     creature_id: c.creature_id || c.agent_id || "",
+    // Its ids in earlier runs, which old messages of a channel carry.
+    former_ids: c.former_ids || [],
     status: absenceOf(c) ? "away" : c.running ? "running" : "idle",
     running: !!c.running,
     running_since: c.running_since || null,
@@ -322,6 +324,8 @@ function _mapSession(data) {
     look: c.look || "",
     // What its config says and KT cannot use: `{text, said}`, English and translations.
     config_notes: c.config_notes || [],
+    // What stands over it until the user acts: a guard that fails, parts left out.
+    standing: c.standing || [],
     model: c.model || "",
     llm_name: c.llm_name || "",
     // Model-selection flags of a package backend bound to the creature's class.

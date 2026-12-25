@@ -98,7 +98,7 @@ class UploadTool(BaseTool):
     path_arguments = {"media": "read", "save_to": "write"}
 ```
 
-内置的 `sandbox` 插件会在工具运行前，对每个声明的参数应用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一个路径或路径列表；相对路径以 Agent 的工作文件夹解析，与 `ToolContext.resolve_path` 相同。没有声明时沙箱看不到路径，所以会碰文件的包工具都应该声明。插件会在 `pre_tool_execute` 的 `tool` 关键字参数收到工具实例。
+内置的 `sandbox` 插件会在工具运行前，对每个声明的参数应用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一个路径或路径列表；相对路径以 Agent 的工作文件夹解析，与 `ToolContext.resolve_path` 相同。没有声明时沙盒看不到路径，所以会碰文件的包工具都应该声明。插件会在 `pre_tool_execute` 的 `tool` 关键字参数收到工具实例。
 
 ### 声明网络使用
 

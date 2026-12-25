@@ -24,7 +24,7 @@
       </label>
       <label class="w-full max-w-md kt-text-caption text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.key.label") }}
-        <el-input v-model="key" size="small" type="password" autocomplete="off" data-control="way.key" data-field="key" />
+        <SecretInput v-model="key" small data-control="way.key" data-field="key" />
       </label>
       <label class="w-full max-w-md kt-text-caption text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.tunnel.program") }}
@@ -38,7 +38,7 @@
       </p>
       <label class="w-full max-w-md kt-text-body text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.key.label") }}
-        <el-input v-model="key" size="small" type="password" autocomplete="off" data-control="way.key" data-field="key" />
+        <SecretInput v-model="key" small data-control="way.key" data-field="key" />
       </label>
       <label class="w-full max-w-md kt-text-body text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.key.name") }}
@@ -54,6 +54,7 @@
 import { computed, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import SecretInput from "@/design/text/SecretInput.vue"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { useI18n } from "@/platform/i18n/i18n"
 

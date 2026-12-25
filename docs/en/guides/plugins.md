@@ -116,6 +116,7 @@ Subclass `BasePlugin` and implement any of these hooks. The `pre_*`, `post_*` an
 | `get_prompt_content(context)`, `presentation_contribution(context)` | return `str \| None` | [Prompt contributions](#prompt-contributions) |
 | `doc_topics(context)`, `doc_topic(topic, context)` | return `list[str]`; `str \| None` | [Documentation topics](#documentation-topics-infoprefixtopic) |
 | `on_call_end(call)` | return `StopTurn \| None` | After each tool or sub-agent call; `StopTurn(reason)` ends the turn |
+| `on_request()` | return `StopTurn \| None` | Before each request to the model, those of sub-agents too; `StopTurn(reason)` ends the turn instead |
 | `on_compact_start(context_length)` | return `bool \| None` | Before a compaction; `False` prevents this one |
 
 `pre_tool_execute` / `post_tool_execute` receive keyword arguments that
@@ -402,6 +403,10 @@ A model that changes the arguments every time is not stopped by it; set
 A plugin can end the turn itself: return `StopTurn(reason)` from `on_call_end`.
 The user reads the reason and the agent waits for the next input. See the
 [hook reference](../reference/plugin-hooks.md#tool-hooks).
+
+To hold back the next request itself, return it from `on_request`. `context.cost()` tells what the
+session has cost so far, sub-agents included. Options named in `kept_by_creature` stay with the creature:
+the copy of the plugin in a sub-agent does not get them.
 
 ## Example: token accounting
 

@@ -35,6 +35,9 @@ said_open_in = deferred("kohakuterrarium.session.open_elsewhere:said_open_in")
 read_entry_from_disk = deferred(
     "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
 )
+is_studios = deferred(
+    "kohakuterrarium.studio.persistence.session_index.only:is_studios"
+)
 
 by_marks = deferred("kohakuterrarium.studio.persistence.listed.marked:by_marks")
 session_marks = deferred(
@@ -85,7 +88,8 @@ def resolve_session(
         return None
 
     if last:
-        return next(by_last_use(sessions))
+        mine = (file for file in by_last_use(sessions) if not _is_studios(file))
+        return next(mine, None)
 
     if not query:
         known = CurrentEntries(session_root)
@@ -142,12 +146,14 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
     """The sessions called ``query``, else those with it in their name or title, else those
     in which each of its words was said.
 
-    One without a title is found by what the lists show in its place.
+    One without a title is found by what the lists show in its place, and one that Studio
+    began only by its name.
     """
     names = {file: normalize_session_stem(file) for file in sessions}
     if called := [file for file in sessions if names[file] == query]:
         return called
     wanted, entries = query.strip().casefold(), CurrentEntries(session_dir())
+    sessions = list(entries.of_user(sessions))
     found = {file: entries.of(file) for file in sessions}
     titles = {file: entry.title if entry else "" for file, entry in found.items()}
     if called := [f for f in sessions if titles[f].strip().casefold() == wanted]:
@@ -164,6 +170,12 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
     called = [file for file in sessions if shown[file] == wanted]
     called = called or [file for file in sessions if wanted in shown[file]]
     return called or _said(wanted, sessions)
+
+
+def _is_studios(file: Path) -> bool:
+    """Whether Studio began the session, to raise a creature."""
+    entry = read_entry_from_disk(file)
+    return entry is not None and is_studios(entry.to_dict())
 
 
 def _said(query: str, sessions: list[Path]) -> list[Path]:

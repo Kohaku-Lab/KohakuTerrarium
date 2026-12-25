@@ -7,9 +7,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from kohakuterrarium.link import client as link_client
+from kohakuterrarium.link.client import __main__ as link_program
 
-CLIENT = str(Path(link_client.__file__))
+CLIENT = str(Path(link_program.__file__))
 
 
 def kt_link(machine: "Machine", *words: str) -> str:
@@ -69,7 +69,7 @@ class Machine:
     async def hook(self, event: str, session: str) -> asyncio.subprocess.Process:
         """What Claude Code runs at ``event`` of the conversation ``session``."""
         file = self.folder / ".claude" / "settings.local.json"
-        [group] = json.loads(file.read_text(encoding="utf-8"))["hooks"][event]
+        group, *_ = json.loads(file.read_text(encoding="utf-8"))["hooks"][event]
         [hook] = group["hooks"]
         process = await asyncio.create_subprocess_exec(
             hook["command"],
@@ -80,7 +80,9 @@ class Machine:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        process.stdin.write(json.dumps({"session_id": session}).encode())
+        process.stdin.write(
+            json.dumps({"session_id": session, "hook_event_name": event}).encode()
+        )
         process.stdin.close()
         return process
 

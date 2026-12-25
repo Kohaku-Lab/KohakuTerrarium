@@ -19,7 +19,7 @@ UPDATE_MODES = ("manual", "notify-on-launch", "auto-on-launch")
 
 DEFAULT_REPO = "Kohaku-Lab/KohakuTerrarium"
 DEFAULT_CHECK_CACHE_HOURS = 24
-DEFAULT_KEEP_VERSIONS = 3
+DEFAULT_KEEP_VERSIONS = 1
 
 
 @dataclass

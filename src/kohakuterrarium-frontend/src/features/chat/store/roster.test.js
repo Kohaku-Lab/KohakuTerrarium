@@ -21,6 +21,8 @@ beforeEach(() => {
     chat.messagesByTab[tab] = [{ id: tab, role: "user", content: `of ${tab}` }]
   localStorage.setItem("kt.chat.draft.g1.alice", "a draft")
 })
+const wrote = () =>
+  chat.messagesByTab["ch:notes"].map((row) => [row.sender, row.quote?.sender, ...row.answeredBy])
 const said = (tab) => chat.messagesByTab[tab]?.map((one) => one.content)
 
 describe("a name given in another window", () => {
@@ -32,6 +34,31 @@ describe("a name given in another window", () => {
     expect(said("anna")).toEqual(["of alice"])
     expect(said("ch:plans")).toEqual(["of ch:work"])
     expect(localStorage.getItem("kt.chat.draft.g1.anna")).toBe("a draft")
+  })
+
+  it("calls those who wrote in a channel, are quoted or answered by it", () => {
+    const row = (sender, senderId, more) => ({ role: "channel", sender, senderId, ...more })
+    syncRoster(chat, session([creature("alice", "c1"), creature("bob", "c2")]))
+    chat.messagesByTab["ch:notes"] = [
+      row("alice", "c1", { quote: { sender: "bob", sender_id: "c2" }, answeredBy: ["bob"] }),
+      row("bob", "c0", { answeredBy: [] }),
+      row("human", "", { answeredBy: [] }),
+    ]
+    syncRoster(
+      chat,
+      session([creature("anna", "c1"), { ...creature("ben", "c2"), former_ids: ["c0"] }]),
+    )
+    const now = [
+      ["anna", "ben", "ben"],
+      ["ben", undefined],
+      ["human", undefined],
+    ]
+    expect(wrote()).toEqual(now)
+    // One who left keeps the last name, also when the messages are read again.
+    syncRoster(chat, session([creature("ben", "c2")]))
+    chat.messagesByTab["ch:notes"][0].sender = "alice"
+    chat._rebuildMessageIndexes("ch:notes")
+    expect(wrote()).toEqual(now)
   })
 
   it("leaves a conversation alone whose name somebody else has now", () => {

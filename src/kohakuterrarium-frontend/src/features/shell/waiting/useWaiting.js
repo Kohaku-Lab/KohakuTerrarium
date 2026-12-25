@@ -6,10 +6,10 @@ import {
   askedId,
   driveKey,
   openCount,
-  shownWho,
   waiterKey,
   waitingItems,
 } from "@/features/shell/waiting/model"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 import {
   askingTargets,
   followedScopes,
@@ -17,6 +17,7 @@ import {
 } from "@/features/attention/store/attention"
 import { chatStoreOf, loadChatStores } from "@/features/chat/store/chatStores"
 import { isPatient } from "@/features/questions/model"
+import { speakerOf } from "@/features/shell/waiting/approval"
 import { wantedQuestions } from "@/features/questions/wanted"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { isShownBeside } from "@/features/shell/waiting/shownBeside"
@@ -108,6 +109,7 @@ function create() {
       rows,
       chatOf: chatStoreOf,
       settledAt: (key) => settled.get(key) || 0,
+      readAt: conversations.readAt,
       answered: (item) => answered.value.has(askedId(item) || waiterKey(item.sessionId, item.who)),
     })
   // An agent that manages KT from outside asks on its own page, in no session.
@@ -172,8 +174,8 @@ function create() {
   /** Who asks `item` and in which session; one name when both have the same. */
   function whereAsked(item) {
     const session = sessionName(item.sessionId)
-    const who = shownWho(item)
-    return session && session !== who ? `${session} · ${who}` : who
+    const who = speakerOf(item, (...said) => translate(useLocaleStore().current || "en", ...said))
+    return session && session !== shownWho(item) ? `${session} · ${who}` : who
   }
 
   /** Answer `item`; false, and said so, when the session cannot be reached now. */
@@ -201,6 +203,27 @@ function create() {
       ElMessage.error(apiErrorDetail(error))
     }
     void conversations.fetchAll()
+  }
+
+  /** Have the creatures go on that a restart cut off in the session of `item`; one that sleeps is opened. */
+  async function goOn({ key, asked: { id }, row }) {
+    const say = (name, params) => translate(useLocaleStore().current || "en", name, params)
+    let session = row.is_live && row.runtime_id
+    try {
+      session ||= await conversations.resume(row)
+    } catch (error) {
+      tellNotResumed(say, error)
+    }
+    if (!session) return
+    try {
+      await sessionAPI.goOnAfterRestart(session, id)
+      const until = Date.now() + FETCH_MS
+      for (const one of [key, `${id}@${session}`]) settled.set(one, until)
+      setTimeout(() => conversations.fetchAll(), FETCH_MS)
+    } catch (error) {
+      ElMessage.error(apiErrorDetail(error))
+      void conversations.fetchAll()
+    }
   }
 
   /** Open the saved session of `row`; null, with the list and why, when it cannot run here now. */
@@ -263,15 +286,15 @@ function create() {
 
   /** Show the question `id` where it waits; false when it is not among those that wait. */
   function showQuestion(id) {
-    const item = id && all.value.find((one) => askedId(one) === id)
-    return !!item && lead([item])
+    // What one restart cut off has the same id in every session.
+    return !!id && lead(all.value.filter((one) => askedId(one) === id))
   }
 
-  /** Show the only one of `asks`, else the list of all that waits; false without any. A drive is decided about in the list. */
+  /** Show the only one of `asks`, else the list of all that waits; false without any. A drive is decided about in the list, and what was cut off goes on from there. */
   function lead(asks = elsewhere.value) {
     const [first, ...others] = asks
     if (!first) return false
-    if (others.length || first.drive) {
+    if (others.length || first.drive || first.cutOff) {
       setAppMode("terrarium")
       tabs.openTab({ kind: "waiting", id: "waiting" })
     } else void show(first)
@@ -327,6 +350,7 @@ function create() {
     answer,
     decided,
     decline,
+    goOn,
     show,
     showQuestion,
     openQuestion,

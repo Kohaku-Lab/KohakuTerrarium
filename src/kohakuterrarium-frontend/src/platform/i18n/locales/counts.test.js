@@ -16,8 +16,10 @@ const SEVERAL = {
 const NEVER_ONE = new Set([
   "chat.inlineUi.firstRows",
   "graph.confirm.splits",
+  "node.cutOff.toldMany",
   "pearl.delete.sessions",
   "sessionDelete.several.ask",
+  "status.left.many",
   "touch.ask.readAll",
   "touch.graph.splits",
   "touch.session.waitBelow",

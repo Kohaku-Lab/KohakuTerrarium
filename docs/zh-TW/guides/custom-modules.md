@@ -98,7 +98,7 @@ class UploadTool(BaseTool):
     path_arguments = {"media": "read", "save_to": "write"}
 ```
 
-內建的 `sandbox` 外掛會在工具執行前，對每個宣告的參數套用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一個路徑或路徑清單；相對路徑以 agent 的工作資料夾解析，與 `ToolContext.resolve_path` 相同。沒有宣告時沙箱看不到路徑，所以會碰檔案的套件工具都應該宣告。外掛會在 `pre_tool_execute` 的 `tool` 關鍵字參數收到工具實例。
+內建的 `sandbox` 外掛會在工具執行前，對每個宣告的參數套用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一個路徑或路徑清單；相對路徑以 agent 的工作資料夾解析，與 `ToolContext.resolve_path` 相同。沒有宣告時沙盒看不到路徑，所以會碰檔案的套件工具都應該宣告。外掛會在 `pre_tool_execute` 的 `tool` 關鍵字參數收到工具實例。
 
 ### 宣告網路使用
 

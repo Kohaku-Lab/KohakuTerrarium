@@ -21,6 +21,7 @@ from typing import Any, NamedTuple
 from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER, workers_of
+from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.check import is_damaged
@@ -53,7 +54,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     latest_exchange,
     messages_of,
     primary_agent,
-    primary_run,
+    saved_runs,
 )
 from kohakuterrarium.studio.persistence.session_index.first_said import (
     first_said,
@@ -115,6 +116,8 @@ class ReconcileReport:
     aborted: bool = False
     # Converted sessions whose old file an older KT wrote to since.
     went_on: list[Path] = field(default_factory=list)
+    # Files without an entry, because somebody opens or makes them just now.
+    in_the_making: list[Path] = field(default_factory=list)
     # What the pass saw, for another one that wants nothing newer.
     scan: Scan | None = None
 
@@ -206,7 +209,7 @@ def read_entry_from_disk(
                 file_mtime=pre_mtime,
                 file_size=pre_size,
                 exchange=_listing_exchange(conversation, meta),
-                run=primary_run(partial(reader.get, "state"), meta),
+                runs=saved_runs(partial(reader.get, "state"), meta),
             )
     except SessionNotReadyError:
         logger.debug("session still opening; retry later", path=str(path))
@@ -311,6 +314,17 @@ def _damage_met_since(index: SessionIndex, found: FoundFile) -> bool:
     return bool(damage) and (index.get(found.name) or {}).get("damage") != damage
 
 
+def _is_in_the_making(path: Path) -> bool:
+    """Whether a file that gave no entry may give one in a moment."""
+    live = live_store_for(path)
+    if live is not None and not live.is_ready:
+        return True
+    try:
+        return time.time() - path.stat().st_mtime < _MAKING_SECONDS
+    except OSError:
+        return False
+
+
 def _entries_of(
     paths: list[Path], workers: int | None, known: Callable[[str], dict | None]
 ) -> Iterator[SessionIndexEntry | None]:
@@ -404,9 +418,12 @@ def _reconcile(
         on_read(0, len(to_read))
     known = (lambda name: None) if full else index.stored_row
     paths = [found.path for found in to_read]
+    unread: list[Path] = []
     with closing(_entries_of(paths, workers, known)) as entries:
-        for done, entry in enumerate(entries, 1):
-            if entry is not None:
+        for done, (path, entry) in enumerate(zip(paths, entries), 1):
+            if entry is None:
+                unread.append(path)
+            else:
                 entry = entry.with_known(index.get(entry.filename))
                 index._upsert_if_unchanged(entry, revision)
             if on_read is not None:
@@ -424,6 +441,7 @@ def _reconcile(
         elapsed_ms=elapsed,
         aborted=ended,
         went_on=[group[0].path for group in groups if _source_changed(index, group)],
+        in_the_making=list(filter(_is_in_the_making, unread)),
         scan=scan,
     )
     if report.read or report.deleted:

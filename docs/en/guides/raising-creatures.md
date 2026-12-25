@@ -27,6 +27,10 @@ tool of your own and a package, see [First package in Studio](../tutorials/first
 | Make one from a session you have | Right-click the session in the left column → **Make a creature of this** |
 | Keep a team from a session you have | The same menu → **Save this team…** |
 
+In [ktui](ktui.md), `/studio` lists your creatures. There you raise one, change one by talking with its
+keeper, try it, rename it, start a session of it, or make one of the creature you are talking with. The
+parts and their files are on the page.
+
 Phones do not have Studio.
 
 ## Say what you want
@@ -48,6 +52,7 @@ Then a field for each stands above both conversations, and the keeper says what 
 where you get it. Do not write a password into the conversation. What you put into a field is
 kept with your API keys on this computer; the files of the creature and its sessions only have
 the name of it. You change or remove it under **From you**, below the parts.
+In ktui it is **From you** at the creature in `/studio`.
 
 In the config it is a `${NAME}`, so the value also counts for every other creature that names
 it, and before a variable of the same name in the environment. On a KT with accounts, an
@@ -62,8 +67,6 @@ The creature works in an empty folder of its own at first. When your sentence sp
 folder of yours, the keeper asks which one before it builds anything. To try it on something real, use
 the folder button at the top of **Try** and choose yours. There it asks before it changes
 something, if your KT asks.
-
-The conversations of **Build** and **Try** stay out of **History**; the button with the eye there shows them too.
 
 ## Say what was wrong
 
@@ -106,7 +109,18 @@ Say to the keeper when it shall wake, or set it yourself under **When it wakes**
 intervals**, or **Wake it at a time**, every day, on certain weekdays or on certain days of the
 month, the last one too. How that is written in its config is in [Configuration](configuration.md).
 
+In **Try** the clock does not wake it. **Wake it now, as at 08:00** under **When it wakes** sends
+the creature exactly what it is told at that time, so that you see what it does then.
+
 A running session keeps what it began with. After a change in Studio, **Run** starts another.
+
+## Where these conversations are
+
+The talk with the keeper, the trials and the comparisons belong to the creature: you find them on
+its page in Studio, and the search does while Studio is open. They are no sessions of yours, so
+**History**, the projects, **Stats**, the terminal and a [Gems](gems.md) leave them out. In
+**History** the eye beside the search shows them, marked **Studio** with the name of the creature.
+What they cost is counted, as one line **Studio** (see [Cost](cost.md)).
 
 ## Its files
 

@@ -836,6 +836,14 @@ pre,
   }
 }
 
+/* On Windows and Linux the bar of a touch screen lies beside the content, in the colours
+ * of a light page. */
+@media (pointer: coarse) {
+  html {
+    scrollbar-color: var(--color-border) transparent;
+  }
+}
+
 /* Element Plus — warm theme overrides for both modes */
 :root {
   --el-color-primary: var(--kg-mark-iolite);
@@ -1126,7 +1134,7 @@ input:placeholder-shown {
  * dots on screen at once, and *any* continuous animation on each one
  * was enough to saturate the compositor and keep the GPU busy even
  * when the page was idle. The dot's colour already tells you
- * "running" (aquamarine) vs "idle" (amber) vs "error" (coral);
+ * "running" (filled) vs "idle" (a hollow ring) vs "error" (coral);
  * animation added no information.
  */
 @keyframes amber-pulse {

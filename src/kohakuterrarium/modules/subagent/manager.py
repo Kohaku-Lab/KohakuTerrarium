@@ -240,13 +240,17 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         parent = self._parent_plugins
         if parent is None:
             return self._default_plugin_specs
-        return [
-            spec
-            for spec in self._default_plugin_specs
-            if getattr(
-                parent.get_plugin(spec.get("name", "")), "copied_to_subagents", True
-            )
-        ]
+        specs = []
+        for spec in self._default_plugin_specs:
+            plugin = parent.get_plugin(spec.get("name", ""))
+            if not getattr(plugin, "copied_to_subagents", True):
+                continue
+            kept, options = getattr(plugin, "kept_by_creature", ()), spec.get("options")
+            if options and any(name in options for name in kept):
+                left = {k: v for k, v in options.items() if k not in kept}
+                spec = {**spec, "options": left}
+            specs.append(spec)
+        return specs
 
     async def spawn(
         self,
@@ -322,6 +326,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         if plugins is not None and self._parent_plugins is not None:
             plugins.set_failure_callback(self._parent_plugins.note_failure)
             plugins.tell_note = self._parent_plugins.tell_note
+            plugins.guards.belong_to(self._parent_plugins.guards, config.name)
         llm = self._model_for(config, models)
         if snapshot is not None and llm is self.llm:
             raise ValueError(
@@ -354,6 +359,9 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         child = job.subagent
         child.on_checkpoint = job.record.save
         child.on_note = self.on_note
+        desk = getattr(self._host_agent, "silence", None)
+        if desk is not None:
+            child.controller.asks = partial(desk.asks, job=job.job_id)
         if job.for_user or self._on_tool_activity is None:
             return
         told = self._on_tool_activity

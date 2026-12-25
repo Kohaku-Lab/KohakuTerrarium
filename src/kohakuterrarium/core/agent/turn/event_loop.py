@@ -30,6 +30,7 @@ from kohakuterrarium.core.events import EventType, TriggerEvent, message_source
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.outage import OutageDesk
 from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.core.silence import SilenceDesk
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.trigger_manager import TriggerManager
@@ -39,7 +40,7 @@ from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.llm.recovery.outage import passing_fault
 from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY
+from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY, SILENCE_ACTIVITY
 from kohakuterrarium.skills.hints import inject_skill_path_hint
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
@@ -99,6 +100,7 @@ class AgentEventLoopMixin:
         # Paused while the running turn waits for a person.
         self._turn_waits = WaitGroup()
         self.outage = OutageDesk(self.config.outage, self._tell_outage)
+        self.silence = SilenceDesk(self._tell_silence, lambda: self.outage.clock)
         # Warm-pause gate for the consumer: set = draining, cleared = paused.
         self._consumer_resume = asyncio.Event()
         self._consumer_resume.set()
@@ -247,6 +249,10 @@ class AgentEventLoopMixin:
         """Show that the creature waits for a model's service, or no longer does."""
         self.output_router.notify_activity(OUTAGE_ACTIVITY, "", {"outage": told})
 
+    def _tell_silence(self, told: list[dict[str, Any]]) -> None:
+        """Show which requests a model's service has taken and not begun to answer."""
+        self.output_router.notify_activity(SILENCE_ACTIVITY, "", {"silence": told})
+
     async def _keep_waiting_given(self) -> None:
         await keep_waiting_given(self._event_inbox, self.session_store)
 
@@ -269,6 +275,7 @@ class AgentEventLoopMixin:
             while self._interrupt_finalizers:
                 if any(env.withdrawn for env in run):
                     self._reject_run(run, status="interrupted")
+                    await self._tell_rest()
                     return
                 self._interrupt_fence_wakeup.clear()
                 await self._interrupt_fence_wakeup.wait()

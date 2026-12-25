@@ -20,6 +20,25 @@ ENTRIES = ("{n} entry of the history", "{n} entries of the history")
 OTHERS = ("{n} other record", "{n} other records")
 
 
+# By why it is not counted, and whether the model is named.
+MONEY = {
+    ("price", True): (
+        "KT does not know the price of {model}, so what it costs is not counted for the "
+        "money limit."
+    ),
+    ("price", False): (
+        "A sub-agent or a compaction used a model whose price KT does not know. What that costs is not "
+        "counted for the money limit."
+    ),
+    ("subscription", True): (
+        "Your subscription pays for {model}, so nothing of it is counted for the money "
+        "limit."
+    ),
+    ("subscription", False): (
+        "A sub-agent or a compaction used a model that your subscription pays for. Nothing of that is "
+        "counted for the money limit."
+    ),
+}
 LEFT_OUT = (
     "{service} refused {n} picture, so the creature goes on without it.",
     "{service} refused {n} pictures, so the creature goes on without them.",
@@ -52,9 +71,17 @@ ALONE = (
 NOT_OPENED = "The creature did not get to hear or see {names}: the computer it runs on has nothing that opens it."
 NOT_OPENED_BY = "The sub-agent {agent} did not get to hear or see {names}: the computer it runs on has nothing that opens it."
 
+NOT_KNOWN = "Not in this branch: {names}. They were in the team at that moment, but the first session does not know how they were set up."
+LEFT_SOMETIME = "Not in this branch: {names}. They left the team, and the first session does not know when."
+FILES_GONE = (
+    "Not in this branch: what the team had on {machines}. The files of that are gone."
+)
+
 LITTLE_ROOM = "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 LESS_ROOM = "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 AS_TEXT = "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them."
+
+GUARD_FAILED = "The plugin “{plugin}” failed, so calls are refused until it works again or is switched off."
 
 REQUEST_CUT = "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything."
 LONG_MESSAGE = "This message is about {size} tokens, too much at once for the {room} tokens of context that {model} has. The creature gets its beginning, its end and the place of a file with all of it, which it can read in parts."
@@ -119,6 +146,15 @@ def _without_key(note: dict) -> str:
         key=note["key"],
         command=note["command"],
     )
+
+
+def _not_in_branch(note: Mapping[str, Any]) -> Iterator[str]:
+    if were := note.get("were"):
+        yield say(NOT_KNOWN, names=", ".join(were))
+    if maybe := note.get("maybe"):
+        yield say(LEFT_SOMETIME, names=", ".join(maybe))
+    if machines := note.get("machines"):
+        yield say(FILES_GONE, machines=", ".join(machines))
 
 
 def _left_out(note: Mapping[str, Any]) -> Iterator[str]:
@@ -203,6 +239,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                     or "",
                 )
             ]
+        case "not_in_branch":
+            said = [*_not_in_branch(note)]
         case "folder_gone":
             said = [
                 say(
@@ -234,6 +272,9 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             said = [say(AS_TEXT, model=note["model"])]
         case "key_missing":
             said = [_without_key(note)]
+        case "money_not_counted":
+            line = MONEY[note["why"], bool(note.get("model"))]
+            said = [say(line, model=note.get("model", ""))]
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
             plugin = part_named(note, hook=False)
@@ -242,6 +283,11 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             line = "The plugin “{plugin}” failed, so this call of {tool} went on without its check."
             plugin = part_named(note, hook=False)
             said = [say(line, plugin=plugin, tool=note["tool"]), note["error"]]
+        case "guard_failed":
+            said = [
+                say(GUARD_FAILED, plugin=part_named(note, hook=False)),
+                note["error"],
+            ]
         case "held_up":
             line = (
                 "“{part}” held up everything else in KT for {seconds} s within a minute. "

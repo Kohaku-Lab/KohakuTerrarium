@@ -105,3 +105,37 @@ def _narrow_allowlist(
     options["network_allowlist"] = common
     if not common:
         options["network"] = "deny"
+
+
+def is_wider(
+    now: dict[str, Any],
+    then: dict[str, Any],
+    *,
+    now_profile: SandboxProfile,
+    then_profile: SandboxProfile,
+) -> bool:
+    """Whether a sandbox with the options ``then`` holds back less than with ``now``."""
+
+    def looser(axis: str, first: Any, second: Any) -> bool:
+        return _tighter(axis, first, second) != second
+
+    def names(options: dict[str, Any], key: str) -> set[str]:
+        return {str(one) for one in options.get(key) or ()}
+
+    hosts = {str(one).lower() for one in now.get("network_allowlist") or ()}
+    others = {str(one).lower() for one in then.get("network_allowlist") or ()}
+    return (
+        bool(now.get("enabled", True)) > bool(then.get("enabled", True))
+        or bool(now.get("locked")) > bool(then.get("locked"))
+        or any(
+            looser(axis, getattr(now_profile, axis), getattr(then_profile, axis))
+            for axis in PROFILE_AXES
+        )
+        or any(
+            looser(axis, now.get(axis), then.get(axis))
+            for axis in ("backend", "os_enforce", "host_api")
+        )
+        or any(names(now, key) - names(then, key) for key in MERGED_LISTS)
+        or bool(names(then, "fs_write_allow") - names(now, "fs_write_allow"))
+        or bool(hosts and (not others or others - hosts))
+    )

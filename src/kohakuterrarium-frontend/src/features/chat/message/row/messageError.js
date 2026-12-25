@@ -4,10 +4,14 @@ import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { ON_THE_WAY, inSettings, knowsRefusal, refusalReason, refusalTitle } from "./refusal.js"
 import { saidOfService } from "./refusedTool.js"
 
+/** Injected by a conversation: `{last, goOn()}`, the id of the ended turn that can go on beyond its limit, and what has it go on. */
+export const AFTER_LIMIT = Symbol("after-limit")
+
 // How the server begins these errors (llm/deferred_provider.py).
 const NO_USABLE_MODEL = "This creature has no usable model yet"
 // How the plugin budget begins the refusal of a call (builtins/plugins/budget).
-const BUDGET = /^Budget exhausted: the limit of (\S+) (model calls|seconds|tool calls) is reached/
+const BUDGET =
+  /^Budget exhausted: the limit of (\S+)(?: (model calls|seconds|tool calls))? is reached/
 const NO_MODEL_CHOSEN = "No LLM model configured and no default model set"
 
 /** Why a turn found no model ("" when none was ever chosen); null for any other error. */
@@ -91,7 +95,7 @@ export function errorText(t, message, content, locale) {
 
 /** What refused the calls, in the language of `t` when it was a budget. */
 function whyRefused(t, why) {
-  const [, count, unit] = why?.match(BUDGET) || []
+  const [, count, unit = "money"] = why?.match(BUDGET) || []
   return count ? t(`chat.stopped.budget.${unit.replace(" ", "_")}`, { count }) : why
 }
 

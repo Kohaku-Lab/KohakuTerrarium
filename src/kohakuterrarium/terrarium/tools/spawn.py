@@ -73,7 +73,8 @@ class GroupAddNodeTool(GroupTool):
             "channels": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "Existing channels it listens and sends on",
+                "description": "Existing channels to put it on, with those whose "
+                "work touches its own",
             },
             "spawn_limit": {
                 "type": "integer",
@@ -250,6 +251,7 @@ async def _start_here(
             start=False,
             settings=lambda built: inherited_settings(caller.agent, built.agent, pwd),
             _admit=admit,
+            _look=place.get("look", ""),
             **spawn_llm_args(choice, model.selector, model.live),
         )
     except GroupToolError as exc:

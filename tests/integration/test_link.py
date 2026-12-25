@@ -67,7 +67,7 @@ async def _woken_by_its_hook(agent: Machine, presence, say) -> None:
     await until(waiting=True)
     await say(json={"message": "柿子 first"})
     code, said = await ends(hook)
-    assert code == 2 and "柿子 first" in said and "client.py send user" in said
+    assert code == 2 and "柿子 first" in said and "__main__.py send user" in said
     await until(waiting=False, works=True, unheard=None)
 
     # What was written meanwhile comes as soon as its turn is over, and only once.
@@ -87,6 +87,14 @@ async def _woken_by_its_hook(agent: Machine, presence, say) -> None:
     assert presence()["unheard"]
     code, said = await ends(await agent.hook("SessionStart", "talk-1"))
     assert code == 2 and "third" in said
+
+    # `claude -p` goes on with its work only after a hook has ended.
+    agent.env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
+    assert await ends(await agent.hook("PostToolUse", "talk-1")) == (0, "")
+    await say(json={"message": "fourth"})
+    code, said = await ends(await agent.hook("PostToolUse", "talk-1"))
+    assert code == 2 and "fourth" in said
+    del agent.env["CLAUDE_CODE_ENTRYPOINT"]
 
 
 class TestLink:

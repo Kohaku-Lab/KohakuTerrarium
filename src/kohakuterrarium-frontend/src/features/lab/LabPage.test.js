@@ -420,15 +420,15 @@ describe("LabPage on a desktop", () => {
     expect(tile.find("[data-test='lab-tile-quote']").exists()).toBe(false)
   })
 
-  it("leads recent rows with their summary and the title the user gave", async () => {
+  it("leads recent rows with the name the user gave and their summary below", async () => {
     sessionApi.list.mockResolvedValue({
       total: 1,
       sessions: [{ name: "s_1", title: "Nightly", summary: "Triaging the CI timeout" }],
     })
     const { w } = await mountLab()
     const row = w.find("[data-test='lab-recent-s_1']")
-    expect(row.find("[data-test='lab-recent-headline']").text()).toBe("Triaging the CI timeout")
-    expect(row.find("[data-test='lab-recent-title']").text()).toBe("Nightly")
+    expect(row.find("[data-test='lab-recent-headline']").text()).toBe("Nightly")
+    expect(row.find("[data-test='lab-recent-asked']").text()).toBe("Triaging the CI timeout")
   })
 
   it("lists a session no more among the recent ones once it runs", async () => {
@@ -503,8 +503,8 @@ describe("LabPage on a phone", () => {
     const { w } = await mountLab()
     expect(w.find("[data-test='lab']").exists()).toBe(false)
     const row = w.find("[data-test='lab-session-g1']")
-    expect(row.find("[data-test='lab-headline']").text()).toBe("About g1_saved")
-    expect(row.text()).toContain("alpha")
+    expect(row.find("[data-test='lab-headline']").text()).toBe("alpha")
+    expect(row.find("[data-test='lab-about']").text()).toBe("About g1_saved")
     expect(w.find("[data-test='lab-saved-saved_ab12']").text()).toContain("Research notes")
     await w.find("[data-test='lab-new']").trigger("click")
     expect(w.find("[data-test='new-dialog']").exists()).toBe(true)

@@ -31,6 +31,9 @@ class RemoteHistory:
         self.answered: set[str] = set()
         # the calls that run on beside the turns, by the same reading
         self.background: set[str] = set()
+        # what the last reading leaves out: the reply being written (``text``), and up to
+        # which frame both have everything (``position``)
+        self.live: dict = {}
         self._id: str | None = None
         self._lock = asyncio.Lock()
 
@@ -62,6 +65,7 @@ class RemoteHistory:
                 if not count:
                     self.questions, self.questions_at = _asked(body), asked
                     self.background = _beside(body)
+                    self.live = body.get("live") or {}
                     branches = normalize_branch_view(body.get("branch_view")) or {}
                     history_id = page.get("history_id")
                     if history_id != self._id:
