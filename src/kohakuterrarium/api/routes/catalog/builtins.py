@@ -4,6 +4,8 @@ Entries merge builtins, the workspace manifest, and installed packages while
 retaining enough source and wiring metadata to construct valid config records.
 """
 
+import asyncio
+
 from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_optional
@@ -24,6 +26,7 @@ from kohakuterrarium.studio.catalog.catalog_sources import (
 )
 from kohakuterrarium.studio.editors.plugin_hooks import PLUGIN_HOOKS
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.studio.identity.module_defaults import standings
 from kohakuterrarium.utils.deferred import deferred
 
 _list_embedding_presets = deferred(
@@ -105,7 +108,11 @@ async def list_plugins(
     ws: Workspace | None = Depends(get_workspace_optional),
 ) -> list[dict]:
     """Builtin + workspace + installed-package plugins."""
-    out: list[dict] = list_builtin_plugin_entries()
+    now = await asyncio.to_thread(standings)
+    out: list[dict] = [
+        {**one, "standing": now.get(one["name"], "")}
+        for one in list_builtin_plugin_entries()
+    ]
     out.extend(workspace_manifest_entries(ws, "plugins"))
     out.extend(package_entries("plugins"))
     out = dedupe_preserve_order(out)

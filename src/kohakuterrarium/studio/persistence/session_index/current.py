@@ -66,6 +66,8 @@ class CurrentEntries:
 
     def last_active(self, file: Path) -> float | None:
         """When the session in ``file`` was last talked to; None when it does not say."""
+        if row := self._rows.get(file.name):
+            return moment(row.get("last_active"))
         saved = self.of(file)
         return moment(saved.last_active) if saved else None
 

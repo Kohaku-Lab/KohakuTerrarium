@@ -17,6 +17,7 @@ from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.held import HeldWrites, Waiting
 from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.utils.config_dir import config_dir, config_path
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -108,7 +109,7 @@ def _write(file: Path, session: str | Path, waiting: Mapping[str, Waiting]) -> N
         _put(partial, _ABOUT, {"session": str(session), "gone": gone})
         for name, left in waiting.items():
             _put(partial, name, left.rows)
-        os.replace(partial, file)
+        replace_file(partial, file)
     except BaseException:
         partial.unlink(missing_ok=True)
         raise

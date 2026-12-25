@@ -2053,9 +2053,11 @@ class TestKtuiWorkflow:
             app.inject({"key": "enter"})
             await _until(lambda: "type to filter" in _page_text(app), "the list")
             app.inject({"key": "enter"})
-            await _until(lambda: not KtuiConfig.load().attention["title"], "changed")
+            await _until(lambda: "off · the terminal" in _page_text(app), "changed")
+            assert not KtuiConfig.load().attention["title"]
             app.inject({"key": "enter"})
-            await _until(lambda: KtuiConfig.load().attention["title"], "changed back")
+            await _until(lambda: "on · the terminal" in _page_text(app), "changed back")
+            assert KtuiConfig.load().attention["title"]
             app.inject({"key": "esc"})
             await _until(lambda: "message solo" in _page_text(app), "the input again")
 
@@ -2180,9 +2182,9 @@ class TestKtuiWorkflow:
             assert unread.unread == 0
 
             # a creature that joins the graph while ktui runs is attached and can be talked to
-            late = _creature(
-                monkeypatch, tmp_path, [ScriptEntry("late reply", match="hey")], "late"
-            )
+            used = {"prompt_tokens": 1200, "completion_tokens": 30}
+            reply = ScriptEntry("late reply", match="hey", usage=used)
+            late = _creature(monkeypatch, tmp_path, [reply], "late")
             await engine.add_creature(late, graph=helper.graph_id)
             await _until(lambda: "late" in shell.entries, "the late creature attached")
             await _type(app, "@late hey")
@@ -2380,6 +2382,9 @@ class TestKtuiWorkflow:
                 "the lists",
             )
             await tab_shows("settings", 3)
+            # what a creature used that left is still part of the cost
+            await find("Cost", "late left")
+            await says("price unknown for 1.2k tokens")
             await find("repeat_guard", "Plugins for helper")
             plugins = helper.agent.plugins
             assert plugins.is_enabled("repeat_guard")
@@ -3158,6 +3163,15 @@ class TestKtuiWorkflow:
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")
         await _until(lambda: "[✓] repeat_guard" in screen(), "the plugins")
+        # two plugins are one entry there: its name, a switch for each and what each does
+        rows = shell.chrome.pages.settings.modules.rows(shell.focused, ("plugin",))
+        at = next(i for i, row in enumerate(rows) if row.action == "page:computer")
+        assert [row.action for row in rows[at + 1 : at + 3]] == [
+            "module:plugin:computer",
+            "module:plugin:browser",
+        ]
+        assert rows[at].on is None and rows[at].label in screen()
+        assert rows[at + 1].detail.startswith("No computer to work at is turned on.")
         app.inject({"key": "/"})
         await _until(lambda: "Find a setting" in screen(), "the finder")
         app.inject({"text": "repeat_guard"})

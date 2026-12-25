@@ -12,6 +12,7 @@ from pathlib import Path
 
 from kohakuterrarium.terrarium.drive.errors import DriveConflictError, DriveError
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.room import is_open_now
 
 
 class DriveSidecarMissingError(DriveError):
@@ -44,14 +45,13 @@ class OfflineDriveSnapshot:
 def _open_source(sidecar: Path, busy_timeout_ms: int) -> sqlite3.Connection:
     if not sidecar.is_file():
         raise DriveSidecarMissingError(f"Drive sidecar {str(sidecar)!r} does not exist")
-    wal = Path(str(sidecar) + "-wal")
-    shm = Path(str(sidecar) + "-shm")
-    if wal.exists() and not shm.is_file():
+    in_use = is_open_now(sidecar)
+    if in_use and not Path(f"{sidecar}-shm").is_file():
         raise DriveConflictError(
             f"Drive sidecar {str(sidecar)!r} has a WAL but no readable SHM; "
             "refusing an incomplete offline snapshot"
         )
-    mode = "mode=ro" if wal.exists() else "immutable=1"
+    mode = "mode=ro" if in_use else "immutable=1"
     try:
         source = sqlite3.connect(
             sidecar.resolve().as_uri() + f"?{mode}",

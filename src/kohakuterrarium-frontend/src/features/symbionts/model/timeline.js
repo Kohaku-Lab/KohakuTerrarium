@@ -45,6 +45,9 @@ const CHANGES = {
   end: "i-carbon-stop",
   model: "i-carbon-machine-learning-model",
   switch: "i-carbon-settings-adjust",
+  times: "i-carbon-time",
+  move: "i-carbon-arrow-right",
+  hide: "i-carbon-view-off",
 }
 
 /**

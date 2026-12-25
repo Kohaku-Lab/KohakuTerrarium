@@ -24,7 +24,7 @@ from textual.widgets import (
 )
 
 from kohakuterrarium.builtins.ktui.words import reason_of, say
-from kohakuterrarium.builtins.module_words import ModuleWords, editor_kind
+from kohakuterrarium.builtins.module_words import ModuleWords, editor_kind, together
 from kohakuterrarium.core.tools.switch import (
     agent_tool_inventory,
     native_tool_inventory,
@@ -59,6 +59,8 @@ def _list_modules(agent: Any) -> list[dict[str, Any]]:
                     "options": entry.get("options", {}) or {},
                     "enabled": entry.get("enabled", True),
                     "priority": entry.get("priority"),
+                    "group": entry.get("group", ""),
+                    "group_order": entry.get("group_order", 0),
                 }
             )
     tools = [("tool", entry) for entry in agent_tool_inventory(agent)]
@@ -209,7 +211,7 @@ class ModulesModal(ModalScreen[None]):
         plugin_rows: list[dict[str, Any]] = []
         for want in (True, False):
             group = sorted((m for m in plugins if m["enabled"] is want), key=_sort_key)
-            plugin_rows.extend(group)
+            plugin_rows += [m for entry in together(group) for m in entry]
 
         for m in plugin_rows:
             if not _matches(m, q):
@@ -242,7 +244,8 @@ class ModulesModal(ModalScreen[None]):
         pr_text = f"p{pr}" if pr is not None else ""
         n_opts = len(m.get("schema") or {})
         opts_text = f"{n_opts}" if n_opts else ""
-        tbl.add_row(glyph, m["name"], pr_text, opts_text)
+        called = ModuleWords(m, system_language()).called
+        tbl.add_row(glyph, called, pr_text, opts_text)
         self._row_index[tid].append(m)
 
     def action_close(self) -> None:
@@ -312,7 +315,9 @@ class ModulesModal(ModalScreen[None]):
 def _matches(m: dict[str, Any], q: str) -> bool:
     if not q:
         return True
-    return q in m["name"].lower() or q in (m.get("description") or "").lower()
+    called = ModuleWords(m, system_language()).called
+    said = (m["name"], called, m.get("description") or "")
+    return any(q in one.lower() for one in said)
 
 
 class ModuleEditModal(ModalScreen[bool]):

@@ -145,9 +145,11 @@ class ComputerSession:
         return self.place.id
 
     def about(self) -> dict[str, Any]:
-        """The window worked in, on a desktop the user works at too, and slow programs."""
+        """The window worked in, on a desktop the user works at too, slow programs, and
+        why nothing there can be heard, if so."""
         window = asdict(self.at_work) if self.at_work else None
-        return {"window": window, "cards": self.cards}
+        deaf = self.place.features.deaf
+        return {"window": window, "cards": self.cards, "deaf": deaf}
 
     async def glance(self) -> Glance:
         """The window worked in, where there is one; a desktop tells nothing of its fields."""

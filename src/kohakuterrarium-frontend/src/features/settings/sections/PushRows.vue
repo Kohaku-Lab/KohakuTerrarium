@@ -11,6 +11,9 @@
       <SettingsRow class="!pl-8" data-push-told :title="t('settings.push.told')" :hint="t('settings.push.toldHint')" inline>
         <el-switch :model-value="push.told" :disabled="push.busy" @change="choose('told', $event)" />
       </SettingsRow>
+      <SettingsRow v-if="copies.possible" class="!pl-8" data-push-given :title="t('settings.push.given')" :hint="t('settings.push.givenHint')" inline>
+        <el-switch :model-value="push.given" :disabled="push.busy" @change="choose('given', $event)" />
+      </SettingsRow>
       <SettingsRow class="!pl-8" :title="t('settings.push.try')" :hint="t('settings.push.tryHint')" :status="tried" :tone="trouble ? 'error' : 'ok'">
         <KButton size="sm" data-push-try :disabled="push.busy || trying" @click="tryIt">{{ t("settings.push.tryNow") }}</KButton>
       </SettingsRow>
@@ -26,6 +29,7 @@ import { computed, onMounted, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
+import { useGivenStore } from "@/features/accounts/giving/given"
 import { choose, push, readPush, removeDevice, switchPushOff, switchPushOn, thisDevice, tryPush, whyNoPush } from "@/features/attention/push/push"
 import { keepRenewed } from "@/features/attention/push/renew"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
@@ -39,6 +43,7 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
+const copies = useGivenStore()
 const why = ref(whyNoPush())
 const trying = ref(false)
 const trouble = ref("")

@@ -5,7 +5,7 @@ Unknown type names resolve through installed package manifests, allowing
 packaged triggers to be referenced without repeating module and class paths.
 """
 
-from datetime import datetime
+from collections.abc import Iterator
 from typing import Any
 
 from kohakuterrarium.bootstrap.packaged import from_package
@@ -38,6 +38,8 @@ from kohakuterrarium.utils.near_words import close_to
 
 logger = get_logger(__name__)
 
+# Those whose times are known without running code of somebody else.
+_BY_THE_CLOCK = ("timer", "schedule")
 _TYPES = ("timer", "schedule", "context", "channel", "custom", "package")
 A_TRIGGER = Part("trigger", BaseTrigger, ("wait_for_trigger",))
 
@@ -196,6 +198,15 @@ def _trigger_ids(entries: list[Any]) -> list[Any]:
     return ids
 
 
+def clock_triggers(config: AgentConfig) -> Iterator[tuple[str, BaseTrigger]]:
+    """The triggers of a config that fire by the clock, each with its id."""
+    for entry, trigger_id in zip(config.triggers, _trigger_ids(config.triggers)):
+        if entry.type in _BY_THE_CLOCK:
+            trigger = create_trigger(entry, None, None)
+            if trigger is not None:
+                yield trigger_id, trigger
+
+
 def init_triggers(
     config: AgentConfig,
     trigger_manager: TriggerManager,
@@ -216,9 +227,7 @@ def init_triggers(
             name = trigger_config.name
             if name and not is_name(name):
                 raise ConfigError(wrong_kind("triggers: name", name, A_NAME))
-            # Direct registration is safe because startup occurs later.
-            trigger_manager._triggers[trigger_id] = trigger
-            trigger_manager._created_at[trigger_id] = datetime.now()
+            trigger_manager.configure(trigger_id, trigger)
             logger.debug(
                 "Registered trigger",
                 trigger_id=trigger_id,

@@ -1,9 +1,12 @@
 """What of a session is worth a notification: one table over the states of its turn."""
 
+import json
+from datetime import datetime, timezone
+
 import pytest
 
 from kohakuterrarium.api.push.devices import PushDevice
-from kohakuterrarium.api.push.items import read_items, told_items
+from kohakuterrarium.api.push.items import given_items, read_items, told_items
 from kohakuterrarium.api.push.notices import opening
 
 ASKED, LATER = "2026-01-01T10:00:00+00:00", "2026-01-01T10:05:00+00:00"
@@ -13,6 +16,13 @@ BEFORE = "2026-01-01T09:00:00+00:00"
 def _row(**given) -> dict:
     row = {"id": "s", "runtime_id": "g", "saved_name": "saved", "is_live": True}
     return {**row, "title": "Shed", "turn": None, **given}
+
+
+def _device(words: dict, **wants) -> PushDevice:
+    return PushDevice(
+        id="d", name="", endpoint="https://push.example/d", p256dh="", auth="", key="",
+        user=None, proof={}, words=words, wants=wants, since=0, renewed=0,
+    )  # fmt: skip
 
 
 def _turn(state: str, ended: str = LATER, **more) -> dict:
@@ -56,10 +66,11 @@ def test_everything_that_waits_is_told_once_and_rows_that_were_not_read_are_uncl
         ],
     )
     dormant = _row(id="t", is_live=False, questions=[{"id": "q3", "creature": "bo"}])
-    away = _row(id="a", is_live=False, is_away=True)
+    asked = {"id": "q4", "creature": "cat", "wait": True, "away_at": "desk"}
+    away = _row(id="a", is_live=False, is_away=True, questions=[asked])
     read = read_items([waiting, dormant, away, _row(id="u")], {"t": ASKED})
-    assert set(read.items) == {"q1", "q2", f"drive:d@{LATER}", "q3"}
-    assert read.unclear == {"u", "a"} and read.asked == {"t": ASKED}
+    assert set(read.items) == {"q1", "q2", f"drive:d@{LATER}", "q3", "q4"}
+    assert read.unclear == {"u"} and read.asked == {"t": ASKED}
 
 
 def _gem(*results: tuple[str, float]) -> list[dict]:
@@ -104,10 +115,33 @@ def test_an_approval_names_the_tool_and_words_are_no_place_holders(preview):
         "waitingBodySummary": "{target}: {summary}",
         "allowTool": "Allow {tool}?",
     }
-    device = PushDevice(
-        id="d", name="", endpoint="https://push.example/d", p256dh="", auth="", key="",
-        user=None, proof={}, words=words, wants={"preview": preview}, since=0, renewed=0,
-    )  # fmt: skip
-    text = opening(item, device).decode()
+    text = opening(item, _device(words, preview=preview)).decode()
     assert "secret" not in text and "{tool} Shed · ann" in text
     assert ("Allow bash?" in text) is preview
+
+
+@pytest.mark.parametrize(
+    "more, place",
+    [
+        ({"kind": "session"}, ["history", "shed 100%"]),
+        # The page takes the parts of a Pearl's address apart itself.
+        (
+            {"kind": "pearl", "creature": "a/b", "pearl": "p"},
+            ["pearl", "shed%20100%25", "a%2Fb", "p"],
+        ),
+    ],
+)
+def test_a_copy_is_told_until_it_is_seen_and_leads_to_itself(more, place):
+    row = {"id": "1", "session": "shed 100%", "title": "Shed", "by": "ann"}
+    row |= {"at": ASKED, "seen": False, **more}
+    assert given_items([row | {"seen": True}]) == {}
+    (item,) = given_items([row]).values()
+    assert datetime.fromtimestamp(item.since, timezone.utc).isoformat() == ASKED
+    for words, title in (
+        ({"givenSession": "{name}!", "givenPearl": "{name}!"}, "ann!"),
+        # A page of before gave no words for it.
+        ({}, "ann"),
+    ):
+        message = json.loads(opening(item, _device(words)))
+        assert (message["title"], message["body"]) == (title, "Shed")
+        assert (message["place"], message["asks"]) == (place, "")

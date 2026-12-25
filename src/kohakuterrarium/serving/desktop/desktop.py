@@ -37,12 +37,13 @@ from kohakuterrarium.utils.desktop_launch import (
     launch_url,
     new_launch_token,
 )
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
+from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.interpreter import (
     is_briefcase_runtime as _is_briefcase_runtime,
 )
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import configure_utf8_stdio, get_logger
+from kohakuterrarium.utils.process_limits import lift_process_limits
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 # The first start after an install also writes Python's compiled caches.
@@ -348,7 +349,7 @@ class _OwnServer:
             if can_stay and not quits and leave_server(process, path, _STOP_SECONDS):
                 return
             _stop_server_child(process, path)
-            path.unlink(missing_ok=True)
+            remove_file(path)
         except OSError as exc:
             logger.warning("The server's record cannot be changed", error=str(exc))
 
@@ -410,7 +411,7 @@ def _run_startup(
 def run_desktop_app(port: int = 8001, log_level: str = "INFO") -> None:
     """Show a native loading shell, then start and navigate to the local server."""
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
     os.environ["KT_STARTUP_SURFACE"] = "desktop"
     webview = _load_webview()
     configure_webview_settings(webview)

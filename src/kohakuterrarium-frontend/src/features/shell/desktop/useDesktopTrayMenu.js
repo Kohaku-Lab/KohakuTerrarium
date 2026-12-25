@@ -64,12 +64,17 @@ export function useDesktopTrayMenu() {
   let timer = null
   let sent = ""
 
+  function whoAsks(item) {
+    const later = item.awayAt && t("interaction.getsLater", { machine: item.awayAt })
+    return [waiting.whereAsked(item), later].filter(Boolean).join(" · ")
+  }
+
   function model() {
     return {
       ...buildTrayModel(
         waiting.all.value,
         instances.list,
-        waiting.whereAsked,
+        whoAsks,
         conversations.keptRuntimeIds,
         nameOf,
       ),

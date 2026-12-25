@@ -1,6 +1,7 @@
 """Keep what a team shares the same on every machine that holds a part of its graph.
 
-These are its notes and what the user always allows in the session.
+These are its notes, what the user always allows in the session and what the user
+called decisions in its channels.
 """
 
 import asyncio
@@ -8,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.memory.team.board import TeamBoard
 from kohakuterrarium.core.memory.team.record import TeamRecord
+from kohakuterrarium.session.store.records.rooms import newer_mark
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.utils.logging import get_logger
@@ -39,7 +41,7 @@ class TeamSync:
         if graph_id in self._running:
             self._running[graph_id] = True
             return
-        if not cluster_members_for(self._service, graph_id):
+        if len(cluster_members_for(self._service, graph_id)) < 2:
             return
         try:
             loop = asyncio.get_running_loop()
@@ -79,7 +81,20 @@ class TeamSync:
             for member in cluster_members_for(self._service, graph_id)
             if member[0] in self._service._remotes
         ]
-        await asyncio.gather(self._share_notes(members), self._share_approvals(members))
+        await asyncio.gather(
+            self._share_notes(members),
+            self._share_approvals(members),
+            self._share_decisions(members),
+        )
+
+    async def _share_decisions(self, members: list[tuple[str, str]]) -> None:
+        parts = await self._ask(members, "rooms.team_read", {})
+        newest: dict[str, list[Any]] = {}
+        for marks in parts.values():
+            for message_id, mark in marks.items():
+                newest[message_id] = newer_mark(newest.get(message_id, mark), mark)
+        behind = [one for one, marks in parts.items() if marks != newest]
+        await self._ask(behind, "rooms.team_join", {"marks": newest})
 
     async def _share_approvals(self, members: list[tuple[str, str]]) -> None:
         parts = await self._ask(members, "approvals.team_read", {})
