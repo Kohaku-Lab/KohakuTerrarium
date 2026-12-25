@@ -5,6 +5,7 @@ questions, ``<ui>`` block state, channel messages and errors.
 
 from collections import deque
 from collections.abc import Awaitable, Callable
+from math import inf
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.outputs.file_note import file_note_line
@@ -251,6 +252,10 @@ class FrameDispatch:
         ):
             self.spawn(agent.load_memory())
         match kind:
+            case "text" | "image" if (
+                frame.get("log_position", inf) <= agent.shown_up_to
+            ):
+                return
             case "inline_ui_state":
                 key = (frame.get("ui_turn"), frame.get("ui_branch"), frame.get("block"))
                 agent.output_router.inline_ui.saved[key] = dict(

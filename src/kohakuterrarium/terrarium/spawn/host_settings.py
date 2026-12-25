@@ -9,14 +9,20 @@ from kohakuterrarium.terrarium.spawn.settings import SpawnSettings, parse_settin
 
 @dataclass(frozen=True)
 class HostSettings:
-    """``never_asks``: no creature asks before it changes something."""
+    """``never_asks``: no creature asks before it changes something, by the ``decision``
+    of that name."""
 
     never_asks: bool = False
     spawn: SpawnSettings = field(default_factory=SpawnSettings)
+    decision: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "HostSettings":
-        return cls(bool(data.get("never_asks")), parse_settings(data.get("spawn")))
+        return cls(
+            bool(data.get("never_asks")),
+            parse_settings(data.get("spawn")),
+            str(data.get("decision") or ""),
+        )

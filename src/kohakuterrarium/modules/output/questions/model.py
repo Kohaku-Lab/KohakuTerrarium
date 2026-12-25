@@ -31,6 +31,7 @@ _FORMER = (
 )
 _ORDERS = (*_RUNS, *_RUN_THEM, *_FORMER)
 YES = "yes"
+NOT_NOW = "no, or not now"
 NO = "no"
 SUBMIT = "submit"
 # Source of the slips about questions.
@@ -129,9 +130,9 @@ def answer_words(answer: Answer) -> str:
     """The answer as the creature reads it."""
     match answer.kind:
         case "yes":
-            said = "yes"
+            said = YES
         case "no":
-            said = "no, or not now"
+            said = NOT_NOW
         case "option":
             said = f'picked "{", ".join(answer.options)}"'
         case _:
@@ -297,6 +298,7 @@ def _shown_line(one: dict[str, Any]) -> str:
 
 
 __all__ = [
+    "NOT_NOW",
     "ANSWER_PREFIX",
     "MAX_TITLE",
     "NO",

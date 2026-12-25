@@ -12,6 +12,7 @@ from rich.cells import cell_len
 from kohakuterrarium.builtins.ktui.format import first_words, one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import (
     MediaPlace,
+    given_cell,
     image_cell,
     media_cell,
 )
@@ -149,6 +150,12 @@ class NoticeCells:
         self._assistant_end()
         self._seal(media_cell(url, name, kind, self.media))
 
+    def _given(self, url: str, name: str) -> None:
+        cell = given_cell(url, name, self.media)
+        if cell is not None:
+            self._assistant_end()
+            self._seal(cell)
+
     def _image(self, url: str, name: str = "") -> None:
         """A picture: drawn in half blocks from a data URL or a file, a link otherwise."""
         self._artifact("image", url, name)
@@ -168,11 +175,14 @@ class NoticeCells:
             self._compacting = self.app.live.add(Status(label=label, tone="attention"))
 
     def _compact_end(
-        self, round_num: int, summary: str, skipped: str, by: str = ""
+        self, round_num: int, summary: str, skipped: str | None, by: str = ""
     ) -> None:
+        """``skipped`` is why it came to nothing, None when that was told before."""
         if self._compacting is not None:
             self._compacting.remove()
             self._compacting = None
+        if skipped is None:
+            return
         done = " · ".join(
             filter(
                 None,

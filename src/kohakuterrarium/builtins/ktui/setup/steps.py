@@ -200,6 +200,7 @@ class Steps:
                 question=text(key, self._lang),
                 secret=secret or None,
                 value=value or None,
+                marked=True,
                 placeholder=hint or None,
                 esc=say("back"),
             )

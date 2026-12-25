@@ -609,6 +609,17 @@ export const terrariumAPI = {
     return data
   },
 
+  /** Whether a creature `asks` before changes (null: it cannot), and `whose` choice that is. */
+  async getAsking(id, name) {
+    return (await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/asking`)).data
+  },
+
+  /** Have it `ask`, go ahead (`free`), or do as `settings` say; answers like `getAsking`. */
+  async setAsking(id, name, choice) {
+    const at = `/sessions/${id}/creatures/${encodeTarget(name)}/asking`
+    return (await api.put(at, { choice })).data
+  },
+
   /**
    * Read a creature sub-agent's inner conversation. Identify by live
    * ``job_id``, live-interactive ``name``, or persisted ``name`` + ``run``.

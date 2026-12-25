@@ -20,7 +20,8 @@ Decisions = dict[str, list]
 
 def context_of(agent: Any) -> PluginContext:
     """The source that the functions below take for a running ``agent``."""
-    return PluginContext(_host_agent=agent, _plugin_name="permgate")
+    name = getattr(getattr(agent, "config", None), "name", "")
+    return PluginContext(agent_name=name, _host_agent=agent, _plugin_name="permgate")
 
 
 def allowed_tools(source: PluginContext | MutableMapping[str, Any]) -> list[str]:

@@ -3,7 +3,7 @@ or a script gives it work. It runs on when ktui or the script has ended.
 
 ``kt resume`` does it for a session that another machine has (``resume_there``) or that
 runs in a KT here already (``join_running``), ktui for the one it shows, to let agents
-outside KT into it (``go_on_in_server``).
+outside KT or other machines into it, and both for that of a Gems (``go_on_in_server``).
 """
 
 import asyncio
@@ -140,10 +140,15 @@ def join_running(
     return attach_cli(session_id, url, None, _RENDERERS.get(io_mode or ""))
 
 
-def go_on_in_server(path: str, llm: str | None = None) -> int:
-    """Have the server in the background resume the session at ``path``, and show it with
-    the agents outside KT; where that fails, ktui goes on with it here and says why."""
-    print(say("The session goes on in the KT server…"), file=sys.stderr)
+def go_on_in_server(path: str, llm: str | None = None, first: str = "") -> int:
+    """Have the server in the background resume the session at ``path``, and show it.
+
+    ``first`` is for ktui, which left it for something that needs the server: the command
+    it begins with there. Where the server does not take it, ktui goes on with it here and
+    says why.
+    """
+    if first:
+        print(say("The session goes on in the KT server…"), file=sys.stderr)
     try:
         url, note = server_for_daemon()
         name = normalize_session_stem(Path(path))
@@ -154,11 +159,12 @@ def go_on_in_server(path: str, llm: str | None = None) -> int:
     except (_NotResumed, NotRepaired, EOFError, RuntimeError, httpx.HTTPError) as exc:
         why = say("The KT server did not take it: {error}", error=reason(exc))
         print(why, file=sys.stderr)
-        request_session(path, why)
+        if first:
+            request_session(path, why)
         return 1
     if note:
         print(note)
-    return attach_cli(session_id, url, invites=True)
+    return attach_cli(session_id, url, first=first)
 
 
 def _best(row: "Row", found: "list[Reached]") -> "Reached | None":

@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.tools.subprocess.newest_output import (
     KEPT_BYTES,
     NewestOutput,
 )
+from kohakuterrarium.utils import command_output
 
 if sys.platform == "win32":
     import msvcrt
@@ -85,3 +86,16 @@ def test_the_programs_of_git_can_write_there():
     output.read()
     assert output.since(None) == (0, "1\n2\n3\n")
     output.close()
+
+
+def test_a_line_in_the_code_page_of_windows_is_read_while_it_is_written(monkeypatch):
+    """A half line waits until it is known what it is written in; UTF-8 beside it stays."""
+    monkeypatch.setattr(command_output, "_CONSOLE", "cp950")
+    decoder = command_output.OutputDecoder()
+    line, utf8 = "Ping 的回覆\n".encode("cp950"), "完成 ✓".encode()
+    assert decoder.decode(line[:7]) == "Ping "
+    assert decoder.decode(line[7:]) == "的回覆\n"
+    assert decoder.decode(utf8[:-1]) == "完成 "
+    assert decoder.decode(utf8[-1:]) == "✓"
+    assert decoder.decode("\n逾時".encode("cp950")) == "\n"
+    assert decoder.decode(b"", ended=True) == "逾時"

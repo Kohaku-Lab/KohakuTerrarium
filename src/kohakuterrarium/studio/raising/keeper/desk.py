@@ -30,7 +30,7 @@ _WENT_BACK = (
 )
 _LACKS = (
     "[The user has not given {names} yet. The page shows them a field for it above "
-    "both conversations.]"
+    "both conversations; in a terminal it is in `/studio`, at this creature.]"
 )
 _IN_USE = (
     "The creature is answering the user right now, and takes changed files when it is "

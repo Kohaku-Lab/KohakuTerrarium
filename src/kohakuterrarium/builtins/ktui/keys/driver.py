@@ -138,6 +138,7 @@ class Keys:
             {
                 "label": say(k.show),
                 "detail": say(k.does),
+                "words": say(k.does),
                 "value": k.does,
                 "group": say(group),
             }
