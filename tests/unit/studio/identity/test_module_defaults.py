@@ -103,6 +103,18 @@ def test_invalid_patch_leaves_file_unchanged(kind, name, values, enabled, error)
     assert defaults_path().read_bytes() == before
 
 
+def test_what_a_guard_does_not_hold_follows_its_saved_options():
+    def gaps(**options):
+        patch_defaults("plugin", "sandbox", options, enabled=True)
+        [sandbox] = [one for one in list_defaults() if one["name"] == "sandbox"]
+        return {gap["what"] for gap in sandbox["gaps"]}
+
+    assert {"reads", "hosts"} < gaps(os_enforce="off")
+    closed = gaps(fs_read="workspace", network="deny", syscall="pure")
+    assert not closed & {"reads", "hosts", "commands", "commands_free", "harness"}
+    assert gaps(backend="audit") == {"audit"}
+
+
 def test_contending_writer_and_corrupt_file_are_reported():
     patch_defaults("tool", "web_fetch", {"fallback": "auto"})
     before = defaults_path().read_bytes()

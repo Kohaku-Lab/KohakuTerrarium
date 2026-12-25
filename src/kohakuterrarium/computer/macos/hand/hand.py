@@ -191,7 +191,7 @@ class Hand:
         until = time.monotonic() + seconds
         while before is not None and self._shape() == shape:
             now = await self._driver.picture(window.process, window.id, aside=True)
-            if now is None or effect.written(before, now):
+            if now is None or effect.seen(step, before, now):
                 return None
             if time.monotonic() > until:
                 return {"text": f"{effect.unseen(step)['text']}. {DEAF_IN_BACKGROUND}"}

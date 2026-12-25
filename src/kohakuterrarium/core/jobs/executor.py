@@ -30,6 +30,7 @@ from kohakuterrarium.core.jobs.job import (
 )
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.jobs.output import output_so_far
+from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
 from kohakuterrarium.core.tools.whole_output import shown_file
 from kohakuterrarium.core.tools.output import (
@@ -499,6 +500,10 @@ class Executor(ExecutorContextMixin):
             result.job_id, state=state, error=result.error, **stats
         )
         self.job_store.store_result(result)
+        # A call that failed in part has changed its file as well.
+        change, notes = result.metadata.get("change"), notes_of(self._agent)
+        if change and notes is not None:
+            notes.file_changed(change["path"])
         if not is_direct and self._on_complete:
             self._on_complete(ending_of(result.job_id, result).event())
         return result

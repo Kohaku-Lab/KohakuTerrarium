@@ -637,8 +637,9 @@ is gone, while this one has no kept notes; `POST .../memory/take-over` with
 `{"texts": [...]}`, each like a note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
-the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
-deletes the note. With `base`, the `change_id` you edited (`""` for a new
+the session saved with `"where": "team"` or `"kept"` moves there, and one of these saved
+with `"where": "session"` and its own `change_id` as `base` moves into the session;
+`text: null` deletes the note. With `base`, the `change_id` you edited (`""` for a new
 note), a note that changed since is left as it is and comes back in `conflict`;
 without it the text is saved in any case. `stale` (`[{"words", "name", "where"}]`)
 names the other notes that still say what the new text replaced. A name that cannot be used is a 400.

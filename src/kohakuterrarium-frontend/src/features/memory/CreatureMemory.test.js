@@ -34,7 +34,8 @@ beforeEach(() => {
   // The server's rule: a base that is not the newest change saves nothing.
   memoryAPI.write.mockReset().mockImplementation(async (_s, _c, { name, text, base, where }) => {
     const own = kept.find(
-      (known) => known.name === name && known.where === "session" && known.change_id === base,
+      (known) =>
+        known.name === name && [known.where, where].includes("session") && known.change_id === base,
     )
     const now = kept.find((known) => known.name === name && known.where === where)
     if (now && now.change_id !== base) return { notes: kept, kept: project, team, conflict: now }
@@ -144,6 +145,29 @@ it("keeps a note for later sessions, under its own heading", async () => {
   await page.find('[data-test="memory-deleted"] button').trigger("click")
   await flushPromises()
   expect(row(page, "plan").attributes("data-where")).toBe("kept")
+
+  // And back into this session alone.
+  await row(page, "plan").find('[data-test="memory-here"]').trigger("click")
+  await flushPromises()
+  expect(kept.filter((known) => known.name === "plan")).toMatchObject([
+    { text: "one", where: "session" },
+  ])
+  expect(row(page, "plan").find('[data-test="memory-here"]').exists()).toBe(false)
+
+  await page.find('[data-test="memory-moved"] button').trigger("click")
+  await flushPromises()
+  expect(row(page, "plan").attributes("data-where")).toBe("kept")
+})
+
+it("names the moves of a note in words to a finger, which sees no titles", async () => {
+  vi.stubGlobal("matchMedia", (query) => ({ matches: query === "(pointer: coarse)" }))
+  const page = await open()
+  vi.unstubAllGlobals()
+  const keep = row(page, "plan").find('[data-test="memory-keep"]')
+  expect(keep.text()).not.toBe("")
+  await keep.trigger("click")
+  await flushPromises()
+  expect(row(page, "plan").attributes("data-where")).toBe("kept")
 })
 
 it("shares a note with the team only while there is one", async () => {
@@ -188,6 +212,7 @@ it("keeps over a kept note of that name only when asked", async () => {
   kept.push(note("plan", "older", "k1", { where: "kept" }))
   const page = await open()
   const own = () => page.find('[data-note="plan"][data-where="session"]')
+  expect(page.find('[data-test="memory-here"]').exists()).toBe(false)
   await own().find('[data-test="memory-keep"]').trigger("click")
   await flushPromises()
   const conflict = own().find('[data-test="memory-conflict"]')
