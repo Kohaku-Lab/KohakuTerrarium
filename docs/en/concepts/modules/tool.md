@@ -138,8 +138,8 @@ Built-in tools include shell (`bash`), Python (`python`), file ops
 (`read`, `write`, `edit`, `multi_edit`), search (`glob`, `grep`,
 `tree`), web (`web_fetch`, `web_search`), communication
 (`send_message`), memory (`memory`,
-`search_history`), introspection (`info`, `stop_task`), provider-native
-media (`image_gen` with a Codex login), and graph management
+`search_history`), introspection (`info`, `stop_task`), media
+(`image_gen`, with the picture model the user chose), and graph management
 (`group_add_node`, `group_channel`, `group_wire`, …; registered on every
 creature of a terrarium).
 
@@ -165,7 +165,7 @@ creature of a terrarium).
   model but virtual to the runtime: a provider-native tool is registered
   like any tool, yet the provider performs it and the framework persists
   the returned artifact into the session. `image_gen` is an ordinary tool
-  that calls the Codex Images endpoints, so it also works on other models.
+  that asks the chosen picture model, so it works whatever model talks.
 - **Tools that wrap sub-agents.** Any sub-agent invocation is itself
   tool-shaped, because the LLM calls it by name with args.
 - **Tools that run agents.** Because tools are plain Python, a tool can

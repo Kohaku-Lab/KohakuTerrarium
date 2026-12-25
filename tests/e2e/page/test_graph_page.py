@@ -928,7 +928,9 @@ def test_a_team_grows_while_two_of_its_chats_are_open(tmp_path, browser):
         canvas = page.locator(".kt-graph-canvas").bounding_box()
         assert shown["y"] >= canvas["y"], (shown, canvas)
         assert shown["y"] + shown["height"] <= canvas["y"] + canvas["height"]
-        node("Otto").locator("[data-test=graph-opened-close]").click()
+        # Of the other one the head is still there, which closes it too.
+        node("Otto").locator(".kt-graph-head").click(position={"x": 30, "y": 10})
+        node("Otto").locator("textarea").wait_for(state="detached", timeout=SHOWN)
 
         # It stays where it can be read while others join the team.
         for more in ("Ada", "Ben", "Cleo", "Dora", "Edda", "Finn"):

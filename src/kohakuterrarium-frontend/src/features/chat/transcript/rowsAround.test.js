@@ -171,6 +171,33 @@ it("keeps a reader far up at their row, with only the rows around it, and leads 
   wrapper.unmount()
 })
 
+it("glides to a message nearby and is at one far away at once", async () => {
+  const { el, inView, pass, scroll, viewport, wrapper } = open()
+  await pass()
+  await scroll(-900, 5)
+  await pass()
+  const jump = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function ({ behavior }) {
+    if (behavior === "smooth") setTimeout(() => jump.call(this), 1000)
+    else jump.call(this)
+  }
+  const from = Number(inView().slice(1))
+  for (const [away, before] of [
+    [6, from],
+    [40, from - 46],
+  ]) {
+    const id = `m${Number(inView().slice(1)) - away}`
+    expect(el.querySelector(`[data-message-id="${id}"]`)).toBeTruthy()
+    const going = viewport.scrollToMessage(id, { behavior: "smooth" })
+    await pass(1)
+    expect(inView()).toBe(`m${before}`)
+    await pass()
+    await going
+    expect(inView()).toBe(id)
+  }
+  wrapper.unmount()
+})
+
 it("takes rows far below away while the reader still scrolls up, and moves nothing", async () => {
   const { el, inView, mounted, pass, scroll, wrapper } = open()
   await pass()

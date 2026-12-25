@@ -5,7 +5,7 @@ import urllib.error
 import pytest
 
 from kohakuterrarium.launcher import feeds
-from kohakuterrarium.launcher.feeds import FeedError, OtherPythonError
+from kohakuterrarium.launcher.feeds import FeedError, NotOfferedError, OtherPythonError
 from kohakuterrarium.launcher.settings import AppSettings, FeedConfig
 
 FEED = FeedConfig(kind="custom", url="https://m.example/kt/")
@@ -76,7 +76,7 @@ def test_a_pinned_release_is_taken_or_the_reason_told(cfg_home, web, pinned, ver
     [
         ("linux-x64", "3.0.0"),
         ("macos-arm64", "2.9.0"),
-        ("macos-x64", FeedError),
+        ("macos-x64", NotOfferedError),
         ("win-x64", OtherPythonError),
     ],
     ids=["all files", "its files come later", "no files", "a newer Python"],

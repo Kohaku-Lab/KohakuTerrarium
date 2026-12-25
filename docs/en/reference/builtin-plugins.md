@@ -135,8 +135,8 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
   | `web_fetch`, `backend: auto` | none; `r.jina.ai` is used only when it is listed |
   | `web_fetch`, `backend: deepseek` | `api.deepseek.com` |
   | `web_search` | `duckduckgo.com`; with `backend: codex` `chatgpt.com`, with a DeepSeek backend `api.deepseek.com` |
-  | `image_gen` | `chatgpt.com`, or the host of the Codex backend's own `base_url` |
-  | `grok_image_gen`, `video_gen` | `api.x.ai` (results are downloaded from xAI's own hosts) |
+  | `image_gen` | the host of the service that draws: `chatgpt.com`, `api.x.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `openrouter.ai`, or that of the provider's own `base_url` |
+  | `video_gen` | `api.x.ai` (results are downloaded from xAI's own hosts) |
 
   `web_fetch` judges every redirect as well, and its browser
   runs behind a filtering proxy, so scripts and embedded files follow the

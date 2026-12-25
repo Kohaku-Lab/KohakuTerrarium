@@ -1,5 +1,6 @@
 """The models a saved session or a creature config names."""
 
+import json
 from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,9 @@ def config_models(config: Mapping[str, Any]) -> list[str]:
 def _beside(config: Mapping[str, Any]) -> Iterator[str]:
     """The models a creature uses besides its own."""
     subagents = config.get("subagents") or ()
+    for tool in config.get("tools") or ():
+        if model := _picture_model(tool.get("name"), tool.get("options")):
+            yield model
     for named in (
         *(config.get("subagent_models") or {}).values(),
         *((one.get("options") or {}).get("model") for one in subagents),
@@ -42,6 +46,14 @@ def _beside(config: Mapping[str, Any]) -> Iterator[str]:
         same = name.lower().replace("_", "-") in _THE_CREATURES
         if not same and not name.startswith("@"):
             yield name
+
+
+def _picture_model(tool: Any, options: Any) -> str:
+    """The model the picture tool was given by name, with its provider."""
+    if tool != "image_gen" or not isinstance(options, Mapping):
+        return ""
+    model = str(options.get("model") or "")
+    return model if "/" in model or not model else f"codex/{model}"
 
 
 def saved_models(path: str | Path) -> list[str]:
@@ -66,9 +78,15 @@ def _chosen(path: str | Path, agents: Iterable[str]) -> list[str]:
     try:
         state = open_read_table_or_absent(Path(path), "state", snapshot=True)
         try:
+            agents = list(agents)
             found = [
                 state.get(f"{name}:{MODEL_SELECTION_STATE_KEY}") for name in agents
             ]
+            for name in agents:
+                options = state.get(f"{name}:tool_options")
+                options = json.loads(options) if isinstance(options, str) else options
+                options = options if isinstance(options, Mapping) else {}
+                found.append(_picture_model("image_gen", options.get("image_gen")))
         finally:
             state.close()
     except Exception as exc:

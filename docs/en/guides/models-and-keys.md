@@ -26,6 +26,7 @@ is already there.
 | Add a model | Settings → **Models** → **Add a model** | `ctrl+k` → **Models** | `kt config llm add` |
 | Choose the default model | Settings → **Models** → **Default model** | `ctrl+k` → **Default model** | `kt model default <name>` |
 | Change the model of a running creature | The model's name in the chat | `/model` | |
+| Choose [the model that draws](#the-model-that-draws) | Settings → **Models** → **Model for pictures**; for one chat **Pictures** in its model picker | `ctrl+k` → **Model for pictures** | `/model pictures` in `kt run` |
 | Start with another model once | | | `--llm <name>` with `kt ui`, `kt run` or `kt resume` |
 | Check that it works | | | `kt doctor`, or `kt doctor --ping` for one real request |
 
@@ -109,6 +110,40 @@ A model is written `provider/name`, for example `codex/gpt-6.2-sol`. `kt model l
 few that KT recommends at the providers you have a key for, `kt model list --all` every one. The lists in the
 app and in ktui do the same: the others are behind "more", and a search finds them all. A model that has been
 succeeded stays usable and names the newer one. Variations such as the reasoning effort follow an `@`: `anthropic/claude-opus-5.6@reasoning=xhigh`.
+
+## The model that draws
+
+A creature with the tool `image_gen` makes and changes pictures. The model that draws is another one
+than the model it talks with, and you choose it in the same place:
+
+- **For every creature:** Settings → **Models** → **Model for pictures**.
+- **For one conversation:** the model's name in the chat → **Pictures**. The row is there when the
+  creature has the tool.
+
+What was chosen in the chat counts first, then what the creature's config says, then the setting.
+While nobody chose anything, a service draws that you are signed in to or have a key of.
+
+| Service | Needs | Pictures it can work from |
+|---|---|---|
+| ChatGPT | the sign-in | 5 |
+| Grok | the sign-in | 5 |
+| OpenAI | a key | 16 |
+| Gemini | a key | 14 |
+| OpenRouter | a key | as the model |
+
+**Last pictures that go along** says how many of the newest pictures of the conversation the model sees
+with every request. At first the creature decides that for each picture. More of them keep a series
+alike, and most services count each one as input.
+
+**A model that is not in the list**, or a service of your own: **Add another model** below the list,
+with its provider and its id. A provider of the type `openai` is asked in one of two formats:
+*OpenAI images* (`/images/generations` and `/images/edits`), or *Gemini* (Google's own
+`generateContent`) at the base URL of that provider. KT waits up to ten minutes for a picture, and you can stop it
+meanwhile. What is drawn is counted under the costs of the conversation; for a model whose price KT
+does not know, the picture is counted without one.
+
+A creature on a ChatGPT or Grok subscription has the tool by itself. For any other, write
+`image_gen` under `tools:` [in its config](configuration.md).
 
 ## Where keys are kept
 

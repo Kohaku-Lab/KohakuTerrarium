@@ -5,6 +5,7 @@
     </template>
     <template v-else>
       <AskingRow v-if="asking.told.value" :key="agent" :name="agent" :told="asking.told.value" :busy="asking.busy.value" :error="asking.error.value" @choose="asking.choose" />
+      <PhonePictures v-if="pictures.told.value" :key="`pictures-${agent}`" :pictures="pictures" />
       <div class="kt-v2-float sticky top-0 z-1 px-4 pt-3 pb-2 flex items-center gap-1">
         <label class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 flex items-center gap-2 rounded-xl border focus-within:border-iolite">
           <span class="i-carbon-search shrink-0 text-warm-500" />
@@ -50,7 +51,9 @@ import { computed, onMounted, ref } from "vue"
 import KButton from "@/design/ActionButton.vue"
 import ChoiceRow from "@/design/choice/ChoiceRow.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import { usePictures } from "@/features/models/pictures/usePictures"
 import AskingRow from "@/features/session/touch/pick/AskingRow.vue"
+import PhonePictures from "@/features/session/touch/pick/PhonePictures.vue"
 import { buildSelector, findEntry, parseSelector, presetsFor, providerList, providerOf } from "@/features/session/model/phone/modelPick"
 import { contextOfCreature, modelOfCreature } from "@/features/session/model/phone/phoneModel"
 import { useAsking } from "@/features/session/model/useAsking"
@@ -89,6 +92,10 @@ const auth = useAuthStore()
 const agents = computed(() => creatureNames(ctx.instance.value))
 const agent = ref(agents.value.includes(props.initialAgent) ? props.initialAgent : agents.value.length === 1 ? agents.value[0] : "")
 const asking = useAsking(ctx, () => agent.value)
+const pictures = usePictures(
+  () => ctx.sessionId.value,
+  () => agent.value,
+)
 const current = computed(() => modelOfCreature(ctx.instance.value, ctx.chat, agent.value))
 const query = ref("")
 const picked = ref("")

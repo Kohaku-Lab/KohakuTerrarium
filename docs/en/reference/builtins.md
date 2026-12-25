@@ -213,19 +213,22 @@ through the browser's proxy. To run the plugin without it, turn the tool off
 
 ### Provider-native media
 
-**`image_gen`**: Generate or edit an image with the Codex subscription's
-Images endpoints (`gpt-image-2.6-sunburst` by default, configurable via the `model` tool option; needs `kt login codex`). Auto-injected for
-Codex-backed creatures unless opted out with `disable_provider_tools:
-[image_gen]`, and usable on any model when listed under `tools:`. It is an
-ordinary tool: the result carries the image and the session store persists
-the generated file into the session artifacts dir.
+**`image_gen`**: Generate or edit an image with
+[the picture model the user chose](../guides/models-and-keys.md#the-model-that-draws):
+ChatGPT, Grok, OpenAI, Gemini, OpenRouter, or a model added to any provider. Creatures on a
+ChatGPT or Grok subscription have it unless they opt out with `disable_provider_tools:
+[image_gen]`; any other lists it under `tools:`. It is an ordinary tool: the result carries
+the image and the session store persists the generated file into the session artifacts dir.
+`grok_image_gen` is its former name for Grok and means `image_gen` with Grok's model.
 
 - Args: `prompt`; `title`, which also names the file; `pearl`, the image to
-  change, whose next version the result is; `transparent_background`; images to
-  work from (5 in all) as `referenced_image_paths` (local files or ids of images)
-  and `num_last_images_to_include` (recent conversation images); `gif`
+  change, whose next version the result is; `transparent_background`; `aspect_ratio`,
+  `resolution`, `quality`, `n`; images to work from as `referenced_image_paths` (local files
+  or ids of images) and `num_last_images_to_include` (recent conversation images); `gif`
   (`frame_count`, `frame_duration_ms`) when the tool option `gif: true` is set.
-- Size, quality and the still-image format are chosen by the backend.
+- Options: `model` (`provider/model`), `last_pictures` (0 to 16; -1: the creature decides), `gif`.
+- An aspect ratio, a resolution or a number of images the model does not have is refused
+  before anything is drawn. ChatGPT chooses size and quality itself.
 - A Codex backend with its own `base_url` / `api_key` (a private or enterprise
   deployment) receives the requests at `{base_url}/images/generations` and
   `/images/edits` with that key; it must serve those Codex Images endpoints.
@@ -490,6 +493,7 @@ and if that is none of the six, the language of the region; else it is English.
 | `/help` | `/h`, `/?` | List commands. |
 | `/status` | `/info` | Model, message count, tools, jobs, compact state. |
 | `/model [name]` | `/llm` | Show the current model or switch. Accepts `provider/name[@variations]`. |
+| `/model pictures [name \| default]` | | Show or switch the model that draws; `last 0-16`, `last creature` or `last default` sets how many of the last pictures go along. |
 | `/settings` | `/config` | Open the settings: keys, providers, models, MCP servers. |
 | `/clear` | | Clear the conversation. The session log keeps the history. |
 | `/compact` | | Compact the context now. |

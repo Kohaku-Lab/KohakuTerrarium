@@ -327,6 +327,11 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     for choice in ("ask", "free", "settings"):
         await ask("approvals.choose_for_one", **one, choice=choice)
 
+    # Which model draws for it: it has no tool for that.
+    one = {"creature_id": alice, "settings": {"model": "", "last_pictures": -1}}
+    assert await ask("pictures.of_one", **one) == {"has": False}
+    await ask("pictures.choose_for_one", **one, model="openai/gpt-image-2")
+
     # What it leaves open.
     left_open = await ask("audit.look")
     free = next(found for found in left_open if found["id"] == "creatures.free")

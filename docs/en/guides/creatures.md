@@ -279,7 +279,7 @@ write your own, see the Triggers section of [Custom Modules](custom-modules.md).
 See [reference/builtins](../reference/builtins.md) for the complete tool and sub-agent catalog; [Custom Modules](custom-modules.md) for writing your own.
 
 On providers that advertise native tools, some tools can appear without being
-listed here at all. Codex-backed creatures, for example, get `image_gen`
+listed here at all. Creatures on a ChatGPT or Grok subscription, for example, get `image_gen`
 auto-injected unless the creature opts out with `disable_provider_tools`.
 
 ## Triggers
@@ -382,6 +382,7 @@ Slash commands the *user* types at the CLI/TUI prompt. The most used ones ([all 
 | `/status` | `/info` | Model, messages, tools, jobs, compact state |
 | `/clear` | | Clear conversation |
 | `/model [name]` | `/llm` | List or switch LLM profile |
+| `/model pictures [name]` | | List or switch [the model that draws](models-and-keys.md#the-model-that-draws) |
 | `/compact` | | Manual compaction |
 | `/regen` | `/regenerate`, `/retry` | Rerun last assistant turn |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | Manage lifecycle plugins |

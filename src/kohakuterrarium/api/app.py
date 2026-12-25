@@ -129,6 +129,7 @@ from kohakuterrarium.api.routes.identity import media as identity_media
 from kohakuterrarium.api.routes.identity import (
     session_summary as identity_session_summary,
 )
+from kohakuterrarium.api.routes.identity import pictures as identity_pictures
 from kohakuterrarium.api.routes.identity import settings as identity_settings
 from kohakuterrarium.api.routes.identity import logs as identity_logs
 from kohakuterrarium.api.routes.identity import node as identity_node
@@ -209,6 +210,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     pearls as sessions_creatures_pearls,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    pictures as sessions_creatures_pictures,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     plugins as sessions_creatures_plugins,
@@ -711,6 +715,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(
         identity_compact_idle.router, prefix="/api/settings", tags=["identity"]
     )
+    app.include_router(
+        identity_pictures.router, prefix="/api/settings", tags=["identity"]
+    )
     app.include_router(own_node.router, prefix="/api/node", tags=["system"])
     app.include_router(
         identity_browser.router, prefix="/api/settings", tags=["identity"]
@@ -781,6 +788,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_asking.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_pictures.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_model.router, prefix="/api/sessions", tags=["sessions"]

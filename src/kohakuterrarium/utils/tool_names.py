@@ -15,6 +15,11 @@ IMPLIED_ARGUMENTS = {
     "ask_user": {"wait": True},
 }
 
+# Former name -> the options it stood for, which a configuration may still name.
+IMPLIED_OPTIONS = {
+    "grok_image_gen": {"model": "grok-subscription/grok-imagine-image-2.0"}
+}
+
 # Former names of a part of a tool: one that was turned off leaves the tool on.
 PARTS = frozenset({"canvas_image"})
 
@@ -41,6 +46,7 @@ RENAMED_TOOLS = {
     "show_app": "canvas",
     "canvas_image": "canvas",
     "ask_user": "ask",
+    "grok_image_gen": "image_gen",
 }
 
 

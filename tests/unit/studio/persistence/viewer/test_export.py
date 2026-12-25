@@ -4,6 +4,7 @@ import pytest
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.viewer import export as ex_mod
+from kohakuterrarium.utils.wording.answered import part_of_quote, quote_of
 
 # ── the conversation written ─────────────────────────────────
 
@@ -27,6 +28,24 @@ def test_the_chosen_version_and_what_followed_it_are_written(tmp_path, fmt):
         body = ex_mod.build_export(store, "s", fmt, "alice")[1]
         assert "first answer" in body and "after the first" in body, body
         assert "second answer" not in body
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize(
+    "fmt, line",
+    [("md", "> ↳ first answer"), ("html", "<blockquote>↳ first answer</blockquote>")],
+)
+def test_what_a_message_answers_stands_above_it(tmp_path, fmt, line):
+    store = SessionStore(tmp_path / "answers.kohakutr")
+    try:
+        store.init_meta("s", "agent", "p", "/w", ["alice"])
+        said = part_of_quote(quote_of("creature", "first answer"))
+        content = [said, {"type": "text", "text": "thank you"}]
+        store.append_event("alice", "user_message", {"content": content}, turn_index=1)
+        body = ex_mod.build_export(store, "s", fmt, "alice")[1]
+        assert body.index(line) < body.index("thank you")
+        assert "[file:" not in body and '"target"' not in body
     finally:
         store.close()
 

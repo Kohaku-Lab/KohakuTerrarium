@@ -24,7 +24,11 @@
       </template>
     </button>
     <el-drawer v-model="popoverVisible" :title="t('switcher.dialog')" :direction="drawerDirection" :with-header="false" :size="drawerSize" :modal="true" :close-on-click-modal="true" :destroy-on-close="false" append-to-body class="model-switcher-drawer" @open-auto-focus="startList">
-      <div class="model-switcher-body flex flex-col gap-3 p-3 h-full overflow-hidden">
+      <div v-if="picturing" class="p-3 h-full overflow-y-auto" data-test="pictures-pane">
+        <PicturesRow open :told="pictures" class="mb-2" @toggle="picturing = false" />
+        <CreaturePictures :pictures="ctx.pictures" />
+      </div>
+      <div v-else class="model-switcher-body flex flex-col gap-3 p-3 h-full overflow-hidden">
         <!-- Search -->
         <div class="flex items-center gap-2">
           <el-input ref="searchField" v-model="searchQuery" size="small" :placeholder="t('switcher.search')" :aria-label="t('switcher.search')" clearable @keydown.esc="popoverVisible = false" @keydown="enterRows($event, list)" />
@@ -112,6 +116,8 @@
           </div>
         </div>
 
+        <PicturesRow v-if="pictures" :told="pictures" class="-my-1 shrink-0" @toggle="picturing = true" />
+
         <el-checkbox v-if="saveForNew" v-model="alsoForNew" class="self-start !h-auto max-md:min-h-9" data-test="model-for-new">{{ t("switcher.alsoForNew") }}</el-checkbox>
 
         <!-- Footer: selector preview + actions -->
@@ -150,6 +156,8 @@ import { useModelSwitcherContext } from "./modelSwitcherContext"
 import { moveTabFocus } from "@/state/tabs/tabFocus"
 import { enterRows, moveInRows, showChosen } from "./rowKeys"
 import OlderPackage from "@/features/models/inventory/OlderPackage.vue"
+import CreaturePictures from "@/features/models/pictures/CreaturePictures.vue"
+import PicturesRow from "@/features/models/pictures/PicturesRow.vue"
 import { useSwitcherCatalog } from "./useSwitcherCatalog"
 
 // The model picker. Which instance it is for, how a switch is sent and which
@@ -173,6 +181,9 @@ const canPickModel = computed(() => !!activeInstanceId.value && !!selectedTarget
 const uid = `model-switcher-${useId()}`
 const applying = ref(false)
 const popoverVisible = ref(false)
+// The model that draws, for a creature with the tool for it, and whether it is being chosen.
+const pictures = computed(() => ctx.pictures?.told.value || null)
+const picturing = ref(false)
 const searchQuery = ref("")
 const searchField = ref(null)
 const list = ref(null)
@@ -665,6 +676,8 @@ let selectionVersion = 0
 watch([activeInstanceId, selectedTarget, popoverVisible, draftProvider, showSaved, selectedId, draftSelector], () => selectionVersion++, { flush: "sync" })
 watch(popoverVisible, (open) => {
   if (!open) return
+  picturing.value = false
+  ctx.pictures?.load()
   alsoForNew.value = false
   searchQuery.value = ""
   resetDraftFromCurrent()
@@ -680,6 +693,7 @@ async function startList() {
 }
 watch([popoverVisible, draftProvider, showCatalog, () => models.value.length], ([open]) => open && showChosen(list.value), { flush: "post" })
 
+watch(pictures, (now) => now || (picturing.value = false))
 watch(currentModel, () => {
   if (!popoverVisible.value) resetDraftFromCurrent()
 })
