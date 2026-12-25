@@ -19,6 +19,7 @@ from kohakuterrarium.api.deps import (
 from kohakuterrarium.api.routes.persistence.resume.absent import (
     by_presence,
     expect_members,
+    is_missed,
     one_team_at_a_time,
     rejoins_teams,
     stays_away,
@@ -408,12 +409,14 @@ async def _resume_session(
     *,
     by_itself: bool = False,
     left_out: Collection[Place] = (),
+    due: Place | None = None,
 ):
     """Resume a saved session, with those of its team whose machine is connected.
 
     The answer names the creatures that are missing as ``absent``. ``by_itself``:
     nobody asked for it, so what was stopped or ended stays so, and members at
-    ``left_out`` that do not run are not resumed. The folders of a
+    ``left_out`` that do not run are not resumed. A team that comes back for the
+    session at ``due`` stays as it is once that is not missed any more. The folders of a
     session here are checked before ``service_factory`` is called, so an invalid
     resume starts no engine. ``present`` is the service that exists without it.
     """
@@ -462,6 +465,7 @@ async def _resume_session(
                 chosen,
                 by_itself,
                 left_out,
+                due,
             )
         # What the first members hear waited for the others.
         if record_of(service).unheard:
@@ -506,6 +510,7 @@ async def _resume_team(
     chosen: str | None,
     by_itself: bool,
     left_out: Collection[Place],
+    due: Place | None,
 ) -> dict[str, Any]:
     """Resume those of a team whose machine is connected; the others are expected.
 
@@ -520,6 +525,8 @@ async def _resume_team(
 
     async with one_resume(path, *await asyncio.to_thread(files)):
         path = await _file_in_use(path, session_dir)
+        if due is not None and not is_missed(service, due):
+            return {}
         return await _resume_who_is_there(
             session_name,
             request,
@@ -670,12 +677,16 @@ async def _open_for_manager(
 
 @rejoins_teams
 async def _rejoin_team(
-    service: TerrariumService, path: Path, work: WorkFolders
+    service: TerrariumService,
+    path: Path,
+    work: WorkFolders,
+    due: Place | None = None,
 ) -> dict[Place, Exception]:
     """Bring a saved session and those of its team that run or can together again.
 
     One without a team comes back when it ended with the process of its machine.
     A member that fails holds up none of the others; gives those, each with its error.
+    ``due`` is the session of a worker that all this is for, if there is one.
     """
     session_dir = _folder_of(service, path)
     path = await when_open(
@@ -693,7 +704,7 @@ async def _rejoin_team(
     missed: dict[Place, Exception] = {}
     files = await asyncio.to_thread(_files_by_key, members, session_dir)
     files = files or {session_key(path): (cut_place, path)}
-    ran = await _running_places(service, members, session_dir)
+    ran = await _saved_places_of_running(service, members, session_dir)
     stopped: set[Place] = set()
     while True:
         try:
@@ -709,10 +720,13 @@ async def _rejoin_team(
                     service,
                     by_itself=True,
                     left_out=missed.keys() | stopped,
+                    due=due,
                 )
             )
             break
         except Exception as exc:  # noqa: BLE001 - told for each member it kept away
+            # The others come back also without it.
+            due = None
             if keys := unwanted_keys(exc):
                 asked = [one for key, one in files.items() if key in keys]
                 async with one_resume(*(file for _place, file in asked)):
@@ -723,7 +737,9 @@ async def _rejoin_team(
                         if place not in returns.given_up and file.exists()
                     }
                 # Who ran before this and does not now was stopped along with it.
-                stopped |= ran - await _running_places(service, members, session_dir)
+                stopped |= ran - await _saved_places_of_running(
+                    service, members, session_dir
+                )
                 out = missed.keys() | returns.given_up | stopped
                 left = [
                     file
@@ -758,6 +774,14 @@ async def _running_places(
     """Where those of the members are that run now."""
     running = await running_members(service, members, session_dir)
     return {(node, graph) for graph, node in running.values()}
+
+
+async def _saved_places_of_running(
+    service: TerrariumService, members: list[ClusterMember], session_dir: Path
+) -> set[Place]:
+    """Those of the members that run now, as :func:`place_of` names them."""
+    running = await running_members(service, members, session_dir)
+    return {place_of(one) for one in members if one.sid in running}
 
 
 def _files_by_key(

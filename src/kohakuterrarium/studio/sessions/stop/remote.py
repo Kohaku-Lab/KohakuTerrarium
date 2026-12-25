@@ -20,6 +20,7 @@ from kohakuterrarium.studio.sessions.started_elsewhere import stopped_there
 from kohakuterrarium.studio.sessions.stop import marks
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.multi_node.stopped_sessions import (
     absent_sessions,
     stop_later,
@@ -235,14 +236,17 @@ async def stop_session(
     if session_id not in own and "on_node" not in entry and team == [session_id]:
         meta.pop(session_id, None)
         raise KeyError(f"session {session_id!r} not found")
+    known = {*own, *meta, *graph_homes(service)}
     await stop_members(
         service,
-        [one for one in team if one not in own],
+        [one for one in team if one not in own and one in known],
         own,
         meta=meta,
         mirror_dir=mirror_dir,
         end_conversation=end_conversation,
     )
+    # Those that their machine, started again, was still to bring back.
+    forget_graphs(service, set(team) - known)
     if teams is not None:
         teams.stopped(whole)
     logger.info(
@@ -297,7 +301,7 @@ async def stop_members(
     The saved files are marked before the runtime goes: a failed mark leaves the
     sessions running, so the caller can try again.
     """
-    _remote_unload_targets(cluster_session_ids, meta)
+    targets = _remote_unload_targets(cluster_session_ids, meta)
     await _remote_creature_ids(service, cluster_session_ids, meta)
     await mark_members(
         service,
@@ -315,7 +319,7 @@ async def stop_members(
         )
     # A lost reply can mean the worker already unloaded the graph, so a failure
     # keeps the marks until a retry confirms that all members are stopped.
-    await _unload_remote_sessions(service, cluster_session_ids, meta)
+    await _unload_remote_sessions(service, targets, meta)
     for member_id in cluster_session_ids:
         meta.pop(member_id, None)
     forget_graphs(service, [*cluster_session_ids, *own])
@@ -367,9 +371,9 @@ def _remote_unload_targets(session_ids, meta) -> list[tuple[str, str, str]]:
     return targets
 
 
-async def _unload_remote_sessions(service, session_ids, meta) -> None:
+async def _unload_remote_sessions(service, targets, meta) -> None:
     """Unload worker graphs through the session adapter, preserving saved state."""
-    for session_id, node, session_path in _remote_unload_targets(session_ids, meta):
+    for session_id, node, session_path in targets:
         response = await service._host.request(
             to_node=node,
             namespace="terrarium.session",
