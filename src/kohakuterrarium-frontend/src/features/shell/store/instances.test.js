@@ -17,7 +17,9 @@ vi.mock("@/platform/api/api", () => {
   }
 })
 
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
+import { keepLastAccount } from "@/platform/hosts/lastAccount"
 
 import { sessionAPI } from "@/platform/api/api"
 import { useInstancesStore } from "./instances"
@@ -481,6 +483,20 @@ describe("session summary/detail ownership", () => {
     expect(store.current).toBeNull()
     expect(store.list[0].creatures).toEqual([])
   })
+})
+
+it.each([
+  ["keeps a session asked for before the server said that the same account is here", "3", true],
+  ["drops one asked for as the account before", "4", false],
+])("%s", async (_what, last, kept) => {
+  keepLastAccount(null, last)
+  const answer = promiseWithResolvers()
+  sessionAPI.getActive.mockReturnValueOnce(answer.promise)
+  const store = useInstancesStore()
+  const asked = store.fetchOne("g")
+  useAuthStore().$patch({ sameOriginUser: { id: 3, username: "mira" }, ready: true })
+  answer.resolve({ session_id: "g", name: "Garden", creatures: [], channels: [] })
+  expect((await asked)?.id).toBe(kept ? "g" : undefined)
 })
 
 it("does not resurrect a missing session from a listing requested before its detail 404", async () => {

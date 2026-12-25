@@ -650,7 +650,8 @@ def _gives_a_copy_and_leaves(browser, server, mira: _Person, jo: _Person) -> Non
     assert mira.http.get("/api/auth/me").status_code == 401
     mira.account["password"] = new
 
-    page.get_by_role("button", name="Log out").click()
+    with page.expect_navigation():
+        page.get_by_role("button", name="Log out").click()
     page.locator("[data-test=login-username]").wait_for()
     assert not page.evaluate(kept)
     page.locator("[data-test=login-username]").fill("mira")
