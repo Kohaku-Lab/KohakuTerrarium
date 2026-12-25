@@ -147,7 +147,6 @@ def test_a_file_that_is_no_earlier_state_stays_as_it_is(tmp_path, other):
     assert not kept_aside()
 
 
-@pytest.mark.skipif(os.name == "nt", reason="an open file cannot be deleted")
 @pytest.mark.parametrize("said_since", [True, False])
 @pytest.mark.parametrize("back", ["the file", "a copy of what was kept"])
 def test_a_file_that_is_gone_at_the_end_is_kept_whole(tmp_path, said_since, back):

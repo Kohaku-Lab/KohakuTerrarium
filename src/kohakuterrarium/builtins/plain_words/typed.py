@@ -18,13 +18,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "오류: {error}",
         "Fehler: {error}",
     ),
-    "side conversation": (
-        "旁支對話",
-        "旁支对话",
-        "脇の会話",
-        "곁가지 대화",
-        "Nebengespräch",
-    ),
     "it goes on here": (
         "從這裡繼續",
         "从这里继续",

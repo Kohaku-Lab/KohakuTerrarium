@@ -26,6 +26,7 @@
     </div>
     <button v-if="touch" type="button" class="room-touch-acts" :aria-label="it('said.message')" aria-haspopup="dialog" data-test="room-message-more" @click="room.openMenu(message)"><span class="i-carbon-overflow-menu-horizontal" /></button>
     <div v-if="unheard" class="room-unheard" data-test="room-unheard">{{ t("room.unheard") }}</div>
+    <div v-if="without.length" class="room-unheard" data-test="room-waits">{{ it("machine.messageWaits", { machines: listText(without, locale) }) }}</div>
     <div v-if="later.length" class="room-answered room-later" data-test="room-later">
       <button type="button" class="room-more kt-tap-around" :title="it('attention.readNowAll')" data-test="room-read-now" @click="room.readNow(later)">{{ it("attention.later") }}</button>
       <template v-for="(member, i) in later" :key="member.id"
@@ -91,6 +92,7 @@ const opens = computed(() => fresh.value || parted.value || opensRun(props.messa
 const namesSite = computed(() => props.site !== "_host" || !room || room.firstFromServer.value === id.value)
 const decided = computed(() => (room ? room.isDecided(props.message) : !!props.message.decided))
 const later = computed(() => room?.laterOf(props.message) || [])
+const without = computed(() => room?.machinesWithout(props.message) || [])
 const apart = computed(() => room?.answeredApart(props.message) || [])
 const flashing = computed(() => !!room && room.flash.value === id.value)
 const unheard = computed(() => !!room && room.unheard.value === id.value)

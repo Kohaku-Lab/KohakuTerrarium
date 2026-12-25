@@ -34,6 +34,7 @@ tags:
 
 - 狀態碼：`200` 成功、`400` 輸入錯誤、`404` 資源不存在、`409` 衝突、`500` server error。複製工作階段、建立生物或模組時是 `201`，關閉工作區時是 `204`。
 - `404` 帶有標頭 `X-KT-Unknown-Route: <版本>` 時，表示這個版本的 KT 沒有這條路由；沒有這個標頭的 `404` 說的是要找的東西不存在。
+- Studio 的路由在最後開啟的工作區裡工作（`POST /api/studio/workspace/open`），每個帳號一個。標頭 `X-KT-Folder`（百分號編碼的路徑）只為該次請求指定另一個，因此多個視窗可以各用各的工作區。
 - Payload 除非另註明，都是 JSON。
 - 錯誤 body 是 `{"detail": "<message>"}`。Studio 層拋出型別化的
   `kohakuterrarium.errors` 例外；`api/app.py` 裡的單一 adapter 負責對應
@@ -106,7 +107,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 |---|---|
 | `POST /api/sessions/active/creature` | 啟動一隻生物。內容：[`SessionStart`](#sessionstart)。返回工作階段，並帶 `status: "running"`。負責啟動的機器沒有回應時，code 為 `start_cut_off` 或 `start_slow`（見 [Response 慣例](#response-慣例)）：如果啟動了，機器回來或做完後它就會出現在清單裡。 |
 | `POST /api/sessions/active/terrarium` | 啟動一份配方，內容相同。 |
-| `GET /api/sessions/active` | 所有執行中的工作階段：`[{"session_id", "name", "running", "creatures", "node_id"}]`，其中 `creatures` 是數量。機器沒有回答時，它的工作階段以最後已知的狀態列出，標頭 `X-KT-Unanswered-Nodes` 寫出那台機器。 |
+| `GET /api/sessions/active` | 所有執行中的工作階段：`[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known"}]`，其中 `creatures` 是數量，`machines` 是工作階段所在的所有機器。回答得慢、沒有回答或不在的機器不會讓其他人等：它的工作階段以最後已知的狀態列出，`last_known` 寫出那台機器。標頭 `X-KT-Unanswered-Nodes` 寫出沒有回答的機器。 |
 | `GET /api/sessions/active/{session_id}` | 一個工作階段，用它的 id，或其中一隻生物的 id。 |
 | `DELETE /api/sessions/active/{session_id}` | 停止工作階段。它仍然保存著，可以恢復。 |
 | `POST /api/sessions/active/{session_id}/end` | 結束對話：停止它，並從打開的對話中移除。 |
@@ -253,7 +254,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 路由 | |
 |---|---|
-| `GET /api/audit` | `{findings, silent}`。每一項是 `{id, level, values, items, fix, title, meaning, node}`：`level` 為 `others`（別人用得到）或 `owner`；`items` 指出是哪裡；隨 KohakuTerrarium 附上且沒有改過的套件帶有 `brought`；`node` 是已連線的機器，主機本身為空。`silent` 列出沒有回應的機器。 |
+| `GET /api/audit` | `{findings, silent, coming}`。每一項是 `{id, level, values, items, fix, title, meaning, node}`：`level` 為 `others`（別人用得到）或 `owner`；`items` 指出是哪裡；隨 KohakuTerrarium 附上且沒有改過的套件帶有 `brought`；`node` 是已連線的機器，主機本身為空。`silent` 列出沒有回應的機器，`coming` 列出回答還在路上的機器：再問一次就有。 |
 | `POST /api/audit/ask` | `{node?}` 上的新工作階段，在生物改東西之前先詢問。 |
 | `POST /api/audit/forget` | 工作階段對一個一律允許的工具再次詢問：`{node?, creature, tool}`。 |
 | `PUT /api/auth/admin/registration` | 誰能建立帳號，存在 `config.toml`；需要管理員角色：`{mode}` 為 `open`、`invite_only` 或 `admin_only`。 |
@@ -521,7 +522,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description`、`closed` 與／或 `attention`。`attention` 只改寫到的欄位，成員也是；`null` 拿掉一個。回傳該頻道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。帶上 `message_id`（訊息應有的 id）時，重複送出的訊息只算一次。回傳 `message_id`，以及還沒收到的機器 `held_for` / `not_delivered_to`。 |
-| `GET /api/sessions/rooms` | 每個執行中的工作階段與頻道：最新一則訊息 `last`、使用者還沒讀的數量 `new` 與從哪則開始 `first_new`，以及 `decisions` 的數量。 |
+| `GET /api/sessions/rooms` | 每個執行中的工作階段與頻道：最新一則訊息 `last`、使用者還沒讀的數量 `new` 與從哪則開始 `first_new`，以及 `decisions` 的數量。`waits_for` 依訊息寫出不在的機器，它們回來後才收到。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | 使用者讀到了 `message_id`；不給就是全部已讀。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read-now` | 讓生物現在就讀在頻道裡等著它們的訊息：body 為 `creatures`（它們的 id）；沒寫就是所有生物。回傳 `readers`，也就是有東西可讀的生物名字。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | 一次停下全部成員。它們在那之前互相說的話，會等到下一則不是隊友寫的訊息才讀。 |
@@ -696,7 +697,7 @@ job 不存在時回傳 404。
 
 結束生物對模型服務的等待。Body `{"stop": bool}`：`false`（預設）立刻再問一次，`true` 不再嘗試。Response：`{"waited": bool}`，沒有在等時為 `false`。等待期間，生物的 `turn` 帶有 `"outage": {"service", "at", "try", "of", "who"}`：下次嘗試的時間、第幾次、總共幾次（0：沒有上限），以及在等的子代理，沒有則為空字串。`waits_since`（或 null）與 `waited_s` 說明輪次裡有多少時間不是在工作。聊天 socket 以 `service_outage` frame 送出同樣的內容，等待結束時為 `null`。
 
-服務收到請求 20 秒還沒有開始回答，不算這種等待。聊天 socket 在清單有變時以 `service_silence` frame 送出 `"silence": [{"service", "waits_since", "how", "job"}]`，全部都有回答後為空清單；`session_info` 也帶有它。`how` 是 `silent`、`works`（服務有送來動靜）或 `thinks`；`job` 是提問的子代理的 job id，生物自己的請求則為空字串。
+服務收到請求 20 秒還沒有開始回答，不算這種等待。聊天 socket 在清單有變時以 `service_silence` frame 送出 `"silence": [{"service", "waits_since", "how", "job"}]`，全部都有回答後為空清單；`session_info` 也帶有它。`how` 是 `silent`、`works`（服務有送來動靜）、`thinks`，或立刻送出的 `again`：服務沒有回答，正在再問一次，`try` 與 `of` 的意思同上；`job` 是提問的子代理的 job id，生物自己的請求則為空字串。
 
 ## Gems
 
@@ -1344,9 +1345,9 @@ Response：`{"status": "removed", "name"}`。
 
 - 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）、`saved_sessions`（清單中已儲存工作階段的內容，不含最後使用時間）、`pearls`（所有已儲存工作階段的珍珠）、`node`、`nodes`、`remote_access`、`joining`、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（該頁面所顯示的內容）、`held`（在這裡等著不在的機器的訊息和回答）。未知的 kind 不會出現在回應中。
+  `session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`modules:<session>/<creature>`（它的工具和外掛、設定，以及現在能做什麼）、`triggers:<session>/<creature>`、`memory:<session>/<creature>`、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定，包含金鑰和服務的登入）、`accounts`（呼叫者看得到的帳號、邀請和登入）、`audit`、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）、`saved_sessions`（清單中已儲存工作階段的內容，不含最後使用時間）、`pearls`（所有已儲存工作階段的珍珠）、`node`、`nodes`、`remote_access`、`joining`（包含被封鎖的機器）、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（該頁面所顯示的內容）、`held`（在這裡等著不在的機器的訊息和回答）。未知的 kind 不會出現在回應中。
 - 送出：開始關注後傳送 `{type: "watching", kinds, stamps}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
-  `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；工作階段開始、結束或成員改變時，也會讀取 `projects` 和 `saved_sessions`；任何一台機器上的
+  `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒沒有其他訊框時傳送 `{type: "alive"}`。大多數清單每 4 到 16 秒讀取一次；使用者能設定的（`modules`、`triggers`、`memory`、`accounts`、`audit`、`settings`、`packages`、`prefs`、`joining`、`projects`、`session:<id>`）在會改變東西的請求完成時就讀取，前五個除此之外大約一分鐘讀一次；工作階段開始、結束或成員改變時，也會讀取 `projects` 和 `saved_sessions`；任何一台機器上的
   輪次開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
 - 清單以連線使用者的身分讀取，存取範圍與各路由相同。
 

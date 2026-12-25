@@ -34,6 +34,7 @@ drive/
 ├── delivery/            outbox dispatcher
 │   ├── delivery.py  failure.py
 │   ├── rest.py          when the next round is due
+│   ├── held.py          creatures that a limit lets make no request
 ├── goal_plugin/         the plugin `goal`: /goal and what the creature is told
 └── snapshot/            enabled-registry and saved-session snapshots
     ├── snapshot.py  saved.py  stopped.py
@@ -51,6 +52,7 @@ dispatcher rests, and reads nothing from the storage. The rest ends:
 | a time: `not_before`, a retry, a cooldown, a lease, `next_check_at` of a refusal | when the clock shows it |
 | work that the creature of a drive gave away and waits for | when a creature of this process comes to rest, else 20 seconds |
 | a creature that takes nothing now (paused, stopped, restoring) | once it takes deliveries again |
+| a limit, such as one on money, that lets the creature make no request | when the user allows more, else 20 seconds |
 | a registration that refuses without `next_check_at` and is not marked `drive_only` | 5 seconds, as only it knows what it reads |
 | a storage of the embedder without `watch_changes` | 5 seconds |
 

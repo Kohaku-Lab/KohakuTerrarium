@@ -62,7 +62,8 @@ async def _changed(
             "Update it there."
         ) from exc
     # What this computer knows of the creatures of a worker.
-    await service.list_creatures()
+    home = getattr(service, "home_of", lambda _id: None)(creature_id)
+    await service.list_creatures(**({"nodes": {home}} if home else {}))
     return done
 
 

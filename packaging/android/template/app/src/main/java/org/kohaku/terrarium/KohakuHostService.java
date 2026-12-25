@@ -289,38 +289,16 @@ public class KohakuHostService extends Service {
                 portFile.delete();
                 shutdownFile.delete();
                 if (ending) return;
-                // Native libraries packaged under ``jniLibs/<abi>/`` get
-                // extracted by Android's PackageManager into
-                // ``ApplicationInfo.nativeLibraryDir`` at install time
-                // — the ONLY directory in the app's installation that
-                // escapes Android 10+'s W^X / noexec policy on data
-                // dirs.  ``libbusybox.so`` lives there; the Python
-                // bash tool reads ``KT_SANDBOX_BIN_DIR`` and invokes
-                // it via ``subprocess.Popen(executable=…)`` with
-                // ``argv[0]="busybox"`` so busybox's multicall
-                // dispatcher still recognises its own applet name.
-                //
-                // The legacy ``extractSandbox()`` (copy from assets
-                // → configDir/bin/, chmod +x) is kept as a fallback
-                // for dev / emulator installs where the jniLibs
-                // path is empty, but its output is no longer the
-                // primary lookup target — Python's
-                // ``utils.mobile_sandbox.sandbox_binary`` probes
-                // ``libbusybox.so`` first and ``busybox`` second.
+                // Android starts programs of an app only from this folder.
                 String nativeLibDir = getApplicationInfo().nativeLibraryDir;
-                File jniBusybox = new File(nativeLibDir, "libbusybox.so");
-                String sandboxBinDir = jniBusybox.isFile()
-                    ? nativeLibDir
-                    : new File(configDir, "bin").getAbsolutePath();
-                if (!jniBusybox.isFile()) {
-                    Log.w(TAG,
-                        "libbusybox.so missing from nativeLibraryDir " + nativeLibDir
-                        + "; falling back to legacy asset extraction (bash tool "
-                        + "will fail with execve EACCES on Android 10+ data dirs)");
+                // Where the bash tool looks for a busybox, when the app brings one.
+                String sandboxBinDir = nativeLibDir;
+                if (!new File(nativeLibDir, "libbusybox.so").isFile()) {
+                    sandboxBinDir = new File(configDir, "bin").getAbsolutePath();
                     try {
                         extractSandbox();
                     } catch (IOException e) {
-                        Log.e(TAG, "sandbox extraction failed; bash tool unavailable", e);
+                        Log.e(TAG, "the binaries in the assets were not copied", e);
                     }
                 }
                 if (!Python.isStarted()) {

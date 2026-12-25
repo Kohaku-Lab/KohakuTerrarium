@@ -8,19 +8,16 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
-
 import { tellNotResumed } from "@/state/resume/notResumed"
 import { teamHere } from "@/state/sessions/names/sessionLabels"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** The teams of other projects that have creatures at work in this one; a click opens the chat of one. `touch`: with the sizes of the phone's lists. */
-const props = defineProps({ projectId: { type: String, required: true }, touch: Boolean })
+/** `teams` of other projects that have creatures at work in this one; a click opens the chat of one. `touch`: with the sizes of the phone's lists. */
+defineProps({ teams: { type: Array, required: true }, touch: Boolean })
 
 const { t } = useI18n()
 const conversations = useConversationsStore()
-const teams = computed(() => conversations.teamsIn(props.projectId))
 
 async function open(row) {
   try {

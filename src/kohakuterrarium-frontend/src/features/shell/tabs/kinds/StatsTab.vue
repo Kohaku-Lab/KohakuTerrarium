@@ -189,6 +189,7 @@ import { nameList } from "@/platform/i18n/nameList"
 import { spanText } from "@/platform/time/spanText"
 import { useNow } from "@/platform/time/useNow"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const LOOK_MS = 5000
 /** In the place of a number that is not read yet. */
@@ -422,6 +423,7 @@ async function refreshAll() {
   await Promise.all([loadDisk(), loadSessionStats(), loadProviders(), loadServerInfo(), loadMetrics(), instances.fetchAll()]).finally(() => (refreshing.value = false))
 }
 
+useServerChanged(["settings"], loadProviders)
 onMounted(() => {
   refreshAll()
   instances.startPolling()

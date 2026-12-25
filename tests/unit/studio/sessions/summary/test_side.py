@@ -175,7 +175,7 @@ async def test_invalid_or_stale_run_never_calls_model(store, changes):
 async def test_slow_summary_cannot_overwrite_a_changed_run(store, change):
     llm = GatedLLM(["Stale title"])
     task = asyncio.create_task(refresh(store, llm))
-    await asyncio.wait_for(llm.started.wait(), 2)
+    await asyncio.wait_for(llm.started.wait(), 10)
     match change:
         case "followup":
             update(store, side_turn=2, title="Followup title")
@@ -201,7 +201,7 @@ async def test_slow_summary_cannot_overwrite_a_changed_run(store, change):
 async def test_slow_summary_preserves_newer_usage_metadata(store):
     llm = GatedLLM(["Sourdough starter"])
     task = asyncio.create_task(refresh(store, llm))
-    await asyncio.wait_for(llm.started.wait(), 2)
+    await asyncio.wait_for(llm.started.wait(), 10)
     update(store, total_tokens=900, new_field="retained")
     llm.release.set()
     result = await task

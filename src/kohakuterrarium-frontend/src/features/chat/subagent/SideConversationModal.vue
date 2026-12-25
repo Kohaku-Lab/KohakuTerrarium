@@ -1,7 +1,9 @@
 <template>
   <component :is="isCompact ? AppSheet : ModalShell" class="kt-v2" :title="thread.title || t('btw.title')" :full="true" body-class="p-3" data-test="side-conversation-modal" @close="$emit('close')">
     <template #title
-      ><span class="flex items-center gap-2 text-iolite dark:text-iolite-light"><span class="i-carbon-chat" />{{ thread.title || t("btw.title") }}</span></template
+      ><span class="flex-1 min-w-0 flex items-center gap-2 text-iolite dark:text-iolite-light"
+        ><span class="i-carbon-chat shrink-0" /><span class="min-w-0 break-words">{{ thread.title || t("btw.title") }}</span></span
+      ></template
     >
     <div class="h-[65dvh] min-h-0 flex flex-col gap-3 kt-conversation-host">
       <div class="kt-text-caption text-warm-600 dark:text-warm-300">{{ t("btw.from", { name: thread.parent }) }}</div>

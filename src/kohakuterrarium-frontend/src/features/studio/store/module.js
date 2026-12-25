@@ -91,19 +91,17 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
 
   let autosaveTimer = null
 
+  function persistNow() {
+    clearTimeout(autosaveTimer)
+    autosaveTimer = null
+    if (!draft.value || !kind.value || !name.value) return
+    if (dirty.value) leaveDraft({ ...draft.value, root, kind: kind.value, name: name.value })
+    else clearLocalDraft()
+  }
+
   function schedulePersist() {
     if (autosaveTimer) clearTimeout(autosaveTimer)
-    autosaveTimer = setTimeout(() => {
-      autosaveTimer = null
-      if (!draft.value || !kind.value || !name.value) return
-      if (!dirty.value) return clearLocalDraft()
-      try {
-        const kept = { ...draft.value, base: saved.value.raw_source }
-        localStorage.setItem(draftKeyFor(root, kind.value, name.value), JSON.stringify(kept))
-      } catch {
-        /* noop — storage full / private mode */
-      }
-    }, AUTOSAVE_DEBOUNCE_MS)
+    autosaveTimer = setTimeout(persistNow, AUTOSAVE_DEBOUNCE_MS)
   }
 
   /** Leave the unsaved edits for a copy `{root, kind, name}`, which has them when it opens. */
@@ -161,6 +159,8 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
 
   async function load(moduleKind, moduleName) {
     if (!moduleKind || !moduleName) return
+    // Nothing is typed into, or saved from, the one before while this one comes.
+    if (kind.value !== moduleKind || name.value !== moduleName) close()
     kind.value = moduleKind
     name.value = moduleName
     root = workspace.root || ""
@@ -182,11 +182,23 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     }
   }
 
+  /** Go on with `copy`, a loaded module made of this one; what is not saved goes along. */
+  function goOnAs(copy) {
+    if (dirty.value) leaveDraft(copy)
+    clearLocalDraft()
+    kind.value = copy.kind
+    name.value = copy.name
+    root = copy.root
+    refusal.value = null
+    saved.value = copy
+    draft.value = cloneJSON(copy)
+    agreeOn(copy)
+    restoreLocalDraft()
+  }
+
+  /** Leave the module; what is not saved is there again when it opens. */
   function close() {
-    if (autosaveTimer) {
-      clearTimeout(autosaveTimer)
-      autosaveTimer = null
-    }
+    if (autosaveTimer) persistNow()
     saved.value = null
     draft.value = null
     kind.value = ""
@@ -366,7 +378,7 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     path,
     // actions
     load,
-    leaveDraft,
+    goOnAs,
     close,
     setMode,
     patchForm,

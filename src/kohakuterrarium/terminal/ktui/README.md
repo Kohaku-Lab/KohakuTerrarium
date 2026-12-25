@@ -1,14 +1,15 @@
 # terminal/ktui/
 
 KohakuTerrarium's terminal front end on [kohakutui](https://github.com/KohakuBlueleaf/KohakuTUI): one shell for
-every creature of a running engine, rendered inline (scrollback), hybrid or full screen. Run it with `kt run <creature> --mode ktui` or
-`kt resume --mode ktui`; it will replace `kt-cli` / `kt-tui` once it reaches parity.
+every creature of a running engine, rendered inline (scrollback), hybrid or full screen. `kt` opens it, `kt ui <creature>` starts a
+creature in it, `kt resume` goes on with a session.
 
 ## Files
 
 | File | Description |
 | --- | --- |
 | `shell/shell.py` | `KtuiShell`: the app, composer (its border names the conversation, the model and the context), active-items row; input, queue, `@name`, focus |
+| `shell/dialogs.py` | `answer_of()`: the answer to a dialog, or to the last of those that follow it in its place |
 | `shell/commands.py` | Slash commands: ktui's own and the focused creature's, and running one |
 | `stickers.py` | `/sticker`: choose one by its words, download the pack first when there is none |
 | `board.py` | `Board`: the list behind ctrl+b, `/agents` and inline the active-items row (creatures, sub-agents, jobs, approvals) and the live sub-agent trace |
@@ -35,9 +36,8 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pages/sections.py` | `Sections`: titled lists of facts |
 | `pages/pages.py` | `Pages`: Graph, Work, Debug and Settings, each a document shown where the chat is |
 | `pages/frame.py` | `ListDetail`: a page's list beside what it is on; below 100 columns one of them at a time |
-| `frame/ground.py` | What the terminal is asked before the UI takes it: its background, which the theme `auto` follows, and whether it draws lines two columns wide |
+| `frame/areas.py` | Where everything stands in full screen: a layout for each page by the columns of the terminal; the only place that knows the limits |
 | `frame/look.py` | Where the theme's layers are used; violet behind something means it has the keys |
-| `frame/widths.py` | Which widths have room for what; the only place that knows the limits |
 | `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`), what is asked before a creature is added, its machine included (`adding`), how far a creature's team may grow (`growth`), letting a creature become two and taking the second one back (`budding`) |
 | `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `memory`) |
 | `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
@@ -63,7 +63,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `shell/user_command.py` | `UserCommand`: a `!` command, here or where the session is: runs until it ends or is stopped, is a job of the creature meanwhile, keeps the newest part of its output |
 | `view/commands.py` | `CommandCells`: the cells of `!` commands; inline, one that still runs is closed when something follows it |
 | `plain.py` | `Plain`: terminal output without escape sequences |
-| `keys/` | `table.py` every key, `line.py` the last line, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
+| `keys/` | `table.py` every key and what the last line says of it, as commands for KohakuTUI; `state.py` what is open, typed and waiting, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
 | `shell/node_row.py` | `NodeRow`: what `OwnNode` says, over the input |
 | `shell/attention.py` | `Attention` (the terminal title with what waits, the bell of a question, a notification while the window is away) |
 | `view/calls/tool_bodies.py` | File edits as diffs, images in tool results, files a creature gave with a way to open each |
@@ -94,15 +94,14 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `logs/logtail.py` | `LogTail`: while ktui runs, `print`, stderr, Python warnings and log records (KT's from INFO, other packages' from WARNING) go to the Logs tab and `/logs` instead of over the UI |
 | `view/inbound.py` | `InboundCells`: messages of other creatures, those taken together as one cell that opens, and what still waits (live region) |
 | `view/notices.py` | `NoticeCells`: notices, errors, cards, the older-turns mark, pictures / videos / sounds, compaction and progress rows |
-| `notices.py` | `tell_about`: a notice above the input that takes the place of the last one about the same (the connection, an edit); below it with an engine that knows no keys |
+| `notices.py` | `tell_about`: a notice above the input that takes the place of the last one about the same (the connection, an edit) |
 | `view/transcript.py` | `Transcript`: a conversation's document; knows what scrollback lacks and keeps its recent part when it is shown inline |
 | `view/times.py` | `TimeLines`: the time before a message after a pause, and how long a turn took |
 | `view/subagents.py` | `SubagentCells`: foreground sub-agents as ◆ cells with their tool calls nested (mixed into the view) |
 | `ui/reply.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup.split_message`); lines that may open a block are held back until decided |
 | `ui/block.py` | `BlockView`: one `<ui>` block or tool widget: state, `let` values, redraws, live → frozen, where state is saved (inline state or the widget service) |
-| `ui/slot.py` | `Slot`: redraws a block onto the nodes of the previous pass, so focus and scroll survive a state change; only props and data that changed are sent |
 | `ui/components.py` | The terminal form of every kt.ui component, put together from the modules below |
-| `ui/mount.py` | `mount` draws a spec node with its handler, `mount_children` a container's; inputs, badges and the like stand together without blank rows |
+| `ui/mount.py` | `Box`, what handlers add to; `mount` draws a spec node with its handler, `mount_children` a container's; inputs, badges and the like stand together without blank rows |
 | `ui/layout.py` | Stacks, grids, cards, sections, tabs, accordions, `each` |
 | `ui/content.py` | Text, figures, steps, lists, callouts, code, pictures, comparisons |
 | `ui/table.py` | Tables the reader sorts and filters, and trees |
@@ -118,6 +117,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `questions.py` | The words of a question to the user and of its answers, for every terminal |
 | `asked/pending.py` | `Pending`: one waiting approval or question, its notice text and the dialog that answers it (declining first) |
 | `view/state.py` | The plain state beside a creature's document: jobs, messages |
+| `history/beside.py` | What was asked with `/btw`: its lines, and which one a money limit holds |
 | `history/spent.py` | Tokens and money of a conversation and its sub-agents, and the words for them |
 | `view/drawn.py` | What a transcript shows, set against the recorded history: after a lost connection or a change of members only what is new is drawn, all of it when another branch is shown |
 | `history/turns.py` | Which turns of a history are drawn: the last ones, those up to a message, or those before the ones shown; read through the session's index, so a long session opens at once |
@@ -127,7 +127,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `settings/remembered.py` | `KtuiConfig`: renderer, theme (`auto` follows the terminal's background), language (`auto` follows the computer), verbosity, links and the panel sizes remembered in `ktui.json` |
 | `format.py` | Short display strings: tool arguments, results, durations, token counts |
 
-The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launch/ktui_remote.py`; `kt-ui` is `cli/entry/ui.py`.
+The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launch/ktui_remote.py`; `kt ui` is `cli/entry/ui.py`.
 
 ## Behaviour
 

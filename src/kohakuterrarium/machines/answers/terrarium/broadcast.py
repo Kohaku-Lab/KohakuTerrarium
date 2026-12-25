@@ -39,6 +39,7 @@ from kohakuterrarium.terrarium.multi_node.channels.subscribing import (
     NAMESPACE,
     SubscribesOthers,
 )
+from kohakuterrarium.terrarium.multi_node.late import LateMachines, NotYetError
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -126,6 +127,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             self._deliver, self._give_up, pack=_packed, unpack=_unpacked
         )
         self._seen = SeenMessages()
+        self._late = LateMachines()
         self._hearers = Hearers(engine)
         self._listeners = PeerListeners(engine, self._heard_here, self._ask_peer)
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
@@ -138,6 +140,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             self._engine._broadcast_adapter = None
         self._node.unregister_app_extension(self.NAMESPACE)
         self._held.close()
+        self._late.close()
         self._listeners.close()
         self._subs.clear()
         self._my_subs.clear()
@@ -382,6 +385,16 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             for (peer, _graph, channel), one in self._held.everything()
             if one.message.get("sender_id") == creature_id
         ]
+
+    def held_in(self, graph_id: str) -> dict[str, dict[str, list[str]]]:
+        """Per channel of a graph the messages that wait for machines, by their id."""
+        found: dict[str, dict[str, list[str]]] = {}
+        for (peer, graph, channel), one in self._held.everything():
+            message_id = one.message.get("message_id")
+            if graph == graph_id and one.waited and message_id:
+                machines = found.setdefault(channel, {}).setdefault(message_id, [])
+                machines.append(peer)
+        return found
 
     async def _deliver(self, key: Key, forward: _Forward) -> Delivery:
         """Try once to hand a message to a peer, by the ids that hold when it answers."""
@@ -693,7 +706,10 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         channel: str,
         target_graph_id: str | None = None,
     ) -> None:
-        """Stop feeding one local graph, and the subscription with the last one."""
+        """Stop feeding one local graph, and the subscription with the last one.
+
+        Nothing of it is heard here from then on; a peer that is late is told by itself.
+        """
         body: dict[str, Any] = {"graph_id": graph_id, "channel": channel}
         key = (peer_node, graph_id, channel)
         left = {target_graph_id, *self._became_others(key)}
@@ -702,15 +718,18 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             now_in = (self._fed(*one, channel) for one in self._targets[key].items())
             body["now_in"] = sorted(set().union(*now_in))
             body["not_in"] = sorted(left - {None})
+        told = self._node.request(
+            to_node=peer_node,
+            namespace=self.NAMESPACE,
+            # An older peer does not know the first and keeps the subscription.
+            type="heard_in" if others else "unsubscribe",
+            body=body,
+            timeout=self.REQUEST_TIMEOUT,
+        )
         try:
-            await self._node.request(
-                to_node=peer_node,
-                namespace=self.NAMESPACE,
-                # An older peer does not know the first and keeps the subscription.
-                type="heard_in" if others else "unsubscribe",
-                body=body,
-                timeout=self.REQUEST_TIMEOUT,
-            )
+            await self._late.ask(peer_node, told)
+        except NotYetError:
+            logger.info("a peer hears later that its channel is left", peer=peer_node)
         except Exception:
             # Clear local state even when the peer has already disappeared.
             logger.debug(
@@ -748,6 +767,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 self._subs.setdefault((graph_id, channel), set()).add(msg.sender_node)
                 subscriber = (msg.sender_node, graph_id, channel)
                 self._times[subscriber] += 1
+                # Somebody else may listen there now; it tells who.
+                self._listeners.forget(subscriber)
                 if subscriber in self._not_yet:
                     self._not_yet.discard(subscriber)
                     self._held.try_now()

@@ -5,12 +5,12 @@ import { ElOption, ElSelect } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { expect, it, vi } from "vitest"
 
-const server = vi.hoisted(() => ({ state: {}, probe: {}, saved: null }))
+const server = vi.hoisted(() => ({ state: {}, probe: {}, saved: null, kind: "" }))
 vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
   settingsAPI: { getLogs: async () => ({ keep_days: 9 }) },
-  configAPI: { getDiagnostics: () => Promise.reject(new Error("none")) },
+  configAPI: { getDiagnostics: async () => ({ install_kind: server.kind }) },
 }))
 vi.mock("@/features/update/appUpdateApi", () => ({
   appUpdateAPI: {
@@ -136,4 +136,19 @@ it("shows somebody who may not update it the version alone", async () => {
   for (const part of ["[data-status]", "[data-package]", "[data-place='details']"])
     expect(page.find(part).exists()).toBe(false)
   page.unmount()
+})
+
+it("shows the programs of others in the app of a phone, and names no command to update it", async () => {
+  server.state = {}
+  server.kind = "phone"
+  const programs = [{ name: "bash", version: "5.3", licence: "GPL-3.0-or-later", text: "GNU" }]
+  window.KohakuBridge = { place: () => "{}", licences: () => JSON.stringify(programs) }
+  setActivePinia(createPinia())
+  const stubs = ["ElInputNumber", "ElSelect", "ElSegmented", "ElSwitch"]
+  const page = mount(SoftwareSection, { global: { stubs } })
+  await flushPromises()
+  expect(page.find("[data-status]").text()).not.toContain("pip")
+  expect(page.find("[data-test='phone-programs']").text()).toContain("bash")
+  page.unmount()
+  delete window.KohakuBridge
 })

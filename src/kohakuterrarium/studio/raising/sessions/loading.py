@@ -37,7 +37,7 @@ from kohakuterrarium.studio.raising.sessions.place import (
 )
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO, keep
 from kohakuterrarium.studio.sessions.stop.marks import mark_copies, stopped_mark
-from kohakuterrarium.terrarium.creature.looks import show_look
+from kohakuterrarium.terrarium.creature.looks import wear_look
 from kohakuterrarium.terrarium.creature.ops import agent_working_dir
 from kohakuterrarium.utils.logging import get_logger
 
@@ -92,14 +92,11 @@ class Loading(Placed):
             pwd = self._trial_folder(record)
             files, _, states = await self._changed(record)
             await asyncio.to_thread(pwd.mkdir, parents=True, exist_ok=True)
+            # It starts with the picture that is kept.
+            await self._looks(place, record)
             session = await self.files.start(self.service, pwd)
             _note_taken(record, files, states)
             record.works_in = str(pwd)
-            for one in self.engine.list_creatures():
-                stated = one.agent.config.look
-                if one.graph_id == session.session_id and not stated:
-                    name = one.name if self.files.team else ""
-                    show_look(self.engine, one, self._look_of(record, name))
         else:
             session = await start_creature(
                 self.service,
@@ -123,7 +120,7 @@ class Loading(Placed):
         environment = self.engine._environments[creature.graph_id]
         environment.register(DESK_KEY, desk)
         environment.register(ORDERED, by_keeper(self))
-        show_look(self.engine, creature, KEEPER_LOOK)
+        await wear_look(self.engine, creature, KEEPER_LOOK)
         registry = creature.agent.registry
         for tool in map(registry.get_tool, registry.list_tools()):
             if isinstance(tool, KeeperTool):

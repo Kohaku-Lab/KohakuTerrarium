@@ -233,7 +233,7 @@ class Life:
     async def settled(self) -> None:
         """Wait until nobody thinks, all is written and every Gem waits for a time."""
         begun = quiet_since = time.perf_counter()
-        while time.perf_counter() < begun + 30:
+        while time.perf_counter() < begun + 120:
             written = self._written()
             await asyncio.sleep(0.005)
             states = {

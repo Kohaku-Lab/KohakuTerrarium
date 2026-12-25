@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,6 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.asked import Asked
 from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
@@ -72,6 +74,7 @@ def client(lists, tmp_path):
     app = FastAPI()
     app.state.auth_config = AuthConfig()
     app.state.push = Push(app, tmp_path)
+    app.state.asked = Asked()
     app.include_router(changes_mod.router)
     with TestClient(app) as client:
         yield client
@@ -252,8 +255,8 @@ def accounts(tmp_path, monkeypatch):
     ensure_migrated()
     set_service(None)
     with connection() as conn:
-        for name in ("alice", "bob"):
-            create_user(conn, name, "x", bcrypt_rounds=_ROUNDS)
+        for name, role in (("alice", "admin"), ("bob", "user")):
+            create_user(conn, name, "x", role=role, bcrypt_rounds=_ROUNDS)
     app = create_app()
     app.state.scopes = Scopes(max_active=4)
     app.state.auth_config = AuthConfig(multi_user="required", bcrypt_rounds=_ROUNDS)
@@ -280,19 +283,75 @@ def _creature(tmp_path) -> Path:
     return creature
 
 
+def _runs(client, creature: Path) -> str:
+    made = client.post(
+        "/api/sessions/active/creature",
+        json={"config_path": str(creature), "pwd": str(creature.parent)},
+    )
+    assert made.status_code == 200, made.text
+    return made.json()["session_id"]
+
+
+OF_CREATURE = ("modules", "triggers", "memory")
+
+
 class TestEveryKind:
+    def test_a_page_hears_of_what_was_set_in_another_window(
+        self, accounts, tmp_path, monkeypatch
+    ):
+        # At once, not when their beat comes.
+        for name, kind in changes_mod.KINDS.items():
+            monkeypatch.setitem(changes_mod.KINDS, name, replace(kind, beats=10**9))
+        with TestClient(accounts):
+            alice = _signed_in(accounts, "alice")
+            session_id = _runs(alice, _creature(tmp_path))
+            of_probe = f"/api/sessions/{session_id}/creatures/probe"
+            kinds = {name: f"{name}:{session_id}/probe" for name in OF_CREATURE}
+            told_by = [
+                # Its plugin says at once that the switch was turned on.
+                (kinds["modules"], "put", "/api/settings/browser", {"open": True}),
+                (
+                    kinds["triggers"],
+                    "post",
+                    f"{of_probe}/triggers",
+                    {"prompt": "Look.", "every_minutes": 60},
+                ),
+                (
+                    kinds["memory"],
+                    "put",
+                    f"{of_probe}/memory",
+                    {"name": "cats", "text": "two", "base": ""},
+                ),
+                (
+                    "settings",
+                    "post",
+                    "/api/settings/keys",
+                    {"provider": "openai", "key": "sk-of-a-test"},
+                ),
+                ("accounts", "post", "/api/auth/invitations", {}),
+                ("audit", "post", "/api/setup/approvals", {"choice": "free"}),
+                ("audit", "post", "/api/setup/approvals", {"choice": "ask"}),
+            ]
+            for kind, how, address, body in told_by:
+                with alice.websocket_connect(URL) as ws:
+                    frame = _watch(ws, kind)
+                    while kind not in frame["kinds"]:
+                        frame = _told(ws)
+                    answer = getattr(alice, how)(address, json=body)
+                    assert answer.is_success, (address, answer.text)
+                    assert _told(ws) == {"type": "changed", "kinds": [kind]}
+
     def test_a_quiet_healthy_server_reports_nothing(self, accounts, tmp_path):
         creature = _creature(tmp_path)
         with TestClient(accounts):
             alice = _signed_in(accounts, "alice")
-            made = alice.post(
-                "/api/sessions/active/creature",
-                json={"config_path": str(creature), "pwd": str(creature.parent)},
-            )
-            assert made.status_code == 200, made.text
-            session_id = made.json()["session_id"]
+            session_id = _runs(alice, creature)
             names = [
-                f"{name}:{session_id}" if kind.of_one else name
+                (
+                    f"{name}:{session_id}" + "/probe" * (name in OF_CREATURE)
+                    if kind.of_one
+                    else name
+                )
                 for name, kind in changes_mod.KINDS.items()
             ]
             with alice.websocket_connect(URL) as ws:

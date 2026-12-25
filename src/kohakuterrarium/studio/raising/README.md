@@ -9,6 +9,7 @@ raising/
 │                    finding a session), loading (opening, following the files, ending),
 │                    keeping (generations, comparing, what was tried), looking (what the
 │                    page draws), growing (who is in it), raising (its name, the marks)
+├── faces.py         the picture of a creature in Studio, for its sessions
 ├── record.py        which sessions belong to which creature (raising.json of the account)
 ├── files.py         one creature as files: reading, starting, naming; files_of chooses
 ├── team/            the same for a team: files, generations, and recipe (changing it)
@@ -55,7 +56,17 @@ raising/
 - `show` tells the keeper which part the user has open on the page; it stands in front of
   their next message when it is another one than before.
 - Every creature has one picture from the start (`Raised.looks`): the one its config states,
-  else one that is kept for its trials. The keeper has its own (`KEEPER_LOOK`).
+  else one that is kept with its folder. The list of Studio (`raising.looks`), its trials and
+  every session started from the folder wear it (`faces.py`, `Terrarium.look_kept`), on
+  another machine too. One the user picks, in Studio or in a session (`Terrarium.keep_look`),
+  goes into its config and is worn by all that run. Where the user may only read, and in an
+  installed package, only the record has it. There is one record for each session folder, so
+  an account has its own. A member of a team has the one of its own folder. Where one creature is there
+  twice the second has another, and one picked for a member stands in the recipe. A new name
+  and a copy keep the picture, and what goes into a package states it in its config. The
+  keeper has its own (`KEEPER_LOOK`).
+- The keeper is told which language the user writes, and what the page calls a creature in
+  it (`keeper/keeping.py`).
 - What the user tried stands in front of their next message to the keeper, once
   (`Raising.tried`, `keeper/keeping.py`).
 - With "ask before changes" on, the keeper asks only for what leaves the folder of the

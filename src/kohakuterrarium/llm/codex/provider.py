@@ -69,7 +69,7 @@ from kohakuterrarium.llm.recovery.errors import (
 from kohakuterrarium.llm.recovery.outcome import declined_by_error
 from kohakuterrarium.llm.responses.ws import ResponsesWSError, ResponsesWSSession
 from kohakuterrarium.llm.stream.replay import ReplayFilter
-from kohakuterrarium.llm.stream.signs import sign_hooks
+from kohakuterrarium.llm.stream.signs import sign_hooks, tell_again
 from kohakuterrarium.llm.responses.ws_recovery import (
     STATUS_EVENTS,
     WSRecovery,
@@ -472,6 +472,8 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                             await recovery.status(
                                 "waiting" if delay else "reconnecting"
                             )
+                        else:
+                            tell_again(attempt, self._retry_policy.max_retries)
                         await asyncio.sleep(delay)
                         continue
                     raise

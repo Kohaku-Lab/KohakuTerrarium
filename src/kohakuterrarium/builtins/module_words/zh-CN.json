@@ -288,6 +288,8 @@
   "settings.moduleInfo.plugin.browser.standing.limited": "使用自己的空白浏览器，因为它的网络受到限制。设置里的登录对它无效。",
   "settings.moduleInfo.plugin.browser.standing.own": "按照自己的选项，使用自己的浏览器。设置里的登录对它无效。",
   "settings.moduleInfo.plugin.browser.standing.apart": "使用自己的空白浏览器，因为它的账号不能使用这台电脑的程序。",
+  "settings.moduleHeld": "插件 {name} 目前不提供。",
+  "settings.moduleInfo.plugin.browser.standing.off": "这只生物不使用浏览器：它的选项设为关闭。",
   "settings.moduleInfo.plugin.browser.standing.closed": "浏览器没有打开。",
   "settings.moduleInfo.plugin.browser.standing.missing": "浏览器已经打开，但这里还没有浏览器程序。",
   "settings.moduleInfo.plugin.computer.standing.closed": "还没有打开任何可供它使用的电脑。",

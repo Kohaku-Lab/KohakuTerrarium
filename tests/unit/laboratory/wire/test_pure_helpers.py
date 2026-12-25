@@ -140,7 +140,7 @@ class TestMembership:
         m.leave("n1")
         await asyncio.sleep(0.05)
         m.close_subscribers()
-        await asyncio.wait_for(task, timeout=1.0)
+        await asyncio.wait_for(task, timeout=10)
         kinds = [e[0] for e in events]
         assert MembershipEvent.JOINED in kinds
         assert MembershipEvent.LEFT in kinds

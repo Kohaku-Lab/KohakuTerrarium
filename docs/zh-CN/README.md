@@ -60,7 +60,7 @@ KohakuTerrarium 是用来打造 Agent 的框架：Agent 会自己决定下一步
 - [备份与搬家](guides/back-up-and-move.md)：复制 KT、换新电脑，以及换了位置的文件夹。
 - [费用](guides/cost.md)：一个会话花了多少，以及怎么少花一点。
 - [终端界面](guides/ktui.md)：ktui 的页面、按键与命令。
-- [终端命令](guides/terminal-commands.md)：一行命令安装、`kt-ui` 与它的启动画面、关掉终端后仍继续的会话。
+- [终端命令](guides/terminal-commands.md)：一行命令安装、`kt` 与它的启动画面、关掉终端后仍继续的会话。
 - [在脚本里使用 KT](guides/scripts.md)：从 shell 脚本、CI、cron 或 PowerShell 交给生物一件任务，取得回答与退出码。
 - [桌面应用](guides/desktop-app.md)：安装好的应用与 `kt app`、第一次打开时系统的警告、终端命令，以及本机服务怎么受到保护。
 - [VS Code](guides/vscode.md)：在代码旁边和生物一起工作，从编辑器安装与启动。

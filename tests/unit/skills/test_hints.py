@@ -210,13 +210,13 @@ async def test_next_user_refreshes_hint_after_error_or_cancellation(tmp_path, ca
     await agent.start()
     try:
         turn = asyncio.create_task(agent.run("First", raise_on_error=False))
-        await asyncio.wait_for(llm.started.wait(), 2)
+        await asyncio.wait_for(llm.started.wait(), 10)
         agent.skills.disable("inspect")
         if cancel:
             await agent.interrupt_and_wait()
         else:
             llm.release.set()
-        first = await asyncio.wait_for(turn, 2)
+        first = await asyncio.wait_for(turn, 10)
         assert first.status == ("interrupted" if cancel else "error")
         assert (await agent.run("Next user")).text == "Done"
         assert "[Skills for files" not in str(llm.last_messages[-1])

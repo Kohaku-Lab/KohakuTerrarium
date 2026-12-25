@@ -599,6 +599,8 @@ class BasePlugin(UIOwnerMixin):
         self.options: dict[str, Any] = {}
         # Why a guard cannot check anything at all, set by whoever made it.
         self.fault: Exception | None = None
+        # The note on the config that says the same.
+        self.fault_note: str = ""
         # Keeps for the user that this guard failed, and gives the error that refuses.
         self.report_failure: Callable[..., PluginBlockError] | None = None
 
@@ -884,7 +886,8 @@ class BasePlugin(UIOwnerMixin):
         """Called before each request to the model, those of sub-agents too.
 
         A :class:`~kohakuterrarium.modules.plugin.calls.StopTurn` ends the turn instead,
-        and with it the sub-agent that was about to ask.
+        and with it the sub-agent that was about to ask. It is asked between turns too:
+        the drives of the creature rest while it would end one.
         """
 
     def allow_more(self) -> bool:

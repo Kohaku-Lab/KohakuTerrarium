@@ -3,7 +3,10 @@
     <div ref="strip" class="flex items-end overflow-x-auto scrollbar-none min-w-0" @wheel="wheelAlong">
       <div v-for="row in rows" :key="row.key" role="tab" tabindex="0" :aria-selected="row.active" class="relative flex items-center gap-1.5 px-3.5 py-2 kt-text-body font-medium cursor-pointer select-none rounded-t-lg -mb-px transition-colors shrink-0" :class="row.active ? 'bg-white dark:bg-warm-900 text-warm-800 dark:text-warm-200 border border-warm-200 dark:border-warm-700 border-b-white dark:border-b-warm-900 z-10' : 'text-warm-400 dark:text-warm-500 hover:text-warm-600 dark:hover:text-warm-400 border border-transparent'" @click="$emit('pick', row)" @keydown.enter="$emit('pick', row)" @keydown.space.prevent="$emit('pick', row)" @dragover.prevent @drop.prevent.stop>
         <span v-if="row.kind === 'channel'" class="text-aquamarine-shadow dark:text-aquamarine-light font-bold shrink-0">#</span>
-        <StatusDot v-else :status="row.status" />
+        <template v-else>
+          <StatusDot :status="row.status" />
+          <LookFace :id="row.creature.look" :size="18" />
+        </template>
         <span>{{ row.name }}</span>
         <SiteChip v-if="row.home" :node-id="row.home" />
       </div>
@@ -35,6 +38,7 @@ import { wheelAlong } from "@/design/dom/wheelAlong"
 import { formatTokens } from "@/platform/cost/usage"
 import StatusDot from "@/design/marks/StatusDot.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
+import LookFace from "@/features/looks/figure/LookFace.vue"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"

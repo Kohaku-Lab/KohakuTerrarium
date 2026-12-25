@@ -386,9 +386,8 @@ class Sessions:
         if store is None:
             shell.app.notify(say("this session is not saved"), "warning")
             return
-        parts = args.split(None, 1)
-        fmt = parts[0] if parts and parts[0] in SUPPORTED_FORMATS else "md"
-        rest = parts[1] if parts and parts[0] in SUPPORTED_FORMATS else args
+        first, _, after = args.strip().partition(" ")
+        fmt, rest = (first, after) if first in SUPPORTED_FORMATS else ("md", args)
         source = shell.focused.agent
         agent = source.config.name
         name = normalize_session_stem(Path(getattr(store, "path", "session")))

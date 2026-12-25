@@ -297,6 +297,14 @@ class TestLink:
                 partial(post, f"/{graph_id}/creatures/{guest_id}/chat"),
             )
 
+            # Under a channel message stands who reads it now too, as for a creature.
+            await post(
+                f"/topology/{graph_id}/channels/plans/send",
+                json={"content": "who tests it?", "sender": "human"},
+            )
+            said = (await agent.run("wait", "--for", "30"))[1]
+            assert "who tests it?\n    (bob reads this now too.)" in said
+
             # Words of the user name the question they may answer.
             await agent.run(
                 "ask", "user", "Go on?", "--option", "Yes", "--option", "Later"

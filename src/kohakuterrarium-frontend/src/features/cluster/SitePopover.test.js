@@ -23,3 +23,13 @@ it("lists the machines that are there with how they answer, then the ones that a
   expect(rows[1]).toMatch(/workshop.*does not answer/)
   expect(rows[2]).toMatch(/desk.*away/)
 })
+
+it("closes by Escape", () => {
+  setActivePinia(createPinia())
+  const list = mount(SitePopover, { props: { open: true }, attachTo: document.body })
+  document.body.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+  )
+  expect(list.emitted("close")).toHaveLength(1)
+  list.unmount()
+})

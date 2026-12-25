@@ -20,6 +20,7 @@ export default {
   "settings.modules.standing.on":
     "このクリーチャーは {machine} で動いているので、そのマシンのスイッチが有効です。",
   "settings.modules.standing.open": "設定を開く",
+  "settings.modules.held": "ツール {n} 個、今はありません",
   "settings.modules.off": "オフ",
   "settings.modules.toggleWarning": "{name} をオフにしました。{warning}",
   "settings.modules.toggleMissing":

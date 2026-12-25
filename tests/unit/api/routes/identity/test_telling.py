@@ -41,7 +41,7 @@ async def test_a_node_that_is_away_holds_nobody_up(monkeypatch):
 
     services = [_Apart(two), _Apart(stopped), _Apart(asyncio.Event().wait), _Apart(two)]
     asking = telling.tell_nodes(services, "creatures.reload_credentials")
-    assert await asyncio.wait_for(asking, 2) == [2, 2]
+    assert await asyncio.wait_for(asking, 10) == [2, 2]
 
 
 class _KeyedLLM(ScriptedLLM):

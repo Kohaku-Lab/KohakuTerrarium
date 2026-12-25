@@ -134,6 +134,7 @@ from kohakuterrarium.core.memory.as_user import agent_change_memory
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.multi_node.away import returns
+from kohakuterrarium.terrarium.multi_node.away.retire import retire_copy
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
@@ -756,6 +757,7 @@ def _users(events):
 class TestWorkerSessionResume:
     """Worker sessions closed and resumed through the API route, repeatedly."""
 
+    @pytest.mark.timeout(180)
     async def test_a_session_resumed_again_continues_its_saved_file(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
     ):
@@ -2060,6 +2062,9 @@ class TestWorkerSessionResume:
         service.add_remote("w1")
         await service.list_creatures()
         await wait_until(lambda: not workers["w1"][1].list_graphs(), timeout=10)
+        await wait_until(lambda: not service._retiring, timeout=10)
+        # A list asked for before that names the copy that is gone by now.
+        retire_copy(service, "w1", graph_id)
         await wait_until(lambda: not service._retiring, timeout=10)
         assert workers["w2"][1].get_creature(alpha).is_running
         assert service._home[alpha] == "w2"

@@ -25,8 +25,8 @@ normalize_session_stem = deferred(
     "kohakuterrarium.session.files:normalize_session_stem"
 )
 
-# what ktui uses of kohakutui: names, and parameters of ``App``
-REQUIRED = ("Matrix", "Frame", "Heatmap", "App.open_url", "App(report_keys)")
+# what ktui uses of kohakutui: names, and parameters
+REQUIRED = ("Area", "App.area", "Command(label)", "Hints(keep)", "Tree(label_min)")
 
 
 def _has(module: ModuleType, name: str) -> bool:
@@ -88,7 +88,7 @@ def resume_note(path: Path, root: Path, title: str = "", shown: str = "") -> str
     return f"{saved}\n  kt resume {session}"
 
 
-# ``kt-ui --inline|--hybrid|--fullscreen``: the renderer for this run, over the saved one
+# ``kt ui --inline|--hybrid|--fullscreen``: the renderer for this run, over the saved one
 RENDERER_ENV = RENDERER.name
 
 # a session ktui's /resume chose: the launcher that started ktui resumes it once ktui left

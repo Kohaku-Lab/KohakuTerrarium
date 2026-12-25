@@ -79,6 +79,7 @@ _SHAPES = {
     "where": r"[^\n]+",
     "class": r"[\w.]+",
     "entry": r"\S+",
+    "setting": "[^`]+",
     "service": r"\S+",
     "path": _NO_PLACE,
     "context": _NO_PLACE,

@@ -1,14 +1,17 @@
 """Serve a session that is spread over several nodes through one client websocket.
 
 One stream is opened per member graph. Their frames are merged, with copies of a
-channel message shown once, and input goes to the node that owns its creature.
+channel message shown once, and input goes to the node that owns its creature. The
+stream of a node that answers late joins when it opens; what is typed for a creature
+there until then waits for that node.
 Creatures of other sessions on the same nodes take no part.
 """
 
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from contextlib import suppress
+from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import WebSocket
@@ -25,7 +28,10 @@ from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_c
 from kohakuterrarium.studio.node.attach.widget_frames import WIDGET_CLIENT_FRAMES
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
+from kohakuterrarium.terrarium.multi_node.late import NotYetError
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import creatures_in
 from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
@@ -51,6 +57,20 @@ class _Member:
     node_id: str
     place: ChatPlace
     stream: NodeStream
+
+    @property
+    def graph_id(self) -> str:
+        return self.place.session_id
+
+
+@dataclass(frozen=True)
+class _Coming:
+    """A member graph whose stream is still to open, and the frames for it."""
+
+    node_id: str
+    place: ChatPlace
+    opening: "asyncio.Future[NodeStream]"
+    frames: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def graph_id(self) -> str:
@@ -100,38 +120,62 @@ async def _open_members(
     service: "TerrariumService",
     members: list[tuple[str, str]],
     entry: dict[str, str],
+    bound: str,
     called: str,
     authority: CommandAuthority,
-) -> list[_Member]:
-    """Open the stream of every member graph that has an ``entry`` creature."""
+) -> tuple[list[_Member], list[_Coming]]:
+    """Open the stream of every member graph that has an ``entry`` creature.
 
-    async def open_one(node_id: str, graph_id: str) -> _Member:
-        place = ChatPlace(graph_id, entry[graph_id], called)
-        stream = await service.node_stream(
+    That of the graph ``bound`` is waited for; the others that open late come second.
+    """
+    late = record_of(service).late
+    places = [
+        (node_id, ChatPlace(graph_id, entry[graph_id], called))
+        for node_id, graph_id in members
+        if graph_id in entry
+    ]
+
+    def open_one(node_id: str, place: ChatPlace) -> Awaitable[NodeStream]:
+        opening = service.node_stream(
             "attach.chat",
             place.to_args(authority),
             creature=place.creature_id,
             node=node_id,
         )
-        return _Member(node_id, place, stream)
+        return opening if place.session_id == bound else late.ask(node_id, opening)
 
-    wanted = [member for member in members if member[1] in entry]
     with typing_as(authority):
-        results = await asyncio.gather(
-            *(open_one(*member) for member in wanted), return_exceptions=True
-        )
-    for (node_id, _), result in zip(wanted, results):
-        if isinstance(result, BaseException):
-            logger.warning(
-                "cluster mux: member failed to open", node=node_id, error=str(result)
-            )
-    return [result for result in results if isinstance(result, _Member)]
+        results = await ask_each((one, open_one(*one)) for one in places)
+    opened, coming = [], []
+    for (node_id, place), result in results:
+        if isinstance(result, NotYetError):
+            coming.append(_Coming(node_id, place, result.going_on))
+        elif isinstance(result, BaseException):
+            _note_failed(node_id, result)
+        else:
+            opened.append(_Member(node_id, place, result))
+    return opened, coming
 
 
-def _routes(roster: list[Any], opened: list[_Member]) -> dict[str, _Member]:
+def _note_failed(node_id: str, why: BaseException) -> None:
+    logger.warning("cluster mux: member failed to open", node=node_id, error=str(why))
+
+
+async def _give_up(coming: list[_Coming]) -> None:
+    """The client left before these opened."""
+    for one in coming:
+        one.opening.cancel()
+    for one in coming:
+        with suppress(asyncio.CancelledError, Exception):
+            await (await one.opening).aclose()
+
+
+def _routes(
+    roster: list[Any], opened: list[_Member | _Coming]
+) -> dict[str, _Member | _Coming]:
     """The member stream each id or name of a creature belongs to."""
     by_graph = {member.graph_id: member for member in opened}
-    routes: dict[str, _Member] = {}
+    routes: dict[str, _Member | _Coming] = {}
     for info in roster:
         names = {info.creature_id, info.name, *earlier_names(info)}
         for label in {*names, *getattr(info, "former_ids", ())} - {"", None}:
@@ -157,8 +201,8 @@ async def attach_io_cluster(
     the event. A lost member ends the connection, so that the client comes back to
     what is left.
 
-    ``attached`` is awaited once every stream is open, and ``parts`` looks at each
-    frame first. Raises :class:`KeyError` when the cluster does not hold the creature
+    ``attached`` is awaited once the streams are open, and again for each that opens
+    late; ``parts`` looks at each frame first. Raises :class:`KeyError` when the cluster does not hold the creature
     or its node cannot be reached.
     """
     members_fn = getattr(service, "_cluster_members_for", None)
@@ -181,17 +225,21 @@ async def attach_io_cluster(
         entry.setdefault(info.graph_id, info.creature_id)
     entry[bound.graph_id] = bound.creature_id
 
-    opened = await _open_members(service, members, entry, bound_creature_id, authority)
+    opened, coming = await _open_members(
+        service, members, entry, bound.graph_id, bound_creature_id, authority
+    )
     default = next((m for m in opened if m.graph_id == bound.graph_id), None)
     if default is None:
+        await _give_up(coming)
         await _close_members(opened)
         raise KeyError(bound_creature_id)
     try:
         await attached()
     except BaseException:
+        await _give_up(coming)
         await _close_members(opened)
         raise
-    routes = _routes(roster, opened)
+    routes = _routes(roster, [*opened, *coming])
 
     queue: asyncio.Queue = asyncio.Queue()
     copies = _ChannelCopies()
@@ -217,7 +265,27 @@ async def attach_io_cluster(
                 exc_info=True,
             )
 
+    async def join(one: _Coming) -> None:
+        nonlocal routes
+        try:
+            member = _Member(one.node_id, one.place, await one.opening)
+        except Exception as exc:
+            _note_failed(one.node_id, exc)
+            # The client comes back to what is there then.
+            queue.put_nowait(None)
+            return
+        coming.remove(one)
+        opened.append(member)
+        routes = {
+            label: member if place is one else place for label, place in routes.items()
+        }
+        await attached()
+        for frame in one.frames:
+            await _send(inputs, member, frame)
+        await pump(member)
+
     tasks = [asyncio.create_task(pump(member)) for member in opened]
+    tasks += [asyncio.create_task(join(one)) for one in coming]
     tasks.append(asyncio.create_task(_forward_queue(queue, websocket)))
     try:
         while True:
@@ -226,12 +294,17 @@ async def attach_io_cluster(
                 parts.check(frame)
             if frame.get("type") in _INPUTS and _target(frame) not in {"", *routes}:
                 # It may have been added since.
-                routes = _routes(await creatures_in(service, graph_ids), opened)
+                roster = await creatures_in(service, graph_ids)
+                routes = _routes(roster, [*opened, *coming])
             for member in _receivers(frame, routes, default, opened, queue):
-                await _send(inputs, member, frame)
+                if isinstance(member, _Member):
+                    await _send(inputs, member, frame)
+                elif not await inputs.hold(member.node_id, member.place, frame):
+                    member.frames.append(frame)
     finally:
         for task in tasks:
             task.cancel()
+        await _give_up(coming)
         await _close_members(opened)
         inputs.close()
 
@@ -243,11 +316,11 @@ def _target(frame: dict[str, Any]) -> str:
 
 def _receivers(
     frame: dict[str, Any],
-    routes: dict[str, _Member],
+    routes: dict[str, _Member | _Coming],
     default: _Member,
     opened: list[_Member],
     queue: asyncio.Queue,
-) -> list[_Member]:
+) -> list[_Member | _Coming]:
     """The members a client frame goes to; an unknown target is answered at once."""
     kind = frame.get("type")
     if kind in ("ui_reply", "ui_dismiss") or kind in WIDGET_CLIENT_FRAMES:

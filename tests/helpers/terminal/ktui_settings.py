@@ -115,12 +115,6 @@ class Frame:
     def focus(self):
         pass
 
-    def beside(self, columns):
-        return 42
-
-    def width(self):
-        return 38
-
     def is_list(self, node_id):
         return node_id == 0
 
@@ -166,6 +160,7 @@ class Shell:
             pages=SimpleNamespace(settings=self.page),
             page="settings",
             go=self.page.show,
+            columns=lambda page="": 78,
         )
 
     @property

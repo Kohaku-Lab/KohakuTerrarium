@@ -74,14 +74,15 @@ async def _rename_there(
     team: Collection[str],
 ) -> tuple[set[str], set[str]]:
     """Rename in the parts whose machine is there: the graphs that did, and those that
-    gave no answer. One that refuses has the others take their old name again."""
+    gave no answer yet. One that refuses has the others take their old name again."""
     done: dict[str, str] = {}
     lost: dict[str, Exception] = {}
     for part in filter(is_there, parts):
         graph_id, node = part["graph_id"], part["machine"]
         try:
             worker = service.service_for(node)
-            await worker.rename_channel(graph_id, old, new, team=team)
+            renaming = worker.rename_channel(graph_id, old, new, team=team)
+            await record_of(service).late.ask(node, renaming)
         except (ChannelRenameError, ValueError):
             for one, at in done.items():
                 await _take_back(service.service_for(at), one, new, old, team)

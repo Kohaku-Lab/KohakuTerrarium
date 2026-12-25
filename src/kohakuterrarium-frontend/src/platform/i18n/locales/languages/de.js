@@ -766,6 +766,7 @@ export default {
 
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
   "cluster.pill.sites": ({ n }) => `${n} ${n === 1 ? "Maschine" : "Maschinen"}`,
+  "cluster.pill.away": ({ n }) => `${n} nicht verbunden`,
   "cluster.pill.tooltip": ({ n }) =>
     `${n} ${n === 1 ? "Maschine" : "Maschinen"} verbunden – für Details klicken`,
   "cluster.popover.title": "Verbundene Maschinen",

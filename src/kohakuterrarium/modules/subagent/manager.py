@@ -43,7 +43,7 @@ from kohakuterrarium.modules.subagent.runtime_builders import (
     build_compact_manager,
     build_plugin_manager,
 )
-from kohakuterrarium.modules.subagent.side import Side, SideConversationMixin
+from kohakuterrarium.modules.subagent.side import ROLE, Side, SideConversationMixin
 from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT
 from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.parsing.events import SubAgentCallEvent
@@ -404,7 +404,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             JobStatus(
                 job_id=job.job_id,
                 job_type=JobType.SUBAGENT,
-                type_name=job.name,
+                type_name=ROLE if job.for_user else job.name,
                 state=JobState.RUNNING,
             )
         )

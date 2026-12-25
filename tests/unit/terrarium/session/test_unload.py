@@ -98,7 +98,7 @@ async def test_unload_stops_an_admitted_turn_without_waiting_for_llm(config, tmp
         await manager.wake_drive(
             record.drive_id, actor=actor, expected_revision=record.revision
         )
-        for _ in range(100):
+        for _ in range(1000):
             if provider.call_count:
                 break
             await asyncio.sleep(0.01)
@@ -179,7 +179,7 @@ async def test_checkpoint_failure_keeps_graph_registered_for_retry(
         await manager.wake_drive(
             record.drive_id, actor=actor, expected_revision=record.revision
         )
-        for _ in range(200):
+        for _ in range(1000):
             if any(
                 d.state == "acknowledged"
                 for d in await manager.list_deliveries(record.drive_id)

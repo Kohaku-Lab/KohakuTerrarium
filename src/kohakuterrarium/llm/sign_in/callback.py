@@ -7,6 +7,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from kohakuterrarium.llm.sign_in import page
 from kohakuterrarium.llm.sign_in.failure import NoCallbackPort, SignInFailed
+from kohakuterrarium.utils.network.listening import keep_listening
 
 Login = TypeVar("Login")
 
@@ -81,6 +82,7 @@ class Callback:
             await self._part()
 
     async def _listen(self) -> asyncio.Server:
+        keep_listening()
         for port in self._ports:
             try:
                 return await asyncio.start_server(self._visit, "127.0.0.1", port)

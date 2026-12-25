@@ -316,7 +316,8 @@ export function useTranscriptViewport({
     canExpand: () => shown && isHistoryMode.value && !earlierFailed.value && hasEarlier.value,
     topDistance: lookahead,
     continuous: true,
-    between: (next) => requestAnimationFrame(next),
+    between: (next) =>
+      requestAnimationFrame(() => (around.leaveBelow() ? requestAnimationFrame(next) : next())),
     captureAnchor: () => capturePrependAnchor(viewportEl.value),
     restoreAnchor: (anchor) => restorePrependAnchor(viewportEl.value, anchor),
     onBusy: (busy) => {

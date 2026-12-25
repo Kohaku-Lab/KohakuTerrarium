@@ -17,6 +17,7 @@ from functools import partial
 from typing import Any, Callable
 
 import kohakuterrarium.session.store.records.channel_activity as channel_activity
+import kohakuterrarium.session.store.records.limit_told as limit_told
 import kohakuterrarium.session.unread_mail as unread_mail
 from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.llm.cost import cost_fields
@@ -291,6 +292,12 @@ class SessionOutput(
         """Hold in which of its last turns the agent wrote in a channel."""
         self._submit_store_write(
             channel_activity.keep, self._store, self._event_key_prefix, activity
+        )
+
+    def keep_limit_told(self, told: tuple[Any, ...]) -> None:
+        """Hold of which limit the user was told last."""
+        self._submit_store_write(
+            limit_told.keep, self._store, self._event_key_prefix, told
         )
 
     def keep_mail(self, waiting: list[dict[str, Any]]) -> None:

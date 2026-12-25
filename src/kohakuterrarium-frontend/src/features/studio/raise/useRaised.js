@@ -90,11 +90,13 @@ export function useRaised(name, { folder = name, moved, became }) {
   /** The changes that are not saved go along to the new name. */
   function onMoved(to) {
     const { dirty, draft, saved } = creature
-    if (dirty && !isTeam(name())) creature.leaveDraft(saved.path.replace(/[^\\/]+$/, to), draft)
+    const goesAlong = dirty && !isTeam(name())
+    if (goesAlong) creature.leaveDraft(saved.path.replace(/[^\\/]+$/, to), draft)
     sides.delete(keyOf(name()))
     keepSide(isTeam(name()) ? keyOf({ of: "teams", name: to }) : to, side.value)
     void ws.refresh().catch(() => {})
     moved(to)
+    if (goesAlong) creature.discard()
   }
 
   /** Both conversations go on where it is raised now. */
@@ -124,8 +126,36 @@ export function useRaised(name, { folder = name, moved, became }) {
     await save()
   }
 
+  /** What was saved last, without the picture, which every session wears at once. */
+  const withoutLook = () =>
+    JSON.stringify({
+      ...creature.saved,
+      config: { ...creature.saved?.config, look: "" },
+      effective: null,
+    })
+
+  // Saves and a change to another folder run one after the other.
+  let last = Promise.resolve()
+  function inTurn(work) {
+    const done = last.then(work)
+    last = done.catch(() => {})
+    return done
+  }
+
   /** Write the creature with what others wrote meanwhile; whether that worked. */
-  async function save() {
+  const save = () => inTurn(write)
+
+  /** Go on with the copy of the creature that `make()` answers with, once its folder is open. */
+  const goOnAsCopy = (make) =>
+    inTurn(async () => {
+      const made = await make()
+      saves.value = 0
+      differs.value = false
+      creature.goOnAs(made)
+      return made
+    })
+
+  async function write() {
     if (!creature.dirty) return true
     if (creature.saving || differs.value) return false
     try {
@@ -135,9 +165,10 @@ export function useRaised(name, { folder = name, moved, became }) {
     }
     if (differs.value) return false
     if (!creature.dirty) return true
+    const before = withoutLook()
     const res = await creature.save()
     if (!res?.ok) return false
-    saves.value += 1
+    if (withoutLook() !== before) saves.value += 1
     differs.value = false
     void raising.look()
     void ws.refresh().catch(() => {})
@@ -248,6 +279,7 @@ export function useRaised(name, { folder = name, moved, became }) {
     takeFiles,
     keepMine,
     save,
+    goOnAsCopy,
     beforeTrying,
     open,
     startOver,

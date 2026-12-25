@@ -288,6 +288,8 @@
   "settings.moduleInfo.plugin.browser.standing.limited": "使用自己的空白瀏覽器，因為它的網路受到限制。設定裡的登入對它無效。",
   "settings.moduleInfo.plugin.browser.standing.own": "依照自己的選項，使用自己的瀏覽器。設定裡的登入對它無效。",
   "settings.moduleInfo.plugin.browser.standing.apart": "使用自己的空白瀏覽器，因為它的帳號不能使用這台電腦的程式。",
+  "settings.moduleHeld": "外掛 {name} 目前不提供。",
+  "settings.moduleInfo.plugin.browser.standing.off": "這隻生物不使用瀏覽器：它的選項設為關閉。",
   "settings.moduleInfo.plugin.browser.standing.closed": "瀏覽器沒有開啟。",
   "settings.moduleInfo.plugin.browser.standing.missing": "瀏覽器已經開啟，但這裡還沒有瀏覽器程式。",
   "settings.moduleInfo.plugin.computer.standing.closed": "還沒有開啟任何可供它使用的電腦。",

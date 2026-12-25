@@ -84,6 +84,10 @@ export function fileNoteText(t, note, machine = "") {
     const said = t(key, { model: note.model })
     return why === "Price" ? `${said} ${t("chat.fileNote.givePrice")}` : said
   }
+  if (note.kind === "facts_missing") {
+    const missing = note.missing.map((one) => t(`chat.fileNote.fact.${one}`)).join("; ")
+    return [t("chat.fileNote.factsMissing", { missing }), inPageLanguage(note, "error")].join("\n")
+  }
   if (note.kind === "text_repeated") {
     return t("chat.fileNote.textRepeated", { part: partNamed(note) })
   }

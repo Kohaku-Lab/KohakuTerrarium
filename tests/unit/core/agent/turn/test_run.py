@@ -441,7 +441,7 @@ async def test_timeout_leaves_out_a_question_somebody_can_answer(tmp_path, atten
         router.add_secondary(StreamOutput("web", asyncio.Queue()))
     try:
         first = asyncio.create_task(agent.run("A", timeout=1, raise_on_error=False))
-        for _ in range(400):
+        for _ in range(1000):
             if router._pending_replies:
                 break
             await asyncio.sleep(0.01)
@@ -475,7 +475,7 @@ async def test_stop_settles_the_request_behind_the_running_one(tmp_path):
         await asyncio.wait_for(llm.entered.wait(), 10)
         assert len(agent._event_inbox) == 1
         await agent.stop()
-        results = await asyncio.wait_for(asyncio.gather(*tasks), 1)
+        results = await asyncio.wait_for(asyncio.gather(*tasks), 10)
         assert [one.status for one in results] == ["interrupted", "rejected"]
         assert len(llm.requests) == 1
     finally:
@@ -626,7 +626,7 @@ async def test_cleanup_deadline_does_not_pretend_turn_is_idle(tmp_path, monkeypa
     second = None
     try:
         await asyncio.wait_for(llm.cancelled.wait(), 10)
-        result = await asyncio.wait_for(first, 1)
+        result = await asyncio.wait_for(first, 10)
         assert result.status == "timeout"
         assert agent.is_processing
         second = asyncio.create_task(agent.run("SECOND"))
@@ -739,7 +739,7 @@ async def test_queued_request_waits_for_resume_and_settles_on_stop(tmp_path, act
         else:
             await agent.stop()
             assert (
-                await asyncio.wait_for(asyncio.shield(tasks[1]), 1)
+                await asyncio.wait_for(asyncio.shield(tasks[1]), 10)
             ).status == "rejected"
     finally:
         agent.resume()

@@ -220,9 +220,9 @@ kt info <agent_path>
 
 ### `kt ui`, `kt cli`, `kt tui`
 
-Work with agents in ktui, the terminal front end. Same as the `kt-ui`,
-`kt-cli` and `kt-tui` commands: `kt ui` opens in the remembered layout,
-`kt cli` inline or hybrid, `kt tui` full screen. See
+Work with agents in ktui, the terminal front end: `kt ui` opens in the
+remembered layout, `kt cli` inline or hybrid, `kt tui` full screen. The
+commands `kt-ui`, `kt-cli` and `kt-tui` are the same three in one word. See
 [Terminal commands](../guides/terminal-commands.md).
 
 ```

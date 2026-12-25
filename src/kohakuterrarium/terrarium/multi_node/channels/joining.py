@@ -3,8 +3,10 @@
 from functools import partial
 from typing import TYPE_CHECKING
 
-from kohakuterrarium.terrarium.multi_node.asking import ask_each
-from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.channels.reading import (
+    channels_of,
+    cluster_members_for,
+)
 from kohakuterrarium.terrarium.multi_node.channels.replication import (
     drop_cluster_link,
     ensure_channel_replicated,
@@ -92,11 +94,7 @@ async def _channels(
     service: "MultiNodeTerrariumService", parts: list[Place]
 ) -> dict[Place, set[str]]:
     """The names of the channels in each part; none for one that does not answer."""
-    asked = [place for place in parts if place[0] in service._remotes]
-    answers = await ask_each(
-        (place, service.service_for(place[0]).list_channels(place[1]))
-        for place in asked
-    )
+    answers = await channels_of(service, parts)
     found: dict[Place, set[str]] = {place: set() for place in parts}
     for place, channels in answers:
         if not isinstance(channels, BaseException):

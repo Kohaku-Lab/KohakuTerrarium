@@ -1,5 +1,7 @@
 """``postcreate.py``: what it makes of the Android project Briefcase generates."""
 
+import re
+
 import pytest
 
 from tests.helpers.scripts import ROOT, load_script
@@ -33,6 +35,7 @@ def project(tmp_path):
         "template/app/src/main/java/org/kohaku/terrarium/MainActivity.java": "ours",
         "template/app/src/main/java/org/kohaku/terrarium/Service.java": "ours",
         "bin/manifest.json": "{}",
+        "bin/licences.json": '[{"name": "bash", "text": "GPL"}]',
         "bin/arm64-v8a/busybox": "busybox",
         "bin/arm64-v8a/libbash.so": "bash",
         "bin/x86_64/libbash.so": "bash",
@@ -69,11 +72,24 @@ def test_the_project_gets_our_activity_and_the_programs_of_the_sandbox(project):
     manifest = (main / "AndroidManifest.xml").read_text(encoding="utf-8")
     assert 'android:name="org.kohaku.terrarium.MainActivity"' in manifest
     assert '".MainActivity"' not in manifest
+    assert (main / "assets" / "LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
+    # The page stays when the phone turns dark or is turned.
+    changes = re.search(r'android:configChanges="([^"]*)"', manifest)[1].split("|")
+    assert {"uiMode", "orientation", "screenSize", "keyboardHidden"} <= set(changes)
     # Android starts programs only from here, and packs only these names.
     assert _files(main / "jniLibs") == {"arm64-v8a/libbash.so", "x86_64/libbash.so"}
     # and nothing is in the app twice.
-    others = {"manifest.json", "arm64-v8a/busybox"}
+    others = {"manifest.json", "licences.json", "arm64-v8a/busybox"}
     assert _files(main / "assets/sandbox/bin") == others
+
+
+@pytest.mark.parametrize("listed", [None, '[{"name": "bash", "text": " "}]'])
+def test_programs_without_the_text_of_their_licence_fail_the_build(project, listed):
+    texts = project / "bin" / "licences.json"
+    texts.unlink()
+    if listed:
+        texts.write_text(listed, encoding="utf-8")
+    assert _run(project) == 1
 
 
 @pytest.mark.parametrize(

@@ -17,6 +17,7 @@ APART = "session/vault/apart"
 SQLITE = {
     f"{APART}/program.py": "runs in a process of its own",
     f"{APART}/process.py": "files that nothing else opens",
+    f"{APART}/branched.py": "in memory, in a process of its own",
     "api/auth/db.py": "only this library opens the file",
     "api/link/keys.py": "only this library opens the file",
     "laboratory/delivery/shelf.py": "only this library opens the file",
@@ -69,6 +70,7 @@ PLAIN = {
     "studio/sessions/pearls/giving.py": "files of a pearl",
     "studio/sessions/pearls/reading.py": "files of a pearl",
     "studio/sessions/questions.py": "pictures and other artifacts",
+    "terrarium/drive/snapshot/saved.py": "writes a copy into a folder of its own",
     "terrarium/drive/split_intent.py": "a JSON file",
     "terrarium/session/record_copy.py": "pictures and other artifacts",
 }

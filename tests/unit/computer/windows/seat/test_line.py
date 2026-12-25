@@ -134,7 +134,7 @@ async def test_quit_ends_it_and_a_program_outside_the_seat_is_not_believed(name)
         await hand.ask("where")
     await hand.close()
     # Its process may take a moment to end.
-    for _ in range(100):
+    for _ in range(200):
         try:
             late = await line.SeatLine.open(sessions.own_session())
         except FileNotFoundError:

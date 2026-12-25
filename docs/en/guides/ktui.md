@@ -10,13 +10,13 @@ tags:
 # Terminal interface
 
 ktui is KT in the terminal: one interface for a single creature, a terrarium, and a session that
-runs in a KT server. `kt-ui` opens it; [Terminal commands](terminal-commands.md) has every way to
+runs in a KT server. `kt` opens it; [Terminal commands](terminal-commands.md) has every way to
 start it, and how to install it; with `pip` it is the extra `ktui`:
 `pip install "kohakuterrarium[ktui]"`.
 
 ```sh
-kt-ui                                  # the launcher
-kt-ui @kt-biome/creatures/general      # start a creature or a terrarium
+kt                                     # the launcher
+kt ui @kt-biome/creatures/general      # start a creature or a terrarium
 kt run my-creature --mode ktui         # the same from kt run
 ```
 
@@ -48,6 +48,9 @@ keys. `alt+l` or leaving the page ends it, and it does not come back by itself. 
 sign such as `™` instead, and `alt` with an arrow is the arrow alone. In Terminal tick **Settings > Profiles >
 Keyboard > Use Option as Meta Key**; in iTerm2 set **Settings > Profiles > Keys > Left Option key** to
 **Esc+**. Without that, `ctrl+k` goes to every page and every conversation.
+
+**In xterm**, `alt` with a key writes a letter such as `²` until the line `XTerm*metaSendsEscape: true` is in
+`~/.Xresources` (`xrdb -merge ~/.Xresources` reads it, for windows opened afterwards). `ctrl+k` works without it.
 
 | Page | What it is for |
 | --- | --- |
@@ -245,12 +248,12 @@ thing has the same name as on the web page.
 ## Colours and the terminal
 
 With the theme `auto`, which ktui starts with, it is dark in a dark terminal and light in a light one.
-On Windows it is dark. `/theme` chooses one that stays.
+`/theme` chooses one that stays.
 
 - **ssh and tmux** need no setting. Text you select goes to the clipboard of the computer you sit at, if
   its terminal takes it (OSC 52); in tmux it is also in the tmux buffer.
-- **GNU screen** with a Chinese, Japanese or Korean language counts lines and dots as two columns. Put
-  `cjkwidth off` into `~/.screenrc`. ktui says so when it starts there.
+- **A terminal that draws lines and dots two columns wide** (GNU screen with a Chinese, Japanese or
+  Korean language) gets plainer signs in their place, so everything stays where it belongs.
 
 ## Where it is kept
 

@@ -92,6 +92,25 @@ it("asks again once a sub-agent used more, and shows what is seen here meanwhile
   expect(wrapper.text()).toContain("$6.7500")
 })
 
+it("gives side conversations a row of their own, by the jobs seen here and by the server", async () => {
+  let answer
+  getSubagentUsage.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+  chat.subagentUsageByJob = { "lead:j": used(50, 0.25), "lead:agent_fork_1a:1": used(20, 0.5) }
+  const { wrapper } = mountInSession(CostSection, { chat, instance })
+  const costs = () => wrapper.findAll("[data-test='cost-row']").map((row) => row.text())
+  await flushPromises()
+  expect(costs()).toHaveLength(3)
+  expect(costs()[1]).toContain("$0.2500")
+  expect(costs()[2]).toMatch(/\/btw.*\$0\.5000/s)
+  const { totals } = saved(900, 1.5)
+  const side_conversations = { tokens: { prompt: 300 }, ...noCost(), cost_usd: 1 }
+  answer({ totals: { ...totals, side_conversations } })
+  await flushPromises()
+  expect(costs()[1]).toContain("$0.5000")
+  expect(costs()[2]).toMatch(/\/btw.*\$1\.0000/s)
+  expect(wrapper.find("[data-test='cost-total']").text()).toContain("$2.5000")
+})
+
 it("does not give a session the sub-agents of the one shown before", async () => {
   let answer
   getSubagentUsage.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))

@@ -18,6 +18,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.launcher.outside.told import UNREACHED, way_of
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.companies import PROVIDERS, info
+from kohakuterrarium.llm.profiles.service_name import service_name
 from kohakuterrarium.llm.profiles.types import model_identity_for
 from kohakuterrarium.llm.recovery.errors import (
     NO_CREDIT,
@@ -114,15 +115,16 @@ def refusal_of(exc: BaseException, llm: Any) -> Refusal | None:
         note = str(exc)
     elif not stated:
         said = own_words(exc)
-    company = info(provider or identity.provider_name or type(llm).__name__)
+    service = service_name(llm)
+    company = info(provider or identity.provider_name or "")
     way = way_of(exc)
     if way is not None and (kind == way.kind or kind == "away" and not own):
         return refusal_by(
-            way, company.name, provider=provider, model=identity.model or "", own=own
+            way, service, provider=provider, model=identity.model or "", own=own
         )
     return Refusal(
         kind,
-        company.name,
+        service,
         provider,
         identity.model or "the model",
         said if said not in _OF_THE_LIBRARY else "",

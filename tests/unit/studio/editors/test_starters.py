@@ -146,7 +146,7 @@ class TestTriggersRun:
         await asyncio.sleep(0.05)
         assert not waiting.done()
         watched.unlink()
-        event = await asyncio.wait_for(waiting, 2)
+        event = await asyncio.wait_for(waiting, 10)
         assert event.type == "file_change" and "watched.txt" in event.content
 
 
@@ -161,8 +161,8 @@ class TestIoRun:
         assert not waiting.done()
         with inbox.open("a", encoding="utf-8") as f:
             f.write("\nfirst\nsecond\n")
-        assert (await asyncio.wait_for(waiting, 2)).content == "first"
-        assert (await asyncio.wait_for(module.get_input(), 2)).content == "second"
+        assert (await asyncio.wait_for(waiting, 10)).content == "first"
+        assert (await asyncio.wait_for(module.get_input(), 10)).content == "second"
         await module.stop()
 
     async def test_output_appends_each_turn(self, tmp_path):

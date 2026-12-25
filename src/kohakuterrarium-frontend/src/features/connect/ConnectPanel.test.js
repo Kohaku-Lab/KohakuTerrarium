@@ -9,6 +9,7 @@ import { useInstancesStore } from "@/state/sessions/instances"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { addApi } from "@/state/sessions/adding/runAddPlan"
 import { configAPI } from "@/platform/api/api"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 vi.mock("@/features/connect/programsApi", () => ({
   programsAPI: { list: vi.fn(), prepare: vi.fn() },
@@ -155,6 +156,11 @@ it("asks which session it is about where there is none, and invites into that on
   await flushPromises()
   await part("invite-create").trigger("click")
   expect(guestsAPI.invite.mock.calls[0][0]).toBe("g1")
+  wrapper.findComponent({ name: "InvitePanel" }).vm.$emit("talk", { name: "claude" })
+  const tabs = useTabsStore()
+  expect(tabs.byId["attach:g1"].initialTab).toBe("claude")
+  expect(tabs.takeWantedChat("g1").conversation).toBe("claude")
+  expect(wrapper.emitted("opened")).toHaveLength(1)
   await part("connect-manage").setValue()
   expect(part("connect-session-choice").exists()).toBe(false)
   await part("invite-create").trigger("click")

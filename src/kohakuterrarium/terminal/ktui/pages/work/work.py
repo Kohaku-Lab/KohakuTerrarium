@@ -51,7 +51,7 @@ class WorkPage:
         self.drives = drives
         self.goals = Goals(shell)
         self.memory = Memory(shell)
-        self.frame = ListDetail(shell)
+        self.frame = ListDetail(shell, WORK)
         # the entry the list is on: ask:<id>, job|trace:<creature>:<job>, drive:<id>,
         # note:<creature>:<name>, team: and kept: the same, art:<creature>:<number>, or none: while there is nothing
         self.at = ""

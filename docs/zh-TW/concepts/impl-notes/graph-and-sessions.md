@@ -201,6 +201,8 @@ store 自己的執行緒上複製：
 不會被讀取。讀不出來的清單是錯誤，不會退回 recipe，否則已移除的生物會再出現。
 
 沒有清單的工作階段會從 `meta.config_path` 或 metadata 裡的設定快照重建，並在那時得到清單。
+在另一台電腦上、使用者還沒允許的 recipe 不會被讀取：清單由紀錄做成，允許之後生物才得到各自的設定
+（`terrarium/resume/lost_manifest.py`）。
 
 ## 維持的不變條件
 
@@ -211,7 +213,9 @@ store 自己的執行緒上複製：
 - **轉換時歷史保留。** 合併把歷史聯集到一個新 store 裡；分裂把來源
   store 複製到每一個新 store。沒有事件被丟、沒有事件變得不可讀。
 - **血脈被記下。** 每一次轉換在新 store 的 meta 寫入
-  `parent_session_ids` 與 `merged_at` / `split_at` 時間戳。
+  `parent_session_ids` 與 `merged_at` / `split_at` 時間戳。擁有者、封印和離開者的名字
+  也一樣（`terrarium/session/facts/`）。每件事各自寫入：寫不進去的一件不會拖住其他的，
+  對話裡會有一行說明少了哪一件。
 - **觸發器物件永遠指向活動頻道。** 任何合併或分裂之後，每一個頻道監
   聽觸發器都對著存活的 environment 拆掉重注入。
 - **拓樸形狀以工作階段為準。** 恢復時的拓樸與設定來自它的清單，不是 recipe。

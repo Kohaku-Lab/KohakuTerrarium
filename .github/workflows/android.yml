@@ -10,18 +10,19 @@ name: Android
 #     Aimed at a tag it signs and adds the files to that release, which
 #     repeats a build that failed on the release day.
 #
-# CI-bundled-sandbox flow (the headline of this workflow):
+# Steps:
 #   1. Set up Python + Briefcase Android prerequisites (JDK, Android SDK)
-#   2. Run ``packaging/android/fetch_sandbox.py`` to download
-#      busybox (the only bundled binary; see design.md §4) per the
-#      manifest + verify SHA256.  Cached across runs.
+#   2. Fill ``packaging/android/bin/``: ``programs/build.py`` builds the
+#      loader, bash and git from pinned sources and writes the texts of
+#      their licences; ``fetch_sandbox.py`` adds what
+#      ``sandbox_manifest.toml`` names, at present nothing.  Cached.
 #   3. ``briefcase build android`` — Briefcase packs Python + framework
-#      + Vue web_dist + the sandbox bin dir into the APK.
+#      + Vue web_dist + the bin dir into the APK.
 #   4. (Tag only) Sign the AAB + APK with the release keystore.
 #   5. Upload artifacts to the GitHub release.
 #
-# Sandbox binaries are NEVER committed to git — only the
-# ``sandbox_manifest.toml`` (pinned versions + SHA256) is committed.
+# Binaries are NEVER committed to git — only the pinned versions + SHA256
+# (``programs/sources.toml``, ``sandbox_manifest.toml``) are.
 # CI populates ``packaging/android/bin/`` on every run.
 
 on:
@@ -137,8 +138,7 @@ jobs:
 
       - name: Fetch + verify sandbox binaries
         # ``sandbox_manifest.toml`` declares no binaries in the
-        # current build (Android uses ``/system/bin/sh`` instead of
-        # a bundled busybox — see ``bash.py`` mobile profile path).
+        # current build: bash and git come from the step below.
         # The fetcher still runs as a no-op so the manifest contract
         # stays exercised; the ``ls`` only fires when binaries are
         # actually emitted, otherwise the empty-bin case would fail
@@ -157,6 +157,7 @@ jobs:
         with:
           path: |
             packaging/android/bin/arm64-v8a
+            packaging/android/bin/licences.json
             build/android-programs-sources.tar
           key: android-programs-${{ hashFiles('packaging/android/programs/**') }}
 
@@ -208,7 +209,7 @@ jobs:
         # generated project`` mechanism, so we run a post-create
         # script between ``create`` and ``update`` that copies our
         # custom MainActivity / KohakuHostService into the
-        # generated tree and mounts the busybox bin tree at
+        # generated tree and mounts the rest of the bin tree at
         # assets/sandbox/bin/.  See packaging/android/postcreate.py.
         run: python packaging/android/postcreate.py
 

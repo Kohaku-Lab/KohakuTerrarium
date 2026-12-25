@@ -10,8 +10,7 @@ from pathlib import Path
 from typing import Any
 
 
-from kohakuterrarium.terminal.ktui.frame.ground import AUTO
-from kohakuterrarium.terminal.ktui.frame.look import CHOICES
+from kohakuterrarium.terminal.ktui.frame.look import AUTO, CHOICES
 from kohakuterrarium.terminal.ktui.view.calls.runs import BATCH_SIZE
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import write_json

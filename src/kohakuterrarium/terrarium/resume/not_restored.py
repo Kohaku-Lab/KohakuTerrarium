@@ -5,13 +5,12 @@ from collections.abc import Iterable
 from typing import Any
 
 from kohakuterrarium.core.config.foreign.left_out import parts_left_out
+from kohakuterrarium.session.own.resuming import CONFIG
 from kohakuterrarium.terrarium.graph.manifest import ManifestCreature
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.scope import share_of
 
 part_line = deferred("kohakuterrarium.builtins.command_words.standing:part_line")
-
-# The label of a creature whose config an earlier KT did not save.
-CONFIG = "config"
 
 _MISSING = {
     "llm_provider": (
@@ -48,6 +47,8 @@ def tell_not_restored(creatures: Iterable[ManifestCreature], llm: Any) -> None:
         for item in creatures
         for label in item.injected_runtime
         if label in _MISSING and not (label == "llm_provider" and llm is not None)
+        # That its file waits to be read is told with what was left out.
+        and not (label == CONFIG and share_of(item.source_ref or ""))
     ]
     if lines:
         text = "Not everything could be restored. " + "; ".join(lines) + "."
@@ -70,7 +71,6 @@ def tell_left_out(creatures: Iterable[Any]) -> None:
 
 
 __all__ = [
-    "CONFIG",
     "LeftOutWarning",
     "NotRestoredWarning",
     "tell_left_out",

@@ -59,7 +59,7 @@ class OpenedAnew:
         return _which(self.path)
 
     def keep(self, tables: Mapping[str, Any], waiting: Mapping[str, list]) -> bool:
-        self._kept = keep_whole(self.path, tables, waiting)
+        self._kept = self.reaches() and keep_whole(self.path, tables, waiting)
         if not self._kept:
             # The log may be the only place that has the last rows.
             self._logs = {}
@@ -79,6 +79,9 @@ class OpenedAnew:
             with suppress(OSError):
                 os.unlink(path)
         self._logs = {}
+
+    def reaches(self) -> bool:
+        return self._store._hold.reaches()
 
     def prepare(self) -> None:
         """Close what else the store has open on the file, and take its locks again."""

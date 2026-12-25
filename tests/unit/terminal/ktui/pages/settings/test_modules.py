@@ -3,6 +3,7 @@ creature's plugins and tools, switched and set through the page's rows."""
 
 from contextlib import asynccontextmanager
 
+from kohakuterrarium.builtins.plugins.browser.plugin import BrowserPlugin
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.terminal.ktui.pages.settings.modules import (
     PLUGIN,
@@ -130,3 +131,22 @@ async def test_a_guard_that_is_on_tells_what_it_does_not_hold(tmp_path):
         plugins.disable("sandbox")
         await modules.load("alice")
         assert not [row for row in modules.rows(entry, (PLUGIN,)) if row.faint]
+
+
+async def test_tools_of_a_browser_that_is_not_on_stand_below_the_reason(tmp_path):
+    async with _shown(tmp_path, load=False) as (_, modules, entry):
+        plugins = entry.agent.plugins
+        if plugins.get_plugin("browser") is None:
+            plugins.register(BrowserPlugin())
+        entry.agent.refresh_plugin_tools()
+        await modules.load("alice")
+        rows = modules.rows(entry, TOOLS)
+        at = next(i for i, row in enumerate(rows) if row.label == "Browser")
+        assert "not turned on" in rows[at].detail
+        assert rows[at].action == "page:computer"
+        assert rows[at + 1].label.strip().startswith("browser_")
+        # with an option of its own that says no, the switch for all changes nothing
+        plugins.set_plugin_options("browser", {"use": "off"})
+        await modules.load("alice")
+        [head] = [r for r in modules.rows(entry, TOOLS) if r.label == "Browser"]
+        assert "not turned on" not in head.detail and not head.action

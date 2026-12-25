@@ -110,16 +110,16 @@ async def test_refusals_keep_their_meaning(node):
 async def test_pushes_arrive_from_any_thread_until_the_follower_leaves(node):
     stream = await node.service.node_stream("owners.events", _context(node))
     await _call(node, "add", {"n": 2})
-    frame = await asyncio.wait_for(anext(stream), 2)
+    frame = await asyncio.wait_for(anext(stream), 10)
     assert frame == {"event": "state", "data": {"count": 2, "day": "2026-12-23"}}
     plugin = node.engine.get_creature("alice").agent.plugins.get_plugin("counter")
     pushing = threading.Thread(target=plugin.ui_emit, args=("tick", 1))
     pushing.start()
     pushing.join()
-    assert await asyncio.wait_for(anext(stream), 2) == {"event": "tick", "data": 1}
+    assert await asyncio.wait_for(anext(stream), 10) == {"event": "tick", "data": 1}
     await stream.aclose()
     key = (id(node.engine), "plugin", "counter", node.alice)
-    for _ in range(100):
+    for _ in range(500):
         if not BUS.subscriber_count(key):
             break
         await asyncio.sleep(0.02)

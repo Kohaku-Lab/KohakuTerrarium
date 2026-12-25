@@ -1,5 +1,6 @@
 """A new Gems, and the settings of one: a list of what can be set, each with its value."""
 
+import math
 import re
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
@@ -43,7 +44,8 @@ IDEAS = {
     "branch": "On a branch of its own",
     "in_place": "Directly in the project",
 }
-LENGTHS = (50_000, 100_000, 200_000, 400_000, 0)
+# 0 is as long as the model can hold
+LENGTHS = (200_000, 400_000, 600_000, 0)
 _CLOCK = re.compile(r"(\d{1,2}):?(\d{2})?")
 OTHER = "other"
 Values = dict[str, Any]
@@ -321,7 +323,7 @@ async def _length(desk: Desk, values: Values) -> Values | None:
     now = values["settings"]["compact_at"]
     rows = [
         {"label": _tokens(size), "value": str(size), "current": size == now}
-        for size in LENGTHS
+        for size in _lengths(now)
     ]
     title = f"{say('Length of its conversation')} · {say(_LENGTH)}"
     picked = await desk.pick(title, rows)
@@ -374,6 +376,11 @@ def _rhythm_text(desk: Desk, values: Values) -> str:
 def _slots(desk: Desk, values: Values) -> list[str]:
     settings = values["settings"]
     return settings["slots"] or list(desk.slots.get(settings["rhythm"], ()))
+
+
+def _lengths(now: int) -> list[int]:
+    """What can be chosen, and the one set now, the shortest first."""
+    return sorted({*LENGTHS, now}, key=lambda size: size or math.inf)
 
 
 def _tokens(size: int) -> str:

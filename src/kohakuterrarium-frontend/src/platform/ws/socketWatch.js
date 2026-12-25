@@ -94,7 +94,7 @@ export function watchSocket(socket, { lost, busy }) {
   function heard() {
     heardAt = Date.now()
     heardServer()
-    quiet()
+    if (answer !== null || pong !== null) quiet()
   }
 
   function sent(bytes = 0) {

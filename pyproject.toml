@@ -118,10 +118,8 @@ Issues = "https://github.com/Kohaku-Lab/KohakuTerrarium/issues"
 
 [project.scripts]
 kt = "kohakuterrarium.__main__:main"
-# ktui: launcher, start, resume, attach to a session in a server.
+# `kt ui`, `kt cli` and `kt tui` in one word.
 kt-ui = "kohakuterrarium.doors:ui"
-# kt-ui opening inline / hybrid and full screen (the rich CLI / Textual TUI when kohakutui is
-# not installed).
 kt-cli = "kohakuterrarium.doors:cli"
 kt-tui = "kohakuterrarium.doors:tui"
 # What an agent outside KT (Claude Code, Codex, ...) uses inside a session.
@@ -183,10 +181,10 @@ keychain = [
     "keyring>=25.0.0",
 ]
 
-# ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
-# one-line installers include it.
+# ktui, the terminal front end that `kt` opens. Release trees and the one-line installers
+# include it.
 ktui = [
-    "kohakutui>=0.3.17",
+    "kohakutui>=0.4.0,<0.5",
 ]
 
 full = [
@@ -317,9 +315,9 @@ requires = [
 
 # ── Android (Briefcase APK / AAB) ─────────────────────────────────────
 # Ships the framework wheel + deps (from [project] above, wheeled by
-# Chaquopy), the Vue web_dist, and a per-ABI busybox for the bash tool.
-# Custom Java (MainActivity + KohakuHostService) and the busybox are copied
-# in by packaging/android/postcreate.py after `briefcase create android`.
+# Chaquopy), the Vue web_dist, and bash and git with a loader for programs
+# (packaging/android/programs). They and our Java are copied in by
+# packaging/android/postcreate.py after `briefcase create android`.
 [tool.briefcase.app.kohakuterrarium.android]
 # What the app cannot install later, because it has no pip: the client library of the
 # package kt-claude-code (its Python code, not the program), and zstd, in which the
@@ -338,6 +336,8 @@ build_gradle_dependencies = [
     "androidx.appcompat:appcompat:1.6.1",
     "androidx.constraintlayout:constraintlayout:2.1.4",
     "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0",
+    # Runs a script before those of a page: PageBridge.java.
+    "androidx.webkit:webkit:1.12.1",
 ]
 # minSdk 26 (Android 8.0): MainActivity uses APIs (Files.readAllBytes,
 # String.join, startForegroundService) that need 26 without desugaring.

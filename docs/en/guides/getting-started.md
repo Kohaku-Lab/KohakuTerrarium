@@ -31,7 +31,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-At the end it opens `kt setup`, which connects a model and starts your first session. Later `kt-ui` opens KT in the terminal and `kt web` in the browser. If `kt` is not found afterwards, open a new terminal. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](terminal-commands.md).
+At the end it opens `kt setup`, which connects a model and starts your first session. Later `kt` opens KT in the terminal and `kt web` in the browser. If `kt` is not found afterwards, open a new terminal. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](terminal-commands.md).
 
 Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 
@@ -47,7 +47,7 @@ Using KohakuTerrarium as a Python library, or already managing your own environm
 ```bash
 python3 -m venv kt-venv && . kt-venv/bin/activate    # Windows: py -m venv kt-venv; kt-venv\Scripts\activate
 pip install kohakuterrarium
-# optional extras: pip install "kohakuterrarium[full]"; the kt-ui terminal front end: "kohakuterrarium[ktui]"
+# optional extras: pip install "kohakuterrarium[full]"; the terminal front end that kt opens: "kohakuterrarium[ktui]"
 ```
 
 This gives you the `kt` command. Verify:
@@ -144,7 +144,7 @@ kt model default <name>
 ## 5. Run a creature
 
 ```bash
-kt-ui @kt-biome/creatures/swe
+kt ui @kt-biome/creatures/swe
 ```
 
 You land in the [terminal interface](ktui.md) with the SWE creature. Type a request; it uses shell, file, and editing tools in the current working directory. Press Esc twice to stop a running turn. When nothing runs, press Ctrl+C twice or type `/exit` to leave; ktui then prints the command that resumes the session. `F1` lists the keys. Plain `kt` opens the same interface with the creature you chose during setup.
@@ -158,7 +158,7 @@ kt run @kt-biome/creatures/swe --task "summarize the README"
 Override the model for one run:
 
 ```bash
-kt-ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
+kt ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
 ```
 
 ## 6. Resume

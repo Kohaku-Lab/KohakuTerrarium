@@ -288,6 +288,8 @@
   "settings.moduleInfo.plugin.browser.standing.limited": "ネットワークが制限されているため、自分専用の空のブラウザーを使います。設定でのログインは使えません。",
   "settings.moduleInfo.plugin.browser.standing.own": "オプションに従って自分のブラウザーを使います。設定でのログインは使えません。",
   "settings.moduleInfo.plugin.browser.standing.apart": "アカウントがこのコンピューターのプログラムを使えないため、自分専用の空のブラウザーを使います。",
+  "settings.moduleHeld": "今はプラグイン {name} が出していません。",
+  "settings.moduleInfo.plugin.browser.standing.off": "このクリーチャーはブラウザーを使いません。オプションがオフになっています。",
   "settings.moduleInfo.plugin.browser.standing.closed": "ブラウザーはオンになっていません。",
   "settings.moduleInfo.plugin.browser.standing.missing": "ブラウザーはオンですが、まだプログラムがありません。",
   "settings.moduleInfo.plugin.computer.standing.closed": "作業できるコンピューターがオンになっていません。",

@@ -522,12 +522,14 @@ def _fail_after_the_tables(monkeypatch):
 @pytest.mark.parametrize("fail", [_fail_in_the_last_table, _fail_after_the_tables])
 def test_a_failed_open_lets_go_of_everything(tmp_path, monkeypatch, open_store, fail):
     path = tmp_path / "s.kohakutr"
-    threads = threading.active_count()
+    threads = set(threading.enumerate())
     with monkeypatch.context() as failing:
         fail(failing)
         with pytest.raises(RuntimeError):
             SessionStore(path, writer_lock=True)
-    assert threading.active_count() == threads
+    # One of an earlier test may end, or begin the next of its timers.
+    begun = set(threading.enumerate()) - threads
+    assert all(isinstance(one, threading.Timer) for one in begun)
     # Windows deletes only a file that nobody has open.
     path.unlink()
     open_store(writer_lock=True)

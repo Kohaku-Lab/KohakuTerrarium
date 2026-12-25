@@ -42,12 +42,12 @@ import { useV2T } from "@/platform/i18n/sessionTexts"
 import ContextBar from "@/features/session/status/ContextBar.vue"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 
-/** Token use: each agent's own context fill, then the whole session's totals, what they cost, and each conversation's (and the sub-agents') share. */
+/** Token use: each agent's own context fill, then the whole session's totals, what they cost, and the share of each conversation, of the sub-agents and of the side conversations. */
 defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
 const t = useV2T()
-const { totals, totalTokens, rows, left, subagentTokens, anyUsed } = useUsage(ctx)
+const { totals, totalTokens, rows, left, helpers, anyUsed } = useUsage(ctx)
 const { contexts, activeContext } = useContextFill(ctx)
 
 const shares = computed(() => {
@@ -58,7 +58,7 @@ const shares = computed(() => {
     sub: false,
   }))
   for (const one of left.value.filter((r) => r.total)) out.push({ key: `left:${one.name}`, label: t("widget.usage.left", { name: one.name }), total: one.total, sub: false })
-  if (subagentTokens.value > 0) out.push({ key: "__subagents", label: t("widget.usage.subagents"), total: subagentTokens.value, sub: true })
+  for (const one of helpers.value.filter((r) => r.total)) out.push({ key: `helpers:${one.key}`, label: t(`widget.usage.${one.key}`), total: one.total, sub: true })
   return out.map((r) => ({ ...r, pct: percentOf(r.total, totalTokens.value) }))
 })
 

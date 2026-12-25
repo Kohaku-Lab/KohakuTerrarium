@@ -31,9 +31,6 @@ WORDS = {
     "List or switch the live branch of a turn (regen / edit alternatives)": (
         "某一轮有好几个版本时，列出或切换（由 regen / edit 产生）"
     ),
-    "Ask a context-aware side question; --continue/--open/--stop JOB_ID": (
-        "就当前的对话顺便问一个问题；--continue/--open/--stop JOB_ID"
-    ),
     "List channels the focused creature participates in": "列出当前这只生物参与的频道",
     "Clear conversation context (history preserved in session)": (
         "清除对话上下文（聊天记录仍保留在会话中）"
@@ -134,17 +131,21 @@ WORDS = {
     ),
     "Not in the fork: {names}. It says why.": ("分支里没有：{names}。原因写在分支里。"),
     # /btw, /channels, /jobs
-    "Use --continue, --open, or --stop with a side conversation job ID": (
-        "--continue、--open 或 --stop 后面要接旁支对话的任务编号"
-    ),
+    "Ask something beside the conversation; --continue QUESTION, --more, --open and --stop go on with the newest one": "在对话旁边另外问一件事；--continue 问题、--more、--open、--stop 都接着最新的那一段",
+    '"{title}" is asked beside the conversation. /btw --open shows it.': "已在旁边问了“{title}”。用 /btw --open 查看。",
+    '"{title}" goes on beside the conversation.': "“{title}”在旁边继续。",
+    "Asked here, the newest first; every command also takes one of the IDs:": "在这里问过的，最新的在前；每个指令也可以接其中一个编号：",
+    "Nothing was asked with /btw here yet": "这里还没有用 /btw 问过",
+    "{command} allows more and takes the question up again.": "{command} 会放宽上限，并接着回答这个问题。",
+    "Context forks and /btw are disabled (fork_enabled: false)": "上下文分支和 /btw 已停用（fork_enabled: false）",
+    "The fork sub-agent is unavailable": "没有 fork 这个子代理",
+    "Not a /btw conversation": "这不是 /btw 的对话",
+    "Side conversation not found for this creature": "这只生物没有这段旁支对话",
+    "Side conversation has no saved context": "这段旁支对话没有保存内容",
+    "Side conversation is still running; wait or stop it before following up": "旁支对话还在回答；先等它，或停止它，再接着问",
     "Side conversation stopped": "旁支对话已停止",
     "Side conversation is not running": "旁支对话没有在运行",
     "A follow-up question is required": "请写下要接着问的问题",
-    "Continuing side conversation {id}": "继续旁支对话 {id}",
-    "Side conversation is starting": "旁支对话正在开始",
-    "Side conversation {id} started. /btw --open {id} to view it.": (
-        "旁支对话 {id} 已开始。用 /btw --open {id} 查看。"
-    ),
     "{name}: no channels (single-creature setup?)": "{name}：没有频道（只有一只生物？）",
     "Channels for {name}:": "{name} 的频道：",
     "listen: {channels}": "收听：{channels}",
@@ -558,7 +559,6 @@ WORDS = {
     "The creature goes on.": "生物继续做下去。",
     "The money limit of {name} is reached. Allow more there.": "已达 {name} 的金额上限。请到那里允许更多。",
     "The money limit is not reached, so nothing was changed.": "还没到金额上限，所以什么都没有改。",
-    "{command} allows more; then ask again.": "{command} 会放宽上限；之后再问一次。",
     "More is allowed. Ask again.": "上限已放宽，请再问一次。",
     "{command} goes on.": "{command} 可以继续。",
     "Stopped": "已停止",
@@ -605,6 +605,9 @@ WORDS = {
     ),
     "The model of {service} is thinking and has not begun to answer": (
         "{service} 的模型正在思考，还没有开始回答"
+    ),
+    "The service of {service} did not answer and is asked again, try {n} of {of}": (
+        "{service} 的服务没有回答，正在再问一次（第 {n} 次，最多 {of} 次）"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} 的服务没有回应。",

@@ -1,16 +1,15 @@
 """The whole status of creatures on workers, of which a host itself knows only a part."""
 
 from collections.abc import Collection, Mapping
+from functools import partial
 from typing import Any
 
 from kohakuterrarium.studio.sessions.registry import meta_for
-from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.multi_node.soon import ask_soon
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-ANSWER_SECONDS = 3.0
 
 
 async def statuses_elsewhere(
@@ -18,25 +17,28 @@ async def statuses_elsewhere(
 ) -> dict[str, dict[str, Any]]:
     """By creature id, what the workers of these sessions say of their creatures now.
 
-    Those of a worker that does not answer in time are missing. The folder of a
+    A late worker says what it said last; those of one that never did are missing. The folder of a
     session whose first creature works elsewhere now is noted.
     """
     workers = set(getattr(service, "connected_nodes", tuple)())
     homes = graph_homes(service) if workers else {}
     asked = [(one, homes[one]) for one in session_ids if homes.get(one) in workers]
-    answers = await ask_each(
-        (
+    answers = await ask_soon(
+        service,
+        [
             (
-                (node, one),
-                service.node_call("sessions.get", {"session_id": one}, node=node),
+                node,
+                ("sessions.get", one),
+                partial(
+                    service.node_call, "sessions.get", {"session_id": one}, node=node
+                ),
             )
             for one, node in asked
-        ),
-        within=ANSWER_SECONDS,
+        ],
     )
     known = meta_for(service)
     found: dict[str, dict[str, Any]] = {}
-    for (node, session_id), answer in answers:
+    for (session_id, node), (_node, answer) in zip(asked, answers):
         if isinstance(answer, BaseException):
             logger.debug("no whole status", node=node, error=str(answer))
             continue

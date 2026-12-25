@@ -1,6 +1,5 @@
 """The key line: what it offers where, and that it fits."""
 
-import inspect
 import re
 from pathlib import Path
 
@@ -8,23 +7,30 @@ import pytest
 from rich.cells import cell_len
 
 from kohakuterrarium.terminal.ktui.keys import table
-from kohakuterrarium.terminal.ktui.keys.line import key_line
 from kohakuterrarium.terminal.ktui.keys.state import KeyState
 from kohakuterrarium.terminal.ktui.ui import controls
+
+from tests.unit.terminal.ktui.keys.screen import Screen
 
 ENDS = "ctrl+k go to…   F1 keys"
 WORK = {"page": "work", "opened": True}
 GRAPH = {"page": "graph", "opened": True}
 
 
-def _line(width=200, **state):
-    if "can" in state:
-        state["can"] = frozenset(state["can"].split())
-    return "|".join(key_line(KeyState(**state), width))
+@pytest.fixture(scope="module")
+def line():
+    with Screen() as screen:
+
+        def says(width=200, **state) -> str:
+            if "can" in state:
+                state["can"] = frozenset(state["can"].split())
+            return "|".join(screen.line(KeyState(**state), width))
+
+        yield says
 
 
 @pytest.mark.parametrize(
-    "state, line",
+    "state, whole",
     [
         ({"chats": 1}, f"/ commands   @ files|{ENDS}"),
         ({"chats": 3}, f"alt+↑↓ switch chat   / commands   @ files|{ENDS}"),
@@ -43,8 +49,8 @@ def _line(width=200, **state):
         ({"picking": True, "covered": True, **GRAPH}, "↑↓ pick   enter open|esc close"),
     ],
 )
-def test_the_whole_line(state, line):
-    assert _line(**state) == line
+def test_the_whole_line(line, state, whole):
+    assert line(**state) == whole
 
 
 @pytest.mark.parametrize(
@@ -64,29 +70,29 @@ def test_the_whole_line(state, line):
         ({"can": "start", **GRAPH}, "t start   ↑↓ pick"),
     ],
 )
-def test_what_the_line_begins_with(state, starts):
-    assert _line(**state).startswith(starts)
+def test_what_the_line_begins_with(line, state, starts):
+    assert line(**state).startswith(starts)
 
 
-def test_stopping_is_offered_only_where_it_works():
-    assert "esc esc stop" in _line(working="coder")
-    assert "ctrl+s send now" in _line(working="coder", queued=1)
-    assert "send now" not in _line(working="coder") + _line(queued=1)
-    assert "enter queue   ctrl+s send now" in _line(draft=True, working="coder")
+def test_stopping_is_offered_only_where_it_works(line):
+    assert "esc esc stop" in line(working="coder")
+    assert "ctrl+s send now" in line(working="coder", queued=1)
+    assert "send now" not in line(working="coder") + line(queued=1)
+    assert "enter queue   ctrl+s send now" in line(draft=True, working="coder")
     for elsewhere in (GRAPH, {"opened": True}, {"dialog": True}, {"editing": True}):
-        assert "stop" not in _line(working="coder", **elsewhere), elsewhere
-    assert "stop" not in _line(draft=True, working="coder") + _line()
-    assert "stop" not in _line(can="stop", dialog=True, **WORK)
+        assert "stop" not in line(working="coder", **elsewhere), elsewhere
+    assert "stop" not in line(draft=True, working="coder") + line()
+    assert "stop" not in line(can="stop", dialog=True, **WORK)
 
 
 @pytest.mark.parametrize("kind", table.BLOCK)
-def test_a_block_with_the_keys_names_them(kind):
-    line = _line(block=kind, chats=3, working="coder", draft=True)
-    assert line.startswith("tab next   ↑↓ ") and line.endswith(f"|esc leave   {ENDS}")
+def test_a_block_with_the_keys_names_them(line, kind):
+    said = line(block=kind, chats=3, working="coder", draft=True)
+    assert said.startswith("tab next   ↑↓ ") and said.endswith(f"|esc leave   {ENDS}")
     for word in table.BLOCK[kind].values():
-        assert f" {word}   " in line.replace("|", "   ")
+        assert f" {word}   " in said.replace("|", "   ")
     for elsewhere in ("stop", "clear", "send", "switch chat", "commands"):
-        assert elsewhere not in line, elsewhere
+        assert elsewhere not in said, elsewhere
 
 
 def test_every_control_a_block_draws_has_words():
@@ -98,21 +104,27 @@ def test_every_control_a_block_draws_has_words():
 
 
 @pytest.mark.parametrize("page", ["graph", "work", "debug", "settings"])
-def test_a_page_names_no_key_of_another_page_and_none_twice(page):
-    every = frozenset(re.findall(r'_can\("(\w+)"', inspect.getsource(table)))
+def test_a_page_names_no_key_of_another_page_and_none_twice(line, page):
+    every = {n.removeprefix("can_") for n in table.NAMES if n.startswith("can_")}
     assert len(every) > 10
-    left = key_line(KeyState(page=page, opened=True, can=every), 1000)[0].split("   ")
-    letters = [entry.split()[0] for entry in left if len(entry.split()[0]) == 1]
+    said = line(400, page=page, opened=True, can=" ".join(every)).partition("|")[0]
+    entries = [entry.split()[0] for entry in said.split("   ")]
+    letters = [key for key in entries if len(key) == 1]
     assert len(letters) == len(set(letters)) and letters
-    assert set(letters) <= table.page_bindings(page).keys()
+    own = {c for key in table.KEYS if key.page == page for c, _ in key.binds}
+    assert set(letters) <= own
 
 
-def test_it_shows_whole_entries_and_keeps_the_way_back():
-    state = KeyState(page="settings", opened=True, waiting=2)
-    whole, _ = key_line(state, 500)
-    for width in range(30, 140):
-        left, right = key_line(state, width)
+def test_it_shows_whole_entries_and_keeps_the_way_back(line):
+    state = {"page": "settings", "opened": True, "waiting": 2}
+    whole = line(400, **state).partition("|")[0].split("   ")
+    for width in range(40, 140, 7):
+        left, _, right = line(width, **state).partition("|")
         assert right.startswith("esc back") and cell_len(right) <= width // 2
-        assert cell_len(left) + cell_len(right) < width
-        assert whole.startswith(left)
-        assert whole[len(left) :][:3] in ("", "   "), "no entry is cut"
+        assert [e for e in left.split("   ") if e not in whole] == [], "one is cut"
+
+
+def test_inline_names_what_full_screen_shows_beside_the_chat():
+    with Screen(inline=True) as screen:
+        left, right = screen.line(KeyState(fullscreen=False, active=1), 200)
+    assert "full screen" in left and "what is running" in left and right == ENDS

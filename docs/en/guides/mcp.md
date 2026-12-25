@@ -35,7 +35,7 @@ read when its session is opened.
 
 The README of nearly every server has a block to paste into another program. Paste it as
 it is, in Settings, in ktui, at `kt config mcp add`, or in the MCP tab of `/settings` in
-`kt-cli`. KT reads:
+[the rich CLI](cli-multi-creature.md). KT reads:
 
 - the JSON for Claude, Cursor, Windsurf, VS Code or Zed, also a part of it and with
   comments, and the TOML of Codex

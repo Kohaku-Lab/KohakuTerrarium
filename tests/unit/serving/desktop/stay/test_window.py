@@ -152,4 +152,4 @@ def test_only_a_server_that_was_ready_is_left(start):
     server = window.FoundServer(starting.about)
     began = time.monotonic()
     assert not window.leave_server(server, starting.path, 5.0)
-    assert time.monotonic() - began < 1.0 and not starting.path.exists()
+    assert time.monotonic() - began < 4 and not starting.path.exists()

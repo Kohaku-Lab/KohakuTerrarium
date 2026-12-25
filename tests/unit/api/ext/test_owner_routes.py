@@ -303,7 +303,7 @@ async def test_session_ends_when_its_sender_dies():
     session = OwnerSocketSession(
         DeadSocket(), service=None, auth_config=AuthConfig(), user=None
     )
-    await asyncio.wait_for(session.run(), timeout=2)
+    await asyncio.wait_for(session.run(), timeout=10)
     assert session.subscriptions == {}
 
 

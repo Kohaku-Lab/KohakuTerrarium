@@ -39,7 +39,7 @@ things, such as writing and checking.
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
 | Write a team as a recipe | | | A folder with a `terrarium.yaml` |
-| Start one | **New session** → **A team** | | `kt run <recipe>`, `kt-ui <recipe>` |
+| Start one | **New session** → **A team** | | `kt run <recipe>`, `kt ui <recipe>` |
 | Add a creature or a channel to a running session | **+** beside **Creatures** or **Channels** in the session; the graph → **Add** | The Graph page (`alt+2`), or `/spawn` | `--add`, `--channel` of `kt run` |
 | Change who hears whom | The members of the channel; the graph | The Graph page | `channels` and `output_wiring` in the recipe |
 | Set how far a team may grow | Settings → **Behaviour**; for one creature, its details in the graph | `ctrl+k` → **Spawned creatures** | `kt config spawn` |
@@ -199,7 +199,7 @@ When it reads is set for a channel under its members, for one creature there wit
 ## Running a terrarium
 
 ```bash
-kt-ui @kt-biome/terrariums/swe_team
+kt ui @kt-biome/terrariums/swe_team
 ```
 
 [ktui](ktui.md) shows the whole team: every creature and every channel is a
@@ -208,7 +208,7 @@ channel is sent on it as `human`: that is how you hand a team without a root its
 first task. The Graph page (`alt+2`) shows who sends and listens where. To start
 a team on the web page, use **New session**.
 
-`kt-ui` and `kt run` take a recipe wherever they take a creature: a folder with a
+`kt ui` and `kt run` take a recipe wherever they take a creature: a folder with a
 `terrarium.yaml`, the recipe file itself, or a package reference. `kt run` is for
 scripts and for teams nobody watches:
 

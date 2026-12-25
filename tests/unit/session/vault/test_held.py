@@ -100,6 +100,9 @@ class _File:
     def found(self):
         return 1 if self.there else None
 
+    def reaches(self):
+        return True
+
     def missing(self, recent, waiting):
         return {}
 

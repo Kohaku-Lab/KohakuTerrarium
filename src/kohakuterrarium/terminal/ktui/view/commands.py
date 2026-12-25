@@ -112,7 +112,7 @@ class CommandCells:
         for job_id, shown in self._commands.items():
             shown.about.remove()
             summary = say("moved to the background (ctrl+b)")
-            shown.cell.update(status="background", summary=summary)
+            shown.cell.update(status=say("background"), summary=summary)
             shown.cell.seal()
             if job_id in self.jobs:
                 self.jobs[job_id].background = True

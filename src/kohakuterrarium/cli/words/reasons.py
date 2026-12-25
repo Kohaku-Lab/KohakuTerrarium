@@ -477,6 +477,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{file}을(를) 새 형식으로 바꾸지 못했습니다: {why}",
         "{file} ließ sich nicht in das neue Format bringen: {why}",
     ),
+    "The files of this session could not be read at {file}: {why}": (
+        "讀不到這個工作階段的檔案 {file}：{why}",
+        "读不到这个会话的文件 {file}：{why}",
+        "このセッションのファイル {file} を読めませんでした：{why}",
+        "이 세션의 파일 {file}을(를) 읽지 못했습니다: {why}",
+        "Die Dateien dieser Sitzung in {file} ließen sich nicht lesen: {why}",
+    ),
     "Session is missing: {name}": (
         "找不到這個工作階段：{name}",
         "找不到这个会话：{name}",

@@ -217,6 +217,28 @@ describe("module store — edits go along when the view changes", () => {
     expect(s.dirty).toBe(true)
   })
 
+  it("what is typed goes along into a copy, and stays when the module is left at once", async () => {
+    const s = await opened()
+    s.patchForm("description", "Mine.")
+    const copy = {
+      ...s.saved,
+      name: "my_tool_2",
+      path: "modules/tools/my_tool_2.py",
+      root: "/mine",
+    }
+    s.goOnAs(JSON.parse(JSON.stringify(copy)))
+    expect([s.name, s.path, s.form.description]).toEqual(["my_tool_2", copy.path, "Mine."])
+    expect(s.dirty).toBe(true)
+    s.close()
+    useStudioWorkspaceStore().root = "/mine"
+    await s.load("tools", "my_tool_2")
+    expect(s.form.description).toBe("Mine.")
+    s.patchForm("description", "Mine, too.")
+    s.close()
+    await s.load("tools", "my_tool_2")
+    expect(s.form.description).toBe("Mine, too.")
+  })
+
   it("a draft from earlier does not bring back source that changed on disk", async () => {
     vi.useFakeTimers()
     const s = await opened()

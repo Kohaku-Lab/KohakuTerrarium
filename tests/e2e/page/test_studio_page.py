@@ -20,7 +20,7 @@ A fourth asks the keeper for somebody else beside the creature. The page shows t
 of it is opened and changed, on a phone too. When that one leaves, it is one creature again.
 
 Somebody new is asked in Studio whether they want to be led through it, and is: on a computer
-and on a phone every step frames what is there, up to the first word to the new creature.
+and on a phone every step frames what is there, from the sentence to the button that starts a conversation.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -62,6 +62,12 @@ TOO_SMALL = """async () => {
     }
     return small
 }"""
+LAYERS = """() => [...document.querySelectorAll(".st-text")].map((text) =>
+    ["div", "textarea"].map((layer) => {
+        const { fontSize, lineHeight, letterSpacing } = getComputedStyle(text.querySelector(layer))
+        return [fontSize, lineHeight, letterSpacing].join()
+    })
+)"""
 TOOL = 'class Knock:\n    """Knocks."""\n'
 CONFIG = "name: helper\ndescription: Helps the crew.\nsystem_prompt: You help.\n"
 
@@ -117,9 +123,6 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         note.wait_for(timeout=SHOWN)
         page.set_viewport_size({"width": 1280, "height": 860})
 
-        page.locator("[data-test=creature-copy]").click()
-        note.wait_for(state="hidden", timeout=SHOWN)
-
         def says(what: str) -> None:
             """Write what it is for; the page keeps it by itself."""
             page.locator("[data-test=design-about]").click(timeout=SHOWN)
@@ -128,7 +131,17 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
 
         about = page.locator("[data-test=design-about]")
         assert about.inner_text() == "Helps the crew."
+
+        # What is typed while the copy is made is in the copy.
+        held = []
+        page.route("**/creatures/helper/copy", held.append)
+        page.locator("[data-test=creature-copy]").click()
+        while not held:
+            page.wait_for_timeout(20)
+        made = held[0].fetch()
         says("Helps me.")
+        held[0].fulfill(response=made)
+        note.wait_for(state="hidden", timeout=SHOWN)
 
         mine = project / "creatures" / "helper"
         wait_until_sync(
@@ -136,6 +149,7 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
             what="the saved copy",
             timeout=SHOWN / 1000,
         )
+        assert "Helps the crew." in _read(helper / "config.yaml")
 
         # A save the disk refuses is said, and nothing typed is lost.
         config, kept = mine / "config.yaml", mine / "kept"
@@ -456,6 +470,9 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         reads = tablet.locator("[data-test=design-part-read]")
         reads.wait_for(timeout=SHOWN)
         assert tablet.evaluate(TOO_SMALL) == []
+        # What marks new words lies under a field, line for line.
+        layers = tablet.evaluate(LAYERS)
+        assert layers and all(marks == field for marks, field in layers), layers
         reads.tap()
         tablet.locator("[data-test=design-tool-once]").wait_for(timeout=SHOWN)
         assert tablet.evaluate(TOO_SMALL) == []
@@ -571,7 +588,11 @@ def test_somebody_new_is_led_through_studio(tmp_path, browser, device):
             {"response": "", "calls": [["write", {"path": prompt, "content": said}]]},
             {"response": "Done."},
         ]
-    kt = Kt(tmp_path / "home", [*script, {"response": "Oolong today."}])
+    # Every creature goes through the script from its start.
+    kt = Kt(
+        tmp_path / "home",
+        [{"match": "Which tea", "response": "Oolong today."}, *script],
+    )
     knows = json.dumps({**KNOWS_KT, "kt.lessons.new": True})
     (tmp_path / "home" / "kt" / "ui_prefs.json").write_text(knows, "utf-8")
     on_phone = device == "phone"
@@ -607,17 +628,36 @@ def test_somebody_new_is_led_through_studio(tmp_path, browser, device):
         page.keyboard.press("Tab")
         framed("studio.begin").click()
         opened("studio.design")
-        for control in ("studio.wakes", "studio.who", "studio.made"):
-            go_on(control)
+        go_on("studio.who")
         opened("studio.keeper")
         box = framed("studio.say")
         box.locator("textarea").fill("Be brief")
         box.locator("button:has(.i-carbon-send)").last.click()
         opened("studio.design")
-        go_on("studio.back")
+        framed("studio.back").click()
+        framed("studio.add:tools").click()
+        page.locator("[data-pointed][data-control^='studio.put:']").wait_for(
+            timeout=SHOWN
+        )
+        page.locator("[data-control='studio.put:grep']").click()
         framed("studio.try").click()
+        trial = framed("studio.try-say")
+        trial.locator("textarea").fill("Which tea?")
+        trial.locator("[data-test=say-send]").click()
+        start = framed("studio.run")
+        # Whoever goes on from here has read an answer.
+        trial = server.get("/api/studio/raise/creatures/new-creature")["trial"]
+        at = f"{trial['session_id']}/creatures/{trial['creature_id']}"
+        assert "Oolong today." in json.dumps(server.get(f"/api/sessions/{at}/history"))
+        start.click()
         page.locator("[data-test=point-note]").wait_for(state="detached", timeout=SHOWN)
-        page.locator("[data-test=raise-try] textarea:visible").wait_for(timeout=SHOWN)
+        folder = kt.home / "kt" / "project" / "creatures" / "new-creature"
+        wait_until_sync(
+            lambda: "grep" in _read(folder / "config.yaml"),
+            what="the tool from the shelf",
+            timeout=SHOWN / 1000,
+        )
+        assert "brief" not in _read(folder / "prompts" / "system.md")
 
         assert "studio" in server.get("/api/lessons")["seen"]
         page.goto(f"{server.url}/?open=studio/start")

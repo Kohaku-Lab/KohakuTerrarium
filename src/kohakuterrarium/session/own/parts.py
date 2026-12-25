@@ -13,6 +13,7 @@ from typing import Any
 from kohakuterrarium.core.config.foreign.installed import is_installed
 from kohakuterrarium.core.config.foreign.parts import (
     HERE,
+    WITH_LATE,
     Part,
     folder_part,
     option_parts,
@@ -49,6 +50,8 @@ class Known:
 
     def __call__(self, part: Part, entry: Any, folder: str) -> bool:
         if self.whole or part.fingerprint in self.fingerprints:
+            return True
+        if part.late and self.has(HERE) and not self.has(WITH_LATE):
             return True
         return is_installed(part, entry, folder)
 
@@ -105,7 +108,11 @@ def _moved(meta: Mapping[str, Any], sealed: Collection[str]) -> set[str]:
 
 
 def saved_parts(meta: Mapping[str, Any]) -> Iterable[Part]:
-    """The parts of every creature that the metadata of a session has."""
+    """The parts of every creature that the metadata of a session has.
+
+    With them goes the mark that the late ones are among them.
+    """
+    yield WITH_LATE
     manifest = meta.get(MANIFEST_KEY)
     creatures = manifest.get("creatures") if isinstance(manifest, Mapping) else None
     if not creatures:
@@ -221,13 +228,31 @@ def vouch_search(store: Any, embedding: Any) -> None:
         vouch(store, search_part(embedding), limited=limited)
 
 
-def may_search_with(store: Any, embedding: Mapping[str, Any]) -> bool:
-    """Whether a session may be searched with the model that it names (blocking)."""
+def search_seals(path: str | Path, embedding: Mapping[str, Any]) -> dict[str, Any]:
+    """Seals for the index beside the session at ``path``, whose vectors a model made."""
+    found = [part.fingerprint for part in search_part(embedding)]
+    limited = current_limits() is not None
+    return seals_with(None, found, owner=whose(path), limited=limited) or {}
+
+
+def may_search_with(
+    store: Any, embedding: Mapping[str, Any], beside: Any = None
+) -> bool:
+    """Whether a session may be searched with the model that it names (blocking).
+
+    ``beside`` are the seals of its index, when that is what names it.
+    """
     parts = list(search_part(embedding))
     if not parts:
         return True
-    meta = {OWN_PARTS: store.meta.get(OWN_PARTS)}
-    known = known_in(store.path, meta, limited=current_limits() is not None)
+    limited, path = current_limits() is not None, store.path
+    also = sealed_in(beside, whose(path), limited=limited)
+    known = known_in(
+        path, {OWN_PARTS: store.meta.get(OWN_PARTS)}, also=also, limited=limited
+    )
+    # The index of a session of one's own was made here.
+    if beside is not None and known.has(HERE):
+        return True
     return all(known(part, embedding, "") for part in parts)
 
 
@@ -243,6 +268,7 @@ __all__ = [
     "may_search_with",
     "saved_parts",
     "sealed_in",
+    "search_seals",
     "seals_with",
     "share_seals",
     "vouch",

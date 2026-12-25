@@ -295,9 +295,12 @@ class BrowserPlugin(BasePlugin):
         return load_settings().browser and bool(PROGRAM.uses())
 
     def standing(self) -> str:
-        """Whether it is ``closed`` or ``missing`` here, else whose logins it works with:
+        """Whether it is ``off`` for this creature, ``closed`` for all or ``missing``
+        here, else whose logins it works with:
         ``shared``, or none: ``own`` options, a ``limited`` network, or ``apart`` from
         the programs of this computer. Without a creature, what a new one would have."""
+        if self._use == OFF:
+            return "off"
         if not self.open_here():
             return "missing" if load_settings().browser else "closed"
         if self._context is None:

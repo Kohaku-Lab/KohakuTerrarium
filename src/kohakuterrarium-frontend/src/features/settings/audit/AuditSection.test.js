@@ -58,6 +58,28 @@ beforeEach(() => {
 })
 
 describe("AuditSection", () => {
+  it("shows what the others leave open at once, and reads on until a late machine said it", async () => {
+    vi.useFakeTimers()
+    try {
+      auditAPI.read.mockResolvedValue({ findings: [REACH], silent: [], coming: ["pi"] })
+      const page = mount(AuditSection, { props: { title: "Check" } })
+      await flushPromises()
+      expect(row(page, "reach.no_login").exists()).toBe(true)
+      expect(page.get('[data-test="audit-coming"]').text()).toContain("pi")
+      const late = finding("made.later", { node: "pi" })
+      auditAPI.read.mockResolvedValue({ findings: [REACH, late], silent: [], coming: [] })
+      await vi.advanceTimersByTimeAsync(2000)
+      await flushPromises()
+      expect(row(page, "made.later").text()).toContain("pi")
+      expect(page.find('[data-test="audit-coming"]').exists()).toBe(false)
+      const asked = auditAPI.read.mock.calls.length
+      await vi.advanceTimersByTimeAsync(10000)
+      expect(auditAPI.read).toHaveBeenCalledTimes(asked)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("says what each thing means, and uses the host's words for one it does not know", async () => {
     const page = await show([REACH, finding("made.later", { node: "gpu" })], ["pi"])
     expect(row(page, "reach.no_login").text()).toContain("0.0.0.0")

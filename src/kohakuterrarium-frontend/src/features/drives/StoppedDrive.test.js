@@ -13,6 +13,7 @@ vi.mock("@/features/drives/store/drivesApi", () => ({
 vi.mock("element-plus", () => ({ ElMessage: { error: vi.fn() } }))
 
 import { useConversationsStore } from "@/state/sessions/conversations"
+import StoppedDrive from "@/features/drives/StoppedDrive.vue"
 import WaitingList from "@/features/waiting/WaitingList.vue"
 import { _resetWaitingForTests, useWaiting } from "@/features/waiting/useWaiting"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -67,6 +68,18 @@ describe("a drive that stopped, where the user decides", () => {
     expect(list.get("[data-test=stopped-more]").element.value).toBe("30")
     await list.get("form").trigger("submit")
     await vi.waitFor(() => expect(server.told).toEqual([["go-on", "g1", "d1", 1800]]))
+  })
+
+  it.each([
+    [{ limit: "5.50", used: "6.00", more: "5.50" }, "limit of $5.50 is reached, $6.00", "$5.50"],
+    [{ limit: "5.50", name: "lead" }, "limit of $5.50 of lead is reached", "Let it go on"],
+  ])("names a money limit, and allows more of it", async (money, why, button) => {
+    const drive = stop({ reason: "money", limit: null, used: null, asks: false, money })
+    const wrapper = mount(StoppedDrive, { props: { sessionId: "g1", drive } })
+    expect(wrapper.text()).toContain(why)
+    expect(wrapper.get("[data-test=stopped-go-on]").text()).toContain(button)
+    await wrapper.get("form").trigger("submit")
+    await vi.waitFor(() => expect(server.told).toEqual([["go-on", "g1", "d1", null]]))
   })
 
   it("asks no number where no budget is used up, and can be called done", async () => {

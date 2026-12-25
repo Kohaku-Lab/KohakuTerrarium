@@ -713,6 +713,11 @@ connection. After about one and a half heartbeats without a sign of life
 answer". Anything the worker sends counts as a sign of life, so a large answer
 over a slow line is waited for.
 
+A worker that only answers late holds up nobody else. The lists, the graph, the channels
+and the chat of a team open at once with what it said last, and what is new follows when
+its answer is there. When it has said nothing for 20 seconds, `last known` stands at its
+name. Only what needs that very worker waits for it.
+
 What you send to a creature or channel on a worker that hangs or is away is not
 lost. A note says that the message waits, and it arrives once, in order, when the
 worker answers again or is back, also when you have closed the page. While the

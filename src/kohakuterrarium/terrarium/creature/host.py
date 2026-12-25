@@ -21,7 +21,7 @@ from typing import Any
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.agent.notes.standing import standing_of
+from kohakuterrarium.core.agent.notes.standing import notes_to_tell, standing_of
 from kohakuterrarium.core.incoming.startup_output import startup_work_running
 from kohakuterrarium.core.config.load import (
     AgentConfig,
@@ -281,7 +281,7 @@ class Creature:
     @property
     def config_notes(self) -> list[str]:
         """What its config, and the recipe it leads, say and KT cannot use."""
-        return [*getattr(self.agent, "config_notes", ()), *self.recipe_notes]
+        return [*notes_to_tell(self.agent), *self.recipe_notes]
 
     def _turn_changed(self) -> None:
         """Tell ``on_turn`` when the turn or what it asks is other than it was told."""
@@ -1010,7 +1010,7 @@ class Creature:
                     "said": in_all_languages(note),
                     "package": package_in(note),
                 }
-                for note in getattr(agent, "config_notes", ())
+                for note in notes_to_tell(agent)
             ]
             + [
                 {"text": note, "said": in_all_languages(note), "of_recipe": True}

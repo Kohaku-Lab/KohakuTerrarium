@@ -15,6 +15,12 @@ from kohakuterrarium.api.routes.catalog.bring import (
 from kohakuterrarium.api.routes.catalog.creatures.scan import creatures_here
 from kohakuterrarium.api.routes.catalog.elsewhere import HOST_NODE
 from kohakuterrarium.studio.manage.afar.brought import Brought
+from kohakuterrarium.studio.node.sessions.here import ask_here, runs_here
+from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.handles import Session
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class Bringer:
@@ -42,6 +48,21 @@ class Bringer:
         if not found.folder:
             await self._work.check_config(ref, service=self._service, node=node)
         return found
+
+    async def dress(self, session: Session, ref: str, node: str) -> None:
+        """Have the creatures that ``node`` started from ``ref`` of this computer wear the
+        pictures they have in Studio here."""
+        if node == HOST_NODE or not runs_here(self._service):
+            return
+        try:
+            faces = await ask_here(self._service, "raising.faces", ref=ref)
+            for one in session.creatures:
+                if look := faces.pop(one["name"], "") or faces.pop("", ""):
+                    await lifecycle.set_look(
+                        self._service, one["creature_id"], look, chosen=False
+                    )
+        except Exception as error:  # noqa: BLE001 - the session that was asked for runs
+            logger.warning("A session has other pictures", error=str(error))
 
     async def team(self, ref: str, node: str) -> None:
         """Have ``node`` ready for a recipe of this computer."""

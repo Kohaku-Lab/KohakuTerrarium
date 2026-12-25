@@ -7,6 +7,7 @@ import { useNotificationsStore } from "@/state/attention/notifications"
 import { roomsAPI } from "@/state/rooms/roomsApi"
 import { mountInRoom, row } from "@/features/session/testing/roomHost"
 import { terrariumAPI } from "@/platform/api/api"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 beforeEach(() => {
   vi.restoreAllMocks()
@@ -84,6 +85,30 @@ describe("members", () => {
     expect(room.members.value.map((m) => m.name)).toEqual(["ann"])
     await toasts()[0].actions[0].run()
     expect(calls.on).toEqual([["bob_1", "tasks", "listen"]])
+  })
+
+  it.each([
+    ["it is a member again by another way", ({ room }) => room.join("bob")],
+    [
+      "another window put it back",
+      ({ instance }) => (instance.value.creatures[1].send_channels = ["tasks"]),
+    ],
+    [
+      "another session is opened",
+      () => useTabsStore().openTab({ kind: "attach", id: "attach:g2", target: "g2" }),
+    ],
+  ])("offers Undo until %s", async (_, act) => {
+    const host = mountInRoom()
+    wired(host.instance)
+    const tabs = useTabsStore()
+    tabs.openTab({ kind: "attach", id: "attach:g1", target: "g1" })
+    await host.room.leave("bob")
+    tabs.openTab({ kind: "settings", id: "settings" })
+    await flushPromises()
+    expect(toasts()).toHaveLength(1)
+    await act(host)
+    await flushPromises()
+    expect(toasts()).toEqual([])
   })
 
   it("says why a member could not be changed and offers no undo", async () => {

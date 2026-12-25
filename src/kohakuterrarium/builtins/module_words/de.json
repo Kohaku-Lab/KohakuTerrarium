@@ -288,6 +288,8 @@
   "settings.moduleInfo.plugin.browser.standing.limited": "Benutzt einen eigenen, leeren Browser, weil ihr Netz eingeschränkt ist. Die Anmeldungen aus den Einstellungen gelten dort nicht.",
   "settings.moduleInfo.plugin.browser.standing.own": "Benutzt einen eigenen Browser, so wie es ihre Optionen sagen. Die Anmeldungen aus den Einstellungen gelten dort nicht.",
   "settings.moduleInfo.plugin.browser.standing.apart": "Benutzt einen eigenen, leeren Browser, weil ihr Konto die Programme des Computers nicht benutzen darf.",
+  "settings.moduleHeld": "Das Plugin {name} bietet das gerade nicht an.",
+  "settings.moduleInfo.plugin.browser.standing.off": "Diese Kreatur benutzt den Browser nicht: Ihre Option steht auf Aus.",
   "settings.moduleInfo.plugin.browser.standing.closed": "Der Browser ist nicht eingeschaltet.",
   "settings.moduleInfo.plugin.browser.standing.missing": "Der Browser ist eingeschaltet, aber es gibt noch keinen.",
   "settings.moduleInfo.plugin.computer.standing.closed": "Es ist kein Computer zum Arbeiten eingeschaltet.",

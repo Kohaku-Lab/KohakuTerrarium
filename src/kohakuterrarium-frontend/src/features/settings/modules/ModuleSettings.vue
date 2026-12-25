@@ -15,15 +15,16 @@
       <h3 v-if="section.label" class="mb-2 flex items-center gap-2 kt-text-micro uppercase tracking-wider text-warm-500">
         <span v-if="section.origin" class="normal-case tracking-normal font-normal"><ToolOriginBadge :origin="section.origin" /></span>
         <span v-else>{{ section.label }}</span>
-        <span class="font-normal tabular-nums">{{ moduleEntries(section.items).length }}</span>
+        <span class="font-normal tabular-nums">{{ countOf(section.items) }}</span>
       </h3>
       <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
         <div v-for="entry in moduleEntries(section.items)" :key="entry.key">
           <ModuleGroupHead v-if="entry.group" :entry="entry" class="px-4 pt-3 pb-1" />
-          <div v-for="module in entry.modules" :key="keyOf(module)" :data-module="keyOf(module)" :class="entry.group && 'pl-4'">
-            <div class="flex items-center gap-3 px-4" :class="entry.group ? 'py-2' : 'py-3'">
+          <HeldHead v-if="entry.held" :open="isOpen(entry)" :entry="entry" :modules="modules" :home="home" @update:open="changeView(() => (unfolded[entry.held] = $event))" />
+          <div v-for="module in isOpen(entry) ? entry.modules : []" :key="keyOf(module)" :data-module="keyOf(module)" :class="(entry.group || entry.held) && 'pl-4'">
+            <div class="flex items-center gap-3 px-4" :class="entry.group || entry.held ? 'py-2' : 'py-3'">
               <component :is="hasOptions(module) ? 'button' : 'div'" :type="hasOptions(module) ? 'button' : undefined" :disabled="hasOptions(module) ? busy : undefined" class="flex-1 min-w-0 text-left" :aria-expanded="hasOptions(module) ? selected === keyOf(module) : undefined" @click="hasOptions(module) && changeView(() => select(module))">
-                <span class="kt-text-body" :class="[entry.group ? '' : 'font-mono', isOff(module) ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100']">{{ partName(module, t) }}</span>
+                <span class="kt-text-body" :class="[entry.group ? '' : 'font-mono', isOff(module) || entry.held ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100']">{{ partName(module, t) }}</span>
                 <span v-if="entry.group" class="ml-2 font-mono kt-text-caption text-warm-500">{{ module.name }}</span>
                 <span v-if="module.type === 'native_tool'" class="ml-2 kt-text-caption text-warm-500">{{ t("settings.modules.native") }}</span>
                 <span v-if="module.type === 'subagent' && byOrigin" class="ml-2 kt-text-caption text-warm-500">{{ t("settings.modules.subagent") }}</span>
@@ -51,9 +52,10 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from "vue"
 
-import { moduleEntries, partName } from "./moduleEntries"
+import { isListed, moduleEntries, partName } from "./moduleEntries"
 import { moduleDescription, modulePresentation, moduleSearchText } from "./modulePresentation"
 import { groupTools, isTogglableTool, originLabel } from "./toolOrigin"
+import HeldHead from "./HeldHead.vue"
 import ModuleGroupHead from "./ModuleGroupHead.vue"
 import PluginGaps from "./PluginGaps.vue"
 import PluginStanding from "./PluginStanding.vue"
@@ -66,6 +68,7 @@ import { useSectionLoad } from "@/design/settings/useSectionLoad"
 import { moduleAPI, moduleDefaultsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
+import { modulesKind } from "@/platform/ws/serverChanges/poller"
 
 /**
  * Tools and plugins of one live creature (with `sessionId`) or the global
@@ -92,6 +95,8 @@ const kinds = computed(() => ["tools", "plugins"].map((id) => ({ id, label: t(`s
 const query = ref("")
 const byOrigin = ref(false)
 const selected = ref(null)
+/** The plugins whose held-back tools are shown, or folded away while something is looked for. */
+const unfolded = ref({})
 const editorValues = ref({})
 const changingView = ref(false)
 const loading = ref(false)
@@ -104,11 +109,15 @@ const busy = computed(() => loading.value || changingView.value || Boolean(toggl
 const hasOptions = (module) => Object.keys(module.schema || {}).length > 0
 const keyOf = (module) => `${module.type}:${module.name}`
 const isOff = (module) => module.type !== "plugin" && module.enabled === false
+/** Tools that a plugin keeps back are folded, until somebody looks for one. */
+const isOpen = (entry) => !entry.held || (unfolded.value[entry.held] ?? Boolean(query.value))
+/** How many there are to have, without those a plugin keeps back. */
+const countOf = (items) => moduleEntries(items).filter((entry) => !entry.held).length
 const visible = computed(() =>
   modules.value.filter((module) => {
     const matchesType = tab.value === "plugins" ? module.type === "plugin" : module.type !== "plugin"
     const text = `${moduleSearchText(module)} ${originLabel(module.origin)}`
-    return matchesType && module.listed !== false && text.toLowerCase().includes(query.value.toLowerCase())
+    return matchesType && isListed(module, modules.value) && text.toLowerCase().includes(query.value.toLowerCase())
   }),
 )
 const sections = computed(() => {
@@ -136,11 +145,13 @@ async function changeView(action) {
 
 const listModules = () => (sessionId ? moduleAPI.list(sessionId, creatureId) : moduleDefaultsAPI.list())
 
-/** What the plugin says of itself follows its options. */
-async function renewSaid(module) {
-  const fresh = await listModules().catch(() => null)
-  const now = fresh?.find((one) => keyOf(one) === keyOf(module))
-  if (now) Object.assign(module, { gaps: now.gaps, standing: now.standing })
+/** What plugins say of themselves, and which tools they keep back, follows options and settings. */
+async function renewSaid() {
+  const fresh = await listModules().catch(() => [])
+  for (const now of fresh) {
+    const module = modules.value.find((one) => keyOf(one) === keyOf(now))
+    if (module) Object.assign(module, { gaps: now.gaps, standing: now.standing, held_back_by: now.held_back_by })
+  }
 }
 
 async function load() {
@@ -168,7 +179,7 @@ function submitter(module) {
     const patch = sessionId && kind === "native_tool" ? { ...module.options, ...values } : values
     const result = await (sessionId ? moduleAPI.setOptions(sessionId, creatureId, kind, name, patch) : moduleDefaultsAPI.patch(kind, name, { values }))
     module.options = { ...module.options, ...values, ...result?.options }
-    if (kind === "plugin") await renewSaid(module)
+    if (kind === "plugin") await renewSaid()
     return result
   }
 }
@@ -194,9 +205,9 @@ async function toggle(module, enabled) {
 
 /** Take what somebody else set, without a word when nothing differs. */
 async function follow() {
-  if (live || busy.value || (await editors.value[0]?.flushSave()) === false) return
+  if (busy.value || (await editors.value[0]?.flushSave()) === false) return
   const current = generation
-  const fresh = await moduleDefaultsAPI.list().catch(() => null)
+  const fresh = await listModules().catch(() => null)
   if (!fresh || current !== generation || busy.value) return
   if (JSON.stringify(fresh) === JSON.stringify(modules.value)) return
   modules.value = fresh
@@ -204,6 +215,6 @@ async function follow() {
 }
 
 useSectionLoad(load, [])
-useServerChanged(["settings", "packages"], follow)
+useServerChanged(live ? [modulesKind(sessionId, creatureId)] : ["settings", "packages"], follow)
 onBeforeUnmount(() => generation++)
 </script>

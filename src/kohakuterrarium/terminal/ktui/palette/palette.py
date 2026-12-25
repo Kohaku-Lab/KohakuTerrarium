@@ -17,9 +17,14 @@ from kohakuterrarium.terminal.ktui.asked.elsewhere import Next
 from kohakuterrarium.terminal.ktui.keys.stack import CHAT, DETAIL, Place
 from kohakuterrarium.terminal.ktui.pages.graph.graph import GRAPH, NAME
 from kohakuterrarium.terminal.ktui.palette.elsewhere import guide_address
-from kohakuterrarium.terminal.ktui.palette.entry import COMMAND, Entry, row
+from kohakuterrarium.terminal.ktui.palette.entry import (
+    COMMAND,
+    MIN_NAME,
+    Entry,
+    row,
+)
 from kohakuterrarium.terminal.ktui.palette.rank import SLASH, found
-from kohakuterrarium.terminal.ktui.palette.sources import commands, entries
+from kohakuterrarium.terminal.ktui.palette.sources import entries, typed_commands
 from kohakuterrarium.terminal.ktui.words import say
 
 if TYPE_CHECKING:
@@ -181,7 +186,7 @@ class Palette:
 
     def _mount(self, index: int) -> None:
         bottom = self.shell.app.bottom
-        self._list = bottom.add(Tree(items=[]), index=index)
+        self._list = bottom.add(Tree(items=[], label_min=MIN_NAME), index=index)
         self._space = bottom.add(Text(""), index=index + 1)
         self._draw()
 
@@ -194,7 +199,7 @@ class Palette:
         elif draft == SLASH and not before:
             self.close(refocus=False)
             self._choose = self._act
-            self._entries = commands(self.shell)
+            self._entries = typed_commands(self.shell)
             self.query, self.at = draft, 0
             self._mount(index=1)
             self.shell.chrome.clear_below(True)
@@ -252,11 +257,11 @@ class Palette:
         self._listed()
 
     def _listed(self) -> None:
-        width, height = self.shell.keys.width(), list_rows(self.shell.size[1])
+        height = list_rows(self.shell.size[1])
         items = [
-            row(entry, str(i), width, chosen=i == self.at)
+            row(entry, str(i), chosen=i == self.at)
             for i, entry in enumerate(self.shown)
-        ] or [row(Entry(name=say(NOTHING), tone="muted"), "0", width)]
+        ] or [row(Entry(name=say(NOTHING), tone="muted"), "0")]
         empty = height - len(items)
         with self.shell.app.batch():
             self._list.update(items=items, selected=str(self.at), height=height)

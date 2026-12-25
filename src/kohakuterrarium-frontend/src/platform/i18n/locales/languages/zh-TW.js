@@ -1112,6 +1112,7 @@ export default {
 
   // ─── Cluster (lab-host 多節點介面) ───────────────────────────────
   "cluster.pill.sites": ({ n }) => `LAB · ${n} 台機器`,
+  "cluster.pill.away": ({ n }) => `LAB · ${n} 台不在線`,
   "cluster.pill.tooltip": ({ n }) => `已連接 ${n} 台機器 — 點擊查看詳情`,
   "cluster.popover.title": "已連接的機器",
   "cluster.popover.close": "關閉",

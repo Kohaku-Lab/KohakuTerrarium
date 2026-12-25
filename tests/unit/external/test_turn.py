@@ -244,7 +244,7 @@ class TestFailures:
             with pytest.raises(TurnError, match="rate limited"):
                 await creature.run("x")
         [error] = out.of("processing_error")
-        assert error["error_type"] == "ExternalHarnessError"
+        assert error["error_type"] == creature.config.name
         assert creature.conversation_history[-1] == {
             "role": "assistant",
             "content": "a",

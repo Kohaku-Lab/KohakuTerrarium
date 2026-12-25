@@ -1,7 +1,7 @@
 # Checks on a real Android phone
 
 What no test here can see: a first installation, and how the app ends on a real device.
-About 30 minutes.  Walk the list with an APK of the workflow `android.yml` before it is
+About 40 minutes.  Walk the list with an APK of the workflow `android.yml` before it is
 released: on GitHub, Actions -> the Android workflow -> Run workflow, with **sign** on.
 
 ## Before you start
@@ -143,6 +143,19 @@ Needs a computer with KT in the same Wi-Fi.
 
 Wrong: "Nothing answers there" although the browser of the phone opens the address, or a code
 that the camera shows and the app does not read.
+
+## 6. Files, Back and the dark theme
+
+| Do | You must see |
+|---|---|
+| In a session, "+", **Files**: choose two | Both stand above the message field |
+| "+", **Take a photo** | Android asks once for the camera; the photo stands above the field |
+| Open a text file of the session and press **Save** | "Saved in Downloads", and the file is there |
+| History, "…" of a session, **Export as a session file** | The same |
+| Save the same two things with the KT of a computer on the page | The same |
+| Settings, **Appearance**, theme **System**; then turn the dark theme of the phone on and off | The page, the strip with the clock and the bar at the bottom change together, and the page is not loaded again |
+| Open a session, a file in it, and go Back three times | Each step goes back one page; only the first page leaves KT |
+| Settings, **Version and updates**, "Programs in this app", **Licences** | Each program with the text of its licence |
 
 ## What to write down
 

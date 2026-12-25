@@ -6,6 +6,7 @@ import {
   writeLocalPref,
 } from "@/platform/prefs/uiPrefs"
 import { inEditor, watchEditorTheme } from "@/platform/desktop/vscode/editor"
+import { tellGround } from "@/platform/device/phoneApp"
 
 export const MIN_UI_ZOOM = 0.6
 export const MAX_UI_ZOOM = 2
@@ -128,8 +129,10 @@ export const useThemeStore = defineStore("theme", {
       const root = document.documentElement
       root.classList.toggle("dark", this.dark)
       // The browser paints its own bar, and the clock's line of a home-screen page, like the top bar.
+      const ground = getComputedStyle(root).getPropertyValue("--v2-chrome").trim()
       const bar = document.querySelector('meta[name="theme-color"]')
-      if (bar) bar.content = getComputedStyle(root).getPropertyValue("--v2-chrome").trim()
+      if (bar) bar.content = ground
+      tellGround(ground)
     },
 
     /** Take the system's light / dark setting until the user has chosen one. */

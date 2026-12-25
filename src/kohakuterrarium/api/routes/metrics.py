@@ -48,7 +48,7 @@ async def read_metrics(service: TerrariumService) -> dict[str, Any]:
     """
     told, connections, jobs = await asyncio.gather(
         *(
-            service.node_call_each(name, timeout=_ANSWER_SECONDS)
+            service.node_call_each(name, timeout=_ANSWER_SECONDS, soon=True)
             for name in (
                 "node.metrics",
                 "creatures.mcp_connections",

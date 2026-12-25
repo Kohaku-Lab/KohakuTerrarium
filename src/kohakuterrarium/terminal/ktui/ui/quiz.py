@@ -3,7 +3,7 @@
 from kohakutui.ui import Button, Markdown, Stack, Text
 from rich.cells import cell_len
 
-from kohakuterrarium.terminal.ktui.ui.slot import Slot
+from kohakuterrarium.terminal.ktui.ui.mount import Box
 from kohakuterrarium.terminal.ktui.ui.values import options, rich, text
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -12,7 +12,7 @@ GAP = "    "
 ROW = 48
 
 
-def _quiz(parent: Slot, node: dict, scope: dict) -> None:
+def _quiz(parent: Box, node: dict, scope: dict) -> None:
     ui = parent.ui
     choices = options(node.get("options"), scope)
     key = ui.key(node, scope) if ui is not None else ""
@@ -29,7 +29,8 @@ def _quiz(parent: Slot, node: dict, scope: dict) -> None:
             segments = [{"label": f"○ {labels[i]}", "value": i} for i in row]
             drawn = box.add(Button(segments=segments, separator=GAP, tone="text"))
             ui.on_select(
-                drawn.node,
+                drawn.spec,
+                key,
                 lambda at: ui.remember(key, at, draw=True),
                 "quiz" if one_row else "quiz_row",
             )

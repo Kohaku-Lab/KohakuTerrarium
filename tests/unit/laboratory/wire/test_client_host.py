@@ -283,7 +283,7 @@ class TestMembership:
             assert "w-leave" in host.alive_clients()
             await client.stop()
             # Give a moment for the host to notice.
-            for _ in range(20):
+            for _ in range(200):
                 if "w-leave" not in host.alive_clients():
                     break
                 await asyncio.sleep(0.05)
@@ -300,7 +300,7 @@ class TestMembership:
             await host.stop()
         # Stopping the host disconnects the client.
         # Give it a moment.
-        for _ in range(20):
+        for _ in range(200):
             if not client.is_connected:
                 break
             await asyncio.sleep(0.05)

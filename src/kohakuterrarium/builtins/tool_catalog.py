@@ -21,15 +21,14 @@ logger = get_logger(__name__)
 
 # Tools intentionally HIDDEN under ``KT_PROFILE=mobile``.  These
 # tools have no working implementation on Android even with the
-# bundled busybox sandbox — either because the platform doesn't
+# bash and git of the app — either because the platform doesn't
 # provide the substrate (long-lived subprocess workers, kernel
 # features), or because the Android SAF model breaks the tool's
 # contract (arbitrary path access).
 #
 # The list is opt-out (not opt-in) so brand-new tools default to
 # being available everywhere; only platform-incompatible tools
-# need to be marked.  ``bash`` is NOT here because we ship a
-# bundled busybox sandbox that makes shell-out workable on Android.
+# need to be marked.  ``bash`` is NOT here: the app brings its own.
 _MOBILE_HIDDEN_TOOLS: frozenset[str] = frozenset({})
 
 

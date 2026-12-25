@@ -95,6 +95,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "중지됨: {limit}분 중 {used}분 사용",
         "steht: {used} von {limit} Minuten verbraucht",
     ),
+    "stopped: the money limit of ${limit} is reached, ${used} used": (
+        "停住了：已達 ${limit} 的金額上限，已用了 ${used}",
+        "停住了：已达 ${limit} 的金额上限，已用了 ${used}",
+        "停止：金額の上限 ${limit} に達しました（${used} を使用）",
+        "중지됨: 금액 한도 ${limit}에 도달, ${used} 사용",
+        "steht: Die Geldgrenze von ${limit} ist erreicht, ${used} verbraucht",
+    ),
+    "stopped: the money limit of ${limit} of {name} is reached": (
+        "停住了：已達 {name} 的 ${limit} 金額上限",
+        "停住了：已达 {name} 的 ${limit} 金额上限",
+        "停止：{name} の金額の上限 ${limit} に達しました",
+        "중지됨: {name}의 금액 한도 ${limit}에 도달",
+        "steht: Die Geldgrenze von ${limit} von {name} ist erreicht",
+    ),
     "blocked: {why}": (
         "卡住：{why}",
         "卡住：{why}",

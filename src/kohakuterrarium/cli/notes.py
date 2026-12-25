@@ -6,11 +6,7 @@ from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from typing import Any
 
-from kohakuterrarium.builtins.command_words.standing import (
-    beside_guards,
-    guard_lines,
-    guards_in,
-)
+from kohakuterrarium.builtins.command_words.standing import guard_lines, guards_in
 from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.packages.installed.newer_words import NEWER_ONES
@@ -19,6 +15,7 @@ from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 
 keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
+notes_to_tell = deferred("kohakuterrarium.core.agent.notes.standing:notes_to_tell")
 standing_of = deferred("kohakuterrarium.core.agent.notes.standing:standing_of")
 to_tell = deferred("kohakuterrarium.packages.installed.newer:to_tell")
 updates_for = deferred("kohakuterrarium.packages.installed.newer:updates_for")
@@ -29,23 +26,12 @@ def warn(text: str) -> None:
     print(say("Warning: {text}", text=text), file=sys.stderr)
 
 
-def _failing_guards(creatures: Iterable[Any]) -> list[tuple[str, dict[str, Any]]]:
-    """The guards of a team that cannot check anything, each with its creature's name."""
-    return [
-        (creature.name, guard)
-        for creature in creatures
-        for guard in guards_in(standing_of(creature.agent))
-    ]
-
-
 def tell_config_notes(creatures: Iterable[Any]) -> None:
     """What the configs of a team say and KT cannot use, and the updates that may repair it.
 
     What :func:`tell_guards` tells is left out.
     """
-    creatures = list(creatures)
-    guards = [guard for _, guard in _failing_guards(creatures)]
-    notes = beside_guards(notes_of_team(creatures), guards)
+    notes = notes_of_team(creatures, notes_to_tell)
     for note in notes:
         warn(reason(note))
     for name, new in updates_for(notes).items():
@@ -55,8 +41,9 @@ def tell_config_notes(creatures: Iterable[Any]) -> None:
 
 def tell_guards(creatures: Iterable[Any]) -> None:
     """The guards of a team that cannot check anything, and what helps."""
-    for name, guard in _failing_guards(creatures):
-        warn("\n".join(guard_lines(name, guard, say)))
+    for creature in creatures:
+        for guard in guards_in(standing_of(creature.agent)):
+            warn("\n".join(guard_lines(creature.name, guard, say)))
 
 
 @asynccontextmanager

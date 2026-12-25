@@ -4,10 +4,19 @@
 :class:`~kohakuterrarium.studio.raising.sessions.Raising`.
 """
 
+import asyncio
+from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.config.load import find_config_file
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.raising import sessions
+from kohakuterrarium.studio.raising.faces import (
+    faces_given,
+    picked_there,
+    records_of,
+)
 from kohakuterrarium.studio.raising.sessions import KEEPER, TRIAL, Raising
 from kohakuterrarium.terrarium.service.node.registry import node_op
 
@@ -200,6 +209,68 @@ async def back_to_one(
     return {**await raising.look(), "folder": str(raising.folder)}
 
 
+@node_op("raising.went_out")
+async def went_out(service: Any, *, ref: str, folder: str) -> None:
+    """The creature or the team at ``ref`` was sent to another machine, into a folder of
+    the name ``folder``."""
+    source = await asyncio.to_thread(_folder_of, ref)
+    records = await records_of(service.engine)
+    if records.went_out(source, folder):
+        await asyncio.to_thread(records.save)
+
+
+@node_op("raising.picked_there")
+async def picked(service: Any, *, place: str, name: str, look: str) -> None:
+    """The user chose a picture for the creature ``name`` of another machine, which is
+    made of ``place`` there."""
+    await picked_there(service.engine, place, name, look)
+
+
+def _folder_of(ref: str) -> Path:
+    found = resolve_any_path(ref)
+    return found.parent if found.is_file() else found
+
+
+@node_op("raising.faces")
+async def faces(service: Any, *, ref: str) -> dict[str, str]:
+    """The pictures of the creature or the team whose config or recipe is at ``ref``, by
+    name, "" for a creature; none when Studio never showed it."""
+
+    return await Raising(service, await asyncio.to_thread(_folder_of, ref)).faces()
+
+
+@node_op("raising.looks")
+async def looks(service: Any, *, creatures: str) -> dict[str, str]:
+    """The picture of every creature in the folder ``creatures``, by the names of their
+    folders; one that was never shown gets its own."""
+
+    def those() -> list[Path]:
+        folder = Path(creatures)
+        inside = sorted(folder.iterdir()) if folder.is_dir() else []
+        return [one for one in inside if one.is_dir() and find_config_file(one)]
+
+    found = {}
+    for one in await asyncio.to_thread(those):
+        found |= {one.name: (await Raising(service, one).faces(first=True))[""]}
+    return found
+
+
+@node_op("raising.copied")
+async def copied(service: Any, *, source: str, copy: str) -> None:
+    """The creature in the folder ``copy`` is that of ``source`` in another place."""
+    records = await records_of(service.engine)
+    if look := records.look(source):
+        records.keep_look(copy, look)
+        await asyncio.to_thread(records.save)
+
+
+@node_op("raising.given")
+async def given(service: Any, *, source: str, given: str) -> None:
+    """The creatures in the folder ``given`` go to somebody else, made of those in
+    ``source``."""
+    await faces_given(service.engine, Path(source), Path(given))
+
+
 @node_op("raising.forget")
 async def forget(service: Any, *, at: dict[str, str]) -> None:
     await Raising(service, **at).forget()
@@ -211,13 +282,17 @@ __all__ = [
     "before",
     "begun",
     "compare",
+    "copied",
     "end_comparison",
+    "faces",
     "forget",
     "generations",
     "give",
     "go_back",
     "load_saved",
+    "given",
     "look",
+    "looks",
     "marks",
     "open_session",
     "remove_creature",

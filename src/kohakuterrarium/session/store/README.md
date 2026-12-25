@@ -65,6 +65,7 @@ store/
     ├── channels.py      ChannelRecordsMixin
     ├── rooms.py         RoomRecordsMixin        what is new, decided or said in a channel
     ├── channel_activity.py                      in which turns a creature last wrote in each channel; a fork forgets it
+    ├── limit_told.py                            the limit a creature last told the user of; a fork forgets it
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
     ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
@@ -173,9 +174,11 @@ killed, or a computer where no folder takes a file, loses them.
 A file that is not there (its drive was pulled out, its folder renamed) is held in the
 same way, and reads of what is not in memory fail at once with the sentence of
 `utils/file/computer.py`. Open handles on a drive that went away stay dead when it is
-back: SQLite then says "disk I/O error" or "locking protocol" for ever. So when an
-attempt fails at a file that is there again, `HeldWrites` takes the rows that wait out
-of the old opening, lets it go and opens the file anew (`_open_anew`), with the
+back: SQLite takes such a file for a busy one, waits ten seconds at every read and write,
+and then says "disk I/O error" or "locking protocol" for ever. So the store keeps a plain
+handle of its own on the file (`FileHold.reaches`, about 2 µs) and asks that first. When it
+is dead, or an attempt fails, at a file that is there again, `HeldWrites` takes the rows
+that wait out of the old opening, lets it go and opens the file anew (`_open_anew`), with the
 writer lock and what `register_companion_closer(..., in_file=True)` named. Meanwhile
 `vault/unopened.py` stands for each table. All that is open on the file must go first:
 connections of one process share SQLite's shared memory, and a dead one keeps the new
@@ -197,7 +200,8 @@ file that is overwritten in place keeps its number and is not noticed, nor is an
 after the last commit of a process that is killed.
 
 The databases beside a session (Drives, session index, waiting messages) let go of a
-dead connection themselves and open the file that is there at the next use.
+dead connection themselves, or of one whose file was exchanged (`FileHold.is_current`),
+and open the file that is there at the next use.
 
 ## What a commit costs
 

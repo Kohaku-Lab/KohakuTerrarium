@@ -14,6 +14,9 @@ _KT = re.compile(
     rf"-m kohakuterrarium|from kohakuterrarium\."
     rf"|[/\\](?:{'|'.join(SHIM_SUBCOMMANDS)})(?:\.exe)?(?=[\"\s]|$)"
 )
+# What a framework Python of macOS is called once it runs, whatever path started it; the
+# one of a virtual environment too, so that only its script tells whose it is.
+_APP_OF_PYTHON = "Python.app/Contents/MacOS/Python"
 _WINDOWS = (
     "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process | "
     'ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)" }'
@@ -38,7 +41,7 @@ def _lines() -> list[str]:
     """Each process of this computer: its id, that of its parent, its command line."""
     if sys.platform == "linux":
         return _from_proc()
-    command = ["ps", "-axww", "-o", "pid=,ppid=,args="]
+    command = ["/bin/ps", "-axww", "-o", "pid=,ppid=,args="]
     if sys.platform == "win32":
         system = os.environ.get("SYSTEMROOT", r"C:\Windows")
         program = rf"{system}\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -57,17 +60,31 @@ def _lines() -> list[str]:
     return done.stdout.decode("utf-8", errors="replace").splitlines()
 
 
+def _own_places() -> tuple[str, ...]:
+    """What the paths begin with that the programs of this KT start from."""
+    folders = own_folders()
+    if sys.prefix == sys.base_prefix:
+        folders.append(Path(sys.base_prefix, "Resources", _APP_OF_PYTHON).parent)
+    places = {str(one) for each in folders for one in (each, each.resolve())}
+    return tuple(os.path.join(os.path.normcase(one), "") for one in places)
+
+
+def _starts_from(command: str, places: tuple[str, ...]) -> bool:
+    program = command.lstrip('"')
+    script = program.partition(f"{_APP_OF_PYTHON} ")[2]
+    return any(os.path.normcase(one).startswith(places) for one in (program, script))
+
+
 def still_open() -> list[int]:
     """Those that a person started, without this command and without their children."""
-    own = tuple(os.path.join(os.path.normcase(one), "") for one in own_folders())
+    own = _own_places()
     parents, found = {}, set()
     for line in _lines():
         pid, parent, command = [*line.split(maxsplit=2), "", "", ""][:3]
         if not (pid.isdigit() and parent.isdigit()):
             continue
         parents[int(pid)] = int(parent)
-        program = os.path.normcase(command.lstrip('"'))
-        if program.startswith(own) and _KT.search(command):
+        if _starts_from(command, own) and _KT.search(command):
             found.add(int(pid))
     above = os.getpid()
     while above in parents:

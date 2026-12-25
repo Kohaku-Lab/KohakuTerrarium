@@ -81,8 +81,8 @@ class BudgetPlugin(BasePlugin):
                 "default": None,
                 "placeholder": '{"soft": 4, "hard": 5}',
                 "doc": (
-                    "US dollars that the session costs, with its sub-agents and the "
-                    "creatures it spawned: {soft: N, hard: M}. At soft the creature is "
+                    "US dollars that the session costs, with its sub-agents, /btw and "
+                    "the creatures it spawned: {soft: N, hard: M}. At soft the creature is "
                     "reminded, at hard the turns of all of them end and the user can "
                     "let them go on. Tokens without a known price or paid by a "
                     "subscription are not counted."
@@ -129,7 +129,8 @@ class BudgetPlugin(BasePlugin):
         """Update limits without losing already-accounted usage."""
         if (limits := _limits(self.options.get("cost_budget"))) != self._more_of:
             self._more_of = limits
-            self._allow(0.0)
+            if not self._recall_more():
+                self._allow(0.0)
         budgets = _build_budget_set(self.options, self._more)
         previous = getattr(self, "_budgets", None)
         retained = dict(self._retained_axes)
@@ -195,9 +196,7 @@ class BudgetPlugin(BasePlugin):
 
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
-        saved = context.get_state(_MORE)
-        if isinstance(saved, dict) and saved.get("of") == self._more_of:
-            self._more = float(saved.get("more") or 0)
+        if self._recall_more():
             self.refresh_options()
         self._told = [list(one) for one in context.get_state(_TOLD) or ()]
 
@@ -283,6 +282,14 @@ class BudgetPlugin(BasePlugin):
         """The money axis once its limit is reached."""
         axis = self._budgets.cost if self._budgets is not None else None
         return axis if axis is not None and axis.last_alarm in _HARD else None
+
+    def _recall_more(self) -> bool:
+        """Take from the session what was allowed beyond the limits as they are now."""
+        saved = self._context.get_state(_MORE) if self._context is not None else None
+        if not isinstance(saved, dict) or saved.get("of") != self._more_of:
+            return False
+        self._more = float(saved.get("more") or 0)
+        return True
 
     def _allow(self, more: float) -> None:
         self._more = more

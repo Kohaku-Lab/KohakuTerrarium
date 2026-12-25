@@ -21,6 +21,13 @@ export const SLOW_MS = 15000
 export const TOGETHER_MS = 2000
 const OUTAGE_GRACE_MS = 60000
 
+const ofCreature = (kind) => (id, creature) =>
+  id && creature ? `${kind}:${encodeURIComponent(id)}/${encodeURIComponent(creature)}` : ""
+
+/** The kinds of one creature: its tools and plugins, what wakes it, its notes. */
+export const modulesKind = ofCreature("modules")
+export const triggersKind = ofCreature("triggers")
+export const memoryKind = ofCreature("memory")
 /** The kinds of one session: its details, its drives, one of them, its guests. */
 export const sessionKind = (id) => (id ? `session:${id}` : "")
 export const driveKind = (id) => (id ? `drives:${id}` : "")

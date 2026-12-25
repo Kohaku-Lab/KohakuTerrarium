@@ -231,6 +231,8 @@
   "settings.moduleInfo.plugin.browser.standing.limited": "Uses an empty browser of its own, because its network is limited. The logins from the settings are not used there.",
   "settings.moduleInfo.plugin.browser.standing.own": "Uses a browser of its own, as its options say. The logins from the settings are not used there.",
   "settings.moduleInfo.plugin.browser.standing.apart": "Uses an empty browser of its own, because its account may not use the programs of the computer.",
+  "settings.moduleHeld": "The plugin {name} does not offer this now.",
+  "settings.moduleInfo.plugin.browser.standing.off": "This creature does not use the browser: its option says off.",
   "settings.moduleInfo.plugin.browser.standing.closed": "The browser is not turned on.",
   "settings.moduleInfo.plugin.browser.standing.missing": "The browser is turned on, but there is none yet.",
   "settings.moduleInfo.plugin.computer.standing.closed": "No computer to work at is turned on.",

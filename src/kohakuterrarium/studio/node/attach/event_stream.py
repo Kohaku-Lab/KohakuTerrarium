@@ -554,6 +554,12 @@ _STREAM_METADATA_KEYS = (
     "works_in_users",
     "background",
     "subagent",
+    # What a side conversation (`/btw`) is and what can be done with it.
+    "title",
+    "status",
+    "started_at",
+    "ended_at",
+    "way_on",
     "tool",
     "call",
     "interrupted",

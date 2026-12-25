@@ -372,7 +372,7 @@ class SessionIndex:
         return is_full(folder)
 
     def _reaches(self) -> bool:
-        if self._doubted:
+        if self._doubted or not self._hold.is_current():
             return False
         try:
             self._meta.get("schema_version")

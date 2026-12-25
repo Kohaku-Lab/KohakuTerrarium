@@ -15,6 +15,7 @@ import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { canvasPicture } from "@/features/session/model/canvas/conversationFiles"
 import { artifactFileName, artifactViewer } from "@/features/session/model/widgets/widgetData"
 import { copyImage, copyText, saveBlob } from "@/platform/clipboard/clipboardMedia"
+import { inPhoneApp } from "@/platform/device/phoneApp"
 import { useI18n } from "@/platform/i18n/i18n"
 import { pearlFile } from "@/features/canvas/store/pearlFile"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
@@ -145,7 +146,8 @@ export function useCanvasView() {
     return [
       running && { id: "reload", icon: "i-carbon-renew", label: t("pearl.reload") },
       running && { id: "fullscreen", icon: "i-carbon-maximize", label: t("pearl.fullscreen") },
-      running && { id: "openInTab", icon: "i-carbon-new-tab", label: t("pearl.newTab") },
+      running &&
+        !inPhoneApp() && { id: "openInTab", icon: "i-carbon-new-tab", label: t("pearl.newTab") },
       { id: "download", icon: "i-carbon-download", label: t("pearl.download") },
       !!entry.pearl &&
         canvas.isLive.value && {

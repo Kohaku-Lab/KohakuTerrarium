@@ -69,7 +69,7 @@ class ModelCommand(BaseUserCommand):
                 if variations:
                     parts = []
                     for group_name in sorted(variations):
-                        options = sorted((variations[group_name] or {}).keys())
+                        options = variations[group_name] or {}
                         parts.append(f"{group_name}={{{'|'.join(options)}}}")
                     variation_note = "  [" + "; ".join(parts) + "]"
                 lines.append(

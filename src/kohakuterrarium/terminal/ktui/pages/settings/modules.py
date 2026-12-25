@@ -10,7 +10,12 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Picker
 
 from kohakuterrarium.builtins.command_words.origins import said_origin
-from kohakuterrarium.builtins.module_words import ModuleWords, together
+from kohakuterrarium.builtins.module_words import (
+    ModuleWords,
+    holder_of,
+    together,
+    why_held,
+)
 from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.pages.settings.options import (
     NO_VALUE,
@@ -60,6 +65,8 @@ def _about(module: dict) -> str:
 
 def _switch(module: dict) -> Row:
     label, detail = module["name"], _about(module)
+    if module.get("held_back_by"):
+        label = f"  {label}"
     if module.get("group"):
         words = ModuleWords(module, system_language())
         now = words.standing if module.get("enabled") else ""
@@ -74,10 +81,22 @@ def _switch(module: dict) -> Row:
     )
 
 
-def _entry(modules: list[dict]) -> list[Row]:
+def _held(tool: dict, loaded: list[dict]) -> Row:
+    """The row above tools that a plugin keeps back now: why, and the way to its page."""
+    plugin = holder_of(tool, loaded) or {}
+    words = ModuleWords(plugin, system_language())
+    to_turn_on = plugin.get("standing") in ("closed", "missing")
+    page = f"page:{at}" if to_turn_on and (at := page_of([plugin])) else ""
+    why = why_held(tool, loaded, system_language())
+    return Row(words.part, why, action=page, enter="open" if page else "")
+
+
+def _entry(modules: list[dict], loaded: list[dict]) -> list[Row]:
     """A module, or what several of them are together: a row that leads to their page
     and a switch for each."""
     rows = [row for m in modules for row in (_switch(m), *_gaps(m))]
+    if modules[0].get("held_back_by"):
+        return [_held(modules[0], loaded), *rows]
     if not modules[0].get("group"):
         return rows
     words = ModuleWords(modules[0], system_language())
@@ -146,11 +165,16 @@ class Modules:
                 self._loading.add(cid)
                 self.shell.spawn(self.load(cid))
             return [Row(say("loading…"), faint=True)]
+        loaded = self.loaded[cid]
+        # what an unlisted plugin keeps back is no more to be seen than the plugin
+        shown = [
+            m for m in loaded if (holder_of(m, loaded) or {}).get("listed") is not False
+        ]
         return [
             row
             for kind in kinds
-            for modules in together(m for m in self.loaded[cid] if m["type"] == kind)
-            for row in _entry(modules)
+            for modules in together(m for m in shown if m["type"] == kind)
+            for row in _entry(modules, loaded)
         ]
 
     async def load(self, cid: str) -> None:

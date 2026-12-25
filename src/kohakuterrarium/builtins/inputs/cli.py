@@ -12,7 +12,7 @@ from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.user_command.base import UserCommandResult
-from kohakuterrarium.session.command_answers import keep_answer
+from kohakuterrarium.session.command_answers import keep_answer, told_by_events
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
@@ -201,6 +201,8 @@ class CLIInput(BaseInputModule):
                     keep_answer(agent, line, result)
                     if result.error:
                         print(say("Error: {error}", error=result.error))
+                    elif told_by_events(result):
+                        pass
                     elif result.output and result.consumed:
                         print(result.output)
                     if self._exit_requested:

@@ -138,6 +138,32 @@ async def test_the_user_is_told_when_the_harness_begins_anew(
     assert (second.restored is None) == bool(told)
 
 
+async def test_the_user_is_told_when_the_harness_loses_its_conversation_while_it_runs(
+    store,
+):
+    asked: list[str] = []
+
+    async def loses(creature, inputs):
+        creature.host.begins_anew()
+        asked.append(creature.host.system_prompt())
+
+    creature, out = build(turns=[[("text", "a")], [loses, ("text", "b")]])
+    creature.attach_session_store(store)
+    async with creature:
+        await creature.run("a")
+        creature.set_system_prompt_section("rule", "Speak softly.")
+        creature.refresh_system_prompt()
+        await creature.run("b")
+        assert [one["note"]["kind"] for one in out.of("file_note")] == [
+            "new_conversation"
+        ]
+        await creature.run("c")
+    # The prompt of the new conversation has what the former one was told later.
+    assert "Speak softly." in asked[0]
+    assert len(out.of("file_note")) == 1
+    assert store.state[KEY]["state"] == {"counter": 3}
+
+
 async def test_without_resume_nothing_is_saved_or_restored(saved):
     class NoResume(ScriptedExternalCreature):
         interfaces = ScriptedExternalCreature.interfaces - {"resume"}

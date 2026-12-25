@@ -8,7 +8,7 @@
     <p v-if="drive.last" class="m-0 kt-text-caption text-warm-500 break-words line-clamp-2" :title="drive.last" data-test="stopped-last">{{ drive.last }}</p>
     <form v-if="!readonly" class="mt-1 flex flex-wrap items-center gap-2 kt-text-caption" @submit.prevent="goOn">
       <label v-if="drive.limit" class="self-stretch flex items-center gap-1.5 text-warm-600 dark:text-warm-300"> <input v-model.number="more" type="number" min="1" required inputmode="numeric" class="kt-v2-edge w-16 h-full px-2 py-1 rounded-md border bg-transparent text-right font-mono text-warm-800 dark:text-warm-100" data-test="stopped-more" />{{ t(`more.${drive.reason}`, { n: more }) }} </label>
-      <button type="submit" class="px-2.5 py-1 rounded-md bg-iolite text-white font-medium hover:bg-iolite-shadow disabled:opacity-60" :disabled="asking" data-test="stopped-go-on">{{ t(drive.limit ? "stop.giveMore" : "stop.goOn") }}</button>
+      <button type="submit" class="px-2.5 py-1 rounded-md bg-iolite text-white font-medium hover:bg-iolite-shadow disabled:opacity-60" :disabled="asking" data-test="stopped-go-on">{{ drive.money?.more ? words.allow(drive.money.more) : t(drive.limit ? "stop.giveMore" : "stop.goOn") }}</button>
       <button type="button" class="kt-v2-edge px-2.5 py-1 rounded-md border text-warm-700 dark:text-warm-200 hover:border-iolite/50 disabled:opacity-60" :disabled="asking" data-test="stopped-finish" @click="decide(() => drivesAPI.finish(sessionId, drive.drive_id))">{{ t("stop.done") }}</button>
     </form>
   </section>

@@ -15,7 +15,9 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.vault.apart import program
+from kohakuterrarium.session.vault.apart.branched import Branched, branch
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 from kohakuterrarium.utils.process.interpreter import python_command
 
 logger = get_logger(__name__)
@@ -46,8 +48,14 @@ def _work(busy: float | None = None) -> Iterator[Give]:
             raise
 
 
-def _start(busy: float) -> subprocess.Popen | None:
+def _start(busy: float) -> subprocess.Popen | Branched | None:
     """The process; None where a program cannot start another one."""
+    if is_mobile_profile():
+        try:
+            return branch(busy)
+        except OSError as exc:
+            logger.warning("Session file read in this process", error=str(exc))
+            return None
     command = [*python_command(), "-I", "-S", program.__file__]
     command.append(str(busy))
     pipe = subprocess.PIPE
@@ -58,7 +66,7 @@ def _start(busy: float) -> subprocess.Popen | None:
         return None
 
 
-def _ask(child: subprocess.Popen, order: str, values: tuple) -> Any:
+def _ask(child: subprocess.Popen | Branched, order: str, values: tuple) -> Any:
     try:
         pickle.dump((order, values), child.stdin)
         child.stdin.flush()

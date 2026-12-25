@@ -157,7 +157,7 @@ plugins:
 
 如果这个插件曾经限制生物，就把起限制作用的选项写在 `limits` 下，并写上现在由哪个 `插件.选项` 负责，没有就留空：`limits: {max_flies: feeder.flies}`。选项分几级时，也写上真正起作用的那一级：`budget.turn_budget.hard`。在设置文件、保存的会话或“设置”的默认值里设过它的人，会最先读到这个上限已经无效，直到在新的地方设好为止。
 
-包或其中一项的 `description`，可以用 `description_i18n` 写成其他语言；网页和 `kt-ui` 显示用户的那一种：
+包或其中一项的 `description`，可以用 `description_i18n` 写成其他语言；网页和 ktui 显示用户的那一种：
 
 ```yaml
 creatures:
@@ -225,7 +225,7 @@ KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应
 | `settings.moduleField.<option>.label`、`.doc`、`.placeholder` | 同上，用于包里几个模块都有的选项 |
 | `settings.moduleValue.<value>` | 同上，用于一个值 |
 
-`<type>` 是 `plugin`、`tool`、`native_tool`（由模型的服务运行的工具）或 `subagent`。网页、Studio、`kt-ui` 和 `/module` 都会显示这些文字。文件没写到的显示英文；读不了的文件当作不存在。`kt validate` 会指出对不上任何模块、选项或值的键。KohakuTerrarium 2.x 不读这个文件夹。
+`<type>` 是 `plugin`、`tool`、`native_tool`（由模型的服务运行的工具）或 `subagent`。网页、Studio、ktui 和 `/module` 都会显示这些文字。文件没写到的显示英文；读不了的文件当作不存在。`kt validate` 会指出对不上任何模块、选项或值的键。KohakuTerrarium 2.x 不读这个文件夹。
 
 ### 需要的其他包
 

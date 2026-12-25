@@ -15,7 +15,7 @@
       <button v-if="ending" type="button" class="kt-question-tool" :title="t('chat.widget.minimize')" :aria-label="t('chat.widget.minimize')" @click="unfolded = false"><span class="i-carbon-chevron-up" /></button>
     </header>
     <p class="m-0 mt-0.5 mb-2 ml-6 kt-text-caption" :class="!ending && spec.wait !== false ? 'text-amber-shadow dark:text-amber-light' : 'text-warm-500'" :id="stateId" data-test="question-state">{{ state }}</p>
-    <QuestionText :spec="spec"><ShownList :items="ending ? shown : shown.filter((item) => !item.option)" :version="leaves" @open="open" /></QuestionText>
+    <QuestionText :spec="spec" :machine="widget.machine"><ShownList :items="ending ? shown : shown.filter((item) => !item.option)" :version="leaves" @open="open" /></QuestionText>
     <QuestionAnswer v-if="answerable" :id="widget.id" class="mt-3" pictures :spec="spec" :machine="widget.machine" @open="open" @answer="(action, values) => props.host.send(action, values)" />
     <AnswerGiven v-else-if="ending" class="mt-3" :spec="spec" :resolution="resolution" />
   </article>

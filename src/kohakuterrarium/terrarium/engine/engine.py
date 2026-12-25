@@ -66,6 +66,7 @@ from kohakuterrarium.terrarium.creature.host import (
     CreatureBuildInput,
     build_creature,
 )
+from kohakuterrarium.terrarium.creature.looks import keep_no_look, no_look_kept
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.engine.arrivals import Arrivals
 from kohakuterrarium.terrarium.events import (
@@ -214,6 +215,10 @@ class Terrarium:
         self.looks_beyond: Callable[[str], tuple[Iterable[str], Iterable[str]]] = (
             lambda _graph_id: ((), ())
         )
+        # The look that is kept for what a new creature is made of, "" for none.
+        self.look_kept: Callable[[Creature], Awaitable[str]] = no_look_kept
+        # Keeps the look the user chose for a creature for what that is made of.
+        self.keep_look: Callable[[Creature, str], Awaitable[None]] = keep_no_look
         # Told the id of a creature and the look the user chose for it.
         self.look_chosen: Callable[[str, str], None] = lambda _id, _look: None
         # Where splits put new session files when there is no session dir.

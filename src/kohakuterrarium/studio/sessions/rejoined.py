@@ -24,6 +24,7 @@ from kohakuterrarium.terrarium.multi_node.away.retire import retire_taken
 from kohakuterrarium.terrarium.multi_node.bridges import learn_bridges
 from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
+from kohakuterrarium.terrarium.multi_node.soon import list_soon
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
@@ -52,10 +53,10 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
     await delete_waiting_copies(service, node_id)
     await delete_waiting_pearls(service, node_id)
     while node_id in service.connected_nodes():
-        creatures = await service.list_creatures()
+        creatures = await service.list_creatures(nodes={node_id})
         if node_id not in service.unanswered_nodes():
             if await carry_out(service):
-                creatures = await service.list_creatures()
+                creatures = await service.list_creatures(nodes={node_id})
             _leave_taken(service, node_id)
             await _enter(service, node_id, creatures)
             await _join_teams(service, node_id)
@@ -88,22 +89,29 @@ async def stop_returned(
 
 
 async def follow_sessions(
-    service: "TerrariumService", *, nodes: Collection[str] | None = None
+    service: "TerrariumService",
+    *,
+    nodes: Collection[str] | None = None,
+    wait: bool = False,
 ) -> None:
     """Take in what the workers run now, or those of ``nodes`` alone.
 
     Sessions that ended leave the registry, those that a merge or a split began come
     in, and the others get their present creatures and status. What a worker that
-    does not answer ran last stays.
+    does not answer ran last stays, as that of one that answers late does until then.
+    With ``wait`` the ``nodes`` are waited for.
     """
-    asked = {} if nodes is None else {"nodes": nodes}
+    late: set[str] = set()
     try:
-        creatures = await service.list_creatures(**asked)
+        if wait:
+            creatures = await service.list_creatures(nodes=nodes)
+        else:
+            creatures, late = await list_soon(service, nodes=nodes)
     except Exception as exc:  # noqa: BLE001 - what is known stays
         logger.debug("creatures of the workers not read", error=str(exc))
         return
     answered = set(getattr(service, "connected_nodes", tuple)())
-    answered -= set(getattr(service, "unanswered_nodes", dict)())
+    answered -= late | set(getattr(service, "unanswered_nodes", dict)())
     if nodes is not None:
         answered &= set(nodes)
     sessions: dict[str, dict[str, Any]] = {}

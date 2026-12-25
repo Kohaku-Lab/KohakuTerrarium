@@ -221,6 +221,7 @@ class HeldTable:
 
     def _reach(self, *keys: Any) -> None:
         """Raise when a row, or all of them, would have to come from a file that is away."""
+        self._writes.look_first()
         if (away := self._writes.away) is None:
             return
         if not keys or not set(map(_key, keys)).issubset(self.raw.waiting_keys()):

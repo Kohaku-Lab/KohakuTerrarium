@@ -27,7 +27,7 @@
 
       <EarlyRows v-if="!setupFirst" touch />
       <template v-if="open.length">
-        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="waiting.count.value" />
+        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="openCount(open)" />
         <template v-for="item in open" :key="item.key">
           <CutOffRow v-if="item.cutOff" :item="item" :session="waiting.sessionName(item.sessionId)" @open="pickWaiting(item)" />
           <WaitingRow v-else :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
@@ -118,6 +118,7 @@ import CutOffRow from "@/features/waiting/CutOffRow.vue"
 import PromptSheet from "@/features/waiting/PromptSheet.vue"
 import WaitingRow from "@/features/waiting/WaitingRow.vue"
 import { approvalOf } from "@/state/waiting/approval"
+import { openCount } from "@/features/waiting/model"
 import { useWaiting } from "@/features/waiting/useWaiting"
 import { useShellKind } from "@/platform/device/useShellKind"
 import EarlyRows from "@/features/lab/shared/EarlyRows.vue"

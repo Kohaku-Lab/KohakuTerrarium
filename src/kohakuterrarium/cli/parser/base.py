@@ -65,10 +65,25 @@ class Parser(argparse.ArgumentParser):
 
     def parse_known_args(self, args=None, namespace=None) -> tuple[Any, list[str]]:
         """What a command cannot use is its own mistake, said with its own usage."""
+        if args is not None:
+            args = self._with_keys_joined(list(args))
         known, left = super().parse_known_args(args, namespace)
         if left and args is not None and " " in self.prog:
             self.error("unrecognized arguments: " + " ".join(left))
         return known, left
+
+    def _with_keys_joined(self, args: list[str]) -> list[str]:
+        """``args`` with ``--token KEY`` as ``--token=KEY``: a key may begin with ``-``."""
+        joined: list[str] = []
+        while args:
+            word = args.pop(0)
+            if word == "--":
+                return [*joined, word, *args]
+            is_key = word.endswith("token") and word in self._option_string_actions
+            if is_key and args and args[0] not in self._option_string_actions:
+                word = f"{word}={args.pop(0)}"
+            joined.append(word)
+        return joined
 
     def error(self, message: str) -> NoReturn:
         choice = _CHOICE.fullmatch(message)

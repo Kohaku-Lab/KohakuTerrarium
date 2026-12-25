@@ -14,7 +14,6 @@ Each helper receives the service explicitly because replication mutates its
 cluster-link and cross-subscription caches.
 """
 
-import asyncio
 from collections.abc import Collection, Iterable
 from typing import TYPE_CHECKING, Any
 
@@ -24,23 +23,31 @@ from kohakuterrarium.terrarium.events import (
     DisconnectionResult,
 )
 from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
-from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels.hearing import (
     forget_hearing,
     hearing,
     stop_hearing,
 )
-from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.channels.reading import (
+    channels_of,
+    cluster_members_for,
+)
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import SubscribesOthers
+from kohakuterrarium.terrarium.multi_node.late import SOON_SECONDS, NotYetError
 from kohakuterrarium.terrarium.multi_node.record import record_of, teams_changed
+from kohakuterrarium.terrarium.multi_node.soon import list_soon
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.service.dto import CreatureInfo
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
 
 logger = get_logger(__name__)
+
+# The machine that hears waits itself for the one that sends.
+_PARTED_SECONDS = 2 * SOON_SECONDS
 
 
 async def local_broadcast_adapter(
@@ -136,7 +143,7 @@ async def unsubscribe(
 ) -> None:
     """Undo :func:`subscribe` for one graph, None: for all that heard the channel.
 
-    For a worker that is away also once it is back.
+    For a worker that is away also once it is back. One that is late does it by itself.
     """
     my_node, peer_node, peer_graph, channel = key
     stop_hearing(service, key, target_graph)
@@ -151,14 +158,17 @@ async def unsubscribe(
     bcast = await local_broadcast_adapter(service)
     if bcast is None or my_node not in service._remotes:
         return
+    told = bcast.proxy_unsubscribe(
+        proxy_node=my_node,
+        peer_node=peer_node,
+        graph_id=peer_graph,
+        channel=channel,
+        target_graph_id=target_graph,
+    )
     try:
-        await bcast.proxy_unsubscribe(
-            proxy_node=my_node,
-            peer_node=peer_node,
-            graph_id=peer_graph,
-            channel=channel,
-            target_graph_id=target_graph,
-        )
+        await record.late.ask(my_node, told, within=_PARTED_SECONDS)
+    except NotYetError:
+        logger.info("a machine stops hearing a channel later", node=my_node)
     except Exception:
         logger.debug("cross-node broadcast unsubscribe failed", exc_info=True)
 
@@ -180,10 +190,13 @@ def forget_graphs(service: Any, graph_ids: Iterable[str]) -> None:
     teams_changed(service)
 
 
-async def _graph_aliases(remote: Any, graph_id: str) -> dict[str, set[str]]:
+def _graph_aliases(
+    creatures: Iterable["CreatureInfo"], graph_ids: Collection[str]
+) -> dict[str, set[str]]:
+    """What the creatures of these graphs are called: name -> their ids."""
     aliases: dict[str, set[str]] = {}
-    for info in await remote.list_creatures():
-        if info.graph_id != graph_id:
+    for info in creatures:
+        if info.graph_id not in graph_ids:
             continue
         for alias in {info.name, getattr(info, "config_name", None)}:
             if alias:
@@ -201,24 +214,6 @@ def _logical_graph_members(
     return members or {(node_id, graph_id)}
 
 
-async def _logical_graph_aliases(
-    service: "MultiNodeTerrariumService",
-    members: set[tuple[str, str]],
-) -> dict[str, set[str]]:
-    """Collect aliases across every worker-local graph in one component."""
-    alias_sets = await asyncio.gather(
-        *(
-            _graph_aliases(service.service_for(node_id), graph_id)
-            for node_id, graph_id in sorted(members)
-        )
-    )
-    aliases: dict[str, set[str]] = {}
-    for member_aliases in alias_sets:
-        for alias, creature_ids in member_aliases.items():
-            aliases.setdefault(alias, set()).update(creature_ids)
-    return aliases
-
-
 async def guard_names_across(
     service: "MultiNodeTerrariumService",
     sender_home: str,
@@ -231,9 +226,11 @@ async def guard_names_across(
     receiver_members = _logical_graph_members(service, receiver_home, receiver_graph)
     if sender_members & receiver_members:
         return
-    sender_aliases, receiver_aliases = await asyncio.gather(
-        _logical_graph_aliases(service, sender_members),
-        _logical_graph_aliases(service, receiver_members),
+    nodes = {node for node, _graph in sender_members | receiver_members}
+    listed, _late = await list_soon(service, nodes=nodes)
+    sender_aliases, receiver_aliases = (
+        _graph_aliases(listed, {graph for _node, graph in members})
+        for members in (sender_members, receiver_members)
     )
     conflicts = sorted(set(sender_aliases) & set(receiver_aliases))
     if not conflicts:
@@ -260,9 +257,11 @@ async def cross_node_connect(
       1. Resolve / create the channel name (auto if not given).
       2. Ensure both nodes have a channel object of that name in the
          receiver's graph.
-      3. Wire sender's send-side on sender's node.
-      4. Wire receiver's listen-side on receiver's node.
-      5. Cross-subscribe via terrarium.broadcast so sender's local
+      3. Make the two graphs one team, so that the receiver is given what the
+         sender's side has of the channel.
+      4. Wire sender's send-side on sender's node.
+      5. Wire receiver's listen-side on receiver's node.
+      6. Cross-subscribe via terrarium.broadcast so sender's local
          sends forward to receiver's node, where the inject path
          replays into the local channel registry and fires the
          receiver's listener.
@@ -295,38 +294,32 @@ async def cross_node_connect(
             await service.service_for(node_id).add_channel(gid, chan_name)
         except Exception:
             logger.debug("add_channel on %s for %s already present", node_id, chan_name)
+    sender, receiver = (
+        (sender_home, info_send.graph_id),
+        (receiver_home, info_recv.graph_id),
+    )
+    link = frozenset({sender, receiver})
+    if is_new:
+        record_cluster_link(service, link)
     # Per-side wiring.
-    await service.wire_creature(
-        info_send.graph_id, sender_id, chan_name, "send", enabled=True
-    )
-    await service.wire_creature(
-        info_recv.graph_id, receiver_id, chan_name, "listen", enabled=True
-    )
+    try:
+        await service.wire_creature(
+            info_send.graph_id, sender_id, chan_name, "send", enabled=True
+        )
+        await service.wire_creature(
+            info_recv.graph_id, receiver_id, chan_name, "listen", enabled=True
+        )
+    except Exception:
+        if is_new:
+            drop_cluster_link(service, link)
+        raise
     # Cross-subscribe — ask receiver_home to subscribe ITSELF to
     # sender_home so sender's local sends fan out to the receiver.
     # The host can't issue ``subscribe`` directly because the
     # subscribe-side records the *calling* node, and that's the host,
     # not receiver_home.  ``proxy_subscribe`` round-trips so the
     # subscription topology matches the wire direction.
-    await subscribe(
-        service,
-        (receiver_home, info_recv.graph_id),
-        (sender_home, info_send.graph_id),
-        chan_name,
-    )
-    # Cluster-graph linkage: connect() over a cross-site bridge also
-    # makes sender's graph and receiver's graph one logical cluster.
-    # Record it for ``runtime_graph_snapshot``.
-    if is_new:
-        record_cluster_link(
-            service,
-            frozenset(
-                {
-                    (sender_home, info_send.graph_id),
-                    (receiver_home, info_recv.graph_id),
-                }
-            ),
-        )
+    await subscribe(service, receiver, sender, chan_name)
     return ConnectionResult(
         channel=chan_name,
         graph_id=info_send.graph_id,
@@ -442,11 +435,8 @@ async def graphs_with_channel(
     graph_id: str,
 ) -> list[tuple[str, str]]:
     """The ``(node, graph)`` pairs of a graph's cluster that host ``channel``."""
-    answers = await ask_each(
-        (member, service._remotes[member[0]].list_channels(member[1]))
-        for member in cluster_members_for(service, graph_id)
-        if member[0] != exclude and member[0] in service._remotes
-    )
+    members = cluster_members_for(service, graph_id)
+    answers = await channels_of(service, [one for one in members if one[0] != exclude])
     return [
         member
         for member, channels in answers

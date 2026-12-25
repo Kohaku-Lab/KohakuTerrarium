@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+from kohakuterrarium.modules.plugin.calls import StopTurn
 from kohakuterrarium.terrarium.drive.models import (
     DriveAssignment,
     DriveDelivery,
@@ -69,6 +70,7 @@ class ManagerStandingMixin:
             verdict,
             assigned=assigned,
             proposed=proposed,
+            held=self._held(assignment),
         )
         if stopped or not assigned or not getattr(verdict, "re_arm", False):
             return Standing(stopped=stopped)
@@ -78,6 +80,13 @@ class ManagerStandingMixin:
             named = self._sink.waited_for(assignment.assignee_creature_id)
             return Standing(waits_for=tuple(named))
         return Standing(goes_on_at=self._next_turn(record, assignment, deliveries))
+
+    def _held(self, assignment: DriveAssignment | None) -> StopTurn | None:
+        """The limit that holds back the creature of a drive."""
+        look = getattr(self._sink, "held_by", None)
+        if look is None or not (assignment and assignment.assignee_creature_id):
+            return None
+        return look(assignment.assignee_creature_id)
 
     async def _would_go_on(self, record: DriveRecord) -> bool:
         """Whether ``record`` gets a further turn that nobody has to ask for."""

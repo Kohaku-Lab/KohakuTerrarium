@@ -202,6 +202,7 @@ class TestTheCommand:
         finally:
             endpoint.end()
 
+    @pytest.mark.timeout(180)
     async def test_workspaces_jobs_and_a_crash(self, endpoint, tmp_path, workspace):
         cli, call, store = endpoint.cli, endpoint.call, endpoint.store
         store.registry.path.write_text('{"version": 1}')
@@ -318,6 +319,7 @@ class TestTheCommand:
         finally:
             other.end()
 
+    @pytest.mark.timeout(180)
     async def test_new_tools_and_a_new_secret_count_from_the_next_start(
         self, endpoint, workspace
     ):

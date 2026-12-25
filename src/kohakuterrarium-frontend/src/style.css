@@ -1148,16 +1148,21 @@ input:placeholder-shown {
 }
 
 .kohaku-pulse {
-  animation: amber-pulse 1.5s steps(22, jump-none) infinite;
+  animation: amber-pulse calc(44s / 30) steps(22, jump-none) infinite;
 }
 
-/* Stepped timing: a looping indicator presents about 30 frames a second, not one per refresh. */
+/* Stepped timing: a looping indicator shows 30 pictures a second, not one per refresh. Each step
+   takes 1/30 s in all of them, so that they change together (platform/device/inStep.js). */
 :root .animate-spin {
   animation-timing-function: steps(30);
 }
 
 :root .animate-pulse {
   animation-timing-function: steps(30, jump-none);
+}
+
+:root .el-icon.is-loading {
+  animation-timing-function: steps(60);
 }
 
 /* A pressed refresh button turns its icon once, also when what it brings is the same as before. */

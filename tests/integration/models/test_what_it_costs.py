@@ -236,7 +236,7 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
         look = call("explore", "count the files", run_in_background="false")
         bill.answers = {"look around": look}
         ended = await ann.run("look around")
-        assert ended.status == "stopped" and "sub-agents included" in ended.error
+        assert ended.status == "stopped" and "/btw" in ended.error
         assert len(bill.calls) == 3
         assert await paid(ann) == pytest.approx(3 * one, rel=0.1)
         assert (await ann.run("what did you find?")).status == "stopped"
@@ -263,7 +263,7 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
         said = [str(row) for row in ann.controller.conversation.to_messages()]
         for words in ("what did you find?", "and now?"):
             assert any(words in row for row in said)
-        # Where the limit stops only such a question, more is allowed for the next one,
+        # Where the limit stops only such a question, it goes on once more is allowed,
         # and the creature, which has nothing left to do, is not woken.
         told = {}
         for _ in range(3):
@@ -271,12 +271,20 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
             _, told = ann.subagent_manager.side_conversation(side)
             if told.get("stop_parts"):
                 break
-        assert told["stop_parts"]["more"]
+        assert told["stop_parts"]["more"] and told["way_on"] == "more"
         before = len(bill.calls)
-        assert ann.allow_more()
-        side = await _ask_beside(ann, "And now?")
+        for command in ("--more", f"--more {side}"):
+            went = await BtwCommand().execute(command, UserCommandContext(agent=ann))
+            await ann.subagent_manager.wait_for(side)
+        assert went.error
         await wait_until(lambda: not ann.is_processing, timeout=20)
         assert len(bill.calls) == before + 1
+        said, meta = ann.subagent_manager.side_conversation(side)
+        asked = [m for m in said.get_messages() if "how much longer" in str(m.content)]
+        assert len(asked) == 1 and said.get_last_message().role == "assistant"
+        assert (meta["status"], meta["way_on"]) == ("done", "ask")
+        assert told["title"] == meta["title"]
+        assert told["ended_at"] <= meta["started_at"] <= meta["ended_at"]
 
 
 async def test_a_price_of_the_users_counts_from_the_limit_to_the_report(
@@ -648,6 +656,98 @@ async def test_a_goal_that_stopped_says_so_until_the_user_decides(
         done = await service.get_drive(goal, **who)
         assert done.record.status is DriveStatus.COMPLETED and done.stopped is None
         await wait_until(lambda: not saved(), timeout=20)
+
+
+async def test_a_goal_rests_at_the_money_limit_until_more_is_allowed(bill, tmp_path):
+    """Fault: it went on getting turns that asked no model, and said nothing of it."""
+    budget = [{"name": "budget", "options": {}}]
+    tools = [{"name": "glob", "type": "builtin"}]
+    bill.answers = {"tidy the logs": call("glob", pattern="*.log")}
+    sessions = tmp_path / "sessions"
+    who = {"actor": USER, "is_privileged": True}
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        service = LocalTerrariumService(engine)
+        lead = await engine.add_creature(
+            _creature(tmp_path, "lead", plugins=budget, tools=tools),
+            is_privileged=True,
+        )
+        # What one below it spends counts for the limit of the lead.
+        below = await engine.add_creature(
+            _creature(tmp_path, "below", tools=tools),
+            graph=lead.graph_id,
+            parent_creature_id=lead.creature_id,
+        )
+        path = Path(lead.agent.session_store.path)
+        await lead.run("hello")
+        limit = 8 * paid_usd(await lead.agent.whole_cost())
+        lead.agent.plugin_options.set("budget", {"cost_budget": {"hard": limit}})
+        goals = {}
+        for one in (lead, below):
+            made = await create_record(
+                service,
+                graph_id=lead.graph_id,
+                actor=USER,
+                body={
+                    "kind": "goal",
+                    "title": f"Work of {one.name}",
+                    "scope_type": "graph",
+                    "spec": build_goal_spec(
+                        "tidy the logs", autonomy="continue_when_ready"
+                    ),
+                    "assignee_creature_id": one.creature_id,
+                },
+                is_privileged=True,
+                operator=True,
+            )
+            goals[one.name] = made["drive_id"]
+
+        async def rests(service, name: str, above: bool) -> dict:
+            async def look() -> dict:
+                view = await service.get_drive(goals[name], **who)
+                return view.stopped or {}
+
+            stopped = await look()
+            while stopped.get("reason") != "money":
+                await asyncio.sleep(0.05)
+                stopped = await look()
+            assert ("name" in stopped["money"]) is above
+            assert "money limit of $" in stop_text(stopped)
+            return stopped
+
+        def stops(engine, name: str) -> list[str]:
+            [one] = [c for c in engine.list_creatures() if c.name == name]
+            events = one.agent.session_store.get_events(name)
+            return [e["error"] for e in events if e["type"] == "processing_error"]
+
+        await asyncio.wait_for(rests(service, "lead", False), 30)
+        await asyncio.wait_for(rests(service, "below", True), 30)
+        calls = len(bill.calls)
+        ended = [
+            row.acknowledged_at
+            for goal in goals.values()
+            for row in await engine.drives.manager_for(
+                lead.graph_id
+            ).repository.list_deliveries(goal)
+        ]
+        assert sum(at is not None for at in ended) <= calls
+
+        # Allowing more lets the lead and the one below it go on.
+        await go_on_record(service, goals["lead"], **who)
+        await wait_until(lambda: len(bill.calls) >= calls + 2, timeout=30)
+        await asyncio.wait_for(rests(service, "lead", False), 30)
+        calls = len(bill.calls)
+        told = stops(engine, "lead")
+        assert len(told) == 2
+
+    # After a restart it still rests.
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        await engine.adopt_session(path)
+        service = LocalTerrariumService(engine)
+        await asyncio.wait_for(rests(service, "lead", False), 30)
+        await asyncio.wait_for(rests(service, "below", True), 30)
+        assert len(bill.calls) == calls
+        # The user was told of this limit before, and is not told again.
+        assert stops(engine, "lead") == told
 
 
 def stopped_of(row: dict) -> dict:

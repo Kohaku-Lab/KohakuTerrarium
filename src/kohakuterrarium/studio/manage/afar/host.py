@@ -47,6 +47,7 @@ from kohakuterrarium.terrarium.multi_node.group.changes import lost
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.multi_node.sending import Message, sends
+from kohakuterrarium.terrarium.multi_node.soon import ask_soon
 from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
@@ -183,10 +184,19 @@ class ManagedAfar:
         """What the workers say of these graphs, with what is known of the others."""
         connected = self._service.connected_nodes()
         how = {"exchanges": exchanges, "limit": limit}
-        answers = await ask_each(
-            (node, self._there(node, "manage.graphs", graph_ids=graphs, **how))
-            for node, graphs in wanted.items()
-            if node in connected
+        answers = await ask_soon(
+            self._service,
+            [
+                (
+                    node,
+                    ("manage.graphs", *sorted(graphs), exchanges, limit),
+                    partial(
+                        self._there, node, "manage.graphs", graph_ids=graphs, **how
+                    ),
+                )
+                for node, graphs in wanted.items()
+                if node in connected
+            ],
         )
         found: dict[str, dict[str, Any]] = {}
         silent = {node: graphs for node, graphs in wanted.items()}

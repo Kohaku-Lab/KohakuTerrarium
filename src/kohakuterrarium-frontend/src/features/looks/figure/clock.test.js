@@ -2,7 +2,17 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest"
 
 import { onClock, stir } from "@/features/looks/figure/clock"
 
-beforeAll(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] }))
+beforeAll(() =>
+  vi.useFakeTimers({
+    toFake: [
+      "setTimeout",
+      "clearTimeout",
+      "requestAnimationFrame",
+      "cancelAnimationFrame",
+      "performance",
+    ],
+  }),
+)
 afterAll(() => vi.useRealTimers())
 
 /** A drawing that wants to be called again after `ms`, with the times it was called at. */
@@ -23,21 +33,21 @@ it("leaves the page alone until a drawing is due, and answers what happens at on
   fast.leave()
   expect(vi.getTimerCount()).toBe(1)
   stir()
-  vi.advanceTimersByTime(60)
+  vi.advanceTimersByTime(100)
   expect([slow.at.length, fast.at.length]).toEqual([2, 10])
   slow.leave()
   expect(vi.getTimerCount()).toBe(0)
 })
 
-it("does not call more than 18 times a second, whatever happens", () => {
+it("does not call more than 15 times a second, whatever happens", () => {
   const { at, leave } = drawing(0)
   for (let ms = 0; ms < 1000; ms += 5) {
     stir()
     vi.advanceTimersByTime(5)
   }
   leave()
-  expect(at.length).toBeGreaterThan(15)
-  expect(at.length).toBeLessThan(21)
+  expect(at.length).toBeGreaterThan(12)
+  expect(at.length).toBeLessThan(17)
 })
 
 it("forgets a drawing that leaves while it draws", () => {

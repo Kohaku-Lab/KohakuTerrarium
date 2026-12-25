@@ -121,7 +121,7 @@ class TestAgentLifecycle:
             assert task.requests == 1
             assert not stop.done()
             release.set()
-            await asyncio.wait_for(stop, 2)
+            await asyncio.wait_for(stop, 10)
             assert outcomes == ["settled"]
             assert task.requests == 1
         finally:

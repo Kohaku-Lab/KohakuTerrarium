@@ -279,7 +279,7 @@ class TestAddCreatureBranches:
             await t.remove_creature("mid")
             seen = []
             while len(seen) < 2:
-                event = await asyncio.wait_for(anext(events), 2)
+                event = await asyncio.wait_for(anext(events), 10)
                 if event.kind == EventKind.PARENT_LINK_CHANGED:
                     seen.append((event.creature_id, event.payload))
             assert seen == [

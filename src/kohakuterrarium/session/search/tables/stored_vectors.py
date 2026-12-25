@@ -9,6 +9,8 @@ STATE_TABLE = "memory_state"
 ACTIVE_KEY = "active"
 # The embedding settings the vectors were made with last.
 MODEL_KEY = "embedding"
+# The seals of the KT that made them with these.
+SEALS_KEY = "embedding_seals"
 
 
 def space_row(key: str) -> str:
@@ -26,6 +28,7 @@ def has_vectors(get: Callable[[str], Any]) -> bool:
 __all__ = [
     "ACTIVE_KEY",
     "MODEL_KEY",
+    "SEALS_KEY",
     "STATE_TABLE",
     "TABLE",
     "has_vectors",

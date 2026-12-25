@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.builtins.kt_ui.markup import may_open_block, split_message
-from kohakuterrarium.builtins.plugins.budget.money import REACHED
+from kohakuterrarium.core.budget import COST_REACHED
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.session.history.inbound import MORE_ALLOWED, as_shown
 from kohakuterrarium.session.store.events.carried import is_carried
@@ -191,7 +191,7 @@ def is_more(event: dict[str, Any]) -> bool:
 def money_of(event: dict[str, Any]) -> dict[str, str] | None:
     """The limit in dollars that an error is about, and what one step adds to it."""
     parts = event.get("stop_parts") or {}
-    if not str(parts.get("code") or "").startswith(REACHED):
+    if not str(parts.get("code") or "").startswith(COST_REACHED):
         return None
     return {name: str(parts.get(name) or "") for name in ("limit", "more")}
 

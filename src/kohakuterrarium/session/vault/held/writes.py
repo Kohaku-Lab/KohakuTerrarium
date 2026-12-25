@@ -56,6 +56,9 @@ class ReopenedFile(Protocol):
     def found(self) -> Hashable | None:
         """Which file is at the path now; None when there is none."""
 
+    def reaches(self) -> bool:
+        """Whether what is open still gets an answer from the file."""
+
     def keep(self, tables: Mapping[str, Any], waiting: Mapping[str, list]) -> bool:
         """Put the rows of the opened ``tables`` in a safe place, without ``waiting``.
 
@@ -206,7 +209,7 @@ class HeldWrites:
     def _committing(self, how: str | None) -> Iterator[None]:
         before = getattr(self._scope, "how", None)
         if before is None and how is not None:
-            self._look_first()
+            self.look_first()
         self._scope.how = how
         try:
             yield
@@ -336,13 +339,26 @@ class HeldWrites:
             self.away = file_gone(self._file.path)
             raise self.away
 
-    def _look_first(self) -> None:
+    def look_first(self) -> None:
         """Keep rows from now on when the file went away since somebody looked last."""
-        if self.failure is None and elapsed() - self._looked >= _LOOK_SECONDS:
+        if self.failure is not None:
+            return
+        problem = self._cut_off()
+        if problem is not None or elapsed() - self._looked >= _LOOK_SECONDS:
             try:
                 self.look()
+                if problem is not None:
+                    # Until the next attempt has opened it anew.
+                    self.away = problem
+                    raise problem
             except Exception as error:
                 self.begin(error)
+
+    def _cut_off(self) -> Exception | None:
+        """What to say when what is open stays dead, also at a file that is there."""
+        if self._file is None or self._file.reaches():
+            return None
+        return file_gone(self._file.path)
 
     def commit(self) -> None:
         """Write everything that waits; a failure propagates."""
@@ -379,13 +395,14 @@ class HeldWrites:
             self._write()
             return
         if self.vault is not None:
-            try:
-                self._write()
-                return
-            except Exception as error:
-                if not self._is_dead(error):
-                    raise
-                problem = error
+            if (problem := self._cut_off()) is None:
+                try:
+                    self._write()
+                    return
+                except Exception as error:
+                    if not self._is_dead(error):
+                        raise
+                    problem = error
             self.begin(problem)
             # The attempt took seconds, in which the file may have gone away.
             self.look()
@@ -566,12 +583,9 @@ class HeldWrites:
     def keep_gone(self) -> bool:
         """Have the whole session kept when its file is not there but still readable.
 
-        For after :meth:`left`; the file is closed then. Windows lets nobody delete an
-        open file, and one of a lost drive says there for seconds that it is in use.
+        For after :meth:`left`; the file is closed then.
         """
-        if os.name == "nt" or self.vault is None or self._file is None:
-            return False
-        if self._file.found() is not None:
+        if self.vault is None or self._file is None or self._file.found() is not None:
             return False
         try:
             if not self._file.keep(self.opened_tables(), {}):

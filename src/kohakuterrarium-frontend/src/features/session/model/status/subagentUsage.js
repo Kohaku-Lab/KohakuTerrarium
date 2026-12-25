@@ -6,7 +6,7 @@
 import { onScopeDispose, watch } from "vue"
 
 import { sessionAPI } from "@/platform/api/api"
-import { costIn, madeMedia } from "@/platform/cost/cost"
+import { costIn, madeMedia, sumUsage, usageWithout } from "@/platform/cost/cost"
 
 /** A busy sub-agent does not ask each time. */
 const REST_MS = 3000
@@ -23,6 +23,19 @@ function fromServer(used) {
   return { prompt, completion, cached, total, cost: costIn(used, total) }
 }
 
+// The jobs of side conversations are named `<conversation>:<question>`, all others have no colon.
+const SIDE_JOB = /^[^:]*:[^:]+:\d+$/
+
+/** `{sides, others}`: what side conversations (/btw) used of `chat.subagentUsage`, and what the rest of it did. */
+export function splitSubagentUsage(chat) {
+  const whole = chat.subagentUsage || sumUsage([])
+  const jobs = Object.entries(chat.subagentUsageByJob || {})
+  const seen = sumUsage(jobs.filter(([key]) => SIDE_JOB.test(key)).map(([, used]) => used))
+  const saved = chat.savedSubagentUsage?.sides
+  const sides = saved && saved.total >= seen.total ? saved : seen
+  return { sides, others: usageWithout(whole, sides) }
+}
+
 async function ask(chat, name) {
   const generation = chat._instanceGeneration
   const last = asked.get(chat)
@@ -33,7 +46,8 @@ async function ask(chat, name) {
   try {
     const { totals, left = [] } = await sessionAPI.getSubagentUsage(name)
     if (asked.get(chat) !== question || chat._instanceGeneration !== generation) return
-    chat.savedSubagentUsage = fromServer(totals?.subagents)
+    const saved = fromServer(totals?.subagents)
+    chat.savedSubagentUsage = saved && { ...saved, sides: fromServer(totals.side_conversations) }
     chat.leftUsage = left.map((one) => ({ name: one.name, ...fromServer(one) }))
   } catch {
     // The jobs seen here stand in until the next time.

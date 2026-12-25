@@ -9,12 +9,12 @@ tags:
 
 # 终端界面
 
-ktui 是终端里的 KT：一只生物、一个生态瓶，或是在 KT 服务器里运行的会话，都用同一个界面。用 `kt-ui`
+ktui 是终端里的 KT：一只生物、一个生态瓶，或是在 KT 服务器里运行的会话，都用同一个界面。用 `kt`
 打开，所有启动方式见[终端命令](terminal-commands.md)；用 `pip` 安装时加上 `ktui` 这个可选依赖：`pip install "kohakuterrarium[ktui]"`。
 
 ```sh
-kt-ui                                  # 启动画面
-kt-ui @kt-biome/creatures/general      # 启动一只生物或一个生态瓶
+kt                                     # 启动画面
+kt ui @kt-biome/creatures/general      # 启动一只生物或一个生态瓶
 kt run my-creature --mode ktui         # 从 kt run 启动，结果相同
 ```
 
@@ -42,6 +42,8 @@ kt run my-creature --mode ktui         # 从 kt run 启动，结果相同
 之后不会自己再出现。`/lesson` 可以再看一次。
 
 **在 Mac 上**，`alt` 就是 Option 键，要终端肯送出来才有用。“终端”原本的设置会改成打出 `™` 之类的符号，`alt` 加方向键也只剩方向键。请在“终端”勾选**设置 > 描述文件 > 键盘 > 将 Option 键用作 Meta 键**；iTerm2 则把 **Settings > Profiles > Keys > Left Option key** 设成 **Esc+**。不改设置的话，`ctrl+k` 一样能前往每个页面和每个对话。
+
+**在 xterm 里**，`alt` 加一个键会打出 `²` 之类的字，直到 `~/.Xresources` 里有 `XTerm*metaSendsEscape: true` 这一行（用 `xrdb -merge ~/.Xresources` 读入，之后打开的窗口才有效）。不改设置的话，`ctrl+k` 一样能用。
 
 | 页面 | 用途 |
 | --- | --- |
@@ -217,10 +219,10 @@ ktui 使用[这台电脑的语言](../reference/builtins.md#用户命令)。要�
 
 ## 颜色与终端
 
-ktui 一开始的主题是 `auto`：终端是深色就用深色，浅色就用浅色；在 Windows 上是深色。用 `/theme` 选了别的，就固定用那一个。
+ktui 一开始的主题是 `auto`：终端是深色就用深色，浅色就用浅色。用 `/theme` 选了别的，就固定用那一个。
 
 - **ssh 与 tmux** 不用设置。选中的文字会到你面前这台电脑的剪贴板，只要它的终端肯收（OSC 52）；在 tmux 里也会进 tmux 的缓冲区。
-- **GNU screen** 在中文、日文、韩文环境下把线条和圆点算成两格宽。请在 `~/.screenrc` 加上 `cjkwidth off`；ktui 在那里启动时也会提醒。
+- **把线条和圆点画成两格宽的终端**（例如中文、日文、韩文环境下的 GNU screen）会改用较朴素的符号，画面不会错位。
 
 ## 存在哪里
 

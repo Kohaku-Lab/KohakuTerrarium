@@ -6,9 +6,9 @@ import os
 
 from kohakutui import THEMES, App
 
-from kohakuterrarium.terminal.ktui.frame.ground import AUTO, resolved
-
-# the themes to choose from; ``auto`` follows the background of the terminal
+# follows the background of the terminal
+AUTO = "auto"
+# the themes to choose from
 CHOICES = (AUTO, *THEMES)
 # the head row, the columns beside a page and the key line
 FRAME = "surface"
@@ -17,7 +17,7 @@ ROLES = {"user_bg": "raised", "current_bg": "raised"}
 
 
 def paint(app: App, theme: str) -> None:
-    app.set_theme(resolved(theme), ROLES)
+    app.set_theme(theme, ROLES)
 
 
 def colourless() -> bool:

@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from typing import Any, Protocol
 
+import kohakuterrarium.session.store.records.limit_told as limit_told
 from kohakuterrarium.core.events import (
     EventType,
     TriggerEvent,
@@ -43,6 +44,9 @@ class TeamMoney(Protocol):
 
     def release(self) -> bool:
         """Have those below go on that its limit held; whether it held any."""
+
+    def allowed(self) -> None:
+        """More was allowed: what waited beside its turns goes on."""
 
     def bud_of(self) -> str:
         """The name of the creature it is a bud of, else empty."""
@@ -130,7 +134,7 @@ class AgentCallEndsMixin:
         if any(map(is_asked_by_person, events)):
             self.person_asked_at = datetime.now(timezone.utc).isoformat()
         if any(event.type == EventType.USER_INPUT for event in events):
-            self._limit_told = ()
+            self._note_limit_told(())
 
     @property
     def has_open_work(self) -> bool:
@@ -155,7 +159,9 @@ class AgentCallEndsMixin:
 
     def go_on_beyond(self) -> None:
         """Go on with what a limit stopped, now that more is allowed."""
-        self._limit_told = ()
+        self._note_limit_told(())
+        if self.team_money is not None:
+            self.team_money.allowed()
         if not self.has_open_work:
             return
         detail = "the user allows more than the limit"
@@ -192,11 +198,26 @@ class AgentCallEndsMixin:
         self._tell_stop(stop)
         return True
 
+    def _note_limit_told(self, told: tuple[Any, ...]) -> bool:
+        """Remember the limit the user is told of, in the session too; whether it is new."""
+        if told == self._limit_told:
+            return False
+        self._limit_told = told
+        if self._session_output is not None:
+            self._session_output.keep_limit_told(told)
+        return True
+
+    def _follow_limit(self) -> None:
+        """Know from the session attached last which limit the user was told of."""
+        if not self._limit_told:
+            self._limit_told = limit_told.read(self.session_store, self.config.name)
+        else:
+            self._session_output.keep_limit_told(self._limit_told)
+
     def _tell_stop(self, stop: StopTurn) -> None:
         """Show the user why the turn ended, the same limit once until somebody writes."""
         if (limit := stop.parts.get("limit")) is not None:
-            told, self._limit_told = self._limit_told, (stop.note is None, limit)
-            if told == self._limit_told:
+            if not self._note_limit_told((stop.note is None, limit)):
                 return
         if stop.note is not None:
             tell_note(self.output_router, stop.note)

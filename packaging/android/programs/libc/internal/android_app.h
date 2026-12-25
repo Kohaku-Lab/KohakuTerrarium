@@ -10,6 +10,9 @@ struct address;
 extern hidden char __app_program[4096];
 extern hidden char __app_loader[4096];
 
+/* Whether refused system calls are answered; no program takes SIGSYS from then on. */
+extern hidden int __app_answers;
+
 /* Remember both and answer refused system calls with ENOSYS. */
 hidden void __app_start(const char *program);
 

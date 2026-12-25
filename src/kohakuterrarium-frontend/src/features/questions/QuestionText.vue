@@ -6,8 +6,9 @@
       <span class="kt-question-quiet">{{ t("question.yesMeans") }}</span> {{ spec.yes }}
     </p>
     <div v-if="spec.then?.length" data-test="question-then">
-      <p class="m-0 mb-1 kt-text-caption kt-question-quiet">{{ t(spec.outside ? "question.thenOutside" : "question.then") }}</p>
+      <p class="m-0 mb-1 flex flex-wrap items-center gap-1.5 kt-text-caption kt-question-quiet">{{ t(spec.outside ? "question.thenOutside" : "question.then") }}<SiteChip v-if="machine" :node-id="machine" always-show data-test="question-machine" /></p>
       <pre class="kt-question-calls"><span v-for="(call, i) in spec.then" :key="i" class="kt-question-call" :class="done.includes(i) ? 'is-done' : ''"><i v-if="done.includes(i)" class="i-carbon-checkmark text-sage" role="img" :aria-label="t('question.ran')" />{{ call.shown }}</span></pre>
+      <p v-if="folder" class="m-0 mt-1 kt-text-caption kt-question-quiet break-words" data-test="question-folder">{{ t("interaction.runsIn", { path: folder }) }}</p>
     </div>
     <details v-if="spec.ran?.length" :open="full" data-test="question-ran">
       <summary class="kt-text-caption kt-question-quiet cursor-pointer">
@@ -27,13 +28,15 @@
 <script setup>
 import { computed } from "vue"
 
+import SiteChip from "@/features/cluster/SiteChip.vue"
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** What a question says: its text, the slot for what to look at, what a yes does, what was run, how to undo it and what managers said to it. */
-const props = defineProps({ spec: { type: Object, required: true }, full: { type: Boolean, default: false } })
+/** What a question says: its text, the slot for what to look at, what a yes does and where, what was run, how to undo it and what managers said to it. `machine`: the one its creature runs on when that is not the server. */
+const props = defineProps({ spec: { type: Object, required: true }, full: { type: Boolean, default: false }, machine: { type: String, default: "" } })
 const { t } = useI18n()
 const done = computed(() => props.spec.done || [])
+const folder = computed(() => (props.spec.then || []).find((call) => call.cwd)?.cwd || "")
 const failed = computed(() => (props.spec.ran_worked || []).filter((one) => one === false).length)
 </script>
 

@@ -25,6 +25,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
 )
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.live.tracking import kept_files, release
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
@@ -76,6 +77,9 @@ counting = ContextVar("counting", default=False)
 @pytest.fixture
 def looks(monkeypatch):
     """Counts what the caller asks the disk while its ``counting`` is set."""
+    # The list looks at each session that a Gems of this process keeps, of other tests too.
+    for path, _by in kept_files():
+        release(str(path))
     counts = Counter()
 
     def counted(owner, name, label=None):

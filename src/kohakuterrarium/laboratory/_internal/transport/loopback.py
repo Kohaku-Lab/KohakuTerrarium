@@ -10,6 +10,7 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     ConnectionRefused,
     Server,
 )
+from kohakuterrarium.utils.network.listening import keep_listening
 from kohakuterrarium.utils.network.local_port import open_local
 from kohakuterrarium.utils.timing.clock import awake
 
@@ -81,6 +82,7 @@ class LoopbackServer:
         self._server: asyncio.Server | None = None
 
     async def listen(self, port: int) -> None:
+        keep_listening()
         try:
             self._server = await asyncio.start_server(
                 self._arrived, LOOPBACK, port, limit=_READ_AHEAD_BYTES

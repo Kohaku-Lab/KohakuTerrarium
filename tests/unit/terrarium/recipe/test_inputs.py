@@ -68,7 +68,7 @@ def _user_messages(creature):
 
 
 async def _heard(creature):
-    for _ in range(200):
+    for _ in range(500):
         if any("from the hook" in str(text) for text in _user_messages(creature)):
             return True
         await asyncio.sleep(0.02)

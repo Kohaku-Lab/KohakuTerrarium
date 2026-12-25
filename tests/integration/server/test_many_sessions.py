@@ -62,9 +62,8 @@ def held_elsewhere(lock: Path):
         other.stdin.close()
 
 
-def listed(client: TestClient, refresh: bool = False) -> dict[str, dict]:
-    asked = {"limit": 20, "refresh": refresh}
-    rows = client.get("/api/sessions", params=asked).json()["sessions"]
+def listed(client: TestClient) -> dict[str, dict]:
+    rows = client.get("/api/sessions", params={"limit": 20}).json()["sessions"]
     return {row["name"]: row for row in rows}
 
 
@@ -185,9 +184,14 @@ def test_a_joined_session_is_deleted_with_all_it_was_joined_from(
 
     save(tmp_path, "other").close()
     team = saved_name(joined(joined(begun("Cats"), begun("Dogs")), begun("Birds")))
-    # History opens with a new look; the files say it once both are written.
+    # Nobody asks for a new look at the files.
+    wait_until_sync(lambda: {*listed(client)} == {team, "other"}, what="one row")
+    (now,) = client.get("/api/sessions/active").json()
+    birds = f"/api/sessions/active/{now['session_id']}/creatures/birds"
+    assert client.delete(birds).is_success
     wait_until_sync(
-        lambda: {*listed(client, refresh=True)} == {team, "other"}, what="one row"
+        lambda: {*listed(client)[team]["creatures"]} == {"cats", "dogs"},
+        what="the row without the creature that left",
     )
 
     if several:

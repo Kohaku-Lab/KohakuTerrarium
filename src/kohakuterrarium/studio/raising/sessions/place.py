@@ -1,6 +1,7 @@
 """What the raising of creatures keeps in memory, and how it finds a session of theirs."""
 
 import asyncio
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,12 +14,13 @@ from kohakuterrarium.looks import named, pick
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
 from kohakuterrarium.studio.raising.compare import Pair
+from kohakuterrarium.studio.raising.faces import change_faces, records_of
 from kohakuterrarium.studio.raising.files import CreatureFiles, files_of
 from kohakuterrarium.studio.raising.generations import Generations
 from kohakuterrarium.studio.raising.record import WHOSE, Raised, Records
 from kohakuterrarium.studio.raising.team.files import TeamFiles
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO
-from kohakuterrarium.terrarium.session.autosession import default_session_dir
+from kohakuterrarium.terrarium.creature.looks import wear_look
 
 TRIAL, KEEPER = "trial", "keeper"
 # The picture that stands for the keeper, which no creature on trial is given.
@@ -90,13 +92,8 @@ class Placed:
 
     async def place(self) -> Place:
         """The records of this engine, with what another process changed in them."""
-        place = _places.get(self.engine)
-        if place is None:
-            home = default_session_dir(self.engine)
-            place = Place(await asyncio.to_thread(Records.at, home))
-            return _places.setdefault(self.engine, place)
-        place.records.take_in(await asyncio.to_thread(place.records.changed))
-        return place
+        records = await records_of(self.engine)
+        return _places.setdefault(self.engine, Place(records))
 
     async def record(self) -> Raised:
         records = (await self.place()).records
@@ -113,13 +110,40 @@ class Placed:
 
     # ── its pictures ─────────────────────────────────────────────
 
-    def _look_of(self, record: Raised, name: str = "") -> str:
-        """The picture of the creature, in a team of its member ``name``; one that has
-        none yet gets one, unlike those of the others and the keeper."""
-        if not record.looks.get(name):
-            near = [*record.looks.values(), KEEPER_LOOK]
-            record.looks[name] = pick(near, self.engine.looks_taken())
-        return record.looks[name]
+    def _give_looks(self, record: Raised, folders: dict[str, str]) -> bool:
+        """Give each of ``folders`` (by name) that has no picture yet that of its own folder,
+        or, where that creature is there twice, one unlike those of all others and of the
+        keeper. True when a folder got its first one by this."""
+        own = {name: self._records.look(one) for name, one in folders.items() if one}
+        worn = {(folders.get(name), look) for name, look in record.looks.items()}
+        for name, look in own.items():
+            if (
+                look
+                and not record.looks.get(name)
+                and (folders[name], look) not in worn
+            ):
+                record.looks[name] = look
+                worn.add((folders[name], look))
+        homes = {Path(one or self.folder).parent for one in folders.values()}
+        beside = [
+            look
+            for home in homes
+            for one in self._records.under(home)
+            for look in one.looks.values()
+        ]
+        for name in folders:
+            if not record.looks.get(name):
+                near = [
+                    *record.looks.values(),
+                    *filter(None, own.values()),
+                    KEEPER_LOOK,
+                ]
+                record.looks[name] = pick(near, self.engine.looks_taken(), beside)
+        first = [name for name, look in own.items() if not look]
+        for name in first:
+            if not self._records.look(folders[name]):
+                self._records.keep_look(folders[name], record.looks[name])
+        return bool(first)
 
     def _stated_look(self, name: str) -> str:
         """The picture the config of a creature names, "" without one (requires blocking)."""
@@ -129,23 +153,65 @@ class Placed:
             return ""
 
     async def _looks(self, place: Place, record: Raised) -> dict[str, str]:
-        """The pictures by name, "" for a creature alone: what the config names, else that
-        of the trial."""
+        """The pictures by name, "" for a creature alone: what the config names, else what
+        the trial wears, else the one that is kept. A loaded trial wears what is found.
+        """
+        folders = {"": ""}
+        if self.files.team:
+            rows = await asyncio.to_thread(self.files.rows)
+            folders = {one["name"]: one["creature"] and one["folder"] for one in rows}
+        stated = {
+            name: await asyncio.to_thread(self._stated_look, name) for name in folders
+        }
         before = dict(record.looks)
-        team = self.files.team
-        for one in self.members(record.trial) if team else [self.live(record.trial)]:
-            if one is not None and one.look:
-                record.looks[one.name if team else ""] = one.look
-        names = [""]
-        if team:
-            names = [row["name"] for row in await asyncio.to_thread(self.files.rows)]
-        for name in names:
-            if stated := await asyncio.to_thread(self._stated_look, name):
-                record.looks[name] = stated
-        found = {name: self._look_of(record, name) for name in names}
-        if record.looks != before:
+        await self._take_stated(folders, stated)
+        kept = record.looks
+        worn = self._trial_by_name(record)
+        record.looks = {
+            name: look
+            for name in folders
+            if (
+                look := stated[name]
+                or (worn[name].look if name in worn else "")
+                or kept.get(name)
+                or kept.get(record.renamed.get(name, name))
+            )
+        }
+        if self._give_looks(record, folders) or record.looks != before:
             await asyncio.to_thread(place.records.save)
+        found = dict(record.looks)
+        for name, one in self._trial_by_name(record).items():
+            if name in found:
+                await wear_look(self.engine, one, found[name])
         return found
+
+    async def _take_stated(
+        self, folders: dict[str, str], stated: dict[str, str]
+    ) -> None:
+        """A picture that a config names now is that of the creature wherever it runs. One
+        that is in a team twice is left alone."""
+        times = Counter(folders.values())
+        new = {}
+        for name, look in stated.items():
+            folder = folders[name] if name else self.folder
+            if look and folder and times[folders[name]] == 1:
+                if self._records.look(folder) not in ("", look):
+                    new[Path(folder)] = look
+        if new:
+            await change_faces(self.engine, new)
+
+    def _trial_by_name(self, record: Raised) -> dict[str, Any]:
+        """The creatures of the loaded trial, "" for one alone."""
+        if self.files.team:
+            return {one.name: one for one in self.members(record.trial)}
+        alone = self.live(record.trial)
+        return {"": alone} if alone is not None else {}
+
+    async def faces(self, first: bool = False) -> dict[str, str]:
+        """The pictures by name as the page shows them; none when it was never shown,
+        unless this is the ``first`` time."""
+        place, record = await self.place(), await self.record()
+        return await self._looks(place, record) if record.looks or first else {}
 
     # ── its sessions ─────────────────────────────────────────────
 

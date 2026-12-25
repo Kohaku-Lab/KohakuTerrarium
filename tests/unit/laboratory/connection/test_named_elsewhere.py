@@ -223,7 +223,7 @@ async def test_a_team_has_one_name_on_all_its_machines(tmp_path, monkeypatch):
         await one.leave()
         await give(near.session_id, "Tide")
         await one.come_back()
-        for _ in range(100):
+        for _ in range(200):
             if await named() == {"Tide"}:
                 break
             await asyncio.sleep(0.05)

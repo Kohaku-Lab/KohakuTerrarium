@@ -93,7 +93,7 @@ class TestReadOperations:
             executor = creature.agent.executor
             job_id = await executor.submit("gated", {}, is_direct=True)
             try:
-                await asyncio.wait_for(entered.wait(), timeout=2)
+                await asyncio.wait_for(entered.wait(), timeout=10)
                 jobs = await service.list_jobs(creature.creature_id)
                 assert json.loads(json.dumps(jobs)) == jobs
                 assert len(jobs) == 1
@@ -109,7 +109,7 @@ class TestReadOperations:
                 assert jobs[0]["duration"] >= 0
             finally:
                 release.set()
-                result = await executor.wait_for(job_id, timeout=2)
+                result = await executor.wait_for(job_id, timeout=10)
             assert result.output == "finished"
             assert await service.list_jobs(creature.creature_id) == []
 

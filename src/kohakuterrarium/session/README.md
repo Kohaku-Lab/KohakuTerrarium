@@ -19,7 +19,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
 | `resume/`           | `resume` (rebuild and restore stages), `looking` (what a session would go without), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `branch`, `build`, `open`, `target` (retired-file resolution), `unfinished` (a merge or split that was stopped in the middle) |
-| `search/`           | `index` (`HistoryIndex`: FTS5 + vector search), `embedding`, `async_search`, `blocks`, `resources`, `legacy`                  |
+| `search/`           | `index` (`HistoryIndex`: FTS5 + vector search), `embedding`, `presets` (the models KT offers), `async_search`, `blocks`, `resources`, `legacy`                  |
 | `memory/`           | Former import paths of `search/`                                                                                             |
 | `output/`           | `output` (`SessionOutput`), `activity`, `assistant`, `widgets`, `text_buffer`                                                 |
 | `attach/`           | `agent` (methods bound onto `Agent`), `service` (host-scoped attach/detach), `compat` (legacy re-exports)                      |
@@ -126,7 +126,7 @@ One rule for session files, the session index and every other KohakuVault file:
 
 | What is needed                                   | Goes through                                                      |
 | ------------------------------------------------ | ----------------------------------------------------------------- |
-| a query, check, copy or repair by `sqlite3`      | `vault/apart/process.py`: a small process of its own (about 25 ms) |
+| a query, check, copy or repair by `sqlite3`      | `vault/apart/process.py`: a small process of its own (about 25 ms); inside the app of a phone, which has no Python program, a copy of KT's process (`branched.py`) |
 | `sqlite3` on a file nobody else can have open    | `connect_private` in the same module                              |
 | plain bytes of the file                          | `utils/file/beside.py`: `read_start`, `read_beside`, `open_beside`, `close_beside` |
 | opening it with KohakuVault                      | under an occupancy lease, a `FileHold` or `beside.using`          |

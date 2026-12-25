@@ -1,7 +1,9 @@
 """Open, summarize, and close the catalog workspace of the caller."""
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -10,6 +12,7 @@ from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.routes.catalog._deps import (
     about_package,
     get_workspace,
@@ -23,6 +26,7 @@ from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.resolve import is_package_ref, resolve_package_path
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.studio.node.sessions.here import ask_here, runs_here
 from kohakuterrarium.utils.deferred import deferred
 
 _open_workspace = deferred(
@@ -96,12 +100,12 @@ async def get_project(paths: HostPaths = Depends(get_host_paths)) -> dict:
 @router.post("/open")
 async def open_workspace(
     body: OpenBody,
+    already: Workspace | None = Depends(get_workspace_optional),
     paths: HostPaths = Depends(get_host_paths),
     owner: int | None = Depends(get_workspace_owner),
     auth: AuthConfig = Depends(get_auth_config),
 ) -> dict:
-    already = get_workspace_optional(paths, owner) if body.unless_open else None
-    if already is not None:
+    if body.unless_open and already is not None:
         return _summary(already, paths, auth)
     root = _resolve_root(body.path, paths)
     if paths.limited:
@@ -133,6 +137,7 @@ async def make_package(
     body: PackageBody,
     ws: Workspace = Depends(get_workspace_to_read),
     paths: HostPaths = Depends(get_host_paths),
+    service: Callable[[], Any] = Depends(get_service_factory),
 ) -> dict:
     """Make a package of parts of the open workspace, and link it as an installed one.
 
@@ -141,9 +146,15 @@ async def make_package(
     if paths.limited:
         paths.check(body.folder, "write")
     try:
-        return await asyncio.to_thread(
+        made = await asyncio.to_thread(
             ws.make_package, body.name, body.folder, body.parts  # type: ignore[attr-defined]
         )
+        if runs_here(known := service()):
+            source, given = (
+                str(Path(at) / "creatures") for at in (ws.root, made["root"])
+            )
+            await ask_here(known, "raising.given", source=source, given=given)
+        return made
     except FileExistsError as e:
         raise HTTPException(409, detail={"code": "name_exists", "message": str(e)})
     except FileNotFoundError as e:

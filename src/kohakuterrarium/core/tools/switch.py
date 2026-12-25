@@ -107,7 +107,8 @@ def framework_tool_warning(name: str) -> str:
 def agent_tool_inventory(agent: Any) -> list[dict[str, Any]]:
     """Return every ordinary (non provider-native) tool with origin and on/off state.
 
-    Tools without runtime options carry an empty ``option_schema``.
+    Tools without runtime options carry an empty ``option_schema``. ``held_back_by``
+    names the plugin that keeps a tool from the model now, whatever its switch says.
     """
     return _tools_of(agent, native=False)
 
@@ -124,6 +125,8 @@ def _tools_of(agent: Any, *, native: bool) -> list[dict[str, Any]]:
     helper = getattr(agent, "native_tool_options" if native else "tool_options", None)
     declared = "provider_native_option_schema" if native else "runtime_option_schema"
     module_type = "native_tool" if native else "tool"
+    held_back = getattr(getattr(agent, "plugins", None), "tools_held_back", None)
+    held = held_back(registry.list_tools()) if callable(held_back) else {}
     out: list[dict[str, Any]] = []
     for name in registry.list_tools():
         tool = registry.get_tool(name)
@@ -143,6 +146,7 @@ def _tools_of(agent: Any, *, native: bool) -> list[dict[str, Any]]:
                 "description_i18n": said.about,
                 "option_schema": with_words(schema, said.options),
                 "values": helper.get(name) if helper and schema else {},
+                "held_back_by": held.get(name, ""),
                 **state,
             }
         )

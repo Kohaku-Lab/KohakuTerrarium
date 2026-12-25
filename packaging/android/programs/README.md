@@ -13,6 +13,9 @@ starts it, and the user downloads the program.
 | `libgit.so` | git | 4.1 MB |
 | `libgitremote.so` | git over https, with curl and Mbed TLS | 3.8 MB |
 
+Beside them it writes `bin/licences.json`, the texts of the licences as each maker ships them.
+The app shows it in Settings, Software; `postcreate.py` refuses to build an app without it.
+
 They add 5.6 MB to the APK. The names are as they are because Android unpacks only `lib*.so`,
 into the one folder from which an app may start files. `pyproject.toml` asks for them unpacked
 (`useLegacyPackaging`).
@@ -37,7 +40,7 @@ The program is not changed on the disk nor in memory.
 
 | File | What it does |
 | --- | --- |
-| `app_start.c` | Finds the program by the name; answers system calls that Android ends a process for with "not known" |
+| `app_start.c` | Finds the program by the name; answers system calls that Android ends a process for with "not known", whatever signals the program handles itself |
 | `app_execve.c` | Starts children the same way: a file that Android does not start by itself goes through the loader, and `/bin/x` or `/usr/bin/x` that Android does not have is `x` on PATH |
 | `app_lookup.c` | Asks the name service of Android; an app has no `/etc/resolv.conf` |
 
@@ -50,7 +53,7 @@ emulator or `build.py` for phones, and go through section 0a of `../device-check
 
 ## Licences
 
-bash is GPL-3.0-or-later, git GPL-2.0-only, curl and musl have licences like MIT, Mbed TLS
+bash is GPL-3.0-or-later, git GPL-2.0-only, curl, musl and zlib have licences like MIT, Mbed TLS
 may be used under GPL-2.0-or-later. Who gets the APK may ask for the sources: the workflow puts
 `...-android-programs-sources.tar` beside it, written by `build.py --offer`, with the archives,
 our changes and this build.

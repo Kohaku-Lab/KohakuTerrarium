@@ -31,6 +31,9 @@
             <span v-if="machine" class="max-w-full truncate"
               >· <span data-test="lab-machine">{{ machine }}</span></span
             >
+            <span v-if="row?.last_known?.length" class="max-w-full truncate"
+              >· <span data-test="lab-last-known">{{ t("machine.lastKnown") }}</span></span
+            >
             <span v-if="row?.started_by" class="max-w-full truncate"
               >· <span data-test="lab-started-by">{{ t("symbionts.startedBy", { name: row.started_by }) }}</span></span
             >

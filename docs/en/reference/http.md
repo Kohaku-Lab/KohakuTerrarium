@@ -49,6 +49,10 @@ directory:
   or a module answer `201`, closing the workspace `204`.
 - A `404` with the header `X-KT-Unknown-Route: <version>` says that this
   version of KT has no such route. A `404` without it is about the thing asked for.
+- The routes of Studio work in the workspace that was opened last
+  (`POST /api/studio/workspace/open`), one for each account. The header `X-KT-Folder`,
+  a percent-encoded path, names another one for its request alone, so that several
+  windows each stay in theirs.
 - Payloads are JSON unless otherwise noted.
 - Error bodies are `{"detail": "<message>"}`. The Studio layer raises
   typed `kohakuterrarium.errors` exceptions; a single adapter in
@@ -135,7 +139,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 |---|---|
 | `POST /api/sessions/active/creature` | Start one creature. Body: [`SessionStart`](#sessionstart). Returns the session, with `status: "running"`. Without an answer of the machine that starts it, the code is `start_cut_off` or `start_slow` (see [Response conventions](#response-conventions)): if it did start, it is in the list once the machine is back or done. |
 | `POST /api/sessions/active/terrarium` | Start a recipe, with the same body. |
-| `GET /api/sessions/active` | All running sessions: `[{"session_id", "name", "running", "creatures", "node_id"}]`, with `creatures` as a number. Sessions of a machine that did not answer are listed as last known, and the header `X-KT-Unanswered-Nodes` names the machine. |
+| `GET /api/sessions/active` | All running sessions: `[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known"}]`, with `creatures` as a number and `machines` all those the session is on. A machine that is late, does not answer or is away holds nobody up: what it ran last is listed, and `last_known` names it. The header `X-KT-Unanswered-Nodes` names those that gave no answer. |
 | `GET /api/sessions/active/{session_id}` | One session, by its id or the id of a creature in it. |
 | `DELETE /api/sessions/active/{session_id}` | Stop the session. It stays saved and can be resumed. |
 | `POST /api/sessions/active/{session_id}/end` | End the conversation: stop it and take it off the list of open ones. |
@@ -294,7 +298,7 @@ token. Nothing is refused because of a finding.
 
 | Route | |
 |---|---|
-| `GET /api/audit` | `{findings, silent}`. A finding is `{id, level, values, items, fix, title, meaning, node}`: `level` is `others` (other people can use it) or `owner`; `items` name where it holds, a package that came with KohakuTerrarium unchanged as `brought`; `node` is the connected machine, empty for the host. `silent` names machines that gave no answer. |
+| `GET /api/audit` | `{findings, silent, coming}`. A finding is `{id, level, values, items, fix, title, meaning, node}`: `level` is `others` (other people can use it) or `owner`; `items` name where it holds, a package that came with KohakuTerrarium unchanged as `brought`; `node` is the connected machine, empty for the host. `silent` names machines that gave no answer, `coming` those whose answer is still on its way: ask again for it. |
 | `POST /api/audit/ask` | New sessions of `{node?}` ask before creatures change something. |
 | `POST /api/audit/forget` | A session asks about a tool again that it always allows: `{node?, creature, tool}`. |
 | `PUT /api/auth/admin/registration` | Who may make an account, kept in `config.toml`; takes the admin role: `{mode}` is `open`, `invite_only` or `admin_only`. |
@@ -425,7 +429,8 @@ the file, creature or channel of a call where there is one. It is the oldest ope
 question of that creature; `count` is how many it has. A question of a creature whose machine is
 away has that machine in `away_at`; its answer waits here until the machine is back.
 `parts_away` names the machines that are away with a part of a running team; `turn` tells
-only of the other parts.
+only of the other parts. `last_known` names the machines of a session that are connected and
+say nothing now, so that their part is shown as it was.
 A row that Studio keeps (`kept_by.kind` is `studio`) has `called`, the name to show for who
 speaks there: `{"keeper": "tea-friend"}`. One of a comparison has `generation` as well, the
 generation of the creature that speaks: `{"id", "at", "by", "why", "now"}`.
@@ -697,7 +702,7 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description`, `closed` and/or `attention`. Of `attention` only the fields named change, of a member too; `null` takes one away. Returns the channel. |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. With `message_id`, the id it shall have, a message that is sent again counts once. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
-| `GET /api/sessions/rooms` | Per running session and channel: the `last` message, how many are `new` to the user from `first_new` on, and how many `decisions` there are. |
+| `GET /api/sessions/rooms` | Per running session and channel: the `last` message, how many are `new` to the user from `first_new` on, and how many `decisions` there are. `waits_for` names, by message, the machines that are away and get it once they are back. |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read up to `message_id`; without it, everything. |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read-now` | Creatures read now what waits for them in the channel: body `creatures`, their ids; without it everyone. Returns `readers`, the names of those who had something to read. |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members at once. What they told each other until then waits for the next message that is not a teammate's. |
@@ -898,7 +903,8 @@ same as a `service_outage` frame, with `null` when the wait is over.
 A request that a service has had for 20 seconds without beginning to answer is no such wait. The
 chat socket tells it as a `service_silence` frame, `"silence": [{"service", "waits_since", "how",
 "job"}]`, whenever that list changes, empty once all have an answer; `session_info` carries it too.
-`how` is `silent`, `works` (the service sends signs of life) or `thinks`; `job` is the job id of
+`how` is `silent`, `works` (the service sends signs of life), `thinks`, or at once `again`: the
+service did not answer and is asked again, with `try` and `of` as above. `job` is the job id of
 the sub-agent that asks, or an empty text for the creature itself.
 
 ## Gems
@@ -1668,18 +1674,23 @@ gap a list with the same stamp as before does not have to be read again.
 - Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
   `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
   `session:<id>`, `drives:<id>`, `drive:<session>/<drive>`, `guests:<id>`, `pearl:<session>/<creature>/<pearl>` (by the names it is
-  saved under, each URL-encoded), `prefs` (values set for every browser of the user),
-  `settings` (those of the whole KT), `returns` (sessions of other machines that did
+  saved under, each URL-encoded), `modules:<session>/<creature>` (its tools and plugins, their settings
+  and what they can do now), `triggers:<session>/<creature>`, `memory:<session>/<creature>`,
+  `prefs` (values set for every browser of the user),
+  `settings` (those of the whole KT, with keys and logins of services), `accounts` (what the caller sees of
+  accounts, invitations and logins), `audit`, `returns` (sessions of other machines that did
   not come back), `packages` (the installed ones), `saved_sessions` (what the lists tell of
   saved sessions, other than when one was used last), `pearls` (those of all saved
   sessions), `node`, `nodes`, `remote_access`,
-  `joining`, `gems`, `symbionts`, `gem:<id>` and `symbiont:<id>` (what the page of that one
+  `joining` (with the machines kept out), `gems`, `symbionts`, `gem:<id>` and `symbiont:<id>` (what the page of that one
   shows), `held` (messages and answers that wait here for a machine that is away). Unknown kinds are left out of the answer.
 - Outbound: `{type: "watching", kinds, stamps}` once the kinds are watched, and
   again when a list that was slow to read joins them,
   `{type: "changed", kinds, stamps}` (`stamps`: `{kind: text}`), `{type: "alive"}` after 20 seconds without another
-  frame. The lists are read every 4 seconds; `projects` and `saved_sessions` also when a
-  session begins, ends or gets another member. `open_sessions` and `session:<id>` are also read,
+  frame. Most lists are read every 4 to 16 seconds; `projects` and `saved_sessions` also when a
+  session begins, ends or gets another member. What the user can set (`modules`, `triggers`, `memory`,
+  `accounts`, `audit`, `settings`, `packages`, `prefs`, `joining`, `projects`, `session:<id>`) is read when a request
+  that changes something is done; the first five are otherwise read about once a minute. `open_sessions` and `session:<id>` are also read,
   at most every half second, when a turn on any machine begins, asks the user, goes on or ends.
 - The lists are read as the connected user, with the same access as the routes.
 

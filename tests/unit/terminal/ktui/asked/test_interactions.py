@@ -14,6 +14,7 @@ from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.terminal.ktui.asked.elsewhere import Elsewhere
 from kohakuterrarium.terminal.ktui.asked.interactions import Interactions
 from kohakuterrarium.terminal.ktui.asked.pending import REPORTS_DRAFT
+from kohakuterrarium.terminal.ktui.shell.dialogs import answer_of
 from tests.helpers.waiting import wait_until
 
 
@@ -64,10 +65,10 @@ class _Shell:
         self.attention = SimpleNamespace(asked=lambda _text: None)
         self.interactions = Interactions(self)
 
-    async def dialog(self, spec, on_open=None, unseen=0.0):
+    async def dialog(self, spec, *how):
         self.dialogs += 1
         try:
-            return await self.app.run_dialog_async(spec, on_open=on_open, settle=unseen)
+            return await answer_of(self.app, spec, *how)
         finally:
             self.dialogs -= 1
 
@@ -88,8 +89,11 @@ class _Shell:
     def reads(self, item: str) -> bool:
         return self.reading == item
 
-    def beside_chat(self, columns: int) -> int:
-        return 0
+    # of a chat in full screen
+    read = 90
+
+    def columns(self, page: str = "") -> int:
+        return self.read
 
     def choose(self, item: str) -> None:
         self.chosen = item
@@ -425,7 +429,7 @@ async def test_a_sub_agents_question_is_whole_in_an_80_column_full_screen(monkey
     app.start()
     try:
         shell = _Shell(app)
-        shell.mode, shell.beside_chat = "fullscreen", lambda columns: 24
+        shell.mode, shell.read = "fullscreen", 56
         prompt = "Allow tool: write? (sub-agent worker)"
         path = "path: C:/work/service/src/limiter/window.py"
         options = [

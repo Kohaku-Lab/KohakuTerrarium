@@ -11,6 +11,7 @@ from kohakuterrarium.studio.editors.yaml.creature import save_creature_file
 from kohakuterrarium.studio.manage.afar.rows import live_exchanges
 from kohakuterrarium.studio.persistence.files.known_as import title_in
 from kohakuterrarium.studio.persistence.viewer.export import build_export
+from kohakuterrarium.studio.raising.faces import records_of
 from kohakuterrarium.studio.raising.record import studio_folder
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.graph.manifest import GraphManifest, capture_manifest
@@ -105,6 +106,8 @@ async def save_team(
 
     await asyncio.to_thread(write)
     await store.run(store.meta.__setitem__, SAVED_AS, str(folder))
+    looks = {one.display_name or one.name: one.look for one in manifest.creatures}
+    await _keep_looks(service, folder, {k: look for k, look in looks.items() if look})
     return {"name": name, "path": str(folder)}
 
 
@@ -160,6 +163,8 @@ async def creature_from(
         return name
 
     name = await asyncio.to_thread(write)
+    if item.look:
+        await _keep_looks(service, ws.creatures_dir / name, {"": item.look})
     if not live_exchanges(service.engine.get_creature(creature_id), 1, 1):
         return {"name": name, "conversation": ""}
     said = studio_folder(default_session_dir(service.engine)) / "conversations"
@@ -167,6 +172,14 @@ async def creature_from(
     _type, text = await store.run(build_export, store, session_id, "md", item.name)
     await asyncio.to_thread(_write_text, file, text)
     return {"name": name, "conversation": str(file)}
+
+
+async def _keep_looks(service: Any, folder: Path, looks: dict[str, str]) -> None:
+    """What is made has the pictures of those it was made from."""
+    records = await records_of(service.engine)
+    for name, look in looks.items():
+        records.keep_look(folder, look, name)
+    await asyncio.to_thread(records.save)
 
 
 def _write_text(file: Path, text: str) -> None:

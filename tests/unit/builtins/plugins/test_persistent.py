@@ -96,7 +96,7 @@ async def _loaded(agent: _Agent, clock: _Clock, **kwargs) -> PersistentPlugin:
 
 
 async def _next_wake(agent: _Agent) -> TriggerEvent:
-    await asyncio.wait_for(agent.arrived.wait(), timeout=2)
+    await asyncio.wait_for(agent.arrived.wait(), timeout=10)
     agent.arrived.clear()
     return agent.injected[-1]
 

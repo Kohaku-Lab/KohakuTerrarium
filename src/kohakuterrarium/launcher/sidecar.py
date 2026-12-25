@@ -49,7 +49,9 @@ def loading_shown(state_path: Path, start: float, message: str) -> Iterator[None
     """
     ended = threading.Event()
     args = (state_path, start, message, ended)
-    shows = threading.Thread(target=_show_loading, args=args, daemon=True)
+    shows = threading.Thread(
+        target=_show_loading, args=args, name="kt-loading", daemon=True
+    )
     shows.start()
     try:
         yield

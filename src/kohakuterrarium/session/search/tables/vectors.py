@@ -15,6 +15,7 @@ import numpy as np
 from kohakuterrarium.session.search.tables.stored_vectors import (
     ACTIVE_KEY,
     MODEL_KEY,
+    SEALS_KEY,
     space_row,
 )
 from kohakuterrarium.session.vault.io import key_text
@@ -219,9 +220,15 @@ class VectorTable:
         """The embedding settings the vectors were made with last, if they are known."""
         return self._vault.get(MODEL_KEY)
 
-    @model.setter
-    def model(self, settings: dict) -> None:
+    def made_with(self, settings: dict, seals: dict) -> None:
+        """Note the settings, and with ``seals`` that they were used here."""
         self._vault[MODEL_KEY] = settings
+        self._vault[SEALS_KEY] = seals
+
+    @property
+    def seals(self) -> dict | None:
+        """The seals of the settings that the vectors were made with last."""
+        return self._vault.get(SEALS_KEY)
 
     def scan(
         self, space: dict, query: Any, allowed: VectorFilter, k: int

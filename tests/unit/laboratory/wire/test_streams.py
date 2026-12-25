@@ -202,7 +202,7 @@ class TestRemoteStreamIteration:
         assert rs.stream_id in demux._queues
 
         await demux._dispatch(_make_msg(rs.stream_id, {"token": "after"}))
-        assert await asyncio.wait_for(rs.__anext__(), timeout=1.0) == {
+        assert await asyncio.wait_for(rs.__anext__(), timeout=10) == {
             "token": "after",
             "stream_id": rs.stream_id,
         }

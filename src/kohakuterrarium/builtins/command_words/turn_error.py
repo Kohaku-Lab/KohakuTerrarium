@@ -19,9 +19,8 @@ from kohakuterrarium.utils.wording.template import values_of
 # The type of the error of a compaction, and its heading.
 NOT_COMPACTED = "CompactError"
 _NOT_COMPACTED = "The conversation could not be compacted; it is unchanged"
-_ALLOWS_MORE = "{command} allows more; then ask again."
-# The answer to that.
-ASK_AGAIN = "More is allowed. Ask again."
+_ALLOWS_MORE = "{command} allows more and takes the question up again."
+GOES_ON = '"{title}" goes on beside the conversation.'
 # What a provider's library says without a connection.
 _UNREACHED = "Connection error."
 # The one that names another model comes first: the short one fits it too.
@@ -88,6 +87,19 @@ def said_error(
     if reason and not reason.startswith(NO_MODEL_CHOSEN):
         text = f"{text}\n{said_reason(reason)}"
     return say("No model is connected"), text
+
+
+def beside_title(meta: dict[str, Any]) -> str:
+    """What stands over everything that a side conversation (``/btw``) says."""
+    return " · ".join(
+        filter(None, ("btw", " ".join((meta.get("title") or "").split())))
+    )
+
+
+def beside_started(question: str) -> str:
+    """That one works now: on ``question``, or on what its title says."""
+    asked = " ".join(question.split())
+    return f"› {asked}" if asked else Say(system_language())("running")
 
 
 def said_beside(

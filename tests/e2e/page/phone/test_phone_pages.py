@@ -12,12 +12,11 @@ import pytest
 from tests.e2e._kt import Kt
 from tests.helpers.browser.site import FixtureSite
 from tests.helpers.browser.ears import unheard
+from tests.helpers.managers.gem_life import call
 
 pytestmark = pytest.mark.timeout(300)
 
 SHOWN = 30_000
-# A new sheet drops what still belongs to the double tap that opened it.
-DOUBLE_TAP = 600
 
 LINE = "a line of the plan that is longer than any phone is wide " * 3
 PLAN = "\n".join(f"{number}. {LINE}" for number in range(60))
@@ -119,6 +118,7 @@ def test_the_pages_of_the_phone(tmp_path, browser):
             "response": f"[/write]\n@@path=plan.md\n{PLAN}\n[write/]",
         },
         {"match": "Count the jars", "response": JARS},
+        {"match": "Which jar", "response": call("ask", title="Which?", wait="true")},
         {"response": "It is done."},
     ]
     kt = Kt(tmp_path / "home", script)
@@ -126,7 +126,7 @@ def test_the_pages_of_the_phone(tmp_path, browser):
     creature.mkdir()
     (creature / "config.yaml").write_text(
         "name: writer\nsystem_prompt: You write.\ntool_format: bracket\n"
-        "tools: [{name: write, type: builtin}]\n"
+        "tools: [{name: write, type: builtin}, {name: ask}]\n"
     )
     package = {"name": "many-tags", "tags": TAGS, "versions": [{"tag": "v1.0.0"}]}
     market = FixtureSite(tmp_path)
@@ -166,9 +166,8 @@ def test_the_pages_of_the_phone(tmp_path, browser):
             def part(name: str, page=page):
                 return page.locator(f'[data-test="{name}"]:visible').first
 
-            def tap(name: str, page=page, part=part):
+            def tap(name: str, part=part):
                 part(name).wait_for(timeout=SHOWN)
-                page.clock.fast_forward(DOUBLE_TAP)
                 part(name).click()
 
             def look(name: str, mark: str, page=page, part=part, wrong=wrong):
@@ -262,7 +261,6 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                 field.press("Enter")
                 hit = page.locator("[data-test=search-hit]", has_text="Write the plan")
                 hit.first.wait_for(timeout=SHOWN)
-                page.clock.fast_forward(DOUBLE_TAP)
                 hit.first.click()
                 page.wait_for_function(IN_VIEW, arg="Write the plan", timeout=SHOWN)
 
@@ -297,5 +295,11 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         page.locator("[data-model-row]").first.tap()
         page.locator("[data-models-scroll]").wait_for(state="hidden", timeout=SHOWN)
         assert not page.locator("[data-models-back]").count()
+        # What waits for the user is counted above its rows.
+        talk("Jars", "Which jar")
+        page.goto(server.url)
+        page.locator("[data-test^=waiting-row-]:visible").wait_for(timeout=SHOWN)
+        heading = page.locator("[data-test=lab-touch] h2").first
+        assert heading.locator("span").inner_text() == "1"
         context.close()
     market.close()

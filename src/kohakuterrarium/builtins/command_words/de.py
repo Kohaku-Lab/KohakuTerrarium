@@ -33,9 +33,6 @@ WORDS = {
     "List or switch the live branch of a turn (regen / edit alternatives)": (
         "Zweige einer Runde anzeigen oder wechseln (Alternativen aus regen / edit)"
     ),
-    "Ask a context-aware side question; --continue/--open/--stop JOB_ID": (
-        "Nebenfrage zum aktuellen Kontext stellen; --continue/--open/--stop JOB_ID"
-    ),
     "List channels the focused creature participates in": (
         "Kanäle der ausgewählten Kreatur auflisten"
     ),
@@ -162,17 +159,21 @@ WORDS = {
         "Nicht in der Abzweigung: {names}. Warum, steht in ihr."
     ),
     # /btw, /channels, /jobs
-    "Use --continue, --open, or --stop with a side conversation job ID": (
-        "Nach --continue, --open oder --stop gehört die Aufgaben-ID eines Nebengesprächs"
-    ),
+    "Ask something beside the conversation; --continue QUESTION, --more, --open and --stop go on with the newest one": "Etwas neben dem Gespräch fragen; --continue FRAGE, --more, --open und --stop gehen mit dem neuesten weiter",
+    '"{title}" is asked beside the conversation. /btw --open shows it.': "„{title}“ ist nebenbei gefragt. /btw --open zeigt es.",
+    '"{title}" goes on beside the conversation.': "„{title}“ geht nebenbei weiter.",
+    "Asked here, the newest first; every command also takes one of the IDs:": "Hier gefragt, das Neueste zuerst; jeder Befehl nimmt auch eine der IDs:",
+    "Nothing was asked with /btw here yet": "Hier wurde noch nichts mit /btw gefragt",
+    "{command} allows more and takes the question up again.": "{command} erlaubt mehr und nimmt die Frage wieder auf.",
+    "Context forks and /btw are disabled (fork_enabled: false)": "Kontext-Abzweige und /btw sind ausgeschaltet (fork_enabled: false)",
+    "The fork sub-agent is unavailable": "Der Sub-Agent fork ist nicht verfügbar",
+    "Not a /btw conversation": "Das ist kein /btw-Gespräch",
+    "Side conversation not found for this creature": "Diese Kreatur hat dieses Nebengespräch nicht",
+    "Side conversation has no saved context": "Von diesem Nebengespräch ist nichts gespeichert",
+    "Side conversation is still running; wait or stop it before following up": "Das Nebengespräch antwortet noch; warte oder halte es an, bevor du weiterfragst",
     "Side conversation stopped": "Nebengespräch angehalten",
     "Side conversation is not running": "Das Nebengespräch läuft nicht",
     "A follow-up question is required": "Es fehlt die Anschlussfrage",
-    "Continuing side conversation {id}": "Nebengespräch {id} geht weiter",
-    "Side conversation is starting": "Das Nebengespräch beginnt",
-    "Side conversation {id} started. /btw --open {id} to view it.": (
-        "Nebengespräch {id} läuft. Ansehen mit /btw --open {id}."
-    ),
     "{name}: no channels (single-creature setup?)": (
         "{name}: keine Kanäle (nur eine Kreatur?)"
     ),
@@ -638,7 +639,6 @@ WORDS = {
     "The creature goes on.": "Die Kreatur macht weiter.",
     "The money limit of {name} is reached. Allow more there.": "Die Geldgrenze von {name} ist erreicht. Erlaube dort mehr.",
     "The money limit is not reached, so nothing was changed.": "Die Geldgrenze ist nicht erreicht, es wurde nichts geändert.",
-    "{command} allows more; then ask again.": "{command} erlaubt mehr; frag danach noch einmal.",
     "More is allowed. Ask again.": "Mehr ist erlaubt. Frag noch einmal.",
     "{command} goes on.": "{command} macht weiter.",
     "Stopped": "Angehalten",
@@ -691,6 +691,9 @@ WORDS = {
     ),
     "The model of {service} is thinking and has not begun to answer": (
         "Das Modell von {service} denkt nach und hat noch nicht zu antworten begonnen"
+    ),
+    "The service of {service} did not answer and is asked again, try {n} of {of}": (
+        "Der Dienst von {service} hat nicht geantwortet und wird noch einmal gefragt, Versuch {n} von {of}"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "Der Dienst von {service} antwortet nicht.",

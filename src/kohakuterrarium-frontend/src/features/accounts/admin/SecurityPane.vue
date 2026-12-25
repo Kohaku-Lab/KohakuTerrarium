@@ -61,6 +61,7 @@ import { copyText } from "@/platform/clipboard/clipboard"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/accountsTexts"
 import { refusalText } from "@/features/accounts/refusal"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const admin = useAdminStore()
 const { t } = useI18n()
@@ -117,4 +118,5 @@ async function load() {
 }
 
 load()
+useServerChanged(["accounts"], load)
 </script>
