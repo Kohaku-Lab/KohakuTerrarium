@@ -197,7 +197,7 @@ def _leave_out_later(copy: Path, taken: Mapping[str, int] | None) -> None:
     try:
         _forget_digests(store)
         for name, end in store.event_ends().items():
-            first = taken.get(name, 0)
+            first = max(taken.get(name, 0), store.own_start(name))
             if end <= first:
                 continue
             for key in scan_keys(store.events, f"{name}:e"):

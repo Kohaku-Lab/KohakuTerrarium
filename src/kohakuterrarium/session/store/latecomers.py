@@ -3,6 +3,7 @@
 from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 
+from kohakuterrarium.session.store.inherited.begun import BUDDED, BUDS_KEY
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 
 
@@ -10,7 +11,7 @@ def joins_with(event: Any) -> bool:
     """Whether a creature that joins a session writes this event, before all others."""
     if not isinstance(event, dict):
         return False
-    if event.get("type") == "activity:session_info":
+    if event.get("type") in (BUDDED, "activity:session_info"):
         return True
     hooks = event.get("hooks") if event.get("type") == "plugin_hook_timing" else None
     return any(one.get("hook") == "on_session_attach" for one in hooks or ())
@@ -26,6 +27,8 @@ def meta_without(meta: Mapping[str, Any], names: Collection[str]) -> dict[str, A
         return out
     if left := [one for one in meta.get("agents") or () if one not in names]:
         out["agents"] = left
+    if buds := out.get(BUDS_KEY):
+        out[BUDS_KEY] = {bud: one for bud, one in buds.items() if bud not in names}
     if isinstance(graph, dict):
         gone = [one for one in graph.get("creatures") or () if one["name"] in names]
         if gone and len(gone) < len(graph["creatures"]):

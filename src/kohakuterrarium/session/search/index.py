@@ -34,6 +34,7 @@ from kohakuterrarium.session.search.results import (
     SearchResult,
     fuse,
 )
+from kohakuterrarium.session.search.shared_rows import SharedRows
 from kohakuterrarium.session.search.source_events import ListedEvents, StoredEvents
 from kohakuterrarium.session.search.tables import keywords as keyword_table
 from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
@@ -254,7 +255,8 @@ class HistoryIndex:
         """Index the next events of an agent from the Store; True while more remain."""
         if self._hidden(agent):
             return False
-        return self._index_step(agent, StoredEvents(self._store, agent))[1]
+        source = StoredEvents(self._store, agent)
+        return self._index_step(agent, source, source.shared)[1]
 
     def _index_step(
         self, agent: str, source: ListedEvents | StoredEvents, first: int = 0
@@ -394,7 +396,7 @@ class HistoryIndex:
         source = StoredEvents(self._store, agent)
         added, more = 0, not self._hidden(agent)
         while more:
-            step, more = self._index_step(agent, source)
+            step, more = self._index_step(agent, source, source.shared)
             added += step
             self._make_room()
             if progress is not None:
@@ -598,11 +600,20 @@ class HistoryIndex:
 
     def _live_groups(self, wanted: HistoryFilter) -> set[int]:
         """Groups on the selected branches of the agents a search covers."""
-        return self._index.live_groups(
+        live = self._index.live_groups(
             (number, load_persisted_branch_view(self._store, name))
             for number, name in enumerate(self._index.head["agents"])
             if (not wanted.agent or name == wanted.agent) and not self._hidden(name)
         )
+        shared = SharedRows.of(self._store, wanted.agent)
+        return live if shared is None else live | shared.groups(self._index)
+
+    def visible(self, ranking: Ranking, wanted: HistoryFilter) -> Ranking:
+        """``ranking`` without rows that an original recorded after its bud."""
+        shared = SharedRows.of(self._store, wanted.agent)
+        if shared is None:
+            return ranking
+        return [row for row in ranking if shared.holds(self._keywords.get(row[0]))]
 
     def _round_range(self, wanted: HistoryFilter) -> tuple[int, int] | None:
         if wanted.first_round is None and wanted.last_round is None:
@@ -643,15 +654,32 @@ class HistoryIndex:
         found: dict[int, float] = {}
         whole = True
         for part, words in enumerate(keyword_expressions(query)):
-            for row_id, score in self._keywords.search(
-                words, k, self._index.head["rows_end"], only=only, without=without
-            ):
+            for row_id, score in self._keyword_rows(words, k, wanted, only, without):
                 found.setdefault(row_id, score)
             if part == 0:
                 whole = bool(found)
             if len(found) >= k:
                 break
         return list(found.items())[:k], not whole and bool(found)
+
+    def _keyword_rows(
+        self,
+        words: str,
+        k: int,
+        wanted: HistoryFilter,
+        only: list[str],
+        without: list[str],
+    ) -> Ranking:
+        """The best ``k`` rows for an expression among those the search covers."""
+        depth, end = k, self._index.head["rows_end"]
+        while True:
+            rows = list(
+                self._keywords.search(words, depth, end, only=only, without=without)
+            )
+            found = self.visible(rows, wanted)
+            if len(found) >= k or len(rows) < depth:
+                return found[:k]
+            depth *= 4
 
     def scan_vectors(
         self, vector: Any, k: int, wanted: HistoryFilter = HistoryFilter()
@@ -669,15 +697,18 @@ class HistoryIndex:
         allowed = VectorFilter(live, kinds, tool, self._round_range(wanted))
         return self._vectors.scan(space, vector, allowed, k)
 
-    def results(self, ranking: Ranking) -> SearchHits:
-        """The ranked rows as search results."""
+    def results(
+        self, ranking: Ranking, wanted: HistoryFilter = HistoryFilter()
+    ) -> SearchHits:
+        """The ranked rows as results of the search ``wanted``."""
         hits = SearchHits()
+        shared = SharedRows.of(self._store, wanted.agent)
         for row_id, score in ranking:
             row = self._keywords.get(row_id)
             if row is None:
                 continue
             text, meta = row
-            hits.append(
+            hit = (
                 SearchResult(
                     content=text,
                     round_num=meta["round"],
@@ -693,6 +724,7 @@ class HistoryIndex:
                     source_fingerprint=meta.get("source_fingerprint", ""),
                 )
             )
+            hits.append(hit if shared is None else shared.as_own(hit))
         return hits
 
     def search(
@@ -723,20 +755,25 @@ class HistoryIndex:
                 "use mode='auto'/'hybrid' for graceful fallback"
             )
         if mode == "fts" or not self.embeds:
-            return self.keyword_results(*self.rank_keywords(query, k, wanted))
+            return self.keyword_results(*self.rank_keywords(query, k, wanted), wanted)
         depth = k if mode == "semantic" else k * 2
         scan = self.scan_vectors(self._embedder.encode_one(query), depth, wanted)
         while scan is not None and scan.step():
             pass
-        meaning = scan.hits() if scan is not None else []
+        meaning = self.visible(scan.hits(), wanted) if scan is not None else []
         if mode == "semantic":
-            return self.results(meaning)
+            return self.results(meaning, wanted)
         words, _ = self.rank_keywords(query, depth, wanted)
-        return self.results(fuse([words, meaning], k))
+        return self.results(fuse([words, meaning], k), wanted)
 
-    def keyword_results(self, ranking: Ranking, partial: bool) -> SearchHits:
+    def keyword_results(
+        self,
+        ranking: Ranking,
+        partial: bool,
+        wanted: HistoryFilter = HistoryFilter(),
+    ) -> SearchHits:
         """Keyword results, with a notice when no event holds the whole query."""
-        hits = self.results(ranking)
+        hits = self.results(ranking, wanted)
         if partial and hits:
             hits.warning = (
                 "No event holds every word of the query; "

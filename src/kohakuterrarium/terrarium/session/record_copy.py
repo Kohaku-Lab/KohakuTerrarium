@@ -445,6 +445,22 @@ def _copy_subagents(
         elif held is not None and not live:
             continue
         _copy_run(src, source, dst, f"{parent}:{name}:{run}")
+    _copy_inherited_runs(src, dst, renames)
+
+
+def _copy_inherited_runs(
+    src: SessionStore, dst: SessionStore, renames: Mapping[str, str]
+) -> None:
+    """Give a bud the runs of its beginning where that is a copy of its own."""
+    for bud, begun in src.beginnings().items():
+        target = renamed(bud, renames)
+        if dst.beginning_of(target) is not None:
+            continue
+        for role, end in begun.runs.items():
+            for run in range(end):
+                if dst.load_subagent_meta(target, role, run) is None:
+                    where = f"{role}:{run}"
+                    _copy_run(src, f"{bud}:{where}", dst, f"{target}:{where}")
 
 
 def _same_run(held: Any, incoming: Any) -> bool:
