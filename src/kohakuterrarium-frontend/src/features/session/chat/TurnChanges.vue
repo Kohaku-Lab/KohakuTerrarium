@@ -148,6 +148,12 @@ const press = computed(() => {
   flex: 1 1 auto;
   min-height: 2.25rem;
 }
+@media (pointer: coarse) {
+  .kt-turn-changes__head,
+  .kt-turn-changes__file {
+    min-height: 2.75rem;
+  }
+}
 .kt-turn-changes__file {
   min-height: 2.25rem;
   padding-block: 0.25rem;
