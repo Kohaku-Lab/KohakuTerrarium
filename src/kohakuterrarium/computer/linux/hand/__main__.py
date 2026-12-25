@@ -83,7 +83,7 @@ class Hand:
         before = self.eyes.image(region)
         with self._method if _gives_letters(step) else nullcontext():
             self.step(step)
-            seen = effect.shows(before, lambda: self.eyes.image(region), seconds)
+            seen = effect.shows(before, lambda: self.eyes.image(region), seconds, step)
         return None if seen else effect.unseen(step)
 
     def let_go(self) -> None:
