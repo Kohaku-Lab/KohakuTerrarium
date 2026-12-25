@@ -4,7 +4,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted } from "vue"
+import { computed, onBeforeUnmount, onMounted, watch } from "vue"
 
 import ConfirmCard from "@/features/graph/details/ConfirmCard.vue"
 import { creatureDeleteRequest } from "@/features/graph/details/deleteRequests"
@@ -14,7 +14,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /** The question before a creature is removed, with what becomes of those below it. */
 const props = defineProps({ creatureId: { type: String, required: true } })
-defineEmits(["close"])
+const emit = defineEmits(["close"])
 
 const { t } = useI18n()
 const live = useGraphLiveStore()
@@ -27,6 +27,8 @@ const view = {
 const actions = useGraphActions(view)
 const creature = computed(() => live.model.creatures.find((c) => c.id === props.creatureId) || null)
 const request = computed(() => creature.value && creatureDeleteRequest(view, actions, t, creature.value))
+// A creature that is gone, whoever removed it, leaves nothing to ask.
+watch(creature, (now, before) => before && !now && emit("close"))
 
 onMounted(() => live.acquire())
 onBeforeUnmount(() => live.release())

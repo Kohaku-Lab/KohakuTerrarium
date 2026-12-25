@@ -2,23 +2,41 @@
 
 import base64
 import binascii
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 
 from kohakuterrarium.builtins.tools.ask.shown import SentFile, Shelf
-from kohakuterrarium.builtins.tools.ask.spec import question_event, title_of
+from kohakuterrarium.builtins.tools.ask.spec import (
+    left_out,
+    question_event,
+    title_of,
+)
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.desk import OpenQuestion
 
 #: How it says that words of the user were the answer.
 CLOSES_WITH = 'run: kt-link ask user --id {id} --close "what was said"'
-#: What such an agent may say of its question. It has no calls that KT could run.
-_SAYS = ("title", "text", "yes", "undo", "until", "options", "ran")
+#: What such an agent may say of its question. It runs the commands of ``then`` itself.
+_SAYS = ("title", "text", "yes", "then", "undo", "until", "options", "ran")
+#: How the command line calls what a reason for a creature names.
+_TYPED = {
+    f"`{name}`": f"`--{typed}`"
+    for name, typed in (
+        ("then", "then"),
+        ("yes", "yes"),
+        ("show", "show"),
+        ("options", "option"),
+    )
+}
 
 
 class Desk(Protocol):
     """Where its questions are kept."""
+
+    # Whether its last question came back to it, to be asked better.
+    sent_back: bool
 
     async def last(self, any_id: str) -> OpenQuestion | None: ...
 
@@ -51,14 +69,23 @@ async def ask_from_outside(
         raise InvalidRequestError("The question is missing.")
     args = {name: body[name] for name in _SAYS if body.get(name)}
     args["show"] = [_shown(one) for one in body.get("show") or ()]
+    if not desk.sent_back and (missing := left_out(args)):
+        desk.sent_back = True
+        raise InvalidRequestError(_as_typed(missing))
     try:
-        event = await question_event(args, former, shelf)
+        event = await question_event(args, former, shelf, outside=True)
     except ValueError as error:
-        raise InvalidRequestError(str(error)) from error
+        desk.sent_back = True
+        raise InvalidRequestError(_as_typed(str(error))) from error
+    desk.sent_back = False
     if former is not None:
         desk.replaced(former)
     await put(event)
     return {"id": event.payload["question_id"], "version": event.payload["number"]}
+
+
+def _as_typed(reason: str) -> str:
+    return re.sub("|".join(_TYPED), lambda found: _TYPED[found[0]], reason)
 
 
 def _shown(one: Any) -> Any:

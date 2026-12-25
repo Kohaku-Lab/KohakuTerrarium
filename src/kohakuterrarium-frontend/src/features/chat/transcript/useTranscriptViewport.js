@@ -568,10 +568,9 @@ export function useTranscriptViewport({
     const before = sent
     // New messages may have come meanwhile; far more rows than that do not hold it either.
     const enough = messages.value.length + 2 * place.behind + MOST_NEW
-    const row = await readBackTo(
-      () => messageOf(messages.value, place, isWhole()),
-      () => messages.value.length > enough,
-    )
+    const row = await readBackTo(() => messageOf(messages.value, place, isWhole()), {
+      enough: () => messages.value.length > enough,
+    })
     const isMoved = () =>
       disposed || scrollKey() !== key || !viewportEl.value || !shown || sent !== before
     if (!row || isMoved() || !isNearBottom.value) {
@@ -910,8 +909,10 @@ export function useTranscriptViewport({
   /**
    * The row `find()` returns, reading older pages until there is one. Null when
    * the conversation has none, `enough()` of it was read, or another one is shown meanwhile.
+   * `until(record)` tells which records are far enough, so that all pages up to there are put
+   * in at once.
    */
-  async function readBackTo(find, enough = () => false) {
+  async function readBackTo(find, { until = null, enough = () => false } = {}) {
     const context = scrollKey()
     let refused = 0
     for (;;) {
@@ -919,7 +920,7 @@ export function useTranscriptViewport({
       if (row || !hasOlderHistory.value || refused > READ_BACK_RETRIES || enough())
         return row || null
       const tab = tabKey.value
-      const page = await chat.prefetchOlderHistory(tab)
+      const page = await chat.prefetchOlderHistory(tab, until)
       if (disposed || scrollKey() !== context) return null
       const keep = () => enterHistoryAt(windowStart.value)
       if (page?.discarded || !chat.materializeOlderHistory(tab, keep)?.applied) refused += 1
@@ -928,12 +929,12 @@ export function useTranscriptViewport({
   }
 
   /** Show a conversation that was just opened at the row `find()` returns; null without one. */
-  async function openAt(find) {
+  async function openAt(find, until = null) {
     sent += 1
     // The column goes to where the reader was before.
     await nextTick()
     forceScrollOnNextUpdate.value = false
-    const row = await readBackTo(find)
+    const row = await readBackTo(find, { until })
     if (row) await scrollToMessage(row.id, { block: "start", behavior: "instant" })
     return row
   }

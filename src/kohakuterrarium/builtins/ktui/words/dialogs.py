@@ -715,6 +715,19 @@ WORDS = {
     "rename": ("重新命名", "重命名", "名前を変更", "이름 바꾸기", "umbenennen"),
     "attach": ("連接", "连接", "接続", "연결", "verbinden"),
     "recent": ("最近", "最近", "最近", "최근", "zuletzt"),
+    "hidden sessions": (
+        "隱藏的工作階段",
+        "隐藏的会话",
+        "隠したセッション",
+        "숨긴 세션",
+        "ausgeblendete Sitzungen",
+    ),
+    "pin": ("釘選", "置顶", "ピン留め", "고정", "anheften"),
+    "unpin": ("取消釘選", "取消置顶", "ピン留めを外す", "고정 해제", "lösen"),
+    "hide": ("隱藏", "隐藏", "隠す", "숨기기", "ausblenden"),
+    "unhide": ("取消隱藏", "取消隐藏", "再表示", "다시 표시", "wieder einblenden"),
+    "pinned": ("已釘選", "已置顶", "ピン留め", "고정됨", "angeheftet"),
+    "hidden": ("已隱藏", "已隐藏", "非表示", "숨김", "ausgeblendet"),
     "Session {name}": (
         "工作階段 {name}",
         "会话 {name}",
@@ -905,12 +918,12 @@ WORDS = {
         "다른 창에서 열려 있습니다. 거기서 계속하거나 먼저 닫으세요.",
         "Sie ist in einem anderen Fenster offen: dort weitermachen oder sie dort zuerst schließen.",
     ),
-    "rename, delete": (
-        "改名、刪除",
-        "重命名、删除",
-        "名前の変更、削除",
-        "이름 변경, 삭제",
-        "umbenennen, löschen",
+    "rename, pin, hide, delete": (
+        "改名、釘選、隱藏、刪除",
+        "重命名、置顶、隐藏、删除",
+        "名前の変更、ピン留め、隠す、削除",
+        "이름 변경, 고정, 숨기기, 삭제",
+        "umbenennen, anheften, ausblenden, löschen",
     ),
     "Attach · {url}": (
         "連接 · {url}",

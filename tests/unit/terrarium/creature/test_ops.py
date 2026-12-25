@@ -139,7 +139,7 @@ class _PMgr:
     def is_enabled(self, name):
         return name in self.enabled
 
-    def enable(self, name):
+    def enable(self, name, **_said):
         self.enabled.add(name)
 
     def disable(self, name):

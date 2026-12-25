@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.ktui.sessions import (
     saved_sessions,
 )
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.projects import mark_sessions
 
 
 def _session(folder, name, messages=(), meta=None, age=0.0):
@@ -62,6 +63,19 @@ def test_a_session_says_what_it_is_about_who_and_how_far_then_when(
 
     # words said in it find a session whose name does not have them
     assert found([new, mid, old, none], "window.py") == [old]
+
+    # Pinned ones stand first, those put away last; words still find them.
+    mark_sessions(["s-old"], {"pinned": True})
+    mark_sessions(["s-new", "s-mid"], {"hidden": True})
+    shown = [(entry.action, entry.apart) for entry in saved_sessions()]
+    assert shown == [
+        (old.action, False),
+        (none.action, False),
+        (new.action, True),
+        (mid.action, True),
+    ]
+    assert [entry.action for entry in found(saved_sessions(), "cache")] == [mid.action]
+    assert new.action not in {entry.action for entry in found(saved_sessions(), "")}
 
 
 def test_a_team_and_a_long_name_are_found_as_the_list_shows_them(monkeypatch, tmp_path):

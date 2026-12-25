@@ -7,6 +7,7 @@ every other server of this user on this machine, the desktop app included, is as
 import asyncio
 import json
 import os
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -258,6 +259,15 @@ def ask(url: str, seconds: float | None = 5) -> "httpx.Client":
 async def rename_session(url: str, session_id: str, title: str) -> str | None:
     """Gives a session that runs in the server its title; the error, or None."""
     return await _change(url, "PUT", f"{_path(session_id)}/title", {"title": title})
+
+
+async def mark_session(
+    url: str, names: Iterable[str], changes: dict[str, bool]
+) -> str | None:
+    """Pins the session ``names``, one team, or puts it away, for the user whom the server
+    knows; the error, or None."""
+    body = {"names": [*names], **changes}
+    return await _change(url, "PUT", "/api/sessions/marks", body)
 
 
 async def delete_session(url: str, session_id: str, *, artifacts: bool) -> str | None:

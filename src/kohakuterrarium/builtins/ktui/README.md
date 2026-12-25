@@ -51,6 +51,8 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `said_search.py` | `SaidSearch`: what was said in the listed sessions, looked for while the user types; `/resume` and the launcher |
 | `palette/` | ctrl+k and `/`: what is listed (`sources`), what words find (`rank`), a row (`entry`), the list on screen (`palette`) |
 | `prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
+| `channels.py` | `ChannelView`: one channel as a conversation: its messages by day, who came and went, the line over what is new; answering a message, marking it as a decision |
+| `room/` | What a channel is to the user: `rooms` (new messages and decisions, as the session has them, here or in a server), `finding` (`/find`), `lines` (what stands between the messages) |
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
 | `shell_input.py` | `ShellInput`: submitting, queueing, which `!` command runs last |
@@ -76,10 +78,9 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `server_login.py` | `sign_in`: asks for the host token or the account of a server that wants one, and says that it is kept |
 | `servers.py` | Finding the KT servers of this machine and what each says of its machines, their running sessions (to stop, rename or delete one) and the log file of `kt serve`; the sign-ins kept on this computer |
 | `app_pass.py` | `AppPass`: the way into the server of the desktop app, signed with the key file of this user |
-| `launcher.py` | The launcher of `kt`: running (attach, stop), recent (resume, rename, delete) and what can be started |
+| `launcher.py` | The launcher of `kt`: running (attach, stop), recent and hidden sessions (resume, rename, pin, hide, delete) and what can be started |
 | `setup/` | First run and `/setup`: `setup.py` offers what was found while no model is connected, holds messages typed meanwhile, asks about approvals and how to begin, and fetches the ready-made creatures; `steps.py` is the dialogs of one source, `attempt.py` its progress card |
 | `updates.py` | A newer release, said once at start (launcher-managed installs) |
-| `channels.py` | `ChannelView`: a channel's conversation (history, live traffic) in a document; the composer sends to it as `human` while it is shown |
 | `logtail.py` | `LogTail`: while ktui runs, `print`, stderr, Python warnings and log records (KT's from INFO, other packages' from WARNING) go to the Logs tab and `/logs` instead of over the UI |
 | `view_inbound.py` | `InboundCells`: messages of other creatures, those taken together as one cell that opens, and what still waits (live region) |
 | `view_notices.py` | `NoticeCells`: notices, errors, cards, the older-turns mark, pictures / videos / sounds, compaction and progress rows |
@@ -236,7 +237,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   closes unanswered.
 - **/** in an empty input lists the commands under the input box, which keeps what is typed.
   enter runs the one the list is on; one that needs a name or a path is filled in first.
-  `/resume` lists the saved sessions the same way and finds them by words said in them.
+  `/resume` lists the saved sessions the same way, the pinned ones first, and finds them by
+  words said in them; the ones put away are there only when they are found.
 - **esc** is one step back: the palette, a dialog, a page or a detail beside the chat (to the
   page it was opened from), an edit, the draft. Only when nothing of that is left does it stop the
   creature (or the `!` command, when that began last), and only pressed twice: the first press shows `esc again stops <name>` for two

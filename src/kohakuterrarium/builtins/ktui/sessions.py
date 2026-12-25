@@ -36,6 +36,7 @@ from kohakuterrarium.studio.persistence.listed.rows import (
     row_in,
     saved_files,
 )
+from kohakuterrarium.studio.persistence.listed.marked import by_marks
 from kohakuterrarium.studio.persistence.session_index.current import CurrentEntries
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
@@ -49,7 +50,6 @@ from kohakuterrarium.studio.sessions.summary.edit import set_title
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.moment import moment
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -68,29 +68,34 @@ def session_dir() -> Path:
 
 
 def saved_sessions(limit: int | None = None) -> list[SavedEntry]:
-    """The sessions, the newest first: what each is about, who and how far, on which other
-    machine, when. One that was merged into another is found under that one. Blocking.
+    """The sessions, those the user pinned and then the newest first: what each is about, who
+    and how far, on which other machine, when. One that was merged into another is found under
+    that one. Those put away come last and ``apart``. ``limit`` is for each of the two. Blocking.
     """
     root = session_dir()
     files = saved_files(root) if root.exists() else []
     if not files:
         return []
     now, known = time.time(), CurrentEntries(root)
-
-    def active(path: Path) -> float | None:
-        saved = known.of(path)
-        return moment(saved.last_active) if saved else None
-
-    entries = []
-    for row in listed(by_last_use(files, active), files, limit, known.alone):
-        seconds = now - max(last_use(path, active) for path in row.parts)
-        entry = _entry(row, seconds, known)
-        inside = (*row.parts[1:], *row.joined)
-        more = [_words(saved) for p in inside if (saved := known.of(p))]
-        words = " ".join((entry.words, *more))
-        names = tuple(path.name for path in (*row.parts, *row.joined))
-        entries.append(replace(entry, words=words, files=names))
-    return entries
+    found = by_marks(by_last_use(files, known.last_active), known)
+    entries: dict[str, SavedEntry] = {}
+    for paths, apart in ((found.seen, False), (found.away, True)):
+        for row in listed(paths, files, limit, known.alone):
+            if str(row.path) in entries:
+                continue
+            seconds = now - max(last_use(path, known.last_active) for path in row.parts)
+            entry = _entry(row, seconds, known)
+            inside = (*row.parts[1:], *row.joined)
+            more = [_words(saved) for p in inside if (saved := known.of(p))]
+            entry = replace(
+                entry,
+                words=" ".join((entry.words, *more)),
+                files=tuple(path.name for path in (*row.parts, *row.joined)),
+                pinned=not found.marks.pinned.isdisjoint(row.names),
+                apart=apart,
+            )
+            entries[str(row.path)] = entry.telling(entry.about)
+    return list(entries.values())
 
 
 def _words(saved: SessionIndexEntry) -> str:

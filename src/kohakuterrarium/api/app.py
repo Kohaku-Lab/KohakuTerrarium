@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.account_mode import AccountMode
+from kohakuterrarium.api.asked import Asked, AskedMiddleware
 from kohakuterrarium.api.auth import load_auth_config, unread_settings
 from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
@@ -143,6 +144,9 @@ from kohakuterrarium.api.routes.persistence import (
 )
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.persistence import saved as persistence_saved
+from kohakuterrarium.api.routes.persistence import (
+    session_marks as persistence_session_marks,
+)
 from kohakuterrarium.api.routes.persistence import several as persistence_several
 from kohakuterrarium.api.routes.persistence.lists import sidebar as persistence_sidebar
 from kohakuterrarium.api.routes.persistence import subagents as persistence_subagents
@@ -160,6 +164,7 @@ from kohakuterrarium.api.routes.sessions_v2 import (
     drives as sessions_drives,
     guests as sessions_guests,
     search as sessions_search,
+    rooms as sessions_rooms,
     topology as sessions_topology,
     wiring as sessions_wiring,
 )
@@ -374,6 +379,8 @@ def create_app(
     # `kt serve tunnel` proves itself with a key file.
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
 
+    app.state.asked = Asked()
+    app.add_middleware(AskedMiddleware, asked=app.state.asked)
     app.add_middleware(CutRequestMiddleware)
 
     # Configure config discovery directories on the new catalog scan routers.
@@ -406,6 +413,9 @@ def create_app(
     )
     app.include_router(
         persistence_open.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_session_marks.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_saved.router, prefix="/api/sessions", tags=["sessions"]
@@ -683,6 +693,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     # ``/api/sessions/{sid}/creatures/{cid}/...`` URL hierarchy.
     app.include_router(
         sessions_active.router, prefix="/api/sessions/active", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_rooms.router, prefix="/api/sessions/rooms", tags=["sessions"]
     )
     app.include_router(
         sessions_topology.router,

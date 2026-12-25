@@ -84,6 +84,10 @@ class Arrivals:
         for one in part_of():
             one.graphs.add(graph_id)
 
+    def brings(self, graph_id: str) -> bool:
+        """Whether the running code is a part of what brings ``graph_id`` in."""
+        return any(graph_id in one.graphs for one in part_of())
+
     async def end(self, wanted: Callable[[Arrival], bool], how: str) -> bool:
         """End all that ``wanted`` picks; whether there was any. ``how`` is for
         :class:`EndedMeanwhileError`. What the caller itself is a part of goes on."""

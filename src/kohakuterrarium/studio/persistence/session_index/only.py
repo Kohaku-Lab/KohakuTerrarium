@@ -12,17 +12,21 @@ from kohakuterrarium.utils.moment import moment
 class Only:
     """Sessions last active from ``since`` on and before ``until``, with one ``creature``.
 
-    Times are seconds since 1970. ``without`` has the names of sessions to leave out.
+    Times are seconds since 1970. ``names`` has the only ones to take, ``without`` those to
+    leave out.
     """
 
     since: float | None = None
     until: float | None = None
     creature: str = ""
     without: frozenset[str] = field(default_factory=frozenset)
+    names: frozenset[str] | None = None
 
     def takes(self, row: dict[str, Any]) -> bool:
         """Whether a listed row is one of them."""
         if row.get("name") in self.without:
+            return False
+        if self.names is not None and row.get("name") not in self.names:
             return False
         if self.creature and self.creature not in (row.get("agents") or ()):
             return False

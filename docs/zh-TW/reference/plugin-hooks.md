@@ -125,6 +125,7 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | Hook | 簽章 | 觸發時機 | 回傳語意 |
 |---|---|---|---|
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | 每個外掛實例一次：建構 agent 時，或外掛被加入、啟用或載入時。 | 外掛啟用期間工具保持註冊，停用或取消註冊時移除。名稱已被使用時丟出 `PluginToolConflictError`。 |
+| `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | 建構 agent 時、工作資料夾改變時，以及每次問模型之前（這時在執行緒裡）。 | 只要有回傳而且外掛啟用，這些子代理就存在。`folders` 是專案的資料夾，儲存庫根目錄在最前、工作資料夾在最後；`project_subagents: false` 時是空的。名稱相同時，設定裡和 `.kt/subagents` 的子代理優先；agent 沒有的工具會略過。 |
 
 ---
 

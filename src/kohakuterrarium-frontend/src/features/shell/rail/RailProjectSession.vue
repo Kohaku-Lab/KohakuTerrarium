@@ -3,7 +3,8 @@
     <button type="button" class="w-full flex items-center gap-2 pl-3 pr-3 py-1 text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50 disabled:cursor-wait" :class="busy ? 'opacity-70' : ''" :disabled="busy" :title="row.damage ? `${row.label}\n${t(`history.damage.${row.damage}`)}` : row.label" @click="open">
       <span v-if="row.damage" class="i-carbon-warning-alt shrink-0 kt-text-micro" :class="row.damage === 'unreadable' ? 'text-coral' : 'text-amber'" data-test="project-session-damaged" />
       <span v-else class="w-1.5 h-1.5 rounded-full shrink-0 bg-warm-400" />
-      <InlineName defer-click class="flex-1 min-w-0 truncate kt-text-body text-warm-700 dark:text-warm-300" :value="row.label" :rename="sessionTitle.rename" @activate="open" @editing="editingName = $event" />
+      <InlineName defer-click class="flex-1 min-w-0 truncate kt-text-body" :class="hidden ? 'text-warm-500 italic' : 'text-warm-700 dark:text-warm-300'" :value="row.label" :rename="sessionTitle.rename" @activate="open" @editing="editingName = $event" />
+      <span v-if="pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" role="img" :aria-label="t('marks.pinned')" data-test="session-pinned" />
       <span v-if="conversation?.pwd_change_pending" class="shrink-0 kt-text-micro text-amber-shadow dark:text-amber-light" data-test="project-move-pending">{{ t("projectDrag.pendingBadge") }}</span>
       <span v-if="away" class="shrink-0 kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="project-session-away">{{ sessionLine(useClusterStore().stoppingOf(session.name), away) }}</span>
       <span v-else class="shrink-0 kt-text-micro text-warm-500 tabular-nums">{{ whenLabel(row.lastActive, t) }}</span>
@@ -13,7 +14,7 @@
       <div v-if="menuAt" ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
         <div ref="menuEl" role="menu" :aria-label="row.label" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" data-test="session-menu" @click.stop @contextmenu.prevent.stop>
           <div class="px-3 py-1 text-warm-400 truncate kt-text-micro uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ row.label }}</div>
-          <button v-for="item in menuItems" :key="item.id" type="button" role="menuitem" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800 text-coral" :data-test="`session-action-${item.id}`" @click="choose(item.id)"><span class="i-carbon-trash-can" />{{ item.label }}</button>
+          <button v-for="item in menuItems" :key="item.id" type="button" role="menuitem" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800" :class="item.red ? 'text-coral' : ''" :data-test="`session-action-${item.id}`" @click="choose(item.id)"><span :class="item.icon" />{{ item.label }}</button>
         </div>
       </div>
     </Teleport>
@@ -26,9 +27,11 @@ import { computed, ref } from "vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import InlineName from "@/design/InlineName.vue"
 import { historyRow, knownBy, resumeNode, whenLabel } from "@/features/history/list/historyRows"
+import { MARKS } from "@/features/history/list/markEntries"
 import { openSaved } from "@/features/history/list/openSaved"
 import { sessionMenuItems } from "@/features/shell/rail/sessionMenu"
 import { contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
+import { namesOf, useSessionMarksStore } from "@/features/shell/store/sessionMarks"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { tellNotResumed } from "@/features/shell/resume/notResumed"
@@ -40,8 +43,8 @@ import { loadPart } from "@/platform/pageVersion/lazyView"
 
 /**
  * One stopped project session. A click opens the conversation or resumes
- * the saved session on its last node, one that cannot be read is shown in History; the right-click menu deletes its data
- * when `deletable`, and `deleted` tells the owner to drop its cached row.
+ * the saved session on its last node, one that cannot be read is shown in History; the right-click menu pins it, puts it away and deletes its data
+ * when `deletable`; and `deleted` tells the owner to drop its cached row.
  * Other lists that show the session learn of it from the session-delete store.
  */
 const props = defineProps({ session: { type: Object, required: true }, conversation: { type: Object, default: null }, deletable: { type: Boolean, default: false } })
@@ -60,7 +63,10 @@ useFloatingMenu({ backdropEl, menuEl, anchor: () => menuAt.value, onClose: () =>
 const row = computed(() => historyRow(props.session))
 const { awaySentence, sessionLine } = useMachineTexts()
 const away = computed(() => useClusterStore().waitsFor({ ...props.session, ...props.conversation, saved_name: props.session.name }))
-const menuItems = computed(() => sessionMenuItems(t))
+const marks = useSessionMarksStore()
+const pinned = computed(() => marks.isPinned(props.session.name))
+const hidden = computed(() => marks.isHidden(props.session.name))
+const menuItems = computed(() => sessionMenuItems({ pinned: pinned.value, hidden: hidden.value, deletable: props.deletable, t }))
 
 async function open() {
   if (busy.value) return
@@ -81,7 +87,6 @@ async function open() {
 }
 
 function onContextMenu(event) {
-  if (!props.deletable) return
   event.preventDefault()
   void openMenu(contextMenuAnchor(event))
 }
@@ -104,5 +109,6 @@ async function remove() {
 function choose(id) {
   menuAt.value = null
   if (id === "delete") return void remove()
+  void marks.mark(namesOf(props.session.name, props.session.parts), MARKS[id])
 }
 </script>

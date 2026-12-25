@@ -1,6 +1,9 @@
 """The entries of a folder's saved sessions as they are now, for who asks once."""
 
+from collections.abc import Collection
+from functools import cached_property
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.studio.persistence.session_index import (
     SessionIndex,
@@ -13,6 +16,7 @@ from kohakuterrarium.studio.persistence.session_index.reconcile import (
 )
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moment import moment
 
 logger = get_logger(__name__)
 
@@ -35,17 +39,35 @@ class CurrentEntries:
     """The entry of any saved session in ``folder``, from the index where it has it."""
 
     def __init__(self, folder: Path) -> None:
+        self._folder = folder
+
+    @cached_property
+    def _rows(self) -> dict[str, dict[str, Any]]:
         try:
-            rows = list(current_index(folder).rows())
+            rows = list(current_index(self._folder).rows())
         except Exception as error:  # noqa: BLE001 - the files say the same, slower
             logger.warning("Session index not used", error=str(error), exc_info=True)
             rows = []
-        self._rows = {row["filename"]: row for row in rows}
+        return {row["filename"]: row for row in rows}
+
+    def rows(self) -> list[dict[str, Any]]:
+        """The rows that the index has."""
+        return list(self._rows.values())
+
+    def any_merged(self, names: Collection[str]) -> bool:
+        """Whether one of ``names`` was merged into another session."""
+        rows = self._rows.values()
+        return any(row.get("merged_into") and row.get("name") in names for row in rows)
 
     def of(self, file: Path) -> SessionIndexEntry | None:
         """The entry of ``file``; None when the file cannot be read."""
         row = self._rows.get(file.name)
         return SessionIndexEntry.from_dict(row) if row else read_entry_from_disk(file)
+
+    def last_active(self, file: Path) -> float | None:
+        """When the session in ``file`` was last talked to; None when it does not say."""
+        saved = self.of(file)
+        return moment(saved.last_active) if saved else None
 
     def alone(self, file: Path) -> bool:
         """Whether the index knows that ``file`` is a whole row of a list by itself."""

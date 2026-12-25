@@ -77,7 +77,7 @@ class AgentExtensionsMixin:
 
     def add_subagent(self, config: Any) -> None:
         """Register a :class:`SubAgentConfig`; the model can call it next turn."""
-        self.subagent_manager.register(config)
+        self.subagent_manager.register(config, origin=RUNTIME_ORIGIN)
         self.refresh_system_prompt()
         logger.info(
             "Sub-agent added at runtime",

@@ -71,6 +71,8 @@ from kohakuterrarium.packages.walk import packages_fingerprint
 from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
 from kohakuterrarium.studio.node.sessions.news import SessionNews
+from kohakuterrarium.studio.persistence.projects import session_marks
+from kohakuterrarium.studio.sessions.rooms import rooms_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import Look, one_look
@@ -156,6 +158,10 @@ async def _session(caller: Caller, session_id: str) -> Any:
         return None
 
 
+async def _rooms(caller: Caller, _: str) -> Any:
+    return await rooms_of(caller.service())
+
+
 async def _drives(caller: Caller, session_id: str) -> Any:
     return await drive_rows(
         caller.service(), session_id, caller.principal, include_terminal=True
@@ -206,6 +212,11 @@ async def _saved_sessions(caller: Caller, _: str) -> Any:
 
 async def _pearls(caller: Caller, _: str) -> Any:
     return await pearls_shown(caller.folders)
+
+
+async def _session_marks(caller: Caller, _: str) -> Any:
+    marks = await run_in_io_executor(session_marks, caller.user_id)
+    return marks.to_public()
 
 
 async def _node(caller: Caller, _: str) -> Any:
@@ -314,6 +325,8 @@ KINDS: dict[str, Kind] = {
     "active_sessions": Kind(_active_sessions, news=True),
     "open_sessions": Kind(_open_sessions, news=True, turns=True),
     "session": Kind(_session, of_one=True, news=True, turns=True),
+    # The last message, and what is new and decided, of every room of a running session.
+    "rooms": Kind(_rooms, news=True, turns=True),
     # ``pearl:<session>/<creature>/<pearl>``, each part encoded like in a URL.
     "pearl": Kind(_pearl, of_one=True, news=True, turns=True),
     "drives": Kind(_drives, beats=2, of_one=True),
@@ -323,6 +336,7 @@ KINDS: dict[str, Kind] = {
     "metrics": Kind(_metrics, beats=2),
     "projects": Kind(_projects, news=True),
     "saved_sessions": Kind(_saved_sessions, news=True),
+    "session_marks": Kind(_session_marks),
     # The newest version of every pearl of all saved sessions.
     "pearls": Kind(_pearls),
     "nodes": Kind(_nodes, beats=4),

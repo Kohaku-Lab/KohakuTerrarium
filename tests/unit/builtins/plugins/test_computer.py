@@ -35,6 +35,7 @@ def context(tmp_path, session_id="saved-1", model="", engine=None):
         get_state=saved.get,
         set_state=saved.__setitem__,
         session_store=store,
+        host_agent=None,
         creature=SimpleNamespace(called="alice", working_dir=tmp_path),
         model_identity=SimpleNamespace(model=model),
         environment={"terrarium_engine": engine} if engine else None,
