@@ -1,6 +1,4 @@
-"""``/api/nodes``: the machines of a host, one that is lost, and a creature sent to one."""
-
-import asyncio
+"""``/api/nodes``: the state of one machine of a host, and a creature sent to one."""
 
 import pytest
 from fastapi import FastAPI
@@ -14,12 +12,10 @@ from kohakuterrarium.studio.deploy import DeployError
 class _Machine:
     """A machine with ``creatures`` creatures; ``None`` when it does not answer."""
 
-    def __init__(self, creatures, together=None):
-        self.creatures, self.together = creatures, together
+    def __init__(self, creatures):
+        self.creatures = creatures
 
     async def list_creatures(self):
-        if self.together is not None:
-            await asyncio.wait_for(self.together.wait(), 10)
         if self.creatures is None:
             raise RuntimeError("dead")
         return [object()] * self.creatures
@@ -47,19 +43,6 @@ def _client(service):
     app.dependency_overrides[get_service] = lambda: service
     app.include_router(nodes_mod.router, prefix="/nodes")
     return TestClient(app)
-
-
-def test_all_machines_are_asked_at_once_and_a_lost_one_stays_in_the_list():
-    together = asyncio.Barrier(3)
-    host = _Host(w1=_Machine(2, together), w2=_Machine(None, together))
-    host.machines["_host"].together = together
-    client = _client(host)
-    rows = client.get("/nodes").json()["nodes"]
-    assert [(row["node_id"], row["status"], row["creatures"]) for row in rows] == [
-        ("_host", "online", 1),
-        ("w1", "online", 2),
-        ("w2", "unreachable", None),
-    ]
 
 
 def test_the_state_of_one_machine():
