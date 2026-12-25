@@ -164,7 +164,7 @@ class Owners:
 
     def works_with(self, process: int) -> bool:
         """Whether the creature has something to do with this program now."""
-        if self._is_started(process):
+        if self.is_started(process):
             return True
         now = self._clock()
         steps = [s for s in list(self._steps) if now <= s.until]
@@ -175,7 +175,7 @@ class Owners:
             return True
         return bool(step.below) and step.below in self._api.lineage(process)[1:]
 
-    def _is_started(self, process: int) -> bool:
+    def is_started(self, process: int) -> bool:
         """Whether it runs because the creature started it."""
         if self._api.session(process) in self.sessions:
             self.programs.add(process)
@@ -196,7 +196,7 @@ class Owners:
         touched = self._user.touched(window.process)
         if step is not None:
             return USERS if touched > step.began else CREATURES
-        if self._is_started(window.process):
+        if self.is_started(window.process):
             return USERS if now - touched < TOUCHED_S else CREATURES
         return USERS
 
@@ -208,7 +208,7 @@ class Owners:
         path = self._api.path(process)
         if FILE_DIALOGS in path and (step.on or step.programs):
             return True
-        if self._is_started(process):
+        if self.is_started(process):
             return True
         if not is_named(self._api.app_of(path) or path, step.names):
             return False

@@ -4,6 +4,7 @@ import pytest
 
 from kohakuterrarium.computer.macos.hand.leaving import close_programs
 from kohakuterrarium.computer.macos.hand.names import names_in
+from kohakuterrarium.computer.macos.hand.playing import Playing
 from kohakuterrarium.computer.macos.hand.user import FrontGuard
 from tests.helpers.fake_mac import OURS, PAINT, USERS, FakeMac, desk_on
 
@@ -142,3 +143,28 @@ def test_a_program_with_a_window_of_the_user_is_not_quit(mac, monkeypatch):
     mac.open(3, OURS, "Of the user", BOX)
     assert close_programs(mac, desk, owners) == ["Not saved"]
     assert set(mac.there) == {1, 2, 3} and mac.ended == []
+
+
+def test_only_programs_of_the_creature_alone_are_heard(mac):
+    desk, owners, user = desk_on(mac)
+    heard = Playing(mac, owners)
+    page, music = 78, 11
+    mac.programs |= {OURS: f"{PAINT}/Contents/MacOS/Paint", page: "/WebContent"}
+    mac.programs[music] = "/Applications/Music.app/Contents/MacOS/Music"
+    # the page of the program is a process of the system
+    mac.works_for[page] = OURS
+    mac.sounds = {1: USERS, 2: OURS, 3: page, 4: music, 5: 301}
+    owners.sessions.add(300)
+    mac.sessions[301] = 300
+    owners.end(step := owners.begin())
+    owners.opened(step, OURS, True)
+    mac.open(2, OURS, "Paint", BOX)
+    desk.windows()
+    assert heard(set()) == {2, 3, 5}
+    # the user opens a window of it for themselves, which plays too
+    mac.now += 60
+    mac.user_types(OURS, 2)
+    user.look()
+    mac.open(3, OURS, "Of the user", BOX)
+    desk.windows()
+    assert heard(set()) == {5}

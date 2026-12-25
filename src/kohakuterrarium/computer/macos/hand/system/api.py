@@ -8,6 +8,7 @@ from kohakuterrarium.computer.macos.hand.system import (
     core,
     inputs,
     processes,
+    sound,
 )
 from kohakuterrarium.computer.macos.hand.system import windows as window_list
 from kohakuterrarium.computer.macos.hand.system.access import Element
@@ -36,6 +37,8 @@ class MacApi:
     work_area = staticmethod(window_list.work_area)
     path = staticmethod(processes.path)
     app_of = staticmethod(processes.app_of)
+    answers_for = staticmethod(processes.answers_for)
+    sounding = staticmethod(sound.programs)
     began = staticmethod(processes.began)
     lineage = staticmethod(processes.lineage)
     running = staticmethod(processes.running)

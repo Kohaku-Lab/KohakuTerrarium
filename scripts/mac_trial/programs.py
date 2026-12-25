@@ -2,7 +2,9 @@
 
 import argparse
 import asyncio
+import io
 import json
+import math
 import os
 import platform
 import shutil
@@ -10,6 +12,8 @@ import subprocess
 import sys
 import threading
 import time
+import wave
+from array import array
 from pathlib import Path
 
 from report import Report, only_on_a_runner, photograph
@@ -26,6 +30,8 @@ from kohakuterrarium.computer.places.protocol import READY, Desk
 HERE = Path(__file__).parent
 CHINESE = "琥珀生態瓶 Grüße 你好，世界"
 TEXTEDIT = "TextEdit"
+RATE = 48_000
+WAYS = math.sin, math.cos
 
 
 class Front(threading.Thread):
@@ -230,6 +236,32 @@ class Trial:
         after = await self.person("--method", "?")
         return on, said, after
 
+    async def hears(self):
+        """What a program of the creature plays, and not what one of the user plays."""
+        for name, tone in (("creature", 440), ("user", 1000)):
+            _write_tone(self.folder / f"{name}.wav", tone)
+        users = subprocess.Popen(["/usr/bin/afplay", self.folder / "user.wav"])
+        try:
+            code = f"afplay {self.folder / 'creature.wav'} >/dev/null 2>&1 &"
+            await self.do("run", code=code)
+            await asyncio.sleep(1)
+            live = await self.screen.hear()
+            pieces = [await live.next() for _ in range(5)]
+            await live.close()
+            recording = await self.screen.listen(2)
+            while left := await recording.left():
+                await asyncio.sleep(left)
+            heard = await recording.end()
+        finally:
+            users.kill()
+        (self.report.folder / "heard.wav").write_bytes(heard.wav)
+        with wave.open(io.BytesIO(heard.wav)) as file:
+            sound = array("h", file.readframes(file.getnframes()))[::2]
+        loud = {tone: _loudness(sound, tone) for tone in (440, 1000)}
+        assert loud[440] > 1000 and loud[440] > 20 * loud[1000], loud
+        assert any(map(any, pieces)), "nothing was heard live"
+        return {"seconds": heard.seconds, "loudness": loud}
+
     async def small_window(self):
         code = f"exec {sys.executable} {HERE / 'small_window.py'} {self.log} &\nsleep 6"
         said = await self.do("run", code=code, timeout=30)
@@ -409,7 +441,8 @@ class Trial:
                 self.scrolls,
                 self.reads,
             ),
-            *(self.pinyin_in_a_native_field, self.small_window, self.mouse_in_tk),
+            *(self.hears, self.pinyin_in_a_native_field),
+            *(self.small_window, self.mouse_in_tk),
             *(self.pinyin_in_tk, self.back_to_plain, self.menu_under_the_pointer),
             *(self.live, self.dialog, self.users_window, self.waits_for_the_user),
             *(self.quits_nothing_of_the_user, self.calculator, self.website),
@@ -419,6 +452,21 @@ class Trial:
         self.report.facts["events"] = self.events()
         self.report.write()
         return self.report.failed
+
+
+def _write_tone(path: Path, tone: int, seconds: int = 20) -> None:
+    turn = 2 * math.pi * tone / RATE
+    samples = array("h", (round(8000 * math.sin(turn * n)) for n in range(RATE)))
+    with wave.open(str(path), "wb") as file:
+        file.setparams((1, 2, RATE, 0, "NONE", ""))
+        file.writeframes(samples.tobytes() * seconds)
+
+
+def _loudness(sound: array, tone: int) -> float:
+    """How strongly ``tone`` sounds in it, as the height of its wave."""
+    turn = 2 * math.pi * tone / RATE
+    parts = (sum(s * way(turn * n) for n, s in enumerate(sound)) for way in WAYS)
+    return 2 * math.hypot(*parts) / max(1, len(sound))
 
 
 def main() -> None:
