@@ -205,7 +205,8 @@ def file_note_text(note: dict) -> str:
             )
         case "picture_left_out":
             count, said = note["count"], note.get("said")
-            what = "a picture" if count == 1 else f"{count} pictures"
+            kind = "sound" if note.get("sound") else "picture"
+            what = f"a {kind}" if count == 1 else f"{count} {kind}s"
             why = f" It said: {said}" if said else ""
             who = (
                 f"sub-agent {agent}" if (agent := note.get("subagent")) else "creature"

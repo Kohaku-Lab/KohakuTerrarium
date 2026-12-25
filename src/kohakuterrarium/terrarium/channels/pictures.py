@@ -4,10 +4,9 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.given.files import inline_bytes, keep_file
+from kohakuterrarium.core.given.files import inline_bytes, keep_file, own_copy
 from kohakuterrarium.core.tools.output import materialize_image_part
 from kohakuterrarium.errors import KTError
-from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.llm.message import (
     FilePart,
     ImagePart,
@@ -32,7 +31,7 @@ def _file_of(part: Any, store: "SessionStore") -> Path | None:
         kept = materialize_image_part(part, store, subdir=FOLDER, stem_hint=stem)
         address = kept.url
     try:
-        path = session_media_path(address, session_path=Path(store.path))
+        path = own_copy(address, Path(store.path))
     except (KTError, ValueError):
         return None
     if path is None and isinstance(part, FilePart):

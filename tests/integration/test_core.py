@@ -875,8 +875,8 @@ async def _exercise_user_attachment_history(tmp_path):
         assert kept == [
             [first, picture, a, between, b, after]
             for a, b in (
-                ("CHANGED_DERIVED_FILE", "FILE_B"),
-                ("CHANGED_DERIVED_FILE", "FILE_B"),
+                ("FILE_A", "FILE_B"),
+                ("FILE_A", "FILE_B"),
                 ("FILE_A", "FILE_C"),
             )
         ]

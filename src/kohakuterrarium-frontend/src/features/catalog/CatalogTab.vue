@@ -130,7 +130,7 @@ import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
 import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
 import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
-import { useStudioWorkspace } from "@/features/shell/rail/useOpenStudio"
+import { openWorkspace } from "@/features/shell/rail/useOpenStudio"
 import { packagesAPI, registryAPI, runtimeGraphAPI } from "@/platform/api/api"
 import { saidOfUpdate } from "@/features/chat/message/row/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -146,7 +146,6 @@ const emit = defineEmits(["view"])
 const { t, locale, describe } = useI18n()
 const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
-const { openWorkspace } = useStudioWorkspace()
 
 // The machine that the packages are on. The picker says "" when it left.
 const THIS_MACHINE = "_host"

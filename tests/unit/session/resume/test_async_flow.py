@@ -136,7 +136,9 @@ async def test_cancel_between_recovery_append_and_slot_clear_does_not_duplicate(
 
     def gated_submit(self, fn, *args, **kwargs):
         future = submit(self, fn, *args, **kwargs)
-        if getattr(fn, "__name__", "") == "append_event" and args[1] == "text_chunk":
+        # The output queues the write inside a call that says how soon it is saved.
+        write = getattr(fn, "args", (fn,))[-1]
+        if write == self.append_event and args[1] == "text_chunk":
             loop.call_soon_threadsafe(append_queued.set)
             assert release.wait(30), "recovery append was not released"
         return future
