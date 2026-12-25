@@ -4,6 +4,7 @@
     <ol class="m-0 pl-5 flex flex-col gap-1 kt-text-body text-warm-700 dark:text-warm-200">
       <li v-for="(step, i) in steps" :key="i"><MarkedText :text="step" /></li>
     </ol>
+    <p v-if="app.catches_up === false" class="m-0" :class="HINT" data-test="gem-chat-missed">{{ t("gems.chat.missed", { app: app.title }) }}</p>
     <div class="flex items-center gap-2 max-md:flex-wrap">
       <input v-for="(part, i) in parts" :key="part" v-model="said[i]" :data-control="i ? undefined : 'chat.token'" :type="i === parts.length - 1 ? 'password' : 'text'" autocomplete="off" spellcheck="false" class="kt-v2-card kt-v2-b flex-1 min-w-0 h-9 px-3 !rounded-lg border outline-none focus:!border-iolite font-mono kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :class="{ 'max-md:basis-full': parts.length > 1 }" :placeholder="part" :aria-label="part" :data-test="i ? `gem-chat-token-${i}` : 'gem-chat-token'" />
       <button type="submit" class="h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!token || busy" data-control="chat.connect" data-test="gem-chat-send">{{ t(busy ? "gems.chat.connecting" : "gems.chat.connect") }}</button>
@@ -15,6 +16,7 @@
 import { computed, ref, watch } from "vue"
 
 import Segments from "@/design/choice/Segments.vue"
+import { HINT } from "@/features/gems/setup/words"
 import MarkedText from "@/features/gems/tell/chat/MarkedText.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"

@@ -15,6 +15,7 @@ from kohakuterrarium.session.files import (
     newest_sessions,
     normalize_session_stem,
 )
+from kohakuterrarium.session.given import GIVEN_KEY, is_only_a_pearl
 from kohakuterrarium.session.machines.holder import (
     MACHINE_KEYS,
     MIRROR_FOLDER,
@@ -31,7 +32,7 @@ from kohakuterrarium.utils.moment import moment
 
 logger = get_logger(__name__)
 
-_KEYS = (SUCCESSOR_KEY, TEAM_KEY, *MACHINE_KEYS)
+_KEYS = (SUCCESSOR_KEY, TEAM_KEY, GIVEN_KEY, *MACHINE_KEYS)
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,9 @@ class _Files:
     def _team(self, name: str) -> Named | None:
         path = self._by_name.get(name)
         return None if path is None else named_by(self._meta(path))
+
+    def is_only_a_pearl(self, path: Path) -> bool:
+        return is_only_a_pearl(self._meta(path))
 
     def row_of(self, path: Path) -> Row:
         """The row in which a list shows the session at ``path``."""
@@ -163,12 +167,16 @@ def listed(
 ) -> list[Row]:
     """``files`` as a list shows them: each team once, with those merged into it.
 
+    The file of a pearl that somebody gave is no session and is left out.
+
     ``every`` has the file in use of all sessions. Files are read only until there
     are ``limit`` rows, and only those that are not known to be ``alone``, with no
     team, no worker and nothing they went into.
     """
     known, rows = _Files(every), {}
     for path in files:
+        if not alone(path) and known.is_only_a_pearl(path):
+            continue
         found = Row((path,), [], (), path) if alone(path) else known.row_of(path)
         if found.path not in rows and len(rows) == limit:
             break
