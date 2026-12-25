@@ -162,7 +162,8 @@ class ToolGuard(BasePlugin):
 ### Persistent plugin state
 
 `context.get_session_state(key)` / `set_session_state(key, value)` keep state that all creatures
-of the session share.
+of the session share. In a team on several machines each machine keeps its own; what the user
+always allows (`permgate`) is brought together by KT.
 
 Use `context.get_state(key)` and `context.set_state(key, value)` for state that
 should survive session resume. New writes are private to the creature name and

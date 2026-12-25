@@ -123,6 +123,10 @@ kt config mcp delete git
 
 伺服器拿得到 KT 的環境變數，例如代理設定，但拿不到 KT 自己的變數，也拿不到看起來像金鑰的。它需要的金鑰請寫在 `env`：`GITHUB_TOKEN: ${GITHUB_TOKEN}`。
 
+### 開著 sandbox 時
+
+生物的 [sandbox](../reference/builtin-plugins.md#sandbox) 開著時，它的規則也管伺服器：程式能不能啟動，在 macOS 與 Linux 上還有它能寫到哪裡；遠端伺服器則是它的網址與每次重新導向。伺服器自己讀了什麼、連到哪裡，沒有規則管得到。
+
 ### 從環境變數取得金鑰
 
 `command`、`args`、`env`、`cwd`、`url` 和 `headers` 可以寫 `${VAR}` 或 `${VAR:default}`，權杖就不用寫在檔案裡：

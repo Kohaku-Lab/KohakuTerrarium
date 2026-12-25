@@ -31,7 +31,7 @@ export default {
   ko: {
     "split.one": "{names}: 이제 독립된 세션에 있습니다",
     "split.some": "{names}: 이제 독립된 세션에 있습니다",
-    "split.more": "외 {n}개",
+    "split.more": "외 {n}마리",
     "split.open": "열기",
     "split.close": "닫기",
   },

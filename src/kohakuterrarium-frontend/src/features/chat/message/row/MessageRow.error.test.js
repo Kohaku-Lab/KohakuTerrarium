@@ -242,7 +242,7 @@ describe("an error in the chat", () => {
 
     it("builds the reason from its parts, live and from history", () => {
       for (const text of texts(end)) {
-        expect(text).toContain("Gestoppt")
+        expect(text).toContain("Angehalten")
         expect(text).toContain("Derselbe Aufruf wurde 10-mal abgelehnt (bash)")
         expect(text).not.toContain("refused")
       }
@@ -253,7 +253,7 @@ describe("an error in the chat", () => {
         "Budget exhausted: the limit of 3 tool calls is reached (option tool_call_budget of the plugin budget)."
       for (const text of texts({ ...end, stop_parts: { ...parts, why } })) {
         expect(text).toMatch(
-          /^Gestoppt\s*Die Grenze von 3 Werkzeugaufrufen.*Werkzeuge & Plugins → budget/,
+          /^Angehalten\s*Die Grenze von 3 Werkzeugaufrufen.*Werkzeuge & Plugins → budget/,
         )
         expect(text).not.toContain("exhausted")
       }
@@ -262,7 +262,7 @@ describe("an error in the chat", () => {
     it("shows the server's sentence for a reason without parts or with an unknown code", () => {
       for (const stop_parts of [undefined, { code: "someone_elses" }])
         for (const text of texts({ ...end, stop_parts })) {
-          expect(text).toContain("Gestoppt")
+          expect(text).toContain("Angehalten")
           expect(text).toContain("the same call was refused 10 times (bash)")
           expect(text).not.toContain("chat.stopped")
         }

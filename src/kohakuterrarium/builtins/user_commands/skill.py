@@ -33,7 +33,7 @@ class SkillUserCommand(BaseUserCommand):
         say = Say.to(context)
         registry = _get_registry(context)
         if registry is None:
-            return UserCommandResult(error=say("No skill registry on this creature."))
+            return UserCommandResult(error=say("This creature cannot use skills."))
 
         parts = args.strip().split(None, 1)
         sub = parts[0].lower() if parts else ""

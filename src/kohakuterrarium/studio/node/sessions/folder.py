@@ -5,6 +5,7 @@ from typing import Any
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.session.observers import announce_change
 
 
 @node_op("sessions.set_folder")
@@ -14,7 +15,8 @@ async def set_folder(
     """Let a creature work in ``pwd``; all of them move, or none.
 
     ``with_unused`` takes along the creatures of its session that share its folder
-    and whose conversation is still empty. Returns the folder and who moved.
+    and whose conversation is still empty. Returns the folder, who moved, and the
+    session when that is all of it.
     """
     engine = service.engine
     try:
@@ -46,10 +48,16 @@ async def set_folder(
             await service.set_working_dir(creature.creature_id, before)
         raise
     known = meta_for(engine).get(chosen.graph_id)
-    if known is not None and len(moved) == len(members):
+    everybody = len(moved) == len(members)
+    if known is not None and everybody:
         # who joins later starts in the folder of the session
         known["pwd"] = applied
-    return {"pwd": applied, "creatures": [creature.name for creature in moved]}
+    announce_change(engine, chosen.graph_id)
+    return {
+        "pwd": applied,
+        "creatures": [creature.name for creature in moved],
+        "session_id": chosen.graph_id if everybody else "",
+    }
 
 
 def _has_worked(creature: Any) -> bool:

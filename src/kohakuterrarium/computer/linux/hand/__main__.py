@@ -43,6 +43,7 @@ class Hand:
         self.eyes = Eyes(self._display, line.woken, line.hurried)
         self.hands = Hands(self._display, stop)
         self._method = InputMethod(self._display)
+        self._letters_held = False
 
     def answer(self, request: dict[str, Any]) -> dict[str, Any]:
         match request["op"]:
@@ -67,7 +68,7 @@ class Hand:
                 path = Path(request["path"]).expanduser()
                 return {"exists": is_there(path, request.get("text", ""))}
             case "let_go":
-                self.hands.let_go()
+                self.let_go()
                 return {}
             case "step":
                 return {"note": self._looked_at(request["step"])}
@@ -84,6 +85,16 @@ class Hand:
             self.step(step)
             seen = effect.shows(before, lambda: self.eyes.image(region), seconds)
         return None if seen else effect.unseen(step)
+
+    def let_go(self) -> None:
+        """Release what is held; the input method comes back with it."""
+        self.hands.let_go()
+        self._letters_up()
+
+    def _letters_up(self) -> None:
+        if self._letters_held and not self.hands.holds_keys:
+            self._letters_held = False
+            self._method.__exit__(None, None, None)
 
     def _active(self) -> tuple[int, int, int, int] | None:
         """The part of the screen with the window that has the keyboard."""
@@ -143,9 +154,13 @@ class Hand:
                     time.sleep(max(KEY_MS, step.get("ms", 0)) / 1000)
                     hands.keys_up(combo)
             case "keys_down":
+                if _gives_letters(step) and not self._letters_held:
+                    self._letters_held = True
+                    self._method.__enter__()
                 hands.keys_down(keys.split(step["keys"]))
             case "keys_up":
                 hands.keys_up(keys.split(step["keys"]))
+                self._letters_up()
             case "type":
                 hands.type_text(step["text"], step.get("ms", 8))
             case "run":
@@ -154,6 +169,7 @@ class Hand:
                 said = run_script(language, step["code"], seconds, self._stop, windows)
                 if said["exit"] is None and not said["waits"]:
                     hands.let_all_go()
+                    self._letters_up()
                 return said
             case "open":
                 return open_thing(step, self._titled, self._stop)
@@ -262,7 +278,7 @@ def main() -> None:
             answers.write(json.dumps(answer) + "\n")
             answers.flush()
     finally:
-        hand.hands.let_go()
+        hand.let_go()
 
 
 if __name__ == "__main__":

@@ -168,14 +168,6 @@ class MetricsHook:
 metrics = MetricsHook()
 
 
-def _set_singleton_for_tests(new: MetricsHook) -> MetricsHook:
-    """Replace the singleton for a test and return the previous hook."""
-    global metrics
-    previous = metrics
-    metrics = new
-    return previous
-
-
 def llm_identity(llm: Any) -> tuple[str, str]:
     """Return stable provider and model labels, falling back to ``unknown``."""
     provider = getattr(llm, "provider_name", "") or ""

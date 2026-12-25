@@ -29,7 +29,9 @@ imports, logging instead of `print`).
 - [Dependency rules](dependency-graph.md): the leaf-first import
   discipline and how to verify with `scripts/dep_graph.py`.
 - [Frontend](frontend.md): Vue 3 dashboard, panel registration,
-  WebSocket contracts.
+  WebSocket contracts, what a screen reader hears.
+- [Languages](languages.md): the words of each language and where the
+  texts are.
 - [Tauri source development](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/packaging/desktop/DEVELOPMENT.md):
   check local Python and Vite changes in the real desktop window.
 

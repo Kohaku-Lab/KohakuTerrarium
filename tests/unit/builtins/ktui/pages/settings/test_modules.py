@@ -6,6 +6,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.modules import (
     TOOLS,
     _about,
 )
+from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from tests.helpers.ktui_settings import hosted
 
 
@@ -176,3 +177,20 @@ def test_about_joins_origin_and_description():
     assert _about({"description": "plain"}) == "plain"
     assert _about({"origin": {"label": "builtin"}, "description": ""}) == "builtin"
     assert _about({}) == ""
+
+
+async def test_a_guard_that_is_on_tells_what_it_does_not_hold(tmp_path):
+    engine, _, modules, entry = await _loaded(tmp_path)
+    try:
+        plugins = entry.agent.plugins
+        plugins.register(SandboxPlugin())
+        await modules.load("alice")
+        rows = modules.rows(entry, (PLUGIN,))
+        told = [row for row in rows if row.faint]
+        assert "MCP servers" in {row.label for row in told}
+        assert not any(row.action for row in told)
+        plugins.disable("sandbox")
+        await modules.load("alice")
+        assert not [row for row in modules.rows(entry, (PLUGIN,)) if row.faint]
+    finally:
+        await engine.shutdown()

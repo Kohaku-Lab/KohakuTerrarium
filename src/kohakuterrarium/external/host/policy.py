@@ -50,7 +50,8 @@ class HostPolicyMixin:
         """Ask KT's ``pre_tool_execute`` plugins about a harness built-in tool call.
 
         Name built-ins after the KT tool they resemble (``bash``, ``read``,
-        ``write``...) so path- and command-aware plugins apply their rules.
+        ``write``...) so path- and command-aware plugins apply their rules. They hear
+        ``harness=True``: KT does not run the call.
 
         Raises:
             ExternalCreatureUnsupportedError: ``plugin_hooks`` is not declared.
@@ -74,6 +75,7 @@ class HostPolicyMixin:
                     tool=creature.registry.get_tool(name),
                     job_id=f"{name}_{uuid.uuid4().hex[:8]}",
                     context=context,
+                    harness=True,
                 )
         except PluginBlockError as block:
             return HookDecision("deny", original, str(block))

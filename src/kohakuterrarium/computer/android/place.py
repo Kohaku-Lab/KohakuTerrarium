@@ -204,7 +204,7 @@ class AndroidPlace:
             running = await starter.start(name, files.about(name).drawing)
         self._running[name] = running
         await put_program(running.phone, self.folder)
-        await set_network(running.phone, desk.network)
+        await set_network(running.phone, desk.online)
         return running
 
     async def _copy(self, name: str, desk: Desk) -> None:

@@ -110,9 +110,9 @@ async function remove() {
 .look-choice__one > span {
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  text-align: center;
   unicode-bidi: plaintext;
-  white-space: nowrap;
 }
 .look-choice__one > .look-choice__sign {
   display: flex;

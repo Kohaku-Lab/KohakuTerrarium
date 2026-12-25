@@ -1,5 +1,6 @@
 """Run a script of the creature; the programs it opens stay open."""
 
+import json
 import os
 import signal
 import subprocess
@@ -12,6 +13,8 @@ from typing import Any
 
 from kohakuterrarium.computer.macos.hand.owners import Owners
 
+# Names the words, as JSON, that a script starts behind.
+HELD_BY = "KT_HELD_BY"
 OUTPUT_BYTES = 20_000
 ASK_EVERY_S, LOOK_EVERY_S = 0.1, 0.4
 # A shell that waits takes the processor for less than this in ``WAITS_S``.
@@ -22,9 +25,11 @@ ENDS_S = 1.0
 
 
 def command_of(language: str, code: str) -> list[str]:
+    """What runs ``code``, held as the sandbox of the creature wants it."""
+    held = json.loads(os.environ.get(HELD_BY) or "[]")
     if language == "python":
-        return [sys.executable, "-X", "utf8", "-c", code]
-    return ["/bin/bash", "-c", code]
+        return [*held, sys.executable, "-X", "utf8", "-c", code]
+    return [*held, "/bin/bash", "-c", code]
 
 
 def run_script(

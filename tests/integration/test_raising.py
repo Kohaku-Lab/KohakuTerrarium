@@ -205,6 +205,20 @@ def test_a_change_acts_in_the_running_trial(studio):
     assert sid not in [row["session_id"] for row in studio.ask("GET", "/sessions/open")]
 
 
+def test_a_creature_under_a_name_that_is_free_again_is_a_new_one(studio):
+    made = [studio.ask("POST", "/studio/raise/creatures", status=201)["name"]]
+    path = f"/studio/raise/creatures/{made[0]}"
+    studio.ask("POST", f"{path}/name", name="tea-friend")
+    # Who still looks for the old name is sent on, until another one has it.
+    assert studio.ask("GET", path) == {"moved_to": "tea-friend"}
+    made.append(studio.ask("POST", "/studio/raise/creatures", status=201)["name"])
+    assert made[0] == made[1]
+    assert not studio.ask("GET", path)["keeper"]["exists"]
+    studio.ask("POST", f"{path}/name", name="mail-friend")
+    names = {one.name for one in (studio.root / "creatures").iterdir()}
+    assert names == {"tea-friend", "mail-friend"}
+
+
 def test_the_keeper_builds_a_creature(studio):
     begun = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
     studio.name = begun
@@ -311,7 +325,14 @@ def test_the_keeper_builds_a_creature(studio):
         studio.until(lambda: not studio.raising()["trial"]["busy"])
     assert "is answering the user" in _Model.read_by_keeper[-1]
     assert studio.raising()["trial"]["session_id"] == sid
-    assert "(3)" in studio.said("trial")[-1]
+    answer = studio.said("trial")[-1]
+    assert "(3)" in answer
+
+    # Told that something was wrong, it has read what the user tried, once.
+    studio.say("keeper", "That was wrong")
+    studio.say("keeper", "Still")
+    assert _Model.read_by_keeper[-1].count(f"> And white?\\n{answer}") == 1
+    assert "> How long for green?" not in _Model.read_by_keeper[-1]
 
     # The next one begins under the free name, with conversations of its own.
     again = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]

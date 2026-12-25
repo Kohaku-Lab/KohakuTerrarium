@@ -340,7 +340,7 @@ def _wait_and_ask(server: _Server, code_of: Callable[[dict], Any]) -> bool:
         if request is not None:
             break
         if code_of(status) is None:
-            print(say("The code is over. Run the command again for a new one."))
+            print(say("The code has expired. Run the command again for a new one."))
             return False
         time.sleep(_POLL_SECONDS)
     device = request["device"] or say("an unknown device")
@@ -411,7 +411,7 @@ def _print_status(status: dict[str, Any]) -> None:
         print(say(checked, command=with_home("kt serve tunnel allow-public")))
     page = status["pages"]["refused"]
     if page:
-        refused = "Refused: {count} requests of the website {page}."
+        refused = "Refused: {count} requests from the website {page}."
         print(say(refused, count=page["count"], page=page["name"]))
         print(
             say("If it is yours: {command}", command=with_home("kt serve tunnel page"))

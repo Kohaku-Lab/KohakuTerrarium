@@ -1,5 +1,6 @@
 """The place ``macos.background``: programs of this Mac, behind the user's own."""
 
+import json
 import os
 import platform
 import sys
@@ -15,6 +16,7 @@ from kohakuterrarium.computer.behind.place import (
     PlaceBehind,
     StartHand,
 )
+from kohakuterrarium.computer.macos.hand.scripts import HELD_BY
 from kohakuterrarium.computer.macos.permissions import (
     PANES,
     TITLES,
@@ -26,6 +28,7 @@ from kohakuterrarium.computer.places.protocol import (
     NOT_HERE,
     READY,
     SETTING_UP,
+    Desk,
     Features,
     PlaceState,
     Report,
@@ -146,6 +149,9 @@ class MacPlace(PlaceBehind):
         if name not in PANES or value is not True:
             raise InvalidRequestError(f"there is no control {name!r} with {value!r}")
         await self._permissions.ask_user([name])
+
+    def _rules(self, desk: Desk) -> dict[str, str]:
+        return {HELD_BY: json.dumps(desk.held([]))}
 
     def _environment(self) -> dict[str, str]:
         kept = {name: os.environ[name] for name in KEPT if name in os.environ}

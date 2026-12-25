@@ -59,7 +59,7 @@ export const inlineUiActions = {
     const states = this.inlineUiStateByTab[tab] || (this.inlineUiStateByTab[tab] = {})
     states[key] = mergeState(states[key], patch)
     this._ownInlineUiStates ??= markRaw(new OwnStates(INLINE_UI_STATE_DEBOUNCE_MS, mergeState))
-    this._ownInlineUiStates.change(tab, key, patch, (state) =>
+    this._ownInlineUiStates.change(tab, key, patch, (state, confirm) =>
       this._sendWidgetFrame({
         type: "inline_ui_state",
         target: tab,
@@ -67,6 +67,7 @@ export const inlineUiActions = {
         ui_branch: branch,
         block,
         state,
+        confirm,
       }),
     )
   },
@@ -121,6 +122,7 @@ export const inlineUiActions = {
   },
 
   _clearInlineUiTimers() {
+    this._ownInlineUiStates?.flush()
     this._ownInlineUiStates?.clear()
     this._inlineUiHeld?.clear()
   },

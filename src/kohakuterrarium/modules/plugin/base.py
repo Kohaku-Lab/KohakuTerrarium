@@ -3,6 +3,7 @@
 Hooks run linearly by priority; callbacks observe lifecycle events without nesting.
 """
 
+import asyncio
 import json
 import re
 from dataclasses import dataclass
@@ -395,6 +396,19 @@ class PluginContext:
             self._save_state(row, value)
         elif (state := self._shared_state) is not None:
             state[row] = value
+        self._tell_other_machines()
+
+    def _tell_other_machines(self) -> None:
+        """Have the parts of the team on other machines ask what changed here."""
+        environment = getattr(self._host_agent, "environment", None)
+        host = getattr(getattr(environment, "team_notes", None), "host", None)
+        if host is None:
+            return
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        host.changed()
 
     async def conversation(self) -> list[ConversationRecord]:
         """What happened on the creature's current branch, oldest first.
@@ -462,6 +476,9 @@ class BasePlugin(UIOwnerMixin):
     runs_code: bool | None = None
     # Whether a parent's default plugins give each sub-agent an instance of its own.
     copied_to_subagents: bool = True
+    # In a sub-agent, whether its runtime services go before those of the creature,
+    # which it is given in the context.
+    joins_services: bool = False
     # False while it is on only because it is on by default.
     chosen: bool = True
 
@@ -555,6 +572,13 @@ class BasePlugin(UIOwnerMixin):
         """What a page says beside this plugin of its state now: a key that it has
         words for, or nothing."""
         return ""
+
+    def gaps(self) -> list[dict[str, Any]]:
+        """What this plugin guards and yet cannot hold back, shown beside its switch.
+
+        Each has ``what``, a key that pages have words for, and the ``names`` it is about.
+        """
+        return []
 
     def keeps_awake(self) -> bool:
         """Whether something of this plugin would be missed or lost if KT ended the
@@ -736,7 +760,7 @@ class BasePlugin(UIOwnerMixin):
         """Called after agent.start() completes."""
 
     async def on_agent_stop(self) -> None:
-        """Called before agent.stop() begins."""
+        """Called when agent.stop() has ended the running turn, before on_unload."""
 
     async def on_event(self, event: Any) -> None:
         """Called on incoming trigger event. Observation only."""

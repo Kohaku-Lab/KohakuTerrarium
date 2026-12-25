@@ -140,7 +140,7 @@ class ToolGuard(BasePlugin):
 
 ### 插件的持久状态
 
-`context.get_session_state(key)` / `set_session_state(key, value)` 保存会话里所有生物共享的状态。
+`context.get_session_state(key)` / `set_session_state(key, value)` 保存会话里所有生物共享的状态。团队分布在几台机器上时，每台机器各存一份；用户始终允许的工具（`permgate`）由 KT 保持一致。
 
 要在恢复会话后仍然存在的状态，用 `context.get_state(key)` 与 `context.set_state(key, value)`。写入的内容只属于这个生物名称与这个插件名称，即使多只生物共享一个会话存储。没有连上 store 时，读取返回 `None`，写入不做任何事。
 

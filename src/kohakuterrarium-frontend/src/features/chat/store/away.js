@@ -57,6 +57,7 @@ export const awayActions = {
     if (left.length) this._restTabs(left)
     const back = Object.keys(before).filter((tab) => !away[tab])
     if (left.length || back.length) void this._reviewWaiting()
+    if (back.length) this._sendStatesAgain()
     for (const tab of back) if (present[tab]) this._readAgain(tab)
   },
 

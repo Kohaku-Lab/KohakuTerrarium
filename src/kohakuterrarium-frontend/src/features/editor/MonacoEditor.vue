@@ -7,6 +7,7 @@
 </template>
 
 <script setup>
+import { endEditor, ownAction } from "@/features/editor/editorLife"
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { editorText } from "@/features/editor/editorText"
 import { suggestionOptions } from "@/features/editor/suggestions"
@@ -163,9 +164,14 @@ onMounted(async () => {
   showPlace()
 
   // Ctrl+S / Cmd+S save
-  editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-    flushChange()
-    emit("save", loadedBuffer, loadedPath)
+  ownAction(editor, {
+    id: "kt.save",
+    label: t("common.save"),
+    keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
+    run() {
+      flushChange()
+      emit("save", loadedBuffer, loadedPath)
+    },
   })
 })
 
@@ -236,7 +242,7 @@ onBeforeUnmount(() => {
   emit("mark", null)
   flushChange()
   if (editor) {
-    editor.dispose()
+    endEditor(editor)
     editor = null
   }
 })

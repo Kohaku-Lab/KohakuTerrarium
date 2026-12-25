@@ -98,6 +98,8 @@ class InlineUiStates:
         self._keys: dict[tuple[int, int, str], frozenset[str]] = {}
         self._restored_from: int | None = None
         self._tasks: set[asyncio.Task] = set()
+        # Sends the newest state of a client to the outputs, the session among them.
+        self.sending_state: asyncio.Task | None = None
 
     def bind_agent(self, agent: Any) -> None:
         self.agent = agent
@@ -146,7 +148,7 @@ class InlineUiStates:
         if _json_size(merged) > MAX_STATE_BYTES:
             return "dropped"
         self._states[key] = merged
-        self._schedule(
+        self.sending_state = self._schedule(
             self._router.emit_widget(
                 OutputEvent(
                     type=INLINE_UI_STATE,
@@ -237,10 +239,11 @@ class InlineUiStates:
         """Take in the states the session has got from elsewhere with the next use."""
         self._restored_from = None
 
-    def _schedule(self, coro: Any) -> None:
+    def _schedule(self, coro: Any) -> asyncio.Task:
         task = asyncio.get_running_loop().create_task(coro)
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+        return task
 
 
 __all__ = [

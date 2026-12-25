@@ -113,6 +113,9 @@ class FakePhone:
             ).encode()
         if found := re.fullmatch(r"\[ -e '?(.*?)'? \] && echo there", command):
             return b"there\n" if found[1] in self.files else b""
+        if command.startswith("dumpsys input_method"):
+            field = "Remote{1f}" if self.field else "null"
+            return f"  mServedInputConnection={field}\n".encode()
         if command.startswith("uiautomator"):
             if self.moving:
                 return b"ERROR: could not get idle state.\n"
