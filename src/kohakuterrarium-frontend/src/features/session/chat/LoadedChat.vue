@@ -1,7 +1,7 @@
 <template>
   <div class="h-full min-h-0 flex flex-col" tabindex="-1" data-test="raise-chat" @focusin="focused = true" @focusout="focused = false">
     <ConfigNotes v-if="instance" v-slot="{ said }">
-      <button v-if="mendable" type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 text-iolite dark:text-iolite-light hover:underline" data-test="raise-mend-notes" @click="$emit('mend', said)">{{ t("raise.talk.mend") }}</button>
+      <button v-if="mendText" type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 text-iolite dark:text-iolite-light hover:underline" data-test="raise-mend-notes" @click="$emit('mend', said)">{{ mendText }}</button>
     </ConfigNotes>
     <div v-if="instance && tab" class="flex-1 min-h-0">
       <ChatColumn :strip="false" narrow :listening="listening"
@@ -34,8 +34,8 @@ const props = defineProps({
   sessionId: { type: String, required: true },
   /** Another one after the session was loaded again. */
   revision: { type: String, default: "" },
-  /** Offer to have mended what its config says and KT cannot use. */
-  mendable: { type: Boolean, default: false },
+  /** On the button that has mended what its config says and KT cannot use; "" for none. */
+  mendText: { type: String, default: "" },
   /** Without a box of its own; the slot `silent` stands there until something was said. */
   listening: { type: Boolean, default: false },
 })
