@@ -69,6 +69,7 @@ class GraphPage:
         if not self._team.has(self.at):
             self._go(Spot(None, self.shell.focus_id))
         if opened:
+            self.shell.asks.forget()
             self.shell.app.show_document(self._doc, top=True)
         self._lay_out()
         self._draw()
