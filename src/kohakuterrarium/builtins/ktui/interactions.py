@@ -284,8 +284,11 @@ class Interactions:
         pending.view.render("notice", f"{pending.title} · {say(reason)}", "muted", None)
         self._show_unsent(pending)
 
-    def answered(self, event_id: str, action_id: str, values: dict) -> None:
-        """A question has its answer; one that was given elsewhere is shown."""
+    def answered(
+        self, event_id: str, action_id: str, values: dict, own: bool = False
+    ) -> None:
+        """A question has its answer; one that was given elsewhere is shown. ``own``: it
+        was typed here as a message."""
         sent, *given = self._sent.pop(event_id, (None,))
         pending = self.find(event_id)
         if pending is not None and values.get(LET_THROUGH):
@@ -300,7 +303,7 @@ class Interactions:
         if shown is None or given == [action_id, values]:
             return
         said = shown.answer(action_id, values)
-        if not shown.view.unqueue_text(str(values.get("text") or "")):
+        if not own and not shown.view.unqueue_text(str(values.get("text") or "")):
             said = say("answered elsewhere: {answer}", answer=said)
         shown.view.render("notice", f"{shown.title} · {said}", "muted", None)
         if pending is not None:

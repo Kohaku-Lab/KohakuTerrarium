@@ -250,6 +250,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "플러그인 '{name}'의 메서드 {method}은(는) KT의 훅이 아니어서 호출되지 않습니다",
         "Das Plugin '{name}' hat eine Methode {method}; einen solchen Hook hat KT nicht und ruft sie nie auf",
     ),
+    "{tool}._execute returned a coroutine as `output`; an `await` is missing": (
+        "{tool}._execute 的 `output` 是 coroutine；少了一個 `await`",
+        "{tool}._execute 的 `output` 是 coroutine；少了一个 `await`",
+        "{tool}._execute の `output` がコルーチンです。`await` が抜けています",
+        "{tool}._execute의 `output`이 코루틴입니다. `await`가 빠졌습니다",
+        "{tool}._execute gab als `output` eine Coroutine zurück; ein `await` fehlt",
+    ),
     # their code
     "Module file not found: {path}": (
         "沒有這個檔案：{path}",
@@ -292,6 +299,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{module} には Python モジュール {name} が必要ですが、インストールされていません。そのライブラリを入れてください。パッケージなら kohaku.yaml の `python_dependencies` に書きます",
         "{module}에는 Python 모듈 {name}이(가) 필요한데 설치되어 있지 않습니다. 해당 라이브러리를 설치하세요. 패키지라면 kohaku.yaml의 `python_dependencies`에 적습니다",
         "{module} braucht das Python-Modul {name}, das nicht installiert ist. Installiere seine Bibliothek; ein Paket nennt sie unter `python_dependencies` in seiner kohaku.yaml",
+    ),
+    "{path} of the package {package} {installed} is written for an older KohakuTerrarium: it uses {used}, which is {now} in {version}": (
+        "套件 {package} {installed} 的 {path} 是為較舊的 KohakuTerrarium 寫的：它用到 {used}，在 {version} 裡改用 {now}",
+        "包 {package} {installed} 的 {path} 是为较旧的 KohakuTerrarium 写的：它用到 {used}，在 {version} 里改用 {now}",
+        "パッケージ {package} {installed} の {path} は古い KohakuTerrarium 向けに書かれています。使っている {used} は {version} では {now} です",
+        "패키지 {package} {installed}의 {path}은(는) 이전 KohakuTerrarium용으로 작성되었습니다. 사용하는 {used}은(는) {version}에서 {now}입니다",
+        "{path} aus dem Paket {package} {installed} ist für ein älteres KohakuTerrarium geschrieben: Es benutzt {used}, in {version} ist das {now}",
+    ),
+    "{path} of the package {package} {installed} is written for an older KohakuTerrarium: it uses {used}, which {version} does not have": (
+        "套件 {package} {installed} 的 {path} 是為較舊的 KohakuTerrarium 寫的：它用到 {used}，{version} 沒有這個部分",
+        "包 {package} {installed} 的 {path} 是为较旧的 KohakuTerrarium 写的：它用到 {used}，{version} 没有这个部分",
+        "パッケージ {package} {installed} の {path} は古い KohakuTerrarium 向けに書かれています。使っている {used} は {version} にはありません",
+        "패키지 {package} {installed}의 {path}은(는) 이전 KohakuTerrarium용으로 작성되었습니다. 사용하는 {used}은(는) {version}에 없습니다",
+        "{path} aus dem Paket {package} {installed} ist für ein älteres KohakuTerrarium geschrieben: Es benutzt {used}, das es in {version} nicht gibt",
     ),
     "{path} is written for an older KohakuTerrarium: it uses {used}, which is {now} in {version}": (
         "{path} 是為較舊的 KohakuTerrarium 寫的：它用到 {used}，在 {version} 裡改叫 {now}",

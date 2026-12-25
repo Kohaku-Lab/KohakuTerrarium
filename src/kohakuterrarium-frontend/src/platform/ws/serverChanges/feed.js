@@ -9,9 +9,10 @@
  * it where the user is, for notifications on other devices (`tellHere`).
  */
 
-import { effectScope, watch } from "vue"
+import { effectScope } from "vue"
 
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
+import { lastingWatch } from "@/platform/reactivity/lastingWatch"
 import { lastingSocket } from "@/platform/ws/lastingSocket"
 import {
   checkLinks,
@@ -180,7 +181,7 @@ export function watchKind(kind, subscriber) {
     window.addEventListener("offline", onNetwork)
     window.addEventListener("online", onNetwork)
     linkWatch = effectScope(true)
-    linkWatch.run(() => watch(linkChecks, onLinkCheck, { flush: "sync" }))
+    linkWatch.run(() => lastingWatch(linkChecks, onLinkCheck, { flush: "sync" }))
   }
   const known = subscribers.get(kind)
   if (known) known.add(subscriber)

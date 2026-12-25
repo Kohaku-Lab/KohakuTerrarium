@@ -72,7 +72,7 @@ Possible areas include:
 - **Computer use tools**
   - browser use ships as the built-in `browser` plugin; whole-desktop control is still open
 - **Messaging platform integrations**
-  - such as Discord, Telegram, and similar systems
+  - such as Discord, Telegram, QQ, and similar systems
 
 ## Daemon and UI decoupling
 

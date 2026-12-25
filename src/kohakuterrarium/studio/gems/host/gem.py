@@ -401,6 +401,7 @@ class LivingGem:
                 news=news,
                 items=self.folder.work,
                 states=await self._session_states(),
+                held=self.places.tell_held(),
             )
             if replaced:
                 text += f"\n\nYour earlier conversation is lost: {replaced}."

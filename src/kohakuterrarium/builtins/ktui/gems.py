@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
 HOW = (
     "A Gems is a creature that looks after your whole KT. It wakes by itself, at least once a "
-    "day, and tells you what is worth knowing, in Discord or Telegram too.\n\n"
+    "day, and tells you what is worth knowing, in Discord, Telegram or QQ too.\n\n"
     "Set one up in a terminal. The first line makes it, the second talks with it here, the "
     "third links a chat app:\n\n"
     '```\nkt gems new Ruby --for "keep my projects tidy"\nkt gems open Ruby\nkt gems connect Ruby\n```'

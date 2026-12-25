@@ -5,9 +5,10 @@
  * login gets a socket of its own. See `README.md`.
  */
 
-import { effectScope, ref, watch } from "vue"
+import { effectScope, ref } from "vue"
 
 import { useAuthStore } from "@/platform/hosts/auth"
+import { lastingWatch } from "@/platform/reactivity/lastingWatch"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { linkChecks, serverSilent } from "@/platform/ws/serverSilent"
 
@@ -124,13 +125,13 @@ export function lastingSocket(connect, { opened, message, closed, rests = false 
     scope.run(() => {
       const auth = useAuthStore()
       const again = () => retry && begin()
-      watch(linkChecks, again, { flush: "sync" })
-      watch(serverSilent, onSilence, { flush: "sync" })
-      watch(
+      lastingWatch(linkChecks, again, { flush: "sync" })
+      lastingWatch(serverSilent, onSilence, { flush: "sync" })
+      lastingWatch(
         () => auth.gate,
         (gate) => gate || again(),
       )
-      watch(
+      lastingWatch(
         getRuntimeScope,
         () => {
           rest("scope")

@@ -19,6 +19,7 @@ from kohakuterrarium.modules.chat_app.base import (
     Moved,
     Outgoing,
     PlaceInfo,
+    Reachable,
     Reacted,
     SymbolsChanged,
     Typing,
@@ -45,6 +46,8 @@ class FakeChat:
         # Taken one by one by the next sends: an error to raise; "lost" stores the
         # message and breaks before the answer.
         self.troubles: list[Any] = []
+        # The link the app makes when it is asked for one, with ``{code}`` in it.
+        self.pair_link = ""
         self.online: list[FakeChatApp] = []
         self._next_id = 100
 
@@ -128,6 +131,11 @@ class FakeChat:
         self.messages[to] = self.messages.pop(place)
         for app in self.online:
             app.events.put_nowait(Moved(place, to))
+
+    def opens(self, place: str) -> None:
+        """The place takes messages again."""
+        for app in self.online:
+            app.events.put_nowait(Reachable(place))
 
     def cut(self) -> None:
         """Break every connection; the bots do not hear what comes until they are back."""
@@ -236,6 +244,9 @@ class FakeChatApp(ChatApp):
         if message not in {row.id for row in self.chat.messages[place]}:
             raise MessageRefused("The message is gone.")
         self.chat.reactions.append((place, message, emoji))
+
+    async def pair_link(self, code: str) -> str:
+        return self.chat.pair_link.format(code=code)
 
     async def private_place(self, owner_id: str) -> str:
         return self.chat.private.get(owner_id, "")

@@ -560,9 +560,10 @@ class SessionOutput(
         is ``None`` when the controller was absent; the full event log is
         only replayed in that case (otherwise a single-key read supplies
         ``last_event_id`` — the O(N) scan here used to make every turn
-        cost linear in total session length). All of it is committed together.
+        cost linear in total session length). All of it is committed together,
+        with what else the end of the turn writes.
         """
-        with getattr(self._store, "as_one", nullcontext)():
+        with getattr(self._store, "soon", nullcontext)():
             self._write_turn_snapshot(
                 messages, branch_tag, state_kwargs, saved_compact_state
             )

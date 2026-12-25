@@ -36,6 +36,12 @@ class GemTool(BaseTool):
     def get_parameters_schema(self) -> dict[str, Any]:
         return self._spec["parameters"]
 
+    def touches(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> list[tuple[str, Any]]:
+        files = args.get("files") or ()
+        return [("read", one) for one in ([files] if isinstance(files, str) else files)]
+
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> ToolResult:

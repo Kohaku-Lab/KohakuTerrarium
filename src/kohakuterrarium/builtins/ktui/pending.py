@@ -27,6 +27,7 @@ from kohakuterrarium.builtins.ktui.change import Line, change_lines
 from kohakuterrarium.builtins.ktui.format import headed, one_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.deeds import approval_question
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -43,8 +44,6 @@ DECLINING = (
     "skip",
 )
 TITLE_LIMIT = 70
-ALLOW = "Allow tool: {tool}?"
-ALLOW_SUB = "Allow tool: {tool}? (sub-agent {name})"
 # what the answers of a tool approval say, by the id of the option
 ANSWERS = {
     "allow_once": "Allow once",
@@ -53,7 +52,11 @@ ANSWERS = {
     "never_ask": "Allow everything, never ask again",
 }
 # what an answer for the session holds for when it is more than one tool
-FAMILIES = {"browser_*": "all browser tools", "computer_*": "all computer tools"}
+FAMILIES = {
+    "browser_*": "all browser tools",
+    "computer_*": "all computer tools",
+    "group_add_node": "adding creatures",
+}
 
 
 @dataclass
@@ -101,8 +104,7 @@ class Pending:
         if self.spec is not None:
             return str(payload.get("title") or "")
         if self._is_approval:
-            by = payload.get("subagent") or ""
-            return say(ALLOW_SUB if by else ALLOW, tool=payload["tool"], name=by)
+            return approval_question(payload, say)
         text = payload.get("prompt") or payload.get("title") or ""
         return str(text).strip() or self.event.type
 

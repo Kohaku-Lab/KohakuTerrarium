@@ -1,4 +1,4 @@
-"""KohakuTerrarium's own browser on a desk of Windows, among the other programs."""
+"""KohakuTerrarium's own browser on a desk, among the other programs."""
 
 import asyncio
 from collections.abc import AsyncIterator, Callable

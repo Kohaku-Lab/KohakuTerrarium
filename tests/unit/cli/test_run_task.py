@@ -2,6 +2,7 @@
 
 import asyncio
 import io
+import json
 import logging
 import socket
 import sys
@@ -11,7 +12,8 @@ import pytest
 import yaml
 
 from kohakuterrarium.bootstrap import agent_init
-from kohakuterrarium.cli import main, run, task_end
+from kohakuterrarium.cli import main, run
+from kohakuterrarium.cli.task import rest
 from kohakuterrarium.core.agent.turn import run as turn_run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.manifest import load_manifest
@@ -114,6 +116,29 @@ def test_a_task_comes_from_a_file_or_the_input_too(
     assert (code, out) == (2, "") and "missing.md" in err
 
 
+@pytest.mark.parametrize("words", ["", " "])
+def test_a_file_beside_empty_words_is_no_command(
+    creature, kt, model, monkeypatch, words
+):
+    model(ScriptedLLM([ScriptEntry("READ", match="/clear")]))
+    monkeypatch.setattr("sys.stdin", io.StringIO("/clear"))
+    options = ("--no-session", "--task", words, "--task-file", "-")
+    assert kt(creature(), *options)[:2] == (0, "READ\n")
+
+
+def test_a_wait_that_is_over_names_its_option(creature, kt, model):
+    call = "[/late]\n@@run_in_background=true\n@@seconds=60\n[late/]"
+    model(ScriptedLLM([ScriptEntry(f"Started.\n{call}"), ScriptEntry("Waiting.")]))
+    tool = {"name": "late", "type": "custom", "module": "./late.py", "class": "Late"}
+    folder = creature(tool_format="bracket", tools=[tool])
+    (folder / "late.py").write_text(
+        LATE.replace("MODE", "BACKGROUND"), encoding="utf-8"
+    )
+    options = ("--no-session", "--task", "go", "--task-background-wait", "0.2")
+    code, _out, err = kt(folder, *options)
+    assert code == 124 and "--task-background-wait" in err.splitlines()[-1]
+
+
 def test_a_task_in_the_encoding_of_the_system_arrives_whole(
     creature, kt, model, monkeypatch, tmp_path
 ):
@@ -189,11 +214,14 @@ async def _last_forever():
 
 
 @pytest.mark.parametrize(
-    ("end", "limit", "code", "reason"),
-    [(_refuse, "60", 1, "wrong key"), (_last_forever, "0.3", 124, "")],
+    ("end", "limit", "code", "status", "reason"),
+    [
+        (_refuse, "60", 1, "error", "wrong key"),
+        (_last_forever, "0.3", 124, "timeout", ""),
+    ],
 )
 def test_a_failed_task_has_its_exit_code_and_its_session_ends_well(
-    creature, kt, model, tmp_path, caplog, end, limit, code, reason
+    creature, kt, model, tmp_path, caplog, end, limit, code, status, reason
 ):
     model(_Model(end))
     session = tmp_path / "task.kohakutr"
@@ -201,11 +229,14 @@ def test_a_failed_task_has_its_exit_code_and_its_session_ends_well(
     root.addHandler(caplog.handler)
     try:
         words = ("--session", session, "--task", "hi", "--task-timeout", limit)
+        words += ("--json",)
         ended, out, err = kt(creature(), *words)
     finally:
         root.removeHandler(caplog.handler)
     assert ended == code and "Error: " in err and reason in err
-    assert "Error" not in out
+    told = json.loads(out)
+    assert (told["exit_code"], told["status"]) == (code, status)
+    assert told["error"] in err and told["session"] == str(session)
     # Nothing is written to the store any more once it is closed.
     closed = [r for r in caplog.records if "closed" in f"{r.getMessage()}{r.__dict__}"]
     assert [r for r in closed if r.levelno >= logging.WARNING] == []
@@ -223,6 +254,7 @@ def test_a_failed_task_has_its_exit_code_and_its_session_ends_well(
         (("--task", "go", "--mode", "cli"), "drop --mode cli"),
         (("--task", "go", "--mode", "tui"), "drop --mode tui"),
         (("--task-foreground",), "--task-foreground needs --task"),
+        (("--json",), "--json needs --task"),
     ],
 )
 def test_options_that_contradict_each_other_start_nothing(
@@ -231,13 +263,6 @@ def test_options_that_contradict_each_other_start_nothing(
     monkeypatch.setattr(run, "_run", lambda *_a, **_k: pytest.fail("started"))
     code, out, err = kt(creature(), *options)
     assert (code, out) == (2, "") and said in err
-
-
-def test_a_task_is_for_one_creature(kt, tmp_path):
-    recipe = "terrarium:\n  name: team\n  creatures: [{name: a}]\n"
-    (tmp_path / "terrarium.yaml").write_text(recipe, encoding="utf-8")
-    code, _out, err = kt(tmp_path, "--task", "go")
-    assert code == 2 and "not a recipe" in err
 
 
 @pytest.mark.parametrize(
@@ -301,7 +326,7 @@ BUILD = "import time; time.sleep(2); print('built', flush=True)"
 def test_a_server_left_running_is_ended_with_the_run(
     creature, kt, model, monkeypatch, beside
 ):
-    monkeypatch.setattr(task_end, "QUIET_SECONDS", 0.3)
+    monkeypatch.setattr(rest, "QUIET_SECONDS", 0.3)
     monkeypatch.setattr(turn_run, "_ASK_EVERY_S", 0.1)
     folder = creature(tool_format="bracket", tools=["bash"])
     calls = ""

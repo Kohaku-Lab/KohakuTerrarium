@@ -80,7 +80,8 @@ _TRIAL_TOOL = ToolSchema(
 class ValidationReport:
     """Result of a successful :func:`creature` dry-run build.
 
-    ``warnings`` names what the config says and KT does not use.
+    ``plugins`` are those that are switched on. ``warnings`` names what the config
+    says and KT does not use.
     """
 
     name: str
@@ -242,7 +243,9 @@ def _report_of(agent: Agent) -> ValidationReport:
             compact_config(cfg.compact)
     plugin_names: list[str] = []
     if agent.plugins is not None:
-        plugin_names = sorted(p.get("name", "") for p in agent.plugins.list_plugins())
+        plugin_names = sorted(
+            one["name"] for one in agent.plugins.list_plugins() if one["enabled"]
+        )
     return ValidationReport(
         name=cfg.name,
         config_path=str(cfg.agent_path),

@@ -74,23 +74,6 @@ class OutputCallEvent:
 
 
 @dataclass
-class BlockStartEvent:
-    """Signal a block start so consumers can allocate resources early."""
-
-    block_type: str  # One of "tool", "subagent", or "command".
-    name: str | None = None
-
-
-@dataclass
-class BlockEndEvent:
-    """Signal block completion and its parse outcome."""
-
-    block_type: str
-    success: bool = True
-    error: str | None = None
-
-
-@dataclass
 class CommandResultEvent:
     """Carry an executed command result back into agent feedback context.
 
@@ -123,17 +106,5 @@ ParseEvent = (
     | CommandEvent
     | CommandResultEvent
     | OutputCallEvent
-    | BlockStartEvent
-    | BlockEndEvent
     | AssistantImageEvent
 )
-
-
-def is_action_event(event: ParseEvent) -> bool:
-    """Return whether an event requires controller action."""
-    return isinstance(event, (ToolCallEvent, SubAgentCallEvent, CommandEvent))
-
-
-def is_text_event(event: ParseEvent) -> bool:
-    """Return whether an event contains plain text."""
-    return isinstance(event, TextEvent)

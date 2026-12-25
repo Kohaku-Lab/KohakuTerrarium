@@ -848,6 +848,8 @@ describe("a call that a service refused", () => {
     expect(missing).toContain(title("denied", "notes (MCP)"))
     const failed = { kind: "plugin_failed", plugin: "limit", hook: "on_load", error: "no file" }
     expect(fileNoteText(t, failed)).toMatch(/„limit“ .*on_load[^]*no file/)
+    const unchecked = { ...failed, kind: "call_unchecked", tool: "write" }
+    expect(fileNoteText(t, unchecked)).toMatch(/„limit“ .*write[^]*no file/)
     const lost = { kind: "key_missing", key: "notes.env.KEY", command: "kt config key set k1" }
     expect(fileNoteText(t, lost)).toMatch(/notes\.env\.KEY.*„kt config key set k1“/)
     expect(fileNoteText(t, { ...lost, file: "ann.yaml" })).toContain("ann.yaml")
