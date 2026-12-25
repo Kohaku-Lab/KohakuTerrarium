@@ -528,6 +528,9 @@ WORDS = {
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual：今 1 ターン進みます。次は /goal resume で進めます"
     ),
+    "goes on by itself until it is reached; /goal pause holds it": (
+        "達成するまで自分で続けます。/goal pause で止められます"
+    ),
     "(+{n} more)": "（ほか {n} 件）",
     "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "ほかに進行中のドライブが {n} 件あります：{drives}。/goal pause|cancel <id> で一時停止・キャンセルできます",
     "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "ほかに進行中のドライブが {n} 件あります：{drives}。/goal pause|cancel <id> で一時停止・キャンセルできます",

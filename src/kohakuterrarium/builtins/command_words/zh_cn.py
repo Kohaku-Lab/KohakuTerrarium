@@ -514,6 +514,9 @@ WORDS = {
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual：现在进行一轮，用 /goal resume 进行下一轮"
     ),
+    "goes on by itself until it is reached; /goal pause holds it": (
+        "会自己一直做到达成为止；用 /goal pause 暂停"
+    ),
     "(+{n} more)": "（还有 {n} 个）",
     "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "这里还有 {n} 个进行中的驱力：{drives}；可用 /goal pause|cancel <id> 暂停或取消",
     "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "这里还有 {n} 个进行中的驱力：{drives}；可用 /goal pause|cancel <id> 暂停或取消",
