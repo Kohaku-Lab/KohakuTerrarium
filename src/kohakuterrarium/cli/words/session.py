@@ -1,6 +1,13 @@
 """What running, resuming and signing in say outside of a conversation."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "Use all of it in this session, from now on? [y/N] ": (
+        "從現在起，在這個工作階段裡全部使用嗎？[y/N] ",
+        "从现在起，在这个会话里全部使用吗？[y/N] ",
+        "これからこのセッションですべて使いますか？ [y/N] ",
+        "이제부터 이 세션에서 모두 사용할까요? [y/N] ",
+        "Ab jetzt alles davon in dieser Sitzung verwenden? [y/N] ",
+    ),
     # Which session
     "Recent sessions:": (
         "最近的工作階段：",

@@ -479,6 +479,10 @@ class RichCLIOutput(BaseOutputModule):
             self.app.on_service_outage(metadata["outage"])
             return
 
+        if activity_type == "service_silence":
+            self.app.on_service_silence(metadata["silence"])
+            return
+
         if activity_type == "interrupt":
             self.app.on_interrupt_notice(detail)
             return

@@ -1,5 +1,7 @@
 """Whose node a request reaches, where sessions are kept, and what a node starts with."""
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -51,6 +53,19 @@ async def test_a_stopped_node_is_not_used_again():
     with pytest.raises(RuntimeError, match="stopped"):
         await node.open()
     assert shared_node() is not node
+    await stop_shared()
+
+
+async def test_requests_that_come_together_get_one_node():
+    """A second node would hold the sessions open that nobody reaches through it."""
+    together = threading.Barrier(8)
+
+    def ask(_):
+        together.wait()
+        return shared_node()
+
+    with ThreadPoolExecutor(8) as threads:
+        assert len({id(node) for node in threads.map(ask, range(8))}) == 1
     await stop_shared()
 
 

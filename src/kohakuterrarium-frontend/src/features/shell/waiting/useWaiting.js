@@ -9,6 +9,7 @@ import {
   waiterKey,
   waitingItems,
 } from "@/features/shell/waiting/model"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 import {
   askingTargets,
   followedScopes,
@@ -169,8 +170,9 @@ function create() {
   }
 
   /** Who asks `item` and in which session; one name when both have the same. */
-  function whereAsked({ sessionId, who }) {
-    const session = sessionName(sessionId)
+  function whereAsked(item) {
+    const session = sessionName(item.sessionId)
+    const who = shownWho(item)
     return session && session !== who ? `${session} · ${who}` : who
   }
 

@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.api.errors import said_in_all
 from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.files import normalize_session_stem
@@ -47,6 +48,7 @@ def say_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> None:
         if why is not None and row.get("stop_reason"):
             row["return_failed"] = {
                 "error": why["failed"],
+                "said": said_in_all(why["failed"]),
                 "again_at": None,
                 "path": why["path"],
             }

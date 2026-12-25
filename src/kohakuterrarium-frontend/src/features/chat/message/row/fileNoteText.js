@@ -57,6 +57,10 @@ export function fileNoteText(t, note) {
     const went = t("chat.fileNote.callUnchecked", { plugin, tool: note.tool })
     return [went, note.error].join("\n")
   }
+  if (note.kind === "guard_failed") {
+    const plugin = partNamed({ plugin: note.plugin, package: note.package })
+    return [t("chat.fileNote.guardFailed", { plugin }), note.error].join("\n")
+  }
   if (note.kind === "held_up") {
     return t("chat.fileNote.heldUp", { part: partNamed(note), seconds: note.seconds })
   }

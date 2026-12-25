@@ -57,8 +57,11 @@ def config_problem(
     config_note(message, **log_fields)
 
 
-def config_note(message: str, **log_fields: Any) -> None:
-    """Log and note a part of a config that is missing or has no effect."""
+def config_note(message: str, *, first: bool = False, **log_fields: Any) -> None:
+    """Log and note a part of a config that is missing or has no effect.
+
+    A page shows the ``first`` note without being asked for the others.
+    """
     logger.warning(message, **log_fields)
     if (notes := _notes.get()) is not None:
-        notes.append(message)
+        notes.insert(0 if first else len(notes), message)

@@ -40,7 +40,7 @@ export async function deleteSession(t, { name, label = name, live = false }) {
   if (!chosen) return false
   try {
     const done = await sessionAPI.delete(name, chosen)
-    forgetSaved([name])
+    await forgetSaved([name])
     ElMessage.success(outcome(t, done))
     return true
   } catch (err) {
@@ -67,7 +67,7 @@ export async function deleteSessions(t, sessions, onStep = () => {}) {
       chosen,
       ({ done }) => onStep({ done: done || 0, total }),
     )
-    forgetSaved(done.deleted)
+    await forgetSaved(done.deleted)
     if (done.deleted.length) ElMessage.success(outcomeOfSeveral(t, done))
     if (done.failed.length) ElMessage.error(failures(t, done.failed, sessions))
     return done.failed.map((one) => one.name)

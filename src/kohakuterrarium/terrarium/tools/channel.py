@@ -20,7 +20,7 @@ from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.channel import short_id
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.tools.base import GroupTool
-from kohakuterrarium.terrarium.tools.changes import LocalChanges, drop_edges
+from kohakuterrarium.terrarium.tools.changes import LocalChanges
 from kohakuterrarium.terrarium.tools.common import (
     HOST_SILENT,
     err,
@@ -257,7 +257,7 @@ async def _rewire(
         leaving = [(t.creature_id, d) for t in targets for d in directions]
         refusal = leave_refusal(gctx, targets, channel) or split_refusal(
             gctx,
-            lambda state: drop_edges(state, channel, leaving),
+            lambda state: _topo.drop_edges(state, channel, leaving),
             f"Leaving `{channel}`",
         )
     refusal = refusal or gctx.changes.out_of_reach(

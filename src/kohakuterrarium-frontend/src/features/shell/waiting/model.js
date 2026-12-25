@@ -59,7 +59,7 @@ export const openCount = (items) =>
  * `answered(item)` has an answer of this page on its way.
  * Questions whose creature goes on come last, the newest first, also those of sessions
  * that do not run: such an item has its `row`. After them the drives that stopped and
- * need the user.
+ * need the user. One whose row has another name for who asks has that as `called`.
  */
 export function waitingItems({
   targets,
@@ -123,7 +123,11 @@ export function waitingItems({
   const stopped = rows.flatMap((row) => stoppedDrives(row, settledAt))
   const time = (item) => askedAt(item)?.valueOf() || 0
   const patient = open.filter(isPatient).sort((a, b) => time(b) - time(a))
-  return [...open.filter((item) => !isPatient(item)), ...patient, ...stopped]
+  const called = new Map(rows.map((row) => [row.runtime_id || row.saved_name, row.called]))
+  return [...open.filter((item) => !isPatient(item)), ...patient, ...stopped].map((item) => {
+    const name = called.get(item.sessionId)?.[item.who]
+    return name ? { ...item, called: name } : item
+  })
 }
 
 /** The drives of `row` that stopped and need the user, each an item with its `drive`. */

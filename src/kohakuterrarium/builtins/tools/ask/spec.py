@@ -32,6 +32,9 @@ from kohakuterrarium.modules.output.questions.model import (
 )
 from kohakuterrarium.parsing import ToolCallEvent
 
+# From here on only the first sentence of a title is one.
+LONG_TITLE = 100
+_FIRST_SENTENCE = re.compile(rf".{{8,{MAX_TITLE - 1}}}?(?:[?!.](?=\s)|[？！。])")
 _TEXTS = ("text", "yes", "undo", "until")
 _SAID = ("title", "text", "yes")
 
@@ -53,8 +56,11 @@ async def question_event(
         question_id, number = former.question_id, split_version_id(former.id)[1] + 1
         if not (args.get("yes") or args.get("then")):
             args = args | {"yes": former.spec.get("yes")}
+    title, more = _title(args)
+    if more:
+        args = args | {"text": f"{more}\n\n{args.get('text') or ''}"}
     spec = await _spec(args, shelf, question_id, number)
-    spec["title"] = title_of(args) or (former.spec["title"] if former else "")
+    spec["title"] = title or (former.spec["title"] if former else "")
     if outside:
         spec["outside"] = True
     spec["prompt"] = as_text(spec)
@@ -76,9 +82,19 @@ _GIT_WORDS = re.compile(
 def left_out(args: dict[str, Any]) -> str:
     """What the asker may have forgotten in the work it hands in, "" for nothing.
 
-    It shows a diff or speaks of a commit, a merge or a push, and lists no command.
+    It shows a diff or speaks of a commit, a merge or a push, and lists no command, or
+    its options seem to be a yes and a no.
     """
     show, options = _entries(args.get("show")), _entries(args.get("options"))
+    if options and not args.get("then"):
+        own = any(isinstance(one, dict) and one.get("show") for one in options)
+        if args.get("yes") or (show and not own):
+            return (
+                "Not shown yet: with `options` the card has no Yes. If they say to do "
+                "it or to change it first, ask again without them, with `yes` and "
+                "`then`: Yes, No and room for changes are on the card. If they are "
+                "versions to pick from, ask again as it is."
+            )
     handed_in = args.get("yes") and not options
     if not handed_in or _entries(args.get("then")):
         return ""
@@ -97,7 +113,19 @@ def left_out(args: dict[str, Any]) -> str:
 
 def title_of(args: dict[str, Any]) -> str:
     """The question in one line, "" when none was given."""
-    return _line(args.get("title") or args.get("question") or args.get("body"))
+    return _title(args)[0]
+
+
+def _title(args: dict[str, Any]) -> tuple[str, str]:
+    """The title, and what of a long one belongs into the text below it."""
+    raw = args.get("title") or args.get("question") or args.get("body")
+    line = " ".join(str(raw or "").split())
+    if len(line) <= LONG_TITLE:
+        return line, ""
+    if first := _FIRST_SENTENCE.match(line):
+        return first[0], line[first.end() :].strip()
+    cut = line[:MAX_TITLE]
+    return cut, line if cut != line else ""
 
 
 async def _spec(
@@ -109,7 +137,10 @@ async def _spec(
         raise ValueError("one option is no choice: leave `options` out, a yes is there")
     then = _calls(args.get("then"), shelf)
     if then and options:
-        raise ValueError("`then` runs after a yes, and picking an option is no yes")
+        raise ValueError(
+            "`then` runs after a yes, and picking an option is no yes. If the options "
+            "say to do it or not, leave them out: the card has Yes and No"
+        )
     spec: dict[str, Any] = {
         "question_id": question_id,
         "number": number,

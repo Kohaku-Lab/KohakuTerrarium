@@ -5,7 +5,7 @@ import os
 import sqlite3
 import subprocess
 import sys
-from contextlib import closing
+from contextlib import closing, suppress
 from pathlib import Path
 
 import httpx
@@ -121,9 +121,11 @@ class Kt:
 
     def power_off(self) -> None:
         """End everything of this KT in one moment, what its creatures started too."""
-        found = {psutil.Process(pid) for pid in self._processes()}
-        for process in list(found):
-            found.update(process.children(recursive=True))
+        found = set()
+        for pid in self._processes():
+            with suppress(psutil.NoSuchProcess):
+                process = psutil.Process(pid)
+                found |= {process, *process.children(recursive=True)}
         for process in found:
             try:
                 process.kill()

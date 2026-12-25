@@ -6,7 +6,7 @@
       <span :class="notificationIconClass(spec.level)" class="kt-text-body" />
       <span class="kt-text-body font-medium">{{ spec.title || levelLabel }}</span>
     </div>
-    <div class="kt-text-body py-1 px-1">{{ spec.text || "" }}</div>
+    <div class="kt-text-body py-1">{{ spec.text || "" }}</div>
     <div v-if="spec.action && !isResolved" class="mt-2">
       <el-button :type="confirmButtonType(spec.action.style)" size="small" @click="host.send(spec.action.id, {})">
         {{ spec.action.label || spec.action.id }}

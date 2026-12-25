@@ -151,15 +151,25 @@
   font-size: var(--kt-fs-body);
 }
 
-.kt-transcript-processing.is-still {
+.kt-transcript-processing.is-still,
+.kt-transcript-processing.is-quiet {
   flex-wrap: wrap;
   row-gap: 0.25rem;
 }
 
 /* On a narrow place the sentence wraps beside its dot, and the buttons go below it. */
-.kt-transcript-processing.is-still .kt-transcript-processing__label {
+.kt-transcript-processing.is-still .kt-transcript-processing__label,
+.kt-transcript-processing.is-quiet .kt-transcript-processing__label {
   flex: 0 1 auto;
   max-width: calc(100% - 1.125rem);
+}
+
+.kt-transcript-processing.is-quiet {
+  color: var(--kt-conversation-muted, var(--kt-color-warm-500, #8a8480));
+}
+
+.kt-transcript-processing.is-quiet .kt-transcript-processing__dot {
+  background: currentcolor;
 }
 
 .kt-transcript-processing.is-still > * {

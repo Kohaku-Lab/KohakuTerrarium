@@ -40,6 +40,12 @@ everywhere. It is read at news of a session and every 30 seconds, and with it th
 `public/notices-sw.js` receives, and renews the subscription when the browser changes it (`pushsubscriptionchange`), with
 what the page left it in the cache `/kt-push-renewal`; `src/features/attention/push/` in the frontend subscribes.
 
+## What is old
+
+What was there when the watch of an account began is no news: a turn that had ended by then, and a question that waited at
+the first look. While the node process is not up, that look is into the session files; what comes with the start of the
+process is told.
+
 ## Several servers of one KT
 
 They share the devices and the key: each looks after every device whose page would get in at that server, also one

@@ -2,8 +2,8 @@
 
 from types import SimpleNamespace
 
-
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.core.trigger_manager import TriggerManager
 from kohakuterrarium.terrarium.channels import channels as channels_mod
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 
@@ -33,16 +33,13 @@ class TestEnsureChannelPersistence:
 # ── inject_channel_trigger ────────────────────────────────────
 
 
-class _FakeTriggerManager:
-    def __init__(self):
-        self._triggers = {}
-        self._created_at = {}
-        self._tasks = {}
+async def _process(event):
+    pass
 
 
 class _FakeAgent:
     def __init__(self):
-        self.trigger_manager = _FakeTriggerManager()
+        self.trigger_manager = TriggerManager(_process)
         # _creature_id is read as a fallback ignore_sender_id.
         self._creature_id = "alice"
 

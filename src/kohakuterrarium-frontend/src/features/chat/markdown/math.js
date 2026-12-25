@@ -9,14 +9,22 @@ import { shallowRef } from "vue"
 export const mathParts = shallowRef(null)
 
 const FORMULA = /\$[^$]+\$/
+// The fonts of most formulas.
+const FONTS = ["1em KaTeX_Main", "italic 1em KaTeX_Math", "1em KaTeX_Size1", "1em KaTeX_Size2"]
 let loading = null
 
 /** Whether `text` may hold a formula, once `\(` and `\[` are written as `$`. */
 export const hasFormula = (text) => FORMULA.test(text)
 
+/** Whether `text` may hold a formula, however it is written. */
+export const mayHoldFormula = (text) => hasFormula(text) || /\\[([]/.test(text)
+
 export function loadMath() {
   loading ??= import("./mathParts.js").then(
-    (parts) => (mathParts.value = parts),
+    (parts) => {
+      for (const font of FONTS) document.fonts?.load(font).catch(() => {})
+      mathParts.value = parts
+    },
     () => (loading = null),
   )
   return loading
