@@ -210,7 +210,7 @@ async def test_a_fork_works_on_a_copy_of_its_own(tmp_path):
     calls = [
         f"[/read]\n@@path={told}\n[read/]",
         f"[/write]\n@@path={told.as_posix()}\nfish\n[write/]",
-        f"[/bash]\n@@command=echo and more >> '{told.as_posix()}'\n[bash/]",
+        f"[/bash]\n@@command=echo ' and more' >> '{told.as_posix()}'\n[bash/]",
     ]
     llm = ScriptedLLM([ScriptEntry(one) for one in (*calls, "Done.")])
     async with await Terrarium.resume(str(child), llm=llm) as engine:

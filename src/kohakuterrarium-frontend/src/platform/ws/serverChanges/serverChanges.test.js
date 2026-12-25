@@ -365,7 +365,10 @@ describe("visibility and host", () => {
     await pass(1000)
     setVisibility("visible")
     expect(FakeSocket.all).toHaveLength(1)
-    expect([line.quiet, line.sent.at(-1).toSorted()]).toEqual([false, ["open_sessions", "projects"]])
+    expect([line.quiet, line.sent.at(-1).toSorted()]).toEqual([
+      false,
+      ["open_sessions", "projects"],
+    ])
     line.tell("watching", line.sent.at(-1), { projects: "b" })
     await pass(500)
     expect(projects).toHaveBeenCalledTimes(1)
