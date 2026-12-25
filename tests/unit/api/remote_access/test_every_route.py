@@ -138,6 +138,8 @@ def test_no_page_about_use_from_outside_is_kept_from_a_paired_device(app, tmp_pa
     entrance = Entrance(app, tmp_path)
     paired = entrance.pair()
     own = {r for r in served_routes(app) if r[1].startswith(base) and r[0] != "HEAD"}
+    # The own phone of an account, which this server has none of.
+    own = {route for route in own if not route[1].startswith(f"{base}/mine")}
     assert ("GET", base) in own and ("POST", f"{base}/public") in own
     with entrance.client() as client:
         kept = [

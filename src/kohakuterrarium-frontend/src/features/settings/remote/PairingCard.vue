@@ -1,10 +1,7 @@
 <template>
   <SettingsGroup data-place="pairing" :title="t('remote.pair.title')">
     <div class="p-4 flex gap-5 tight:flex-col tight:items-center" data-test="remote-pairing">
-      <!-- A scanner needs dark on light, in the dark theme too. -->
-      <svg v-if="code" :viewBox="`0 0 ${code.qr.size} ${code.qr.size}`" class="w-56 h-56 p-3 shrink-0 rounded-lg bg-white" role="img" :aria-label="t('remote.pair.qr')" shape-rendering="crispEdges" data-control="pair.code" data-qr>
-        <path :d="code.qr.path" fill="#000" />
-      </svg>
+      <QrPicture v-if="code" :qr="code.qr" :label="t('remote.pair.qr')" data-control="pair.code" />
       <div class="flex-1 min-w-0 flex flex-col gap-3 tight:w-full">
         <template v-if="code">
           <ol class="list-decimal pl-5 flex flex-col gap-1 kt-text-body text-warm-700 dark:text-warm-200">
@@ -44,6 +41,7 @@
 import { computed } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import QrPicture from "@/design/QrPicture.vue"
 import { useSecondsLeft } from "@/features/settings/remote/useSecondsLeft"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"

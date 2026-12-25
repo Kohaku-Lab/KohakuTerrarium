@@ -58,6 +58,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useGemsStore } from "@/features/gems/store/gems"
+import { bringsOwnPhone } from "@/features/settings/remote/ownPhone"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
@@ -101,7 +102,7 @@ const ways = computed(() =>
       go: () => (connected.value ? (choosing.value = true) : connectModel({ own: true })),
     },
     // For somebody who is not on a phone.
-    { id: "phone", label: "setup.outside", go: () => openSettingsSection("remote"), closed: !useRemoteAccessStore().relevant, absent: isCompact.value },
+    { id: "phone", label: "setup.outside", go: () => openSettingsSection("remote"), closed: !useRemoteAccessStore().relevant && !bringsOwnPhone(), absent: isCompact.value },
     { id: "canvas" },
     { id: "gems", label: "setup.after.gems.go", go: () => tabs.openTab({ kind: "gem", id: "gem" }), absent: useGemsStore().missing },
     { id: "agents", label: "setup.after.agents.go", go: () => tabs.openTab({ kind: "symbiont", id: "symbiont" }), absent: useSymbiontsStore().missing },
