@@ -382,7 +382,7 @@ export const useAuthStore = defineStore("auth", {
       if (remote) hosts.clearUserSession(target.id)
       else this.sameOriginUser = null
       if (target.id !== hosts.activeHostId) return
-      forgetUnsentWork()
+      forgetUnsentWork(target.id)
       if (this.multiUserMode === "required")
         this.statusByHost = { ...this.statusByHost, [this._activeKey]: "login" }
     },
