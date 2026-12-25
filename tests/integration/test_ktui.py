@@ -2247,9 +2247,28 @@ class TestKtuiWorkflow:
             asked = channel.history[-1].message_id
             await channel.send(ChannelMessage("kimi", "I do", reply_to=asked))
             await _until(
-                lambda: "↳ human: please look" in "\n".join(app.screen()),
+                lambda: "↳ you: please look" in "\n".join(app.screen()),
                 "whom the answer in the channel answers",
             )
+
+            # a message picked in it is answered or marked, and is found again
+            app.inject({"key": "ctrl+up"}, {"key": "r"})
+            await _until(lambda: "↳ kimi" in "\n".join(app.screen()), "whom it answers")
+            await _type(app, "thank you")
+            await _until(lambda: channel.history[-1].content == "thank you", "it sent")
+            assert channel.history[-1].reply_to == channel.history[-2].message_id
+            app.inject({"key": "ctrl+up"}, {"key": "d"})
+            await _until(lambda: "✓ decision" in "\n".join(app.screen()), "the mark")
+            app.inject({"key": "esc"})
+            await _type(app, "/find")
+            await _until(lambda: "✓ you" in "\n".join(app.screen()), "the decision")
+            app.inject({"text": "kimi"})
+            await _until(
+                lambda: any("kimi" in r and "I do" in r for r in app.screen()),
+                "a message found by its writer",
+            )
+            app.inject({"key": "esc"}, {"key": "esc"})
+            await _until(lambda: "find in #" not in "\n".join(app.screen()), "closed")
 
             # every tab on a page or a form shows the control that has the keys now
             async def tab_shows(what: str, times: int) -> None:

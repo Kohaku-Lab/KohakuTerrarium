@@ -69,6 +69,7 @@ class Keys:
             opened=chrome.place() != BASE,
             draft=shell.composing.has_draft,
             editing=shell.messages.editing is not None,
+            answering=on_channel and chrome.channel.answering is not None,
             working=entry.view.name if working else "",
             command=command.title if command else "",
             outage=not on_channel and bool(entry.view.outage),
@@ -178,6 +179,8 @@ class Keys:
                 shell.chrome.back()
             case "cancel_edit":
                 shell.messages.cancel_edit()
+            case "drop_answer":
+                shell.chrome.channel.drop_answer()
             case "clear":
                 shell.composing.clear()
             case "stop":

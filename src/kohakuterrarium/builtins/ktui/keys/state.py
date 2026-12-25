@@ -26,6 +26,8 @@ class KeyState:
     draft: bool = False
     # a sent message is being edited in the input
     editing: bool = False
+    # the next message answers one of the channel
+    answering: bool = False
     # the creature whose conversation is shown works; empty: none does (or a channel is shown)
     working: str = ""
     # the ``!`` command there that runs last, after what the creature does

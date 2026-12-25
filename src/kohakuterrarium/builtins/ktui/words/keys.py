@@ -711,4 +711,11 @@ WORDS = {
         "모델 서비스가 응답하지 않을 때: 그만 시도",
         "wenn der Dienst eines Modells nicht antwortet: nicht mehr versuchen",
     ),
+    "do not answer it": (
+        "不回覆它",
+        "不回复它",
+        "返信しない",
+        "답장하지 않기",
+        "nicht darauf antworten",
+    ),
 }

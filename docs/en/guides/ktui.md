@@ -123,7 +123,9 @@ Every creature has a conversation, a draft and a queue of its own.
 
 - `alt+↑` and `alt+↓` step through the conversations, channels included. `/focus <name>` goes to a creature.
 - `@name message` sends one message to another creature and keeps you where you are.
-- In a channel, what you write is sent to it as `human`.
+- In a channel, what you write is sent to it as `human`. `ctrl+↑` picks a message: `r` answers it, `d` marks it as a
+  decision or takes the mark away, `c` copies it. `/find` shows what was decided and finds messages by their words or writer.
+- `ctrl+k` and **Stop …** beside a channel stops one creature that works; the others go on.
 - `ctrl+b` lists creatures, sub-agents, jobs and approvals.
 
 On the Graph page, the arrow keys move over the creatures, the channels and where they cross:
@@ -182,6 +184,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
+| `/find` | On a channel: what was decided in it; type to find messages. |
 | `/logs` | The newest log lines. |
 | `/invite` | Agents from outside KT: who is here, in which session, and what each did last; write to one, take one out, invite one. |
 | `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |
