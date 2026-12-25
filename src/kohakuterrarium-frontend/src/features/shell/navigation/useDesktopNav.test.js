@@ -3,9 +3,9 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, ref } from "vue"
 
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
-import { goStudio, useStudioRoute } from "@/features/shell/rail/useOpenStudio"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { setAppMode, useAppMode } from "@/state/tabs/useAppMode"
+import { goStudio, useStudioRoute } from "@/features/studio/app/useOpenStudio"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 import { _resetTouchHistoryForTests } from "@/platform/navigation/touchHistory"
 

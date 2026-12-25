@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest"
 import { reactive } from "vue"
 
 const conversations = reactive({ liveRows: [], fetchAll: vi.fn(async () => {}) })
-vi.mock("@/features/shell/store/conversations", () => ({
+vi.mock("@/state/sessions/conversations", () => ({
   useConversationsStore: () => conversations,
 }))
 vi.mock("@/platform/api/api", async (original) => ({
@@ -15,8 +15,8 @@ vi.mock("@/platform/api/api", async (original) => ({
 import SessionShellV2 from "./SessionShellV2.vue"
 import SessionBar from "@/features/session/bar/SessionBar.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { leaveFirstMessage } from "@/features/shell/newSession/firstMessage"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { leaveFirstMessage } from "@/state/newSession/firstMessage"
 import { useChatStore } from "@/features/chat/store/chat"
 
 beforeEach(() => setActivePinia(createPinia()))

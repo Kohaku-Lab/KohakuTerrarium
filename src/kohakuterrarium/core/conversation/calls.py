@@ -17,7 +17,7 @@ from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.message import KT_CONTENT_KEY
 from kohakuterrarium.llm.openai.helpers import TOOL_CALL_EXTRA_KEY
 from kohakuterrarium.llm.stream.segments import KT_ASSISTANT_SEGMENTS
-from kohakuterrarium.utils.text import clean_text, clean_values
+from kohakuterrarium.utils.wording.carried import clean_text, clean_values
 
 # The strictest provider takes ids of nine letters and digits only.
 ID_CHARS = 9

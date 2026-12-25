@@ -10,7 +10,7 @@ import { toRef } from "vue"
 
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import StandingNotes from "@/features/session/StandingNotes.vue"
-import { useShowsSession } from "@/features/shell/waiting/shownBeside"
+import { useShowsSession } from "@/features/waiting/shownBeside"
 import SideRounds from "@/features/studio/raise/compare/SideRounds.vue"
 import { useRaiseSession } from "@/features/studio/raise/talk/useRaiseSession"
 

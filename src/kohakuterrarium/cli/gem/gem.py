@@ -18,12 +18,12 @@ from kohakuterrarium.cli.at_login.switch import can_be_switched_on, starts_at_lo
 from kohakuterrarium.cli.gem.chat import chat, connect, say_chat
 from kohakuterrarium.cli.gem.server import Refused, as_json, ask, headers, typed
 from kohakuterrarium.studio.gems.words import a_month, refused, say, trouble, why
-from kohakuterrarium.cli.serve_on_demand import ensure_server
+from kohakuterrarium.cli.serve.on_demand import ensure_server
 from kohakuterrarium.studio.setup.readiness import usable_model
 from kohakuterrarium.utils.config_dir import with_home
 from kohakuterrarium.utils.deferred import deferred
 
-attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
+attach_cli = deferred("kohakuterrarium.terminal.launch.ktui_remote:attach_cli")
 
 WAIT_S = 60
 NAMES = ("Opal", "Jade", "Topaz", "Garnet", "Onyx", "Beryl", "Citrine", "Ruby")

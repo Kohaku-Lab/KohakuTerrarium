@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.session.resume.target import active_resume_graph
+from kohakuterrarium.session.readonly.target import active_resume_graph
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.node.sessions.handles import (

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from kohakuterrarium.terrarium.drive.errors import DriveConflictError, DriveError
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
-from kohakuterrarium.utils.file.room import is_open_now
+from kohakuterrarium.utils.platform.disk_room import is_open_now
 
 
 class DriveSidecarMissingError(DriveError):

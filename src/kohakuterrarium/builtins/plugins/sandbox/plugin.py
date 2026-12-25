@@ -54,7 +54,7 @@ from kohakuterrarium.modules.sandbox.profile import (
 )
 from kohakuterrarium.utils.policies import FolderLimits
 from kohakuterrarium.modules.tool.base import resolve_tool_path
-from kohakuterrarium.utils.host_api import ports as host_api_ports
+from kohakuterrarium.utils.network.host_api import ports as host_api_ports
 from kohakuterrarium.utils.file.path import coerce_fs_path, real_path
 from kohakuterrarium.utils.file.walk import without_braces
 from kohakuterrarium.utils.logging import get_logger

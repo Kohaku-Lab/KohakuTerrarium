@@ -57,12 +57,12 @@ HEAVY_AT_START = (
     "kohakuterrarium.builtins.command_words",
     "kohakuterrarium.builtins.tools.web",
     "kohakuterrarium.builtins.user_commands",
-    "kohakuterrarium.cli.shims",
+    "kohakuterrarium.hosting.installs.shims",
     "kohakuterrarium.computer",
     "kohakuterrarium.launcher.feeds",
     "kohakuterrarium.launcher.update_runner",
     "kohakuterrarium.link.client",
-    "kohakuterrarium.serving.at_login",
+    "kohakuterrarium.hosting.at_login",
     "kohakuterrarium.llm.anthropic.provider",
     "kohakuterrarium.llm.demo.provider",
     "kohakuterrarium.llm.openai.provider",
@@ -86,14 +86,14 @@ HEAVY_AT_A_CREATURE = (
     "mcp",
     "openai",
     "playwright",
-    "kohakuterrarium.browser.proxy",
+    "kohakuterrarium.browser.network.proxy",
     "kohakuterrarium.browser.session.assembly",
     "kohakuterrarium.computer.android",
     "kohakuterrarium.computer.desks",
     "kohakuterrarium.computer.session.session",
 )
 # A module more is no failure; hundreds more are a slower start for everyone.
-MOST_MODULES_AT_START = 2550
+MOST_MODULES_AT_START = 2600
 
 START = """
 import asyncio, gc, json, sys

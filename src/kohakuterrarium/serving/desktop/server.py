@@ -8,11 +8,11 @@ import tempfile
 import time
 from pathlib import Path
 
+from kohakuterrarium.hosting.ending import end_process_soon, wait_ended
+from kohakuterrarium.hosting.interpreter import tune_server_interpreter
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.serving.desktop.shell_process import ShellProcess
 from kohakuterrarium.serving.desktop.stay.server import StayingServer
-from kohakuterrarium.serving.ending import end_process_soon, wait_ended
-from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.serving.web import (
     WEB_DIST_DIR,
     _resolve_config_dirs,
@@ -27,13 +27,15 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
-from kohakuterrarium.utils.process_limits import lift_process_limits
-from kohakuterrarium.utils.process_name import APP, set_process_name
-from kohakuterrarium.utils.startup_trace import mark as mark_startup
+from kohakuterrarium.utils.process.limits import lift_process_limits
+from kohakuterrarium.utils.process.name import APP, set_process_name
+from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
 
-refresh_installed_shims = deferred("kohakuterrarium.cli.shims:refresh_installed_shims")
+refresh_installed_shims = deferred(
+    "kohakuterrarium.hosting.installs.shims:refresh_installed_shims"
+)
 
 
 def _publish_state(path: Path, **fields) -> None:

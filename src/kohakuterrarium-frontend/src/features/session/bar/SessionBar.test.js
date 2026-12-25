@@ -3,9 +3,9 @@ import { nextTick } from "vue"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import SessionBar from "./SessionBar.vue"
-import { awayInstance } from "@/features/session/model/creatures"
+import { awayInstance } from "@/state/sessions/members/creatures"
 import { PHONE_INSTANCE, mountInSession, phoneChat } from "@/features/session/testing/phoneHost"
-import { clearStatusItems, registerStatusItem } from "@/ext/kinds/statusItems"
+import { clearStatusItems, registerStatusItem } from "@/ext/kinds/panels/statusItems"
 
 beforeEach(() => {
   setActivePinia(createPinia())

@@ -45,9 +45,9 @@
 import { computed, onMounted, ref, watch } from "vue"
 
 import PathText from "@/design/PathText.vue"
-import MonacoEditor from "@/features/studio/code/MonacoEditor.vue"
+import MonacoEditor from "@/features/studio/common/MonacoEditor.vue"
 import KButton from "@/features/studio/common/KButton.vue"
-import { moduleAPI } from "@/features/studio/api/api"
+import { moduleAPI } from "@/features/studio/store/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()

@@ -11,9 +11,9 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
-from kohakuterrarium.api.auth.entrance_mark import device_of
-from kohakuterrarium.api.auth.page_mark import PAGE_SCOPE_KEY, PairedPage
-from kohakuterrarium.api.auth.public_requests import host_name, refusal
+from kohakuterrarium.api.auth.gates.entrance_mark import device_of
+from kohakuterrarium.api.auth.gates.page_mark import PAGE_SCOPE_KEY, PairedPage
+from kohakuterrarium.api.auth.gates.public_requests import host_name, refusal
 from kohakuterrarium.api.remote_access.pages.pages import ForeignPages
 from kohakuterrarium.api.remote_access.pages.rule import (
     NAMELESS,

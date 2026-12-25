@@ -14,7 +14,7 @@ import { computed, ref, watch } from "vue"
 
 import { chatViewState } from "@/features/chat/transcript/chatRenderWindow"
 import { useTranscriptViewport } from "@/features/chat/transcript/useTranscriptViewport"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -35,9 +35,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
-import { useLayer } from "@/design/layer/useLayer"
+import { useLayer } from "@/design/dom/useLayer"
 import { extensionTabLaunchers, openExtensionTab } from "@/ext/host/registry"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -16,7 +16,7 @@ import { computed, onMounted, ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
-import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
+import { useNodeProcessStore } from "@/state/machines/nodeProcess"
 import { settingsAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"

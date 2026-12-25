@@ -12,10 +12,10 @@ from kohakuterrarium.core.agent.turn.later import LATER, is_later
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.controller.context import format_events_for_context
-from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.given.carried import carried
-from kohakuterrarium.core.pending_input import pending_id_of, stamp_pending_id
+from kohakuterrarium.core.incoming.pending import pending_id_of, stamp_pending_id
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
 from kohakuterrarium.session.history.inbound import (

@@ -8,7 +8,7 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
 }))
 
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
-import { useCodePin } from "@/features/chat/markdown/codePin"
+import { useCodePin } from "@/features/markdown/code/codePin"
 import { provideSessionCanvas } from "./sessionCanvas.js"
 import CanvasMiniWidget from "@/features/session/dock/widgets/CanvasMiniWidget.vue"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"

@@ -17,7 +17,7 @@ from kohakuterrarium.laboratory._internal.control import (
 )
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.streams import StreamDemux
-from tests.helpers.lab_sockets import Heard, laboratory
+from tests.helpers.machines.lab_sockets import Heard, laboratory
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

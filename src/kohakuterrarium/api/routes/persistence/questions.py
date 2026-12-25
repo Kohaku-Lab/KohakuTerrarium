@@ -10,6 +10,10 @@ from typing import Any
 
 from fastapi import Depends
 
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_command_authority, get_service
 from kohakuterrarium.api.routes.persistence.saved_parts import (
     member_files_or_404,
@@ -17,7 +21,6 @@ from kohakuterrarium.api.routes.persistence.saved_parts import (
 )
 from kohakuterrarium.api.routes.persistence.summary_edit import change_session
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.attach.asked_away import decline_away, find_asked_away
 from kohakuterrarium.studio.node.sessions.news import tell_asked
 from kohakuterrarium.studio.persistence.live import ask_live, written_elsewhere

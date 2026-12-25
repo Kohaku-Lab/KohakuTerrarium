@@ -18,7 +18,7 @@ import {
 
 const src = `${process.cwd().replaceAll("\\", "/")}/src/`
 const LOCALES = `${src}platform/i18n/locales`
-const SESSION = `${src}features/session/model/strings`
+const SESSION = `${LOCALES}/session`
 
 const part = (code, language) => textsOf(code, parseAst(code), language)
 
@@ -94,8 +94,10 @@ describe("the texts of the first screen", () => {
 })
 
 describe("the topics", () => {
-  const app = import.meta.glob(["./locales/*.js", "!**/*.test.js"], { eager: true })
-  const session = import.meta.glob("../../features/session/model/strings/*.js", {
+  const app = import.meta.glob(["./locales/**/*.js", "!./locales/session/**", "!**/*.test.js"], {
+    eager: true,
+  })
+  const session = import.meta.glob("./locales/session/*.js", {
     eager: true,
   })
   const NOT_TOPICS = /\/(index|all|en|de|ja|ko|zh-TW|zh-CN)\.js$/
@@ -125,10 +127,10 @@ describe("the check of the build", () => {
   })
 
   it("knows the language of each file", () => {
-    expect(languageOf(`${LOCALES}/pearls.js?texts=ja`)).toBe("ja")
-    expect(languageOf(`${LOCALES}/de.js`)).toBe("de")
+    expect(languageOf(`${LOCALES}/canvas/pearls.js?texts=ja`)).toBe("ja")
+    expect(languageOf(`${LOCALES}/languages/de.js`)).toBe("de")
     expect(languageOf(`${LOCALES}/settingsModules/ko.js`)).toBe("ko")
-    expect(languageOf(`${LOCALES}/pearls.js`)).toBe("*")
+    expect(languageOf(`${LOCALES}/canvas/pearls.js`)).toBe("*")
     expect(languageOf(`${SESSION}/core.js`)).toBe("*")
     expect(languageOf(`${LOCALES}/index.js`)).toBe(null)
     expect(languageOf(`${src}features/chat/store/chat.js`)).toBe(null)
@@ -141,8 +143,8 @@ describe("the check of the build", () => {
   it("accepts English anywhere and a language in its own chunk", () => {
     expect(
       misplacedTexts([
-        chunk("startup", `${LOCALES}/en.js`, `${LOCALES}/pearls.js?texts=en`),
-        chunk("texts-ja", `${LOCALES}/ja.js`),
+        chunk("startup", `${LOCALES}/languages/en.js`, `${LOCALES}/canvas/pearls.js?texts=en`),
+        chunk("texts-ja", `${LOCALES}/languages/ja.js`),
         chunk("texts-ja-later", `${SESSION}/core.js?texts=ja`),
       ]),
     ).toEqual([])
@@ -151,12 +153,12 @@ describe("the check of the build", () => {
   it("names a topic imported whole and a language in another chunk", () => {
     expect(
       misplacedTexts([
-        chunk("startup", `${LOCALES}/pearls.js`),
+        chunk("startup", `${LOCALES}/canvas/pearls.js`),
         chunk("texts-de", `${SESSION}/core.js?texts=ja`),
       ]),
     ).toEqual([
-      "platform/i18n/locales/pearls.js is imported whole; ask for its texts through translate()",
-      "features/session/model/strings/core.js?texts=ja is in the chunk texts-de",
+      "platform/i18n/locales/canvas/pearls.js is imported whole; ask for its texts through translate()",
+      "platform/i18n/locales/session/core.js?texts=ja is in the chunk texts-de",
     ])
   })
 })

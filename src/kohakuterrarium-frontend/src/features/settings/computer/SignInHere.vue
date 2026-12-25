@@ -13,8 +13,8 @@
 import { onMounted, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
-import LiveScreen from "@/features/session/side/screen/LiveScreen.vue"
-import { signInPath, useScreenStream } from "@/features/session/side/screen/useScreenStream"
+import LiveScreen from "@/features/screen/LiveScreen.vue"
+import { signInPath, useScreenStream } from "@/features/screen/useScreenStream"
 import { useI18n } from "@/platform/i18n/i18n"
 import { smoothScroll } from "@/platform/device/motion"
 

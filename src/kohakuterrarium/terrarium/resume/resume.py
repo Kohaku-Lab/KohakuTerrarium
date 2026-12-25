@@ -19,7 +19,7 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.config.serde import pack_agent_config
-from kohakuterrarium.session.file_note import GOES_ON_HERE
+from kohakuterrarium.core.conversation.file_note import GOES_ON_HERE
 from kohakuterrarium.session.last_run import leave_open_turns
 from kohakuterrarium.session.own.resuming import (
     Asked,
@@ -41,7 +41,7 @@ from kohakuterrarium.session.resume.images import (
     apply_resume_image_policy,
 )
 from kohakuterrarium.session.resume.kept import bring_up_to_date
-from kohakuterrarium.session.resume.target import (
+from kohakuterrarium.session.readonly.target import (
     active_resume_graph,
     resolve_resume_path,
 )

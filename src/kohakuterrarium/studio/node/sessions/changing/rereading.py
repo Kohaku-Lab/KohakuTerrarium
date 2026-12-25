@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.agent.history.settings import SETTINGS
+from kohakuterrarium.core.config.settings import SETTINGS
 from kohakuterrarium.core.config.files import CONFIG_NAMES
 from kohakuterrarium.core.config.foreign.parts import parts_of
 from kohakuterrarium.core.config.load import load_agent_config
@@ -18,8 +18,8 @@ from kohakuterrarium.session.store.identity import CACHE_KEY
 from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
-from kohakuterrarium.studio.persistence.one_resume import one_resume
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_resume
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions.module_defaults import session_defaults
 from kohakuterrarium.terrarium.creature.host import _with_terrarium_plugin_defaults
 from kohakuterrarium.terrarium.creature.kept_inputs import has_input

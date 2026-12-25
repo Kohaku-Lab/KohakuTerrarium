@@ -3,7 +3,7 @@
 import pytest
 from kohakuvault import KVault
 
-from kohakuterrarium.core.conversation.continuation import persist_branch_view
+from kohakuterrarium.session.conversation.continuation import persist_branch_view
 from kohakuterrarium.session.resume.resume import inject_saved_state
 from kohakuterrarium.session.store import SessionStore
 

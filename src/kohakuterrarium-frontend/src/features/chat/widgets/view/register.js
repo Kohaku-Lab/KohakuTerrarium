@@ -6,7 +6,7 @@
  */
 
 import { onViewWidgetAck, onViewWidgetClose, onViewWidgetOpen } from "./viewController.js"
-import { findWidgetRenderer, registerWidgetRenderer } from "@/ext/kinds/widgets.js"
+import { findWidgetRenderer, registerWidgetRenderer } from "@/ext/kinds/chat/widgets.js"
 
 // The registry requires a component; ``hidden`` keeps it from ever being drawn.
 const Placeholder = { name: "KtViewPlaceholder", render: () => null }

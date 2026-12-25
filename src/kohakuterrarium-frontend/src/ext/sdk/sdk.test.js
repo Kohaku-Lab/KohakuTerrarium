@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useChatStore } from "@/features/chat/store/chat"
 
 import * as Sdk from "@/ext/sdk/index"

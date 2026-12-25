@@ -15,8 +15,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.events import LATER, EventType, TriggerEvent
+from kohakuterrarium.core.incoming.inbox import EventEnvelope, EventInbox
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

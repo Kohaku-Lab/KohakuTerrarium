@@ -6,7 +6,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote
 
-from kohakuterrarium.core.conversation.continuation import selected_branch_view
+from kohakuterrarium.session.conversation.continuation import selected_branch_view
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.pearls.record import (
     IMAGE_TYPES,

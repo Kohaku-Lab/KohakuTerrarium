@@ -6,11 +6,11 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from kohakuterrarium.api.answers.errors import drive_error_handler
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_optional_user
-from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.errors import drive_error_handler
 from kohakuterrarium.api.routes.sessions_v2 import drives
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.drive.errors import DriveError

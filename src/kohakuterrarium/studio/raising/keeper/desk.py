@@ -6,9 +6,9 @@ from typing import Any
 
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
+from kohakuterrarium.core.incoming.pending import PENDING_ID_KEY, new_pending_id
+from kohakuterrarium.core.incoming.ways import KT, WAY
 from kohakuterrarium.core.loader import ModuleLoader
-from kohakuterrarium.core.pending_input import PENDING_ID_KEY, new_pending_id
-from kohakuterrarium.core.ways import KT, WAY
 from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
 from kohakuterrarium.studio.editors.creature_files import own_files

@@ -6,8 +6,8 @@ from pathlib import Path
 from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.setup.ngrok import NgrokSetup
 from kohakuterrarium.api.remote_access.ways.tunneled import TunneledWay, wait_for_name
-from kohakuterrarium.serving.tunnel.installed import installed_program
-from kohakuterrarium.serving.tunnel.ngrok.agent import NgrokReader, ngrok_command
+from kohakuterrarium.hosting.tunnel.installed import installed_program
+from kohakuterrarium.hosting.tunnel.ngrok.agent import NgrokReader, ngrok_command
 
 
 class NgrokWay(TunneledWay):

@@ -3,7 +3,7 @@
 import argparse
 import time
 
-from kohakuterrarium.cli import serve
+from kohakuterrarium.cli.serve import serve
 
 LOOK_EVERY_SECONDS = 2.0
 # How long ``kt serve stop`` may need to take the server's files away after its end.

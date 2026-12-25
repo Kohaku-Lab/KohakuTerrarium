@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.permgate import asking
-from kohakuterrarium.serving.process_metrics import get_aggregator
+from kohakuterrarium.hosting.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as drive_settings
 from kohakuterrarium.terrarium.attention import settings as attention
 from kohakuterrarium.terrarium.service.node.registry import node_op

@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.teams import parts_of
+from kohakuterrarium.studio.persistence.teams.teams import parts_of
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 
 

@@ -7,7 +7,7 @@ from kohakuterrarium.api.remote_access.ways.cloudflare.program import Cloudflare
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 from kohakuterrarium.api.remote_access.ways.setup.cloudflare import CloudflareSetup
 from kohakuterrarium.api.remote_access.ways.tunneled import wait_for_name
-from kohakuterrarium.serving.tunnel.cloudflared.named import NamedReader, run_command
+from kohakuterrarium.hosting.tunnel.cloudflared.named import NamedReader, run_command
 
 
 class CloudflareFixedWay(CloudflareWay):

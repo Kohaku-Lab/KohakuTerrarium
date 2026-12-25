@@ -28,7 +28,7 @@ import { computed } from "vue"
 
 import TabStrip from "@/features/shell/tabs/strip/TabStrip.vue"
 import TabContent from "@/features/shell/tabs/strip/TabContent.vue"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useSplitDrag } from "@/features/shell/tabs/strip/useSplitDrag"
 
 const props = defineProps({

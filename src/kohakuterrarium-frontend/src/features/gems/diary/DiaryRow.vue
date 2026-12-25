@@ -49,14 +49,14 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import QuietRow from "@/features/gems/diary/QuietRow.vue"
 import WakeCost from "@/features/gems/diary/WakeCost.vue"
 import { deeds, nameOf, troubleText } from "@/features/gems/model/diary"
-import { whyText } from "@/features/gems/model/why"
+import { whyText } from "@/state/gems/why"
 import { changeKey } from "@/features/symbionts/model/changeWords"
 import { clockTime } from "@/platform/time/clockTime"
-import { changedText } from "@/features/settings/changed/changedText"
+import { changedText } from "@/state/settings/changedText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One entry of the diary: what a wake or a conversation told or did, its sessions and its reason; or several wakes that found nothing. */

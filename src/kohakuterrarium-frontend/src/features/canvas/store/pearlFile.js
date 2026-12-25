@@ -2,10 +2,10 @@
 
 import { pearlFileName } from "@/features/canvas/cards/pearlText"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
-import { buildPageFile, readTheme } from "@/features/chat/widgets/app/appDocument"
-import { gemsReady } from "@/features/chat/widgets/app/page/gems/gems"
-import { usePageHostsStore } from "@/features/chat/widgets/app/page/pageHosts"
-import { dataUrl, picturesNamed } from "@/features/chat/widgets/app/page/pagePictures"
+import { buildPageFile, readTheme } from "@/features/pageFrame/appDocument"
+import { gemsReady } from "@/features/pageFrame/page/gems/gems"
+import { usePageHostsStore } from "@/features/pageFrame/page/pageHosts"
+import { dataUrl, picturesNamed } from "@/features/pageFrame/page/pagePictures"
 import { readWorkspaceImage } from "@/platform/api/workspaceFiles"
 
 /** The pictures `page` names, by path: those in `shown`, and the rest read as `from`. */

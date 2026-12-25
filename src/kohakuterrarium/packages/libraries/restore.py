@@ -29,8 +29,8 @@ from kohakuterrarium.packages.locations import get_package_root, is_local_projec
 from kohakuterrarium.packages.manifest import _install_python_deps, _load_manifest
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.process.interpreter import python_command
 
 requirements = deferred_module("packaging.requirements")
 

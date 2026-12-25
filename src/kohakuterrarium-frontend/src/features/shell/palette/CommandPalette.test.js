@@ -13,19 +13,19 @@ vi.mock("@/platform/api/api", async (original) => {
   return { ...api, sessionAPI: { ...api.sessionAPI, list } }
 })
 vi.mock("@/features/canvas/store/pearlsApi", () => ({ pearlsAPI: { everywhere } }))
-vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
-vi.mock("@/features/setup/setupApi", () => ({ setupAPI: { view: async () => ownerView() } }))
+vi.mock("@/state/gems/api", () => ({ gemsAPI: gems }))
+vi.mock("@/state/setup/setupApi", () => ({ setupAPI: { view: async () => ownerView() } }))
 
 import CommandPalette from "./CommandPalette.vue"
 import { ElementDialog } from "@/design/dialog/laterDialogs"
 import { fakeGemsAPI } from "@/features/gems/testing"
-import { setup } from "@/features/setup/state"
+import { setup } from "@/state/setup/state"
 import { ownerView } from "@/features/setup/testing"
 import { FindDialog } from "@/features/shell/palette/lazyDialog"
-import { firePaletteOpen } from "@/features/shell/palette/layoutEvents"
-import { usePaletteStore } from "@/features/shell/palette/palette"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { firePaletteOpen } from "@/state/palette/layoutEvents"
+import { usePaletteStore } from "@/state/palette/palette"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { loadView } from "@/platform/pageVersion/lazyView"
 
 let wrapper

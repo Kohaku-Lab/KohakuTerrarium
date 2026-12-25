@@ -24,10 +24,10 @@ from kohakuterrarium.core.conversation.slips import (
     summary_slips,
 )
 from kohakuterrarium.core.conversation.text_size import text_tokens
+from kohakuterrarium.core.incoming.pointing import is_pointing, pointing_text
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.memory.compaction import without_notes
 from kohakuterrarium.core.memory.render import AT_THIS_POINT
-from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.llm.message import FilePart, content_display_text
 
 # Messages converted at once; a conversion holds the interpreter lock throughout.

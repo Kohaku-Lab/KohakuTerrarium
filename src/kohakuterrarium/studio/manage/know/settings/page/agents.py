@@ -2,8 +2,8 @@
 
 from kohakuterrarium.computer import settings as computer
 from kohakuterrarium.core.config.attention import EVERYONE, NAMED
-from kohakuterrarium.laboratory.node import settings as node
 from kohakuterrarium.llm.codex.image.budget import global_image_count
+from kohakuterrarium.studio.identity import node_settings as node
 from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.identity.drive_settings.settings import settings_status
 from kohakuterrarium.studio.identity.module_defaults import (

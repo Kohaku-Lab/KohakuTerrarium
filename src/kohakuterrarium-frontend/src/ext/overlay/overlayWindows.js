@@ -13,7 +13,7 @@ import {
   reloadPlacements,
   isPetOverlay,
 } from "@/ext/overlay/overlays"
-import { extState } from "@/ext/host/state"
+import { extState } from "@/ext/kinds/state"
 import {
   closeOverlayWindow,
   desktopCapabilities,
@@ -24,7 +24,7 @@ import {
 } from "@/platform/desktop/hostBridge"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { translate } from "@/platform/i18n/i18n"
-import { makeWindowLabel } from "@/features/shell/popout/windowLabel"
+import { makeWindowLabel } from "@/state/tabs/windowLabel"
 
 export const OVERLAY_PARAM = "kt_overlay"
 export const WINDOW_LABEL_PREFIX = "overlay-"

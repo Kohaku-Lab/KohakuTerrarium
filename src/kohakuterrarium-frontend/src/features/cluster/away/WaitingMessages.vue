@@ -15,10 +15,10 @@
 import { ref, watch } from "vue"
 
 import { sayNotTakenBack } from "@/features/cluster/away/notTakenBack"
-import { momentLabel } from "@/features/cluster/away/useMachineTexts"
+import { momentLabel } from "@/state/machines/useMachineTexts"
 import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
-import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { extractTextPreview } from "@/state/message/multimodal"
 
 /** What the user typed for the creatures of a session that waits for its machine. */
 const props = defineProps({ sessionId: { type: String, required: true } })

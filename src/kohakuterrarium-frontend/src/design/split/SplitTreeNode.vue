@@ -1,7 +1,7 @@
 <template>
   <!--
     Generic recursive renderer for a binary split tree (see
-    ``features/shell/tabs/store/splitTree.js`` for the node shape). Consumers provide a
+    ``state/tabs/splitTree.js`` for the node shape). Consumers provide a
     ``#leaf`` slot that receives ``{ id, path }`` and render their own
     leaf content (a chat panel, a tab group, a workspace panel).
 

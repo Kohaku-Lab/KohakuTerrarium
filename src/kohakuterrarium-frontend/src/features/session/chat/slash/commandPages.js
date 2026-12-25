@@ -4,8 +4,8 @@
  */
 
 import { creatureOfTab } from "@/features/session/model/phone/phoneModel"
-import { openSettingsPage } from "@/features/settings/store/settingsNav"
-import { fireModelConfigOpen } from "@/features/shell/palette/layoutEvents"
+import { openSettingsPage } from "@/state/settings/settingsNav"
+import { fireModelConfigOpen } from "@/state/palette/layoutEvents"
 
 /** Opens the choice of a model for the creature of the conversation `tab`. */
 export function openModel(ctx, tab) {

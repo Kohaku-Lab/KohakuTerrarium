@@ -18,11 +18,11 @@ from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
 )
 from kohakuterrarium.builtins.tools.subprocess.with_window import with_window
 from kohakuterrarium.computer.linux.hand.ending import readers_of
-from kohakuterrarium.computer.windows.hand.leaving import (
+from kohakuterrarium.computer.windows.hand.programs.leaving import (
     with_their_launchers,
     with_what_they_started,
 )
-from kohakuterrarium.computer.windows.hand.programs import Programs
+from kohakuterrarium.computer.windows.hand.programs.programs import Programs
 
 # In the environment of everything one command starts (Linux, macOS).
 _MARK = "KT_TERMINAL_COMMAND"

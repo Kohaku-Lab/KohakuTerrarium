@@ -28,7 +28,7 @@ A message without the mark is read at once.
 `"open": true` stands there while another machine has not said yet who listens on it, and
 the text names or answers somebody unknown here. The machine that receives it then looks
 again for its own listeners. Machines tell each other their listeners with the message
-`listeners` (`laboratory/adapters/terrarium/listeners.py`).
+`listeners` (`machines/answers/terrarium/listeners.py`).
 
 ## Somebody waits for it
 

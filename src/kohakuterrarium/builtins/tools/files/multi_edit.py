@@ -17,9 +17,9 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
-from kohakuterrarium.utils.file.closest import lines_with, not_there
 from kohakuterrarium.utils.file.listing import shown_path
-from kohakuterrarium.utils.file.text_form import plain_lines, read_form
+from kohakuterrarium.utils.file.text.closest import lines_with, not_there
+from kohakuterrarium.utils.file.text.form import plain_lines, read_form
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

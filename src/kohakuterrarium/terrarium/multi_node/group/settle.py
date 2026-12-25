@@ -10,24 +10,24 @@ from itertools import combinations, permutations
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from kohakuterrarium.terrarium.graph.topology import find_components
-from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
-from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, is_there
-from kohakuterrarium.terrarium.multi_node.hearing import (
+from kohakuterrarium.terrarium.multi_node.channels.hearing import (
     hearing,
     note_hearing,
     stop_hearing,
 )
+from kohakuterrarium.terrarium.multi_node.channels.replication import (
+    forget_graphs,
+    record_cluster_link,
+    subscribe,
+    unsubscribe,
+)
+from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
+from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, is_there
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     Bridge,
     Subscription,
     teams_changed,
-)
-from kohakuterrarium.terrarium.multi_node.replication import (
-    forget_graphs,
-    record_cluster_link,
-    subscribe,
-    unsubscribe,
 )
 from kohakuterrarium.utils.logging import get_logger
 

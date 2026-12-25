@@ -13,12 +13,12 @@ from kohakuterrarium.laboratory._internal.client import (
 )
 from kohakuterrarium.laboratory._internal.protocol import too_old
 from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
-from kohakuterrarium.terrarium.multi_node.channel_edits import note_deleted
+from kohakuterrarium.terrarium.multi_node.away.removed_creatures import RemovedCreature
+from kohakuterrarium.terrarium.multi_node.away.stopped_sessions import keep_running
+from kohakuterrarium.terrarium.multi_node.channels.edits import note_deleted
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.group.settle import Settled, as_known, settle
-from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreature
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
-from kohakuterrarium.terrarium.multi_node.stopped_sessions import keep_running
 from kohakuterrarium.terrarium.multi_node.team_name import one_name
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError

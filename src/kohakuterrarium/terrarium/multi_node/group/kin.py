@@ -11,16 +11,16 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
+from kohakuterrarium.terrarium.multi_node.away.left_behind import is_due
 from kohakuterrarium.terrarium.multi_node.bridges import end_subscriptions, hear_again
-from kohakuterrarium.terrarium.multi_node.group.looking import LooksAgain
-from kohakuterrarium.terrarium.multi_node.group.node import CHANGE, KIN
-from kohakuterrarium.terrarium.multi_node.group.returned import ReturnedMachines
-from kohakuterrarium.terrarium.multi_node.left_behind import is_due
-from kohakuterrarium.terrarium.multi_node.record import Link
-from kohakuterrarium.terrarium.multi_node.replication import (
+from kohakuterrarium.terrarium.multi_node.channels.replication import (
     drop_cluster_link,
     record_cluster_link,
 )
+from kohakuterrarium.terrarium.multi_node.group.looking import LooksAgain
+from kohakuterrarium.terrarium.multi_node.group.node import CHANGE, KIN
+from kohakuterrarium.terrarium.multi_node.group.returned import ReturnedMachines
+from kohakuterrarium.terrarium.multi_node.record import Link
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.logging import get_logger
 

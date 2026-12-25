@@ -6,7 +6,7 @@ import pytest
 
 from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.modules.output.event import OutputEvent
-from tests.helpers.recording import agent_at
+from tests.helpers.creatures.recording import agent_at
 
 USED = {"prompt_tokens": 5, "completion_tokens": 3}
 VIDEO = [{"type": "file", "file": {"path": "/a/x.mp4", "mime": "video/mp4"}}]

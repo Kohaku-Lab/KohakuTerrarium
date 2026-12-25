@@ -6,7 +6,7 @@
 
 import { reactive } from "vue"
 
-import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import { pushAPI } from "@/features/attention/push/api"
 import { keepPush, keptPush } from "@/features/attention/push/kept"
 import { readyNotices } from "@/features/attention/store/noticeWorker"

@@ -9,18 +9,18 @@ from typing import Any
 
 from starlette.requests import HTTPConnection
 
+from kohakuterrarium.api.auth.accounts.crypto import hash_token
+from kohakuterrarium.api.auth.accounts.models import User
+from kohakuterrarium.api.auth.accounts.sessions import get_session_user, session_ids_of
+from kohakuterrarium.api.auth.accounts.tokens import token_hashes_of
+from kohakuterrarium.api.auth.accounts.users import get_user_by_id
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.crypto import hash_token
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import (
     SESSION_COOKIE_NAME,
     get_auth_config,
 )
-from kohakuterrarium.api.auth.entrance_mark import device_of
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.sessions import get_session_user, session_ids_of
-from kohakuterrarium.api.auth.tokens import token_hashes_of
-from kohakuterrarium.api.auth.users import get_user_by_id
+from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.deps import has_accounts, needs_login
 from kohakuterrarium.api.push.devices import PushDevice
 

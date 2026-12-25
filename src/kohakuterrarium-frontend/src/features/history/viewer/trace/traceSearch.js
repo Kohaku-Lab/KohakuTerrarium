@@ -10,7 +10,7 @@
  * haystacks are sufficient and stay correct under live appends.
  */
 
-import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { extractTextPreview } from "@/state/message/multimodal"
 
 /** Split a raw query into lowercase AND terms. */
 export function parseSearchTerms(query) {

@@ -9,12 +9,12 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from kohakuterrarium.api import deps
-from kohakuterrarium.api.errors import kt_error_handler
+from kohakuterrarium.api.answers.errors import kt_error_handler
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_optional_user
 from kohakuterrarium.api.routes.persistence import artifacts as art_mod
 from kohakuterrarium.errors import KTError
-from tests.helpers.local_server import serving
+from tests.helpers.network.local_server import serving
 
 
 def _app() -> FastAPI:

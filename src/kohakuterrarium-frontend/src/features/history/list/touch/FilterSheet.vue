@@ -58,9 +58,9 @@
 import { computed } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
-import { CAPTION, SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
-import ProjectRows from "@/features/history/list/touch/ProjectRows.vue"
-import { machineName } from "@/features/cluster/machineName"
+import { CAPTION, SHEET_ICON, SHEET_ROW } from "@/features/phone/sheet/look"
+import ProjectRows from "@/features/phone/sheet/ProjectRows.vue"
+import { machineName } from "@/state/machines/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

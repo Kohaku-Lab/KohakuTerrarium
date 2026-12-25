@@ -18,15 +18,15 @@
 <script setup>
 import { ref } from "vue"
 
-import UpdateLine from "@/features/shell/update/UpdateLine.vue"
-import SectionShell from "@/features/session/settings/SectionShell.vue"
+import UpdateLine from "@/features/update/UpdateLine.vue"
+import SectionShell from "@/design/settings/SectionShell.vue"
 import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import AdvancedUpdateGroup from "@/features/settings/software/AdvancedUpdateGroup.vue"
 import DetailsGroup from "@/features/settings/software/DetailsGroup.vue"
 import DiagnosticsActions from "@/features/settings/software/DiagnosticsActions.vue"
 import UpdateSettingsGroup from "@/features/settings/software/UpdateSettingsGroup.vue"
 import VersionCard from "@/features/settings/software/VersionCard.vue"
-import { useAppUpdate } from "@/features/shell/update/useAppUpdate"
+import { useAppUpdate } from "@/features/update/useAppUpdate"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { configAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"

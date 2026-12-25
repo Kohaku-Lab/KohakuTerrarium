@@ -2,7 +2,7 @@
 
 import { computed, shallowReactive, shallowRef } from "vue"
 
-import { stickerToken } from "@/features/chat/markdown/stickers"
+import { stickerToken } from "@/features/markdown/stickers"
 import { stickerPicture, stickersAPI } from "@/features/stickers/api"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"

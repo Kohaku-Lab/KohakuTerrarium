@@ -8,7 +8,7 @@ from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.modules.user_command.base import BaseUserCommand, UserCommandResult
 from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
 from kohakuterrarium.terrarium.engine.engine import Terrarium
-from tests.helpers.node_link import WAYS, node_under_test
+from tests.helpers.machines.node_link import WAYS, node_under_test
 
 
 class WhoAmI(BaseUserCommand):

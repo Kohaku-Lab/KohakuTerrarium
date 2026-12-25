@@ -11,7 +11,7 @@ from kohakuterrarium.llm.codex.format import to_responses_input
 from kohakuterrarium.llm.message import ADDED_TOOLS_KEY
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
-from tests.helpers.anthropic_stream import ANSWER, anthropic_provider
+from tests.helpers.models.anthropic_stream import ANSWER, anthropic_provider
 
 pytestmark = pytest.mark.real_llm_provider
 

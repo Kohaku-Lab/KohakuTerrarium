@@ -58,8 +58,8 @@ import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversa
 import TraceFilters from "@/features/history/viewer/trace/TraceFilters.vue"
 import TraceTurnGroup from "@/features/history/viewer/trace/TraceTurnGroup.vue"
 import CostTab from "./CostTab.vue"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { useTurnRollupStore } from "@/features/chat/store/turnRollup"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
+import { useTurnRollupStore } from "@/features/history/viewer/turnRollup"
 import { useTraceTimelineStore } from "@/features/history/store/traceTimeline"
 import { sessionAPI } from "@/platform/api/api"
 

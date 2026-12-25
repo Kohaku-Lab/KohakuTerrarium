@@ -25,7 +25,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.llm.message import FilePart, ImagePart
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
-from kohakuterrarium.utils.work_clock import waiting_for_person
+from kohakuterrarium.utils.timing.work_clock import waiting_for_person
 from tests.helpers.waiting import wait_until
 
 # ── tool fixtures ────────────────────────────────────────────────

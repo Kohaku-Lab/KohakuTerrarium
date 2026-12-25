@@ -25,7 +25,7 @@ from kohakuterrarium.launcher.outside.told import (
     shown,
     way_of,
 )
-from kohakuterrarium.llm.discovery import NothingAnswers
+from kohakuterrarium.llm.discovery.discovery import NothingAnswers
 from kohakuterrarium.llm.endpoint import is_local_endpoint, is_this_computer
 from kohakuterrarium.llm.profiles import companies as providers
 from kohakuterrarium.llm.recovery.errors import NO_CREDIT, SPENT, provider_error_text

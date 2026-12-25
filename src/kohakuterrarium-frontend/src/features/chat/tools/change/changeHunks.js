@@ -1,6 +1,6 @@
 /**
  * The lines a tool changed in a file (`resultMeta.change`, see
- * `utils/file/change.py`) as a page shows them. Pure functions.
+ * `utils/file/text/change.py`) as a page shows them. Pure functions.
  */
 
 const linesOf = (text) => {

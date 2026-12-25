@@ -64,7 +64,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
-import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { removalChoices } from "@/features/graph/details/deleteRequests"
 import SpawnLimits from "@/features/graph/details/SpawnLimits.vue"
 import AttentionRule from "@/features/room/attention/AttentionRule.vue"

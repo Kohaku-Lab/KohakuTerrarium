@@ -20,11 +20,11 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { plainLine, plainText } from "@/features/chat/message/plainText"
+import { plainLine, plainText } from "@/state/message/plainText"
 import WakeCost from "@/features/gems/diary/WakeCost.vue"
 import { quietText } from "@/features/gems/model/diary"
-import { whyText } from "@/features/gems/model/why"
-import { whenNext } from "@/features/gems/model/times"
+import { whyText } from "@/state/gems/why"
+import { whenNext } from "@/state/gems/times"
 import { clockTime } from "@/platform/time/clockTime"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"

@@ -3,7 +3,7 @@
 from fastapi import HTTPException
 
 from kohakuterrarium.studio.attach.session_creature import earlier_names
-from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, kept_copy
+from kohakuterrarium.studio.persistence.artifacts.kept_copy import KeptCopy, kept_copy
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import (
     creatures_in,

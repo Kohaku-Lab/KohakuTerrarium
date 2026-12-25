@@ -1,8 +1,8 @@
 import { onBeforeUnmount, onMounted, watch } from "vue"
 
-import { useSessionNames } from "@/features/shell/store/useSessionNames"
-import { usePaletteStore } from "@/features/shell/palette/palette"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useSessionNames } from "@/state/sessions/names/useSessionNames"
+import { usePaletteStore } from "@/state/palette/palette"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useSplitDrag } from "@/features/shell/tabs/strip/useSplitDrag"
 import { openSessionScope } from "@/features/attention/attentionNavigation"
 import { popoutWindowsSupported } from "@/platform/desktop/hostBridge"

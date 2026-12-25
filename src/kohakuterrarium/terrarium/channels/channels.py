@@ -24,12 +24,12 @@ import kohakuterrarium.terrarium.session.coord as _session_coord
 import kohakuterrarium.terrarium.graph.topology as _topo
 from kohakuterrarium.core.channel import ChannelRegistry
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.core.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.modules.trigger.channel_text import MESSAGE_PROMPT
 from kohakuterrarium.terrarium.attention.stamp import stamp
 from kohakuterrarium.terrarium.attention.watch import follow_rule
-from kohakuterrarium.terrarium.creature.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,

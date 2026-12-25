@@ -15,7 +15,7 @@ from pathlib import Path
 
 from kohakuterrarium.computer.android.phone.programs import Program
 from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
-from kohakuterrarium.utils.local_port import open_local
+from kohakuterrarium.utils.network.local_port import open_local
 
 START_S = 15.0
 ANSWER_S = 30.0

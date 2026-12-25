@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import TabGroup from "@/features/shell/tabs/strip/TabGroup.vue"
 import TabGroupContainer from "@/features/shell/tabs/strip/TabGroupContainer.vue"
 import { _resetForTests, useSplitDrag } from "@/features/shell/tabs/strip/useSplitDrag"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 const BODY = { left: 0, top: 32, width: 1000, height: 600 }
 

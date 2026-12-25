@@ -12,13 +12,13 @@ vi.mock("@/platform/api/api", async (original) => {
 })
 
 import { useChatStore } from "@/features/chat/store/chat"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import UsageWidget from "@/features/session/dock/widgets/UsageWidget.vue"
 import CostSection from "@/features/session/settings/CostSection.vue"
 import LeftCreatures from "@/features/session/status/LeftCreatures.vue"
 import UsageCard from "@/features/session/status/UsageCard.vue"
 import { mountInSession, PHONE_INSTANCE } from "@/features/session/testing/phoneHost"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { noCost } from "@/platform/cost/cost"
 
 const used = (prompt, cost_usd) => ({

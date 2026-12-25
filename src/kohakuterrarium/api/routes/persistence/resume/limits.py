@@ -8,8 +8,8 @@ from typing import Any
 from fastapi import HTTPException
 
 from kohakuterrarium.api.auth.host_paths import refusal_detail
-from kohakuterrarium.api.work_folders import WorkFolders
-from kohakuterrarium.studio.persistence.saved_folders import LEGACY, saved_folders
+from kohakuterrarium.api.caller.work_folders import WorkFolders
+from kohakuterrarium.studio.persistence.resume.folders import LEGACY, saved_folders
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.resume.workspace import WorkspaceStatus
 

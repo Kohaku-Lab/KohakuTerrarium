@@ -69,7 +69,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from "vue"
-import FoldSummary from "@/design/text/FoldSummary.vue"
+import FoldSummary from "@/design/FoldSummary.vue"
 
 /**
  * Auto-sync schema-driven options form for a single module.

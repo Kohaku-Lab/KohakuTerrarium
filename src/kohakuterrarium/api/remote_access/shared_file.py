@@ -7,7 +7,7 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.mcp_server.records import write_json
+from kohakuterrarium.hosting.records import write_json
 from kohakuterrarium.utils.file.atomic import open_to_read
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 

@@ -46,16 +46,16 @@ from kohakuterrarium.terrarium.events import (
     EngineEvent,
     EventFilter,
 )
-from kohakuterrarium.terrarium.multi_node.absent import missed_creature
+from kohakuterrarium.terrarium.multi_node.away.absent import missed_creature
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
-from kohakuterrarium.terrarium.multi_node.channel_edits import (
+from kohakuterrarium.terrarium.multi_node.channels.edits import (
     remove_channel as _cluster_remove_channel,
     update_channel as _cluster_update_channel,
 )
 from kohakuterrarium.terrarium.multi_node.channel_rename import (
     rename_channel as _cluster_rename_channel,
 )
-from kohakuterrarium.terrarium.multi_node.channels import (
+from kohakuterrarium.terrarium.multi_node.channels.reading import (
     channel_history as _cluster_channel_history,
     cluster_members_for as _cluster_members_for_fn,
     list_channels as _cluster_list_channels,
@@ -66,7 +66,7 @@ from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_her
 from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters, leading_name
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.multi_node.own.service import OwnNodeService
-from kohakuterrarium.terrarium.multi_node.replication import (
+from kohakuterrarium.terrarium.multi_node.channels.replication import (
     cross_node_connect,
     cross_node_disconnect,
     ensure_channel_replicated,
@@ -80,7 +80,7 @@ from kohakuterrarium.terrarium.multi_node.group.settle import (
     heard_by_others,
     join_channels,
 )
-from kohakuterrarium.terrarium.multi_node.joining import (
+from kohakuterrarium.terrarium.multi_node.channels.joining import (
     members_of,
     wire_from_elsewhere,
 )

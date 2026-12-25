@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager, contextmanager, nullcontext
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, ContextManager
 
-from kohakuterrarium.terrarium.creature.ids import next_free
+from kohakuterrarium.session.creature_ids import next_free
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium

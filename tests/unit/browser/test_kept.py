@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.browser.driver.launch import LaunchPlan
 from kohakuterrarium.browser.kept.browser import KeptBrowser
 from kohakuterrarium.browser.kept.folder import is_open
 from kohakuterrarium.browser.kept.window import Window
-from kohakuterrarium.browser.launch import LaunchPlan
 from kohakuterrarium.utils.file.lock import FileLock
-from tests.helpers.browser_driver import ScriptedDriver
+from tests.helpers.browser.driver import ScriptedDriver
 
 pytestmark = pytest.mark.timeout(60)
 

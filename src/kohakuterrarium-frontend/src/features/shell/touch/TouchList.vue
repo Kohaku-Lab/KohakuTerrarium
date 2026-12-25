@@ -10,12 +10,12 @@
 <script setup>
 import { computed, provide } from "vue"
 
-import { StudioRailNav } from "@/features/shell/rail/useOpenStudio"
+import { StudioRailNav } from "@/features/studio/app/useOpenStudio"
 import TabContent from "@/features/shell/tabs/strip/TabContent.vue"
-import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
-import { IN_LIST } from "@/features/shell/touch/inList"
-import { STUDIO_ROOT, rootOf } from "@/features/shell/touch/model/roots"
-import { useWaiting } from "@/features/shell/waiting/useWaiting"
+import TouchHeader from "@/features/phone/TouchHeader.vue"
+import { IN_LIST } from "@/features/phone/inList"
+import { STUDIO_ROOT, rootOf } from "@/features/shell/touch/roots"
+import { useWaiting } from "@/features/waiting/useWaiting"
 import { HOME } from "@/platform/navigation/stack"
 import { useI18n } from "@/platform/i18n/i18n"
 

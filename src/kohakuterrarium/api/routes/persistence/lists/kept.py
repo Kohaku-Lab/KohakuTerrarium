@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.files import lasting_path, name_with_version, session_key
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.readonly.view import SessionReadView
-from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.vault.read import wal_path
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem

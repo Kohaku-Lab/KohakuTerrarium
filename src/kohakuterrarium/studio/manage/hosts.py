@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Protocol
 from weakref import WeakKeyDictionary
 
-from kohakuterrarium.serving.running_server import RunningServer
+from kohakuterrarium.hosting.running_server import RunningServer
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.file.scope import FolderScope

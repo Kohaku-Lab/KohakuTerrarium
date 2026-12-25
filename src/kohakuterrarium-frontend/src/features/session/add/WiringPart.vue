@@ -42,7 +42,7 @@ import { computed, nextTick, ref, watch } from "vue"
 
 import ChipToggles from "@/features/session/add/ChipToggles.vue"
 import { isValidName } from "@/features/session/model/add/addPlan"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { smoothScroll } from "@/platform/device/motion"
 
 /** Whom a new creature talks with: one line that says it, and behind it the channels and the wires. */

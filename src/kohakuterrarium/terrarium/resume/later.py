@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.events import LATER, EventType, TriggerEvent
-from kohakuterrarium.core.pending_input import PENDING_ID_KEY
+from kohakuterrarium.core.incoming.pending import PENDING_ID_KEY
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.unread_mail import left_unread
