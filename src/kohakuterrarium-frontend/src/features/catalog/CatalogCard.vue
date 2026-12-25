@@ -17,8 +17,8 @@
     </div>
 
     <!-- Description -->
-    <p v-if="pkg.description" class="kt-text-caption text-warm-600 dark:text-warm-400 leading-snug line-clamp-2">
-      {{ pkg.description }}
+    <p v-if="about" class="kt-text-caption text-warm-600 dark:text-warm-400 leading-snug line-clamp-2">
+      {{ about }}
     </p>
 
     <!-- Tags -->
@@ -54,6 +54,8 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
+  /** What the package is for, in the language of the page. */
+  about: { type: String, default: "" },
   pkg: { type: Object, required: true },
   /** This package as it is on this machine, null when it is not. */
   installed: { type: Object, default: null },

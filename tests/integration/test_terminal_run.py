@@ -162,7 +162,7 @@ async def test_a_team_on_the_full_screen_and_again_after_a_resume(
         # A creature that starts while the screen is open gets a tab.
         await screen.open_tab("root")
         await screen.type("Make a helper")
-        await screen.shows("Allow tool: group_add_node?")
+        await screen.shows("Allow it to add the creature extra?")
         await screen.click("Allow once")
         await screen.open_tab("helper")
         await screen.open_tab("root")
@@ -266,6 +266,13 @@ async def test_a_team_in_the_lines_of_the_terminal_and_again_after_a_resume(
         await terminal.shows("Stopped counter")
         await terminal.type("/start counter")
         await terminal.shows("Started counter")
+
+        # Its channels, without the one that only stands for a creature.
+        terminal.turn_page()
+        await terminal.type("/channels")
+        await terminal.shows("listen:", "▸ root")
+        listed = terminal.text().split("Channels for root:")[1].split("▸")[0]
+        assert "tasks" in listed and "counter" not in listed
         await terminal.type("@counter seven plums")
         terminal.press("\t")
         await terminal.shows("Counted seven.")

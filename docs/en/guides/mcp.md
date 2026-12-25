@@ -132,6 +132,13 @@ working folder too, also after it changed. One with a folder among its `args` ke
 A program gets the environment of KT, for example the proxy, without KT's own variables and without
 those that look like a key; name in `env` what it needs: `GITHUB_TOKEN: ${GITHUB_TOKEN}`.
 
+### Under the sandbox
+
+Where the [sandbox](../reference/builtin-plugins.md#sandbox) of the creature is on, its rules
+hold for servers: whether the program may start and, on macOS and Linux, where it may write;
+for a remote server its address with every redirect. What a server reads or connects to by
+itself, no rule holds.
+
 ### Keys from the environment
 
 An entry may use `${VAR}` and `${VAR:default}` in `command`, `args`, `env`,

@@ -61,6 +61,8 @@ def test_the_order_of_the_places(
         config.write_text(f'[auth]\nhost_token = "{toml}"\n', encoding="utf-8")
     found = load_auth_config()
     assert (found.host_token, found.host_token_enabled) == (expected, bool(expected))
+    named = [one.setting.partition("=")[0] for one in unread_settings()]
+    assert named == (["KT_AUTH_HOST_TOKEN_FILE"] if file == "missing" else [])
 
 
 class TestWords:

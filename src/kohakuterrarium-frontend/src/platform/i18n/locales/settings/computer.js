@@ -61,6 +61,26 @@ export default {
       "Recommended on Windows. Creatures open programs in windows behind yours. Your mouse, your keyboard and the window you are in stay yours.",
     "computer.place.windows.seat.hint":
       "A second desktop of this Windows with its own mouse, keyboard and front window, for 3D, drawing and games. You do not see it on your monitors; watch it beside the conversation.",
+    "computer.place.macos.background.hint":
+      "Recommended on a Mac. Creatures open programs in windows behind yours. Your mouse, your keyboard and the window you are in stay yours.",
+    "computer.mac.fact.tried": "New, and not tried on a Mac yet. Tell us what does not work.",
+    "computer.mac.fact.programs":
+      "Clicks, typing, shortcuts and menus work in most programs. Programs that draw their whole window themselves, such as games, may miss some.",
+    "computer.mac.fact.yours":
+      "A creature uses a window of yours when you ask for it, and waits while you work in it. It never quits a program that has windows of yours.",
+    "computer.mac.fact.unsaved":
+      "A window with unsaved work stays open when the session stops, and asks you.",
+    "computer.mac.allow":
+      "macOS asks you to allow this for {app}: two switches in System Settings > Privacy & Security.",
+    "computer.mac.accessibility": "Accessibility",
+    "computer.mac.accessibility.for": "for clicks, keys and menus",
+    "computer.mac.screen": "Screen & System Audio Recording",
+    "computer.mac.screen.for": "for pictures of the windows",
+    "computer.mac.on": "Allowed",
+    "computer.mac.off": "Not allowed yet",
+    "computer.mac.open": "Open System Settings",
+    "computer.mac.again":
+      "The switch is on and it still says “Not allowed yet”? Take {app} out of that list with −, then press the button again. macOS forgets it when an app without a signature was updated.",
     "computer.experimental": "Experimental",
     "computer.background.fact.programs":
       "VS Code, Obsidian and programs like them can be used fully when a creature starts them. Most others take clicks and typing, Chrome and Edge only clicks.",
@@ -143,6 +163,10 @@ export default {
     "computer.reason.wsl_missing": "This Windows has no WSL.",
     "computer.reason.not_linux": "Only on Linux.",
     "computer.reason.not_windows": "Only on Windows.",
+    "computer.reason.not_macos": "Only on macOS.",
+    "computer.reason.macos_older": "Needs macOS 13 or newer.",
+    "computer.reason.no_desktop": "Nobody is signed in at the screen of this Mac.",
+    "computer.reason.permissions_missing": "Nearly ready: macOS still has to allow it.",
     "computer.reason.programs_missing": "Something is still missing:",
     "computer.reason.hand_missing":
       "Does not work until it is set up. Setting it up downloads the component that moves the mouse, types and reads text there, about {size} GB.",
@@ -223,6 +247,24 @@ export default {
       "Windows 上推薦用這個。生物在你的視窗後面打開程式，你的滑鼠、鍵盤和正在用的視窗都不會被動到。",
     "computer.place.windows.seat.hint":
       "這台 Windows 的第二個桌面，有自己的滑鼠、鍵盤和前景視窗，適合 3D、繪圖和遊戲。它不會出現在你的螢幕上，可以在對話旁邊看。",
+    "computer.place.macos.background.hint":
+      "Mac 上建議用這個。生物會在你的視窗後面開程式。滑鼠、鍵盤和你正在用的視窗都還是你的。",
+    "computer.mac.fact.tried": "新功能，還沒有在 Mac 上試過。有什麼不能用，請告訴我們。",
+    "computer.mac.fact.programs":
+      "點擊、打字、快速鍵和選單在大多數程式都能用。整個視窗都自己畫的程式（例如遊戲）可能會漏掉一些。",
+    "computer.mac.fact.yours":
+      "你要求時，生物才會用你的視窗；你在裡面工作時它會等。有你的視窗的程式，它絕不會結束。",
+    "computer.mac.fact.unsaved": "有內容還沒儲存的視窗，在工作階段停止後會留著，並且問你。",
+    "computer.mac.allow": "macOS 要你允許 {app}：在「系統設定」>「隱私權與安全性」裡有兩個開關。",
+    "computer.mac.accessibility": "輔助使用",
+    "computer.mac.accessibility.for": "用來點擊、按鍵和選單",
+    "computer.mac.screen": "螢幕與系統錄音",
+    "computer.mac.screen.for": "用來取得視窗的畫面",
+    "computer.mac.on": "已允許",
+    "computer.mac.off": "還沒允許",
+    "computer.mac.open": "打開系統設定",
+    "computer.mac.again":
+      "開關已經打開，這裡還是寫「還沒允許」？在那份清單裡用 − 把 {app} 移除，再按一次按鈕。沒有簽章的 App 更新後，macOS 會忘記之前的允許。",
     "computer.experimental": "實驗功能",
     "computer.background.fact.programs":
       "由生物打開的 VS Code、Obsidian 這類程式可以完整操作。其他程式大多可以點擊和打字，Chrome 和 Edge 只能點擊。",
@@ -298,6 +340,10 @@ export default {
     "computer.reason.wsl_missing": "這個 Windows 沒有 WSL。",
     "computer.reason.not_linux": "只能在 Linux 上使用。",
     "computer.reason.not_windows": "只能在 Windows 上使用。",
+    "computer.reason.not_macos": "只能在 macOS 上用。",
+    "computer.reason.macos_older": "需要 macOS 13 或更新的版本。",
+    "computer.reason.no_desktop": "沒有人在這台 Mac 的螢幕前登入。",
+    "computer.reason.permissions_missing": "快好了：還要讓 macOS 允許。",
     "computer.reason.programs_missing": "還缺東西：",
     "computer.reason.hand_missing":
       "安裝後才能用。按安裝會下載在那裡操作滑鼠、打字和讀文字的元件，約需 {size} GB。",
@@ -378,6 +424,24 @@ export default {
       "Windows 上推荐用这个。生物在你的窗口后面打开程序，你的鼠标、键盘和正在用的窗口都不会被动到。",
     "computer.place.windows.seat.hint":
       "这台 Windows 的第二个桌面，有自己的鼠标、键盘和前台窗口，适合 3D、绘图和游戏。它不会出现在你的屏幕上，可以在对话旁边看。",
+    "computer.place.macos.background.hint":
+      "Mac 上推荐用这个。生物会在你的窗口后面打开程序。鼠标、键盘和你正在用的窗口都还是你的。",
+    "computer.mac.fact.tried": "新功能，还没有在 Mac 上试过。有什么不能用，请告诉我们。",
+    "computer.mac.fact.programs":
+      "点击、打字、快捷键和菜单在大多数程序里都能用。整个窗口都自己绘制的程序（例如游戏）可能会漏掉一些。",
+    "computer.mac.fact.yours":
+      "你要求时，生物才会用你的窗口；你在里面工作时它会等。有你的窗口的程序，它绝不会退出。",
+    "computer.mac.fact.unsaved": "有内容还没保存的窗口，在会话停止后会留着，并且问你。",
+    "computer.mac.allow": "macOS 要你允许 {app}：在“系统设置”>“隐私与安全性”里有两个开关。",
+    "computer.mac.accessibility": "辅助功能",
+    "computer.mac.accessibility.for": "用来点击、按键和菜单",
+    "computer.mac.screen": "录屏与系统录音",
+    "computer.mac.screen.for": "用来获取窗口的画面",
+    "computer.mac.on": "已允许",
+    "computer.mac.off": "还没允许",
+    "computer.mac.open": "打开系统设置",
+    "computer.mac.again":
+      "开关已经打开，这里还是写着“还没允许”？在那份列表里用 − 把 {app} 移除，再按一次按钮。没有签名的应用更新后，macOS 会忘记之前的允许。",
     "computer.experimental": "实验功能",
     "computer.background.fact.programs":
       "由生物打开的 VS Code、Obsidian 这类程序可以完整操作。其他程序大多可以点击和打字，Chrome 和 Edge 只能点击。",
@@ -453,6 +517,10 @@ export default {
     "computer.reason.wsl_missing": "这个 Windows 没有 WSL。",
     "computer.reason.not_linux": "只能在 Linux 上使用。",
     "computer.reason.not_windows": "只能在 Windows 上使用。",
+    "computer.reason.not_macos": "只能在 macOS 上用。",
+    "computer.reason.macos_older": "需要 macOS 13 或更新的版本。",
+    "computer.reason.no_desktop": "没有人在这台 Mac 的屏幕前登录。",
+    "computer.reason.permissions_missing": "快好了：还要让 macOS 允许。",
     "computer.reason.programs_missing": "还缺东西：",
     "computer.reason.hand_missing":
       "安装后才能用。按安装会下载在那里操作鼠标、打字和读文字的组件，约需 {size} GB。",
@@ -540,6 +608,27 @@ export default {
       "Windows ではこれがおすすめです。クリーチャーがあなたのウィンドウの後ろでプログラムを開きます。あなたのマウス、キーボード、使用中のウィンドウには触れません。",
     "computer.place.windows.seat.hint":
       "この Windows の 2 つ目のデスクトップです。専用のマウス、キーボード、前面ウィンドウがあり、3D、お絵描き、ゲームに向いています。あなたのモニターには出ません。会話の横で見られます。",
+    "computer.place.macos.background.hint":
+      "Mac ではこれがおすすめです。クリーチャーはあなたのウインドウの後ろでプログラムを開きます。マウス、キーボード、使用中のウインドウはあなたのもののままです。",
+    "computer.mac.fact.tried":
+      "新しい機能で、まだ Mac で試していません。動かないことがあれば知らせてください。",
+    "computer.mac.fact.programs":
+      "クリック、入力、ショートカット、メニューはほとんどのプログラムで使えます。ゲームなど画面全体を自分で描くプログラムでは、届かないことがあります。",
+    "computer.mac.fact.yours":
+      "あなたが頼んだときだけあなたのウインドウを使い、あなたが作業している間は待ちます。あなたのウインドウがあるプログラムを終了することはありません。",
+    "computer.mac.fact.unsaved":
+      "保存していない内容があるウインドウは、セッションが止まっても開いたままになり、あなたに確認します。",
+    "computer.mac.allow":
+      "macOS で {app} を許可する必要があります。「システム設定」>「プライバシーとセキュリティ」にスイッチが 2 つあります。",
+    "computer.mac.accessibility": "アクセシビリティ",
+    "computer.mac.accessibility.for": "クリック、キー、メニューのため",
+    "computer.mac.screen": "画面収録とシステムオーディオ録音",
+    "computer.mac.screen.for": "ウインドウの画像のため",
+    "computer.mac.on": "許可済み",
+    "computer.mac.off": "まだ許可されていません",
+    "computer.mac.open": "システム設定を開く",
+    "computer.mac.again":
+      "スイッチがオンなのに「まだ許可されていません」と出るときは、そのリストから − で {app} を外し、もう一度ボタンを押してください。署名のないアプリを更新すると、macOS は許可を忘れます。",
     "computer.experimental": "実験的機能",
     "computer.background.fact.programs":
       "クリーチャーが開いた VS Code や Obsidian のようなプログラムはすべて操作できます。ほかのほとんどではクリックと文字入力が、Chrome と Edge ではクリックだけができます。",
@@ -625,6 +714,10 @@ export default {
     "computer.reason.wsl_missing": "この Windows には WSL がありません。",
     "computer.reason.not_linux": "Linux でのみ使えます。",
     "computer.reason.not_windows": "Windows でのみ使えます。",
+    "computer.reason.not_macos": "macOS でのみ使えます。",
+    "computer.reason.macos_older": "macOS 13 以降が必要です。",
+    "computer.reason.no_desktop": "この Mac の画面にログインしている人がいません。",
+    "computer.reason.permissions_missing": "あと少しです。macOS の許可が必要です。",
     "computer.reason.programs_missing": "まだ足りないものがあります：",
     "computer.reason.hand_missing":
       "準備するまで使えません。準備すると、そこでマウスを動かし、文字を入力し、文字を読むための部品が追加されます。約 {size} GB 必要です。",
@@ -709,6 +802,27 @@ export default {
       "Windows에서는 이것을 권장합니다. 크리처가 내 창 뒤에서 프로그램을 엽니다. 내 마우스, 키보드, 사용 중인 창은 건드리지 않습니다.",
     "computer.place.windows.seat.hint":
       "이 Windows의 두 번째 데스크톱입니다. 마우스, 키보드, 앞쪽 창이 따로 있어 3D, 그림, 게임에 알맞습니다. 내 모니터에는 보이지 않으며 대화 옆에서 볼 수 있습니다.",
+    "computer.place.macos.background.hint":
+      "Mac에서는 이것을 권장합니다. 크리처는 내 창 뒤에서 프로그램을 엽니다. 마우스와 키보드, 쓰고 있는 창은 그대로 내 것입니다.",
+    "computer.mac.fact.tried":
+      "새 기능이며 아직 Mac에서 시험하지 않았습니다. 안 되는 것이 있으면 알려 주세요.",
+    "computer.mac.fact.programs":
+      "클릭, 입력, 단축키, 메뉴는 대부분의 프로그램에서 됩니다. 게임처럼 창 전체를 직접 그리는 프로그램은 일부를 놓칠 수 있습니다.",
+    "computer.mac.fact.yours":
+      "부탁할 때만 내 창을 쓰고, 내가 그 안에서 일하는 동안은 기다립니다. 내 창이 있는 프로그램은 절대 종료하지 않습니다.",
+    "computer.mac.fact.unsaved":
+      "저장하지 않은 내용이 있는 창은 세션이 멈춘 뒤에도 열려 있고, 어떻게 할지 묻습니다.",
+    "computer.mac.allow":
+      "macOS에서 {app}을(를) 허용해야 합니다. ‘시스템 설정’ > ‘개인정보 보호 및 보안’에 스위치가 두 개 있습니다.",
+    "computer.mac.accessibility": "손쉬운 사용",
+    "computer.mac.accessibility.for": "클릭, 키, 메뉴에 필요",
+    "computer.mac.screen": "화면 및 시스템 오디오 녹음",
+    "computer.mac.screen.for": "창의 화면에 필요",
+    "computer.mac.on": "허용됨",
+    "computer.mac.off": "아직 허용 안 됨",
+    "computer.mac.open": "시스템 설정 열기",
+    "computer.mac.again":
+      "스위치가 켜져 있는데도 ‘아직 허용 안 됨’으로 나오나요? 그 목록에서 −로 {app}을(를) 빼고 버튼을 다시 누르세요. 서명이 없는 앱을 업데이트하면 macOS가 허용을 잊습니다.",
     "computer.experimental": "실험 기능",
     "computer.background.fact.programs":
       "크리처가 연 VS Code, Obsidian 같은 프로그램은 모두 조작할 수 있습니다. 다른 프로그램은 대부분 클릭과 입력이 되고, Chrome과 Edge에서는 클릭만 됩니다.",
@@ -792,6 +906,10 @@ export default {
     "computer.reason.wsl_missing": "이 Windows에는 WSL이 없습니다.",
     "computer.reason.not_linux": "Linux에서만 쓸 수 있습니다.",
     "computer.reason.not_windows": "Windows에서만 쓸 수 있습니다.",
+    "computer.reason.not_macos": "macOS에서만 됩니다.",
+    "computer.reason.macos_older": "macOS 13 이상이 필요합니다.",
+    "computer.reason.no_desktop": "이 Mac의 화면에 로그인한 사람이 없습니다.",
+    "computer.reason.permissions_missing": "거의 다 됐습니다. macOS의 허용이 필요합니다.",
     "computer.reason.programs_missing": "아직 부족한 것이 있습니다:",
     "computer.reason.hand_missing":
       "설치해야 쓸 수 있습니다. 설치하면 그곳에서 마우스를 움직이고 입력하고 글자를 읽는 구성 요소를 받으며 약 {size} GB가 필요합니다.",
@@ -880,6 +998,27 @@ export default {
       "Unter Windows empfohlen. Kreaturen öffnen Programme in Fenstern hinter deinen. Deine Maus, deine Tastatur und dein aktives Fenster bleiben unberührt.",
     "computer.place.windows.seat.hint":
       "Ein zweiter Desktop dieses Windows mit eigener Maus, eigener Tastatur und eigenem vorderen Fenster, für 3D, Zeichnen und Spiele. Auf deinen Monitoren siehst du ihn nicht; schau ihm neben dem Gespräch zu.",
+    "computer.place.macos.background.hint":
+      "Auf einem Mac empfohlen. Kreaturen öffnen Programme in Fenstern hinter deinen. Maus, Tastatur und das Fenster, in dem du bist, bleiben deine.",
+    "computer.mac.fact.tried":
+      "Neu und noch nicht auf einem Mac ausprobiert. Sag uns, was nicht geht.",
+    "computer.mac.fact.programs":
+      "Klicks, Tippen, Kurzbefehle und Menüs gehen in den meisten Programmen. Programme, die ihr ganzes Fenster selbst zeichnen, etwa Spiele, bekommen manches vielleicht nicht mit.",
+    "computer.mac.fact.yours":
+      "Ein Fenster von dir benutzt eine Kreatur, wenn du darum bittest, und sie wartet, solange du darin arbeitest. Ein Programm mit Fenstern von dir beendet sie nie.",
+    "computer.mac.fact.unsaved":
+      "Ein Fenster mit nicht gesicherter Arbeit bleibt offen, wenn die Sitzung endet, und fragt dich.",
+    "computer.mac.allow":
+      "macOS muss das für {app} erlauben: zwei Schalter in Systemeinstellungen > Datenschutz & Sicherheit.",
+    "computer.mac.accessibility": "Bedienungshilfen",
+    "computer.mac.accessibility.for": "für Klicks, Tasten und Menüs",
+    "computer.mac.screen": "Bildschirm- & Systemaudioaufnahme",
+    "computer.mac.screen.for": "für Bilder der Fenster",
+    "computer.mac.on": "Erlaubt",
+    "computer.mac.off": "Noch nicht erlaubt",
+    "computer.mac.open": "Systemeinstellungen öffnen",
+    "computer.mac.again":
+      "Der Schalter ist an, und hier steht trotzdem „Noch nicht erlaubt“? Nimm {app} mit − aus der Liste und drücke den Knopf noch einmal. macOS vergisst die Erlaubnis, wenn eine App ohne Signatur aktualisiert wurde.",
     "computer.experimental": "Experimentell",
     "computer.background.fact.programs":
       "VS Code, Obsidian und ähnliche Programme lassen sich ganz bedienen, wenn eine Kreatur sie startet. In den meisten anderen gehen Klicken und Tippen, in Chrome und Edge nur Klicken.",
@@ -964,6 +1103,10 @@ export default {
     "computer.reason.wsl_missing": "Dieses Windows hat kein WSL.",
     "computer.reason.not_linux": "Nur unter Linux.",
     "computer.reason.not_windows": "Nur unter Windows.",
+    "computer.reason.not_macos": "Nur auf macOS.",
+    "computer.reason.macos_older": "Braucht macOS 13 oder neuer.",
+    "computer.reason.no_desktop": "Am Bildschirm dieses Mac ist niemand angemeldet.",
+    "computer.reason.permissions_missing": "Fast fertig: macOS muss es noch erlauben.",
     "computer.reason.programs_missing": "Es fehlt noch etwas:",
     "computer.reason.hand_missing":
       "Funktioniert erst nach dem Einrichten. Dabei wird geladen, was dort die Maus bewegt, tippt und Text liest, etwa {size} GB.",

@@ -21,6 +21,7 @@ const NEVER_ONE = new Set([
   "touch.ask.readAll",
   "touch.files.turn",
   "touch.graph.splits",
+  "touch.session.waitBelow",
 ])
 
 const one = new Proxy({}, { get: (_, name) => (name === "kind" ? "tool" : 1) })

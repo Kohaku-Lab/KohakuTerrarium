@@ -3,15 +3,18 @@
 const told = new WeakMap()
 let observer = null
 
+function tellAll(entries) {
+  for (const entry of entries) told.get(entry.target)?.(entry.isIntersecting)
+}
+
 /** Call `tell(visible)` whenever `element` comes or goes, until the returned function is called. */
 export function watchInView(element, tell) {
   if (typeof IntersectionObserver === "undefined") {
     tell(true)
     return () => {}
   }
-  observer ??= new IntersectionObserver((entries) => {
-    for (const entry of entries) told.get(entry.target)?.(entry.isIntersecting)
-  })
+  // A callback written here would keep the first element for good.
+  observer ??= new IntersectionObserver(tellAll)
   told.set(element, tell)
   observer.observe(element)
   return () => {

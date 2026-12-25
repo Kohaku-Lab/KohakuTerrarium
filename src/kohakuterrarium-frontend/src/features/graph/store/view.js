@@ -5,7 +5,7 @@
  */
 
 import { defineStore } from "pinia"
-import { computed, ref, watch } from "vue"
+import { computed, ref } from "vue"
 
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { buildGraphModel, indexModel } from "@/features/graph/model/data/model"
@@ -20,6 +20,7 @@ import {
   setHybridPref,
   writeLocalJsonPref,
 } from "@/platform/prefs/uiPrefs"
+import { lastingWatch } from "@/platform/reactivity/lastingWatch"
 import { acquireScope, releaseScope } from "@/platform/scope/useScope"
 
 export const VIEW_MODES = ["network", "flow", "tiers", "bus"]
@@ -112,8 +113,16 @@ function setupView(key) {
   const viewportAspect = ref(DEFAULT_ASPECT)
   const overrides = ref(readLocalJsonPref(POSITIONS_KEY, {}) || {})
 
-  watch(
-    [view, groupBy, layers, channelMode, edgeStyle, minimap, privilegedLinks],
+  lastingWatch(
+    [
+      view,
+      groupBy,
+      () => JSON.stringify(layers.value),
+      channelMode,
+      edgeStyle,
+      minimap,
+      privilegedLinks,
+    ],
     () => {
       setHybridPref(
         PREFS_KEY,
@@ -129,7 +138,6 @@ function setupView(key) {
         { json: true },
       )
     },
-    { deep: true },
   )
 
   const sampleModel = computed(() =>
@@ -149,7 +157,7 @@ function setupView(key) {
   const index = computed(() => indexModel(model.value))
   const isSample = computed(() => !!sample.value)
 
-  watch(opened, (now) => {
+  lastingWatch(opened, (now) => {
     const there = indexModel(live.model)
     const kept = Object.entries(now).filter(([id]) => there.has(id))
     const { [key]: _before, ...others } = readLocalJsonPref(OPENED_KEY, {}) || {}
@@ -164,7 +172,7 @@ function setupView(key) {
     const ids = Object.keys(opened.value).map((id) => there.get(id)?.item.sessionId)
     return JSON.stringify([...new Set(ids.filter(Boolean))].sort())
   })
-  watch(
+  lastingWatch(
     read,
     (now, before = "[]") => {
       const [mine, was] = [JSON.parse(now), JSON.parse(before)]
@@ -189,7 +197,7 @@ function setupView(key) {
   // Large scopes open as an overview: every group starts collapsed, the user expands one.
   // While a scope is open only the group of a session that joins it starts collapsed.
   let known = new Set()
-  watch(
+  lastingWatch(
     [effectiveSessionId, sample, groupBy, () => model.value.sessions.length],
     ([id, data, by, count], [idBefore, dataBefore, byBefore, countBefore] = []) => {
       const scoped = projectGraph(model.value, {

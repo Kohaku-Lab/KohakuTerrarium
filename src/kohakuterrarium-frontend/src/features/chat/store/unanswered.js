@@ -76,7 +76,7 @@ export const unansweredActions = {
     if (!this._unanswered?.size && !queue.some((row) => row.awaitsLink)) return
     const shown = (this.messagesByTab[tab] || []).filter((row) => !row._inputEchoPending)
     const arrived = new Set([
-      ...shown.map((row) => row.eventId),
+      ...shown.flatMap((row) => [row.eventId, row.saidAs]),
       ...(this.waitingByTab[tab] || []).map((item) => item.id),
     ])
     for (const [eventId, entry] of [...(this._unanswered || [])])

@@ -18,6 +18,7 @@ from kohakuterrarium.utils.config_dir import config_path
 # The folder of each place below ``computer/`` in the config folder.
 _FOLDERS = {
     "windows.background": "windows",
+    "macos.background": "macos",
     "linux.wsl": "wsl",
     "linux.direct": "desks/hand",
     "android": "android",
@@ -26,6 +27,7 @@ _FOLDERS = {
 # What each is called in the list; keys of ``cli/words``.
 _TITLES = {
     "windows.background": "what operates Windows programs",
+    "macos.background": "what operates Mac programs",
     "linux.docker": "the image of the Linux desktop in Docker",
     "linux.wsl": "the Linux desktop in WSL",
     "linux.direct": "what operates virtual Linux screens",

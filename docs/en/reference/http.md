@@ -260,14 +260,14 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 
 | Route | What it does |
 |---|---|
-| `GET /api/setup` | What the setup screen shows; `fresh` until a first session has answered or setup was put off, `logins` lists the logins of other applications that KT reads, `practice` is the practice folder. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
+| `GET /api/setup` | What the setup screen shows; `fresh` until a first session has answered or setup was put off, `logins` lists the logins of other applications that KT reads, `practice` is the practice folder, `lessons_over` says that the user has been through the lessons. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
 | `POST /api/setup/detect` | Look for logins, keys and model servers on the host, then the same view. |
 | `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, api?, same_computer?}`. Naming a login of another application allows KT to read it. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
 | `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
 | `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
 | `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`; without it, the creature that setup connected. Returns `{creature, folder, message}`. |
 | `GET /api/setup/tutorial` | The practice session and the current lesson: `{available, session_id, creature_id, demo, lesson, after, texts}`. |
-| `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it, `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
+| `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it (its session is ended when the next one is started, `put_away` in the answer of that start, and does not come back after a restart; it stays in History), `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
 | `POST /api/setup/answered` | The first question was answered. |
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
 | `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
@@ -377,7 +377,8 @@ the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
 when unknown), `waiting`, the names of its creatures that wait for an answer
 from the user, and `asks`, the question of each: `creature`, `id`, `tool` and
 `subagent` (empty when it is not a tool approval), and `text`, the first line of
-the call or of the question, at most 200 characters. It is the oldest open
+the call or of the question, at most 200 characters; `args` (`{name, value}` each) names
+the file, creature or channel of a call where there is one. It is the oldest open
 question of that creature; `count` is how many it has.
 
 With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that

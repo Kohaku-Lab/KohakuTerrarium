@@ -42,6 +42,7 @@ from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.external.access import creature_capabilities, selection_status
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
+from kohakuterrarium.packages.installed.at_fault import package_in
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
@@ -878,7 +879,11 @@ class Creature:
             "recipe_root_id": self.recipe_root_id,
             # what its config says and KT cannot use, in the languages of the page
             "config_notes": [
-                {"text": note, "said": in_all_languages(note)}
+                {
+                    "text": note,
+                    "said": in_all_languages(note),
+                    "package": package_in(note),
+                }
                 for note in getattr(agent, "config_notes", ())
             ]
             + [

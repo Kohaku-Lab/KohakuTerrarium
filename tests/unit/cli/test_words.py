@@ -64,6 +64,11 @@ def zh():
 @pytest.mark.parametrize(
     ("reason", "words"),
     [
+        (
+            "`show_card` no longer exists and is left out; add `ask` if the creature "
+            "should ask the user",
+            ("已經不存在", "`ask`"),
+        ),
         ("No marketplace entry named 'x'", ("「x」", "kt marketplace search")),
         (
             "No marketplace entry named 'a/b' — '@a/b' looks like a "

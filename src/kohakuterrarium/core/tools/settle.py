@@ -12,10 +12,12 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any, TypeVar
 
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.argument_names import (
+    FOLDERS,
     MEANS_MORE,
     MEANS_NOTHING,
     OTHER_NAMES,
@@ -28,6 +30,7 @@ from kohakuterrarium.parsing import (
     SubAgentCallEvent,
     ToolCallEvent,
 )
+from kohakuterrarium.utils.file.path import coerce_fs_path
 
 _Call = TypeVar("_Call", ToolCallEvent, SubAgentCallEvent)
 
@@ -80,6 +83,12 @@ class _Taker:
     writes: bool = False
     # Whether a number above its highest value may be lowered to it.
     only_looks: bool = False
+    # Where the tool works.
+    folder: Path | None = None
+
+
+_HAS_PATH = _Taker(paths=_PATHS)
+_FOLDERS = frozenset(name.replace("_", "") for name in FOLDERS)
 
 
 def body_arguments(registry: Registry) -> dict[str, str]:
@@ -95,10 +104,13 @@ def body_arguments(registry: Registry) -> dict[str, str]:
     }
 
 
-def settled_call(event: _Call, registry: Registry | None) -> _Call:
+def settled_call(
+    event: _Call, registry: Registry | None, folder: Path | None = None
+) -> _Call:
     """``event`` under the tool's current name, with its arguments settled.
 
-    It carries a ``fault`` when it is not plain what was meant.
+    It carries a ``fault`` when it is not plain what was meant. ``folder`` is where
+    the tools of the caller work.
     """
     if registry is None:
         return event
@@ -109,7 +121,7 @@ def settled_call(event: _Call, registry: Registry | None) -> _Call:
         name, args = registry.current_call(event.name, event.args)
         tool = registry.get_tool(name)
         schema = GENERIC_PARAMS if tool is None else tool_parameters(registry, name)
-        taker = _taker(name, tool)
+        taker = replace(_taker(name, tool), folder=folder)
     if not event.fault and schema is not GENERIC_PARAMS:
         args, fault = settle_arguments(args, schema, taker)
         return replace(event, name=name, args=args, fault=fault)
@@ -143,7 +155,8 @@ def settle_arguments(
     schema = {**schema, "properties": {**_WITH_BACKGROUND, **schema["properties"]}}
     args = _unwrapped(args, schema)
     args = _joined_body(args, schema)
-    if fault := _means_more(args, schema, taker):
+    args, fault = _without_what_goes_without_saying(args, schema, taker)
+    if fault:
         return args, fault
     settled = _settled_object(args, schema, taker)
     return settled, _not_plain(settled, schema, taker)
@@ -489,16 +502,36 @@ def _list_of(given: Any) -> list[Any]:
 # -- what to say -------------------------------------------------------------
 
 
-def _means_more(args: dict[str, Any], schema: dict[str, Any], taker: _Taker) -> str:
-    """Why a call is not run whose tool would pass over what it was told to do."""
+def _without_what_goes_without_saying(
+    args: dict[str, Any], schema: dict[str, Any], taker: _Taker
+) -> tuple[dict[str, Any], str]:
+    """``args`` without those that ask for what the tool does anyway.
+
+    With them, why a call is not run whose tool would pass over one that asks for more.
+    """
     if not taker.builtin:
-        return ""
+        return args, ""
     told = {_plain_name(k): v for k, v in MEANS_MORE.get(taker.name, {}).items()}
     for name in _unknown(args, schema):
         value = str(args[name] or "").strip().lower()
-        if _plain_name(name) in told and value not in MEANS_NOTHING:
-            return f"Not run: {taker.name} has no `{name}`. {told[_plain_name(name)]}."
-    return ""
+        if _plain_name(name) not in told or value in MEANS_NOTHING:
+            continue
+        if _plain_name(name) in _FOLDERS and _is_folder(args[name], taker.folder):
+            args = {k: v for k, v in args.items() if k != name}
+            continue
+        fault = f"Not run: {taker.name} has no `{name}`. {told[_plain_name(name)]}."
+        return args, fault
+    return args, ""
+
+
+def _is_folder(given: Any, folder: Path | None) -> bool:
+    if folder is None or not isinstance(given, str):
+        return False
+    try:
+        named = folder / coerce_fs_path(_bare(given, "path", _HAS_PATH))
+        return named.resolve() == folder.resolve()
+    except (OSError, ValueError, RuntimeError):
+        return False
 
 
 def _not_plain(args: dict[str, Any], schema: dict[str, Any], taker: _Taker) -> str:

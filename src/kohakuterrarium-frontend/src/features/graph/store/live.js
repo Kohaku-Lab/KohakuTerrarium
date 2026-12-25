@@ -6,8 +6,9 @@
  */
 
 import { defineStore } from "pinia"
-import { computed, reactive, ref, shallowRef, watch } from "vue"
+import { computed, reactive, ref, shallowRef } from "vue"
 
+import { lastingWatch } from "@/platform/reactivity/lastingWatch"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { runtimeGraphAPI } from "@/platform/api/api"
 import { buildGraphModel, channelNodeId } from "@/features/graph/model/data/model"
@@ -63,7 +64,7 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
   let requests = 0
   let runtimeGeneration = 0
 
-  watch(
+  lastingWatch(
     getRuntimeScope,
     () => {
       runtimeGeneration++

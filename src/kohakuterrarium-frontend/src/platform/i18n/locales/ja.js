@@ -1577,7 +1577,6 @@ export default {
   "lab.rail.projects.hideHidden": "隠したプロジェクトを表示しない",
   "lab.rail.projects.newHere": "ここで新しいセッション",
   "lab.rail.projects.newHereMissing": "フォルダーがありません",
-  "lab.rail.projects.newHereRemote": "フォルダーは {node} にあります",
   "lab.rail.projects.openHistory": "履歴で開く",
   "lab.rail.projects.rename": "名前を変更…",
   "lab.rail.projects.renamePrompt": "プロジェクトの名前（空欄ならフォルダー名）",

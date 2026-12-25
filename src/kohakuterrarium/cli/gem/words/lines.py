@@ -64,12 +64,12 @@ WORDS = {
         "대화하기: {command}",
         "Mit ihm reden: {command}",
     ),
-    "In Discord or Telegram too: {command}": (
-        "也可以在 Discord 或 Telegram：{command}",
-        "也可以在 Discord 或 Telegram：{command}",
-        "Discord や Telegram でも: {command}",
-        "Discord나 Telegram에서도: {command}",
-        "Auch in Discord oder Telegram: {command}",
+    "In Discord, Telegram or QQ too: {command}": (
+        "也可以在 Discord、Telegram 或 QQ：{command}",
+        "也可以在 Discord、Telegram 或 QQ：{command}",
+        "Discord、Telegram、QQ でも: {command}",
+        "Discord, Telegram, QQ에서도: {command}",
+        "Auch in Discord, Telegram oder QQ: {command}",
     ),
     "It lives in the KT server, which runs in the background now.": (
         "它住在 KT 伺服器裡，伺服器現在在背景執行。",

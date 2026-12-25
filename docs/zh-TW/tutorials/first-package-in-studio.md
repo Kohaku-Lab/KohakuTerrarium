@@ -38,7 +38,7 @@ tags:
 
 ## 步驟 3：試用
 
-回到左邊的 `clerk`，按**執行**，再按**啟動**。輸入 *Please reserve three ferns.* 對話裡會出現 `reserve` 的呼叫，以及工具交回的內容。
+回到左邊的 `clerk`，按**執行**，再按**啟動**。輸入 *Please reserve three ferns.* KT 會先問「允許工具 reserve？」，按**允許一次**。對話裡會出現 `reserve` 的呼叫，以及工具交回的內容。
 
 在 Studio 改過之後，再按**執行**會用新的內容開始另一個工作階段。已經在執行的工作階段維持開始時的樣子。
 

@@ -214,7 +214,7 @@ TEXTS: dict[str, str] = {
     "ktui.after.own_folder.title": "In einem eigenen Ordner arbeiten",
     "ktui.after.own_folder.detail": "Starte dort eine Sitzung und sag, was du brauchst.",
     "ktui.after.gem.title": "Ein Gems nach allem sehen lassen",
-    "ktui.after.gem.detail": "Eine Kreatur, die von selbst aufwacht und dir schreibt, auch in Discord oder Telegram: `kt gems new Ruby`.",
+    "ktui.after.gem.detail": "Eine Kreatur, die von selbst aufwacht und dir schreibt, auch in Discord, Telegram oder QQ: `kt gems new Ruby`.",
     "ktui.after.phone.title": "KT vom Handy aus nutzen",
     "ktui.after.phone.detail": "Das Handy erreicht ein KT, das als Server läuft: `kt serve start`, dann `kt serve tunnel`. Dort laufen Sitzungen weiter, wenn du gehst.",
     "ktui.after.more.title": "Mehr Kreaturen finden",

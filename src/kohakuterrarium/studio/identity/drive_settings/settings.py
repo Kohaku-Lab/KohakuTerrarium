@@ -12,6 +12,7 @@ concurrency. Saving persists configuration only; :func:`apply_runtime` performs
 the separate live-application operation.
 """
 
+import errno
 import hashlib
 import json
 from dataclasses import dataclass, field, replace
@@ -284,7 +285,8 @@ def load_settings() -> DriveSettings:
     """Load and validate Drive settings, initializing defaults when absent.
 
     Initialization is atomic and followed by a normal load so the result always
-    includes its content-hash revision. Malformed files remain untouched and
+    includes its content-hash revision; where this user may not write, the defaults
+    are returned without a file. Malformed files remain untouched and
     raise :class:`DriveValidationError`.
     """
     path = drive_settings_path()
@@ -296,6 +298,10 @@ def load_settings() -> DriveSettings:
             # file; lock failures without a resulting file remain visible.
             if not path.exists():
                 raise
+        except OSError as exc:
+            if exc.errno not in (errno.EACCES, errno.EPERM, errno.EROFS):
+                raise
+            return default_settings()
     data = path.read_bytes()
     try:
         raw = yaml.safe_load(data.decode("utf-8"))

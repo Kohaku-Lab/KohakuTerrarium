@@ -150,6 +150,13 @@ WORDS = {
         "이 채팅 앱({app})이 든 패키지가 설치되어 있지 않습니다. Discord라면: {command}",
         "Kein installiertes Paket bringt diese Chat-App ({app}) mit. Für Discord: {command}",
     ),
+    "The app takes nothing there at present.": (
+        "這個軟體目前不接受傳到那裡的訊息。",
+        "这个软件目前不接受发到那里的消息。",
+        "このアプリは今そこへのメッセージを受け付けていません。",
+        "이 앱은 지금 그곳으로 보내는 메시지를 받지 않습니다.",
+        "Die App nimmt dort im Moment nichts an.",
+    ),
     "No connection ({error}). KT tries again.": (
         "連不上（{error}）。KT 會自己再試。",
         "连不上（{error}）。KT 会自己再试。",

@@ -38,6 +38,8 @@ import { GemIcon } from "@/features/gems/lazy"
 import { attentionForScope, subscribeAttention } from "@/features/attention/store/attention"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { asksOf } from "@/features/shell/waiting/asks"
+import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { popoutWindowsSupported } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -111,6 +113,7 @@ function onPointerDown(event) {
   })
 }
 const prefs = useAttentionPrefs()
+const waiting = useWaiting()
 const drag = useSplitDrag()
 const tabStyle = computed(() => {
   const style = {}
@@ -133,7 +136,9 @@ const badge = computed(() => {
   attentionTick.value
   if (props.tab.kind !== "attach") return ""
   const summary = attentionForScope(props.tab.target)
-  if (summary.pending && prefs.state.inputRequiredBadge) return "!"
+  // The page follows a session once it was opened; of the others the server says who waits.
+  const pending = summary.pending || asksOf(waiting.items.value, props.tab.target, props.tab.target).length
+  if (pending && prefs.state.inputRequiredBadge) return "!"
   if (summary.completed && prefs.state.completionBadge) return "●"
   return ""
 })

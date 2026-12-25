@@ -1552,7 +1552,6 @@ export default {
   "lab.rail.projects.hideHidden": "숨긴 프로젝트 그만 보기",
   "lab.rail.projects.newHere": "여기서 새 세션",
   "lab.rail.projects.newHereMissing": "폴더가 없습니다",
-  "lab.rail.projects.newHereRemote": "폴더가 {node}에 있습니다",
   "lab.rail.projects.openHistory": "기록에서 열기",
   "lab.rail.projects.rename": "이름 바꾸기…",
   "lab.rail.projects.renamePrompt": "프로젝트 이름 (비워 두면 폴더 이름 사용)",

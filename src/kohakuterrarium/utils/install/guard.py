@@ -4,6 +4,7 @@ import functools
 import sys
 from collections.abc import Callable
 
+from kohakuterrarium.errors import NoHomeError
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
@@ -13,16 +14,22 @@ from kohakuterrarium.utils.logging import (
 
 explained = deferred("kohakuterrarium.utils.install.trouble:explained")
 
+translated = deferred("kohakuterrarium.core.config.words:translated")
+
 logger = get_logger(__name__)
 
 
 def told_of_install(command: Callable[..., int]) -> Callable[..., int]:
-    """``command``, saying in sentences when it cannot run for an install not whole."""
+    """``command``, saying in sentences when it cannot run for an install not whole, or
+    for a user without a home folder."""
 
     @functools.wraps(command, updated=())
     def run(*args, **kwargs) -> int:
         try:
             return command(*args, **kwargs)
+        except NoHomeError as error:
+            print(translated(str(error)), file=sys.stderr)
+            return 1
         except Exception as error:
             if not (lines := explained(error)):
                 raise

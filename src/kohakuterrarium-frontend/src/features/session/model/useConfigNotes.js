@@ -12,10 +12,12 @@ const KEY = "kt.configNotes.read"
 // Sessions whose dismissed notes are remembered, the latest ones.
 const SESSIONS = 100
 
+const here = ({ home_node: node }) => !node || node === "_host"
 const readNotes = () => readLocalJsonPref(KEY, null) || {}
 
 /**
- * `notes` holds `{ text, said, names }`, one for each text; `names` is empty for what the
+ * `notes` holds `{ text, said, names, package }`, one for each text; `package` is the one of this
+ * machine that a note is about, or "". `names` is empty for what the
  * recipe of the team says and for a text that names its creature. `dismiss()` takes them away.
  */
 export function useConfigNotes(instance) {
@@ -32,6 +34,7 @@ export function useConfigNotes(instance) {
           text: note.text,
           said: inPageLanguage(note, "text"),
           names: [],
+          package: here(creature) ? note.package || "" : "",
         }
         const named = note.of_recipe || note.text.includes(`creature '${creature.name}': `)
         if (!named && !one.names.includes(creature.name)) one.names.push(creature.name)

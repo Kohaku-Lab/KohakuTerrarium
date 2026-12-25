@@ -16,12 +16,26 @@ WORDS = {
         "{name}이(가) 연결되었습니다.",
         "{name} ist verbunden.",
     ),
-    "Open this link and press Start: {url}": (
-        "打開這個連結，按「開始」：{url}",
-        "打开这个链接，按“开始”：{url}",
-        "このリンクを開いて「開始」を押してください: {url}",
-        "이 링크를 열고 '시작'을 누르세요: {url}",
-        "Öffne diesen Link und drücke „Starten“: {url}",
+    "Or open this link, and press Start if it is there: {url}": (
+        "或打開這個連結，有「開始」就按一下：{url}",
+        "或打开这个链接，有“开始”就按一下：{url}",
+        "またはこのリンクを開き、「開始」があれば押してください: {url}",
+        "또는 이 링크를 열고 '시작'이 있으면 누르세요: {url}",
+        "Oder öffne diesen Link und drücke „Starten“, wenn es da steht: {url}",
+    ),
+    "For a group: add {name} to it and write there once: @{name} {code}": (
+        "要用在群組：把 {name} 加進去，在那裡寫一次：@{name} {code}",
+        "要用在群里：把 {name} 加进去，在那里写一次：@{name} {code}",
+        "グループで使うには: {name} を追加し、そこで一度こう書きます: @{name} {code}",
+        "그룹에서 쓰려면: {name}을(를) 추가하고 거기에 한 번 쓰세요: @{name} {code}",
+        "Für eine Gruppe: Nimm {name} dort auf und schreib einmal: @{name} {code}",
+    ),
+    "waiting in KT to be sent: {count}. {why}": (
+        "在 KT 裡等著送出：{count} 則。{why}",
+        "在 KT 里等着发出：{count} 条。{why}",
+        "KT で送信待ち: {count} 件。{why}",
+        "KT에서 전송 대기 중: {count}개. {why}",
+        "Wartet in KT auf den Versand: {count}. {why}",
     ),
     "Send this to {name}, so that it knows you: {code}": (
         "把這個傳給 {name}，讓它認得你：{code}",
@@ -51,12 +65,12 @@ WORDS = {
         "기다리는 중입니다. ctrl+c로 나가도 그대로 작동합니다.",
         "Wartet darauf; ctrl+c beendet das Warten, verbunden wird trotzdem.",
     ),
-    "No installed package brings a chat app. For Discord and Telegram: {command}": (
-        "已安裝的套件都沒有聊天軟體。要用 Discord 和 Telegram：{command}",
-        "已安装的包都没有聊天软件。要用 Discord 和 Telegram：{command}",
-        "インストール済みのパッケージにチャットアプリがありません。Discord と Telegram には: {command}",
-        "설치된 패키지에 채팅 앱이 없습니다. Discord와 Telegram을 쓰려면: {command}",
-        "Kein installiertes Paket bringt eine Chat-App mit. Für Discord und Telegram: {command}",
+    "No installed package brings a chat app. For Discord, Telegram and QQ: {command}": (
+        "已安裝的套件都沒有聊天軟體。要用 Discord、Telegram 和 QQ：{command}",
+        "已安装的包都没有聊天软件。要用 Discord、Telegram 和 QQ：{command}",
+        "インストール済みのパッケージにチャットアプリがありません。Discord、Telegram、QQ には: {command}",
+        "설치된 패키지에 채팅 앱이 없습니다. Discord, Telegram, QQ를 쓰려면: {command}",
+        "Kein installiertes Paket bringt eine Chat-App mit. Für Discord, Telegram und QQ: {command}",
     ),
     "Choose the chat app with --app: {names}": (
         "用 --app 選擇聊天軟體：{names}",

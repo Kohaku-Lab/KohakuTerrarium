@@ -76,7 +76,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * Chat + inspector, or nothing to stay where they are.
  * `silent` hides that choice (the graph editor stays in view); with `initialConfig`
  * what to start is given (Studio's Run), and only its name, folder and machine are asked; `initialPwd` with the
- * working directory already chosen (a folder opened from the desktop). `started` fires once
+ * working directory already chosen (a folder opened from the desktop) on `initialNode`. `started` fires once
  * it runs with `{id, opened}`.
  */
 const props = defineProps({
@@ -84,6 +84,7 @@ const props = defineProps({
   silent: { type: Boolean, default: false },
   initialConfig: { type: String, default: "" },
   initialPwd: { type: String, default: "" },
+  initialNode: { type: String, default: "_host" },
   initialName: { type: String, default: "" },
   initialAttachMode: { type: String, default: "chat" },
 })
@@ -103,7 +104,7 @@ const tabs = useTabsStore()
 const given = props.initialConfig
 const title = given ? t("lab.new.run", { name: given.split(/[\\/]/).filter(Boolean).pop() }) : t("lab.new.title")
 const attachMode = ref(OPEN_MODES.includes(props.initialAttachMode) ? props.initialAttachMode : "chat")
-const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, name: props.initialName, fixed: true })
+const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode, name: props.initialName, fixed: true })
 const { mode: kind, name, namePlaceholder, onNode, pwd, nodeProjects, configPath, starting, error, canSubmit, setMode, setPwd, rerollName } = session
 
 async function submit() {

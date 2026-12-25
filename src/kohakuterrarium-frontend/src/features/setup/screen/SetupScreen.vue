@@ -15,10 +15,10 @@
         <button type="button" :class="LINK" class="-ml-1 flex items-center gap-1.5" :aria-expanded="showing" data-test="setup-show" @click="showing = !showing"><span class="i-carbon-idea" aria-hidden="true" />{{ t("connect.show") }}<span :class="showing ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" /></button>
       </header>
       <LessonList v-if="showing" @pick="lead" />
-      <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search"><LessonsCard v-bind="lessons" @begin="tutorial({ demo: !view.connected })" /></SourceList>
+      <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search"><LessonsCard v-if="!view.lessons_over" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" /></SourceList>
       <template v-else>
         <p v-if="searching" class="m-0 flex items-center gap-2 kt-text-body text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
-        <LessonsCard v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
+        <LessonsCard v-if="!view.lessons_over" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
       </template>
       <div class="flex flex-wrap items-center gap-x-4">
         <button type="button" :class="LINK" :disabled="searching" data-test="setup-search" @click="search">{{ t("setup.search") }}</button>

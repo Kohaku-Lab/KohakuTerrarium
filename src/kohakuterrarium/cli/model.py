@@ -12,6 +12,7 @@ from kohakuterrarium.cli.identity.llm import (
 )
 from kohakuterrarium.cli.identity.llm import list_cli as _llm_list_cli
 from kohakuterrarium.cli.identity.llm import show_cli as _llm_show_cli
+from kohakuterrarium.cli.words import say
 
 
 def model_cli(args: argparse.Namespace) -> int:
@@ -23,10 +24,10 @@ def model_cli(args: argparse.Namespace) -> int:
             return _llm_list_cli(getattr(args, "include_builtins", False))
         case "show":
             if not name:
-                print("name required")
+                print(say("A name is required."))
                 return 1
             return _llm_show_cli(name)
         case "default":
             return _llm_default_cli(name)
-    print("Usage: kt model {list|show|default}")
+    print(say("Usage: {usage}", usage="kt model {list|show|default}"))
     return 1

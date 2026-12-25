@@ -293,6 +293,50 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
   appears. In a group it hears of reactions only as an administrator.
 - A bot has one reader. Use one that no other program uses.
 
+## In QQ
+
+QQ support comes with `kt-biome` too, through an official QQ bot. The connection goes
+out from your computer; no public address is needed.
+
+```
+kt gems connect Ruby --app qq
+```
+
+1. Open [q.qq.com](https://q.qq.com), sign in with QQ and press **创建机器人** (make a bot).
+2. On the page of the bot copy its **AppID** and **AppSecret**. QQ shows the AppSecret only
+   once; if it is lost, make a new one there.
+3. On the same page choose **WebSocket** under **事件订阅与回调地址** (how events come), and
+   leave the list **IP 白名单** empty.
+4. Paste both into KT. In a script give them as one line, `AppID:AppSecret`.
+5. Send the bot the code that KT shows; it is in your QQ contacts as soon as you have made
+   it. This tells KT that the bot is yours, and links your private chat. If it is not in your
+   contacts, the link or the QR code adds it and sends the code by itself.
+6. For a group, add the bot to it and write there once what KT shows: `@Ruby` and a short
+   code. In QQ you have another id in every group, so this is how KT knows you there. A code
+   is good for one use; somebody else you want to be heard can use the next one, or be added
+   with `--hear`. A bot of a personal account can join groups that you own or run.
+
+Places, who is heard and `kt gems chat` work as in Discord. What differs:
+
+- What you write to it in KT does not appear in QQ; its answers do.
+- **When it may write.** A message to it can be answered for 60 minutes, four times in a
+  private chat and five times in a group. Beyond that it writes by itself, at most 1000
+  messages a day to one person or group and none between 0:00 and 6:00 in China, and only
+  where that is switched on: in a private chat you do that in the profile of the bot
+  (**允许主动发消息**), in a group its owner or an admin opens the bot in the list of members on
+  a phone (**机器人主动在群聊内发言**).
+- **What cannot be sent waits in KT.** The settings of your Gems and `kt gems chat` say how
+  many messages wait and why, and your Gems knows it. They go out in one message after the
+  next message there, or as soon as it is switched on; what is older than ten minutes says
+  when it was written.
+- In a group it hears only messages that mention it, unless the owner of the group lets it
+  read all of them, at the same place on a phone.
+- What you write while KT is off is not kept by QQ: write it again.
+- Pictures and stickers appear as pictures, videos up to 30 MB as videos, everything else up
+  to 200 MB as a file. Voice messages come with the words QQ has understood. A bot cannot put
+  reactions on messages in QQ.
+- A bot has one reader. Use one that no other program uses.
+
 ## Settings
 
 `kt gems set Ruby rhythm=patrol quiet_from=23:00`. Besides `name`, `purpose`,

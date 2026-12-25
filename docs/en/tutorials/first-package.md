@@ -244,11 +244,14 @@ The creature calls `reserve` with 3, the plugin refuses with `At most 2 in one c
 model reads that as the result. It will probably reserve them in two calls: that is the
 model at work with the rule you gave it.
 
-For a conversation in the browser:
+For a conversation in the terminal:
 
 ```bash
 kt ui @shopkit/creatures/clerk
 ```
+
+There KT asks `Allow tool: reserve?` before the call; choose **Allow once**. On the web page the
+creature is under **New session**.
 
 ## Step 8: Test it without a model
 
@@ -318,9 +321,9 @@ Without `-e`, `kt install` makes a copy: install again after each change.
 | `No installed package has a tool 'reserv'; did you mean 'reserve'?` | the name in the config is not the one in the manifest |
 | `There is no Python module 'shopkit.tool' in …` | `module` in the manifest does not fit the folders |
 | `shopkit.tools.reserve needs the Python module 'rapidfuzz', which is not installed …` | a library is missing; see below |
-| `The plugin 'order_limit' has a method pre_tool_exec, which is not a hook of KT …` | a slip in the name of a hook |
+| `` The plugin 'order_limit' has a method `pre_tool_exec`, which is not a hook of KT … `` | a slip in the name of a hook |
 | `The plugin order_limit failed in pre_tool_execute, so it did nothing there: …` | your hook raised something other than `PluginBlockError`. The call went on without it |
-| `ReserveTool._execute returned a coroutine as output; an await is missing` | an `await` is missing in the tool |
+| `` ReserveTool._execute returned a coroutine as `output`; an `await` is missing `` | an `await` is missing in the tool |
 
 The whole traceback is in the newest file below `~/.kohakuterrarium/logs/`; with
 `KT_LOG_STDERR=1` the log is in the terminal too.
