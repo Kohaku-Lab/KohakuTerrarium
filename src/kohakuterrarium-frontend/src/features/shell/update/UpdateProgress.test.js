@@ -14,7 +14,10 @@ import { useUpdateProgressStore } from "@/features/shell/update/store/updateProg
 let runs = "3.0.0"
 vi.mock("@/platform/api/api", async (original) => {
   const api = await original()
-  return { ...api, configAPI: { ...api.configAPI, getDiagnostics: async () => ({ version: runs }) } }
+  return {
+    ...api,
+    configAPI: { ...api.configAPI, getDiagnostics: async () => ({ version: runs }) },
+  }
 })
 
 const wait = (ms = 80) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -107,7 +110,11 @@ it("each part of an update is named in the language of the page, not by the laun
   const detail = () => document.querySelector("[data-test='update-message']").textContent
   const parts = ["resolve", "download", "extract", "smoke", "done"]
   for (const phase of parts) {
-    stream.onFrame({ phase, percent: 50, message: phase === "download" ? "raw 3.0.1: 70 / 140 MB" : `raw ${phase}` })
+    stream.onFrame({
+      phase,
+      percent: 50,
+      message: phase === "download" ? "raw 3.0.1: 70 / 140 MB" : `raw ${phase}`,
+    })
     await wait(0)
     expect(heading().toLowerCase()).not.toBe(phase)
     expect(heading()).not.toContain("software.")
