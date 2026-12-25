@@ -36,7 +36,7 @@
       <ul v-if="cards.length" class="pearl-grid">
         <li v-for="pearl in cards" :key="pearl.same_as" class="pearl-place">
           <div class="pearl-tile" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
-            <PearlLook :pearl="pearl" :scroller="root" :files="filesOf(pearl)" />
+            <PearlLook :pearl="pearl" :scroller="root" :from="placeOf(pearl)" />
             <div class="pearl-tile-words">
               <button type="button" class="pearl-tile-open kt-tap-around" :title="pearl.title">
                 <template v-for="(part, i) in nameParts(pearl)" :key="i">{{ part }}<wbr /></template>
@@ -82,7 +82,7 @@ import { ElMessage } from "element-plus"
 
 import Segments from "@/design/choice/Segments.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
-import { canGive, givePearl } from "@/features/accounts/people/giveCopy"
+import { canGive, givePearl } from "@/features/accounts/giving/giveCopy"
 import { settleDeletions } from "@/features/attention/deleteWithUndo"
 import { pearlTab } from "@/features/canvas/alone/pearlTab"
 import { deletePearl } from "@/features/canvas/deletion/deletePearl"
@@ -165,16 +165,16 @@ const nameParts = (pearl) => (pearl.title || t("pearl.name")).split(/(?<=[_./-])
 /** The user, or a creature that the line below does not name already. */
 function makerOf(pearl) {
   if (giverOf(pearl)) return ""
-  if (pearl.made_by === "user") return pearl.by || t("pearl.byYou")
-  return pearl.creature === sessionOf(pearl) ? "" : pearl.creature
+  if (pearl.made_by === "user") return t("pearl.byYou")
+  return !pearl.by && pearl.creature === sessionOf(pearl) ? "" : pearl.by || pearl.creature
 }
-const madeBy = (pearl) => (giverOf(pearl) ? sessionOf(pearl) : pearl.made_by === "user" && !pearl.by ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.made_by === "user" ? pearl.by : pearl.creature }))
+const madeBy = (pearl) => (giverOf(pearl) ? sessionOf(pearl) : pearl.made_by === "user" ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.by || pearl.creature }))
 /** The most telling first: a narrow card leaves out the last. */
 const factsOf = (pearl) => [t(`pearl.kind.${pearl.kind}`), whenOf(pearl), pearl.latest > 1 && t("pearl.version", { n: pearl.latest }), makerOf(pearl)].filter(Boolean)
-function filesOf({ session, creature }) {
+/** The creature whose folder has the pictures of a pearl, in the running session if there is one. */
+function placeOf({ session, creature }) {
   const live = conversations.liveBySavedName.get(session)
-  if (live) return { session: live.runtime_id, creature }
-  return sessions.value[session].given ? { session, creature } : null
+  return { session: live ? live.runtime_id : session, creature }
 }
 const whenOf = (pearl) => relativeTime((pearl.made_at || NaN) * 1000, locale.value)
 
@@ -294,7 +294,7 @@ function remove(pearl) {
 
 const ACTS = [
   { id: "session", icon: "i-carbon-chat", text: "pearl.openSession", run: openSession },
-  { id: "give", icon: "i-carbon-share", text: "give.action", run: (pearl) => givePearl(t, () => ({ ...pearl, pearl: pearl.pearl_id })) },
+  { id: "give", icon: "i-carbon-share", text: "give.action", run: (pearl) => givePearl(pearl.title || t("pearl.name"), () => ({ ...pearl, pearl: pearl.pearl_id })) },
   { id: "delete", icon: "i-carbon-trash-can", text: "common.delete", red: true, run: remove },
 ]
 /** One that came by itself has no conversation; a copy needs somebody to give it to. */

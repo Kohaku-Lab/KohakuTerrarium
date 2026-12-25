@@ -639,7 +639,7 @@ job 不存在时返回 404。
 生物在服务器里运行时为 `{"separate": false, "state": "ready"}`。否则 `state` 是
 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，并带有 `since`（秒）、`crashes`、
 `exit_code`、`left_out`（没有重新打开的会话）和 `next_try`（KT 何时再启动停下的进程，
-自 1970 年起的秒数，否则为 `null`）。`WS /ws/changes` 以 `node` 这一类通知变化。
+自 1970 年起的秒数，否则为 `null`）。两种情况都有 `disk_full`：KT 的磁盘是否满了、只能读取。`WS /ws/changes` 以 `node` 这一类通知变化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 

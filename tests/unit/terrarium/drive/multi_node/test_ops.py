@@ -19,6 +19,7 @@ from kohakuterrarium.terrarium.drive.config import (
 )
 from kohakuterrarium.terrarium.drive.errors import (
     CrossNodeDriveNotSupportedError,
+    DriveNotFoundError,
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.multi_node.homes import (
@@ -59,6 +60,7 @@ class _FakeMulti(MultiNodeDriveServiceMixin):
     def __init__(self) -> None:
         self._remotes: dict[str, _LocalBackedRemote] = {}
         self._drive_routes = DriveRouteCache()
+        self._cluster_links: set[frozenset[tuple[str, str]]] = set()
 
     def service_for(self, node_id):
         return self._remotes[node_id]
@@ -71,9 +73,6 @@ class _FakeMulti(MultiNodeDriveServiceMixin):
             except KeyError:
                 continue
         raise KeyError(graph_id)
-
-    def _cluster_members_for(self, graph_id):
-        return []
 
 
 async def _worker(node_id: str):
@@ -145,7 +144,7 @@ class TestRoutedReadsWrites:
             await ea.shutdown()
             await eb.shutdown()
 
-    async def test_cluster_graph_list_fans_out_to_member_graphs(self):
+    async def test_the_drives_of_a_team_are_found_by_any_part_of_it(self):
         multi, ea, eb, ga, gb = await _cluster()
         try:
             va = await multi.create_drive(
@@ -154,16 +153,22 @@ class TestRoutedReadsWrites:
             vb = await multi.create_drive(
                 _create_req(gb), graph_id=gb, actor=ADMIN, is_privileged=True
             )
-            multi._cluster_members_for = lambda graph_id: [("A", ga), ("B", gb)]
+            multi._cluster_links = {frozenset({("A", ga), ("B", gb)})}
+            made = {view.record.drive_id for view in (va, vb)}
 
-            listed = await multi.list_drives(
-                actor=ADMIN, graph_id="cluster-session", is_privileged=True
-            )
-
-            assert {view.record.drive_id for view in listed} == {
-                va.record.drive_id,
-                vb.record.drive_id,
-            }
+            for asked in (ga, gb):
+                listed = await multi.list_drives(
+                    actor=ADMIN, graph_id=asked, is_privileged=True
+                )
+                assert {view.record.drive_id for view in listed} == made
+                for drive_id in made:
+                    await multi.assert_drive_in_graph(
+                        drive_id, asked, actor=ADMIN, is_privileged=True
+                    )
+            with pytest.raises(DriveNotFoundError):
+                await multi.assert_drive_in_graph(
+                    "generic-none", ga, actor=ADMIN, is_privileged=True
+                )
         finally:
             await ea.shutdown()
             await eb.shutdown()
