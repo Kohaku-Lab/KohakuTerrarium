@@ -227,9 +227,10 @@ async def test_output_is_readable_while_it_runs_and_after_a_stop(shell, rest):
     await wait_until(discarded, what="the output file to be deleted", timeout=10)
 
 
-async def test_a_silent_command_that_is_stopped_leaves_no_file(shell):
-    job = await shell.start(": ; sleep 60")
-    await wait_until(shell.files)
+async def test_a_silent_command_that_is_stopped_leaves_no_file(shell, tmp_path):
+    job = await shell.start(": > begun; sleep 60")
+    await wait_until((tmp_path / "begun").exists, timeout=20)
+    assert len(shell.files()) == 1
     assert await shell.executor.cancel(job) is True
     await shell.executor.wait_for(job)
     assert shell.files() == []
