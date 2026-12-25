@@ -179,8 +179,8 @@ def _carry(git: _Git, source: Path, root: Path) -> tuple[int, int]:
 def tidy(own: OwnFolder) -> bool:
     """Remove the copy when nothing in it would be lost; whether it is gone.
 
-    That is when the bud changed nothing, or all of it is committed and in the branch
-    of the original.
+    That is when the bud changed nothing, or all it changed is committed and in the
+    branch of the original.
     """
     source, root = Path(own.source), Path(own.root)
     if not root.exists():
@@ -190,7 +190,9 @@ def tidy(own: OwnFolder) -> bool:
         try:
             commit, files = git.state(root)
             if (commit, files) != (own.commit, own.tree):
-                if files != git(root, "rev-parse", "HEAD^{tree}").strip():
+                diff = ("diff-tree", "-r", "--name-only", "-z")
+                open_here = git.names(root, *diff, "HEAD^{tree}", files)
+                if set(open_here) & set(git.names(root, *diff, own.tree, files)):
                     return False
                 git(source, "merge-base", "--is-ancestor", commit, "HEAD")
             if git.names(root, "ls-files", "-oi", "--exclude-standard", "-z"):

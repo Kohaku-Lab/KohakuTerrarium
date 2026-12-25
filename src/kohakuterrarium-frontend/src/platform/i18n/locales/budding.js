@@ -1,6 +1,9 @@
 // Texts of a creature that becomes two: the dialog, taking the second one back, its line in the graph.
 export default {
   en: {
+    "chat.fileNote.beganAsBud":
+      "From here on this is a bud of {of}. What is above was said with {of}.",
+    "chat.fileNote.budWorksIn": "It works in {folder}, on the branch {branch}.",
     "budding.menu": "Become two…",
     "budding.fromHere":
       "{name} becomes two from here: a second one that knows everything up to this answer",
@@ -52,6 +55,8 @@ export default {
       "The target came out of the source and has the same past. Nothing is sent along this line.",
   },
   "zh-TW": {
+    "chat.fileNote.beganAsBud": "從這裡開始是分化自 {of} 的生物。上面的對話是和 {of} 說的。",
+    "chat.fileNote.budWorksIn": "它在 {folder} 工作，分支 {branch}。",
     "budding.menu": "分化成兩隻…",
     "budding.fromHere": "{name} 從這裡分化：新的那隻知道到這個回答為止的一切",
     "budding.title": "{name} 分化成兩隻",
@@ -96,6 +101,8 @@ export default {
     "graph.edge.explain.bud": "目標是從來源分化出來的，有同樣的過去。這條線不傳送任何東西。",
   },
   "zh-CN": {
+    "chat.fileNote.beganAsBud": "从这里开始是分化自 {of} 的生物。上面的对话是和 {of} 说的。",
+    "chat.fileNote.budWorksIn": "它在 {folder} 工作，分支 {branch}。",
     "budding.menu": "分化成两只…",
     "budding.fromHere": "{name} 从这里分化：新的那只知道到这个回答为止的一切",
     "budding.title": "{name} 分化成两只",
@@ -140,6 +147,9 @@ export default {
     "graph.edge.explain.bud": "目标是从来源分化出来的，有同样的过去。这条线不传送任何东西。",
   },
   ja: {
+    "chat.fileNote.beganAsBud":
+      "ここからは {of} から分かれたクリーチャーです。上の会話は {of} とのものです。",
+    "chat.fileNote.budWorksIn": "{folder} で作業しています（ブランチ {branch}）。",
     "budding.menu": "2 つに分ける…",
     "budding.fromHere":
       "{name} がここから 2 つに分かれる：新しい方はこの返答までのすべてを知っています",
@@ -192,6 +202,9 @@ export default {
       "リンク先はリンク元から分かれ、同じ過去を持っています。このリンクでは何も送られません。",
   },
   ko: {
+    "chat.fileNote.beganAsBud":
+      "여기부터는 {of}에서 나뉜 크리처입니다. 위의 대화는 {of}와 나눈 것입니다.",
+    "chat.fileNote.budWorksIn": "{folder}에서 작업합니다(브랜치 {branch}).",
     "budding.menu": "둘로 나누기…",
     "budding.fromHere": "여기서 {name} 둘로 나누기: 새 크리처는 이 답까지의 모든 것을 압니다",
     "budding.title": "{name} 둘로 나누기",
@@ -242,6 +255,9 @@ export default {
       "대상은 출발 크리처에서 나뉘었고 같은 과거를 가집니다. 이 선으로는 아무것도 보내지 않습니다.",
   },
   de: {
+    "chat.fileNote.beganAsBud":
+      "Ab hier ist das eine Kreatur, die von {of} stammt. Was darüber steht, wurde mit {of} gesprochen.",
+    "chat.fileNote.budWorksIn": "Sie arbeitet in {folder}, auf dem Branch {branch}.",
     "budding.menu": "Zu zweien werden…",
     "budding.fromHere":
       "{name} wird ab hier zu zweien: die zweite weiß alles bis zu dieser Antwort",

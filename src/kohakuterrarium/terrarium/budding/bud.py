@@ -18,6 +18,7 @@ from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.session.file_note import BEGAN_AS_BUD, FILE_NOTE
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.session.store.inherited.begin import (
     Taken,
@@ -312,11 +313,15 @@ async def _bring_up(
     session = str(store.meta.get("session_id") or "")
     descent = Descent(key, original.name, time.time(), session, own)
     about = {"name": made.name, "of_name": original.name}
+    note = {"kind": BEGAN_AS_BUD, "of": original.name}
+    if own is not None:
+        note |= {"folder": own.folder, "branch": own.branch}
     manager = getattr(original.agent, "plugins", None)
     without = manager.not_for_buds() if manager is not None else set()
 
     def begin() -> None:
         begin_bud(store, key, bud_key, taken, about, without)
+        store.append_event(bud_key, FILE_NOTE, note)
         keep_descent(store, bud_key, descent)
 
     await store.run(begin)

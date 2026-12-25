@@ -21,6 +21,10 @@ export function fileNoteText(t, note) {
   if (note.kind === "damaged") {
     return t(note.from_old ? "chat.fileNote.damagedWithOld" : "chat.fileNote.damaged")
   }
+  if (note.kind === "began_as_bud") {
+    const began = t("chat.fileNote.beganAsBud", { of: note.of })
+    return note.folder ? `${began}\n${t("chat.fileNote.budWorksIn", note)}` : began
+  }
   if (note.kind === "cut_off") return t("node.turnCutOff")
   if (note.kind === "new_conversation") {
     return t(note.elsewhere ? "chat.fileNote.newElsewhere" : "chat.fileNote.newConversation")
