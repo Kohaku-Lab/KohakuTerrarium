@@ -48,6 +48,7 @@ from kohakuterrarium.terrarium.session.precopy import (
     split_paths_for,
     store_path_for,
 )
+from kohakuterrarium.terrarium.session.renamed_guards import renamed_guards
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.terrarium.session.split_name import (
     base_name,
@@ -63,6 +64,7 @@ from kohakuterrarium.session.own.parts import (
     OWN_PARTS,
     comes_from_elsewhere,
     is_from_here,
+    keep_seals,
     share_seals,
 )
 from kohakuterrarium.session.store.identity import new_conversation_id
@@ -226,7 +228,7 @@ def merge_session_stores(
         _join_left(new_store, old_stores)
         _join_guests(new_store, old_stores)
         _join_starters(new_store, old_stores)
-        _join_parts(new_store, old_stores)
+        _join_parts(new_store, old_stores, renames or {})
     except Exception:
         logger.warning("merge: meta write failed", exc_info=True)
     logger.info(
@@ -257,13 +259,17 @@ def _join_guests(store: SessionStore, sources: list[SessionStore]) -> None:
         store.note_guests(source.guests_noted())
 
 
-def _join_parts(store: SessionStore, sources: list[SessionStore]) -> None:
+def _join_parts(
+    store: SessionStore, sources: list[SessionStore], renames: Renames
+) -> None:
     """A merged session knows the parts that any of the sessions in it knew.
 
     With one from elsewhere in it, it is one from elsewhere too.
     """
     for source in sources:
-        share_seals(source, store)
+        share_seals(
+            source, store, renamed_guards(source, sources, renames.get(source, {}))
+        )
     if not all(is_from_here(source) for source in sources):
         comes_from_elsewhere(store)
 
@@ -318,6 +324,7 @@ def split_session_store(
             new_store.meta["parent_session_ids"] = [str(parent_id)] if parent_id else []
             new_store.meta["split_at"] = time.time()
             _inherit_resumable_meta(full_old_meta, new_store)
+            keep_seals(new_store, old_store.path)
             if full_old_meta.get("started_by"):
                 new_store.meta["started_by"] = full_old_meta["started_by"]
             _inherit_conversation_lifecycle(
