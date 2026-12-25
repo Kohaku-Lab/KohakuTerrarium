@@ -1142,7 +1142,7 @@ WORDS = {
         "允許它{what}？（子代理 {name}）",
         "允许它{what}？（子代理 {name}）",
         "{what}を許可しますか？（サブエージェント {name}）",
-        "{what}: 허용할까요? (서브에이전트 {name})",
+        "{what}: 허용할까요? (하위 에이전트 {name})",
         "Darf sie {what}? (Sub-Agent {name})",
     ),
     "write {what}": (
