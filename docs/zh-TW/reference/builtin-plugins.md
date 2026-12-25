@@ -504,7 +504,7 @@ plugins:
 
 提供 `adjust_view` 工具：agent 對送出訊息的那個 web UI 視窗中的某個檢視提出修改，例如在 Trace 分頁上「只顯示錯誤」。使用者在該視窗套用之前什麼都不會改變；工具回傳實際發生的結果。只有在已連線的用戶端會渲染 `kt.view` 時，模型才看得到這個工具及其說明。實作：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 與 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
 
-此外掛**預設關閉**。在 `plugins:` 中加一項，或在工作階段的 **設定 → 工具與外掛** 開啟。
+此外掛**預設關閉**。在 `plugins:` 中加一項，或在聊天輸入 `/plugin enable ui.view`。
 
 ### Options
 

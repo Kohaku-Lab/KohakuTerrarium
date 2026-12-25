@@ -191,9 +191,10 @@ function remembers({ effective, t }) {
 
 function habits({ effective, pluginOf, t }) {
   const options = effective.plugin_options || {}
+  // what the creature's own config names is told in any case
   const plugins = (effective.plugins || [])
     .filter(Boolean)
-    .map((name) => ({ type: "plugin", name, ...pluginOf(name) }))
+    .map((name) => ({ type: "plugin", name, ...pluginOf(name), listed: true }))
   const lines = moduleEntries(plugins).map(({ group, modules }) => {
     const text = inARow(modules.map(({ name }) => habitText(pluginOf(name), options[name], t)))
     if (group) return { label: groupName(group, t), text }
