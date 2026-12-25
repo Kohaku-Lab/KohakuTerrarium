@@ -5,9 +5,9 @@ the creature writing to it: that the first task ended without an answer, once fo
 each run of failures that a turn failed or reached a limit, and that a restart of KT cut
 the first task off (``spawn/cut_off.py``).
 
-A creature that asked others on a channel ends its turn to wait for them. Its creator
-hears of that once none of them may write any more and it still has no answer, also when
-KT was restarted meanwhile.
+A creature that asked others on a channel, or whose own creatures still work, ends its
+turn to wait for them. Its creator hears of that once none of them may write or works any
+more and it still has no answer, also when KT was restarted meanwhile.
 """
 
 import time
@@ -122,7 +122,8 @@ def _change(creature: Any, **known: Any) -> None:
 
 def _hold(creature: Any, turn: dict[str, Any] | None, elsewhere: bool = False) -> None:
     if turn is None:
-        creature.duty.asleep, creature.duty.unsure_since = False, None
+        creature.duty.asleep = creature.duty.recalled = False
+        creature.duty.unsure_since = None
     _change(creature, held=turn, held_for_elsewhere=elsewhere)
 
 
@@ -139,15 +140,12 @@ async def is_told_now(
     duty.speaks = False
     _hold(creature, None)
     _change(creature, failure_told=bool(problem), heard=heard)
-    if problem:
-        due = not told_before
-    else:
-        due = await _is_silent(engine, creature)
+    due = not told_before if problem else _is_silent(creature)
     if due and not problem:
-        here = _may_be_written_to(engine, creature)
+        here = _waits_for_one_here(engine, creature)
         elsewhere = not here and await _waits_for_elsewhere(engine, creature)
-        due = bool(duty.owes) and not _has_more_to_do(creature)
-        if due and (here or elsewhere):
+        due = _is_silent(creature)
+        if due and (elsewhere or _waits_for_one_here(engine, creature)):
             due = False
             _hold(creature, turn, elsewhere)
     if due:
@@ -160,6 +158,20 @@ async def settled(
     engine: Any, graph_id: str = ""
 ) -> AsyncIterator[tuple[Any, dict[str, Any]]]:
     """Those to whom nobody will write any more, in one graph or all, and the kept turns."""
+    looks = True
+    while looks:
+        # Whoever is let go here may be the one that its creator waited for.
+        looks = False
+        async for creature, turn in _let_go(engine, graph_id):
+            looks = True
+            if turn is not None:
+                yield creature, turn
+
+
+async def _let_go(
+    engine: Any, graph_id: str
+) -> AsyncIterator[tuple[Any, dict[str, Any] | None]]:
+    """Each creature that waits no more; with its turn when its creator is to hear of it."""
     for cid, creature in list(engine._creatures.items()):
         duty = getattr(creature, "duty", None)
         turn = getattr(duty, "held", None)
@@ -168,17 +180,17 @@ async def settled(
         if turn is None or _is_still_held(engine, creature):
             continue
         elsewhere = await _waits_for_elsewhere(engine, creature)
-        silent = not elsewhere and await _is_silent(engine, creature)
         if duty.held is not turn or engine._creatures.get(cid) is not creature:
             continue
         if elsewhere or _is_still_held(engine, creature):
             _hold(creature, turn, elsewhere)
             continue
+        silent = _is_silent(creature)
         _hold(creature, None)
         if silent:
             duty.word = True
             note_answered(creature)
-            yield creature, turn
+        yield creature, turn if silent else None
 
 
 def _is_still_held(engine: Any, creature: Any) -> bool:
@@ -186,12 +198,27 @@ def _is_still_held(engine: Any, creature: Any) -> bool:
         return True
     if creature.is_running and creature.agent.reads_later.will_read:
         return True
-    return _may_be_written_to(engine, creature)
+    return _waits_for_one_here(engine, creature)
+
+
+def _waits_for_one_here(engine: Any, creature: Any, stuck: bool = True) -> bool:
+    """Whether one on this machine may still write to ``creature``, or works below it.
+
+    Without ``stuck`` one that a restart cut off does not count; nor does one below it
+    of which it could read in a turn since.
+    """
+    unread = stuck and creature.duty.recalled
+    return _may_be_written_to(engine, creature, stuck) or _team_works(
+        engine, creature, unread
+    )
 
 
 async def _waits_for_elsewhere(engine: Any, creature: Any) -> bool:
-    """Whether one on another machine may still write to ``creature``."""
+    """Whether one on another machine may still write to ``creature``, or works below it."""
     duty = creature.duty
+    if any(await at_work_below(engine, creature)):
+        duty.unsure_since = None
+        return True
     found = await may_write(engine, creature, _hears(engine, creature))
     if found is not None:
         duty.unsure_since = None
@@ -201,19 +228,13 @@ async def _waits_for_elsewhere(engine: Any, creature: Any) -> bool:
     return time.monotonic() - duty.unsure_since < UNSURE_SECONDS
 
 
-async def _is_silent(engine: Any, creature: Any) -> bool:
-    """Whether a creature that owes an answer has nothing left that it waits for itself.
+def _is_silent(creature: Any) -> bool:
+    """Whether a creature owes an answer, and will have no turn by itself to give it.
 
-    One with more to read, with a question open to the user, or with creatures below it
-    that work or are waited for themselves, is not done.
+    One with more to read or with a question open to the user will.
     """
-    if not creature.duty.owes or creature.duty.heard:
-        return False
-    if any(await at_work_below(engine, creature)):
-        return False
-    if not creature.duty.owes or _has_more_to_do(creature):
-        return False
-    return not _team_works(engine, creature)
+    duty = creature.duty
+    return bool(duty.owes) and not duty.heard and not _has_more_to_do(creature)
 
 
 async def stands_still(engine: Any, creature: Any) -> bool:
@@ -252,12 +273,19 @@ def waits_for_user(creature: Any) -> bool:
     return bool(creature.agent.output_router.widgets.questions.listed)
 
 
-def _team_works(engine: Any, creature: Any) -> bool:
-    """Whether a creature below this one on this machine is at work."""
+def _team_works(engine: Any, creature: Any, stuck: bool = False) -> bool:
+    """Whether a creature below this one on this machine is at work.
+
+    With ``stuck`` one that a restart cut off counts too: it may be made to go on.
+    """
     graph = engine._topology.graphs.get(creature.graph_id)
     below = descendants(graph, creature.creature_id) if graph is not None else ()
     others = (engine._creatures.get(cid) for cid in below)
-    return any(one is not None and is_at_work(engine, one) for one in others)
+    return any(
+        one is not None
+        and (is_at_work(engine, one) or (stuck and one.is_running and _is_cut_off(one)))
+        for one in others
+    )
 
 
 def _hears(engine: Any, creature: Any) -> set[str]:
@@ -319,7 +347,10 @@ def is_at_work(engine: Any, creature: Any) -> bool:
         return True
     duty = creature.duty
     if duty.held is not None and not duty.held_for_elsewhere:
-        return _may_be_written_to(engine, creature, stuck=False)
+        if _waits_for_one_here(engine, creature, stuck=False):
+            return True
+        # One that waits for nobody any more is about to be told of.
+        return not (duty.asleep or _waits_for_one_here(engine, creature))
     return creature.is_running and is_expected(creature)
 
 

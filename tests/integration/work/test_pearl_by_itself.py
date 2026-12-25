@@ -20,6 +20,7 @@ from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.api.ws import changes
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session.artifact_sync.names import folder_files
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
@@ -393,9 +394,11 @@ async def test_a_pearl_of_a_closed_session_is_changed_on_the_machine_that_has_it
 
         def has_come() -> bool:
             """Whether the text itself, which follows its record, is here too."""
-            files = one.sessions.rglob("*.artifacts/**/*")
-            texts = [file.read_bytes() for file in files if file.is_file()]
-            return b"# While it is closed" in texts
+            folders = one.sessions.rglob("*.artifacts")
+            files = [
+                each / name for each in folders for name in folder_files(each, None)
+            ]
+            return b"# While it is closed" in [file.read_bytes() for file in files]
 
         await wait_until(has_come, timeout=10)
         await one.leave()

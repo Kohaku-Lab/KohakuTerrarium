@@ -156,11 +156,25 @@ def test_somebody_removes_kt_and_comes_back(
     assert not home.exists() and not link.exists()
 
 
-def test_a_kt_that_is_open_in_a_terminal_goes_on_and_is_named(home, tmp_path, capsys):
-    kt = tmp_path / "kt"
+@pytest.mark.parametrize("of", ["its Python", "a Mac's environment"])
+def test_a_kt_that_is_open_in_a_terminal_goes_on_and_is_named(
+    home, tmp_path, capsys, monkeypatch, of
+):
+    kt, python = tmp_path / "kt", sys.executable
+    if of != "its Python":
+        # The framework Python of a Mac runs under the name of its app, which every
+        # environment made from it shares.
+        if sys.platform == "win32":
+            pytest.skip("no such Python here")
+        app = tmp_path / "framework/Python.app/Contents/MacOS/Python"
+        app.parent.mkdir(parents=True)
+        app.symlink_to(python)
+        kt, python = tmp_path / "venv/bin/kt", str(app)
+        kt.parent.mkdir(parents=True)
+        monkeypatch.setattr(sys, "executable", str(kt.with_name("python")))
     kt.write_text("print(flush=True); input()", encoding="utf-8")
     pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE}
-    with subprocess.Popen([sys.executable, str(kt), "run"], **pipes) as running:
+    with subprocess.Popen([python, str(kt), "run"], **pipes) as running:
         running.stdout.readline()
         assert _kt("self-uninstall", "--yes") == 0
         assert str(running.pid) in capsys.readouterr().out
