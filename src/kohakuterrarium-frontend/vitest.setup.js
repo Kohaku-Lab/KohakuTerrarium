@@ -32,9 +32,12 @@ globalThis.window?.addEventListener("click", (event) => (event._vts = Infinity),
 const noNetwork = (what) => new TypeError(`No network in tests: ${what}`)
 
 if (globalThis.XMLHttpRequest) {
+  // `real` as for `fetch` below.
+  const real = XMLHttpRequest.prototype.send
   XMLHttpRequest.prototype.send = function send() {
     queueMicrotask(() => this.dispatchEvent(new ProgressEvent("error")))
   }
+  XMLHttpRequest.prototype.send.real = real
 }
 
 // `fetch.real` is for a test with a server of its own on this computer.
