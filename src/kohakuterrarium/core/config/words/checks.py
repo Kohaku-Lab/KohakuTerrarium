@@ -16,7 +16,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{path}의 `{name}`은(는) 도구가 아닙니다. `class`에는 {base}을(를) 상속하는 클래스나 `@kohakuterrarium.tool`을 붙인 함수를 적습니다",
         "`{name}` in {path} ist kein Werkzeug; `class` nennt eine Klasse, die von {base} erbt, oder eine Funktion mit `@kohakuterrarium.tool` darüber",
     ),
-    "{given} is given to an object that is made already; only a class takes options": (
+    "{given} is given to an object that already exists; only a class takes options": (
         "給了 {given}，但這是已經做好的物件；只有類別能收選項",
         "给了 {given}，但这是已经做好的对象；只有类能收选项",
         "{given} が指定されていますが、これは作成済みのオブジェクトです。オプションを受け取るのはクラスだけです",
@@ -26,7 +26,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "{class} cannot be copied for each creature; name the class instead of an object: {why}": (
         "{class} 無法給每隻生物各複製一份；請改寫類別，不要寫物件：{why}",
         "{class} 无法给每只生物各复制一份；请改写类，不要写对象：{why}",
-        "{class} はクリーチャーごとに複製できません。オブジェクトではなくクラスを指定してください: {why}",
+        "{class} はクリーチャーごとに複製できません。オブジェクトではなくクラスを指定してください：{why}",
         "{class}은(는) 크리처마다 복사할 수 없습니다. 객체 대신 클래스를 적으세요: {why}",
         "{class} lässt sich nicht für jede Kreatur kopieren; nenne die Klasse statt eines Objekts: {why}",
     ),
@@ -34,7 +34,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{module} 裡沒有叫「{name}」的 {class}；請在 `config` 寫上物件的名稱",
         "{module} 里没有叫“{name}”的 {class}；请在 `config` 写上对象的名称",
         "{module} に「{name}」という {class} がありません。`config` にオブジェクトの名前を書いてください",
-        "{module}에 '{name}'이라는 {class}이(가) 없습니다. `config`에 객체 이름을 적으세요",
+        "{module}에 '{name}'(이)라는 {class}이(가) 없습니다. `config`에 객체 이름을 적으세요",
         "In {module} gibt es kein {class} namens '{name}'; nenne das Objekt in `config`",
     ),
     "Object '{name}' not found in module {module}": (
@@ -48,15 +48,15 @@ WORDS: dict[str, tuple[str, ...]] = {
     "The {part} is the terminal, as its own cannot be used: {said}": (
         "{part}改用終端機，因為設定的那個不能用：{said}",
         "{part}改用终端，因为配置的那个不能用：{said}",
-        "指定された{part}は使えないため、ターミナルを使います: {said}",
+        "指定された{part}は使えないため、ターミナルを使います：{said}",
         "지정한 {part}을(를) 쓸 수 없어 터미널을 씁니다: {said}",
-        "{part} ist das Terminal, denn das angegebene Modul geht nicht: {said}",
+        "Für {part} dient das Terminal, denn das angegebene Modul funktioniert nicht: {said}",
     ),
     "there is no {part} '{name}'": (
         "沒有「{name}」這個{part}",
         "没有“{name}”这个{part}",
         "「{name}」という{part}はありません",
-        "'{name}'이라는 {part}이(가) 없습니다",
+        "'{name}'(이)라는 {part}이(가) 없습니다",
         "{part} '{name}' gibt es nicht",
     ),
     "`{key}` has no `module` or no `class`": (
@@ -95,17 +95,17 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{key}`에 `path`가 없습니다",
         "In `{key}` fehlt `path`",
     ),
-    "`framework` is no range of versions: {range}; write for example `>=3.0,<4.0`": (
+    "`framework` is not a range of versions: {range}; write for example `>=3.0,<4.0`": (
         "`framework` 不是版本範圍：{range}；例如寫成 `>=3.0,<4.0`",
         "`framework` 不是版本范围：{range}；例如写成 `>=3.0,<4.0`",
-        "`framework` がバージョンの範囲ではありません: {range}。たとえば `>=3.0,<4.0` と書きます",
+        "`framework` がバージョンの範囲ではありません：{range}。たとえば `>=3.0,<4.0` と書きます",
         "`framework`이(가) 버전 범위가 아닙니다: {range}. 예를 들어 `>=3.0,<4.0`처럼 적습니다",
         "`framework` ist kein Versionsbereich: {range}; schreibe zum Beispiel `>=3.0,<4.0`",
     ),
     "`{key}` is not what pip installs: {library}": (
         "`{key}` 不是 pip 能安裝的寫法：{library}",
         "`{key}` 不是 pip 能安装的写法：{library}",
-        "`{key}` は pip でインストールできる書き方ではありません: {library}",
+        "`{key}` は pip でインストールできる書き方ではありません：{library}",
         "`{key}`은(는) pip으로 설치할 수 있는 표기가 아닙니다: {library}",
         "`{key}` kann pip so nicht installieren: {library}",
     ),
@@ -140,7 +140,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "{path} holds no sticker pack": (
         "{path} 裡沒有貼圖包",
         "{path} 里没有贴纸包",
-        "{path} にステッカーパックがありません",
+        "{path} にスタンプパックがありません",
         "{path}에 스티커 팩이 없습니다",
         "In {path} liegt kein Stickerpaket",
     ),

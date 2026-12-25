@@ -1,18 +1,17 @@
-import axios, { AxiosError } from "axios"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, expect, it } from "vitest"
 
+import { RequestError, createClient } from "@/platform/api/client"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 afterEach(() => document.documentElement.removeAttribute("lang"))
 
 async function failure(response, code = "ERR_BAD_REQUEST") {
-  const client = axios.create()
-  client.defaults.adapter = (config) =>
-    Promise.reject(
-      new AxiosError("Request failed with status code 500", code, config, null, response),
-    )
+  const client = createClient()
+  client.defaults.adapter = async () => {
+    throw new RequestError("Request failed with status code 500", code, { response })
+  }
   sayWhyRequestsFail(client)
   return client.get("/x").catch((error) => error)
 }

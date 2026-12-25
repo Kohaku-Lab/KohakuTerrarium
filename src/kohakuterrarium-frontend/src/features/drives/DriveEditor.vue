@@ -33,9 +33,9 @@
           <div class="flex flex-col gap-1">
             <label class="kt-text-body text-warm-500">{{ t("edit.completion") }}</label>
             <el-select :aria-label="t('edit.completion')" v-model="goal.completion_policy" size="small" class="w-full" data-testid="goal-policy">
-              <el-option value="self_propose" label="self_propose" />
-              <el-option value="user_confirm" label="user_confirm" />
-              <el-option value="verifier" label="verifier" />
+              <el-option value="self_propose" :label="t('edit.policy.self_propose')" />
+              <el-option value="user_confirm" :label="t('edit.policy.user_confirm')" />
+              <el-option value="verifier" :label="t('edit.policy.verifier')" />
             </el-select>
           </div>
         </div>

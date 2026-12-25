@@ -37,9 +37,13 @@ if (globalThis.XMLHttpRequest) {
   }
 }
 
-globalThis.fetch = async (input) => {
-  throw noNetwork(input?.url || input)
-}
+// `fetch.real` is for a test with a server of its own on this computer.
+globalThis.fetch = Object.assign(
+  async (input) => {
+    throw noNetwork(input?.url || input)
+  },
+  { real: globalThis.fetch },
+)
 
 class ClosedSocket extends EventTarget {
   static CONNECTING = 0

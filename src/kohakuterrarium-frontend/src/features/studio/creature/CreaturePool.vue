@@ -12,7 +12,7 @@
         <button type="button" class="w-full px-5 py-1.5 flex items-center gap-2 text-left kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/5" data-test="pool-make-own" @click="makeOwn"><span class="i-carbon-add" />{{ t("studioApp.pool.own") }}</button>
       </PoolGroup>
       <PoolGroup v-for="g in groups" :key="g.key" :title="g.label" :count="g.items.length" :empty-hint="g.emptyHint" :expanded="expanded[g.key]" @toggle="expanded[g.key] = !expanded[g.key]">
-        <PoolItem :described="described" v-for="item in g.items" :key="item.name" :label="item.name" :description="item.description" :wired="g.wired.has(item.name)" :icon="g.itemIcon" :source="item.source" @click="onClick(g.key, item)" />
+        <PoolItem :described="described" v-for="item in g.items" :key="item.name" :label="item.name" :description="describe(item)" :wired="g.wired.has(item.name)" :icon="g.itemIcon" :source="item.source" @click="onClick(g.key, item)" />
       </PoolGroup>
     </div>
   </ItemPool>
@@ -45,7 +45,7 @@ const props = defineProps({
 /** The kinds a creature may set for itself are a handful. */
 const few = computed(() => props.kinds?.join() === "triggers")
 
-const { t } = useI18n()
+const { t, describe } = useI18n()
 const catalog = useStudioCatalogStore()
 const creature = useStudioCreatureStore()
 const ws = useStudioWorkspaceStore()
@@ -97,7 +97,7 @@ const wiredPlugins = computed(() => new Set((creature.plugins || []).map((p) => 
 function filter(list) {
   const q = search.value.trim().toLowerCase()
   if (!q) return list
-  return list.filter((x) => x.name.toLowerCase().includes(q) || (x.description || "").toLowerCase().includes(q))
+  return list.filter((x) => `${x.name} ${describe(x)}`.toLowerCase().includes(q))
 }
 
 const groups = computed(() => all.value.filter((group) => !props.kinds || props.kinds.includes(group.key)))
@@ -129,7 +129,7 @@ const all = computed(() => [
   {
     key: "plugins",
     label: t("studio.module.kinds.plugins"),
-    items: filter(catalog.plugins.map((one) => ({ ...one, description: habitText(one, null, t) }))),
+    items: filter(catalog.plugins.map((one) => ({ ...one, description: habitText({ ...one, description: describe(one) }, null, t), description_i18n: null }))),
     wired: wiredPlugins.value,
     emptyHint: t("studio.creature.pool.noPlugins"),
     itemIcon: "i-carbon-plug",

@@ -7,6 +7,7 @@ import queue
 import sys
 import threading
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -15,15 +16,19 @@ from Xlib import display
 from kohakuterrarium.computer.linux.hand import keys
 from kohakuterrarium.computer.linux.hand.eyes import Eyes
 from kohakuterrarium.computer.linux.hand.hands import HandError, Hands
+from kohakuterrarium.computer.linux.hand.method import InputMethod
 from kohakuterrarium.computer.linux.hand.opening import (
     look_in_more_folders,
     open_thing,
 )
 from kohakuterrarium.computer.linux.hand.scripts import run_script
+from kohakuterrarium.computer.shared import effect
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 
 CLICK_MS = 30.0
+# A game that draws 20 pictures a second asks as often which keys are down.
+KEY_MS = 50.0
 SETTLE_S = 0.05
 # Meant for this process alone, not for what a script starts.
 OURS = ("PYTHONPATH", "KT_READER", "KT_CODE", "KT_PYTHON")
@@ -37,6 +42,8 @@ class Hand:
         self._stop = stop = line.stop
         self.eyes = Eyes(self._display, line.woken, line.hurried)
         self.hands = Hands(self._display, stop)
+        self._method = InputMethod(self._display)
+        self._letters_held = False
 
     def answer(self, request: dict[str, Any]) -> dict[str, Any]:
         match request["op"]:
@@ -61,11 +68,44 @@ class Hand:
                 path = Path(request["path"]).expanduser()
                 return {"exists": is_there(path, request.get("text", ""))}
             case "let_go":
-                self.hands.let_go()
+                self.let_go()
                 return {}
             case "step":
-                return {"note": self.step(request["step"])}
+                return {"note": self._looked_at(request["step"])}
         raise HandError(f"unknown request {request['op']!r}")
+
+    def _looked_at(self, step: dict[str, Any]) -> dict[str, Any] | None:
+        """Do ``step``, and say when nothing is seen of what it typed or pressed."""
+        seconds = effect.seconds_for(step)
+        if not seconds:
+            return self.step(step)
+        region = self._active() if step["do"] == "type" else None
+        before = self.eyes.image(region)
+        with self._method if _gives_letters(step) else nullcontext():
+            self.step(step)
+            seen = effect.shows(before, lambda: self.eyes.image(region), seconds)
+        return None if seen else effect.unseen(step)
+
+    def let_go(self) -> None:
+        """Release what is held; the input method comes back with it."""
+        self.hands.let_go()
+        self._letters_up()
+
+    def _letters_up(self) -> None:
+        if self._letters_held and not self.hands.holds_keys:
+            self._letters_held = False
+            self._method.__exit__(None, None, None)
+
+    def _active(self) -> tuple[int, int, int, int] | None:
+        """The part of the screen with the window that has the keyboard."""
+        width, height = self.eyes.size
+        for window in self.eyes.windows():
+            left, top = max(0, window["x"]), max(0, window["y"])
+            right = min(width, window["x"] + window["width"])
+            bottom = min(height, window["y"] + window["height"])
+            if window["active"] and right > left and bottom > top:
+                return left, top, right - left, bottom - top
+        return None
 
     def step(self, step: dict[str, Any]) -> dict[str, Any] | None:
         hands = self.hands
@@ -111,12 +151,16 @@ class Hand:
                 for _ in range(step.get("count", 1)):
                     self._go_on()
                     hands.keys_down(combo)
-                    time.sleep(max(CLICK_MS, step.get("ms", 0)) / 1000)
+                    time.sleep(max(KEY_MS, step.get("ms", 0)) / 1000)
                     hands.keys_up(combo)
             case "keys_down":
+                if _gives_letters(step) and not self._letters_held:
+                    self._letters_held = True
+                    self._method.__enter__()
                 hands.keys_down(keys.split(step["keys"]))
             case "keys_up":
                 hands.keys_up(keys.split(step["keys"]))
+                self._letters_up()
             case "type":
                 hands.type_text(step["text"], step.get("ms", 8))
             case "run":
@@ -125,6 +169,7 @@ class Hand:
                 said = run_script(language, step["code"], seconds, self._stop, windows)
                 if said["exit"] is None and not said["waits"]:
                     hands.let_all_go()
+                    self._letters_up()
                 return said
             case "open":
                 return open_thing(step, self._titled, self._stop)
@@ -147,6 +192,14 @@ class Hand:
         ):
             self.hands.move(step["x"], step["y"])
             time.sleep(SETTLE_S)
+
+
+def _gives_letters(step: dict[str, Any]) -> bool:
+    """Whether an input method would make words of its own out of the keys."""
+    if step["do"] == "type":
+        return True
+    *held, key = keys.split(step["keys"]) or [""]
+    return len(key) == 1 and set(held) <= {"shift"}
 
 
 def _region(request: dict[str, Any]) -> tuple[int, int, int, int] | None:
@@ -225,7 +278,7 @@ def main() -> None:
             answers.write(json.dumps(answer) + "\n")
             answers.flush()
     finally:
-        hand.hands.let_go()
+        hand.let_go()
 
 
 if __name__ == "__main__":

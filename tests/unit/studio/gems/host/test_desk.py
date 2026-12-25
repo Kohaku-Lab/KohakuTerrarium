@@ -48,10 +48,25 @@ async def test_mistakes_are_said(life, ruby):
         ({"item": "g9", "note": "x"}, "g9"),
         ({"note": "x"}, "Name an 'item'"),
         ({"wake": "daily 09:00"}, "one time"),
+        ({"what": "x", "figure": "dance"}, "'figure' is one of"),
     ):
         done = await _work(ruby, **args)
         assert done.failed and words in done.text, args
     assert (await _work(ruby)).text == "Your list is empty."
+
+
+async def test_its_figure_holds_what_it_chose_until_it_wakes(life, ruby):
+    ruby.gem.look = "aquamarine"
+    for said, shown in (("Rain", "rain"), ("none", ""), ("float (floats on", None)):
+        done = await _work(ruby, figure=said)
+        assert done.failed is (shown is None), said
+        assert ruby.gem.state.figure == (shown or "")
+    await _work(ruby, what="tidy up", figure="float (floats on the water)")
+    assert ruby.gem.state.figure == "float"
+    assert len(ruby.folder.work.open()) == 1
+    ruby.wake_now()
+    await life.settled()
+    assert ruby.gem.state.figure == ""
 
 
 async def test_the_next_time_it_chooses(life, ruby):

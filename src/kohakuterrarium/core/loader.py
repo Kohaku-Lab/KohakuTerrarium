@@ -18,6 +18,7 @@ from kohakuterrarium.core.config.check.wording import (
     wrong_kind,
 )
 from kohakuterrarium.core.moved import name_now
+from kohakuterrarium.packages.installed.at_fault import of_package, package_at_fault
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.resolve import (
     ensure_module_importable,
@@ -127,7 +128,10 @@ def _for_other_version(
     here = f"KohakuTerrarium {__version__}"
     if _is_part(part, module_path):
         return OtherVersionError(f"There is no Python module '{part}' in {here}")
-    told = f"{module_path} is written for an older KohakuTerrarium: it uses {part}, "
+    told = (
+        f"{module_path}{of_package(package_at_fault(error))} is written for an older "
+        f"KohakuTerrarium: it uses {part}, "
+    )
     if now := name_now(part):
         return OtherVersionError(f"{told}which is {now} in {__version__}")
     return OtherVersionError(f"{told}which {__version__} does not have")
@@ -210,7 +214,7 @@ def _own_copy(made: T, options: Mapping[str, Any], given: dict[str, Any]) -> T:
     if options:
         named = ", ".join(f"`{name}`" for name in options)
         raise ModuleLoadError(
-            f"{named} is given to an object that is made already; only a class takes "
+            f"{named} is given to an object that already exists; only a class takes "
             "options"
         )
     try:

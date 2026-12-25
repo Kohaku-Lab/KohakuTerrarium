@@ -1,7 +1,7 @@
 /**
  * API client for KohakuTerrarium backend.
  *
- * The ``baseURL`` is resolved dynamically per request:
+ * The address is resolved dynamically per request:
  *
  *   - **same-origin mode** (default, ``kt serve`` / web build): the
  *     hosts store has no active host; we send relative ``/api/...``
@@ -33,7 +33,7 @@
  * the LoginPane, ``admin`` opens the admin-token modal, then the original
  * request is retried.
  *
- * Resolution happens in an axios request interceptor so the SAME
+ * Resolution happens in a request interceptor so the SAME
  * ``api`` instance works for every consumer — no plumbing through
  * route components.  Components that need to react to host changes
  * subscribe to ``useHostsStore()`` directly.
@@ -44,8 +44,6 @@
  * app), and also keeps SSR / test bootstraps happy.
  */
 
-import axios from "axios"
-
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import {
@@ -55,6 +53,7 @@ import {
   mcpProbeTimeout,
   nodeProxiedTimeout,
 } from "@/platform/api/apiDeadlines"
+import { createClient, sendByFetch } from "@/platform/api/client"
 import { askingAgain } from "@/platform/api/deadReads"
 import { hostHeaders } from "@/platform/api/hostHeaders"
 import { requestBegins } from "@/platform/api/lineUse"
@@ -179,12 +178,7 @@ async function followResume(sessionName, body, onProgress) {
   }
 }
 
-// ``baseURL`` stays empty so the interceptor controls every URL.
-const api = axios.create({
-  baseURL: "",
-  timeout: 30000,
-  adapter: askingAgain((config) => axios.getAdapter(axios.defaults.adapter, config)(config)),
-})
+const api = createClient({ timeout: 30000, adapter: askingAgain(sendByFetch) })
 
 /** A request without an answer after this lets the page look whether the server is there. */
 const LATE_MS = 6000
@@ -1963,6 +1957,11 @@ export const registryAPI = {
       { name, ...elsewhere(onNode) },
       { timeout: SLOW_READ_TIMEOUT_MS },
     )
+    return data
+  },
+  /** The packages that an update of all brings forward, `{name, version}` each. */
+  async newer() {
+    const { data } = await api.get("/registry/newer")
     return data
   },
   /** Install a package of this KT on the machine `onNode`, as it is here. */

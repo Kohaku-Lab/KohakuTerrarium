@@ -29,7 +29,7 @@ class ToolOptionsCommand(BaseUserCommand):
         say = Say.to(context)
         agent = context.agent
         if agent is None:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
         helper = getattr(agent, "native_tool_options", None)
         if helper is None:
             return UserCommandResult(
@@ -127,7 +127,7 @@ def _render_overview(say: Say, agent: Any) -> str:
     lines: list[str] = []
     registry = getattr(agent, "registry", None)
     if registry is None:
-        return say("No registry available.")
+        return say("There is no list of tools here.")
     helper = getattr(agent, "native_tool_options", None)
     for name in sorted(registry.list_tools()):
         tool = registry.get_tool(name)

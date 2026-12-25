@@ -6,7 +6,7 @@
         <input ref="inputEl" v-model="query" :placeholder="t('widget.search.placeholder')" class="flex-1 min-w-0 border-none bg-transparent py-1 kt-text-body text-warm-800 dark:text-warm-100 focus:outline-none" />
         <span v-if="loading" class="i-carbon-circle-dash animate-spin text-warm-400 kt-text-body" />
       </div>
-      <Segments :model-value="mode_" :options="MODES.map((m) => ({ id: m, label: t(`widget.search.mode.${m}`) }))" test-id="search-mode" @update:model-value="setMode" />
+      <Segments :model-value="mode_" :options="MODES.map((m) => ({ id: m, label: t(`widget.search.mode.${m}`) }))" :label="t('widget.search.title')" test-id="search-mode" @update:model-value="setMode" />
     </form>
     <div v-if="error" class="px-3 py-1 kt-text-caption text-coral">{{ error }}</div>
     <SearchReading :reading="reading" :meaning="meaning" :words-only="wordsOnly" :found="!!results.length" class="shrink-0 px-3 py-1" />

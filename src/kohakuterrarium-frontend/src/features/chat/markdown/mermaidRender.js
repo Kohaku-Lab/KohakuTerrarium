@@ -24,18 +24,22 @@ export function pageTheme(doc) {
 const themeWatchers = new Set()
 let themeObserver = null
 
+// Made apart from its first watcher, which it would keep.
+function observeTheme(doc) {
+  let shown = pageTheme(doc)
+  const observer = new MutationObserver(() => {
+    if (pageTheme(doc) === shown) return
+    shown = pageTheme(doc)
+    for (const watcher of [...themeWatchers]) watcher()
+  })
+  observer.observe(doc.documentElement, { attributeFilter: ["class"] })
+  return observer
+}
+
 /** Call ``fn`` whenever ``doc`` changes between light and dark; returns the way to stop. */
 export function watchPageTheme(doc, fn) {
   if (!doc?.documentElement || typeof MutationObserver === "undefined") return () => {}
-  if (!themeObserver) {
-    let shown = pageTheme(doc)
-    themeObserver = new MutationObserver(() => {
-      if (pageTheme(doc) === shown) return
-      shown = pageTheme(doc)
-      for (const watcher of [...themeWatchers]) watcher()
-    })
-    themeObserver.observe(doc.documentElement, { attributeFilter: ["class"] })
-  }
+  themeObserver ??= observeTheme(doc)
   themeWatchers.add(fn)
   return () => {
     themeWatchers.delete(fn)

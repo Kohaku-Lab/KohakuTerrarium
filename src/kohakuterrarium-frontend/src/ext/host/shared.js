@@ -4,7 +4,8 @@
  * ``/ext-shared/vue.js`` and ``/ext-shared/sdk.js`` (generated at build
  * time) await ``globalThis.__KT_SHARED__.load(name)`` and re-export the
  * result, so an extension importing ``vue`` gets this app's Vue, not a
- * second copy. ``element-plus`` is served as a prebuilt file instead.
+ * second copy. The SDK loads with the first extension that asks for it.
+ * ``element-plus`` is served as a prebuilt file instead.
  */
 
 import * as Vue from "vue"

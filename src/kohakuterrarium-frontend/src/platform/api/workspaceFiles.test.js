@@ -9,23 +9,17 @@ const state = vi.hoisted(() => ({
   },
 }))
 vi.mock("@/platform/hosts/hosts", () => ({ useHostsStore: () => state }))
-vi.mock("axios", async (original) => {
-  const { default: axios } = await original()
-  const create = (options) =>
-    axios.create({
-      ...options,
-      adapter: async (config) => {
-        state.sent.push(config)
-        if (state.answer) throw Object.assign(new Error("refused"), { response: state.answer })
-        return { data: {}, status: 200, headers: {}, config }
-      },
-    })
-  return { default: { ...axios, create } }
-})
 
+import api from "./api"
 import { hostHeaders } from "./hostHeaders"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { fileErrorText, readWorkspaceBlob, readWorkspaceText } from "./workspaceFiles"
+
+api.defaults.adapter = async (config) => {
+  state.sent.push(config)
+  if (state.answer) throw Object.assign(new Error("refused"), { response: state.answer })
+  return { data: {}, status: 200, headers: {} }
+}
 
 const REMOTE = { url: "http://kt.lan:8001", token: "HOST", adminToken: "ADMIN", userToken: "USER" }
 const SCOPE = { session: "s 1", creature: "c" }

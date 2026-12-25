@@ -13,7 +13,7 @@ export default {
       "在工作資料夾裡讀取、編輯和執行檔案，還帶一個負責探索的助手。",
     "studio.starters.creatures.researcher.label": "上網研究",
     "studio.starters.creatures.researcher.summary": "搜尋並閱讀網頁，然後寫出附帶來源的研究結果。",
-    "studio.starters.inputs.blank.label": "從檔案讀取行",
+    "studio.starters.inputs.blank.label": "逐行讀取檔案",
     "studio.starters.inputs.blank.summary":
       "檔案每附加一行，就作為一則訊息發給生物；在選項裡設定 path。",
     "studio.starters.outputs.blank.label": "附加到檔案",
@@ -37,7 +37,7 @@ export default {
     "studio.starters.tools.blank.label": "回傳一個值",
     "studio.starters.tools.blank.summary":
       "模型帶參數呼叫它，拿回一段文字。修改函式本體來實作具體功能。",
-    "studio.starters.tools.long_job.label": "執行長任務",
+    "studio.starters.tools.long_job.label": "長時間的工作",
     "studio.starters.tools.long_job.summary": "在背景執行；生物繼續工作，任務結束時會收到通知。",
     "studio.starters.tools.web_api.label": "呼叫 Web API",
     "studio.starters.tools.web_api.summary": "透過 HTTP 請求一個 URL，把回應內容交給模型。",
@@ -60,7 +60,7 @@ export default {
       "在工作文件夹里读取、编辑和运行文件，还带一个负责探索的助手。",
     "studio.starters.creatures.researcher.label": "上网调研",
     "studio.starters.creatures.researcher.summary": "搜索并阅读网页，然后写出带来源的调研结果。",
-    "studio.starters.inputs.blank.label": "从文件读取行",
+    "studio.starters.inputs.blank.label": "逐行读取文件",
     "studio.starters.inputs.blank.summary":
       "文件每追加一行，就作为一条消息发给生物；在选项里设置 path。",
     "studio.starters.outputs.blank.label": "追加到文件",
@@ -106,7 +106,7 @@ export default {
       "ツールなしのクリーチャー。性格と目的を決めて、モジュールは後から追加できます。",
     "studio.starters.creatures.coder.label": "フォルダーで作業",
     "studio.starters.creatures.coder.summary":
-      "作業ディレクトリのファイルを読み、編集し、実行します。探索役のヘルパー付き。",
+      "作業フォルダーのファイルを読み、編集し、実行します。探索役のヘルパー付き。",
     "studio.starters.creatures.researcher.label": "ウェブで調査",
     "studio.starters.creatures.researcher.summary":
       "ウェブページを検索して読み、出典付きで調査結果をまとめます。",
@@ -145,10 +145,10 @@ export default {
       "URL に HTTP リクエストを送り、応答の内容をモデルに渡します。",
     "studio.starters.tools.workspace_file.label": "作業フォルダーで動く",
     "studio.starters.tools.workspace_file.summary":
-      "クリーチャーのコンテキストを受け取り、パスはその作業ディレクトリから解決します。",
+      "クリーチャーのコンテキストを受け取り、パスはその作業フォルダーを基準に解決します。",
     "studio.starters.triggers.blank.label": "定期的に起こす",
     "studio.starters.triggers.blank.summary":
-      "数秒ごとに、そのプロンプトでクリーチャーを起こします。オプションで interval を指定します。",
+      "数秒ごとに、指定したプロンプトでクリーチャーを起こします。オプションで interval を指定します。",
     "studio.starters.triggers.file_change.label": "ファイルの変更で起こす",
     "studio.starters.triggers.file_change.summary":
       "ファイルを監視し、変更されるとクリーチャーを起こします。オプションで path を指定します。",
@@ -218,7 +218,7 @@ export default {
       "도구가 없는 크리처입니다. 성격과 목적을 정하고 모듈은 나중에 추가하세요.",
     "studio.starters.creatures.coder.label": "폴더에서 작업",
     "studio.starters.creatures.coder.summary":
-      "작업 디렉터리의 파일을 읽고 편집하고 실행하며, 탐색용 도우미가 있습니다.",
+      "작업 폴더의 파일을 읽고 편집하고 실행하며, 탐색용 도우미가 있습니다.",
     "studio.starters.creatures.researcher.label": "웹 조사",
     "studio.starters.creatures.researcher.summary":
       "웹 페이지를 검색해 읽고 출처와 함께 조사 결과를 작성합니다.",
@@ -228,7 +228,7 @@ export default {
     "studio.starters.outputs.blank.label": "파일에 추가",
     "studio.starters.outputs.blank.summary":
       "크리처의 말을 턴마다 한 단락씩 파일에 씁니다. 옵션에서 path를 설정하세요.",
-    "studio.starters.outputs.webhook.label": "Webhook으로 보내기",
+    "studio.starters.outputs.webhook.label": "웹훅으로 보내기",
     "studio.starters.outputs.webhook.summary":
       "크리처의 말을 JSON으로 URL에 보냅니다. 옵션에서 url을 설정하세요.",
     "studio.starters.plugins.blank.label": "도구 호출 지켜보기",
@@ -256,7 +256,7 @@ export default {
     "studio.starters.tools.web_api.summary": "URL에 HTTP로 요청하고 응답 내용을 모델에 전달합니다.",
     "studio.starters.tools.workspace_file.label": "작업 공간 다루기",
     "studio.starters.tools.workspace_file.summary":
-      "크리처의 컨텍스트를 받아 작업 디렉터리를 기준으로 경로를 해석합니다.",
+      "크리처의 컨텍스트를 받아 작업 폴더를 기준으로 경로를 해석합니다.",
     "studio.starters.triggers.blank.label": "주기적으로 깨우기",
     "studio.starters.triggers.blank.summary":
       "몇 초마다 해당 프롬프트로 크리처를 깨웁니다. 옵션에서 interval을 설정하세요.",

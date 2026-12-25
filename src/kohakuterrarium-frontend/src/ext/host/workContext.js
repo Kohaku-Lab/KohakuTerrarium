@@ -16,6 +16,7 @@ import { chatStoreOf, loadChatStores } from "@/features/chat/store/chatStores"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
+import { lastingWatch } from "@/platform/reactivity/lastingWatch"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { contextRealm, desktopContextConnected, desktopWork } from "./desktopContext"
 import { useWorkSpeech } from "./workSpeech"
@@ -31,7 +32,7 @@ export function startWorkContextTracking() {
   const scope = effectScope(true)
   let owner
   scope.run(() =>
-    watch(
+    lastingWatch(
       () => ({
         host: JSON.stringify([contextRealm(), getRuntimeScope()]),
         id: tabs.activeId,

@@ -40,7 +40,7 @@ This guide covers:
 |---|---|---|---|
 | Switch inline UI or the canvas on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.declarative`, `ui.apps` | `/plugin` | |
 | Default for every new session | Settings → **Tools & Plugins** | | |
-| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
 
 ## Presenting your answer
 

@@ -4,7 +4,7 @@
       <TextSizeButton place="files" :class="ACTION" class="text-lg" />
       <button v-if="!pick && view === 'changes'" type="button" :class="ACTION" :aria-label="t('touch.files.reload')" data-test="files-reload" @click="reload"><span class="i-carbon-renew text-lg" :class="loading ? 'animate-spin' : ''" /></button>
     </template>
-    <div v-if="!pick" role="tablist" class="shrink-0 grid grid-cols-2 gap-1 mx-3.5 mt-3 p-1 rounded-xl bg-warm-200/60 dark:bg-warm-800/70">
+    <div v-if="!pick" :aria-label="t('touch.files.title')" role="tablist" class="shrink-0 grid grid-cols-2 gap-1 mx-3.5 mt-3 p-1 rounded-xl bg-warm-200/60 dark:bg-warm-800/70">
       <button v-for="id in ['changes', 'all']" :key="id" type="button" role="tab" :aria-selected="view === id" class="min-w-0 h-11 px-2 rounded-lg text-[15px] truncate" :class="view === id ? 'kt-v2-panel shadow-sm font-semibold text-warm-800 dark:text-warm-100' : 'text-warm-600 dark:text-warm-400'" :data-test="`files-view-${id}`" @click="view = id">
         {{ id === "changes" && total != null ? `${t("touch.files.changes")} ${total}` : t(`touch.files.${id}`) }}
       </button>

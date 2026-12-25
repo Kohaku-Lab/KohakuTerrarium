@@ -68,6 +68,7 @@ const sidebarStructure = {
     "guides/cli-and-ui-equivalents.md",
     "guides/cli-multi-creature.md",
     "guides/terminal-commands.md",
+    "guides/scripts.md",
     "guides/ktui.md",
     "guides/authentication.md",
     "guides/deployment-docker.md",
@@ -149,6 +150,7 @@ const sidebarStructure = {
     "dev/internals.md",
     "dev/dependency-graph.md",
     "dev/frontend.md",
+    "dev/languages.md",
     "dev/testing.md",
   ],
   /** Old addresses of renamed pages; each leads to the new one. */

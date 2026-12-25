@@ -44,6 +44,7 @@ import { loadLaterIcons } from "@/platform/pageVersion/laterIcons"
 import { loadView, prefetchViews } from "@/platform/pageVersion/lazyView"
 import { watchPageVersion } from "@/platform/pageVersion/pageVersion"
 import { watchTyping } from "@/platform/pageVersion/unsavedWork"
+import { installHeardParts } from "@/platform/announce/heardParts"
 import { installLayers } from "@/platform/keyboard/focus/layers"
 import { installRegions } from "@/platform/keyboard/focus/regions"
 import { installInputMethodGuard } from "@/platform/keyboard/inputMethod"
@@ -131,6 +132,7 @@ async function bootstrap() {
   installRegions()
   installArrowKeys()
   installPlainFields()
+  installHeardParts()
   installPictureMenu()
   installDefaultContextMenuGuard()
   installCutWords()

@@ -2,7 +2,7 @@
  * Requests whose connection died without a word. After a pocket or another network the browser
  * may put a request on a connection that carries nothing any more, and tells nobody: the
  * request would hang until its deadline. While the way to the server is in doubt, a read
- * that has no byte although the server spoke elsewhere is given up and asked again. A write is
+ * that has no answer although the server spoke elsewhere is given up and asked again. A write is
  * never sent twice: before it goes, the server is asked for a sign, which leaves a connection
  * that works.
  */
@@ -12,7 +12,7 @@ import { watch } from "vue"
 import { isReachable } from "@/platform/hosts/probe"
 import { deadWays, linkChecks, saidSince } from "@/platform/ws/serverSilent"
 
-/** How long a read may stay without a byte when the server has spoken since. */
+/** How long a read may stay without an answer when the server has spoken since. */
 export const PATIENCE_MS = 2500
 /** The browser may keep dead connections for this long after the way has changed. */
 export const DOUBT_MS = 60000
@@ -85,10 +85,7 @@ async function once(send, config, patience) {
     return await send({
       ...config,
       signal: stop.signal,
-      onDownloadProgress(event) {
-        pending.delete(read)
-        config.onDownloadProgress?.(event)
-      },
+      onAnswer: () => pending.delete(read),
     })
   } catch (error) {
     if (dead) return null
@@ -109,13 +106,14 @@ function wayIsGood(url = "") {
 }
 
 /**
- * An axios adapter that sends as `send` does, asks a read again whose connection died, and
+ * An adapter that sends as `send` does, asks a read again whose connection died, and
  * lets a write go only where the server answers.
  */
 export const askingAgain = (send) => async (config) => {
   if ((config.method || "get").toLowerCase() !== "get") {
-    if (sign || (doubtful() && answeredAt < Math.max(doubtedAt, Date.now() - PROVEN_MS)))
-      await wayIsGood(config.url)
+    const doubted = doubtful() && answeredAt < Math.max(doubtedAt, Date.now() - PROVEN_MS)
+    // One that outlives its page has no time to wait.
+    if ((sign || doubted) && !config.keepalive) await wayIsGood(config.url)
     return send(config)
   }
   for (let left = TRIES; left > 1; left--) {

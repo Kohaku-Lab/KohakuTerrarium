@@ -7,6 +7,7 @@ from kohakuterrarium.bootstrap.problems import config_note, config_problem
 from kohakuterrarium.bootstrap.unknown import (
     misnamed_hooks,
     no_plugin,
+    replaced_plugin,
     unknown_options,
 )
 from kohakuterrarium.builtins.plugin_catalog import (
@@ -179,6 +180,11 @@ def _load_one(
     class_name = cfg.get("class", cfg.get("class_name", ""))
     options = cfg.get("options", {})
 
+    if configured and name and lookup_plugin(name) is None:
+        if gone := replaced_plugin(name, module):
+            config_note(gone)
+            return None
+
     ptype = cfg.get("type", "package")
     # Name-only entries prefer the built-in catalog before installed packages.
     if name and not module:
@@ -250,7 +256,7 @@ def _discover_package_plugins(
             if not isinstance(plugin_def, dict):
                 continue
             name = plugin_def.get("name", "")
-            if not name or name in already_loaded:
+            if not name or name in already_loaded or plugin_def.get("replaced_by"):
                 continue
             plugin = _load_one(plugin_def, loader, package=pkg["name"])
             if plugin:

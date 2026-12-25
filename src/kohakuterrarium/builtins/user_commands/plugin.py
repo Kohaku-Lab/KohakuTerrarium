@@ -23,7 +23,7 @@ class PluginCommand(BaseUserCommand):
     ) -> UserCommandResult:
         say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
 
         mgr = context.agent.plugins
         if not mgr:
@@ -94,7 +94,7 @@ class PluginCommand(BaseUserCommand):
             say("Select a plugin to toggle it, or use /plugin enable|disable <name>")
         )
         lines.append(
-            say("Tip: /module covers plugins + provider-native tools in one surface.")
+            say("Tip: /module covers plugins + provider-native tools in one place.")
         )
 
         return UserCommandResult(
