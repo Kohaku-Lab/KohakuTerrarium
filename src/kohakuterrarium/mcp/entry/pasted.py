@@ -84,6 +84,10 @@ NOTHING_READ = (
 )
 
 
+# ``ODD_KEY`` or ``<your key>``: what is left to fill in there is a key.
+_A_KEY = re.compile(r"(?<![a-z])keys?[^a-z]*$", re.IGNORECASE)
+
+
 @dataclass(frozen=True)
 class Blank:
     """A place where the README leaves something to fill in."""
@@ -96,7 +100,8 @@ class Blank:
     @property
     def secret(self) -> bool:
         """Whether a key or a login belongs there: by its name, or by what stands there."""
-        return names_secret(self.key) or names_secret(self.value)
+        said = (self.key, self.value)
+        return any(names_secret(one) or _A_KEY.search(one) for one in said)
 
 
 @dataclass(frozen=True)
