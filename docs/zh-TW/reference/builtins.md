@@ -16,7 +16,7 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 
 內建工具類別位於
 `src/kohakuterrarium/builtins/tools/`。在生物設定中的 `tools:`
-底下，使用裸名稱就可以註冊。
+底下，只寫名稱就可以註冊。
 
 ### Shell 與腳本
 
@@ -149,7 +149,7 @@ Chromium，頁面來的文字會包在標記為不受信任的 `page_content` �
 
 **`browser_eval`**：在頁面中執行 JavaScript 運算式或函式（可接收一個元素），回傳
 JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案）。腳本以頁面的權限執行：它看得到頁面持有的一切，包括輸入過的密鑰，
-也能改變頁面，並經由瀏覽器的代理發出請求。想在沒有它的情況下使用外掛，就關掉這個工具
+也能改變頁面，並經由瀏覽器的 proxy 發出請求。想在沒有它的情況下使用外掛，就關掉這個工具
 （`/module disable browser_eval`）。
 
 - 參數：`expression`、`ref`、`path`。
@@ -396,7 +396,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架溝通（不經過工具往返）。定義於
 `src/kohakuterrarium/commands/`。
 
-框架指令使用與工具呼叫**同一語法家族**：它們存在於文字形式的 `tool_format`（bracket / XML）；`native` 的生物用的是 `info` 與 `skill` 工具。bracket 形式如下，佔位處是裸識別字：
+框架指令使用與工具呼叫**同一語法家族**：它們存在於文字形式的 `tool_format`（bracket / XML）；`native` 的生物用的是 `info` 與 `skill` 工具。bracket 形式如下，要填的地方直接寫識別字：
 
 - `[/info]tool_or_subagent[info/]`：按需載入某個工具、sub-agent 或 process 性 skill 的文件。
 - `[/read_job]job_id[read_job/]`：讀取背景 job 的輸出。內文支援 `--lines N` 與 `--offset M`。

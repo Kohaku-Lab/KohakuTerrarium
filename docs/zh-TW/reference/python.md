@@ -39,7 +39,7 @@ kt.__version__    # the version of KT
 `from kohakuterrarium.compose import agent, factory, pure`、
 `from kohakuterrarium.testing.llm import ScriptedLLM`)。
 
-走讀式的說明在：[從 Python 使用](../guides/programmatic-usage.md)、
+一步步的說明在：[從 Python 使用](../guides/programmatic-usage.md)、
 [組合](../guides/composition.md)、[對話](../guides/sessions.md)、
 [套件](../guides/packages.md)。`Studio` 的說明在
 [Studio](../guides/studio.md) 與 [Studio](../concepts/studio.md)。
@@ -96,7 +96,7 @@ kt.__version__    # the version of KT
   - `MCPConnectionError(MCPError, ConnectionError)`：伺服器無法連上或拒絕握手；帶有 `server`、`url`、`status`。
   - `MCPCommandNotFoundError(MCPConnectionError, FileNotFoundError)`：stdio 伺服器的指令無法啟動。
   - `MCPTimeoutError(MCPConnectionError, TimeoutError)`：握手沒有在 `connect_timeout` 內完成。
-- 請求形 (給 studio 層用；HTTP adapter 會對應到狀態碼)：
+- 和請求有關的 (給 studio 層用；HTTP adapter 會對應到狀態碼)：
   `NotFoundError(KTError, KeyError)`、
   `InvalidRequestError(KTError, ValueError)`、`ConflictError(KTError)`。更細的有
   `ArtifactDeletedError(NotFoundError)`、帶有 `code` 的 `ChannelRenameError(ConflictError)` 與
@@ -114,7 +114,7 @@ kt.__version__    # the version of KT
 **預設嚴格。** 程式化建構子 (`Agent.build`、`Agent.from_path`、
 `Terrarium.add_creature`、`Terrarium.apply_recipe`)
 都帶 `strict: bool = True`：解析不出的 LLM、不認識的工具、壞掉的外掛，
-以及無法載入的觸發器或 sub-agent 條目會直接拋錯，而不是默默降級。互動式前端會傳 `strict=False`。
+以及無法載入的觸發器或 sub-agent 條目會直接拋錯，不會悄悄降級。互動式前端會傳 `strict=False`。
 `Agent.run` / `Creature.run` 失敗時預設拋出
 `TurnError` / `TurnTimeoutError`，除非你傳 `raise_on_error=False`。
 
@@ -305,7 +305,7 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
   async context manager + `TurnEvent` 的 async iterator；
   非破壞性、可多消費者。生物停止時它就結束。
 
-值得知道的語意：
+值得知道的行為：
 
 - `run` 在 `"timeout"` 時拋出 `TurnTimeoutError`，在 `"error"` 時拋出 `TurnError`；其他結果會回傳。
   傳 `raise_on_error=False` 可以永遠拿到 `TurnResult`，自己依 `result.status` 分支。
@@ -338,7 +338,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 
 建構：
 
-- `Terrarium(*, pwd=None, session_dir=None, drive_config=None, drive_registrations=None, drive_store=None, host_resources=True, data_dir=None, limits=None, served=False)`：裸引擎。
+- `Terrarium(*, pwd=None, session_dir=None, drive_config=None, drive_registrations=None, drive_store=None, host_resources=True, data_dir=None, limits=None, served=False)`：空的引擎。
   - `session_dir` 會開啟 **autosession**：每張新圖在那裡得到一個 `.kohakutr` 檔案。單獨加入的生物以自己的 id
     命名 (`<creature_id>.kohakutr`)；配方的圖，以及合併或分割產生的圖，以圖命名 (`<graph_id>.kohakutr`)。
   - `data_dir`：其中生物的外掛存放檔案的地方，這些檔案比對話活得久；沒有時使用設定目錄。
@@ -512,7 +512,7 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 輪次驅動 (委派給底層的 `Agent`)：
 
 - `await creature.run(content, **kwargs) -> TurnResult`：
-  `timeout=` / `raise_on_error=` 語意同 `Agent.run`。
+  `timeout=` / `raise_on_error=` 意思和 `Agent.run` 一樣。
 - `creature.run_stream(content, **kwargs) -> AsyncIterator[TurnEvent]`
 - `creature.attach() -> AgentEventStream`：非破壞性、可多消費者的
   觀察者；連帶外 (out-of-band) 的輪次 (觸發器、頻道訊息)
@@ -620,7 +620,7 @@ re-export) 仍是底層原語：
 
 ## Packages
 
-模組：`kohakuterrarium.packages`，惰性門面 (PEP 562)：名稱在第一次
+模組：`kohakuterrarium.packages`，延遲載入的入口 (PEP 562)：名稱在第一次
 屬性存取時才解析，import 本身很便宜。
 
 安裝生命週期：
@@ -673,7 +673,7 @@ for pkg in packages.list_packages():
 
 ## Browser
 
-模組：`kohakuterrarium.browser`，惰性門面 (PEP 562)：import 它不會載入任何
+模組：`kohakuterrarium.browser`，延遲載入的入口 (PEP 562)：import 它不會載入任何
 子模組，也絕不會 import Playwright。它是 `browser` 外掛背後的執行環境，可以
 單獨使用；見
 [瀏覽器](../guides/browser.md#在你自己的工具或程式碼裡使用瀏覽器)。
@@ -681,7 +681,7 @@ for pkg in packages.list_packages():
 對話與讀取：
 
 - `BrowserSession(options, *, downloads_dir=None, driver=None, external_check=None, ...)`：
-  一個延遲啟動、位在過濾代理之後的 Chromium。操作逐一執行；閒置
+  一個延遲啟動、位在過濾 proxy 之後的 Chromium。操作逐一執行；閒置
   `options.idle_close_s` 後關閉瀏覽器，下次呼叫時重新啟動；
   `await session.close()` 之後不能再用。
   `async with BrowserSession(...) as session:` 在離開時關閉它。
@@ -696,7 +696,7 @@ for pkg in packages.list_packages():
   同上，但用自己的瀏覽器，並在回傳前關閉它。和 `BrowserSession` 一樣，除了 `external_check`
   以外不套用任何框架政策。
 - `await read_page_for(context, url, options=None, *, max_chars=1_000_000, driver=None) -> PageRead`
-  （模組 `kohakuterrarium.builtins.plugins.browser.reading`，不在門面裡）：給框架工具用的讀取。
+  （模組 `kohakuterrarium.builtins.plugins.browser.reading`，不在這個入口裡）：給框架工具用的讀取。
   它接收工具的 `ToolContext`，不論外掛是否載入，都套用瀏覽器外掛對自身呼叫所做的檢查：
   sandbox 要求 OS 層級隔離，或 `options` 要求該生物不能使用的主機資源時，在啟動任何東西之前
   丟出 `BrowserUnavailableError`；這樣的生物只用內附的 Chromium；每個連線都依 sandbox 的網路
@@ -709,7 +709,7 @@ for pkg in packages.list_packages():
   頁面文字。
 - `BrowserOptions`：外掛 options 的凍結 dataclass；
   `BrowserOptions.from_mapping(dict)` 驗證一般資料。
-- `BrowserResult`：面向 agent 的操作（`navigate`、`snapshot`、`act`、
+- `BrowserResult`：給 agent 用的操作（`navigate`、`snapshot`、`act`、
   `screenshot`、`evaluate`、`tab_*`）的回傳值；`text` 是替模型排好的文字。
 
 agent 共用的對話：

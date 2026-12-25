@@ -104,7 +104,7 @@ plugins:
   | `image_gen` | 畫圖那個服務的主機：`chatgpt.com`、`api.x.ai`、`api.openai.com`、`generativelanguage.googleapis.com`、`openrouter.ai`，或供應商自己的 `base_url` 主機 |
   | `video_gen` | `api.x.ai`（結果從 xAI 自己的主機下載） |
 
-  `web_fetch` 也會檢查每一次重新導向；它的瀏覽器在過濾代理之後
+  `web_fetch` 也會檢查每一次重新導向；它的瀏覽器在過濾 proxy 之後
   執行，因此腳本與嵌入檔案同樣遵守政策。DuckDuckGo 搜尋只有在其他搜尋引擎的
   主機也列出時才會詢問它們。
 - **網路政策服務**：啟用時外掛也透過 `runtime_services()` 發布
@@ -605,7 +605,7 @@ slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生�
   執行期停用則會永久關閉：之後的呼叫會失敗，不會重新啟動。外掛放手的瀏覽器（修改
   option、停用）還在關閉時，絕不會啟動新的瀏覽器。不再回應的瀏覽器會連同它啟動的
   所有 process 一起被強制結束。
-- **網路。** 所有流量都經過對話擁有的過濾代理，每一跳、每個子資源、彈出視窗與
+- **網路。** 所有流量都經過對話擁有的過濾 proxy，每一跳、每個子資源、彈出視窗與
   WebSocket 都會被判斷。loopback 與私有位址預設放行，可用 option 關閉；本機上
   KohakuTerrarium 自己的伺服器埠預設放行，關閉 `allow_host_api` 或啟用沒有
   `host_api: allow` 的 sandbox 時拒絕；link-local 位址

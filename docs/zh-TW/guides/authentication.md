@@ -85,7 +85,7 @@ refuse_public_without_login = true  # 見「來自網際網路的請求」
 
 ## 來自網際網路的請求
 
-沒設登入時，連得到 KT 的人都能用。只要這台電腦上有通道程式，網際網路上的人就都連得到。所以看起來是從 tunnel 或公開代理來的請求（例如用公開網域名稱），KT 拒絕（403），除非設了下面任一項：
+沒設登入時，連得到 KT 的人都能用。只要這台電腦上有通道程式，網際網路上的人就都連得到。所以看起來是從 tunnel 或公開 proxy 來的請求（例如用公開網域名稱），KT 拒絕（403），除非設了下面任一項：
 
 - 主機 token
 - 使用者帳號，且 ``multi_user = "required"``
@@ -105,7 +105,7 @@ refuse_public_without_login = false
 
 要讓另一個 KT 的網頁能用，給它一個代碼，見[其他 KohakuTerrarium 的網頁](use-from-outside.md#其他-kohakuterrarium-的網頁)。之後它用 ``X-KT-Page-Key`` 送自己的金鑰，只對那個網站有效，KT 只存雜湊值。
 
-反向代理改掉 ``Host`` 的話，KT 自己的網頁看起來像別的網站。請讓代理保留 ``Host``；代理自己檢查訪客時也可以按**我已自行保護**。
+反向代理改掉 ``Host`` 的話，KT 自己的網頁看起來像別的網站。請讓 proxy 保留 ``Host``；proxy 自己檢查訪客時也可以按**我已自行保護**。
 
 <a id="通道後面的主機權杖"></a>
 
@@ -149,7 +149,7 @@ kt admin rotate-host-token
 它寫在 ``<config_dir>/config.toml``。程式這樣送：
 
 - HTTP：``Authorization: Bearer <token>``
-- WebSocket：``Sec-WebSocket-Protocol: kt-token.<token>``（建議，不會留在代理的 log），**或**網址後面加 ``?token=<token>``（用 curl 比較方便）。
+- WebSocket：``Sec-WebSocket-Protocol: kt-token.<token>``（建議，不會留在 proxy 的 log），**或**網址後面加 ``?token=<token>``（用 curl 比較方便）。
 
 **網頁在另一個位址時的 WebSocket。** 瀏覽器開 WebSocket 不能帶 token，也不會把 cookie 送到別的位址。所以網頁先用一般請求 ``POST /api/auth/socket-ticket``（內容 ``{"path": "/ws/..."}``）拿一張票，再用 ``?kt_ticket=<ticket>`` 開 WebSocket。一張票只能用一次、只能用在那個路徑、30 秒內有效，權限跟拿票的人一樣。伺服器 log 看不到它。
 
@@ -319,7 +319,7 @@ kt serve start --host 0.0.0.0
 
 把連結 ``<KT 的位址>/#invite=<token>`` 傳給每個人，打開就能取名、設密碼。管理頁建的邀請直接就是這種連結。
 
-坐在那台電腦前的人，或有主機 token、管理員 token 的人，能在網頁建第一個管理員。前面有代理又沒加 `X-Forwarded-For` 之類標頭時，每個人看起來都像坐在那台前：請先建第一個管理員，或設主機 token 加 `loopback_bypass = false` 再開放。
+坐在那台電腦前的人，或有主機 token、管理員 token 的人，能在網頁建第一個管理員。前面有 proxy 又沒加 `X-Forwarded-For` 之類標頭時，每個人看起來都像坐在那台前：請先建第一個管理員，或設主機 token 加 `loopback_bypass = false` 再開放。
 
 `kt admin` 也能列出、停用、刪除帳號、指定管理員、收回邀請，看 [`kt admin`](../reference/cli.md#kt-admin)。它用 `~/.kohakuterrarium`。伺服器啟動時指定了別的資料夾（`--home-dir` 或 `KT_CONFIG_DIR`）的話這裡也要指同一個：
 
@@ -382,7 +382,7 @@ API token 和邀請是隨機產生、資料庫只有雜湊，就算外流也不�
 | 同網路的人找到埠直接打 API | L2 |
 | 室友用共用伺服器改了你的模型設定 | L3 或 L4 |
 | 兩人的對話混在一起 | L4 |
-| 網址裡的 token 留在代理 log | 用子協定送 WebSocket token |
+| 網址裡的 token 留在 proxy log | 用子協定送 WebSocket token |
 
 **擋不住**：
 

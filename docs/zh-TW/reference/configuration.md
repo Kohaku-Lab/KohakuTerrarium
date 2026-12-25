@@ -123,7 +123,7 @@ tags:
 ```text
 anthropic/claude-opus-5.6@reasoning=xhigh                 # 單一 group = option
 codex/gpt-6.2-sol@reasoning=xhigh,speed=fast      # 多 group，用逗號分隔
-anthropic/claude-opus-5.6@xhigh                           # 裸 option；自動解析到
+anthropic/claude-opus-5.6@xhigh                           # 只寫 option；自動解析到
                                                 # 唯一符合的 group
                                                 # (有歧義會失敗)
 ```
@@ -141,7 +141,7 @@ controller:
 
 規則：
 
-- 裸簡寫 (`@xhigh`) 如果有多個 group 都吻合該 option，會被拒絕，請用 `@group=option` 消除歧義。
+- 只寫 option 的簡寫 (`@xhigh`) 如果有多個 group 都吻合該 option，會被拒絕，請用 `@group=option` 消除歧義。
 - 沒有這一組或這個選項時會出錯。
 - Variation patch 只能寫入下列 root：`temperature`、`reasoning_effort`、`service_tier`、`max_context`、`max_output`、`extra_body`、`retry_policy`。其他都會被拒絕。
 - 兩組不能改同一個欄位，否則會出錯，例如兩個選項都設定 `extra_body.reasoning.effort`。
@@ -166,7 +166,7 @@ codex/gpt-6.2-sol@context=500000                # 同一個預算
 | Codex (ChatGPT-OAuth) | 頂層 `reasoning_effort`、`service_tier` | 強度：`low\|medium\|high\|xhigh\|max`。Fast 模式：在 `codex/gpt-6.2-sol` 上用 `speed=fast` variation，它會對映到 `service_tier: priority`。直接寫 `service_tier: fast` 會被 OpenAI API 拒絕。 |
 | OpenAI direct | `extra_body.reasoning.effort` | 完整級距 `none\|low\|medium\|high\|xhigh\|max`。 |
 | OpenRouter | `extra_body.reasoning.effort` | 每個模型有自己的級距，取自 `none\|minimal\|low\|medium\|high\|xhigh\|max`；在模型選擇器裡建立的 preset 提供 OpenRouter 為該模型列出的級別。 |
-| Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 會默默丟掉頂層 `reasoning_effort` / `service_tier`。Opus 4.7、Sonnet 5、Haiku 5.5 起的所有 Claude preset：`low\|medium\|high\|xhigh\|max`。Haiku 4.5 用較舊的 `thinking.budget_tokens`。 |
+| Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 會直接丟掉、也不告訴你頂層 `reasoning_effort` / `service_tier`。Opus 4.7、Sonnet 5、Haiku 5.5 起的所有 Claude preset：`low\|medium\|high\|xhigh\|max`。Haiku 4.5 用較舊的 `thinking.budget_tokens`。 |
 | Gemini direct | `extra_body.extra_body.google.thinking_config.thinking_level` | `MINIMAL` 到 `XHIGH`；每個模型有自己的級距。 |
 | DeepSeek、Qwen、MiniMax | `extra_body.reasoning_effort` | 每個模型有自己的級距。 |
 
@@ -377,7 +377,7 @@ tools:
 | `budget_inherit` | bool | `true` | 共用父 agent 的 `max_iterations`。 |
 | `budget_allocation` | int | 無 | 改用自己的一份預算。 |
 
-簡寫：裸字串會被視為內建 sub-agent 名稱：
+簡寫：只寫一個字串，就當成內建 sub-agent 的名稱：
 
 ```yaml
 subagents:
@@ -491,7 +491,7 @@ sub-agent 的 `compact:` 用[壓縮](#壓縮)的欄位，但預設值不同：`t
 
 一輪結束時，如果它的 sub-agent 或背景工具還在工作，就不送出任何東西；拿到它們結果的那一輪才會送出。繼續執行的指令（例如伺服器）不會擋住任何東西。
 
-簡寫：裸字串等同於 `{to: <str>, with_content: true}`：
+簡寫：只寫一個字串，等於 `{to: <str>, with_content: true}`：
 
 ```yaml
 output_wiring:
@@ -550,7 +550,7 @@ output_wiring:
 | `options` | dict | `{}` | 外掛專屬選項。 |
 | `enabled` | bool | `true` | `false` 載入外掛但先不啟用。 |
 
-沒有 `module` 的項目，或裸字串，指的是內建外掛，沒有的話才是已安裝套件裡的外掛。
+沒有 `module` 的項目，或只寫一個字串，指的是內建外掛，沒有的話才是已安裝套件裡的外掛。
 
 外掛也可以在執行中加入控制器指令與終止投票；那些是 Python 層的擴充點，不是生物 YAML 的欄位。
 
@@ -840,7 +840,7 @@ terrarium:
 | `channels.can_send` | list[str] | `[]` | 生物能發佈的頻道。特權生物能發佈到每一條頻道。 |
 | `output_log` | bool | `false` | 把生物最近說的和做的留在記憶體裡，給把 KT 當成函式庫使用的程式讀：[`creature.get_log_entries()` 與 `creature.get_log_text()`](python.md)。記錄留在生物執行的地方，恢復之後從空的開始。 |
 | `output_log_size` | int | `100` | 記錄保留幾筆，超過時最舊的先丟掉。一筆是一段文字或一個活動，例如一次工具呼叫。 |
-| `output_wiring` | list | `[]` | 框架層級把這隻生物輪次結束的輸出自動送給其他生物。條目形狀見 [輸出接線](#輸出接線)。 |
+| `output_wiring` | list | `[]` | 框架層級把這隻生物輪次結束的輸出自動送給其他生物。條目格式見 [輸出接線](#輸出接線)。 |
 
 配方寫了團隊裡沒有的東西時仍然會執行：`listen` 或 `can_send` 裡的頻道既沒有宣告、也不是成員的名稱，`output_wiring` 的目標不是任何生物的名稱，或 `parent`、`creator` 寫的不是成員。對話上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都會說出來；看起來寫錯的鍵，以及 `root:` 底下的 `name`（root 永遠叫做 `root`）也一樣。
 

@@ -266,7 +266,7 @@ services:
       KT_AUTH_ADMIN_TOKEN_FILE: /run/secrets/admin_token
       KT_AUTH_MULTI_USER: "required"
       KT_AUTH_REGISTRATION: "invite_only"
-      KT_AUTH_LOOPBACK_BYPASS: "0"   # 前面有代理，來自本機的請求不一定是你
+      KT_AUTH_LOOPBACK_BYPASS: "0"   # 前面有 proxy，來自本機的請求不一定是你
     secrets:
       - host_token
       - admin_token

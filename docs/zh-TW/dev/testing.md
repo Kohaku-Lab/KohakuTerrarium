@@ -1,6 +1,6 @@
 ---
 title: 測試
-summary: 測試版面、ScriptedLLM 與 TestAgentBuilder helper，以及如何寫出具決定性的 agent 測試。
+summary: 測試怎麼分、ScriptedLLM 和 TestAgentBuilder 怎麼用，以及怎麼寫出每次結果都一樣的 agent 測試。
 tags:
   - dev
   - testing
@@ -19,7 +19,7 @@ tags:
 層級劃分由 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 的測試慣例強制。
 完整規格見 `tests/README.md`；摘要：
 
-### `tests/e2e/`：從外面看，使用者的一整個 session
+### `tests/e2e/`：從外面看使用者的一整段操作
 
 透過 HTTP、WebSocket、`kt` 指令或真正的頁面。使用者看得到的新功能，
 先加進這裡或 integration 的 journey。
@@ -36,9 +36,8 @@ tags:
 
 ### 層級規則
 
-- **行為斷言，不是形狀斷言。** 每個 mutation 測試都觀察 side
-  effect，不只是回傳的形狀。
-- **真實協作者，不是 mock。** 唯一的接縫是 LLM：
+- **檢查行為，不是檢查格式。** 每個改東西的測試都看實際造成的結果，不只看回傳值長什麼樣。
+- **用真的元件，不用 mock。** 唯一換掉的是 LLM：
   `tests/conftest.py` 對每個測試套用 `kohakuterrarium.testing.llm_seam`，
   所有取得供應商的途徑（`LLM_FACTORY_TARGETS`）都給出 `ScriptedLLM`。
   能傳 `llm=` 就傳；測試供應商類別本身的測試標上
@@ -69,7 +68,7 @@ pytest --no-header -q                     # 安靜一點
 
 `async def test_…` 不需要標記：`pyproject.toml` 設了
 `asyncio_mode = "auto"`。別在測試裡自己呼叫 `asyncio.run()`，
-讓外掛管 event loop。
+讓 pytest 的外掛管 event loop。
 
 ## 需要瀏覽器的測試
 
@@ -110,7 +109,7 @@ pytest tests/integration/screen/test_browser.py tests/unit/browser/driver/test_d
 
 ## 測試 harness
 
-`src/kohakuterrarium/testing/` 匯出四個原語，直接從套件根 import：
+`src/kohakuterrarium/testing/` 匯出四個工具，直接從套件根目錄 import：
 
 ```python
 from kohakuterrarium.testing import (
@@ -121,7 +120,7 @@ from kohakuterrarium.testing import (
 )
 ```
 
-### ScriptedLLM：具決定性的 LLM mock
+### ScriptedLLM：每次回答都固定的假 LLM
 
 `testing/llm.py`。實作 `LLMProvider` 協定，不需要真的打 API。
 餵它一串回應，它會照順序吐出來。
@@ -163,7 +162,7 @@ llm = ScriptedLLM([
 如果只需要一個非串流的回應，呼叫
 `await llm.chat_complete(messages)`（回傳 `ChatResponse`）。
 
-### TestAgentBuilder：輕量的代理組裝
+### TestAgentBuilder：輕量的 agent 組裝
 
 `testing/agent.py`。建一組 `Controller` + `Executor` +
 `OutputRouter`，不需要載 YAML config、也不跑完整的
@@ -255,8 +254,8 @@ er.assert_before("tool_complete", "channel_message")
 ## 慣例
 
 - **用 `ScriptedLLM`，別用供應商層的 mock。** 不要
-  monkey-patch `httpx` 或 OpenAI SDK。Scripted LLM 坐在
-  `LLMProvider` 協定的界線上，這正是控制器跟它互動的那個點。
+  monkey-patch `httpx` 或 OpenAI SDK。Scripted LLM 接在
+  `LLMProvider` 協定這一層，控制器正是在這裡跟模型打交道。
 - **測試裡不要用對話儲存，除非你就是在測持久化。**
   預設 harness 會跳過 `SessionStore`。如果是 CLI integration
   test 要呼叫 `kt run`，加 `--no-session`（或對應選項）。
@@ -285,8 +284,7 @@ er.assert_before("tool_complete", "channel_message")
 每個核心資料夾在 `tests/integration/` 有一個工作流程檔，例如 `tests/integration/creature/test_core.py`、
 `tests/integration/sessions/test_session.py` 和 `tests/integration/teams/test_terrarium.py`。同一個流程的下一步，加進原本的函式。
 
-完整的使用者 journey 放在 `tests/e2e/`：一個 journey 一個厚重
-的函式。範例：
+完整的使用者 journey 放在 `tests/e2e/`：一個 journey 一個很長的函式。範例：
 
 - `tests/e2e/machines/test_journey.py`：`{programmatic, HTTP+WS} ×
   多節點`，驅動兩個真實的 lab worker（透過 `RealLabWorker`

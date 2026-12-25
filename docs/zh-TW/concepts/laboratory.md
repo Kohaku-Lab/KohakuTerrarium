@@ -40,7 +40,7 @@ user-facing UI (web / CLI / TUI / desktop)
     Terrarium           ← 執行期引擎：圖、頻道、熱插拔
       │
       ▼
-    Creatures           ← 真正的代理（LLM + 工具 + …）
+    Creatures           ← 真正的 agent（LLM + 工具 + …）
 ```
 
 一個 process、沒有網路：沒有連接埠等待 worker，這台電腦上的生物也不會等待
@@ -105,7 +105,7 @@ worker 出示的 token 決定它加入哪一個主機。
 Lab 的傳輸層是純粹的 WebSocket（生產環境用 `wss://`），不是
 gRPC、不是原始 TCP、也不是 QUIC。三個原因：
 
-1. **它能不變樣地穿越 Cloudflare / nginx / 公司代理。**
+1. **它能不變樣地穿越 Cloudflare / nginx / 公司 proxy。**
    單一一個 TCP/443 跳躍就承載整個協定。不必設防火牆規則、
    也不必另開 signalling 通道。
 2. **瀏覽器會講這個。** Studio 的網頁 UI 與 worker client

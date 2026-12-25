@@ -9,7 +9,7 @@ tags:
 
 # HTTP 與 WebSocket API
 
-套件內建 FastAPI server (`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`) 怎麼從程式使用：對話、回答的內容與聊天協定。所有 route 的清單在[另一頁](http-routes.md)。這個 API 是 Vue SPA 的後端，任何想從 process 外控制代理與生態瓶的 client 都可以用它。
+套件內建 FastAPI server (`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`) 怎麼從程式使用：對話、回答的內容與聊天協定。所有 route 的清單在[另一頁](http-routes.md)。這個 API 是 Vue SPA 的後端，任何想從 process 外控制 agent 與生態瓶的 client 都可以用它。
 
 對話怎麼儲存，見[對話持久化](../concepts/impl-notes/session-persistence.md)。怎麼用，見[從 Python 使用](../guides/programmatic-usage.md)和[前端版面](../guides/frontend-layout.md)。
 
@@ -415,7 +415,7 @@ Response：`{"deleted": [名稱], "joined": [名稱], "failed": [{"name", "error
 
 對話的基本資料，以及可以打開哪些對話和頻道。
 
-- Response：`{"session_name", "meta", "summary", "preview", "targets"}`，targets 包含代理名稱、`"root"`、`"ch:<channel>"`。`summary` 是對話的摘要，`preview` 是沒有名字也沒有摘要的對話裡第一句說的話。
+- Response：`{"session_name", "meta", "summary", "preview", "targets"}`，targets 包含 agent 名稱、`"root"`、`"ch:<channel>"`。`summary` 是對話的摘要，`preview` 是沒有名字也沒有摘要的對話裡第一句說的話。
 
 ### `GET /api/sessions/{session_name}/history/{target}`
 
@@ -435,13 +435,13 @@ Query 參數：
 | `q` | str | 必填 | Query。 |
 | `mode` | `auto\|fts\|semantic\|hybrid` | `auto` | 搜尋模式。 |
 | `k` | int | `10` | 最多回幾筆。 |
-| `agent` | str |（無）| 依代理過濾。 |
+| `agent` | str |（無）| 依 agent 過濾。 |
 | `type` | str，可重複 |（無）| 只要這些類型的事件：`user`、`text`、`tool_call`、`tool_result`、`trigger`、`channel`、`subagent`。其他值回傳 `400`。 |
 | `tool` | str |（無）| 只要這個工具的呼叫與結果。 |
 
 Response：`{"session_name", "query", "mode", "k", "count", "results", "warning"?}`；`warning` 說明為什麼只用關鍵字搜尋。每筆 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 
-Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會用 live embedder，否則從 config 載入。
+Side effect：未建索引的事件會索引起來 (冪等)；agent 執行中會用 live embedder，否則從 config 載入。
 
 ### `WS /ws/sessions/{session_name}/search/build`
 
@@ -736,7 +736,7 @@ process 啟動期間，關於生物的請求會等待；process 停下時回傳 
 
 ## 共生者
 
-在 KT 外面管理呼叫者帳號的整個 KT 的代理，見[共生者](../guides/symbionts.md#整個-kt)。帳號和 laboratory host 的規則和 Gems 相同。
+在 KT 外面管理呼叫者帳號的整個 KT 的 agent，見[共生者](../guides/symbionts.md#整個-kt)。帳號和 laboratory host 的規則和 Gems 相同。
 
 | 方法與路徑 | 用途 |
 |---|---|
@@ -784,7 +784,7 @@ Body 與語義：
 - 每個變更 body 都攜帶 `expected_revision`（`progress` 例外，它僅追加）
   和可選的 `idempotency_key`。陳舊的 revision 是 `409`；用同一個冪等鍵
   配不同內容也是 `409`。
-- detail/回應形狀是 service 的 `DriveView` 序列化（record + assignment
+- detail／回應的格式是 service 的 `DriveView` 序列化（record + assignment
   + 衍生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態
   提案，沒有則為 null。`goes_on_at` 是最近幾個輪沒有進展的 Drive 何時繼續，
@@ -1221,8 +1221,8 @@ Response：`{"status": "removed", "name"}`。
 
 ### Drive 執行期
 
-經 Studio 設定門面的、節點定向的 [Drive](../concepts/multi-agent/drive.md)
-設定（絕不是裸檔案編輯）。每個 endpoint 取一個可選的 `?node=<id>` query 參數
+透過 Studio 設定介面、按節點的 [Drive](../concepts/multi-agent/drive.md)
+設定（絕不是直接改檔案）。每個 endpoint 取一個可選的 `?node=<id>` query 參數
 （省略 / `_host` = host 自己的 config home；一個已連線的 worker id route
 到那個 worker 的設定轉接器）。讀取是開放的；**儲存與套用都需要 admin**，
 且是刻意分離的操作。見
@@ -1352,7 +1352,7 @@ client 離開後，這一輪會繼續。
 
 ### `WS /ws/files/{agent_id}`
 
-對代理工作資料夾做檔案變動監看。
+對 agent 工作資料夾做檔案變動監看。
 
 送出：
 
@@ -1686,7 +1686,7 @@ Request / response 用到的 Pydantic 模型。
 
 ## 事件型別
 
-事件會持久化到 `SessionStore`，並透過 WebSocket 串流。每個事件都帶 `type`、`source` (來源代理/生物名稱)、`ts` (Unix 秒)。
+事件會持久化到 `SessionStore`，並透過 WebSocket 串流。每個事件都帶 `type`、`source` (來源 agent/生物名稱)、`ts` (Unix 秒)。
 
 - `text`：串流文字 chunk。
   - `content: str`。
