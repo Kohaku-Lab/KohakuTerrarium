@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { reactive } from "vue"
 
 const store = reactive({
+  sessionId: "s1",
   loading: false,
   selectedId: "d1",
   records: {},

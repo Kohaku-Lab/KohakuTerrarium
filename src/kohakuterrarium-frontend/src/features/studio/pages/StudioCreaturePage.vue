@@ -1,41 +1,18 @@
 <template>
   <div class="h-full w-full">
-    <EditorFrame frame-id="creature-editor" :active-tab="activeTab">
-      <template #head>
-        <CreatureHead :name="creature.name || displayName" :dirty="creature.dirty" :saving="creature.saving" @back="goBack" @save="onSave" @discard="onDiscard" @run="onRun" />
+    <RaiseFrame v-model:side="side" :name="creature.config.name || creatureNameProp" :description="creature.config.description || ''" :rename="rename" :wide="!!part" :marks="marks" @back="goBack">
+      <template #actions>
+        <KButton variant="secondary" icon="i-carbon-play" :disabled="creature.saving || !creature.saved" :title="creature.dirty ? t('studioApp.run.saveFirst') : t('studioApp.run.hint')" data-test="creature-run" @click="onRun">{{ t("studioApp.run.label") }}</KButton>
       </template>
-
-      <template #left>
-        <CreaturePool />
+      <template #build><TalkBody kind="keeper" :raised="raised" /></template>
+      <template #build-tools><TalkTools kind="keeper" :raised="raised" /></template>
+      <template #try><TalkBody kind="trial" :raised="raised" /></template>
+      <template #try-tools><TalkTools kind="trial" :raised="raised" /></template>
+      <template #parts>
+        <PartsAside :part="part" :saves="raised.saves.value" :differs="raised.differs.value" :copying="copying" :before-id="raised.state.value?.before || ''" :building="!!raised.state.value?.keeper?.busy" :save="raised.save" @open="part = $event" @retry="raised.reload" @take-files="raised.takeFiles" @discard="raised.discard" @copy="onCopy" @run-team="(team) => (run = { mode: 'terrarium', config: team.ref })" />
       </template>
-
-      <template #main>
-        <div v-if="creature.loading && !creature.saved" class="h-full flex items-center justify-center text-warm-500 kt-text-body">
-          {{ t("studio.common.loading") }}
-        </div>
-        <div v-else-if="creature.error" class="h-full flex flex-col items-center justify-center gap-2 text-warm-500 px-6">
-          <div class="i-carbon-warning text-2xl text-coral" />
-          <div class="max-w-full kt-text-body text-coral whitespace-pre-line [overflow-wrap:anywhere]">
-            {{ creature.error.message || t("studio.common.error") }}
-          </div>
-          <KButton variant="ghost" size="sm" @click="reload">
-            {{ t("common.retry") }}
-          </KButton>
-        </div>
-        <div v-else class="h-full flex flex-col">
-          <RefusalLine v-if="creature.refusal" :refusal="creature.refusal" unsaved />
-          <RunningNote v-else-if="saves" :creatures="[creature.name]" :saves="saves" />
-          <CreatureMain class="flex-1 min-h-0" :config="creature.config" :prompts="creature.prompts" :effective="creature.effective" :validation-errors="creature.validationErrors" :validation-warnings="creature.validationWarnings" @patch="onPatch" @remove="onRemove" @patch-entry="onPatchEntry" @prompt="(file, text) => creature.setPromptFile(file, text)" @override="(kind, name) => creature.addModule(kind, name)">
-            <template #note>
-              <PackageNote v-if="creature.saved" :pkg="ws.summary?.package">
-                <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || creature.saving" data-test="creature-copy" @click="onCopy">{{ t(copyTexts(ws.summary?.package).button) }}</KButton>
-              </PackageNote>
-            </template>
-          </CreatureMain>
-        </div>
-      </template>
-    </EditorFrame>
-    <NewSessionDialog v-if="runConfig" :initial-config="runConfig" @started="(run) => run.opened && setAppMode('terrarium')" @close="runConfig = ''" />
+    </RaiseFrame>
+    <NewSessionDialog v-if="run.config" :mode="run.mode" :initial-config="run.config" @started="(started) => started.opened && setAppMode('terrarium')" @close="run = {}" />
   </div>
 </template>
 
@@ -43,19 +20,19 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import { copyTexts } from "@/features/catalog/packageCopy"
 import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
-import { creatureAPI } from "@/features/studio/api/api"
+import { creatureAPI, raiseAPI } from "@/features/studio/api/api"
+import { folderOf } from "@/features/studio/app/studioKinds"
 import { PROJECT_REF, rememberWorkspace } from "@/features/studio/app/useStudioRoute"
 import KButton from "@/features/studio/common/KButton.vue"
-import RefusalLine from "@/features/studio/common/RefusalLine.vue"
-import RunningNote from "@/features/studio/common/RunningNote.vue"
-import PackageNote from "@/features/catalog/PackageNote.vue"
-import { copyTexts } from "@/features/catalog/packageCopy"
-import CreatureHead from "@/features/studio/creature/CreatureHead.vue"
-import CreatureMain from "@/features/studio/creature/CreatureMain.vue"
-import CreaturePool from "@/features/studio/creature/CreaturePool.vue"
-import EditorFrame from "@/features/studio/frame/EditorFrame.vue"
+import PartsAside from "@/features/studio/raise/anatomy/PartsAside.vue"
+import RaiseFrame from "@/features/studio/raise/frame/RaiseFrame.vue"
+import { leavePart, takePart } from "@/features/studio/raise/openPart"
+import TalkBody from "@/features/studio/raise/talk/TalkBody.vue"
+import TalkTools from "@/features/studio/raise/talk/TalkTools.vue"
+import { useRaised } from "@/features/studio/raise/useRaised"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
@@ -64,90 +41,52 @@ import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/studioTexts"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 
+/** A creature being raised: the talk with it or with the keeper in the middle, what it is made of beside it. */
 const props = defineProps({
+  /** The name of its folder. */
   creatureNameProp: { type: String, required: true },
 })
 
 const { t } = useI18n()
 const studioNav = useStudioNav()
-
 const ws = useStudioWorkspaceStore()
 const creature = useStudioCreatureStore()
 const catalog = useStudioCatalogStore()
 
 registerUnsaved("studio", () => creature.dirty)
 
-const displayName = computed(() => props.creatureNameProp)
+const raised = useRaised(() => props.creatureNameProp, { moved })
+const side = computed({ get: () => raised.side.value, set: raised.show })
+const part = ref(takePart(props.creatureNameProp))
+watch(part, (id) => leavePart(props.creatureNameProp, id))
+const run = ref({})
+const copying = ref(false)
 
-const activeTab = ref("creature")
+const markOf = (talk) => (talk?.asks ? "asks" : talk?.busy ? "busy" : "")
+const marks = computed(() => ({ build: markOf(raised.state.value?.keeper), try: markOf(raised.state.value?.trial) }))
 
-onMounted(async () => {
-  await ws.hydrate()
-  if (!ws.isOpen) {
-    return
+function moved(name) {
+  leavePart(name, part.value)
+  studioNav.openCreature(name)
+}
+
+/** Unsaved changes go along; the page follows once the server has moved it. */
+async function rename(to) {
+  try {
+    await raiseAPI.rename(props.creatureNameProp, to)
+  } catch (err) {
+    ElMessage.error(err?.message || String(err))
+    return false
   }
-  await Promise.all([catalog.fetchAll(), reload()])
-  window.addEventListener("keydown", onKeyDown, { capture: true })
-  window.addEventListener("beforeunload", onBeforeUnload)
-})
-
-onUnmounted(() => {
-  window.removeEventListener("keydown", onKeyDown, { capture: true })
-  window.removeEventListener("beforeunload", onBeforeUnload)
-  creature.close()
-})
-
-watch(displayName, async (n, prev) => {
-  if (n !== prev) await reload()
-})
-
-async function reload() {
-  saves.value = 0
-  if (displayName.value) {
-    await creature.load(displayName.value)
-  }
+  // Also when the page was left meanwhile.
+  void ws.refresh().catch(() => {})
+  await raised.look()
 }
 
 function goBack() {
-  if (ws.root) {
-    studioNav.openWorkspace(ws.root)
-  } else {
-    studioNav.openHome()
-  }
+  if (ws.root) studioNav.openWorkspace(ws.root)
+  else studioNav.openHome()
 }
-
-function onPatch(path, value) {
-  creature.patch(path, value)
-}
-
-function onRemove(kind, name) {
-  creature.removeModule(kind, name)
-}
-
-function onPatchEntry(kind, name, key, value) {
-  creature.patchEntry(kind, name, key, value)
-}
-
-const saves = ref(0)
-
-/** Write the creature; whether that worked. */
-async function save() {
-  const res = await creature.save()
-  if (!res?.ok) return false
-  saves.value += 1
-  ws.refresh().catch(() => {})
-  return true
-}
-
-function onSave() {
-  if (creature.dirty && !creature.saving) save()
-}
-
-function onDiscard() {
-  creature.discard()
-}
-
-const copying = ref(false)
 
 /** Open a copy in the user's own project; what is not saved yet goes with it. */
 async function onCopy() {
@@ -169,7 +108,7 @@ async function onCopy() {
     ElMessage.success(t(done, { name: made.name }))
     studioNav.openCreature(made.name, { workspace: made.root })
     // Under another name the page loads it by itself.
-    await Promise.all([catalog.fetchAll(), made.name === displayName.value ? reload() : null])
+    if (made.name === props.creatureNameProp) await Promise.all([catalog.fetchAll(), raised.reload(), raised.look()])
   } catch (err) {
     ElMessage.error(err?.message || String(err))
   } finally {
@@ -177,30 +116,34 @@ async function onCopy() {
   }
 }
 
-const runConfig = ref("")
-
 /** Run starts a session from what is on disk, so unsaved edits are saved first. */
 async function onRun() {
-  if (creature.dirty && !(await save())) return
-  const name = creature.name || displayName.value
-  const listed = ws.creatures.find((c) => c.name === name)
-  runConfig.value = listed?.ref || creature.saved?.path || ""
+  if (!(await raised.save())) return
+  const listed = ws.creatures.find((one) => folderOf(one) === props.creatureNameProp)
+  run.value = { mode: "creature", config: listed?.ref || creature.saved?.path || "" }
 }
 
-function onKeyDown(e) {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-    e.preventDefault()
-    onSave()
-  }
-  if (e.key === "Escape" && document.activeElement instanceof HTMLElement) {
-    document.activeElement.blur()
-  }
+function onKeyDown(event) {
+  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return
+  event.preventDefault()
+  void raised.save()
 }
 
-function onBeforeUnload(e) {
-  if (creature.dirty) {
-    e.preventDefault()
-    e.returnValue = ""
-  }
+function onBeforeUnload(event) {
+  if (!creature.dirty) return
+  event.preventDefault()
+  event.returnValue = ""
 }
+
+onMounted(async () => {
+  window.addEventListener("keydown", onKeyDown, { capture: true })
+  window.addEventListener("beforeunload", onBeforeUnload)
+  await ws.hydrate()
+  if (ws.isOpen) await Promise.all([catalog.fetchAll(), raised.reload()])
+})
+onUnmounted(() => {
+  window.removeEventListener("keydown", onKeyDown, { capture: true })
+  window.removeEventListener("beforeunload", onBeforeUnload)
+  creature.close()
+})
 </script>

@@ -1,6 +1,7 @@
 """The page of a server: its own files, and the page itself for every other address."""
 
 import asyncio
+import os
 from pathlib import Path
 
 import httpx
@@ -32,6 +33,19 @@ def test_the_page_answers_and_is_asked_for_again_each_time(web, url):
     answer = TestClient(create_app(static_dir=web)).get(url)
     assert (answer.status_code, answer.text) == (200, PAGE)
     assert answer.headers["cache-control"] == "no-cache"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows signs in to network folders")
+@pytest.mark.parametrize("url", ["/%5C%5Cfar%5Cshare%5Ca", "/assets/%5C%5Cfar%5Cs%5Ca"])
+def test_an_address_opens_no_network_folder(web, monkeypatch, url):
+    looked, look = [], os.stat
+    monkeypatch.setattr(
+        os,
+        "stat",
+        lambda path, *a, **more: looked.append(str(path)) or look(path, *a, **more),
+    )
+    TestClient(create_app(static_dir=web)).get(url)
+    assert not [path for path in looked if "far" in path]
 
 
 def test_a_file_is_sent_as_it_is_and_the_api_never_answers_with_the_page(web):

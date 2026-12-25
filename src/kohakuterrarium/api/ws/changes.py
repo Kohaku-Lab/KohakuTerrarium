@@ -49,7 +49,15 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
     active_session_row,
     active_session_rows,
 )
-from kohakuterrarium.api.routes.sessions_v2.drives import drive_principal, drive_rows
+from kohakuterrarium.api.routes.sessions_v2.drives import (
+    drive_principal,
+    drive_rows,
+    get_drive,
+    list_audit,
+    list_deliveries,
+    list_progress,
+)
+from kohakuterrarium.api.routes.sessions_v2.guests import guests_of
 from kohakuterrarium.api.routes.symbionts import get_symbionts, symbiont_rows
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import KTError
@@ -132,6 +140,28 @@ async def _drives(caller: Caller, session_id: str) -> Any:
     return await drive_rows(
         caller.service(), session_id, caller.principal, include_terminal=True
     )
+
+
+async def _drive(caller: Caller, address: str) -> Any:
+    """What the view of one Drive shows."""
+    names = _parts(address, 2)
+    if names is None:
+        return None
+    service = caller.service()
+    return [
+        await read(*names, service, caller.principal)
+        for read in (get_drive, list_deliveries, list_progress, list_audit)
+    ]
+
+
+async def _guests(caller: Caller, session_id: str) -> Any:
+    listed = await guests_of(
+        session_id, caller.websocket, caller.service(), caller.user
+    )
+    for guest in listed["guests"]:
+        # Told in minutes; one that listens is heard of all the time.
+        guest["last_seen"] = (guest.get("last_seen") or 0) // 60
+    return listed
 
 
 async def _metrics(caller: Caller, _: str) -> Any:
@@ -227,9 +257,15 @@ async def _returns(caller: Caller, _: str) -> Any:
     return failed_on_workers(caller.service())
 
 
-async def _pearl(caller: Caller, address: str) -> Any:
+def _parts(address: str, count: int) -> list[str] | None:
+    """The ``count`` names in ``address``, each encoded like in a URL."""
     names = [unquote(part) for part in address.split("/")]
-    if len(names) != 3:
+    return names if len(names) == count else None
+
+
+async def _pearl(caller: Caller, address: str) -> Any:
+    names = _parts(address, 3)
+    if names is None:
         return None
     path = await asyncio.to_thread(caller.folders.exact, names[0])
     return await stamp_of(caller.service(), path, *names[1:])
@@ -258,6 +294,9 @@ KINDS: dict[str, Kind] = {
     # ``pearl:<session>/<creature>/<pearl>``, each part encoded like in a URL.
     "pearl": Kind(_pearl, of_one=True, news=True, turns=True),
     "drives": Kind(_drives, beats=2, of_one=True),
+    # ``drive:<session>/<drive>``.
+    "drive": Kind(_drive, beats=2, of_one=True, turns=True),
+    "guests": Kind(_guests, of_one=True, news=True),
     "metrics": Kind(_metrics, beats=2),
     "projects": Kind(_projects, news=True),
     "saved_sessions": Kind(_saved_sessions, news=True),

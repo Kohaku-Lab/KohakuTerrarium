@@ -23,6 +23,7 @@ from kohakuterrarium.session.pearls.read import (
 )
 from kohakuterrarium.session.pearls.record import EVENT_TYPE
 from kohakuterrarium.session.pearls.told import USER, leave_change
+from kohakuterrarium.session.pearls.written import write_out
 
 _LOCKS: WeakKeyDictionary[Any, asyncio.Lock] = WeakKeyDictionary()
 
@@ -64,7 +65,8 @@ def change_saved_pearl(
 ) -> dict[str, Any]:
     """``save``, ``restore`` or set the ``state`` of a pearl (requires blocking).
 
-    Returns the pearls of ``agent``. ``what`` is as for a running creature.
+    Returns the pearls of ``agent`` once the file has the change. ``what`` is as for a
+    running creature.
     """
     match do:
         case "save":
@@ -80,12 +82,15 @@ def change_saved_pearl(
             _set_state(store, agent, pearl_id, **what)
         case _:
             raise InvalidRequestError(f"This needs a running session: {do}")
+    write_out(store)
     return pearl_lists(store, agent)
 
 
 def _add(store: Any, agent: str, newest: KeptVersion | None, made: OwnVersion) -> None:
+    pearl_id = made.record["pearl_id"]
     _record(store, agent, made)
-    now = saved_version(store, agent, made.record["pearl_id"])
+    write_out(store)
+    now = saved_version(store, agent, pearl_id)
     if newest is not None and now is not None:
         _leave(store, agent, newest, now)
 
@@ -101,6 +106,7 @@ def _leave(
 def _record(store: Any, agent: str, made: OwnVersion) -> None:
     record, place = made.record, last_place(store, agent)
     pearl_id = record["pearl_id"]
+    store.append_event(agent, EVENT_TYPE, record, **place)
     if record["kind"] == "page":
         hosts = tuple(record["allowed_hosts"])
         html = made.content.decode("utf-8")
@@ -111,7 +117,6 @@ def _record(store: Any, agent: str, made: OwnVersion) -> None:
         }
         shown = {"widget_id": pearl_id, "patch": patch}
         store.append_event(agent, "widget_update", shown, **place)
-    store.append_event(agent, EVENT_TYPE, record, **place)
 
 
 def _set_state(store: Any, agent: str, pearl_id: str, state: dict[str, Any]) -> None:
