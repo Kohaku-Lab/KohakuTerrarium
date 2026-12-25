@@ -1,6 +1,6 @@
 """Selective, read-only session queries through independent read-only handles.
 
-Each table is opened read-only on first use (``vault_read.open_read_table``),
+The file is opened read-only at the first use of a table (``open_read_file``),
 so a view never writes, never creates sidecars on a checkpointed file, and
 never shares a live store's connections. A live store in this process has its
 buffered events flushed first so the view observes them. Occupancy is
@@ -41,8 +41,13 @@ from kohakuterrarium.session.store.records.conversation.storage import Conversat
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.session.vault.lenient import LenientTable
-from kohakuterrarium.session.vault.library import KVault
-from kohakuterrarium.session.vault.read import AbsentTable, OpenedOnUse, open_read_table
+from kohakuterrarium.session.vault.library import KVault, Vault
+from kohakuterrarium.session.vault.read import (
+    AbsentTable,
+    OpenedOnUse,
+    open_read_file,
+    read_table,
+)
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -78,6 +83,7 @@ class SessionReadView:
 
     def __init__(self, path: str | Path) -> None:
         self._source = coerce_fs_path(path).expanduser().resolve(strict=True)
+        self._file: Vault | None = None
         self._handles: dict[str, KVault | None] = {}
         self._joined: JoinedNames | None = None
         self._closed = False
@@ -109,7 +115,7 @@ class SessionReadView:
         self._check_open()
         if table not in self._handles:
             try:
-                opened = open_read_table(self._source, table, snapshot=True)
+                opened = self._opened(table)
             except Exception as exc:
                 if self._source.exists():
                     raise
@@ -132,6 +138,11 @@ class SessionReadView:
                     *map(self._or_absent, ("messages", "meta")),
                 )
         return self._handles[table]
+
+    def _opened(self, table: str) -> KVault | None:
+        if self._file is None:
+            self._file = open_read_file(self._source, snapshot=True)
+        return read_table(self._file, table)
 
     def _or_absent(self, table: str) -> Any:
         found = self._table(table)
@@ -168,8 +179,7 @@ class SessionReadView:
 
     def _open_paths(self) -> Any:
         self._check_open()
-        paths = open_read_table(self._source, _PATHS, snapshot=True)
-        self._handles[_PATHS] = paths
+        paths = self._opened(_PATHS)
         return AbsentTable(_PATHS) if paths is None else paths
 
     def get(self, table: str, key: str, default: Any = None) -> Any:
@@ -292,24 +302,14 @@ class SessionReadView:
         if self._closed:
             return
         self._closed = True
-        released = True
-        primary: BaseException | None = None
-        for vault in self._handles.values():
-            if vault is None:
-                continue
-            try:
-                if not dispose(vault):
-                    released = False
-            except BaseException as exc:
-                released = False
-                if primary is None:
-                    primary = exc
         self._handles.clear()
-        lease, self._resource_lease = self._resource_lease, None
-        if lease is not None:
-            lease.finish(source_released=released)
-        if primary is not None:
-            raise primary
+        released = False
+        try:
+            released = self._file is None or dispose(self._file)
+        finally:
+            lease, self._resource_lease = self._resource_lease, None
+            if lease is not None:
+                lease.finish(source_released=released)
 
     def __enter__(self) -> "SessionReadView":
         return self

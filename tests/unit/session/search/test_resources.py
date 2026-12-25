@@ -4,6 +4,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from kohakuvault import Vault
 
 import kohakuterrarium.session.search.index as memory_module
 import kohakuterrarium.session.search.resources as resources_module
@@ -12,7 +13,6 @@ from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.resources import IndexResources
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.handles import dispose, is_disposed
-
 from tests.unit.session.search.former_index import write_former_index
 
 UNCERTAIN = "legacy_release_uncertain"
@@ -35,11 +35,10 @@ def path(tmp_path):
 @pytest.fixture
 def memory(path):
     memory = HistoryIndex(str(path))
-    handles = [memory._keywords._vault, memory._state, memory._vectors._vault]
+    file = memory._file
     yield memory
     memory.close()
-    for handle in handles:
-        dispose(handle)
+    dispose(file)
 
 
 def test_an_index_and_a_store_hold_the_file_each_for_itself(path, memory):
@@ -56,20 +55,19 @@ def test_an_index_and_a_store_hold_the_file_each_for_itself(path, memory):
 
 
 def test_nothing_is_opened_after_the_close(path, memory):
-    del memory._keywords._vault._vault
     memory.close()
     with pytest.raises(RuntimeError, match="closed"):
-        memory._resources.open(memory_module.TextVault, str(path), table="extra")
+        memory._resources.open(Vault, str(path))
     assert refusal(path) is None
 
 
 @pytest.mark.parametrize("failure", [RuntimeError, KeyboardInterrupt])
-@pytest.mark.parametrize("failed", ["keywords", "state", "vectors", "dropped-alone"])
+@pytest.mark.parametrize("failed", ["file", "second", "dropped-alone"])
 def test_a_handle_that_could_not_be_released_is_tried_again(
     path, memory, monkeypatch, failed, failure
 ):
-    tables = [memory._keywords._vault, memory._state, memory._vectors._vault]
-    handle = tables[{"state": 1, "vectors": 2}.get(failed, 0)]
+    second = memory._resources.open(Vault, str(path))
+    handle = second if failed == "second" else memory._file
 
     def failing(asked):
         if asked is handle:
@@ -90,21 +88,21 @@ def test_a_handle_that_could_not_be_released_is_tried_again(
     assert refusal(path) is not None
     memory.close()
     memory.close()
-    assert all(is_disposed(table) for table in tables)
+    assert is_disposed(memory._file) and is_disposed(second)
     assert refusal(path) == UNCERTAIN
 
 
 @pytest.mark.parametrize("failure", [OSError, KeyboardInterrupt])
-def test_a_table_whose_own_close_fails_leaves_the_file_uncertain(
+def test_a_file_whose_own_close_fails_leaves_it_uncertain(
     path, memory, monkeypatch, failure
 ):
-    close = memory._state.close
+    close = memory._file.close
 
     def failing():
         close()
-        raise failure("state cleanup failed")
+        raise failure("cleanup failed")
 
-    monkeypatch.setattr(memory._state, "close", failing)
+    monkeypatch.setattr(memory._file, "close", failing)
     if failure is KeyboardInterrupt:
         with pytest.raises(KeyboardInterrupt):
             memory.close()
@@ -119,23 +117,22 @@ def test_a_table_whose_own_close_fails_leaves_the_file_uncertain(
 
 def test_an_index_that_opens_halfway_releases_what_it_had(path, monkeypatch):
     opened, reasons = [], []
-    make = memory_module.KVault
 
-    def open_state(*args, **kwargs):
-        reasons.append(try_fast(path, eligible=True).reason)
-        opened.append(make(*args, **kwargs))
-        return opened[-1]
+    class Failing(Vault):
+        def __init__(self, *args, **kwargs):
+            reasons.append(try_fast(path, eligible=True).reason)
+            super().__init__(*args, **kwargs)
+            opened.append(self)
 
-    def fail(*args, **kwargs):
-        raise OSError("native open failed")
+        def text(self, *args, **kwargs):
+            raise OSError("no table")
 
-    monkeypatch.setattr(memory_module, "KVault", open_state)
-    monkeypatch.setattr(memory_module, "TextVault", fail)
-    with pytest.raises(OSError, match="native open failed"):
+    monkeypatch.setattr(memory_module, "Vault", Failing)
+    with pytest.raises(OSError, match="no table"):
         HistoryIndex(str(path))
     assert reasons == ["legacy_enrolled"]
     assert is_disposed(opened[0])
-    assert refusal(path) == UNCERTAIN
+    assert refusal(path) is None
     assert GATE.snapshot(path).legacy_active == 0
 
 
@@ -196,13 +193,10 @@ def test_the_file_stays_taken_while_a_handle_is_under_way(path, memory, during):
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         if during == "open":
-            make = held(memory_module.KVault)
-            tasks = [
-                executor.submit(memory._resources.open, make, str(path), table="lazy")
-            ]
+            tasks = [executor.submit(memory._resources.open, held(Vault), str(path))]
             opened = tasks[:]
         else:
-            memory._state.close = held(memory._state.close)
+            memory._file.close = held(memory._file.close)
             tasks = [executor.submit(memory.close)]
         try:
             assert entered.wait(5)
