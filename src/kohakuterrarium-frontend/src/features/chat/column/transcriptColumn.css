@@ -104,6 +104,23 @@
   .kt-v2-transcript :deep(.kt-conversation-list :is(.kt-below-answer, .kt-conversation-file-note)) {
     margin-top: 1.5rem;
   }
+  /* A row that is a card as wide as the column stands clear of the buttons above it. */
+  .kt-v2-transcript
+    :deep(
+      .kt-conversation-list
+        > :has(.chat-msg-actions--left)
+        + .kt-transcript-message-anchor
+        + :not(:has(> .kt-conversation-user-bubble))
+    ),
+  .kt-v2-transcript
+    :deep(
+      .kt-conversation-list
+        > :has(> .chat-msg-actions--right)
+        + .kt-transcript-message-anchor
+        + :has(> .kt-answer-width > :first-child > .kt-conversation-parts > .is-tool:first-child)
+    ) {
+    margin-top: 0.5rem;
+  }
 }
 .kt-v2-transcript--narrow :deep(.kt-conversation-list) {
   max-width: none;
