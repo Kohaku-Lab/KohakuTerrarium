@@ -4,7 +4,6 @@
     <ConversationStrip v-if="strip" :narrow="narrow" />
     <div v-if="empty" ref="greetingEl" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
       <RoomEmpty v-if="room.channel.value" />
-      <slot v-else-if="listening" name="silent" />
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
     <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :reconnecting="chat.wsStatus === 'reconnecting' && !(chat.awaitsFirstConnection && opening) && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw">
@@ -25,7 +24,7 @@
           <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" />
           <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" @greeted="wake" @change="ctx.changeLook(creature)" />
           <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
-          <ChatComposerBar v-else-if="!listening" v-model:choosing="choosing" :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
+          <ChatComposerBar v-else v-model:choosing="choosing" :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
         </div>
       </div>
     </div>
@@ -133,8 +132,6 @@ const props = defineProps({
   fewRows: { type: Boolean, default: false },
   narrow: { type: Boolean, default: false },
   strip: { type: Boolean, default: true },
-  // Without a message box: what is said to it comes from elsewhere on the page. The slot `silent` stands in the empty conversation.
-  listening: { type: Boolean, default: false },
   // Size of the figure on the composer in px, 0 for none; by itself one for the width of the page.
   figureSize: { type: Number, default: undefined },
   // The place whose text size it has (`platform/textSize/places.js`).
@@ -319,7 +316,7 @@ function pointAt(file) {
 provide(DROPPED_REFERENCE, ({ event, paths }) => labelOf(event ? droppedFile(event) : handedOverAs(paths)))
 
 useDesktopFileDrop(columnEl, {
-  enabled: () => !!tabKey.value && !movePending.value && !props.listening,
+  enabled: () => !!tabKey.value && !movePending.value,
   onHover: (value) => (dragOver.value = value),
   onPaths: (paths) => {
     const file = handedOverAs(paths)

@@ -148,4 +148,5 @@ class TestNotesAndCodeEntries:
             "code": {"skills.enabled": "{}", "n": 3},
             "recorded": True,
             "earlier": {"plan": "x"},
+            "files": [],
         }

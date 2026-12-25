@@ -86,7 +86,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 import SchemaFormField from "./SchemaFormField.vue"
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const props = defineProps({
   kind: { type: String, required: true }, // tool | subagent | trigger | plugin
@@ -137,7 +137,7 @@ const declared = ref(null)
 const formValues = ref({})
 let taken = ""
 
-const presentation = (values) => modulePresentation({ type: "plugin", name: props.name, schema: declared.value }, values, t)
+const presentation = (values) => modulePresentation({ type: "plugin", name: props.name, schema: declared.value }, values, t, locale.value)
 
 /** Put what was changed in the form into the entry; an emptied option leaves it. */
 async function take(_name, values) {

@@ -177,7 +177,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Die Gruppen als JSON einfügen",
     ),
     "Variation groups:": (
-        "變化組：",
+        "變體組：",
         "变体组：",
         "バリエーションのグループ：",
         "변형 그룹:",
@@ -268,7 +268,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Dienststufe",
     ),
     "Variations": (
-        "變化",
+        "變體",
         "变体",
         "バリエーション",
         "변형",
@@ -296,7 +296,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Zusätzlicher Anfrageinhalt, als JSON",
     ),
     "Variation groups": (
-        "變化組",
+        "變體組",
         "变体组",
         "バリエーションのグループ",
         "변형 그룹",

@@ -2,22 +2,22 @@
 
 WORDS: dict[str, tuple[str, ...]] = {
     "There are {count} Drive graphs in this session; choose one with --graph: {names}": (
-        "這個工作階段有 {count} 個圖；請用 --graph 選一個：{names}",
-        "这个会话有 {count} 个图；请用 --graph 选一个：{names}",
+        "這個工作階段有 {count} 個關係圖；請用 --graph 選一個：{names}",
+        "这个会话有 {count} 个关系图；请用 --graph 选一个：{names}",
         "このセッションにはグラフが {count} 個あります。--graph で選んでください：{names}",
         "이 세션에는 그래프가 {count}개 있습니다. --graph로 고르세요: {names}",
         "Diese Sitzung hat {count} Graphen; wähle einen mit --graph: {names}",
     ),
     "There is no graph {name}. There are: {names}": (
-        "沒有圖 {name}。有的是：{names}",
-        "没有图 {name}。有的是：{names}",
+        "沒有關係圖 {name}。有的是：{names}",
+        "没有关系图 {name}。有的是：{names}",
         "グラフ {name} はありません。あるもの：{names}",
         "그래프 {name}이(가) 없습니다. 있는 것: {names}",
         "Einen Graphen {name} gibt es nicht. Es gibt: {names}",
     ),
     "This session has no graph.": (
-        "這個工作階段沒有圖。",
-        "这个会话没有图。",
+        "這個工作階段沒有關係圖。",
+        "这个会话没有关系图。",
         "このセッションにはグラフがありません。",
         "이 세션에는 그래프가 없습니다.",
         "Diese Sitzung hat keinen Graphen.",

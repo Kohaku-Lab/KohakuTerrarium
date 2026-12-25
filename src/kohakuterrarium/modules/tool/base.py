@@ -46,9 +46,13 @@ class DefaultMaxOutput(int):
         room = room or current_room()
         limit = room.of(self)
         if room.round is not None:
-            share = room.round.share * int(DEFAULT_MAX_OUTPUT) // OUTPUT_TOKENS
-            limit = min(limit, share)
+            limit = min(limit, self.of_tokens(room.round.share))
         return DefaultMaxOutput(limit)
+
+    @classmethod
+    def of_tokens(cls, tokens: int) -> "DefaultMaxOutput":
+        """The limit that holds for ``tokens``."""
+        return cls(tokens * int(DEFAULT_MAX_OUTPUT) // OUTPUT_TOKENS)
 
 
 # The tokens that :data:`DEFAULT_MAX_OUTPUT` holds for.

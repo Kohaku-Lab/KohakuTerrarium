@@ -43,13 +43,14 @@ KINDS: dict[str, Kind] = {
     "hold": Kind(("keys", "steps")),
     "repeat": Kind(("steps",), ("times", "until")),
     "picture": Kind(may=("region",), acts=False),
+    "listen": Kind(("seconds",), acts=False),
     "run": Kind(("code",), ("language", "timeout")),
 }
 # Those of every whole screen, where a menu opens under the pointer; a script opens
-# programs where a place has no ``open``.
-OF_A_DESKTOP = frozenset(KINDS) - {"menu", "open"}
+# programs where a place has no ``open``, and not every place has a sound of its own.
+OF_A_DESKTOP = frozenset(KINDS) - {"menu", "open", "listen"}
 # Steps this package does itself; the rest go to the screen.
-OWN = frozenset({"wait", "check", "hold", "repeat", "picture"})
+OWN = frozenset({"wait", "check", "hold", "repeat", "picture", "listen"})
 
 FIELDS: dict[str, str] = {
     "x": NUMBER,
@@ -68,6 +69,7 @@ FIELDS: dict[str, str] = {
     "that": CONDITION,
     "timeout": NUMBER,
     "times": WHOLE,
+    "seconds": NUMBER,
     "nth": WHOLE,
     "steps": STEPS,
     "region": REGION,

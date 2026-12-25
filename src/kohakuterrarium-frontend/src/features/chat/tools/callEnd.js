@@ -12,6 +12,13 @@ const STOPPED = {
   "User manually interrupted this job.": "chat.call.stoppedByYou",
 }
 
+const EXITED = /^(?:ERROR|Error): (?:Command|Python|Tool) exited with code (-?\d+)\s*(?:\n|$)/
+
+/** The code a program ended with when that alone is why the call failed, or null. */
+export function exitCode(result) {
+  return typeof result === "string" ? (EXITED.exec(result.trim())?.[1] ?? null) : null
+}
+
 /** Whether `result` says that the call was refused, so that it never ran. */
 export function wasRefused(result) {
   return Boolean(plainEnd(result)?.values.tool)

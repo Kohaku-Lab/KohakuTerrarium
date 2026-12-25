@@ -22,20 +22,23 @@ def absent_sender(engine: Any, graph_id: str) -> Delivery:
 
     It waits until the sender's session is resumed; that of a removed one is lost.
     """
-    removed = graph_id in engine._topology.graphs
+    here = graph_id in engine._topology.graphs
+    removed = here and not engine.arrivals.is_coming(graph_id)
     return Delivery.LOST if removed else Delivery.HELD
 
 
 def tell_sender(
     engine: Any, creature_id: str | None, graph_id: str, text: str, content: Any
 ) -> bool:
-    """Tell it ``text`` and what ``content`` was; False while its session does not run.
+    """Tell it ``text`` and what ``content`` was; False until its session runs.
 
     A creature that was removed or stopped is told nothing.
     """
     if not creature_id:
         return True
     creature = engine._creatures.get(creature_id)
+    if creature is not None and engine.arrivals.is_coming(creature.graph_id):
+        return False
     if creature is None:
         return absent_sender(engine, graph_id) is Delivery.LOST
     if creature.is_running:

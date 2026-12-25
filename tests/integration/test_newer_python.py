@@ -1,5 +1,6 @@
 """KT comes with a newer Python: the libraries that packages brought are there again."""
 
+import asyncio
 import subprocess
 import sys
 import sysconfig
@@ -100,12 +101,12 @@ async def test_the_libraries_come_again_with_a_newer_python(
     creature = "@extra/creatures/one"
     with pytest.raises(Exception, match="demo_top"):
         await Agent.build(creature)
-    doctor_cli()
+    await asyncio.to_thread(doctor_cli)
     said = capsys.readouterr().out
     assert "extra: " in said and "saved: " in said and "bare: " not in said
 
     away.rename(deep)
-    doctor_cli()
+    await asyncio.to_thread(doctor_cli)
     said = capsys.readouterr().out
     assert "extra: " not in said and "saved: " not in said
     assert "word_of_the_library" in (await Agent.build(creature)).tools

@@ -129,8 +129,9 @@ def elide_stale_tool_results(conversation: Any, keep: Set[str] = frozenset()) ->
 
 def estimate_message_tokens(msg: Any) -> int:
     """Conservatively estimate one message's model-visible tokens."""
-    total_chars = 0
-    total_chars += text_weight(extract_message_text(msg) or "")
+    if getattr(msg, "fitted", None) is not None:
+        msg = msg.as_sent()
+    total_chars = text_weight(extract_message_text(msg) or "")
     parts = getattr(msg, "content", None)
     for part in parts if isinstance(parts, list) else ():
         for one in (getattr(part, "shown", None) or {}).get("parts", ()):

@@ -30,7 +30,7 @@ DTOs vs live objects:
 """
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
 from contextlib import aclosing
 from typing import Any, Protocol, runtime_checkable
 
@@ -253,8 +253,10 @@ class TerrariumService(
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta: ...
 
     async def rename_channel(
-        self, graph_id: str, old: str, new: str, *, across: bool = False
-    ) -> str: ...
+        self, graph_id: str, old: str, new: str, *, team: Collection[str] = ()
+    ) -> str:
+        """Rename a channel; ``team`` are the graphs of its team on all machines."""
+        ...
 
     async def channel_history(
         self,
@@ -315,7 +317,13 @@ class TerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
-    ) -> DisconnectionResult: ...
+        heard_elsewhere: Collection[str] = (),
+    ) -> DisconnectionResult:
+        """Have the receiver no longer hear the sender.
+
+        ``heard_elsewhere`` are channels that creatures on other machines listen to.
+        """
+        ...
 
     # === Interaction ===
 
@@ -766,9 +774,9 @@ class LocalTerrariumService(
         return await self._engine.remove_channel(graph_id, name)
 
     async def rename_channel(
-        self, graph_id: str, old: str, new: str, *, across: bool = False
+        self, graph_id: str, old: str, new: str, *, team: Collection[str] = ()
     ) -> str:
-        return await self._engine.rename_channel(graph_id, old, new, across=across)
+        return await self._engine.rename_channel(graph_id, old, new, team=team)
 
     async def channel_history(
         self,
@@ -817,11 +825,17 @@ class LocalTerrariumService(
             available = env.shared_channels.list_channels()
             raise ValueError(f"Channel {name!r} not found. Available: {available}")
         if message_id and any(m.message_id == message_id for m in ch.history):
-            return SentToChannel(message_id)
-        msg = _ChannelMessage(sender=sender, content=content, reply_to=reply_to)
-        if message_id:
-            msg.message_id = message_id
-        return await send_and_confirm(ch, msg)
+            sent = SentToChannel(message_id)
+        else:
+            msg = _ChannelMessage(sender=sender, content=content, reply_to=reply_to)
+            if message_id:
+                msg.message_id = message_id
+            sent = await send_and_confirm(ch, msg)
+        store = self._engine._session_stores.get(graph_id)
+        if store is not None and not store.closed:
+            # Told as sent once it outlasts a power cut.
+            await store.run(store.secure)
+        return sent
 
     async def connect(
         self,
@@ -841,8 +855,11 @@ class LocalTerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
+        heard_elsewhere: Collection[str] = (),
     ) -> DisconnectionResult:
-        return await self._engine.disconnect(sender_id, receiver_id, channel=channel)
+        return await self._engine.disconnect(
+            sender_id, receiver_id, channel=channel, heard_elsewhere=heard_elsewhere
+        )
 
     # === Interaction ===
 
