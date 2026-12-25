@@ -11,7 +11,8 @@
 import { computed, ref } from "vue"
 
 import { useI18n } from "@/platform/i18n/i18n"
-import { COUNTS, RATIOS, UNLIMITED, asOption, fromOption, optionsFor } from "@/features/graph/model/data/spawn"
+import { optionsFor } from "@/design/form/optionsFor"
+import { COUNTS, RATIOS, UNLIMITED, asOption, fromOption } from "@/features/graph/model/data/spawn"
 
 /**
  * Selects for spawn limits: `limits` holds the ones to show of `limit`,

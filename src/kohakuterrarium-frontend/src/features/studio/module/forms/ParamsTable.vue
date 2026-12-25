@@ -38,8 +38,8 @@ const TYPE_HINT_OPTIONS = ["str", "int", "float", "bool", "list[str]", "dict", "
 
 <script setup>
 import KCheckbox from "@/features/studio/common/KCheckbox.vue"
-import KInput from "@/features/studio/common/KInput.vue"
-import KSelect from "@/features/studio/common/KSelect.vue"
+import KInput from "@/design/form/KInput.vue"
+import KSelect from "@/design/form/KSelect.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()

@@ -48,7 +48,7 @@
 <script setup>
 import KCheckbox from "@/features/studio/common/KCheckbox.vue"
 import KField from "@/features/studio/common/KField.vue"
-import KInput from "@/features/studio/common/KInput.vue"
+import KInput from "@/design/form/KInput.vue"
 import ExecuteBodyEditor from "@/features/studio/module/forms/ExecuteBodyEditor.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
