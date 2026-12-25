@@ -67,6 +67,7 @@ async def start(shell: "KtuiShell", wanted: Wanted, graph_id: str, channel: str)
             name=wanted.name,
             settings=asking_first(),
         )
+        await shell.engine.enroll_members(graph_id)
         return creature.name
     if not wanted.machine:
         return await adding.add(wanted.config, wanted.name)

@@ -126,6 +126,15 @@ def _write_creature_config(
     return cdir
 
 
+async def _teams(host) -> list[set[str]]:
+    """The ids of the creatures of each session that the graph page draws."""
+    drawn = await asyncio.wait_for(
+        host.http.get("/api/runtime/graph"), timeout=OP_TIMEOUT
+    )
+    graphs = drawn.json()["graphs"]
+    return [{one["creature_id"] for one in graph["creatures"]} for graph in graphs]
+
+
 async def _drain_chat(ws, message: str, *, idle: float = 4.0, hard: float = 30.0):
     """Send one user turn over the chat WS; return all assistant text + activity.
 
@@ -2288,6 +2297,15 @@ async def _drive_journey(
 
     # === 27. user removes a wire (creature → channel) via the wire DELETE ==
     async with bugs.step("27 delete creature → channel wire"):
+        # alpha hears bravo on ch2: that holds the two together without this wire.
+        hears = await asyncio.wait_for(
+            host.http.post(
+                f"/api/sessions/topology/{graph_a}/creatures/{a_id}/wire",
+                json={"channel": "ch2", "direction": "listen"},
+            ),
+            timeout=OP_TIMEOUT,
+        )
+        bugs.check("27 alpha hears ch2", hears.status_code == 200, hears.text[:300])
         dd = await asyncio.wait_for(
             host.http.request(
                 "DELETE",
@@ -2300,6 +2318,12 @@ async def _drive_journey(
             "27 delete alpha → ch1 wire 200",
             dd.status_code == 200,
             f"{dd.status_code} {dd.text[:400]}",
+        )
+        teams = await _teams(host)
+        bugs.check(
+            "27 the two stay together by ch2",
+            any({a_id, b_id} <= team for team in teams),
+            repr(teams),
         )
 
     # === 27b. A privileged creature sends without a send wire =====
@@ -3097,6 +3121,25 @@ async def _drive_journey(
             "29d unified /disconnect returns 200",
             rr.status_code == 200,
             f"{rr.status_code} {rr.text[:400]}",
+        )
+        teams = await _teams(host)
+        bugs.check(
+            "29d without a line between them they are two sessions",
+            not any({a_id, b_id} <= team for team in teams),
+            repr(teams),
+        )
+        rr = await asyncio.wait_for(
+            host.http.post(
+                f"/api/sessions/topology/{graph_a}/connect",
+                json={"sender": a_id, "receiver": b_id, "channel": "ch1"},
+            ),
+            timeout=OP_TIMEOUT,
+        )
+        teams = await _teams(host)
+        bugs.check(
+            "29d connected again they are one",
+            rr.status_code == 200 and any({a_id, b_id} <= team for team in teams),
+            f"{rr.status_code} {rr.text[:300]} {teams!r}",
         )
 
     # === 29e. session list shows our session with persisted state =
