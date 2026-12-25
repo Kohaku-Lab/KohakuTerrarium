@@ -5,6 +5,7 @@ import asyncio
 import pytest
 
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.core.jobs.job import JobResult
 from kohakuterrarium.core.tools.results import put_results
 from kohakuterrarium.llm.message import ImagePart, TextPart
@@ -18,7 +19,7 @@ STOPPED = {"error": "stopped"}
     [
         (JobResult("bash_x", output="hello", exit_code=0), "OK", ["hello"]),
         (JobResult("bash_x", output="hello"), "OK", ["hello"]),
-        (JobResult("bash_x", output="bad", exit_code=2), "exit=2", ["bad"]),
+        (JobResult("bash_x", output="bad", exit_code=2), "ERROR", ["code 2", "bad"]),
         (JobResult("bash_x", error="boom", output="part"), "ERROR", ["boom", "part"]),
         (RuntimeError("crash"), "ERROR", ["crash"]),
         (asyncio.CancelledError(), "INTERRUPTED", []),
@@ -31,8 +32,7 @@ def test_a_result_answers_its_call(result, state, words):
     for conversation, is_native in ((native, True), (text, False)):
         put_results(
             conversation,
-            ["bash_x"],
-            {"bash_x": result},
+            [ending_of("bash_x", result)],
             {"bash_x": "call_1"},
             native=is_native,
         )
@@ -42,18 +42,18 @@ def test_a_result_answers_its_call(result, state, words):
     assert feedback.content.startswith(f"## bash_x - {state}\n")
     for word in words:
         assert word in answer.content and word in feedback.content
-    ended_by_itself = state in ("OK", "exit=2")
-    assert answer.content.lower().startswith(state.lower()) is not ended_by_itself
+    assert answer.content.lower().startswith(state.lower()) is (state != "OK")
 
 
 def test_pictures_of_a_result_stay_pictures_between_the_words_of_others():
     picture = ImagePart(url="file:///synthetic/page.png")
-    results = {
-        "show_1": JobResult("show_1", output=[TextPart(text="a page"), picture]),
-        "bash_2": JobResult("bash_2", output="ok"),
-    }
+    results = [
+        JobResult("show_1", output=[TextPart(text="a page"), picture]),
+        JobResult("bash_2", output="ok"),
+    ]
+    endings = [ending_of(result.job_id, result) for result in results]
     conversation = Conversation()
-    put_results(conversation, results, results, {}, native=False)
+    put_results(conversation, endings, {}, native=False)
     (message,) = conversation.get_messages()
     assert [part for part in message.content if isinstance(part, ImagePart)] == [
         picture

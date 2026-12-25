@@ -14,13 +14,13 @@ export default {
   "settings.modules.nativeTools": "Provider-native tools",
   "settings.modules.groupByOrigin": "Group by origin",
   "settings.modules.originHint":
-    "Tools marked builtin run on this machine. When another source replaces a tool of the same name, the list shows the active one.",
+    "Tools marked builtin run on this machine. When another source replaces a tool of the same name, the list shows the active one. A tool you turn off is off for the sub-agents too.",
   "settings.modules.standing.browser.shared":
     "Works in the shared browser, with the logins from the settings.",
   "settings.modules.standing.browser.limited":
-    "Uses an empty browser of its own, because its network is limited. The logins from the settings do not count in it.",
+    "Uses an empty browser of its own, because its network is limited. The logins from the settings are not used there.",
   "settings.modules.standing.browser.own":
-    "Uses a browser of its own, as its options say. The logins from the settings do not count in it.",
+    "Uses a browser of its own, as its options say. The logins from the settings are not used there.",
   "settings.modules.standing.browser.apart":
     "Uses an empty browser of its own, because its account may not use the programs of the computer.",
   "settings.modules.standing.browser.closed": "The browser is not turned on.",

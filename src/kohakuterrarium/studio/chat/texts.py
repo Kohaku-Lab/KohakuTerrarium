@@ -7,8 +7,7 @@ SORRY: dict[str, str] = {
     "works; KT shows the reason.",
     "zh-TW": "⚠️ 我剛才沒能回答。我會自己再試，恢復後馬上回覆你；原因可以在 KT 裡看到。",
     "zh-CN": "⚠️ 我刚才没能回答。我会自己再试，恢复后马上回复你；原因可以在 KT 里看到。",
-    "ja": "⚠️ いま答えられませんでした。自動でやり直し、直りしだいお返事します。"
-    "理由は KT で確認できます。",
+    "ja": "⚠️ 今は答えられませんでした。自動でやり直し、直りしだいお返事します。理由は KT で確認できます。",
     "ko": "⚠️ 방금은 답하지 못했습니다. 계속 다시 시도하고, 되는 대로 답하겠습니다. "
     "이유는 KT에서 볼 수 있습니다.",
     "de": "⚠️ Ich konnte gerade nicht antworten. Ich versuche es weiter und antworte, "
@@ -37,8 +36,7 @@ HELLO: dict[str, str] = {
     "文字、圖片、檔案都行。",
     "zh-CN": "👋 我是 {name}，来自你的 KohakuTerrarium。之后可以直接在这里找我，"
     "文字、图片、文件都行。",
-    "ja": "👋 {name} です。あなたの KohakuTerrarium から来ました。文章も画像も"
-    "ファイルも、いつでもここに送ってください。",
+    "ja": "👋 KohakuTerrarium の {name} です。文章も画像もファイルも、いつでもここに送ってください。",
     "ko": "👋 당신의 KohakuTerrarium에서 온 {name}입니다. 글, 사진, 파일 모두 "
     "언제든 여기로 보내 주세요.",
     "de": "👋 {name} ist da, aus deinem KohakuTerrarium. Schreib mir hier jederzeit: "

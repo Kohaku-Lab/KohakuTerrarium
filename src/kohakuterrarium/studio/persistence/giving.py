@@ -24,7 +24,7 @@ from kohakuterrarium.session.building import (
     place,
 )
 from kohakuterrarium.session.given import GIVEN_KEY, given_by
-from kohakuterrarium.session.machines import MACHINE_KEYS, is_of_worker
+from kohakuterrarium.session.machines.holder import MACHINE_KEYS, is_of_worker
 from kohakuterrarium.session.migrations import path_for_version
 from kohakuterrarium.session.repair.damage import damaged_error, shows_damage
 from kohakuterrarium.session.resume.target import current_file

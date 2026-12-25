@@ -22,7 +22,7 @@ tags:
 | 為執行中的一隻生物開關外掛、改它的選項 | 工作階段的 **設定** → **工具與外掛** | `/plugin` | |
 | 每個新工作階段的預設 | 設定 → **工具與外掛** | | |
 | 為執行中的一隻生物關掉某個工具 | 工作階段的 **設定** → **工具與外掛** | `/module` | |
-| 寫進生物本身 | **Studio** → 該生物 | | 生物設定的 `plugins:` |
+| 寫進生物本身 | **Studio** → 該生物 → **習慣** | | 生物設定的 `plugins:` |
 | 安裝套件裡的外掛 | **資源庫** → **瀏覽** | | `kt install @<name>` |
 
 <a id="什麼時候該寫-plugintool-或-module"></a>
@@ -140,7 +140,7 @@ class ToolGuard(BasePlugin):
 
 ### 外掛的持久狀態
 
-`context.get_session_state(key)` / `set_session_state(key, value)` 保存工作階段裡所有生物共用的狀態。
+`context.get_session_state(key)` / `set_session_state(key, value)` 保存工作階段裡所有生物共用的狀態。團隊分布在幾台機器上時，每台機器各存一份；使用者一律允許的工具（`permgate`）由 KT 保持一致。
 
 要在恢復工作階段後仍然存在的狀態，用 `context.get_state(key)` 與 `context.set_state(key, value)`。寫入的內容只屬於這個生物名稱與這個外掛名稱，即使多隻生物共用一個工作階段儲存。沒有連上 store 時，讀取回傳 `None`，寫入不做任何事。
 
@@ -464,7 +464,7 @@ Sandbox 用兩個 hook：
 - 以名稱保持關閉。被移除後再次註冊的工具（外掛停用後再啟用、以相同名稱呼叫 `add_tool`）仍然是關閉的。
 - 會隨工作階段儲存，恢復（resume）時在 agent 執行任何東西之前再次關閉。
 
-這個開關只作用於該 agent。子代理依自己的設定建立工具集，保留它列出的每個工具。
+這個開關作用於該 agent 和它的子代理：子代理的 `tools` 只能在 agent 已開啟的工具中再縮小範圍。
 框架工具（`info`、`skill`、`send_channel`、`group_send`）也可以關閉；`/module`
 會顯示警告，說明哪些功能會停止運作。`info` 關閉期間，原本需要先讀取文件的工具不會被阻擋。
 

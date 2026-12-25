@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog, to_ref
+from kohakuterrarium.utils.language import system_language
 
 LOCAL_SOURCE = "local"
 
@@ -98,7 +99,7 @@ def enumerate_runnables() -> list[RunnableGroup]:
             name=entry.name,
             kind=entry.type,
             source=source,
-            description=_clean_description(entry.description or ""),
+            description=_clean_description(entry.described(system_language()) or ""),
             model=entry.model or "",
             members=tuple(entry.creatures),
         )

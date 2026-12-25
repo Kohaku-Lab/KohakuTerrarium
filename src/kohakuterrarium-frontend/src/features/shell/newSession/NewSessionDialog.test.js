@@ -17,7 +17,9 @@ vi.mock("@/platform/api/api", () => ({
 vi.mock("@/features/shell/tabs/store/tabs", () => ({
   useTabsStore: () => ({ createSession, openTab }),
 }))
-vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (k) => k }) }))
+vi.mock("@/platform/i18n/i18n", () => ({
+  useI18n: () => ({ t: (k) => k, describe: (row) => row.description }),
+}))
 vi.mock("@/features/shell/newSession/randomName", () => ({
   randomNameFor: (kind) => `random-${kind}`,
 }))

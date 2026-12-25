@@ -188,8 +188,13 @@ def test_the_approvals_question_is_answered_for_the_whole_kt(host):
 
 
 @pytest.mark.real_llm_provider
-def test_the_tutorial_opens_a_practice_session_and_ends(host):
+def test_the_tutorial_opens_a_practice_session_and_ends(host, tmp_path):
     client = host()
+    own = tmp_path / "own"
+    own.mkdir()
+    (own / "config.yaml").write_text(
+        "name: own\ncontroller: {llm: demo/demo-en}\n", encoding="utf-8"
+    )
 
     def do(action, **more):
         answer = client.post("/api/setup/tutorial", json={"action": action, **more})
@@ -206,8 +211,27 @@ def test_the_tutorial_opens_a_practice_session_and_ends(host):
         assert Path(client.get("/api/setup").json()["practice"]).is_dir()
         assert do("done", lesson="creature")["lesson"]["done"]
         assert do("next")["lesson"]["number"] == 2
+
+        def begin_own() -> str:
+            """Start a session outside the practice; the one that was put away for it."""
+            body = {"config_path": str(own), "pwd": str(tmp_path)}
+            answer = client.post("/api/sessions/active/creature", json=body)
+            assert answer.status_code == 200, answer.text
+            return answer.json().get("put_away", "")
+
+        assert begin_own() == "", "its lessons go on"
         assert do("leave")["lesson"] is None
-        assert client.get("/api/setup/tutorial").json()["session_id"]
+        assert not client.get("/api/setup").json()["lessons_over"]
+        practised = client.get("/api/setup/tutorial").json()["session_id"]
+        assert practised and begin_own() == practised
+        open_now = [s["session_id"] for s in client.get("/api/sessions/active").json()]
+        assert practised not in open_now and len(open_now) == 2
+
+        # through to the end, they are over
+        view = do("start", demo=True)
+        while view["lesson"]:
+            view = do("next")
+        assert client.get("/api/setup").json()["lessons_over"]
         assert not do("remove")["session_id"]
         assert client.get("/api/setup").json()["practice"] == ""
 

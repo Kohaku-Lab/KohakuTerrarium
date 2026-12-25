@@ -25,6 +25,7 @@ import { registerViewWidgetRenderer } from "@/features/chat/widgets/view/registe
 import { registerBuiltinTabKinds } from "@/features/shell/macro/registerBuiltins"
 import { registerSetupSection } from "@/features/setup/section"
 import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
+import { beginSidebar } from "@/features/shell/store/sidebarStart"
 import { takePlace } from "@/features/shell/places/places"
 import { closeQuestionsOnBack } from "@/platform/navigation/windowBack"
 import { takeConnectLink } from "@/features/accounts/hosts/useConnectIntent"
@@ -38,10 +39,12 @@ import { installDefaultContextMenuGuard } from "@/platform/desktop/defaultContex
 import { installPictureMenu } from "@/features/pictures/pictureMenu"
 import { installCutWords } from "@/design/dom/cutWords"
 import { installElementLocale } from "@/platform/i18n/elementLocale"
+import { afterFirstList, awaitFirstList } from "@/platform/pageVersion/firstList"
 import { loadLaterIcons } from "@/platform/pageVersion/laterIcons"
 import { loadView, prefetchViews } from "@/platform/pageVersion/lazyView"
 import { watchPageVersion } from "@/platform/pageVersion/pageVersion"
 import { watchTyping } from "@/platform/pageVersion/unsavedWork"
+import { installHeardParts } from "@/platform/announce/heardParts"
 import { installLayers } from "@/platform/keyboard/focus/layers"
 import { installRegions } from "@/platform/keyboard/focus/regions"
 import { installInputMethodGuard } from "@/platform/keyboard/inputMethod"
@@ -106,6 +109,10 @@ async function bootstrap() {
 
   app.use(pinia)
   useAuthStore().invitation = invitation
+  if (!secondary) {
+    awaitFirstList()
+    beginSidebar()
+  }
   installElementLocale(app)
   installChatLabels(app, (key) => useI18n().t(key))
   app.use(router)
@@ -125,6 +132,7 @@ async function bootstrap() {
   installRegions()
   installArrowKeys()
   installPlainFields()
+  installHeardParts()
   installPictureMenu()
   installDefaultContextMenuGuard()
   installCutWords()
@@ -146,7 +154,7 @@ async function bootstrap() {
     return
   }
   app.mount("#app")
-  loadLaterIcons()
+  void afterFirstList().then(loadLaterIcons)
   listenToEditor()
   startUiExtensions()
   if (!secondary) {

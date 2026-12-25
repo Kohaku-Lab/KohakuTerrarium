@@ -14,7 +14,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.session.machines import TEAM_KEY, is_of_worker
+from kohakuterrarium.session.machines.holder import TEAM_KEY, is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.opening import once_open
 from kohakuterrarium.studio._runtime import as_engine

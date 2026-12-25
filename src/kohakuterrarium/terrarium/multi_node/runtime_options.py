@@ -111,10 +111,14 @@ class MultiNodeRuntimeOptionsMixin:
         creature_id: str,
         plugin_name: str,
         enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]:
         return await self._route_per_creature(
             creature_id,
-            lambda svc: svc.toggle_plugin(creature_id, plugin_name, enabled),
+            lambda svc: svc.toggle_plugin(
+                creature_id, plugin_name, enabled, by_hand=by_hand
+            ),
         )
 
     async def list_modules(self, creature_id: str) -> list[dict[str, Any]]:

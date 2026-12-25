@@ -84,6 +84,10 @@ this reflects KT's selection even while the harness is considering a switch. If
 it rejects the switch, the next read reflects the restored selection.
 This describes the host controller, not a separate sub-agent or compaction call.
 
+`context.room` is the context of the same model. `room.small` is true below 100,000 tokens,
+`room.tokens` is the size (0 when unknown), and `room.of(limit)` is the part of a limit of
+yours that is in proportion to it. A plugin that adds much to the prompt should follow it.
+
 ---
 
 ## What a plugin can ask of its creature
@@ -229,6 +233,11 @@ approval is pending, the invocation is blocked with a retry error rather than
 executed under stale approval. Parent budget accounting, context hooks, and
 lifecycle hooks are not inherited.
 
+A guard with `guards_calls = True`, as `sandbox` and `permgate` have it, is told of when it
+fails: a call of the creature itself goes on when `pre_tool_execute` raises anything but
+`PluginBlockError`, and the user reads for each such call that it was not checked. A call of
+a sub-agent is refused then.
+
 The builtin `sandbox` and `permgate` opt in. `permgate` honors live parent policy,
 and "Always allow" counts for the whole session: parent, sub-agents and the other
 creatures of the graph.
@@ -265,7 +274,7 @@ All callbacks are fire-and-forget. Their return value is ignored.
 | Hook | Signature | Fired when |
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` completed. |
-| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` begins; its background sub-agents have ended. |
+| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` has ended the running turn (its `on_turn_end` came before) and the background sub-agents. `on_unload` follows. |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | Any event is injected into the controller. |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | The turn `event` opened has finished, before `processing_end` is emitted. `interrupted` is true when the user cut it short. |
 | `on_interrupt` | `async on_interrupt() -> None` | The user interrupts the agent. |

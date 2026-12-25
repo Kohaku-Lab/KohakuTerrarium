@@ -29,7 +29,12 @@ class ModuleSettings(Protocol):
     ) -> dict[str, Any]: ...
 
     async def toggle_plugin(
-        self, creature_id: str, plugin_name: str, enabled: bool
+        self,
+        creature_id: str,
+        plugin_name: str,
+        enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]: ...
 
 
@@ -67,7 +72,9 @@ async def apply_defaults(
             and "enabled" in saved
             and module.get("configured_enabled") is None
         ):
-            await service.toggle_plugin(creature_id, name, saved["enabled"])
+            await service.toggle_plugin(
+                creature_id, name, saved["enabled"], by_hand=False
+            )
 
 
 class _OwnModules:
@@ -85,9 +92,16 @@ class _OwnModules:
         return agent_set_module_options(self._agent, module_type, module_name, values)
 
     async def toggle_plugin(
-        self, _creature_id: str, plugin_name: str, enabled: bool
+        self,
+        _creature_id: str,
+        plugin_name: str,
+        enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]:
-        return await agent_toggle_plugin(self._agent, plugin_name, enabled)
+        return await agent_toggle_plugin(
+            self._agent, plugin_name, enabled, by_hand=by_hand
+        )
 
 
 __all__ = ["ModuleSettings", "apply_defaults", "give_settings"]

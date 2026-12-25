@@ -41,6 +41,8 @@ LITTLE_ROOM = "{program} gives {model} only {room} tokens of context. KT leaves 
 LESS_ROOM = "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 AS_TEXT = "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them."
 
+REQUEST_CUT = "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything. A long text is better kept in a file, which the creature reads in parts."
+
 
 def _away(note: Mapping[str, Any]) -> Iterator[str]:
     since, until = away_times(note)
@@ -192,6 +194,10 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             ]
         case "little_room":
             said = [_little_room(note)]
+        case "request_cut":
+            sizes = {key: f"{note[key]:,}" for key in ("size", "room")}
+            named = {key: note[key] for key in ("program", "model")}
+            said = [say(REQUEST_CUT, **named, **sizes)]
         case "calls_as_text":
             said = [say(AS_TEXT, model=note["model"])]
         case "key_missing":
@@ -199,6 +205,9 @@ def file_note_line(note: Mapping[str, Any]) -> str:
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
             said = [say(line, plugin=note["plugin"], hook=note["hook"]), note["error"]]
+        case "call_unchecked":
+            line = "The plugin “{plugin}” failed, so this call of {tool} went on without its check."
+            said = [say(line, plugin=note["plugin"], tool=note["tool"]), note["error"]]
         case _:
             parts = [
                 many(note[key], *words)

@@ -1,5 +1,7 @@
 """The words of the user and of the creatures in a session file, in searchable blocks."""
 
+import math
+import time
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import partial
@@ -30,26 +32,50 @@ class SaidSince:
 
     blocks: list[SaidBlock]
     after: dict[str, str]
+    # Whether it goes to the end of the session.
+    whole: bool = True
 
 
-def read_said(path: Path, after: Mapping[str, str]) -> SaidSince:
-    """What the session at ``path`` says beyond ``after`` (blocking)."""
+class _Reach:
+    """How far each agent is read, and when to stop."""
+
+    def __init__(self, after: Mapping[str, str], until: float) -> None:
+        self.after = dict(after)
+        self._until = until
+        self._read = False
+
+    @property
+    def over(self) -> bool:
+        """Whether the time is over; never before one event is read."""
+        return self._read and time.monotonic() >= self._until
+
+    def events(self, rows: Iterable[tuple[str, Any]], agent: str) -> Iterator[Any]:
+        """The events of ``rows`` while there is time."""
+        for key, event in rows:
+            if self.over:
+                return
+            self.after[agent], self._read = key, True
+            yield event
+
+
+def read_said(
+    path: Path, after: Mapping[str, str], *, until: float = math.inf
+) -> SaidSince:
+    """What the session at ``path`` says beyond ``after`` (blocking).
+
+    It ends at the time ``until`` of ``time.monotonic()``, then not ``whole``; what is
+    left begins at the new ``after``.
+    """
     blocks: list[SaidBlock] = []
-    reached = dict(after)
+    reach = _Reach(after, until)
     with SessionReadView(path) as reader:
         for agent in reader.load_meta()["agents"]:
-            is_new = partial(lt, reached.get(agent, ""))
+            if reach.over:
+                break
+            is_new = partial(lt, reach.after.get(agent, ""))
             rows = reader.items("events", prefix=f"{agent}:e", wanted=is_new)
-            blocks += _blocks(agent, _noting(rows, agent, reached))
-    return SaidSince(blocks, reached)
-
-
-def _noting(
-    rows: Iterable[tuple[str, Any]], agent: str, reached: dict[str, str]
-) -> Iterator[Any]:
-    for key, event in rows:
-        reached[agent] = key
-        yield event
+            blocks += _blocks(agent, reach.events(rows, agent))
+    return SaidSince(blocks, reach.after, whole=not reach.over)
 
 
 def _blocks(agent: str, events: Iterable[Any]) -> Iterator[SaidBlock]:

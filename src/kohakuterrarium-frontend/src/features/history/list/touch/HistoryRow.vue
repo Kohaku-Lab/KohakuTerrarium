@@ -4,7 +4,7 @@
       <span v-if="choosing" class="shrink-0 w-5 text-xl" :class="chosen ? 'i-carbon-checkbox-checked-filled text-iolite dark:text-iolite-light' : 'i-carbon-checkbox text-warm-500'" />
       <SessionJar v-else :creatures="creatures" :waiting="waits" />
       <span class="flex-1 min-w-0">
-        <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 [overflow-wrap:anywhere]" data-test="history-headline">{{ headline }}</span>
+        <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 [overflow-wrap:anywhere]" data-test="history-headline"><span v-if="row.pinned" class="i-carbon-pin-filled align-[-2px] mr-1.5 text-[13px] text-warm-500" role="img" :aria-label="t('marks.pinned')" data-test="history-pinned" />{{ headline }}</span>
         <span v-if="row.damage" class="block text-[13px] leading-[18px]" :class="row.damage === 'unreadable' ? 'text-coral-shadow dark:text-coral-light' : 'text-amber-shadow dark:text-amber-light'" data-test="history-damage"><span class="i-carbon-warning-alt align-[-2px] mr-1.5" />{{ t(`history.damage.${row.damage}`) }}</span>
         <SaidHere v-else-if="row.said" class="text-[13px] leading-[18px] text-warm-600 dark:text-warm-400 line-clamp-2" :text="row.said" :search="search" />
         <span v-else-if="row.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-asked">{{ row.asked }}</span>
@@ -48,7 +48,7 @@ import { useLongPress } from "@/platform/navigation/useLongPress"
 
 /**
  * One saved session: what it is about, or its name and what was asked first, then what it waits for or where it
- * stands, when, on which other machine, its name and its project. Where one line is too
+ * stands, whether it was put away, when, on which other machine, its name and its project. Where one line is too
  * short for all, the state goes under the rest. A damaged file is said instead of both, and
  * what was `said` there when the `search` found it by that. A tap emits `open`; the three dots
  * and a held finger `more`. While several are chosen (`choosing`) it shows whether it is.
@@ -73,8 +73,8 @@ const waits = computed(() => props.asks.map((ask) => ask.who))
 const standing = computed(() => (props.row.damage ? null : standingOf(props.row)))
 const stands = computed(() => props.resuming || props.asks.length > 0 || Boolean(standing.value))
 const parts = computed(() => {
-  const { keptFrom, startedBy, givenBy, gemId, projectName, pwdName } = props.row
-  return [props.when, machineText(props.row, t), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gems", startedBy && t("symbionts.startedBy", { name: startedBy }), givenBy && t("give.from", { name: givenBy }), recentTitle(props.row), projectName ? props.project && projectName : pwdName].filter(Boolean)
+  const { keptFrom, startedBy, givenBy, gemId, projectName, pwdName, hidden } = props.row
+  return [hidden && t("marks.hidden"), props.when, machineText(props.row, t), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gems", startedBy && t("symbionts.startedBy", { name: startedBy }), givenBy && t("give.from", { name: givenBy }), recentTitle(props.row), projectName ? props.project && projectName : pwdName].filter(Boolean)
 })
 
 let held = false

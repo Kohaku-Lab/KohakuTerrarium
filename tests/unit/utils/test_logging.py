@@ -6,11 +6,14 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from types import SimpleNamespace
 
 import pytest
 
 import kohakuterrarium.utils.logging as ktlog
+from kohakuterrarium.utils.line_writer import LineWriter
 from kohakuterrarium.utils.logging import (
     COLORS,
     ColoredFormatter,
@@ -310,6 +313,24 @@ class TestWhereItIsWritten:
         log.info("where it is looked for")
         assert ktlog.current_log_path() == tmp_path / "logs" / name
         assert "looked for" in (tmp_path / "logs" / name).read_text(encoding="utf-8")
+
+
+def test_a_log_that_has_ended_is_not_waited_for():
+    """The thread of the lines may live a moment longer, and takes nothing any more."""
+    goes_on, written = threading.Event(), []
+
+    def write(text):
+        goes_on.wait(20)
+        written.append(text)
+
+    lines = LineWriter(write)
+    lines.put("the last line\n")
+    lines.end(seconds=0)
+    began = time.monotonic()
+    lines.flush()
+    lines.end()
+    assert time.monotonic() - began < 2.5
+    goes_on.set()
 
 
 class TestLogFileAtTheFirstLine:

@@ -10,7 +10,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
+from kohakuterrarium.errors import PluginBlockError
+from kohakuterrarium.utils.policies import FolderLimits, ProgramPolicy
 
 Region = tuple[int, int, int, int]
 Report = Callable[[str], None]
@@ -106,6 +109,8 @@ class Desk:
     ``session`` and ``creature`` say whose it is now. ``key`` stays the same when
     these change; without one it is made of both. ``browser`` gives what opens windows
     of KohakuTerrarium's own browser, if the creature has a part in it at that moment.
+    ``folder`` and ``network`` are what the user's settings give, ``limits`` what the
+    sandbox of the creature leaves of it; ``programs`` holds those that run here.
     """
 
     session: str
@@ -117,10 +122,28 @@ class Desk:
     browser: Callable[[], OpenBrowser | None] | None = field(
         default=None, compare=False
     )
+    limits: FolderLimits = FolderLimits()
+    programs: ProgramPolicy | None = field(default=None, compare=False)
 
     @property
     def identity(self) -> str:
         return self.key or usual_key(self.session, self.creature)
+
+    @property
+    def online(self) -> bool:
+        return self.network and self.limits.network
+
+    def held(self, argv: list[str], *own: str) -> list[str]:
+        """``argv`` as a program of this computer that the sandbox holds, for one start.
+
+        ``own`` are the folders of the desk itself.
+        """
+        if self.programs is None:
+            return argv
+        try:
+            return self.programs.confined(argv, self.folder, write_allow=own)
+        except PluginBlockError as exc:
+            raise PlaceUnavailableError(str(exc)) from exc
 
 
 @dataclass(frozen=True)

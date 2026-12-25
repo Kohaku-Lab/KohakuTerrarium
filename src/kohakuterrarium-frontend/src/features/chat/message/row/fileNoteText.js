@@ -38,12 +38,20 @@ export function fileNoteText(t, note) {
     const failed = t("chat.fileNote.pluginFailed", { plugin: note.plugin, hook: note.hook })
     return [failed, note.error].join("\n")
   }
+  if (note.kind === "call_unchecked") {
+    const went = t("chat.fileNote.callUnchecked", { plugin: note.plugin, tool: note.tool })
+    return [went, note.error].join("\n")
+  }
   if (note.kind === "little_room") {
     const sizes = { room: note.room.toLocaleString(), most: note.most.toLocaleString() }
     return t(note.most ? "chat.fileNote.lessRoom" : "chat.fileNote.littleRoom", {
       ...note,
       ...sizes,
     })
+  }
+  if (note.kind === "request_cut") {
+    const sizes = { size: note.size.toLocaleString(), room: note.room.toLocaleString() }
+    return t("chat.fileNote.requestCut", { ...note, ...sizes })
   }
   if (note.kind === "calls_as_text") return t("chat.fileNote.callsAsText", { model: note.model })
   if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })

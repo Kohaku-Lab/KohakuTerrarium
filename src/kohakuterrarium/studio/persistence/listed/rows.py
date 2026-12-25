@@ -11,7 +11,7 @@ from typing import Any
 
 from kohakuterrarium.session.files import newest_sessions, normalize_session_stem
 from kohakuterrarium.session.given import GIVEN_KEY, is_only_a_pearl
-from kohakuterrarium.session.machines import (
+from kohakuterrarium.session.machines.holder import (
     MACHINE_KEYS,
     MIRROR_FOLDER,
     TEAM_KEY,

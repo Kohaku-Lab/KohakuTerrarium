@@ -2,7 +2,7 @@ import "@/platform/i18n/accountsTexts"
 
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { withContact } from "@/platform/hosts/contact"
-import { messages } from "@/platform/i18n/locales"
+import { hasText } from "@/platform/i18n/locales"
 
 /** Codes with the text of another one. */
 const SAME = { invitation_race: "invitation_invalid" }
@@ -20,6 +20,6 @@ function codeOf(detail) {
 export function refusalText(err, t, fallback) {
   const detail = err?.response?.data?.detail
   const key = `refusal.${codeOf(detail)}`
-  if (!(key in messages.en)) return apiErrorDetail(err, fallback)
+  if (!hasText(key)) return apiErrorDetail(err, fallback)
   return ASK.has(key) ? withContact(t(key, detail)) : t(key, detail)
 }

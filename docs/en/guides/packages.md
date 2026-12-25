@@ -134,6 +134,22 @@ my-pack/
     user_commands/deploy.py
 ```
 
+A plugin that your package had and has no more stays in the manifest for the configs that
+name it: `replaced_by: <the plugin to use now>` on its entry. Such a creature starts, the
+user reads what to use, and no list offers the old one.
+
+Under `description_i18n` a `description`, of the package or of one entry, is said in other
+languages; the page and `kt-ui` show the one of the user:
+
+```yaml
+creatures:
+  - name: researcher
+    description: Looks things up and names its sources
+    description_i18n:
+      zh-TW: 查資料並附上來源
+      de: Schlägt nach und nennt Quellen
+```
+
 Python modules resolve by dotted path (`my_pack.tools.my_tool:MyTool`). Configs resolve via `@my-pack/creatures/researcher`.
 
 A creature, of this package or of another one, uses what the manifest lists by its `name`
@@ -393,9 +409,11 @@ Writes `~/.kohakuterrarium/packages/my-pack.link` pointing at the source directo
 ### When something newer is there
 
 Once a day at most, while KT runs, it asks whether your packages are behind: the marketplace for its
-own, the repository for one from a git address. Without an answer nothing is said, and nothing is
-installed by itself. A package that is behind shows it where you meet it:
+own, the repository for one from a git address. A new version of KT asks at its first start. Without an
+answer nothing is said, and nothing is installed by itself. A package that is behind shows it where you meet it:
 
+- The first page: one line with the names of all of them and **Update all**. **Not now** puts it away until
+  something else is newer. ktui, `kt run` and `kt resume` name them once a day; `kt update --all` updates them.
 - **Library** → **Installed**: "0.4.8 is there" in its row, with **Update** beside it.
 - The list of models of a chat and **Settings** → **Models**, at a provider that comes from the
   package. When it cannot show the provider's own list of models yet, the line says that a
@@ -405,6 +423,20 @@ installed by itself. A package that is behind shows it where you meet it:
 `kt list` asks nobody and says what is known. For a linked folder (`-e`) KT names the version that is
 out and offers no update, for the folder is yours. One you installed at an exact version says it too;
 **Update** in its row then takes the newest one.
+
+A KT that is running goes on with the Python code it has loaded. After an update the page names the
+packages whose new code is used after the next start of KT.
+
+### After an update of KT
+
+A package that names an older KT in `framework:` still loads. Now and then an old package uses a
+part that this KT has no more. Its creature starts without that tool, plugin or trigger, and the
+session, ktui and `kt run` say which package and version it is, what it uses and what took its
+place. When a newer version is there, the update is beside it: **Update my-pack** in the page, the
+command in the terminal. For a package of your own,
+[From 2.2 to 3.0](from-2-to-3.md) says what to change.
+
+Without a network an update fails and says who cannot be reached; what is installed goes on working.
 
 ### Files you changed
 

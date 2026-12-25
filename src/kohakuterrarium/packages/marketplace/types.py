@@ -5,7 +5,7 @@ soft cap.  Nothing here imports from the marketplace module — the
 dependency arrow goes one way only (marketplace ← marketplace_types).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from kohakuterrarium.utils.secrets import hide_logins
 
@@ -67,6 +67,7 @@ class MarketplaceEntry:
     homepage: str = ""
     source_url: str = ""
     source_alias: str = ""
+    description_i18n: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(slots=True)

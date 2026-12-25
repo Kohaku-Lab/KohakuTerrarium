@@ -1096,6 +1096,19 @@ class TestLaboratoryMultiNodeService:
                         lambda f, n=name: f.get("type") == "idle"
                         and f.get("source") == n
                     )
+                # One that joins while the tab is open is reached over it too.
+                dave = await service.add_creature(
+                    load_agent_config(_write_creature_config(tmp_path, "dave")),
+                    graph_id=bravo_info.graph_id,
+                    on_node="w2",
+                )
+                cluster_ws.push({"type": "input", "target": "dave", "content": "hi"})
+                heard = await cluster_ws.wait_for(
+                    lambda f: f.get("source") == "dave"
+                    and f.get("type") in ("user_input", "error")
+                )
+                assert heard["type"] == "user_input", heard
+                await service.remove_creature(dave.creature_id)
                 cluster_ws.push(
                     {"type": "input", "target": "alpha", "content": "/whoami"}
                 )

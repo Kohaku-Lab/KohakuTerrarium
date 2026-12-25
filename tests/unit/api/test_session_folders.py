@@ -68,6 +68,8 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("GET", "/export"): {},
     ("GET", "/file"): {},
     ("GET", "/diff"): {"params": {"other": "mine-too"}},
+    ("GET", "/questions/since"): {},
+    ("POST", "/questions/{question}/decline"): {"path": "/questions/q/decline"},
     ("GET", "/drives"): {},
     ("GET", "/subagents"): {},
     ("GET", "/subagents/conversation"): {
@@ -540,5 +542,6 @@ def test_only_these_modules_know_the_folder_of_the_whole_server():
         "deps.py",
         "lifespan.py",
         "managers/keeper.py",
+        "push/push.py",
         "session_folders.py",
     }

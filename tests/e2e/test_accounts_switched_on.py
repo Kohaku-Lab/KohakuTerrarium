@@ -39,6 +39,7 @@ SCRIPT = [
     {"response": "Nothing to do."},
 ]
 COMMAND = "kt admin users add NAME --role admin"
+MARKS = "/api/sessions/marks"
 
 
 def _ruby(folder: Path) -> Path:
@@ -280,6 +281,8 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
             _start(server, kt, creature, name)
         _joined_and_divided(server, "one", "other")
         server.post("/api/projects", {"path": str(kt.work), "name": "My work"})
+        pinned = {"names": ["one"], "pinned": True}
+        assert server.http.put(MARKS, json=pinned).is_success
         server.post("/api/gems", {"name": "Ruby", "creature": str(creature)})
         gem = _gem_rests(server)
         key = _agent_joins(server)
@@ -348,6 +351,7 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
         assert _gem_rests(server)["id"] == gem["id"]
         [project] = server.get("/api/projects")["projects"]
         assert (project["name"], project["saved"]) == ("My work", True)
+        assert server.get(MARKS)["pinned"] == pinned["names"]
     kept = kt.sessions(".kohakutr")
     assert sorted(path.name for path in kept) == names, "nobody began a new one"
     assert len({path.parent for path in kept}) == 1

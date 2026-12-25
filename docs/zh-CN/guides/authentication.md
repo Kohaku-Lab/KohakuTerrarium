@@ -94,7 +94,7 @@ refuse_public_without_login = true  # 见“来自互联网的请求”
 请使用[在外面使用](use-from-outside.md)，不要自己架设隧道。
 
 如果有其他机制检查访客，例如 Cloudflare Access、反向代理上的登录或 IP 允许列表，请在
-电脑上的 **设置 → 手机与远程** 按 **我自己有保护**，或运行 `kt serve tunnel allow-public`。
+电脑上的 **设置 → 手机与远程** 按 **我已自行保护**，或运行 `kt serve tunnel allow-public`。
 两者都会写入这项设置：
 
 ```toml

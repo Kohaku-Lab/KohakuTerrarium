@@ -46,6 +46,8 @@ class UIReply:
     user: str | None = None
     # When its client sent it, by which one sent again is known; 0 when it did not say.
     timestamp: float = 0.0
+    # The message of the user it was taken from, when it was typed as one.
+    input_id: str = ""
 
     @property
     def is_timeout(self) -> bool:

@@ -40,10 +40,17 @@ class GemState:
     news_tried: int = 0
     # Later news that went straight into a turn it was in.
     news_handed: list[int] = field(default_factory=list)
+    # When its last finished wake began; files written later are told at the next.
+    looked_at: float | None = None
+    # When, on the last day, another manager wrote to it, and when it wrote to that one.
+    letters_from: dict[str, list[float]] = field(default_factory=dict)
+    letters_to: dict[str, list[float]] = field(default_factory=dict)
     # Session files it hears from: "always", or "once" until the next end.
     follows: dict[str, str] = field(default_factory=dict)
     # What it was told of sessions on other machines; see ``ListenerState``.
     told_elsewhere: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # The act its figure shows until it wakes again, empty for what is usual.
+    figure: str = ""
 
 
 @dataclass

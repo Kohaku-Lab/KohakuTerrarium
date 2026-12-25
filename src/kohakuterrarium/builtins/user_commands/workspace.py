@@ -24,11 +24,11 @@ class WorkspaceCommand(BaseUserCommand):
         say = Say.to(context)
         agent = context.agent
         if agent is None:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
         ws = getattr(agent, "workspace", None)
         if ws is None:
             return UserCommandResult(
-                error=say("This creature has no workspace controller.")
+                error=say("The working folder of this creature cannot be switched.")
             )
         path = (args or "").strip()
         if not path:

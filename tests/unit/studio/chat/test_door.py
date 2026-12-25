@@ -1,6 +1,7 @@
 """``studio/chat/door.py``: setting up links and places, and what is kept of them."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -13,7 +14,7 @@ from kohakuterrarium.testing.chat_app import FakeChatApp
 from tests.helpers.fake_chat import until
 
 
-async def _away(_app):
+async def _away(_app, *_more):
     raise ConnectionError("no route")
 
 
@@ -147,3 +148,16 @@ async def test_places_with_the_same_name(house, chat):
     assert names == ["#work", "#work (Home)", "#work (Office)"]
     assert house.door.find(" #WORK (home)").id == "#c"
     assert house.door.find("#else") is None
+
+
+async def test_a_pairing_link_the_app_makes(house, chat, monkeypatch):
+    chat.bots["token-1"] = replace(chat.bot("token-1", "Ruby", ""), pair_url="")
+    chat.pair_link = "https://fake/add?by={code}"
+    await house.link()
+    pair = house.door.show()[0]["pair"]
+    assert pair["url"] == f"https://fake/add?by={pair['code']}"
+    chat.bots["token-2"] = replace(chat.bots["token-1"], id="another")
+    monkeypatch.setattr(FakeChatApp, "pair_link", _away)
+    await house.door.add_link("fake", "token-2")
+    pair = house.door.show()[1]["pair"]
+    assert pair["code"] and not pair["url"], "the code can be sent by hand"

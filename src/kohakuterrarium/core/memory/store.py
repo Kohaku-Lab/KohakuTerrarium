@@ -132,6 +132,15 @@ class Notes:
             name: change for name, change in state.items() if change.text is not None
         }
 
+    def history(self) -> dict[str, list[NoteChange]]:
+        """Every change that counts on the live branch by note, the oldest first."""
+        pairs = self._path()
+        found: dict[str, list[NoteChange]] = {}
+        for change in self._changes:
+            if change.pair is None or pairs is None or change.pair in pairs:
+                found.setdefault(change.name, []).append(change)
+        return found
+
     def get(self, name: str) -> NoteChange | None:
         """The note ``name`` on the live branch."""
         return self.current().get(name)

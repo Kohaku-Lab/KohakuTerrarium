@@ -1,8 +1,9 @@
-import { effectScope, watch } from "vue"
+import { effectScope } from "vue"
 
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { lastAccountOf } from "@/platform/hosts/lastAccount"
+import { lastingWatch } from "@/platform/reactivity/lastingWatch"
 
 const SAME_ORIGIN_SCOPE = "_same_origin"
 
@@ -26,6 +27,6 @@ export function getRuntimeScope() {
 /** Call back when the host or login changes, until the returned function is called, whoever started it. */
 export function watchRuntimeScope(callback, options) {
   const scope = effectScope(true)
-  scope.run(() => watch(getRuntimeScope, () => callback(), options))
+  scope.run(() => lastingWatch(getRuntimeScope, () => callback(), options))
   return () => scope.stop()
 }

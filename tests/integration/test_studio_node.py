@@ -22,7 +22,7 @@ from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
-from kohakuterrarium.session.parts import PART_KEY
+from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.summary.record import read_summary
@@ -274,7 +274,13 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         await asyncio.sleep(0.05)
     told = await ask("attach.read_line", **read)
     assert (told["code"], "from the user" in told["text"]) == (0, True)
-    assert await ask("attach.stop_line", **{**line, "line_id": "another"}) is False
+    # The stop may arrive before its line, which is not started then.
+    line["line_id"] = "another"
+    assert await ask("attach.stop_line", **line) is False
+    await ask("attach.run_line", **line, line="mkdir started")
+    told = await ask("attach.read_line", **line, after=0)
+    assert (told["running"], told["stopped"]) == (False, True)
+    assert not (root / "work" / "started").exists()
 
     # What it leaves open.
     left_open = await ask("audit.look")
@@ -288,6 +294,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("memory.write", **{**note, "text": "black"}, base="")
     kept = await ask("memory.read", creature_id=alice)
     assert [(n["name"], n["text"]) for n in kept["notes"]] == [("tea", "green")]
+    before = await ask("memory.earlier", creature_id=alice, name="tea")
+    assert before == {"texts": []}
     await ask("memory.take_over", creature_id=alice, folder=str(root / "before"))
     assert "No kept notes" in script.answers[-1][1]
     shared = {"note": "cup", "text": "blue", "by": "user", "ts": 1.0}
@@ -338,8 +346,12 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert engine.get_creature(joined[0]).name == "rex"
     await engine.remove_creature(bob)
 
+    decided = await ask("approvals.team_read", graph_id=sid)
+    await ask("approvals.team_join", graph_id=sid, parts=[decided])
+
     # Another folder, a copy, another session, the end.
     move = {"name": sid, "session_dir": sessions}
+    assert await ask("sessions.move_target", pwd=str(root / "elsewhere"))
     await ask("sessions.move", **move, pwd=str(root / "elsewhere"))
     assert Path(engine.get_creature(alice).agent.executor._working_dir) == (
         root / "elsewhere"
@@ -369,6 +381,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     set_to = await ask("sessions.set_folder", **chosen, with_unused=True)
     assert Path(set_to["pwd"]) == root / "elsewhere"
     assert set_to["creatures"] == ["alice"]
+    turn = {"agent": "alice", "turn": 1, "branch": None}
+    assert await ask("sessions.turn_end", name=sid, **turn) >= asked["event_id"]
     copy = await ask(
         "sessions.fork", name=sid, at_event_id=asked["event_id"], fork_name="copy"
     )
@@ -433,6 +447,9 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.reread", session_id=team["session_id"])
     await _raise_creatures(ask, script, engine, team["session_id"])
     await ask("sessions.stop", session_id=team["session_id"])
+    path = str(engine._session_stores[sid].path)
+    # Who deletes a session hears that it runs, and stops it.
+    assert await ask("sessions.let_go", paths=[path]) == [sid]
     await ask("sessions.stop", session_id=sid, end_conversation=True)
     await ask("sessions.stop", session_id=sid)
     await ask("sessions.path", name=sid)

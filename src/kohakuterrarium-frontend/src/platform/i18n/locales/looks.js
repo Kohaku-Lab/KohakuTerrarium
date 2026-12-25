@@ -4,7 +4,7 @@ export default {
     "looks.title": "Pictures of creatures and Gems",
     "looks.shown": "Show them",
     "looks.hint":
-      "In the chat and in the graph a small figure acts out what a creature is doing. Without them plain signs stand there.",
+      "In the chat and in the graph a small figure acts out what a creature is doing. When this is off, you see plain icons instead.",
     "looks.size": "Size in the chat",
     "looks.sizeHint": "How large the figure on the message box is. On a phone it is always small.",
     "looks.size.small": "Small",
@@ -65,7 +65,7 @@ export default {
     "looks.hint":
       "채팅과 그래프에서 작은 캐릭터가 크리처가 하는 일을 보여 줍니다. 끄면 간단한 아이콘만 보입니다.",
     "looks.size": "채팅에서의 크기",
-    "looks.sizeHint": "입력창 위에 있는 캐릭터의 크기입니다. 휴대전화에서는 항상 작게 표시합니다.",
+    "looks.sizeHint": "입력창 위에 있는 캐릭터의 크기입니다. 휴대폰에서는 항상 작게 표시합니다.",
     "looks.size.small": "작게",
     "looks.size.medium": "보통",
     "looks.size.large": "크게",

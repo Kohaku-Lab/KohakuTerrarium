@@ -94,7 +94,7 @@ refuse_public_without_login = true  # 見「來自網際網路的請求」
 請使用[在外面使用](use-from-outside.md)，不要自己架設通道。
 
 如果有其他機制檢查訪客，例如 Cloudflare Access、反向代理上的登入或 IP 允許清單，請在
-電腦上的 **設定 → 手機與遠端** 按 **我自己有擋**，或執行 `kt serve tunnel allow-public`。
+電腦上的 **設定 → 手機與遠端** 按 **我已自行保護**，或執行 `kt serve tunnel allow-public`。
 兩者都會寫入這項設定：
 
 ```toml
@@ -108,7 +108,7 @@ refuse_public_without_login = false
 
 要讓另一個 KT 的網頁可以用，給它一個代碼，見[其他 KohakuTerrarium 的網頁](use-from-outside.md#其他-kohakuterrarium-的網頁)。之後它會用 ``X-KT-Page-Key`` 送出自己的金鑰，這把金鑰只對那個網站有效，KT 只存它的雜湊值。
 
-反向代理如果改掉了 ``Host``，KT 自己的網頁看起來就像別的網站。請讓代理保留 ``Host``；代理自己會檢查訪客時，也可以按 **我自己有擋**。
+反向代理如果改掉了 ``Host``，KT 自己的網頁看起來就像別的網站。請讓代理保留 ``Host``；代理自己會檢查訪客時，也可以按 **我已自行保護**。
 
 <a id="通道後面的主機權杖"></a>
 

@@ -18,9 +18,7 @@ WORDS = {
         "今すぐ試すには、ページの「もう一度起動」を押すか、KT を再起動してください。",
         "크리처를 실행하는 프로세스가 계속 종료되었습니다. {time}에 다시 시도합니다. "
         "지금 시도하려면 페이지에서 '다시 시작'을 누르거나 KT를 다시 시작하세요.",
-        "Der Prozess, in dem die Kreaturen laufen, endete immer wieder. Um {time} "
-        "versucht er es noch einmal. Für einen Versuch jetzt: auf der Seite „Neu "
-        "starten“ drücken oder KT neu starten.",
+        "Der Prozess, in dem die Kreaturen laufen, endete immer wieder. Um {time} versucht er es noch einmal. Um es jetzt zu versuchen, drücke auf der Seite „Neu starten“ oder starte KT neu.",
     ),
 }
 

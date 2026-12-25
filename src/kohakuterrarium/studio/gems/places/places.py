@@ -16,12 +16,12 @@ from kohakuterrarium.studio.chat.conversation import (
     Said,
     TurnOver,
 )
-from kohakuterrarium.studio.chat.door import ChatDoor
+from kohakuterrarium.studio.chat.door import ChatDoor, Held
 from kohakuterrarium.studio.chat.record import MINE, Heard, Link, Place
 from kohakuterrarium.studio.gems.places.deeds import carry_out
 from kohakuterrarium.studio.gems.places.pictures import symbol_parts
 from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
-from kohakuterrarium.studio.gems.talk.ways import way_of, ways_page
+from kohakuterrarium.studio.gems.talk.ways import way_name, way_of, ways_page
 from kohakuterrarium.studio.manage.caller import Outcome, Post, Reach
 from kohakuterrarium.studio.manage.letters import LETTER_CHARS
 from kohakuterrarium.terrarium.session.event_copy import comparable_event
@@ -311,7 +311,7 @@ class GemPlaces:
         if heard not in self.door.record.heard:
             return True
         heard.handed = True
-        key, content = heard.key, self._content(heard, creature.agent)
+        key, content = heard.key, self._content(place, heard, creature.agent)
         if heard.begun:
             key, content = f"{key}{AGAIN}{heard.tries}", GO_ON
         way = way_of(self.door, place)
@@ -340,7 +340,7 @@ class GemPlaces:
 
     def _letter(self, place: Place, heard: Heard) -> None:
         place.has_read(heard.messages[-1]["id"])
-        lines = [
+        lines = [*self._came_late(place)] + [
             f"{message['author']}{' (to you)' if message['to_bot'] else ''}: "
             f"{self._words(message)}"
             for message in heard.messages
@@ -369,14 +369,16 @@ class GemPlaces:
             if (place := self.door.record.place(key)) is not None:
                 self.door.inbox.show_typing(place, self._gem.is_busy)
 
-    def _content(self, heard: Heard, agent: Any) -> str | list[dict[str, Any]]:
+    def _content(
+        self, place: Place, heard: Heard, agent: Any
+    ) -> str | list[dict[str, Any]]:
         """The user's messages as one, with pictures and files attached."""
         seeing = agent_sees(agent)
-        text = "\n".join(
-            words
-            for message in heard.messages
-            if (words := self._words(message, seeing=seeing))
-        )
+        words = [self._words(message, seeing=seeing) for message in heard.messages]
+        # A command of KT stands alone.
+        said = "".join(words[:1])
+        late = [] if heard.begun or said.startswith("/") else self._came_late(place)
+        text = "\n".join(filter(None, [*late, *words]))
         symbols = [one for message in heard.messages for one in _symbols(message)]
         shown = symbol_parts(agent, symbols)
         paths = [
@@ -406,8 +408,38 @@ class GemPlaces:
         text = "\n".join(words)
         if self._clock.now() - message["at"] < LATE_S:
             return text
-        moment = local(message["at"], zone_of(self._gem.gem.settings.timezone))
-        return f"[{moment:%a %H:%M}] {text}"
+        return f"[{self._moment(message['at'])}] {text}"
+
+    def _came_late(self, place: Place) -> list[str]:
+        """What the creature wrote in ``place`` was read only now; said once."""
+        since, place.came_late = place.came_late, 0
+        if held := self.door.held(place):
+            place.held_told = True
+            return [f"[{self._held_words(held)}]"]
+        if not since:
+            return []
+        when = self._moment(since)
+        return [f"[What you wrote here since {when} could not be sent before now.]"]
+
+    def tell_held(self) -> list[str]:
+        """What it wrote and waits in KT, by place; each one is said once."""
+        lines = []
+        for place in self.door.record.places:
+            held = self.door.held(place)
+            if held is not None and not place.held_told:
+                place.held_told = True
+                name = way_name(self.door, place)
+                lines.append(f"\n{name}: {self._held_words(held)}")
+        return lines
+
+    def _held_words(self, held: Held) -> str:
+        return (
+            f"What you wrote there since {self._moment(held.since)} waits in KT "
+            f"({held.count}) and is sent as soon as that is possible. {held.problem.text}"
+        )
+
+    def _moment(self, at: float) -> str:
+        return f"{local(at, zone_of(self._gem.gem.settings.timezone)):%a %H:%M}"
 
     def _saw_results(self) -> None:
         """Who writes in a place has seen the results that were sent there."""

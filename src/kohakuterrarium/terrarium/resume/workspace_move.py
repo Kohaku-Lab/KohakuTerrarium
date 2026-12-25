@@ -19,7 +19,6 @@ from kohakuterrarium.terrarium.resume.workspace_eligibility import saved_reason
 
 _REASONS = {
     "external_creature_unsupported": "External creature state cannot be moved safely",
-    "remote_node_unsupported": "The session is owned by a remote node",
     "mixed_node_unsupported": "The session spans multiple nodes",
     "mixed_workspace_unsupported": "The session spans multiple working directories",
     "sandbox_pinned": "A locked sandbox pins the session workspace",
@@ -82,7 +81,6 @@ def move_saved(store, pwd: str, *, settling: bool = False) -> None:
     reject_retired_writer(store)
     meta = store.load_meta()
     require_movable(saved_reason(meta, store.state))
-    validate_target(pwd)
     updates = {}
     if raw := meta.get(MANIFEST_KEY):
         manifest = parse_manifest(raw)
@@ -105,4 +103,6 @@ def move_saved(store, pwd: str, *, settling: bool = False) -> None:
 
 
 def settle_saved_move(store, pwd: str) -> None:
+    require_movable(saved_reason(store.load_meta(), store.state))
+    validate_target(pwd)
     move_saved(store, pwd, settling=True)

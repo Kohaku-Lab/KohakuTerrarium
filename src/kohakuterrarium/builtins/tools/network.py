@@ -6,7 +6,7 @@ from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from kohakuterrarium.modules.sandbox.services import NetworkPolicy
+from kohakuterrarium.utils.policies import NetworkPolicy
 
 if TYPE_CHECKING:
     import httpx

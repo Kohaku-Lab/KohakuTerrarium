@@ -263,7 +263,7 @@ async function loadDocument() {
     return
   }
   try {
-    const resp = await api.get(url.slice(4), { responseType: "text", transformResponse: (r) => r })
+    const resp = await api.get(url.slice(4), { responseType: "text" })
     await dressAndShow(String(resp.data ?? ""))
   } catch (err) {
     loadError.value = err?.message || String(err)

@@ -5,7 +5,7 @@
     </template>
     <GraphSurface v-if="columns === 2" class="flex-1 min-h-0" :store-key="`v2:${ctx.sessionId.value}`" :session-id="ctx.sessionId.value" lock-session />
     <template v-else>
-      <div role="tablist" class="shrink-0 grid grid-cols-2 gap-1 mx-3.5 my-3 p-1 rounded-xl bg-warm-200/60 dark:bg-warm-800/70">
+      <div :aria-label="t('touch.lab.graph')" role="tablist" class="shrink-0 grid grid-cols-2 gap-1 mx-3.5 my-3 p-1 rounded-xl bg-warm-200/60 dark:bg-warm-800/70">
         <button v-for="id in ['map', 'list']" :key="id" type="button" role="tab" :aria-selected="view === id" class="min-w-0 h-11 px-2 rounded-lg text-[15px] truncate" :class="view === id ? 'kt-v2-panel shadow-sm font-semibold text-warm-800 dark:text-warm-100' : 'text-warm-600 dark:text-warm-400'" :data-test="`graph-view-${id}`" @click="view = id">{{ t(`touch.graph.${id}`) }}</button>
       </div>
       <p v-if="!graph.columns.length" :class="NOTE">{{ live.error || t("touch.session.loading") }}</p>

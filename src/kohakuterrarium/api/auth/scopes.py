@@ -140,6 +140,8 @@ class Scopes:
         self._shut_resolver = shut_resolver
         # The event loop the engines run in, once the app has started.
         self.loop: asyncio.AbstractEventLoop | None = None
+        # Called in that loop with the account a node was made for.
+        self.on_made: list[Callable[[int | None], None]] = []
         self._nodes: dict[str, HostNode] = {}
         self._last_used: dict[str, float] = {}
         # The nodes that are being stopped.
@@ -225,6 +227,8 @@ class Scopes:
             node.service.messages.renew = partial(self._rights_resolver, user_id)
         if self.loop is not None and self.loop.is_running():
             asyncio.run_coroutine_threadsafe(node.begin(), self.loop)
+            for tell in self.on_made:
+                self.loop.call_soon_threadsafe(tell, user_id)
         return node
 
     def _stop(self, node: HostNode) -> None:
