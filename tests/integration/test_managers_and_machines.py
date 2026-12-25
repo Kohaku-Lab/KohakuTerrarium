@@ -137,8 +137,14 @@ async def test_a_session_on_a_worker_is_managed_like_one_here(
     async with _worker_cluster(tmp_path, monkeypatch, "w1") as cluster:
         shop = _Shop(cluster, life, minds)
         await shop.open(helper)
+        site = tmp_path / "site"
+        site.mkdir()
         started = await lifecycle.start_creature(
-            cluster.service, config_path=helper, name="helper", on_node="w1"
+            cluster.service,
+            config_path=helper,
+            name="helper",
+            on_node="w1",
+            pwd=str(site),
         )
         word = started.session_id
         try:
