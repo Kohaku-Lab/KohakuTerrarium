@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 from weakref import WeakValueDictionary
 
-from kohakuterrarium.session.files import normalize_session_stem, session_key
+from kohakuterrarium.session.files import session_key
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import progress_sink, reporter
 
@@ -150,15 +150,6 @@ async def one_resume(*paths: str | Path) -> AsyncIterator[bool]:
             yield waited
 
 
-def is_under_way(session_id: str) -> bool:
-    """Whether a session is just being resumed, also before a machine says that it has it."""
-    wanted = session_id.casefold()
-    return any(
-        file.busy and normalize_session_stem(Path(key)).casefold() == wanted
-        for key, file in list(_files.items())
-    )
-
-
 def _held_already() -> set[str]:
     """The files of the turns that the running code is a part of."""
     return {key for turn in _mine.get() for key in turn.files}
@@ -266,7 +257,6 @@ __all__ = [
     "GaveWayError",
     "by_itself",
     "giving_way",
-    "is_under_way",
     "leave_as_it_is",
     "one_end",
     "one_resume",

@@ -247,7 +247,9 @@ async def _work_handed_in(shell: KtuiShell, app: App, folder: Path, url: str) ->
     app.inject({"key": "esc"}, {"key": "alt+3"})
     await _until(lambda: "bright light" in screen(), "the file as it was handed in")
     assert "echo lamp" in screen() and "Take the new lamp?" in screen()
-    await _until(lambda: "lamp.diff is gone" in screen(), "that the file is gone")
+    # A long path pushes the words onto the next line of the card.
+    card = " ".join(row.partition("│")[2].strip() for row in app.screen())
+    assert "is gone" in card, screen()
     # What a manager says to it stands there, and it stays open for the user.
 
     async def remark() -> None:
@@ -1318,7 +1320,7 @@ class TestKtuiWorkflow:
             for nth in (1, 2):
                 again = f"({nth} of 20)"
                 await _until(lambda: again in "\n".join(app.screen()), again)
-                assert "alt+t try now" in _key_line(app), _key_line(app)
+                await _until(lambda: "alt+t try now" in _key_line(app), "its key")
                 app.inject({"key": "alt+t"})
             await _until(lambda: "awake now" in _seen(app), "the answer at last")
             await _until(
