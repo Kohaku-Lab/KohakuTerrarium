@@ -33,7 +33,7 @@ class GoalCreateModal(ModalScreen[str | None]):
         with Vertical(id="goal-create-box"):
             yield Label(
                 f"{escape(say('New drive for {name}', name=self._creature_label))} "
-                f"({say('one turn now; resume wakes the next')})"
+                f"({say('goes on by itself until it is reached')})"
             )
             yield Input(
                 placeholder=say("What is to be reached"), id="goal-create-input"
