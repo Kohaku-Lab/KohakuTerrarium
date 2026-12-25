@@ -714,7 +714,7 @@ describe("HistoryPage: row actions", () => {
     await vi.dynamicImportSettled()
     await flushPromises()
     expect(messages.confirm.mock.lastCall[0].props.sessions).toEqual([
-      { name: "saved", label: "Saved team" },
+      { name: "saved", label: "Saved team", live: false },
     ])
     expect(api.delete).toHaveBeenCalledWith("saved", { artifacts: false })
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ refresh: true }))
