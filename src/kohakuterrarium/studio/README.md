@@ -38,7 +38,7 @@ studio/
 │   ├── creature/              chat, ctl, subagents
 │   ├── drives/                drives operations, serde
 │   ├── search/                build, search
-│   ├── cluster/               fold, paths
+│   ├── cluster/               fold, paths, the fork of a whole team
 │   ├── live/  summary/        live run tracking, session summaries
 │   ├── giving/                the pictures a copy for another person brings along
 │   ├── stop/                  marks of stopped sessions, stopping on other machines
