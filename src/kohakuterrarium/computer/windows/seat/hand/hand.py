@@ -13,6 +13,7 @@ from PIL import Image
 from kohakuterrarium.computer.shared import effect
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
+from kohakuterrarium.computer.sound.takes import SoundError, Takes
 
 CLICK_MS = 30.0
 SETTLE_S = 0.05
@@ -62,7 +63,14 @@ class SeatHand:
     """
 
     def __init__(
-        self, api, devices, eyes, cards, script: Script, stop: threading.Event
+        self,
+        api,
+        devices,
+        eyes,
+        cards,
+        script: Script,
+        stop: threading.Event,
+        takes: Takes,
     ) -> None:
         self._api = api
         self._devices = devices
@@ -70,6 +78,7 @@ class SeatHand:
         self._cards = cards
         self._script = script
         self._stop = stop
+        self.takes = takes
         self.hurried = threading.Event()
         self._folder = Path.home()
         self._held_keys: list[int] = []
@@ -97,6 +106,11 @@ class SeatHand:
                 return {"windows": self._listed()}
             case "cards":
                 return {"cards": self._cards.misplaced()}
+            case "listen" | "listening" | "heard":
+                try:
+                    return self.takes.answer(request)
+                except SoundError as exc:
+                    raise HandError(str(exc)) from None
             case "exists":
                 path = self._folder / request["path"]
                 return {"exists": is_there(path, request.get("text", ""))}

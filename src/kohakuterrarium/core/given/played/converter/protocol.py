@@ -1,7 +1,8 @@
 """What KT asks of a converter; each call blocks."""
 
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from PIL import Image
 
@@ -22,6 +23,12 @@ class Converter(Protocol):
 
     def about(self, path: Path) -> Recording:
         """What the file is."""
+
+    def samples(
+        self, path: Path, start: float, seconds: float
+    ) -> Iterator[tuple[int, Any]]:
+        """The sound of a part in pieces: the samples a second, and an array of numbers
+        from -1 to 1 with a row per channel."""
 
     def loudness(self, path: Path, start: float, seconds: float) -> Loudness | None:
         """How loud a part of it is, by EBU R 128."""
