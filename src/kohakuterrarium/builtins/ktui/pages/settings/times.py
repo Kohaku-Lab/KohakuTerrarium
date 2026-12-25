@@ -49,7 +49,7 @@ def trigger_rows(entry: "Entry") -> list[Row]:
             state = say("waits" if one["running"] else "stopped")
             rows.append(Row(name, " · ".join([state, *([kind] if named else [])])))
     if getattr(entry.agent, "trigger_manager", None) is not None:
-        add = say("+ Tell it something at set times")
+        add = say("+ add a timed check")
         rows.append(Row(add, action=f"{ACTION}:", enter=say("add one")))
     return rows
 

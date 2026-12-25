@@ -140,12 +140,12 @@ WORDS = {
         "크리처를 저절로 깨우는 것: 당신이나 크리처가 정한 시각, 그리고 듣고 있는 것.",
         "Was die Kreatur von selbst weckt: Zeiten, die du oder sie festlegen, und worauf sie hört.",
     ),
-    "+ Tell it something at set times": (
-        "+ 在固定時間告訴它一件事",
-        "+ 在固定时间告诉它一件事",
-        "+ 決まった時刻に伝える",
-        "+ 정해진 시각에 알려 주기",
-        "+ Ihr zu festen Zeiten etwas sagen",
+    "+ add a timed check": (
+        "+ 新增定時提醒",
+        "+ 新增定时提醒",
+        "+ 定時の連絡を追加",
+        "+ 정해진 알림 추가",
+        "+ feste Zeit hinzufügen",
     ),
     "Tell {name} something at set times": (
         "在固定時間告訴 {name} 一件事",
