@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler
 from typing import Any
 
-from tests.helpers.fake_model_server import Answer
+from tests.helpers.fake_model_server import Answer, short_answer
 from tests.helpers.local_http import LocalHTTPServer
 
 Body = dict[str, Any]
@@ -188,12 +188,15 @@ class SmallServer:
                 error = {"code": 400, "message": said, "type": kind, **more}
                 return 400, {"error": error}
             case "lmstudio":
-                return 400, {
-                    "error": f"The number of tokens to keep from the initial prompt is "
-                    f"greater than the context length (n_keep: {size}>= n_ctx: "
-                    f"{self.room}). Try to load the model with a larger context length, "
-                    "or provide a shorter input."
-                }
+                # It has begun to answer when its engine refuses.
+                inner = {"message": f"request ({size} tokens) exceeds the available "}
+                inner["message"] += f"context size ({self.room} tokens)"
+                inner |= {"code": 400, "type": "exceed_context_size_error"}
+                inner |= {"n_prompt_tokens": size, "n_ctx": self.room}
+                said = "Engine protocol predict request returned 400: "
+                said += json.dumps({"error": inner})
+                error = {"error": {"message": said}, "message": said}
+                return 200, f"event: error\ndata: {json.dumps(error)}\n\n"
         said = (
             f"This model's maximum context length is {self.room} tokens. However, your "
             f"prompt contains at least {size} input tokens, which exceeds this limit "
@@ -215,31 +218,6 @@ class SmallServer:
             }
         said = f"registry.ollama.ai/library/{self.name} does not support tools"
         return 400, {"error": {"message": said, "type": "invalid_request_error"}}
-
-
-def _as_message(answer: Answer, fake: SmallServer) -> str:
-    """The events of the Messages API for an ``answer`` that is only text."""
-    usage = {"input_tokens": fake.seen[-1].tokens, "output_tokens": 0}
-    message = {"id": "m", "type": "message", "role": "assistant", "content": []}
-    message |= {"model": fake.name, "stop_reason": None, "usage": usage}
-    text = {"type": "text_delta", "text": answer.text}
-    events: list[Body] = [
-        {"type": "message_start", "message": message},
-        {
-            "type": "content_block_start",
-            "index": 0,
-            "content_block": {"type": "text", "text": ""},
-        },
-        {"type": "content_block_delta", "index": 0, "delta": text},
-        {"type": "content_block_stop", "index": 0},
-        {
-            "type": "message_delta",
-            "delta": {"stop_reason": "end_turn"},
-            "usage": {"output_tokens": tokens_of(answer.text)},
-        },
-        {"type": "message_stop"},
-    ]
-    return "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events)
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -269,7 +247,9 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(*answer)
             return
         if self.path == "/v1/messages":
-            self._send(200, _as_message(answer, fake))
+            events = short_answer(self.path, fake.name, answer.text)
+            lines = [f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events]
+            self._send(200, "".join(lines))
             return
         rows = answer.lines(fake.name)
         used = fake.seen[-1].tokens

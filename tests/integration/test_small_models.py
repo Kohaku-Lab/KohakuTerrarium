@@ -39,6 +39,7 @@ def _in_text(name: str, arguments: str) -> Answer:
 @pytest.mark.parametrize(
     ("kind", "room", "tools", "tells"),
     [
+        ("ollama", 4_096, True, True),
         ("ollama", 8_192, True, True),
         ("ollama", 32_768, True, True),
         ("ollama", 8_192, False, True),
@@ -114,6 +115,11 @@ async def test_a_creature_works_within_the_context_of(
             critic = Answer("It is fine.")
             asked = await turn(host, "check", call("critic", task), look, critic)
             assert any("handler_1000(" in one.text for one in asked)
+
+            # A server throws away the call of a tool that the request does not have.
+            wanted = Answer(reasoning="I will use the drive_create tool.")
+            asked = await turn(host, "goal", wanted, Answer("It is set."))
+            assert not tools or "drive_create" in asked[-1].names
 
             asked = await turn(host, "criticise", call("info", '{"name": "critic"}'))
             if tools:
