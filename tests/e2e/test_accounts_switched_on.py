@@ -431,8 +431,9 @@ def test_three_people_share_one_server(tmp_path, browser):
     counts the own sessions only, also what came back after a restart; a team is saved
     with its owner. Each does everything with the own sessions, the log of the server is
     the administrator's. Who forgot the password gets a new one; who leaves leaves a
-    folder the administrator is told of. A Gems lives by the clock of its browser. The limited one is offered
-    no closed command, and reads that the account is off when it is.
+    folder the administrator is told of. A copy of a session goes to somebody by name.
+    A Gems lives by the clock of its browser. The limited one is offered no closed
+    command, and reads that the account is off when it is.
     """
     creature = _ruby(tmp_path)
     recipe = _pair(tmp_path, creature)
@@ -483,6 +484,8 @@ def test_three_people_share_one_server(tmp_path, browser):
         _drives_of_their_own(mira)
         _the_log_is_for_administrators(server, ada, mira)
         _a_new_password(browser, server, ada, mira)
+        _whom_to_ask(browser, server, ada)
+        _gives_a_copy_and_leaves(browser, server, mira, jo)
 
         path = f"/api/auth/users/{limited['id']}"
         assert ada.http.patch(path, json={"is_active": False}).is_success
@@ -576,6 +579,91 @@ def _a_new_password(browser, server, ada: _Person, mira: _Person) -> None:
     page.locator("[data-test=login-pane]").wait_for(state="detached")
     page.close()
     assert set(_running(mira.signs_in())) == running
+
+
+def _page_of(browser, server, person: _Person):
+    """A new browser in which ``person`` has logged in."""
+    page = browser.new_context(locale="en-US").new_page()
+    page.goto(server.url)
+    _enters(page, person)
+    return page
+
+
+def _enters(page, person: _Person) -> None:
+    for field, text in person.account.items():
+        page.locator(f"[data-test=login-{field}]").fill(text)
+    page.locator("[data-test=login-submit]").click()
+    page.locator("[data-test=login-pane]").wait_for(state="detached")
+
+
+def _whom_to_ask(browser, server, ada: _Person) -> None:
+    """The administrator writes their name into a field, and the login shows it."""
+    page = _page_of(browser, server, ada)
+    page.locator("[data-test=rail-admin]").click()
+    page.get_by_role("tab", name="Security").click()
+    page.locator("[data-test=contact-text]").fill("Ada, kitchen table")
+    page.locator("[data-test=contact-save]").click()
+    page.locator("[data-test=contact-save]:disabled").wait_for()
+    page.context.close()
+
+
+def _gives_a_copy_and_leaves(browser, server, mira: _Person, jo: _Person) -> None:
+    """``mira`` gives a session to ``jo``, takes a new password and logs out in the page.
+
+    The copy is ``jo``'s; the other browser of ``mira`` is asked for the password, and
+    what she typed and did not send is not left in the first one.
+    """
+    page, other = _page_of(browser, server, mira), _page_of(browser, server, mira)
+    page.locator("[data-test=rail-nav-history]").click()
+    row = page.locator(".history-row", has_text="pair")
+    row.get_by_title("More", exact=True).click()
+    page.locator("[data-test=history-give]:visible").click()
+    box = page.locator(".el-message-box")
+    for name in ("joe", "jo"):
+        box.locator("input").fill(name)
+        box.locator(".el-button--primary").click()
+        if name == "joe":
+            box.get_by_text("joe").wait_for()
+    box.wait_for(state="hidden")
+    assert [
+        (saved["agents"], saved["given"]["by"])
+        for saved in jo.saved()
+        if saved.get("given")
+    ] == [(["gamma", "delta"], "mira")]
+
+    session = next(
+        row["session_id"]
+        for row in mira.get("/api/sessions/active")
+        if row["name"] == "pair"
+    )
+    page.goto(f"{server.url}/?open=session/{session}")
+    page.locator("textarea").first.fill("a secret plan")
+    kept = "() => JSON.stringify(localStorage).includes('a secret plan')"
+    wait_until_sync(lambda: page.evaluate(kept), what="the draft to be kept")
+
+    page.goto(f"{server.url}/?open=settings/account")
+    page.locator("[data-login=browser]").nth(1).wait_for()
+    new = "violets-pass-3"
+    fields = page.locator("input[type=password]")
+    for i, text in enumerate((mira.account["password"], new, new)):
+        fields.nth(i).fill(text)
+    page.get_by_role("button", name="Change password").click()
+    page.locator("[data-test=password-done]").wait_for()
+    assert page.locator("[data-login=browser]").count() == 1
+    other.locator("[data-test=login-pane]").wait_for(timeout=30_000)
+    assert mira.http.get("/api/auth/me").status_code == 401
+    mira.account["password"] = new
+
+    with page.expect_navigation():
+        page.get_by_role("button", name="Log out").click()
+    page.locator("[data-test=login-username]").wait_for()
+    assert not page.evaluate(kept)
+    page.locator("[data-test=login-username]").fill("mira")
+    page.locator("[data-test=login-password]").fill("what was it")
+    page.locator("[data-test=login-submit]").click()
+    page.locator("[data-test=login-forgot]", has_text="Ada, kitchen table").wait_for()
+    page.context.close(), other.context.close()
+    mira.signs_in()
 
 
 def _switched_off_and_on(kt, server, ada: _Person, mira: _Person, creature) -> None:

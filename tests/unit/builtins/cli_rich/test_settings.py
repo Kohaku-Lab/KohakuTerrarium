@@ -53,7 +53,7 @@ def test_deleting_a_provider_names_its_presets_and_can_take_them(key, kept):
     set_default_model("relay/fast")
     overlay = _asked_to_delete("relay")
     assert "Its models: fast" in overlay._confirm.message
-    assert "[P] Yes, and its models too" in overlay.render(120)
+    assert "p Yes, and its models too" in overlay.render(120)
     overlay.handle_text(key)
     assert "relay" not in load_backends()
     assert (("relay", "fast") in load_presets()) is kept
@@ -66,7 +66,7 @@ def test_deleting_a_provider_names_its_presets_and_can_take_them(key, kept):
 def test_a_provider_without_presets_offers_no_second_yes():
     save_backend(LLMBackend("relay", "openai"))
     overlay = _asked_to_delete("relay")
-    assert "[P]" not in overlay.render(120)
+    assert "its models too" not in overlay.render(120)
     overlay.handle_text("p")
     assert "relay" in load_backends()
     overlay.handle_text("y")

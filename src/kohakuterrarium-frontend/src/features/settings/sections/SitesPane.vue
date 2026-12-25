@@ -68,7 +68,7 @@
       <div v-if="cluster.error" class="text-coral kt-text-caption">{{ cluster.error }}</div>
     </div>
     <p v-else-if="joining.address || !auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="no-machines">{{ t("joining.none") }}</p>
-    <p v-if="!auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="machines-ask">{{ t("joining.none.ask") }}</p>
+    <p v-if="!auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="machines-ask">{{ withContact(t("joining.none.ask")) }}</p>
   </div>
 </template>
 
@@ -93,6 +93,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { labAPI } from "@/platform/api/api"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { someoneWorks } from "@/features/graph/model/working"
+import { withContact } from "@/platform/hosts/contact"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const cluster = useClusterStore()

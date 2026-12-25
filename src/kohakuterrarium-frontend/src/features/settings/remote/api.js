@@ -24,6 +24,15 @@ export const remoteAgentsAPI = {
   address: async (id) => (await send("get", `${agent(id)}/address`)).address,
 }
 
+/** The caller's own phone, for an account without the rights to manage every device. */
+export const ownPhoneAPI = {
+  /** `{ address, here, code, code_voided, request, devices }`; `page` is where the caller is. */
+  status: (page) => send("get", `/mine?page=${encodeURIComponent(page)}`),
+  newCode: (page) => send("post", "/mine/code", { page }),
+  answer: (id, allow) => send("post", `/mine/requests/${encodeURIComponent(id)}`, { allow }),
+  removeDevice: (id) => send("delete", `/mine/devices/${encodeURIComponent(id)}`),
+}
+
 export const remoteAccessAPI = {
   /** Whether this page is at the computer, a paired device, or neither. */
   self: () => send("get", "/self"),

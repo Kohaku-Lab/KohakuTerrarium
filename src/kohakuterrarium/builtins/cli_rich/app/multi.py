@@ -58,6 +58,7 @@ from kohakuterrarium.builtins.cli_rich.live_state import LiveRegionState
 from kohakuterrarium.builtins.cli_rich.multiplex import MultiplexedRichOutput
 from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
 from kohakuterrarium.builtins.cli_rich.roster import RosterWidget
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.user_command.base import UserCommandContext
@@ -313,7 +314,8 @@ class AppMultiCreatureMixin:
             return
         focus = self._get_focus_creature()
         if focus is None or not getattr(focus, "is_privileged", False):
-            self.on_processing_error("@all", "requires a privileged focused creature")
+            why = say("only a privileged creature may write to all")
+            self.on_processing_error("@all", why)
             return
         await asyncio.gather(
             *(
@@ -682,10 +684,11 @@ class AppMultiCreatureMixin:
         try:
             result = await cmd.execute(args, ctx)
         except Exception as e:
-            self._commit_text(f"[red]Command error:[/red] {escape(str(e))}")
+            self._commit_text(f"[red]✗[/red] {escape(str(e))}")
             return True
         if result is None:
-            self._commit_text(f"[red]Unknown command:[/red] /{escape(name)}")
+            unknown = say("Unknown command: /{name}", name=name)
+            self._commit_text(f"[red]{escape(unknown)}[/red]")
         elif result.error:
             self._commit_text(f"[red]{escape(str(result.error))}[/red]")
         elif result.output:

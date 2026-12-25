@@ -11,6 +11,7 @@ import threading
 import time
 import webbrowser
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.serving.desktop.attention import expose_desktop_attention
 from kohakuterrarium.serving.desktop.chrome import configure_desktop_chrome
@@ -165,18 +166,28 @@ def _set_icon_macos(icon_path: Path) -> None:
         pass
 
 
-def _open_in_browser(port: int, log_level: str) -> None:
+def _open_in_browser(port: int, log_level: str, terminal: Any = None) -> None:
     """Serve the app and open it in the default browser (no native webview)."""
     print(INSTALL_HINT, file=sys.stderr)
     threading.Timer(2.0, webbrowser.open, args=(home_url(port),)).start()
     web = importlib.import_module("kohakuterrarium.serving.web")
-    web.run_web_server(host="127.0.0.1", port=port, dev=False, log_level=log_level)
+    web.run_web_server(
+        host="127.0.0.1",
+        port=port,
+        dev=False,
+        log_level=log_level,
+        terminal=terminal,
+    )
 
 
-def launch_desktop_app(port: int = 8001, log_level: str = "INFO"):
-    """Detach a lightweight desktop UI process from a regular interpreter."""
+def launch_desktop_app(port: int = 8001, log_level: str = "INFO", terminal: Any = None):
+    """Detach a lightweight desktop UI process from a regular interpreter.
+
+    ``terminal`` is told of the server that stands in for the window where none opens
+    (``serving.web.Terminal``).
+    """
     if not native_window_available():
-        _open_in_browser(port, log_level)
+        _open_in_browser(port, log_level, terminal)
         return None
     if _is_briefcase_runtime():
         run_desktop_app(port=port, log_level=log_level)

@@ -13,6 +13,7 @@ from kohakuterrarium.cli.version import (
     get_package_version,
 )
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.launcher.package_install import PackageInstall
 from kohakuterrarium.utils.install.kind import as_typed, python_install
 
@@ -73,32 +74,26 @@ def format_version_report(verbose: bool = False) -> str:
     """Format package, runtime, and optional environment identity details."""
     package_path = PACKAGE
     git = get_git_info()
-    lines = [
-        "KohakuTerrarium",
-        f"  version:      {get_package_version()}",
-        f"  install:      {detect_install_source()}",
-        f"  package path: {package_path}",
-        f"  python:       {platform.python_version()}",
-        f"  executable:   {sys.executable}",
-        f"  git commit:   {git['summary']}",
+    commit = git["commit"] if verbose else git["short_commit"]
+    if commit and git["dirty"]:
+        commit = say("{commit} (changed)", commit=commit)
+    rows = [
+        ("version", get_package_version()),
+        ("install", detect_install_source()),
+        ("in the folder", package_path),
+        ("python", platform.python_version()),
+        ("program", sys.executable),
+        ("commit", commit),
+        ("branch", git["branch"]),
     ]
-
-    if git.get("available") and git.get("branch"):
-        lines.append(f"  git branch:   {git['branch']}")
-
     if verbose:
-        lines.extend(
-            [
-                f"  full commit:  {git['commit'] or 'n/a'}",
-                f"  platform:     {platform.platform()}",
-                f"  system:       {platform.system()} {platform.release()} ({platform.machine()})",
-                f"  processor:    {platform.processor() or 'unknown'}",
-                f"  cwd:          {Path.cwd()}",
-            ]
-        )
-        virtual_env = os.environ.get("VIRTUAL_ENV")
-        if virtual_env:
-            lines.append(f"  venv:         {virtual_env}")
+        rows += [
+            ("system", f"{platform.platform()} ({platform.machine()})"),
+            ("processor", platform.processor() or say("not known")),
+            ("this folder", Path.cwd()),
+            ("venv", os.environ.get("VIRTUAL_ENV")),
+        ]
+    lines = ["KohakuTerrarium", *facts((say(name), value) for name, value in rows)]
 
     if others := several_lines():
         lines += ["", *others]

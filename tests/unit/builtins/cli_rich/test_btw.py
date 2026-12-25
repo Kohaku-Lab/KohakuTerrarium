@@ -64,12 +64,13 @@ async def test_safe_command_keeps_parent_task_and_captures_target():
         await asyncio.gather(parent, return_exceptions=True)
 
 
-@pytest.mark.parametrize("kind,error", [("btw_started", None), ("btw_result", "oops")])
-def test_side_activity_never_enters_parent_text(kind, error):
+@pytest.mark.parametrize("error", [None, "oops"])
+def test_side_answer_never_enters_parent_text(error):
     notices = []
     app = SimpleNamespace(on_notification_event=notices.append)
     output = RichCLIOutput(app)
-    output.on_activity_with_metadata(kind, "side", {"job_id": "job", "error": error})
+    told = {"job_id": "job", "error": error}
+    output.on_activity_with_metadata("btw_result", "side", told)
     assert notices == [
         {
             "title": "btw · side conversation job",

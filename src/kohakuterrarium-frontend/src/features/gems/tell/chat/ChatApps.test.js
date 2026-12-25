@@ -230,6 +230,16 @@ it("tells the steps in the language of the page where the app has it", async () 
   expect(part("gem-chat-connect").text()).not.toContain("Reset Token")
 })
 
+it("says of an app that loses what is written while KT is off, before and after it is connected", async () => {
+  const lossy = { ...APP, catches_up: false }
+  gems.chat.mockResolvedValue({ apps: [lossy], links: [] })
+  await open({ begin: true })
+  expect(part("gem-chat-missed").exists()).toBe(true)
+  gems.chat.mockResolvedValue({ apps: [{ ...APP, catches_up: true }], links: [] })
+  await open({ begin: true })
+  expect(part("gem-chat-missed").exists()).toBe(false)
+})
+
 it("draws only links and bold text of a step", () => {
   expect(stepParts("Press **Copy** in [it](https://a.b/c), not [x](javascript:1)")).toEqual([
     { text: "Press " },

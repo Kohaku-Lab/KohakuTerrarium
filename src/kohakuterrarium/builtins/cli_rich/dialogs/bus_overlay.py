@@ -18,6 +18,8 @@ from rich.console import Console, Group, RenderableType
 from rich.panel import Panel
 from rich.text import Text
 
+from kohakuterrarium.builtins.ktui.questions import said_options, said_prompt
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.utils.logging import get_logger
 
@@ -132,7 +134,7 @@ class BusInteractiveOverlay:
         if self._current.type == "card":
             actions = payload.get("actions") or []
             return [a for a in actions if a.get("style") != "link"]
-        return list(payload.get("options") or [])
+        return said_options(payload)
 
     def handle_key(self, key: str) -> bool:
         """Consume a named key event. Returns ``True`` if consumed."""
@@ -344,15 +346,22 @@ class BusInteractiveOverlay:
         self._detail_page = page - 1
         self._detail_top = min(self._detail_top, len(lines) - self._detail_page)
         end = self._detail_top + self._detail_page
-        where = Text(f"lines {self._detail_top + 1}-{end} of {len(lines)}  ")
-        where.stylize("dim")
+        where = Text(style="dim")
+        where.append(
+            say(
+                "lines {first}-{last} of {all}  ",
+                first=self._detail_top + 1,
+                last=end,
+                all=len(lines),
+            )
+        )
         where.append("PgUp/PgDn", style="cyan")
-        where.append(" read all", style="dim")
+        where.append(f" {say('read all')}", style="dim")
         return [*lines[self._detail_top : end], where]
 
     def _render_confirm(self, width: int, height: int) -> RenderableType:
         payload = self._current.payload or {}
-        prompt = payload.get("prompt", "")
+        prompt = said_prompt(payload)
         detail = payload.get("detail", "")
         options = self._options()
         rows: list[RenderableType] = []
@@ -381,17 +390,17 @@ class BusInteractiveOverlay:
         rows.append(Text(""))
         hint = Text()
         hint.append("←→/Tab", style="cyan")
-        hint.append(" navigate  ", style="dim")
+        hint.append(f" {say('choose')}  ", style="dim")
         hint.append("1-9", style="cyan")
-        hint.append(" pick  ", style="dim")
+        hint.append(f" {say('pick')}  ", style="dim")
         hint.append("Enter", style="cyan")
-        hint.append(" confirm  ", style="dim")
+        hint.append(f" {say('do it')}  ", style="dim")
         hint.append("Esc", style="cyan")
-        hint.append(" cancel", style="dim")
+        hint.append(f" {say('cancel')}", style="dim")
         rows.append(hint)
         return Panel(
             Group(*rows),
-            title=Text("Confirm", style="bold yellow"),
+            title=Text(say("Confirm"), style="bold yellow"),
             border_style="yellow",
             padding=(0, 1),
             expand=True,
@@ -399,27 +408,30 @@ class BusInteractiveOverlay:
 
     def _render_ask_text(self) -> RenderableType:
         payload = self._current.payload or {}
-        prompt = payload.get("prompt", "")
+        prompt = said_prompt(payload)
         placeholder = payload.get("placeholder", "")
         rows: list[RenderableType] = []
         if prompt:
             rows.append(Text(prompt, style="bold"))
         if placeholder:
-            rows.append(Text(f"hint: {placeholder}", style="dim italic"))
+            rows.append(Text(placeholder, style="dim italic"))
         rows.append(Text(""))
         rows.append(
-            Text("↓ Type your answer in the input below ↓", style="dim cyan italic")
+            Text(
+                f"↓ {say('Type your answer in the input below')} ↓",
+                style="dim cyan italic",
+            )
         )
         rows.append(Text(""))
         hint = Text()
         hint.append("Enter", style="cyan")
-        hint.append(" submit  ", style="dim")
+        hint.append(f" {say('send')}  ", style="dim")
         hint.append("Esc", style="cyan")
-        hint.append(" cancel", style="dim")
+        hint.append(f" {say('cancel')}", style="dim")
         rows.append(hint)
         return Panel(
             Group(*rows),
-            title=Text("Input requested", style="bold cyan"),
+            title=Text(say("A question for you"), style="bold cyan"),
             border_style="cyan",
             padding=(0, 1),
             expand=True,
@@ -427,7 +439,7 @@ class BusInteractiveOverlay:
 
     def _render_selection(self) -> RenderableType:
         payload = self._current.payload or {}
-        prompt = payload.get("prompt", "")
+        prompt = said_prompt(payload)
         options = self._options()
         multi = bool(payload.get("multi", False))
         rows: list[RenderableType] = []
@@ -456,18 +468,21 @@ class BusInteractiveOverlay:
         rows.append(Text(""))
         hint = Text()
         hint.append("↑↓", style="cyan")
-        hint.append(" navigate  ", style="dim")
+        hint.append(f" {say('choose')}  ", style="dim")
         if multi:
             hint.append("Space", style="cyan")
-            hint.append(" toggle  ", style="dim")
+            hint.append(f" {say('pick')}  ", style="dim")
         hint.append("Enter", style="cyan")
-        hint.append(" submit  ", style="dim")
+        hint.append(f" {say('send')}  ", style="dim")
         if self._own_words():
-            hint.append("or write your own answer below  ", style="dim")
+            hint.append(
+                f"{say('or write your own answer below')}  ",
+                style="dim",
+            )
         hint.append("Esc", style="cyan")
-        hint.append(" cancel", style="dim")
+        hint.append(f" {say('cancel')}", style="dim")
         rows.append(hint)
-        title_text = "Pick options" if multi else "Pick one"
+        title_text = say("Choose some" if multi else "Choose one")
         return Panel(
             Group(*rows),
             title=Text(title_text, style="bold cyan"),
@@ -565,18 +580,18 @@ class BusInteractiveOverlay:
         rows.append(Text(""))
         hint = Text()
         hint.append("←→/↑↓", style="cyan")
-        hint.append(" navigate  ", style="dim")
+        hint.append(f" {say('choose')}  ", style="dim")
         hint.append("1-9", style="cyan")
-        hint.append(" pick  ", style="dim")
+        hint.append(f" {say('pick')}  ", style="dim")
         hint.append("Enter", style="cyan")
-        hint.append(" submit  ", style="dim")
+        hint.append(f" {say('send')}  ", style="dim")
         hint.append("Esc", style="cyan")
-        hint.append(" cancel", style="dim")
+        hint.append(f" {say('cancel')}", style="dim")
         rows.append(hint)
 
         return Panel(
             Group(*rows),
-            title=Text(title or "Card", style=f"bold {border}"),
+            title=Text(title or say("Card"), style=f"bold {border}"),
             border_style=border,
             padding=(0, 1),
             expand=True,

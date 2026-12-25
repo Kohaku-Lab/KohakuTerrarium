@@ -66,6 +66,7 @@ from kohakuterrarium.builtins.cli_rich.runtime import (
     spawn,
 )
 from kohakuterrarium.builtins.cli_rich.theme import COLOR_BANNER
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.user_commands import (
     get_builtin_user_command,
     list_builtin_user_commands,
@@ -508,7 +509,8 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
                     target = self.resolve_creature_by_name(redirect.name)
                     if target is None:
                         self.on_processing_error(
-                            "@name", f"unknown creature: @{redirect.name}"
+                            "@name",
+                            say("unknown creature: {name}", name=f"@{redirect.name}"),
                         )
                         self._invalidate()
                         return
@@ -742,11 +744,12 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         try:
             result = await target_agent._try_slash_command_text(text)
         except Exception as e:
-            self._commit_text(f"[red]Command error:[/red] {escape(str(e))}")
+            self._commit_text(f"[red]✗[/red] {escape(str(e))}")
             return
 
         if result is None:
-            self._commit_text(f"[red]Unknown command:[/red] /{escape(name)}")
+            unknown = say("Unknown command: /{name}", name=name)
+            self._commit_text(f"[red]{escape(unknown)}[/red]")
             return
 
         if result.error:
@@ -757,7 +760,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
                 job_id = data.get("job_id", "")
                 self.on_notification_event(
                     {
-                        "title": f"btw · side conversation {job_id}",
+                        "title": say("btw · side conversation {id}", id=job_id),
                         "text": str(result.output),
                         "level": "info",
                     }
@@ -856,7 +859,8 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
                 self.app.exit()
             return
         self._ctrl_c_armed = True
-        self._commit_text("[dim]Press Ctrl+C again to exit, or Ctrl+D to quit.[/dim]")
+        again = say("Press Ctrl+C again to exit, or Ctrl+D to quit.")
+        self._commit_text(f"[dim]{again}[/dim]")
         self._invalidate()
 
         async def _reset_ctrl_c() -> None:
@@ -963,6 +967,6 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         banner.append(name, style="bold")
         if model:
             banner.append(f" ({model})", style="dim")
-        hint = Text("Type /help for shortcuts · Ctrl+D to quit", style="dim")
+        hint = Text(say("/help shows the commands · Ctrl+D quits"), style="dim")
         lines = render_to_ansi(Group(banner, hint), self._terminal_width())
         self.committer.ansi(lines.rstrip("\n") + "\n\n")
