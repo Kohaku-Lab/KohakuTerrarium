@@ -23,6 +23,7 @@ from kohakuterrarium.studio.gems.talk.prompt import prompt
 from kohakuterrarium.studio.gems.talk.reasons import ASKED
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
+from kohakuterrarium.studio.manage.clock import clock_of
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.record.entries import (
     given_values,
@@ -129,9 +130,10 @@ class Desk:
     async def call(self, name: str, args: dict[str, Any]) -> Outcome:
         """Carry out one tool call of the Gem."""
         caller = Caller("gem", self._gem.id, self._gem.name, home=self._home())
-        outcome = await self._manage.call(
-            caller, name, args, book=self, worker=self._gem.settings.worker
-        )
+        with clock_of(zone_of(self._gem.settings.timezone)):
+            outcome = await self._manage.call(
+                caller, name, args, book=self, worker=self._gem.settings.worker
+            )
         if outcome.did:
             did = dict(outcome.did)
             if manager := did.pop("letter_to", ""):
@@ -158,7 +160,8 @@ class Desk:
         """What runs, and the sessions with something new after ``since``; empty if unknown."""
         caller = Caller("gem", self._gem.id, self._gem.name, home=self._home())
         try:
-            return await self._manage.glance(caller, since or 0)
+            with clock_of(zone_of(self._gem.settings.timezone)):
+                return await self._manage.glance(caller, since or 0)
         except Exception as exc:  # noqa: BLE001 - it can still look by itself
             logger.warning("What goes on in KT is not known", error=str(exc))
             return "", ""

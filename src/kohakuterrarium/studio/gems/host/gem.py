@@ -24,6 +24,7 @@ from kohakuterrarium.studio.gems.rhythm.plan import (
     next_morning,
     next_wake,
 )
+from kohakuterrarium.studio.gems.rhythm.times import zone_of
 from kohakuterrarium.studio.gems.talk.reasons import (
     ASKED,
     CUT,
@@ -37,6 +38,7 @@ from kohakuterrarium.studio.gems.talk.reasons import (
 from kohakuterrarium.studio.gems.talk.wake_text import wake_text
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.change.change import interrupt
+from kohakuterrarium.studio.manage.clock import clock_of
 from kohakuterrarium.studio.manage.look import member_line
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.record.work import WorkItem
@@ -580,11 +582,12 @@ class LivingGem:
     async def _session_states(self) -> dict[str, str]:
         """What the sessions of the list do now, by their files."""
         views = await sessions(self._service)
-        return {
-            view.path: "; ".join(map(member_line, view.members))
-            for view in views
-            if view.path
-        }
+        with clock_of(zone_of(self.gem.settings.timezone)):
+            return {
+                view.path: "; ".join(map(member_line, view.members))
+                for view in views
+                if view.path
+            }
 
     # From outside
 

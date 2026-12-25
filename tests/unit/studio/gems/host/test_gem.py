@@ -5,7 +5,7 @@ import os
 import shutil
 import sqlite3
 import subprocess
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -810,6 +810,8 @@ async def test_it_is_told_what_was_written_since_it_looked(life, ruby):
     store.init_meta("orders", "agent", "", str(shop), ["helper"])
     at = datetime.fromtimestamp(life.clock.now(), timezone.utc)
     store.meta["last_active"] = at.isoformat()
+    ruby.gem.settings.timezone = "Asia/Kathmandu"
+    clock = f"{at + timedelta(hours=5, minutes=45):%Y-%m-%d %H:%M}"
     store.close(update_status=False)
     life.minds.fails = 1
     await wakes()
@@ -817,7 +819,11 @@ async def test_it_is_told_what_was_written_since_it_looked(life, ruby):
     told = await wakes()
     assert told.index("stock.py") < told.index("mail.py")
     assert not any(name in told for name in ("noise.log", "old.py", "not there"))
+    # By the clock of its user, as the time of the wake itself.
     assert "orders" in told.split("something new")[1]
+    assert f"{clock}: " in told.split("something new")[1]
+    life.minds.gem = [call("kt_look", at="recent")]
+    assert f"{clock}: " in await wakes()
     told = await wakes()
     assert "stock.py" not in told and "orders" not in told
 

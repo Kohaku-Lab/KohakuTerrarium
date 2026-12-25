@@ -3,7 +3,6 @@
 import asyncio
 from collections.abc import Collection, Iterable
 from contextlib import suppress
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +19,7 @@ from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, newest_pearls
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, saved_sessions, startables
+from kohakuterrarium.studio.manage.clock import minute
 from kohakuterrarium.studio.manage.know.look import know, place_of
 from kohakuterrarium.studio.manage.point.point import look_at_page
 from kohakuterrarium.studio.manage.targets import (
@@ -138,7 +138,7 @@ def creature_state(member: Member) -> str:
         return _asks(question)
     outage = turn.get("outage")
     if outage and not outage["who"]:
-        at = _local_minute(outage["at"])
+        at = minute(outage["at"])
         return f"waits: {outage['service']} does not answer, asks it again at {at}"
     state = turn.get("state") or "idle"
     if state in ("failed", "stopped") and member.problem:
@@ -332,7 +332,7 @@ def _no_channel(name: str, there: Iterable[str]) -> NotFoundError:
 
 
 def _channel_line(row: dict[str, Any]) -> str:
-    when = datetime.fromtimestamp(float(row.get("ts") or 0)).strftime("%Y-%m-%d %H:%M")
+    when = minute(float(row.get("ts") or 0))
     head = (
         f"[{when}] {row.get('sender') or ''} #{short_id(row.get('message_id') or '')}"
     )
@@ -416,19 +416,11 @@ def _saved_lines(
         place = view.ref_for(row.get("node_id"), row.get("pwd")) or {}
         on = _on(normalize_node(row.get("node_id")))
         where = f" [{place['name']}{on}]" if place.get("name") else ""
-        when = _local_minute(str(row.get("last_active") or ""))
+        when = minute(str(row.get("last_active") or ""))
         lines.append(f'{row["name"]} "{title}"{where} {when}: {about}')
     if (more := page.total - passed - len(lines)) > 0:
         lines.append(f"({more} more; search for words to find them)")
     return lines
-
-
-def _local_minute(stamp: str) -> str:
-    """An ISO time as a clock on this machine shows it."""
-    try:
-        return datetime.fromisoformat(stamp).astimezone().strftime("%Y-%m-%d %H:%M")
-    except ValueError:
-        return stamp[:16]
 
 
 def _catalog() -> str:
