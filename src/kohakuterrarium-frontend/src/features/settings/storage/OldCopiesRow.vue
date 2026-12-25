@@ -1,5 +1,5 @@
 <template>
-  <StoredFilesRow v-if="shown" :title="t('settings.copies.row')" :hint="t('settings.copies.hint')" :summary="summary" :items="items" :busy="busy" @remove="remove" />
+  <StoredFilesRow v-if="shown" :title="t('settings.copies.row')" :hint="hint" :summary="summary" :items="items" :busy="busy" @remove="remove" />
 </template>
 
 <script setup>
@@ -14,7 +14,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/settingsTexts"
 
-/** Releases of KT and libraries for another Python that this KT no longer uses. Shown only when there are any. */
+/** Releases of KT kept to go back to, and what this KT no longer uses. Shown only when there are any. */
 const { t } = useI18n()
 const auth = useAuthStore()
 const copies = ref(null)
@@ -22,6 +22,7 @@ const busy = ref(false)
 // Stays when the last one is deleted, so that nothing else comes under the pointer.
 const shown = ref(false)
 
+const hint = computed(() => t(copies.value.items.some((item) => item.kind !== "kept") ? "settings.copies.hint" : "settings.copies.keptHint"))
 const summary = computed(() => (copies.value.items.length ? formatBytes(copies.value.bytes) : t("settings.left.none")))
 const items = computed(() => copies.value.items.map((item) => ({ id: item.id, name: item.path, title: t(`settings.copies.${item.kind}`, { version: item.version }), lines: [[formatBytes(item.bytes)]] })))
 

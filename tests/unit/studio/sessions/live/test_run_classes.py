@@ -72,6 +72,32 @@ def test_a_cut_off_turn_left_to_the_user_stays_so_until_the_next_one(
     assert read_run_classes(path, of_boot="two") == {}
 
 
+def test_a_cut_off_turn_keeps_its_restart_until_the_next_one(tmp_path, monkeypatch):
+    path = tmp_path / "s.kohakutr"
+    store = SessionStore(str(path))
+    store.init_meta("s", "agent", "", ".", ["a"])
+    monkeypatch.setattr(rs, "BOOT_ID", "one")
+    rs.write_run(store, "a", rs.STARTED)
+    monkeypatch.setattr(rs, "BOOT_ID", "two")
+    rs.leave_to_user(store, "a", {"id": "one", "at": 5.0})
+
+    def found():
+        return rs.cut_off_in(rs.read_run(store, "a"), rs.read_lifecycle(store.meta))
+
+    assert found() == {"id": "one", "at": 5.0, "noted": True}
+    # Not opened for two more restarts, it is still what the first one did.
+    monkeypatch.setattr(rs, "BOOT_ID", "four")
+    assert found()["id"] == "one"
+    rs.write_run(store, "a", rs.STARTED)
+    rs.write_run(store, "a", rs.IDLE)
+    assert found() is None
+    # One that a person opened from History was not running when KT ended.
+    rs.write_run(store, "a", rs.STARTED)
+    rs.leave_to_user(store, "a")
+    assert found() is None
+    store.close(update_status=False)
+
+
 def test_a_turn_that_ended_with_its_host_in_this_boot_was_cut_off(tmp_path):
     """The host of one account ends while the server goes on."""
     path = tmp_path / "s.kohakutr"

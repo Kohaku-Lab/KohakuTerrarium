@@ -48,6 +48,7 @@ import { makeCreature, saveTeam } from "@/features/shell/rail/studioDoor"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
 import { askForLook } from "@/features/looks/choose/asked"
 import { useDensity } from "@/platform/device/useDensity"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { actionMenuItems, isActionMenuId, runActionMenuId } from "@/ext/kinds/actions"
 import { graphNodeInfo } from "@/ext/kinds/graphSlots"
 import { useGraphLiveStore } from "@/features/graph/store/live"
@@ -62,6 +63,7 @@ const props = defineProps({
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
+const { hasStudio } = useShellKind()
 const live = useGraphLiveStore()
 const view = useGraphViewStore(props.storeKey)
 const actions = useGraphActions(view)
@@ -202,7 +204,7 @@ const shownSession = computed(() => {
 function openMenu({ target: clicked, ...anchor }) {
   const target = clicked.kind === "pane" ? { ...clicked, item: shownSession.value } : clicked
   // Phones have no Studio.
-  const own = menuItemsFor(target, view, t).filter((item) => !(isCompact.value && item.id === "make-creature"))
+  const own = menuItemsFor(target, view, t).filter((item) => hasStudio.value || item.id !== "make-creature")
   const extra = actionTarget(target) ? actionMenuItems(actionTarget(target)) : []
   const items = extra.length && own.length ? [...own, { id: "ext-divider", divider: true }, ...extra] : [...own, ...extra]
   if (items.length) menu.value = { ...anchor, target, items, title: menuTitle(target) }
@@ -247,6 +249,8 @@ function onMenuPick(id) {
     case "start":
     case "stop":
       return actions[id](item)
+    case "rename":
+      return target.kind === "channel" ? actions.renameChannel(item) : actions.renameCreature(item)
     case "look":
       return askForLook(item.sessionId, item)
     case "new-channel-from":

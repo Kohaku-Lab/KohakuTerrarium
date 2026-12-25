@@ -155,7 +155,7 @@ feed 完全相同的通道 + 固定语义。
 kt self-update --rollback
 ```
 
-或在 **设置 → 版本与更新** 按 **回滚到 …**。更新后，启动器会保留当前版本，以及最近的 `update.keep-versions` 个其他版本（默认 3），更旧的会删除。
+或在 **设置 → 版本与更新** 按 **回滚到 …**。更新后的版本成功启动一次之后，KT 会保留当前版本，以及最近启动过的 `update.keep-versions` 个其他版本（默认 1），更旧的会删除；不论更新是随应用而来、从页面下载，还是用 `kt self-update`。正在运行的、固定的，以及还有程序在使用的版本不会删除。同一处的 **保留几个旧版本** 可以改这个数字；**设置 → 文件 → KT 的旧版本** 会显示它们占用的空间，并可以删除。
 
 ## 配置文件
 
@@ -173,7 +173,7 @@ kt self-update --rollback
   "update": {
     "mode": "notify-on-launch",
     "check-cache-hours": 24,
-    "keep-versions": 3
+    "keep-versions": 1
   },
   "runtime": {
     "active-version": "3.0.1",

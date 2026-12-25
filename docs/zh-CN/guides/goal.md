@@ -12,10 +12,10 @@ tags:
 驱力（Drive）是生物会一轮接一轮做下去、直到达成目标的事。在任何生物的聊天里输入：
 
 ```text
-/goal set autonomy=continue_when_ready 让这个文件夹的测试全部通过
+/goal 让这个文件夹的测试全部通过
 ```
 
-没有写 `autonomy=continue_when_ready` 时，它只做一轮，然后等你输入 `/goal resume`。
+它会自己一轮接一轮做下去，直到达成目标。按**停止**会停到你下次发消息为止，`/goal pause` 会停到你让它继续为止。
 
 `/goal` 不用先设置，在网页、桌面应用、ktui、`kt run` 和你自己的 `Terrarium` 里都能用。它是一个内置插件（`GoalPlugin`），背后用的是一般的[驱力](../concepts/multi-agent/drive.md)，种类叫 `goal`。`/goal` 能做的事，用[工具和 API](programmatic-drive.md) 也都能做。
 
@@ -81,7 +81,7 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 ## `/goal` 的所有命令
 
 ```text
-/goal [set] [autonomy=continue_when_ready] [policy=user_confirm] [criteria=a;b] <objective>
+/goal [set] [autonomy=manual] [policy=user_confirm] [criteria=a;b] <objective>
 /goal show [id]
 /goal list
 /goal pause  [id]
@@ -93,7 +93,7 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 
 `/goal` 是用你的身份做事，不是插件或生物的身份。它自己不存任何东西，每次 `show` 和 `list` 看到的都是现在的状态。不写 id 时，指的是这只生物最近的那一个；要指定别的就写 id。`/goal set` 一定会创建新的；不写动作、直接写一句话也一样：`/goal 让测试全部通过`。
 
-`/goal set` 默认是 `autonomy=manual`：生物现在做一轮，之后每次 `/goal resume` 再做一轮。写 `autonomy=continue_when_ready` 时，它会自己一直做下去。`/goal list` 列出同一张图里所有还没结束的驱力，也写出交给了谁，所以交给其他生物的也看得到。`/goal resume` 让暂停、等待或受阻的驱力继续，并马上做一轮；加上 id，也能重新开始已取消的，原来的内容都还在。已经有其他驱力时，创建新的会顺便告诉你。每只生物能同时进行的数量有上限，到了时会请你先暂停或取消一个。
+`/goal set` 默认是 `autonomy=continue_when_ready`：生物会自己一直做到达成目标。写 `autonomy=manual` 时，它现在做一轮，之后每次 `/goal resume` 再做一轮。`/goal list` 列出同一张图里所有还没结束的驱力，也写出交给了谁，所以交给其他生物的也看得到。`/goal resume` 让暂停、等待或受阻的驱力继续，并马上做一轮；加上 id，也能重新开始已取消的，原来的内容都还在。已经有其他驱力时，创建新的会顺便告诉你。每只生物能同时进行的数量有上限，到了时会请你先暂停或取消一个。
 
 暂停、受阻或取消的驱力，不论是谁停下的，你、负责它的生物、团队里在它上面的生物，以及特权生物都能让它继续。那一列会写出是谁、什么时候做的，每次变更都留在历史里，你也随时可以再暂停。如果生物让你停下的驱力继续，聊天里会有一张卡片告诉你，KT 也会请它说明原因。
 
@@ -109,7 +109,7 @@ spec = {
     "success_criteria": ["CI is green"],
     "constraints": ["No new dependencies"],
     "completion_policy": "self_propose",          # 或 "user_confirm"、"verifier"
-    "autonomy": "manual",                         # 或 "continue_when_ready"
+    "autonomy": "continue_when_ready",            # 或 "manual"
     "budgets": {
         "max_turns": 40,                          # 每一项是数字或 None
         "max_tool_calls": None,
@@ -118,14 +118,14 @@ spec = {
 }
 ```
 
-只有 `objective` 必填，其他不写就用默认：`manual`、`self_propose`、没有额度限制。KT 不会去理解目标或判断标准，那是生物的事。每一轮都会提醒生物：这是同一件要持续做的事，不要自己另订目标；进度要有根据，做完时要拿出证据。
+只有 `objective` 必填，其他不写就用默认：`continue_when_ready`、`self_propose`、没有额度限制。创建时会把 `autonomy` 写进 `spec`，之后修改 `spec` 时没写到它，就维持原样。KT 不会去理解目标或判断标准，那是生物的事。每一轮都会提醒生物：这是同一件要持续做的事，不要自己另订目标；进度要有根据，做完时要拿出证据。
 
 <a id="autonomy-驱动续跑并没有-goalrunner"></a>
 
 ### 谁决定要不要做下一轮
 
+- `continue_when_ready`（默认）：一轮结束后，KT 会自己再交给它下一轮。
 - `manual`：每叫一次做一轮，然后等着。要用 `/goal resume` 或界面上的**继续**再叫它，或等它依赖的事完成。
-- `continue_when_ready`：一轮结束后，KT 会自己再交给它下一轮。
 
 驱力变成等待（`waiting`）时就停下来。只有设置了 `not_before` 或 `dependency_ids`，而且时间到了或依赖的事完成了，KT 才会叫醒它；没有设置的话就一直等。等的东西到了时，负责的生物可以自己用 `drive_transition(status="active")` 让它继续。`manual` 的驱力如果已经做过那一轮，还要再用 `/goal resume` 叫一次。
 
@@ -186,6 +186,8 @@ KT 不会判断目标是不是真的达成，只检查提出的人能不能提�
 ## 按停止会暂停驱力
 
 生物正在做驱力的一轮时，你按了停止，驱力就会暂停，原因记为 `user_interrupted`。它**不会**过一会儿又自己开始，已经排队的下一轮也一起取消。
+
+你停掉的不是驱力的一轮（例如它回答你消息的那一轮），或驱力正在休息时你按了停止，也一样：那只生物会自己做下去的驱力都会暂停，停止之后不会再为驱力开始新的一轮。
 
 你下一次传消息给那只生物（或编辑、重新生成）时，驱力会在那一轮之后继续，所以停掉一次回答，不会让它从此没了下文。想让它一直停着，请用 `/goal pause`；这样暂停的，要你自己用 `/goal resume` 才会继续。每次因为驱力而开始的一轮，聊天里都会标出来，写明是哪个驱力、为什么。
 

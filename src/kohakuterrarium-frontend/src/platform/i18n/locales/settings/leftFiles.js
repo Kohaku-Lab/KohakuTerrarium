@@ -40,7 +40,10 @@ export default {
       `${n === 1 ? "One old file" : `${n} old files`} stayed: an older KT has written to ${n === 1 ? "it" : "them"} since the upgrade.`,
     "settings.old.kept.damaged": ({ n }) =>
       `${n === 1 ? "One old file" : `${n} old files`} stayed: the new file is damaged. Open the session, and KT repairs it from the old file.`,
-    "settings.copies.row": "Old copies of KT",
+    "settings.copies.row": "Older versions of KT",
+    "settings.copies.keptHint":
+      "After an update KT keeps the version before, so that you can go back to it. Once deleted, it can only be downloaded again.",
+    "settings.copies.kept": "KohakuTerrarium {version}, kept to go back to",
     "settings.copies.hint":
       "KT was updated by your system or came with a newer Python, and nothing uses these any more. Your sessions, settings and packages stay.",
     "settings.copies.release": "KohakuTerrarium {version}",
@@ -84,7 +87,10 @@ export default {
     "settings.old.kept.changed": "有 {n} 個沒刪除：升級之後，舊版 KT 又寫入過。",
     "settings.old.kept.damaged":
       "有 {n} 個沒刪除：新檔案已損壞。開啟該工作階段，KT 會用舊檔案修復。",
-    "settings.copies.row": "KT 的舊副本",
+    "settings.copies.row": "KT 的舊版本",
+    "settings.copies.keptHint":
+      "更新之後，KT 會保留前一個版本，讓你可以回去。刪除之後，只能重新下載。",
+    "settings.copies.kept": "KohakuTerrarium {version}，保留給你回復用",
     "settings.copies.hint":
       "KT 改由系統更新，或換了新的 Python 之後，這些就不再使用了。工作階段、設定與套件都不受影響。",
     "settings.copies.release": "KohakuTerrarium {version}",
@@ -127,7 +133,10 @@ export default {
     "settings.old.kept.in_use": "有 {n} 个没删除：有程序正在使用。",
     "settings.old.kept.changed": "有 {n} 个没删除：升级之后，旧版 KT 又写入过。",
     "settings.old.kept.damaged": "有 {n} 个没删除：新文件已损坏。打开该会话，KT 会用旧文件修复。",
-    "settings.copies.row": "KT 的旧副本",
+    "settings.copies.row": "KT 的旧版本",
+    "settings.copies.keptHint":
+      "更新之后，KT 会保留前一个版本，让你可以回去。删除之后，只能重新下载。",
+    "settings.copies.kept": "KohakuTerrarium {version}，保留给你回滚用",
     "settings.copies.hint":
       "KT 改由系统更新，或换了新的 Python 之后，这些就不再使用了。会话、设置和包都不受影响。",
     "settings.copies.release": "KohakuTerrarium {version}",
@@ -173,7 +182,10 @@ export default {
       "{n} 件は残りました。アップグレード後に古い KT が書き込んでいます。",
     "settings.old.kept.damaged":
       "{n} 件は残りました。新しいファイルが壊れています。セッションを開くと、KT が古いファイルから修復します。",
-    "settings.copies.row": "KT の古いコピー",
+    "settings.copies.row": "KT の古いバージョン",
+    "settings.copies.keptHint":
+      "更新のあとで元に戻せるように、KT は一つ前のバージョンを残します。削除すると、もう一度ダウンロードするしかありません。",
+    "settings.copies.kept": "KohakuTerrarium {version}（元に戻すために保存）",
     "settings.copies.hint":
       "KT がシステムと一緒に更新されるようになったか、新しい Python に変わったため、もう使われていません。セッション、設定、パッケージはそのまま残ります。",
     "settings.copies.release": "KohakuTerrarium {version}",
@@ -217,7 +229,10 @@ export default {
     "settings.old.kept.changed": "{n}개는 남았습니다. 업그레이드 후에 옛 KT가 내용을 썼습니다.",
     "settings.old.kept.damaged":
       "{n}개는 남았습니다. 새 파일이 손상되었습니다. 세션을 열면 KT가 옛 파일로 복구합니다.",
-    "settings.copies.row": "KT의 옛 사본",
+    "settings.copies.row": "KT의 이전 버전",
+    "settings.copies.keptHint":
+      "업데이트한 뒤 되돌릴 수 있도록 KT는 바로 전 버전을 남겨 둡니다. 삭제하면 다시 다운로드해야 합니다.",
+    "settings.copies.kept": "KohakuTerrarium {version}, 되돌리기용으로 보관",
     "settings.copies.hint":
       "KT가 시스템과 함께 업데이트되거나 새 Python으로 바뀌어 더 이상 쓰지 않는 것입니다. 세션, 설정, 패키지는 그대로 남습니다.",
     "settings.copies.release": "KohakuTerrarium {version}",
@@ -264,7 +279,10 @@ export default {
       `${n === 1 ? "Eine alte Datei ist" : `${n} alte Dateien sind`} geblieben: Ein älteres KT hat seit dem Upgrade hineingeschrieben.`,
     "settings.old.kept.damaged": ({ n }) =>
       `${n === 1 ? "Eine alte Datei ist" : `${n} alte Dateien sind`} geblieben: Die neue Datei ist beschädigt. Öffne die Sitzung, dann repariert KT sie mit der alten.`,
-    "settings.copies.row": "Alte Kopien von KT",
+    "settings.copies.row": "Ältere Versionen von KT",
+    "settings.copies.keptHint":
+      "Nach einem Update behält KT die Version davor, damit du zu ihr zurückkannst. Nach dem Löschen lässt sie sich nur neu herunterladen.",
+    "settings.copies.kept": "KohakuTerrarium {version}, zum Zurückkehren behalten",
     "settings.copies.hint":
       "KT wird jetzt von deinem System aktualisiert oder bringt ein neueres Python mit, und nichts benutzt sie mehr. Deine Sitzungen, Einstellungen und Pakete bleiben.",
     "settings.copies.release": "KohakuTerrarium {version}",

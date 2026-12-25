@@ -18,7 +18,7 @@ import { inlineUiActions } from "./inlineUi"
 import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
 import { keepTabs, keptTabs } from "./keptTabs"
-import { isStillThere, releaseRoster, syncRoster } from "./roster"
+import { isStillThere, nameSenders, releaseRoster, syncRoster } from "./roster"
 import { awayActions } from "./away"
 import { guestWordsActions } from "./guestWords"
 import { queueChangeActions } from "./queueChanges"
@@ -68,6 +68,7 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
+import { roomFor } from "@/features/chat/store/history/held"
 import { continuedRows } from "@/features/chat/store/continuedRows"
 import {
   channelMessageId,
@@ -86,7 +87,6 @@ import { useShellKind } from "@/platform/device/useShellKind"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { useMessagesStore } from "@/features/attention/store/messages"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useStatusStore } from "@/features/session/store/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/platform/api/api"
@@ -2630,6 +2630,8 @@ const _chatStoreOptions = {
      */
     capabilitiesByTab: {},
     creatureIdsByTab: {},
+    /** What each creature is called now, by the ids it has and had. */
+    creatureNames: {},
     _socketTab: null,
     /** Real creature name behind the ``root`` tab alias (recipe
      *  terrariums), so source-keyed WS events also refresh the
@@ -6719,6 +6721,7 @@ const _chatStoreOptions = {
       const msgs = this.messagesByTab[tab]
       if (!Array.isArray(msgs)) return
       if (tab.startsWith("ch:")) {
+        nameSenders(this, msgs)
         for (const m of msgs) {
           if (m?.id != null) idx.channelIds.add(m.id)
           if (m?.message_id != null) idx.channelIds.add(m.message_id)
@@ -7021,18 +7024,9 @@ const _chatStoreOptions = {
           if (!this.unreadCounts[tabKey]) this.firstUnreadByTab[tabKey] = id
           this.unreadCounts[tabKey] = (this.unreadCounts[tabKey] || 0) + 1
         }
+        // A channel has no turns whose end would read it anew.
+        if (existing.length > roomFor(this, tabKey)?.most) this._scheduleBranchResync(tabKey)
       }
-
-      const msgStore = useMessagesStore(scopeOfStoreId(this.$id))
-      const normalized = normalizeMessageContent(data.content)
-      msgStore.addChannelMessage(data.channel, {
-        channel: data.channel,
-        sender: data.sender,
-        content: normalized.content,
-        contentParts: normalized.contentParts,
-        rawContent: normalized.rawContent,
-        timestamp: data.timestamp,
-      })
 
       const instStore = useInstancesStore()
       if (instStore.current) {
@@ -7626,6 +7620,11 @@ const _chatStoreOptions = {
         },
         applyReplay: (records, run) => this._applyHistoryPageRecords(tab, controller, records, run),
         onResetRequired: () => this.resetHistoryPage(tab),
+        // While a branch is being made, its turn has to be found in what is held.
+        room: () =>
+          kind === "live" && !this._branchResyncPendingByTab[tab]?.active
+            ? roomFor(this, tab)
+            : null,
       })
       controller.sessionName = opts.sessionName
       map.set(tab, controller)
