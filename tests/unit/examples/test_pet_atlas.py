@@ -109,29 +109,48 @@ def test_rejects_bad_layout_and_unsafe_archives(kwargs):
         parse_pet(pet_archive(**kwargs))
 
 
-@pytest.mark.parametrize(
-    "content",
-    [b"", b"not a zip", b"x" * (MAX_ARCHIVE_BYTES + 1)],
-    ids=["empty", "not-zip", "oversized"],
-)
-def test_rejects_bad_archive_bytes(content):
-    with pytest.raises(PetFormatError):
-        parse_pet(content)
+def _zipped(entry: str | zipfile.ZipInfo, content: bytes | str, times: int = 1):
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+        for _ in range(times):
+            z.writestr(entry, content)
+    return archive.getvalue()
 
 
-def test_corrupt_deflate_is_a_format_error():
+def _link() -> zipfile.ZipInfo:
+    info = zipfile.ZipInfo("pet.json")
+    info.external_attr = (stat.S_IFLNK | 0o777) << 16
+    return info
+
+
+def _unknown_compression() -> bytes:
     archive = bytearray(pet_archive())
     name_length, extra_length = struct.unpack_from("<HH", archive, 26)
     archive[30 + name_length + extra_length] = 7
+    return bytes(archive)
+
+
+@pytest.mark.filterwarnings("ignore:Duplicate name")
+@pytest.mark.parametrize(
+    "archive",
+    [
+        pytest.param(lambda: b"", id="empty"),
+        pytest.param(lambda: b"not a zip", id="not-zip"),
+        pytest.param(lambda: b"x" * (MAX_ARCHIVE_BYTES + 1), id="oversized"),
+        pytest.param(_unknown_compression, id="corrupt-deflate"),
+        pytest.param(lambda: _zipped("pet.json", "{}", times=2), id="duplicate"),
+        pytest.param(lambda: _zipped(_link(), "target"), id="symlink"),
+        pytest.param(lambda: _zipped("bomb", b"0" * (17 * 1024 * 1024)), id="expanded"),
+        pytest.param(lambda: _zipped("pet.json", "[]"), id="no-object"),
+    ],
+)
+def test_rejects_bad_archive_bytes(archive):
     with pytest.raises(PetFormatError):
-        parse_pet(bytes(archive))
+        parse_pet(archive())
 
 
 def test_forged_manifest_size_cannot_expand_unbounded_memory():
-    archive = io.BytesIO()
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("pet.json", b"{}" + b" " * (24 * 1024 * 1024))
-    forged = bytearray(archive.getvalue())
+    forged = bytearray(_zipped("pet.json", b"{}" + b" " * (24 * 1024 * 1024)))
     central = forged.index(b"PK\x01\x02")
     struct.pack_into("<I", forged, central + 24, 2)
     struct.pack_into("<I", forged, central + 16, zlib.crc32(b"{}"))
@@ -143,23 +162,3 @@ def test_forged_manifest_size_cannot_expand_unbounded_memory():
         assert peak < 1024 * 1024
     finally:
         tracemalloc.stop()
-
-
-def test_rejects_duplicate_symlink_and_oversized_entries():
-    for kind in ("duplicate", "symlink", "expanded", "json"):
-        archive = io.BytesIO()
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-            if kind == "duplicate":
-                z.writestr("pet.json", "{}")
-                with pytest.warns(UserWarning):
-                    z.writestr("pet.json", "{}")
-            elif kind == "symlink":
-                info = zipfile.ZipInfo("pet.json")
-                info.external_attr = (stat.S_IFLNK | 0o777) << 16
-                z.writestr(info, "target")
-            elif kind == "expanded":
-                z.writestr("bomb", b"0" * (17 * 1024 * 1024))
-            else:
-                z.writestr("pet.json", json.dumps([]))
-        with pytest.raises(PetFormatError):
-            parse_pet(archive.getvalue())

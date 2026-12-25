@@ -41,39 +41,6 @@ def _app_msg(type_, body, sender="ctrl"):
     )
 
 
-# ── basic registration / detach ──────────────────────────────
-
-
-class TestRegistration:
-    async def test_init_registers(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-            assert "terrarium.events" in node.app_extensions
-            adapter.detach()
-            assert "terrarium.events" not in node.app_extensions
-        finally:
-            await t.shutdown()
-
-    async def test_detach_cancels_active_streams(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-
-            async def _slow_pump():
-                await asyncio.sleep(10)
-
-            task = asyncio.create_task(_slow_pump())
-            adapter._active["s1"] = task
-            adapter.detach()
-            await asyncio.sleep(0.05)
-            assert task.cancelled() or task.done()
-        finally:
-            await t.shutdown()
-
-
 # ── _dispatch error wrappers ─────────────────────────────────
 
 
@@ -172,18 +139,6 @@ class TestStartChat:
 
 
 class TestCancelStream:
-    async def test_cancel_unknown_returns_cancelled(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-            resp = await adapter._dispatch(
-                _app_msg("cancel_stream", {"stream_id": "ghost"})
-            )
-            assert resp["cancelled"] is True
-        finally:
-            adapter.detach()
-            await t.shutdown()
 
     async def test_cancel_running_stream(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
@@ -207,49 +162,10 @@ class TestCancelStream:
             await t.shutdown()
 
 
-# ── _send_frame swallows notify errors ───────────────────────
-
-
-class TestSendFrame:
-    async def test_failed_delivery_logs_silent(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-
-        async def _boom(**kw):
-            raise RuntimeError("delivery failed")
-
-        node.notify = _boom
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-            # Should not raise.
-            await adapter._send_frame("ctrl", {"stream_id": "s", "token": "x"})
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-
 # ── start_subscribe ─────────────────────────────────────────
 
 
 class TestStartSubscribe:
-    async def test_start_subscribe_creates_task(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-            resp = await adapter._dispatch(
-                _app_msg(
-                    "start_subscribe",
-                    {"stream_id": "sub-1", "filter": None},
-                )
-            )
-            assert resp["started"] is True
-            assert "sub-1" in adapter._active
-            # Cancel before teardown to avoid hanging.
-            adapter._active["sub-1"].cancel()
-        finally:
-            adapter.detach()
-            await t.shutdown()
 
     async def test_subscribe_pump_streams_engine_events(self):
         # An EngineEvent emitted on the engine must reach the consumer

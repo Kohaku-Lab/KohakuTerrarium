@@ -6,11 +6,14 @@ from typing import Literal
 import pytest
 from pydantic import BaseModel
 
-from kohakuterrarium.compose import pure
+from kohakuterrarium.builtins.inputs.cli import NonBlockingCLIInput
+from kohakuterrarium.compose import agent, factory, pure
 from kohakuterrarium.compose.agent import CreatureStep, as_text
 from kohakuterrarium.compose.form import AnswerForm
+from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.turn import TurnEnded, TurnResult
 from kohakuterrarium.errors import TurnError
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 class Person(BaseModel):
@@ -113,3 +116,32 @@ async def test_a_turn_without_an_answer_is_a_failure(result, reason):
     with pytest.raises(TurnError, match=reason):
         await _Resting(result)("hi")
     assert await (_Resting(result) | (lambda text: f"else {text}"))("hi") == "else hi"
+
+
+@pytest.mark.parametrize(
+    "options, reads, prints",
+    [({}, 0, 2), ({"io": "headless"}, 0, 0), ({"io": "config"}, 2, 2)],
+    ids=["none", "headless", "config"],
+)
+async def test_a_piece_of_a_pipeline_does_not_read_the_keyboard(
+    tmp_path, monkeypatch, capsys, options, reads, prints
+):
+    started = []
+
+    async def start(self):
+        started.append(self)
+        self._running = True
+
+    monkeypatch.setattr(NonBlockingCLIInput, "start", start)
+    config = AgentConfig(
+        name="moss",
+        agent_path=tmp_path,
+        input=InputConfig(type="cli_nonblocking"),
+        output=OutputConfig(type="stdout"),
+    )
+    options = {**options, "llm": ScriptedLLM(["damp", "damp"])}
+    assert await factory(config, **options)("hi") == "damp"
+    async with await agent(config, **options) as persistent:
+        assert await persistent("hi") == "damp"
+    assert len(started) == reads
+    assert capsys.readouterr().out.count("damp") == prints

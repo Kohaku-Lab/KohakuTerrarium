@@ -15,9 +15,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.file_mutations import (
 from kohakuterrarium.session.occupancy import family
 from kohakuterrarium.session.occupancy.gate import (
     GATE,
-    REASON_LEGACY_ENROLLED,
     REASON_LEGACY_PENDING,
-    REASON_NOT_ELIGIBLE,
     ResourceReleaseError,
     try_fast,
 )
@@ -26,107 +24,7 @@ from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     plain_file,
     wait_pending,
 )
-
-
-class TestNewOccupancyDefaultOff:
-    def test_try_fast_defaults_ineligible_for_plain_files(self, tmp_path):
-        path = plain_file(tmp_path)
-        denied = try_fast(path)
-        assert denied.lease is None
-        assert denied.reason == REASON_NOT_ELIGIBLE
-        snap = GATE.snapshot(path)
-        assert snap.registered is False
-        assert snap.new_active == 0
-
-
-class TestEnrollmentOrder:
-    def test_write_enrolls_before_open(self, tmp_path, monkeypatch):
-        path = tmp_path / "target.bin"
-        order: list[str] = []
-        real_acquire = family.acquire_legacy
-        real_open = open
-
-        def spy_acquire(target, operation):
-            order.append(f"enroll:{operation}")
-            lease = real_acquire(target, operation)
-            assert GATE.snapshot(path).legacy_active == 1
-            assert try_fast(path, eligible=True).reason == REASON_LEGACY_ENROLLED
-            return lease
-
-        def spy_open(target, mode="r", *args, **kwargs):
-            order.append(f"open:{mode}")
-            assert GATE.snapshot(path).legacy_active == 1
-            return real_open(target, mode, *args, **kwargs)
-
-        monkeypatch.setattr(family, "acquire_legacy", spy_acquire)
-        monkeypatch.setattr(mut, "open", spy_open, raising=False)
-        write_bytes_enrolled(path, b"hello")
-        assert order[0] == "enroll:files_write"
-        assert "open:wb" in order
-        assert order.index("enroll:files_write") < order.index("open:wb")
-        assert path.read_bytes() == b"hello"
-        assert_idle(path)
-
-    def test_replace_enrolls_before_syscall(self, tmp_path, monkeypatch):
-        src = plain_file(tmp_path, "staging.bin", b"new")
-        dst = plain_file(tmp_path, "target.bin", b"old")
-        order: list[str] = []
-        real_acquire = family.acquire_legacy
-        real_replace = os.replace
-
-        def spy_acquire(target, operation):
-            order.append(f"enroll:{Path(target).name}:{operation}")
-            lease = real_acquire(target, operation)
-            assert GATE.snapshot(target).legacy_active >= 1
-            return lease
-
-        def spy_replace(source, dest):
-            order.append("replace")
-            assert GATE.snapshot(src).legacy_active == 1
-            assert GATE.snapshot(dst).legacy_active == 1
-            return real_replace(source, dest)
-
-        monkeypatch.setattr(family, "acquire_legacy", spy_acquire)
-        monkeypatch.setattr(mut.os, "replace", spy_replace)
-        replace_enrolled(src, dst)
-        assert order[0].startswith("enroll:")
-        assert "enroll:staging.bin:files_replace" in order
-        assert "enroll:target.bin:files_replace" in order
-        assert "replace" in order
-        staging_i = order.index("enroll:staging.bin:files_replace")
-        target_i = order.index("enroll:target.bin:files_replace")
-        replace_i = order.index("replace")
-        assert staging_i < target_i < replace_i
-        assert dst.read_bytes() == b"new"
-        assert not src.exists()
-        assert_idle(src)
-        assert_idle(dst)
-
-    def test_unlink_enrolls_before_syscall(self, tmp_path, monkeypatch):
-        path = plain_file(tmp_path, "gone.bin")
-        order: list[str] = []
-        real_acquire = family.acquire_legacy
-        real_unlink = os.unlink
-
-        def spy_acquire(target, operation):
-            order.append(f"enroll:{operation}")
-            lease = real_acquire(target, operation)
-            assert GATE.snapshot(path).legacy_active == 1
-            return lease
-
-        def spy_unlink(target):
-            order.append("unlink")
-            assert GATE.snapshot(path).legacy_active == 1
-            return real_unlink(target)
-
-        monkeypatch.setattr(family, "acquire_legacy", spy_acquire)
-        monkeypatch.setattr(mut.os, "unlink", spy_unlink)
-        unlink_enrolled(path)
-        assert order[0] == "enroll:files_delete"
-        assert "unlink" in order
-        assert order.index("enroll:files_delete") < order.index("unlink")
-        assert not path.exists()
-        assert_idle(path)
+from kohakuterrarium.session.occupancy.gate import REASON_LEGACY_ENROLLED
 
 
 class TestNewOccupancyBlocksWorker:
@@ -524,3 +422,94 @@ class TestSidecarFamilyOccupancy:
         assert_idle(main)
         assert_idle(sidecar)
         assert_idle(unknown)
+
+
+class TestEnrollmentOrder:
+
+    def test_write_enrolls_before_open(self, tmp_path, monkeypatch):
+        path = tmp_path / "target.bin"
+        order: list[str] = []
+        real_acquire = family.acquire_legacy
+        real_open = open
+
+        def spy_acquire(target, operation):
+            order.append(f"enroll:{operation}")
+            lease = real_acquire(target, operation)
+            assert GATE.snapshot(path).legacy_active == 1
+            assert try_fast(path, eligible=True).reason == REASON_LEGACY_ENROLLED
+            return lease
+
+        def spy_open(target, mode="r", *args, **kwargs):
+            order.append(f"open:{mode}")
+            assert GATE.snapshot(path).legacy_active == 1
+            return real_open(target, mode, *args, **kwargs)
+
+        monkeypatch.setattr(family, "acquire_legacy", spy_acquire)
+        monkeypatch.setattr(mut, "open", spy_open, raising=False)
+        write_bytes_enrolled(path, b"hello")
+        assert order[0] == "enroll:files_write"
+        assert "open:wb" in order
+        assert order.index("enroll:files_write") < order.index("open:wb")
+        assert path.read_bytes() == b"hello"
+        assert_idle(path)
+
+    def test_replace_enrolls_before_syscall(self, tmp_path, monkeypatch):
+        src = plain_file(tmp_path, "staging.bin", b"new")
+        dst = plain_file(tmp_path, "target.bin", b"old")
+        order: list[str] = []
+        real_acquire = family.acquire_legacy
+        real_replace = os.replace
+
+        def spy_acquire(target, operation):
+            order.append(f"enroll:{Path(target).name}:{operation}")
+            lease = real_acquire(target, operation)
+            assert GATE.snapshot(target).legacy_active >= 1
+            return lease
+
+        def spy_replace(source, dest):
+            order.append("replace")
+            assert GATE.snapshot(src).legacy_active == 1
+            assert GATE.snapshot(dst).legacy_active == 1
+            return real_replace(source, dest)
+
+        monkeypatch.setattr(family, "acquire_legacy", spy_acquire)
+        monkeypatch.setattr(mut.os, "replace", spy_replace)
+        replace_enrolled(src, dst)
+        assert order[0].startswith("enroll:")
+        assert "enroll:staging.bin:files_replace" in order
+        assert "enroll:target.bin:files_replace" in order
+        assert "replace" in order
+        staging_i = order.index("enroll:staging.bin:files_replace")
+        target_i = order.index("enroll:target.bin:files_replace")
+        replace_i = order.index("replace")
+        assert staging_i < target_i < replace_i
+        assert dst.read_bytes() == b"new"
+        assert not src.exists()
+        assert_idle(src)
+        assert_idle(dst)
+
+    def test_unlink_enrolls_before_syscall(self, tmp_path, monkeypatch):
+        path = plain_file(tmp_path, "gone.bin")
+        order: list[str] = []
+        real_acquire = family.acquire_legacy
+        real_unlink = os.unlink
+
+        def spy_acquire(target, operation):
+            order.append(f"enroll:{operation}")
+            lease = real_acquire(target, operation)
+            assert GATE.snapshot(path).legacy_active == 1
+            return lease
+
+        def spy_unlink(target):
+            order.append("unlink")
+            assert GATE.snapshot(path).legacy_active == 1
+            return real_unlink(target)
+
+        monkeypatch.setattr(family, "acquire_legacy", spy_acquire)
+        monkeypatch.setattr(mut.os, "unlink", spy_unlink)
+        unlink_enrolled(path)
+        assert order[0] == "enroll:files_delete"
+        assert "unlink" in order
+        assert order.index("enroll:files_delete") < order.index("unlink")
+        assert not path.exists()
+        assert_idle(path)

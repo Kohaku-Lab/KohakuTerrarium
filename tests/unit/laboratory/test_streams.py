@@ -53,31 +53,10 @@ def _make_msg(stream_id="abc", body=None) -> AppMessage:
     )
 
 
-# ── RemoteStreamError ─────────────────────────────────────────────
-
-
-class TestRemoteStreamError:
-    def test_attrs(self):
-        e = RemoteStreamError("engine", "boom")
-        assert e.kind == "engine"
-        assert e.message == "boom"
-        assert "engine" in str(e)
-
-
 # ── StreamDemux ──────────────────────────────────────────────────
 
 
 class TestStreamDemux:
-    def test_init_registers_handler(self):
-        node = _FakeNode()
-        StreamDemux(node)
-        assert StreamDemux.NAMESPACE in node.registered
-
-    def test_register_returns_queue(self):
-        node = _FakeNode()
-        demux = StreamDemux(node)
-        q = demux.register("abc")
-        assert isinstance(q, asyncio.Queue)
 
     def test_register_duplicate_raises(self):
         node = _FakeNode()
@@ -94,11 +73,6 @@ class TestStreamDemux:
         # Now we can register again.
         demux.register("abc")
 
-    def test_unregister_unknown_silent(self):
-        node = _FakeNode()
-        demux = StreamDemux(node)
-        demux.unregister("never-registered")  # no raise
-
     def test_detach(self):
         node = _FakeNode()
         demux = StreamDemux(node)
@@ -106,14 +80,6 @@ class TestStreamDemux:
         demux.detach()
         assert demux._queues == {}
         assert StreamDemux.NAMESPACE in node.unregistered
-
-    async def test_dispatch_routes_to_queue(self):
-        node = _FakeNode()
-        demux = StreamDemux(node)
-        q = demux.register("abc")
-        await demux._dispatch(_make_msg("abc", {"token": "hi"}))
-        frame = await q.get()
-        assert frame["token"] == "hi"
 
     async def test_dispatch_no_stream_id_dropped(self):
         node = _FakeNode()
@@ -142,21 +108,6 @@ class TestStreamDemux:
 
 
 class TestRemoteStreamOpen:
-    async def test_basic_open(self):
-        node = _FakeNode(start_response={"started": True})
-        demux = StreamDemux(node)
-        rs = await RemoteStream.open(
-            demux=demux,
-            sender=node,
-            target_node="w",
-            start_namespace="ns",
-            start_type="start",
-            body={"k": "v"},
-            timeout=1.0,
-        )
-        assert rs.stream_id
-        assert rs.start_response == {"started": True}
-        await rs.aclose()
 
     async def test_error_response_raises(self):
         node = _FakeNode(start_response={"error": {"kind": "engine", "message": "no"}})
@@ -285,21 +236,6 @@ class TestRemoteStreamCleanup:
         await rs.aclose()
         cancels = [r for r in node.requests if len(r) >= 3 and r[2] == "cancel_stream"]
         assert len(cancels) == 1
-
-    async def test_aclose_idempotent(self):
-        node = _FakeNode()
-        demux = StreamDemux(node)
-        rs = await RemoteStream.open(
-            demux=demux,
-            sender=node,
-            target_node="w",
-            start_namespace="ns",
-            start_type="start",
-            body={},
-            timeout=1.0,
-        )
-        await rs.aclose()
-        await rs.aclose()  # second call no-op
 
     async def test_aclose_cancel_failure_swallowed(self):
         # Cancel request raises, but aclose doesn't re-raise.

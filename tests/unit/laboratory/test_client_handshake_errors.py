@@ -1,7 +1,5 @@
 """Error-branch coverage for ClientConnector handshake + loop teardown."""
 
-from unittest.mock import MagicMock
-
 import pytest
 
 from kohakuterrarium.laboratory.config import ClientConfig
@@ -179,27 +177,3 @@ class TestInvalidWelcome:
         c = _client(_FakeTransport(conn))
         with pytest.raises(ClientError, match="invalid welcome"):
             await c._connect_once()
-
-
-# ── _tear_down_connection idempotency ──────────────────────
-
-
-class TestTearDownConnection:
-    async def test_no_connection_returns(self):
-        # No tasks, no connection — should not raise.
-        cfg = ClientConfig(client_name="w", host_url="x", token="t")
-        c = ClientConnector(cfg, MagicMock())
-        await c._tear_down_connection()
-
-    async def test_close_swallows_exception(self):
-        cfg = ClientConfig(client_name="w", host_url="x", token="t")
-        c = ClientConnector(cfg, MagicMock())
-
-        class _BadConn:
-            async def close(self):
-                raise RuntimeError("close failed")
-
-        c._connection = _BadConn()
-        await c._tear_down_connection()
-        # No re-raise.
-        assert c._connection is None

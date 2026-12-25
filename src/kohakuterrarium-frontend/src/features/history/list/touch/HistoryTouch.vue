@@ -28,6 +28,7 @@
       <div v-else-if="!rows.length && !error" :class="NOTE" data-test="history-empty">
         <p class="m-0">{{ nothing }}</p>
         <p v-if="filtered && !reading && !unread" class="m-0 mt-1 kt-text-caption" data-test="history-covers">{{ t("find.covers") }}</p>
+        <p v-if="filtered && !reading && away" class="m-0 mt-1 kt-text-caption tabular-nums" data-test="history-away">{{ t("marks.count", { n: away }) }}</p>
         <p v-if="!filtered && !project && !narrowed && !away" class="m-0 mt-1 text-[13px]">{{ t("sessions.noSavedHint") }}</p>
         <button v-if="project || narrowed" type="button" :class="RETRY" class="mt-2" data-test="history-everywhere" @click="everywhere">{{ t(narrowed ? "history.everywhere" : "lab.history.allProjects") }}</button>
       </div>
@@ -46,7 +47,7 @@
       </div>
     </div>
 
-    <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" v-model:month="month" v-model:creature="creature" v-model:show-away="showAway" :away="filtered ? 0 : away" :sorts="sorts" :months="months" :creatures="creatures" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" @choose="startChoosing" @import="takeIn" />
+    <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" v-model:month="month" v-model:creature="creature" v-model:show-away="showAway" :away="away" :sorts="sorts" :months="months" :creatures="creatures" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" @choose="startChoosing" @import="takeIn" />
     <ActionsSheet v-if="chosen" :row="chosen" :takeover="takeoverOf(chosen)" :busy="!!resuming" @close="chosenKey = ''" @act="run" @read="fetchSessions(false, true)" />
     <BuildEmbeddingsModal v-if="embeddings.row" v-model="embeddings.open" :session-name="embeddings.row.key" :rebuild="embeddings.rebuild" @completed="fetchSessions(true)" />
   </div>

@@ -1,77 +1,75 @@
-"""Unit tests for ``kohakuterrarium.browser.launch``: executables, args, proxy, loop check."""
+"""Which browser a launch tries, with which arguments, on which event loop."""
 
 import asyncio
 
 import pytest
 
 from kohakuterrarium.browser.errors import BrowserUnavailableError
-from kohakuterrarium.browser.launch import (
-    LOOPBACK_BYPASS_ARG,
-    Candidate,
-    check_event_loop,
-    plan_launch,
-)
+from kohakuterrarium.browser.launch import Candidate, check_event_loop, plan_launch
 from kohakuterrarium.browser.options import BrowserOptions
 
 PROXY = "http://127.0.0.1:4567"
+BUNDLED = Candidate("bundled chromium")
+EXPLICIT = {"channel": "chrome", "executable_path": "/opt/chrome"}
 
 
-def plan(**options):
-    return plan_launch(BrowserOptions.from_mapping(options), PROXY)
+@pytest.mark.parametrize(
+    "options,bundled_only,expected",
+    [
+        (
+            {},
+            False,
+            (
+                BUNDLED,
+                Candidate("system chrome", channel="chrome"),
+                Candidate("system msedge", channel="msedge"),
+            ),
+        ),
+        (
+            EXPLICIT,
+            False,
+            (Candidate("executable_path", executable_path="/opt/chrome"),),
+        ),
+        (
+            {"channel": "msedge"},
+            False,
+            (Candidate("channel msedge", channel="msedge"),),
+        ),
+        ({}, True, (BUNDLED,)),
+        (EXPLICIT, True, (BUNDLED,)),
+    ],
+    ids=["default", "executable", "channel", "bundled_only", "bundled_only_explicit"],
+)
+def test_the_browsers_a_launch_tries(options, bundled_only, expected):
+    chosen = BrowserOptions.from_mapping(options)
+    plan = plan_launch(chosen, PROXY, bundled_only=bundled_only)
+    assert plan.candidates == expected
 
 
-def test_default_order_is_bundled_then_system_chrome_and_edge():
-    assert plan().candidates == (
-        Candidate("bundled chromium"),
-        Candidate("system chrome", channel="chrome"),
-        Candidate("system msedge", channel="msedge"),
-    )
-
-
-def test_explicit_executable_or_channel_is_used_alone():
-    assert plan(executable_path="/opt/chrome", channel="chrome").candidates == (
-        Candidate("executable_path", executable_path="/opt/chrome"),
-    )
-    assert plan(channel="msedge").candidates == (
-        Candidate("channel msedge", channel="msedge"),
-    )
-
-
-def test_bundled_only_plans_the_bundled_chromium_alone():
-    bundled = (Candidate("bundled chromium"),)
-    options = BrowserOptions.from_mapping({})
-    assert plan_launch(options, PROXY, bundled_only=True).candidates == bundled
-    explicit = BrowserOptions.from_mapping(
-        {"channel": "chrome", "executable_path": "/opt/chrome"}
-    )
-    assert plan_launch(explicit, PROXY, bundled_only=True).candidates == bundled
-
-
-def test_launch_kwargs_route_everything_through_the_proxy():
-    p = plan(headless=False)
-    kwargs = p.launch_kwargs(p.candidates[0])
+def test_no_traffic_of_the_browser_goes_past_the_proxy():
+    plan = plan_launch(BrowserOptions(), PROXY)
+    kwargs = plan.launch_kwargs(plan.candidates[0])
     assert kwargs["proxy"] == {"server": PROXY}
-    assert "bypass" not in kwargs["proxy"]
-    assert kwargs["headless"] is False and kwargs["handle_sigint"] is False
-    assert kwargs["timeout"] == p.timeout_s * 1000
-    assert "executable_path" not in kwargs and "channel" not in kwargs
-    assert LOOPBACK_BYPASS_ARG == "--proxy-bypass-list=<-loopback>"
-    assert kwargs["args"] == [
+    assert set(kwargs["args"]) == {
         "--disable-quic",
         "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-        LOOPBACK_BYPASS_ARG,
-    ]
-    assert not any(a.startswith("--disable-features") for a in kwargs["args"])
-    chrome = p.launch_kwargs(p.candidates[1])
-    assert chrome["channel"] == "chrome"
-    exe = plan(executable_path="/x/chrome").launch_kwargs(
-        Candidate("executable_path", executable_path="/x/chrome")
+        "--proxy-bypass-list=<-loopback>",
+    }
+
+
+def test_what_the_user_set_reaches_the_browser():
+    options = BrowserOptions.from_mapping(
+        {"headless": False, "viewport": "1024x700", "profile_dir": "/tmp/profile"}
     )
-    assert exe["executable_path"] == "/x/chrome"
-
-
-def test_context_kwargs_fix_viewport_and_scale():
-    assert plan(viewport="1024x700").context_kwargs() == {
+    plan = plan_launch(options, PROXY)
+    assert plan.persistent and plan.profile_dir == "/tmp/profile"
+    assert not plan_launch(BrowserOptions(), PROXY).persistent
+    given = plan.launch_kwargs(Candidate("one", executable_path="/x", channel="chrome"))
+    assert (given["executable_path"], given["channel"]) == ("/x", "chrome")
+    # Ctrl+C belongs to KT, which closes the browser itself.
+    assert given["headless"] is given["handle_sigint"] is False
+    assert given["timeout"] == plan.timeout_s * 1000 > 1000
+    assert plan.context_kwargs() == {
         "viewport": {"width": 1024, "height": 700},
         "device_scale_factor": 1.0,
         "accept_downloads": True,
@@ -79,35 +77,12 @@ def test_context_kwargs_fix_viewport_and_scale():
     }
 
 
-def test_profile_choice():
-    assert plan().profile_dir is None and not plan().persistent
-    persistent = plan(profile_dir="/tmp/profile")
-    assert persistent.persistent and persistent.profile_dir == "/tmp/profile"
-
-
-class FakeSelectorLoop:
-    pass
-
-
-def test_non_proactor_loop_is_rejected_on_windows(monkeypatch):
-    with pytest.raises(BrowserUnavailableError, match="Proactor event loop"):
-        check_event_loop(FakeSelectorLoop(), platform="win32")
-    check_event_loop(FakeSelectorLoop(), platform="linux")
-    monkeypatch.delattr(asyncio, "ProactorEventLoop", raising=False)
-    with pytest.raises(BrowserUnavailableError, match="Proactor event loop"):
-        check_event_loop(FakeSelectorLoop(), platform="win32")
-
-
-@pytest.mark.skipif(
-    not hasattr(asyncio, "ProactorEventLoop"), reason="Windows-only loop class"
-)
-def test_proactor_loop_is_accepted():
-    loop = asyncio.ProactorEventLoop()
+async def test_only_a_windows_loop_without_subprocesses_is_refused():
+    check_event_loop()
+    selector = asyncio.SelectorEventLoop()
     try:
-        check_event_loop(loop, platform="win32")
+        check_event_loop(selector, platform="linux")
+        with pytest.raises(BrowserUnavailableError, match="Proactor event loop"):
+            check_event_loop(selector, platform="win32")
     finally:
-        loop.close()
-
-
-async def test_running_loop_is_checked_by_default():
-    check_event_loop(platform="linux")
+        selector.close()

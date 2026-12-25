@@ -10,7 +10,8 @@ Queries use FTS5 BM25 ranking. Exact-match facets such as ``status``,
 changing its relevance scores. Every row carries ``project`` (``{"id",
 "name"}`` or ``None``) and ``kept_by`` (``{"kind", "id"}`` of the Gem whose own
 session it is, or ``None``). ``studio`` names the creature that Studio raised in it
-(``raised_in`` of ``lists/kept.py``). The listing covers the folders the caller may
+(``raised_in`` of ``lists/kept.py``); such rows come only with ``studio=true``.
+The listing covers the folders the caller may
 open sessions of (``SessionFolders``): an L4 user sees their own sessions, operators
 also the shared ones, and a user of a lab host those shared ones they started.
 
@@ -103,6 +104,7 @@ from kohakuterrarium.studio.persistence.session_index.refresh import (
 from kohakuterrarium.studio.persistence.session_index.said.collect import (
     collect_said,
 )
+from kohakuterrarium.studio.persistence.session_index.store import page_of
 from kohakuterrarium.studio.persistence.store import (
     all_versions_for_session,
     disk_usage_of,
@@ -111,7 +113,6 @@ from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_st
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions.deleting import delete_team, describe_team
 from kohakuterrarium.studio.sessions.lifecycle import end_session
-from kohakuterrarium.studio.sessions.live.tracking import STUDIO
 from kohakuterrarium.studio.sessions.registry import release_stale_store
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
@@ -267,8 +268,8 @@ def _list_via_index(
     ``listed`` is ``SessionFolders.listed()``. ``project`` and ``user_id`` select
     project membership from that user's saved projects. For a search, what was said in
     the sessions is read on for ``read_seconds``; ``unread`` counts those left over.
-    With the names of the ``running`` sessions those that the user put away and the
-    conversations of Studio are left out, and ``hidden`` counts them.
+    With the names of the ``running`` sessions those that the user put away are left out.
+    ``hidden`` counts what fits and is left out, the conversations of Studio with it.
     """
     limit = max(1, min(limit, MAX_LIST_LIMIT))
     offset = max(0, offset)
@@ -300,28 +301,22 @@ def _list_via_index(
         "locations": locations,
     }
     marks = marks_now(index, user_id)
-    away: frozenset[str] = frozenset()
-    hidden = 0
-    tries = {name for name, by in kept.items() if by["kind"] == STUDIO}
-    if running is not None:
-        tries |= {row["name"] for row in index.rows() if row.get("studio")}
-    if running is not None and (marks.hidden or tries):
-        rows = index.matching(only=only, **query)
-        away = out_of_sight(marks.hidden, rows, running) | tries
-        hidden = sum(row["name"] in away for row in rows)
+    reach = limit + offset
+    fits = index.matching(only=replace(only, studio=True), reach=reach, **query)
+    if running is not None and marks.hidden:
+        away = out_of_sight(marks.hidden, fits, running)
         only = replace(only, without=only.without | away)
-    page = index.list(
+    rows = [row for row in fits if only.takes(row)]
+    page = page_of(
+        rows,
         sort=sort,
         order=order,
         limit=limit,
         offset=offset,
-        only=only,
+        search=search,
         first=marks.pinned if pinned_first else (),
-        **query,
     )
-    result = page.to_dict()
-    if running is not None:
-        result["hidden"] = hidden
+    result = {**page.to_dict(), "hidden": len(fits) - len(rows)}
     if unread is not None:
         result["unread"] = unread
     annotate_rows(view, result.get("sessions", []))
@@ -358,6 +353,7 @@ async def list_sessions(
     gems: bool = True,
     read: bool = False,
     hidden: bool = True,
+    studio: bool = False,
     pinned_first: bool = False,
     folders: SessionFolders = Depends(get_session_folders),
     user: User | None = Depends(get_optional_user),
@@ -375,8 +371,8 @@ async def list_sessions(
     ``after`` and ``before`` are times of the last activity, ``creature`` a name in the
     session, and without ``gems`` the sessions that Gems live in are left out.
     Without ``hidden`` the sessions the user put away are, unless they run or ask, and
-    so are the conversations of Studio; the answer counts them. With ``pinned_first``
-    the pinned ones stand before the rest.
+    without ``studio`` the conversations of Studio; ``hidden`` of the answer counts
+    both. With ``pinned_first`` the pinned ones stand before the rest.
     """
     return await saved_rows(
         request.app,
@@ -394,7 +390,7 @@ async def list_sessions(
         refresh=refresh,
         full_rescan=full_rescan,
         project=project,
-        only=Only(_moment(after), _moment(before), creature),
+        only=Only(_moment(after), _moment(before), creature, studio=studio),
         of_gems=gems,
         read_seconds=READ_SECONDS if read else 0.0,
         pinned_first=pinned_first,
