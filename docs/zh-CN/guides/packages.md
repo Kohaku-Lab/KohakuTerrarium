@@ -310,6 +310,15 @@ class MyProvider(BaseLLMProvider):
 - `credentials: external`（或 `none`）表示后端自行处理登录：
   KohakuTerrarium 不会为它索取、保存或检查 API 密钥，`kt login <name>`
   只打印一条提示。
+- 20 秒都没有回答时，聊天会说明对服务所知的情况。供应商可以在 `_stream_chat` 里告知；没有告知时，时间从调用开始算：
+
+  ```python
+  from kohakuterrarium.llm.stream.signs import Sign, tell_sign
+
+  tell_sign(Sign.SENT)    # 服务收到了请求
+  tell_sign(Sign.WORKS)   # 有动静
+  tell_sign(Sign.THINKS)  # 模型在思考
+  ```
 - 错误可以用属性 `refusal`（一个字典）说明自己是什么。聊天、终端和首次设置就会用用户的语言显示标题和处理办法：
 
   ```python

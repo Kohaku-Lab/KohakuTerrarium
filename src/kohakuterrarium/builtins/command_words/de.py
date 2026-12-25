@@ -655,6 +655,16 @@ WORDS = {
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "Verbinde eins mit {command} und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten."
     ),
+    # While a service has a request and has not begun to answer
+    "The service of {service} has the request and has not begun to answer": (
+        "Der Dienst von {service} hat die Anfrage und hat noch nicht zu antworten begonnen"
+    ),
+    "The service of {service} is at work and has not begun to answer": (
+        "Der Dienst von {service} arbeitet und hat noch nicht zu antworten begonnen"
+    ),
+    "The model of {service} is thinking and has not begun to answer": (
+        "Das Modell von {service} denkt nach und hat noch nicht zu antworten begonnen"
+    ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "Der Dienst von {service} antwortet nicht.",
     "The service of {service} does not answer {who}.": "Der Dienst von {service} antwortet {who} nicht.",

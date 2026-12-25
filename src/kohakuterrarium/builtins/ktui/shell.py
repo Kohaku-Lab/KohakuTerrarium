@@ -331,9 +331,11 @@ class KtuiShell(ShellInput):
         self.refresh()
 
     async def _tick(self) -> None:
-        """Full screen: the chrome's clocks and log tail move once a second."""
+        """The times on screen move once a second; the chrome is there in full screen."""
         while True:
             await asyncio.sleep(1.0)
+            for entry in self.entries.values():
+                entry.view.time_passes()
             if self.mode == "fullscreen":
                 self.refresh()
 

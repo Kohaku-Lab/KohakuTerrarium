@@ -1,4 +1,4 @@
-"""Bind upstream recovery notifications to one main controller request."""
+"""Bind what a provider tells of its request to one main controller request."""
 
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -6,14 +6,20 @@ from typing import Any, AsyncIterator
 
 from kohakuterrarium.core.agent.turn.budget_recovery import picture_note, tell_note
 from kohakuterrarium.core.controller.drafts import CallReports
+from kohakuterrarium.core.silence import Request
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.media.reference import session_media_scope
 from kohakuterrarium.llm.recovery.recordings import RecordingRefused
 from kohakuterrarium.llm.recovery.status import observe_model_recovery
+from kohakuterrarium.llm.stream.signs import Sign, observe_signs
 from kohakuterrarium.llm.stream.tool_progress import observe_tool_call_progress
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.utils.limits import Limits, under
+
+
+def _unheard(sign: Sign) -> None:
+    """Nobody follows how long this request takes."""
 
 
 async def chat_with_recovery(
@@ -25,27 +31,41 @@ async def chat_with_recovery(
     limits: Limits | None = None,
     reports: CallReports | None = None,
     remake: Callable[[], Awaitable[list[dict]]] | None = None,
+    asks: Callable[[], Request] | None = None,
     **kwargs: Any,
 ) -> AsyncIterator[str]:
     """Bind recovery observers, session media and limits to provider execution steps.
 
     ``remake`` makes the request anew once the model refused to hear or see a recording.
+    ``asks`` opens the request at the ``SilenceDesk`` of its creature.
     """
 
     async def notify(payload: dict) -> None:
+        if request is not None:
+            request.hold(payload.get("phase") is not None)
         if output_router is not None:
             await output_router.emit(
                 OutputEvent(type="model_recovery", surface="status", payload=payload)
             )
 
+    async def report(progress: dict) -> None:
+        begun()
+        await reports.report(progress)
+
+    def begun() -> None:
+        if request is not None:
+            request.begun()
+
     reports = reports or CallReports(output_router)
+    request = asks() if asks is not None else None
     with session_media_scope(media_session_path), under(limits):
         stream = llm.chat(messages, **kwargs)
     try:
         while True:
             with (
                 observe_model_recovery(notify),
-                observe_tool_call_progress(reports.report, reports.wants_text),
+                observe_tool_call_progress(report, reports.wants_text),
+                observe_signs(request.sign if request is not None else _unheard),
                 session_media_scope(media_session_path),
                 under(limits),
             ):
@@ -61,8 +81,11 @@ async def chat_with_recovery(
                         tell_note(output_router, note)
                     stream = llm.chat(await remake(), **kwargs)
                     continue
+            if chunk:
+                begun()
             yield chunk
     finally:
+        begun()
         with (
             observe_model_recovery(notify),
             session_media_scope(media_session_path),

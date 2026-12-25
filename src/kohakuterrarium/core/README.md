@@ -24,6 +24,7 @@ concerns stay at the top level.
 | `event_inbox.py`      | Unbounded single-consumer ingress queue for agent events                                                 |
 | `pending_input.py`    | Stable identities and edit/cancel helpers for queued input                                               |
 | `outage.py`           | `OutageDesk`: the waits of a creature and its sub-agents while a model's service does not answer: told, ended, given up |
+| `silence.py`          | `SilenceDesk`: the requests of a creature and its sub-agents that a service has taken and not begun to answer |
 | `pointing.py`, `viewing.py` | What the user points at, and what they have open beside the chat, as the model reads it |
 | `turn.py`             | `TurnResult` / `TextChunk` / `Activity` / `TurnEnded`: typed turn events + capture                       |
 | `channel.py`          | `AgentChannel`, `ChannelMessage`, `ChannelRegistry`: named pub/sub channels                              |

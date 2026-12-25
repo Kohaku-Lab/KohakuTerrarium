@@ -354,6 +354,9 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         child = job.subagent
         child.on_checkpoint = job.record.save
         child.on_note = self.on_note
+        desk = getattr(self._host_agent, "silence", None)
+        if desk is not None:
+            child.controller.asks = partial(desk.asks, job=job.job_id)
         if job.for_user or self._on_tool_activity is None:
             return
         told = self._on_tool_activity
