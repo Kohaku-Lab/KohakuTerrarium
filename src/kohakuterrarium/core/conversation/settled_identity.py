@@ -7,7 +7,7 @@ from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.session.store.events.digest import job_of
 
 _DELIVERY_HEADER = re.compile(
-    r"(?:\A|\n\n)\[Tool ([^\]\n]+?) "
+    r"(?:\A|\n\n)\[(?:Tool|Sub-agent) ([^\]\n]+?) "
     r"(?:completed|failed(?:, exit [^\]\n]+)?|cancelled)\](?=\n|\Z)"
 )
 _BACKGROUND_PLACEHOLDER = re.compile(

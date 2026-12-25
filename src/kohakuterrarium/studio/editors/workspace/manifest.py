@@ -22,6 +22,7 @@ from kohakuterrarium.studio.editors.codegen.module_class import (
     class_description,
     class_of_module,
 )
+from kohakuterrarium.studio.editors.starters.untouched import is_untouched
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
 from kohakuterrarium.studio.editors.yaml.manifest import (
     append_entry,
@@ -108,10 +109,20 @@ def _own_description(folder: Path, tool: Any) -> str:
     return class_description(source, tool.class_name or "")
 
 
+def _unwritten_prompt(folder: Path) -> str:
+    """The prompt of the creature while it is still the one it started with, else ""."""
+    file = folder / "prompts" / "system.md"
+    if not file.is_file():
+        return ""
+    prompt = file.read_text(encoding="utf-8", errors="replace")
+    return prompt if is_untouched(prompt) else ""
+
+
 def _told_facts(cfg_path: Path, cfg: Any) -> dict:
     """What the page tells of a creature in words, with what it has from its base."""
     return {
         "reasoning_effort": cfg.reasoning_effort or "",
+        "unwritten_prompt": _unwritten_prompt(cfg_path.parent),
         "own_tools": [
             {"name": t.name, "description": _own_description(cfg_path.parent, t)}
             for t in cfg.tools
@@ -127,7 +138,7 @@ def _told_facts(cfg_path: Path, cfg: Any) -> dict:
                 "prompt": t.prompt or "",
                 **{
                     key: value
-                    for key in ("daily_at", "hourly_at", "every_minutes")
+                    for key in ("daily_at", "hourly_at", "every_minutes", "days")
                     if (value := (t.options or {}).get(key)) is not None
                 },
             }

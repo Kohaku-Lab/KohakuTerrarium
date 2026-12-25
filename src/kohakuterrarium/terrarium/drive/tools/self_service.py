@@ -47,6 +47,18 @@ _TRANSITION_TARGETS = frozenset(
 )
 
 
+def _unknown(drive_id: str) -> str:
+    return f"not found: no drive {drive_id!r}; drive_status without an id lists yours"
+
+
+async def _needs_revision(call: DriveCall, drive_id: str) -> str:
+    """The error of a change without a revision; it names the one the drive has."""
+    record = await call.manager.get_drive(drive_id)
+    if record is None:
+        return _unknown(drive_id)
+    return f"'expected_revision' is required; {drive_id} is at {record.revision}"
+
+
 class DriveCreateTool(DriveTool):
     """Create a caller-owned, caller-scoped Drive of an enabled kind."""
 
@@ -57,14 +69,9 @@ class DriveCreateTool(DriveTool):
     @property
     def description(self) -> str:
         return (
-            "Create a durable drive you own (kind, title, spec). Use kind='goal': "
-            "it is the only kind with a user-facing /goal command surface, so "
-            "prefer it for anything a human should track. For 'goal', spec must "
-            "include a non-empty 'objective'; set "
-            "spec.autonomy='continue_when_ready' (the default is 'manual') so "
-            "the goal keeps driving you automatically. Other kinds (e.g. "
-            "'generic') have no dedicated command surface and are managed via "
-            "the drive tools."
+            "Create a durable commitment of your own that starts turns of yours until "
+            "it is over. Use it for a goal that goes beyond this turn. Not for steps of "
+            "the work at hand - use memory."
         )
 
     def get_parameters_schema(self) -> dict:
@@ -74,59 +81,48 @@ class DriveCreateTool(DriveTool):
                 "kind": {
                     "type": "string",
                     "description": (
-                        "Drive kind; prefer 'goal' — the only kind with a "
-                        "user-facing /goal command surface. Other kinds "
-                        "(e.g. 'generic') have no dedicated command surface and "
-                        "are managed via the drive tools. For 'goal', see the "
-                        "spec description."
+                        "'goal' for what a person should follow: the user has /goal "
+                        "for it. 'generic' (the default) is an instruction in spec."
                     ),
                 },
                 "title": {"type": "string"},
                 "spec": {
                     "type": "object",
                     "description": (
-                        "Kind-specific spec. For kind='goal', use the properties "
-                        "below ('objective' is required); other kinds treat spec "
-                        "as opaque."
+                        "For 'goal' the fields below; for other kinds what you like."
                     ),
                     "properties": {
                         "objective": {
                             "type": "string",
-                            "description": (
-                                "Required for 'goal': the durable objective to pursue."
-                            ),
+                            "description": ("Required: what to reach."),
                         },
                         "autonomy": {
                             "type": "string",
                             "enum": ["manual", "continue_when_ready"],
                             "description": (
-                                "Optional; defaults to 'manual'. Set "
-                                "'continue_when_ready' so the goal keeps "
-                                "driving you automatically."
+                                "continue_when_ready: the goal goes on by itself. "
+                                "manual (default): each turn needs a wake."
                             ),
                         },
                         "success_criteria": {
                             "type": "array",
                             "items": {"type": "string"},
-                            "description": (
-                                "Optional criteria that would demonstrate completion."
-                            ),
+                            "description": ("What shows that it is reached."),
                         },
                         "constraints": {
                             "type": "array",
                             "items": {"type": "string"},
-                            "description": "Optional constraints the goal must respect.",
+                            "description": "What to respect on the way.",
                         },
                         "completion_policy": {
                             "type": "string",
                             "enum": ["self_propose", "user_confirm", "verifier"],
-                            "description": "Optional; default 'self_propose'.",
+                            "description": "Who decides that it is reached; default self_propose.",
                         },
                         "budgets": {
                             "type": "object",
                             "description": (
-                                "Optional pursuit limits; continuation stops when "
-                                "exhausted."
+                                "Limits; it stops going on when one is spent."
                             ),
                             "properties": {
                                 "max_turns": {"type": "integer"},
@@ -197,7 +193,10 @@ class DriveStatusTool(DriveTool):
 
     @property
     def description(self) -> str:
-        return "List your drives and your team's, or get one by drive_id"
+        return (
+            "List your drives and your team's, or one by id. Use it when you need the "
+            "state or revision of a drive."
+        )
 
     def get_parameters_schema(self) -> dict:
         return {
@@ -215,7 +214,7 @@ class DriveStatusTool(DriveTool):
         if drive_id:
             record = await call.manager.get_drive(drive_id)
             if record is None:
-                return _err(f"not found: no drive {drive_id!r}")
+                return _err(_unknown(drive_id))
             return _ok(await _summary_with_actions(call, record))
         summaries = []
         for record in await call.manager.list_drives(DriveQuery()):
@@ -234,7 +233,10 @@ class DriveUpdateTool(DriveTool):
 
     @property
     def description(self) -> str:
-        return "Update a drive you own (needs expected_revision)"
+        return (
+            "Change title, spec or priority of a drive you own. Use it when the goal "
+            "itself changed. Not for its status - use drive_transition."
+        )
 
     def get_parameters_schema(self) -> dict:
         return {
@@ -258,7 +260,11 @@ class DriveUpdateTool(DriveTool):
             or not isinstance(expected_revision, int)
             or isinstance(expected_revision, bool)
         ):
-            return _err("'drive_id' and integer 'expected_revision' are required")
+            return _err(
+                await _needs_revision(call, drive_id)
+                if drive_id
+                else "'drive_id' and integer 'expected_revision' are required"
+            )
         patch_kwargs: dict[str, Any] = {}
         if "title" in args:
             patch_kwargs["title"] = args["title"]
@@ -295,7 +301,10 @@ class DriveReportTool(DriveTool):
 
     @property
     def description(self) -> str:
-        return "Report progress/evidence on a drive you own or are assigned"
+        return (
+            "Record progress on a drive of yours, with evidence. Use it after a "
+            "material step or when something blocks you."
+        )
 
     def get_parameters_schema(self) -> dict:
         return {
@@ -341,13 +350,8 @@ class DriveTransitionTool(DriveTool):
     @property
     def description(self) -> str:
         return (
-            "Set the status of a drive you or your team own, or of one assigned "
-            "to you. 'active' resumes a waiting, blocked or paused drive and "
-            "starts a cancelled one again, whoever stopped it. On a drive you "
-            "are assigned but do not own, the others are 'waiting' and "
-            "'blocked' (you need the user). Every status but completed/failed "
-            "needs 'expected_revision' (see drive_status); those two are a "
-            "proposal with evidence."
+            "Set the status of a drive of yours or your team, or of one assigned to "
+            "you. Use it when one is reached, has to wait, or should run again."
         )
 
     def get_parameters_schema(self) -> dict:
@@ -368,21 +372,21 @@ class DriveTransitionTool(DriveTool):
                         "failed",
                     ],
                     "description": (
-                        "Target status; 'active' makes the drive run again. "
-                        "completed/failed are a proposal with evidence."
+                        "active: runs again. blocked: you need the user. "
+                        "completed, failed: a proposal with evidence."
                     ),
                 },
                 "expected_revision": {
                     "type": "integer",
                     "description": (
-                        "Current revision from drive_status; required for control "
-                        "transitions, optional for completed/failed proposals."
+                        "The revision drive_status gives; needed for every status "
+                        "but completed and failed."
                     ),
                 },
                 "reason": {"type": "string"},
                 "evidence": {
                     "type": "object",
-                    "description": "Evidence for completed/failed proposals.",
+                    "description": "What shows it, for completed and failed.",
                 },
             },
             "required": ["drive_id", "status"],
@@ -413,7 +417,7 @@ class DriveTransitionTool(DriveTool):
                 f"status {status_raw!r} is not a self-service transition target"
             )
         if expected_revision is None:
-            return _err("'expected_revision' is required for a control transition")
+            return _err(await _needs_revision(call, drive_id))
         try:
             current = await call.manager.get_drive(drive_id)
             assignment = await call.manager.get_assignment(drive_id)

@@ -797,28 +797,54 @@ async def test_it_is_told_what_was_written_since_it_looked(life, ruby):
         await life.pass_time(60)
         return read
 
+    def session(name: str, folder: Path) -> str:
+        store = SessionStore(str(life.folder / "sessions" / f"{name}.kohakutr"))
+        store.init_meta(name, "agent", "", str(folder), ["helper"])
+        at = datetime.fromtimestamp(life.clock.now(), timezone.utc)
+        store.meta["last_active"] = at.isoformat()
+        store.close(update_status=False)
+        return f"{at + timedelta(hours=5, minutes=45):%Y-%m-%d %H:%M}"
+
+    def commit(folder: Path, words: str) -> None:
+        when = f"@{int(life.clock.now())} +0000"
+        env = {**os.environ, "GIT_COMMITTER_DATE": when, "GIT_AUTHOR_DATE": when}
+        who = ["-c", "user.name=Ann", "-c", "user.email=ann@example.com"]
+        more = ["commit", "--allow-empty", "-qm", words]
+        subprocess.run(["git", *who, *more], cwd=folder, env=env, check=True)
+        for log in (folder / ".git" / "logs" / "refs").rglob("*"):
+            os.utime(log, (life.clock.now(), life.clock.now()))
+
+    others = [life.folder / f"site{number}" for number in range(9)]
+    for folder in others:
+        folder.mkdir()
+        session(f"of-{folder.name}", folder)
+    subprocess.run(["git", "init", "-qb", "main"], cwd=others[4], check=True)
+    commit(others[4], "The first page")
+    ruby.gem.settings.timezone = "Asia/Kathmandu"
     ruby.gem.looks_after = [str(shop), str(life.folder / "not there")]
     write("old.py")
     await life.pass_time(60)
     await wakes()
-    assert f"- {shop}: none" in await wakes()
+    # Nothing of any project: one line for all, and one call of the model.
+    before = len(life.minds.read)
+    quiet = await wakes()
+    assert "by whoever:\n- nothing in all 10\n" in quiet
+    assert len(life.minds.read) == before + 1
 
     for name in ("mail.py", "noise.log", "stock.py"):
         write(name)
         await life.pass_time(1)
-    store = SessionStore(str(life.folder / "sessions" / "orders.kohakutr"))
-    store.init_meta("orders", "agent", "", str(shop), ["helper"])
-    at = datetime.fromtimestamp(life.clock.now(), timezone.utc)
-    store.meta["last_active"] = at.isoformat()
-    ruby.gem.settings.timezone = "Asia/Kathmandu"
-    clock = f"{at + timedelta(hours=5, minutes=45):%Y-%m-%d %H:%M}"
-    store.close(update_status=False)
+    commit(others[4], "Say when we are open")
+    commit(others[4], "Bigger pictures")
+    clock = session("orders", shop)
     life.minds.fails = 1
     await wakes()
     assert life.wakes()[-1]["outcome"] == "failed"
     told = await wakes()
     assert told.index("stock.py") < told.index("mail.py")
     assert not any(name in told for name in ("noise.log", "old.py", "not there"))
+    assert f'- site4 ({others[4]}): main: 2 commits, the last "Bigger pictures"' in told
+    assert "- nothing in the other 8\n" in told and "site3" not in told
     # By the clock of its user, as the time of the wake itself.
     assert "orders" in told.split("something new")[1]
     assert f"{clock}: " in told.split("something new")[1]

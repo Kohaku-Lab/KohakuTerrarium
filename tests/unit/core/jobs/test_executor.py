@@ -417,8 +417,8 @@ class TestTurnedOffTool:
         jid = await ex.submit("plain", {})
         result = await ex.wait_for(jid)
         expected = (
-            "Tool 'plain' is turned off for this agent. Use another tool, "
-            "or turn it on with /module enable plain."
+            "The user turned 'plain' off. Use another tool, or ask the user to "
+            "turn it on with /module enable plain."
         )
         assert result.error == expected
         assert result.output == expected

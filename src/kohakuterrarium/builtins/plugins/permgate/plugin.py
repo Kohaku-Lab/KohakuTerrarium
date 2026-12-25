@@ -16,6 +16,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
     shown_args,
 )
 from kohakuterrarium.builtins.plugins.permgate.inherit import child_options
+from kohakuterrarium.builtins.plugins.permgate.ordered import is_ordered
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.calls import call_key
@@ -193,7 +194,11 @@ class PermGatePlugin(BasePlugin):
             )
 
     def _gates_tool(
-        self, tool_name: str, tool: Any = None, args: dict | None = None
+        self,
+        tool_name: str,
+        tool: Any = None,
+        args: dict | None = None,
+        context: Any = None,
     ) -> bool:
         """Return whether a tool, or its call with ``args``, requires approval.
 
@@ -207,6 +212,8 @@ class PermGatePlugin(BasePlugin):
             return True
         if self._gated and "*" not in self._gated:
             return False
+        if is_ordered(tool, args, context):
+            return False
         known = tool or get_builtin_tool(tool_name)
         if getattr(known, "asks_the_user", False):
             return False
@@ -217,10 +224,14 @@ class PermGatePlugin(BasePlugin):
         return not getattr(known, "changes_nothing", False)
 
     def _asks_about(
-        self, tool_name: str, tool: Any = None, args: dict | None = None
+        self,
+        tool_name: str,
+        tool: Any = None,
+        args: dict | None = None,
+        context: Any = None,
     ) -> bool:
         """Whether this call needs an answer that nobody has given yet."""
-        if not tool_name or not self._gates_tool(tool_name, tool, args):
+        if not tool_name or not self._gates_tool(tool_name, tool, args, context):
             return False
         ctx = self._context
         saved = remembered.allowed_tools(ctx) if ctx is not None else ()
@@ -229,11 +240,17 @@ class PermGatePlugin(BasePlugin):
         return ctx is None or not asking.is_off(asking.file_for(ctx))
 
     def _asked_name(
-        self, args: dict, *, tool_name: str = "", tool: Any = None, **_: Any
+        self,
+        args: dict,
+        *,
+        tool_name: str = "",
+        tool: Any = None,
+        context: Any = None,
+        **_: Any,
     ) -> str | None:
         """The tool to ask about before this call: its own, or one it stands for."""
         name = current_tool_name(tool_name)
-        if self._asks_about(name, tool, args):
+        if self._asks_about(name, tool, args, context):
             return name
         others = tool.stands_for(args) if isinstance(tool, BaseTool) else ()
         return next((other for other in others if self._asks_about(other)), None)

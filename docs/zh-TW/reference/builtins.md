@@ -214,8 +214,8 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 每個通用觸發器類別都會透過
 `modules/trigger/callable.py:CallableTriggerTool` 包裝成各自的工具。生物可以在 `tools:`
 底下列出觸發器的 `setup_tool_name`，並指定
-`type: trigger` 來選擇啟用。工具描述會以前綴
-`**Trigger**: ` 開頭，讓 LLM 知道呼叫它會安裝一個長期存在的副作用。這三個工具都會立即回傳已安裝的 trigger id；觸發器本身則在背景中執行。
+`type: trigger` 來選擇啟用。這三個工具都會立即回傳已安裝的 trigger id；觸發器本身則在背景中執行。
+計時器和排程每次觸發時，生物會收到 `[Trigger <id> fired]` 這一行和下面的 prompt；用這個 id 呼叫 `delete_trigger` 就會結束。
 
 **`add_timer`**（包裝 `TimerTrigger`）：安裝週期性計時器。
 
@@ -228,7 +228,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 **`add_schedule`**（包裝 `SchedulerTrigger`）：對齊時鐘的排程。
 
-- 參數：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必須且只能擇一。電腦睡過去的時間，醒來後會補一次。
+- 參數：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必須且只能擇一；`days` 選填（`mon` 到 `sun`、`1` 到 `31`、`last`；當月沒有的日期算作最後一天）。電腦睡過去的時間，醒來後會補一次。
 
 ### 群組工具（圖編輯器）
 

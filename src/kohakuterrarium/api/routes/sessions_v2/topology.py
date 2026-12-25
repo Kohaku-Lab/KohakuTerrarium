@@ -177,7 +177,7 @@ async def rename_session_channel(
     req: RenameChannelPayload,
     service: TerrariumService = Depends(get_service),
 ):
-    """Rename a shared channel, on every machine of its session."""
+    """Rename a shared channel of a running session, on every machine that has it."""
     if await service.get_graph(session_id) is None:
         raise HTTPException(404, f"session {session_id!r} not found")
     channels = await service.list_channels(session_id)

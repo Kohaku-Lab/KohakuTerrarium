@@ -232,9 +232,9 @@ tools:
     options:
       backend: duckduckgo
   # 讓生物可以在執行中自己裝上這個觸發器：
-  # 它會多一個這個名稱的工具，說明前面寫著
-  # 「**Trigger**: 」，表示裝上之後會一直在，
-  # 而不是做一次就結束。
+  # 它會多一個這個名稱的工具；裝上之後會一直在，
+  # 每次觸發都收到 `[Trigger <id> fired]`，
+  # 直到用 `delete_trigger` 拿掉。
   - { name: add_timer, type: trigger }
   - { name: watch_channel, type: trigger }
   - { name: add_schedule, type: trigger }
@@ -274,7 +274,7 @@ triggers:
     class: WebhookTrigger
 ```
 
-可以用的種類：`timer`、`schedule`（按鐘點，例如 `daily_at: "09:00"`）、`context`、`channel`、`custom`、`package`。要讓生物自己訂時間，給它 `add_schedule` 工具（見[工具與子代理](#工具與子代理)）。觸發器怎麼運作，見[概念：觸發器](../concepts/modules/trigger.md)。
+可以用的種類：`timer`、`schedule`（按鐘點，例如 `daily_at: "09:00"`；只要某幾天就加上 `days: [mon, thu]` 或 `days: [5, last]`）、`context`、`channel`、`custom`、`package`。要讓生物自己訂時間，給它 `add_schedule` 工具（見[工具與子代理](#工具與子代理)）。觸發器怎麼運作，見[概念：觸發器](../concepts/modules/trigger.md)。
 
 ## 啟動觸發器
 
