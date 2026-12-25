@@ -1,10 +1,12 @@
 /** Follows what the other accounts of the server give the user, and tells of it. */
 
-import { onScopeDispose, watch } from "vue"
+import { computed, onScopeDispose, watch } from "vue"
 
 import { pearlTab } from "@/features/canvas/alone/pearlTab"
+import { keptPush } from "@/features/attention/push/kept"
 import { tellAttention } from "@/features/attention/store/attention"
 import { claim } from "@/features/attention/store/claim"
+import { clearGiven } from "@/features/attention/store/noticeWorker"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useGivenStore } from "@/features/accounts/giving/given"
 import { openSaved } from "@/features/history/list/openSaved"
@@ -24,13 +26,22 @@ export function useGiven() {
   const auth = useAuthStore()
   const store = useGivenStore()
   const notifications = useNotificationsStore()
+  const tabs = useTabsStore()
   // The toasts that stand, by the id of the copy.
   const shown = new Map()
   let stop = null
 
   function open(one) {
     if (one.kind === "session") return openSaved({ key: one.session, label: one.title })
-    useTabsStore().openTab(pearlTab(one))
+    tabs.openTab(pearlTab(one))
+  }
+
+  /** Whether a tab shows the copy, as after a tap on its notification. */
+  function isOpen(one) {
+    if (one.kind !== "session") return tabs.isOpen(pearlTab(one).id)
+    const isIt = (tab) =>
+      (tab.kind === "session-viewer" ? tab.name : tab.saved_name) === one.session
+    return tabs.tabs.some(isIt)
   }
 
   function tell(one) {
@@ -53,7 +64,7 @@ export function useGiven() {
         run()
         notifications.dismiss(shown.get(one.id))
       }
-      tellAttention({ title, body: one.title, open: look })
+      tellAttention({ title, body: one.title, open: look, wish: "given" })
     }
   }
 
@@ -70,9 +81,15 @@ export function useGiven() {
       const fresh = given.filter((one) => !one.seen)
       const ids = new Set(fresh.map((one) => one.id))
       for (const id of [...shown.keys()]) if (!ids.has(id)) withdraw(id)
-      for (const one of fresh.reverse()) if (!shown.has(one.id)) tell(one)
+      for (const one of fresh.reverse()) if (!shown.has(one.id) && !isOpen(one)) tell(one)
+      if (keptPush()) clearGiven(ids).catch(() => {})
     },
   )
+
+  const opened = computed(() => store.given.filter((one) => !one.seen && isOpen(one)))
+  watch(opened, (ones) => {
+    if (ones.length) store.seen(ones.map((one) => one.id)).catch(() => {})
+  })
 
   const read = () => store.loadGiven().catch(() => {})
   watch(

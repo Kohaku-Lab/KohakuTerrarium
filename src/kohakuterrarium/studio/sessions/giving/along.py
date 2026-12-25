@@ -23,7 +23,11 @@ from kohakuterrarium.studio.attach.workspace.source import FileSource, file_here
 from kohakuterrarium.studio.node.files import access
 from kohakuterrarium.studio.node.files.conversation import resolve_from
 from kohakuterrarium.studio.persistence.artifact_source import artifact_source
-from kohakuterrarium.studio.persistence.giving.files import place_below, with_place
+from kohakuterrarium.studio.persistence.giving.files import (
+    data_with_places,
+    place_below,
+    with_place,
+)
 from kohakuterrarium.studio.persistence.saved_folders import saved_folder_of
 from kohakuterrarium.studio.sessions.deleting import is_connected
 from kohakuterrarium.studio.sessions.giving.reach import Reach
@@ -45,11 +49,13 @@ _SHOWN = ("image/", "video/")
 class Along:
     """Files by their artifact name: a path of this computer, or what is in it.
 
-    ``missing`` are pictures that pearls name and that were not found, and ``away`` is a
-    machine that has more of them and is not connected.
+    ``places`` says for each creature which names in the data of its pages the copy writes
+    in another way, and how. ``missing`` are pictures that pearls name and that were not
+    found, and ``away`` is a machine that has more of them and is not connected.
     """
 
     files: dict[str, Path | bytes] = field(default_factory=dict)
+    places: dict[str, dict[str, str]] = field(default_factory=dict)
     missing: list[str] = field(default_factory=list)
     away: str = ""
 
@@ -95,16 +101,20 @@ class Taken:
     async def pearl(self, creature: str, kind: str, content: bytes, data: Any) -> bytes:
         """Take the pictures that one version shows; its text as the copy has it.
 
-        That names a picture of the working folder by its path there, not by the whole.
+        That names a picture of the working folder by its path there, not by the whole;
+        so does its ``data`` with the ``places`` of what goes along.
         """
         for one in files_shown(kind, content.decode("utf-8", "ignore"), data):
             below = None
-            if one.written and _WHOLE.match(one.path):
+            if _WHOLE.match(one.path):
                 below = place_below((await self._place(creature)).folder, one.path)
             if await self.take(creature, one.path, below or one.path):
                 if below:
                     told = with_place(content, one.written, below)
-                    if told == content:
+                    place = {one.written: below}
+                    if data_with_places(data, place) != data:
+                        self.along.places.setdefault(creature, {}).update(place)
+                    elif told == content:
                         # Written in a way that is not found again: its path stays.
                         await self.take(creature, one.path, one.path)
                     content = told

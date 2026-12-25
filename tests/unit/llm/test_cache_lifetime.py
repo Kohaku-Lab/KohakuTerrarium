@@ -78,12 +78,12 @@ AT_OPENAI = {"model": "gpt-6"}
     ("provider", "options", "extra", "seconds"),
     [
         (AnthropicProvider, CLAUDE, {"prompt_cache_ttl": "1h"}, HOUR),
-        (AnthropicProvider, CLAUDE, {"disable_prompt_caching": True}, None),
+        (AnthropicProvider, CLAUDE, {"disable_prompt_caching": True}, 0),
         (AnthropicProvider, CLAUDE | {"base_url": "https://acme.example"}, {}, None),
         # Without the thinking it is read from the cache, with it the next message
         # takes the thinking away and all behind it is written anew.
         (AnthropicProvider, OLD_CLAUDE, {}, 300),
-        (AnthropicProvider, OLD_CLAUDE, THINKS, None),
+        (AnthropicProvider, OLD_CLAUDE, THINKS, 0),
         (AnthropicProvider, CLAUDE, THINKS, 300),
         (OpenAIProvider, AT_OPENAI, {}, 1800),
         (OpenAIProvider, {"model": "gpt-5.4"}, {}, None),

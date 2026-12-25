@@ -261,9 +261,12 @@ export function raiseAttention(edge) {
   for (const listener of [...edgeListeners]) listener(edge)
 }
 
-/** Report something of its own words: `{kind: "told", title, body, open}`. */
-export function tellAttention({ title, body, open }) {
-  raiseAttention({ kind: "told", title, body, open })
+/**
+ * Report something of its own words: `{kind: "told", title, body, open}`. `wish` is the
+ * choice by which this device is told of it while KT is closed.
+ */
+export function tellAttention({ title, body, open, wish = "told" }) {
+  raiseAttention({ kind: "told", title, body, open, wish })
 }
 
 export function subscribeAttentionEdges(listener) {

@@ -192,7 +192,7 @@ export function useAttentionEffects() {
 
   function notifyBrowser(event) {
     if (desktopSurface || !mayNotify()) return
-    if (!wanted(event) || pushTells(event.kind)) return
+    if (!wanted(event) || pushTells(event.wish || event.kind)) return
 
     const { title, body } = notificationContent(event)
     if (!byFinger()) {
