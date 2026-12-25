@@ -170,7 +170,8 @@ async def test_a_session_that_is_being_brought_back_is_listed_by_its_name(
 
     async def looked_at(self):
         await start(self)
-        seen.append(lifecycle.list_sessions(service)[0].name)
+        # A list leaves it out while creatures of it are missing.
+        assert lifecycle.list_sessions(service) == []
         seen.append(lifecycle.get_session(service, self.graph_id).name)
         graph = (await service.runtime_graph_snapshot())["graphs"][0]
         seen.append(graph["name"])
@@ -178,6 +179,7 @@ async def test_a_session_that_is_being_brought_back_is_listed_by_its_name(
     monkeypatch.setattr(Creature, "start", looked_at)
     try:
         await resume_session(service, path)
+        seen.insert(0, lifecycle.list_sessions(service)[0].name)
     finally:
         await engine.shutdown()
     assert seen[:2] == ["Night run", "Night run"]

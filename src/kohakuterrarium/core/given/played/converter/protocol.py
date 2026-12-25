@@ -2,11 +2,12 @@
 
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Protocol
-
-from PIL import Image
+from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakuterrarium.core.given.played.recording import Loudness, Recording
+
+if TYPE_CHECKING:
+    from PIL import Image
 
 # Kinds of files that are opened. Playlists are not among them: they name other files.
 FORMATS = (
@@ -40,7 +41,7 @@ class Converter(Protocol):
 
     def pictures(
         self, path: Path, times: list[float], side: int
-    ) -> list[tuple[float, Image.Image]]:
+    ) -> "list[tuple[float, Image.Image]]":
         """The pictures at ``times``, no larger than ``side`` and upright."""
 
     def mp4(self, path: Path, start: float, seconds: float, bits: int) -> bytes:
