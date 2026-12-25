@@ -31,7 +31,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-装完会接着打开 `kt setup`，帮你连接模型，开始第一次对话。以后用 `kt-ui` 在终端打开 KT，用 `kt web` 在浏览器打开。之后如果找不到 `kt`，请打开一个新的终端。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令](terminal-commands.md)。
+装完会接着打开 `kt setup`，帮你连接模型，开始第一次对话。以后用 `kt` 在终端打开 KT，用 `kt web` 在浏览器打开。之后如果找不到 `kt`，请打开一个新的终端。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令](terminal-commands.md)。
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 
@@ -47,7 +47,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 ```bash
 python3 -m venv kt-venv && . kt-venv/bin/activate    # Windows: py -m venv kt-venv; kt-venv\Scripts\activate
 pip install kohakuterrarium
-# 可选附加：pip install "kohakuterrarium[full]"；kt-ui 终端界面："kohakuterrarium[ktui]"
+# 可选附加：pip install "kohakuterrarium[full]"；kt 打开的终端界面："kohakuterrarium[ktui]"
 ```
 
 装好后就有 `kt` 命令。试一下：
@@ -151,7 +151,7 @@ kt model default <name>
 ## 5. 运行一只生物
 
 ```bash
-kt-ui @kt-biome/creatures/swe
+kt ui @kt-biome/creatures/swe
 ```
 
 [终端界面](ktui.md)会打开，里面是写代码的生物 `swe`。说你要什么，它就在当前的文件夹里运行命令、读文件、改文件。按两次 Esc 可以让它停下来。它闲着的时候，按两次 Ctrl+C 或输入 `/exit` 离开；离开时会打印回到这次对话的命令。`F1` 列出所有按键。之后只要输入 `kt`，就会用你在设置时选的生物打开同样的界面。
@@ -165,7 +165,7 @@ kt run @kt-biome/creatures/swe --task "summarize the README"
 只在这一次换别的模型：
 
 ```bash
-kt-ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
+kt ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
 ```
 
 ## 6. 恢复

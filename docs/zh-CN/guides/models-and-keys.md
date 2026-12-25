@@ -24,7 +24,7 @@ tags:
 | 新增模型 | 设置 → **模型** → **添加模型** | `ctrl+k` → **模型** | `kt config llm add` |
 | 选择默认模型 | 设置 → **模型** → **默认模型** | `ctrl+k` → **默认模型** | `kt model default <name>` |
 | 更换运行中生物的模型 | 聊天里的模型名称 | `/model` | |
-| 只这一次用别的模型启动 | | | `kt-ui`、`kt run` 或 `kt resume` 加上 `--llm <name>` |
+| 只这一次用别的模型启动 | | | `kt ui`、`kt run` 或 `kt resume` 加上 `--llm <name>` |
 | 检查能不能用 | | | `kt doctor`；`kt doctor --ping` 会发送一次真正的请求 |
 
 启用[账号](authentication.md)时，只有管理员看得到“供应商”与“模型”。KT 有[多台机器](laboratory.md)时，“供应商”里的 **管理位置** 决定你改的是哪一台的密钥。

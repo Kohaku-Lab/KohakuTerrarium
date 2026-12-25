@@ -26,7 +26,7 @@ is already there.
 | Add a model | Settings → **Models** → **Add a model** | `ctrl+k` → **Models** | `kt config llm add` |
 | Choose the default model | Settings → **Models** → **Default model** | `ctrl+k` → **Default model** | `kt model default <name>` |
 | Change the model of a running creature | The model's name in the chat | `/model` | |
-| Start with another model once | | | `--llm <name>` with `kt-ui`, `kt run` or `kt resume` |
+| Start with another model once | | | `--llm <name>` with `kt ui`, `kt run` or `kt resume` |
 | Check that it works | | | `kt doctor`, or `kt doctor --ping` for one real request |
 
 With [accounts](authentication.md) on, only an administrator sees Providers and Models. On a KT with

@@ -64,8 +64,8 @@ KT = Package(
     rpm_file="kt-{version}-1.{arch}.rpm",
     summary="KohakuTerrarium in the terminal and as a server",
     description=(
-        "Build and run teams of AI agents: kt-ui opens the terminal interface, "
-        "kt serve the web interface, and kt runs and manages creatures."
+        "Build and run teams of AI agents: kt opens the terminal interface "
+        "and runs and manages creatures, kt serve opens the web interface."
     ),
     deb_depends=(f"libc6 (>= {GLIBC})", "ca-certificates"),
     rpm_requires=(f"glibc >= {GLIBC}", "ca-certificates"),

@@ -19,7 +19,7 @@ tags:
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
-| 繼續舊的工作階段 | **歷史** → 那個工作階段 → **繼續** | `/resume`，或啟動畫面（`kt-ui`） | `kt resume`、`kt resume --last` |
+| 繼續舊的工作階段 | **歷史** → 那個工作階段 → **繼續** | `/resume`，或啟動畫面（`kt`） | `kt resume`、`kt resume --last` |
 | 用說過的話找工作階段 | **歷史**：在搜尋打一個字詞，或選月份、生物、專案；也可以用 Ctrl+K | `/resume` | |
 | 在一個工作階段裡搜尋 | **歷史** → **檢視** → **搜尋** | | `kt search <session> <文字>` |
 | 留在最上面，或收起來 | 工作階段的選單（**歷史** 裡的 `···`、側邊欄裡按右鍵、手機上長按）→ **釘選**、**隱藏** | 啟動畫面，或 `/sessions` | |
@@ -410,7 +410,7 @@ Studio [養生物](raising-creatures.md)的對話不在這些清單裡，搜尋�
 ## 中途離開，之後再繼續
 
 ```bash
-kt-ui @kt-biome/creatures/swe
+kt ui @kt-biome/creatures/swe
 # 工作中... 輸入 /exit，或在沒有東西執行時按兩次 Ctrl+C
 # 之後：
 kt resume --last

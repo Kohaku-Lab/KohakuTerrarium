@@ -42,7 +42,7 @@ kt run examples/agent-apps/<name>
 ## `examples/terrariums/`：一起工作的生物
 
 ```bash
-kt-ui examples/terrariums/<name>
+kt ui examples/terrariums/<name>
 ```
 
 | 生態瓶 | 怎麼合作 | 生物 |

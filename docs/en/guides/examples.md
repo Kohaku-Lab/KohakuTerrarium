@@ -40,7 +40,7 @@ Related guides: [Creatures](creatures.md), [Configuration](configuration.md).
 ## `examples/terrariums/`: multi-agent configs
 
 ```bash
-kt-ui examples/terrariums/<name>
+kt ui examples/terrariums/<name>
 ```
 
 | Terrarium | Topology | Creatures |

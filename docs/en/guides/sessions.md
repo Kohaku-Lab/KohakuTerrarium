@@ -19,7 +19,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt-ui`) | `kt resume`, `kt resume --last` |
+| Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt`) | `kt resume`, `kt resume --last` |
 | Find a session by what was said | **History**: a word in the search, a month, a creature, a project; or Ctrl+K | `/resume` | |
 | Search inside one | **History** → **View** → **Find** | | `kt search <session> <words>` |
 | Keep one on top, or out of the way | The session's menu (`···` in **History**, a right click in the sidebar, a long press on a phone) → **Pin**, **Hide** | The launcher, or `/sessions` | |
@@ -651,7 +651,7 @@ one record. For full offline inspection, use `SessionReader` below.
 ## Interrupt and resume workflow
 
 ```bash
-kt-ui @kt-biome/creatures/swe
+kt ui @kt-biome/creatures/swe
 # work... then /exit, or Ctrl+C twice when nothing runs
 # later:
 kt resume --last

@@ -1,8 +1,8 @@
 # terminal/ktui/
 
 KohakuTerrarium's terminal front end on [kohakutui](https://github.com/KohakuBlueleaf/KohakuTUI): one shell for
-every creature of a running engine, rendered inline (scrollback), hybrid or full screen. Run it with `kt run <creature> --mode ktui` or
-`kt resume --mode ktui`; it will replace `kt-cli` / `kt-tui` once it reaches parity.
+every creature of a running engine, rendered inline (scrollback), hybrid or full screen. `kt` opens it, `kt ui <creature>` starts a
+creature in it, `kt resume` goes on with a session.
 
 ## Files
 
@@ -126,7 +126,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `settings/remembered.py` | `KtuiConfig`: renderer, theme (`auto` follows the terminal's background), language (`auto` follows the computer), verbosity, links and the panel sizes remembered in `ktui.json` |
 | `format.py` | Short display strings: tool arguments, results, durations, token counts |
 
-The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launch/ktui_remote.py`; `kt-ui` is `cli/entry/ui.py`.
+The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launch/ktui_remote.py`; `kt ui` is `cli/entry/ui.py`.
 
 ## Behaviour
 

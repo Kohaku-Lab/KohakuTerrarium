@@ -148,7 +148,7 @@ Models that stay are marked, and using one says that its provider is gone; they
 work again once a provider of the same name is added. A session that uses such a
 model keeps it and does not change to another one by itself.
 
-In `kt-ui`, `/model` lists both: the models KT has of a provider, and next to them a
+In ktui, `/model` lists both: the models KT has of a provider, and next to them a
 group with every model the provider itself reports (for example `codex · all`).
 Selecting a model there adds it when KT does not have it, brings a saved one up
 to date with the provider's present limits (the row says `updates <name>`), and

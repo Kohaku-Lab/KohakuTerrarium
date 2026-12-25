@@ -1,7 +1,7 @@
 """Shared argument surface for the cli/tui front doors.
 
-``kt-cli`` / ``kt-tui`` (standalone console scripts) and the ``kt cli`` /
-``kt tui`` subcommand aliases all expose the same subset of ``kt run``
+``kt cli`` / ``kt tui`` and the standalone commands ``kt-cli`` /
+``kt-tui`` all expose the same subset of ``kt run``
 options, minus ``--mode`` (the command name fixes the mode) and with an
 *optional* creature argument (omitted → startup picker).
 
@@ -9,7 +9,7 @@ options, minus ``--mode`` (the command name fixes the mode) and with an
 they can never drift; :func:`parse_standalone_args` wraps it in a
 top-level ``argparse.ArgumentParser`` for the standalone entry modules.
 
-A leading ``resume`` verb (``kt-cli resume <query>``) switches to the
+A leading ``resume`` verb (``kt cli resume <query>``) switches to the
 resume argument surface — the ``--mode`` is again fixed by the command
 name, so :func:`add_resume_like_args` mirrors ``kt resume`` minus that
 flag.
@@ -180,7 +180,7 @@ def add_resume_like_args(parser: argparse.ArgumentParser) -> None:
 
 
 def add_attach_args(parser: argparse.ArgumentParser) -> None:
-    """``kt attach`` / ``kt-ui attach``: a session running in a KT server."""
+    """``kt attach`` / ``kt ui attach``: a session running in a KT server."""
     parser.add_argument(
         "session",
         nargs="?",
@@ -198,7 +198,7 @@ def add_attach_args(parser: argparse.ArgumentParser) -> None:
 def parse_standalone_args(
     prog: str, argv: list[str] | None = None
 ) -> argparse.Namespace:
-    """Build + parse args for a standalone ``kt-cli`` / ``kt-tui`` binary.
+    """Build + parse args for ``kt cli`` / ``kt tui`` without kohakutui.
 
     A leading ``resume`` verb selects the resume surface; the returned
     namespace carries ``resume=True`` and the resume args. Otherwise the

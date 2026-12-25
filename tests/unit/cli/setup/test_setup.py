@@ -178,7 +178,11 @@ def test_from_the_home_folder_the_first_session_opens_in_the_practice_folder(
 ):
     monkeypatch.chdir(Path.home())
     _setup()
-    answers += [_number(capsys, "Paste an API key"), KEY, "1", "2", "y"]
+    choice = _number(capsys, "Paste an API key")
+    answers += [choice, KEY, "1", "2", "n"]
+    assert _setup() == 0 and opened == []
+    assert f"kt ui {start.OWN_CREATURE}" in capsys.readouterr().out
+    answers += ["y", choice, KEY, "y"]
     assert _setup() == 0
     assert opened[0][1] == start.practice_folder().resolve()
 

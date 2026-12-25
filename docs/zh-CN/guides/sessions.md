@@ -20,7 +20,7 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 继续旧的会话 | **历史** → 那个会话 → **继续** | `/resume`，或启动画面（`kt-ui`） | `kt resume`、`kt resume --last` |
+| 继续旧的会话 | **历史** → 那个会话 → **继续** | `/resume`，或启动画面（`kt`） | `kt resume`、`kt resume --last` |
 | 用说过的话找会话 | **历史**：在搜索里打一个词，或选月份、生物、项目；也可以用 Ctrl+K | `/resume` | |
 | 在一个会话里搜索 | **历史** → **查看** → **搜索** | | `kt search <session> <文字>` |
 | 留在最上面，或收起来 | 会话的菜单（**历史** 里的 `···`、侧边栏里点右键、手机上长按）→ **置顶**、**隐藏** | 启动画面，或 `/sessions` | |
@@ -420,7 +420,7 @@ Studio [养生物](raising-creatures.md)的对话不在这些列表里，搜索�
 ## 中途离开，之后再继续
 
 ```bash
-kt-ui @kt-biome/creatures/swe
+kt ui @kt-biome/creatures/swe
 # 工作中... 输入 /exit，或在没有东西运行时按两次 Ctrl+C
 # 之后：
 kt resume --last
