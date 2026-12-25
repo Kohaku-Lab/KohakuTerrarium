@@ -122,7 +122,7 @@ describe("ComputerSection", () => {
     expect(server.places).toEqual(["windows.seat"])
     seat.detail = "asking for the password"
     await vi.advanceTimersByTimeAsync(2100)
-    expect(text()).toContain("Windows asks for your password now")
+    expect(text()).toContain("If Windows asks for your password")
     expect(text()).not.toContain("some minutes")
     const closed = "the question for the password was closed, or the password was wrong"
     Object.assign(seat, { status: "can_set_up", reason: "seat_closed", detail: closed })
@@ -130,6 +130,11 @@ describe("ComputerSection", () => {
     expect(text()).toContain("the password question was closed")
     // it is switched on in Windows already, so it can be switched off
     expect(row("windows.seat").find("[data-action='clear']").exists()).toBe(true)
+    const locked = "Windows does not let this account back into its seat, which is still signed in"
+    Object.assign(seat, { detail: locked, controls: { open: true, muted: false, cards: [] } })
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(text()).toContain("Sign the seat out and open it anew")
+    expect(row("windows.seat").find("[data-control='seat.sign-out']").exists()).toBe(true)
   })
 
   it("the open seat has its sound and its end, and names a program on the slower card", async () => {

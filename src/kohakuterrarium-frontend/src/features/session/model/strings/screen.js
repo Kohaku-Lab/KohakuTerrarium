@@ -17,7 +17,7 @@ export default {
     "side.screen.returns": "They go back by themselves in {n} s.",
     "side.screen.off": "The desktop is not running. It starts when the creature uses it.",
     "side.screen.seatClosed":
-      "The second Windows seat is not open. Open it in the settings; Windows asks for your password.",
+      "The second Windows seat is not open. Open it in the settings; Windows may ask for your password.",
     "side.screen.card": "{program} runs on {card}, not on the stronger {better}.",
     "side.screen.slow": "The live picture is less smooth here. The creature works as usual.",
     "side.screen.then": "This is what was on the screen then. It is not running now.",
@@ -70,7 +70,7 @@ export default {
     "side.screen.heldWaiting": "滑鼠和鍵盤現在在你手上，{name} 正在等你還給它。",
     "side.screen.returns": "{n} 秒後會自動還回去。",
     "side.screen.off": "桌面沒有在執行，生物要用時會自己啟動。",
-    "side.screen.seatClosed": "第二個 Windows 座位沒有開。請到設定開啟，Windows 會問你的密碼。",
+    "side.screen.seatClosed": "第二個 Windows 座位沒有開。請到設定開啟，Windows 可能會問你的密碼。",
     "side.screen.card": "{program} 跑在 {card} 上，不是比較強的 {better}。",
     "side.screen.slow": "這裡的即時畫面沒那麼流暢，不影響生物工作。",
     "side.screen.then": "這是當時的畫面，現在沒有在執行。",
@@ -123,7 +123,8 @@ export default {
     "side.screen.heldWaiting": "鼠标和键盘现在在你手上，{name} 正在等你还给它。",
     "side.screen.returns": "{n} 秒后会自动还回去。",
     "side.screen.off": "桌面没有在运行，生物要用时会自己启动。",
-    "side.screen.seatClosed": "第二个 Windows 座位没有打开。请到设置里打开，Windows 会问你的密码。",
+    "side.screen.seatClosed":
+      "第二个 Windows 座位没有打开。请到设置里打开，Windows 可能会问你的密码。",
     "side.screen.card": "{program} 跑在 {card} 上，不是更强的 {better}。",
     "side.screen.slow": "这里的实时画面没那么流畅，不影响生物工作。",
     "side.screen.then": "这是当时的画面，现在没有在运行。",
@@ -178,7 +179,7 @@ export default {
     "side.screen.returns": "{n} 秒後に自動で返されます。",
     "side.screen.off": "デスクトップは動いていません。クリーチャーが使うときに自動で起動します。",
     "side.screen.seatClosed":
-      "Windows の 2 つ目の席は開いていません。設定で開いてください。Windows がパスワードを尋ねます。",
+      "Windows の 2 つ目の席は開いていません。設定で開いてください。Windows がパスワードを尋ねることがあります。",
     "side.screen.card": "{program} は、より強力な {better} ではなく {card} で動いています。",
     "side.screen.slow":
       "ここでは画面の動きが少しなめらかさに欠けます。クリーチャーの作業には影響しません。",
@@ -238,7 +239,7 @@ export default {
     "side.screen.returns": "{n}초 뒤 저절로 돌아갑니다.",
     "side.screen.off": "데스크톱이 실행 중이 아닙니다. 크리처가 쓸 때 저절로 시작됩니다.",
     "side.screen.seatClosed":
-      "두 번째 Windows 자리가 열려 있지 않습니다. 설정에서 여세요. Windows가 암호를 묻습니다.",
+      "두 번째 Windows 자리가 열려 있지 않습니다. 설정에서 여세요. Windows가 암호를 물을 수 있습니다.",
     "side.screen.card":
       "{program}이(가) 더 강력한 {better}이(가) 아니라 {card}에서 실행되고 있습니다.",
     "side.screen.slow":
@@ -298,7 +299,7 @@ export default {
     "side.screen.returns": "In {n} s gehen sie von selbst zurück.",
     "side.screen.off": "Der Desktop läuft nicht. Er startet, wenn die Kreatur ihn benutzt.",
     "side.screen.seatClosed":
-      "Der zweite Windows-Platz ist nicht offen. Öffne ihn in den Einstellungen; Windows fragt nach deinem Passwort.",
+      "Der zweite Windows-Platz ist nicht offen. Öffne ihn in den Einstellungen; Windows fragt vielleicht nach deinem Passwort.",
     "side.screen.card": "{program} läuft auf {card}, nicht auf der stärkeren {better}.",
     "side.screen.slow":
       "Das Live-Bild läuft hier weniger flüssig. Die Kreatur arbeitet wie gewohnt.",

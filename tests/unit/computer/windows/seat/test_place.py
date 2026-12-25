@@ -11,6 +11,7 @@ from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.protocol import CAN_SET_UP, NOT_HERE, READY, Desk
 from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.computer.windows.seat import allowing, place, sessions
+from kohakuterrarium.computer.windows.seat.holder import holder
 from kohakuterrarium.computer.windows.seat.holder.holder import Holder
 from kohakuterrarium.computer.windows.seat.holder.words import words_in
 from kohakuterrarium.computer.windows.seat.place import SeatPlace
@@ -65,7 +66,7 @@ def windows(monkeypatch):
         monkeypatch.setattr(sessions, name, getattr(windows, name))
     monkeypatch.setattr(allowing, "is_allowed", windows.is_allowed)
     monkeypatch.setattr(allowing, "run_command", windows.run_as_administrator)
-    monkeypatch.setattr(Holder, "connect", lambda holder: windows.connect())
+    monkeypatch.setattr(Holder, "connect", lambda self: windows.connect())
     monkeypatch.setattr(place, "runtime_for_here", lambda: None)
     return windows
 
@@ -108,6 +109,29 @@ async def test_the_administrator_is_asked_once_and_the_password_each_time(
     windows.signed_in = windows.connected = False
     await seat.set_up(lambda stage: None)
     assert windows.asked == ["administrator", "password", "password"]
+
+
+@pytest.mark.parametrize(
+    ("said", "reason"),
+    [
+        ("asks\nended 2 0", holder.NOT_OPENED),
+        ("connected\nasks\nconnected\nlocked\nended 1 1", holder.LOCKED),
+    ],
+)
+async def test_the_user_learns_why_the_seat_did_not_open(
+    monkeypatch, tmp_path, said, reason
+):
+    script = tmp_path / "holder.ps1"
+    script.write_text(
+        "param($Said, $Wish, $Title, $Asks)\n"
+        f"[IO.File]::WriteAllText($Said, @'\n{said}\n'@)\n",
+        "utf-8",
+    )
+    monkeypatch.setattr(holder, "SCRIPT", script)
+    monkeypatch.setattr(sessions, "connected_seat", lambda: None)
+    with pytest.raises(PlaceUnavailableError) as refused:
+        await Holder(tmp_path).connect()
+    assert str(refused.value) == reason
 
 
 async def test_a_creature_never_makes_windows_ask(windows, seat, tmp_path):

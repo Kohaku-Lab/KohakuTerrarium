@@ -94,7 +94,7 @@ export default {
     "computer.seat.fact.administrator":
       "Windows asks for an administrator once. Windows Home does not have this.",
     "computer.seat.fact.password":
-      "Windows asks for your password, not the PIN, after each restart and perhaps after sleep. KohakuTerrarium never sees it.",
+      "Windows may ask for your password, not the PIN, after each restart and after sleep. KohakuTerrarium never sees it.",
     "computer.seat.fact.one":
       "There is one seat per computer. While it is open, the computer cannot be restarted or shut down; sign the seat out first.",
     "computer.seat.fact.startup":
@@ -110,16 +110,18 @@ export default {
     "computer.seat.card":
       "{program} runs on {card}; {better} is the stronger card. Creatures are told how to start it there.",
     "computer.reason.seat_off":
-      "Off. Opening it asks for an administrator, then for your password.",
-    "computer.reason.seat_closed": "Not open. Opening it asks for your Windows password.",
+      "Off. Opening it asks for an administrator, then perhaps for your password.",
+    "computer.reason.seat_closed": "Not open. Opening it may ask for your Windows password.",
     "computer.reason.windows_home": "Windows Home has no second seat.",
     "computer.stage.administrator": "Windows asks for an administrator now.",
     "computer.stage.password":
-      "Windows asks for your password now, on this computer. Type the password, not the PIN.",
+      "Opening the seat. If Windows asks for your password on this computer, type the password, not the PIN.",
     "computer.stage.refused": "the administrator did not agree",
     "computer.stage.notOpened": "the password question was closed, or the password was wrong",
     "computer.stage.noAnswer": "nobody typed the password",
     "computer.stage.heldElsewhere": "another program shows the seat; close it there first",
+    "computer.stage.locked":
+      "Windows does not let your account back into the seat. Sign the seat out and open it anew, or have an administrator add your account to the group Remote Desktop Users.",
     "computer.unwalled": "Programs there can reach your files, as in a terminal.",
     "computer.shared": "One creature at a time can use it; the others are told who has it.",
     "computer.setUp": "Set up",
@@ -276,7 +278,7 @@ export default {
     "computer.seat.fact.administrator":
       "Windows 會要求一次系統管理員同意。Windows 家用版沒有這個功能。",
     "computer.seat.fact.password":
-      "每次重新開機後（睡眠後也可能），Windows 會要你輸入密碼，不是 PIN。KohakuTerrarium 看不到密碼。",
+      "每次重新開機後和睡眠後，Windows 可能會要你輸入密碼，不是 PIN。KohakuTerrarium 看不到密碼。",
     "computer.seat.fact.one":
       "一台電腦只有一個座位。座位開著時，電腦不能重新開機或關機，要先把座位登出。",
     "computer.seat.fact.startup": "開機自動啟動的程式會在裡面再開一份，會多用記憶體。",
@@ -289,15 +291,18 @@ export default {
     "computer.seat.sound": "聽得到座位的聲音",
     "computer.seat.card":
       "{program} 跑在 {card} 上，比較強的是 {better}。生物已經知道怎麼改用那張顯示卡開啟。",
-    "computer.reason.seat_off": "關著。開啟時會先要系統管理員同意，再問你的密碼。",
-    "computer.reason.seat_closed": "沒有開。開啟時 Windows 會問你的密碼。",
+    "computer.reason.seat_off": "關著。開啟時會先要系統管理員同意，再來可能會問你的密碼。",
+    "computer.reason.seat_closed": "沒有開。開啟時 Windows 可能會問你的密碼。",
     "computer.reason.windows_home": "Windows 家用版沒有第二個座位。",
     "computer.stage.administrator": "Windows 正在要求系統管理員同意。",
-    "computer.stage.password": "Windows 正在這台電腦上問你的密碼。請輸入密碼，不是 PIN。",
+    "computer.stage.password":
+      "正在開啟座位。如果 Windows 在這台電腦上問你的密碼，請輸入密碼，不是 PIN。",
     "computer.stage.refused": "系統管理員沒有同意",
     "computer.stage.notOpened": "密碼視窗被關掉了，或密碼不對",
     "computer.stage.noAnswer": "沒有人輸入密碼",
     "computer.stage.heldElsewhere": "另一個程式正在顯示這個座位，請先在那裡關掉",
+    "computer.stage.locked":
+      "Windows 不讓你的帳號回到這個座位。請登出座位再重新開啟，或請系統管理員把你的帳號加進 Remote Desktop Users 群組。",
     "computer.unwalled": "那裡的程式碰得到你的檔案，就像終端機一樣。",
     "computer.shared": "同一時間只有一隻生物能用，其他生物會知道現在是誰在用。",
     "computer.setUp": "安裝",
@@ -453,7 +458,7 @@ export default {
     "computer.seat.fact.administrator":
       "Windows 会要求一次管理员同意。Windows 家庭版没有这个功能。",
     "computer.seat.fact.password":
-      "每次重启后（睡眠后也可能），Windows 会要你输入密码，不是 PIN。KohakuTerrarium 看不到密码。",
+      "每次重启后和睡眠后，Windows 可能会要你输入密码，不是 PIN。KohakuTerrarium 看不到密码。",
     "computer.seat.fact.one":
       "一台电脑只有一个座位。座位开着时，电脑不能重启或关机，要先把座位注销。",
     "computer.seat.fact.startup": "开机自动启动的程序会在里面再开一份，会多用内存。",
@@ -466,15 +471,18 @@ export default {
     "computer.seat.sound": "听得到座位的声音",
     "computer.seat.card":
       "{program} 跑在 {card} 上，更强的是 {better}。生物已经知道怎么改用那块显卡打开。",
-    "computer.reason.seat_off": "关着。打开时会先要管理员同意，再问你的密码。",
-    "computer.reason.seat_closed": "没有打开。打开时 Windows 会问你的密码。",
+    "computer.reason.seat_off": "关着。打开时会先要管理员同意，然后可能会问你的密码。",
+    "computer.reason.seat_closed": "没有打开。打开时 Windows 可能会问你的密码。",
     "computer.reason.windows_home": "Windows 家庭版没有第二个座位。",
     "computer.stage.administrator": "Windows 正在要求管理员同意。",
-    "computer.stage.password": "Windows 正在这台电脑上问你的密码。请输入密码，不是 PIN。",
+    "computer.stage.password":
+      "正在打开座位。如果 Windows 在这台电脑上问你的密码，请输入密码，不是 PIN。",
     "computer.stage.refused": "管理员没有同意",
     "computer.stage.notOpened": "密码窗口被关掉了，或密码不对",
     "computer.stage.noAnswer": "没有人输入密码",
     "computer.stage.heldElsewhere": "另一个程序正在显示这个座位，请先在那里关掉",
+    "computer.stage.locked":
+      "Windows 不让你的账号回到这个座位。请注销座位再重新打开，或请管理员把你的账号加进 Remote Desktop Users 组。",
     "computer.unwalled": "那里的程序能访问你的文件，就像终端一样。",
     "computer.shared": "同一时间只有一只生物能用，其他生物会知道现在是谁在用。",
     "computer.setUp": "安装",
@@ -642,7 +650,7 @@ export default {
     "computer.seat.fact.administrator":
       "Windows が管理者の許可を一度だけ求めます。Windows Home では使えません。",
     "computer.seat.fact.password":
-      "再起動のたびに、場合によってはスリープ後にも、Windows がパスワード（PIN ではありません）を求めます。KohakuTerrarium がパスワードを見ることはありません。",
+      "再起動やスリープのあと、Windows がパスワード（PIN ではありません）を求めることがあります。KohakuTerrarium がパスワードを見ることはありません。",
     "computer.seat.fact.one":
       "席は 1 台に 1 つです。開いている間はコンピューターを再起動もシャットダウンもできません。先に席からログアウトしてください。",
     "computer.seat.fact.startup":
@@ -657,17 +665,21 @@ export default {
     "computer.seat.sound": "席の音を聞く",
     "computer.seat.card":
       "{program} は {card} で動いています。より強力なのは {better} です。そちらで起動する方法はクリーチャーに伝えてあります。",
-    "computer.reason.seat_off": "オフです。開くと、管理者の許可、続いてパスワードを求められます。",
-    "computer.reason.seat_closed": "開いていません。開くと Windows のパスワードを求められます。",
+    "computer.reason.seat_off":
+      "オフです。開くと管理者の許可を求められ、続いてパスワードを求められることがあります。",
+    "computer.reason.seat_closed":
+      "開いていません。開くと Windows のパスワードを求められることがあります。",
     "computer.reason.windows_home": "Windows Home には 2 つ目の席がありません。",
     "computer.stage.administrator": "Windows が管理者の許可を求めています。",
     "computer.stage.password":
-      "このコンピューターで Windows がパスワードを尋ねています。PIN ではなくパスワードを入力してください。",
+      "席を開いています。このコンピューターで Windows がパスワードを尋ねたら、PIN ではなくパスワードを入力してください。",
     "computer.stage.refused": "管理者の許可が得られませんでした",
     "computer.stage.notOpened": "パスワードの画面が閉じられたか、パスワードが違います",
     "computer.stage.noAnswer": "パスワードが入力されませんでした",
     "computer.stage.heldElsewhere":
       "別のプログラムがこの席を表示しています。先にそちらを閉じてください",
+    "computer.stage.locked":
+      "Windows がこのアカウントを席に戻しません。席からログアウトして開き直すか、管理者にアカウントを Remote Desktop Users グループへ追加してもらってください。",
     "computer.unwalled":
       "そこのプログラムは、ターミナルと同じようにあなたのファイルにアクセスできます。",
     "computer.shared":
@@ -851,17 +863,20 @@ export default {
     "computer.seat.sound": "자리 소리 듣기",
     "computer.seat.card":
       "{program}이(가) {card}에서 실행되고 있습니다. 더 강한 그래픽 카드는 {better}입니다. 크리처에게 그쪽에서 실행하는 방법을 알려 주었습니다.",
-    "computer.reason.seat_off": "꺼져 있습니다. 열면 관리자 승인과 암호를 차례로 묻습니다.",
-    "computer.reason.seat_closed": "열려 있지 않습니다. 열면 Windows 암호를 묻습니다.",
+    "computer.reason.seat_off":
+      "꺼져 있습니다. 열면 관리자 승인을 요청하고, 이어서 암호를 물을 수 있습니다.",
+    "computer.reason.seat_closed": "열려 있지 않습니다. 열면 Windows 암호를 물을 수 있습니다.",
     "computer.reason.windows_home": "Windows Home에는 두 번째 자리가 없습니다.",
     "computer.stage.administrator": "Windows가 관리자 승인을 요청하고 있습니다.",
     "computer.stage.password":
-      "이 컴퓨터에서 Windows가 암호를 묻고 있습니다. PIN이 아니라 암호를 입력하세요.",
+      "자리를 여는 중입니다. 이 컴퓨터에서 Windows가 암호를 물으면 PIN이 아니라 암호를 입력하세요.",
     "computer.stage.refused": "관리자가 승인하지 않았습니다",
     "computer.stage.notOpened": "암호 창이 닫혔거나 암호가 틀렸습니다",
     "computer.stage.noAnswer": "아무도 암호를 입력하지 않았습니다",
     "computer.stage.heldElsewhere":
       "다른 프로그램이 이 자리를 보여 주고 있습니다. 먼저 그쪽을 닫으세요",
+    "computer.stage.locked":
+      "Windows가 이 계정을 자리로 다시 들여보내지 않습니다. 자리를 로그아웃한 뒤 다시 열거나, 관리자에게 계정을 Remote Desktop Users 그룹에 추가해 달라고 하세요.",
     "computer.unwalled": "그곳의 프로그램은 터미널처럼 내 파일에 접근할 수 있습니다.",
     "computer.shared":
       "한 번에 한 크리처만 쓸 수 있습니다. 다른 크리처는 누가 쓰고 있는지 알게 됩니다.",
@@ -1032,7 +1047,7 @@ export default {
     "computer.seat.fact.administrator":
       "Windows fragt einmal nach einem Administrator. Unter Windows Home gibt es das nicht.",
     "computer.seat.fact.password":
-      "Nach jedem Neustart und vielleicht nach dem Energiesparen fragt Windows nach deinem Passwort, nicht nach der PIN. KohakuTerrarium sieht es nie.",
+      "Nach einem Neustart und nach dem Energiesparen fragt Windows vielleicht nach deinem Passwort, nicht nach der PIN. KohakuTerrarium sieht es nie.",
     "computer.seat.fact.one":
       "Es gibt einen Platz pro Computer. Solange er offen ist, lässt sich der Computer nicht neu starten oder herunterfahren; melde den Platz vorher ab.",
     "computer.seat.fact.startup":
@@ -1048,17 +1063,20 @@ export default {
     "computer.seat.card":
       "{program} läuft auf {card}; stärker ist {better}. Kreaturen wissen, wie sie es dort starten.",
     "computer.reason.seat_off":
-      "Aus. Beim Öffnen fragt Windows nach einem Administrator, dann nach deinem Passwort.",
-    "computer.reason.seat_closed": "Nicht offen. Beim Öffnen fragt Windows nach deinem Passwort.",
+      "Aus. Beim Öffnen fragt Windows nach einem Administrator, dann vielleicht nach deinem Passwort.",
+    "computer.reason.seat_closed":
+      "Nicht offen. Beim Öffnen fragt Windows vielleicht nach deinem Passwort.",
     "computer.reason.windows_home": "Windows Home hat keinen zweiten Platz.",
     "computer.stage.administrator": "Windows fragt jetzt nach einem Administrator.",
     "computer.stage.password":
-      "Windows fragt jetzt an diesem Computer nach deinem Passwort. Gib das Passwort ein, nicht die PIN.",
+      "Der Platz wird geöffnet. Wenn Windows an diesem Computer nach deinem Passwort fragt, gib das Passwort ein, nicht die PIN.",
     "computer.stage.refused": "der Administrator hat nicht zugestimmt",
     "computer.stage.notOpened": "die Passwortfrage wurde geschlossen, oder das Passwort war falsch",
     "computer.stage.noAnswer": "niemand hat das Passwort eingegeben",
     "computer.stage.heldElsewhere":
       "ein anderes Programm zeigt den Platz; schließe ihn zuerst dort",
+    "computer.stage.locked":
+      "Windows lässt dein Konto nicht zurück auf den Platz. Melde den Platz ab und öffne ihn neu, oder lass einen Administrator dein Konto in die Gruppe Remote Desktop Users aufnehmen.",
     "computer.unwalled": "Programme dort erreichen deine Dateien, wie in einem Terminal.",
     "computer.shared":
       "Nur eine Kreatur auf einmal kann ihn benutzen; die anderen erfahren, wer ihn hat.",
