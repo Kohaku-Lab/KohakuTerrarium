@@ -59,8 +59,9 @@ async def test_a_window_thirty_times_smaller_reads_everything_unrefused(cheap):
 async def test_the_creatures_own_model_is_not_asked_twice(cheap):
     cheap._profile_max_context = 1
     own = _Model("cheap", 32_000)
+    # A preset of another name that is the same model.
     with pytest.raises(RuntimeError, match="too long"):
-        await SummaryWriting(own, 500, 1).write("a", "acme/cheap")
+        await SummaryWriting(own, 500, 1).write("a", "acme/cheap-high")
     assert len(cheap.asked) == 1 and not own.asked
     # Another model of its own does write.
     own.model = "big"

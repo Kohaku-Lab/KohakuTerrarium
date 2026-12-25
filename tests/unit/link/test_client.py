@@ -8,14 +8,19 @@ import re
 import subprocess
 import sys
 import time
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from typing import NamedTuple
 
 import pytest
 
-from kohakuterrarium.link import client
-from kohakuterrarium.link.client import LinkError, Unreachable, main
 from kohakuterrarium.link.lines import invitation_text
+from kohakuterrarium.link.one_file import one_file
+
+# The program as a machine without KT has it.
+client = ModuleType("kt_link")
+client.__file__ = "kt-link.py"
+exec(compile(one_file(), client.__file__, "exec"), vars(client))
+LinkError, Unreachable, main = client.LinkError, client.Unreachable, client.main
 
 
 def message(text, sender="bob", mid="m1", channel=None, to="claude", reply_to=None):
@@ -420,7 +425,7 @@ class TestCodex:
             ended.wait()
         main(["join", "a", "--name", "codex"])
         place = client.places()[0]
-        monkeypatch.setenv(client._BESIDE, str(ended.pid))
+        monkeypatch.setenv(client.BESIDE, str(ended.pid))
         assert main(["wait", "--wake", "codex"]) == 0
         assert [verb for verb, _ in kt.asked] == ["join"]
         assert not place.is_woken()

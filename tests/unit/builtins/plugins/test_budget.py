@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
 from kohakuterrarium.core.budget import AlarmState
+from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
 
@@ -117,7 +118,7 @@ def _of_creature(plugin: BudgetPlugin, cost: dict, states: dict) -> Awaitable[No
         uncounted = ("", "")
 
         async def cost(self) -> dict:
-            return cost
+            return {**no_cost(), **cost}
 
         def get_state(self, key: str):
             return states.get(key)
@@ -138,8 +139,8 @@ class TestMoney:
             ([0, 0], False, False),
             ({"soft": 1}, True, False),
             ({"hard": 5}, False, True),
-            ([4, 5], True, True),
-            ({"soft": 4.0, "hard": 5.0}, True, True),
+            ([4, 5], False, True),
+            ({"soft": 4.0, "hard": 5.0}, False, True),
             ({"soft": 4.0, "hard": 5.13}, True, False),
         ],
     )
@@ -151,8 +152,10 @@ class TestMoney:
         await _of_creature(plugin, {"cost_usd": 6.12, "covered_usd": 1}, {})
         stop = await plugin.on_request()
         assert (stop is not None) is stops
-        read = await plugin.pre_llm_call([]) or []
-        assert any("$5.12" in row["content"] for row in read) is reminds
+        # No request follows a stop, so there is nobody to remind.
+        if stop is None:
+            read = await plugin.pre_llm_call([]) or []
+            assert any("$5.12" in row["content"] for row in read) is reminds
         assert plugin.allow_more() is stops
 
     @pytest.mark.parametrize(

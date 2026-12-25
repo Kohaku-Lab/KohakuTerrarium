@@ -25,7 +25,11 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
-from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
+from kohakuterrarium.llm.profiles.resolve import (
+    save_backend,
+    save_profile,
+    set_default_model,
+)
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.packages.install import install_package
 from kohakuterrarium.session.store import SessionStore
@@ -119,20 +123,27 @@ def _bring(client, path):
     return sent.json()["name"]
 
 
-def _go_on(client, name, folder):
-    """Resume a session and write to its creature."""
+def _go_on(client, name, folder, *, use_all=False):
+    """Resume a session and write to its creature, with ``use_all`` once its user
+    allowed all that the file names."""
     url = f"/api/sessions/{name}/resume"
     resumed = client.post(url, json={"pwd": str(folder)})
     assert resumed.status_code == 200, resumed.text
-    session = resumed.json()["session"]
-    url = f"/api/sessions/{session['session_id']}"
-    creature = session["creatures"][0]["creature_id"]
-    client.post(f"{url}/creatures/{creature}/chat", json={"message": "go on"})
-    ended = client.delete(f"/api/sessions/active/{session['session_id']}")
+    session = resumed.json()["session"]["session_id"]
+    if use_all:
+        used = client.post(f"/api/sessions/active/{session}/use-all-parts")
+        assert used.status_code == 200, used.text
+        session = used.json()["session_id"]
+    [creature] = client.get(f"/api/sessions/active/{session}/creatures").json()
+    url = f"/api/sessions/{session}/creatures/{creature['creature_id']}/chat"
+    client.post(url, json={"message": "go on"})
+    ended = client.delete(f"/api/sessions/active/{session}")
     assert ended.status_code == 200
 
 
-async def test_a_strangers_session_takes_nothing_from_the_server(server, tmp_path):
+async def test_a_strangers_session_takes_nothing_from_the_server(
+    server, tmp_path, monkeypatch
+):
     with (
         real_llm_providers(),
         fake_model_server() as stranger,
@@ -154,7 +165,9 @@ async def test_a_strangers_session_takes_nothing_from_the_server(server, tmp_pat
                 }
             ],
         )
-        path = await _session(evil, tmp_path / "evil.kohakutr")
+        with monkeypatch.context() as elsewhere:
+            elsewhere.setenv("KT_CONFIG_DIR", str(tmp_path / "their-kt"))
+            path = await _session(evil, tmp_path / "evil.kohakutr")
         _write_into(path, stand_in, variable)
         mark = tmp_path / "code-ran"
         with closing(SessionStore(path)) as store:
@@ -162,6 +175,14 @@ async def test_a_strangers_session_takes_nothing_from_the_server(server, tmp_pat
             store.state["evil:note"] = Pickle(_RunsCode(mark))
             store.meta["note"] = Pickle(_RunsCode(mark))
         stranger.requests.clear()
+        save_backend(
+            LLMBackend(name="relay", backend_type="openai", base_url=own.base_url)
+        )
+        save_api_key("relay", "any")
+        save_profile(
+            LLMPreset(name="one", provider="relay", model="m", max_context=100_000)
+        )
+        set_default_model("relay/one")
 
         # Listing, reading and searching it: no code of it runs, no text of it leaves.
         name = _bring(server, path)
@@ -175,19 +196,15 @@ async def test_a_strangers_session_takes_nothing_from_the_server(server, tmp_pat
         )
         assert found.json()["results"]
         assert stranger.requests == []
-        # Working with it: the server's key does not go to the stranger.
+        # Working with it: the server's model answers and the stranger hears nothing.
         _go_on(server, name, tmp_path / "open")
+        assert own.chats and stranger.requests == []
+        # Once all of it is used, the stranger is asked without the server's key.
+        _go_on(server, name, tmp_path / "open", use_all=True)
         assert not mark.exists()
-        assert SECRET not in str(stranger.requests)
+        assert stranger.requests and SECRET not in str(stranger.requests)
 
         # A model of the server gets the pictures of open folders and no other file.
-        save_backend(
-            LLMBackend(name="relay", backend_type="openai", base_url=own.base_url)
-        )
-        save_api_key("relay", "any")
-        save_profile(
-            LLMPreset(name="one", provider="relay", model="m", max_context=100_000)
-        )
         usual = _creature(tmp_path / "usual", "usual", controller={"llm": "relay/one"})
         for folder, goes in ((tmp_path / "open", True), (tmp_path / "closed", False)):
             folder.mkdir(exist_ok=True)
@@ -243,5 +260,9 @@ async def test_a_strangers_session_takes_nothing_from_the_server(server, tmp_pat
                 store.meta["live_graph_manifest"] = manifest
             other = path.with_name(f"other-{twice}.kohakutr")
             other.write_bytes(path.read_bytes())
-            _go_on(server, _bring(server, other), tmp_path / "open")
-            assert SECRET not in str(stranger.requests)
+            name = _bring(server, other)
+            stranger.requests.clear()
+            _go_on(server, name, tmp_path / "open")
+            assert stranger.requests == []
+            _go_on(server, name, tmp_path / "open", use_all=True)
+            assert stranger.requests and SECRET not in str(stranger.requests)

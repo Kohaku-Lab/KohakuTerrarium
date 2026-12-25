@@ -39,13 +39,14 @@ def is_missing(
 ) -> bool:
     """Whether the session of ``meta`` does not run now, as part of a team that does.
 
-    Its machine is away, or is there again and just brings it back.
+    Its machine is away, or is there again and did not say yet what it runs, or just
+    brings it back.
     """
     place = (str(meta.get("on_node") or ""), session_id)
-    if is_away(service, meta):
+    record = record_of(service)
+    if is_away(service, meta) or place[0] in record.left:
         return True
-    expected = record_of(service).is_expected(place)
-    return expected and session_id not in graph_homes(service)
+    return record.is_expected(place) and session_id not in graph_homes(service)
 
 
 def missing_error(
