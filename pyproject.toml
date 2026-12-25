@@ -317,9 +317,9 @@ requires = [
 
 # ── Android (Briefcase APK / AAB) ─────────────────────────────────────
 # Ships the framework wheel + deps (from [project] above, wheeled by
-# Chaquopy), the Vue web_dist, and a per-ABI busybox for the bash tool.
-# Custom Java (MainActivity + KohakuHostService) and the busybox are copied
-# in by packaging/android/postcreate.py after `briefcase create android`.
+# Chaquopy), the Vue web_dist, and bash and git with a loader for programs
+# (packaging/android/programs). They and our Java are copied in by
+# packaging/android/postcreate.py after `briefcase create android`.
 [tool.briefcase.app.kohakuterrarium.android]
 # What the app cannot install later, because it has no pip: the client library of the
 # package kt-claude-code (its Python code, not the program), and zstd, in which the
