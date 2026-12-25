@@ -476,6 +476,9 @@ class BasePlugin(UIOwnerMixin):
     runs_code: bool | None = None
     # Whether a parent's default plugins give each sub-agent an instance of its own.
     copied_to_subagents: bool = True
+    # In a sub-agent, whether its runtime services go before those of the creature,
+    # which it is given in the context.
+    joins_services: bool = False
     # False while it is on only because it is on by default.
     chosen: bool = True
 
@@ -569,6 +572,13 @@ class BasePlugin(UIOwnerMixin):
         """What a page says beside this plugin of its state now: a key that it has
         words for, or nothing."""
         return ""
+
+    def gaps(self) -> list[dict[str, Any]]:
+        """What this plugin guards and yet cannot hold back, shown beside its switch.
+
+        Each has ``what``, a key that pages have words for, and the ``names`` it is about.
+        """
+        return []
 
     def keeps_awake(self) -> bool:
         """Whether something of this plugin would be missed or lost if KT ended the

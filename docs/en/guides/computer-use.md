@@ -72,6 +72,11 @@ On a desktop or phone of its own the creature may do everything, `sudo` on Linux
 Only what holds up the place itself stays closed: it is not root on the phone, and a
 Docker or WSL desktop cannot mount drives or create devices.
 
+Where the [sandbox](../reference/builtin-plugins.md#sandbox) is on, its rules hold for
+desktops too: the network, what the project folder shows and whether it can be written, and
+the `run` and `open` steps. A desktop starts again when these rules change. What clicks and keys
+do inside a program, no rule holds.
+
 ### Android phones
 
 An installed Android SDK is used if it has the emulator, `adb` and the Android 16

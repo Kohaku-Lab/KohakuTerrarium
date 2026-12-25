@@ -51,6 +51,8 @@ WSL 系统放在 KohakuTerrarium 自己文件夹的 `computer/wsl` 里，也就�
 
 在自己的桌面或手机上，生物什么都可以做，Linux 上也包括 `sudo`。只有维持这个地方本身运作的部分不开放：手机上没有 root，Docker 和 WSL 的桌面不能挂载磁盘或创建设备。
 
+开着 [sandbox](../reference/builtin-plugins.md#sandbox) 时，它的规则也管桌面：网络、项目文件夹看得到什么和能不能写，以及 `run` 与 `open` 步骤。这些规则改变时，桌面会重新启动。在程序里点击和按键做了什么，没有规则管得到。
+
 ### Android 手机
 
 电脑上已经有 Android SDK，而且里面有模拟器、`adb` 和 Android 16 系统镜像时，就直接使用，不会改动它。没有的话，按下按钮会先显示 Google 的许可条款，你同意之后才下载。
