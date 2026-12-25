@@ -60,6 +60,7 @@ from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.builtins.ktui.asked.elsewhere import CameFrom, Elsewhere, Next
 from kohakuterrarium.builtins.ktui.shell_extras import Attention
+from kohakuterrarium.builtins.ktui.gone import Gone
 from kohakuterrarium.builtins.ktui.messages import MessageActions
 from kohakuterrarium.builtins.ktui.turns import Part
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
@@ -138,6 +139,7 @@ class KtuiShell(ShellInput):
         self.board = Board(self)
         self.chrome = Chrome(self)
         self.kept = Kept(self)
+        self.gone = Gone(self)
         self.converter = ConverterOffer(self)
         self.settings = Settings(self)
         self.messages = MessageActions(self)
@@ -311,6 +313,7 @@ class KtuiShell(ShellInput):
         for cid in gone:
             entry = self.entries.pop(cid)
             left.append(entry.view)
+            self.gone.left(entry.view)
             # its rows leave the shared live region with it
             entry.view.set_focused(False)
             entry.view.doc.remove()
@@ -443,6 +446,7 @@ class KtuiShell(ShellInput):
                 note = wide_lines(os.environ)
                 self.focused.view.render("notice", f"! {note}", "attention", None)
             self.spawn(update_notice(self.app))
+            self.spawn(self.gone.recall())
             self.spawn(watch_packages(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())

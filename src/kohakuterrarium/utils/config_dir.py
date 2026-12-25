@@ -129,6 +129,8 @@ def server_run_dir() -> Path:
 
 # In the folder of the saved sessions: a host's copies of those other machines run.
 MIRRORED_SESSIONS = "mirror"
+# In the run folder, held while a background server is being started.
+START_LOCK = "start.lock"
 
 
 def saved_sessions_dir() -> Path:
@@ -171,6 +173,7 @@ def config_subdir(*parts: str) -> Path:
 
 __all__ = [
     "MIRRORED_SESSIONS",
+    "START_LOCK",
     "config_dir",
     "config_subdir",
     "for_reader",

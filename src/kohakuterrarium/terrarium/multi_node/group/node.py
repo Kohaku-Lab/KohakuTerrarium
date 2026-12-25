@@ -1,9 +1,11 @@
 """What the host asks of the machines for the group tools of a graph on several."""
 
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.drive.tools.common import DriveCall
 from kohakuterrarium.terrarium.drive.tools.registration import DRIVE_TOOLS
 from kohakuterrarium.terrarium.graph.part import graph_part
@@ -77,6 +79,8 @@ async def deliver(
     """
     key = (creature_id, message_id)
     if key in _seen:
+        with suppress(KeyError):
+            await until_kept(service.engine.get_creature(creature_id).agent)
         return ""
     target = service.engine.get_creature(creature_id)
     if not target.is_running:
@@ -84,6 +88,7 @@ async def deliver(
     with _seen.taking(key):
         source = RemoteSender(sender, from_guest)
         deliver_direct(source, target, message, kind, other_machine=True)
+    await until_kept(target.agent)
     return ""
 
 

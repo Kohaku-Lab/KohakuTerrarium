@@ -107,13 +107,15 @@ OPEN_FILE = group(
     "Every open page follows within seconds; it holds from the next message on.",
 )
 PICTURES_KEY = "kt.looks"
+PICTURES_FACES_KEY = "kt.looks.faces"
 PICTURES_SIZE_KEY = "kt.looks.size"
 
 
 def _save_pictures(here: Any, new: dict[str, Any]) -> None:
     kept: dict[str, Any] = {}
-    if "shown" in new:
-        kept[PICTURES_KEY] = {None: None, True: "1", False: "0"}[new["shown"]]
+    for name, key in (("shown", PICTURES_KEY), ("faces", PICTURES_FACES_KEY)):
+        if name in new:
+            kept[key] = {None: None, True: "1", False: "0"}[new[name]]
     if "size" in new:
         kept[PICTURES_SIZE_KEY] = new["size"]
     save_prefs(kept, user_id=here.reach.user_id, everywhere=True)
@@ -123,15 +125,23 @@ PICTURES = group(
     [
         Value(
             "shown",
-            "on or off",
+            "all of them, on or off",
             lambda here: load_prefs(here.reach.user_id).get(PICTURES_KEY, "1") != "0",
             switch,
         ),
         Value(
+            "faces",
+            "in lists, on tabs and beside messages, on or off",
+            lambda here: load_prefs(here.reach.user_id).get(PICTURES_FACES_KEY, "1")
+            != "0",
+            switch,
+        ),
+        Value(
             "size",
-            "in the chat of a wide page: small, medium or large",
+            "the figure on the message box of every chat (the desk pet): none, small, "
+            "medium or large; on a phone it is small unless it is none",
             lambda here: load_prefs(here.reach.user_id).get(PICTURES_SIZE_KEY, "small"),
-            one_of("small", "medium", "large"),
+            one_of("none", "small", "medium", "large"),
         ),
     ],
     _save_pictures,
@@ -215,6 +225,7 @@ __all__ = [
     "OPEN_FILE",
     "OPEN_FILE_KEY",
     "PICTURES",
+    "PICTURES_FACES_KEY",
     "PICTURES_KEY",
     "PICTURES_SIZE_KEY",
 ]

@@ -28,6 +28,7 @@ def graph_part(engine: "Terrarium", graph: GraphTopology) -> dict[str, Any]:
             "description": info.description,
             "creator": info.creator,
             "closed": info.closed,
+            "last_message": _last_message(engine, graph.graph_id, name),
             "listeners": sorted(
                 c for c, on in graph.listen_edges.items() if name in on
             ),
@@ -48,6 +49,13 @@ def graph_part(engine: "Terrarium", graph: GraphTopology) -> dict[str, Any]:
     }
 
 
+def _last_message(engine: "Terrarium", graph_id: str, channel: str) -> float:
+    """When something was last said on a channel since the server started; else 0."""
+    registry = getattr(engine._environments.get(graph_id), "shared_channels", None)
+    history = getattr(registry and registry.get(channel), "history", None)
+    return history[-1].timestamp.timestamp() if history else 0
+
+
 def _output_wires(engine: "Terrarium", creature_id: str) -> list[dict[str, Any]]:
     try:
         return engine.list_output_wiring(creature_id)
@@ -62,6 +70,7 @@ def _member(creature: Any) -> dict[str, Any]:
         "creature_id": creature.creature_id,
         "name": creature.name,
         "status": creature.status,
+        "idle_since": getattr(creature, "idle_since", None),
         "paused": getattr(creature, "paused", False),
         "killed": getattr(creature, "killed", False),
         "is_privileged": creature.is_privileged,
@@ -126,6 +135,8 @@ def join_parts(parts: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
             for key, value in channel.items():
                 if key in ("listeners", "senders"):
                     known[key] = sorted({*known.get(key, ()), *value})
+                elif key == "last_message":
+                    known[key] = max(known.get(key) or 0, value or 0)
                 else:
                     known[key] = known.get(key) or value
     return {
