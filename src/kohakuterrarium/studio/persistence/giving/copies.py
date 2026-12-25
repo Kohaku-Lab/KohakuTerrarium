@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+from kohakuterrarium.core.config.foreign.parts import folder_part
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.external.harness import HARNESS_STATE_SUFFIX
 from kohakuterrarium.session.building import (
@@ -30,6 +31,8 @@ from kohakuterrarium.session.given import GIVEN_KEY, given_by
 from kohakuterrarium.session.machines.holder import MACHINE_KEYS
 from kohakuterrarium.session.migrations import path_for_version
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, PAGE_RENDERER
+from kohakuterrarium.session.own.parts import vouch
+from kohakuterrarium.session.own.seals import goes_on_as
 from kohakuterrarium.session.repair.damage import damaged_error, shows_damage
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.run_sync.leave_out import copy_for_others
@@ -164,7 +167,9 @@ def _give_session(
             if isinstance(content, Path):
                 content = content.read_bytes()
             write_artifact_bytes(artifacts_folder(made), artifact, content)
-        return replace(given, session=put_into(to.sessions, made, name))
+        session = put_into(to.sessions, made, name)
+        goes_on_as(source, _file_named(to.sessions, session))
+        return replace(given, session=session)
 
 
 @contextmanager
@@ -284,6 +289,7 @@ def _make_own(made: Path, mark: dict[str, Any], writer: str, to: Receiver) -> Co
                 store.meta.delete(key)
         _change_state(store, harmless=not to.giver_runs_code)
         store.meta[GIVEN_KEY] = mark
+        vouch(store, [folder_part(str(to.work))])
         store.meta["last_active"] = datetime.now(timezone.utc).isoformat()
         left = _go_to_work_folder(store, meta, writer, to)
         title = title_in(store)

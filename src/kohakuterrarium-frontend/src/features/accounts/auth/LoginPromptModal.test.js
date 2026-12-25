@@ -49,6 +49,20 @@ it("lets the waiting request go on after the login, and says when it is wrong", 
   await expect(waiting).resolves.toBeUndefined()
 })
 
+it("asks a server again that was too slow to say it has no administrator", async () => {
+  vi.useFakeTimers()
+  stubServers({})
+  const auth = useAuthStore()
+  auth.requestLogin().catch(() => {})
+  open(LoginPromptModal)
+  await flushPromises()
+  expect(auth.gate).toBe("")
+  stubServers({ "": { accounts: "required", firstAdmin: "make" } })
+  await vi.advanceTimersByTimeAsync(5000)
+  await flushPromises()
+  expect([auth.gate, auth.firstAdmin]).toEqual(["login", "make"])
+})
+
 it("holds only the name with too many wrong passwords back, for as long as the server says", async () => {
   vi.useFakeTimers()
   useAuthStore().requestLogin()

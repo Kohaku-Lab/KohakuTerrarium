@@ -142,7 +142,10 @@ class SchedulerTrigger(BaseTrigger):
         if self._stop_event.is_set():
             return None
 
-        now = datetime.fromtimestamp(self.clock.now())
+        return self.event_at(self.clock.now())
+
+    def event_at(self, at: float) -> TriggerEvent:
+        now = datetime.fromtimestamp(at)
         return self._create_event(
             EventType.TIMER,
             content=self.prompt or f"Scheduled event at {now.strftime('%H:%M')}",

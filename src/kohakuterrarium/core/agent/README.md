@@ -25,6 +25,7 @@ agent/
 ├── model_name.py          the canonical name of the model that is asked for
 ├── model_room.py          the context the model's server gives, and what is less there
 ├── observability.py       session-info + observer wiring helpers
+├── standing.py            what stands over the creature until the user acts
 ├── slips.py               AgentSlipsMixin       add_slip / withdraw_slip, placement
 ├── workspace.py           WorkspaceController   per-agent working directory
 ├── mcp.py                 MCP connections + prompt wiring

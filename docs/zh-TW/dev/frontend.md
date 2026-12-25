@@ -89,7 +89,7 @@ src/kohakuterrarium-frontend/src/
 
 一輪改了哪些檔案，在每個地方都是同一張卡片 `features/session/chat/TurnChanges.vue`：地方夠大時整張顯示，加上 `folded`
 （圖上的節點、工作區側欄）時是可以打開的一行，手機有單獨看一個改動的頁面，所以傳入 `show`。使用者輸入的指令得到的回答是紀錄裡的一列
-（`session/command_answers.py`），重新載入和已儲存的對話都看得到；讀到紀錄之前，頁面顯示自己留的那份（`chat/store/commandResults.js`）。
+（`session/command_answers.py`），重新載入和已儲存的對話都看得到。它同時送給所有開著這個對話的視窗，各視窗以 `answer_id` 認出已經有的那份；讀到紀錄之前，頁面顯示自己留的那份（`chat/store/commandResults.js`）。
 
 工具失敗時，如果那句話是 KT 自己寫的，`chat/tools/saidErrors.js` 會找到頁面語言的文字（`platform/i18n/locales/toolErrors.js`），
 打開那次呼叫，下面就是工具的原文。它的測試會讀 Python 原始碼裡的句子：在那邊改了一句，這邊也要改。程式或服務說的話不翻譯。
