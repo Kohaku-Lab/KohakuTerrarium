@@ -43,7 +43,7 @@ tiers. An endpoint that reports the dollars itself, such as OpenRouter, is belie
 `kt usage` adds up all sessions of the last days, by day, model, purpose, creature and session. A [Gems](gems.md),
 or an outside agent that manages this KT, tells you the same when you ask.
 
-Sub-agents, session summaries and web searches by a model are counted: in the totals, and in a row of their own.
+Sub-agents, session summaries and web searches by a model are counted: in the totals, and in a row of their own. So are creatures that left the session: **Status** lists them under the creatures, folded, with what each used; one click opens its conversation.
 Pictures and videos are counted as such, by number, model and size: at the price per picture or per second of the
 maker's list, or by the tokens the service reports for a picture. One without a price is named as not priced. The
 embeddings of the history search are counted by their tokens when a service makes them; a model on this computer costs
