@@ -257,15 +257,17 @@ def put_back(
     The task returned is over when all are on disk as those of this process.
     """
     run = [entry for entry in inputs if send and not entry.get("unsent")]
-    unsent = [entry for entry in inputs if entry not in run]
-    for entry in unsent:
+    left = []
+    for entry in inputs:
+        if entry in run:
+            continue
         creature.agent.hold_unsent({"id": entry["id"], "content": entry["content"]})
-    return run_detached(_put_back(creature, run, unsent))
+        left.append(run_detached(KeptInput.of(creature, entry).leave_unsent()))
+    return run_detached(_put_back(creature, run, left))
 
 
-async def _put_back(creature: Any, run: list[dict], unsent: list[dict]) -> None:
-    for entry in unsent:
-        await KeptInput.of(creature, entry).leave_unsent()
+async def _put_back(creature: Any, run: list[dict], left: list[asyncio.Task]) -> None:
+    await asyncio.gather(*left)
     if run:
         kept = await keep_inputs(creature, run)
         run_detached(give_kept(creature, kept, creature.wait_restoration_ready))

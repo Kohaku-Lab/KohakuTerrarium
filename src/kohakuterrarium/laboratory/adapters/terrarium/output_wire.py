@@ -5,7 +5,8 @@ hands the event to the host's cluster-wide resolver, which passes it to the
 target's home node. Relayed messages are marked to prevent another forwarding hop.
 """
 
-from collections.abc import Callable, Mapping
+import asyncio
+from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass
 from functools import partial
 from typing import Any, Protocol
@@ -24,6 +25,7 @@ from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.delivery.telling import absent_sender, tell_sender
 from kohakuterrarium.laboratory.protocols import LabNode
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.wiring.output import inbound_notice
 from kohakuterrarium.utils.logging import get_logger
 
@@ -162,7 +164,7 @@ class TerrariumOutputWireAdapter:
                 return "_host"
         return "_host" if len(entries) == 1 else None
 
-    async def forward_event(
+    def forward_event(
         self,
         *,
         target_name: str,
@@ -170,12 +172,13 @@ class TerrariumOutputWireAdapter:
         source_creature_id: str | None = None,
         source_graph_id: str | None = None,
         hop: int = 0,
-    ) -> bool:
+    ) -> Coroutine[Any, Any, bool]:
+        """Put an event on its way at once; the coroutine tells whether it arrived."""
         if not source_creature_id or not source_graph_id or hop != 0:
-            return False
+            return _has_arrived(None)
         peer = self.peer_for_target(target_name, graph_id=source_graph_id)
         if peer is None:
-            return False
+            return _has_arrived(None)
         body = {
             "target_name": target_name,
             "event": dict(event),
@@ -186,8 +189,7 @@ class TerrariumOutputWireAdapter:
             "message_id": generate_message_id(),
         }
         key = (source_creature_id, target_name)
-        outcome = await self._held.send(key, _Output(peer, body))
-        return outcome is Delivery.ARRIVED
+        return _has_arrived(self._held.put(key, _Output(peer, body)))
 
     def keep_on(self, shelf: MessageShelf) -> None:
         """Keep outputs that wait on disk, and go on with those of before."""
@@ -351,9 +353,10 @@ class TerrariumOutputWireAdapter:
         ):
             return {"delivered": False, "error": "missing exact target identity"}
         key = (source_graph_id, target_creature_id, body.get("message_id") or "")
-        if key[2] and key in self._seen:
-            return {"delivered": True}
         target_agent, local_graph_id = self._resolve_local_target(target_creature_id)
+        if key[2] and key in self._seen:
+            await until_kept(target_agent)
+            return {"delivered": True}
         if target_agent is None:
             return {"delivered": False, "error": "target not found locally"}
         if local_graph_id != target_graph_id:
@@ -373,6 +376,7 @@ class TerrariumOutputWireAdapter:
         )
         with self._seen.taking(key):
             target_agent.post_event(event)
+        await until_kept(target_agent)
         return {"delivered": True}
 
     def _resolve_local_target(
@@ -382,6 +386,10 @@ class TerrariumOutputWireAdapter:
         if creature is None:
             return None, None
         return getattr(creature, "agent", None), getattr(creature, "graph_id", None)
+
+
+async def _has_arrived(sent: asyncio.Future[Delivery] | None) -> bool:
+    return sent is not None and await sent is Delivery.ARRIVED
 
 
 def _event_from_dict(data: dict[str, Any]) -> TriggerEvent:

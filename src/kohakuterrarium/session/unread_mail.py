@@ -39,6 +39,17 @@ def keep(store: Any, agent: str, waiting: dict[str, str]) -> None:
         store.state[f"{MAIL_PREFIX}{agent}"] = [*earlier, *now]
 
 
+async def until_kept(agent: Any) -> None:
+    """Over when all that ``agent`` was sent so far is in its session file, if it has one."""
+    store = getattr(agent, "session_store", None)
+    if store is not None and not store.closed:
+        await store.run(_after_all_before)
+
+
+def _after_all_before() -> None:
+    """The file is written in order: what was handed in before is there now."""
+
+
 def left_unread(store: Any, agent: str) -> list[dict[str, Any]]:
     """What waited when the last process ended and no turn has taken."""
     waiting = _read(store, agent)
@@ -54,4 +65,4 @@ def settle(store: Any, agent: str, ids: Collection[str]) -> None:
     store.state[f"{MAIL_PREFIX}{agent}"] = left
 
 
-__all__ = ["MAIL_PREFIX", "keep", "left_unread", "settle"]
+__all__ = ["MAIL_PREFIX", "keep", "left_unread", "settle", "until_kept"]

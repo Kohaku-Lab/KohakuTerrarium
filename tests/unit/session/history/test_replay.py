@@ -2782,3 +2782,32 @@ def test_a_result_that_came_during_the_next_answer_follows_its_call(kind):
     assert [one["id"] for one in call["tool_calls"]] == ["call_1"]
     assert (result["tool_call_id"], result["content"]) == ("call_1", "found it")
     assert result["metadata"]["result_event_id"] == 7
+
+
+@pytest.mark.parametrize("kind", ["tool", "subagent"])
+def test_a_result_of_a_call_in_the_text_that_was_not_told_is_a_message(kind):
+    """Fault: a kill before the result was told loses it when calls are text."""
+    place = {"turn_index": 1, "branch_id": 1}
+    named = {"name": "helper", "call_id" if kind == "tool" else "job_id": "helper_1"}
+    rows = [
+        {"type": "user_message", "content": "go"},
+        {"type": f"{kind}_call", **named},
+        {"type": "text_chunk", "content": "[/helper]look[helper/]"},
+        {
+            "type": "job_told",
+            "role": "user",
+            "content": "helper runs in the background.",
+            "metadata": {},
+            "jobs": [],
+            "running": ["helper_1"],
+        },
+        {"type": "assistant_round_start"},
+        {"type": "text_chunk", "content": "Meanwhile"},
+        {"type": f"{kind}_result", **named, "output": "found it"},
+    ]
+    events = [{"event_id": i, **place, **row} for i, row in enumerate(rows, 1)]
+    messages = replay_conversation(events, include_metadata=True, as_told=True)
+    assert [m["role"] for m in messages] == ["user", "assistant"] * 2 + ["user"]
+    assert not any(m.get("tool_calls") for m in messages)
+    assert "found it" in messages[-1]["content"]
+    assert messages[-1]["metadata"]["job_ids"] == ["helper_1"]

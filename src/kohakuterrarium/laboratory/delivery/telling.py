@@ -22,7 +22,8 @@ def absent_sender(engine: Any, graph_id: str) -> Delivery:
 
     It waits until the sender's session is resumed; that of a removed one is lost.
     """
-    removed = graph_id in engine._topology.graphs
+    restoring = getattr(engine, "_restoring_stores", ())
+    removed = graph_id in engine._topology.graphs and graph_id not in restoring
     return Delivery.LOST if removed else Delivery.HELD
 
 

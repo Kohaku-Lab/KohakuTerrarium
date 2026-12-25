@@ -10,7 +10,6 @@ from functools import partial
 
 import pytest
 
-import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.builtins.ktui.turns import part_of, read_part
 from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.results import HistoryFilter
@@ -41,6 +40,7 @@ async def _play(world, moments, go) -> None:
     """The session: each thing arrives while the creature is in another state."""
 
     async def typed(text):
+        moments.saw(("sent", text))
         await world.type(text)
         moments.saw(("ada", *TOKEN.findall(text)))
 
@@ -73,8 +73,17 @@ async def _play(world, moments, go) -> None:
     await world.rest()
 
 
-async def _go_on(world) -> None:
-    """Answer what is open after a restart, and say one thing more to each."""
+async def _go_on(world, known) -> list:
+    """What a page and its user do after a restart; the list of what ada must read.
+
+    The page sends again what was not confirmed; the user answers what is open and says
+    one thing more to each.
+    """
+    sent = [text for who, text in known if who == "sent"]
+    for text in sent:
+        if ("ada", *TOKEN.findall(text)) not in known:
+            await world.type(text)
+    await world.rest()
     number = 0
     while world.answer(f"~X{number}~"):
         number += 1
@@ -82,6 +91,8 @@ async def _go_on(world) -> None:
     await world.tell_all("last ~C9~")
     await world.type("last ~U9~")
     await world.rest()
+    typed = [*sent, "last ~U9~", "last ~C9~"]
+    return [("ada", *TOKEN.findall(text)) for text in typed]
 
 
 def _tokens(rows) -> Counter:
@@ -195,12 +206,14 @@ async def test_a_kill_after_any_write(part, tmp_path, monkeypatch):
     home.mkdir()
     work.mkdir()
     monkeypatch.setenv("KT_CONFIG_DIR", str(home))
+    # The restart reads what the calls gave in the way that is harder to pair.
+    tool_format = "bracket" if part == "killed again" else "native"
     go = work / "go"
     nap = f"until [ -f '{go.as_posix()}' ]; do sleep 0.05; done; echo ~B1~"
-    install_llm_seam(monkeypatch, partial(TeamModel, nap))
+    install_llm_seam(monkeypatch, partial(TeamModel, nap, tool_format))
     moments = Moments(home, monkeypatch)
     world = World(home)
-    await world.start(write_team(tmp_path / "recipe"), work)
+    await world.start(write_team(tmp_path / "recipe", tool_format), work)
     moments.begin(tmp_path / "copies")
     try:
         await _play(world, moments, go)
@@ -219,7 +232,6 @@ async def test_a_kill_after_any_write(part, tmp_path, monkeypatch):
         # A command, a half-written text, a message and an input: all are open here.
         full = next(one for one in states() if ("ada", "~U3~") in one[2])
         moments.go_back(full[1])
-        run_state.begin_boot()
         world = World(home)
         moments.begin(tmp_path / "again")
         for what in full[2]:
@@ -237,13 +249,11 @@ async def test_a_kill_after_any_write(part, tmp_path, monkeypatch):
     found = []
     for name, copy, known in killed:
         moments.go_back(copy)
-        run_state.begin_boot()
         world = World(home)
         try:
             await world.restore()
             await world.rest()
-            await _go_on(world)
-            wrong = await _wrong(world, known)
+            wrong = await _wrong(world, known + await _go_on(world, known))
         except AssertionError as error:
             wrong = [str(error)]
         await world.end()

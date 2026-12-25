@@ -9,7 +9,9 @@ says the same words.
 from collections.abc import Collection, Iterable
 from typing import Any
 
+from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.conversation.slips import SLIPS_KEY
+from kohakuterrarium.core.jobs.ending import ending_of, put_before
 from kohakuterrarium.llm.message import Message, content_parts_to_dicts
 from kohakuterrarium.session.store.events.digest import job_of
 
@@ -75,7 +77,7 @@ def told_once(
     """``events`` with each result either as it was told or as its tool returned it.
 
     A result that came back and was never told stands in the place of the word that
-    its job runs.
+    its job runs, or, for a call in the text of an answer, is a message of its own.
     """
 
     def counts(event: dict[str, Any]) -> bool:
@@ -101,8 +103,7 @@ def told_once(
     in_text = {
         str(event.get("tool_call_id") or job_of(event))
         for event in events
-        if event.get("type") == "tool_call"
-        and job_of(event) in told - untold - answered
+        if event.get("type") == "tool_call" and job_of(event) in told - answered
     }
     promised = {
         job
@@ -110,9 +111,14 @@ def told_once(
         if row["role"] == "tool"
         for job in untold.intersection(row["running"])
     }
+    apart = {job for row in rows for job in untold.intersection(row["running"])}
+    apart -= promised
     kept = []
     for event in events:
         kind = event.get("type")
+        if kind == "tool_result" and job_of(event) in apart:
+            kept.append(_message_of(event))
+            continue
         if kind == "tool_result" and (
             job_of(event) in ended or job_of(event) in promised
         ):
@@ -142,6 +148,27 @@ def _in_place_of(word: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]
     place = {key: word.get(key) for key in ("event_id", "turn_index", "branch_id")}
     source = result.get("_source_event_id", result.get("event_id"))
     return {**result, **place, "_source_event_id": source}
+
+
+def _message_of(result: dict[str, Any]) -> dict[str, Any]:
+    """``result`` as the message that tells it apart from its call."""
+    job = job_of(result)
+    ending = ending_of(job, result)
+    metadata = {
+        "origin_known": False,
+        "kind": TOOL_FEEDBACK_KIND,
+        "job_ids": [job],
+        "tool_result_phase": "final",
+    }
+    return {
+        **result,
+        "type": JOB_TOLD,
+        "role": "user",
+        "content": put_before(ending.delivery_line(), ending.told()),
+        "metadata": metadata,
+        "jobs": [job],
+        "running": [],
+    }
 
 
 def place_ahead(messages: list[dict[str, Any]], begun: int) -> int:

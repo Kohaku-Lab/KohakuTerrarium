@@ -5,7 +5,9 @@ import re
 from functools import partial
 from pathlib import Path
 
+import kohakuterrarium.session.run_state as run_state
 import kohakuterrarium.studio.sessions.live.registry as registry
+from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.studio.node.attach import chat
 from kohakuterrarium.studio.sessions.lifecycle import start_terrarium
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
@@ -51,13 +53,13 @@ TEAM = """terrarium:
 """
 
 
-def write_team(folder: Path) -> Path:
+def write_team(folder: Path, tool_format: str) -> Path:
     for name, more in (("ada", ADA), ("bob", BOB)):
         (folder / name).mkdir(parents=True)
         (folder / name / "mark.py").write_text(MARK, encoding="utf-8")
         config = f"name: {name}\nsystem_prompt: You are {name.upper()}.\n"
         (folder / name / "config.yaml").write_text(
-            f"{config}tool_format: native\n{more}", encoding="utf-8"
+            f"{config}tool_format: {tool_format}\n{more}", encoding="utf-8"
         )
     recipe = folder / "terrarium.yaml"
     recipe.write_text(TEAM, encoding="utf-8")
@@ -68,6 +70,12 @@ def text_of(messages: list[dict], *roles: str) -> str:
     return " ".join(str(m.get("content") or "") for m in messages if m["role"] in roles)
 
 
+def _in_text(call: tuple[str, dict]) -> str:
+    name, args = call
+    given = "\n".join(f"@@{key}={value}" for key, value in args.items())
+    return f"[/{name}]\n{given}\n[{name}/]"
+
+
 class TeamModel(ScriptedLLM):
     """Takes the next step that its conversation does not show, else says what is new.
 
@@ -75,8 +83,10 @@ class TeamModel(ScriptedLLM):
     with an H, so that it differs from what it heard.
     """
 
-    def __init__(self, nap: str) -> None:
-        super().__init__([ScriptEntry(calls=[("mark", {})])])
+    def __init__(self, nap: str, tool_format: str) -> None:
+        self._native = tool_format == "native"
+        first = ScriptEntry(calls=[("mark", {})]) if self._native else ScriptEntry("")
+        super().__init__([first])
         bash = {"command": nap, "run_in_background": True}
         self._steps = [
             {"~M1~": ("mark", {"what": "~M1~"}), "~B1~": ("bash", bash)},
@@ -93,7 +103,9 @@ class TeamModel(ScriptedLLM):
         is_ada, is_bob = "You are ADA" in whole, "You are BOB" in whole
         for step in self._steps if is_ada and "~U1~" in whole else ():
             if calls := [call for token, call in step.items() if token not in whole]:
-                return ScriptEntry(response="Now. ", calls=calls)
+                if self._native:
+                    return ScriptEntry(response="Now. ", calls=calls)
+                return ScriptEntry("\n".join(["Now.", *map(_in_text, calls)]))
         answered = text_of(messages, "assistant")
         if is_bob:
             answered += answered.replace("~H", "~")
@@ -122,6 +134,9 @@ class World:
     """One process of KT with the team in it, and the user at its page."""
 
     def __init__(self, home: Path) -> None:
+        run_state.begin_boot()
+        # A new process does not know what an earlier one confirmed.
+        chat._taken = SeenMessages()
         self.engine = Terrarium(served=True, session_dir=str(home / "sessions"))
         self.service = LocalTerrariumService(self.engine)
         self.client = Client()
