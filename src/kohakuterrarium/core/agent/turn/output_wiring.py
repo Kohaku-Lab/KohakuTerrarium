@@ -14,6 +14,7 @@ from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.output_wiring import CIRCLE_ROUNDS
 from kohakuterrarium.modules.tool.base import BaseTool
+from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -71,6 +72,11 @@ class AgentOutputWiringMixin:
             return True
         same = content == getattr(self, "_wired_text", None)
         return same and not getattr(self, "_turn_worked", False)
+
+    async def hand_on(self, said: str) -> None:
+        """Give the receivers the last words of a turn that a restart cut off after them."""
+        self._last_turn_text = [said]
+        await self._emit_output_wiring(TriggerEvent(RESTARTED), TurnEnding(said))
 
     async def _emit_output_wiring(
         self, trigger_event: TriggerEvent, ending: TurnEnding

@@ -13,6 +13,7 @@ from kohakuterrarium.errors import (
     NotFoundError,
 )
 from kohakuterrarium.modules.output.questions.model import is_question_id
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.afar import link
@@ -308,6 +309,7 @@ async def speak(
     if not creature.is_running:
         await engine.start(creature.creature_id)
     send_direct(creature, text, sender=caller.name, kind=kind, reply=reply)
+    await until_kept(creature.agent)
     return Spoken(busy, waits_with(question) if asks else None)
 
 

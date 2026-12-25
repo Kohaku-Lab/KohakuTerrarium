@@ -14,7 +14,7 @@ from kohakuterrarium.cli.task.news import TaskNews
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.language import system_language
-from kohakuterrarium.utils.stdin_line import piped_text
+from kohakuterrarium.utils.stdin_line import next_line, piped_text
 
 httpx = deferred_module("httpx")
 _servers = deferred_module("kohakuterrarium.builtins.ktui.servers")
@@ -50,7 +50,7 @@ def tasks_there(url: str, session_id: str, task: Task | None, file: Path | None)
 
 def _lines() -> Iterator[Task]:
     """Each line of standard input as a task, up to one that ends the talk."""
-    for line in sys.stdin or ():
+    while line := _next_line():
         text = piped_text(line).strip()
         if text.lower() in _EXIT:
             return
@@ -58,6 +58,13 @@ def _lines() -> Iterator[Task]:
             yield Task(text)
         if text.lower() == "/stop":
             return
+
+
+def _next_line() -> str:
+    """The next line of standard input, "" at its end. Ctrl+C ends the wait for it."""
+    if sys.stdin is None:
+        return ""
+    return asyncio.run(next_line(sys.stdin.readline, asyncio.Event())) or ""
 
 
 async def _worked_on(

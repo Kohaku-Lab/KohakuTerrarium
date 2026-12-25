@@ -4,6 +4,7 @@ import asyncio
 import base64
 import io
 import json
+import re
 from dataclasses import dataclass, field
 from importlib import import_module
 from typing import Any
@@ -13,6 +14,11 @@ from PIL import Image
 ANSWER_S = 25.0
 PICTURE_S = 6.0
 SESSION = "kt"
+# Names of the driver's own tools and values, which no step of a creature has.
+OF_THE_DRIVER = re.compile(
+    r"delivery_mode|element_token|window_id|type_text|set_value|hotkey|press_key"
+)
+SENTENCE_ENDS = re.compile(r"(?<=\.)\s+(?=[A-Z])")
 
 
 @dataclass(frozen=True)
@@ -57,7 +63,7 @@ class Driver:
         if not said.is_error:
             return Answer(True, text=said.text, about=about)
         refused = about.get("effect") != "unverifiable"
-        return Answer(False, refused, said.text.partition("\n")[0], about)
+        return Answer(False, refused, without_advice(said.text), about)
 
     async def picture(
         self, process: int, window: int, *, aside: bool = False
@@ -90,3 +96,9 @@ class Driver:
         return await self._native.call_tool(
             tool, json.dumps({"session": SESSION, **values})
         )
+
+
+def without_advice(said: str) -> str:
+    """What the driver says of a failure, without the sentences for its own callers."""
+    sentences = SENTENCE_ENDS.split(said.partition("\n")[0].strip())
+    return " ".join(one for one in sentences if not OF_THE_DRIVER.search(one))

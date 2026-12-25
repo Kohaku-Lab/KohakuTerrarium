@@ -228,7 +228,7 @@ class SeatPlace:
         about = {
             "session": session,
             "paths": [str(self.reader.path), str(CODE), *_own_paths()],
-            "networks": str(self.reader.networks),
+            "networks": self.reader.for_hand,
             "code": self._code(),
             "fault": str(fault),
         }

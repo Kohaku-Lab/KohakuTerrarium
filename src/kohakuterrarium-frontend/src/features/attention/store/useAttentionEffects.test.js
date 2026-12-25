@@ -77,6 +77,7 @@ import {
   publishAttention,
 } from "@/features/attention/store/attention"
 
+import { heardHere } from "@/features/attention/heard"
 import { loadChatStores } from "@/features/chat/store/chatStores"
 
 import { useAttentionEffects } from "./useAttentionEffects"

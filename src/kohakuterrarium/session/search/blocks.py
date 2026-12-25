@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.events import EventType
-from kohakuterrarium.session.history.inbound import as_shown
+from kohakuterrarium.session.history.inbound import JOBS_LOST, as_shown
 from kohakuterrarium.session.history.record_json import PATH_FIELD, RecordEncoder
 
 TOOL_RESULT_INDEX_CHARS = 50_000
@@ -125,6 +125,8 @@ def _event_parts(event: dict) -> tuple[str, list[str], str, str]:
         case "inbound_message" if event.get("notice"):
             channel = str(event.get("channel") or "")
             return "channel" if channel else "trigger", [content], "", channel
+        case "slip" if event.get("source") == JOBS_LOST:
+            return "trigger", [str(event.get("slip_text") or "")], "", ""
         case "text" | "text_chunk":
             # Paragraph splits improve retrieval precision for long responses.
             long = len(content) > _PARAGRAPH_CHARS

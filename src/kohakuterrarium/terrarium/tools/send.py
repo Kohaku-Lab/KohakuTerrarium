@@ -25,6 +25,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
 )
 from kohakuterrarium.session.store.records.rooms import DECISION
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.graph.ownership import channel_users
 from kohakuterrarium.terrarium.tools.across import host_link, link_of
@@ -116,6 +117,7 @@ class GroupSendTool(BaseTool):
             return err(refusal)
         said = explained(gctx.caller, message, to=target)
         deliver_direct(gctx.caller, target, said, "group_send")
+        await until_kept(target.agent)
         # Generate a tracking id for the model's reference; the
         # underlying TriggerEvent doesn't carry one of its own.
         message_id = f"direct_{uuid.uuid4().hex[:12]}"

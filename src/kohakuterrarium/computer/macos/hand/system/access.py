@@ -66,6 +66,15 @@ class Element:
         with core.owned(self._asked(attribute)) as found:
             return [Element(core.retain(item)) for item in core.items_of(found)]
 
+    def named(self, name: str, depth: int) -> "Element | None":
+        """The part with this identifier, at most ``depth`` levels below."""
+        for part in self.children("AXChildren") if depth else []:
+            if part.get("AXIdentifier") == name:
+                return part
+            if (found := part.named(name, depth - 1)) is not None:
+                return found
+        return None
+
     def can_set(self, attribute: str) -> bool:
         said = ctypes.c_ubyte()
         failed = _can_set(self._reference, core.name(attribute), ctypes.byref(said))
