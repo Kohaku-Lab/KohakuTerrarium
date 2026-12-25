@@ -33,7 +33,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "  Ausgeblendet: {count}. Ein Wort aus dem Titel findet sie.",
     ),
     "Reading what was said in the sessions, once. Left: {count}": (
-        "正在讀以前聊過的內容，只要做這一次。還有 {count} 個",
+        "正在讀以前聊過的內容，只要做這一次。還有 {count} 段",
         "正在读对话里说过的话，只需要一次。还有 {count} 个",
         "セッションでの発言を読み込んでいます（初回のみ）。残り {count} 件",
         "세션에서 한 말을 읽는 중입니다(처음 한 번만). {count}개 남음",
