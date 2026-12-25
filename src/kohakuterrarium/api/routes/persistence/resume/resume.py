@@ -597,29 +597,34 @@ async def _resume_who_is_there(
         # It is away, or stays so: the others resume, led by the first of them.
         primary_sid = there[0].sid
         path = await asyncio.to_thread(file_of, there[0])
-    with notes.returning({graph_of(one) for one in there} if by_itself else ()):
-        answer = await _resume_present(
-            session_name,
-            request,
-            _without(req, there, members),
-            path,
-            session_dir,
-            lambda: service,
-            work,
-            service,
-            there,
-            primary_sid,
-            home_of(there, primary_sid) or on_node,
-            running,
-        )
+    returning = {graph_of(one) for one in there}
+    # A team that runs already is shown all the time.
+    parted = returning if absent and not running else ()
+    with record_of(service).assembles(parted):
+        with notes.returning(returning if by_itself else ()):
+            answer = await _resume_present(
+                session_name,
+                request,
+                _without(req, there, members),
+                path,
+                session_dir,
+                lambda: service,
+                work,
+                service,
+                there,
+                primary_sid,
+                home_of(there, primary_sid) or on_node,
+                running,
+            )
+        if absent:
+            answer["absent"] = await expect_members(
+                service,
+                answer["instance_id"],
+                absent,
+                session_dir,
+                resumed=[one["sid"] for one in answer.get("cluster_members", ())],
+            )
     if absent:
-        answer["absent"] = await expect_members(
-            service,
-            answer["instance_id"],
-            absent,
-            session_dir,
-            resumed=[one["sid"] for one in answer.get("cluster_members", ())],
-        )
         # The team is called after its first part, also after an absent one.
         lead = sid_to_primary(service).get(answer["instance_id"])
         if lead is not None:

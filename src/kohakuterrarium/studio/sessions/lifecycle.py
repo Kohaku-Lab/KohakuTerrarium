@@ -345,7 +345,15 @@ async def _start_remote_terrarium(
     )
 
 
-def list_sessions(service: "TerrariumService") -> list[SessionListing]:
+async def listed_sessions(service: "TerrariumService") -> list[SessionListing]:
+    """:func:`list_sessions` for the event loop; only names are read off it."""
+    return list_sessions(service, await asyncio.to_thread(listings_here, service))
+
+
+def list_sessions(
+    service: "TerrariumService",
+    here: tuple[list[SessionListing], set[str]] | None = None,
+) -> list[SessionListing]:
     """List every active session (one per graph).
 
     Includes both the graphs of this computer (walked off its engine) AND
@@ -364,9 +372,12 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
     without it the user sees two rail entries after a cross-node connect.
 
     A session that is still being resumed is not listed: creatures of it are missing.
+    ``here`` are the :func:`listings_here`, when they are read already. All else is of
+    one moment on the event loop.
     """
     meta_registry = meta_for(service)
-    out, coming = listings_here(service)
+    out, coming = here or listings_here(service)
+    out, coming = list(out), coming | record_of(service).assembling
     seen = {listing.session_id for listing in out}
     for sid in list(meta_registry.keys()):
         meta = meta_registry.get(sid)

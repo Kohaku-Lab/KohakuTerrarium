@@ -140,6 +140,8 @@ class HostRecord:
     joining: set[str] = field(default_factory=set)
     # One for each start or resume whose sessions may run before their team is known.
     gathering: set[object] = field(default_factory=set)
+    # Graphs that run again while the absent members of their team are not known yet.
+    assembling: set[str] = field(default_factory=set)
     # Workers that told the teams they had before this host started.
     told_teams: set[str] = field(default_factory=set)
     # The worker a saved session names, empty when none; asked in a dispute.
@@ -160,6 +162,16 @@ class HostRecord:
             yield
         finally:
             self.gathering.discard(mark)
+
+    @contextmanager
+    def assembles(self, graph_ids: Collection[str]) -> Iterator[None]:
+        """While these graphs come back, before their team is known."""
+        new = set(graph_ids) - self.assembling
+        self.assembling |= new
+        try:
+            yield
+        finally:
+            self.assembling -= new
 
     @property
     def notes(self) -> tuple[Notes[Any], ...]:

@@ -34,7 +34,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install
-        run: pip install -e ".[dev,ktui]"
+        run: pip install -e ".[dev,ktui,browser-use]"
 
       - name: What macOS allows before anybody was asked
         run: python -m kohakuterrarium.computer.macos.hand.asking
@@ -50,6 +50,14 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}/src
         run: python scripts/mac_trial/programs.py --out trial
+
+      - name: What a creature's browser leaves behind
+        if: always()
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          python -m playwright install chromium
+          python scripts/mac_trial/browsers_end.py --out trial
 
       - name: Tests of the hand on a Mac
         if: always()

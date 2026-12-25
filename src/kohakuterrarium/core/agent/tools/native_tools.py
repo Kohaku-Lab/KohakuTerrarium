@@ -30,6 +30,8 @@ class NativeToolOptions:
     def __init__(self, agent: "Agent") -> None:
         self._agent = agent
         self._values: dict[str, dict[str, Any]] = {}
+        # Saved for tools that are not here now, or do not take them.
+        self._absent: dict[str, dict[str, Any]] = {}
 
     def get(self, tool_name: str) -> dict[str, Any]:
         """Return the current overrides for ``tool_name`` (copy)."""
@@ -64,6 +66,7 @@ class NativeToolOptions:
         # An empty mapping is reserved for explicit reset, not partial update.
         if not incoming:
             self._values.pop(tool_name, None)
+            self._absent.pop(tool_name, None)
             self._refresh_in_registry(tool_name, {})
             self._persist()
             return {}
@@ -81,12 +84,16 @@ class NativeToolOptions:
             self._values[tool_name] = cleaned
         else:
             self._values.pop(tool_name, None)
+        self._absent.pop(tool_name, None)
         self._refresh_in_registry(tool_name, cleaned)
         self._persist()
         return cleaned
 
     def apply(self) -> None:
-        """Load persisted overrides, migrate legacy state, and update tools."""
+        """Load persisted overrides, migrate legacy state, and update tools.
+
+        Those that no tool takes now stay saved for the next time.
+        """
         data = self._load_private_state()
         legacy = self._load_legacy_scratchpad()
         if legacy:
@@ -96,6 +103,7 @@ class NativeToolOptions:
                 scratchpad.delete(NATIVE_TOOL_OPTIONS_KEY)
         if not isinstance(data, dict):
             return
+        self._absent.clear()
         for tool_name, values in data.items():
             if not isinstance(values, dict):
                 continue
@@ -108,6 +116,7 @@ class NativeToolOptions:
                     tool_name=str(tool_name),
                     error=str(exc),
                 )
+                self._absent[str(tool_name)] = dict(values)
                 continue
             if not cleaned:
                 continue
@@ -204,24 +213,25 @@ class NativeToolOptions:
         mirror when no canonical session storage is attached so lightweight
         programmatic/test agents still observe the legacy persistence surface.
         """
+        kept = {**self._absent, **self._values}
         store = getattr(self._agent, "session_store", None)
         key = self._state_key()
         wrote_canonical = False
         if store is not None:
-            keep_options(self._agent, store, key, dict(self._values))
+            keep_options(self._agent, store, key, dict(kept))
             wrote_canonical = True
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None
         if isinstance(extra, dict):
-            if self._values:
-                extra[NATIVE_TOOL_OPTIONS_STATE_SUFFIX] = dict(self._values)
+            if kept:
+                extra[NATIVE_TOOL_OPTIONS_STATE_SUFFIX] = dict(kept)
             else:
                 extra.pop(NATIVE_TOOL_OPTIONS_STATE_SUFFIX, None)
             wrote_canonical = True
         scratchpad = self._scratchpad()
         if scratchpad is None:
             return
-        if wrote_canonical or not self._values:
+        if wrote_canonical or not kept:
             scratchpad.delete(NATIVE_TOOL_OPTIONS_KEY)
             return
-        scratchpad.set(NATIVE_TOOL_OPTIONS_KEY, json.dumps(self._values))
+        scratchpad.set(NATIVE_TOOL_OPTIONS_KEY, json.dumps(kept))

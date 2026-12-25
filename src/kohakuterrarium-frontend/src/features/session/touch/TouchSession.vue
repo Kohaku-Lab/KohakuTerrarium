@@ -43,8 +43,9 @@ import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import CreatureMark from "@/design/marks/CreatureMark.vue"
 import ChatTab from "@/features/session/chat/columns/ChatTab.vue"
 import { conversationRows } from "@/features/session/model/phone/phoneModel"
+import { useLesson } from "@/features/pointing/lessons/useLesson"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { besideSoleName, channelMembers, creatureOfTab, otherMachine, rosterPending } from "@/state/sessions/members/creatures"
+import { besideSoleName, channelMembers, creatureOfTab, isSessionBusy, otherMachine, rosterPending } from "@/state/sessions/members/creatures"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
@@ -77,6 +78,7 @@ const ctx = useSessionV2()
 const { t } = useI18n()
 const v2t = useV2T()
 const room = useSessionRoom()
+useLesson("channels", { busy: () => isSessionBusy(ctx.chat) })
 const { back, alone } = useTouchBack()
 const { columns } = useShellKind()
 const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name] })

@@ -7,7 +7,7 @@ from pathlib import Path
 
 LIST = Path(__file__).with_name("controls.json")
 # What a page says that ends a step; the page has them too (``pointing.js``).
-DONE = ("click", "filled", "gone", "next")
+DONE = ("click", "filled", "gone", "next", "did")
 # The part of the settings page of any setting; its place is that of the setting.
 SETTING = "setting:"
 

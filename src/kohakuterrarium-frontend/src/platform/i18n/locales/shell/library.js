@@ -1,6 +1,8 @@
 /** The words of the Library: packages of the marketplace, installed packages, modules and their dialogs. */
 export default {
   en: {
+    "library.recommended": "Recommended",
+    "library.others": "All other packages",
     "library.allKinds": "All kinds",
     "library.noModuleMatch": "No modules match.",
     "library.tab.browse": "Browse",
@@ -150,6 +152,8 @@ export default {
     "library.sources.removeAsk": "Remove source {name}?",
   },
   "zh-TW": {
+    "library.recommended": "推薦",
+    "library.others": "其他所有套件",
     "library.allKinds": "全部種類",
     "library.noModuleMatch": "沒有符合的模組。",
     "library.tab.browse": "瀏覽",
@@ -291,6 +295,8 @@ export default {
     "library.sources.removeAsk": "要移除來源 {name} 嗎？",
   },
   "zh-CN": {
+    "library.recommended": "推荐",
+    "library.others": "其他所有包",
     "library.allKinds": "全部种类",
     "library.noModuleMatch": "没有匹配的模块。",
     "library.tab.browse": "浏览",
@@ -432,6 +438,8 @@ export default {
     "library.sources.removeAsk": "要移除来源 {name} 吗？",
   },
   ja: {
+    "library.recommended": "おすすめ",
+    "library.others": "そのほかのパッケージ",
     "library.allKinds": "すべての種類",
     "library.noModuleMatch": "一致するモジュールはありません。",
     "library.tab.browse": "探す",
@@ -581,6 +589,8 @@ export default {
     "library.sources.removeAsk": "取得元 {name} を削除しますか？",
   },
   ko: {
+    "library.recommended": "추천",
+    "library.others": "그 밖의 모든 패키지",
     "library.allKinds": "모든 종류",
     "library.noModuleMatch": "일치하는 모듈이 없습니다.",
     "library.tab.browse": "둘러보기",
@@ -729,6 +739,8 @@ export default {
     "library.sources.removeAsk": "소스 {name}을(를) 제거할까요?",
   },
   de: {
+    "library.recommended": "Empfohlen",
+    "library.others": "Alle anderen Pakete",
     "library.allKinds": "Alle Arten",
     "library.noModuleMatch": "Keine passenden Module.",
     "library.tab.browse": "Stöbern",

@@ -268,7 +268,8 @@ the token without a question. What happens when the line to the server breaks:
 
 ### `kt setup`
 
-Connect a model. In a terminal it asks; with `--source` it asks nothing and suits scripts.
+Connect a model. In a terminal it asks, and offers `kt-biome` below the ways to a model; with
+`--source` it asks nothing and suits scripts.
 
 ```
 kt setup

@@ -226,11 +226,17 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的生物也生效。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`；不填就用设置时连接的那只。返回 `{creature, folder, message}`。 |
+| `GET /api/setup/offers` | `{offers}`：KT 推荐、这里还没装、在这台主机上用得到，而且这位用户没有收起的包，每个是 `{package, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`；`state` 是 `missing`，包随 KT 附上时是 `ready`。 |
+| `POST /api/setup/offers/{package}` | 安装其中一个：`{offer, problem}`，其中一个是 null。 |
+| `DELETE /api/setup/offers/{package}` | 不再向这位用户提起它。 |
 | `GET /api/setup/tutorial` | 练习用的会话与当前这一课：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
 | `POST /api/setup/tutorial` | 教学的一步：`{action, demo?, lesson?}`。`start` 打开练习会话，`act` 做这一课的动作，`done` 标记 `lesson` 完成，`next` 到下一课，`leave` 结束（之后开始下一个会话时，练习会话会结束，那次回应里的 `put_away` 是它的 id；重启后也不会再回来，但留在历史里），`remove` 删除练习文件夹。返回同样的内容；`act` 之后 `todo` 是 `{session_id, send, open, card}`：要发给生物的消息，或要显示的东西，`card` 为 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一个问题已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供设置。 |
 | `POST /api/setup/withdraw` | 不再使用另一个程序的登录：`{source}`。 |
+| `GET /api/lessons` | 用户看过哪些页面演示：`{new, way, seen}`。`new`：KT 第一次询问时，他还没有已保存的会话。`way`：他想先要什么，`creature`、`gem` 或空字符串。`seen`：演示的 id。 |
+| `POST /api/lessons/way` | 用户想先要什么：`{way}`。 |
+| `POST /api/lessons/{lesson}` | 一个演示开始，并算作看过：`{by_itself}`。返回 `{begins}`；想自己打开但已经看过时为 false。 |
 
 ## 开放了什么
 
@@ -333,11 +339,11 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
 （`{"id", "name", "above"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
-Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。那里的行还有 `studio`：Studio 养生物用的会话是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它继续；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
+Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。`also_in` 是团队在其他机器上的生物所在的其他项目的 id：这样的项目不会再算一次、也不会再列一次这个会话。那里的行还有 `studio`：Studio 养生物用的会话是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它继续；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
-最多 200 个字符；调用有文件、生物或频道的名称时，写在 `args`，每项 `{name, value}`）。所列是该生物最早的一个未答问题，`count` 是它未答问题的总数。生物所在的机器不在时，它的问题以 `away_at` 写明那台机器；回答会在这里等到机器回来。Studio 的行（`kept_by.kind` 是 `studio`）另有 `called`，即在那里说话的生物要显示的名字：`{"keeper": "tea-friend"}`。比较中的行还有 `generation`，即在那里说话的是哪一代：`{"id", "at", "by", "why", "now"}`。
+最多 200 个字符；调用有文件、生物或频道的名称时，写在 `args`，每项 `{name, value}`）。所列是该生物最早的一个未答问题，`count` 是它未答问题的总数。生物所在的机器不在时，它的问题以 `away_at` 写明那台机器；回答会在这里等到机器回来。Studio 的行（`kept_by.kind` 是 `studio`）另有 `called`，即在那里说话的生物要显示的名字：`{"keeper": "tea-friend"}`。比较中的行还有 `generation`，即在那里说话的是哪一代：`{"id", "at", "by", "why", "now"}`。运行中的团队有一部分所在的机器不在时，`parts_away` 列出这些机器；`turn` 只说其余部分的状态。
 
 加上 `?since=<mark>` 时，回答是 `{"mark", "whole", "rows", "gone"}`：带有该 `mark` 的那次回答之后有变化的列，以及已经不在的每一列的 `id`。`mark` 为空或无法识别时是完整列表（`whole` 为真）。`?told=true` 供刚从 `/ws/changes` 得知变化的一方使用：列表可以和那则通知一样新。
 
@@ -656,7 +662,8 @@ job 不存在时返回 404。
 生物在服务器里运行时为 `{"separate": false, "state": "ready"}`。否则 `state` 是
 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，并带有 `since`（秒）、`crashes`、
 `exit_code`、`left_out`（没有重新打开的会话）和 `next_try`（KT 何时再启动停下的进程，
-自 1970 年起的秒数，否则为 `null`）。两种情况都有 `disk_full`：KT 的磁盘是否满了、只能读取。`WS /ws/changes` 以 `node` 这一类通知变化。
+自 1970 年起的秒数，否则为 `null`）。`busy` 的进程没有回应的时间比 `KT_LOOP_END_SECONDS` 还多
+10 秒时，`hangs` 为 true；页面这时会提供重新启动，被结束的轮次等用户决定。两种情况都有 `disk_full`：KT 的磁盘是否满了、只能读取。`WS /ws/changes` 以 `node` 这一类通知变化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 
@@ -1327,8 +1334,9 @@ Response：`{"status": "removed", "name"}`。
   `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；用户每走一步
   `{type: "guide", guide, at, ended}`（`ended` 为空、`done` 或 `closed`）；链接 `/?open=PLACE&point=ID` 的指引用
   `{type: "take", guide}` 取得。
-- 送出：`{type: "look", ask}` 询问画面上有哪些有名称的控件；`{type: "point", ask?, guide, steps}`，步骤为
+- 送出：`{type: "look", ask}` 询问画面上有哪些有名称的控件；`{type: "point", ask?, guide, steps, lesson}`，步骤为
   `{control, text, done, unless?}`。回应 `take` 时没有 `ask`；指引已不存在时没有步骤。
+  `lesson` 是 KT 自己的演示的 id，文字由页面自己提供；不是演示时为空字符串。
 
 ### `WS /ws/logs`
 

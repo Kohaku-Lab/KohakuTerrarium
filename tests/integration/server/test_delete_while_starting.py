@@ -412,6 +412,8 @@ async def test_a_stop_goes_before_the_return_of_a_machine(
             what="the end of the return",
         )
         assert await running() == []
+        saved = (await one.http.get("/sessions", params={"refresh": True})).json()
+        assert {row["stop_reason"] for row in saved["sessions"]} == {"user"}
 
         await one.leave()
         await one.restart_worker()

@@ -1,18 +1,30 @@
 /**
- * The steps of setup in a page: `model`, `approvals`, `start`, or `done` when
- * no first session has to be begun. An attempt that runs stands over `model`.
+ * The steps of setup in a page: `way` (a creature or a Gems) for somebody new, `model`,
+ * `approvals`, `start`, or `done` when no first session has to be begun. On the way to a
+ * Gems its own setup follows the model. An attempt that runs stands over `model`.
  */
 
 import { computed, onScopeDispose, ref, watch } from "vue"
 
+import { useGemsStore } from "@/state/gems/gems"
+import { chooseWay, kept, loadKept } from "@/features/pointing/lessons/lessons"
 import { openFirstSession, openTutorial, errorOf } from "@/features/setup/sessions"
 import { changed, requestFor } from "@/features/setup/screen/attempt/requests"
 import { useAttempt } from "@/features/setup/screen/attempt/useAttempt"
-import { backToAsker, backToBefore, keepView, onwards, ownFolder, setup } from "@/state/setup/state"
+import {
+  backToAsker,
+  backToBefore,
+  keepView,
+  onwards,
+  ownFolder,
+  setup,
+  unfinished,
+} from "@/state/setup/state"
 import { useAuditStore } from "@/state/audit/audit"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { openSettingsSection } from "@/state/settings/settingsNav"
+import { asksWay } from "@/features/setup/way"
 import { besideServer } from "@/platform/hosts/sameComputer"
 import { setupAPI } from "@/state/setup/setupApi"
 
@@ -65,9 +77,30 @@ export function useSetupFlow({ again = false } = {}) {
 
   async function open() {
     if (!view.value) keepView(await setupAPI.view())
+    if (!again) await loadKept()
+    if (!again && asksWay(view.value)) return void (stage.value = "way")
+    if (stage.value === "way") stage.value = "model"
     if (guest.value) return
     if (!again && view.value.connected) afterModel()
     else await search()
+  }
+
+  const toGem = computed(() => !again && kept.way === "gem")
+
+  const choose = (way) =>
+    guarded(way, async () => {
+      await chooseWay(way)
+      if (toGem.value && !needsModel()) await onToGem()
+      else await open()
+    })
+
+  const needsModel = () => (guest.value ? view.value.needed : !view.value.connected)
+
+  /** The setup of a Gems, which takes the place of a first session. */
+  async function onToGem() {
+    if (unfinished(view.value) && !guest.value) await setupAPI.dismiss()
+    await onwards(() => useGemsStore().openFirst())
+    keepView(await setupAPI.view())
   }
 
   async function onConnected(event) {
@@ -81,6 +114,7 @@ export function useSetupFlow({ again = false } = {}) {
   }
 
   function afterModel() {
+    if (toGem.value) return void guarded("gem", onToGem)
     if (!view.value.approvals.answered) stage.value = "approvals"
     else if (again && backToAsker()) return
     else stage.value = asksHowToBegin() ? "start" : "done"
@@ -142,7 +176,8 @@ export function useSetupFlow({ again = false } = {}) {
 
   const later = () =>
     guarded("later", async () => {
-      await setupAPI.dismiss()
+      if (stage.value === "way") await chooseWay("creature")
+      if (!guest.value) await setupAPI.dismiss()
       keepView(await setupAPI.view())
       if (again) backToBefore()
     })
@@ -155,9 +190,12 @@ export function useSetupFlow({ again = false } = {}) {
     return { ...question, options: [...question.options, lessons] }
   })
 
+  const refresh = async () =>
+    stage.value === "way" ? keepView(await setupAPI.view()) : await open()
   watch(
     () => useLocaleStore().locale,
-    () => stage.value === "model" && !attempt.request.value && open().catch(() => {}),
+    () =>
+      ["way", "model"].includes(stage.value) && !attempt.request.value && refresh().catch(() => {}),
   )
   open().catch((err) => (error.value = errorOf(err)))
 
@@ -172,6 +210,8 @@ export function useSetupFlow({ again = false } = {}) {
     remote,
     attempt,
     beginning,
+    toGem,
+    choose,
     open,
     search,
     pick,

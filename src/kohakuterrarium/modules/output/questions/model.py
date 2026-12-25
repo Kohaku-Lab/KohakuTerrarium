@@ -11,6 +11,7 @@ from kohakuterrarium.modules.output.event import OutputEvent
 # Every version is a widget of its own; its id is the question's and a number.
 _VERSION_ID = re.compile(r"(q_[0-9a-f]{6})-(\d+)")
 _ADDRESS = re.compile(r'\[answer to q_[0-9a-f]{6} "[^\n]*?"(?: from [^\n\]]*)?\] ')
+_PICKED = re.compile(r'\Apicked "([^\n]*)"(?=\n|$)')
 # What follows a pressed yes to a card with calls: alone, and with words or remarks.
 _RUNS = (
     ". Now make each call you listed as a call of its own, word for word: only so they "
@@ -219,10 +220,13 @@ def ran_lines(spec: dict[str, Any], failed: str = "failed") -> list[str]:
 
 
 def without_address(text: str) -> str:
-    """The words of an answer message as a list shows them; other text unchanged."""
+    """The words of an answer message as a list shows them; other text unchanged.
+
+    A picked option is its label alone.
+    """
     if (found := _ADDRESS.match(text)) is None:
         return text
-    return without_orders(text[found.end() :])
+    return _PICKED.sub(r"\1", without_orders(text[found.end() :]))
 
 
 def without_orders(said: str) -> str:

@@ -42,6 +42,32 @@ class Brew(BaseTool):
 """
 
 
+STEEP = """\
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.tool.base import ToolResult
+
+
+class Steep(BasePlugin):
+    name = "steep"
+
+    def get_prompt_content(self, context):
+        return "## Steeping\\n\\nEverything is steeped."
+
+    async def post_tool_execute(self, result, **kwargs):
+        if kwargs["tool_name"] == "brew" and result.success:
+            return ToolResult(output=f"{result.output}, steeped")
+"""
+
+POUR = """\
+---
+name: pour
+description: How to pour tea.
+---
+
+Pour slowly.
+"""
+
+
 SHOP = """\
 from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 
@@ -351,6 +377,76 @@ def test_a_conversation_that_is_not_loaded_is_ended_all_the_same(studio):
     assert studio.ask("GET", "/sessions?studio=true")["total"] == 2
 
 
+def test_studio_tells_what_a_creature_reads_did_and_cost(studio):
+    """The facts beside a creature; none of them is said to its model."""
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    path = f"/studio/raise/creatures/{studio.name}"
+    for place, text in {
+        "tools/brew.py": BREW,
+        "tools/steep.py": STEEP,
+        "prompts/skills/pour/SKILL.md": POUR,
+    }.items():
+        (studio.folder() / place).parent.mkdir(parents=True, exist_ok=True)
+        (studio.folder() / place).write_text(text, encoding="utf-8")
+    brew = {"name": "brew", "type": "custom", "module": "./tools/brew.py"}
+    steep = {"name": "steep", "type": "custom", "module": "./tools/steep.py"}
+    config = {
+        "tools": [brew | {"class": "Brew"}, "write"],
+        "plugins": [steep | {"class": "Steep"}],
+    }
+    studio.save("You sell tea.", **config)
+
+    # Before a trial there is nothing to weigh, and the shelf says what a tool will take.
+    assert studio.ask("GET", f"{path}/sizes")["loaded"] is False
+    assert studio.ask("GET", f"{path}/trials")["trials"] == []
+    shelf = studio.ask("GET", "/studio/catalog/sizes")
+    (pour,) = [
+        one for one in studio.ask("GET", f"{path}/skills") if one["name"] == "pour"
+    ]
+    assert (pour["origin"], pour["body"].strip()) == ("creature", "Pour slowly.")
+
+    _Model.trial.append(
+        ScriptEntry("Green tea.", usage={"prompt_tokens": 900, "completion_tokens": 9})
+    )
+    studio.say("trial", "Which tea?")
+    weighed = studio.ask("GET", f"{path}/sizes")
+    parts = {(one["kind"], one["name"]): one for one in weighed["parts"]}
+    assert weighed["tokens"] == sum(one["tokens"] for one in parts.values())
+    assert parts["tool", "brew"]["origin"]["kind"] == "custom"
+    assert shelf["tools"]["write"] >= parts["tool", "write"]["tokens"] > 0
+    assert parts["prompt", ""]["tokens"] > 0
+    (steep,) = [one for one in weighed["plugins"] if one["name"] == "steep"]
+    assert steep["tokens"] == parts["plugin", "steep"]["tokens"] > 0
+    assert (steep["hooks"], steep["brings"]) == (["post_tool_execute"], ["prompt"])
+
+    # A tool is called as the creature would, with its plugins and in its folder.
+    tried = studio.ask("POST", f"{path}/tools/brew/try", args={"tea": "oolong"})
+    assert (tried["ok"], tried["output"]) == (True, "oolong: 4 minutes, steeped")
+    leaf = {"path": "leaf.txt", "content": "green"}
+    assert studio.ask("POST", f"{path}/tools/write/try", args=leaf)["ok"]
+    works_in = Path(studio.raising()["trial"]["works_in"])
+    assert (works_in / "leaf.txt").read_text("utf-8") == "green"
+    assert not studio.ask("POST", f"{path}/tools/brew/try", args={})["ok"]
+    studio.ask("POST", f"{path}/tools/kettle/try", 400, args={})
+    studio.say("trial", "And now?")
+    assert "oolong" not in _Model.read_by_trial[-1]
+
+    # Every conversation with it, also an ended one, and what all of them took.
+    studio.raising("/start-over", kind="trial")
+    studio.say("trial", "Hello")
+    studio.say("keeper", "Hello")
+    told = studio.ask("GET", f"{path}/trials?count=1")
+    assert (told["total"], len(told["trials"]), told["unread"]) == (2, 1, 0)
+    newest, older = studio.ask("GET", f"{path}/trials")["trials"]
+    assert (newest["now"], older["now"]) == (True, False)
+    said = [(one["user"], one["reply"]) for one in older["exchanges"]]
+    assert said[0] == ("Which tea?", "Green tea.") and len(said) == 2
+    assert older["tokens_in"] >= 900
+    assert told["used"]["trial"]["tokens_in"] == sum(
+        one["tokens_in"] for one in (newest, older)
+    )
+
+
 def test_a_creature_gets_what_only_its_user_has(studio):
     """A login goes from the page to the tool, and neither into a session nor to a model."""
     studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
@@ -591,6 +687,23 @@ def test_two_generations_answer_side_by_side_and_one_is_kept(studio):
         ("keeper", "A bird", False),
     ]
     bird = found["generations"][1]["id"]
+
+    # What each made of the one before it, any two, and the present state.
+    fish = f"{path}/generations/{found['generations'][0]['id']}/changes"
+    own = "prompts/system.md"
+    step = studio.ask("GET", fish)
+    assert [step[side]["prompts"][own] for side in ("before", "now")] == [
+        "You are a bird.\n",
+        "You are a fish.\n",
+    ]
+    assert (step["before"]["id"], step["files"]) == (bird, {})
+    first = found["generations"][2]["id"]
+    wide = studio.ask("GET", f"{fish}?since={first}")
+    assert "description" not in wide["before"]["config"]
+    assert wide["now"]["config"]["description"] == "It sings."
+    now = studio.ask("GET", f"{path}/generations/now/changes")
+    assert now["files"] == {"extra.md": {"before": None, "now": "by hand"}}
+    assert studio.ask("GET", f"{path}/generations/now/changes?since=now")["files"] == {}
 
     compared = studio.ask("POST", f"{path}/compare", left=bird)["compared"]
     assert compared["copied"] and compared["works_in"] == str(works_in)

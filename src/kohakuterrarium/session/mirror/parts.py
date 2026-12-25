@@ -8,6 +8,7 @@ from typing import Any
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.session.machines.holder import MACHINE_KEYS
 from kohakuterrarium.session.machines.parts import (
+    AHEAD_KEY,
     COMPLETE_KEY,
     PART_KEY,
     branch_of,
@@ -27,6 +28,8 @@ class MirrorPartsMixin:
     path_of: Callable[[str], Path]
     release: Callable[[str], None]
     store_for: Callable[[str], SessionStore]
+    # Owned by the metadata part.
+    _clock_ahead: Callable[[str], float]
     # Owned by the owners part.
     _deleted: set[str]
     _handed_to: dict[str, tuple[str, object]]
@@ -63,6 +66,7 @@ class MirrorPartsMixin:
         part = self._parting(session_id, sender).get("part")
         if part is None or part["id"] != part_id:
             return False
+        part[AHEAD_KEY] = self._clock_ahead(sender)
         self.store_for(part_id).meta.update({"on_node": sender, PART_KEY: part})
         return True
 

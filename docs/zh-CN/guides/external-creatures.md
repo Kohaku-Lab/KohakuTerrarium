@@ -109,6 +109,7 @@ class MyHarnessCreature(ExternalCreature):
 - **`pre_tool_hook(name, args)`** 为 harness 内置工具运行 `pre_tool_execute` 插件链但不执行任何东西，返回 `HookDecision`（`allow`、带新 `args` 的 `modify`、或带 `message` 的 `deny`）。请按相近的 KT 工具命名内置工具（`bash`、`read`、`write` 等），以便感知路径和命令的插件应用其规则。
 - **`request_approval(title, details, options, *, default=None, timeout_s=None)`** 显示与 permgate 相同的确认对话框，返回所选选项 id（无人回答时返回默认值）。
 - **输出接收器**：`emit_text`、`emit_thought`、`emit_activity(kind, payload)`（`tool_start` / `tool_update` / `tool_done` / `tool_error`，payload 含 `id`、`name`、`args`、`output`、`error`）、`emit_usage`、`emit_image` 和 `end_turn(reason, error=None)`。未声明接口的接收器会丢弃输入；`end_turn` 之后的输出被丢弃。
+- **什么都没来**的时间到了 20 秒，聊天会像对模型一样，说服务收到了请求，还没有开始回答。时间从这一轮开始、以及最后一个工具调用结束时算起，到有文字或下一个调用为止。有推理内容时改说模型在思考。在 `run_turn` 里，`tell_sign(Sign.THINKS)` 不带文字也能告知这件事，`tell_sign(Sign.WORKS)` 表示有动静（`kohakuterrarium.llm.stream.signs`）。没有声明 `activity` 的 harness 不会有这一行，因为 KT 不知道它的工具调用。
 - **`session_store`**：生物的会话存储，或 `None`。
 
 ## 将后端绑定到生物类

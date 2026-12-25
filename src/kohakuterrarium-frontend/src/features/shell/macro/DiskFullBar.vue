@@ -15,7 +15,7 @@ const { t } = useI18n()
 const node = useNodeProcessStore()
 const bar = ref(null)
 useTopBar(bar)
-const shown = computed(() => node.isDiskFull && !node.isStopped && !serverSilent.value)
+const shown = computed(() => node.isDiskFull && !node.isStopped && !node.hangs && !serverSilent.value)
 </script>
 
 <style scoped>

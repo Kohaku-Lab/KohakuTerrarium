@@ -39,7 +39,8 @@ RAN_ALREADY = (
 OPENED_AGAIN = "{name} was open here already and took it over"
 NO_WINDOW = (
     "no new window came within {seconds:g} s; it may be a program without one, slow, "
-    "or in a window the user has open"
+    "or in a window the user has open. An app that starts for the first time at times "
+    "shows none: open it once more then"
 )
 
 

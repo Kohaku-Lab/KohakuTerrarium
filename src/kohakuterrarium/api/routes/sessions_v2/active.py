@@ -440,8 +440,7 @@ async def active_session_rows(service: TerrariumService) -> list[dict]:
     visible on the next read.
     """
     await follow_sessions(service)
-    sessions = await asyncio.to_thread(lifecycle.list_sessions, service)
-    return [s.to_dict() for s in sessions]
+    return [one.to_dict() for one in await lifecycle.listed_sessions(service)]
 
 
 async def active_session_row(service: TerrariumService, session_id: str) -> dict:

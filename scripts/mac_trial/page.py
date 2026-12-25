@@ -5,6 +5,8 @@ import json
 import threading
 from pathlib import Path
 
+from local_server import LocalServer
+
 PAGE = """<!doctype html><meta charset="utf-8"><title>Trial page</title>
 <style>body { margin: 0 } * { box-sizing: border-box }
 #press { position: absolute; left: 20px; top: 20px; width: 160px; height: 40px }
@@ -20,9 +22,11 @@ const paper = document.getElementById("paper"), field = document.getElementById(
 document.getElementById("press").onclick = () => say("pressed")
 field.oninput = () => say("input", { text: field.value })
 for (const kind of ["mousedown", "mouseup", "dblclick", "contextmenu", "mousemove"])
-  paper.addEventListener(kind, (e) => (kind != "mousemove" || e.buttons) &&
+  paper.addEventListener(kind, (e) => (kind != "mousemove" || held) &&
     say(kind, { x: e.offsetX, y: e.offsetY, button: e.button, buttons: e.buttons }))
-let last = 0
+let last = 0, held = false
+addEventListener("mousedown", () => { held = true }, true)
+addEventListener("mouseup", () => { held = false }, true)
 addEventListener("scroll", () => {
   if (performance.now() - last > 100) { last = performance.now(); say("scroll", { y: scrollY }) }
 })
@@ -59,7 +63,7 @@ class Page:
             def log_message(self, *_said) -> None:
                 pass
 
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Answers)
+        server = LocalServer(0, Answers)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.address = f"http://127.0.0.1:{server.server_port}/"
 

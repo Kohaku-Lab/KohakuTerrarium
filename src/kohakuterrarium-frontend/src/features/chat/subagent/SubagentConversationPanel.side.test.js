@@ -186,3 +186,18 @@ it("emits polled titles only for the current target and not after disposal", asy
   await flushPromises()
   expect(onMetadata).toHaveBeenCalledTimes(events)
 })
+
+it("says why a question got no answer, until the next one is asked", async () => {
+  const ended = transcript("error")
+  const reached = { code: "cost_reached", limit: "2.00", cost: "2.00" }
+  Object.assign(ended.meta, { error: "Stopped: the limit is reached", stop_parts: reached })
+  terrariumAPI.getSubagentConversation.mockResolvedValue(ended)
+  const wrapper = show()
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toBe("Stopped: the limit is reached")
+  terrariumAPI.getSubagentConversation.mockResolvedValue(transcript("running"))
+  await wrapper.get("textarea").setValue("And now?")
+  await wrapper.get("textarea").trigger("keydown", { key: "Enter" })
+  await flushPromises()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+})

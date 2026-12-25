@@ -356,7 +356,8 @@ tags:
 | `GET /api/catalog/builtins/models` | List configured LLM profiles. |  |
 | `GET /api/catalog/builtins/outputs` |  |  |
 | `GET /api/catalog/builtins/plugin_hooks` |  |  |
-| `GET /api/catalog/builtins/plugins` | Builtin + workspace + installed-package plugins. |  |
+| `GET /api/catalog/builtins/plugins` | Builtin + workspace + installed-package plugins, each with its hooks. |  |
+| `GET /api/catalog/builtins/sizes` | Tokens that each tool, sub-agent and trigger adds to every request, by name. |  |
 | `GET /api/catalog/builtins/subagents` |  |  |
 | `GET /api/catalog/builtins/subagents/{name}/doc` |  |  |
 | `GET /api/catalog/builtins/tools` | Builtin + workspace + installed-package tools. |  |
@@ -376,7 +377,7 @@ tags:
 | `POST /api/catalog/manifest/sync` |  | `{kind*, name*}` |
 | `POST /api/catalog/marketplace/install` | Resolve and install a package spec, blocking until completion. | `{spec*, name, editable, on_node}` |
 | `POST /api/catalog/marketplace/install-file` | Install the package in a zip file, which is the body of the request, on this machine or `on_node`. | `?filename*, on_node` |
-| `GET /api/catalog/marketplace/packages` | List packages using first-source-wins deduplication. |  |
+| `GET /api/catalog/marketplace/packages` | List packages using first-source-wins deduplication; `recommended` names those KT recommends on this machine. |  |
 | `GET /api/catalog/marketplace/packages/{name}` | Detail view for a single package (resolves to newest non-yanked version). |  |
 | `POST /api/catalog/marketplace/refresh` | Refetch every source and replace the on-disk cache. |  |
 | `GET /api/catalog/marketplace/search` | Substring + tag + author filter. | `?q, tag, author` |
@@ -538,6 +539,9 @@ tags:
 | `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer}` |
 | `POST /api/setup/detect` | Look for logins, keys and servers on the host and return the view. | `?lang` |
 | `POST /api/setup/dismiss` | Leave setup; it does not open by itself again. |  |
+| `GET /api/setup/offers` | The recommended packages this caller was not told of yet; none for one who may not install them. | `?lang` |
+| `DELETE /api/setup/offers/{package}` | Do not mention a recommended package to this user again. |  |
+| `POST /api/setup/offers/{package}` | Install a recommended package; `offer` as it is then, or the `problem`. | `?lang` |
 | `POST /api/setup/reopen` | Offer setup again. |  |
 | `POST /api/setup/start` | Prepare the first creature and its folder; the screen opens the session. | `?lang` `{choice}` |
 | `GET /api/setup/tutorial` | The practice session and the lesson the user is in. | `?lang` |
@@ -774,7 +778,8 @@ tags:
 | `GET /api/studio/catalog/models` | List configured LLM profiles. |  |
 | `GET /api/studio/catalog/outputs` |  |  |
 | `GET /api/studio/catalog/plugin_hooks` |  |  |
-| `GET /api/studio/catalog/plugins` | Builtin + workspace + installed-package plugins. |  |
+| `GET /api/studio/catalog/plugins` | Builtin + workspace + installed-package plugins, each with its hooks. |  |
+| `GET /api/studio/catalog/sizes` | Tokens that each tool, sub-agent and trigger adds to every request, by name. |  |
 | `GET /api/studio/catalog/subagents` |  |  |
 | `GET /api/studio/catalog/subagents/{name}/doc` |  |  |
 | `GET /api/studio/catalog/tools` | Builtin + workspace + installed-package tools. |  |
@@ -812,10 +817,15 @@ tags:
 | `POST /api/studio/raise/creatures/{name}/compare/say` | Give both the same messages, one after the other. | `{messages*}` |
 | `GET /api/studio/raise/creatures/{name}/generations` | The generations of a creature, the newest first, and what it was tried with. |  |
 | `POST /api/studio/raise/creatures/{name}/generations/{generation}` | Make the creature what it was in a generation, and end the comparison. |  |
+| `GET /api/studio/raise/creatures/{name}/generations/{generation}/changes` | What is different in a generation from another one, or from the one before it. | `?since` |
 | `POST /api/studio/raise/creatures/{name}/name` | Give the creature another name; its conversations go along. | `{name*, description}` |
 | `POST /api/studio/raise/creatures/{name}/open` |  | `{kind*}` |
 | `POST /api/studio/raise/creatures/{name}/restore` | Make files of the creature what they were then. | `{files*}` |
+| `GET /api/studio/raise/creatures/{name}/sizes` | Tokens of each part that the loaded trial reads with every request. |  |
+| `GET /api/studio/raise/creatures/{name}/skills` | The skills of a creature with their text. |  |
 | `POST /api/studio/raise/creatures/{name}/start-over` |  | `{kind*}` |
+| `POST /api/studio/raise/creatures/{name}/tools/{tool}/try` | Call a tool once as the creature on trial; `{ok, output, error, line, seconds}`. | `{args}` |
+| `GET /api/studio/raise/creatures/{name}/trials` | Every trial of a creature with its last exchanges, and what they all cost. | `?count, said` |
 | `POST /api/studio/raise/creatures/{name}/values` | Keep values for the `${VAR}` of its config in the key store of KT. | `{values*}` |
 | `POST /api/studio/raise/creatures/{name}/wake` | Send the trial now what one of its timers or schedules sends when it is due. | `{trigger*}` |
 | `POST /api/studio/raise/creatures/{name}/works-in` | Have the trial work in another folder. | `{folder*}` |
@@ -834,6 +844,14 @@ tags:
 | `POST /api/studio/workspace/open` |  | `{path*, unless_open}` |
 | `POST /api/studio/workspace/package` | Make a package of parts of the open workspace, and link it as an installed one. | `{name*, folder*, parts}` |
 | `GET /api/studio/workspace/project` |  |  |
+
+## `/api/lessons`
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/lessons` | `new`, `way` and the ids of the lessons `seen`. |  |
+| `POST /api/lessons/way` | Remember what the user wanted first. | `{way}` |
+| `POST /api/lessons/{lesson}` | Remember that a lesson is shown; `begins` says whether it may be now. | `{by_itself}` |
 
 ## `/api/pearls`
 

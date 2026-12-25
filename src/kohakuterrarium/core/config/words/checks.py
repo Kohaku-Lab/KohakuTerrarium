@@ -109,12 +109,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{key}`은(는) pip으로 설치할 수 있는 표기가 아닙니다: {library}",
         "`{key}` kann pip so nicht installieren: {library}",
     ),
-    "{path} has no {file}": (
-        "{path} 裡沒有 {file}",
-        "{path} 里没有 {file}",
-        "{path} に {file} がありません",
-        "{path}에 {file}이(가) 없습니다",
-        "In {path} fehlt {file}",
+    "{path} has no {entry}": (
+        "{path} 裡沒有 {entry}",
+        "{path} 里没有 {entry}",
+        "{path} に {entry} がありません",
+        "{path}에 {entry}이(가) 없습니다",
+        "In {path} fehlt {entry}",
     ),
     "This file is not there: {path}": (
         "沒有這個檔案：{path}",

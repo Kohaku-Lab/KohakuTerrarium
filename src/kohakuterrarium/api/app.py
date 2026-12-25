@@ -91,6 +91,7 @@ from kohakuterrarium.api.routes.machines import nodes as nodes_route
 from kohakuterrarium.api.routes import own_node
 from kohakuterrarium.api.link.routes import router as link_router
 from kohakuterrarium.api.routes import given as given_routes
+from kohakuterrarium.api.routes import lessons as lessons_route
 from kohakuterrarium.api.routes import setup as setup_route
 from kohakuterrarium.api.routes.attach import files as catalog_attach_files
 from kohakuterrarium.api.routes.attach import policies as attach_policies
@@ -680,6 +681,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     # frontend settings contract.
     app.include_router(identity_llm.router, prefix="/api/settings", tags=["identity"])
     app.include_router(identity_audit.router, prefix="/api/audit", tags=["identity"])
+    app.include_router(lessons_route.router, prefix="/api/lessons", tags=["identity"])
     app.include_router(
         identity_module_defaults.router, prefix="/api/settings", tags=["identity"]
     )
