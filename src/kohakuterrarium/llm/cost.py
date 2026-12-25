@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from kohakuterrarium.llm.cache_lifetime import chose_longer
+from kohakuterrarium.llm.cache_lifetime import lasts_longer
 from kohakuterrarium.llm.media.made import MediaMade
 from kohakuterrarium.llm.presets.media_prices import media_price_of
 from kohakuterrarium.llm.presets.prices import Rates, price_of
@@ -169,7 +169,9 @@ def call_cost(llm: Any, usage: Mapping[str, Any]) -> dict[str, float]:
     rates = price and price.at(_count(usage, "prompt_tokens"), tier=str(tier))
     dollars = None
     if rates:
-        dollars = _dollars(rates, usage, chose_longer(model, extra))
+        promise = getattr(llm, "cache_promise", None)
+        promised = promise() if callable(promise) else None
+        dollars = _dollars(rates, usage, lasts_longer(model, extra, promised))
     return _shape(usage, dollars, covered)
 
 
