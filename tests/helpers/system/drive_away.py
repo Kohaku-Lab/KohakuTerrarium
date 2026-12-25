@@ -23,9 +23,12 @@ def _kill_windows(folder: str) -> int:
     kernel.GetFinalPathNameByHandleW.argtypes = [handle, ctypes.c_wchar_p] + [
         ctypes.c_ulong
     ] * 2
-    kernel.GetFileType.argtypes = kernel.CloseHandle.argtypes = [handle]
-    kernel.CreateEventW.argtypes = [handle, ctypes.c_int, ctypes.c_int, handle]
-    kernel.CreateEventW.restype = handle
+    kernel.GetFileType.argtypes = [handle]
+    # Its calls keep the GIL.
+    alone = ctypes.PyDLL("kernel32")
+    alone.CloseHandle.argtypes = [handle]
+    alone.CreateEventW.argtypes = [handle, ctypes.c_int, ctypes.c_int, handle]
+    alone.CreateEventW.restype = handle
     killed = 0
     name = ctypes.create_unicode_buffer(4096)
     for number in range(4, _MOST_HANDLES, 4):
@@ -36,10 +39,11 @@ def _kill_windows(folder: str) -> int:
             continue
         if not name.value.lower().startswith("\\\\?\\" + folder.lower() + "\\"):
             continue
-        kernel.CloseHandle(number)
-        # Something that is no file takes the number, so that no other file gets it.
+        # Something that is no file takes the number, so that no other file gets it. No
+        # other thread of Python comes in between, or it would lose a file of its own.
+        alone.CloseHandle(number)
         for _ in range(_TRIES):
-            if kernel.CreateEventW(None, 1, 0, None) == number:
+            if alone.CreateEventW(None, 1, 0, None) == number:
                 break
         killed += 1
     return killed

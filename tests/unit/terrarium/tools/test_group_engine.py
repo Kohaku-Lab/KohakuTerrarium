@@ -27,7 +27,7 @@ from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
 from kohakuterrarium.terrarium.child_model import resolve_spawn_model
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
-from tests.unit.terrarium.tools.team import family
+from tests.unit.terrarium.tools.team import family, living, living_family
 
 
 class _RegistryAgent:
@@ -121,7 +121,8 @@ class TestToolRegistration:
 
 class TestGroupStatusBehaviour:
     async def test_status_lists_group_members_and_self(self):
-        t = await _privileged_pair()
+        t = await living("root", "bob")
+        t.get_creature("root").is_privileged = True
         try:
             root = t.get_creature("root")
             tool = status_mod.GroupStatusTool()
@@ -139,7 +140,7 @@ class TestGroupStatusBehaviour:
             await t.shutdown()
 
     async def test_any_member_sees_the_group_but_only_its_own_messages(self):
-        t = await family()
+        t = await living_family()
         try:
             env = t._environments[t.get_creature("root").graph_id]
             await env.shared_channels.get("shared").send(
@@ -159,9 +160,7 @@ class TestGroupStatusBehaviour:
 
             seen = await status("lead")
             assert "Creatures below you: 1 of 16. Group: 6 of 9." in seen
-            assert "- lead (you): idle, child of root, at most 16 below it" in (
-                seen.replace("not_started", "idle")
-            )
+            assert "- lead (you): idle, child of root, at most 16 below it" in seen
             assert "child of you, cannot spawn" in seen
             assert "- team (closed, made by lead): (none) → (none)" in seen
             assert ": root → boss, stranger" in seen
@@ -171,7 +170,7 @@ class TestGroupStatusBehaviour:
             await t.shutdown()
 
     async def test_a_creature_that_may_not_spawn_gets_no_list_of_configs(self):
-        t = await family()
+        t = await living_family()
         try:
             for left, listed in ((1, True), (0, False)):
                 t.get_creature("kid").spawn = SpawnConfig(limit=left)
@@ -183,14 +182,8 @@ class TestGroupStatusBehaviour:
             await t.shutdown()
 
     async def test_status_include_history_serializes_messages(self):
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_channel("chat")
-            .with_connection("root", "bob", channel="chat")
-            .build()
-        )
+        t = await living("root", "bob")
+        await t.connect("root", "bob", channel="chat")
         t.get_creature("root").is_privileged = True
         try:
             root = t.get_creature("root")

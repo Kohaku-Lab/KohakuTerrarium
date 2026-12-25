@@ -47,9 +47,11 @@ def _engine(*listeners):
         ([ANN, BOB], "cem", "@all look", ALL, NOBODY),
         # A name nobody has changes nothing.
         ([ANN, BOB], None, "@dora look", NOBODY, ["ann"]),
-        # A machine that did not say who listens there counts as one listener.
+        # A machine that did not say yet who listens there: nobody waits for that, unless
+        # there are two listeners in any case.
         ([UNKNOWN], "ann", "done", NOBODY, ALL),
-        ([UNKNOWN, BOB], "ann", "done", NOBODY, NOBODY),
+        ([UNKNOWN, BOB], "ann", "done", NOBODY, ALL),
+        ([UNKNOWN, ANN, BOB], "cem", "done", NOBODY, NOBODY),
     ],
 )
 def test_who_reads_a_message_at_once(listeners, sender, text, named, now):

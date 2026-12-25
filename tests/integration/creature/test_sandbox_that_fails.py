@@ -123,7 +123,7 @@ async def test_the_start_tells_a_sandbox_that_cannot_be_made_once(tmp_path, caps
     config = {"name": "bob", "system_prompt": "You read.", "plugins": plugins}
     (bob / "config.yaml").write_text(json.dumps(config), encoding="utf-8")
     async with Terrarium(session_dir=str(tmp_path / "s"), pwd=str(tmp_path)) as engine:
-        await engine.add_creature(str(bob), llm=ScriptedLLM(["ok"]))
+        await engine.add_creature(str(bob), llm=ScriptedLLM(["ok"]), strict=False)
         tell_config_notes(engine.list_creatures())
         tell_guards(engine.list_creatures())
     said = capsys.readouterr().err

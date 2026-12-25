@@ -49,6 +49,7 @@ ASKED = {
     "q": "x",
     "name": "x",
 }
+CHECK = {"prompt": "x", "every_minutes": 5}
 BODY_OF = {
     "PUT asking": {"choice": "ask"},
     "POST chat": {"message": "x"},
@@ -58,6 +59,8 @@ BODY_OF = {
     "POST memory/take-over": {"folder": "x"},
     "POST active/look": {"look": "coral"},
     "POST input/answers": {"answers": [{"event_id": "e", "action_id": "ok"}]},
+    "POST triggers": CHECK,
+    "PUT triggers/{trigger_id:path}": CHECK,
     "POST undo": {"changes": [{"id": "c", "path": "x", "hunks": []}]},
 }
 MUTATIONS = {

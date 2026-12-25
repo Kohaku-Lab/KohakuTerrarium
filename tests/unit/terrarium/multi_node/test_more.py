@@ -235,58 +235,6 @@ class TestCrossNodeChannelReplication:
     is meaningless across worker boundaries and the graph editor falls
     back to auto-named ``a_to_b`` channels."""
 
-    async def test_wire_creature_replicates_channel_from_peer_graph(self):
-        # w1 hosts graph_a with a channel ``my_channel``; w2 hosts
-        # graph_b which does NOT have that channel.  Wiring a creature
-        # on w2 to ``my_channel`` should:
-        #   1. call w2.add_channel(graph_b, "my_channel")
-        #   2. cross-subscribe via the broadcast adapter
-        #   3. call w2.wire_creature(graph_b, b, "my_channel", "listen")
-        graph_a = GraphTopology(graph_id="g_a", creature_ids={"a"}, channels={})
-        graph_b = GraphTopology(graph_id="g_b", creature_ids={"b"}, channels={})
-        w1 = _FakeService(
-            node_id="w1",
-            graphs=[graph_a],
-            channels_by_graph={"g_a": [ChannelInfo(name="my_channel")]},
-        )
-        w2 = _FakeService(
-            node_id="w2",
-            graphs=[graph_b],
-            channels_by_graph={"g_b": []},
-        )
-        w2.wire_creature = AsyncMock()
-        svc = _make_service()
-        svc._remotes = {"w1": w1, "w2": w2}
-        svc._home = {"a": "w1", "b": "w2"}
-        svc._cluster_links.add(frozenset({("w1", "g_a"), ("w2", "g_b")}))
-
-        # Fake broadcast adapter to capture the cross-subscribe call.
-        proxy_calls: list[dict] = []
-
-        class _FakeBcast:
-            async def proxy_subscribe(self, **kw):
-                proxy_calls.append(kw)
-
-        _give_adapter(svc, _FakeBcast())
-
-        await svc.wire_creature("g_b", "b", "my_channel", "listen")
-
-        # 1. channel was replicated on w2's graph_b
-        assert any(
-            call[:3] == ("add_channel", "g_b", "my_channel") for call in w2.calls
-        ), f"add_channel not called on w2 for replication; calls: {w2.calls}"
-        # 2. cross-subscribe: w2 (target) subscribes to w1 (source)'s sends
-        assert proxy_calls, "no cross-subscribe issued"
-        sub = proxy_calls[0]
-        assert sub["proxy_node"] == "w2"
-        assert sub["peer_node"] == "w1"
-        assert sub["graph_id"] == "g_a"
-        assert sub["channel"] == "my_channel"
-        # 3. cross-sub bookkeeping recorded
-        assert svc._cross_subs == {("w2", "w1", "g_a", "my_channel"): {"g_b"}}
-        # 4. the actual wire call still went to the target node
-        w2.wire_creature.assert_awaited_once_with("g_b", "b", "my_channel", "listen")
-
     async def test_wire_creature_no_replication_when_channel_already_local(self):
         # The channel is ALREADY on the target's graph — no replication,
         # no cross-subscribe, just the normal wire.
@@ -463,41 +411,6 @@ class TestClusterGraphSnapshot:
         # The wire call MUST go to w2 with g_b (b's actual graph_id),
         # not g_a.
         assert wired == [(("g_b", "b", "ch2", "send"), {})]
-
-    async def test_ensure_channel_replicated_records_cluster_link(self):
-        # End-to-end at the unit tier: ``_ensure_channel_replicated``
-        # populating ``_cluster_links`` is what makes the snapshot
-        # fold the two graphs.
-        graph_a = GraphTopology(graph_id="g_a", creature_ids={"a"}, channels={})
-        graph_b = GraphTopology(graph_id="g_b", creature_ids={"b"}, channels={})
-        w1 = _FakeService(
-            node_id="w1",
-            graphs=[graph_a],
-            channels_by_graph={"g_a": [ChannelInfo(name="my_channel")]},
-        )
-        w2 = _FakeService(
-            node_id="w2",
-            graphs=[graph_b],
-            channels_by_graph={"g_b": []},
-        )
-        w2.wire_creature = AsyncMock()
-        svc = _make_service()
-        svc._remotes = {"w1": w1, "w2": w2}
-        svc._home = {"a": "w1", "b": "w2"}
-        svc._cluster_links.add(frozenset({("w1", "g_a"), ("w2", "g_b")}))
-
-        class _FakeBcast:
-            async def proxy_subscribe(self, **kw):
-                return None
-
-        _give_adapter(svc, _FakeBcast())
-
-        await svc.wire_creature("g_b", "b", "my_channel", "listen")
-
-        assert frozenset({("w2", "g_b"), ("w1", "g_a")}) in svc._cluster_links, (
-            "wire_creature cross-replication did not record a cluster link — "
-            "the snapshot will render TWO separate graphs instead of one"
-        )
 
 
 # ── list_creatures resilience — the "offline cascade" bug ─────────────

@@ -4,7 +4,9 @@ import json
 from pathlib import Path
 
 import kohakuterrarium.terrarium.graph.topology as topo
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 
@@ -27,6 +29,26 @@ async def call(engine, caller, tool, **args):
     return (None, result.error) if result.error else (json.loads(result.output), None)
 
 
+async def living(*names):
+    """An engine whose creatures of these names are real ones, in one graph."""
+    engine, graph = Terrarium(), None
+    for name in names:
+        made = await engine.add_creature(
+            AgentConfig(name=name), creature_id=name, graph=graph, is_privileged=False
+        )
+        graph = made.graph_id
+    return engine
+
+
+async def living_family():
+    """The creatures of :func:`family`, each a real one that runs."""
+    engine = await living("root", "boss", "lead", "kid", "aide", "stranger")
+    await engine.add_channel(graph_of(engine, "root").graph_id, "shared")
+    for listener in ("stranger", "boss"):
+        await engine.connect("root", listener, channel="shared")
+    return _related(engine)
+
+
 async def family(start=False):
     """root -> lead -> kid, boss -> aide, and ``stranger``, all on ``shared``.
 
@@ -46,6 +68,14 @@ async def family(start=False):
         .with_connection("root", "boss", channel="shared")
         .build()
     )
+    _related(engine)
+    if start:
+        for creature in engine.list_creatures():
+            await creature.agent.start()
+    return engine
+
+
+def _related(engine):
     for name in ("root", "boss"):
         engine.get_creature(name).is_privileged = True
     for child, parent, generation in (
@@ -55,9 +85,6 @@ async def family(start=False):
     ):
         link(engine, child, parent)
         engine.get_creature(child).generation = generation
-    if start:
-        for creature in engine.list_creatures():
-            await creature.agent.start()
     return engine
 
 
