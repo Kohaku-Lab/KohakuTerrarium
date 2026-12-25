@@ -1,5 +1,6 @@
 """The installed creatures and terrariums that a name somebody typed may mean."""
 
+import sys
 from difflib import get_close_matches
 
 from kohakuterrarium.cli.words import say
@@ -32,7 +33,8 @@ def meant(ref: str) -> list[str]:
 def tell_meant(ref: str, command: str) -> None:
     """Say what to type instead of ``ref``, when something installed is called like it."""
     for there in meant(ref):
-        print(say("Perhaps you meant: {command}", command=f"{command} {there}"))
+        meant_so = say("Perhaps you meant: {command}", command=f"{command} {there}")
+        print(meant_so, file=sys.stderr)
 
 
 __all__ = ["meant", "refs_of", "tell_meant"]

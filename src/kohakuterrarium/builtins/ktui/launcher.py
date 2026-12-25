@@ -91,8 +91,11 @@ STARTER = "@kt-biome"
 
 
 def _running_items(sessions: list[dict]) -> list[dict]:
+    """A line for each session, but for those that Studio or a Gems keeps for itself."""
     items = []
     for s in sessions:
+        if s.get("kept"):
+            continue
         # the listing gives a count; a full session record gives the creatures
         creatures = s.get("creatures") or []
         if isinstance(creatures, int):
@@ -104,12 +107,16 @@ def _running_items(sessions: list[dict]) -> list[dict]:
         node = s.get("node_id") or HOST_NODE
         where = "" if node == HOST_NODE else say("on {machine}", machine=node)
         asks = count_to_decide(s.get("to_decide") or 0)
-        about = (asks, names or "—", where, s["session_id"])
+        given = str(s.get("name") or "")
+        called = one_line(s.get("shown") or given, 60)
+        kind = given if given not in (called, names) else ""
+        about = (asks, kind, names or "—", where)
         items.append(
             {
-                "label": str(s.get("name") or s["session_id"]),
+                "label": called or s["session_id"],
                 "detail": one_line(" · ".join(filter(None, about)), 60),
                 "value": f"attach:{s['url']}{SEP}{s['session_id']}",
+                "words": s["session_id"],
                 "group": say("running"),
             }
         )

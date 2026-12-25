@@ -13,13 +13,13 @@
  */
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { ElMessage } from "element-plus"
 
 import { quickStarts } from "@/features/lab/model/quickStarts"
 import { historyRow, liveOf, resumeNode, statusNow } from "@/features/history/list/historyRows"
 import { useComingBack } from "@/features/history/list/useComingBack"
 import { openSaved } from "@/features/history/list/openSaved"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useSessionMarksStore } from "@/features/shell/store/sessionMarks"
@@ -96,11 +96,7 @@ export function useRecentSessions(refreshKey) {
         onNode: resumeNode(session, "", cluster.connected),
       })
     } catch (err) {
-      ElMessage.error(
-        t("sessions.resumeFailed", {
-          message: err?.response?.data?.detail || err?.message || String(err),
-        }),
-      )
+      tellNotResumed(t, err)
     } finally {
       resuming.value = ""
     }

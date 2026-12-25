@@ -34,6 +34,7 @@ from kohakuterrarium.cli.words.help import commands, daily, gem, running, server
 from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.packages.installed.at_fault import with_package
+from kohakuterrarium.session import open_words
 from kohakuterrarium.session.machines import words as machine_words
 from kohakuterrarium.session.repair import words as damage
 from kohakuterrarium.utils.deferred import deferred
@@ -110,6 +111,8 @@ def reason(error: object) -> str:
     raised = error
     if isinstance(error, OSError):
         error = computer_refusal(error) or error
+    if said := open_words.translated(str(error)):
+        return said
     said = told(str(error), _REASONS, say)
     said = said_reason(said) if said == str(error) else said
     return with_package(raised, said) if isinstance(raised, BaseException) else said

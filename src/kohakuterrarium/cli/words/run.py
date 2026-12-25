@@ -217,12 +217,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "'{query}'에 맞는 세션이 없습니다. 전체 목록: {command}",
         "Keine Sitzung passt zu „{query}“. Alle: {command}",
     ),
-    "Session is already open for writing in {name} (pid {pid}): {path}. Close it there, or open it read-only to view.": (
-        "這個工作階段已經在 {name}（程序 {pid}）裡開著：{path}。先在那裡關掉它。",
-        "这个会话已经在 {name}（进程 {pid}）里开着：{path}。先在那里关掉它。",
-        "このセッションは {name}（プロセス {pid}）で開かれています：{path}。先にそちらで閉じてください。",
-        "이 세션은 이미 {name}(프로세스 {pid})에서 열려 있습니다: {path}. 먼저 거기서 닫으세요.",
-        "Diese Sitzung ist schon in {name} (Prozess {pid}) geöffnet: {path}. Zuerst dort schließen.",
+    "KT at {url} runs this session already, so it is shown from there.": (
+        "{url} 的 KT 已經在執行這個工作階段，所以直接接到那裡。",
+        "{url} 的 KT 已经在运行这个会话，所以直接接到那里。",
+        "このセッションは {url} の KT ですでに動いているので、そこから表示します。",
+        "이 세션은 이미 {url}의 KT에서 실행 중이므로 거기에 연결해 보여 줍니다.",
+        "KT bei {url} führt diese Sitzung schon aus, deshalb wird sie von dort gezeigt.",
     ),
     # a creature that cannot be started
     "Model profile not found: {name}. Did you mean {names}?": (

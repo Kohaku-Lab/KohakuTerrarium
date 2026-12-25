@@ -338,9 +338,7 @@ class ModelPickerModal(ModalScreen[bool]):
         ident = _format_identifier(_identifier(entry), self._selected_variations)
         switch = getattr(self._agent, "switch_model", None)
         if not callable(switch):
-            self._set_status(
-                f"[red]{say('There is no creature here.')}[/red]"
-            )
+            self._set_status(f"[red]{say('There is no creature here.')}[/red]")
             return
         try:
             applied = switch(ident)
