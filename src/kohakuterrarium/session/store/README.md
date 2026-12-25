@@ -181,6 +181,21 @@ writer lock and what `register_companion_closer(..., in_file=True)` named. Meanw
 connections of one process share SQLite's shared memory, and a dead one keeps the new
 ones out. The file is looked for again right before it is opened: one that is gone would
 be made as an empty session.
+Before and after each commit `HeldWrites` looks which file is at the path (device and
+number, `OpenedAnew.found`): a drive that is mounted anew, or a copy in the place of the
+file, is another one, and what is written through the old opening nobody finds. Then
+everything the old opening has is copied to `unsaved/` (`keep_whole`), and
+`vault/states.py` compares. A file that is an earlier state of the same session is
+opened and gets, in one commit, all that it lacks and what waits; the copy goes. Another
+session, or one with an event that this process does not know, is left as it is: the
+rows wait, the chat says so, and at the closing they stay in `unsaved/`, for the case
+that the session's own file comes back. When the old opening cannot be read any more
+(its drive was pulled out), the commits of the last minute and the last event before them
+(`Recent`) take the place of the copy; a file without that event is not taken for the
+session. The two looks and the kept rows cost about 5 microseconds of a commit's 45. A
+file that is overwritten in place keeps its number and is not noticed, nor is an exchange
+after the last commit of a process that is killed.
+
 The databases beside a session (Drives, session index, waiting messages) let go of a
 dead connection themselves and open the file that is there at the next use.
 

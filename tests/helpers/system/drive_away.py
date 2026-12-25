@@ -94,12 +94,17 @@ def errors_as_text() -> Iterator[None]:
         logging.setLogRecordFactory(make)
 
 
-@contextmanager
-def drive_away(folder: Path) -> Iterator[None]:
-    """``folder`` is not there inside the block, and what this process had open on it is dead."""
+def kill_open_files(folder: Path) -> None:
+    """What this process has open in ``folder`` is dead from now on."""
     real = os.path.realpath(folder)
     kill = _kill_windows if os.name == "nt" else _kill_posix
     assert kill(real), "nothing on the drive was open"
+
+
+@contextmanager
+def drive_away(folder: Path) -> Iterator[None]:
+    """``folder`` is not there inside the block, and what this process had open on it is dead."""
+    kill_open_files(folder)
     away = folder.with_name(folder.name + ".away")
     folder.rename(away)
     try:

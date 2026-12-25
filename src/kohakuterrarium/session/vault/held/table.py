@@ -1,9 +1,9 @@
 """A table of a session file whose rows wait in memory, and what waits of it."""
 
-from collections.abc import Iterator
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.session.vault.states import ABSENT, Rows, Waiting
 from kohakuterrarium.session.vault.unopened import UnopenedTable
 from kohakuterrarium.utils.logging import get_logger
 
@@ -11,8 +11,6 @@ if TYPE_CHECKING:
     from kohakuterrarium.session.vault.held.writes import HeldWrites
 
 logger = get_logger(__name__)
-
-_ABSENT = object()
 
 
 class Group:
@@ -27,14 +25,6 @@ class Group:
     def __init__(self) -> None:
         self.open = True
         self.replaced = False
-
-
-@dataclass(frozen=True, slots=True)
-class Waiting:
-    """What is in memory only of one table: its rows, and the keys deleted there."""
-
-    rows: dict[bytes, Any]
-    gone: list[bytes]
 
 
 def _key(key: Any) -> bytes:
@@ -130,17 +120,16 @@ class HeldTable:
         self._ready = set(ready)
         return ready
 
-    def write(self) -> None:
-        """Write what is ready, in the open batch."""
+    def write(self) -> Rows:
+        """Write what is ready, in the open batch, and return it."""
         if not (keys := self.ready()):
-            return
-        rows = []
-        for key, value in zip(keys, self.raw.get_many(keys, _ABSENT), strict=True):
-            if value is _ABSENT:
+            return []
+        rows = list(zip(keys, self.raw.get_many(keys, ABSENT), strict=True))
+        for key, value in rows:
+            if value is ABSENT:
                 self.raw.delete(key)
-            else:
-                rows.append((key, value))
-        self.raw.put_many(rows)
+        self.raw.put_many([row for row in rows if row[1] is not ABSENT])
+        return rows
 
     def __delitem__(self, key: Any) -> None:
         if not self.delete(key):
@@ -162,12 +151,12 @@ class HeldTable:
         gone: list[bytes] = []
         for key in self.raw.waiting_keys():
             try:
-                value = self.raw.get(key, _ABSENT)
+                value = self.raw.get(key, ABSENT)
             except Exception as error:
                 # One that was written in this moment is in the file.
                 logger.warning("Row not in memory", table=self.name, error=str(error))
                 continue
-            if value is _ABSENT:
+            if value is ABSENT:
                 gone.append(key)
             else:
                 rows[key] = value
@@ -180,9 +169,32 @@ class HeldTable:
         for key in waiting.gone:
             self.delete(key)
 
-    def open_again(self, raw: Any) -> None:
-        """Go on with ``raw``, a newly opened table, and what waits."""
+    def wait_for(self, rows: Mapping[bytes, Any]) -> None:
+        """Have ``rows`` of earlier commits wait too, beneath what waits already."""
         aside = self.raw
+        newer = set(aside.waiting_keys())
+        for key, value in rows.items():
+            if key in newer:
+                continue
+            if value is ABSENT:
+                aside.delete(key)
+            else:
+                aside.put(key, value)
+
+    def open_again(self, raw: Any, missing: Waiting | None = None) -> None:
+        """Go on with ``raw``, a newly opened table, and what waits.
+
+        ``missing`` is what the file lacks beneath that, or has too much.
+        """
+        aside = self.raw
+        if missing is not None:
+            newer = set(aside.waiting_keys())
+            for key, value in missing.rows.items():
+                if key not in newer:
+                    raw.put(key, value)
+            for key in missing.gone:
+                if key not in newer:
+                    raw.delete(key)
         for key, value in aside.rows.items():
             raw.put(key, value)
         for key in aside.gone:
@@ -243,8 +255,8 @@ class HeldTable:
         return self.raw.values(*args, **kwargs)
 
     def pop(self, key: Any, *default: Any) -> Any:
-        value = self.get(key, _ABSENT)
-        if value is _ABSENT:
+        value = self.get(key, ABSENT)
+        if value is ABSENT:
             if default:
                 return default[0]
             raise KeyError(key)
@@ -252,7 +264,7 @@ class HeldTable:
         return value
 
     def setdefault(self, key: Any, default: Any = None) -> Any:
-        value = self.get(key, _ABSENT)
-        if value is _ABSENT:
+        value = self.get(key, ABSENT)
+        if value is ABSENT:
             self[key] = value = default
         return value

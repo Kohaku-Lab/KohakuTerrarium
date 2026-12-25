@@ -3,13 +3,19 @@
 import os
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Hashable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any, Protocol
 
 from kohakuterrarium.session.vault.handles import let_go
-from kohakuterrarium.session.vault.held.table import Group, HeldTable, Waiting
+from kohakuterrarium.session.vault.held.table import Group, HeldTable
 from kohakuterrarium.session.vault.lenient import is_file_damage
+from kohakuterrarium.session.vault.states import (
+    NotEarlierError,
+    Recent,
+    Waiting,
+    differ,
+)
 from kohakuterrarium.utils.file.computer import (
     DENIED,
     FULL,
@@ -29,8 +35,11 @@ RETRY_SECONDS = 1.0
 KEPT_BYTES = 256 << 20
 # Writes that wait look this seldom whether the file is still there.
 _LOOK_SECONDS = 1.0
-# How long after the file was opened anew it may be again.
+# How long after the file was opened anew, or refused, it may be again.
 _ANEW_SECONDS = 10.0
+# So often in a row another file at the path with the same rows is taken for another. A
+# file system that gives one file many numbers is not asked for them any more.
+_SAME_ROWS = 2
 # What a file refuses to an opening that is in order; the second, unless it was away.
 _NOT_NOW = frozenset({FULL, HELD})
 _NOT_AT_ALL = frozenset({READ_ONLY, DENIED})
@@ -40,20 +49,42 @@ _AS_ONE = "as one"
 
 
 class ReopenedFile(Protocol):
-    """The file of the tables, for when a drive that went away has come back."""
+    """The file of the tables, for when the open one is not at its path any more."""
 
     path: str
 
-    def is_there(self) -> bool: ...
+    def found(self) -> Hashable | None:
+        """Which file is at the path now; None when there is none."""
+
+    def keep(self, tables: Mapping[str, Any], waiting: Mapping[str, list]) -> bool:
+        """Put the rows of the opened ``tables`` in a safe place, without ``waiting``.
+
+        False when they cannot be read. A place that takes nothing is an error.
+        """
+
+    def close(self, vault: Any) -> None:
+        """Close ``vault``, whose file is not at the path any more."""
 
     def prepare(self) -> None:
         """Release what else is open on the file and take its locks again."""
+
+    def missing(self, recent: Recent) -> dict[str, Waiting]:
+        """What the file at the path lacks of what was kept, or else of ``recent``.
+
+        Raises ``NotEarlierError`` when it did not become what this process has.
+        """
+
+    def refused(self) -> None:
+        """Give the locks back; the file at the path belongs to somebody else."""
 
     def open(self) -> Any:
         """The file as a new ``Vault``."""
 
     def opened(self) -> None:
         """Every table is open again."""
+
+    def written(self) -> None:
+        """All rows are in the file."""
 
 
 class Gate(Protocol):
@@ -96,8 +127,10 @@ class HeldWrites:
     A write goes to memory first. It is committed at once, with all that waits, unless
     its thread writes ``soon`` or ``as_one``. One commit takes the rows of all tables.
     When it fails everything stays in memory and is tried again every
-    ``RETRY_SECONDS``. The library never commits these rows by itself. An opening that stays dead at a ``file`` that was away and is back is replaced by a new one. ``told`` hears of each failed attempt, and of None once
-    everything is written. It is called on any thread.
+    ``RETRY_SECONDS``. The library never commits these rows by itself. A new opening takes
+    the place of one that stays dead at a ``file`` that was away and is back, and of one
+    whose file is not at the path any more. ``told`` hears of each failed attempt, and of
+    None once everything is written. It is called on any thread.
     """
 
     def __init__(
@@ -114,6 +147,13 @@ class HeldWrites:
         # Held by the one attempt to write that is made at a time.
         self._attempt = threading.RLock()
         self._looked = 0.0
+        # Which file is open, which is at the path, and which there was refused when.
+        self._own: Hashable | None = None
+        self._found: Hashable | None = None
+        self._refused: tuple[Hashable, float] | None = None
+        # How often in a row another file had the same rows; None once that is not asked.
+        self._same: int | None = 0
+        self.recent = Recent()
         # Why the file cannot be read either; None while it is there.
         self.away: Exception | None = None
         # Whether it was away, or failed, since the last write, and when it was opened
@@ -138,6 +178,8 @@ class HeldWrites:
     def open(self, vault: Any) -> None:
         """Take ``vault``, whose rows wait in memory from now on."""
         self.vault = vault
+        if self._file is not None:
+            self._own = self._file.found()
         vault.enable_cache(cap_bytes=KEPT_BYTES, flush_threshold=KEPT_BYTES)
 
     def table(
@@ -271,13 +313,16 @@ class HeldWrites:
 
     def begin(self, error: Exception) -> None:
         """Keep rows in memory from now on, for ``error``."""
+        self._begin(error)
+        self._told(error)
+
+    def _begin(self, error: Exception) -> None:
         with self._lock:
             if self.failure is None:
                 logger.warning("Session file cannot be written", error=str(error))
                 self.since = time.time()
             self.failure = error
             self._arm()
-        self._told(error)
 
     def look(self) -> None:
         """Raise when the file is not there, which SQLite finds out only slowly."""
@@ -285,7 +330,8 @@ class HeldWrites:
             return
         self._looked = elapsed()
         self.away = None
-        if not self._file.is_there():
+        self._found = self._file.found()
+        if self._found is None:
             self._was_away = self._suspect = True
             self.away = file_gone(self._file.path)
             raise self.away
@@ -305,16 +351,33 @@ class HeldWrites:
             try:
                 self.look()
                 self._write_or_open_anew()
+                # The file may have been exchanged under the commit.
+                self.look()
+                if self._is_other():
+                    self._write_or_open_anew()
             except Exception as error:
                 self.begin(error)
                 raise
             self._was_away = self._suspect = False
-            self._anew_at = None
+            self._anew_at = self._refused = None
+            if self._file is not None:
+                self._file.written()
             if failed:
                 logger.info("Session file is written again")
                 self._told(None)
 
     def _write_or_open_anew(self) -> None:
+        if self._refused is not None:
+            found, at = self._refused
+            if found == self._found and elapsed() - at < _ANEW_SECONDS:
+                raise file_gone(self._file.path)
+        if self.vault is not None and self._is_other():
+            # Nobody is told when it is over in this attempt.
+            self._begin(file_gone(self._file.path))
+            self._keep_rows()
+            self._open_anew(None)
+            self._write()
+            return
         if self.vault is not None:
             try:
                 self._write()
@@ -326,8 +389,12 @@ class HeldWrites:
             self.begin(problem)
             # The attempt took seconds, in which the file may have gone away.
             self.look()
-        self._open_anew()
+        self._open_anew(self._stand_aside())
         self._write()
+
+    def _is_other(self) -> bool:
+        """Whether another file is at the path than the one that was opened."""
+        return self._same is not None and self._found != self._own
 
     def _is_dead(self, error: Exception) -> bool:
         """Whether ``error`` says that the opening does not reach the file any more."""
@@ -353,15 +420,35 @@ class HeldWrites:
                 table.stand_aside()
         return vault
 
-    def _open_anew(self) -> None:
-        """Open the file again; what waits stays in memory, also when that fails."""
-        old, vault = self._stand_aside(), None
+    def _keep_rows(self) -> None:
+        """Have the rows of the opening kept, whose file is not at the path any more."""
+        opened = {table.name: table.raw for table in self._tables}
+        vault = self._stand_aside()
+        waiting = {table.name: table.raw.waiting_keys() for table in self._tables}
+        try:
+            self._file.keep(opened, waiting)
+        except BaseException:
+            with self._lock:
+                self.vault = vault
+                for table in self._tables:
+                    table.open_again(opened[table.name])
+            raise
+        self._file.close(vault)
+
+    def _open_anew(self, old: Any) -> None:
+        """Open the file again after ``old``, whose tables stand aside.
+
+        What waits stays in memory, also when that fails.
+        """
+        vault = None
         try:
             let_go(old)
             self._file.prepare()
             # Opening a file that is gone would make an empty one.
             self.look()
+            missing = self._missing()
             vault = self._file.open()
+            self._own = self._found
             vault.enable_cache(cap_bytes=KEPT_BYTES, flush_threshold=KEPT_BYTES)
             opened = [self._raw(vault, table.name) for table in self._tables]
         except Exception as error:
@@ -373,9 +460,35 @@ class HeldWrites:
         with self._lock:
             self.vault = vault
             for table, raw in zip(self._tables, opened, strict=True):
-                table.open_again(raw)
+                table.open_again(raw, missing[table.name])
         self._file.opened()
         logger.info("Session file opened again", path=self._file.path)
+
+    def _missing(self) -> dict[str, Waiting]:
+        """What the file at the path lacks of what was committed, by table."""
+        nothing = {table.name: Waiting({}, []) for table in self._tables}
+        try:
+            missing = nothing | self._file.missing(self.recent)
+        except NotEarlierError as error:
+            logger.warning(
+                "The file at the path did not become this session",
+                path=self._file.path,
+                error=str(error),
+            )
+            if not self._is_other():
+                # Somebody else writes to it as well.
+                return nothing
+            self._file.refused()
+            self._refused = self._found, elapsed()
+            for table in self._tables:
+                table.wait_for(self.recent.of(table.name))
+            raise file_gone(self._file.path) from error
+        if self._is_other() and not self._was_away:
+            differs = any(one.rows or one.gone for one in missing.values())
+            self._same = 0 if differs else self._same + 1
+            if self._same >= _SAME_ROWS:
+                self._same = None
+        return missing
 
     def _write(self) -> None:
         while True:
@@ -415,15 +528,18 @@ class HeldWrites:
             raise problem
 
     def _write_batch(self, tables: list[HeldTable]) -> None:
+        written = {}
         # Nothing may take the place of a row between here and there.
         with self.vault.batch(), self._lock:
             for table in tables:
                 try:
-                    table.write()
+                    written[table.name] = table.write()
                 except Exception as error:
                     if is_file_damage(error):
                         raise _Damaged(table, error) from error
                     raise
+        if self._file is not None:
+            self.recent.add(elapsed(), written)
 
     def close(self) -> None:
         """Make no further attempts."""
@@ -442,6 +558,10 @@ class HeldWrites:
         waiting = {table.name: table.left() for table in self._tables}
         return {name: one for name, one in waiting.items() if one.rows or one.gone}
 
+    def opened_tables(self) -> dict[str, Any]:
+        """The tables of the open file by name."""
+        return {table.name: table.raw for table in self._tables}
+
     def let_go(self) -> None:
         """Release the file without another attempt to write what waits."""
         let_go(self._stand_aside())
@@ -452,7 +572,7 @@ class HeldWrites:
             if table.buffers and table.name in waiting:
                 rows = waiting[table.name].rows
                 there = table.get_many(list(rows))
-                if any(map(_differ, there, rows.values())):
+                if any(map(differ, there, rows.values())):
                     return False
         return True
 
@@ -500,10 +620,3 @@ class HeldWrites:
             logger.debug("Session file still cannot be written", error=str(error))
         finally:
             self._attempt.release()
-
-
-def _differ(there: Any, waited: Any) -> bool:
-    """Whether both are events, and not the same one."""
-    if not isinstance(there, dict) or not isinstance(waited, dict):
-        return False
-    return any(there.get(key) != waited.get(key) for key in ("event_id", "type"))

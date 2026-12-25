@@ -80,7 +80,8 @@ class StoreHandleMixin:
         # Occupancy is enrolled before native open; the writer lock is optional.
         self._ready = False
         self._enroll_resources(writer_lock=writer_lock and not read_only)
-        self._writes = HeldWrites(self._saving_changed, file=OpenedAnew(self))
+        self._opening = OpenedAnew(self)
+        self._writes = HeldWrites(self._saving_changed, file=self._opening)
 
     @property
     def read_only(self) -> bool:
@@ -109,6 +110,7 @@ class StoreHandleMixin:
         self._hold.take()
         if self._readonly:
             return
+        self._opening.opened()
         take_in(self._path, self._writes)
         clean_settings(self)
         self._flush = EventFlushPipeline(

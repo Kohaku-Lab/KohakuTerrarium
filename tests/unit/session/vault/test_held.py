@@ -96,8 +96,11 @@ class _File:
         self.path, self.there, self.takes = str(path), True, True
         self.made = 0
 
-    def is_there(self):
-        return self.there
+    def found(self):
+        return 1 if self.there else None
+
+    def missing(self, recent, waiting):
+        return {}
 
     def prepare(self):
         pass
@@ -109,6 +112,9 @@ class _File:
         return Vault(self.path)
 
     def opened(self):
+        pass
+
+    def written(self):
         pass
 
 
@@ -148,12 +154,12 @@ def test_no_file_is_made_in_place_of_one_that_goes_away_meanwhile(tmp_path):
     table["a"] = 1
     _die(writes.vault)
     table["b"] = 2
-    looks = iter([True, False])
-    file.is_there = lambda: next(looks)
+    looks = iter([1, None])
+    file.found = lambda: next(looks)
     with pytest.raises(Exception, match="not there"):
         writes.commit()
     assert file.made == 1
-    file.is_there = lambda: True
+    file.found = lambda: 1
     writes.commit()
     assert file.made == 2 and _contents(table) == {"a": 1, "b": 2}
     writes.vault.close()
