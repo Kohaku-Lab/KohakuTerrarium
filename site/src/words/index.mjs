@@ -2,6 +2,7 @@ import build from './build.mjs'
 import download from './download.mjs'
 import examples from './examples.mjs'
 import home from './home.mjs'
+import { markup } from './markup.mjs'
 import menu from './menu.mjs'
 import missing from './missing.mjs'
 import screens from './screens.mjs'
@@ -9,8 +10,6 @@ import session from './session.mjs'
 
 const AT = ['en', 'zh-TW', 'zh-CN']
 const all = { ...build, ...download, ...examples, ...home, ...menu, ...missing, ...screens, ...session }
-
-const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 /**
  * The words of one language: `t(key, values)` gives HTML. In the words,
@@ -21,11 +20,7 @@ export function wordsFor(code) {
   const at = AT.indexOf(code)
   return (key, values = {}) => {
     if (!all[key]) throw new Error(`no words for "${key}"`)
-    return escape(all[key][at])
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, address) => `<a href="${address.startsWith('/') ? `/${code}${address.replace(/^\/(?=#|$)/, '')}` : address}">${text}</a>`)
-      .replace(/\{(\w+)\}/g, (_, name) => values[name])
+    return markup(all[key][at], code).replace(/\{(\w+)\}/g, (_, name) => values[name])
   }
 }
 

@@ -16,7 +16,7 @@ the same pages without their dates and says so.
 | `src/pages.mjs` | every page, in every language |
 | `src/pages/` | one module for each page: HTML from words and data |
 | `src/menu.mjs` | the pages in the menu, for the bar of the site and the docs and for the end of a page |
-| `src/words/` | the words, each in English, Traditional and Simplified Chinese |
+| `src/words/` | the words, each in English, Traditional and Simplified Chinese; `whats-new/` has one file for each language |
 | `src/data/release.json` | files, sizes and SHA-256 of the newest release |
 | `src/data/managers.json` | the install lines of apt, dnf, winget and Homebrew |
 | `src/data/teams.json`, `recordings.json` | the examples, from their recipes, and what was recorded of four of them |
@@ -67,6 +67,8 @@ release, so they never need a deploy. `/apt/` and `/rpm/` follow
 - `/{lang}/build` is KT as a foundation: what stands on which layer, the body of a creature,
   code for eleven jobs, and the places that take one's own code.
 - `/{lang}/download` has every file.
+- `/{lang}/whats-new/3.0` is what 3.0 adds to 2.2.7, linked at the end of every page. `NEWS` in `src/menu.mjs`
+  names the languages it is written in.
 - `/{lang}/404` answers a wrong address below a language: Cloudflare Pages takes the nearest
   `404.html`. An address without a language gets the one of kohaku-docs, in English.
 
@@ -84,6 +86,13 @@ the list of files, and a phone gets its own part. The switch above it is plain r
 `src/pages/home/views.mjs` shows seven recorded screens: the chat, a proposal, Studio, a live browser, two machines,
 a phone that asks to connect, and a Gems. Every text can be read; radio buttons choose whose
 picture shows, so it works without a script.
+
+## What is new
+
+`src/pages/whats-new.mjs` puts everything new on one screen first, by area, each line a link to its place
+below: a big area with a recorded moment, or an entry of the short lists. In the words of an area
+`{place|words}` is such a place; `npm test` checks that the overview and the places are the same set.
+The numbers of the table were measured on one computer, which the line below it says.
 
 ## A moment on each device
 

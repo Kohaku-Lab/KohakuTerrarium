@@ -14,6 +14,7 @@ import recordings from '../src/data/recordings.json' with { type: 'json' }
 import { replayOf } from '../src/data/replays.mjs'
 import release from '../src/data/release.json' with { type: 'json' }
 import teams from '../src/data/teams.json' with { type: 'json' }
+import { NEWS } from '../src/menu.mjs'
 import { install } from '../src/pages/install.mjs'
 import { wordsFor } from '../src/words/index.mjs'
 
@@ -284,7 +285,8 @@ test('every entry of the menu is a page, in the bar and at the end of a page, an
       const html = await read(`${code}${name}.html`)
       for (const [bar, from] of Object.entries(bars)) {
         const list = entries(html, from)
-        assert.deepEqual(list.map(([address]) => address), [...['examples', 'build', 'download', 'docs'].map((page) => `/${code}/${page}`), 'https://github.com/Kohaku-Lab/KohakuTerrarium'], `${code}${name} ${bar}`)
+        const pages = ['examples', 'build', 'download', 'docs', ...(bar === 'foot' && NEWS.codes.includes(code) ? [NEWS.page.slice(1)] : [])]
+        assert.deepEqual(list.map(([address]) => address), [...pages.map((page) => `/${code}/${page}`), 'https://github.com/Kohaku-Lab/KohakuTerrarium'], `${code}${name} ${bar}`)
         for (const [address] of list.slice(0, 4)) assert.ok(files.has(`${address.slice(1)}.html`), address)
         const mark = bar === 'foot' && marked === 'true' ? null : marked
         assert.deepEqual(list.filter(([, state]) => state), mark ? [[`/${code}/${name.split('/')[1]}`, mark]] : [], `${code}${name} ${bar}`)
@@ -338,6 +340,18 @@ test('a wrong address gets a page in the language it has, with a way on', async 
     assert.ok(page.includes(`<html lang="${code}">`) && page.includes(`class="button main" href="/${code}"`), code)
   }
   assert.doesNotMatch(await read('sitemap.xml'), /404/)
+})
+
+test('every line of the overview of what is new leads to a place below, and every such place is in the overview', async () => {
+  for (const code of NEWS.codes) {
+    const page = await read(`${code}${NEWS.page}.html`)
+    const overview = pick(page, /<nav class="all"[^>]*>(.*?)<\/nav>/s)
+    const below = page.slice(page.indexOf('<section class="area"'), page.indexOf('<section class="speed"'))
+    const lines = [...overview.matchAll(/<li><a href="#([^"]+)"/g)].map((match) => match[1])
+    const places = [...below.matchAll(/<(?:span class="place"|div) id="([^"]+)"/g)].map((match) => match[1])
+    assert.deepEqual(lines.toSorted(), places.toSorted(), code)
+    for (const [, area] of overview.matchAll(/<h2><a href="#([^"]+)"/g)) assert.match(page, new RegExp(`<section[^>]* id="${area}"`))
+  }
 })
 
 test('every page of the site links its own styles, after those it shares', async () => {

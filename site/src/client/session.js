@@ -1,6 +1,7 @@
 import '../figures/figure.css'
 import '../graph/world.css'
 import '../styles/site.css'
+import '../styles/tty.css'
 import '../styles/session.css'
 import { screens } from './screens/screens.js'
 import { follow } from './session/follow.js'

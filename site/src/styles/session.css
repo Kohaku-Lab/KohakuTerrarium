@@ -272,39 +272,6 @@ path.birth {
   display: none;
 }
 
-.tty {
-  container-type: inline-size;
-  overflow: hidden;
-  border: 1px solid var(--kg-line-strong);
-  border-radius: var(--kg-radius-control);
-  background: #16130f;
-}
-
-.tty > div {
-  --c: calc(100cqw / var(--cols));
-  color: #d8d2ca;
-  font: 400 calc(var(--c) / 0.6) / calc(var(--c) * 2.12) "JetBrains Mono", "KT Cells", var(--kg-font-mono);
-  white-space: pre;
-}
-
-.tty > div > div {
-  height: calc(var(--c) * 2.12);
-}
-
-.tty i {
-  display: inline-block;
-  width: calc(var(--c) * var(--n, 1));
-  height: calc(var(--c) * 2.12);
-  font-style: normal;
-  font-variant-emoji: text;
-  text-align: center;
-  vertical-align: top;
-}
-
-.tty s {
-  text-decoration: none;
-}
-
 .review {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -321,20 +288,6 @@ path.birth {
 .review blockquote p {
   margin-top: 4px;
   white-space: pre-line;
-}
-
-.tty.slim {
-  display: none;
-}
-
-@media (max-width: 719px) {
-  .tty.wide {
-    display: none;
-  }
-
-  .tty.slim {
-    display: block;
-  }
 }
 
 @media (min-width: 1000px) {

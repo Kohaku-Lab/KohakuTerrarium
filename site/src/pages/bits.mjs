@@ -1,5 +1,5 @@
 /** Pieces of HTML that several pages use. */
-import { MENU, SOURCE } from '../menu.mjs'
+import { MENU, NEWS, SOURCE } from '../menu.mjs'
 import { plain } from '../words/index.mjs'
 
 const LOCAL = 'https://terrarium.kohaku-lab.org'
@@ -31,8 +31,8 @@ export const config = (text) => escape(text).replace(/^(\s*(?:- )?)(base_config|
 /** A creature that acts, with its name on the card it leans on. */
 export const actor = (figure, name, state = 'idle') => `<span class="actor" data-state="${state}">${figure}<span class="stand"><i class="dot-state"></i>${name}</span></span>`
 
-/** The end of a page: every page of the menu with `here` marked, then licence and maker. */
+/** The end of a page: every page of the menu and the one about what is new, with `here` marked, then licence and maker. */
 export function foot(t, code, here) {
-  const pages = MENU.map(([name, page]) => `<a href="/${code}${page}"${page === here ? ' aria-current="page"' : ''}>${t(name)}</a>`)
+  const pages = [...MENU, ...(NEWS.codes.includes(code) ? [['menu.new', NEWS.page]] : [])].map(([name, page]) => `<a href="/${code}${page}"${page === here ? ' aria-current="page"' : ''}>${t(name)}</a>`)
   return `<footer class="foot"><nav aria-label="${plain(t('menu.h'))}">${pages.join('')}<a href="${SOURCE}">GitHub</a></nav><p>${t('foot.lic')}</p><p>${t('foot.lab')}</p></footer>`
 }

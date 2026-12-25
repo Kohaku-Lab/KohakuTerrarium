@@ -13,7 +13,7 @@ test('idle, working and waiting are drawn as KT draws them', () => {
   assert.match(IDLE_RING, /border-2 border-solid border-aquamarine$/)
   assert.match(rule(''), /border: 2px solid var\(--kg-mark-aquamarine\)/)
   assert.doesNotMatch(rule(''), /background/)
-  const status = read('../../src/kohakuterrarium-frontend/src/features/session/model/creatureStatus.js')
+  const status = read('../../src/kohakuterrarium-frontend/src/state/sessions/members/creatureStatus.js')
   assert.match(status, /busy: \{[^}]*dot: "bg-aquamarine"/)
   assert.match(rule('working'), /background: var\(--kg-mark-aquamarine\)/)
   assert.equal(ASKS_SIGN, 'i-carbon-help text-amber')
