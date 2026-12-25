@@ -17,11 +17,11 @@ import RailPane from "@/features/shell/rail/RailPane.vue"
 import TabGroupContainer from "@/features/shell/tabs/strip/TabGroupContainer.vue"
 import TabDragAvatar from "@/features/shell/tabs/strip/TabDragAvatar.vue"
 import { useDesktopNav } from "@/features/shell/navigation/useDesktopNav"
-import { useAppMode } from "@/features/shell/rail/useAppMode"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useAppMode } from "@/state/tabs/useAppMode"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 import { enterPage } from "@/platform/keyboard/focus/regions"
-import { StudioApp } from "@/features/shell/rail/useOpenStudio"
+import { StudioApp } from "@/features/studio/app/useOpenStudio"
 
 /** The desktop's shell: the rail, and beside it the tabs or Studio. */
 const { appMode } = useAppMode()

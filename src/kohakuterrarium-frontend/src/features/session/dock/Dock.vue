@@ -25,16 +25,16 @@
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue"
 
-import { useLayer } from "@/design/layer/useLayer"
+import { useLayer } from "@/design/dom/useLayer"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { dockItems, moreItems } from "@/features/session/model/sessionModel"
-import { screensOf } from "@/features/session/model/creatures"
-import { formatTokens } from "@/design/format/usage"
+import { screensOf } from "@/state/sessions/members/creatures"
+import { formatTokens } from "@/platform/cost/usage"
 import { useContextFill, useUsage } from "@/features/session/model/status/useUsage"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
-import { useV2T } from "@/features/session/model/v2Strings"
-import { dockPanelList } from "@/ext/kinds/dockPanels"
+import { useV2T } from "@/platform/i18n/sessionTexts"
+import { dockPanelList } from "@/ext/kinds/panels/dockPanels"
 import { useAccessStore } from "@/platform/hosts/access"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 

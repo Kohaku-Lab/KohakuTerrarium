@@ -58,7 +58,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

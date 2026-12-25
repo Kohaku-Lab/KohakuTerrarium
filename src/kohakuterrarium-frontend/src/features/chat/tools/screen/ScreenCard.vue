@@ -13,11 +13,11 @@ import { computed, ref, watch } from "vue"
 
 import { useNearView } from "@/design/dom/useNearView"
 import ChatCard from "@/features/canvas/cards/ChatCard.vue"
-import { useMediaResolver } from "@/features/chat/markdown/mediaResolver"
+import { useMediaResolver } from "@/features/markdown/media/mediaResolver"
 import { BROWSER, useScreenLink } from "@/features/chat/tools/screen/screenLink"
-import { useV2T } from "@/features/session/model/v2Strings"
-import { stepText } from "@/features/session/side/screen/stepWords"
-import { useScreenStream } from "@/features/session/side/screen/useScreenStream"
+import { useV2T } from "@/platform/i18n/sessionTexts"
+import { stepText } from "@/features/screen/stepWords"
+import { useScreenStream } from "@/features/screen/useScreenStream"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

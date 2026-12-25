@@ -1,7 +1,7 @@
 import { expect, it } from "vitest"
 
 import { folderMoved, systemText } from "@/features/chat/message/folderMoved"
-import words from "@/platform/i18n/locales/messageRow"
+import words from "@/platform/i18n/locales/chat/messageRow"
 
 // Without it a German or English page shows the sentence as the file has it, in Chinese too.
 it.each([

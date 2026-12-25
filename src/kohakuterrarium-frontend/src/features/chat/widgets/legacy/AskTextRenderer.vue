@@ -25,7 +25,7 @@ import { computed, ref, watch } from "vue"
 import { ElButton, ElInput } from "element-plus"
 
 import { useResolution } from "./legacyShared.js"
-import { keepTypedAnswer, typedAnswer } from "./typedAnswers.js"
+import { keepTypedAnswer, typedAnswer } from "@/features/questions/typedAnswers.js"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

@@ -23,7 +23,7 @@ import { onMounted, ref, watch } from "vue"
 
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
-import { plainText } from "@/features/chat/message/plainText"
+import { plainText } from "@/state/message/plainText"
 
 /**
  * The last few prompts and replies of a saved session, quoted — what the

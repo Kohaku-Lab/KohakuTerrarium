@@ -24,9 +24,9 @@
 import { computed, onMounted, ref } from "vue"
 
 import PathText from "@/design/PathText.vue"
-import { errorText } from "@/features/session/model/settings/settingsModel"
-import { useV2T } from "@/features/session/model/v2Strings"
-import SectionShell from "@/features/session/settings/SectionShell.vue"
+import { errorText } from "@/features/session/settings/settingsModel"
+import { useV2T } from "@/platform/i18n/sessionTexts"
+import SectionShell from "@/design/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { onShownAgain } from "@/design/settings/useSectionLoad"

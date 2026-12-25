@@ -4,7 +4,7 @@
  * turn that is not loaded: then it is kept beside the messages.
  */
 
-import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import { isOpenQuestion } from "@/state/message/widgetModel"
 import { isAsked } from "@/features/questions/model"
 
 const NOT_ENDED = {

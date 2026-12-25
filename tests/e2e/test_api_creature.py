@@ -296,7 +296,7 @@ class TestApiCreatureJourney:
         branch (regenerate + edit) → delete."""
         # 1. POST create a creature session (frontend: agentAPI.create).
         #    The frontend ALWAYS sends a generated display name
-        #    (features/shell/newSession/randomName.js) — spawning named
+        #    (features/newSession/randomName.js) — spawning named
         #    is the real path, and it is what regressed: the engine's autosession attached
         #    the SessionOutput recorder BEFORE the display name applied,
         #    so agent events were keyed under the config name while the

@@ -2,8 +2,8 @@ import { onBeforeUnmount, onMounted } from "vue"
 
 import { popOutFocusedSession } from "@/features/shell/popout/useDesktopPopout"
 import { OPEN_WORKSPACE_EVENT } from "@/features/shell/desktop/useDesktopOpen"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { firePaletteOpen } from "@/features/shell/palette/layoutEvents"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { firePaletteOpen } from "@/state/palette/layoutEvents"
 
 /** Page event the desktop shell sends when an application menu item is chosen. */
 export const MENU_EVENT = "kt:desktop-menu"

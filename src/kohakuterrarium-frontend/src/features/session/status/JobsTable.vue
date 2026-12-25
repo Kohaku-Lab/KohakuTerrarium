@@ -46,12 +46,12 @@
 import { computed } from "vue"
 
 import WaitingLine from "@/features/chat/tools/WaitingLine.vue"
-import { tabLabel } from "@/features/session/model/creatureKeys"
+import { tabLabel } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { rosterPending } from "@/features/session/model/creatures"
+import { rosterPending } from "@/state/sessions/members/creatures"
 import { jobRows } from "@/features/session/model/status/statusModel"
 import { useStopJob } from "@/features/session/model/status/useStopJob"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import StatusSection from "@/features/session/status/StatusSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
 

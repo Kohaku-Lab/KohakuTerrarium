@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import SessionRow from "./SessionRow.vue"
-import { useRoomsStore } from "@/features/room/store/rooms"
+import { useRoomsStore } from "@/state/rooms/rooms"
 
 const running = (hosts) => ({ id: "g1", name: "g1", hosts, creatures: [], size: 1, counts: {} })
 const machine = (hosts) => {

@@ -19,7 +19,7 @@ page: change the table with them.
 | Texts of | Files |
 | --- | --- |
 | the page | `src/kohakuterrarium-frontend/src/platform/i18n/locales/` |
-| the page of a session | `src/kohakuterrarium-frontend/src/features/session/model/strings/` |
+| the page of a session | `src/kohakuterrarium-frontend/src/platform/i18n/locales/session/` |
 | ktui | `src/kohakuterrarium/terminal/ktui/words/`, the older front ends in its `older/` |
 | the plain terminal, the notes of a session | `src/kohakuterrarium/builtins/plain_words/` |
 | slash commands | `src/kohakuterrarium/builtins/command_words/` |

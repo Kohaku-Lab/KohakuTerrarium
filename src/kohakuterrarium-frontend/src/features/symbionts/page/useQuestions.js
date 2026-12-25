@@ -2,10 +2,10 @@
 
 import { computed, ref, watch } from "vue"
 
-import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import { isOpenQuestion } from "@/state/message/widgetModel"
 import { versionsOf } from "@/features/questions/model"
-import { provideQuestionHost } from "@/features/questions/questionHost"
-import { wantedQuestions } from "@/features/questions/wanted"
+import { provideQuestionHost } from "@/state/waiting/questionHost"
+import { wantedQuestions } from "@/state/waiting/wanted"
 import { withQuestions } from "@/features/symbionts/model/questions"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 

@@ -1,4 +1,4 @@
-import { actionMenuItems } from "@/ext/kinds/actions"
+import { actionMenuItems } from "@/ext/kinds/actions/actions"
 
 /**
  * Rows of a tab's context menu, as the native menu draws them: the built-in commands, then the

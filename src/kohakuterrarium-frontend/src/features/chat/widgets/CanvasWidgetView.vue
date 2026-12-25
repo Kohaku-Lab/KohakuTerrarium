@@ -10,7 +10,7 @@ import { computed } from "vue"
 
 import WidgetBlock from "./WidgetBlock.vue"
 import { findWidgetMessage, makeWidgetHost } from "./widgetHost.js"
-import { widgetFromMessage } from "./widgetModel.js"
+import { widgetFromMessage } from "@/state/message/widgetModel.js"
 import { useSharedT } from "@/platform/i18n/sharedT"
 
 /** One widget drawn full size on the canvas, live from its chat message. */

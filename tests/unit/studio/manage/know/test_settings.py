@@ -41,13 +41,13 @@ SECTIONS = (
     FRONTEND / "features/settings/builtinSections.js",
     FRONTEND / "features/setup/section.js",
 )
-CHANGED = FRONTEND / "features/settings/changed/changedText.js"
+CHANGED = FRONTEND / "state/settings/changedText.js"
 # Their values are named by what the user calls them: a plugin, a package, a server.
 NAMED_BY_THINGS = {
     *("modules", "packages", "mcp", "marketplaces", "drives", "creatures", "gems"),
     "service-outage",
 }
-PLACES = FRONTEND / "features/shell/places/places.js"
+PLACES = FRONTEND / "features/places/places.js"
 ROW = re.compile(r'<SettingsRow\b(?:[^>"]|"[^"]*")*?\s:?title="([^"]+)"')
 TEXT = re.compile(r"t\([`']([^`']+)[`']")
 # Rows of the settings page that ``kt_set`` does not change, by the text on them, and the

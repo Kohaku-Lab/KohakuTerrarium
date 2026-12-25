@@ -6,15 +6,15 @@ import { computed, defineComponent, h, ref } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { commandPages } from "@/features/session/chat/slash/commandPages"
-import { useComposerSend } from "@/features/session/chat/useComposerSend"
+import { useComposerSend } from "@/features/session/chat/composer/useComposerSend"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { useSectionTarget } from "@/features/session/settings/useSectionTarget"
 import { useAccessStore } from "@/platform/hosts/access"
 import { useChatStore } from "@/features/chat/store/chat"
-import { consumeDirectOpen } from "@/features/settings/store/settingsNav"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { consumeDirectOpen } from "@/state/settings/settingsNav"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { terrariumAPI } from "@/platform/api/api"
-import { LAYOUT_EVENTS, onLayoutEvent } from "@/features/shell/palette/layoutEvents"
+import { LAYOUT_EVENTS, onLayoutEvent } from "@/state/palette/layoutEvents"
 
 const NAMES = [
   "btw",

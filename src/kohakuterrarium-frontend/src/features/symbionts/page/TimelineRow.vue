@@ -29,9 +29,9 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { changedText } from "@/features/settings/changed/changedText"
+import { changedText } from "@/state/settings/changedText"
 import { clockTime, shown } from "@/features/symbionts/model/timeline"
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import { answerIn } from "@/features/questions/model"
 import { useI18n } from "@/platform/i18n/i18n"

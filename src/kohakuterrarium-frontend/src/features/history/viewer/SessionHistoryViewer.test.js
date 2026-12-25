@@ -6,8 +6,8 @@ import SessionHistoryViewer from "./SessionHistoryViewer.vue"
 import { useChatStore } from "@/features/chat/store/chat"
 import { sessionAPI } from "@/platform/api/api"
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useClusterStore } from "@/state/machines/cluster"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 
 let wrapper
 afterEach(() => {

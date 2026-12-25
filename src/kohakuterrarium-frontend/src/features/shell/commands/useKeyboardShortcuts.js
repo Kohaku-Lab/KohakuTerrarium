@@ -10,8 +10,8 @@
 
 import { onMounted, onUnmounted } from "vue"
 
-import { DEFAULT_DESKTOP_ZOOM, DEFAULT_MOBILE_ZOOM, useThemeStore } from "@/platform/theme/theme"
-import { firePaletteOpen } from "@/features/shell/palette/layoutEvents"
+import { DEFAULT_DESKTOP_ZOOM, DEFAULT_MOBILE_ZOOM, useThemeStore } from "@/platform/prefs/theme"
+import { firePaletteOpen } from "@/state/palette/layoutEvents"
 
 export function useKeyboardShortcuts() {
   const theme = useThemeStore()

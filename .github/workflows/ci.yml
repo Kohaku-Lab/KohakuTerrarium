@@ -300,6 +300,7 @@ jobs:
       - name: Run desktop development UI regression tests
         run: >-
           npm test -- --maxWorkers=4
+          src/structure.test.js
           src/platform/desktop/hostBridge.test.js
           src/features/settings/sections/DesktopAppSettings.test.js
           src/platform/api/useBackendStatus.test.js

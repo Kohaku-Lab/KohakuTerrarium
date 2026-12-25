@@ -95,7 +95,7 @@ def _allowed(name: str) -> set[str]:
         (
             "tray.rs",
             "TRAY_ITEM_EVENT",
-            "ext/kinds/trayItems.js",
+            "ext/kinds/actions/trayItems.js",
             "TRAY_ITEM_EVENT",
         ),
         (

@@ -26,7 +26,7 @@
  */
 
 const SESSION_SHELL = "/src/features/session/SessionShellV2.vue"
-const SESSION_ROOTS = ["/src/features/shell/tabs/kinds/AttachTab.vue", SESSION_SHELL]
+const SESSION_ROOTS = ["/src/features/shell/tabs/kinds/session/AttachTab.vue", SESSION_SHELL]
 
 const TOUCH_SESSION = ["/src/features/session/touch/TouchSession.vue"]
 
@@ -39,12 +39,12 @@ export const SHELL_ROOTS = {
 /** Loaded with every page, so nothing of them may be in a chunk that brings a session or views. */
 const SOON_ROOTS = [
   "/src/features/settings/remote/DeviceRequest.vue",
-  "/src/features/gems/notices/notices.js",
+  "/src/features/gems/stay/notices.js",
   "/src/features/gems/stay/keepApp.js",
-  "/src/features/gems/row/GemRows.vue",
+  "/src/features/gems/GemRows.vue",
   "/src/features/lab/cost/LabCostLine.vue",
   "/src/features/pointing/PagePointer.vue",
-  "/src/features/symbionts/row/SymbiontRows.vue",
+  "/src/features/symbionts/SymbiontRows.vue",
 ]
 
 /** The pages one tap away from the first screen, which open without the code of a session. */
@@ -72,8 +72,8 @@ const VIEW_LISTS = [
   "/src/features/session/lazyTouch.js",
   "/src/features/session/loadShell.js",
   "/src/features/chat/message/lazyBlock.js",
-  "/src/features/shell/newSession/lazyDialog.js",
-  "/src/features/shell/newSession/lazySheets.js",
+  "/src/features/newSession/lazyDialog.js",
+  "/src/features/newSession/lazySheets.js",
   "/src/features/shell/palette/lazyDialog.js",
   "/src/features/graph/lazyGraphSurface.js",
 ]

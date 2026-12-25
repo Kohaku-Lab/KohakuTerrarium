@@ -1,0 +1,23 @@
+/**
+ * Rows of a project's menu, in the shape the native menu draws
+ * (`{ id, label, enabled?, hint? }` or `{ separator: true }`).
+ */
+
+import { newHereBlocker } from "@/state/sessions/projects/newHere"
+export function projectMenuItems(project, t) {
+  const blocker = newHereBlocker(project, t)
+  const items = [
+    { id: "new-session", label: t("lab.rail.projects.newHere"), enabled: !blocker, hint: blocker },
+    { id: "open-history", label: t("lab.rail.projects.openHistory") },
+    { separator: true },
+    { id: "rename", label: t("lab.rail.projects.rename") },
+    project.pinned
+      ? { id: "unpin", label: t("lab.rail.projects.unpin") }
+      : { id: "pin", label: t("lab.rail.projects.pin") },
+    project.hidden
+      ? { id: "unhide", label: t("lab.rail.projects.unhide") }
+      : { id: "hide", label: t("lab.rail.projects.hide") },
+  ]
+  if (project.saved) items.push({ id: "forget", label: t("lab.rail.projects.forget") })
+  return items
+}

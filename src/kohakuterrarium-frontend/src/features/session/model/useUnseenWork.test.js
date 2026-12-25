@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { effectScope, h, reactive } from "vue"
 
 const conversations = reactive({ liveRows: [], fetchAll: vi.fn(async () => {}) })
-vi.mock("@/features/shell/store/conversations", () => ({
+vi.mock("@/state/sessions/conversations", () => ({
   useConversationsStore: () => conversations,
 }))
 vi.mock("@/platform/api/api", () => ({ terrariumAPI: { listCreatureJobs: vi.fn() } }))

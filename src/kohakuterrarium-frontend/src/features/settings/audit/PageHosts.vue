@@ -16,7 +16,7 @@ import { onMounted } from "vue"
 import { ElMessage } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
-import { usePageHostsStore } from "@/features/chat/widgets/app/page/pageHosts"
+import { usePageHostsStore } from "@/features/pageFrame/page/pageHosts"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 

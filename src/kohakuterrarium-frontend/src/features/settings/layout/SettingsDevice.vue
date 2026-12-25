@@ -22,7 +22,7 @@ import { computed } from "vue"
 import { useHostWords } from "@/features/accounts/hosts/hostWords"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The end of the phone's settings list: the host this device talks to, and the admin page for an admin. */

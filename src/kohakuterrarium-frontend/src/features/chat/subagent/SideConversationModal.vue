@@ -23,7 +23,7 @@ import AppSheet from "@/design/sheet/AppSheet.vue"
 import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversationPanel.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
-import "@/features/session/surfaces.css"
+import "@/design/surfaces.css"
 
 const props = defineProps({ thread: { type: Object, required: true } })
 const emit = defineEmits(["close", "metadata"])

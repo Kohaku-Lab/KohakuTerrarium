@@ -23,8 +23,8 @@
 <script setup>
 import { ref } from "vue"
 
-import FoldSummary from "@/design/text/FoldSummary.vue"
-import { starterAPI } from "@/features/studio/api/api"
+import FoldSummary from "@/design/FoldSummary.vue"
+import { starterAPI } from "@/features/studio/store/api"
 import { CREATURE_ICON, MODULE_KINDS } from "@/features/studio/app/studioKinds"
 import { goStudio } from "@/features/studio/app/useStudioRoute"
 import { useI18n } from "@/platform/i18n/i18n"

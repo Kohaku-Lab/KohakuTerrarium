@@ -1,5 +1,5 @@
 import { openPopoutWindow, popoutWindowsSupported } from "@/platform/desktop/hostBridge"
-import { makeWindowLabel } from "@/features/shell/popout/windowLabel"
+import { makeWindowLabel } from "@/state/tabs/windowLabel"
 
 export const POPOUT_PARAM = "kt_popout"
 export const POPOUT_LABEL_PREFIX = "popout-"

@@ -4,16 +4,16 @@
  * short lists it is given (creatures, channels, jobs) — never messages.
  */
 
-import { offeredAction } from "@/features/cluster/away/absent"
-import { tabKeyFor } from "@/features/session/model/creatureKeys"
-import { visibleChannels } from "@/features/session/model/sessionChannels"
+import { offeredAction } from "@/state/machines/absent"
+import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
+import { visibleChannels } from "@/state/sessions/members/sessionChannels"
 import {
   creatureState,
   creatureStatus,
   creatureWork,
   isPrivileged,
-} from "@/features/session/model/creatures"
-import { contextTone, percentOf } from "@/design/format/usage"
+} from "@/state/sessions/members/creatures"
+import { contextTone, percentOf } from "@/platform/cost/usage"
 
 /**
  * One row per token source (creature tab or channel), heaviest first:

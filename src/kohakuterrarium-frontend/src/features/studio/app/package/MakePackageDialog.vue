@@ -40,10 +40,10 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from "vue"
 
-import { useLayer } from "@/design/layer/useLayer"
-import LocalPathField from "@/features/session/add/LocalPathField.vue"
-import { lastWorkdir } from "@/features/shell/newSession/lastWorkdir"
-import { workspaceAPI } from "@/features/studio/api/api"
+import { useLayer } from "@/design/dom/useLayer"
+import LocalPathField from "@/features/newSession/LocalPathField.vue"
+import { lastWorkdir } from "@/state/newSession/lastWorkdir"
+import { workspaceAPI } from "@/features/studio/store/api"
 import PackageAway from "@/features/studio/app/package/PackageAway.vue"
 import { packageParts } from "@/features/studio/app/package/packageParts"
 import { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"

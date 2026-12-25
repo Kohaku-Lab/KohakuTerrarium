@@ -20,9 +20,9 @@ import { pearlIcon, pearlLanguage } from "@/features/canvas/cards/pearlText"
 import PageLook from "@/features/canvas/look/PageLook.vue"
 import { beginningOf, versionOf } from "@/features/canvas/look/looks"
 import { savedPicture, smallPicture } from "@/features/canvas/store/pearlsApi"
-import { codeLanguages, highlightCode } from "@/features/chat/markdown/codeHighlight"
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
-import { provideFileMedia } from "@/features/session/model/files/workspaceMedia"
+import { codeLanguages, highlightCode } from "@/features/markdown/code/codeHighlight"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
+import { provideFileMedia } from "@/features/files/workspaceMedia"
 
 /**
  * What a listed pearl looks like, small: its page, document, code or picture as the canvas

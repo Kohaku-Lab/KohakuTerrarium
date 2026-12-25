@@ -1,10 +1,10 @@
 /** Open a pearl of any session where it was made: in its session, on the canvas. */
 
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { resumeNode } from "@/features/history/list/historyRows"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useClusterStore } from "@/state/machines/cluster"
+import { resumeNode } from "@/state/sessions/saved/historyRows"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 /**
  * Go to the session of `pearl` (its `session` row from the server), resuming it when

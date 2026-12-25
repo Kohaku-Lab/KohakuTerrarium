@@ -430,7 +430,7 @@ def test_the_terminal_asks_in_the_words_of_the_page(
 def test_what_a_model_reads_is_found_again_by_the_page_and_the_terminals():
     """The page translates a sub-agent's error by the English titles, which it repeats."""
     page = Path(__file__).parents[2] / (
-        "src/kohakuterrarium-frontend/src/platform/i18n/locales/refused.js"
+        "src/kohakuterrarium-frontend/src/platform/i18n/locales/failures/refused.js"
     )
     english = page.read_text("utf-8").split('"zh-TW": {')[0]
     assert (

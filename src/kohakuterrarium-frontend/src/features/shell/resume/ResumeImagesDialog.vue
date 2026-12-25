@@ -26,7 +26,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import LaterDialog from "@/design/dialog/LaterDialog.vue"
 import { useI18n } from "@/platform/i18n/i18n"
-import { installResumeImagesResolver } from "@/features/shell/resume/resumeImages"
+import { installResumeImagesResolver } from "@/state/resume/resumeImages"
 
 const { t } = useI18n()
 const report = ref(null)

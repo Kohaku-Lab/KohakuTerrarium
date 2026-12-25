@@ -16,7 +16,7 @@ import { computed, provide } from "vue"
 
 import { cornerGrip, placeGrip } from "@/design/split/gripKeys"
 import { beginDrag, hideOverlay, moveOverlay, overlayBounds, placeOverlayBack, resizeOverlay, SMALLEST, usualSize, viewport } from "@/ext/overlay/overlays"
-import { OVERLAY_INJECT_KEY } from "@/ext/sdk/keys"
+import { OVERLAY_INJECT_KEY } from "@/ext/kinds/keys"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
