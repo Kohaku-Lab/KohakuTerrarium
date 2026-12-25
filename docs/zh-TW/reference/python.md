@@ -348,12 +348,14 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 - `await Terrarium.from_recipe(recipe, *, pwd=None, llm=None, io="config", session=None) -> Terrarium`：
   套用配方的引擎 (`TerrariumConfig` 或 YAML 路徑 / `@pkg` 參照)；
   參數與 `apply_recipe` 相同。
-- `await Terrarium.resume(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None) -> Terrarium`：
+- `await Terrarium.resume(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False) -> Terrarium`：
   新引擎 + 認領一個已儲存的工作階段 (`SessionStore` 或路徑；
   `llm` 是選擇器字串或供應商)。`io` 與 `add_creature` 相同；預設不啟動
   已儲存設定裡的輸入。`workspace_overrides` 給個別生物另一個資料夾，不能和 `pwd` 一起用
   (見[工作階段](../guides/sessions.md))。圖片檔案不見時的做法由 `missing_images` 決定：
-  `"warn"`、`"ignore"` 或 `"error"`。
+  `"warn"`、`"ignore"` 或 `"error"`。`use_all_parts=True` 會使用只有
+  [從別處來的工作階段](../guides/sessions.md#從別處來的工作階段)的檔案提到的內容；
+  不寫時不使用它們，並發出 `LeftOutWarning`。
 - `await Terrarium.with_creature(config, *, pwd=None, io=None) -> tuple[Terrarium, Creature]`：
   一次建好引擎 + 一隻生物；`io` 與 `add_creature` 相同。
 - `async with Terrarium() as engine: ...`：`__aexit__` 會呼叫 `shutdown()`。
@@ -413,7 +415,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
   `"none"`、`"hosted"` 或 `"headless"`，意義同 `add_creature`。
   `session` 遵循 `add_creature` 的契約，但會替整張圖建立一個
   生態瓶型的 store；`session_name` 不為空時，它從第一筆紀錄起就叫這個名字。
-- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, graph_id=None, closed_members=()) -> str`：
+- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False, graph_id=None, closed_members=()) -> str`：
   把已儲存的工作階段恢復進這個執行中的引擎；回傳 `graph_id`。儲存的 id 只要
   沒被執行中的生物或圖占用就會保留，見[恢復後的 id](../guides/sessions.md#恢復後的-id)。
 - `await engine.attach_session(graph, store)`：把一個

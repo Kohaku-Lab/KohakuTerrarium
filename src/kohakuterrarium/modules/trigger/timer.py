@@ -123,6 +123,9 @@ class TimerTrigger(BaseTrigger):
         await self.clock.wait(self.interval, self._stop_event)
         if self._stop_event.is_set() or not self._running:
             return None
+        return self.event_at(self.clock.now())
+
+    def event_at(self, at: float) -> TriggerEvent:
         return self._create_event(
             EventType.TIMER,
             content=self.prompt or f"Timer fired (interval={self.interval}s)",

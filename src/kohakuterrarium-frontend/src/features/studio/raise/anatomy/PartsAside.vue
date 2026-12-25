@@ -19,13 +19,16 @@
 
       <PartOpen v-if="opened" class="flex-1 min-h-0" :part="opened" @close="$emit('open', '')" @team="$emit('run-team', $event)">
         <PartChange v-if="changes.has(opened.id)" :id="opened.id" :before="was.find((one) => one.id === opened.id)" :now="opened" :texts="changes.get(opened.id)" :busy="busy === opened.id" :disabled="building" @take-back="takeBack(opened.id)" />
+        <WakeNow v-if="opened.id === 'wakes' && wakes.length" :wakes="wakes" :busy="waking" @wake="$emit('wake', $event)" />
       </PartOpen>
       <div v-else class="flex-1 min-h-0 overflow-y-auto">
         <PackageNote v-if="ws.summary?.package" :pkg="ws.summary.package" class="m-3">
           <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || store.saving" data-test="creature-copy" @click="$emit('copy')">{{ t(copyTexts(ws.summary.package).button) }}</KButton>
         </PackageNote>
         <ValidationBanner v-if="store.validationErrors.length" class="m-3" :errors="store.validationErrors" />
-        <PartsColumn :parts="parts" :unsaved="unsaved" :changes="changes" :before="was" :busy="busy" :building="building" @open="$emit('open', $event)" @take-back="takeBack" />
+        <PartsColumn :parts="parts" :unsaved="unsaved" :changes="changes" :before="was" :busy="busy" :building="building" @open="$emit('open', $event)" @take-back="takeBack">
+          <template #wakes><WakeNow v-if="wakes.length" class="px-4 pb-3" :wakes="wakes" :busy="waking" @wake="$emit('wake', $event)" /></template>
+        </PartsColumn>
         <slot />
       </div>
 
@@ -50,6 +53,7 @@ import ValidationBanner from "@/features/studio/creature/ValidationBanner.vue"
 import PartChange from "@/features/studio/raise/anatomy/PartChange.vue"
 import PartOpen from "@/features/studio/raise/anatomy/PartOpen.vue"
 import PartsColumn from "@/features/studio/raise/anatomy/PartsColumn.vue"
+import WakeNow from "@/features/studio/raise/anatomy/WakeNow.vue"
 import { useChanges } from "@/features/studio/raise/anatomy/useChanges"
 import { useParts } from "@/features/studio/raise/anatomy/useParts"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
@@ -68,10 +72,14 @@ const props = defineProps({
   beforeId: { type: String, default: "" },
   /** The keeper works on the files; what it changed is taken back later. */
   building: { type: Boolean, default: false },
+  /** The timers and schedules of the trial, `{id, at}` each, the first one first. */
+  wakes: { type: Array, default: () => [] },
+  /** The trial is being loaded or changed. */
+  waking: { type: Boolean, default: false },
   /** Writes the creature; answers whether that worked. */
   save: { type: Function, required: true },
 })
-defineEmits(["open", "retry", "mend", "take-files", "copy", "run-team", "discard"])
+defineEmits(["open", "retry", "mend", "take-files", "copy", "run-team", "discard", "wake"])
 
 /** The answer for a config that is no YAML mapping. */
 const UNREADABLE = "invalid_config"

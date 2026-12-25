@@ -130,7 +130,15 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
     turns = turns if about else say("nothing said yet")
     giver = saved.given.get("by")
     given = say("from {name}", name=giver) if giver else ""
-    said = (to_decide(parts), _open_in(row), given, who, turns, where)
+    said = (
+        to_decide(parts),
+        one_line(saved.below, 60),
+        _open_in(row),
+        given,
+        who,
+        turns,
+        where,
+    )
     if saved.damage:
         said = (say(ROWS[saved.damage]), who, where)
     return SavedEntry(

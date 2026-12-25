@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
+from kohakuterrarium.cli.left_out import parts_there
 from kohakuterrarium.cli.missing_pictures import NotRepaired, ask_about
 from kohakuterrarium.cli.session_file import called, session_dir
 from kohakuterrarium.cli.words import reason, say
@@ -58,6 +59,7 @@ def resume_there(
     missing_images: "MissingImagesPolicy | None" = None,
     by_script: bool = False,
     task: "Task | None" = None,
+    all_parts: bool = False,
 ) -> int | None:
     """Resume ``row`` on its machines and show it; the exit code.
 
@@ -83,7 +85,7 @@ def resume_there(
         print(missing)
     else:
         session_id, code = _go_on(
-            server.url, row, name, pwd, llm, missing_images, by_script
+            server.url, row, name, pwd, llm, missing_images, by_script, all_parts
         )
         if session_id is None:
             return code
@@ -102,6 +104,7 @@ def join_running(
     io_mode: str | None = None,
     by_script: bool = False,
     task: "Task | None" = None,
+    all_parts: bool = False,
 ) -> int | None:
     """Show the session at ``path`` in the KT of this computer that runs it, as
     ``kt attach`` does, or have the work of a script done there; the exit code. None when
@@ -121,9 +124,13 @@ def join_running(
     if by_script:
         joined = "KT at {url} runs this session already, so the work is done there."
     print(say(joined, url=url), file=sys.stderr)
-    if llm:
+    if llm or all_parts or by_script:
         with _servers.ask(url, None) as http:
-            refused = _use_model(http, session_id, llm)
+            session_id, refused = parts_there(
+                http, session_id, all_parts=all_parts, by_script=by_script
+            )
+            if llm and not refused:
+                refused = _use_model(http, session_id, llm)
         if refused:
             print(say("Error: {error}", error=reason(refused)), file=sys.stderr)
             if by_script:
@@ -197,6 +204,7 @@ def _go_on(
     llm: str | None,
     missing_images: "MissingImagesPolicy | None",
     by_script: bool,
+    all_parts: bool,
 ) -> tuple[str | None, int]:
     """Have the KT at ``url`` resume ``row``; its id there, else None and the exit code.
 
@@ -213,6 +221,11 @@ def _go_on(
             session_id = _resumed(
                 http, row.names[0], body, missing_images, asks=not by_script
             )
+            session_id, refused = parts_there(
+                http, session_id, all_parts=all_parts, by_script=by_script
+            )
+            if refused:
+                raise _NotResumed(refused)
             if llm and (refused := _use_model(http, session_id, llm)):
                 print(say("Error: {error}", error=reason(refused)), file=sys.stderr)
                 if by_script:

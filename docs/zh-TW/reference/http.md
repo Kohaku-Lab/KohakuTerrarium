@@ -116,7 +116,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重新命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | 替生物換形象：`{look}`，KT 內建形象的 id，或 `GET /api/looks` 裡的一個。沒有這個形象時回 400，並列出有哪些。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到執行中的工作階段：`{config_path}`。 |
-| `GET /api/sessions/restore-state` | 伺服器重新啟動後恢復了哪些工作階段，哪些沒有成功。`rows` 中帶有 `failed`（原因）的沒能恢復；屬於其他機器的還有 `node_id`、生物的 `names` 和 `again_at`。 |
+| `GET /api/sessions/restore-state` | 伺服器重新啟動後恢復了哪些工作階段，哪些沒有成功。`rows` 中帶有 `failed`（原因；`said` 是頁面各語言的說法）的沒能恢復，`title` 是工作階段的名字；屬於其他機器的還有 `node_id`、生物的 `names` 和 `again_at`。 |
 | `POST /api/sessions/restore-state/retry`、`POST /api/sessions/restore-state/dismiss` | 再試一次其中一個，或不再列出它：`{path}`。 |
 
 工作階段的內容是 `{"session_id", "name", "生物", "頻道", "created_at", "config_path", "pwd",

@@ -524,7 +524,12 @@ _STREAM_METADATA_KEYS = (
     # What the model gets of the files of a message.
     "given",
     "error_type",
+    # What a command answered, whole, and when it was given.
     "command",
+    "answer",
+    "answer_id",
+    "shown",
+    "given_at",
     "stopped",
     "stop_parts",
     "error",

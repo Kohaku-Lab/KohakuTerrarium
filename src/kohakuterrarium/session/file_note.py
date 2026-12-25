@@ -59,6 +59,9 @@ PLUGIN_FAILED = "plugin_failed"
 # The guard ``plugin`` failed with ``error``, so a call of ``tool`` went on unchecked.
 CALL_UNCHECKED = "call_unchecked"
 
+# The guard ``plugin`` failed with ``error``, and calls are refused until it works.
+GUARD_FAILED = "guard_failed"
+
 # The part ``part`` of the package ``package`` had the event loop for ``seconds`` within a
 # minute; ``hook`` when it is a plugin. Everything else in the process waited meanwhile.
 HELD_UP = "held_up"
@@ -90,6 +93,7 @@ AT_EACH_START = frozenset(
         MCP_MISSING,
         KEY_MISSING,
         PLUGIN_FAILED,
+        GUARD_FAILED,
         LITTLE_ROOM,
         CALLS_AS_TEXT,
         HELD_UP,
@@ -307,6 +311,12 @@ def file_note_text(note: dict) -> str:
             return (
                 f"The plugin {part_named(note, hook=False)} failed, so this call of "
                 f"{note['tool']} went on without its check: {why}"
+            )
+        case "guard_failed":
+            why = str(note["error"]).partition("\n")[0]
+            return (
+                f"The plugin {part_named(note, hook=False)} failed, so calls are refused "
+                f"until it works again or is switched off: {why}"
             )
         case "held_up":
             return (

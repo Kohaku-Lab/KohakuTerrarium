@@ -5,7 +5,7 @@ Validate, apply, and persist session-scoped plugin option overrides.
 
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.agent.history.settings import keep_setting
+from kohakuterrarium.core.agent.left_out import keep_options
 from kohakuterrarium.core.agent.missing_keys import saved_options
 from kohakuterrarium.core.agent.part_notes import check_lost_limits, tell_lost_limits
 from kohakuterrarium.core.agent.tools.gate import prompt_is_stale
@@ -113,7 +113,7 @@ class PluginOptions:
             except (KeyError, TypeError):
                 raw = None
             if isinstance(raw, dict):
-                return saved_options(self._agent, raw)
+                return saved_options(self._agent, PLUGIN_OPTIONS_STATE_SUFFIX, raw)
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None
         raw = (
@@ -126,7 +126,7 @@ class PluginOptions:
         store = getattr(self._agent, "session_store", None)
         key = self._state_key()
         if store is not None:
-            keep_setting(store, key, dict(self._values))
+            keep_options(self._agent, store, key, dict(self._values))
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None
         if isinstance(extra, dict):

@@ -146,6 +146,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._children: dict[str, list[tuple[str, Node]]] = {}
         # calls already closed (cancelled, interrupted): their late end events are dropped
         self._closed: set[str] = set()
+        # answers of commands that stand there, by their ids
+        self._answers: set[str] = set()
         # what it does now is said there while it is on screen
         self._row = row or LiveRow(app)
         # the wait for its model's service, as the creature's ``outage`` tells it
@@ -185,6 +187,17 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self.drawn = Drawn()
 
     # -- jobs -----------------------------------------------------------
+
+    def takes_answer(self, answer_id: str | None) -> bool:
+        """Whether an answer of a command is new here; from then on it is not.
+
+        Who typed the command gets it twice, as the reply and as everybody who watches.
+        """
+        if not answer_id:
+            return True
+        new = answer_id not in self._answers
+        self._answers.add(answer_id)
+        return new
 
     def job(self, job_id: str) -> Job | None:
         """Running or finished."""

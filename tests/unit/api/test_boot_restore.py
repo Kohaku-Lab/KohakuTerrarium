@@ -22,11 +22,13 @@ from kohakuterrarium.api.auth.scopes import Scopes, _user_session_dir
 from kohakuterrarium.api.deps import _session_dir, get_service, get_service_legacy
 from kohakuterrarium.api.routes.persistence import restore_state
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.config.words import LANGUAGES
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 
 from kohakuterrarium.studio.sessions.live import live_sessions, restore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.open_folders import closed_message
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 
@@ -104,9 +106,12 @@ def test_restore_state_lists_rows_and_dismiss_drops_one(tmp_path, monkeypatch):
     registry.add(
         tmp_path / "b.kohakutr", session_id="b", session_dir="d", boot_id="earlier"
     )
-    registry.update(
-        tmp_path / "b.kohakutr", claimed_by=rs.BOOT_ID, failed="pwd missing"
-    )
+    refused = closed_message(["/srv/team"])
+    registry.update(tmp_path / "b.kohakutr", claimed_by=rs.BOOT_ID, failed=refused)
+    store = SessionStore(tmp_path / "b.kohakutr")
+    store.init_meta("b", "agent", "", str(tmp_path), ["b"])
+    store.meta["name"] = "March receipts"
+    store.close(update_status=False)
     # One that is being brought back into a new file, which has a row already.
     registry.add(
         tmp_path / "c.kohakutr", session_id="c", session_dir="d", boot_id="earlier"
@@ -115,6 +120,9 @@ def test_restore_state_lists_rows_and_dismiss_drops_one(tmp_path, monkeypatch):
     registry.add(
         tmp_path / "c.kohakutr-v4", session_id="c", session_dir="d", boot_id=rs.BOOT_ID
     )
+    # That of an account, which waits until accounts are used again.
+    theirs = _user_session_dir(7) / "d.kohakutr"
+    registry.add(theirs, session_id="d", session_dir=theirs.parent, boot_id="earlier")
     client, _app = _client(tmp_path)
     state = client.get("/api/sessions/restore-state").json()
     assert (state["enabled"], state["running"]) == (True, False)
@@ -122,12 +130,18 @@ def test_restore_state_lists_rows_and_dismiss_drops_one(tmp_path, monkeypatch):
         (r["session_id"], r["restored_this_boot"], r["failed"]) for r in state["rows"]
     ] == [
         ("a", True, None),
-        ("b", False, "pwd missing"),
+        ("b", False, refused),
         ("c", False, None),
         ("c", True, None),
     ]
+    failed = state["rows"][1]
+    assert failed["title"] == "March receipts"
+    assert set(failed["said"]) == set(LANGUAGES)
+    assert all("/srv/team" in said for said in failed["said"].values())
+    drop = "/api/sessions/restore-state/dismiss"
+    assert client.post(drop, json={"path": str(theirs)}).status_code == 404
     assert client.post(
-        "/api/sessions/restore-state/dismiss",
+        drop,
         json={"path": str(tmp_path / "b.kohakutr")},
     ).json() == {"removed": True}
     assert [

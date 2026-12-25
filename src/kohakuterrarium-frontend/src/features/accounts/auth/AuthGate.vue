@@ -11,6 +11,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { HOSTS_KEY, useHostsStore } from "@/platform/hosts/hosts"
 import { keepLastAccount, lastAccountOf } from "@/platform/hosts/lastAccount"
 import { lazyView } from "@/platform/pageVersion/lazyView"
+import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
 import { reloadPage } from "@/platform/pageVersion/reloadPage"
 import { reloadAnyway } from "@/platform/pageVersion/unsavedWork"
 import { dropUnsentPrefs } from "@/platform/prefs/uiPrefs"
@@ -19,7 +20,7 @@ import { forgetUnsentWork, forgottenElsewhere } from "@/platform/prefs/unsentWor
 /**
  * Covers the page while its server wants a token or a login first, or while
  * the server chosen on this device cannot be used. It asks the server at the
- * start. Everything on the page belongs to one server and one account: when
+ * start and after each time without it. Everything on the page belongs to one server and one account: when
  * another one is chosen or signs in, the page begins again. A window that
  * `follows` another one takes its server and account from there.
  */
@@ -85,6 +86,14 @@ function onStorage(event) {
   hosts.reloadFromStorage()
   if (hosts.loginHost.token) auth.check()
 }
-onMounted(() => window.addEventListener("storage", onStorage))
-onBeforeUnmount(() => window.removeEventListener("storage", onStorage))
+/** Accounts may have been turned on or off, or the rights of this one changed, meanwhile. */
+const onServerBack = () => auth.check()
+onMounted(() => {
+  window.addEventListener("storage", onStorage)
+  window.addEventListener(SERVER_BACK, onServerBack)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener("storage", onStorage)
+  window.removeEventListener(SERVER_BACK, onServerBack)
+})
 </script>

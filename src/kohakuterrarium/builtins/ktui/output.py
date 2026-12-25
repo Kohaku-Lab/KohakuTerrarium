@@ -594,10 +594,16 @@ class KtuiOutput(BaseOutputModule):
                 why = say("Stopped by you.") if by_user else say("interrupted")
                 view.render("close_open", why)
                 view.render("notice", stop_line(md), "attention", None)
+            case "command_result" | "command_error" if not view.takes_answer(
+                md.get("answer_id")
+            ):
+                pass
             case "command_result":
-                view.render("markdown_notice", f"/{_command(md)}", detail, False)
+                said = str(md.get("answer") or detail)
+                view.render("markdown_notice", f"/{_command(md)}", said, False)
             case "command_error":
-                view.render("error", f"/{_command(md)}: {detail}")
+                said = str(md.get("answer") or detail)
+                view.render("error", f"/{_command(md)}: {said}")
             case "btw_started":
                 view.render("notice", f"btw · {one_line(detail, 90)}", "accent", None)
             case "btw_result":
