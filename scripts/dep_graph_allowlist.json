@@ -126,12 +126,6 @@
     "reason": "Win32-only msvcrt import inside the `if sys.platform == 'win32'` branch of the cross-platform flock wrapper"
   },
   {
-    "file": "src/kohakuterrarium/terrarium/commands/drives.py",
-    "function": "_drive_call",
-    "target": "kohakuterrarium.studio.sessions.drives",
-    "reason": "Drive persistence is a Studio-only runtime path; deferring it keeps core Agent imports from pulling the full Studio session graph."
-  },
-  {
     "file": "src/kohakuterrarium/terminal/select/picker.py",
     "function": "pick_runnable",
     "target": "kohakuterrarium.terminal.select.cli",

@@ -26,6 +26,7 @@ from kohakuterrarium.terrarium.drive.errors import (
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
+from kohakuterrarium.terrarium.drive.service import calls as drives
 from kohakuterrarium.terrarium.drive.words import last_change
 
 _SUBCOMMANDS = frozenset(
@@ -40,8 +41,6 @@ _TRANSITIONS = {"pause": "paused", "resume": "active", "cancel": "cancelled"}
 
 
 async def _drive_call(name: str, *args, **kwargs):
-    from kohakuterrarium.terrarium.drive.service import calls as drives
-
     return await getattr(drives, name)(*args, **kwargs)
 
 
