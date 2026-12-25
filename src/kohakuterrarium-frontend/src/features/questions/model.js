@@ -97,7 +97,7 @@ const ANSWER = /^\[answer to q_[0-9a-f]{6} "([^\n]*?)"(?: from ([^\n\]]*))?\] /
 
 // What the creature is told of its calls stands behind the yes, up to the end of the line.
 const PRESSED =
-  /^(?:(yes)(?:(?:\. |, with what is said below\. )[^\n]*)?|(no), or not now|picked "([^\n]*)")(?=\n|$)/
+  /^(?:(yes)(?:(?:\. (?:The calls|Now run the commands) you listed|, with what is said below\. )[^\n]*)?|(no), or not now|picked "([^\n]*)")(?=\n|$)/
 
 /** `{title, by, text}` of a message that brings an answer, or null for any other text. */
 export function answerIn(text, t) {
