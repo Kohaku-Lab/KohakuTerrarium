@@ -127,7 +127,7 @@ the **focused** creature. For the graph:
 | `/spawn <creature>` | Start a new creature from a folder or an `@package/creatures/…` name (privileged focus only) |
 | `/jobs` | List the focused creature's running jobs |
 | `/channels` | List channels the focused creature participates in |
-| `/memory` | Show the notes in the focused creature's memory, the newest last; `/memory <name>`, `set <name> <text>`, `delete <name>` and `clear` read and change them, `before <name>` shows what a note said before and `back <name>` saves that again, `share <name>` gives a note to the whole graph, `keep <name>` to later sessions too, and `from <project>` takes over the kept notes of a project whose folder was renamed |
+| `/memory` | Show the notes in the focused creature's memory, the newest last; `/memory <name>`, `set <name> <text>`, `delete <name>` and `clear` read and change them, `before <name>` shows what a note said before and `back <name>` saves that again, `share <name>` gives a note to the whole graph, `keep <name>` to later sessions too, `here <name>` has it in this session only, and `from <project>` takes over the kept notes of a project whose folder was renamed |
 
 ## Ctrl+A: creature overlay
 

@@ -20,11 +20,11 @@
         <MemoryNote v-for="note in own" :key="`${creature}:${note.name}`" :ref="(row) => keep(note, row)" :note="note" :write="write" :read-earlier="readEarlier" :can-share="hasTeam" :can-keep="!!keptFor" />
         <template v-if="team.length">
           <div class="mt-1.5 kt-text-micro text-warm-500" :title="t('memory.team.hint')" data-test="memory-team">{{ t("memory.team.title") }}</div>
-          <MemoryNote v-for="note in team" :key="`team:${creature}:${note.name}`" :ref="(row) => keep(note, row)" :note="note" :write="write" :read-earlier="readEarlier" :can-keep="!!keptFor" />
+          <MemoryNote v-for="note in team" :key="`team:${creature}:${note.name}`" :ref="(row) => keep(note, row)" :note="note" :write="write" :read-earlier="readEarlier" :can-keep="!!keptFor" :can-leave="!hasOwn(note)" />
         </template>
         <template v-if="kept.length">
           <div class="mt-1.5 kt-text-micro text-warm-500" :title="t('memory.kept.hint')" data-test="memory-kept">{{ keptTitle }}</div>
-          <MemoryNote v-for="note in kept" :key="`kept:${creature}:${note.name}`" :ref="(row) => keep(note, row)" :note="note" :write="write" :read-earlier="readEarlier" :can-share="hasTeam" />
+          <MemoryNote v-for="note in kept" :key="`kept:${creature}:${note.name}`" :ref="(row) => keep(note, row)" :note="note" :write="write" :read-earlier="readEarlier" :can-share="hasTeam" :can-leave="!hasOwn(note)" />
           <div v-if="keptFor?.path" class="kt-text-micro leading-relaxed text-warm-500" data-test="memory-files">
             {{ t("memory.kept.files") }} <span class="font-mono break-all select-all">{{ keptFor.path }}</span>
           </div>
@@ -112,6 +112,7 @@ const found = computed(() => {
   })
 })
 const own = computed(() => found.value.filter((note) => note.where === "session"))
+const hasOwn = ({ name }) => notes.value.some((note) => note.where === "session" && note.name === name)
 const team = computed(() => found.value.filter((note) => note.where === "team"))
 const kept = computed(() => found.value.filter((note) => note.where === "kept"))
 // Whether others are in the graph, who would see a team note.

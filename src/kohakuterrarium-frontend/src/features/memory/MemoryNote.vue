@@ -8,6 +8,7 @@
       <template v-if="!editing">
         <button v-if="canShare" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.share')" :aria-label="t('memory.share')" data-test="memory-share" @click="move('team', note)"><span class="block i-carbon-user-multiple" /></button>
         <button v-if="canKeep" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.keep')" :aria-label="t('memory.keep')" data-test="memory-keep" @click="move('kept', note)"><span class="block i-carbon-bookmark" /></button>
+        <button v-if="canLeave" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.here')" :aria-label="t('memory.here')" data-test="memory-here" @click="move('session', note)"><span class="block i-carbon-chat" /></button>
         <button class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.edit')" :aria-label="t('memory.edit')" data-test="memory-edit" @click="edit"><span class="block i-carbon-edit" /></button>
         <button class="shrink-0 p-0.5 text-warm-400 hover:text-coral" :title="t('memory.delete')" :aria-label="t('memory.delete')" data-test="memory-delete" @click="remove(note)"><span class="block i-carbon-trash-can" /></button>
       </template>
@@ -43,13 +44,14 @@ import { useV2T } from "@/features/session/model/v2Strings"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { relativeTime } from "@/platform/time/relativeTime"
 
-/** One note; `write` saves it and answers with the newer note that stopped it, `readEarlier` has what it said before. `canShare` with the team, `canKeep` for later sessions. */
+/** One note; `write` saves it and answers with the newer note that stopped it, `readEarlier` has what it said before. `canShare` with the team, `canKeep` for later sessions, `canLeave` these for this session alone. */
 const props = defineProps({
   note: { type: Object, required: true },
   write: { type: Function, required: true },
   readEarlier: { type: Function, required: true },
   canShare: { type: Boolean, default: false },
   canKeep: { type: Boolean, default: false },
+  canLeave: { type: Boolean, default: false },
 })
 
 const LONG_LINES = 6

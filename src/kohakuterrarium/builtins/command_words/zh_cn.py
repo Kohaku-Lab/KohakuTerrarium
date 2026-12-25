@@ -51,8 +51,8 @@ WORDS = {
     "Fork the current session into a new file": "将当前会话分支到新文件",
     "Show available commands": "显示可用命令",
     "List running jobs for the focused creature": "列出当前这只生物正在运行的任务",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
-        "显示或修改记忆：[名称] | set <名称> <内容> | share <名称> | keep <名称> | delete <名称> | before <名称> | back <名称> [编号] | clear | from <项目>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | here <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "显示或修改记忆：[名称] | set <名称> <内容> | share <名称> | keep <名称> | here <名称> | delete <名称> | before <名称> | back <名称> [编号] | clear | from <项目>"
     ),
     "<name>": "<名称>",
     "<text>": "<内容>",
@@ -279,6 +279,7 @@ WORDS = {
     "Saved kept note '{name}'": "已保存长期笔记“{name}”",
     "Deleted kept note '{name}'": "已删除长期笔记“{name}”",
     "'{name}' is kept: later sessions have it too": "“{name}”会长期保留：之后的会话也有",
+    "'{name}' is only in this session now": "“{name}”现在只在这个会话里",
     "'{name}' is a team note: every creature of the graph has it": (
         "“{name}”成为团队笔记：同一关系图里的每只生物都有"
     ),
