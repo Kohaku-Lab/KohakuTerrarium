@@ -74,6 +74,12 @@ def list_defaults() -> list[dict]:
     return modules
 
 
+def standings() -> dict[str, str]:
+    """What each plugin would do now for a new creature, by its name (blocking)."""
+    modules = (m for m in list_defaults() if m["type"] == "plugin")
+    return {m["name"]: m["standing"] for m in modules if m["standing"]}
+
+
 def _gaps_with(
     plugins: "PluginManager", name: str, options: dict[str, Any]
 ) -> list[dict]:

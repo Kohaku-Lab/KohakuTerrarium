@@ -748,7 +748,8 @@ plugins:
 
 A desktop for each creature, with `computer_look` and `computer_do`. The plugin is on
 for every creature and shows nothing until a place is turned on in **Settings >
-Computer and browser**.
+Computer and browser**. Lists of plugins show it and [`browser`](#browser) as one entry,
+**Computer and browser**, with a switch for each.
 
 | Option | Default | Description |
 | --- | --- | --- |

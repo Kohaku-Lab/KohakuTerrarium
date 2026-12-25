@@ -259,10 +259,9 @@ def _plugins(source: Source, entry: "Entry") -> Reading:
     rows = source.modules.rows(entry, (PLUGIN,))
     if not source.modules.known(entry):
         return Reading(_unread(source, entry), rows)
-    on = sum(bool(r.on) for r in rows)
-    return Reading(
-        say("{on} of {all} on", on=on, all=len(rows)) if rows else say(NONE), rows
-    )
+    switches = [row.on for row in rows if row.on is not None]
+    said = say("{on} of {all} on", on=sum(switches), all=len(switches))
+    return Reading(said if switches else say(NONE), rows)
 
 
 def _tools(source: Source, entry: "Entry") -> Reading:
