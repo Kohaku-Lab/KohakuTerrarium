@@ -114,7 +114,8 @@ def _what(row: Mapping[str, Any]) -> str:
     if row["files"]:
         names = [f"{name} ({minute(at)[5:]})" for at, name in row["files"]]
         if row["more"]:
-            names.append(f"{row['more']} more")
+            least = "" if row["whole"] else "at least "
+            names.append(f"{least}{row['more']} more")
         said.append(f"written {', '.join(names)}")
     return "; ".join(said)
 
