@@ -9,6 +9,13 @@ export function writerWords(t, row) {
   return t(by ? "chat.row.compactInstead" : "chat.row.compactModelFailed", words)
 }
 
+/** When and why it happened, of one in an idle time. */
+export const idleWords = (t, row) => (row.because === "idle" ? t("chat.row.compactIdle") : "")
+
+/** What went wrong with one that has no writer to blame. */
+export const errorWords = (t, row) =>
+  row.error && !row.failedModel ? refusedInShort(t, row.error) : ""
+
 function shortName(id) {
   const base = String(id || "").split("@", 1)[0]
   return base.slice(base.indexOf("/") + 1)

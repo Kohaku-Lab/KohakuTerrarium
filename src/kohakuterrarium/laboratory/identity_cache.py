@@ -111,6 +111,14 @@ class IdentityCache:
         body = await self._request("get_compact_model", {})
         return str(body.get("model") or "")
 
+    async def get_compact_when_idle(self) -> int:
+        """From how many tokens on the host has idle conversations compacted.
+
+        0 for never, which a host that does not know the setting also means.
+        """
+        body = await self._request("get_compact_model", {})
+        return int(body.get("when_idle") or 0)
+
     async def get_session_summary(self) -> dict[str, Any]:
         """How the host has sessions summarized now.
 

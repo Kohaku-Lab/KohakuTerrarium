@@ -798,6 +798,18 @@ Compaction runs in the background (see [concepts/modules/history-and-compaction]
 
 The summary costs the full input price of the model that writes it, so a cheaper model can be chosen for every creature: Settings → **Models** → **Model for compaction**, or the same entry on ktui's Settings page. One example that was tried is DeepSeek V4.1 Flash (the preset `openrouter/deepseek-v4.1-flash-1214`, not the dearer `openrouter/deepseek-v4.1-flash`): in a small trial with three long conversations its summaries served the later work as well as those of Claude Sonnet 5.6, for 0.003 to 0.014 USD and one to three minutes each. It counts from the next compaction on, in running creatures and on worker machines too. A creature's own `compact_model` comes first; `inherit` there means the creature's own model. When the chosen model fails, the creature's own model writes the summary, and the line in the chat names both. A window smaller than the creature's is no obstacle: the text is summarized in parts.
 
+### Compact while idle
+
+A provider keeps a conversation in its cache only for a while: Claude for five minutes, or for an hour where KT asks for it. Whoever comes back later pays for all of it anew. **Compact while idle** summarizes a long conversation once, about a minute before that, while the summary can still be read from the cache. It is off at first: a summary loses detail, and it costs money while nobody is there.
+
+- **Where:** Settings → **Models** → **Compact while idle** on the page and the phone, the same entry on ktui's Settings page, `kt config compaction set when_idle <tokens|on|off>`, or `when_idle: 150000` under `compact:` of one creature (`0` = never for this one). You choose from how many tokens on; `on` is 100,000.
+- **What it saves:** a conversation of 200,000 tokens with Claude Opus 5.6 (4 USD per million tokens of input, 5 when written to the cache, 0.20 read from it, 20 for output). Coming back to all of it costs 1.00 USD. The summary costs about 0.30 USD, of which 0.04 are for reading the conversation, and coming back to the 50,000 tokens that are left costs 0.25: 0.55 USD together. If you do not come back at all, the 0.30 USD are spent for nothing.
+- **When it does nothing:** KT works out both ways with the prices it knows. It leaves the conversation alone when the summary would save less than a tenth, when it does not know a price, while anything runs or waits (a turn, a background job, a question to you, a model service that is away), when a timer or a Gems is about to wake the creature, and when the computer slept until the cache was gone. It happens once in each idle time.
+- **With which models:** only where the provider says how long its cache lasts: Claude at Anthropic (API key) and through OpenRouter, and GPT-5.6 and later with an API key at OpenAI or through OpenRouter. Not with a ChatGPT login, Gemini, DeepSeek or Grok, and not with older Claude models while they think, because these lose their cache with the next message anyway.
+- **Who writes it:** the creature's own model, asked in the conversation itself, so that nearly all of it comes from the cache. A **Model for compaction** that you chose writes it instead. It has none of the conversation in its cache; KT counts it at its full price.
+
+The line in the chat says that it happened while you were away, and opens to the summary. The session keeps every message, and editing or rerunning an older one goes back behind the summary as after every compaction.
+
 Manual compaction:
 
 ```

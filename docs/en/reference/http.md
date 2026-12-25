@@ -1286,6 +1286,17 @@ Response: `{"status": "deleted", "name"}`.
 - Body: `DefaultModelRequest` (`name`; empty for the creature's own model).
 - Response: `{"status": "set", "compact_model"}`.
 
+#### `GET /api/settings/compact-idle`
+
+`{"tokens", "default"}`: from how many tokens on idle conversations are compacted, `0` for
+never, and the number that the switch on the page sets.
+
+#### `PUT /api/settings/compact-idle`
+
+- Body: `{"tokens": 150000}`; `0` turns it off.
+- Response: as from `GET`.
+- 400 for what is no whole number from 0 on.
+
 #### `GET /api/settings/models`
 
 Same as `GET /api/catalog/models`.
@@ -1909,6 +1920,7 @@ and `ts` (Unix seconds).
     `cached_tokens`, `reasoning_tokens` (only when the provider reports
     it), `round`, `summary`, `messages_compacted`, `notes_chars` (how many characters
     at the end of `summary` are the notes of the memory),
+    `because` (`idle` for a compaction while the creature was idle),
     `session_id`, `model`, `agent_name`, `max_context`,
     `compact_threshold`, `error_type`, `error`, `messages_cleared`,
     `background`, `subagent`, `tool`, `interrupted`, `final_state`

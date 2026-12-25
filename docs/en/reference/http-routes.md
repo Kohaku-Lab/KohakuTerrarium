@@ -455,6 +455,8 @@ server shows the types.
 | `POST /api/settings/codex-reset-consume` | Redeem a Codex reset credit on the targeted node. | `?node` `{idempotency_key, credit_id}` |
 | `GET /api/settings/codex-status` | Return Codex authentication status from the targeted node. | `?node` |
 | `GET /api/settings/codex-usage` | Return live Codex rate limits and reset credits for the target node. | `?node` |
+| `GET /api/settings/compact-idle` | The number of tokens, 0 for never, and the one that the switch sets. |  |
+| `PUT /api/settings/compact-idle` | Store `tokens`; idle creatures follow it from their next idle time on. |  |
 | `GET /api/settings/compact-model` | Return the model for the compactions of every creature, empty for its own. |  |
 | `POST /api/settings/compact-model` | Choose the model for compactions; an empty name means the creature's own. | `{name*}` |
 | `GET /api/settings/computer` | The choices, and under `known` every place with its state. | `?node` |

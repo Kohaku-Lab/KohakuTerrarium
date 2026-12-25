@@ -1858,6 +1858,15 @@ export const settingsAPI = {
     const { data } = await api.post("/settings/compact-model", { name })
     return data
   },
+  /** From how many tokens on an idle conversation is compacted: `{tokens, default}`, 0 for never. */
+  async getCompactIdle() {
+    const { data } = await api.get("/settings/compact-idle")
+    return data
+  },
+  async saveCompactIdle(tokens) {
+    const { data } = await api.put("/settings/compact-idle", { tokens })
+    return data
+  },
   // Raw config files (Settings → Advanced)
   async listConfigFiles() {
     const { data } = await api.get("/settings/config-files")

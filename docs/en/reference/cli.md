@@ -699,6 +699,15 @@ starts. `idle_minutes 0` never ends the process.
 kt config node {show | set process <same|separate|default> | set idle_minutes <minutes|default>}
 ```
 
+### `kt config compaction`
+
+Show or set who summarizes long conversations, and from how many tokens on an idle one is summarized before
+the provider's cache runs out ([Compaction](../guides/sessions.md#compaction)). `on` is 100,000 tokens.
+
+```
+kt config compaction {show | set model <provider/name|default> | set when_idle <tokens|on|off>}
+```
+
 ### `kt config logs`
 
 Show or set after how many days KT deletes its own log files

@@ -23,15 +23,15 @@ from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     cleared_line,
+    compacted_how,
     delivered_line,
     headed,
     model_shown,
     one_line,
-    parse_detail,
     page_line,
+    parse_detail,
     stop_line,
     trigger_line,
-    written_by,
 )
 from kohakuterrarium.builtins.ktui.replay import draw, replay
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, Usage, child_stats
@@ -546,7 +546,7 @@ class KtuiOutput(BaseOutputModule):
                     int(md.get("round", 0) or 0),
                     shown_summary(md),
                     skipped,
-                    written_by(md),
+                    compacted_how(md),
                 )
                 if "prompt_tokens" in md:
                     view.usage.add_beside(md)

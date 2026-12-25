@@ -577,6 +577,14 @@ kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|de
 kt config node {show | set process <same|separate|default> | set idle_minutes <分鐘|default>}
 ```
 
+### `kt config compaction`
+
+顯示或設定由誰摘要長對話，以及閒置的對話從多少 token 起在供應商的快取到期前摘要（[壓縮](../guides/sessions.md#壓縮)）。`on` 是 100,000 token。
+
+```
+kt config compaction {show | set model <供應商/名稱|default> | set when_idle <token 數|on|off>}
+```
+
 ### `kt config logs`
 
 顯示或設定 KT 幾天後刪除自己的[日誌](configuration.md#記錄檔-logsjson)；`0` 表示全部保留。

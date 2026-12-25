@@ -468,6 +468,7 @@ subagents:
 | `keep_recent_turns` | int | `8` | 原样保留的轮次数。 |
 | `cooldown_seconds` | float | `30` | 两次自动压缩之间最短隔几秒。没有结果的压缩之后，每多失败一次就加倍，最长十分钟。 |
 | `compact_model` | str | 设置里的 | 撰写摘要的模型。没有写时用设置里**压缩用的模型**（`llm_profiles.yaml` 的 `compact_model:`），再没有就用生物自己的；`inherit` 一律是生物自己的。 |
+| `when_idle` | int | 设置里的 | 从多少 token 起，在生物闲置时把对话压缩一次：在供应商的缓存快到期时，而且只在比较便宜时（[闲置时压缩](../guides/sessions.md#闲置时压缩)）。`0` 表示从不。没有写时用所有生物的设置（`llm_profiles.yaml` 的 `compact_when_idle:`），一开始是关闭的。 |
 
 ### 输出接线
 
@@ -948,6 +949,7 @@ Drive 记录保持按用户隔离。
 version: 3
 default_model: <preset name>
 compact_model: <preset name>   # 选用：压缩用的模型
+compact_when_idle: 100000      # 选用：从这么多 token 起压缩闲置的对话；0 或不写：从不
 
 # 选用：依 subagent 最终名称精确匹配的默认模型 selector。
 subagent_models:
