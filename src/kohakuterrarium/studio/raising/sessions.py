@@ -173,6 +173,12 @@ class Raising:
         folder = self._trial_folder(place, place.records.of(self.folder))
         return folder if place.records.is_work_folder(folder) else None
 
+    def own_tools(self) -> set[str]:
+        """The tools the creature on trial brings as files of its own."""
+        trial = self.live(_places[self.engine].records.of(self.folder).trial)
+        tools = trial.agent.config.tools if trial is not None else []
+        return {one.name for one in tools if one.type == "custom"}
+
     # ── opening them ─────────────────────────────────────────────
 
     async def open(self, kind: str) -> Any:

@@ -38,8 +38,9 @@ def by_trial(raising: Any) -> Judge:
         trial = raising.own_trial_folder()
         if trial is None:
             return False
-        own = {one.name for one in context.agent.config.tools if one.type == "custom"}
-        return tool.tool_name in own or _works_in(tool, args, context, [trial])
+        return tool.tool_name in raising.own_tools() or _works_in(
+            tool, args, context, [trial]
+        )
 
     return judge
 
