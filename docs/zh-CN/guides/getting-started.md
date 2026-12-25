@@ -104,7 +104,7 @@ Google Antigravity 时，还有 `kt-claude-code` 或 `kt-agy`。`kt-biome` 按�
 
 Android App 在这一切之前先问一件事：**连到我的电脑**，KT 在电脑上运行，手机是它的屏幕；或**在这部手机上运行**，KT 和生物
 都在 App 里运行。两边可以都留着，见 [Android App](use-from-outside.md#android-app)。在自己运行 KT 的手机上，Claude Code 和
-Antigravity 可以[装在手机上](connect-agents.md#就在手机上)。Grok 要在电脑上运行：按**连接电脑上的 KT**，就会打开连过去的地方。
+Antigravity 可以[装在手机上](connect-agents.md#在-android-app-里不用电脑)。Grok 要在电脑上运行：按**连接电脑上的 KT**，就会打开连过去的地方。
 
 每个页面在你第一次用到时会自己演示。Studio 会先问你要不要带你养出第一只生物，还是自己看。第一次打开有关系图的会话、有了第二只生物之后的频道、画布、资源库，以及设置里的
 其他机器、从外面使用和电脑操作时，框线会指出要按哪里，三到五步，做的都是真的操作。按**跳过**、`Esc`，或去做别的事，它就结束，

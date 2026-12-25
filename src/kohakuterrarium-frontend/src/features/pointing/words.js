@@ -89,6 +89,8 @@ export const WORDS = {
   "setup.command": "setup.copy",
   "setup.search": "setup.search",
   "setup.elsewhere": [],
+  "setup.keep": ["kept.install", "kept.goOn"],
+  "setup.keep.sign-in": "kept.signIn",
   "setup.sign-in": "setup.signIn.open",
   "setup.models": [],
   "setup.problem": [],
