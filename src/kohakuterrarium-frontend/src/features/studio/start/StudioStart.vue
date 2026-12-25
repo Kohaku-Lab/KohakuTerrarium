@@ -5,14 +5,15 @@
       <section>
         <div class="mb-4 flex items-center gap-2">
           <h1 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">{{ t("raise.start.title") }}</h1>
-          <LessonEntry id="studio" :busy="busy || !!sentence" />
+          <LessonEntry id="studio" />
         </div>
+        <LessonQuestion v-if="ws.summary" id="studio" class="mb-4" :busy="busy || hasOwn" />
         <SentenceBox v-model="sentence" :busy="busy" @begin="begin" @empty="begin('')" @copy="goStudio({ view: 'new', kind: 'creatures', mode: 'fork' })" />
         <p v-if="installed" class="mt-2 kt-text-caption text-warm-500" data-test="studio-into-project">{{ t("raise.start.intoProject", { name: ws.summary.package.name }) }}</p>
         <p v-if="refusal" class="mt-2 kt-text-body text-coral" role="alert" data-test="studio-refusal">{{ refusal }}</p>
       </section>
 
-      <OwnThings v-if="ws.creatures.length || teams.length || parts.length" :creatures="ws.creatures" :teams="teams" :parts="parts" @creature="goStudio({ view: 'creature', name: folderOf($event) })" @team="goStudio({ view: 'team', name: teamFolderOf($event) })" @part="goStudio({ view: 'module', kind: $event.kind, name: $event.name })" />
+      <OwnThings v-if="hasOwn" :creatures="ws.creatures" :teams="teams" :parts="parts" @creature="goStudio({ view: 'creature', name: folderOf($event) })" @team="goStudio({ view: 'team', name: teamFolderOf($event) })" @part="goStudio({ view: 'module', kind: $event.kind, name: $event.name })" />
 
       <div class="flex flex-col gap-6">
         <MakePart />
@@ -32,6 +33,7 @@ import { ElMessage } from "element-plus"
 
 import PathText from "@/design/PathText.vue"
 import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
+import LessonQuestion from "@/features/pointing/lessons/LessonQuestion.vue"
 import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.vue"
 import ElsewhereSection from "@/features/studio/app/package/ElsewhereSection.vue"
 import { isInstalled, toOwnProject } from "@/features/studio/app/ownProject"
@@ -82,6 +84,8 @@ async function begin(said) {
 }
 
 const parts = computed(() => workspaceModules(ws.summary))
+/** Whether the user has made something here. */
+const hasOwn = computed(() => ws.creatures.length + teams.value.length + parts.value.length > 0)
 
 async function copyRoot() {
   if (await copy(ws.root)) ElMessage.success(t("studioApp.overview.copied", { ref: ws.root }))

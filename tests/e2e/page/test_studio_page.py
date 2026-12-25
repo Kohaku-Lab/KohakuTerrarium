@@ -19,6 +19,9 @@ open it with a finger, for which every button is large enough.
 A fourth asks the keeper for somebody else beside the creature. The page shows the team, one
 of it is opened and changed, on a phone too. When that one leaves, it is one creature again.
 
+Somebody new is asked in Studio whether they want to be led through it, and is: on a computer
+and on a phone every step frames what is there, up to the first word to the new creature.
+
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
@@ -27,7 +30,7 @@ import shutil
 
 import pytest
 
-from tests.e2e._kt import Kt
+from tests.e2e._kt import KNOWS_KT, Kt
 from tests.helpers.waiting import not_in_use, wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
@@ -555,4 +558,69 @@ def test_a_creature_grows_into_a_team(tmp_path, browser):
         assert not recipe.exists()
         assert _read(one / "config.yaml") == CONFIG
         assert "You are polite." in _read(project / prompt)
+        assert not errors
+
+
+@pytest.mark.parametrize("device", ["computer", "phone"])
+def test_somebody_new_is_led_through_studio(tmp_path, browser, device):
+    prompt = "creatures/new-creature/prompts/system.md"
+    script = []
+    for said in ("You know tea.\n", "You know tea. You are brief.\n"):
+        script += [
+            {"response": "", "calls": [["read", {"path": prompt}]]},
+            {"response": "", "calls": [["write", {"path": prompt, "content": said}]]},
+            {"response": "Done."},
+        ]
+    kt = Kt(tmp_path / "home", [*script, {"response": "Oolong today."}])
+    knows = json.dumps({**KNOWS_KT, "kt.lessons.new": True})
+    (tmp_path / "home" / "kt" / "ui_prefs.json").write_text(knows, "utf-8")
+    on_phone = device == "phone"
+    more = (
+        {**PHONE, "is_mobile": True}
+        if on_phone
+        else {"viewport": {"width": 1280, "height": 860}}
+    )
+    errors = []
+    with kt.serve() as server:
+        server.post("/api/setup/approvals", {"choice": "free"})
+        page = browser.new_context(**more, locale="en-US").new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+
+        def framed(control):
+            page.locator(f"[data-pointed][data-control='{control}']").wait_for(
+                timeout=SHOWN
+            )
+            page.locator("[data-test=point-note]:visible").wait_for(timeout=SHOWN)
+            return page.locator(f"[data-control='{control}']:visible").first
+
+        def opened(tab):
+            if on_phone:
+                framed(tab).click()
+
+        def go_on(control):
+            framed(control)
+            page.locator("[data-test=point-next]").click()
+
+        page.goto(f"{server.url}/?open=studio")
+        page.locator("[data-test=lesson-ask-studio-yes]").click(timeout=SHOWN)
+        framed("studio.sentence").fill("Know tea")
+        page.keyboard.press("Tab")
+        framed("studio.begin").click()
+        opened("studio.design")
+        for control in ("studio.wakes", "studio.who", "studio.made"):
+            go_on(control)
+        opened("studio.keeper")
+        box = framed("studio.say")
+        box.locator("textarea").fill("Be brief")
+        box.locator("button:has(.i-carbon-send)").last.click()
+        opened("studio.design")
+        go_on("studio.back")
+        framed("studio.try").click()
+        page.locator("[data-test=point-note]").wait_for(state="detached", timeout=SHOWN)
+        page.locator("[data-test=raise-try] textarea:visible").wait_for(timeout=SHOWN)
+
+        assert "studio" in server.get("/api/lessons")["seen"]
+        page.goto(f"{server.url}/?open=studio/start")
+        page.locator("[data-test=studio-creature-new-creature]").wait_for(timeout=SHOWN)
+        assert page.locator("[data-test=lesson-ask-studio]").count() == 0
         assert not errors

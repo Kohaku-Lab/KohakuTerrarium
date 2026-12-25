@@ -59,6 +59,7 @@ def test_every_step_has_its_control_and_its_words_in_every_language():
             # "graph.port:" is any one of them.
             control = step["control"]
             assert controls().get(control) or control_of(control), step
-            said = f"lesson.{name}.{step['say']}"
-            assert all(words.get(said) for words in texts.values()), said
+            for text in filter(None, (step["say"], step.get("way"))):
+                said = f"lesson.{name}.{text}"
+                assert all(words.get(said) for words in texts.values()), said
     assert len({frozenset(words) for words in texts.values()}) == 1

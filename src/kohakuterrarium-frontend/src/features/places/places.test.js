@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 
 import { pearlTab, readPearlTab } from "@/state/tabs/pearlTab"
 import { gemsAPI } from "@/state/gems/api"
+import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
 import { useGemsStore } from "@/state/gems/gems"
 import { activeSection } from "@/state/settings/settingsNav"
 import { useAppMode } from "@/state/tabs/useAppMode"
@@ -146,6 +147,11 @@ describe("openPlace", () => {
     const { appMode } = useAppMode()
     openPlace(["studio"])
     expect(appMode.value).toBe("studio")
+    goStudio({ view: "creature", name: "tea" })
+    openPlace(["studio"])
+    expect(useStudioRoute().route.value.view).toBe("creature")
+    openPlace(["studio", "start"])
+    expect(useStudioRoute().route.value.view).toBe("overview")
     openPlace(["history"])
     expect(appMode.value).toBe("terrarium")
   })

@@ -278,6 +278,25 @@ it("skips what only opens the next step, and goes on when something was chosen",
   expect(step.value.text).toBe("save")
 })
 
+it("waits for a control that comes back, though a later one was there all the time", async () => {
+  const box = put('<div data-control="studio.say"><textarea></textarea></div>')
+  put('<button data-control="studio.try">Try</button>')
+  point([
+    { control: "studio.say", text: "say" },
+    { control: "studio.back", text: "back", done: "next" },
+    { control: "studio.try", text: "try" },
+  ])
+  await nextTick()
+  await show()
+  box.remove()
+  await show()
+  await show()
+  expect(step.value.text).toBe("say")
+  put('<button data-control="studio.back">Back</button>')
+  await show()
+  expect(step.value.text).toBe("back")
+})
+
 it("takes no guide with a control that no page has", () => {
   expect(
     point([

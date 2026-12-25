@@ -7,7 +7,7 @@
  * "did" when the page says so (`did`), or "next"; without it the usual end of that control
  * holds. A name that ends with ":" is met by every control of that kind. A step is left out when a control
  * of `unless` (a name or a list of names) is in view and its own is not, and one that only
- * opens the next step as soon as that is in view. While its control is not there yet, the
+ * opens the next step (not when it is only read, with "next") as soon as that is in view. While its control is not there yet, the
  * guide waits, or frames what has to be opened before it. Somebody who uses the control of
  * a later step is led on from there.
  * Nothing is pressed or filled in here, and what the user types is never read.
@@ -99,15 +99,25 @@ export function isPassed({ control, unless, reveals }, used = null) {
 
 /**
  * Begin a guide; false when a step names a control that no page has. The steps of a `lesson`
- * have `say`, the name of their text, in place of `text`.
+ * have `say`, the name of their text, in place of `text`, and may have `way`, that of the text
+ * while something else has to be opened first.
  */
 export function point(steps, id = "", lesson = "") {
   const whole = steps.map(complete)
   if (!whole.length || whole.includes(null)) return false
-  Object.assign(state, { steps: whole, at: 0 })
+  state.steps = whole
+  enter(0)
   Object.assign(guide, { id, lesson, ended: "" })
   go(null)
   return true
+}
+
+// The later steps whose controls were in view already when the step began.
+let there = new Set()
+
+function enter(at) {
+  state.at = at
+  there = new Set(state.steps.slice(at + 1).filter((one) => elementOf(one.control)))
 }
 
 /** A step with what `controls.json` knows of its control; null when it does not hold. */
@@ -115,7 +125,8 @@ function complete(step, i, steps) {
   const known = controlOf(step.control)
   const done = step.done || known?.done
   if (!known || !DONE.includes(done)) return null
-  const reveals = ((step.opens || known.opens) && steps[i + 1]?.control) || ""
+  const opens = step.opens || (known.opens && done !== "next")
+  const reveals = (opens && steps[i + 1]?.control) || ""
   return { ...step, done, unless: [step.unless || []].flat(), reveals }
 }
 
@@ -123,7 +134,7 @@ function complete(step, i, steps) {
 export function next() {
   const from = placeOf(step.value)
   if (state.at + 1 >= state.steps.length) return close("done")
-  state.at += 1
+  enter(state.at + 1)
   go(from)
 }
 
@@ -136,12 +147,12 @@ export function skipTo(target) {
   return skipWhere((one) => names.some((name) => isNamed(name, one.control)))
 }
 
-/** Go on from a later step whose control is in view; false when none is. */
-export const skipToView = () => skipWhere((one) => elementOf(one.control))
+/** Go on from a later step whose control came into view during this one; false when none did. */
+export const skipToView = () => skipWhere((one) => !there.has(one) && elementOf(one.control))
 
 function skipWhere(fits) {
   const ahead = state.steps.findIndex((one, i) => i > state.at && fits(one))
-  if (ahead > 0) state.at = ahead
+  if (ahead > 0) enter(ahead)
   return ahead > 0
 }
 

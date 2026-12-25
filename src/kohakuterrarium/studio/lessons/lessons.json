@@ -1,14 +1,18 @@
 {
   "studio": {
-    "place": "studio",
+    "place": "studio/start",
     "needs": "model",
-    "after": "They can raise a creature of their own from one sentence, try it, and have it changed by saying what was wrong",
-    "phone": false,
+    "after": "They can raise a creature of their own from one sentence, see and change what it is made of, take back what the keeper changed, and try it",
+    "asks": true,
     "steps": [
       {"control": "studio.sentence", "say": "sentence"},
       {"control": "studio.begin", "say": "begin"},
-      {"control": "studio.try", "say": "try"},
-      {"control": "studio.keeper", "say": "back", "done": "next"}
+      {"control": "studio.wakes", "say": "wakes", "done": "next", "way": "design"},
+      {"control": "studio.who", "say": "who", "done": "next"},
+      {"control": "studio.made", "say": "made"},
+      {"control": "studio.say", "say": "change", "way": "keeper"},
+      {"control": "studio.back", "say": "back", "done": "next", "way": "marked"},
+      {"control": "studio.try", "say": "try"}
     ]
   },
   "graph": {
