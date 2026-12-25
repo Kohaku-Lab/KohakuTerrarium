@@ -235,7 +235,14 @@ class TestConnect:
                 "error": "",
                 "instructions": "",
                 "has_resources": False,
-                "tools": [{"name": "add", "description": "", "input_schema": {}}],
+                "tools": [
+                    {
+                        "name": "add",
+                        "description": "",
+                        "input_schema": {},
+                        "read_only": False,
+                    }
+                ],
                 "wrote": "",
             }
         ]

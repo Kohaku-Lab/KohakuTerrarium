@@ -17,6 +17,8 @@ const props = defineProps({
   creatures: { type: Array, required: true },
   /** Changes with every save. */
   saves: { type: Number, default: 0 },
+  /** Ids of sessions that take the files by themselves. */
+  except: { type: Array, default: () => [] },
 })
 
 const { t } = useI18n()
@@ -29,7 +31,7 @@ async function look() {
   const refs = new Set(ws.creatures.filter((c) => props.creatures.includes(c.name)).map((c) => c.ref || c.path))
   let running = []
   try {
-    if (refs.size) running = (await sessionAPI.listActive()).filter((session) => session.running)
+    if (refs.size) running = (await sessionAPI.listActive()).filter((one) => one.running && !props.except.includes(one.session_id))
   } catch {
     // Without the list there is nothing to say.
   }

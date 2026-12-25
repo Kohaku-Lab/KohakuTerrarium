@@ -14,6 +14,7 @@ _LANGUAGE = (
     "Also one between two tool calls, the line about the creature, and the description "
     "of a tool you write for it.]"
 )
+_OPENED = '[The user has this open on the page: {what}. "This" or "it" may mean it.]'
 _QUOTED_CHARS = 80
 _FOR_TEAMS = ToolVisibility(hidden_tools=frozenset({"add_creature", "remove_creature"}))
 
@@ -49,6 +50,9 @@ class KeepsBefore(BasePlugin):
             if quote := " ".join(event.get_text_content().split())[:_QUOTED_CHARS]:
                 told = _LANGUAGE.format(quote=quote)
                 agent.add_slip(told, source=self.name, key="language")
+            if opened := await desk.opened():
+                told = _OPENED.format(what=opened)
+                agent.add_slip(told, source=self.name, key="opened")
             if tried := await desk.tried():
                 agent.add_slip(tried, source=self.name, key="tried")
 

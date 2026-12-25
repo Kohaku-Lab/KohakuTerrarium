@@ -6,7 +6,7 @@
 
 import { setAppMode } from "@/state/tabs/useAppMode"
 import { useTabsStore } from "@/state/tabs/tabs"
-import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { goStudio, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import { lazyView, loadPart } from "@/platform/pageVersion/lazyView"
 
 export { goStudio, useStudioRoute }

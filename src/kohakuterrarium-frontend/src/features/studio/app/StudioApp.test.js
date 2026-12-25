@@ -42,7 +42,7 @@ vi.mock("@/features/studio/app/create/StudioCreate.vue", () => ({
 }))
 
 import StudioApp from "./StudioApp.vue"
-import { _resetStudioRouteForTests, goStudio, useStudioRoute } from "./useStudioRoute"
+import { _resetStudioRouteForTests, goStudio, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspace } from "./useStudioWorkspace"
 
 const SUMMARY = (root, extra = {}) => ({

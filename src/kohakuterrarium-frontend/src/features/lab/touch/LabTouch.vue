@@ -25,7 +25,7 @@
       <div v-if="sessions.length" class="px-4 py-3 empty:hidden"><ConnectLine /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
-      <EarlyRows touch />
+      <EarlyRows v-if="!setupFirst" touch />
       <template v-if="open.length">
         <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="waiting.count.value" />
         <template v-for="item in open" :key="item.key">
@@ -41,6 +41,7 @@
         <SessionRow v-for="s in sessions" :key="s.id" :session="s" :digest="digests[s.id]" :row="rowOf(s.id)" :asks="asksOf(open, s.id)" :finished="waiting.finished.value[s.id] || 0" :current="columns === 2 && tabs.activeId === `attach:${s.id}`" @open="actions.openChat(s)" @more="moreId = s.id" />
       </template>
       <div v-else-if="!bench.loading.value" class="py-6 flex"><LabStart :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
+      <EarlyRows v-if="setupFirst" touch />
 
       <AwayRows :rows="recent.rows.value" />
 
@@ -103,7 +104,7 @@ import SessionSheet from "@/features/lab/touch/SessionSheet.vue"
 import { asksOf } from "@/state/waiting/asks"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/lab/shared/LabStart.vue"
-import { asksPlace } from "@/features/setup/way"
+import { asksPlace, startsWithSetup } from "@/features/setup/way"
 import LabOffers from "@/features/setup/offers/LabOffers.vue"
 import BrandMark from "@/design/marks/BrandMark.vue"
 import { machineText, whenLabel } from "@/state/sessions/saved/historyRows"
@@ -129,12 +130,12 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 
 /**
- * The Lab on a phone, one column in the order things need the user: where KT runs, what waits
- * for a decision, what runs, the machines that are away, the projects used last, a few sessions
- * saved lately, each with the way to all of them, then package groups. A running row opens its conversation and,
- * held, its details; the bar
- * at the bottom starts a session. The name in the title bar shows whole or not at all;
- * the bar has no pill, as what waits stands first on this page.
+ * The Lab on a phone, one column in the order things need the user: where KT runs, the way
+ * to a model while there is none, what waits for a decision, what runs, the machines that are
+ * away, the projects used last, a few sessions saved lately, each with the way to all of them,
+ * then package groups. A running row opens its conversation and, held, its details; the bar at
+ * the bottom starts a session. The name in the title bar shows whole or not at all; the bar has
+ * no pill, as what waits stands first on this page.
  */
 const props = defineProps({
   bench: { type: Object, required: true },
@@ -158,6 +159,9 @@ const waiting = useWaiting()
 const go = inject(GO, tabs.openTab)
 
 const rowOf = (id) => conversations.liveRows.find((row) => row.runtime_id === id) || null
+
+// Nothing that needs a model stands above the way to one.
+const setupFirst = computed(() => !sessions.value.length && startsWithSetup())
 
 const items = waiting.items
 const open = waiting.all

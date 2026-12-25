@@ -8,7 +8,8 @@ from typing import Any
 from weakref import WeakKeyDictionary
 
 from kohakuterrarium.core.jobs.job import WAITS_FOR_USER
-from kohakuterrarium.errors import ConflictError, InvalidRequestError
+from kohakuterrarium.errors import ConflictError, InvalidRequestError, KTError
+from kohakuterrarium.looks import named, pick
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
 from kohakuterrarium.studio.raising.compare import Pair
@@ -20,6 +21,8 @@ from kohakuterrarium.studio.sessions.live.tracking import STUDIO
 from kohakuterrarium.terrarium.session.autosession import default_session_dir
 
 TRIAL, KEEPER = "trial", "keeper"
+# The picture that stands for the keeper, which no creature on trial is given.
+KEEPER_LOOK = "fluorite"
 
 
 @dataclass
@@ -36,6 +39,8 @@ class Place:
     takes: dict[str, int] = field(default_factory=dict)
     # The comparison that is open, by the folder of the creature.
     pairs: dict[str, Pair] = field(default_factory=dict)
+    # What of it the page shows, by its folder.
+    opened: dict[str, str] = field(default_factory=dict)
     sweeper: asyncio.Task | None = None
 
 
@@ -71,6 +76,14 @@ class Placed:
     def _generations(self) -> Generations:
         return self.files.generations
 
+    def _generations_of(self, member: str) -> Generations:
+        """Those of one member of the team, of all of it with ""."""
+        if not member:
+            return self._generations
+        if not self.files.team:
+            raise InvalidRequestError("Only a team has members")
+        return self.files.generations.of_member(member)
+
     async def _state(self) -> str:
         """The mark of what the files say now."""
         return await asyncio.to_thread(self._generations.state)
@@ -97,6 +110,42 @@ class Placed:
     def _records(self) -> Records:
         """The records, for what runs once they were read."""
         return _places[self.engine].records
+
+    # ── its pictures ─────────────────────────────────────────────
+
+    def _look_of(self, record: Raised, name: str = "") -> str:
+        """The picture of the creature, in a team of its member ``name``; one that has
+        none yet gets one, unlike those of the others and the keeper."""
+        if not record.looks.get(name):
+            near = [*record.looks.values(), KEEPER_LOOK]
+            record.looks[name] = pick(near, self.engine.looks_taken())
+        return record.looks[name]
+
+    def _stated_look(self, name: str) -> str:
+        """The picture the config of a creature names, "" without one (requires blocking)."""
+        try:
+            return named(self.files.config_of(name).look)
+        except KTError:
+            return ""
+
+    async def _looks(self, place: Place, record: Raised) -> dict[str, str]:
+        """The pictures by name, "" for a creature alone: what the config names, else that
+        of the trial."""
+        before = dict(record.looks)
+        team = self.files.team
+        for one in self.members(record.trial) if team else [self.live(record.trial)]:
+            if one is not None and one.look:
+                record.looks[one.name if team else ""] = one.look
+        names = [""]
+        if team:
+            names = [row["name"] for row in await asyncio.to_thread(self.files.rows)]
+        for name in names:
+            if stated := await asyncio.to_thread(self._stated_look, name):
+                record.looks[name] = stated
+        found = {name: self._look_of(record, name) for name in names}
+        if record.looks != before:
+            await asyncio.to_thread(place.records.save)
+        return found
 
     # ── its sessions ─────────────────────────────────────────────
 
@@ -181,4 +230,4 @@ def asks(creature: Any) -> bool:
     )
 
 
-__all__ = ["KEEPER", "TRIAL", "Place", "Placed", "facts"]
+__all__ = ["KEEPER", "KEEPER_LOOK", "TRIAL", "Place", "Placed", "facts"]

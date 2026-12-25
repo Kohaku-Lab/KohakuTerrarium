@@ -46,7 +46,8 @@ HELD_BY = "held_by"
 
 @dataclass
 class Spender:
-    """One creature of a team; ``cost`` has what those removed below it cost."""
+    """One creature of a team; ``cost`` has what those removed below it cost, and
+    ``gone`` who they are."""
 
     creature_id: str
     name: str
@@ -55,6 +56,7 @@ class Spender:
     cost: dict[str, float] = field(default_factory=no_cost)
     limit: dict[str, float] | None = None
     former_ids: tuple[str, ...] = ()
+    gone: dict[str, Any] = field(default_factory=dict)
 
 
 class MoneyOfTeams:
@@ -91,12 +93,13 @@ class MoneyOfTeams:
             creature.is_privileged,
             limit=limit,
             former_ids=tuple(creature.former_ids),
+            gone=_gone(creature),
         )
 
     def _known(self, creature: "Creature") -> "Team":
         """The team as last known, without what those here cost."""
         here = self._engine._creatures.values()
-        gone = {cid for one in here for cid in _gone_ids(_saved(one).get(GONE) or {})}
+        gone = {cid for one in here for cid in _gone_ids(_gone(one))}
         relatives = self._relatives(creature).items()
         members = {cid: one for cid, one in relatives if cid not in gone}
         for one in here:
@@ -135,7 +138,8 @@ class MoneyOfTeams:
     async def told(self, creature: "Creature") -> dict[str, Any]:
         """What other machines are told of a creature here."""
         cost = await self.cost_of(creature)
-        return {"cost": cost, "limit": self._here(creature).limit}
+        here = self._here(creature)
+        return {"cost": cost, "limit": here.limit, "gone": here.gone}
 
     async def _ask(self, creature: "Creature") -> None:
         """Ask the other machines of the team, unless that was done just now."""
@@ -175,9 +179,13 @@ class MoneyOfTeams:
             )
             if money := one.get("money"):
                 member.cost = cost_fields(money["cost"])
-                member.limit = money["limit"]
+                member.limit, member.gone = money["limit"], money.get("gone") or {}
             elif last := before.get(member.creature_id):
-                member.cost, member.limit = last.cost, last.limit
+                member.cost, member.limit, member.gone = (
+                    last.cost,
+                    last.limit,
+                    last.gone,
+                )
             known[member.creature_id] = member
         self._count_removed(before, known)
         self._elsewhere[cid] = known
@@ -192,7 +200,7 @@ class MoneyOfTeams:
         here = {cid: self._here(one) for cid, one in self._engine._creatures.items()}
         present = Team({**known, **here})
         for one in self._engine._creatures.values():
-            gone = _saved(one).get(GONE) or {}
+            gone = _gone(one)
             left = {cid: cost for cid, cost in gone.items() if not present.knows(cid)}
             _save(one, GONE, left)
         for cid, one in before.items():
@@ -201,7 +209,8 @@ class MoneyOfTeams:
             above = Team({**before, **here}).above(cid)
             heir = next((up for up in above if present.knows(up.creature_id)), None)
             if heir is not None and heir.creature_id in here:
-                row = {**one.cost, "name": one.name, "former_ids": one.former_ids}
+                row = {**one.cost, "name": one.name, "gone": one.gone}
+                row["former_ids"] = one.former_ids
                 _add_gone(self._engine._creatures[heir.creature_id], {cid: row})
 
     def buds_apart(self, creature: "Creature") -> list[str]:
@@ -328,7 +337,7 @@ class MoneyOfTeams:
         if creature.is_privileged or not creator:
             return None
         cost = {**await self.cost_of(creature), "name": creature.name}
-        cost["former_ids"] = list(creature.former_ids)
+        cost |= {"former_ids": list(creature.former_ids), "gone": _gone(creature)}
         if creator not in self._engine._creatures:
             link = getattr(self._engine, "_group_link", None)
         if link is not None:
@@ -413,10 +422,8 @@ class MoneyOfOne:
     async def costs(self) -> list[tuple[str, dict[str, float]]]:
         team = await self._teams.team(self._creature)
         below = team.below(team.members[self._creature.creature_id])
-        gone = (_saved(self._creature).get(GONE) or {}).values()
-        return [(one.name, one.cost) for one in below] + [
-            (row["name"], cost_fields(row)) for row in gone
-        ]
+        found = [part for one in below for part in _parts(one.name, one.cost, one.gone)]
+        return found + _parts_gone(_gone(self._creature))
 
     async def stopped(self) -> StopTurn | None:
         return await self._teams.stopped(self._creature)
@@ -470,10 +477,36 @@ def _save(creature: "Creature", name: str, value: Any) -> None:
         store.state[_row(creature)] = kept
 
 
+def _gone(creature: "Creature") -> dict[str, Any]:
+    """Those removed below ``creature`` by id: cost, name, and ``gone`` of their own."""
+    return _saved(creature).get(GONE) or {}
+
+
+def _parts(
+    name: str, cost: dict[str, float], gone: Mapping[str, Mapping[str, Any]]
+) -> list[tuple[str, dict[str, float]]]:
+    """What ``name`` cost alone, and each of those that are ``gone`` and in ``cost``."""
+    below = no_cost()
+    for row in gone.values():
+        add_cost(below, row)
+    alone = {kind: max(0, value - below[kind]) for kind, value in cost.items()}
+    return [(name, alone), *_parts_gone(gone)]
+
+
+def _parts_gone(
+    gone: Mapping[str, Mapping[str, Any]],
+) -> list[tuple[str, dict[str, float]]]:
+    return [
+        part
+        for row in gone.values()
+        for part in _parts(row["name"], cost_fields(row), row.get("gone") or {})
+    ]
+
+
 def _cost_gone(creature: "Creature") -> dict[str, float]:
     """What those cost that were removed below ``creature``."""
     total = no_cost()
-    for cost in (_saved(creature).get(GONE) or {}).values():
+    for cost in _gone(creature).values():
         add_cost(total, cost)
     return total
 
@@ -486,7 +519,7 @@ def _gone_ids(gone: Mapping[str, Mapping[str, Any]]) -> set[str]:
 def _add_gone(creature: "Creature", costs: Mapping[str, Mapping[str, Any]]) -> None:
     """Count those that are gone, by id with their names, each once with the most it is
     known to cost."""
-    gone = dict(_saved(creature).get(GONE) or {})
+    gone = dict(_gone(creature))
     for cid, cost in costs.items():
         if not any(cost_fields(cost).values()):
             continue
@@ -497,7 +530,8 @@ def _add_gone(creature: "Creature", costs: Mapping[str, Mapping[str, Any]]) -> N
             gone.pop(old, None)
         if paid_usd(cost) >= paid_usd(gone.get(cid) or no_cost()):
             name = str(cost.get("name") or cid)
-            gone[cid] = {**cost_fields(cost), "name": name, "former_ids": former}
+            row = {**cost_fields(cost), "name": name, "former_ids": former}
+            gone[cid] = {**row, "gone": dict(cost.get("gone") or {})}
     _save(creature, GONE, gone)
 
 

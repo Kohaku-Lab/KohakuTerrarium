@@ -16,6 +16,7 @@ const SEVERAL = {
 const NEVER_ONE = new Set([
   "chat.inlineUi.firstRows",
   "graph.confirm.splits",
+  "node.crashed.toldMany",
   "node.cutOff.toldMany",
   "pearl.delete.sessions",
   "sessionDelete.several.ask",
@@ -25,8 +26,10 @@ const NEVER_ONE = new Set([
   "touch.session.waitBelow",
 ])
 
-const one = new Proxy({}, { get: (_, name) => (name === "kind" ? "tool" : 1) })
-const said = (text) => (typeof text === "function" ? text(one) : text.replace(/\{\w+\}/g, "1"))
+const WORDS = { kind: "tool", name: "ada" }
+const one = new Proxy(WORDS, { get: (words, name) => words[name] ?? 1 })
+const said = (text) =>
+  typeof text === "function" ? text(one) : text.replace(/\{(\w+)\}/g, (_, name) => one[name])
 let tables
 
 beforeAll(async () => {

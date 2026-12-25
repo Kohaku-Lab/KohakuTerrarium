@@ -169,7 +169,11 @@ def _programs(kt, session: str = "g1") -> None:
     ready = {"name": "x", "detail": "", "usable": True, "installs": False}
     models = [{"id": "claude-code/opus", "name": "opus"}, {"id": "p/m", "name": "m"}]
     prepared = {"creature": "@a/b", "models": models, "model": "claude-code/opus"}
-    away = {"title": {"text": "Not signed in"}, "actions": [{"id": "sign_in"}]}
+    away = {
+        "title": {"text": "Not signed in"},
+        "cause": {"text": "Codex needs your account."},
+        "actions": [{"id": "sign_in"}],
+    }
     kt.answers |= {
         ("GET", "programs"): [
             {**ready, "id": "claude-code", "name": "Claude Code"},

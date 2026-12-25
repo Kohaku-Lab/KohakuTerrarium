@@ -17,6 +17,8 @@ TRIED = 3
 SAID_CHARS = 1500
 # How many messages of the trial are remembered for a comparison, and up to which length.
 SAID, WHOLE_CHARS = 5, 8000
+# How much is kept of what the page says it shows.
+OPENED_CHARS = 200
 
 
 class Keeping(Placed):
@@ -59,11 +61,14 @@ class Keeping(Placed):
             record.asked = record.asked_for = ""
             await asyncio.to_thread(place.records.save)
 
-    async def compared_before(self) -> dict[str, Any]:
-        """The creature as the keeper found it; see :meth:`Generations.compared`."""
+    async def compared_before(self, member: str = "") -> dict[str, Any]:
+        """The creature as the keeper found it; see :meth:`Generations.compared`. With
+        ``member`` that one of the team."""
         before = await self._before()
-        found = await asyncio.to_thread(self._generations.compared, before.id)
-        return {"id": before.state, **found}
+        found = await asyncio.to_thread(
+            lambda: self._generations_of(member).compared(before.id)
+        )
+        return {"id": before.state, "generation": before.id, **found}
 
     async def _before(self) -> Any:
         record = await self.record()
@@ -72,11 +77,22 @@ class Keeping(Placed):
             raise InvalidRequestError("The keeper has changed nothing yet")
         return known
 
-    async def restore(self, files: list[str]) -> None:
-        """Make files of the creature what they were before the keeper."""
+    async def restore(
+        self, files: list[str], member: str = "", talk: bool = False
+    ) -> None:
+        """Make files of the creature, or of a member of the team, what they were
+        before the keeper; with ``talk`` also how the members of the team talk."""
         self._keeper_rests(await self.record())
+        if talk and not self.files.team:
+            raise InvalidRequestError("Only a team has members")
         before = await self._before()
-        await asyncio.to_thread(self._generations.restore, before.id, files)
+
+        def put_back() -> None:
+            self._generations_of(member).restore(before.id, files)
+            if talk:
+                self._generations.talk_again(before.id)
+
+        await asyncio.to_thread(put_back)
 
     async def generations(self) -> dict[str, Any]:
         """Those there are, the newest first, and the messages it was tried with."""
@@ -129,8 +145,9 @@ class Keeping(Placed):
 
     # ── comparing two of them ────────────────────────────────────
 
-    async def compare(self, left: str, right: str) -> None:
-        """Load two generations beside each other; "" is the creature as it is now."""
+    async def compare(self, left: str, right: str, without: str = "") -> None:
+        """Load two generations beside each other; "" is the creature as it is now. The
+        left one goes without the plugin ``without``."""
         place, record = await self.place(), await self.record()
         self._keeper_rests(record)
         async with place.lock:
@@ -143,6 +160,7 @@ class Keeping(Placed):
                 (left or newest, right or newest),
                 place.records.home,
                 self._trial_folder(record),
+                without,
             )
 
     async def say_to_both(self, messages: list[str]) -> None:
@@ -163,6 +181,13 @@ class Keeping(Placed):
             await end_pair(self, pair)
 
     # ── what was tried ───────────────────────────────────────────
+
+    async def show(self, what: str) -> None:
+        """The page has ``what`` of the creature open, "" for all of it."""
+        (await self.place()).opened[str(self.folder)] = what[:OPENED_CHARS]
+
+    async def opened(self) -> str:
+        return (await self.place()).opened.get(str(self.folder), "")
 
     async def went_back(self) -> str:
         """What the user went back from since the keeper last heard, once."""

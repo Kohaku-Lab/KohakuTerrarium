@@ -36,6 +36,7 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
     KNOWN_KINDS,
     compute_effective,
     detect_class_name,
+    file_description,
     find_module_file,
     forget_file,
     list_creature,
@@ -345,6 +346,7 @@ class LocalWorkspace:
                             "\\", "/"
                         ),
                         "ref": self.ref_for(child, prefix),
+                        "description": file_description(child, kind),
                     }
                 )
         return results

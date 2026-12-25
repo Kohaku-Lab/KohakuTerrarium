@@ -78,8 +78,6 @@ export function useShellKind() {
   return {
     kind: computed(() => shell.value.kind),
     columns: computed(() => shell.value.columns),
-    /** Whether the shell shown has a place for Studio: a phone has none. */
-    hasStudio: computed(() => shell.value.kind === "desktop" || shell.value.columns === 2),
     /** Whether the touch shell is shown: every page is laid out for a finger and one column. */
     compact,
     /** The same, had the user chosen nothing. */

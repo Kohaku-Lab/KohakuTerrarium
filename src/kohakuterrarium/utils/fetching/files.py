@@ -22,6 +22,8 @@ WAIT_S = 60.0
 # Seconds before each new try of a file that may be continued.
 PAUSES = (1.0, 2.0, 5.0, 10.0, 20.0)
 _LEADS_OUT = "the archive has a link that leads out: {}"
+# The kind of a checksum by its length.
+_DIGESTS = {40: "sha1", 64: "sha256", 128: "sha512"}
 # Called with the bytes that are there.
 Progress = Callable[[int], None]
 
@@ -39,7 +41,7 @@ async def fetch_text(url: str) -> str:
 async def fetch_file(
     url: str, target: Path, checksum: str, progress: Progress = lambda done: None
 ) -> None:
-    """Put the file at ``url`` to ``target``. ``checksum`` is its SHA-1 or SHA-256.
+    """Put the file at ``url`` to ``target``. ``checksum`` is its SHA-1, SHA-256 or SHA-512.
 
     What cannot be had whole leaves nothing behind.
     """
@@ -123,7 +125,7 @@ async def _finish(url: str, part: Path, target: Path, checksum: str) -> None:
 
 
 def _digest(file: Path, like: str) -> str:
-    digest = hashlib.sha256() if len(like) == 64 else hashlib.sha1()
+    digest = hashlib.new(_DIGESTS[len(like)])
     with file.open("rb") as stream:
         while block := stream.read(1 << 20):
             digest.update(block)

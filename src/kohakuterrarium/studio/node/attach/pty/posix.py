@@ -9,6 +9,7 @@ import json
 import os
 import signal
 import struct
+from collections.abc import Sequence
 
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
@@ -16,6 +17,9 @@ from kohakuterrarium.studio.node.attach.pty.router import _find_shell
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# How long a program that closed its terminal may take to end.
+_LAST_STEPS_SECONDS = 2.0
 
 
 async def _wait_ready(fd: int, *, writable: bool = False) -> None:
@@ -59,22 +63,44 @@ async def _write_fd(fd: int, data: bytes) -> None:
             remaining = remaining[written:]
 
 
-async def _reap_child(child_pid: int) -> None:
-    """Terminate and reap the shell without blocking the event loop."""
+def _open_terminal() -> tuple[int, int]:
+    """The two ends of a new terminal: the one KT reads, and the one for the program."""
+    import pty
+
+    if hasattr(os, "openpty"):
+        return pty.openpty()
+    # Python on Android has only the steps of ``openpty``.
+    master_fd = os.posix_openpt(os.O_RDWR | os.O_NOCTTY)
+    try:
+        os.grantpt(master_fd)
+        os.unlockpt(master_fd)
+        return master_fd, os.open(os.ptsname(master_fd), os.O_RDWR | os.O_NOCTTY)
+    except BaseException:
+        os.close(master_fd)
+        raise
+
+
+async def _reap_child(child_pid: int, patience: float = 0.0) -> int | None:
+    """Reap the program without blocking the event loop, and return its exit code.
+
+    One that has not ended after ``patience`` seconds is terminated.
+    """
     loop = asyncio.get_running_loop()
-    deadline = loop.time() + 1.0
+    polite = loop.time() + patience
+    deadline = polite + 1.0
     sent_term = sent_kill = False
     while True:
         try:
-            if os.waitpid(child_pid, os.WNOHANG)[0]:
-                return
+            ended, status = os.waitpid(child_pid, os.WNOHANG)
         except ChildProcessError:
-            return
+            return None
+        if ended:
+            return os.waitstatus_to_exitcode(status)
         try:
-            if not sent_term:
+            if not sent_term and loop.time() >= polite:
                 os.kill(child_pid, signal.SIGTERM)
                 sent_term = True
-            elif not sent_kill and loop.time() >= deadline:
+            elif sent_term and not sent_kill and loop.time() >= deadline:
                 os.kill(child_pid, signal.SIGKILL)
                 sent_kill = True
         except ProcessLookupError:
@@ -82,32 +108,39 @@ async def _reap_child(child_pid: int) -> None:
         await asyncio.sleep(0.02)
 
 
-async def _cleanup(master_fd: int, child_pid: int, tasks: list[asyncio.Task]) -> None:
-    """Stop descriptor users, close the terminal, and reap its shell."""
+async def _cleanup(
+    master_fd: int, child_pid: int, tasks: list[asyncio.Task], patience: float
+) -> int | None:
+    """Stop descriptor users, close the terminal, and reap its program."""
     for task in tasks:
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
     try:
         os.close(master_fd)
     finally:
-        await _reap_child(child_pid)
+        code = await _reap_child(child_pid, patience)
+    return code
 
 
-async def pty_session(websocket: WebSocket, cwd: str) -> None:
-    """Run a login shell until either the PTY or websocket side closes."""
+async def pty_session(
+    websocket: WebSocket, cwd: str, command: Sequence[str] = ()
+) -> int | None:
+    """Run a login shell, or ``command``, until the PTY or the websocket side closes.
+
+    Returns the exit code of a program that ended by itself.
+    """
     import fcntl
-    import pty
     import termios
 
-    shell = _find_shell()
+    command = list(command) or [_find_shell(), "--login"]
 
     if not os.path.isdir(cwd):
         logger.warning("Terminal cwd does not exist, falling back to home", cwd=cwd)
         cwd = os.path.expanduser("~")
 
-    logger.info("Starting Unix PTY terminal", shell=shell, cwd=cwd)
+    logger.info("Starting Unix PTY terminal", program=command[0], cwd=cwd)
 
-    master_fd, slave_fd = pty.openpty()
+    master_fd, slave_fd = _open_terminal()
 
     env = {
         **os.environ,
@@ -131,7 +164,7 @@ async def pty_session(websocket: WebSocket, cwd: str) -> None:
             if slave_fd > 2:
                 os.close(slave_fd)
             os.chdir(cwd)
-            os.execvpe(shell, [shell, "--login"], env)
+            os.execvpe(command[0], command, env)
         except Exception:
             os._exit(1)
 
@@ -166,6 +199,7 @@ async def pty_session(websocket: WebSocket, cwd: str) -> None:
             pass
 
     tasks = []
+    ended = False
     try:
         os.set_blocking(master_fd, False)
         await websocket.send_json({"type": "output", "data": ""})
@@ -173,14 +207,17 @@ async def pty_session(websocket: WebSocket, cwd: str) -> None:
         done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         for task in done:
             task.result()
+        ended = tasks[0] in done
     finally:
-        cleanup = asyncio.create_task(_cleanup(master_fd, child_pid, tasks))
+        patience = _LAST_STEPS_SECONDS if ended else 0.0
+        cleanup = asyncio.create_task(_cleanup(master_fd, child_pid, tasks, patience))
         cancelled = None
         while not cleanup.done():
             try:
                 await asyncio.shield(cleanup)
             except asyncio.CancelledError as exc:
                 cancelled = exc
-        cleanup.result()
+        code = cleanup.result()
         if cancelled is not None:
             raise cancelled
+    return code if ended else None

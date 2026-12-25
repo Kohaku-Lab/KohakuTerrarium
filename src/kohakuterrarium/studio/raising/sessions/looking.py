@@ -4,10 +4,11 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.studio.raising.generations import START, Generation
 from kohakuterrarium.studio.raising.record import Raised, is_team
 from kohakuterrarium.studio.raising.sessions.keeping import Keeping
 from kohakuterrarium.studio.raising.sessions.loading import Loading
-from kohakuterrarium.studio.raising.sessions.place import Place, facts
+from kohakuterrarium.studio.raising.sessions.place import KEEPER_LOOK, Place, facts
 from kohakuterrarium.studio.raising.team.recipe import recipe_file
 
 
@@ -51,7 +52,12 @@ class Looking(Loading, Keeping):
                 "fault": self._fault(place, files),
                 "wakes": await self._wakes(record),
             },
-            "keeper": facts(self.members(record.keeper), record.keeper),
+            "keeper": {
+                **facts(self.members(record.keeper), record.keeper),
+                "look": KEEPER_LOOK,
+            },
+            # The picture of each creature by its name in a team, by "" of one alone.
+            "looks": await self._looks(place, record),
             # Another one for every state the keeper changed; "" when nothing differs,
             # and after the first build, before which there was no creature.
             "before": (
@@ -67,17 +73,20 @@ class Looking(Loading, Keeping):
         }
 
     async def _about_team(self, record: Raised) -> dict[str, Any]:
-        """Of a team its ``members`` and the creature it was ``grown_from``; of a creature
-        the ``team`` it grew into."""
+        """Of a team its ``members``, the creature it was ``grown_from``, and whether that
+        is the last thing that happened (``fresh``); of a creature the ``team`` it grew
+        into."""
         if not self.files.team:
             grew = Path(record.went_into)
             there = is_team(grew) and await asyncio.to_thread(recipe_file(grew).is_file)
             return {"team": grew.name} if there else {}
         rows = await asyncio.to_thread(self.files.rows)
+        known = await asyncio.to_thread(self._generations.rows)
         live = {one.name: one for one in self.members(record.trial)}
         return {
             "members": [{**row, **_doing(live.get(row["name"]))} for row in rows],
             "grown_from": Path(record.grown_from).name,
+            "fresh": bool(record.grown_from) and _just_grown(known),
         }
 
     async def _wakes(self, record: Raised) -> list[dict[str, Any]]:
@@ -95,7 +104,8 @@ class Looking(Loading, Keeping):
         return sorted(rows, key=lambda row: row["at"])
 
     def _compared(self, place: Place) -> dict[str, Any] | None:
-        """The two generations that are compared, or None."""
+        """The two generations that are compared, or None. The first one is ``without``
+        that plugin."""
         pair = place.pairs.get(str(self.folder))
         if pair is None:
             return None
@@ -103,7 +113,20 @@ class Looking(Loading, Keeping):
             {"generation": one.generation, **facts(self.members(one.path), one.path)}
             for one in pair.sides
         ]
-        return {"sides": sides, "works_in": pair.works_in, "copied": pair.copied}
+        return {
+            "sides": sides,
+            "works_in": pair.works_in,
+            "copied": pair.copied,
+            "without": pair.without,
+        }
+
+
+def _just_grown(known: list[Generation]) -> bool:
+    """Whether a team has changed at most once since the creature became one."""
+    since = [one.by for one in known]
+    if START in since:
+        since = since[len(since) - since[::-1].index(START) :]
+    return len(since) <= 1
 
 
 def _doing(creature: Any) -> dict[str, Any]:

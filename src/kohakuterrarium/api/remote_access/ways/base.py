@@ -3,9 +3,8 @@
 import asyncio
 from typing import TYPE_CHECKING, Protocol
 
-from kohakuterrarium.api.remote_access.entrance.listener import Listener
-
 if TYPE_CHECKING:
+    from kohakuterrarium.api.remote_access.entrance.listener import Listener
     from kohakuterrarium.api.remote_access.ways.setup.base import WaySetup
     from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 
@@ -75,7 +74,7 @@ class Way(Protocol):
     def listen_at(self) -> tuple[str, int]:
         """Host and port the entrance binds for this way."""
 
-    async def connect(self, listener: Listener) -> Line:
+    async def connect(self, listener: "Listener") -> Line:
         """Lead an address to a running entrance; raises :class:`WayError`."""
 
 

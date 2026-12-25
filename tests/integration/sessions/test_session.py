@@ -1412,6 +1412,7 @@ class TestSessionIntegration:
         try:
             # The image check and the restore share one read of the log.
             assert log_reads == ["scribe"]
+            raw = fallback_store.get_events("scribe")
             with monkeypatch.context() as tracing:
                 tracing.setattr(SessionStore, "get_events", observe_event_read)
                 fallback_agent.attach_session_store(None)
@@ -1437,7 +1438,6 @@ class TestSessionIntegration:
                 t["trigger_id"] for t in fallback_agent._pending_resume_triggers
             ] == [t2_id]
             assert fallback_agent._pending_resume_events == expected_pending
-            raw = fallback_store.get_events("scribe")
             assert replay_counts == [len(raw)]
             assert len(replay_indexes) == 2
             assert replay_indexes[0] != replay_indexes[1]

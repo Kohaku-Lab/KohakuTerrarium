@@ -40,7 +40,7 @@ src/
 │   ├── connect/                                                 # Claude Code, Codex, agy … in a team, a session, or managing KT
 │   ├── markdown/ pageFrame/ pictures/ stickers/ looks/          # text, pages and pictures in a message
 │   ├── triggers/ room/                                          # when a creature wakes; when it reads a channel
-│   └── phone/ questions/ attention/ pointing/                   # parts that many of the others show
+│   └── phone/ questions/ attention/ pointing/ terminal/         # parts that many of the others show
 ├── ext/                             # the host of UI extensions, their kinds, overlays, the SDK
 └── public/chat/                     # what the shared chat package offers to other apps
 ```

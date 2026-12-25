@@ -68,11 +68,13 @@ A code is valid for 5 minutes and for one device. After five wrong codes it is v
 The app shows one KT at a time, and asks at its first start where that runs:
 
 - **Connect to my computer**: KT runs on the computer, with its files and programs, Claude Code and Antigravity too. The
-  phone is the screen. The app shows the steps: open KT there (with the one-line install to send to yourself when it is
-  not there yet), open the home network as above, then scan the code **in the app**, or type the address and the eight
-  characters. Compare the number, and allow the phone at the computer.
-- **Run on this phone**: KT and its creatures run in the app, and their files lie on the phone. There is no Git, no
-  program of a computer, and no browser for creatures.
+  phone is the screen. The app opens its camera at once: open the home network on the computer as above and hold the QR
+  code in the frame, or choose **Enter an address instead** and type the address and the eight characters. Without KT on
+  the computer, the app has the one-line install to send to yourself. Compare the number, and allow the phone at the
+  computer.
+- **Run on this phone**: KT and its creatures run in the app, and their files lie on the phone. The app
+  brings bash and Git, and Claude Code and Antigravity can be [installed there](connect-agents.md#in-the-android-app-without-a-computer).
+  There are no other programs of a computer, and no browser for creatures.
 
 A line at the top of the first page says where KT runs. Tap it to change places; Settings → **Phone and remote** →
 **Where KT runs** does the same. Both stay as they were, and the app opens at the one used last. While that is a computer,

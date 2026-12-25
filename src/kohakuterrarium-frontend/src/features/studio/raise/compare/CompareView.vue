@@ -53,7 +53,7 @@ import KButton from "@/features/studio/common/KButton.vue"
 import CompareAnswers from "@/features/studio/raise/compare/CompareAnswers.vue"
 import CompareSide from "@/features/studio/raise/compare/CompareSide.vue"
 import { rowOf } from "@/features/studio/raise/compare/grid"
-import SideMark from "@/features/studio/raise/frame/SideMark.vue"
+import SideMark from "@/features/studio/design/frame/SideMark.vue"
 import SayBox from "@/features/studio/raise/talk/SayBox.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 

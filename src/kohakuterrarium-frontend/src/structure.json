@@ -6,6 +6,7 @@
     "state",
     "features/files",
     "features/editor",
+    "features/terminal",
     "features/phone",
     "features/models",
     "features/screen",

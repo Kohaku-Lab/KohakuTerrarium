@@ -67,6 +67,13 @@ class App:
     def part(self, name: str):
         return self.page.locator(f"[data-test='{name}']:visible")
 
+    def places(self) -> None:
+        """Open the list of places."""
+        self.part("place-line").tap()
+        self.part("hosts").wait_for()
+        # A new sheet drops what still belongs to a double tap.
+        self.page.wait_for_timeout(600)
+
     def heard(self, kind: str) -> str:
         """The next thing of this kind the page asked of the app."""
 
@@ -108,6 +115,7 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
         app.part("setup-place").wait_for()
         assert app.part("setup-sources").count() == 0
         app.part("setup-place-computer").tap()
+        # No camera here: the page goes on with the address.
         app.part("to-computer-address").fill(computer.removeprefix("http://"))
         app.part("to-computer-code").fill(code["text"].lower())
         app.part("to-computer-go").tap()
@@ -124,7 +132,7 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
         app.name = app.heard("name")
         assert app.name and app.name in app.part("place-line").inner_text()
         assert app.part("setup-place").count() == 0
-        app.part("place-line").tap()
+        app.places()
         app.part("host-this-phone").locator("[data-test=host-use]").tap()
         assert app.goes() == ("phone", {"show": "chosen"})
 
@@ -132,7 +140,7 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
         app.show(f"{here.url}/#place=chosen")
         app.part("setup-way-creature").wait_for()
         assert app.part("setup-place").count() == 0
-        app.part("place-line").tap()
+        app.places()
         app.part("host-use").filter(has_text=app.name).tap()
         assert app.goes() == ("computer", {"url": computer, "name": app.name})
 
@@ -144,7 +152,7 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
         assert app.goes()[0] == "phone"
 
         # Removed at the phone, the app forgets it too.
-        app.part("place-line").tap()
+        app.places()
         app.part("host-edit").last.tap()
         app.part("host-remove").tap()
         app.part("host-remove-yes").tap()

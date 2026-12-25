@@ -2,13 +2,15 @@
 
 from typing import Any
 
-from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.conversation.file_note import file_note_text
 from kohakuterrarium.core.recovery.budget import tell_note
 from kohakuterrarium.packages.gone import lost_limits
 from kohakuterrarium.packages.installed.at_fault import package_of
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.loop_steps import Tell
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 logger = get_logger(__name__)
 

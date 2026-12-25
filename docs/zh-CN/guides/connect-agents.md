@@ -34,7 +34,7 @@ tags:
 
 ## 在哪里设置
 
-| 位置 | 网页、桌面应用、手机 | ktui | 命令行 |
+| 位置 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
 | 随时 | 设置 → **Claude Code、Codex、agy…**；或 `Ctrl+K` → **连接 Claude Code** | `/invite` 或 `/setup` | `kt link` |
 | 在会话里 | Agent 列表的 **+** → **Claude Code、Codex、agy…** | `/invite` | `kt link add`、`kt link invite` |
@@ -60,6 +60,18 @@ kt link add codex --session harbour
 `kt link add` 需要 KT 服务器（`kt serve` 或桌面应用）。没有打开的会话时，它会在当前文件夹开一个。
 
 Claude Code 和 agy 用它们自己在那台电脑上的登录。Codex 用 KT 的登录：在那一行点**登录 ChatGPT**，或运行 `kt login codex`。
+
+### 在 Android App 里，不用电脑
+
+KT 的 Android App 不需要电脑，也能有 Claude Code 和 Antigravity。iPhone 不行：iOS 不让 App 启动其他程序。
+
+1. 打开那一行，点**在这里安装**。KT 会从原厂获取程序、检查，并启动一次。Claude Code 大约下载 126 MB，在手机上占 342 MB；Antigravity 是 89 MB 和 288 MB。**停止**会中断下载，之后从断掉的地方继续。
+2. 点**登录**，程序本身会在终端里打开，要你登录。点**打开页面**，在那里登录，复制页面显示的代码，回来点**粘贴代码**。你登录的是程序，不是 KT：登录信息由程序自己保存，KT 什么都不留。
+3. 接着点**使用**，和在电脑上一样。
+
+那一行会显示版本和大小；原厂有新版本时有**更新**，还有**移除**，移除会保留程序的登录和设置。那里的生物也有 `bash` 和 `git`。
+
+只要 KT 的通知还在，App 不在前台、屏幕关着时也会继续工作。Android 15 会在后台六小时后结束它；再打开 KT，会话还在。如果手机更早就结束它，请关掉 KT 的省电限制。
 
 ## 进一个会话，或管理整个 KT
 

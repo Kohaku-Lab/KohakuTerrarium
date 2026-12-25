@@ -258,9 +258,10 @@ async def test_what_a_small_context_leaves_out_was_told_before(tmp_path):
     talk = tmp_path / "talk.wav"
     talk.write_bytes(tone(300))
     missing, fit = last_not_given([talk], rules)
-    message = Message("user", [FilePart(name=talk.name, path=str(talk))])
+    part = FilePart(name=talk.name, path=str(talk))
+    message = Message("user", [part, TextPart("Listen.")])
     await given.settle([message])
-    [sound] = [one for one in message.content[0].shown["parts"] if "input_audio" in one]
+    [sound] = [one for one in part.shown["parts"] if "input_audio" in one]
     assert (missing, fit.heard) == ("heard", sound["meta"]["seconds"])
 
     pictures = [tmp_path / f"{n}.png" for n in range(9)]

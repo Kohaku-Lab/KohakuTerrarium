@@ -31,7 +31,7 @@ vi.mock("@/features/newSession/ConfigPicker.vue", () => ({
 }))
 
 import StudioCreate from "./StudioCreate.vue"
-import { _resetStudioRouteForTests, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { _resetStudioRouteForTests, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import { useAccessStore } from "@/platform/hosts/access"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 

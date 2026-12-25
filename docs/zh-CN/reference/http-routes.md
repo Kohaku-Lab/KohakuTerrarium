@@ -525,7 +525,7 @@ tags:
 | `PUT /api/settings/node` | Store the values given; null brings a default back. |  |
 | `GET /api/settings/prices` | What a million tokens of one model cost, and whether a subscription pays. | `?model*` |
 | `GET /api/settings/profiles` | Return all configured model profiles in API form. |  |
-| `POST /api/settings/profiles` | Validate and persist a model profile for an existing provider. | `{name*, model*, provider, create_only, catalog_model_id, max_context, max_output, context_window, temperature, reasoning_effort, service_tier, extra_body, provider_native_tools, api_dialect, variation_groups, context_aliases, background, takes}` |
+| `POST /api/settings/profiles` | Validate and persist a model profile for an existing provider. | `{name*, model*, provider, create_only, catalog_model_id, max_context, max_output, context_window, temperature, reasoning_effort, service_tier, extra_body, provider_native_tools, api_dialect, variation_groups, context_aliases, background, takes, price}` |
 | `DELETE /api/settings/profiles/{provider}/{name}` | Delete a provider-qualified model profile. |  |
 | `GET /api/settings/session-summary` |  |  |
 | `PUT /api/settings/session-summary` |  |  |
@@ -539,7 +539,12 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/programs` | The programs with their state: whether each is there and signed in. | `?lang, node` |
+| `DELETE /api/programs/{program}/kept` | Delete the program from the phone. |  |
+| `GET /api/programs/{program}/kept` | How far a program is that KT installs itself, in its app on a phone. |  |
+| `POST /api/programs/{program}/kept` | Install the program, or its newest version, or go on with it. |  |
+| `POST /api/programs/{program}/kept/stop` | Break off the installation; what has arrived stays. |  |
 | `POST /api/programs/{program}/prepare` | What a creature of `program` is started with: `creature`, `models`, `model`. | `?lang, node, wait, operation` |
+| `DELETE /api/programs/{program}/sign-in` | End the program that waits for a login. |  |
 | `GET /api/setup` | What the setup screen shows to this caller. | `?lang` |
 | `POST /api/setup/answered` | Remember that the first question was answered. |  |
 | `POST /api/setup/approvals` | Choose whether creatures ask before they change something; returns the choice. | `?lang` `{choice*}` |
@@ -719,6 +724,7 @@ tags:
 | `WS /ws/files/{agent_id}` | Watch file changes in a creature's working directory. |  |
 | `WS /ws/logs` | The last lines of the server and of the caller's node process, then new ones. |  |
 | `WS /ws/page` | Let the managers of the account know this page while it is open. |  |
+| `WS /ws/programs/{program}/sign-in` | The login of a program that KT keeps on this phone, in its own terminal. |  |
 | `WS /ws/runtime/graph` | Stream runtime graph events for graph-editor data wiring. |  |
 | `WS /ws/sessions/{session_id}/creatures/{creature_id}/chat` | Bidirectional engine-backed chat for one creature. |  |
 | `WS /ws/sessions/{session_id}/observer` | Stream every shared-channel message from a session in real time. |  |
@@ -823,22 +829,27 @@ tags:
 | `GET /api/studio/raise/{of}` | Which creatures wait for the user (`asks`) or are at work (`busy`). |  |
 | `GET /api/studio/raise/{of}/{name}` | Both conversations of a creature; `moved_to` alone when it has another name, and `became` alone for a team that is that one creature again. |  |
 | `POST /api/studio/raise/{of}/{name}/back-to-one` | Raise only the creature again that the team grew from; its trial goes on, and the files of the others stay in the workspace. | `{as_before}` |
-| `GET /api/studio/raise/{of}/{name}/before` | The creature as it was when the user last asked the keeper for something. |  |
+| `GET /api/studio/raise/{of}/{name}/before` | The creature as it was when the user last asked the keeper for something; with `member` that one of a team, and without it also which `members` changed. | `?member` |
 | `DELETE /api/studio/raise/{of}/{name}/compare` | Leave the comparison; the creature stays as it is. |  |
-| `POST /api/studio/raise/{of}/{name}/compare` | Load two generations beside each other; an empty one is the present state. | `{left, right}` |
+| `POST /api/studio/raise/{of}/{name}/compare` | Load two generations beside each other; an empty one is the present state. | `{left, right, without}` |
 | `POST /api/studio/raise/{of}/{name}/compare/say` | Give both the same messages, one after the other. | `{messages*}` |
 | `GET /api/studio/raise/{of}/{name}/generations` | The generations of a creature, the newest first, and what it was tried with. |  |
 | `POST /api/studio/raise/{of}/{name}/generations/{generation}` | Make the creature what it was in a generation, and end the comparison. | `?member` |
-| `GET /api/studio/raise/{of}/{name}/generations/{generation}/changes` | What is different in a generation from another one, or from the one before it. | `?since` |
+| `GET /api/studio/raise/{of}/{name}/generations/{generation}/changes` | What is different in a generation from another one, or from the one before it. | `?since, member` |
 | `POST /api/studio/raise/{of}/{name}/members` | Raise one creature more; a single one becomes a team with it, and its trial goes on there. | `{name*, description, uses, channels}` |
 | `DELETE /api/studio/raise/{of}/{name}/members/{member}` | Take a creature out of the team; its files stay. |  |
 | `POST /api/studio/raise/{of}/{name}/members/{member}/name` | Give a creature of the team another name, and its folder in the workspace too. | `{name*, description}` |
 | `POST /api/studio/raise/{of}/{name}/name` | Give the creature another name; its conversations go along. | `{name*, description}` |
 | `POST /api/studio/raise/{of}/{name}/open` |  | `{kind*, grows}` |
-| `POST /api/studio/raise/{of}/{name}/restore` | Make files of the creature what they were then. | `{files*}` |
+| `GET /api/studio/raise/{of}/{name}/parts/{kind}/{part}` | One tool, sub-agent, plugin or skill: what it is for, its code, who uses it. | `?creature` |
+| `PUT /api/studio/raise/{of}/{name}/parts/{kind}/{part}` | Write a part whose code is in the workspace; the answer is that of the GET. | `{source, form, prompt, description, body, creature}` |
+| `POST /api/studio/raise/{of}/{name}/restore` | Make files of the creature what they were then. | `{files, member, talk}` |
+| `POST /api/studio/raise/{of}/{name}/shown` | The page has `what` of the creature open; the keeper hears it with the next message of the user. | `{what}` |
 | `GET /api/studio/raise/{of}/{name}/sizes` | Tokens of each part that the loaded trial reads with every request. | `?creature` |
 | `GET /api/studio/raise/{of}/{name}/skills` | The skills of a creature with their text. | `?creature` |
 | `POST /api/studio/raise/{of}/{name}/start-over` |  | `{kind*}` |
+| `GET /api/studio/raise/{of}/{name}/team` | What a team is for, who is in it, and its channels and wires. |  |
+| `GET /api/studio/raise/{of}/{name}/tools/{tool}` | What a tool of the creature on trial says of itself and takes, which loads the trial: `{description, params, fault}`. | `?creature` |
 | `POST /api/studio/raise/{of}/{name}/tools/{tool}/try` | Call a tool once as the creature on trial; `{ok, output, error, line, seconds}`. | `{args, creature}` |
 | `GET /api/studio/raise/{of}/{name}/trials` | Every trial of a creature with its last exchanges, and what they all cost. | `?count, said` |
 | `POST /api/studio/raise/{of}/{name}/values` | Keep values for the `${VAR}` of its config in the key store of KT. | `{values*}` |

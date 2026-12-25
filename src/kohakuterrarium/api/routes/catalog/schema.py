@@ -16,15 +16,16 @@ from pydantic import BaseModel
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_to_read
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.studio.catalog.introspect import (
-    builtin_schema,
-    custom_schema,
-    plugin_schema,
-    resolve_module_source,
-)
 from kohakuterrarium.studio.editors.codegen.module_class import class_of_module
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.studio.editors.workspace.wiring import declared_class
+from kohakuterrarium.utils.deferred import deferred
+
+_SCHEMAS = "kohakuterrarium.studio.catalog.introspect"
+builtin_schema = deferred(f"{_SCHEMAS}:builtin_schema")
+custom_schema = deferred(f"{_SCHEMAS}:custom_schema")
+plugin_schema = deferred(f"{_SCHEMAS}:plugin_schema")
+resolve_module_source = deferred(f"{_SCHEMAS}:resolve_module_source")
 
 router = Router()
 

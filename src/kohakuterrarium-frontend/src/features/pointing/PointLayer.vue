@@ -44,7 +44,10 @@ const last = computed(() => !first.value && step.value?.done === "next" && progr
 /** What the note says; a lesson that begins with opening something says there what it is for. */
 const words = computed(() => {
   const { lesson } = guide
-  if (first.value) return t(lesson && !progress.value.at ? `lesson.${lesson}.after` : "point.first")
+  if (first.value) {
+    const way = step.value.way || (progress.value.at ? "" : "after")
+    return t(lesson && way ? `lesson.${lesson}.${way}` : "point.first")
+  }
   return lesson ? t(`lesson.${lesson}.${step.value.say}`) : step.value.text
 })
 const closes = computed(() => t(guide.lesson ? "lesson.skip" : "common.close"))

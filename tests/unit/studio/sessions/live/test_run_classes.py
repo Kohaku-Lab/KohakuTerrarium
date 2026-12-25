@@ -115,6 +115,8 @@ def test_the_end_of_the_node_process_alone_is_told_from_a_restart(
     store.close(update_status=False)
     where = {"session_id": "s", "session_dir": str(tmp_path)}
     live_sessions().add(path, **where, boot_id="node")
+    # The server asks, a process of its own.
+    monkeypatch.setattr(rs, "BOOT_ID", "server")
     assert not read_whole_run(path)["crashed"]
     assert crashed(tmp_path, "other") == set()
     assert not read_whole_run(path)["crashed"]

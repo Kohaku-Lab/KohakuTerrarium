@@ -136,7 +136,8 @@ async def test_a_message_reaches_a_creature_of_another_machine_once():
 
 
 async def test_a_team_over_three_machines_hears_everybody_on_its_channel():
-    """Each connection names two of them; the third hears both all the same."""
+    """Each connection names two of them; the third hears both all the same: at once
+    what is for everybody, and with it what was said to nobody in particular."""
     async with two_workers() as (service, engines, _w1, _w2):
         here = await service.add_creature(AgentConfig(name="here"))
         ids = {"here": here.creature_id}
@@ -152,13 +153,15 @@ async def test_a_team_over_three_machines_hears_everybody_on_its_channel():
             engines["w2"].get_creature(ids["two"]),
         ]
         for sender in team:
-            await send_channel(sender, "team", f"words of {sender.name}")
-            for hearer in team:
-                if hearer is sender:
-                    continue
-                words = f"words of {sender.name}"
-                await wait_until(lambda: words in read_by(hearer), timeout=10)
-                assert read_by(hearer).count(words) == 1
+            others = [one for one in team if one is not sender]
+            for words in ("aside of", "@all words of"):
+                await send_channel(sender, "team", f"{words} {sender.name}")
+            for hearer in others:
+                await wait_until(
+                    lambda: f"words of {sender.name}" in read_by(hearer), timeout=10
+                )
+                for words in ("aside of", "words of"):
+                    assert read_by(hearer).count(f"{words} {sender.name}") == 1
 
 
 async def test_a_privileged_creature_sends_on_a_channel_of_another_machine():

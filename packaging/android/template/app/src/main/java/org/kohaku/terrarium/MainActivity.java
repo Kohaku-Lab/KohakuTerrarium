@@ -54,6 +54,8 @@ package org.kohaku.terrarium;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -448,6 +450,8 @@ public class MainActivity extends Activity {
                 openComputer(target.getQueryParameter("url"), target.getQueryParameter("name"));
             } else if ("share".equals(target.getHost())) {
                 share(target.getQueryParameter("text"));
+            } else if ("paste".equals(target.getHost())) {
+                giveClipboard();
             }
         }
         if (asked) return true;
@@ -467,6 +471,18 @@ public class MainActivity extends Activity {
             .setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, text);
         startActivity(Intent.createChooser(send, null));
+    }
+
+    /** Hand the text of the clipboard to the page, which cannot read it by itself. */
+    private void giveClipboard() {
+        ClipData held = getSystemService(ClipboardManager.class).getPrimaryClip();
+        CharSequence text = held == null || held.getItemCount() == 0
+            ? "" : held.getItemAt(0).coerceToText(this);
+        webView.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('kt-clipboard', { detail: "
+                + jsString(String.valueOf(text)) + " }))",
+            null
+        );
     }
 
     // ── the camera, for the code a computer shows ────────────────────

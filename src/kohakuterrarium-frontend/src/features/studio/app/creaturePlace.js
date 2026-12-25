@@ -1,4 +1,4 @@
-import { PROJECT_REF, SERVER_PROJECT_REF } from "@/features/studio/app/useStudioRoute"
+import { PROJECT_REF, SERVER_PROJECT_REF } from "@/state/tabs/useStudioRoute"
 
 /**
  * Where Studio finds the files of a running `creature`, `{workspace, name}`: the project

@@ -1,6 +1,6 @@
 /** What a creature comes to while its page holds changes that are not saved. */
 
-import { SCHEDULE } from "@/features/triggers/schedule"
+import { SCHEDULE, timeOf } from "@/features/triggers/schedule"
 
 const named = (list) => (list || []).map((one) => (typeof one === "string" ? one : one?.name))
 /** A setting as text, its keys in one order. */
@@ -20,7 +20,7 @@ const triggerFacts = (one) => {
   const { interval, channel } = given
   const times = [...SCHEDULE, "days"]
     .filter((key) => given[key] != null)
-    .map((key) => [key, given[key]])
+    .map((key) => [key, key === "daily_at" ? timeOf({ daily_at: given[key] }).value : given[key]])
   return {
     type: one.type || "",
     name: one.name || "",
@@ -69,22 +69,28 @@ export function withDraft(effective, saved, draft) {
     named((before.tools || []).filter(isWaker)),
     named((config.tools || []).filter(isWaker)),
   )
-  const tools = list("tools")
-  const written = [
-    ...(all.own_tools || []),
-    ...(config.tools || [])
-      .filter((one) => one?.type === "custom")
-      .map(({ name }) => ({ name, description: "" })),
-  ]
+  /** What its own parts of a kind say they are for; the code of a new one is not read yet. */
+  const own = (key) => {
+    const written = [
+      ...(all[`own_${key}`] || []),
+      ...(config[key] || [])
+        .filter((one) => one?.type === "custom")
+        .map(({ name, description }) => ({ name, description: description || "" })),
+    ]
+    const here = list(key)
+    return written.filter(
+      (one, at) =>
+        here.includes(one.name) && written.findIndex((other) => other.name === one.name) === at,
+    )
+  }
   const effort = (one) => one.controller?.reasoning_effort
   return {
     ...all,
-    tools,
+    tools: list("tools"),
     wakers,
-    own_tools: written.filter(
-      (one, at) =>
-        tools.includes(one.name) && written.findIndex((other) => other.name === one.name) === at,
-    ),
+    own_tools: own("tools"),
+    own_subagents: own("subagents"),
+    own_plugins: own("plugins"),
     subagents: list("subagents"),
     plugins: list("plugins"),
     plugin_options: {
@@ -105,38 +111,4 @@ export function withDraft(effective, saved, draft) {
     remembers: same(before.memory, config.memory) ? (all.remembers ?? true) : isOn(config.memory),
     compacts: same(before.compact, config.compact) ? (all.compacts ?? true) : isOn(config.compact),
   }
-}
-
-const pick = (keys) => (config) => keys.map((key) => config[key])
-
-/** What of a config each part shows. */
-const READS = {
-  who: pick([
-    "name",
-    "description",
-    "system_prompt",
-    "system_prompt_file",
-    "prompt_mode",
-    "base_config",
-    "version",
-  ]),
-  thinks: pick(["controller", "llm_profile", "model", "provider", "max_messages"]),
-  does: (config) => [
-    (config.tools || []).filter((one) => !isWaker(one)),
-    config.subagents,
-    config.mcp_servers,
-  ],
-  wakes: (config) => [(config.tools || []).filter(isWaker), config.triggers],
-  remembers: pick(["memory", "history", "compact"]),
-  habits: pick(["plugins"]),
-}
-
-/** The ids of the parts in which `draft` differs from `saved`, both `{ config, prompts }`. */
-export function unsavedParts(saved, draft) {
-  if (!saved || !draft) return new Set()
-  const found = Object.entries(READS)
-    .filter(([, read]) => !same(read(saved.config || {}), read(draft.config || {})))
-    .map(([id]) => id)
-  if (!same(saved.prompts, draft.prompts)) found.push("who")
-  return new Set(found)
 }

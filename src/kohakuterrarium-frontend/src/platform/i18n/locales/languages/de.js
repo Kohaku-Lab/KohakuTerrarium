@@ -507,22 +507,6 @@ export default {
   "studio.newModule.manifestSyncAlready": ({ name }) =>
     `${name} ist bereits in kohaku.yaml eingetragen`,
 
-  // ─── History search / embedding ─────────────────────────────────────
-  "studio.historySearch.provider": "Anbieter",
-  "studio.historySearch.providerHint":
-    "„(Standard übernehmen)“ nutzt den Standard der Laufzeit – `auto` wählt das leichteste verfügbare Backend.",
-  "studio.historySearch.providerInherit": "(Standard übernehmen)",
-  "studio.historySearch.model": "Modell",
-  "studio.historySearch.modelHintPreset": "Kurzform @preset oder vollständiger HuggingFace-Pfad.",
-  "studio.historySearch.modelHintApi":
-    "Kennung des entfernten Embedding-Endpunkts (z. B. text-embedding-3-small).",
-  "studio.historySearch.modelPlaceholder": "@multilingual-best",
-  "studio.historySearch.device": "Gerät",
-  "studio.historySearch.dimensions": "Dimensionen",
-  "studio.historySearch.dimensionsHint":
-    "Matrjoschka-Kürzung – wirkt nur bei Modellen, die das unterstützen.",
-  "studio.historySearch.dimensionsPlaceholder": "auto",
-
   // ─── MCP servers ────────────────────────────────────────────
   "studio.mcp.name": "Name",
   "studio.mcp.namePlaceholder": "my-mcp",
@@ -537,36 +521,12 @@ export default {
   "studio.mcp.urlPlaceholder": "https://example.com/mcp",
   "studio.mcp.add": "MCP-Server hinzufügen",
 
-  // ─── Plugins ────────────────────────────────────────────────
-  "studio.plugin.optionsLabel": "Optionen (JSON)",
-  "studio.plugin.optionsHint": "Dieses Plugin nimmt beliebige Optionen an. Bearbeite sie als JSON.",
-  "studio.plugin.optionsMustBeObject": "Optionen müssen ein JSON-Objekt sein.",
-
-  // ─── Compaction ─────────────────────────────────────────────
-  "studio.compact.enable": "Verdichtung",
-  "studio.compact.enableHint": "Fasst ältere Runden zusammen, wenn der Verlauf zu groß wird.",
-  "studio.compact.maxTokens": "Max. Tokens",
-  "studio.compact.maxTokensHint":
-    "Verdichtet wird, sobald das Gespräch diesen Wert überschreitet. Auto = aus dem Modell abgeleitet.",
-  "studio.compact.threshold": "Schwelle",
-  "studio.compact.thresholdHint": "Anteil der maximalen Tokens, ab dem verdichtet wird (0–1).",
-  "studio.compact.atMost": "Beginn bei",
-  "studio.compact.atMostHint":
-    "Oder schon bei so vielen Tokens, wenn das zuerst erreicht ist. Leer = nur die Schwelle.",
-  "studio.compact.target": "Ziel",
-  "studio.compact.targetHint": "Anteil der maximalen Tokens, auf den verkleinert wird (0–1).",
-  "studio.compact.keepRecentTurns": "Letzte Runden behalten",
-
   // ─── Identity (new keys) ────────────────────────────────────
   "studio.creature.identity.inheritDefault": "(Standard übernehmen)",
   "studio.creature.identity.reasoningHint":
     "Wie gründlich das Modell nachdenkt. Übernehmen = Standard des Modells.",
-  "studio.creature.identity.toolFormatHint":
-    "Wie sie Werkzeugaufrufe schreibt. native ist das, wofür heutige Modelle gemacht sind.",
   "studio.creature.identity.temperatureHint": "Leer: Standard des Modells.",
   "studio.creature.identity.temperatureDefault": "Standard (vom Modell)",
-  "studio.creature.identity.maxMessages": "Max. Nachrichten",
-  "studio.creature.identity.maxMessagesPlaceholder": "0 (unbegrenzt)",
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.refresh": "Neu laden",
@@ -605,14 +565,7 @@ export default {
   "studio.creature.pool.noTriggers": "Keine Trigger im Katalog.",
   "studio.creature.pool.noPlugins": "Keine Plugins im Katalog.",
 
-  "studio.creature.identity.name": "Name",
-  "studio.creature.identity.version": "Version",
-  "studio.creature.identity.baseConfig": "Baut auf",
-  "studio.creature.identity.noBase": "(nichts, eigenständig)",
-  "studio.creature.identity.description": "Beschreibung",
-  "studio.creature.identity.noDescription": "(keine Beschreibung)",
   "studio.creature.identity.reasoning": "Denkaufwand",
-  "studio.creature.identity.toolFormat": "Werkzeugformat",
   "studio.creature.identity.temperature": "Temperatur",
 
   "studio.creature.systemPrompt.title": "System-Prompt",
@@ -627,9 +580,6 @@ export default {
   "studio.creature.modules.inheritedFrom": "Kommt von der Kreatur, auf der sie aufbaut",
   "studio.creature.modules.expand": "Optionen aufklappen",
   "studio.creature.modules.collapse": "Einklappen",
-
-  "studio.schema.optional": "optional",
-  "studio.schema.noOptions": "(dieses Modul hat keine einstellbaren Optionen)",
 
   "studio.creature.advanced.historySearch": "Verlaufssuche / Embedding",
   "studio.creature.advanced.mcp": "MCP-Server",
@@ -1648,7 +1598,7 @@ export default {
   "lab.rail.projects.running": "{n} aktiv",
   "lab.rail.projects.sessions": ({ n }) => (n === 1 ? "1 Sitzung" : `${n} Sitzungen`),
   "lab.new.title": "Neue Sitzung",
-  "lab.new.run": "{name} ausführen",
+  "lab.new.run": "Gespräch mit {name} beginnen",
   "lab.studio.open": "{name} in Studio öffnen",
   "lab.studio.edit": "In Studio ändern",
   "lab.new.mode.creature": "Eine Kreatur",
@@ -1766,7 +1716,5 @@ export default {
   "studioApp.nav.overview": "Übersicht",
   "studioApp.nav.new": "Neu",
   "studioApp.nav.creatures": "Kreaturen",
-  "studioApp.nav.modules": "Module",
   "studioApp.nav.noCreatures": "Noch keine Kreaturen.",
-  "studioApp.nav.terrariums": "Terrarien",
 }

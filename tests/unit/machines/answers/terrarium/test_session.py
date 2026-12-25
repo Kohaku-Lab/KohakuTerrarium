@@ -12,11 +12,13 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.machines.answers.terrarium.session import (
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.terrarium.engine.arrivals import Arrivals
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.manifest import (
@@ -46,8 +48,6 @@ class _FakeEngine:
     def __init__(self):
         self._session_stores: dict[str, SessionStore] = {}
         self._recipe_identities = RecipeIdentityReservations()
-        self._adopt_result: str | None = None
-        self._adopt_calls: list[dict] = []
         self._creatures: dict[str, object] = {}
         self.creatures = self._creatures
         self._removed: list[str] = []
@@ -55,27 +55,6 @@ class _FakeEngine:
 
     def list_graphs(self) -> list:
         return []
-
-    async def adopt_session(
-        self,
-        path,
-        *,
-        pwd=None,
-        workspace_overrides=None,
-        llm=None,
-        **image_options,
-    ):
-        self._adopt_calls.append(
-            {
-                "path": path,
-                "pwd": pwd,
-                "workspace_overrides": workspace_overrides,
-                "llm": llm,
-            }
-        )
-        if self._adopt_result is None:
-            raise RuntimeError("adopt not configured")
-        return self._adopt_result
 
     def list_creatures(self):
         return list(self._creatures.values())
@@ -244,7 +223,6 @@ class TestResumeOp:
         assert out["ready"] is False
         assert out["revision"] == 3
         assert out["gaps"][0]["creature_ids"] == ["c1"]
-        assert _engine._adopt_calls == []
         assert _engine._session_stores == {}
 
     @pytest.mark.parametrize("legacy_pwd", [None, ""])
@@ -268,7 +246,7 @@ class TestResumeOp:
         }
 
     def test_workspace_preflight_applies_replacement_before_adoption(
-        self, _adapter, _engine, tmp_path
+        self, _adapter, tmp_path
     ):
         replacement = tmp_path / "replacement"
         replacement.mkdir()
@@ -301,7 +279,6 @@ class TestResumeOp:
         )
 
         assert out["ready"] is True
-        assert _engine._adopt_calls == []
 
     def test_a_folder_that_is_not_open_asks_for_another(self, _adapter, tmp_path):
         creature = {
@@ -332,68 +309,6 @@ class TestResumeOp:
         (tmp_path / "other").mkdir()
         moved = {"workspace_overrides": {"c1": str(tmp_path / "other")}}
         assert ask({**closed, **moved})["ready"] is True
-
-    async def test_resume_reports_worker_side_pwd_exists(
-        self, _adapter, _engine, tmp_path
-    ):
-        kohakutr = tmp_path / "s.kohakutr"
-        store = SessionStore(str(kohakutr))
-        missing = tmp_path / "gone"
-        store.init_meta(
-            session_id="s1",
-            config_type="agent",
-            config_path="x",
-            pwd=str(missing),
-            agents=["a"],
-        )
-        _engine._adopt_result = "sid1"
-        _engine._session_stores["sid1"] = store
-        _engine._creatures["cid-a"] = SimpleNamespace(
-            creature_id="cid-a",
-            name="alice",
-            graph_id="sid1",
-            is_running=True,
-            is_privileged=False,
-        )
-        out = await _adapter._op_resume(
-            {
-                "path": str(kohakutr),
-                "pwd_override": str(tmp_path),
-                "workspace_overrides": None,
-            }
-        )
-        assert out["session_id"] == "sid1"
-        assert out["session_path"] == str(kohakutr)
-        # Evaluated on the worker (this process) — the saved dir does
-        # not exist here, whatever the controller might think.
-        assert out["pwd_exists"] is False
-        assert _engine._adopt_calls[-1]["pwd"] == str(tmp_path)
-        assert out["creatures"] == [
-            {
-                "creature_id": "cid-a",
-                "name": "alice",
-                "running": True,
-                "is_privileged": False,
-            }
-        ]
-        assert _engine._adopt_calls[-1]["workspace_overrides"] is None
-
-    async def test_resume_pwd_exists_true_when_dir_present(
-        self, _adapter, _engine, tmp_path
-    ):
-        kohakutr = tmp_path / "s2.kohakutr"
-        store = SessionStore(str(kohakutr))
-        store.init_meta(
-            session_id="s2",
-            config_type="agent",
-            config_path="x",
-            pwd=str(tmp_path),
-            agents=["a"],
-        )
-        _engine._adopt_result = "sid2"
-        _engine._session_stores["sid2"] = store
-        out = await _adapter._op_resume({"path": str(kohakutr)})
-        assert out["pwd_exists"] is True
 
     async def test_set_lifecycle_updates_worker_store(self, _adapter, tmp_path):
         path = tmp_path / "lifecycle.kohakutr"
@@ -474,42 +389,6 @@ class TestResumeOp:
         assert list(_engine._creatures) == ["other"]
         assert session_path.exists() is False
 
-    async def test_rollback_resume_resolves_graph_from_session_path(
-        self, _adapter, _engine, tmp_path, monkeypatch
-    ):
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-        session_path = tmp_path / "resume" / "rollback-by-path.kohakutr"
-        session_path.parent.mkdir()
-        store = SessionStore(session_path)
-        store.init_meta("target", "agent", "x", str(tmp_path), ["one"])
-        _engine._session_stores = {"target": store}
-        _engine._adopt_result = "target"
-        _engine._creatures = {
-            "one": SimpleNamespace(creature_id="one", graph_id="target"),
-        }
-        _engine.list_creatures = lambda: list(_engine._creatures.values())
-        removed = []
-
-        async def remove_creature(creature_id):
-            removed.append(creature_id)
-            _engine._creatures.pop(creature_id)
-
-        _engine.remove_creature = remove_creature
-
-        await _adapter._op_resume(
-            {"path": str(session_path), "resume_token": "resume-token"}
-        )
-        result = await _adapter._op_rollback_resume(
-            {
-                "session_path": str(session_path),
-                "resume_token": "resume-token",
-            }
-        )
-
-        assert result == {"ok": True, "removed": ["one"]}
-        assert removed == ["one"]
-        assert session_path.exists() is False
-
     async def test_path_rollback_does_not_remove_a_preexisting_active_store(
         self, _adapter, _engine, tmp_path, monkeypatch
     ):
@@ -562,31 +441,6 @@ class TestResumeOp:
             _adapter._op_delete_transfer({"session_path": str(outside)})
 
         assert outside.read_bytes() == b"keep"
-
-    async def test_resume_resolves_transferred_path_on_worker(
-        self, _adapter, _engine, tmp_path, monkeypatch
-    ):
-        worker_config = tmp_path / "worker-config"
-        kohakutr = worker_config / "resume" / "scoped.kohakutr"
-        kohakutr.parent.mkdir(parents=True)
-        store = SessionStore(kohakutr)
-        store.init_meta(
-            session_id="scoped",
-            config_type="agent",
-            config_path="x",
-            pwd=str(tmp_path),
-            agents=["a"],
-        )
-        _engine._adopt_result = "scoped"
-        _engine._session_stores["scoped"] = store
-        monkeypatch.setenv("KT_CONFIG_DIR", str(worker_config))
-
-        out = await _adapter._op_resume(
-            {"scope": "config://", "rel": "resume/scoped.kohakutr"}
-        )
-
-        assert out["session_id"] == "scoped"
-        assert _engine._adopt_calls[-1]["path"] == kohakutr.resolve()
 
 
 # ── error mapping ───────────────────────────────────────────────
@@ -701,46 +555,46 @@ class TestResume:
         )
         assert out["error"]["kind"] == "session"
 
-    async def test_resume_adopts_file_and_returns_session_meta(
-        self, _adapter, _engine, tmp_path
+    async def test_a_file_sent_here_runs_here_until_it_is_taken_back(
+        self, tmp_path, monkeypatch
     ):
-        # A real .kohakutr the worker can adopt.
-        kohakutr = tmp_path / "saved.kohakutr"
-        seed = SessionStore(str(kohakutr))
-        seed.append_event("alice", "text", {"chunk": "hi"})
-        seed.close()
-        # Engine adopt yields a graph id; the adapter reads that store's
-        # metadata back into the response.
-        adopted = SessionStore(str(tmp_path / "adopted.kohakutr"))
-        _engine._session_stores["g-new"] = adopted
-        _engine._adopt_result = "g-new"
-        out = await _adapter._dispatch(
-            _msg(
-                "resume",
-                {
-                    "path": str(kohakutr),
-                    "pwd_override": "/work",
-                    "llm": "gpt",
-                },
-            )
-        )
-        assert out["session_id"] == "g-new"
-        assert isinstance(out["meta"], dict)
-        # The override params were forwarded to engine.adopt_session.
-        call = _engine._adopt_calls[0]
-        assert call["pwd"] == "/work"
-        assert call["llm"] == "gpt"
+        """Faults: it runs in a folder that is not here, a file sent into the folder of
+        this machine is not found, or a resume that is taken back leaves something."""
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "worker"))
+        saved, work = tmp_path / "worker" / "resume", tmp_path / "work"
+        work.mkdir()
+        async with Terrarium(session_dir=str(saved)) as engine:
+            alice = await engine.add_creature(AgentConfig(name="alice"), pwd=str(work))
+            await alice.run("hello")
+            file = Path(alice.agent.session_store.path)
+        sent = {"scope": "config://", "rel": f"resume/{file.name}"}
+        work.rmdir()
+        async with Terrarium() as engine:
+            adapter = TerrariumSessionAdapter(engine, _FakeNode())
+            out = await adapter._dispatch(_msg("resume", sent))
+            assert "error" in out
+            assert engine.list_creatures() == [] and file.exists()
 
-    async def test_resume_adopt_with_no_resulting_store_returns_empty_meta(
-        self, _adapter, _engine, tmp_path
-    ):
-        kohakutr = tmp_path / "saved2.kohakutr"
-        seed = SessionStore(str(kohakutr))
-        seed.append_event("alice", "text", {"chunk": "hi"})
-        seed.close()
-        # adopt_session returns an id with no matching live store —
-        # the adapter must still answer with an empty meta dict.
-        _engine._adopt_result = "g-missing"
-        out = await _adapter._dispatch(_msg("resume", {"path": str(kohakutr)}))
-        assert out["session_id"] == "g-missing"
-        assert out["meta"] == {}
+            other = tmp_path / "other"
+            other.mkdir()
+            body = {**sent, "resume_token": "t", "pwd_override": str(other)}
+            out = await adapter._dispatch(_msg("resume", body))
+            [here] = engine.list_creatures()
+            assert out["session_id"] == here.graph_id
+            assert Path(out["session_path"]) == file
+            assert out["meta"]["agents"] == ["alice"]
+            assert (out["pwd_exists"], here.build_pwd) == (True, str(other))
+            assert out["creatures"] == [
+                {
+                    "creature_id": here.creature_id,
+                    "name": "alice",
+                    "running": True,
+                    "is_privileged": True,
+                }
+            ]
+            assert "hello" in str(here.agent.controller.conversation.to_messages())
+
+            body = {"session_path": str(file), "resume_token": "t"}
+            out = await adapter._dispatch(_msg("rollback_resume", body))
+            assert out == {"ok": True, "removed": [here.creature_id]}
+            assert engine.list_creatures() == [] and not file.exists()

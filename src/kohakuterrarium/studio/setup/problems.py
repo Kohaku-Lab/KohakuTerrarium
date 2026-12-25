@@ -37,6 +37,7 @@ from kohakuterrarium.llm.recovery.refusal import (
     REGION,
     stated_refusal,
 )
+from kohakuterrarium.studio.setup.kept import kept_program
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.known_servers import PORTS, START
 from kohakuterrarium.studio.setup.texts import message, text
@@ -155,7 +156,7 @@ def explain(
         case "signed_out":
             command = next(s["command"] for s in map(stated_refusal, chain) if s)
             values = {"program": known.name}
-            actions = [action("copy_command", command=command), "retry", "other_way"]
+            actions = sign_in_actions(provider, command)
         case "program_failed":
             values = {"program": known.name}
             actions = program_actions(provider)
@@ -322,10 +323,19 @@ def _until(chain: list[BaseException]) -> str:
 def program_actions(provider: str) -> list[Any]:
     """What helps when the program of ``provider`` is missing, too old or broken."""
     program = PROGRAMS.get(provider)
-    if program is None:
+    if program is None or kept_program(program):
         return ["retry", "other_way"]
     update = action("copy_command", command=program.update, says="update_command")
     return [action("program_page", url=program.page), update, "retry", "other_way"]
+
+
+def sign_in_actions(provider: str, command: str) -> list[Any]:
+    """What helps when the program of ``provider`` has no login: ``command`` in a
+    terminal, or the list where KT asks for it itself."""
+    program = PROGRAMS.get(provider)
+    if program is not None and kept_program(program):
+        return [action("sign_in_here", says="sign_in"), "other_way"]
+    return [action("copy_command", command=command), "retry", "other_way"]
 
 
 def _has(raw: str, markers: tuple[str, ...]) -> bool:
@@ -375,5 +385,6 @@ __all__ = [
     "explain",
     "problem",
     "program_actions",
+    "sign_in_actions",
     "without_secrets",
 ]

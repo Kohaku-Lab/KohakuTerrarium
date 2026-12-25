@@ -9,14 +9,19 @@ function whenMade(at, now) {
   return dateText(date, { month: "numeric", day: "numeric", ...CLOCK })
 }
 
-/** `one` is a row of `raiseAPI.generations`, or the `generation` of a session in the list. */
-export function generationText(one, t, now = new Date()) {
-  const when = one.now ? t("raise.compare.now") : whenMade(one.at, now)
+/** `one` is a row of `raiseAPI.generations`: when it was made, and why, each in words. */
+export function generationParts(one, t, now = new Date()) {
   // What Studio wrote around the first wish is not what the user said.
   const why = one.why
     .trim()
     .replace(t("raise.wish", { wish: "" }).trim(), "")
     .trim()
-  if (!why) return [when, t("raise.compare.hand")].join(" · ")
-  return [when, one.by === "back" ? t("raise.compare.back", { why }) : why].join(" · ")
+  const said = why && one.by === "back" ? t("raise.compare.back", { why }) : why
+  return { when: whenMade(one.at, now), why: said || t("raise.compare.hand") }
+}
+
+/** The same in one line; `one` may be the `generation` of a session in the list too. */
+export function generationText(one, t, now = new Date()) {
+  const { when, why } = generationParts(one, t, now)
+  return [one.now ? t("raise.compare.now") : when, why].join(" · ")
 }

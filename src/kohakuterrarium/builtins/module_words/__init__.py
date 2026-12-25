@@ -18,6 +18,8 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.utils.wording.language import LANGUAGES
+
 ENGLISH = "en"
 
 
@@ -25,6 +27,12 @@ ENGLISH = "en"
 def _words(language: str) -> dict[str, str]:
     file = Path(__file__).with_name(f"{language}.json")
     return json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+
+
+def about_built_in(kind: str, name: str) -> dict[str, str]:
+    """What a tool, sub-agent or plugin of KT does, by language, said to a person."""
+    key = f"settings.moduleInfo.{kind}.{name}"
+    return {one: said for one in LANGUAGES if (said := _words(one).get(key))}
 
 
 class ModuleWords:

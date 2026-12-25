@@ -999,6 +999,10 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         whom = re.compile(r"clerk\s*I take the minutes\.")
         assert whom.fullmatch(quote.inner_text())
         page.locator(f"[data-test='switch-{first}']").click()
+        # It names nobody but the clerk, so the other one reads it with its next turn.
+        waits = page.locator("[data-testid=waiting-event]", has=quote)
+        waits.get_by_text("Good, thank you.").wait_for(timeout=SHOWN)
+        say("What else is there?")
         heard = page.locator("[data-testid=inbound-messages]", has=quote).last
         for again in (False, True):
             if again:

@@ -75,6 +75,7 @@ import { endedTurns } from "@/features/chat/column/endedTurns"
 import { useConversation } from "@/features/chat/column/useConversation"
 import { useMoreAllowed } from "@/features/chat/column/useMoreAllowed"
 import { AFTER_LIMIT } from "@/features/chat/message/refused/messageError"
+import { useSpeaker } from "@/features/chat/message/speaker"
 import { AFTER_REFUSAL } from "@/features/chat/message/refused/refusal"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
 import ConversationError from "@/features/chat/column/ConversationError.vue"
@@ -179,7 +180,8 @@ const creature = computed(() => creatureOfTab(ctx.instance.value, tabKey.value, 
 const conversation = useConversation({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow"), fewRows: props.fewRows, gone: () => composer.gone.value, folder: () => (props.place ? baseName(creature.value?.pwd) : "") })
 const { viewport, empty } = conversation
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
+const speaker = useSpeaker()
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), writeTo: () => speaker?.value.writeTo || "", toldAs: () => speaker?.value.toldAs || "session.say", onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
 if (!props.second && !props.tab) useFirstMessage({ chat, tabKey, composer })
 

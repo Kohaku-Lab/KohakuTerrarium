@@ -38,7 +38,7 @@ do? The answer decides how it comes in.
 
 ## Where to set it
 
-| Place | Web page, desktop app, phone | ktui | Command line |
+| Place | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Any time | Settings → **Claude Code, Codex, agy …**; or `Ctrl+K` → **Connect Claude Code** | `/invite`, or `/setup` | `kt link` |
 | In a session | **+** in the list of agents → **Claude Code, Codex, agy …** | `/invite` | `kt link add`, `kt link invite` |
@@ -68,6 +68,27 @@ starts one in the current folder.
 
 Claude Code and agy use their own sign-in on that computer. Codex uses that of KT: **Sign in to
 ChatGPT** in the row, or `kt login codex`.
+
+### In the Android app, without a computer
+
+The Android app of KT can have Claude Code and Antigravity without a computer. An iPhone cannot:
+iOS lets no app start another program.
+
+1. Open the row and press **Install here**. KT gets the program from its maker, checks it and
+   starts it once: about 126 MB to download and 342 MB on the phone for Claude Code, 89 MB and
+   288 MB for Antigravity. **Stop** breaks the download off, and it goes on later where it was.
+2. Press **Sign in**. The program itself opens in a terminal and asks for your login. **Open the
+   page**, sign in there, copy the code that the page shows, come back and press **Paste the
+   code**. You sign in to the program, not to KT: the program keeps the login, KT stores nothing
+   of it.
+3. Go on with **Use it**, as on a computer.
+
+The row shows the version and its size, **Update** when the maker has a newer one, and **Remove**,
+which leaves the login and the settings of the program. Creatures there also have `bash` and `git`.
+
+It works while the app is not in front and the screen is off, as long as the notification of KT is
+there. Android 15 ends that after six hours in the background; the session is there when you open KT
+again. Turn off battery saving for KT if your phone ends it earlier.
 
 ## Come into a session, or manage the whole KT
 

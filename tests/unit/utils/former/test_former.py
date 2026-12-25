@@ -91,16 +91,25 @@ kohakuterrarium.builtins.plugins.__path__.append("left")
 kohakuterrarium.laboratory.__path__.append("left")
 import kohakuterrarium.builtins.plugins.goal, kohakuterrarium.laboratory.adapters
 """
+# The Python of the Android app has a finder of its own in the place of the usual one.
+_APP = """
+from importlib.machinery import PathFinder
+sys.meta_path[sys.meta_path.index(PathFinder)] = type("AppFinder", (PathFinder,), {})
+"""
 
 
-@pytest.mark.parametrize("left", ["", _LEFT], ids=["clean", "after a pull"])
-def test_a_former_place_gives_the_very_thing_and_is_told_once(left, tmp_path):
+@pytest.mark.parametrize(
+    ("python", "left"),
+    [("", ""), ("", _LEFT), (_APP, "")],
+    ids=["clean", "after a pull", "in the app of a phone"],
+)
+def test_a_former_place_gives_the_very_thing_and_is_told_once(python, left, tmp_path):
     """In a process of its own: nothing is read before somebody asks."""
     (tmp_path / "pack.py").write_text(_PACK, encoding="utf-8")
     for folder in ("goal", "adapters/studio"):
         (tmp_path / "left" / folder / "__pycache__").mkdir(parents=True)
     code = (
-        "import sys, kohakuterrarium.core.agent as first\n"
+        f"import sys\n{python}\nimport kohakuterrarium.core.agent as first\n"
         "assert 'kohakuterrarium.utils.former' not in sys.modules\n"
         f"{left}\nimport pack"
     )

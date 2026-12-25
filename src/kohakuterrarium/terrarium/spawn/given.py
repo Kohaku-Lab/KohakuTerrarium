@@ -7,7 +7,7 @@ background jobs. A creature with a goal waits for them (``drive/manager/readines
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.graph.ownership import descendants
 from kohakuterrarium.terrarium.spawn.answer import (
@@ -16,7 +16,12 @@ from kohakuterrarium.terrarium.spawn.answer import (
     waits_for_user,
 )
 from kohakuterrarium.terrarium.spawn.elsewhere import team_elsewhere
-from kohakuterrarium.terrarium.task.rest import OnlyServers
+from kohakuterrarium.utils.deferred import deferred
+
+if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.task.rest import OnlyServers
+
+only_servers = deferred("kohakuterrarium.terrarium.task.rest:OnlyServers")
 
 # How often to look for an end that nobody tells of: on another machine, or of a program
 # that only listens by now.
@@ -41,7 +46,7 @@ class GivenAway:
         # By creature: those below it that worked when it was last looked at.
         self._working: dict[str, set[str]] = {}
         self._ended_at: dict[str, datetime] = {}
-        self._servers: dict[str, OnlyServers] = {}
+        self._servers: "dict[str, OnlyServers]" = {}
         # The creatures whose given work went on when it was last looked at.
         self._waiting: set[str] = set()
         # What each of them waited for then, as :meth:`waited_for` tells it.
@@ -121,7 +126,7 @@ class GivenAway:
             return frozenset()
         servers = self._servers.get(key)
         if servers is None or not servers.is_of(agent):
-            servers = self._servers[key] = OnlyServers(agent, lambda _jobs: None)
+            servers = self._servers[key] = only_servers(agent, lambda _jobs: None)
         if await servers():
             return frozenset()
         return agent.awaited_background - servers.jobs

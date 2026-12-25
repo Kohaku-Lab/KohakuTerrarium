@@ -6,7 +6,7 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-DEFAULT_TIMEOUT = 60.0
+DEFAULT_TIMEOUT = 40.0  # below the limit of a test, which ends its whole process
 
 
 async def finish_within(awaitable: Awaitable[Any], what: str, limit: float) -> Any:

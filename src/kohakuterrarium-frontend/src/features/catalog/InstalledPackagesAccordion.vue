@@ -45,7 +45,7 @@
 
           <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0" :class="pkg.editable ? '' : 'tight:w-full tight:pl-7'" @click.stop>
             <el-switch :aria-label="t('library.ui.allow', { name: pkg.name })" v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
-            <button v-if="pkg.editable && !pkg.missing && hasStudio && !elsewhere" type="button" class="btn-ghost !kt-text-body" data-test="open-studio" @click="$emit('open-studio', pkg)">
+            <button v-if="pkg.editable && !pkg.missing && !elsewhere" type="button" class="btn-ghost !kt-text-body" data-test="open-studio" @click="$emit('open-studio', pkg)">
               <span class="i-carbon-tool-box kt-text-body mr-1" />
               {{ t("library.openStudio") }}
             </button>
@@ -88,7 +88,7 @@
                 {{ itemSubtitle(item) }}
               </span>
               <span v-if="itemDescription(item)" class="text-warm-500 ml-2"> — {{ itemDescription(item) }} </span>
-              <button v-if="slot.mode && itemRef(pkg, slot.key, item) && !pkg.missing && !elsewhere" type="button" class="ml-2 inline-flex items-center gap-1 text-iolite dark:text-iolite-light hover:underline" :data-test="`package-run-${itemName(item)}`" @click="$emit('run', { mode: slot.mode, config: itemRef(pkg, slot.key, item) })"><span class="i-carbon-play" aria-hidden="true" />{{ t("studioApp.run.label") }}</button>
+              <button v-if="slot.mode && itemRef(pkg, slot.key, item) && !pkg.missing && !elsewhere" type="button" class="ml-2 inline-flex items-center gap-1 text-iolite dark:text-iolite-light hover:underline" :data-test="`package-run-${itemName(item)}`" @click="$emit('run', { mode: slot.mode, config: itemRef(pkg, slot.key, item) })"><span class="i-carbon-chat-launch" aria-hidden="true" />{{ t("studioApp.run.label") }}</button>
             </li>
           </ul>
         </div>
@@ -108,7 +108,6 @@ import { setUiExtensionEnabled } from "@/ext/host/loader"
 import { findPackage } from "@/ext/kinds/state"
 import { packageName } from "@/features/catalog/packageName"
 import { plain, updateFor } from "@/features/catalog/updates"
-import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -129,7 +128,6 @@ const props = defineProps({
 defineEmits(["update", "uninstall", "edit-files", "open-studio", "run"])
 
 const auth = useAuthStore()
-const { hasStudio } = useShellKind()
 const { t, describe } = useI18n()
 
 // Empty array — accordion starts fully collapsed.  Multi-open mode is

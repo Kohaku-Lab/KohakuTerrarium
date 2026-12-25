@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.trigger.when import read_when
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
@@ -39,6 +39,10 @@ async def _asked(
     args = {"creature_id": creature_id, **args}
     try:
         return await service.node_call(operation, args, creature=creature_id)
+    except NotFoundError:
+        raise
+    except KeyError as exc:
+        raise NotFoundError(f"creature {creature_id!r} not found") from exc
     except NodeOperationError as exc:
         raise InvalidRequestError(
             "The KT on the machine of this creature cannot set times yet; it has to be "

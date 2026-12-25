@@ -739,20 +739,6 @@ export default {
   "studio.newModule.manifestSyncAdded": ({ name }) => `已将 ${name} 添加到 kohaku.yaml`,
   "studio.newModule.manifestSyncAlready": ({ name }) => `${name} 已列在 kohaku.yaml 中`,
 
-  // ─── 记忆 / 嵌入 ─────────────────────────────────────
-  "studio.historySearch.provider": "供应商",
-  "studio.historySearch.providerHint":
-    "保留“（使用默认）”时，采用运行时的默认值；`auto` 会选可用的后端里最轻量的。",
-  "studio.historySearch.providerInherit": "（使用默认）",
-  "studio.historySearch.model": "模型",
-  "studio.historySearch.modelHintPreset": "可使用 @preset 简写或完整 HuggingFace 路径。",
-  "studio.historySearch.modelHintApi": "远程嵌入模型的名称（例如 text-embedding-3-small）。",
-  "studio.historySearch.modelPlaceholder": "@multilingual-best",
-  "studio.historySearch.device": "设备",
-  "studio.historySearch.dimensions": "维度",
-  "studio.historySearch.dimensionsHint": "缩短向量（Matryoshka），只对支持的模型有效。",
-  "studio.historySearch.dimensionsPlaceholder": "auto",
-
   // ─── MCP 服务器 ────────────────────────────────────────────
   "studio.mcp.name": "名称",
   "studio.mcp.namePlaceholder": "my-mcp",
@@ -766,33 +752,11 @@ export default {
   "studio.mcp.urlPlaceholder": "https://example.com/mcp",
   "studio.mcp.add": "添加 MCP 服务器",
 
-  // ─── 插件 ────────────────────────────────────────────────
-  "studio.plugin.optionsLabel": "选项（JSON）",
-  "studio.plugin.optionsHint": "这个插件的选项没有固定格式，请以 JSON 编辑。",
-  "studio.plugin.optionsMustBeObject": "选项必须是 JSON 对象。",
-
-  // ─── 压缩 ─────────────────────────────────────────────
-  "studio.compact.enable": "压缩",
-  "studio.compact.enableHint": "对话太长时，把较早的几轮做成摘要。",
-  "studio.compact.maxTokens": "最大 Token",
-  "studio.compact.maxTokensHint": "对话超过这个长度就会压缩。“自动”会按模型决定。",
-  "studio.compact.threshold": "触发阈值",
-  "studio.compact.thresholdHint": "用到最大 Token 的多少比例时压缩（0-1）。",
-  "studio.compact.atMost": "达到此数就压缩",
-  "studio.compact.atMostHint": "或先达到这个 Token 数时就压缩。留空只看阈值。",
-  "studio.compact.target": "目标比例",
-  "studio.compact.targetHint": "压缩到最大 Token 的多少比例（0-1）。",
-  "studio.compact.keepRecentTurns": "保留最近几轮",
-
   // ─── 身份配置新增键 ────────────────────────────────────
   "studio.creature.identity.inheritDefault": "（使用默认）",
   "studio.creature.identity.reasoningHint": "模型推理深度。使用默认 = 采用模型默认值。",
-  "studio.creature.identity.toolFormatHint":
-    "它用什么格式调用工具。native 是现在的模型本来就会的方式。",
   "studio.creature.identity.temperatureHint": "留空则使用模型默认值。",
   "studio.creature.identity.temperatureDefault": "默认（由模型决定）",
-  "studio.creature.identity.maxMessages": "最大消息数",
-  "studio.creature.identity.maxMessagesPlaceholder": "0（无限制）",
 
   // ─── 模型选择器 ───────────────────────────────────────────
   "studio.model.refresh": "刷新",
@@ -831,14 +795,7 @@ export default {
   "studio.creature.pool.noTriggers": "目录中没有触发器。",
   "studio.creature.pool.noPlugins": "目录中没有插件。",
 
-  "studio.creature.identity.name": "名称",
-  "studio.creature.identity.version": "版本",
-  "studio.creature.identity.baseConfig": "以哪只生物为基础",
-  "studio.creature.identity.noBase": "（没有，独立的生物）",
-  "studio.creature.identity.description": "描述",
-  "studio.creature.identity.noDescription": "（没有描述）",
   "studio.creature.identity.reasoning": "推理强度",
-  "studio.creature.identity.toolFormat": "工具格式",
   "studio.creature.identity.temperature": "温度",
 
   "studio.creature.systemPrompt.title": "系统提示词",
@@ -853,9 +810,6 @@ export default {
   "studio.creature.modules.inheritedFrom": "来自它所依据的生物",
   "studio.creature.modules.expand": "展开选项",
   "studio.creature.modules.collapse": "收起",
-
-  "studio.schema.optional": "可选",
-  "studio.schema.noOptions": "（这个模块没有可以设置的选项）",
 
   "studio.creature.advanced.historySearch": "历史搜索 / 向量索引",
   "studio.creature.advanced.mcp": "MCP 服务器",

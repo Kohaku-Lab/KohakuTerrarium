@@ -70,8 +70,18 @@ class TestToTheGuest:
         await channel.send(
             ChannelMessage(sender="ada", sender_id=ada.creature_id, content="step 1")
         )
+        # Said to nobody in particular, it is read with the next that is for the guest.
+        answer = await wait(engine, guest, cursor, timeout=0.05)
+        assert answer["messages"] == []
+        said = ChannelMessage(
+            sender="ada", sender_id=ada.creature_id, content="@claude step 2"
+        )
+        await channel.send(said)
         answer = await wait(engine, guest, cursor)
-        assert brief(answer["messages"]) == [("plans", "ada", None, "step 1")]
+        assert brief(answer["messages"]) == [
+            ("plans", "ada", None, "step 1"),
+            ("plans", "ada", None, "@claude step 2"),
+        ]
 
     async def test_message_of_the_user_in_its_chat(self, any_graph):
         engine, ada, _bob = any_graph
@@ -205,7 +215,7 @@ class TestFromTheGuest:
         guest, cursor = await seated(engine, ada)
         channel = engine._environments[ada.graph_id].shared_channels.get("plans")
         said = ChannelMessage(
-            sender="ada", sender_id=ada.creature_id, content="who takes part 2?"
+            sender="ada", sender_id=ada.creature_id, content="@claude who takes part 2?"
         )
         await channel.send(said)
         [heard] = (await wait(engine, guest, cursor))["messages"]
@@ -214,7 +224,7 @@ class TestFromTheGuest:
         assert heard["ts"] == said.timestamp.timestamp()
         assert said.message_id.startswith(f"msg_{heard['ref']}")
 
-        body = {"to": "#plans", "text": "I do", "reply_to": f"#{heard['ref']}"}
+        body = {"to": "#plans", "text": "@bob I do", "reply_to": f"#{heard['ref']}"}
         mine = await handle(engine, guest, "send", body)
         assert mine["quoted"] is True
         await until(lambda: "I do" in str(llm.call_log))
@@ -233,7 +243,7 @@ class TestFromTheGuest:
         assert (answer["text"], answer["reply_to"]) == ("good", mine["id"])
         assert (answer["quote"]["sender"], answer["quote"]["text"]) == (
             "claude",
-            "I do",
+            "@bob I do",
         )
         own = (await handle(engine, guest, "read", {}))["messages"][1]
         assert (own["id"], own["reply_to"]) == (mine["id"], said.message_id)

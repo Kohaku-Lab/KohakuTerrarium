@@ -7,7 +7,7 @@
           <span class="flex items-center gap-2 min-w-0">
             <span :class="CREATURE_ICON" class="text-iolite dark:text-iolite-light shrink-0" />
             <span class="kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100 truncate" :title="c.name">{{ c.name }}</span>
-            <SideMark :mark="marks[folderOf(c)]" class="shrink-0" />
+            <SideMark :mark="marks.creatures[folderOf(c)]" class="shrink-0" />
           </span>
           <span v-if="c.error" class="kt-text-body text-coral line-clamp-2" :title="inPageLanguage(c, 'error')">{{ t("raise.start.unreadable") }}</span>
           <span v-else-if="c.description" class="kt-text-body text-warm-600 dark:text-warm-300 line-clamp-2" :title="describe(c)">{{ describe(c) }}</span>
@@ -24,6 +24,7 @@
           <span class="flex items-center gap-2 min-w-0">
             <span :class="TERRARIUM_ICON" class="text-taaffeite shrink-0" />
             <span class="kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100 truncate" :title="team.name">{{ team.name }}</span>
+            <SideMark :mark="marks.teams[teamFolderOf(team)]" class="shrink-0" />
           </span>
           <span v-if="team.error" class="kt-text-body text-coral line-clamp-2" :title="inPageLanguage(team, 'error')">{{ t("raise.start.unreadable") }}</span>
           <span v-else-if="team.description" class="kt-text-body text-warm-600 dark:text-warm-300 line-clamp-2" :title="describe(team)">{{ describe(team) }}</span>
@@ -53,9 +54,9 @@
 </template>
 
 <script setup>
-import { CREATURE_ICON, TERRARIUM_ICON, folderOf, kindMeta } from "@/features/studio/app/studioKinds"
-import { baseName } from "@/features/studio/raise/anatomy/describe"
-import SideMark from "@/features/studio/raise/frame/SideMark.vue"
+import { CREATURE_ICON, TERRARIUM_ICON, folderOf, kindMeta, teamFolderOf } from "@/features/studio/app/studioKinds"
+import { baseName } from "@/features/studio/raise/anatomy/baseName"
+import SideMark from "@/features/studio/design/frame/SideMark.vue"
 import { useMarks } from "@/features/studio/raise/useMarks"
 import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"

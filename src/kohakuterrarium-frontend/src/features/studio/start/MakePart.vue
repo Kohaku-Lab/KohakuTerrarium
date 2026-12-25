@@ -26,7 +26,7 @@ import { ref } from "vue"
 import FoldSummary from "@/design/FoldSummary.vue"
 import { starterAPI } from "@/features/studio/store/api"
 import { CREATURE_ICON, MODULE_KINDS } from "@/features/studio/app/studioKinds"
-import { goStudio } from "@/features/studio/app/useStudioRoute"
+import { goStudio } from "@/state/tabs/useStudioRoute"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** A part by itself, or a creature from a form instead of a sentence. */

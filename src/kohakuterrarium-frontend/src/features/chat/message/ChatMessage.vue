@@ -9,6 +9,7 @@ import { computed, inject } from "vue"
 import { provideMessageActions } from "@/features/chat/message/messageActions"
 import { askerOf } from "@/features/chat/message/row/asker"
 import MessageRow from "@/features/chat/message/row/MessageRow.vue"
+import { useSpeaker } from "@/features/chat/message/speaker"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useChatStore } from "@/features/chat/store/chat"
@@ -40,10 +41,12 @@ provideMessageActions({
   droppedReference: inject(DROPPED_REFERENCE, null),
 })
 
+const speaker = useSpeaker()
 // Who wrote it, so that a screen reader can go from message to message.
 const writer = computed(() => {
   if (props.message.role === "user") return askerOf(props.message, t)
-  return props.message.role === "assistant" ? creatureNameFor(props.tabId, chat._rootSourceName) : null
+  if (props.message.role !== "assistant") return null
+  return speaker?.value.name || creatureNameFor(props.tabId, chat._rootSourceName)
 })
 
 // The machine of a creature that wrote to a channel, "" for one that is not here now.

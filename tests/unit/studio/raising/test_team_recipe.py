@@ -11,7 +11,9 @@ from kohakuterrarium.studio.raising.team.recipe import (
     change,
     drop_entry,
     put_back_entry,
+    put_back_talk,
     rename_entry,
+    talk_of,
 )
 from kohakuterrarium.terrarium.config import load_terrarium_config
 
@@ -88,3 +90,25 @@ def test_one_that_goes_back_keeps_its_place_in_the_team(tmp_path):
     assert crab["system_prompt"] == "You sleep."
     assert crab["parent"] == "heron"
     assert crab["channels"] == {"listen": ["water"], "can_send": ["mud"]}
+
+
+def test_they_talk_as_before_without_who_has_gone_since(tmp_path):
+    """A recipe that hands on to somebody who is not there cannot be started."""
+    before = talk_of(yaml.safe_load(RECIPE)["terrarium"])
+
+    def step(body):
+        rename_entry(body, "crab", "crayfish")
+        add_entry(body, {"name": "eel", "system_prompt": "You hide."}, ["reeds"])
+        body["creatures"][0]["output_wiring"] = ["eel"]
+        body["description"] = "By hand."
+        put_back_talk(body, before)
+
+    _, body = _after(tmp_path, step)
+    heron, _, snail, eel = body["creatures"]
+    assert heron["output_wiring"] == [{"to": "snail"}]
+    assert heron["channels"] == {"listen": ["water"], "can_send": ["water"]}
+    assert "channels" not in snail
+    # Who came since goes on talking where it did, and the rest of the file stays.
+    assert eel["channels"] == {"listen": ["reeds"], "can_send": ["reeds"]}
+    assert body["channels"]["reeds"] == body["channels"]["mud"] == {}
+    assert body["description"] == "By hand."

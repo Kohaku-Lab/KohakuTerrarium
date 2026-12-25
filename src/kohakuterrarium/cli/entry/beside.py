@@ -34,6 +34,7 @@ _first: FileLock | None = None
 def opened_running(args: argparse.Namespace) -> bool:
     """Open the page of the KT that runs; False when a server is asked for by its port or
     address or without a page, or none runs."""
+    global _first
     if args.port is not None or args.host is not None or args.dev:
         return False
     pages: dict[int, str] = {}
@@ -48,6 +49,7 @@ def opened_running(args: argparse.Namespace) -> bool:
             if page := pages.get(port):
                 if _first is not None:
                     _first.release()
+                    _first = None
                 _tell(port, page)
                 return True
         now = time.monotonic()

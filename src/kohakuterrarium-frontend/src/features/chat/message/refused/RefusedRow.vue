@@ -25,8 +25,10 @@
 import { computed, inject } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import { keptProgram, openConnect } from "@/state/connect/openConnect"
 import { openSettingsSection } from "@/state/settings/settingsNav"
 import { useCopy } from "@/platform/clipboard/useCopy"
+import { onThisPhone } from "@/platform/device/phoneApp"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 import { errorTitle, refusalKept, refusalText } from "./messageError.js"
@@ -44,9 +46,11 @@ const auth = useAuthStore()
 const { copied, copy } = useCopy()
 const ways = inject(AFTER_REFUSAL, {})
 const refusal = computed(() => props.message.refusal)
-const text = computed(() => (props.tool ? toolHelp(t, refusal.value, { tool: props.tool, mayChange: auth.mayChangeHost }) : turnHelp()))
+// A program that this phone keeps is signed in on the page, not in a terminal.
+const kept = computed(() => !props.tool && auth.mayChangeHost && onThisPhone() && keptProgram(refusal.value.command))
+const text = computed(() => (kept.value ? "" : props.tool ? toolHelp(t, refusal.value, { tool: props.tool, mayChange: auth.mayChangeHost }) : turnHelp()))
 // Only whoever runs this KT can sign in on its computer.
-const command = computed(() => !props.tool && auth.mayChangeHost && refusal.value.command)
+const command = computed(() => !props.tool && !kept.value && auth.mayChangeHost && refusal.value.command)
 const more = computed(() => (props.tool ? linesBehind(props.message) : ""))
 
 function turnHelp() {
@@ -59,12 +63,16 @@ const runs = {
   model: () => ways.model?.(),
   compact: () => ways.compact?.(),
 }
+const signIn = { name: "sign-in", label: t("kept.signIn"), run: () => openConnect("creature", kept.value) }
 const buttons = computed(() =>
   props.tool
     ? toolButtons()
-    : refusalSteps(refusal.value)
-        .filter((name) => (name === "open" ? auth.mayChangeHost : name === "pay" || ways[name]))
-        .map((name) => ({ name, run: runs[name] })),
+    : [
+        ...(kept.value ? [signIn] : []),
+        ...refusalSteps(refusal.value)
+          .filter((name) => (name === "open" ? auth.mayChangeHost : name === "pay" || ways[name]))
+          .map((name) => ({ name, run: runs[name] })),
+      ],
 )
 
 function toolButtons() {

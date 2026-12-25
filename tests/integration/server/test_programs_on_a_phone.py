@@ -1,0 +1,199 @@
+"""Workflow: the app on a phone installs Claude Code, signs it in, updates and removes it.
+
+The program and the loader of the app are small shell scripts, and its maker answers from
+here; the links, the download, the first start and the sign-in are real.
+"""
+
+import hashlib
+import os
+import platform
+import sys
+import time
+from pathlib import Path
+from unittest import mock
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from kohakuterrarium.api import deps
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.hosting.on_phone.installed import start_up
+
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="needs links and a POSIX shell")
+
+LOADER = """#!/bin/sh
+exec "$(dirname "$0")/.$(basename "$0")" "$@"
+"""
+PROGRAM = """#!/bin/sh
+case "$1 $2" in
+"--version ") echo "VERSION (Claude Code)"; exit CODE ;;
+"auth status") [ -f "$HOME/in" ] && echo '{"loggedIn": true}' || echo '{"loggedIn": false}' ;;
+"auth login")
+    echo "Visit: https://sign.in/page?state=1"
+    printf 'Paste code here > '
+    read -r code
+    [ "$code" = right ] && touch "$HOME/in" && exit 0
+    echo "That code wasn't accepted."
+    exit 1 ;;
+esac
+"""
+PROGRAMS = "/api/programs/claude-code"
+MACHINE = "linux-arm64-musl"
+
+
+class Maker:
+    """The download address: ``latest``, and a program that breaks off once if told so."""
+
+    def __init__(self) -> None:
+        self.latest, self.code, self.breaks = "2.0.1", 0, False
+        self.ranges: list[str] = []
+
+    def program(self) -> bytes:
+        text = PROGRAM.replace("VERSION", self.latest).replace("CODE", str(self.code))
+        return text.encode() + b"#" * 50_000
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "downloads.claude.ai"
+        program = self.program()
+        match request.url.path.rpartition("/")[2]:
+            case "latest":
+                return httpx.Response(200, text=f"{self.latest}\n")
+            case "manifest.json":
+                told = {
+                    "checksum": hashlib.sha256(program).hexdigest(),
+                    "size": len(program),
+                }
+                return httpx.Response(200, json={"platforms": {MACHINE: told}})
+        self.ranges.append(wanted := request.headers.get("Range", ""))
+        start = int(wanted[6:-1]) if wanted else 0
+
+        async def body():
+            if self.breaks:
+                yield program[start : start + 20_000]
+                self.breaks = False
+                raise httpx.ReadError("broke off", request=request)
+            yield program[start:]
+
+        return httpx.Response(206 if start else 200, content=body())
+
+
+@pytest.fixture
+def maker(monkeypatch):
+    maker, client = Maker(), httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **more: client(**more | {"transport": httpx.MockTransport(maker)}),
+    )
+    # Without it the program arrives unpacked.
+    monkeypatch.setitem(sys.modules, "zstandard", None)
+    return maker
+
+
+@pytest.fixture
+def phone(monkeypatch, tmp_path, maker):
+    """The app of a phone, just started, as its page sees it."""
+    libraries = tmp_path / "app"
+    libraries.mkdir()
+    (libraries / "libktmusl.so").write_text(LOADER)
+    (libraries / "libktmusl.so").chmod(0o755)
+    monkeypatch.setattr(platform, "machine", lambda: "aarch64")
+    known = {"KT_PROFILE": "mobile", "KT_NATIVE_LIB_DIR": str(libraries)}
+    with mock.patch.dict(os.environ, known):
+        start_up()
+        deps.set_service(None)
+        with TestClient(create_app()) as client:
+            yield client
+        deps.set_service(None)
+
+
+def _row(phone) -> dict:
+    rows = phone.get("/api/programs").json()
+    return next(row for row in rows if row["id"] == "claude-code")
+
+
+def _until(phone, done) -> dict:
+    for _ in range(400):
+        told = phone.get(f"{PROGRAMS}/kept").json()
+        if done(told):
+            return told
+        time.sleep(0.02)
+    raise AssertionError(told)
+
+
+def _installed(phone) -> dict:
+    begun = phone.post(f"{PROGRAMS}/kept").json()["kept"]
+    # Else the page thinks that nothing goes on and does not ask again.
+    assert begun["stage"]
+    return _until(phone, lambda told: not told["kept"]["stage"])["kept"]
+
+
+def _read_until(terminal, done) -> str:
+    text = ""
+    while not done(text):
+        text += terminal.receive_json().get("data", "")
+    return text
+
+
+def _signed_in(phone, code: str) -> tuple[int, str]:
+    """Sign in as a page does that loses its line once: the exit code, and the words."""
+    address = "https://sign.in/page?state=1"
+    path = "/ws/programs/claude-code/sign-in"
+    for _ in range(2):
+        with phone.websocket_connect(path) as terminal:
+            _read_until(terminal, lambda text: "Paste code here >" in text)
+        assert phone.get(f"{PROGRAMS}/kept").json()["signing_in"]
+    with phone.websocket_connect(path) as terminal:
+        shown = _read_until(terminal, lambda text: "Paste code here >" in text)
+        assert shown.count(address) == 1
+        terminal.send_json({"type": "input", "data": f"{code}\r"})
+        text = ""
+        while (frame := terminal.receive_json())["type"] != "ended":
+            text += frame["data"]
+    assert not phone.get(f"{PROGRAMS}/kept").json()["signing_in"]
+    return frame["code"], text
+
+
+def test_a_program_from_its_download_to_its_removal(phone, maker, tmp_path):
+    row = _row(phone)
+    assert row["kept"]["version"] == "" and not row["elsewhere"] and not row["usable"]
+
+    maker.breaks = True
+    assert _installed(phone)["version"] == "2.0.1"
+    assert maker.ranges == ["", "bytes=20000-"]
+    assert not _row(phone)["usable"]
+
+    code, text = _signed_in(phone, "wrong")
+    assert code == 1 and "That code wasn't accepted." in text
+    assert not _row(phone)["usable"]
+    assert _signed_in(phone, "right")[0] == 0
+    assert _row(phone)["usable"]
+
+    # A version that does not start here leaves the one that does.
+    maker.latest, maker.code = "2.0.2", 1
+    kept = _installed(phone)
+    assert kept["version"] == "2.0.1" and "2.0.2" in kept["fault"]
+    assert _row(phone)["usable"]
+    maker.code = 0
+    kept = _installed(phone)
+    assert (kept["version"], kept["fault"]) == ("2.0.2", "")
+
+    # An update of the app brings its libraries to another folder.
+    (tmp_path / "app").rename(tmp_path / "newer")
+    os.environ["KT_NATIVE_LIB_DIR"] = str(tmp_path / "newer")
+    start_up()
+    assert _row(phone)["usable"]
+    # The first folder of PATH is the one with the links.
+    folder = Path(os.environ["PATH"].split(os.pathsep)[0]).parent / "claude"
+    assert [one.name for one in folder.iterdir() if one.is_dir()] == ["2.0.2"]
+
+    phone.delete(f"{PROGRAMS}/kept")
+    assert _row(phone)["kept"]["version"] == "" and not folder.exists()
+
+
+def test_a_program_this_phone_cannot_have_is_on_a_computer(phone, monkeypatch):
+    monkeypatch.setattr(platform, "machine", lambda: "x86_64")
+    rows = {row["id"]: row for row in phone.get("/api/programs").json()}
+    assert rows["agy"]["elsewhere"] and rows["agy"]["kept"] is None
+    assert phone.get("/api/programs/agy/kept").status_code == 404

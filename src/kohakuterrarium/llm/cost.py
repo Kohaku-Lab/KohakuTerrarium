@@ -209,14 +209,17 @@ def estimated_cost(
     usage: Mapping[str, Any],
     when: datetime | None = None,
     covered: bool | None = None,
+    selector: str = "",
 ) -> dict[str, float]:
     """What ``usage`` of a model costs when only the tokens were written down.
 
     ``model`` is a selector (``provider/preset@variation``) or an API id. The
     tokens may come from many requests, so rates for long requests stay out.
     ``covered`` says whether a subscription pays; ``None`` asks the provider.
+    ``selector`` tells apart models of one id that the user gave different prices.
     """
-    price = known_price(model)
+    preset = selector.partition("/")[2]
+    price = known_price(model, provider_of(selector), preset)
     rates = price and price.at(when=when)
     dollars = _dollars(rates, usage, False) if rates else None
     if covered is None:

@@ -9,7 +9,7 @@ from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.terminal.ktui.history.spent import Usage
 from kohakuterrarium.terminal.ktui.output import KtuiOutput
 from kohakuterrarium.terminal.ktui.view.drawn import Drawn
-from kohakuterrarium.terminal.ktui.view.state import Job
+from kohakuterrarium.terminal.ktui.view.state import AtLimit, Job
 from kohakuterrarium.terminal.ktui.view.view import CreatureView
 from kohakuterrarium.testing.output import OutputRecorder
 
@@ -25,7 +25,7 @@ def _shell():
     )
 
 
-class _View:
+class _View(AtLimit):
     tell_wait = CreatureView.tell_wait
 
     def __init__(self):
@@ -33,6 +33,7 @@ class _View:
         self.jobs = {name: Job(name, name, "tool") for name in names}
         self.rendered = []
         self.unread = 0
+        self.more = False
         self.usage = Usage()
 
     def end_job(self, job_id, status, output=""):
@@ -141,11 +142,14 @@ async def test_a_lost_connection_counts_no_money_twice(shown, anew):
         {"type": "user_input", "content": "hello", "turn_index": 1, "event_id": 1},
         {"type": "token_usage", "prompt_tokens": 1000, "cost_usd": 0.5, "event_id": 2},
         {"type": "token_usage", "prompt_tokens": 10, "cost_usd": 0.1, "event_id": 3},
+        {"type": "text", "content": "so far", "event_id": 4},
+        {"type": "processing_error", "error": "limit", "stop_parts": {"more": 1}},
     ]
     for _ in range(2):
         assert await output.on_rejoin(events) is anew
         assert view.usage.tokens_in == 1010
         assert view.usage.whole_cost()["cost_usd"] == pytest.approx(0.85)
+        assert view.more, "a limit reached meanwhile offers the way on"
 
 
 @pytest.mark.parametrize(

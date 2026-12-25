@@ -16,6 +16,7 @@ import { takeGuide } from "@/features/places/wanted"
 import { openSaved } from "@/state/sessions/saved/openSaved"
 import { openSettingsPage, openSettingsSection } from "@/state/settings/settingsNav"
 import { setAppMode } from "@/state/tabs/useAppMode"
+import { goStudio } from "@/state/tabs/useStudioRoute"
 import { oldPlace } from "@/features/places/oldAddresses"
 import { useWaiting } from "@/features/waiting/useWaiting"
 import { useTabsStore } from "@/state/tabs/tabs"
@@ -110,7 +111,8 @@ const PLACES = {
   connect: (_tabs, answer) => openConnect(ANSWERS.includes(answer) ? answer : ""),
   symbionts: () => openConnect("manage"),
   admin: (tabs) => tabs.openTab({ kind: "admin", id: "admin" }),
-  studio: () => {},
+  /** Where it was left, or with `start` its first page. */
+  studio: (_tabs, view) => view === "start" && goStudio({ view: "overview" }),
   guide: (_tabs, ...page) =>
     openExternal(guideUrl(page.join("/") || "README", useLocaleStore().locale)),
 }

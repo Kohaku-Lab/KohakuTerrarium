@@ -65,6 +65,11 @@ async def work_in(service: Any, *, at: dict[str, str], folder: str) -> dict[str,
     return await raising.look()
 
 
+@node_op("raising.show")
+async def show(service: Any, *, at: dict[str, str], what: str) -> None:
+    await Raising(service, **at).show(what)
+
+
 @node_op("raising.wake")
 async def wake(
     service: Any, *, at: dict[str, str], trigger: str, creature: str = ""
@@ -82,14 +87,23 @@ async def give(service: Any, *, at: dict[str, str], values: dict[str, str]) -> d
 
 
 @node_op("raising.before")
-async def before(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
-    return await Raising(service, **at).compared_before()
+async def before(
+    service: Any, *, at: dict[str, str], member: str = ""
+) -> dict[str, Any]:
+    return await Raising(service, **at).compared_before(member)
 
 
 @node_op("raising.restore")
-async def restore(service: Any, *, at: dict[str, str], files: list[str]) -> dict:
+async def restore(
+    service: Any,
+    *,
+    at: dict[str, str],
+    files: list[str],
+    member: str = "",
+    talk: bool = False,
+) -> dict:
     raising = Raising(service, **at)
-    await raising.restore(files)
+    await raising.restore(files, member, talk)
     return await raising.look()
 
 
@@ -109,9 +123,11 @@ async def go_back(
 
 
 @node_op("raising.compare")
-async def compare(service: Any, *, at: dict[str, str], left: str, right: str) -> dict:
+async def compare(
+    service: Any, *, at: dict[str, str], left: str, right: str, without: str = ""
+) -> dict:
     raising = Raising(service, **at)
-    await raising.compare(left, right)
+    await raising.compare(left, right, without)
     return await raising.look()
 
 
@@ -208,6 +224,7 @@ __all__ = [
     "rename",
     "restore",
     "say_to_both",
+    "show",
     "start_over",
     "wake",
     "work_in",

@@ -48,6 +48,13 @@ export const openThisPhone = (show = "chosen") => ask("phone", { show })
 /** Hand `text` to the share sheet of the phone. */
 export const shareText = (text) => ask("share", { text })
 
+/** The text of the phone's clipboard, which its browser view does not give to a page. */
+export const readPhoneClipboard = () =>
+  new Promise((resolve) => {
+    window.addEventListener("kt-clipboard", ({ detail }) => resolve(detail), { once: true })
+    ask("paste")
+  })
+
 /** Tell the app what the computer in use calls itself. */
 export function tellComputerName(name) {
   if (name && inPhoneApp()) bridge().nameComputer(name)

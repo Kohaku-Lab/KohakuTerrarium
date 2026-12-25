@@ -1,4 +1,4 @@
-import { PROJECT_REF, rememberWorkspace } from "@/features/studio/app/useStudioRoute"
+import { PROJECT_REF, rememberWorkspace } from "@/state/tabs/useStudioRoute"
 
 /** Whether an installed package is open, whose files its next version replaces. */
 export const isInstalled = (ws) => !!ws.summary?.package && !ws.summary.package.linked

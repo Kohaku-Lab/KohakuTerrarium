@@ -69,6 +69,8 @@ class _Engine:
 class _Shell:
     """Dialogs answered from ``answers`` in turn; with none left the last one stays open."""
 
+    size = (120, 40)
+
     def __init__(self, *answers, engine=None):
         self.engine = engine or _Engine()
         self.answers = list(answers)

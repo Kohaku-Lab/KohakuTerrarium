@@ -122,7 +122,7 @@ it("shows the texts about accounts only in parts that load them", () => {
 
 it("shows the texts of the Studio app only in parts that load them", () => {
   const early = reachedWithout("/src/features/studio/", "i18n/studioTexts")
-  expect(early).toContain("/src/features/studio/app/useStudioRoute.js")
+  expect(early).toContain("/src/features/studio/app/useOpenStudio.js")
   expect(early).not.toContain("/src/features/studio/app/StudioApp.vue")
   expect(usesOf(Object.keys(studioEnglish), early)).toEqual([])
 })

@@ -208,7 +208,7 @@ def test_a_missing_picture_is_replaced_only_after_a_yes(
     waiting = person("")
     assert kt(monkeypatch, session, "--mode", "tui") == 0
     said = capsys.readouterr()
-    assert waiting == [] and "1 original file(s)" in said.err and url in said.err
+    assert waiting == [] and url in said.err
     assert "saved" not in said.out
     # With the answer given beforehand nobody is asked.
     options = ("--mode", "tui", "--missing-images", "error")

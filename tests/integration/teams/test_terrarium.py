@@ -2220,8 +2220,8 @@ class TestTerrariumIntegration:
 
         env = engine._environments[gid]
         findings = env.shared_channels.get("findings")
-        await findings.send(ChannelMessage(sender="scout", content="found it"))
-        assert findings.history[-1].content == "found it"
+        await findings.send(ChannelMessage(sender="scout", content="@all found it"))
+        assert findings.history[-1].content == "@all found it"
         assert await read_by("found it") == {"writer", "root"}
 
         # The privileged ``root`` has no send edge and sends on each channel at
@@ -2229,7 +2229,7 @@ class TestTerrariumIntegration:
         root = engine.get_creature("root")
         assert graph.send_edges["root"] == set()
         first = await SendChannelTool()._execute(
-            {"channel": "findings", "message": "look here"},
+            {"channel": "findings", "message": "@all look here"},
             context=ToolContext(
                 agent_name="root",
                 creature_id="root",

@@ -26,7 +26,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   session.chat = useChatStore()
   session.sessionId = ref("graph_1")
-  session.instance = ref({ session_id: "graph_1", creatures: { ann: { name: "ann" } } })
+  session.instance = ref({ session_id: "graph_1", creatures: [{ name: "ann" }] })
   kept.rows = [{ trigger_id: "watch", trigger_type: "ChannelTrigger", time: null, prompt: "" }]
 })
 

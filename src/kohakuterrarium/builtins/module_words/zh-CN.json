@@ -290,5 +290,8 @@
   "settings.moduleInfo.plugin.browser.standing.apart": "使用自己的空白浏览器，因为它的账号不能使用这台电脑的程序。",
   "settings.moduleInfo.plugin.browser.standing.closed": "浏览器没有打开。",
   "settings.moduleInfo.plugin.browser.standing.missing": "浏览器已经打开，但这里还没有浏览器程序。",
-  "settings.moduleInfo.plugin.computer.standing.closed": "还没有打开任何可供它使用的电脑。"
+  "settings.moduleInfo.plugin.computer.standing.closed": "还没有打开任何可供它使用的电脑。",
+  "settings.moduleInfo.tool.add_schedule": "按时钟叫醒自己：每天、每小时、每几分钟，或只在某几天。",
+  "settings.moduleInfo.tool.add_timer": "每隔几秒叫醒自己一次，反复去看同一件事。",
+  "settings.moduleInfo.tool.watch_channel": "频道有新消息时叫醒自己。"
 }
