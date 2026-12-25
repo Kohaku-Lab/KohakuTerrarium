@@ -5,6 +5,7 @@
 
 import { computed, onMounted, reactive, ref } from "vue"
 
+import { raiseAPI } from "@/features/studio/api/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
@@ -128,6 +129,26 @@ export function useRaised(name, { moved }) {
   const startOver = (kind) => during(kind, () => raising.startOver(kind))
   const workIn = (folder) => during("trial", () => raising.workIn(folder))
 
+  /** Load two generations beside each other: the present one, and the one before unless `left` and `right` say others. */
+  const compare = (left = "", right = "") =>
+    during("trial", async () => {
+      if (!(await save())) return
+      const before = async () =>
+        (await raiseAPI.generations(name())).generations.find((one) => !one.now)?.id || ""
+      const first = left || (await before())
+      try {
+        await raising.change((asked) => raiseAPI.compare(asked, first, right))
+      } catch (err) {
+        await raising.look()
+        throw err
+      }
+    })
+  const sayToBoth = (messages) =>
+    during("trial", () => raising.change((asked) => raiseAPI.sayToBoth(asked, messages)))
+  const endComparison = () => during("trial", () => raising.change(raiseAPI.endComparison))
+  const goBack = (generation) =>
+    during("trial", () => raising.change((asked) => raiseAPI.goBack(asked, generation)))
+
   /** Say `text` to the keeper, in front of the user. */
   function askKeeper(text) {
     show("build")
@@ -161,6 +182,10 @@ export function useRaised(name, { moved }) {
     open,
     startOver,
     workIn,
+    compare,
+    sayToBoth,
+    endComparison,
+    goBack,
     askKeeper,
   }
 }

@@ -55,10 +55,28 @@ class PhoneView:
     async def next(
         self, *, fresh: bool, fit: Fit, quality: int, wait: float
     ) -> bytes | None:
-        """The screen as a JPEG once it changes, at once when it is ``fresh``.
+        """As :meth:`picture`, as a JPEG no larger than ``fit``."""
+        if not await self._come(fresh, fit, wait):
+            return None
+        return await asyncio.to_thread(
+            lambda taken, turned: for_a_person(_upright(taken, turned), fit, quality),
+            self._shot,
+            self.turned,
+        )
+
+    async def picture(
+        self, *, fresh: bool, fit: Fit, wait: float
+    ) -> Image.Image | None:
+        """The screen once it changes, at once when it is ``fresh``.
 
         Raises ``CallError`` when this emulator gives no pictures.
         """
+        if not await self._come(fresh, fit, wait):
+            return None
+        return await asyncio.to_thread(_upright, self._shot, self.turned)
+
+    async def _come(self, fresh: bool, fit: Fit, wait: float) -> bool:
+        """Wait for the picture that is wanted; whether it is there."""
         if self._call is None or fit != self._fit:
             await self._begin(fit)
         elif fresh:
@@ -67,9 +85,9 @@ class PhoneView:
                 pass
             # a phone that was turned meanwhile begins anew
             if self._shot is not None:
-                return await self._packed(quality)
+                return True
         until = asyncio.get_running_loop().time() + wait
-        return await self._packed(quality) if await self._changed(until) else None
+        return await self._changed(until)
 
     async def _changed(self, until: float, within: float = math.inf) -> bool:
         """Take the next picture; ``False`` when none came ``within`` some seconds."""
@@ -146,15 +164,10 @@ class PhoneView:
                 return int(found[0]) % 360
         return self.turned
 
-    async def _packed(self, quality: int) -> bytes:
-        return await asyncio.to_thread(
-            _packed, self._shot, self.turned, self._fit, quality
-        )
 
-
-def _packed(taken: Shot, turned: int, fit: Fit, quality: int) -> bytes:
+def _upright(taken: Shot, turned: int) -> Image.Image:
     size = taken.width, taken.height
     image = Image.frombuffer("RGB", size, taken.pixels, "raw", "RGB", 0, 1)
     if turned in UPRIGHT:
         image = image.transpose(UPRIGHT[turned])
-    return for_a_person(image, fit, quality)
+    return image

@@ -170,8 +170,8 @@ function onMenuPick(id) {
 watch(focusedId, async (now, before) => {
   if (!byKeys() || (now && before)) return
   await nextTick()
-  const to = now ? "lab-back" : `lab-tile-${before}`
-  labEl.value?.querySelector(`[data-test="${to}"]`)?.focus()
+  const to = now ? '[data-test="lab-back"]' : `[data-test="lab-tile-${before}"] .kt-row-button`
+  labEl.value?.querySelector(to)?.focus()
 })
 
 // A session that ends while looked at returns to the bench.

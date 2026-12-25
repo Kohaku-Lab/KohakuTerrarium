@@ -123,6 +123,20 @@ class TestChanges:
             assert ws.receive_json() == {"type": "alive"}
         assert lists.reads.count("fast") > lists.reads.count("slow") > 1
 
+    def test_a_page_nobody_sees_has_its_lists_read_seldom(
+        self, client, lists, monkeypatch
+    ):
+        monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.5)
+        reads = {}
+        for quiet in (False, True):
+            with client.websocket_connect(URL) as ws:
+                lists.reads.clear()
+                ws.send_json({"watch": ["fast"], "quiet": quiet})
+                assert _told(ws)["kinds"] == ["fast"]
+                assert ws.receive_json() == {"type": "alive"}
+                reads[quiet] = lists.reads.count("fast")
+        assert reads[True] * 2 < reads[False]
+
     def test_many_changes_within_a_beat_are_one_message(
         self, client, lists, monkeypatch
     ):

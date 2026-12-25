@@ -5,7 +5,16 @@ import { lineDiff } from "@/design/diff/lineDiff"
 
 const CONTEXT = 3
 
-/** The files of a patch: `[{path, hunks}]`; one without names has the path "". */
+// What a head of git says of a file besides its lines.
+const NOTES = [
+  ["new", /^new file mode /m],
+  ["gone", /^deleted file mode /m],
+  ["renamed", /^rename from /m],
+  ["binary", /^(?:Binary files |GIT binary patch)/m],
+]
+const notesOf = (head) => NOTES.filter(([, says]) => says.test(head)).map(([note]) => note)
+
+/** The files of a patch: `[{path, hunks, notes}]`; one without names has the path "", `notes` are of new, gone, renamed, binary. */
 export function patchFiles(text) {
   const parts = String(text || "").split(/^(?=diff --git |--- [^\n]*\n\+\+\+ )/m)
   const files = []
@@ -17,30 +26,39 @@ export function patchFiles(text) {
     const path =
       /^\+\+\+ (?:b\/)?([^\t\r\n]+)/m.exec(whole)?.[1].replace(/^\/dev\/null$/, "") ||
       /^--- (?:a\/)?([^\t\r\n]+)/m.exec(whole)?.[1] ||
-      /^diff --git a\/(\S+)/.exec(whole)?.[1] ||
+      /^diff --git .*? b\/([^\r\n]+)/.exec(whole)?.[1] ||
       ""
     if (hunks.length || path)
       files.push({ path, hunks, text: whole, open: !hunks.length && part.startsWith("diff --git") })
   }
-  return files.map(({ path, hunks }) => ({ path, hunks }))
+  return files.map(({ path, hunks, text }) => ({
+    path,
+    hunks,
+    notes: notesOf(text.split(/^@@ /m, 1)[0]),
+  }))
 }
 
 const changes = (hunk) => hunk.lines.filter((line) => line.kind !== "context")
 const keyOf = (path, line) => `${path}\0${line.kind}\0${line.text}`
 
-/** The hunks of `files` with a changed line that the patch `before` does not have. */
+/** The hunks of `files` with a changed line that the patch `before` does not have, and files without lines that it does not name. */
 export function newInPatch(files, before) {
+  const old = patchFiles(before)
+  const names = new Set(old.map(({ path }) => path))
   const known = new Set(
-    patchFiles(before).flatMap(({ path, hunks }) =>
+    old.flatMap(({ path, hunks }) =>
       hunks.flatMap((hunk) => changes(hunk).map((line) => keyOf(path, line))),
     ),
   )
   return files
-    .map(({ path, hunks }) => ({
-      path,
-      hunks: hunks.filter((hunk) => changes(hunk).some((line) => !known.has(keyOf(path, line)))),
+    .map((file) => ({
+      ...file,
+      hunks: file.hunks.filter((hunk) =>
+        changes(hunk).some((line) => !known.has(keyOf(file.path, line))),
+      ),
+      added: !file.hunks.length && !names.has(file.path),
     }))
-    .filter(({ hunks }) => hunks.length)
+    .filter(({ hunks, added }) => hunks.length || added)
 }
 
 /** The hunks that turn the text `before` into `after`. */

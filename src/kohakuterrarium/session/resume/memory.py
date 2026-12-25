@@ -61,6 +61,7 @@ def restore_scratchpad(
             changes.append(change)
     pad.restore_code(code)
     pad.notes.load(changes, seen)
+    pad.notes.load_files((saved or {}).get("files") or ())
     return len(pad.notes)
 
 

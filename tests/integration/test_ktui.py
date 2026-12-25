@@ -93,8 +93,10 @@ from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.language import LANGUAGES, prefer
 from tests.helpers.browser_site import FixtureSite
+from tests.helpers.converter import nothing_opens
 from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.local_http import LocalHTTPServer
+from tests.helpers.recordings import sounding
 from tests.helpers.stickers import TIRED, packed
 
 # a value for each group of what holds for a whole KT
@@ -400,6 +402,10 @@ async def _a_team_from_inside(url: str, session_id: str, folder: Path) -> None:
         await _until(lambda: shows(0, "message alice"), "alice's chat")
         apps[0].inject({"key": "ctrl+k"})
         await _until(lambda: shows(0, "a name, a command"), "the palette")
+        # what the server keeps is found by name before the Settings page was ever open
+        apps[0].inject({"text": "log files"})
+        await _until(lambda: shows(0, "≡ Log files"), "a setting of the server")
+        apps[0].inject({"key": "ctrl+u"})
         await _type(apps[0], "start team")
         await _until(lambda: shows(0, "▦ pair"), "what there is to start")
         await _type(apps[0], "pair")
@@ -1834,6 +1840,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "›   /gems " in screen(), "the command found first")
             app.inject({"key": "enter"})
             await _until(lambda: "kt gems connect Ruby" in screen(), "what to type")
+            assert "17M tokens" in screen(), "and what it uses in a month"
             app.inject({"key": "enter"})
             await _until(lambda: "message solo" in screen(), "the input box again")
             # the former name of the command leads there too
@@ -2032,6 +2039,20 @@ class TestKtuiWorkflow:
             app.inject({"key": "backspace"}, {"text": "0"}, {"key": "enter"})
             await _until(lambda: log_files.load_settings().keep_days == 20, "saved")
             await _until(lambda: "message solo" in _page_text(app), "the input back")
+
+            # ctrl+k finds one by its name and opens the list on it
+            app.inject({"key": "ctrl+k"})
+            await _until(lambda: "esc close" in _page_text(app), "the palette")
+            app.inject({"text": "window title"})
+            await _until(lambda: "≡ Window title" in _page_text(app), "the setting")
+            app.inject({"key": "enter"})
+            await _until(lambda: "type to filter" in _page_text(app), "the list")
+            app.inject({"key": "enter"})
+            await _until(lambda: not KtuiConfig.load().attention["title"], "changed")
+            app.inject({"key": "enter"})
+            await _until(lambda: KtuiConfig.load().attention["title"], "changed back")
+            app.inject({"key": "esc"})
+            await _until(lambda: "message solo" in _page_text(app), "the input again")
 
             await _type(app, "/config")
             await _until(
@@ -3671,3 +3692,44 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         await asyncio.wait_for(run, 10)
         link.cancel()
         await session.close()
+
+
+async def test_a_voice_message_nothing_here_opens(monkeypatch, tmp_path):
+    """ktui says before and after that the creature does not hear it, and how: one key
+    downloads what opens it, and the next turn has it."""
+    voice = sounding(tmp_path / "voice.opus", "libopus")
+    creature = _creature(monkeypatch, tmp_path, ["not heard", "heard it"])
+    creature.agent.llm.takes = ("image", "audio")
+    app = App(backend="test", size=(110, 30), interrupt="event", report_keys=True)
+
+    def played() -> bool:
+        said = json.dumps(creature.agent.llm.last_messages)
+        return '"input_audio"' in said and "data:audio" in said
+
+    with nothing_opens(monkeypatch) as index:
+        async with Terrarium() as engine:
+            await engine.add_creature(creature)
+            shell = KtuiShell(engine, "solo", KtuiConfig(renderer="inline"), app=app)
+            shell.attach(creature)
+            run = asyncio.create_task(shell.run())
+            await _until(lambda: shell.composer is not None, "the composer")
+            await _type(app, f"/attach {voice}")
+            await _until(lambda: "alt+g" in _key_line(app), "the key at the file")
+            await _type(app, "listen to this")
+            await _until(lambda: "not heard" in _seen(app), "the first answer")
+            await _until(lambda: "voice.opus" in _seen(app), "what was not played")
+            assert not played()
+
+            index.is_up = False
+            app.inject({"key": "alt+g"})
+            screen = lambda: "\n".join(app.screen())  # noqa: E731
+            await _until(lambda: "Not downloaded" in screen(), "what went wrong")
+            index.is_up = True
+            app.inject({"key": "alt+g"})
+            await _until(lambda: "are opened now" in screen(), "that it is there")
+            assert "alt+g" not in _key_line(app)
+            await _type(app, "and now?")
+            await _until(lambda: "heard it" in _seen(app), "the second answer")
+            assert played()
+            await _type(app, "/exit")
+            await asyncio.wait_for(run, 10)

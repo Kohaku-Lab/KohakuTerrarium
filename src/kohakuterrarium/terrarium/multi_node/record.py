@@ -21,20 +21,13 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakuterrarium.terrarium.graph.topology import note_ended
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
-from kohakuterrarium.terrarium.multi_node.deleted_channels import (
-    DeletedChannel,
-    DeletedChannels,
-)
+from kohakuterrarium.terrarium.multi_node.deleted_channels import DeletedChannels
 from kohakuterrarium.terrarium.multi_node.heirs import Heirs
 from kohakuterrarium.terrarium.multi_node.names import graph_homes
-from kohakuterrarium.terrarium.multi_node.line_limits import (
-    LineLimits,
-    WaitingLineLimits,
-)
-from kohakuterrarium.terrarium.multi_node.removed_creatures import (
-    RemovedCreature,
-    RemovedCreatures,
-)
+from kohakuterrarium.terrarium.multi_node.line_limits import WaitingLineLimits
+from kohakuterrarium.terrarium.multi_node.notes import Note, Notes
+from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreatures
+from kohakuterrarium.terrarium.multi_node.renamed_channels import RenamedChannels
 from kohakuterrarium.terrarium.multi_node.returns import GraphReturn, Returns
 from kohakuterrarium.utils.logging import get_logger
 
@@ -133,6 +126,8 @@ class HostRecord:
     returns: Returns = field(default_factory=Returns)
     # What graphs that did not run have to delete when they are back.
     deleted_channels: DeletedChannels = field(default_factory=DeletedChannels)
+    # What such graphs have to rename.
+    renamed_channels: RenamedChannels = field(default_factory=RenamedChannels)
     # What machines that could not be reached have to remove when they are back.
     removed_creatures: RemovedCreatures = field(default_factory=RemovedCreatures)
     # The spawn limits that parts of a line have to take when they are back.
@@ -165,6 +160,16 @@ class HostRecord:
             yield
         finally:
             self.gathering.discard(mark)
+
+    @property
+    def notes(self) -> tuple[Notes[Any], ...]:
+        """What machines still have to do, by kind."""
+        return (
+            self.renamed_channels,
+            self.deleted_channels,
+            self.removed_creatures,
+            self.line_limits,
+        )
 
     @property
     def not_whole(self) -> set[tuple[str, str]]:
@@ -475,9 +480,8 @@ class HostRecord:
         }
         self.awaited = {end for end in self.awaited if end[1] not in gone}
         self.returns.settle_graphs(gone)
-        self.deleted_channels.forget(gone)
-        self.removed_creatures.forget(gone)
-        self.line_limits.forget(gone)
+        for notes in self.notes:
+            notes.forget(gone)
         self.unheard = {
             one
             for one in self.unheard
@@ -569,9 +573,8 @@ class GraphHeld:
     graph_id: str
     away: dict[str, tuple[str, str]]
     resumed: Resumed | None
-    deleted_channels: tuple[DeletedChannel, ...] = ()
-    removed_creatures: tuple[RemovedCreature, ...] = ()
-    line_limits: tuple[LineLimits, ...] = ()
+    # Those of each kind in ``HostRecord.notes``.
+    notes: tuple[tuple[Note, ...], ...] = ()
     links: Mapping[Link, int] = field(default_factory=dict)
     subscriptions: Mapping[Subscription, frozenset[str]] = field(default_factory=dict)
     unheard: frozenset[Bridge] = frozenset()
@@ -583,9 +586,7 @@ def held_before(service: object, graph_id: str) -> GraphHeld:
     """What the record says of a graph now."""
     record = record_of(service)
     away = {one: held for one, held in record.away.items() if held[1] == graph_id}
-    deleted = tuple(record.deleted_channels.of([graph_id]))
-    removed = tuple(record.removed_creatures.of([graph_id]))
-    limits = tuple(record.line_limits.of([graph_id]))
+    noted = tuple(tuple(notes.of([graph_id])) for notes in record.notes)
     links = {
         link: refs
         for link, refs in record.links.items()
@@ -595,9 +596,7 @@ def held_before(service: object, graph_id: str) -> GraphHeld:
         graph_id,
         away,
         record.resumed.get(graph_id),
-        deleted,
-        removed,
-        limits,
+        noted,
         links,
         {
             key: graphs if key[2] == graph_id else frozenset({graph_id})
@@ -625,12 +624,9 @@ def put_back(service: object, held: GraphHeld) -> None:
     record.unheard |= held.unheard
     record.awaited |= held.awaited
     record.returns.put_back(held.returns)
-    for note in held.deleted_channels:
-        record.deleted_channels.add(note)
-    for note in held.removed_creatures:
-        record.removed_creatures.add(note)
-    for note in held.line_limits:
-        record.line_limits.add(note)
+    for notes, noted in zip(record.notes, held.notes):
+        for note in noted:
+            notes.add(note)
     if held.resumed is None:
         record.resumed.pop(held.graph_id, None)
     else:

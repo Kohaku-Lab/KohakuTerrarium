@@ -17,14 +17,16 @@ from kohakuterrarium.api.push.items import (
     Item,
     Read,
     end_id,
+    is_elsewhere,
     outside_items,
     read_items,
     told_items,
 )
 from kohakuterrarium.api.push.notices import SUMMARY, closing, opening, topic_of
-from kohakuterrarium.api.push.told import Known, Told
+from kohakuterrarium.api.push.told import Kept, Known, Told, latest
 from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     refreshed_open_list,
+    saved_open_rows,
 )
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.studio.node.sessions.news import SessionNews
@@ -41,6 +43,8 @@ BEAT_SECONDS = 30.0
 NEWS_SECONDS = 0.5
 # So long a session rests before its turn has ended, and a question is away before it is over.
 SETTLE_SECONDS = 2.0
+# What only a file says may run in another server, which has so long to tell it first.
+OTHERS_SECONDS = 5.0
 _ANSWER_SECONDS = 5.0
 # By which switch of a device each kind goes.
 _WANTS = {WAITS: "waiting", ENDED: "ended", TOLD: "told"}
@@ -48,8 +52,26 @@ _WANTS = {WAITS: "waiting", ENDED: "ended", TOLD: "told"}
 AGAIN_SECONDS = (5, 30, 120, 600)
 
 
+# What other servers look after: by item the id of the server and what it knows.
+_Others = dict[str, tuple[str, Known]]
+
+
+def _by_item(running: list[Kept]) -> _Others:
+    """Who looks after each item; the server its session runs in, if one says so."""
+    found: _Others = {}
+    for kept in running:
+        for id, known in kept.known.items():
+            if id not in found or known.item.here:
+                found[id] = kept.by, known
+    return found
+
+
 class AccountWatch:
-    """Runs as long as the account has a device."""
+    """Runs as long as the account has a device.
+
+    Several servers of one KT share its devices. Each item is looked after by one of
+    them: the one its session runs in, else the one that already does.
+    """
 
     def __init__(
         self, push: "Push", user: int | None, told: Told, clock: Callable[[], float]
@@ -80,11 +102,9 @@ class AccountWatch:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        await run_in_io_executor(self._told.close)
 
     async def _run(self) -> None:
-        if (kept := await run_in_io_executor(self._told.load)) is not None:
-            self._known, self._asked = kept
-            self._is_new = False
         while True:
             self._wake.clear()
             wait = BEAT_SECONDS
@@ -115,33 +135,64 @@ class AccountWatch:
             self._news.stop()
         else:
             self._news.follow(service)
-        directory = None if service is None else directory_of(service)
-        if service is None or (directory is not None and directory.asleep):
+        if service is None:
             # Nothing goes on; the start of the node is heard, and all of it is news.
             self._is_new = False
             return BEAT_SECONDS
-        read = await self._read(service)
+        running, left = await run_in_io_executor(self._told.look)
+        self._take_over(left)
+        others = _by_item(running)
+        self._is_new = self._is_new and not running and not left
+        elsewhere = latest(kept.asked for kept in running)
+        directory = directory_of(service)
+        asleep = directory is not None and directory.asleep
+        # One that starts tells when it knows what it runs.
+        starts = directory is not None and not asleep and not directory.is_current
+        if starts or (asleep and all(one.over for one in self._known.values())):
+            await run_in_io_executor(self._told.save, self._known, self._asked)
+            return BEAT_SECONDS
+        read = await self._read(service, asleep, elsewhere)
         now = self._clock()
-        self._take(read, now)
-        if any(known.told and not known.over for known in self._known.values()):
+        self._share(read, others)
+        self._take(read, now, others)
+        # What only another server knows stays with it.
+        self._asked = {
+            row: at
+            for row, at in read.asked.items()
+            if row in self._asked or at != elsewhere.get(row)
+        }
+        everyone = [*self._known.values(), *(known for _, known in others.values())]
+        if any(known.told and not known.over for known in everyone):
             await self._push.pages.meet(self.user)
-        self._note_seen()
+        self._note_seen(others)
         waits = [BEAT_SECONDS, *self._drop_missing(read, now, devices)]
         waits.append(await self._tell(service, read, devices, now))
         await run_in_io_executor(self._told.save, self._known, self._asked)
         self._is_new = False
         return max(0.0, min(waits))
 
-    async def _read(self, service: Any) -> Read:
+    async def _read(
+        self, service: Any, asleep: bool, elsewhere: dict[str, str]
+    ) -> Read:
+        """What there is now; ``elsewhere`` is what other servers know of ``asked``.
+
+        Of a node that is asleep only the files are read, so that it sleeps on.
+        """
         folders = self._push.folders_of(self.user)
-        kept = await refreshed_open_list(service, folders, self.user)
-        read = read_items(kept.since("")["rows"], self._asked)
-        symbionts = await self._managers("symbiont_keeper")
-        gems = await self._managers("gem_keeper")
+        asked = latest([self._asked, elsewhere])
+        if asleep:
+            rows = await saved_open_rows(service, folders, self.user)
+            symbionts = gems = None
+        else:
+            listed = await refreshed_open_list(service, folders, self.user)
+            rows = listed.since("")["rows"]
+            symbionts = await self._managers("symbiont_keeper")
+            gems = await self._managers("gem_keeper")
+        read = read_items(rows, asked)
         read.items.update(outside_items(symbionts or []))
-        told, times = told_items(gems or [], self._asked)
+        told, times = told_items(gems or [], asked)
         read.items.update(told)
-        kept = {} if gems is not None else self._asked
+        kept = {} if gems is not None else asked
         read.asked.update({row: at for row, at in kept.items() if row.startswith(GEMS)})
         read.asked.update(times)
         # Those that could not be read may still have something.
@@ -149,6 +200,7 @@ class AccountWatch:
         unread = tuple(row for row, found in lists if found is None)
         rows = {known.item.row for known in self._known.values()}
         unclear = {row for row in rows if unread and row.startswith(unread)}
+        unclear |= {GEMS + gem["id"] for gem in gems or () if is_elsewhere(gem)}
         return replace(read, unclear=read.unclear | unclear)
 
     async def _managers(self, keeper: str) -> list[dict[str, Any]] | None:
@@ -159,11 +211,35 @@ class AccountWatch:
             logger.debug("Managers could not be asked", kind=keeper, error=str(exc))
             return None
 
-    def _take(self, read: Read, now: float) -> None:
-        self._asked = read.asked
+    def _take_over(self, left: list[Kept]) -> None:
+        """Go on with what servers that ended looked after."""
+        for kept in left:
+            self._known = {**kept.known, **self._known}
+        self._asked = latest([self._asked, *(kept.asked for kept in left)])
+
+    def _share(self, read: Read, others: _Others) -> None:
+        """Take what runs here now, with what others told of it, and leave them theirs."""
+        for id, (by, theirs) in others.items():
+            known, item = self._known.get(id), read.items.get(id)
+            here = item is not None and item.here
+            if known is None:
+                if here:
+                    told, seen = [*theirs.told], [*theirs.seen]
+                    self._known[id] = replace(theirs, told=told, seen=seen)
+            elif theirs.item.kind != WAITS and (known.over or theirs.over):
+                if theirs.over:
+                    # Its server takes the notifications away.
+                    known.over, known.told = True, []
+            elif not here and (theirs.item.here or by < self._told.id):
+                del self._known[id]
+                self._missing.pop(id, None)
+
+    def _take(self, read: Read, now: float, others: _Others) -> None:
         for id, item in read.items.items():
             self._missing.pop(id, None)
             known = self._known.get(id)
+            if known is None and id in others:
+                continue
             if known is None:
                 # What was there before the first look is no news.
                 since = item.since or (0.0 if self._is_new else now)
@@ -171,8 +247,12 @@ class AccountWatch:
             known.item = item
             known.over = known.over or item.how == STOPPED_BY_USER
 
-    def _note_seen(self) -> None:
+    def _note_seen(self, others: _Others) -> None:
         """What asks nothing is over once somebody has its session before them."""
+        for id, (_, theirs) in others.items():
+            if id not in self._known and theirs.told and not theirs.over:
+                if theirs.item.kind != WAITS and self._is_read(theirs.item):
+                    self._known[id] = replace(theirs, told=[*theirs.told])
         for known in self._known.values():
             if known.item.kind != WAITS and self._is_read(known.item):
                 known.over = True
@@ -230,9 +310,13 @@ class AccountWatch:
             who = [device for device in devices if self._is_news(known, device)]
             if known.over or known.item.id not in read.items or not who:
                 continue
-            rests = now - known.since
-            if known.item.kind != WAITS and rests < SETTLE_SECONDS:
-                wait = min(wait, SETTLE_SECONDS - rests)
+            rests, needed = now - known.since, 0.0
+            if not known.item.here:
+                needed = OTHERS_SECONDS
+            elif known.item.kind != WAITS:
+                needed = SETTLE_SECONDS
+            if rests < needed:
+                wait = min(wait, needed - rests)
             else:
                 due.append((known, who))
         if not due:
@@ -251,7 +335,9 @@ class AccountWatch:
             said = await self._said(service, item, others)
             for device in others:
                 known.told.append(device.id)
-                self._send(item.id, device, opening(item, device, said), urgent=True)
+                away = self._push.is_of_another(device)
+                text = opening(item, device, said, away=away)
+                self._send(item.id, device, text, urgent=True)
         return wait
 
     @staticmethod

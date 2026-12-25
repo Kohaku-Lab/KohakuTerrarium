@@ -19,6 +19,7 @@ from kohakuterrarium.laboratory.node import settings as node
 from kohakuterrarium.llm.codex.image.budget import global_image_count
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.removal import delete_backend
+from kohakuterrarium.llm.profiles.compact_idle import get_compact_when_idle
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import (
     get_all_presets,
@@ -221,6 +222,18 @@ async def test_the_models_of_every_creature_are_chosen_in_one_section(tmp_path):
             page.show(inside("models", "model:compaction"))
         assert get_default_model() == ids[0]
         assert page.frame.values["models"] in ids[0]
+        # From how many tokens on idle conversations are compacted: off at first.
+        shell.answers += [{"tokens": "many"}, {"tokens": "150000"}, {"tokens": "0"}]
+        said = []
+        for _ in range(2):
+            page.show(inside("models", "idle:"))
+            said.append(page.row().detail)
+            _enter(page)
+            await shell.settle()
+            said.append((page.row().detail, get_compact_when_idle()))
+        on = ("from 150,000 tokens on", 150_000)
+        assert said == ["off", on, on[0], ("off", 0)]
+        assert [list(wrong) for wrong in shell.wrong] == [["tokens"]]
     finally:
         await engine.shutdown()
 

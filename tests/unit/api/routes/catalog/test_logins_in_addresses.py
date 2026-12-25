@@ -15,7 +15,7 @@ import yaml
 from kohakuterrarium.packages import git_backend
 from kohakuterrarium.packages.installed import record as record_of
 from kohakuterrarium.packages.marketplace import marketplace
-from kohakuterrarium.utils.logging import current_log_path
+from kohakuterrarium.utils.logging import current_log_path, enable_file_logging
 from tests.helpers.waiting import wait_until
 
 LOGIN = "somebody:hunter2-canary"
@@ -44,6 +44,7 @@ def _git(*words):
 @pytest.fixture
 def served(tmp_path, monkeypatch):
     """The addresses, with and without a login, of a server that wants one."""
+    enable_file_logging()
     # The git of this machine must not keep the login for its user, nor ask for one.
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)

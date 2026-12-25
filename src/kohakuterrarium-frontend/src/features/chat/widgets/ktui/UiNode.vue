@@ -83,14 +83,14 @@
       <span v-if="shown.label" class="ktui-label">{{ text(shown.label) }}</span>
       <el-input-number v-if="type === 'number'" :model-value="numberValue" :min="num(shown.min, -Infinity)" :max="num(shown.max, Infinity)" :step="num(shown.step, 1)" :disabled="ctx.disabled" size="small" controls-position="right" @update:model-value="(v) => set(v ?? null)" />
       <div v-else-if="type === 'slider'" class="ktui-slider">
-        <el-slider :model-value="numberValue ?? num(shown.min, 0)" :min="num(shown.min, 0)" :max="num(shown.max, 100)" :step="num(shown.step, 1)" :disabled="ctx.disabled" @update:model-value="set" />
+        <el-slider :aria-label="text(shown.label || '') || undefined" :model-value="numberValue ?? num(shown.min, 0)" :min="num(shown.min, 0)" :max="num(shown.max, 100)" :step="num(shown.step, 1)" :disabled="ctx.disabled" @update:model-value="set" />
         <span class="ktui-slider-value">{{ display(bound) }}</span>
       </div>
       <el-input v-else-if="type === 'text_input'" :model-value="bound ?? ''" :placeholder="text(shown.placeholder || '')" :type="flagValue(shown.multiline) ? 'textarea' : 'text'" :autosize="flagValue(shown.multiline) ? { minRows: 2, maxRows: 8 } : undefined" :disabled="ctx.disabled" size="small" @update:model-value="set" />
       <el-select v-else-if="type === 'select'" :model-value="bound" :disabled="ctx.disabled" size="small" @update:model-value="set">
         <el-option v-for="(opt, i) in optionsOf(shown.options)" :key="i" :label="opt.label" :value="opt.value" />
       </el-select>
-      <el-radio-group v-else-if="type === 'radio'" :model-value="bound" :disabled="ctx.disabled" @update:model-value="set">
+      <el-radio-group v-else-if="type === 'radio'" :aria-label="text(shown.label || '') || undefined" :model-value="bound" :disabled="ctx.disabled" @update:model-value="set">
         <el-radio v-for="(opt, i) in optionsOf(shown.options)" :key="i" :value="opt.value">{{ opt.label }}</el-radio>
       </el-radio-group>
       <el-switch v-else-if="type === 'toggle'" :model-value="bound === true" :disabled="ctx.disabled" @update:model-value="set" />

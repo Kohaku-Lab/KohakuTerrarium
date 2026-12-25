@@ -22,7 +22,7 @@
           <template v-else-if="step === 1">
             <CarePart v-model:draft="draft" :projects="choices.projects" />
             <p class="m-0 -mt-2" :class="HINT">{{ t("gems.setup.ideasKept") }}</p>
-            <RhythmPart v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
+            <RhythmPart v-model:draft="draft" :slots="choices.slots" />
             <ModelPart v-if="choices.standard" v-model:draft="draft" :models="choices.models" :standard="choices.standard" />
           </template>
           <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" v-model:with-computer="withComputer" asks-for-chat />

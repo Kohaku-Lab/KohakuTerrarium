@@ -107,6 +107,12 @@ Scripts that embed the framework with your code as the orchestrator. Each uses a
 
 Related guides: [Programmatic Usage](programmatic-usage.md), [Composition](composition.md).
 
+## `examples/scripts/`: `kt run` in scripts
+
+A commit message from a change, a report every night, a folder of files, a review in CI, and
+Python that reads the answer as JSON. The [list](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/scripts/README.md) says what
+each file does; the guide is [KT in scripts](scripts.md).
+
 ## Reading order for new readers
 
 1. **Run something.** `kt run examples/agent-apps/bounded_agent` to feel how a creature works.

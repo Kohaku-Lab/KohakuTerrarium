@@ -20,6 +20,7 @@ from kohakuterrarium.llm.media.made import Told, nobody
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.recovery.service import answer_of
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 logger = get_logger(__name__)
 
@@ -149,7 +150,7 @@ class CodexImageClient:
         self, path: str, body: dict[str, Any], operation: str, told: Told
     ) -> list[ImagePart]:
         tokens = None if self.api_key else await valid_subscription_tokens()
-        async with httpx.AsyncClient(
+        async with async_client(
             timeout=self.timeout, transport=self.transport, follow_redirects=False
         ) as client:
             response = await self._send(client, path, body, tokens)

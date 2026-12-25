@@ -16,6 +16,7 @@ from kohakuterrarium.errors import (
     ResponseStreamError,
     UnusableResponseError,
 )
+from kohakuterrarium.launcher.outside.proxies import proxy_for
 from kohakuterrarium.llm.responses import ws_options
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -25,7 +26,7 @@ from kohakuterrarium.llm.base import (
     OverflowRecoveryState,
     ToolSchema,
 )
-from kohakuterrarium.llm.cache_lifetime import openai_lifetime
+from kohakuterrarium.llm.cache_lifetime import openai_lifetime, openai_promise
 from kohakuterrarium.llm.client_slot import import_sdk, sdk_imported
 from kohakuterrarium.llm.codex.auth import (
     CodexTokens,
@@ -51,6 +52,7 @@ from kohakuterrarium.llm.codex.rate_limits import (
 )
 from kohakuterrarium.llm.codex.stream import process_codex_event, stream_codex_ws_turn
 from kohakuterrarium.llm.codex.ws import CodexWSMixin
+from kohakuterrarium.llm.media.played import SOUND
 from kohakuterrarium.llm.profiles.login_consent import unread_hint
 from kohakuterrarium.llm.responses.messages import host_takes_phases
 from kohakuterrarium.llm.responses.models import model_caches_only_input
@@ -78,6 +80,7 @@ from kohakuterrarium.modules.tool.request_replay import tool_request_replay
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 logger = get_logger(__name__)
 
@@ -97,6 +100,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
     # Native-tool compatibility key; image generation is enabled unless opted out.
     provider_name = "codex"
     provider_native_tools = frozenset({"image_gen"})
+    plays = frozenset({SOUND})
 
     def __init__(
         self,
@@ -127,6 +131,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         self._retry_policy = RetryPolicy.from_value(retry_policy)
         self._api_key = api_key
         self._base_url = base_url
+        self._address = base_url or CODEX_BASE_URL
         self._request_image_limit: int | None = None
         self.extra_body = dict(extra_body or {})
         self._ws_connection_options = ws_options.build_websocket_connection_options(
@@ -225,13 +230,13 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             ) from exc
 
         # A response hook keeps rate-limit capture identical across request modes.
-        http_client = httpx.AsyncClient(
+        http_client = async_client(
             event_hooks={"response": [_capture_rate_limit_headers]},
             timeout=self.timeout,
         )
         self._client = client_class(
             api_key=key,
-            base_url=self._base_url or CODEX_BASE_URL,
+            base_url=self._address,
             timeout=self.timeout,
             max_retries=self.max_retries,
             http_client=http_client,
@@ -561,6 +566,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
         recovery = kwargs.get("_ws_recovery")
         if self._websocket_mode and not (recovery and recovery.http):
+            await asyncio.to_thread(proxy_for, self._address)
             session = self._ws_session_for_turn(session_headers)
             if session is not None:
                 base_event: dict[str, Any] = {
@@ -701,6 +707,12 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
     def cache_lifetime(self) -> float:
         return openai_lifetime(self.model, self.extra_body)
+
+    def cache_promise(self) -> float | None:
+        # Nothing is said about the cache of the ChatGPT login.
+        if not self._api_key or "api.openai.com" not in self._address.lower():
+            return None
+        return openai_promise(self.model, self.extra_body)
 
     def _wire_extra_body(self) -> dict[str, Any]:
         """Return extra_body wire fields (framework knobs and reasoning removed)."""

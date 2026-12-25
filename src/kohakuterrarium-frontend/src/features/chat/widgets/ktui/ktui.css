@@ -297,6 +297,10 @@
   gap: 0.75rem;
   padding: 0 0.375rem;
 }
+/* Its number stands clear of what is beside it. */
+.ktui-grid > .ktui-field-slider {
+  padding-right: 0.5rem;
+}
 .ktui-slider .el-slider {
   flex: 1;
 }

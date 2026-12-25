@@ -92,6 +92,7 @@ class TypedInputs:
                 self._asked.add(asked)
             await stream.send(frame)
             return
+        kept: Message | None = None
         if kind == "input":
             # Under the client's own id one that is sent again is known everywhere.
             frame = confirmed_as(self._after_answers(frame), _id_of_client(frame))
@@ -99,9 +100,10 @@ class TypedInputs:
             message = input_message(self._authority, place, stream.node, frame)
             if self._messages.has_waiting(place.creature_id):
                 self._send_on(message)
-                await self._confirm(asked)
+                await self._confirm(asked, message)
                 return
             self._messages.keep(message)
+            kept = message
             one = _Open(stream, message)
             self._open[sent_as] = one
             if self._watching is None or self._watching.done():
@@ -112,7 +114,7 @@ class TypedInputs:
             answer = _Answer(place, stream.node, frame)
             self._answers[str(frame.get("event_id"))] = answer
         await stream.send(frame)
-        await self._confirm(asked)
+        await self._confirm(asked, kept)
 
     def _after_answers(self, frame: dict[str, Any]) -> dict[str, Any]:
         """An input with the open answers to the same creature, unless it has its own."""
@@ -121,8 +123,9 @@ class TypedInputs:
         given = [one for one in open_ones if one.get("target") == target]
         return {ANSWERS: given, **frame} if given else frame
 
-    async def _confirm(self, asked: str | None) -> None:
-        if asked:
+    async def _confirm(self, asked: str | None, message: Message | None) -> None:
+        if asked and message is not None:
+            await self._messages.secure(message)
             await self._say({"type": INPUT_TAKEN, "id": asked})
 
     def _change(self, kind: str, change: dict[str, Any]) -> None:
@@ -158,6 +161,7 @@ class TypedInputs:
                 if one.told or one.stream.patience() > 0:
                     continue
                 one.told = True
+                await self._messages.secure(one.message)
                 try:
                     await self._say(_waits(one))
                 except Exception as exc:

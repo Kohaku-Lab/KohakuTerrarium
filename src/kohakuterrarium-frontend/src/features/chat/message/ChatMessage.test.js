@@ -31,6 +31,31 @@ function mountMessage(store, pinia) {
   })
 }
 
+it("names who wrote it in a copy that somebody gave, and the reader where they went on", () => {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const typed = (turn, content, more = {}) => ({
+    type: "user_message",
+    content,
+    event_id: turn,
+    turn_index: turn,
+    branch_id: 1,
+    ...more,
+  })
+  const injected = { type: "user_input_injected", written_by: "mira" }
+  const { messages } = _replayEvents(
+    [],
+    [typed(1, "hello", { written_by: "mira" }), typed(2, "wait", injected), typed(3, "mine")],
+  )
+  const said = messages
+    .filter((one) => one.role === "user")
+    .map((message, messageIdx) => {
+      const props = { message, messageIdx, tabId: "main" }
+      return mount(ChatMessage, { props, global: { plugins: [pinia] } }).text()
+    })
+  expect(said.map((text) => text.includes("mira"))).toEqual([true, true, false])
+})
+
 function goodErrorGoodEvents({ partial = false } = {}) {
   let id = 0
   const next = () => ++id

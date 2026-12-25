@@ -6,14 +6,16 @@ vi.mock("@/platform/i18n/i18n", () => ({
   useI18n: () => ({ t: (key) => key, describe: (entry) => entry.description || "" }),
 }))
 
-const { compact } = await vi.hoisted(async () => ({ compact: (await import("vue")).ref(false) }))
-vi.mock("@/platform/device/useShellKind", () => ({ useShellKind: () => ({ compact }) }))
+const { hasStudio } = await vi.hoisted(async () => ({
+  hasStudio: (await import("vue")).ref(true),
+}))
+vi.mock("@/platform/device/useShellKind", () => ({ useShellKind: () => ({ hasStudio }) }))
 
 import InstalledPackagesAccordion from "./InstalledPackagesAccordion.vue"
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  compact.value = false
+  hasStudio.value = true
 })
 
 const Row = { template: "<section><slot name='title' /></section>" }

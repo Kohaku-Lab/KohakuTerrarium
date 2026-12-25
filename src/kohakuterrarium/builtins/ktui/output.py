@@ -23,15 +23,15 @@ from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     cleared_line,
+    compacted_how,
     delivered_line,
     headed,
     model_shown,
     one_line,
-    parse_detail,
     page_line,
+    parse_detail,
     stop_line,
     trigger_line,
-    written_by,
 )
 from kohakuterrarium.builtins.ktui.replay import draw, replay
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, Usage, child_stats
@@ -49,6 +49,7 @@ from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
+from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.message import content_display_text
@@ -58,6 +59,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
     render_widget_as_legacy,
 )
+from kohakuterrarium.session.file_note import NEEDS_CONVERTER
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -198,7 +200,9 @@ class KtuiOutput(BaseOutputModule):
         if pending_id in self._shown:
             return
         self._held[pending_id] = content
-        self.view.queue(pending_id, content_display_text(content))
+        beside = carried(content)
+        text = beside.get("text", content_display_text(content))
+        self.view.queue(pending_id, text, len(beside.get("files", ())))
         self.shell.refresh()
 
     def _waits(self, waiting: list[dict]) -> None:
@@ -252,6 +256,9 @@ class KtuiOutput(BaseOutputModule):
         if (questions := getattr(held, "questions", None)) is None:
             questions = self.agent.output_router.widgets.questions.open_events()
         read_at = getattr(held, "questions_at", None)
+        answered = getattr(held, "answered", ())
+        questions = [one for one in questions if one.id not in answered]
+        self.shell.interactions.answered_already(self.view, answered)
         self.shell.interactions.hold(self.view, self._router, questions, read_at)
 
     def on_saved(self, part: Part) -> None:
@@ -285,6 +292,7 @@ class KtuiOutput(BaseOutputModule):
             "context_limit": before.context_limit,
             "last_prompt": before.last_prompt,
             "given": before.given,
+            "lacks_converter": before.lacks_converter,
         }
         recorded = Recorded(Usage(**known))
         store = getattr(self.agent, "session_store", None)
@@ -360,9 +368,12 @@ class KtuiOutput(BaseOutputModule):
                 self.on_widget_close(close)
             elif event.get("type") == "widget" and data.get("interactive"):
                 asked[question] = {**data, "asked_at": event.get("ts")}
+        held = getattr(self.agent, "session_store", None)
+        answered = getattr(held, "answered", ())
         for question, data in asked.items():
             kind = LEGACY_KINDS.get(str(data.get("renderer")))
-            if kind is not None and not self.shell.interactions.sent(question):
+            given = question in answered or self.shell.interactions.sent(question)
+            if kind is not None and not given:
                 ask = OutputEvent(
                     type=kind,
                     id=question,
@@ -535,7 +546,7 @@ class KtuiOutput(BaseOutputModule):
                     int(md.get("round", 0) or 0),
                     shown_summary(md),
                     skipped,
-                    written_by(md),
+                    compacted_how(md),
                 )
                 if "prompt_tokens" in md:
                     view.usage.add_beside(md)
@@ -565,6 +576,7 @@ class KtuiOutput(BaseOutputModule):
             case "file_note":
                 note = md.get("note") or {}
                 line = file_note_line(note) if note else detail
+                view.usage.lacks_converter |= note.get("kind") == NEEDS_CONVERTER
                 view.render("notice", line, note_tone(note), None)
             case "session_saved":
                 view.render(

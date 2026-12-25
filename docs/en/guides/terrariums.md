@@ -30,8 +30,8 @@ No file is needed for that. In a session that runs:
 - **Let them talk in a room**: **+** beside **Channels**, with both as members. What one says
   there, the others hear, and you can write there too.
 
-For a team that you want to start again and again, choose **New session** → **A team**, or write
-a recipe as below. Two creatures use about twice the tokens of one: worth it when they do different
+To start such a team again and again, right-click its session in the left column → **Save this team…**:
+from then on **New session** → **A team** offers it, and Studio has it. Or write a recipe as below. Two creatures use about twice the tokens of one: worth it when they do different
 things, such as writing and checking.
 
 ## Where to set it
@@ -167,6 +167,8 @@ On the web page a channel is a chat room. Choose it under **Channels** in the li
   session joins there with one click, **New creature…** starts another, and a removal can be undone.
 - A new member does not get the earlier messages. It can read them itself with `group_channel`.
 - The list of members also stops one creature: **Stop …** ends what it does now, the others go on.
+- While somebody works there, a red stop stands beside the text field. It stops all of them at once, also a team that
+  goes on answering itself. What they told each other until then stays, and they read it with your next message.
 
 What you have read is kept with the session: another page, a phone or a later day starts at the line
 **New messages**. The row of the session on the first page shows the newest message of its rooms and how many are new.
@@ -248,7 +250,7 @@ async with Terrarium() as engine:
     # result.delta_kind == "merge"
 ```
 
-Cross-graph `connect()` merges the two graphs: environments union, attached session stores merge into one (with `parent_session_ids` recording lineage), the new listener gets a `ChannelTrigger` injected. `disconnect()` may split a graph back apart and copy the parent session into each side. See [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py).
+Cross-graph `connect()` merges the two graphs: environments union, attached session stores merge into one (with `parent_session_ids` recording lineage), the new listener gets a `ChannelTrigger` injected. `disconnect()` ends what one creature hears of another; the other listeners of the channel go on hearing it. It may split a graph back apart and copy the parent session into each side. See [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py).
 
 The joined session keeps the name a person gave one of the two. If they gave none or both, it is called like the session of the creature you pass as `into`; without `into`, like the larger one, then the older one.
 

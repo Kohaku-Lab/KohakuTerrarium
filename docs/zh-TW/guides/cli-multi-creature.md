@@ -100,7 +100,7 @@ KT 的終端機介面是 [ktui](ktui.md)（`kt-ui`），一隻或好幾隻生物
 | `/spawn <creature>` | 從資料夾或 `@package/creatures/…` 啟動一隻新的（現在這一隻要是特權生物） |
 | `/jobs` | 列出它正在執行的工作 |
 | `/channels` | 列出它的頻道 |
-| `/memory` | 看它的記憶，最新的在最後；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 用來看和修改，`before <name>` 看以前寫的內容，`back <name>` 把它存回來，`share <name>` 分享給整張圖，`keep <name>` 讓以後的工作階段也有，`from <project>` 接回資料夾改名以前的記憶 |
+| `/memory` | 看它的記憶，最新的在最後；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 用來看和修改，`before <name>` 看以前寫的內容，`back <name>` 把它存回來，`share <name>` 分享給整張圖，`keep <name>` 讓以後的工作階段也有，`here <name>` 只留在這個工作階段，`from <project>` 接回資料夾改名以前的記憶 |
 
 ## Ctrl+A：生物總覽
 
@@ -112,7 +112,7 @@ KT 的終端機介面是 [ktui](ktui.md)（`kt-ui`），一隻或好幾隻生物
 │                                    ││                                  │
 │ 有問題要問你                       ││   The box is hit from below.     │
 │    ⚠  power-up  ask                ││                                  │
-│                                    ││ 你在下面打的字會送給這個生物。   │
+│                                    ││ 你在下面打的字會送給這隻生物。   │
 │ 工作中                             │╰──────────────────────────────────╯
 │    ●  clawd     Edit src/sprite.py │
 │                                    │

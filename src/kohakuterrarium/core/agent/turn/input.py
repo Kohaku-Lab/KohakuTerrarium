@@ -2,12 +2,20 @@
 
 import asyncio
 
+from kohakuterrarium.core.agent.part_notes import teller
+from kohakuterrarium.packages.installed.at_fault import package_of
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.loop_steps import in_steps, part
 
 logger = get_logger(__name__)
 
 # How long a stopped input may take to end a read by itself.
 INPUT_READ_GRACE_SECONDS = 0.5
+
+# An input that answers at once, so often in a row, is asked more slowly from then on.
+_AT_ONCE = 32
+_NOTHING_SECONDS = 0.01
+_SLOWER_SECONDS = 0.1
 
 
 async def drive_input(agent, *, startup: bool = False) -> None:
@@ -55,7 +63,7 @@ async def drive_input(agent, *, startup: bool = False) -> None:
         queue.put_nowait(event)
 
     async def read() -> None:
-        await _read_inputs(agent, enqueue)
+        await _read_inputs(agent, enqueue, settled=queue.join)
         queue.put_nowait(None)
 
     async def process() -> None:
@@ -71,7 +79,9 @@ async def drive_input(agent, *, startup: bool = False) -> None:
                     await turns_ended()
                     result = await agent.input.run_deferred_command(event.content)
                     if result is not None:
-                        if getattr(agent.input, "_exit_requested", False):
+                        # A command that stopped the agent ended the reading too.
+                        exits = getattr(agent.input, "_exit_requested", False)
+                        if exits or not agent._running:
                             return
                         if result.consumed:
                             continue
@@ -123,11 +133,11 @@ class _Read:
         self.ended_by_stop = False
 
 
-async def _next_event(agent):
+async def _next_event(agent, of):
     """The next event of the input, or None when the agent stopped before one came."""
     read = agent._input_read = _Read()
     try:
-        return await agent.input.get_input()
+        return await in_steps(of, agent.input.get_input)
     except asyncio.CancelledError:
         if not read.ended_by_stop:
             raise
@@ -164,15 +174,36 @@ def end_input_read(agent) -> None:
         read.task.cancel()
 
 
-async def _read_inputs(agent, dispatch) -> None:
-    """Read events until shutdown and dispatch each accepted input."""
+def _slowed(agent) -> None:
+    """Log that the input answers at once, with the package it is from."""
+    logger.warning(
+        "The input never waits, so it is asked more slowly",
+        input=type(agent.input).__name__,
+        package=package_of(agent.input),
+    )
+
+
+async def _read_inputs(agent, dispatch, settled=None) -> None:
+    """Read events until shutdown and dispatch each accepted input.
+
+    An input that returned ``_AT_ONCE`` times without ever waiting is held to its
+    events: the next is read once ``settled`` says that those before are done.
+    """
+    at_once = 0
+    of = part(type(agent.input).__name__, agent.input, tell=teller(agent), ends=False)
     while agent._running:
-        event = await _next_event(agent)
+        waited: list[bool] = []
+        asyncio.get_running_loop().call_soon(waited.append, True)
+        event = await _next_event(agent, of)
+        at_once = 0 if waited else at_once + 1
+        if at_once == _AT_ONCE:
+            _slowed(agent)
         if event is None:
             if getattr(agent.input, "exit_requested", False):
                 logger.info("Exit requested")
                 return
-            await asyncio.sleep(0.01)
+            slow = at_once >= _AT_ONCE
+            await asyncio.sleep(_SLOWER_SECONDS if slow else _NOTHING_SECONDS)
             continue
         logger.info(
             "Input received, processing event",
@@ -180,3 +211,5 @@ async def _read_inputs(agent, dispatch) -> None:
             content=f"{len(event.get_text_content())} chars",
         )
         await dispatch(event)
+        if at_once >= _AT_ONCE and settled is not None:
+            await settled()

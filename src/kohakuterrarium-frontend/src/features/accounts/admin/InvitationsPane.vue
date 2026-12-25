@@ -106,7 +106,7 @@
         </el-button>
       </template>
     </el-dialog>
-    <InvitationSheet v-if="chosen" :invitation="chosen" :name="nameOf(chosen)" :about="[`${t('admin.invitations.created')}: ${formatTs(chosen.created_at)}`, expiry(chosen)]" @close="chosenId = null" @revoke="revokeChosen" />
+    <InvitationSheet v-if="chosen" :invitation="chosen" :name="nameOf(chosen)" :about="[fact('created', formatTs(chosen.created_at)), expiry(chosen)]" @close="chosenId = null" @revoke="revokeChosen" />
   </div>
 </template>
 
@@ -141,7 +141,8 @@ const { compact } = useShellKind()
 const chosenId = ref(null)
 const chosen = computed(() => admin.invitations.find((row) => row.id === chosenId.value))
 const nameOf = (row) => t("admin.invitations.name", { id: row.id })
-const expiry = (row) => `${t("admin.invitations.expiresAt")}: ${row.expires_at ? formatTs(row.expires_at) : t("admin.invitations.noExpiry")}`
+const fact = (key, value) => t("common.fact", { label: t(`admin.invitations.${key}`), value })
+const expiry = (row) => fact("expiresAt", row.expires_at ? formatTs(row.expires_at) : t("admin.invitations.noExpiry"))
 
 const createOpen = ref(false)
 const createBusy = ref(false)

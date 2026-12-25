@@ -124,6 +124,7 @@ const { machine, removed, sessionName, savedRow } = useSessionMachine(
   () => target.value,
   () => loadedInstance.value,
   () => gone.value,
+  () => props.tab.saved_name,
 )
 
 const instance = computed(() => {
@@ -226,8 +227,10 @@ function retry() {
 async function resumeSaved() {
   loading.value = true
   try {
-    await conversations.resume(savedRow.value)
-    await loadInstance()
+    const id = await conversations.resume(savedRow.value)
+    const loaded = id && id !== target.value ? await instances.fetchOne(id) : null
+    if (loaded && !_matchesInstance(loaded, target.value)) followJoined(props.tab, null, loaded)
+    else await loadInstance()
   } catch (err) {
     tellNotResumed(t, err)
   } finally {

@@ -21,6 +21,7 @@ from kohakuterrarium.modules.output.router.turn import (
 )
 from kohakuterrarium.session.file_note import (
     FILE_NOTE,
+    NEEDS_CONVERTER,
     PICTURE_LEFT_OUT,
     SAVED_AGAIN,
 )
@@ -94,7 +95,7 @@ class SessionActivityMixin:
     def _handle_file_note(self, name: str, detail: str, metadata: dict) -> None:
         if not metadata.get("recorded"):
             note = metadata["note"]
-            in_turn = note.get("kind") == PICTURE_LEFT_OUT
+            in_turn = note.get("kind") in (PICTURE_LEFT_OUT, NEEDS_CONVERTER)
             self._record(FILE_NOTE, note, in_turn=in_turn)
 
     def _skip_activity(self, name: str, detail: str, metadata: dict) -> None:
@@ -402,7 +403,7 @@ class SessionActivityMixin:
     def _handle_compact_start(self, name: str, detail: str, metadata: dict) -> None:
         self._record(
             "compact_start",
-            {"round": metadata.get("round", 0)},
+            {"round": metadata.get("round", 0), **_why_compacted(metadata)},
         )
 
     def _handle_compact_complete(self, name: str, detail: str, metadata: dict) -> None:
@@ -423,6 +424,7 @@ class SessionActivityMixin:
                 "branch_id": metadata.get("branch_id"),
                 "parent_branch_path": metadata.get("parent_branch_path"),
                 NOTES_CHARS: metadata.get(NOTES_CHARS, 0),
+                **_why_compacted(metadata),
                 **_written_by(metadata),
             },
         )
@@ -434,6 +436,7 @@ class SessionActivityMixin:
             {
                 "round": metadata.get("round", 0),
                 "reason": metadata.get("reason", ""),
+                **_why_compacted(metadata),
                 **_written_by(metadata),
             },
         )
@@ -685,6 +688,11 @@ def _drawn_with(metadata: dict) -> dict[str, Any]:
     if isinstance(metadata.get("tool_metadata"), dict):
         kept["tool_metadata"] = dict(metadata["tool_metadata"])
     return kept
+
+
+def _why_compacted(metadata: dict) -> dict[str, str]:
+    """Why a compaction began, and why one that nobody asked for came to nothing."""
+    return {name: metadata[name] for name in ("because", "error") if metadata.get(name)}
 
 
 def _written_by(metadata: dict) -> dict[str, Any]:

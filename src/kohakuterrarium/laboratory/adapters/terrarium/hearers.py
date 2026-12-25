@@ -50,7 +50,7 @@ class Hearers:
             self._save(graph_id)
 
     def rename(self, graph_id: str, old: str, new: str) -> None:
-        """Those that heard a channel hear it under its new name."""
+        """A channel has another name."""
         heard = self._of(graph_id)
         if old in heard:
             heard[new] = heard.pop(old)

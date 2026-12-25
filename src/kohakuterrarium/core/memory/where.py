@@ -26,6 +26,31 @@ def find_note(
     return found
 
 
+async def move_to_session(
+    notes: Notes,
+    shared: SharedNotes,
+    name: str,
+    text: str,
+    by: str,
+    *,
+    base: str | None = None,
+) -> NoteChange:
+    """Save a note of the session in place of the team or kept one, which goes.
+
+    ``base`` is the change id of the latter. A note of the session that says
+    something else stays, and stops the move. Words the creature knows stay known.
+    """
+    own, former = notes.get(name), shared.get(name)
+    if own is not None and own.text != text:
+        raise NoteConflict(own)
+    knew = former is not None and former.text == text and notes.has_seen(former)
+    await shared.delete(name, by, base=base)
+    saved = own or notes.write(name, text, by)
+    if knew:
+        notes.mark_seen([saved], notes.now())
+    return saved
+
+
 async def move_to_shared(
     notes: Notes,
     shared: SharedNotes,
