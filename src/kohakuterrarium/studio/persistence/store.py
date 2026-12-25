@@ -45,7 +45,6 @@ from kohakuterrarium.studio.persistence.session_index import (
     sidecar_path_for,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import (
-    FoundFile,
     all_session_files,
     all_versions_for_session,
     resolve_session_path,
@@ -100,9 +99,10 @@ def disk_usage(session_dir: Path | None = None) -> dict[str, Any]:
     """
     session_dir = _session_dir() if session_dir is None else session_dir
     sizes = dict.fromkeys(("session", "old", "search", "artifacts"), 0)
-    groups: list[list[FoundFile]] = []
+    count = 0
     try:
         groups = session_file_groups(session_dir)
+        count = len(groups)
         older = {found.place for group in groups for found in group[1:]}
         folders = (session_dir, session_dir / MIRROR_FOLDER)
         for folder in dict.fromkeys((*folders, *map(on_this_computer, folders))):
@@ -115,13 +115,10 @@ def disk_usage(session_dir: Path | None = None) -> dict[str, Any]:
             error=str(exc),
             exc_info=True,
         )
-    ages = [group[0].stat.st_mtime for group in groups if group[0].stat]
     return {
-        "count": len(groups),
+        "count": count,
         **{f"{kind}_bytes": size for kind, size in sizes.items()},
         "total_bytes": sum(sizes.values()),
-        "oldest_at": min(ages, default=None),
-        "newest_at": max(ages, default=None),
         "session_dir": str(session_dir),
     }
 
@@ -167,12 +164,8 @@ def disk_usage_of(folders: Sequence[Path]) -> dict[str, Any]:
     parts = [disk_usage(folder) for folder in folders]
     kinds = ("session", "old", "search", "artifacts", "total")
     summed = ("count", *(f"{kind}_bytes" for kind in kinds))
-    oldest = [one["oldest_at"] for one in parts if one["oldest_at"] is not None]
-    newest = [one["newest_at"] for one in parts if one["newest_at"] is not None]
     return {
         **{key: sum(one[key] for one in parts) for key in summed},
-        "oldest_at": min(oldest, default=None),
-        "newest_at": max(newest, default=None),
         "session_dir": parts[0]["session_dir"],
     }
 

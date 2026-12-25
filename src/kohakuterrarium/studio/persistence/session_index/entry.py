@@ -83,7 +83,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 20 has the words of a message with pictures, or their names, without marks.
 # Version 21 has the words of a session only in the table of what was said.
 # Version 23 has the creature that Studio raised in a session.
-SCHEMA_VERSION = 23
+# Version 24 has who gave a session, and the answer to a question by its option alone.
+SCHEMA_VERSION = 24
 
 # The kind of a keeper that raises creatures (``studio/raising/``).
 STUDIO = "studio"
@@ -474,6 +475,7 @@ class SessionIndexEntry:
             "summary": self.summary,
             "last_user": self.last_user,
             "last_reply": self.last_reply,
+            "given_by": str(self.given.get("by") or ""),
         }
         return {name: split_words(text) for name, text in columns.items()}
 

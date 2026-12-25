@@ -112,6 +112,13 @@ const ANSWER = /^\[answer to q_[0-9a-f]{6} "([^\n]*?)"(?: from ([^\n\]]*))?\] /
 const PRESSED =
   /^(?:(yes)(?:(?:\. (?:The calls|Now run the commands) you listed|, with what is said below\. )[^\n]*)?|(no), or not now|picked "([^\n]*)")(?=\n|$)/
 
+/** `said`, as a list of sessions quotes the user, with a pressed yes or no in the words of `t`. */
+export function quotedAnswer(said, t) {
+  const [pressed, yes, no] = PRESSED.exec(said) || [""]
+  const word = (yes && t("question.saidYes")) || (no && t("question.saidNo"))
+  return word ? [word, said.slice(pressed.length).trim()].filter(Boolean).join(" · ") : said
+}
+
 /** `{title, by, text}` of a message that brings an answer, or null for any other text. */
 export function answerIn(text, t) {
   const found = ANSWER.exec(typeof text === "string" ? text : "")

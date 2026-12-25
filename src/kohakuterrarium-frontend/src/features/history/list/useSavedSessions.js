@@ -93,7 +93,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
 
   const rows = computed(() =>
     sessions.value.map((session) => {
-      const row = historyRow(session)
+      const row = historyRow(session, t)
       const live = liveOf(session, conversations.liveBySavedName)
       const status = statusNow(row, live)
       const busy = live?.creatures?.some((c) => ["running", "waiting"].includes(c.turn?.state))

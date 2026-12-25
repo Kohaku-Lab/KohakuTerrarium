@@ -68,6 +68,23 @@ describe("a message of a channel", () => {
     expect(viewport.shown).toEqual(["a2"])
   })
 
+  it("names the computer of the server once, and another machine with each run", () => {
+    const [ann, bob] = ["ann", "bob"].map((name) => ({ name, creature_id: `${name}_1` }))
+    const rows = [row("m1", "ann", "a"), row("m2", "bob", "b"), row("m3", "ann", "c")]
+    const names = (message, site) =>
+      show(message, {
+        props: { message, prevMessage: null, site },
+        rows,
+        creatures: [
+          { ...ann, home_node: "_host" },
+          { ...bob, home_node: "attic" },
+        ],
+        stubs: { SiteChip: { template: "<i data-test=site />" } },
+      })
+    const shown = [names(rows[0], "_host"), names(rows[1], "attic"), names(rows[2], "_host")]
+    expect(shown.map(({ wrapper }) => has(wrapper, "site"))).toEqual([true, true, false])
+  })
+
   it("answers with an inline UI block to its own message", async () => {
     const text = 'Which?\n\n<ui>\n<button send="North">Go</button>\n</ui>'
     const { wrapper, chat } = show(row("m1", "ann", text))

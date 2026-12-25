@@ -74,7 +74,7 @@ export function useFoundSessions(isOpen, text) {
     { immediate: true },
   )
   function entryOf(session, search = "") {
-    const row = historyRow(session)
+    const row = historyRow(session, t)
     const live = liveOf(session, conversations.liveBySavedName)
     return {
       id: `session:${row.key}`,

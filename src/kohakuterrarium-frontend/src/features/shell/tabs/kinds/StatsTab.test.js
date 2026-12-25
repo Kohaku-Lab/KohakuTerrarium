@@ -70,10 +70,15 @@ it("calls a provider ready only when it has a key", async () => {
   expect(states[2]).toContain("none_KEY")
 })
 
-it("counts the last day in the last week and month too", async () => {
-  answers.sessions = { count: 10, by_recency: { "1d": 4, "7d": 3, "30d": 2, older: 1 } }
+it("counts what runs once, and the other sessions by where they stand", async () => {
+  answers.sessions = {
+    count: 10,
+    by_status: { stopped: 6, running: 3, crashed: 1 },
+    by_recency: { "1d": 4, "7d": 3, "30d": 2, older: 1 },
+  }
   const wrapper = mount(StatsTab, { props: { tab: {} } })
   await flushPromises()
-  const metrics = wrapper.get("[data-test='stats-recency']").findAllComponents(Metric)
-  expect(metrics.map((metric) => metric.props("value"))).toEqual(["4", "7", "9", "1"])
+  expect(wrapper.get("[data-test='stats-running']").text()).toContain("3")
+  const metrics = wrapper.get("[data-test='stats-sessions']").findAllComponents(Metric)
+  expect(metrics.map((metric) => metric.props("value"))).toEqual(["10", "1", "6", "1"])
 })

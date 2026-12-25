@@ -13,6 +13,7 @@ import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useChatStore } from "@/features/chat/store/chat"
 import RoomMessage from "@/features/room/message/RoomMessage.vue"
+import { machineOfSender } from "@/features/room/model/rows"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -49,7 +50,6 @@ const writer = computed(() => {
 const homeNode = computed(() => {
   const inst = instances.current
   if (props.message.role !== "channel" || !props.message.senderId || !inst) return ""
-  const c = (inst.creatures || []).find((c) => c.name === props.message.sender)
-  return c ? c.home_node || inst.home_node || "_host" : ""
+  return machineOfSender(inst, props.message.sender)
 })
 </script>
