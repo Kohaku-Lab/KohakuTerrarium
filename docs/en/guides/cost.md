@@ -135,8 +135,9 @@ the others spent every few seconds; while the machines do not reach each other, 
 stop with the next request once they do again.
 
 A creature that you add yourself has a count of its own, and in a forked session every count begins at zero. A
-[bud](become-two.md) begins at zero too, and what it costs also counts for the limit of its original while both are in
-the session. A limit for everything is set at the provider, for example a monthly limit on the key.
+[bud](become-two.md) that you make begins at zero too, with the same limit for itself: two creatures can then spend twice
+as much. One that a creature makes is its child, and counts for it. A limit for everything is set at the provider, for
+example a monthly limit on the key.
 
 ## See also
 

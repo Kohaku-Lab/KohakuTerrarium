@@ -15,6 +15,7 @@ import pytest
 import yaml
 from fastapi import FastAPI, Request
 
+import kohakuterrarium.terrarium.budding.bud as budding
 from kohakuterrarium.cli.usage import usage_cli
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.errors import KTError
@@ -32,6 +33,7 @@ from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.studio.sessions.summary import tracking
 from kohakuterrarium.studio.usage.spent import spent, used_since
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.budding.asked import BudAsked
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
@@ -308,12 +310,25 @@ async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
         assert len(bill.calls) == 4
         assert (await eva.agent.run("and now?")).ok
 
-        # Nor is a bud a way past it, though the user made it and it began at zero.
+        # A bud of the user begins at zero with the same limit for itself; one that a
+        # creature made is its child.
         bud = await engine.bud(ann, name="bud")
-        assert paid_usd(await bud.agent.whole_cost()) == 0
-        await bud.agent.run("and now?")
+        mine = await budding.bud(engine, ann, BudAsked(name="mine"), parent=ann)
+        await mine.agent.run("and now?")
         assert len(bill.calls) == 5
-        await engine.remove_creature(bud.creature_id)
+        assert (await bud.agent.run("and now?")).ok
+        plugins = {one: one.agent.plugins.get_plugin("budget") for one in (ann, bud)}
+        shown = {one.name: plugin.ui_state() for one, plugin in plugins.items()}
+        assert (shown["ann"]["bud_of"], shown["ann"]["buds"]) == ("", ["bud"])
+        assert (shown["bud"]["bud_of"], shown["bud"]["buds"]) == ("ann", [])
+        assert shown["bud"]["axes"]["cost"]["hard"] == limit["cost_budget"]["hard"]
+        about = {
+            n: {g["what"]: g["names"] for g in p.gaps()}
+            for n, p in zip(shown, plugins.values())
+        }
+        assert about == {"ann": {"cost_buds": ["bud"]}, "bud": {"cost_bud_of": ["ann"]}}
+        for one in (bud, mine):
+            await engine.remove_creature(one.creature_id)
 
         # What is removed was paid all the same.
         await engine.remove_creature(cid.creature_id)

@@ -179,6 +179,7 @@ class BudgetPlugin(BasePlugin):
         budgets = self._budgets
         if budgets is None:
             return {"configured": False, "axes": {}, "hard_walled": False}
+        bud_of, buds = self._apart()
         return {
             "configured": True,
             "axes": budgets.snapshot(),
@@ -186,6 +187,8 @@ class BudgetPlugin(BasePlugin):
             "uncounted": without_price(self._cost) if budgets.cost else [],
             "team": self._team if budgets.cost else 0.0,
             "who": self._who if budgets.cost else "",
+            "bud_of": bud_of,
+            "buds": buds,
         }
 
     async def on_load(self, context: PluginContext) -> None:
@@ -236,14 +239,26 @@ class BudgetPlugin(BasePlugin):
         return {"more": MoreCommand()}
 
     def gaps(self) -> list[dict[str, Any]]:
-        """That money is not counted for the model it runs, or a new creature would."""
+        """Whose money the limit does not count: that of a model without a price, and
+        that of its original and its buds."""
         if self._budgets is None or self._budgets.cost is None:
             return []
+        bud_of, buds = self._apart()
+        found = [("cost_bud_of", [bud_of] if bud_of else []), ("cost_buds", buds)]
         context = self._context
         model, why = context.uncounted if context is not None else default_uncounted()
-        if not why:
-            return []
-        return [{"what": f"cost_{why}", "names": [model], "first": True}]
+        found.insert(0, (f"cost_{why}", [model] if why else []))
+        return [
+            {"what": what, "names": names, "first": True}
+            for what, names in found
+            if names
+        ]
+
+    def _apart(self) -> tuple[str, list[str]]:
+        """Whose bud the creature is, and its own buds, when it has a money limit."""
+        if self._context is None or self._budgets is None or self._budgets.cost is None:
+            return "", []
+        return self._context.counted_apart
 
     async def _count_money(self) -> None:
         if self._context is None or self._budgets is None or self._budgets.cost is None:

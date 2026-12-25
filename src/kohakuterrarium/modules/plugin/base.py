@@ -459,6 +459,13 @@ class PluginContext:
         return await team.costs() if team is not None else []
 
     @property
+    def counted_apart(self) -> tuple[str, list[str]]:
+        """The creature that this one is a bud of, empty for none, and its own buds: the
+        money of neither is in :meth:`team_costs`."""
+        team = getattr(self._host_agent, "team_money", None)
+        return (team.bud_of(), team.buds_apart()) if team is not None else ("", [])
+
+    @property
     def uncounted(self) -> tuple[str, str]:
         """The model of the creature and why money for it cannot be counted, see
         :func:`~kohakuterrarium.llm.cost.uncounted_for`; empty when it can."""

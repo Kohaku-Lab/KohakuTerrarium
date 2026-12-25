@@ -10,6 +10,8 @@
         <el-progress :percentage="percent(axis)" :status="axis.last_alarm === 'hard' || axis.last_alarm === 'crash' ? 'exception' : axis.last_alarm === 'soft' ? 'warning' : ''" :show-text="false" />
         <span v-if="axis.name === 'cost' && team" class="text-warm-500" data-test="own-and-team">{{ ownAndTeam(axis) }}</span>
       </div>
+      <div v-if="owner.state.value.bud_of" class="text-warm-500" data-test="bud-of">{{ t("budget.budOf", { name: owner.state.value.bud_of }) }}</div>
+      <div v-if="owner.state.value.buds?.length" class="text-warm-500" data-test="buds">{{ t("budget.buds", { names: owner.state.value.buds.join(", ") }) }}</div>
       <div v-for="why in owner.state.value.uncounted" :key="why" class="text-warm-500" :data-uncounted="why">{{ t(`budget.uncounted.${why}`) }}</div>
       <div v-if="owner.state.value.hard_walled" class="text-coral">{{ t("budget.blocked") }}</div>
     </template>
