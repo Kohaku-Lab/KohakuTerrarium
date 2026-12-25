@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.llm.cost import add_cost
 from kohakuterrarium.session.store.records.channel_activity import ACTIVITY_KEY
+from kohakuterrarium.session.store.records.limit_told import LIMIT_TOLD_KEY
 from kohakuterrarium.session.store.team.latecomers import joins_with
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.vault.io import (
@@ -153,7 +154,7 @@ class Cut:
 
     def keeps_state(self, key: str) -> bool:
         """Whether a row of the state is as it was at the cut."""
-        if key.endswith((USED_BEFORE_KEY, TEAM_MONEY_KEY)):
+        if key.endswith((USED_BEFORE_KEY, TEAM_MONEY_KEY, LIMIT_TOLD_KEY)):
             return False
         return not any(
             key.endswith(of_then) and key.removesuffix(of_then) in self._behind

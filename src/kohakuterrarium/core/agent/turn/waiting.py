@@ -177,6 +177,7 @@ class AgentWaitingMixin:
             self.reads_later.recall(saved)
         else:
             self._keep_activity()
+        self._follow_limit()
         self._mail_kept = {}
         self._keep_mail()
 

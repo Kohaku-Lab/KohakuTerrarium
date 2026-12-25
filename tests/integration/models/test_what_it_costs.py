@@ -706,6 +706,11 @@ async def test_a_goal_rests_at_the_money_limit_until_more_is_allowed(bill, tmp_p
             assert "money limit of $" in stop_text(stopped)
             return stopped
 
+        def stops(engine, name: str) -> list[str]:
+            [one] = [c for c in engine.list_creatures() if c.name == name]
+            events = one.agent.session_store.get_events(name)
+            return [e["error"] for e in events if e["type"] == "processing_error"]
+
         await asyncio.wait_for(rests(service, "lead", False), 30)
         await asyncio.wait_for(rests(service, "below", True), 30)
         calls = len(bill.calls)
@@ -723,6 +728,8 @@ async def test_a_goal_rests_at_the_money_limit_until_more_is_allowed(bill, tmp_p
         await wait_until(lambda: len(bill.calls) >= calls + 2, timeout=30)
         await asyncio.wait_for(rests(service, "lead", False), 30)
         calls = len(bill.calls)
+        told = stops(engine, "lead")
+        assert len(told) == 2
 
     # After a restart it still rests.
     async with Terrarium(session_dir=str(sessions)) as engine:
@@ -731,6 +738,8 @@ async def test_a_goal_rests_at_the_money_limit_until_more_is_allowed(bill, tmp_p
         await asyncio.wait_for(rests(service, "lead", False), 30)
         await asyncio.wait_for(rests(service, "below", True), 30)
         assert len(bill.calls) == calls
+        # The user was told of this limit before, and is not told again.
+        assert stops(engine, "lead") == told
 
 
 def stopped_of(row: dict) -> dict:

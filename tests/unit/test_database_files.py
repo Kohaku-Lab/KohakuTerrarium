@@ -69,6 +69,7 @@ PLAIN = {
     "studio/sessions/pearls/giving.py": "files of a pearl",
     "studio/sessions/pearls/reading.py": "files of a pearl",
     "studio/sessions/questions.py": "pictures and other artifacts",
+    "terrarium/drive/snapshot/saved.py": "writes a copy into a folder of its own",
     "terrarium/drive/split_intent.py": "a JSON file",
     "terrarium/session/record_copy.py": "pictures and other artifacts",
 }

@@ -66,6 +66,7 @@ store/
     ├── channels.py      ChannelRecordsMixin
     ├── rooms.py         RoomRecordsMixin        what is new, decided or said in a channel
     ├── channel_activity.py                      in which turns a creature last wrote in each channel; a fork forgets it
+    ├── limit_told.py                            the limit a creature last told the user of; a fork forgets it
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
     ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
