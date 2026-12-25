@@ -18,6 +18,7 @@
  *   virtual:kt-texts/deletion/<language> the topics that only the question before a deletion shows
  *   virtual:kt-texts/modules/<language>  the words for tools and plugins, from the Python package
  *   virtual:kt-texts/failures/<language> what KT says of a failed tool call, from the Python package
+ *   virtual:kt-texts/lessons/<language>  the words of the lessons on the pages, from the Python package
  *   virtual:kt-texts/start/en            the texts of the app the first screen can ask for
  *   virtual:kt-texts/loaders             language → loader of the same of all groups but the session, and of Element Plus's own texts, without English
  *   virtual:kt-texts/later               language → loader of all other texts, for the views opened later
@@ -54,6 +55,7 @@ const ofPython = (path) =>
 const SHARED = {
   modules: ofPython("builtins/module_words"),
   failures: ofPython("builtins/tool_words"),
+  lessons: ofPython("studio/lessons/texts"),
 }
 const wordsFile = (folder, language) => `${SHARED[folder]}/${language}.json`
 

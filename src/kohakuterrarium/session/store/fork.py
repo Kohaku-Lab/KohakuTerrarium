@@ -19,6 +19,7 @@ from kohakuterrarium.session.building import (
 from kohakuterrarium.session.own.seals import goes_on_as
 from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
 from kohakuterrarium.core.conversation.file_note import NOT_IN_BRANCH
+from kohakuterrarium.core.scratchpad import entries_until
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.store.records.allowed import GRANTED
@@ -410,13 +411,20 @@ def _fill_child(
     at_event_id = at.at_event_id
     cut = Cut(source, taken)
     moment = moment_of(taken, at_event_id) if at.moment is None else at.moment
-    known = None if at.is_mixed or not at.who else at_event_id
-    then = team_then(source, moment, _creature_of(at.who), known)
-    later = cut.latecomers() | then.apart
+    cut_at = at_event_id if at.who else None
+    then = team_then(source, moment, _creature_of(at.who), cut_at)
+    # Who had not done anything yet has its first event behind the cut as well.
+    there = then.names if then.is_known else ()
+    later = cut.latecomers().difference(there) | then.apart
     of_later = tuple(f"{agent}:" for agent in later)
-    in_range = [one for one in in_range if not one[0].startswith(_logs_of(then.apart))]
     child_meta = dict(parent_meta)
     then.change_meta(child_meta)
+    # The history of a bud begins with that of its original, whose team may be another.
+    begun_with = source.with_originals(
+        one for one in child_meta.get("agents") or () if one not in later
+    )
+    strange = _logs_of(then.apart.difference(begun_with))
+    in_range = [one for one in in_range if not one[0].startswith(strange)]
     child_meta = meta_of_its_own(child_meta)
     # Child identity and lineage replace parent-local metadata after copying;
     # some records belong only to the parent.
@@ -510,6 +518,8 @@ def _fill_child(
     for agent in saved_agents(source):
         if agent in later:
             continue
+        if notes := source.load_note_entries(agent):
+            dest.save_state(agent, notes=entries_until(notes, moment))
         clear_checkpoints(dest, agent)
         end = at.end_of(agent, source.global_max_event_id)
         # The event at the fork point may be another one now.

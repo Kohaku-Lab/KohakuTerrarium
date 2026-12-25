@@ -156,6 +156,32 @@ describe("chat store — websocket ownership", () => {
     }
   })
 
+  it("connects at once to a session that runs again, however long it has tried in vain", () => {
+    vi.useFakeTimers()
+    try {
+      const sockets = installFakeWebSocket()
+      const chat = useChatStore()
+      const instance = {
+        id: "back",
+        graph_id: "back",
+        type: "creature",
+        creatures: [{ name: "kohaku" }],
+        channels: [],
+      }
+      chat.initForInstance(instance)
+      for (let tries = 0; tries < 6; tries++) {
+        sockets.at(-1).onclose()
+        vi.advanceTimersByTime(10000)
+      }
+      sockets.at(-1).onclose()
+      const before = sockets.length
+      chat.initForInstance(instance)
+      expect(sockets).toHaveLength(before + 1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("releases in-flight branch operations without an error when the socket drops", () => {
     vi.useFakeTimers()
     try {

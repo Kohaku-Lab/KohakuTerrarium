@@ -362,6 +362,9 @@ changed there.
   Args: `config_path` (required; path or `@pkg/creatures/<name>`), `name`,
   `task`, `channels`, `spawn_limit`, `llm`, `pwd`, and `machine` where a host
   connects several: the child runs there, with its folder sent along.
+  With `bud_of` in place of `config_path` the child is a
+  [bud](../guides/become-two.md) of that creature and knows what it knows; pass
+  the folder of that creature as `pwd` to let both work in the same one.
 - **`group_remove_node`**: Remove a creature. Its children and channels go to
   its creator unless `subtree` is true. A change that cuts the graph in two is
   left to privileged nodes; it then
@@ -512,6 +515,8 @@ and if that is none of the six, the language of the region; else it is English.
 | `/channels` | | List the channels the creature is on. |
 | `/drives [list\|show\|create\|pause\|resume\|wake\|cancel\|progress]` | | List [Drives](../guides/programmatic-drive.md) and change them. |
 | `/spawn <recipe>` | | Start another creature from a config. For privileged creatures. |
+| `/bud [--same] [--name NAME] [text]` | | Let the creature [become two](../guides/become-two.md). `text` is said to the new one; with `--same` it works in the same folder. |
+| `/give-back [name]` | `/give_back` | A creature that came out of another writes down what that one should know, and leaves. |
 | `/start [name]` | | Start a stopped creature. |
 | `/stop [name]` | | Stop the creature, or the named one. |
 | `/exit` | `/quit`, `/q` | Leave. |

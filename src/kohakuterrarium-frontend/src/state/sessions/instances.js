@@ -322,6 +322,8 @@ function _mapSession(data) {
     // An agent outside KT that visits the session: `{last_seen, waiting}`.
     guest: c.guest || null,
     look: c.look || "",
+    // The creature it is a bud of: `{creature_id, name}`.
+    bud_of: c.bud_of || null,
     // What its config says and KT cannot use: `{text, said}`, English and translations.
     config_notes: c.config_notes || [],
     // What stands over it until the user acts: a guard that fails, parts left out.

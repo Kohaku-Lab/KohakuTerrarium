@@ -232,6 +232,7 @@ class LiveHistoryIndex:
         That is ``(indexed, recorded)`` events, or None when all are indexed. The
         work goes on, slower while nobody waits for it.
         """
+        names = await self._store.run(self._store.with_originals, names)
         self._awaited += wait > 0
         try:
             ended = await self._bring_up(
@@ -346,7 +347,7 @@ class LiveHistoryIndex:
         if meaning is None:
             hits = await self._store.run(self._by_keyword, query, k, wanted)
         elif mode == "semantic":
-            hits = await self._store.run(self._history.results, meaning)
+            hits = await self._store.run(self._history.results, meaning, wanted)
         else:
             hits = await self._store.run(self._by_both, query, meaning, k, wanted)
         hits.reading = reading
@@ -365,14 +366,14 @@ class LiveHistoryIndex:
 
     def _by_keyword(self, query: str, k: int, wanted: HistoryFilter) -> SearchHits:
         return self._history.keyword_results(
-            *self._history.rank_keywords(query, k, wanted)
+            *self._history.rank_keywords(query, k, wanted), wanted
         )
 
     def _by_both(
         self, query: str, meaning: list, k: int, wanted: HistoryFilter
     ) -> SearchHits:
         words, _ = self._history.rank_keywords(query, k * 2, wanted)
-        return self._history.results(fuse([words, meaning], k))
+        return self._history.results(fuse([words, meaning], k), wanted)
 
     async def _search_meaning(
         self,
@@ -416,7 +417,10 @@ class LiveHistoryIndex:
         if not complete and done < total:
             notice = f"Search by meaning covers {done * 100 // total}% of the history"
             notice += f": {failure}" if failure else "; the rest is being indexed."
-        return scan.hits() if scan is not None else [], notice
+        if scan is None:
+            return [], notice
+        hits = await self._store.run(self._history.visible, scan.hits(), wanted)
+        return hits, notice
 
 
 def _reading_notice(done: int, total: int) -> str:

@@ -31,6 +31,7 @@ from kohakuterrarium.session.resume.images import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from kohakuterrarium.terrarium.budding.descent import read_descent
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
     apply_creature_name,
@@ -312,6 +313,7 @@ async def _resume_reserved_manifest(
                 keep_model=llm is not None,
             )
             creature.agent.left_out.tell_model(creature.agent)
+            creature.descent = await store.run(read_descent, store, item.name)
             apply_creature_name(creature, item.name)
             creature.created_name = saved_first_name(item)
             if item.display_name is not None:

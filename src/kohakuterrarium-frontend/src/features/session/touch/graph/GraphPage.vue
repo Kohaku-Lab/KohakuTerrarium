@@ -1,7 +1,8 @@
 <template>
   <TouchPage :title="t('touch.lab.graph')" :sub="counts" :scroll="false" test-id="phone-tab-graph" @back="$emit('back')">
     <template v-if="columns === 1" #actions>
-      <button type="button" :class="ACTION" :aria-label="t('touch.graph.add')" data-test="graph-add" @click="ctx.openAdd('creature')"><span class="i-carbon-add text-xl" /></button>
+      <LessonEntry id="graph" />
+      <button type="button" :class="ACTION" :aria-label="t('touch.graph.add')" data-test="graph-add" data-control="session.add-creature" @click="ctx.openAdd('creature')"><span class="i-carbon-add text-xl" /></button>
     </template>
     <GraphSurface v-if="columns === 2" class="flex-1 min-h-0" :store-key="`v2:${ctx.sessionId.value}`" :session-id="ctx.sessionId.value" lock-session />
     <template v-else>
@@ -17,7 +18,7 @@
           <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ picked.line }}</span>
         </span>
         <button v-if="picked.kind === 'creature'" type="button" :class="ACTION" :aria-label="t('touch.session.aboutCreature', { name: picked.name })" data-test="graph-about" @click="ctx.openSheet('agent', { name: picked.name })"><span class="i-carbon-information text-xl" /></button>
-        <button type="button" :class="ACTION" :aria-label="t('touch.graph.linksOf', { name: picked.name })" data-test="graph-links" @click="openLinks(selected)"><span class="i-carbon-connect text-xl" /></button>
+        <button type="button" :class="ACTION" :aria-label="t('touch.graph.linksOf', { name: picked.name })" data-test="graph-links" data-control="graph.links" @click="openLinks(selected)"><span class="i-carbon-connect text-xl" /></button>
         <button type="button" class="shrink-0 h-11 px-4 ml-1 rounded-xl bg-iolite text-white active:bg-iolite-shadow text-[15px] font-medium whitespace-nowrap" data-test="graph-chat" @click="openChat">{{ t("touch.graph.chat") }}</button>
       </footer>
       <footer v-else-if="view === 'map'" :class="FOOT" class="flex-wrap gap-x-4 gap-y-1 min-h-14 !px-4 text-[13px] text-warm-600 dark:text-warm-400" data-test="graph-legend">
@@ -43,6 +44,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
+import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { ACTION, FOOT, NOTE } from "@/features/session/touch/files/look"
 import GraphMap from "@/features/session/touch/graph/GraphMap.vue"

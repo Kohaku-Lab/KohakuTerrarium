@@ -17,6 +17,7 @@ verb is a thin client over :mod:`launcher.update_runner`:
 import argparse
 import importlib.metadata
 import shutil
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -30,7 +31,11 @@ from kohakuterrarium.launcher.feeds import (
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import site_packages_dir, terminal_dir, version_dir
-from kohakuterrarium.launcher.tree_ops import read_active_pointer
+from kohakuterrarium.launcher.tree_ops import (
+    knows_limited_accounts,
+    read_active_pointer,
+    session_format,
+)
 from kohakuterrarium.launcher.trouble import kinds as trouble
 from kohakuterrarium.launcher.update_runner import (
     UpdateResult,
@@ -38,7 +43,16 @@ from kohakuterrarium.launcher.update_runner import (
     rollback,
     run_update,
 )
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.container import in_container
+
+load_auth_config = deferred("kohakuterrarium.api.auth.config:load_auth_config")
+limited_accounts = deferred(
+    "kohakuterrarium.api.auth.accounts.first_admin:limited_accounts"
+)
+
+logger = get_logger(__name__)
 
 
 def _print(line: str) -> None:
@@ -152,6 +166,7 @@ def self_update_cli(args: argparse.Namespace) -> int:
         return _check(cur)
 
     if args.rollback:
+        left = read_active_pointer()
         result = rollback()
         if not result.ok:
             _tell_failed(
@@ -160,6 +175,13 @@ def self_update_cli(args: argparse.Namespace) -> int:
             return 1
         back = "KT is back at {version} from its next start on."
         _print(say(back, version=result.version))
+        if left and session_format(result.version) < session_format(left.version):
+            older = (
+                "{version} opens your conversations as it left them. What was said and "
+                "done since is there again once you return to {current}."
+            )
+            _print(say(older, version=result.version, current=left.version))
+        _tell_unlimited(result.version)
         return 0
 
     if args.dry_run:
@@ -193,6 +215,27 @@ def self_update_cli(args: argparse.Namespace) -> int:
     _print(say(updated, version=result.version))
     _tell_of_others()
     return 0
+
+
+def _tell_unlimited(version: str) -> None:
+    """Say which accounts ``version`` would not keep to their folders."""
+    if knows_limited_accounts(version):
+        return
+    try:
+        count = limited_accounts(load_auth_config())
+    except (OSError, sqlite3.Error) as exc:
+        logger.warning("cannot read the accounts", error=str(exc))
+        return
+    one = (
+        "{version} does not know limits to folders: 1 account could then use all "
+        "folders and run commands."
+    )
+    many = (
+        "{version} does not know limits to folders: {count} accounts could then use "
+        "all folders and run commands."
+    )
+    if count:
+        _print(say(one if count == 1 else many, version=version, count=count))
 
 
 def _tell_of_others() -> None:

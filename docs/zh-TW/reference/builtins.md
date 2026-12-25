@@ -253,7 +253,8 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
   不能有生物時沒有這個工具。設定檔中的 `group_spawn_child` 是同一個工具。
   參數：`config_path`（必填；路徑或 `@pkg/creatures/<name>`）、`name`、`task`、
   `channels`、`spawn_limit`、`llm`、`pwd`；主機連接多台機器時還有 `machine`：孩子在
-  那台機器上執行，它的資料夾會一起送去。
+  那台機器上執行，它的資料夾會一起送去。用 `bud_of` 代替 `config_path` 時，孩子是從那隻生物
+  [分化](../guides/become-two.md)出來的，知道它知道的一切；`pwd` 填那隻生物的資料夾，兩隻就在同一個資料夾工作。
 - **`group_remove_node`**：移除一隻生物。它的孩子與頻道交給它的建立者，除非
   `subtree` 為 true。會把圖切成兩半的變更留給特權節點，此時圖會
   [自動分裂](../concepts/glossary.md#auto-split--auto-merge--自動分裂--自動合併)。
@@ -378,6 +379,8 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/channels` | | 列出這隻生物所在的頻道。 |
 | `/drives [list\|show\|create\|pause\|resume\|wake\|cancel\|progress]` | | 列出並修改 [從 Python 使用驅力](../guides/programmatic-drive.md)。 |
 | `/spawn <recipe>` | | 從設定啟動另一隻生物。限特權生物。 |
+| `/bud [--same] [--name 名字] [text]` | | 讓這隻生物[分化成兩隻](../guides/become-two.md)。`text` 是對新的那隻說的話；加上 `--same` 就在同一個資料夾工作。 |
+| `/give-back [name]` | `/give_back` | 分化出來的生物寫下原本那隻該知道的事，然後離開。 |
 | `/start [name]` | | 啟動已停止的生物。 |
 | `/stop [name]` | | 停止這隻生物，或指定的生物。 |
 | `/exit` | `/quit`, `/q` | 離開。 |

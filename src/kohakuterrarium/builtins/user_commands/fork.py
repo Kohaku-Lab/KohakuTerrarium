@@ -63,6 +63,20 @@ def _fork_to_file(
         child.close(update_status=False)
 
 
+async def _fork_team(
+    context: UserCommandContext, event_id: int | None, name: str | None
+) -> dict | None:
+    """The fork of a team that is on several machines, made by the host.
+
+    None without a host, and when the session of the creature is the whole team.
+    """
+    host = getattr(context.extra.get("engine"), "_fork_link", None)
+    creature_id = context.extra.get("creature_id")
+    if host is None or not creature_id:
+        return None
+    return await host.fork(creature_id, event_id, name)
+
+
 def forked_answer(say: Say, event_id: int, path: str, missing: Sequence[str]) -> str:
     """What the command answers; ``missing`` was in the team and is not in the fork."""
     said = say(
@@ -97,7 +111,9 @@ class ForkCommand(BaseUserCommand):
         store = agent.session_store
         target_path = _suggest_target_path(store.path, name)
         try:
-            fork = await store.run(_fork_to_file, store, target_path, event_id, name)
+            fork = await _fork_team(context, event_id, name) or await store.run(
+                _fork_to_file, store, target_path, event_id, name
+            )
         except Exception as e:
             logger.warning("Fork failed", error=str(e), exc_info=True)
             return UserCommandResult(error=say("Fork failed: {error}", error=e))

@@ -186,7 +186,7 @@ keychain = [
 # ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
 # one-line installers include it.
 ktui = [
-    "kohakutui>=0.3.16",
+    "kohakutui>=0.3.17",
 ]
 
 full = [
@@ -227,6 +227,7 @@ exclude = ["kohakuterrarium-frontend*"]
 "kohakuterrarium.builtins.tool_words" = ["*.json"]
 "kohakuterrarium.studio.gems" = ["creature/*"]
 "kohakuterrarium.studio.raising.keeper" = ["creature/*"]
+"kohakuterrarium.studio.lessons" = ["lessons.json", "texts/*.json"]
 "kohakuterrarium.studio.manage.point" = ["controls.json"]
 "kohakuterrarium.computer.linux.system" = ["Dockerfile", "*.sh", "tint2rc"]
 "kohakuterrarium.computer.windows.seat" = ["*.ps1"]

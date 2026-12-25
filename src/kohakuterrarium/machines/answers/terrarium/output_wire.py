@@ -11,8 +11,10 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any, Protocol
 
+from kohakuterrarium.core.agent.turn.inbound import INBOUND_EVENT
 from kohakuterrarium.core.channel import generate_message_id
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
@@ -25,7 +27,8 @@ from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.machines.answers.telling import absent_sender, tell_sender
-from kohakuterrarium.session.unread_mail import until_kept
+from kohakuterrarium.session.history.inbound import RESTARTED
+from kohakuterrarium.session.unread_mail import left_unread, until_kept
 from kohakuterrarium.terrarium.spawn.cut_off import WAITS, go_up, leave_note
 from kohakuterrarium.terrarium.wiring.output import inbound_notice
 from kohakuterrarium.utils.logging import get_logger
@@ -374,6 +377,8 @@ class TerrariumOutputWireAdapter:
             await until_kept(target_agent)
             go_up(self._engine, creator, stands=bool(text))
             return {"delivered": True}
+        if await _was_given(target_agent, event, source_id):
+            return {"delivered": True}
         if not getattr(target_agent, "_running", False):
             return {"delivered": False, "error": "target not running"}
         event.notice = inbound_notice(
@@ -402,6 +407,37 @@ class TerrariumOutputWireAdapter:
 
 async def _has_arrived(sent: asyncio.Future[Delivery] | None) -> bool:
     return sent is not None and await sent is Delivery.ARRIVED
+
+
+async def _was_given(agent: Any, event: TriggerEvent, source_id: str) -> bool:
+    """Whether ``agent`` got an output already whose sender was restarted after it."""
+    store = getattr(agent, "session_store", None)
+    if event.context.get("source_event_type") != RESTARTED or store is None:
+        return False
+    if store.closed:
+        return False
+    return await store.run(_has_output, store, agent.config.name, event, source_id)
+
+
+def _has_output(store: Any, agent: str, event: TriggerEvent, source_id: str) -> bool:
+    """Whether the record of ``agent`` has the text of ``event``, of the same turn of its
+    source, or keeps it for the next turn (requires blocking)."""
+    source = str(event.context.get("source_name") or source_id)
+    said_in = int(event.context.get("turn_index") or 0)
+    text = event.get_text_content().strip() or str(event.prompt_override or "")
+    told = str(event.prompt_override or text)
+    if any(one["text"] == told for one in left_unread(store, agent)):
+        return True
+    for row in store.iter_events_reversed(agent):
+        notice = row.get("notice") or {}
+        if row.get("type") != INBOUND_EVENT or notice.get("from") != source:
+            continue
+        turn = int(notice.get("source_turn_index") or 0)
+        if turn < said_in:
+            return False
+        if turn == said_in and text in render_content_text(row.get("content")):
+            return True
+    return False
 
 
 def _event_from_dict(data: dict[str, Any]) -> TriggerEvent:

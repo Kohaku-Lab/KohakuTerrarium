@@ -130,10 +130,10 @@ class InfoTool(BaseTool):
 
     @staticmethod
     def _mark_manual_read(name: str, context: ToolContext | None) -> None:
-        """Unlock tools that require an explicit manual read before use."""
+        """Unlock a tool that is called only once its documentation was read."""
         if not context or not context.agent:
             return
         tool = context.agent.registry.get_tool(name)
-        if tool and isinstance(tool, BaseTool) and tool.require_manual_read:
+        if tool and isinstance(tool, BaseTool):
             tool._manual_read = True
             logger.debug("Manual read unlocked", tool_name=name)

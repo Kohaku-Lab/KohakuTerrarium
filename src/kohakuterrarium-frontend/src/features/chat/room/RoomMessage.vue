@@ -9,7 +9,7 @@
           <RoomFace v-if="touch" class="room-name-face" :name="message.sender" />
           <button v-if="room" type="button" class="room-name-button kt-tap-around truncate" :title="t('room.openChat', { name: message.sender })" data-test="room-sender" @click="room.openCreature(message.sender)">{{ message.sender }}</button>
           <span v-else class="truncate">{{ message.sender }}</span>
-          <SiteChip v-if="site" :node-id="site" />
+          <SiteChip v-if="site && namesSite" :node-id="site" />
         </div>
         <div v-if="decided" class="room-decided" data-test="room-decided"><span class="i-carbon-checkmark-outline" />{{ t("room.decided") }}</div>
         <RoomQuote v-if="message.quote" :id="room ? message.replyTo : ''" class="mb-1.5" :quote="message.quote" @jump="(id) => room.jumpTo(id, message)" />
@@ -87,6 +87,8 @@ const time = computed(() => (opensTime(props.message, props.prevMessage) ? momen
 const comings = computed(() => room?.comings.value.get(id.value) || [])
 const parted = computed(() => !!room?.comings.value.has(messageId(props.prevMessage)))
 const opens = computed(() => fresh.value || parted.value || opensRun(props.message, props.prevMessage))
+// Another machine is named with its creatures, the computer of the server once in the room.
+const namesSite = computed(() => props.site !== "_host" || !room || room.firstFromServer.value === id.value)
 const decided = computed(() => (room ? room.isDecided(props.message) : !!props.message.decided))
 const later = computed(() => room?.laterOf(props.message) || [])
 const apart = computed(() => room?.answeredApart(props.message) || [])

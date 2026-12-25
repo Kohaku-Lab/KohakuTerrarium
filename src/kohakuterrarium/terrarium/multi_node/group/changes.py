@@ -16,7 +16,7 @@ from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
 from kohakuterrarium.terrarium.multi_node.away.removed_creatures import RemovedCreature
 from kohakuterrarium.terrarium.multi_node.away.stopped_sessions import keep_running
 from kohakuterrarium.terrarium.multi_node.channels.edits import note_deleted
-from kohakuterrarium.terrarium.multi_node.earlier import send_earlier
+from kohakuterrarium.terrarium.multi_node.channels.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.group.settle import Settled, as_known, settle
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
@@ -129,7 +129,8 @@ class ClusterChanges:
                 ids = (one, *member.former_ids)
                 self._group.kin.removed(ids, heir, absent)
         finally:
-            await self._service.list_creatures()
+            team = {part["machine"] for part in self._parts}
+            await self._service.list_creatures(nodes=team)
             await self._settle(changed)
         return {"waiting": waiting}
 
@@ -356,7 +357,7 @@ class ClusterChanges:
         if not has_end:
             given = {"creature_id": other, "channel": edge["channel"]}
             await self._ask(beside, "unwire", direction=back, **given)
-        await self._service.list_creatures()
+        await self._service.list_creatures(nodes={beside["machine"]})
         return done
 
     async def _settle(self, changed: Iterable[str]) -> Settled:

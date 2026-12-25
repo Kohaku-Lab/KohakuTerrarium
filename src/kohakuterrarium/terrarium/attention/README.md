@@ -39,7 +39,7 @@ else. One that names it, or answers it, is read at once; of the others the last 
 its next turn. With a first task on the way all wait for that. It gets nothing from before
 its own last message there or before it left the channel. `will_join` notes what only the
 one that wires it knows; the host sends a machine the messages of the others with it
-(`multi_node/earlier.py`).
+(`multi_node/channels/earlier.py`).
 
 ## Who reads it too
 

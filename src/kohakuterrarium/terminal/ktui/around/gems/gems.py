@@ -54,6 +54,14 @@ class Gems:
         except RemoteError as exc:
             self.shell.kt.refused(exc)
 
+    async def new(self) -> None:
+        """Set one up, then what can be done with it."""
+        try:
+            if made := await setup.new(self.shell):
+                await self._look_after(made)
+        except RemoteError as exc:
+            self.shell.kt.refused(exc)
+
     async def _named(self, name: str) -> str:
         gems = await self.shell.kt.get(GEMS)
         for gem in gems:

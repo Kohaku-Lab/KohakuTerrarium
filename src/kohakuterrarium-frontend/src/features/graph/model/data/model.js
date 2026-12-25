@@ -6,7 +6,8 @@
  * Edge kinds:
  *   channel  creature ↔ channel membership (`mode`: send | listen | both)
  *   wire     turn-end output wiring, creature → creature
- *   lineage  spawned-by link, parent creature → child creature
+ *   lineage  spawned-by link, parent creature → child creature; with `bud`, from a
+ *            creature to the one that came out of it (`spawned`: at its own wish)
  *   direct   direct message reach, creature → creature: a privileged
  *            creature reaches every unprivileged member (`implicit`); any
  *            creature that sends on another's direct channel reaches its
@@ -79,6 +80,8 @@ function normalizeCreature(raw, { sessionId, sessionHost, hasRoot, asks }) {
     // The chat store aliases this creature as the "root" tab only when the session has a root.
     root: !!raw.is_root && hasRoot,
     parentId: raw.parent_creature_id || null,
+    // The creature it is a bud of: `{creature_id, name}`.
+    budOf: raw.bud_of || null,
     // How many may live below it (`features/graph/model/data/spawn.js`); null for a server that does not say.
     spawn: raw.spawn && "limit" in raw.spawn ? raw.spawn : null,
     recipeRootId: raw.recipe_root_id || null,
@@ -283,8 +286,22 @@ export function buildGraphModel(snapshot, asks = saysItAsks) {
 
   countTeams(creatures)
   const creatureById = new Map(creatures.map((c) => [c.id, c]))
+  for (const bud of creatures) {
+    const of = bud.budOf?.creature_id
+    if (!creatureById.has(of)) continue
+    edges.push({
+      id: `bud:${of}:${bud.id}`,
+      kind: "lineage",
+      bud: true,
+      spawned: bud.parentId === of,
+      source: of,
+      target: bud.id,
+      sessionId: bud.sessionId,
+    })
+  }
   for (const child of creatures) {
     if (!child.parentId || !creatureById.has(child.parentId)) continue
+    if (child.budOf?.creature_id === child.parentId) continue
     edges.push({
       id: `lin:${child.parentId}:${child.id}`,
       kind: "lineage",

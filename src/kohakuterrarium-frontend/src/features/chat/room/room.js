@@ -20,6 +20,7 @@ import {
   findRow,
   isMine,
   laterReaders,
+  machineOfSender,
   messageId,
   reaches,
   saidAt,
@@ -233,6 +234,12 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     return comingsAfter(rows.value, lines.map(named))
   })
 
+  // The first message from the computer of the server: only that one names it.
+  const firstFromServer = computed(() => {
+    const from = (row) => row.senderId && machineOfSender(ctx.instance.value, row.sender)
+    return messageId(rows.value.find((row) => from(row) === "_host"))
+  })
+
   // ── State under the last message ─────────────────────────────────
   /** What members of the room ask the user; each stands still until it has its answer. */
   const asks = computed(() =>
@@ -337,6 +344,7 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     readNow,
     readHere,
     comings,
+    firstFromServer,
     /** The parts of the column the room works with: `{ focus, insertName }` and its viewport. */
     useComposer: (value) => (composer = value),
     useViewport: (value) => (viewport.value = value),

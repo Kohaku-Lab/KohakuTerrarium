@@ -6,7 +6,7 @@ is implemented by the sibling ``creature_*.py`` modules.
 """
 
 import asyncio
-from contextlib import suppress
+from contextlib import AbstractAsyncContextManager, suppress
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
@@ -345,7 +345,15 @@ async def _start_remote_terrarium(
     )
 
 
-def list_sessions(service: "TerrariumService") -> list[SessionListing]:
+async def listed_sessions(service: "TerrariumService") -> list[SessionListing]:
+    """:func:`list_sessions` for the event loop; only names are read off it."""
+    return list_sessions(service, await asyncio.to_thread(listings_here, service))
+
+
+def list_sessions(
+    service: "TerrariumService",
+    here: tuple[list[SessionListing], set[str]] | None = None,
+) -> list[SessionListing]:
     """List every active session (one per graph).
 
     Includes both the graphs of this computer (walked off its engine) AND
@@ -364,9 +372,12 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
     without it the user sees two rail entries after a cross-node connect.
 
     A session that is still being resumed is not listed: creatures of it are missing.
+    ``here`` are the :func:`listings_here`, when they are read already. All else is of
+    one moment on the event loop.
     """
     meta_registry = meta_for(service)
-    out, coming = listings_here(service)
+    out, coming = here or listings_here(service)
+    out, coming = list(out), coming | record_of(service).assembling
     seen = {listing.session_id for listing in out}
     for sid in list(meta_registry.keys()):
         meta = meta_registry.get(sid)
@@ -599,6 +610,13 @@ async def _rename_session_now(
     return get_session(service, part)
 
 
+def once_back(
+    service: "TerrariumService", creature_id: str
+) -> AbstractAsyncContextManager[None]:
+    """Wait while a machine is just getting the session of a creature."""
+    return one_resume(*_being_resumed(service, _missed_graph(service, creature_id)))
+
+
 async def rename_creature(
     service: "TerrariumService", creature_id: str, name: str
 ) -> dict:
@@ -611,9 +629,7 @@ async def rename_creature(
     """
 
     async def rename() -> dict:
-        async with one_resume(
-            *_being_resumed(service, _missed_graph(service, creature_id))
-        ):
+        async with once_back(service, creature_id):
             return await _rename_creature_now(service, creature_id, name)
 
     soon = {"creature_id": creature_id, "name": (name or "").strip()}
@@ -640,16 +656,14 @@ async def set_look(
 ) -> dict[str, str]:
     """Show a creature of any machine with another look, from now on."""
     asked = {"creature_id": creature_id, "look": look}
-    async with one_resume(
-        *_being_resumed(service, _missed_graph(service, creature_id))
-    ):
+    async with once_back(service, creature_id):
         if is_creature_here(service, creature_id):
             return await ask_here(service, "sessions.set_look", **asked)
         given = await service.node_call(
             "sessions.set_look", asked, creature=creature_id
         )
         # The host gives nobody else in the team this look.
-        await service.list_creatures()
+        await service.list_creatures(nodes={service.home_of(creature_id)})
         return given
 
 

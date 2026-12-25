@@ -21,6 +21,10 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The servers this device knows: choose one, add one, change its logins. A link from outside opens the adding page. */
+const props = defineProps({
+  /** The page it opens on: `list` or `add`. */
+  first: { type: String, default: "list" },
+})
 const emit = defineEmits(["close"])
 
 // A server that does not answer keeps nobody.
@@ -32,7 +36,7 @@ const hosts = useHostsStore()
 const { answers, ask } = useHostAnswers()
 const { pendingUri, consume } = useConnectIntent()
 
-const page = ref("list")
+const page = ref(props.first)
 const edited = ref(null)
 const link = ref("")
 const depth = computed(() => (page.value === "list" ? 1 : 2))

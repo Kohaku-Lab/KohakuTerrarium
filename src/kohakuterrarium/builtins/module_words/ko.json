@@ -42,6 +42,8 @@
   "settings.moduleInfo.plugin.budget.gap.cost_price.doc": "KT가 이 모델의 가격을 몰라서, 그 비용은 한도에 포함되지 않습니다.",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.label": "여기서는 금액을 셀 수 없습니다",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.doc": "이 모델은 구독으로 지불되므로 한도에 전혀 포함되지 않습니다.",
+  "settings.moduleInfo.plugin.budget.gap.cost_turn.label": "턴 사이에만 확인",
+  "settings.moduleInfo.plugin.budget.gap.cost_turn.doc": "스스로 작동하는 프로그램(예: Antigravity)은 한 턴을 모두 마친 뒤에야 KT가 이 한도를 다시 확인하므로, 긴 턴 하나가 한도를 넘을 수 있습니다.",
   "settings.moduleInfo.plugin.compact.auto": "답변으로 대화가 너무 길어지면 턴이 끝나기를 기다리지 않고 바로 압축을 시작합니다.",
   "settings.moduleInfo.plugin.computer": "크리처가 당신이 고른 컴퓨터 화면에서 일합니다.",
   "settings.moduleInfo.plugin.computer.places.doc": "이 크리처만 쓰는 장소. 비우면 설정의 것을 씁니다.",

@@ -6,7 +6,7 @@ A new kind needs a way into the copy, or a session that is resumed comes back wi
 from pathlib import Path
 
 WAY = {
-    "": "its records and rows, by session/sync.py",
+    "": "its records and rows, by session/sync",
     ".drives": "row by row, by session/state_sync",
     ".artifacts": "file by file, by session/artifact_sync",
     ".lock": "only true of this machine",

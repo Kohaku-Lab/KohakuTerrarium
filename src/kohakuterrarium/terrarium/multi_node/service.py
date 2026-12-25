@@ -64,7 +64,7 @@ from kohakuterrarium.terrarium.multi_node.channels.reading import (
 )
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters, leading_name
-from kohakuterrarium.terrarium.multi_node.earlier import send_earlier
+from kohakuterrarium.terrarium.multi_node.channels.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.multi_node.own.service import OwnNodeService
 from kohakuterrarium.terrarium.multi_node.channels.replication import (
@@ -129,7 +129,7 @@ from kohakuterrarium.terrarium.service.service import (
     LocalTerrariumService,
     TerrariumService,
 )
-from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.session.mirror.writer import SessionMirrorWriter
 from kohakuterrarium.terrarium.service.dto import BranchMutationResult, SentToChannel
 from kohakuterrarium.terrarium.service.guests import MultiNodeGuestServiceMixin
 from kohakuterrarium.terrarium.service.node.calls import MultiNodeCallsMixin

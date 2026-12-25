@@ -151,6 +151,7 @@ SEARCH_COLUMNS = (
     "summary",
     "last_user",
     "last_reply",
+    "given_by",
 )
 
 # Unsupported sort keys fall back to ``last_active``.

@@ -7,6 +7,7 @@ form a stable frontend contract.
 
 import time
 from collections import Counter
+from collections.abc import Collection
 from datetime import datetime
 from typing import Any
 
@@ -15,6 +16,8 @@ from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 
 _RECENCY_BUCKETS = ("1d", "7d", "30d", "older")
+RUNNING = "running"
+STOPPED = "stopped"
 # What became of a session that was running when its process ended.
 _LEFT_RUNNING = {
     run_state.STOP_CRASH: "crashed",
@@ -31,7 +34,6 @@ def _empty() -> dict[str, Any]:
         "by_recency": {b: 0 for b in _RECENCY_BUCKETS},
         "by_format_version": {},
         "agents_top": [],
-        "average_age_seconds": None,
     }
 
 
@@ -45,16 +47,24 @@ def _to_ts(s: str) -> float | None:
         return None
 
 
-def _status(entry: dict[str, Any]) -> str:
-    """The status of a session, judged now for one saved as running."""
-    status = entry.get("status") or "unknown"
-    if status != "running":
-        return status
-    return _LEFT_RUNNING.get(run_state.saved_stop_reason(entry), status)
+def _status(entry: dict[str, Any], running: Collection[str] | None) -> str:
+    """Where a session stands now, as the History list says it.
+
+    ``running`` are the names of those that run; without it the saved record says so.
+    """
+    if running is not None and entry["name"] in running:
+        return RUNNING
+    reason = run_state.saved_stop_reason(entry)
+    if reason in _LEFT_RUNNING:
+        return _LEFT_RUNNING[reason]
+    live = running is None and (entry.get("lifecycle") or {}).get("live")
+    return RUNNING if live and not reason else STOPPED
 
 
-def aggregate_stats(index: SessionIndex | JoinedIndex) -> dict[str, Any]:
-    """Aggregate session counts and age statistics in one index scan."""
+def aggregate_stats(
+    index: SessionIndex | JoinedIndex, running: Collection[str] | None = None
+) -> dict[str, Any]:
+    """Count the sessions of an index in one scan; ``running`` names those that run now."""
     by_config_type: Counter = Counter()
     by_status: Counter = Counter()
     by_format: Counter = Counter()
@@ -62,14 +72,12 @@ def aggregate_stats(index: SessionIndex | JoinedIndex) -> dict[str, Any]:
     by_recency = {b: 0 for b in _RECENCY_BUCKETS}
 
     now = time.time()
-    age_total = 0.0
-    age_count = 0
     count = 0
 
     for entry in index.matching():
         count += 1
         by_config_type[entry.get("config_type") or "unknown"] += 1
-        by_status[_status(entry)] += 1
+        by_status[_status(entry, running)] += 1
         by_format[str(entry.get("format_version", 1))] += 1
         for agent in entry.get("agents") or []:
             if agent:
@@ -78,8 +86,6 @@ def aggregate_stats(index: SessionIndex | JoinedIndex) -> dict[str, Any]:
         if ts is not None:
             age = now - ts
             if age >= 0:
-                age_total += age
-                age_count += 1
                 if age < 86400:
                     by_recency["1d"] += 1
                 elif age < 86400 * 7:
@@ -99,5 +105,4 @@ def aggregate_stats(index: SessionIndex | JoinedIndex) -> dict[str, Any]:
         "by_recency": by_recency,
         "by_format_version": dict(by_format),
         "agents_top": [list(p) for p in agents_counter.most_common(5)],
-        "average_age_seconds": (age_total / age_count) if age_count else None,
     }

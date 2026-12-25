@@ -125,7 +125,7 @@ class GroupHost:
         """
         service = self.service
         if service.home_of(creature_id) is None:
-            await service.list_creatures()
+            await service.list_creatures(nodes={machine})
         if service.home_of(creature_id) != machine:
             raise UnknownAskerError(f"{machine!r} does not run {creature_id!r}")
         own = await part_of(service, machine, creature_id=creature_id)

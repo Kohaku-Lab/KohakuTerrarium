@@ -8,6 +8,8 @@ the desk is told of its channel like one here. Then the worker is ended: its ses
 in the list as one that is away, with the question it asked, and runs again once the
 worker does, with its open question.
 
+``/fork`` copies the whole team, wherever and at whichever of its creatures it is typed.
+
 What the user sets for the whole KT holds on the desk too: how many creatures others may
 start, and whether they ask before changes, wherever the user says so.
 """
@@ -231,6 +233,74 @@ def test_a_session_elsewhere_does_what_one_here_does(tmp_path):
         wait_until_sync(lambda: not answerable(), what="nothing to answer there")
         with desk.start("lab-client", *join):
             wait_until_sync(answerable, what="the question again", timeout=60)
+
+
+def _fork_as_the_page(server: Server, sid: str, creature: str) -> str:
+    said = {"command": "fork", "args": "", "typed": "/fork"}
+    at = f"/api/sessions/{sid}/creatures/{creature}/command"
+    return server.post(at, said)["output"]
+
+
+def _fork_in_the_chat(server: Server, sid: str, creature: str) -> str:
+    at = f"/ws/sessions/{sid}/creatures/{creature}/chat"
+    with connect(server.url.replace("http", "ws") + at) as page:
+        page.send(json.dumps({"type": "input", "content": "/fork", "event_id": "f"}))
+        while True:
+            told = json.loads(page.recv(60))
+            if told.get("activity_type") in ("command_result", "command_error"):
+                return told["detail"]
+
+
+def _fork_as_a_task(server: Server, sid: str, _creature: str) -> str:
+    at = f"/api/sessions/{sid}/task"
+    with server.http.stream("POST", at, json={"text": "/fork"}) as answer:
+        lines = [json.loads(line) for line in answer.iter_lines() if line]
+    return lines[-1]["done"]["answer"]
+
+
+def test_fork_copies_the_whole_team_wherever_it_is_typed(tmp_path):
+    host = Kt(tmp_path / "host", [{"response": "Noted."}])
+    desk = Kt(tmp_path / "desk", [{"response": "Noted."}])
+    pup = host.home / "pup"
+    pup.mkdir()
+    (pup / "config.yaml").write_text("name: pup\nsystem_prompt: You help.\n")
+    body = f"@@config_path={pup}\n@@name=pup\n@@machine={DESK}"
+    add = f"[/group_add_node]\n{body}\n[group_add_node/]"
+    answers = [{"match": "Get help", "response": add}, {"response": "Noted."}]
+    (host.home / "script.json").write_text(json.dumps({"script": answers}))
+    door = f"127.0.0.1:{free_port()}"
+    lab = ("--mode", "lab-host", "--lab-token", TOKEN, "--lab-bind", door)
+    join = ("--host", f"ws://{door}", "--token", TOKEN, "--name", DESK)
+    with host.serve(*lab) as server, desk.start("lab-client", *join):
+        wait_until_sync(
+            lambda: server.get("/api/lab/status")["clients"],
+            what="the worker",
+            timeout=60,
+        )
+        bay = Session(server, host, HERE)
+        bay.say("Get help")
+
+        def team() -> dict[str, str]:
+            rows = server.get(f"/api/sessions/active/{bay.id}/creatures")
+            return {one["name"]: one["creature_id"] for one in rows}
+
+        wait_until_sync(lambda: len(team()) == 2, what="the helper", timeout=60)
+        server.post(
+            f"/api/sessions/{bay.id}/creatures/{team()['pup']}/chat",
+            {"message": "look around"},
+        )
+        alone = Session(server, desk, DESK)
+        alone.say("plan the pier")
+        for sid, names in ((bay.id, team()), (alone.id, {"bay": alone.creature})):
+            for name, creature in names.items():
+                for fork in (_fork_as_the_page, _fork_in_the_chat, _fork_as_a_task):
+                    said = fork(server, sid, creature)
+                    assert "→ " in said, said
+                    copy = Path(said.split("→ ")[1].splitlines()[0])
+                    assert copy.is_relative_to(host.home), said
+                    saved = copy.name.split(".kohakutr")[0]
+                    has = server.get(f"/api/sessions/{saved}/summary")["agents"]
+                    assert sorted(has) == sorted(names), (fork.__name__, name)
 
 
 def test_what_is_set_for_the_whole_kt_holds_on_the_desk(tmp_path):

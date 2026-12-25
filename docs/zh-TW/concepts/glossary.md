@@ -170,6 +170,11 @@ YAML 設定檔。引擎本身永遠存在；配方只是「加入這些生物、
 式 API（`Terrarium.add_creature`、`connect`、`disconnect`）或由生物
 呼叫的[群組工具](#group-tools--群組工具)使用。
 
+## Bud / 芽體
+
+在同一個[圖](#graph--圖)裡，從另一隻生物分化出來的生物。它有那隻到那一刻為止的對話、設定和筆記，之後自己往下走。
+完整說明：[一隻生物分化成兩隻](../guides/become-two.md)。
+
 ## Auto-split / Auto-merge / 自動分裂 / 自動合併
 
 引擎對會影響連通性的拓樸變更的反應。當一次 connect 跨越兩個圖時，引擎

@@ -433,8 +433,6 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         name="second",
     )
     member = team["creatures"][0]["creature_id"]
-    answer = {"line": "/status", "output": "fine", "error": None}
-    assert await ask("creatures.keep_answer", creature_id=member, **answer)
     order = {"text": "Count the tiles.", "background_wait": 0}
     task = {"order": order, "authority": asker, "language": "en"}
     done = await ask("creatures.task", creature_id=member, **task)

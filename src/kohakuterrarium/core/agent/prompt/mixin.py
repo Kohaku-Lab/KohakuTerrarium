@@ -17,6 +17,7 @@ from kohakuterrarium.core.agent.prompt.change import (
     names_turned_off,
     section_change,
 )
+from kohakuterrarium.core.agent.prompt.sizes import PIN_SECTION
 from kohakuterrarium.core.agent.prompt.tools import (
     add_tool_change,
     sent_schemas,
@@ -54,7 +55,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-PIN_SECTION = "pin:"
 # A server may be given more context meanwhile.
 _ROOM_HOLDS_S = 24 * 3600.0
 # How often within the life of a cache the time of a request is written down.
@@ -162,6 +162,10 @@ class AgentPromptMixin:
         message = self._system_message()
         content = message.content if message is not None else ""
         return content if isinstance(content, str) else ""
+
+    def prompt_parts(self) -> list[Section]:
+        """What stands before the conversation in a request: the prompt and the pins."""
+        return self._told_sections()
 
     def prompt_changes(self) -> list[str]:
         """The names of the parts that the sent prompt itself does not have as they are now."""
@@ -381,6 +385,17 @@ class AgentPromptMixin:
         if record is None or self._sent_schemas[0] != record.id:
             return self._live_schemas()
         return self._sent_schemas[1]
+
+    def go_on_from(self, other: "AgentPromptMixin") -> None:
+        """Send what ``other`` sends while the conversation is a copy of its own.
+
+        The provider's cache of that conversation is as warm as it is for ``other``.
+        """
+        record = self._sent_prompt(self._system_message())
+        if record is None or other._sent_schemas[0] != record.id:
+            return
+        self._sent_schemas = other._sent_schemas
+        self._asked = other._asked
 
     def was_offered(self, name: str) -> bool:
         """Whether the model has a schema of the tool ``name``, callable or not."""

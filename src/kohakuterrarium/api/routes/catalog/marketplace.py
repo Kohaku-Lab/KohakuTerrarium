@@ -39,8 +39,11 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     install_failed,
     install_and_tell,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
+
+recommended = deferred("kohakuterrarium.studio.setup.offers:recommended")
 
 logger = get_logger(__name__)
 
@@ -91,7 +94,8 @@ def _entry_to_dict(entry: MarketplaceEntry) -> dict[str, Any]:
 
 @router.get("/packages")
 async def list_packages() -> dict[str, Any]:
-    """List packages using first-source-wins deduplication.
+    """List packages using first-source-wins deduplication; ``recommended`` names those
+    KT recommends on this machine.
 
     Detail resolution still uses the raw source set so explicit ``@source/name``
     specifications can select shadowed entries.
@@ -102,6 +106,7 @@ async def list_packages() -> dict[str, Any]:
         raise HTTPException(503, str(exc)) from exc
     return {
         "packages": [_entry_to_dict(e) for e in entries],
+        "recommended": [offer.package for offer in recommended()],
         "sources": [s.shown() for s in marketplace.list_sources()],
         "unanswered": [
             {**source.shown(), "error": why}

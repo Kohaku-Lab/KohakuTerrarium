@@ -2,14 +2,19 @@
 
 import hashlib
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.studio.editors.utils_paths import free_name
 from kohakuterrarium.utils.file.atomic import read_json, write_json
+from kohakuterrarium.utils.file.look import stat_of
 
 FILE = "raising.json"
+# What a file says of one creature, without what is empty; and which state it is in.
+Row = dict[str, Any]
+Stamp = tuple[int, int, int] | None
 
 
 def studio_folder(session_dir: str | Path) -> Path:
@@ -49,31 +54,73 @@ class Raised:
         return self.wish or Path(self.folder).name
 
 
+@dataclass(frozen=True)
+class Saved:
+    """What the file of records says, by creature, and in which state it was read."""
+
+    stamp: Stamp = None
+    rows: Mapping[str, Row] = field(default_factory=dict)
+    trials: tuple[str, ...] = ()
+
+
 @dataclass
 class Records:
-    """The record of every creature, in one file per folder of sessions."""
+    """The record of every creature, in one file per folder of sessions.
+
+    Another process may write the file too, as when accounts are turned on: what it
+    changed comes in with :meth:`take_in`, and before every :meth:`save`.
+    """
 
     home: Path
     _known: dict[str, Raised] = field(default_factory=dict)
     # Other folders with trials, of an account whose creatures these were before.
     _trials: list[str] = field(default_factory=list)
+    # The file as it was read or written here last.
+    _saved: Saved = field(default_factory=Saved)
 
     @classmethod
     def at(cls, session_dir: str | Path) -> "Records":
         """The records of the account whose sessions are in ``session_dir``."""
-        home = studio_folder(session_dir)
-        saved = read_json(home / FILE)
-        saved = saved if isinstance(saved, dict) else {}
-        rows = saved.get("creatures")
+        records = cls(studio_folder(session_dir))
+        records.take_in(records.changed())
+        return records
+
+    def changed(self) -> tuple[Saved, Saved] | None:
+        """What was read before and what the file says now, if that can be read and changed."""
+        before, stamp = self._saved, _stamp(self.home / FILE)
+        saved = None if stamp in (None, before.stamp) else read_json(self.home / FILE)
+        if not isinstance(saved, dict):
+            return None
         kinds = {one.name: type(one.default) for one in fields(Raised)}
         kinds["folder"] = str
-        known = [
-            Raised(**{key: kinds[key](row[key]) for key in kinds.keys() & row.keys()})
-            for row in rows or []
+        rows = {
+            _key(row["folder"]): {
+                key: kinds[key](row[key]) for key in kinds.keys() & row.keys()
+            }
+            for row in saved.get("creatures") or []
             if isinstance(row, dict) and row.get("folder")
-        ]
-        trials = [str(one) for one in saved.get("trials") or []]
-        return cls(home, {_key(one.folder): one for one in known}, trials)
+        }
+        trials = tuple(str(one) for one in saved.get("trials") or [])
+        return before, Saved(stamp, rows, trials)
+
+    def take_in(self, changed: tuple[Saved, Saved] | None) -> None:
+        """Have what :meth:`changed` found, but for creatures that changed here as well."""
+        if changed is None or changed[0] is not self._saved:
+            return
+        before, now = changed
+        for key in {**before.rows, **now.rows}:
+            old, new = before.rows.get(key), now.rows.get(key)
+            here = self._known.get(key)
+            if new == old or _row(here) != old:
+                continue
+            if new is None:
+                self._known.pop(key, None)
+            elif here is None:
+                self._known[key] = Raised(**new)
+            else:  # Whoever has the record goes on with it.
+                vars(here).update(vars(Raised(**new)))
+        self._trials = [*dict.fromkeys([*self._trials, *now.trials])]
+        self._saved = now
 
     def of(self, folder: str | Path) -> Raised:
         return self._known.setdefault(_key(folder), Raised(str(folder)))
@@ -104,6 +151,10 @@ class Records:
             one = self._known.get(_key(moved)) or Raised(moved)
         return one
 
+    def is_of(self, folder: str | Path, creature: str | Path) -> bool:
+        """Whether the creature that ``folder`` was of has its files in ``creature`` now."""
+        return _key(self.now(folder).folder) == _key(creature)
+
     def under(self, folder: str | Path) -> list[Raised]:
         """The records of the creatures whose folders are in ``folder``."""
         home = _key(folder)
@@ -132,14 +183,12 @@ class Records:
             self.save()
 
     def save(self) -> None:
+        self.take_in(self.changed())
         self.home.mkdir(parents=True, exist_ok=True)
-        rows = [
-            {key: value for key, value in asdict(one).items() if value}
-            for one in self._known.values()
-        ]
-        kept = [row for row in rows if len(row) > 1]
+        rows = {key: row for key, one in self._known.items() if (row := _row(one))}
         more = {"trials": self._trials} if self._trials else {}
-        write_json(self.home / FILE, {"creatures": kept, **more})
+        write_json(self.home / FILE, {"creatures": list(rows.values()), **more})
+        self._saved = Saved(_stamp(self.home / FILE), rows, tuple(self._trials))
 
     def work_folder(self, folder: str | Path) -> Path:
         """A folder of its own for the trial of a creature.
@@ -156,6 +205,21 @@ class Records:
         """Whether ``folder`` is one that was made for a trial."""
         homes = [str(self.home / "trials"), *self._trials]
         return _key(Path(folder).parent) in map(_key, homes)
+
+
+def _row(one: Raised | None) -> Row | None:
+    """A record as it is saved, None when it says nothing about its creature."""
+    row = (
+        {}
+        if one is None
+        else {key: value for key, value in asdict(one).items() if value}
+    )
+    return row if len(row) > 1 else None
+
+
+def _stamp(path: Path) -> Stamp:
+    found = stat_of(path)
+    return found and (found.st_ino, found.st_mtime_ns, found.st_size)
 
 
 def _key(folder: str | Path) -> str:

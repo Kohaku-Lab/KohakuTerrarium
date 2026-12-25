@@ -11,7 +11,7 @@ from kohakuterrarium.terrarium.multi_node.channels.replication import (
     guard_names_across,
     record_cluster_link,
 )
-from kohakuterrarium.terrarium.multi_node.earlier import send_earlier
+from kohakuterrarium.terrarium.multi_node.channels.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.group.settle import change_and_settle
 
 if TYPE_CHECKING:

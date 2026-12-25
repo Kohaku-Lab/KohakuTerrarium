@@ -9,8 +9,11 @@ function partNamed(note) {
   return note.package ? `${name} (${note.package})` : name
 }
 
-/** The line of a note about the session: what its file lacks, or what happened elsewhere. */
-export function fileNoteText(t, note) {
+/**
+ * The line of a note about the session: what its file lacks, or what happened elsewhere.
+ * `machine` is the other machine that keeps the file, "" for this server.
+ */
+export function fileNoteText(t, note, machine = "") {
   if (note.kind === "away") return awayText(t, note)
   if (isOpenQuestion(note)) {
     const cut = t("chat.fileNote.answering", { machine: note.machine })
@@ -20,6 +23,10 @@ export function fileNoteText(t, note) {
   if (note.kind === "went_on") return t("chat.fileNote.wentOn", { session: note.session || "" })
   if (note.kind === "damaged") {
     return t(note.from_old ? "chat.fileNote.damagedWithOld" : "chat.fileNote.damaged")
+  }
+  if (note.kind === "began_as_bud") {
+    const began = t("chat.fileNote.beganAsBud", { of: note.of })
+    return note.folder ? `${began}\n${t("chat.fileNote.budWorksIn", note)}` : began
   }
   if (note.kind === "cut_off") return t("node.turnCutOff")
   if (note.kind === "new_conversation") {
@@ -50,22 +57,25 @@ export function fileNoteText(t, note) {
       plugin: partNamed({ plugin: note.plugin, package: note.package }),
       hook: note.hook,
     })
-    return [failed, note.error].join("\n")
+    return [failed, inPageLanguage(note, "error")].join("\n")
   }
   if (note.kind === "call_unchecked") {
     const plugin = partNamed({ plugin: note.plugin, package: note.package })
     const went = t("chat.fileNote.callUnchecked", { plugin, tool: note.tool })
-    return [went, note.error].join("\n")
+    return [went, inPageLanguage(note, "error")].join("\n")
   }
   if (note.kind === "guard_failed") {
     const plugin = partNamed({ plugin: note.plugin, package: note.package })
-    return [t("chat.fileNote.guardFailed", { plugin }), note.error].join("\n")
+    return [t("chat.fileNote.guardFailed", { plugin }), inPageLanguage(note, "error")].join("\n")
   }
   if (note.kind === "held_up") {
     return t("chat.fileNote.heldUp", { part: partNamed(note), seconds: note.seconds })
   }
   if (note.kind === "output_failed") {
-    return [t("chat.fileNote.outputFailed", { part: partNamed(note) }), note.error].join("\n")
+    return [
+      t("chat.fileNote.outputFailed", { part: partNamed(note) }),
+      inPageLanguage(note, "error"),
+    ].join("\n")
   }
   if (note.kind === "money_not_counted") {
     const why = note.why === "subscription" ? "Subscription" : "Price"
@@ -100,7 +110,8 @@ export function fileNoteText(t, note) {
   }
   if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })
   if (note.kind === "not_saved") {
-    return t("chat.fileNote.notSaved", { error: inPageLanguage(note, "error") })
+    const error = inPageLanguage(note, "error")
+    return t(machine ? "chat.fileNote.notSavedOn" : "chat.fileNote.notSaved", { error, machine })
   }
   const parts = []
   if (note.entries) parts.push(t("chat.fileNote.entries", { count: note.entries }))
