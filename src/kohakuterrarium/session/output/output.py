@@ -28,6 +28,7 @@ from kohakuterrarium.session.output.activity import (
     _token_metadata as _token_metadata,  # noqa: F401
 )
 from kohakuterrarium.session.output.assistant import AssistantOutputMixin
+from kohakuterrarium.session.output.boundary import BoundaryMixin
 from kohakuterrarium.session.output.hook_times import HookTimes
 from kohakuterrarium.session.output.memory import SessionMemoryMixin
 from kohakuterrarium.session.output.saving import SavingWatchMixin
@@ -64,6 +65,7 @@ class SessionOutput(
     SessionMemoryMixin,
     SessionWidgetsMixin,
     SavingWatchMixin,
+    BoundaryMixin,
     OutputModule,
 ):
     """Output module that records events to a SessionStore.
@@ -127,6 +129,7 @@ class SessionOutput(
         self._checkpoint_turn_ok = True
         self._run = RunTracker(store, self._event_key_prefix, self._submit_store_write)
         self._init_saving_watch()
+        self._init_boundary()
         # Recover immediately so read-only resumes expose interrupted text.
         self._recover_open_text()
         self._mark_cut_off_turn()
@@ -150,7 +153,7 @@ class SessionOutput(
             return None
         return [tuple(p) for p in path]
 
-    def _record(self, event_type: str, data: dict, *, in_turn: bool = True) -> None:
+    def _record(self, event_type: str, data: dict, *, in_turn: bool = True) -> Future:
         """Record a non-text event, closing the open text segment first.
 
         A routed non-text event defines a segment boundary, so buffered text
@@ -165,9 +168,8 @@ class SessionOutput(
         self._recover_open_text()
         self._flush_text_segment()
         if in_turn:
-            self._append_event(event_type, data)
-        else:
-            self._append_event_at(event_type, data, None, None, None)
+            return self._append_event(event_type, data)
+        return self._append_event_at(event_type, data, None, None, None)
 
     def _append_event(self, event_type: str, data: dict) -> Future:
         """Append one event under this sink's configured namespace."""
@@ -434,10 +436,12 @@ class SessionOutput(
         self._open_text.rebind(store, self._event_key_prefix)
         self._run.rebind(store, self._event_key_prefix)
         self._rebind_assistant_round(event_id)
+        self._boundary = None
 
     async def on_processing_start(self, *, request_id: str | None = None) -> None:
         # Sequence numbers are local to one assistant response.
         self._chunk_seq = 0
+        self._boundary = None
         self._saving_turn_started()
         self._write_hook_times(but=self._current_turn_branch())
         payload = {"request_id": request_id} if request_id is not None else {}
@@ -456,7 +460,7 @@ class SessionOutput(
         if not is_frozen(self._store):
             self._submit_store_write(self._store.touch)
         self._run.turn_ended()
-        self._record("processing_end", {})
+        self._set_boundary(self._record("processing_end", {}), is_open=False)
         # _record flushed the open text segment and queued processing_end
         # itself; drain again so the turn's final events are durable and
         # the snapshot watermark below cannot run ahead of the log.

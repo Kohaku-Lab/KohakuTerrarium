@@ -170,6 +170,11 @@ Python 代码全都委派给 Studio，而不是各自重新实现。Studio **不
 API（`Terrarium.add_creature`、`connect`、`disconnect`）或由生物
 调用的[组工具](#group-tools--组工具)使用。
 
+## Bud / 芽体
+
+在同一个[图](#graph--图)里，从另一只生物分化出来的生物。它有那只到那一刻为止的对话、设置和笔记，之后自己往下走。
+完整说明：[一只生物分化成两只](../guides/become-two.md)。
+
 ## Auto-split / Auto-merge / 自动分裂 / 自动合并
 
 引擎对会影响连通性的拓扑变更的反应。当一次 connect 跨越两个图时，引擎

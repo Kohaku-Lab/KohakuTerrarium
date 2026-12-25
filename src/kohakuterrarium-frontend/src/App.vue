@@ -19,6 +19,7 @@
     <UpdateProgress />
     <DeepLinkInstallDialog />
     <CreatureLook v-if="lookAsked" />
+    <BudDialog v-if="budAsked" />
     <GiveDialog v-if="given.asking" />
     <ToastCenter />
     <PagePointer />
@@ -47,6 +48,7 @@ import UpdateProgress from "@/features/update/UpdateProgress.vue"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
 import DeepLinkInstallDialog from "@/features/shell/macro/DeepLinkInstallDialog.vue"
 import DesktopOpenHost from "@/features/shell/macro/DesktopOpenHost.vue"
+import { budAsked } from "@/features/budding/asked"
 import { lookAsked } from "@/features/looks/choose/asked"
 import MacroShell from "@/features/shell/macro/MacroShell.vue"
 import ResumeImagesDialog from "@/features/shell/resume/ResumeImagesDialog.vue"
@@ -90,6 +92,7 @@ import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { lazyView, loadPart } from "@/platform/pageVersion/lazyView"
 
+const BudDialog = lazyView(() => import("@/features/budding/BudDialog.vue"), { prefetch: false, beside: true, quiet: true })
 const CreatureLook = lazyView(() => import("@/features/looks/choose/CreatureLook.vue"), { prefetch: false, beside: true, quiet: true })
 const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, early: true, beside: true, quiet: true })
 const PagePointer = lazyView(() => import("@/features/pointing/PagePointer.vue"), { prefetch: false, early: true, beside: true, quiet: true })

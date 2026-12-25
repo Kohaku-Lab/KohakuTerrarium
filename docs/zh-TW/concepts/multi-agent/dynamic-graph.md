@@ -68,6 +68,7 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
 |------|----------|---------------------|
 | `Terrarium.add_creature` | 新單點分量（預設），或加入指定圖 | 當圖已掛 store 時綁定 |
 | `Terrarium.remove_creature` | 若該生物是橋，可能分裂 | 分裂側的記帳（複製） |
+| `Terrarium.bud`：生物[分化成兩隻](../../guides/become-two.md) | 同一張圖裡多一隻生物，頻道相同，沒有輸出接線 | 無：共同的過去只存一次 |
 | `Terrarium.add_channel` | 不變更連通性 | 直接無影響 |
 | `Terrarium.remove_channel` | 若該頻道是唯一路徑，可能分裂 | 分裂側的記帳 |
 | `Terrarium.connect(a, b, ...)` | 若 `a`、`b` 在不同圖 → 合併 | 合併 store；記下 `parent_session_ids` |

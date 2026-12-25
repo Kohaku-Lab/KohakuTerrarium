@@ -121,7 +121,8 @@ part of KT keeps working unchanged.
 
 Always true for an external creature: KT compaction is off (`/compact` answers
 "Compaction not configured."), and LLM-level plugin hooks (`pre_llm_call`,
-`post_llm_call`) never fire, because no KT model call happens.
+`post_llm_call`) never fire, because no KT model call happens. It cannot
+[become two](become-two.md), because KT has only a part of its conversation.
 
 ## Host services
 

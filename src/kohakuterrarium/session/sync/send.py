@@ -636,7 +636,10 @@ class SessionEventTee:
     async def _send_missed(self) -> None:
         """Send what the store holds beyond what the mirror got."""
         ends = await self._read(lambda store: store.event_ends())
+        starts = await self._read(lambda store: store.own_starts())
         for agent, end in ends.items():
+            # What a bud shares goes under the name it was recorded for.
+            self._held[agent] = max(self._held.get(agent, 0), starts.get(agent, 0))
             while (start := self._held.get(agent, 0)) < end:
                 seqs = list(range(start, min(start + _HISTORY_BATCH, end)))
                 rows = await self._read(

@@ -413,9 +413,14 @@ def _fill_child(
     then = team_then(source, moment, _creature_of(at.who))
     later = cut.latecomers() | then.apart
     of_later = tuple(f"{agent}:" for agent in later)
-    in_range = [one for one in in_range if not one[0].startswith(_logs_of(then.apart))]
     child_meta = dict(parent_meta)
     then.change_meta(child_meta)
+    # The history of a bud begins with that of its original, whose team may be another.
+    begun_with = source.with_originals(
+        one for one in child_meta.get("agents") or () if one not in later
+    )
+    strange = _logs_of(then.apart.difference(begun_with))
+    in_range = [one for one in in_range if not one[0].startswith(strange)]
     child_meta = meta_of_its_own(child_meta)
     # Child identity and lineage replace parent-local metadata after copying;
     # some records belong only to the parent.

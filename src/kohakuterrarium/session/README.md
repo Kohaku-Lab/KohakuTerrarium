@@ -57,6 +57,7 @@ the session in one place, whole, with at most the rows lost that were in memory 
 | copied ahead (`terrarium/session/precopy.py`) | into a hidden file, while the source goes on | nothing refers to the hidden file; the next engine that makes a session in the folder deletes it |
 | merged, split (`terrarium/session/coord.py`) | the target with all its rows, the mark `resume_successor` in the source (`pending`), the graph in the target, the mark (`ready`) | with the graph saved, the session goes on in the target; without it, in the source, which is whole until then (`repair/unfinished.py`) |
 | forked, imported, converted (`building.py`) | everything under a hidden name, pictures and Drives, the session file last | no session of that name; what is hidden goes at the next conversion of the same file, else after six hours |
+| budded (`store/inherited/begin.py`) | the settings of the original under the new name, the mark `buds` in the metadata with the event `budded`, the conversation, all committed together; the creature is in the graph record only after that | rows of a creature that is not in the team, or a bud that has everything |
 | mended (`repair/mend.py`) | the new file under a hidden name, the damaged one gets a second name, then the new one takes the place | a file lies at the path at every moment |
 | resumed | writer lock, damage, conversion, then the retirement is looked at again under the lock | nothing was changed but the format, in a new file |
 | mirrored to the host (`sync/`, `mirror/`) | what the machine sends that has the session now; a part recorded elsewhere is brought in before its file is deleted | sent again from where the host's copy ends |
@@ -84,6 +85,15 @@ also leaves out what is true of the run of its parent: its run records, waiting
 messages, questions, the calls that a yes still lets run once, and team. What the user
 allowed (`store/records/allowed.py`) is in no copy that somebody else gets, and not in an
 imported session.
+
+A bud (`terrarium/budding/`) has a history that begins with rows of its original. They are
+stored once, under the original's name; the first event of the bud, `budded`, says below which
+sequence number, and the store shows them under the bud's name with the field `inherited_from`
+(`store/inherited/`). Whoever asks what the bud did itself skips them (`is_carried`): usage,
+questions, jobs, pearls, messages for a chat app. A walk over the whole table gives each row
+once. A copy of the session copies the rows once and the event; where the original's rows are
+not the same there (a merge into a file that has others under its name), the bud gets rows of
+its own. The search indexes a shared row for the original and finds it for the bud.
 
 The graph record in the metadata is the team as it is now. Each change of it leaves a row
 `team_step:<time>:<graph>` in the `state` table with what it takes to undo that change, and

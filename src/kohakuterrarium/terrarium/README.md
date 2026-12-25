@@ -78,7 +78,9 @@ terrarium/
 │   └── carried.py         a recipe or creature with all it names, for another machine
 ├── tools/                 the group_* tool surface
 │   ├── group.py           registration; every creature has them all
+│   ├── spawn.py           group_add_node: spawn_place.py  spawn_bud.py  spawn_elsewhere.py
 │   └── lifecycle.py  channel.py  send.py  status.py  wire.py  common.py  hooks.py  context.py
+├── budding/               a creature becomes two, and takes the second one back
 ├── service/               TerrariumService abstraction
 │   ├── service.py         the Protocol and LocalTerrariumService
 │   ├── remote.py          RemoteTerrariumService (Lab APP calls)
@@ -150,6 +152,7 @@ await engine.shutdown()
 - `await Terrarium.from_recipe(recipe)`: an engine plus a multi-creature recipe.
 - `await Terrarium.resume(...)` / `engine.adopt_session(...)`: restore a saved session.
 - `await engine.add_creature(config, graph=None, start=True)`: add to an existing or new graph.
+- `await engine.bud(creature, task=...)` / `give_back(bud)`: a second creature with the same past; it hands over what it learned and leaves.
 - `await engine.connect(a, b, channel=...)` / `disconnect(...)`: wire or unwire graph edges; may merge or split graphs.
 - `await engine.wire_output(creature, target)`: deterministic turn-output routing.
 - `await engine.assign_root(...)`: promote a privileged node.
@@ -169,6 +172,7 @@ saved-session persistence, attach policies, or editor workflows.
 ## See also
 
 - `drive/README.md`: the Drive resource.
+- `budding/README.md`: how a creature becomes two.
 - `../studio/README.md`: the management facade above the engine.
 - `../core/README.md`: `Agent` and channel primitives.
 - `docs/en/concepts/multi-agent/terrarium.md`: the runtime mental model.

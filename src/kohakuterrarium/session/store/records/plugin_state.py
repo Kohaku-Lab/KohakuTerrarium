@@ -28,13 +28,18 @@ def plugin_state_prefix(agent_name: str) -> str:
 
 def stays_when_forked(key: str) -> bool:
     """Whether a fork of the session begins without the row ``key``."""
-    if not key.startswith(PLUGIN_STATE_PREFIX):
-        return False
+    return plugin_and_key(key)[1].startswith(NOT_IN_FORKS)
+
+
+def plugin_and_key(row: str) -> tuple[str, str]:
+    """The plugin and its own key of a ``row`` of one creature, else two empty words."""
+    if not row.startswith(PLUGIN_STATE_PREFIX):
+        return "", ""
     try:
-        *_, own = json.loads(key.removeprefix(PLUGIN_STATE_PREFIX))
+        *_, plugin, own = json.loads(row.removeprefix(PLUGIN_STATE_PREFIX))
     except (TypeError, ValueError):
-        return False
-    return str(own).startswith(NOT_IN_FORKS)
+        return "", ""
+    return str(plugin), str(own)
 
 
 def plugin_state_agents(keys: Iterable[str]) -> set[str]:

@@ -36,6 +36,7 @@ from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terminal.launch.commands import _engine_command_context
 from kohakuterrarium.utils.deferred import deferred
 
+become_two = deferred("kohakuterrarium.terminal.ktui.pages.graph.budding:become_two")
 manage_sessions = deferred("kohakuterrarium.terminal.ktui.around.saved:manage_sessions")
 
 # the ones most used, which a bare ``/`` lists first
@@ -345,6 +346,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "look":
             await change_look(shell)
+            return
+        case "bud" if not args.strip():
+            await become_two(shell, entry.creature.creature_id)
             return
         case "space":
             await show_space(shell)

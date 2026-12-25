@@ -21,6 +21,7 @@ The slash commands. One command per file, registered with `@register_user_comman
 | `/btw` | a question beside the conversation |
 | `/channels`, `/jobs`, `/triggers` (`trigger`) | what the creature is on, what runs, what wakes it |
 | `/start`, `/stop` | start a stopped creature, stop one |
+| `/bud`, `/give-back` | let the creature become two; have the second one tell the first what it learned, and leave |
 | `/env` (`environment`), `/system_prompt` (`sysprompt`, `system-prompt`) | what the process and the prompt hold now |
 | `/repair-images` | pictures of the history that are missing |
 
