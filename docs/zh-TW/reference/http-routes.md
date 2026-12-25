@@ -198,6 +198,7 @@ tags:
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read a channel; `changed` when that was not known yet. | `{message_id}` |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members of a channel at once; `stopped` when somebody was at work. |  |
 | `GET /api/sessions/stats` | Return aggregations over the sessions of the caller's list. |  |
+| `POST /api/sessions/{session_id}/task` | Have the creature a user would talk to work on a task. | `{text*, timeout, background_wait, commands, language}` |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
 | `GET /api/sessions/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. | `?small` |
@@ -451,6 +452,8 @@ tags:
 | `POST /api/settings/codex-reset-consume` | Redeem a Codex reset credit on the targeted node. | `?node` `{idempotency_key, credit_id}` |
 | `GET /api/settings/codex-status` | Return Codex authentication status from the targeted node. | `?node` |
 | `GET /api/settings/codex-usage` | Return live Codex rate limits and reset credits for the target node. | `?node` |
+| `GET /api/settings/compact-idle` | The number of tokens, 0 for never, and the one that the switch sets. |  |
+| `PUT /api/settings/compact-idle` | Store `tokens`; idle creatures follow it from their next idle time on. |  |
 | `GET /api/settings/compact-model` | Return the model for the compactions of every creature, empty for its own. |  |
 | `POST /api/settings/compact-model` | Choose the model for compactions; an empty name means the creature's own. | `{name*}` |
 | `GET /api/settings/computer` | The choices, and under `known` every place with its state. | `?node` |

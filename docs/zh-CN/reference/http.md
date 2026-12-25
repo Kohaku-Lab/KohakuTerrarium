@@ -148,9 +148,12 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | 方法 + 路径 | 用途 |
 |---|---|
 | `POST {creature}/chat` | 发送消息并等待完整的回答。内容：[`AgentChat`](#agentchat)。返回 `{"response"}`。 |
-| `POST {creature}/input` | 交出消息，不等回答：`{content, event_id, branch_view?}`。生物的机器离线时，回答里会有 `waiting`。 |
-| `GET {creature}/input`、`GET /api/sessions/{session_id}/input` | 正在等机器回来的消息，一只生物的或整个会话的。 |
+| `POST /api/sessions/{session_id}/task` | 交付一件任务给用户会对话的那只生物，等它和它的团队做完。逐行返回 JSON：`news`、`ping`，最后是带有 `answer` 与 `status` 的 `done`。关闭连接就收回任务。 |
+| `POST {creature}/input` | 交出消息，不等回答：`{content, event_id, branch_view?, answers?}`。`answers` 是在这条消息之前给的回答，也就是 `ui_reply` 与 `widget_msg` 帧，会先于消息生效。生物的机器离线时，回答里会有 `waiting`。 |
+| `POST {creature}/input/answers` | 只交出对问题的回答，不带消息，生物的机器离线时也可以：`{answers}`，帧与上面相同。`waiting` 列出正在等机器的回答：`{event_id, action_id, values, machine, ...}`。 |
+| `GET {creature}/input`、`GET /api/sessions/{session_id}/input` | 正在等机器回来的内容，一只生物的或整个会话的：`inputs` 是消息，`answers` 是对问题的回答。 |
 | `DELETE {creature}/input/{event_id}` | 收回一条。已经发送时 `withdrawn` 是 false。 |
+| `DELETE {creature}/input/answers/{event_id}` | 收回正在等待的、对问题 `event_id` 的回答。 |
 | `POST {creature}/command` | 运行 [slash 命令](builtins.md#用户命令)。内容：[`SlashCommand`](#slashcommand)。 |
 | `GET {creature}/command-inventory` | 这只生物有的命令与 skill，描述也有其他语言（`description_i18n`）。 |
 | `POST {creature}/interrupt` | 停止当前这一轮，生物仍在。写上 `{"send_now": true}` 表示这一轮让给用户的消息，模型会知道哪些请求被中断；把 `true` 换成一条排队消息的 `event_id`，只发送那一条，其他继续排队。返回 `{"status": "interrupted"}`。 |
@@ -317,8 +320,8 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 把会话到某一处为止的内容复制成新的会话。
 
 - Body：`at_turn`，配合 `agent`（默认是主要生物）和 `branch`（那一轮有多个版本时选哪一个）；或 `at_event_id`。可另加 `name` 和 `mutate`（`{"kind", "args"}`）。
-- Response：`{"session_id", "fork_point", "path", "name"}`；用 `name` 打开新的会话。
-- 状态码：`200`、`400`（没有这个位置）、`404`、`409`（有工作正跨过那一处）。
+- Response：`{"session_id", "fork_point", "path", "name", "on_node"}`；用 `name` 打开新的会话，在 `on_node` 这台机器上（空的就是这台）。
+- 状态码：`201`、`400`（没有这个位置）、`404`、`409`（有工作正跨过那一处）。
 
 ### `GET /api/sessions/open`
 
@@ -1039,6 +1042,16 @@ Response：`{"status": "deleted", "name"}`。
 - Body：`DefaultModelRequest` (`name`；空的表示生物自己的模型)。
 - Response：`{"status": "set", "compact_model"}`。
 
+#### `GET /api/settings/compact-idle`
+
+`{"tokens", "default"}`：闲置的对话从多少 token 起压缩，`0` 表示从不；以及网页上的开关会设置的数字。
+
+#### `PUT /api/settings/compact-idle`
+
+- Body：`{"tokens": 150000}`；`0` 表示关闭。
+- Response：与 `GET` 相同。
+- 不是 0 以上的整数时返回 400。
+
 #### `GET /api/settings/models`
 
 同 `GET /api/catalog/models`。
@@ -1578,7 +1591,7 @@ Request / response 用到的 Pydantic 模型。
   - `content: str`。
 - `activity: assistant_message_edited`：`post_llm_call` 插件改写最终的助手消息时发出。
 - `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_start`、`tool_done`、`tool_error`、`token_usage`、`subagent_start`、`subagent_done`、`trigger_fired`、`background_result`、`compact_start`、`compact_complete`、`processing_error`。
-  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在供应商报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`、`returns_at`、`refusal`。
+  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在供应商报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`because`（`idle` 表示在生物闲置时压缩）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`、`returns_at`、`refusal`。
   - 模型的服务拒绝时有 `refusal`：`kind`（`key`、`sign_in`、`credit`、`limit`、`model`、`region`、`context`、`content`、`picture`、`size`、`address`、`busy`、`away` 或 `refused`）、`service`、`provider`、`model`、`said`（服务的原话）、`page`（账号充值的页面）与 `own`（地址是用户自己填的）。空的字段不会出现。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。

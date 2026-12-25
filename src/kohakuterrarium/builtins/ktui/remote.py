@@ -550,6 +550,8 @@ class RemoteSession(FrameDispatch):
             else:
                 await held.read(ask, anew)
                 creature.agent._branch_view = dict(held.branches)
+                if held.answered or absence_of(creature) is not None:
+                    held.answered = await self._answered(creature)
         except RemoteError as exc:
             if exc.status is not None and absence_of(creature) is None:
                 self.on_state(
@@ -560,6 +562,12 @@ class RemoteSession(FrameDispatch):
                 )
         self.outbox.known({str(event.get("pending_id")) for event in held.events})
         return list(held.events)
+
+    async def _answered(self, creature: RemoteCreature) -> set[str]:
+        """The questions of a creature whose answers the server holds for its machine."""
+        cid = creature.creature_id
+        body = await self.get(f"/api/sessions/{self.session_id}/creatures/{cid}/input")
+        return {str(one["event_id"]) for one in (body or {}).get("answers") or ()}
 
     def events(self, event_filter: Any = None) -> AsyncIterator[EngineEvent]:
         async def follow() -> AsyncIterator[EngineEvent]:

@@ -6,6 +6,7 @@ every failure is followed by another attempt, with exponential backoff.
 """
 
 import asyncio
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import Enum
@@ -40,6 +41,7 @@ from kohakuterrarium.laboratory._internal.protocol import (
     HelloPayload,
     ProtocolError,
     build_hello,
+    pack_heartbeat,
     parse_reject,
     parse_welcome,
     too_old,
@@ -549,6 +551,7 @@ class ClientConnector:
             instance=self._instance,
             private=conn.is_private,
             machine=self._config.machine,
+            now=time.time(),
         )
         try:
             await conn.send_frame(build_hello(hello).encode())
@@ -754,6 +757,7 @@ class ClientConnector:
                     kind=EnvelopeKind.HEARTBEAT,
                     stream_id=0,
                     seq=0,
+                    payload=pack_heartbeat(time.time()),
                 )
                 try:
                     await conn.send_frame(heartbeat.encode())

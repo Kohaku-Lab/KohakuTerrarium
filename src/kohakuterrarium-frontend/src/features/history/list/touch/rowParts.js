@@ -96,7 +96,8 @@ const FAILED = { id: "failed", text: "history.failed", dot: "bg-coral", words: "
 
 /**
  * Where a session stands, or null when there is nothing to say: the text key,
- * the full colour of its dot (or an icon instead) and the class of its words.
+ * the full colour of its dot (or an icon instead) and the class of its words. Without a
+ * key `statusText` has the words.
  */
 export function standingOf(row) {
   if (row.live || row.status === "running") {
@@ -114,6 +115,13 @@ export function standingOf(row) {
       text: row.notBack?.length ? "machine.notBack" : "history.interrupted",
       dot: "bg-amber",
       words: "text-amber-shadow dark:text-amber-light",
+    }
+  }
+  if (row.status === "elsewhere") {
+    return {
+      id: "elsewhere",
+      dot: "bg-aquamarine",
+      words: "text-aquamarine-shadow dark:text-aquamarine-light",
     }
   }
   if (row.status === "coming") {

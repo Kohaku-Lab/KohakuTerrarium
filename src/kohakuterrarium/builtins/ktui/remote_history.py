@@ -27,6 +27,8 @@ class RemoteHistory:
         # what the creature asks the user, and when that was read last
         self.questions: list[OutputEvent] = []
         self.questions_at = 0.0
+        # those that are answered already, while the server holds the answer for a machine
+        self.answered: set[str] = set()
         # the calls that run on beside the turns, by the same reading
         self.background: set[str] = set()
         self._id: str | None = None

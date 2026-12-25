@@ -5,6 +5,7 @@ import queue
 import select
 import sys
 import threading
+from collections.abc import Callable
 from typing import Any, TextIO
 
 from kohakuterrarium.builtins.prompt_line import prompt_line
@@ -21,6 +22,8 @@ say = deferred("kohakuterrarium.builtins.ktui.words:say")
 
 # What ends the input where no user commands are.
 _EXIT_WORDS = frozenset({"/exit", "/quit", "exit", "quit"})
+# After these commands nobody answers a question any more.
+_LEAVING = ("/exit", "/quit", "/stop")
 
 
 def _words(given: list[str] | str | None) -> frozenset[str]:
@@ -61,6 +64,9 @@ class CLIInput(BaseInputModule):
         # Whether anything but blank lines came in.
         self.heard = False
         self._command_answer: asyncio.Future[str] | None = None
+        # Takes a line as the answer to a question of a creature, if one is asked; it gets
+        # None once no more lines come.
+        self.asked: Callable[[str | None], bool] | None = None
         self._stopped = asyncio.Event()
         self._asking: asyncio.Task[None] | None = None
 
@@ -164,6 +170,13 @@ class CLIInput(BaseInputModule):
                 self._exit_requested = True
                 return None
 
+            if self.asked is not None:
+                if line.lower() in _LEAVING:
+                    # The command waits for the turn, and that for an answer.
+                    self.asked(None)
+                elif not line.startswith("/") and self.asked(line):
+                    return await self.get_input()
+
             if line.startswith("/"):
                 if self.defer_command(line):
                     event = create_user_input_event(line)
@@ -196,6 +209,8 @@ class CLIInput(BaseInputModule):
             answer = self._command_answer
             if self.exit_requested and answer is not None and not answer.done():
                 answer.set_result("")
+            if self.exit_requested and self.asked is not None:
+                self.asked(None)
 
     async def present_command_result(
         self, result: UserCommandResult, name: str

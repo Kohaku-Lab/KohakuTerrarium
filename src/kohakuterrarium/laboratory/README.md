@@ -285,7 +285,12 @@ ClientConfig(
   `_internal/app/rights.py` raises it, unless workers do without the answer. A
   host needs no new number to ask something new of a worker: one that does not
   know the request says so, which arrives as `OperationUnknownError` (as
-  `NodeOperationError` from a node call) with the sentence of `too_old()`.
+  `NodeOperationError` from a node call) with the sentence of `too_old()`. A new
+  kind of engine event needs none either: a node passes over the kinds it does
+  not know, and one that refuses a filter for them is asked for all kinds.
+- **No clock is shared.** What one node judges by the time of another is sent as a
+  duration (`expires_in` of a lent login); times in records are those of the
+  node that wrote them.
 - **Naive bounded-buffer backpressure** (default 1000 envelopes).
 
 ## Error types
