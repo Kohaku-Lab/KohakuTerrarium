@@ -173,9 +173,9 @@ skill 和工具說明是兩回事。套件裡的 skill 預設不開，要在生�
 
 skill 是一個放著 `SKILL.md` 的資料夾：兩行 `---` 之間寫 `name` 和 `description`，接著是內文。模型靠 `description` 決定要不要用，所以什麼時候該用要寫在那裡。skill 可以放在生物的 `prompts/skills/`、專案或使用者的 [skill 資料夾](configuration.md#怎麼選擇從哪些資料夾找-skill)，或套件裡（[例子](../tutorials/first-package.md#步驟-5skill)）。
 
-載入 skill 時，KT 會附上它所在的資料夾。它帶的參考資料、腳本和素材都從那個資料夾算起，用工具打開時請寫完整路徑；工作資料夾不會改變。`/skill show <name>` 顯示同樣的內容。
+用 `skill`、`info` 或 `/<skill-name>` 載入從檔案讀來的 skill 時，KT 會附上它所在資料夾的完整路徑。它帶的參考資料、腳本和素材都從那個資料夾算起，呼叫工具時用完整路徑；明確寫成專案相對路徑的仍然指專案，載入 skill 也不會改變工作資料夾。附帶的檔案需要時才會讀。`/skill show <name>` 顯示同樣的內容。
 
-生物也可以先找再用：`skill()` 列出打開的 skill，`skill(query="...")` 找名稱或說明裡有這些字的，每個字都要出現，不分大小寫。每個一行，用 `offset`（預設 0）和 `limit`（預設 10，最多 50）翻頁。隱藏和沒打開的不會列出。寫上 `name` 就是使用它，還可以加 `arguments`。清單太長、提示詞放不下時，會提示生物用這個方法找。
+生物也可以先找再用：`skill()` 列出打開的 skill，`skill(query="...")` 找名稱或說明裡有這些字的，每個字都要出現，不分大小寫，名稱完全相同的排前面。每個一行，用 `offset`（預設 0）和 `limit`（預設 10，最多 50）翻頁。隱藏和沒打開的不會列出。寫上 `name` 就是使用它，還可以加 `arguments`。清單太長、提示詞放不下時，會提示生物用這個方法找。
 
 skill 裡的 `$ARGUMENTS` 是全部的參數，`$0` 是第一個，`$name` 是開頭用 `arguments: [name, ...]` 取了名稱的那一個；都沒寫時，參數會接在說明後面。`disable-model-invocation: true` 表示只有使用者能用，`user-invocable: false` 表示不列在 `/` 選單裡。
 
@@ -343,7 +343,7 @@ agent 用這些指令讀串流的工具輸出、查沒記住的文件，以及�
 
 ## 你可以用的指令
 
-在終端機輸入框打。最常用的（[完整清單](../reference/builtins.md)）：
+在終端機輸入框打。最常用的（[完整清單](../reference/builtins.md#使用者命令)）：
 
 | 指令 | 別名 | 做什麼 |
 |---|---|---|
@@ -398,7 +398,7 @@ mcp_servers:
     url: https://mcp.example.com/mcp
 ```
 
-生物也拿到你在設定裡加的伺服器（`kt config mcp`）；`name` 相同時用這裡的。見 [MCP](mcp.md)。
+生物也拿到你在設定裡加的伺服器（`kt config mcp`）；`name` 相同時用這裡的。模型透過 `mcp_list`、`mcp_call` 這幾個工具使用 MCP 的工具。完整說明見 [MCP](mcp.md)。
 
 ## 壓縮
 

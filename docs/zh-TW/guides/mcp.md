@@ -182,7 +182,7 @@ disable_provider_tools: [mcp_read_resource]
 
 - `mcp_list()`：有哪些伺服器。
 - `mcp_list(server="git")`：這個伺服器有哪些工具。
-- `mcp_list(query="query sql")`：在所有伺服器搜工具名稱和說明，加 `server=` 只找一個。不分大小寫。每個詞都中的排前面；都沒中時列出中最多詞的。用 `offset`（預設 0）和 `limit`（預設 50，最多 200）翻頁。
+- `mcp_list(query="query sql")`：在所有伺服器搜伺服器名稱、工具名稱和完整說明，加 `server=` 只找一個。不分大小寫。每個詞都中的排前面；都沒中時列出中最多詞的。用 `offset`（預設 0）和 `limit`（預設 50，最多 200）翻頁。
 - `mcp_list(server="git", tool="git_log")`：這個工具的參數，和伺服器的說明。
 
 執行中連線或中斷後提示詞也跟著更新。想把每個工具和參數都寫進提示詞，把生物的 `mcp_tool_listing` 設 `full`。它跟 `tool_doc_mode` 無關。
@@ -249,7 +249,7 @@ await manager.disconnect("git")
 
 生物用的也是這個類別。
 
-`call_tool` 回文字，各段用換行接起來；結果有圖片時回文字和圖片的清單（`kohakuterrarium.llm.message`）。其他非文字內容存成檔案，文字裡寫在哪。伺服器說出錯時丟 `kohakuterrarium.errors.MCPToolError`，內容是伺服器的話。要自己處理原始結果用 `call_tool_result`，回 `mcp.types.CallToolResult`。沒連線或伺服器沒有那個工具時兩個都丟 `ValueError`。`list_resources(server)` 回字典清單（`uri`、`name`、`description`、`mime_type`、`template`），`read_resource(server, uri)` 回的和 `call_tool` 一樣。連線後伺服器的自我介紹在 `MCPServerInfo.instructions`，`list_servers()` 也有；沒有就是空字串。
+`call_tool` 回文字，各段用換行接起來；結果有圖片時回文字和圖片的清單（`kohakuterrarium.llm.message`）。其他非文字內容存成檔案，文字裡寫在哪。伺服器說出錯時丟 `kohakuterrarium.errors.MCPToolError`，內容是伺服器的話。要自己處理原始結果用 `call_tool_result`，回 `mcp.types.CallToolResult`。沒連線或伺服器沒有那個工具時兩個都丟 `ValueError`。`list_resources(server)` 回字典清單（`uri`、`name`、`description`、`mime_type`、`template`），`read_resource(server, uri)` 回的和 `call_tool` 一樣。連線後伺服器的自我介紹在 `MCPServerInfo.instructions`，`list_servers()` 也有；沒有就是空字串。沒連線或伺服器沒有資源時，`list_resources` 和 `read_resource` 也丟 `ValueError`。在生物裡，提示詞的「Available MCP Tools」段落會把每個伺服器的自我介紹放在 `### Server: <name>` 標題下（最多 4000 字，超過會截掉並標明）；沒送自我介紹的伺服器就不多寫什麼。
 
 ## 疑難排解
 
@@ -264,7 +264,7 @@ await manager.disconnect("git")
 | `HTTP 5xx ...; server error: check the MCP server's logs` | 伺服器自己出錯，看它的 log。 |
 | `cannot connect to <url>: <reason>` | 那個位址和埠沒東西在跑，或找不到網域。 |
 | `TLS handshake with <url> failed: <reason>` | 憑證或 TLS 有問題。 |
-| `timed out after Ns; last HTTP response was ...` | 伺服器有回應，但沒完成 MCP 連線 process。 |
+| `timed out after Ns; last HTTP response was ...` | 伺服器有回應，但一直沒完成 MCP 的握手（handshake）。 |
 | `command not found: <command>` | 找不到 `command` 寫的程式。確認裝好而且在 `PATH`。 |
 | `the server process exited before the handshake finished` | 伺服器一啟動就結束。它最後寫的話就在下面。 |
 | `timed out after Ns ...; it wrote so far: ...` | 程式還沒回應。第一次啟動可能還在下載：再測一次，或把 `connect_timeout` 設長。 |
@@ -277,5 +277,5 @@ await manager.disconnect("git")
 ## 延伸閱讀
 
 - [設定檔](configuration.md)：`mcp_servers:`。
-- [命令列參考](../reference/cli.md)：`kt config mcp`、`kt mcp list`。
+- [命令列參考](../reference/cli.md)：`kt config mcp`、`kt mcp list` 的完整用法。
 - [概念：工具](../concepts/modules/tool.md)：MCP 工具和其他工具的關係。
