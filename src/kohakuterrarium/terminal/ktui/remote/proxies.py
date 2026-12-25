@@ -38,6 +38,7 @@ from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
 )
 from kohakuterrarium.terminal.ktui.history.turns import versions_at
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.llm.profiles.access import normalize_capabilities
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
@@ -674,6 +675,7 @@ class RemoteCreature:
         self.bud_of = info.get("bud_of")
         # last contact and whether it waits, for one whose agent runs outside KT
         self.guest = info.get("guest")
+        self.capabilities = normalize_capabilities(info.get("capabilities"))
         # set while its machine is away
         self.absence = absence_in(info)
         # how many may live below it; None from a server that does not say

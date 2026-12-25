@@ -180,7 +180,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
   正在執行的一輪、進行中的壓縮，以及被取代的各輪的作業，然後在排隊的輸入之前回答。較早各輪的作業會繼續。
 - 這段期間到達的輸入會在之後的一輪執行。
 - 被拒絕的修改返回 409，內容是 `detail: {"code", "message"}`。
-- 回答和 `regenerate` 相同，以上規則也適用於它。`capabilities` 寫著 `history_edit: false` 的生物（例如外部 harness）兩者都不能用。
+- 回答和 `regenerate` 相同，以上規則也適用於它。`capabilities` 寫著 `history_edit: false` 的生物（例如外部 harness）兩者都不能用。`become_two: false` 表示它不能[分化成兩隻](../guides/become-two.md)。
 
 #### `POST {creature}/messages/{msg_idx}/rewind`
 
