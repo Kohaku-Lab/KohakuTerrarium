@@ -46,7 +46,7 @@ sub-agent 是父生物的一個工具，本身不能再產生 sub-agent；巢狀
 
 執行期預算由統一的 `budget` 外掛執行，並透過 `plugins[].options` 設定 `turn_budget`、`tool_call_budget` 以及可選的 `walltime_budget`。自動壓縮另外透過 `auto-compact` 外掛包啟用（它展開為 `compact.auto`）。舊式共享 iteration budget 在派生時解析：`budget_allocation` 優先，否則 `budget_inherit: true` 會在存在父級預算時複用同一個預算物件。
 
-內建的任務型 sub-agent：`explore` 與 `critic`；`fork` 預設啟用，從父 agent context 的快照開始。服務型 preset：`summarize`、`memory_read`、`memory_write`。
+內建的任務型 sub-agent：`explore` 與 `critic`；`fork` 預設啟用，從父 agent context 的快照開始。服務型 preset：`summarize`、`memory_read`、`memory_write`。kt-biome 的生物提供那兩個任務型幫手。舊設定裡寫了現在沒有的內建名稱時，會出警告並略過，不會讓生物啟動不了。
 
 ## 所以你可以做什麼
 
