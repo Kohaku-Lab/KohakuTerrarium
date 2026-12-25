@@ -25,8 +25,8 @@ export function session({ code, asset }) {
   const t = wordsFor(code)
   const gap = code === 'en' ? ' ' : ''
   const scene = scenesOf({ folder: 'session', asset, code, t })
-  /** One moment in the browser of a computer, where `at` is the middle of what matters, and of a phone. */
-  const both = (name, at, computer = {}, phone = {}) => scene(name, { computer: { alt: `alt.${name}`, at, ...computer }, phone: { alt: `alt.${name}-phone`, ...phone } })
+  /** One moment in the browser of a computer and of a tablet, with the middle of what matters on each, and of a phone. */
+  const each = (name, [at, middle], computer = {}, tablet = {}, phone = tablet) => scene(name, { computer: { alt: `alt.${name}`, at, ...computer }, tablet: { alt: `alt.${name}`, at: middle, ...tablet }, phone: { alt: `alt.${name}-phone`, ...phone } })
   const screen = (name) => {
     const label = plain(t(`alt.tty.${name}`))
     return terminal(screens[`${name}.${code}`], label, 'wide') + terminal(screens[`${name}-n.${code}`], label, 'slim')
@@ -34,16 +34,17 @@ export function session({ code, asset }) {
   const review = recordings.swe_team[code].find(([, kind, , channel]) => kind === 'send' && channel === 'feedback')
   const parts = [
     `${command('kt-ui --daemon @kt-biome/terrariums/swe_team', t)}${screen('ask')}`,
-    both('graph', 0.3, { size: [1360, 700], says: t('ses.2.c') }, { says: t('ses.2.c') }),
-    `<div class="review"><blockquote><b>reviewer</b> <code>#feedback</code><p>${escape(review[4])}</p></blockquote>${both('workspace', 0.38, { says: t('ses.3.c') }, { says: t('ses.3.d') })}</div>`,
+    each('graph', [0.3, 0.55], { size: [1360, 700], says: t('ses.2.c') }, { says: t('ses.2.c') }),
+    `<div class="review"><blockquote><b>reviewer</b> <code>#feedback</code><p>${escape(review[4])}</p></blockquote>${each('workspace', [0.38, 0.45], { says: t('ses.3.c') }, { alt: 'alt.workspace-tablet', says: t('ses.3.d') }, { says: t('ses.3.d') })}</div>`,
     scene('gate', {
       computer: { alt: 'alt.gate', at: 0.17, says: t('ses.4.c') },
+      tablet: { alt: 'alt.gate-tablet', at: 0.45, says: t('ses.4.d') },
       phone: { alt: 'alt.gate-phone', says: t('ses.4.a') },
       terminal: { html: terminal(screens[`gate.${code}`], plain(t('ses.4.b'))), says: t('ses.4.b') },
     }, { first: 'phone' }),
-    both('chat', 0.4),
+    each('chat', [0.4, 0.45]),
     `${command('kt-ui resume --last', t)}${screen('back')}`,
-    both('canvas', 0.75),
+    each('canvas', [0.75, 0.45]),
   ]
   const moments = MOMENTS.map(([time, states], i) => `<article data-states="${states}"><header><time>${time || t('ses.later')}</time><h3>${t(`ses.${i + 1}`)}</h3><p>${t(`ses.${i + 1}.p`)}</p></header>${parts[i]}</article>`)
 

@@ -177,7 +177,10 @@
   .frame [data-beside] {
     display: none;
   }
+}
 
+/* Until the script has read the visitor's choice: their own device, or the one the scene is about. */
+@media (max-width: 719px), (pointer: coarse) and (max-height: 500px) {
   .scene:not([data-show])[data-kinds~="phone"] [data-kind="computer"] {
     display: none;
   }
@@ -185,6 +188,24 @@
   .scene:not([data-show]) [data-kind="phone"] {
     display: block;
   }
+}
+
+@media (pointer: coarse) and (min-width: 720px) and (min-height: 500.02px) {
+  .scene:not([data-show], [data-first])[data-kinds~="tablet"] [data-kind="computer"] {
+    display: none;
+  }
+
+  .scene:not([data-show], [data-first]) [data-kind="tablet"] {
+    display: block;
+  }
+}
+
+.scene[data-first="phone"]:not([data-show]) [data-kind="computer"] {
+  display: none;
+}
+
+.scene[data-first="phone"]:not([data-show]) [data-kind="phone"] {
+  display: block;
 }
 
 .large-view {

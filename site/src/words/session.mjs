@@ -49,9 +49,9 @@ export default {
     '工作区会标出 `swe` 改过的那一行。点一下就能看原来写什么，也能直接撤销。',
   ],
   'ses.3.d': [
-    'On a phone, each answer lists the files it wrote. One tap undoes a file, or the whole answer.',
-    '手機上，每次回答下面會列出寫了哪些檔案。點一下就能復原一個檔案，或整次回答。',
-    '手机上，每次回答下面会列出写了哪些文件。点一下就能撤销一个文件，或整次回答。',
+    'On a phone or a tablet, each answer lists the files it wrote. One tap undoes a file, or the whole answer.',
+    '在手機和平板上，每次回答下面會列出寫了哪些檔案。點一下就能復原一個檔案，或整次回答。',
+    '在手机和平板上，每次回答下面会列出写了哪些文件。点一下就能撤销一个文件，或整次回答。',
   ],
   'ses.4': ['It wants to run a command, and you are on your phone', '它要執行指令，而你手上只有手機', '它要运行命令，而你手上只有手机'],
   'ses.4.p': [
@@ -61,6 +61,7 @@ export default {
   ],
   'ses.4.a': ['Phone, in the browser', '手機瀏覽器', '手机浏览器'],
   'ses.4.b': ['Terminal, at the same moment', '同一時刻的終端機', '同一时刻的终端'],
+  'ses.4.d': ['Tablet, at the same moment', '同一時刻的平板', '同一时刻的平板'],
   'ses.4.c': ['Computer, at the same moment: the question mark leads to `swe`', '同一時刻的電腦：點問號旁的 `swe` 就能回答', '同一时刻的电脑：点问号旁的 `swe` 就能回答'],
   'ses.5': ['Three tests pass', '三個測試通過', '三个测试通过'],
   'ses.5.p': [
@@ -99,6 +100,11 @@ export default {
     '同一時刻的網頁：swe 旁邊有問號，下面是它要執行的指令',
     '同一时刻的网页：swe 旁边有问号，下面是它要运行的命令',
   ],
+  'alt.gate-tablet': [
+    'Tablet screen: swe wants to run the tests, with Deny, Allow once and Allow everything, never ask again',
+    '平板畫面：swe 要執行測試，可以拒絕、允許一次，或全部允許、之後不再問',
+    '平板画面：swe 要运行测试，可以拒绝、允许一次，或全部允许、以后不再问',
+  ],
   'alt.gate-phone': [
     'Phone screen: swe wants to run the tests, with Deny, Allow once and Allow everything, never ask again',
     '手機畫面：swe 要執行測試，可以拒絕、允許一次，或全部允許、之後不再問',
@@ -110,6 +116,11 @@ export default {
     '网页里的工作区：swe 在 orders/export.py 改的那一行，下面是原来的内容',
   ],
   'alt.graph-phone': ['The same graph on a phone: a column for each creature, a line for each channel', '手機上的同一張關係圖：每隻生物一欄，每個頻道一條線', '手机上的同一张关系图：每只生物一列，每个频道一条线'],
+  'alt.workspace-tablet': [
+    'Tablet screen: the file swe wrote, with undo, then the remark of reviewer',
+    '平板畫面：swe 寫的檔案，可以復原，接著是 reviewer 的意見',
+    '平板画面：swe 写的文件，可以撤销，接着是 reviewer 的意见',
+  ],
   'alt.workspace-phone': [
     'Phone screen: the file swe wrote, with undo, then the remark of reviewer',
     '手機畫面：swe 寫的檔案，可以復原，接著是 reviewer 的意見',
