@@ -105,6 +105,7 @@ circle.kt-lab-mini-bar--idle {
   fill: none;
   stroke: var(--kt-color-aquamarine);
 }
+.kt-lab-mini-bar--asks,
 .kt-lab-mini-bar--paused {
   fill: var(--kt-color-amber);
 }

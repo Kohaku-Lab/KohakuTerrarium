@@ -46,6 +46,7 @@ import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import { MARKS } from "@/features/history/list/markEntries"
 import { whenLabel } from "@/features/history/list/historyRows"
+import { allStopped } from "@/features/session/model/creatures"
 import InlineName from "@/design/InlineName.vue"
 import RailContextMenu from "@/features/shell/rail/RailContextMenu.vue"
 import LookPair from "@/features/looks/figure/LookPair.vue"
@@ -100,7 +101,7 @@ const faces = computed(() => (facesShown.value ? (props.instance.creatures || []
 const MARKS_OF_TURNS = { running: "processing", waiting: "waiting", outage: "outage", failed: "error" }
 /** The state its mark shows: what its turn does, else idle. */
 const mark = computed(() => {
-  if (!props.instance.is_live) return "stopped"
+  if (!props.instance.is_live || allStopped(props.instance)) return "stopped"
   if (props.instance.status === "errored") return "error"
   return MARKS_OF_TURNS[turnState.value] || "idle"
 })
