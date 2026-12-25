@@ -198,6 +198,16 @@ export function callOf(row, { tool, text }) {
   return best
 }
 
+/** The turn of each row; one without a number belongs to the turn that goes on below it. */
+function turnsOf(rows) {
+  const turns = rows.map((row) => row.turnIndex)
+  for (let at = turns.length - 2; at >= 0; at--) turns[at] ??= turns[at + 1]
+  return turns
+}
+
+/** What a row says; a trigger shows its name and has what it brought folded in. */
+const textsOf = (row) => [rowText(row) || textOf(row), row.triggerContent || ""]
+
 /**
  * Where turn `turn` says `text` or calls `tool`, else where that turn begins, or null. `rows` are
  * a creature's own chat; with `more` above them, a turn whose beginning is not there is not
@@ -209,8 +219,9 @@ export function saidAt(rows, { turn, text, tool = "" }, more = false) {
   const probe = probeOf(text, tool)
   const share = (row) => callOf(row, { tool, text }).share
   const says = (row) =>
-    tool ? share(row) === 1 : squeezed(rowText(row) || textOf(row)).includes(probe)
-  const found = probe && among.find(says)
+    tool ? share(row) === 1 : textsOf(row).some((said) => squeezed(said).includes(probe))
+  const turns = numbered ? turnsOf(rows) : []
+  const found = probe && rows.find((row, at) => (!numbered || turns[at] === turn) && says(row))
   if (found || !numbered) return found || null
   if (more && !rows.some((row) => row.turnIndex != null && row.turnIndex < turn)) return null
   const calling = tool ? among.filter((row) => share(row) >= 0) : []

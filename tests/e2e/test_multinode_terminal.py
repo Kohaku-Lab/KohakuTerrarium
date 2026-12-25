@@ -101,8 +101,6 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
 
     async def saved(screen: Screen, wanted: str, other: str) -> None:
         """Open the menu of the saved session whose row has ``wanted``."""
-        # From the section of what runs to that of what is saved.
-        screen.app.inject({"key": "left"}, {"key": "down"}, {"key": "right"})
         await screen.shows("nothing said yet")
         rows = "\n".join(screen.app.screen())
         if rows.index(other) < rows.index(wanted):
@@ -113,13 +111,16 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
     async def renames_and_deletes(app: App) -> None:
         screen = Screen(app)
         await screen.shows("recent", "on desk")
+        # From the section of what runs to that of what is saved.
+        app.inject({"key": "left"}, {"key": "down"}, {"key": "right"})
         await saved(screen, TITLE, "nothing said yet")
         app.inject({"key": "down"}, {"key": "enter"})
         await screen.shows("New title")
         await screen.type("Pier plan")
         await screen.shows("renamed: Pier plan", "type to search")
+        # The list is where it was left.
         await saved(screen, "nothing said yet", "Pier plan")
-        app.inject({"key": "down"}, {"key": "down"}, {"key": "enter"})
+        app.inject(*[{"key": "down"}] * 4, {"key": "enter"})
         await screen.shows("This cannot be undone.")
         app.inject({"key": "left"}, {"key": "enter"})
         await screen.shows("deleted ", "running    1", "recent     1")

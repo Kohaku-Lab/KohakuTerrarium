@@ -14,7 +14,7 @@ from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import session_ids, waiting_copies
-from kohakuterrarium.studio.persistence.projects import session_marks
+from kohakuterrarium.studio.persistence.projects import mark_sessions, session_marks
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.waiting import wait_until
 
@@ -210,6 +210,15 @@ async def test_a_session_is_pinned_put_away_and_brought_back(choose, tmp_path):
     assert answer is None
     marks = session_marks()
     assert (marks.pinned, marks.hidden) == ({"cat"}, set())
+
+    _saved(tmp_path, "dog")
+    mark_sessions(["dog"], {"hidden": True})
+    answer = await choose(
+        ("type to search", "left", "down", "right", "right"),
+        entry(2),
+        ("pinned · hidden ·", "esc"),
+    )
+    assert answer is None, "the list opens again among those put away"
 
 
 async def test_one_that_is_open_elsewhere_says_so_and_the_list_stays(choose, tmp_path):

@@ -112,8 +112,14 @@ def _runnable_items() -> list[dict]:
     ]
 
 
-async def _picker(app: App, items: list[dict], title: str) -> tuple[str, bool] | None:
-    """The value chosen, and whether by → for what else can be done with it."""
+async def _picker(
+    app: App, items: list[dict], title: str, section: str = ""
+) -> tuple[str, bool] | None:
+    """The value chosen, and whether by → for what else can be done with it.
+
+    The list opens at the group ``section`` while it has items.
+    """
+    groups = {item["group"] for item in items}
     answer = await app.run_dialog_async(
         Picker(
             items=items,
@@ -121,6 +127,7 @@ async def _picker(app: App, items: list[dict], title: str) -> tuple[str, bool] |
             placeholder=say("type to search"),
             sidebar=True,
             max_visible=14,
+            section=section if section in groups else None,
         )
     )
     if isinstance(answer, dict):
@@ -131,9 +138,9 @@ async def _picker(app: App, items: list[dict], title: str) -> tuple[str, bool] |
 async def _saved(
     app: App, path: str, called: str, running: list[dict], more: bool
 ) -> tuple[str, str] | None:
-    """Resume, or with ``more`` rename / pin / hide / delete, for one saved
-    session; None goes back to the list. A damaged one shows what its file allows. The server that runs it, among
-    ``running``, goes on with it, renames and deletes it.
+    """Resume, or with ``more`` rename / pin / hide / delete, for one saved session;
+    None goes back to the list. A damaged one shows what its file allows. The server
+    that runs it, among ``running``, goes on with it, renames and deletes it.
     """
     name = normalize_session_stem(Path(path))
     row = await asyncio.to_thread(row_in, session_dir(), Path(path))
@@ -406,6 +413,7 @@ async def _chosen(
     app: App, url: str | None, running: list[dict], runnables: list[dict]
 ) -> tuple[str, str] | None:
     """The list, until something of it is chosen; see :func:`launch`."""
+    section = ""
     while True:
         more = say("rename, pin, hide, delete")
         saved = [
@@ -422,14 +430,17 @@ async def _chosen(
         ]
         if not items:
             return ("install", STARTER)
-        picked = await _picker(app, items, say("Go on, or start something new"))
+        picked = await _picker(
+            app, items, say("Go on, or start something new"), section
+        )
         if picked is None:
             return None
         chosen, more = picked
         verb, _, value = chosen.partition(":")
         if verb == "run" or (verb == "attach" and not more):
             return (verb, value)
-        called = next(i["label"] for i in items if i["value"] == chosen)
+        entry = next(i for i in items if i["value"] == chosen)
+        called, section = entry["label"], entry["group"]
         if verb == "attach":
             if await _running(app, value, called):
                 return (verb, value)

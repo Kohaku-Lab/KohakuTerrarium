@@ -19,6 +19,7 @@
       <template v-if="marks">
         <div class="border-t border-warm-200 dark:border-warm-700 my-1" />
         <button v-for="one in markEntries(marks)" :key="one.id" role="menuitem" class="w-full text-left px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-2" :data-test="`rail-${one.id}`" @click="mark(one.id)"><span :class="one.icon" />{{ t(one.text) }}</button>
+        <div v-if="leaving" class="border-t border-warm-200 dark:border-warm-700 my-1" />
       </template>
       <button v-if="leaving" role="menuitem" class="w-full text-left px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-2" :data-test="`rail-${leaving.id}`" @click="emitAndClose('leave', leaving.id)">
         <span :class="leaving.id === 'save-team' ? 'i-carbon-network-4' : 'i-carbon-bee'" />

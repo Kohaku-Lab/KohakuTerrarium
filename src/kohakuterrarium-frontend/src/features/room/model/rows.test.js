@@ -53,6 +53,15 @@ describe("where a turn said something", () => {
   ])("turn %i, %s", (turn, text, id) => {
     expect(saidAt(rows, { turn, text })?.id).toBe(id)
   })
+
+  it("finds what a trigger brought, in the turn it began", () => {
+    const woke = (id) => ({ id, role: "trigger", content: "timer", triggerContent: "Tea **now**" })
+    const answer = (id, turnIndex) => ({ id, role: "assistant", content: "Poured", turnIndex })
+    const wakes = [woke("a"), answer("b", 1), woke("c"), answer("d", 2)]
+    expect(saidAt(wakes, { turn: 2, text: "Tea now" }).id).toBe("c")
+    const plain = wakes.map(({ turnIndex: _, ...row }) => row)
+    expect(saidAt(plain, { turn: 7, text: "Tea now" }).id).toBe("a")
+  })
 })
 
 describe("how far back the history is read for a place", () => {
