@@ -102,5 +102,5 @@ def test_whether_a_tool_may_run_is_asked_in_the_language_of_the_user(monkeypatch
     payload["options"] = [{"id": one, "label": f"english {one}"} for one in ids]
     overlay.open(OutputEvent("confirm", id="e1", interactive=True, payload=payload))
     shown = _text(overlay)
-    assert "允許工具 bash" in shown
+    assert "允許它" in shown
     assert "Allow" not in shown and "english" not in shown

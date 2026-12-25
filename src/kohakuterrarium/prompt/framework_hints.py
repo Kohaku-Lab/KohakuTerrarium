@@ -58,7 +58,8 @@ you get what it printed first and its job id, and work on beside it.
 
 _EXEC_SUBAGENT_ISOLATION = """
 Sub-agent calls are context-isolated. Each call is a fresh invocation that cannot
-see your conversation or any previous call. Give a complete, self-contained task:
+see any previous call, nor your conversation unless its description says that it
+does. Give a complete, self-contained task:
 the goal, the current state, what is already done, what remains, and the full
 paths, errors, or findings it needs. Never write "continue the previous task".
 """

@@ -59,7 +59,7 @@ tracked file can still match a search ignore rule.
 src/main.py:10: def main():
 src/utils.py:25: def helper(x):
 
-(2 matches in 15 files)
+(2 matches in 2 of 15 files)
 ```
 
 With one file as `path` the lines carry only their number, and the last line

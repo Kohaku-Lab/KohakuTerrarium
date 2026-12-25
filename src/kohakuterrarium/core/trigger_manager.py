@@ -334,6 +334,7 @@ class TriggerManager:
                     # Record only material scheduling delays to avoid telemetry noise.
                     self._maybe_emit_schedule_drift(trigger_id, trigger, event)
                     if self._post_event is None:
+                        self._sign(trigger_id, event)
                         self._fire_notification(trigger_id, event)
                         await self._process_event(event)
                         continue
@@ -377,8 +378,15 @@ class TriggerManager:
 
         Returns the future of the turn the event opens, if there is one.
         """
+        self._sign(trigger_id, event)
         self._fire_notification(trigger_id, event)
         return self._post_event(event)
+
+    def _sign(self, trigger_id: str, event: Any) -> None:
+        """Say above a trigger's own prompt that nobody typed it, and what fired."""
+        prompt = getattr(self._triggers.get(trigger_id), "prompt", None)
+        if prompt and event.prompt_override == prompt:
+            event.prompt_override = f"[Trigger {trigger_id} fired]\n{prompt}"
 
     def post_unread(self, trigger_id: str, events: Iterable[Any]) -> None:
         """Queue events that a trigger had received when it was taken away."""

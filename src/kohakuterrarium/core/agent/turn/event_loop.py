@@ -310,7 +310,7 @@ class AgentEventLoopMixin:
                                 registry.discard(cap)
             self._active_event_run = None
             self._active_event_captures = None
-            self._schedule_waiting()
+            self._keep_mail()
             if self._turn_completion is completion:
                 self._turn_completion = None
             if not completion.done():
@@ -463,6 +463,8 @@ class AgentEventLoopMixin:
                 payload["pending_id"] = pending_id
             if request_id := primary.context.get("request_id"):
                 payload["request_id"] = request_id
+            if way := way_said(primary):
+                payload["way"] = way
             await self.output_router.emit(
                 OutputEvent(type="user_input", content=content, payload=payload)
             )

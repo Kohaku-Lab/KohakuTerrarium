@@ -51,8 +51,8 @@ def renderer_visibility(
 def tool_turned_off_message(name: str, what: str = "Tool") -> str:
     """The result an agent gets for calling a tool or sub-agent that is turned off."""
     return (
-        f"{what} '{name}' is turned off for this agent. Use another {what.lower()}, "
-        f"or turn it on with /module enable {name}."
+        f"The user turned '{name}' off. Use another {what.lower()}, or ask the user "
+        f"to turn it on with /module enable {name}."
     )
 
 
