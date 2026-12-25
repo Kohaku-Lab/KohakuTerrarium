@@ -30,6 +30,7 @@ tasks and blocking calls.
 | `former/` | Where a module or name of an older KohakuTerrarium is now: the one table `places.json`, asked only for a part that is not found; what is there works under its former path, with one line in the log, and a message about what is gone names what took its place |
 | `file/ignore.py` | Per-search directory-scoped `.gitignore` rules, ancestor inheritance and excluded-parent caching |
 | `file/walk.py` | Bounded file/directory iteration and glob filtering for built-in search tools |
+| `file/text/toml.py` | `tomllib`, also on Python 3.10, which has none of its own |
 | `tool_names.py` | `RENAMED_TOOLS`, `IMPLIED_ARGUMENTS`, `current_tool_name(s)`, `whole_tool_names`: former names of renamed and merged tools |
 | `steps/words.py`, `steps/conditions.py` | The words of `browser_act` and `computer_do` in one table, each read by the other, and conditions read as they are meant |
 | `gitview/` | What changed in a working tree since its last commit, read without running anything the repository names (see `gitview/README.md`) |
@@ -37,7 +38,7 @@ tasks and blocking calls.
 | `network/listening.py` | `keep_listening`: a server on Windows outlives a client that breaks off while it connects; Python up to 3.13 closes the listener. Everything of KT that listens calls it first |
 | `platform/disk_room.py` | `is_full`, `has_no_room`, `connect_still`: whether a disk has room, and reading a database without any |
 | `file/outlast.py` | `force_commits_to_disk`, `force_to_disk`: wait until the drive has what was written, so that a power cut does not take it |
-| `file/share.py` | `on_share`, `journal_mode`, `can_lock`, `on_this_computer`: databases on a network share go without a write-ahead log, and what can be made again is kept on this computer |
+| `file/share.py` | `on_share`, `journal_mode`, `can_lock`, `on_this_computer`: databases on a network share go without a write-ahead log, and what can be made again is kept on this computer; `beside_program`: whether a file is on the drive the program runs from |
 | `file/private.py` | `write_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX) |
 | `process/identity.py` | Whether a recorded process id still names the process it was recorded for (`identity`, `match`): ids are reused |
 | `process/job.py` | Windows. `join_own_job`: what this process starts, and what that leaves behind, ends with it. `resume_in_job`: a command in a job of its own, which ends all of it; a program that asks to leave its job (`CREATE_BREAKAWAY_FROM_JOB`) may, and is still ended, but behind Git's shell it is refused when KT computes without a pause in the moment it asks |

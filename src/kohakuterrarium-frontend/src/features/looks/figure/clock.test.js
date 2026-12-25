@@ -29,7 +29,7 @@ it("leaves the page alone until a drawing is due, and answers what happens at on
   expect(vi.getTimerCount()).toBe(0)
 })
 
-it("does not call more than 18 times a second, whatever happens", () => {
+it("does not call one more than 20 times a second, whatever happens", () => {
   const { at, leave } = drawing(0)
   for (let ms = 0; ms < 1000; ms += 5) {
     stir()
@@ -37,7 +37,17 @@ it("does not call more than 18 times a second, whatever happens", () => {
   }
   leave()
   expect(at.length).toBeGreaterThan(15)
-  expect(at.length).toBeLessThan(21)
+  expect(at.length).toBeLessThan(22)
+})
+
+it("draws each at its own times, whoever moves beside it", () => {
+  const all = [120, 90, 80].map((ms) => ({ ms, ...drawing(ms) }))
+  vi.advanceTimersByTime(3000)
+  for (const { ms, at, leave } of all) {
+    leave()
+    const stood = at.slice(1).map((now, n) => now - at[n])
+    expect(Math.max(...stood) - Math.min(...stood), `${ms} ms`).toBeLessThan(3)
+  }
 })
 
 it("forgets a drawing that leaves while it draws", () => {

@@ -850,6 +850,13 @@ WORDS = {
         "{machine} 연결 끊김",
         "{machine} ist nicht verbunden",
     ),
+    "{machine}: last known": (
+        "{machine}：上次得知的狀態",
+        "{machine}：上次得知的状态",
+        "{machine}: 前回の情報",
+        "{machine}: 마지막으로 확인된 상태",
+        "{machine}: zuletzt bekannt",
+    ),
     "open in another KT": (
         "另一個 KT 正開著它",
         "另一个 KT 正开着它",

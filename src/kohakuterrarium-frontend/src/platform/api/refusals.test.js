@@ -51,6 +51,7 @@ it.each([
   ["start_cut_off", "_host", `${PROCESS}endete, während diese Sitzung`],
   ["add_cut_off", "_host", `${PROCESS}endete, während diese Kreatur`],
   ["machine_lost", "_host", `${PROCESS}endete, bevor`],
+  ["machine_away", "box", "box ist gerade nicht verbunden"],
   ["machine_starting", "_host", `${PROCESS}startet noch.`],
   ["start_slow", "box", "box braucht lange, um diese Sitzung zu starten."],
   ["add_slow", "box", "box braucht lange, um diese Kreatur"],

@@ -144,7 +144,9 @@ def _render_row(m: ModuleEntry, selected: bool) -> Text:
     prefix = "  › " if selected else "    "
     line.append(prefix, style="bold bright_cyan" if selected else "dim")
 
-    if m.enabled is True:
+    if m.enabled is True and m.held:
+        line.append("◌ ", style="dim")
+    elif m.enabled is True:
         line.append("● ", style="green")
     elif m.enabled is False:
         line.append("○ ", style="dim")
@@ -161,6 +163,8 @@ def _render_row(m: ModuleEntry, selected: bool) -> Text:
         line.append(f"  {many(n, '{n} option', '{n} options')}", style="dim")
     if m.origin:
         line.append(f"  {m.origin}", style="dim cyan")
+    if m.held:
+        line.append(f"  {m.held}", style="dim")
 
     if selected and m.description:
         # Selected descriptions remain single-line to preserve row density.

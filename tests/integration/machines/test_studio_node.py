@@ -528,6 +528,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     spent = {"to": member, "word": "gone", "value": gone}
     assert await ask("group.money", **spent) is True
     assert await ask("group.money", **{**spent, "to": "nobody"}) is False
+    assert await ask("group.allow_more", to="nobody", held=member) is False
     near = {"machines": ["w2"], "creator": "lead", "has_team": False}
     await ask("group.kin", kin={member: near})
     assert kin_elsewhere(engine, member) == near
@@ -630,6 +631,12 @@ async def _raise_creatures(
     await ask("raising.given", source=source, given=gifts)
     config = yaml.safe_load((gift / "config.yaml").read_text(encoding="utf-8"))
     assert config["look"] == "jade"
+    # A picture chosen where a copy of it runs is its own too.
+    ref = str(folder)
+    await ask("raising.went_out", ref=ref, folder="sent-1")
+    there = {"place": "/there/sent-1", "name": folder.name}
+    await ask("raising.picked_there", **there, look="ruby")
+    assert await ask("raising.faces", ref=ref) == {"": "ruby"}
     shutil.rmtree(twin)
     marks = await ask("raising.marks", creatures=str(folder.parent))
     assert folder.name not in marks

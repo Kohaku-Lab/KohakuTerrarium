@@ -1,7 +1,9 @@
 """``/more``: go on beyond the money limit that ended the turn."""
 
 from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.builtins.command_words.away import said_unanswered
 from kohakuterrarium.builtins.command_words.turn_error import GOES_ON
+from kohakuterrarium.errors import UnansweredError
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -23,7 +25,11 @@ class MoreCommand(BaseUserCommand):
         say = Say.to(context)
         agent = context.agent
         goes_on = agent is not None and agent.has_open_work
-        if agent is not None and agent.allow_more():
+        try:
+            raised = agent is not None and await agent.allow_more()
+        except UnansweredError as exc:
+            return UserCommandResult(error=said_unanswered(say, exc))
+        if raised:
             if goes_on:
                 return UserCommandResult(output=say("The creature goes on."))
             manager = agent.subagent_manager

@@ -58,7 +58,7 @@ ASKED_OF_HOSTS = {
         "studio.sessions": "known",
         "terrarium.broadcast": "heard_in hears hears_less inject listeners subscribe"
         " unsubscribe",
-        "terrarium.group": "act call_off drives files is_awaited machines money parts"
+        "terrarium.group": "act allow_more call_off drives files is_awaited machines money parts"
         " release reserve send spawn",
         "terrarium.output_wire": "inject",
         "terrarium.session.sync": "artifact_end artifact_piece artifacts channel conversation"

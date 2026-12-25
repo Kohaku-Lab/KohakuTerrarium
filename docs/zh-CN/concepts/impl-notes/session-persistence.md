@@ -170,8 +170,8 @@ SQLite 每次提交都会把动到的页整页写出，所以写入量取决于�
 - 混合模式：以 reciprocal-rank fusion 融合两者。
 - 自动模式：向量可用时用混合，否则用 FTS。
 
-索引以短步骤进行。每一步先写入区块，再写入进度；超出进度的区块不会被搜到，
-中断后会重新写入。向量有自己的进度，因此关键字搜索不需要等待模型。
+索引以短步骤进行。每一步的区块和进度一起提交，中断后从停下的地方继续。
+向量有自己的进度，因此关键字搜索不需要等待模型。
 
 里面有索引（`memory_fts`、`memory_vec_<n>d`）的会话文件照常打开。第一次搜索会从
 事件在旁边建立索引；文件里由同一模型产生的向量会被沿用，文件里的内容不会被移除。
@@ -273,7 +273,7 @@ Sidecar 是可以直接删除的；下次调用 `get_session_index_default` 就�
   `OutputModule` 协定记录事件，因此控制器层不需要特别处理。
 - `src/kohakuterrarium/session/resume/resume.py`：重建路径。
 - `src/kohakuterrarium/session/search/index.py`：FTS 与向量查询。
-- `src/kohakuterrarium/session/search/embedding.py`：embedding providers。
+- `src/kohakuterrarium/session/search/models/embedding.py`：embedding providers。
 - `src/kohakuterrarium/studio/persistence/session_index/`：列表用
   sidecar：`entry.py`（列结构）、`store.py`（KVault + TextVault 包装）、
   `reconcile.py`（指纹差异 + 并行重读）、`hooks.py`（来自运行中

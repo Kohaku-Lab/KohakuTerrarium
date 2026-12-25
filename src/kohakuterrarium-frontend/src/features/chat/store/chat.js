@@ -1149,9 +1149,10 @@ function _resolveSelectedBranches(
     }
   }
   const selected = new Map()
+  const matches = pathMatcher(selected)
   const turns = [...branchesByTurn.keys()].sort((a, b) => a - b)
   for (const ti of turns) {
-    const candidates = branchesByTurn.get(ti).filter((entry) => pathMatches(entry.path, selected))
+    const candidates = branchesByTurn.get(ti).filter((entry) => matches(entry.path, ti))
     if (branchView && Object.prototype.hasOwnProperty.call(branchView, ti)) {
       const requested = branchView[ti]
       const match = candidates.find((entry) => entry.branch === requested)
@@ -3587,7 +3588,7 @@ const _chatStoreOptions = {
       this._socketTab = target
       this._openWs({
         generation,
-        path: `/ws/sessions/${terrariumId}/creatures/${target}/chat`,
+        path: `/ws/sessions/${terrariumId}/creatures/${target}/chat?groups=1`,
         onOpen: () => {
           const socket = this._ws
           // Load history for the *active* tab first, then the WS-bound tab
@@ -3662,18 +3663,15 @@ const _chatStoreOptions = {
           return
         }
         watching.heard()
-        if (data.type === "pong") return
-        this._noteAnswer(data)
-        if (data.type !== "error") {
-          this._comesBack?.good()
-          this._machineLeftTold = false
-          this._chatHeard = true
+        if (data.type !== "frames") return this._takeFrame(data)
+        for (const frame of data.frames) {
+          try {
+            this._takeFrame(frame)
+          } catch (err) {
+            console.error("A frame could not be shown:", err)
+          }
+          if (ws !== this._ws) return
         }
-        const waiting = this._historyLoaded
-          ? this._heldFramesByTab[this._tabForSource(data.source || "")]
-          : this._wsBuffer
-        if (waiting) waiting.push(data)
-        else this._onMessage(data)
       }
       const watching = markRaw(
         watchSocket(ws, {
@@ -3742,6 +3740,22 @@ const _chatStoreOptions = {
         // onclose fires after this; reconnect is scheduled there.
         this._releaseBranchOperations()
       }
+    },
+
+    /** Take one frame of the open socket: it is shown, or held while the history it follows loads. */
+    _takeFrame(data) {
+      if (data.type === "pong") return
+      this._noteAnswer(data)
+      if (data.type !== "error") {
+        this._comesBack?.good()
+        if (this._machineLeftTold) this._machineLeftTold = false
+        if (!this._chatHeard) this._chatHeard = true
+      }
+      const waiting = this._historyLoaded
+        ? this._heldFramesByTab[this._tabForSource(data.source || "")]
+        : this._wsBuffer
+      if (waiting) waiting.push(data)
+      else this._onMessage(data)
     },
 
     /** Drop a scheduled reconnect and the wait for the machine. */
@@ -5712,17 +5726,17 @@ const _chatStoreOptions = {
         )
       const selectedView = { ...(view || this.branchViewByTab[tab]) }
       const selected = project(selectedView)
-      const anchor = [...selected]
-        .reverse()
-        .map(([turn, branch]) =>
-          events.find((event) => event.turn_index === turn && event.branch_id === branch),
-        )
-        .find(Boolean)
-      const path = parentPaths.get(anchor?.event_id) || branchPathPairs(anchor?.parent_branch_path)
-      for (const [turn, branch] of path) {
-        if (!selected.has(turn)) selectedView[turn] = branch
+      let anchor = null
+      for (const [turn, branch] of [...selected].reverse()) {
+        anchor = events.find((event) => event.turn_index === turn && event.branch_id === branch)
+        if (anchor) break
       }
-      this._pendingBranchPathByTab[tab] = [...project(selectedView)]
+      const path = parentPaths.get(anchor?.event_id) || branchPathPairs(anchor?.parent_branch_path)
+      const missing = path.filter(([turn]) => !selected.has(turn))
+      const whole = missing.length
+        ? project({ ...selectedView, ...Object.fromEntries(missing) })
+        : selected
+      this._pendingBranchPathByTab[tab] = [...whole]
     },
 
     /** Transfer captured send ancestry onto the live streaming target. */

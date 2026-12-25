@@ -68,7 +68,7 @@ from kohakuterrarium.studio.persistence import store as _persistence_store_mod
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
-from kohakuterrarium.session.search.embedding import BaseEmbedder
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.machines.unanswered import cut_short
 from kohakuterrarium.session.resume.images import (
@@ -679,9 +679,9 @@ class TestStudioIntegration:
                 scoped_summary = studio.persistence.viewer.summary(
                     store, saved_stem, "scout"
                 )
-                # Only the summary of the whole session has the sub-agents apart.
-                children = summary["totals"].pop("subagents")
-                assert children["tokens"]["prompt"] == 0
+                # Only the summary of the whole session has these apart.
+                for part in ("subagents", "side_conversations"):
+                    assert summary["totals"].pop(part)["tokens"]["prompt"] == 0
                 assert scoped_summary["totals"] == summary["totals"]
                 assert scoped_summary["error_turns"] == summary["error_turns"]
                 assert scoped_summary["compact_turns"] == summary["compact_turns"]

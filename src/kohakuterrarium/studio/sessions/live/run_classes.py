@@ -21,6 +21,7 @@ import kohakuterrarium.session.typed_inputs as typed_inputs
 import kohakuterrarium.session.unread_mail as unread_mail
 from kohakuterrarium.core.agent.turn.inbound import INBOUND_EVENT
 from kohakuterrarium.core.events import LATER
+from kohakuterrarium.core.slips.saved import saved_rows
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
 from kohakuterrarium.modules.output.questions.model import named
@@ -51,6 +52,8 @@ GO_ON = "[KT, which runs you, restarted. Go on with what is still open.]"
 # The events that open a turn.
 _OPENERS = frozenset({INBOUND_EVENT, "user_input"})
 _CALLS = frozenset({"tool_call", "subagent_call"})
+# Where an event has the words of others that a creature was given.
+_READ_IN = {INBOUND_EVENT: "content", "slip": "slip_text"}
 # These say that a turn is under way.
 _OPENS = _OPENERS | {"processing_start", "assistant_round_start"}
 # After an answer of the model, these say that its turn went on or was over.
@@ -228,12 +231,16 @@ def _is_received(store: SessionStore, agent: str, said: str, at: float) -> bool:
     for other in store.meta.get("agents") or []:
         if other == agent:
             continue
-        if any(said in one["text"] for one in unread_mail.left_unread(store, other)):
+        waiting = [one["text"] for one in unread_mail.left_unread(store, other)]
+        # Its mail went into a slip if KT ended once more before it read that.
+        waiting += [str(row.get("slip_text")) for row in saved_rows(store, other)]
+        if any(said in text for text in waiting):
             return True
         for event in store.iter_events_reversed(other):
             if float(event.get("ts") or 0) < at:
                 break
-            if event.get("type") == INBOUND_EVENT and said in str(event.get("content")):
+            text = event.get(_READ_IN.get(event.get("type"), ""))
+            if said in str(text or ""):
                 return True
     return False
 

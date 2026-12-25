@@ -405,7 +405,7 @@ KEYS = (
     ),
     Key(
         "w",
-        "another creature's records",
+        "the records of another creature, or of an agent that a plugin ran beside one",
         DEBUG,
         (("w", "debug_whose"),),
         {"can_whose": "whose"},

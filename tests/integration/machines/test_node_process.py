@@ -216,9 +216,10 @@ def _until(check, seconds=30):
 
 
 def _read_until(ws, kind):
-    frames = [ws.receive_json()]
-    while frames[-1].get("type") != kind:
-        frames.append(ws.receive_json())
+    frames = []
+    while kind not in [frame.get("type") for frame in frames]:
+        frame = ws.receive_json()
+        frames += frame["frames"] if frame.get("type") == "frames" else [frame]
     return frames
 
 
@@ -493,7 +494,7 @@ class TestNodeProcessIntegration:
             sid = made.json()["session_id"]
             cid = made.json()["creatures"][0]["creature_id"]
             creature = f"/api/sessions/{sid}/creatures/{cid}"
-            chat = f"/ws/sessions/{sid}/creatures/{cid}/chat"
+            chat = f"/ws/sessions/{sid}/creatures/{cid}/chat?groups=1"
             with (
                 client.websocket_connect(f"/ws/sessions/{sid}/events") as events,
                 client.websocket_connect(chat) as ws,

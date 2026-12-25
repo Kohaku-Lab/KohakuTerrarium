@@ -143,7 +143,7 @@ class SideConversationMixin:
         _, meta = self.side_conversation(job_id)
         if meta["way_on"] != "more":
             return False
-        self._host_agent.allow_more()
+        await self._host_agent.allow_more()
         await self.continue_side(job_id)
         return True
 

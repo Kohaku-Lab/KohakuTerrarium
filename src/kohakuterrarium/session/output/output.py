@@ -106,6 +106,8 @@ class SessionOutput(
         self._hook_times = HookTimes()
         # Number of the latest routed output handled here; see ``live_tail``.
         self.position: int = 0
+        # The position up to which ``live_tail`` told last.
+        self.read_position: int = 0
         # Ids of display-only widgets whose updates and close are not recorded.
         self._unrecorded_widgets: dict[str, None] = {}
         self._widget_places: dict[str, tuple[int | None, int | None]] = {}
@@ -352,6 +354,7 @@ class SessionOutput(
         its stream shows only the frames after it.
         """
         turn_index, branch_id = self._current_turn_branch()
+        self.read_position = self.position
         return {
             "position": self.position,
             "text": self.open_text(),
@@ -460,7 +463,7 @@ class SessionOutput(
         self._write_hook_times(but=self._current_turn_branch())
         payload = {"request_id": request_id} if request_id is not None else {}
         self._record("processing_start", payload)
-        self._submit_store_write(self._store.touch)
+        self._note_use()
         self._run.turn_started(turn_id=self._current_turn_branch()[0])
 
     async def on_processing_end(self) -> None:
@@ -472,14 +475,22 @@ class SessionOutput(
         # A turn that the end of its server cuts off is no use of the session. Committed
         # with the event that ends the turn.
         if not is_frozen(self._store):
-            self._submit_store_write(self._store.touch)
+            self._note_use()
         self._run.turn_ended()
         self._set_boundary(self._record("processing_end", {}), is_open=False)
         # _record flushed the open text segment and queued processing_end
         # itself; drain again so the turn's final events are durable and
         # the snapshot watermark below cannot run ahead of the log.
         await self.drain()
+        await self._save_turn()
+        self._saving_turn_ended()
 
+    def _note_use(self) -> None:
+        """A turn is a use of the session."""
+        self._submit_store_write(self._store.touch)
+
+    async def _save_turn(self) -> None:
+        """Save the conversation and the state of the agent, for its next start."""
         # Agent-side inputs are read here; the store writes and the
         # fallback event scan run on the store's affinity thread (inline
         # for duck-typed stores without submit).
@@ -536,7 +547,6 @@ class SessionOutput(
             self._persist_turn_snapshot(
                 messages, branch_tag, state_kwargs, saved_compact_state
             )
-        self._saving_turn_ended()
 
     def save_scratchpad(self) -> None:
         """Queue the current scratchpad snapshot for persistence.
@@ -784,8 +794,7 @@ class SessionOutput(
             case "processing_end":
                 await self.on_processing_end()
             case "user_input":
-                # The agent writes the canonical user-input event directly.
-                pass
+                self._note_input(event)
             case "assistant_image":
                 payload = event.payload
                 self.on_assistant_image(
@@ -805,6 +814,9 @@ class SessionOutput(
                 detail = event.content if isinstance(event.content, str) else ""
                 name, info = _parse_detail(detail)
                 self._record_activity(event.type, name, info, event.payload or {})
+
+    def _note_input(self, event: OutputEvent) -> None:
+        """Nothing: the agent itself records what it is asked."""
 
     def on_supersede(self, event_id: str) -> None:
         """Persist the terminal lifecycle marker used by history reconstruction."""

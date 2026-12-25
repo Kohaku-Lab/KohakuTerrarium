@@ -27,6 +27,7 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.network.host_api import PORTS_TRIED
 from kohakuterrarium.utils.process.limits import lift_process_limits
 from kohakuterrarium.utils.process.name import APP, set_process_name
 from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
@@ -36,6 +37,7 @@ logger = get_logger(__name__)
 refresh_installed_shims = deferred(
     "kohakuterrarium.hosting.installs.shims:refresh_installed_shims"
 )
+refresh_starts = deferred("kohakuterrarium.hosting.at_login.moved:refresh_starts")
 
 
 def _publish_state(path: Path, **fields) -> None:
@@ -123,7 +125,7 @@ def start_desktop_server(port: int, log_level: str, *, source: bool = False):
         requested_port=port,
         host="127.0.0.1",
         log_level="warning",
-        max_tries=1 if source else 50,
+        max_tries=1 if source else PORTS_TRIED,
     )
 
 
@@ -134,6 +136,15 @@ def _refresh_shims() -> None:
             logger.info("shims: %s", line)
     except Exception as exc:
         logger.warning("shims: refresh failed: %s", exc)
+
+
+def _refresh_starts() -> None:
+    """Point what starts at login at this install when the one it named is gone."""
+    try:
+        for title in refresh_starts():
+            logger.info("The start at login follows the app", start=title)
+    except Exception as exc:
+        logger.warning("The starts at login were not looked at", error=str(exc))
 
 
 def run_server_child(
@@ -174,6 +185,7 @@ def _serve_shell(
         mark_startup("desktop_server_ready", surface="desktop", port=actual_port)
         if not source:
             _refresh_shims()
+            _refresh_starts()
         written = _WrittenState(state_path)
         while not server.should_exit:
             thread = getattr(server, "_kt_thread", None)

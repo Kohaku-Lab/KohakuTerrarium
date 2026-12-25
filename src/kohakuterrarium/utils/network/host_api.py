@@ -21,6 +21,9 @@ API = "api"
 LAB = "lab"
 MCP = "mcp"
 
+# From the port a server is asked for, how many it tries until one is free.
+PORTS_TRIED = 50
+
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 
 _announced: dict[int, str] = {}

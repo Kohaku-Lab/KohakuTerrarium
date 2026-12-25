@@ -4,9 +4,10 @@
  * from code on a link that is in no page. Elsewhere it does nothing, and neither for a link
  * to another server. For a link without a name the server says what the file is called.
  *
- * The frame of an app takes this function as text, so it uses nothing from around it.
+ * The frame of an app takes this function as text, so it uses nothing from around it;
+ * `inFrame` the app saves only what the frame made; the page around it opens every address.
  */
-export function savesToPhone(win) {
+export function savesToPhone(win, inFrame = false) {
   const app = win.KohakuBridge
   if (typeof app?.saveBegin !== "function") return
   const PART = 1 << 20
@@ -55,6 +56,11 @@ export function savesToPhone(win) {
   function save(link) {
     const blob = made.get(link.href)
     if (blob) void give(blob, link.download)
+    else if (inFrame && /^https?:$/.test(link.protocol))
+      win.parent.postMessage(
+        { jsonrpc: "2.0", method: "kt/openLink", params: { url: link.href } },
+        "*",
+      )
     else if (own(link)) app.saveUrl(link.href, link.download)
     else return false
     return true

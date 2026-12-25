@@ -42,5 +42,11 @@ class DeletedChannels(Notes[DeletedChannel]):
     def __init__(self) -> None:
         super().__init__(DeletedChannel.from_data)
 
+    def is_back(self, graph_id: str, name: str) -> None:
+        """The graph is given a channel of that name again: nothing is to be deleted."""
+        for note in self.of([graph_id]):
+            if note.name == name:
+                self.settle(note)
+
 
 __all__ = ["DeletedChannel", "DeletedChannels"]

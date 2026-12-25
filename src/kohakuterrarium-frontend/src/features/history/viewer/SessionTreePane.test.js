@@ -40,3 +40,24 @@ it("opens the session it came from, one that came from it and one joined with it
     ["session-viewer", "session:joined", "joined"],
   ])
 })
+
+it("lists what agents of plugins did apart from attached creatures, and opens it as a trace", async () => {
+  setActivePinia(createPinia())
+  const detail = useSessionDetailStore()
+  detail.name = "here"
+  const beside = { type: "attached", host: "ann", plugin: "watch", role: "watcher" }
+  detail.tree = {
+    nodes: [
+      { id: "here", is_focus: true },
+      { id: "ann:attached:helper:0", type: "attached", role: "helper" },
+      { ...beside, id: "second", started_at: 1_790_000_000 },
+      { ...beside, id: "first", started_at: 1_780_000_000 },
+    ],
+  }
+  const pane = mount(SessionTreePane)
+  const runs = pane.findAll("[data-test=tree-beside]")
+  expect(runs.map((run) => run.text().startsWith("watch · watcher · "))).toEqual([true, true])
+  expect(detail.labelOf("first")).toBe(runs[0].text())
+  await runs[0].trigger("click")
+  expect([detail.activeTab, detail.traceOf]).toEqual(["trace", "first"])
+})

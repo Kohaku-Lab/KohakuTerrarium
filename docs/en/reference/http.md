@@ -139,7 +139,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 |---|---|
 | `POST /api/sessions/active/creature` | Start one creature. Body: [`SessionStart`](#sessionstart). Returns the session, with `status: "running"`. Without an answer of the machine that starts it, the code is `start_cut_off` or `start_slow` (see [Response conventions](#response-conventions)): if it did start, it is in the list once the machine is back or done. |
 | `POST /api/sessions/active/terrarium` | Start a recipe, with the same body. |
-| `GET /api/sessions/active` | All running sessions: `[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known"}]`, with `creatures` as a number and `machines` all those the session is on. A machine that is late, does not answer or is away holds nobody up: what it ran last is listed, and `last_known` names it. The header `X-KT-Unanswered-Nodes` names those that gave no answer. |
+| `GET /api/sessions/active` | All running sessions: `[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known", "parts_away"}]`, with `creatures` as a number and `machines` all those the session is on. A machine that is late, does not answer or is away holds nobody up: what it ran last is listed, and `last_known` names it, `parts_away` too when it is away. The header `X-KT-Unanswered-Nodes` names those that gave no answer. |
 | `GET /api/sessions/active/{session_id}` | One session, by its id or the id of a creature in it. |
 | `DELETE /api/sessions/active/{session_id}` | Stop the session. It stays saved and can be resumed. |
 | `POST /api/sessions/active/{session_id}/end` | End the conversation: stop it and take it off the list of open ones. |
@@ -1590,6 +1590,11 @@ The connection opens once you are attached: read the history then, and nothing i
 missing between the two. When a machine does not answer for three seconds, the connection
 opens without that, and the frame `{"type": "attached"}` comes later: read the history again.
 
+With `?groups=1` the frames that are ready together come as one message,
+`{"type": "frames", "frames": [...]}`, in their order; a single one comes as itself.
+Without it every frame is a message of its own. Ask for it where several creatures write
+at once: each message costs a client time.
+
 From the server:
 
 - First the messages the channels already had (`history: true`), then an `activity`
@@ -1603,7 +1608,8 @@ From the server:
   `read_bytes` (above it only the place of a file is told).
 - `user_input`: a message, also of another client. `input_queued`: it waits
   for the running turn. `input_waits`: it waits for a machine that is away.
-- `processing_start`, `text` (a piece of the answer), `processing_end`, `idle`.
+- `processing_start`, `text` (a piece of the answer: the first words at once, then what
+  the model wrote in about 50 ms), `processing_end`, `idle`.
 - `activity`: tool calls, results, tokens and more; see [Event types](#event-types).
 - `tool_args_progress`: a tool call the model still writes: `index`, `name`, `chars`.
   For `canvas` it has a `draft`: `kind`, `title`, `pearl` (the one it changes) and

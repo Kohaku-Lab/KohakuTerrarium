@@ -316,6 +316,10 @@ class RemoteSession(FrameDispatch):
         path = f"/api/sessions/{self.session_id}/export?{query}"
         return (await self.request("GET", path, timeout=120)).text
 
+    async def viewed(self, view: str, **params: Any) -> dict[str, Any]:
+        """A view of the record of this session, as the server's viewer reads it."""
+        return await self.get(f"/api/sessions/{self.session_id}/{view}", **params)
+
     async def opened(self) -> dict[str, Any]:
         """What the server's list of open sessions says of this one."""
         rows = await self.get("/api/sessions/open") or []
@@ -708,7 +712,8 @@ class RemoteSession(FrameDispatch):
 
     def _chat_url(self) -> str:
         first = next(iter(self._present() or self.creatures.values())).creature_id
-        return self.socket_url(f"/ws/sessions/{self.session_id}/creatures/{first}/chat")
+        path = f"/ws/sessions/{self.session_id}/creatures/{first}/chat?groups=1"
+        return self.socket_url(path)
 
     async def run(self) -> None:
         """Keeps the socket up until :meth:`close`, reconnecting after a drop."""
@@ -851,12 +856,14 @@ class RemoteSession(FrameDispatch):
                         # What came before this frame is in the history only.
                         await self._redraw(ws)
                         continue
-                    try:
-                        await self.dispatch(frame)
-                    except Exception as exc:  # one bad frame must not drop the link
-                        logger.warning(
-                            "remote frame failed", error=str(exc), exc_info=True
-                        )
+                    together = frame.get("type") == "frames"
+                    for one in frame["frames"] if together else (frame,):
+                        try:
+                            await self.dispatch(one)
+                        except Exception as exc:  # one bad frame must not drop the link
+                            logger.warning(
+                                "remote frame failed", error=str(exc), exc_info=True
+                            )
         finally:
             self.line.up = False
             for task in tasks:

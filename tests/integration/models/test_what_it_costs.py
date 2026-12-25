@@ -16,14 +16,16 @@ import yaml
 from fastapi import FastAPI, Request
 
 import kohakuterrarium.terrarium.budding.bud as budding
+from kohakuterrarium.builtins.plugins.budget.command import MoreCommand
 from kohakuterrarium.builtins.user_commands.btw import BtwCommand
 from kohakuterrarium.cli.usage import usage_cli
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.token_ledger import token_snapshot
-from kohakuterrarium.errors import KTError
+from kohakuterrarium.errors import KTError, UnansweredError
 from kohakuterrarium.llm.cost import paid_usd
 from kohakuterrarium.llm.profiles.resolve import save_backend
 from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.records.questions import stopped_drives_in
@@ -38,16 +40,19 @@ from kohakuterrarium.studio.sessions.summary import tracking
 from kohakuterrarium.studio.usage.spent import spent, used_since
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.budding.asked import BudAsked
+from kohakuterrarium.terrarium.drive.delivery import held as held_back
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
 from kohakuterrarium.terrarium.drive.service.calls import create_record
 from kohakuterrarium.terrarium.drive.standing import Stop, stop_text
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import install_llm_seam
 from tests.helpers.logins.fake_chatgpt import PIXEL
+from tests.helpers.machines.two_workers import two_workers
 from tests.helpers.managers.gem_life import call
 from tests.helpers.network.local_server import serving
 from tests.helpers.waiting import wait_until
@@ -252,10 +257,10 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
         assert len(bill.calls) == 3
         _, told = ann.subagent_manager.side_conversation(side)
         assert told["stop_parts"]["code"] == "cost_reached"
-        assert ann.allow_more()
+        assert await ann.allow_more()
         await wait_until(lambda: len(bill.calls) == 4, timeout=20)
         await wait_until(lambda: not ann.is_processing, timeout=20)
-        assert not ann.allow_more()
+        assert not await ann.allow_more()
         # A question beside it is paid from the same money.
         await _ask_beside(ann, "Was it worth it?")
         assert len(bill.calls) == 5
@@ -411,7 +416,7 @@ async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
         team = {one.name: one.agent for one in engine.list_creatures()}
         assert (await team["ann"].run("and now?")).status == "stopped"
         assert len(bill.calls) == before
-        assert team["ann"].allow_more()
+        assert await team["ann"].allow_more()
         await wait_until(lambda: len(bill.calls) == before + 2, timeout=20)
         for name in ("ann", "ben"):
             await wait_until(lambda: not team[name].is_processing, timeout=20)
@@ -427,12 +432,83 @@ async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
         await engine.adopt_session(copy)
         team = {one.name: one.agent for one in engine.list_creatures()}
         assert paid_usd(await team["ann"].whole_cost()) == 0
-        assert not team["ann"].allow_more()
+        assert not await team["ann"].allow_more()
         assert (await team["ann"].run("and here?")).ok
         assert (await team["ben"].run("and here?")).ok
         assert (await team["ben"].run("and there?")).ok
         assert (await team["ann"].run("and then?")).status == "stopped"
         assert len(bill.calls) == before + 3
+
+
+async def test_a_goal_goes_on_beyond_a_limit_on_another_machine(
+    bill, tmp_path, monkeypatch
+):
+    """The one with the limit works on ``w1``, the one with the goal on ``w2``."""
+    monkeypatch.setattr(held_back, "LOOK_SECONDS", 0.1)
+    bill.answers = {"tidy the logs": call("glob", pattern="*.log")}
+    tools = [{"name": "glob", "type": "builtin"}]
+    guard = [{"name": "budget", "options": {}}]
+    who = {"actor": USER, "is_privileged": True}
+    async with two_workers() as (service, engines, _w1, _w2):
+        config = _creature(tmp_path, "lead", plugins=guard, tools=tools)
+        lead = await service.add_creature(config, on_node="w1", is_privileged=True)
+        lead = engines["w1"].get_creature(lead.creature_id)
+        context = ToolContext(
+            agent_name="lead",
+            creature_id=lead.creature_id,
+            session=None,
+            working_dir=None,
+            environment=lead.agent.environment,
+        )
+        place = _creature(tmp_path, "below", tools=tools)
+        order = {"config_path": place, "machine": "w2", "name": "below"}
+        assert not (await GroupAddNodeTool()._execute(order, context=context)).error
+        [below] = engines["w2"].list_creatures()
+        assert (await lead.agent.run("hello")).ok
+        limit = 4 * paid_usd(await lead.agent.whole_cost())
+        lead.agent.plugin_options.set("budget", {"cost_budget": {"hard": limit}})
+        body = {
+            "kind": "goal",
+            "title": "Tidy",
+            "scope_type": "graph",
+            "spec": build_goal_spec("tidy the logs", autonomy="continue_when_ready"),
+            "assignee_creature_id": below.creature_id,
+        }
+        made = await create_record(
+            service, graph_id=below.graph_id, body=body, operator=True, **who
+        )
+        goal = made["drive_id"]
+
+        async def rests() -> int:
+            """Waits until the limit stops the goal; the calls until then."""
+            while True:
+                stopped = (await service.get_drive(goal, **who)).stopped or {}
+                calls = len(bill.calls)
+                if stopped.get("reason") == "money" and not below.agent.is_processing:
+                    return calls
+                await asyncio.sleep(0.1)
+
+        before = await rests()
+        await go_on_record(service, goal, **who)
+        await wait_until(lambda: len(bill.calls) > before, timeout=20)
+        before = await rests()
+
+        await service.leave()
+        await below.agent.plugins.before_request()
+        tasks = len(asyncio.all_tasks())
+        for _ in range(20):
+            await below.agent.plugins.before_request()
+        assert len(asyncio.all_tasks()) < tasks + 10
+        with pytest.raises(UnansweredError, match="w1 is not connected") as away:
+            await go_on_record(service, goal, **who)
+        assert (away.value.code, away.value.machine) == ("machine_away", "w1")
+        typed = UserCommandContext(agent=below.agent, language="de")
+        assert "w1 ist" in (await MoreCommand().execute("", typed)).error
+        assert len(bill.calls) == before
+
+        await service.come_back()
+        assert (await MoreCommand().execute("", typed)).success
+        await wait_until(lambda: len(bill.calls) > before, timeout=20)
 
 
 def _service() -> FastAPI:

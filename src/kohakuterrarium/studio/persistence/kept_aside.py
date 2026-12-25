@@ -17,4 +17,5 @@ def bring_back_kept() -> None:
             "The session of kept messages is not there",
             path=str(kept.session),
             kept=str(kept.file),
+            whole=kept.whole,
         )

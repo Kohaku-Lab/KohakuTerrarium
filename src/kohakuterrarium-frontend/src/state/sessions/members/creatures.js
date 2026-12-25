@@ -195,3 +195,10 @@ export function screensOf(instance) {
     c?.name ? (c.screens || []).map((place) => ({ creature: c.name, place })) : [],
   )
 }
+
+/** The machine the creature `who`, a name or an id, runs on. */
+export function homeOf(instance, who) {
+  const { creatures = [], home_node: node } = instance || {}
+  const creature = creatures.find((one) => [one.name, one.creature_id].includes(who))
+  return creature?.home_node || node || "_host"
+}

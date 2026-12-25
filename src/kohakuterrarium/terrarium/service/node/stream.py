@@ -195,6 +195,10 @@ class NodeStream:
     async def __anext__(self) -> dict[str, Any]:
         raise NotImplementedError
 
+    def waiting(self, limit: int) -> list[dict[str, Any]]:
+        """Up to ``limit`` further frames that are already here."""
+        return []
+
     async def send(self, frame: dict[str, Any]) -> None:
         raise NotImplementedError
 
@@ -239,6 +243,9 @@ class LocalNodeStream(NodeStream):
         if frame is None:
             raise StopAsyncIteration
         return frame
+
+    def waiting(self, limit: int) -> list[dict[str, Any]]:
+        return self._run.waiting(limit)
 
     async def send(self, frame: dict[str, Any]) -> None:
         self._run.port.put(frame)

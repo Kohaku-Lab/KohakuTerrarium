@@ -164,6 +164,7 @@ class Forecast(BasePlugin):
 - 不列出只是不顯示。設定檔、`/plugin enable <name>`、`/module show <name>` 和 API 照樣認得它；生物自己的設定寫到的外掛，Studio 都會顯示。
 - 套件可以在 `kohaku.yaml` 的項目寫同樣三個 key，以那裡寫的為準。那裡有 `gone` 或 `replaced_by` 的外掛不會列出。manifest 裡不列出的，Library 與 `kt extension` 也不顯示。
 - `standing()` 回傳一個字，說明外掛現在為它的生物做什麼。KT 有對應文字時就會顯示。
+  外掛用 `get_tool_visibility()` 對模型隱藏的工具，上方也是這段文字；沒列出的外掛，它隱藏的工具不顯示。
 
 KT 自己的外掛裡，`computer` 與 `browser` 是一項，`sandbox` 與 `budget` 各一項。`permgate`、`compact.auto`、`repeat_guard`、`goal`、`persistent`、`gems`、`ui.apps`、`ui.declarative` 與 `ui.view` 不列出。
 
@@ -353,7 +354,7 @@ class TokenAccountant(BasePlugin):
 
 ## 範例：seamless memory（在外掛裡用 agent）
 
-做一個 `pre_llm_call` 外掛，先取回相關的歷史事件，再把它們加在最新訊息後面：要讓模型留著的用 `self.ctx.add_slip(text)`，只給這次請求的就附加一則 `user` 訊息。放在 messages 開頭會讓供應商對整個對話的快取失效。你甚至可以呼叫一個小型巢狀 agent 來判斷哪些內容相關：外掛就是普通 Python，所以裡面用 agent 完全合法。可參考 [Agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
+做一個 `pre_llm_call` 外掛，先取回相關的歷史事件，再把它們加在最新訊息後面：要讓模型留著的用 `self.ctx.add_slip(text)`，只給這次請求的就附加一則 `user` 訊息。放在 messages 開頭會讓供應商對整個對話的快取失效。你甚至可以呼叫一個小型巢狀 agent 來判斷哪些內容相關：用 [`self.ctx.build_agent()`](../reference/plugin-hooks.md#生物旁邊的代理) 做出來，工作階段就會留下它做了什麼。可參考 [Agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
 
 ## 內建執行期外掛
 

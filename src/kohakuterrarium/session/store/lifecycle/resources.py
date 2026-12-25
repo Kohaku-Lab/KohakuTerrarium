@@ -1,8 +1,9 @@
 """SessionStore occupancy enrollment around native session-file handles."""
 
 import os
-from collections.abc import Callable
-from contextlib import suppress
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import ExitStack, contextmanager, suppress
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.occupancy.registry import (
@@ -11,31 +12,73 @@ from kohakuterrarium.session.occupancy.registry import (
 )
 from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
 from kohakuterrarium.session.store.lifecycle.lock import (
-    TABLE_ATTRS,
     acquire_writer_lock,
-    close_tables,
+    close_file,
     discard_partial_open,
     release_writer_lock,
 )
-from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
-from kohakuterrarium.session.store.lifecycle.tables import new_table
+from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES, open_file
+from kohakuterrarium.session.vault.aside import (
+    forget_whole,
+    keep_whole,
+    missing_of_kept,
+)
 from kohakuterrarium.session.vault.handles import let_go
 from kohakuterrarium.session.vault.held import HeldWrites
+from kohakuterrarium.session.vault.library import Vault
+from kohakuterrarium.session.vault.read import open_read_file, read_table_or_absent
+from kohakuterrarium.session.vault.states import (
+    ABSENT,
+    Recent,
+    Waiting,
+    missing_of_recent,
+)
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+_LOGS = ("-wal", "-shm")
+
 
 class OpenedAnew:
-    """The file of an open store whose handles died, as when its drive went away."""
+    """The file of an open store that is to be opened again.
+
+    Its handles died, as when its drive went away, or another file is at its path.
+    """
 
     def __init__(self, store: "StoreResourceMixin") -> None:
         self._store = store
         self.path = store._path
+        # The write-ahead log and its index, as the open file has them.
+        self._logs: dict[str, tuple[int, int]] = {}
+        # Whether the rows of a former opening are in a safe place.
+        self._kept = False
 
-    def is_there(self) -> bool:
-        return os.path.exists(self.path)
+    def found(self) -> tuple[int, int] | None:
+        return _which(self.path)
+
+    def keep(self, tables: Mapping[str, Any], waiting: Mapping[str, list]) -> bool:
+        self._kept = self.reaches() and keep_whole(self.path, tables, waiting)
+        if not self._kept:
+            # The log may be the only place that has the last rows.
+            self._logs = {}
+        return self._kept
+
+    def close(self, vault: Vault) -> None:
+        """Close ``vault``, and take its log away: it fits no other file.
+
+        The log of the file that is at the path now stays.
+        """
+        logs = [f"{self.path}{end}" for end in _LOGS]
+        own = [path for path in logs if _which(path) == self._logs.get(path, ABSENT)]
+        others = [path for path in logs if path not in own and os.path.exists(path)]
+        with _not_deleted(others):
+            let_go(vault)
+        for path in own:
+            with suppress(OSError):
+                os.unlink(path)
+        self._logs = {}
 
     def reaches(self) -> bool:
         return self._store._hold.reaches()
@@ -55,29 +98,64 @@ class OpenedAnew:
         store._hold.close()
         store._hold = FileHold(self.path)
         if store._locks_writers:
-            with suppress(OSError):
-                release_writer_lock(store._writer_lock)
+            release_writer_lock(store._writer_lock)
             store._writer_lock = None
             store._writer_lock = acquire_writer_lock(self.path)
 
-    def open_table(self, name: str) -> Any:
-        table = new_table(self.path, name, self._store._table_policy)
-        try:
-            table.enable_auto_pack()
-        except BaseException:
-            let_go(table)
-            raise
-        return table
+    def missing(self, recent: Recent) -> dict[str, Waiting]:
+        with open_read_file(Path(self.path), snapshot=False) as file:
+            there = {name: read_table_or_absent(file, name) for name in TABLE_NAMES}
+            if self._kept:
+                return missing_of_kept(self.path, there)
+            return missing_of_recent(there, recent, self._store._global_event_id)
+
+    def refused(self) -> None:
+        store = self._store
+        store._hold.release()
+        release_writer_lock(store._writer_lock)
+        store._writer_lock = None
+
+    def open(self) -> Vault:
+        self._store._vault = open_file(self.path)
+        return self._store._vault
 
     def opened(self) -> None:
         self._store._hold.take()
+        logs = [f"{self.path}{end}" for end in _LOGS]
+        self._logs = {path: which for path in logs if (which := _which(path))}
+
+    def written(self) -> None:
+        if self._kept:
+            self._kept = False
+            forget_whole(self.path)
+
+
+@contextmanager
+def _not_deleted(files: list[str]) -> Iterator[None]:
+    """Windows: SQLite cannot delete ``files`` inside, though it closes their database.
+
+    Elsewhere it sees by itself that its own file is not at the path.
+    """
+    with ExitStack() as opened:
+        for file in files if os.name == "nt" else ():
+            with suppress(OSError):
+                opened.enter_context(open(file, "rb"))
+        yield
+
+
+def _which(path: str) -> tuple[int, int] | None:
+    """The device and number of the file at ``path``; None when there is none."""
+    try:
+        found = os.stat(path)
+    except (OSError, ValueError):
+        return None
+    return found.st_dev, found.st_ino
 
 
 class StoreResourceMixin:
     """Enroll legacy occupancy before native open and finish it after disposal."""
 
     _path: str
-    _table_policy: dict[str, TablePolicy]
     _writer_lock: Any
     _resource_lease: ResourceLease | None
     _companion_closers: list[Callable[[], None]]
@@ -88,8 +166,10 @@ class StoreResourceMixin:
         """Register, enroll, then take the optional writer lock."""
         self._resource_lease = None
         self._writer_lock = None
+        # The file with all tables; None until it is open.
+        self._vault: Vault | None = None
         self._locks_writers = writer_lock
-        # Closers of what is open on the session file itself, besides the tables.
+        # Closers of what else is open on the session file itself.
         self._in_file_closers: list[Callable[[], None]] = []
         self._hold = FileHold(self._path)
         register_open_store(self._path, self)
@@ -109,9 +189,7 @@ class StoreResourceMixin:
         self._writes.end()
         self._hold.release()
         try:
-            released = discard_partial_open(
-                [(name, getattr(self, name, None)) for name in TABLE_ATTRS], self._path
-            )
+            released = discard_partial_open(self._vault, self._path)
         finally:
             self._hold.close()
             try:
@@ -129,15 +207,14 @@ class StoreResourceMixin:
         lease.finish(source_released=bool(source_released))
 
     def _close_enrolled_resources(self) -> None:
-        """Close tables, companions, and the writer lock, then finish occupancy."""
+        """Close companions, the file and the writer lock, then finish occupancy."""
         unregister_open_store(self._path, self)
         released = False
         self._writes.end()
         self._hold.release()
         try:
-            tables = tuple(getattr(self, name) for name in TABLE_ATTRS)
             closers = [*self._companion_closers, *self._in_file_closers]
-            released = close_tables(tables, self._writer_lock, closers)
+            released = close_file(self._vault, self._writer_lock, closers)
         finally:
             self._writer_lock = None
             self._hold.close()

@@ -233,6 +233,24 @@ class TestMutations:
         # Search still finds it.
         assert idx.list(search="recovered").total == 1
 
+    def test_an_entry_is_stored_whole_or_not_at_all(self, idx, monkeypatch):
+        """Else words would be found that belong to no session, for ever."""
+        idx.upsert(_entry(filename="a.kohakutr", preview="former words"))
+
+        def full(*args):
+            raise OSError("database or disk is full")
+
+        for name in ("a.kohakutr", "b.kohakutr"):
+            with monkeypatch.context() as patch:
+                patch.setattr(idx._entries, "put", full)
+                with pytest.raises(OSError, match="disk is full"):
+                    idx.upsert(_entry(filename=name, preview="newer words"))
+        assert idx._search.count() == 1
+        for index in (idx, SessionIndex(Path(idx.path))):
+            assert [row["preview"] for row in index.matching()] == ["former words"]
+            assert index.list(search="former").total == 1
+        index.close()
+
     def test_delete_handles_missing_fts_row(self, idx, monkeypatch):
         idx.upsert(_entry(filename="a.kohakutr"))
 

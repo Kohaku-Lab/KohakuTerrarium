@@ -201,27 +201,21 @@ class TestLauncherJourney:
             offline.setattr(_paths, "_candidate_bundled_release_dirs", lambda: [])
             offline.setattr(_feeds, "opened", no_network)
             assert in_chinese(_words.NO_DOWNLOAD) in read_by_the_person()
-            only_other = {
-                "schema": 1,
-                "channel": "stable",
-                "releases": [
-                    {
-                        "version": "9.0.0",
-                        "artifacts": [
-                            {
-                                "platform": _feeds.current_platform_tag(),
-                                "py_abi": "cp30",
-                            }
-                        ],
-                    }
-                ],
-            }
-            offline.setattr(
-                _feeds,
-                "opened",
-                lambda *_, **__: _FakeResponse(json.dumps(only_other).encode()),
-            )
-            assert in_chinese(_words.NO_RELEASE) in read_by_the_person()
+            for_former = {"platform": _feeds.current_platform_tag(), "py_abi": "cp30"}
+            only_other = {"version": "9.0.0", "artifacts": [for_former]}
+            of_stable = {"schema": 1, "channel": "stable"}
+            # a list that is wrong is no fault of what is installed here
+            for listed, sentence in (
+                ({"channel": "stable"}, _words.NO_LIST),
+                ([], _words.NO_LIST),
+                ({**of_stable, "releases": []}, _words.NOT_OFFERED),
+                ({**of_stable, "releases": [only_other]}, _words.NO_RELEASE),
+            ):
+                body = json.dumps(listed).encode()
+                offline.setattr(
+                    _feeds, "opened", lambda *_, body=body, **__: _FakeResponse(body)
+                )
+                assert in_chinese(sentence) in read_by_the_person()
         shutil.rmtree(_paths.manifest_cache_dir())
         monkeypatch.delenv("KT_LAUNCHER_TERMINAL")
         monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
@@ -321,6 +315,27 @@ class TestLauncherJourney:
         with monkeypatch.context() as away:
             away.setattr(_feeds, "opened", no_connection)
             assert _runner.run_update().ok is False
+
+        # ── 4b. With automatic updates a start in a terminal that finds nothing newer
+        # says nothing, and none comes before a command that is about KT itself: going
+        # back would only undo that one.
+        cfg = _settings.load()
+        by_hand, cfg.update.mode = cfg.update.mode, "auto-on-launch"
+        _settings.save(cfg)
+        newer = {**manifest["releases"][0], "version": "2.1.0"}
+        with monkeypatch.context() as terminal:
+            terminal.setenv("KT_LAUNCHER_TERMINAL", "1")
+            capsys.readouterr()
+            assert _boot.prepare(["run"]).version == "2.0.0"
+            routes.add(
+                manifest_url, json.dumps({**manifest, "releases": [newer]}).encode()
+            )
+            assert _boot.prepare(["self-update", "--rollback"]).version == "2.0.0"
+            assert capsys.readouterr().err == ""
+        routes.add(manifest_url, json.dumps(manifest).encode("utf-8"))
+        cfg = _settings.load()
+        cfg.update.mode = by_hand
+        _settings.save(cfg)
 
         # ── 5. Rollback flips pointer back to 1.0.0.
         result = _runner.rollback()

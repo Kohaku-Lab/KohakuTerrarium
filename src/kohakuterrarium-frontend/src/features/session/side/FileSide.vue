@@ -31,7 +31,7 @@
       <div v-else-if="view === 'markdown' && text" class="md-document h-full overflow-auto px-5 py-4 kt-text-emphasis text-warm-800 dark:text-warm-200" :style="textZoom('fileText')" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
       <AppFrame v-else-if="view === 'html' && text" :key="text.modified" :html="text.content" :title="name" bridge fill />
       <template v-else-if="url || kind === 'binary'">
-        <div v-if="kind === 'image'" class="h-full overflow-auto flex p-4 bg-warm-100 dark:bg-warm-950"><img :src="url" :alt="name" class="m-auto rounded shadow-sm cursor-zoom-in" :class="actualSize ? 'max-w-none cursor-zoom-out' : 'max-w-full max-h-full object-contain'" data-test="file-image" @click="actualSize = !actualSize" /></div>
+        <PictureView v-if="kind === 'image'" :key="payload.path" :src="url" :name="name" :drawing="/\.svg$/i.test(name)" data-test="file-image" />
         <iframe v-else-if="kind === 'pdf' && canShowPdf" :src="pdfUrl" :title="name" class="w-full h-full border-0" data-test="file-pdf" />
         <div v-else-if="kind === 'video'" class="h-full flex items-center justify-center p-4 bg-warm-100 dark:bg-warm-950"><video :src="url" controls class="max-w-full max-h-full rounded" /></div>
         <div v-else-if="kind === 'audio'" class="h-full flex items-center justify-center p-4"><audio :src="url" controls /></div>
@@ -62,6 +62,7 @@ import { useV2T } from "@/platform/i18n/sessionTexts"
 import { baseName } from "@/features/files/languageOf"
 import AskAboutButton from "@/features/session/side/file/AskAboutButton.vue"
 import CodeFileView from "@/features/files/CodeFileView.vue"
+import PictureView from "@/features/pictures/PictureView.vue"
 import OldLines from "@/features/session/side/file/OldLines.vue"
 import { fullPath as wholePath, pathBelow } from "@/features/files/paths"
 import { useDensity } from "@/platform/device/useDensity"
@@ -104,7 +105,6 @@ const url = ref("")
 const error = ref(null)
 const loading = ref(false)
 const source = ref(false)
-const actualSize = ref(false)
 const { copied, copy } = useCopy()
 const foundPath = ref("")
 
@@ -221,7 +221,6 @@ watch(
     // A line number means the text itself, not its rendered page.
     source.value = !!(next.line || next.place) && hasSource(next.path)
     mark.value = null
-    actualSize.value = false
     if (last && (last.path !== next.path || last.from !== next.from)) {
       text.value = null
       foundPath.value = ""

@@ -14,7 +14,8 @@ from kohakuterrarium.terminal import rich as cli_rich
 from kohakuterrarium.terminal import ktui
 from kohakuterrarium.terminal.rich import attention as terminal_attention
 from kohakuterrarium.terminal import textual as tui
-from kohakuterrarium.builtins.command_words import translations
+from kohakuterrarium.builtins.command_words import Say, translations
+from kohakuterrarium.builtins.command_words.away import said_unanswered
 from kohakuterrarium.builtins.inputs import cli as typed
 from kohakuterrarium.terminal.ktui.asked.card import shown_message
 from kohakuterrarium.terminal.ktui.keys import table
@@ -43,6 +44,7 @@ from kohakuterrarium.hosting.stopped_words import (
 )
 from kohakuterrarium.modules.output.questions.model import Answer, answer_message
 from kohakuterrarium.terminal import launch as cli
+from kohakuterrarium.terrarium.service.node.unanswered import AWAY, not_answered
 from kohakuterrarium.utils.wording.language import LANGUAGES as OFFERED
 from kohakuterrarium.utils.wording.language import prefer
 
@@ -207,6 +209,20 @@ def test_a_stopped_process_is_told_in_the_language_of_the_user(say_refusal):
         assert say_refusal("no such session") == "no such session"
     finally:
         prefer(None)
+
+
+@pytest.mark.parametrize(
+    ("machine", "said"),
+    [("_host", "Der Host ist gerade nicht"), ("box", "box ist gerade nicht")],
+)
+def test_a_machine_that_is_away_is_told_by_ktui_and_by_commands(machine, said):
+    error = not_answered(AWAY, machine)
+    prefer("de")
+    try:
+        assert said_by_server(str(error)).startswith(said)
+    finally:
+        prefer(None)
+    assert said_unanswered(Say("de"), error).startswith(said)
 
 
 @pytest.mark.parametrize("lang", [one for one in OFFERED if one != "en"])

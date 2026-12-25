@@ -26,6 +26,10 @@ Briefcase-generated tree between ``briefcase create android`` and
   itself have the ground of the page, which the page tells
   (``platform/device/phoneApp.js``).
 
+- ``PageBridge.java`` — only the page itself may call the app; a
+  frame in it, such as that of a Pearl, saves what it made and no
+  more.
+
 - ``Saves.java`` — puts what the page saves into Downloads; a
   WebView does not do it.  The page hands over what it made
   (``platform/device/phoneSaves.js``).

@@ -40,6 +40,7 @@ from kohakuterrarium.utils.project_key import project_key
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
+    from kohakuterrarium.core.config.types import AgentConfig
     from kohakuterrarium.modules.subagent.config import SubAgentConfig
     from kohakuterrarium.core.compact.manager import CompactManager
     from kohakuterrarium.core.controller.controller import Controller
@@ -159,6 +160,11 @@ class PluginContext:
         except Exception as exc:  # noqa: BLE001 - a session that is being closed
             logger.debug("The session has no id now", error=str(exc))
             return ""
+
+    @property
+    def plugin_name(self) -> str:
+        """The name of the plugin this context is of."""
+        return self._plugin_name
 
     @property
     def host_agent(self) -> "Agent | None":
@@ -518,8 +524,30 @@ class PluginContext:
         return make(selector) if make is not None else None
 
     def record_usage(self, role: str, usage: dict[str, int], llm: Any = None) -> None:
-        """Count tokens of the plugin's own requests to ``llm`` under ``role``."""
+        """Count tokens of the plugin's own requests to ``llm`` under ``role``.
+
+        Those of an agent of :meth:`build_agent` are counted without it.
+        """
         record_usage(self._host_agent, role, usage, llm)
+
+    async def build_agent(
+        self,
+        config: "AgentConfig | str | Path",
+        *,
+        role: str = "child",
+        **how: Any,
+    ) -> "Agent":
+        """An agent of the plugin's own beside the creature, not started yet.
+
+        ``how`` takes what :meth:`Agent.build` takes. What the agent is shown, calls and
+        writes is recorded in the session of the creature under the plugin and ``role``,
+        apart from the conversation: Debug shows it. What it uses counts for the creature
+        under the name of the plugin. The caller starts and stops it.
+        """
+        build = getattr(self._host_agent, "build_for_plugin", None)
+        if build is None:
+            raise RuntimeError("An agent of its own needs a plugin of a running agent.")
+        return await build(self, config, role, **how)
 
     def spawn_child_agent(
         self,

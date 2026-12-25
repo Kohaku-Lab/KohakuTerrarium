@@ -18,6 +18,7 @@ from kohakuterrarium.session.store.inherited.begun import BUDDED
 from kohakuterrarium.session.store.records.resume_point import appended_to_point
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.io import key_text, scan_keys
+from kohakuterrarium.session.vault.states import EVENTS, LAST_ACTIVE, META, event_id
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -52,6 +53,7 @@ class EventAppendMixin:
     _path: str
     _readonly: bool
     events: Any
+    meta: Any
     state: Any
     _writes: HeldWrites
     # Owned by the digest part.
@@ -111,6 +113,24 @@ class EventAppendMixin:
         self._global_event_id = counters.exact
         if self._global_event_id is None and not self._readonly:
             self._global_event_id = scan_max_event_id(self.events)
+        if not self._readonly:
+            self._note_last_rows()
+
+    def _note_last_rows(self) -> None:
+        """Tell the writer by what a later file at the path is known to be this one."""
+        before = self._writes.recent.before
+        keys = [f"{agent}:e{seq - 1:06d}" for agent, seq in self._event_seq.items()]
+        try:
+            last = zip(keys, self.events.get_many(keys, None), strict=True)
+            rows = [(key.encode(), event) for key, event in last if event is not None]
+            active = self.meta.get("last_active")
+        except Exception as error:
+            logger.warning("Last rows unreadable", path=self._path, error=str(error))
+            return
+        if rows:
+            before[EVENTS] = max(rows, key=lambda row: event_id(row[1]))
+        if active is not None:
+            before[META] = LAST_ACTIVE, active
 
     def event_sequence(self, agent: str) -> int:
         """The sequence number the agent's next event gets."""

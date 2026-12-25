@@ -695,6 +695,41 @@ async def _one_area_has_the_keys(shell: KtuiShell, app: App) -> None:
             await _until(lambda: shell.chrome.page == "chat", "chat")
 
 
+# Its agent looks once, during the first turn of the creature.
+WATCH = """
+from kohakuterrarium import tool
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+
+@tool
+def jot(text: str) -> str:
+    '''Write a line down.'''
+    return f"JOTTED {text}"
+
+class Watch(BasePlugin):
+    name = "watch"
+    looked = False
+
+    async def on_load(self, context):
+        self.context = context
+
+    async def post_llm_call(self, messages, response, usage, **more):
+        if self.looked:
+            return
+        self.looked = True
+        agent = await self.context.build_agent(
+            AgentConfig(name="w", system_prompt="WATCH the shore.", tool_format="native"),
+            role="watcher",
+            llm=ScriptedLLM([ScriptEntry(calls=[("jot", {"text": "gulls"})]), "Noted."]),
+            tools=[jot],
+            io="headless",
+        )
+        async with agent:
+            await agent.run("A PELICAN landed")
+"""
+
+
 async def _read_records(shell: KtuiShell, app: App) -> None:
     """The Debug page: a call with its result among the events, as text and as JSON, only the
     calls, then the log following its newest line. Ends in the conversation."""
@@ -742,6 +777,21 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     shell.chrome.logs.add("12:00:01 W probe: and another")
     await says("warning probe: and")
     assert shell.chrome.pages.debug.record() == held, "it stays on what is read"
+    # the agent that a plugin ran beside the creature has records of its own
+    app.inject({"key": "right"})
+    await says("you     print please")
+    app.inject({"key": "w"})
+    await says("whose records", "watch · watcher")
+    app.inject({"text": "watcher"}, {"key": "enter"})
+    await says("you     A PELICAN landed", "jot  gulls")
+    app.inject({"key": "right"})
+    await says("WATCH the shore.")
+    app.inject({"key": "right"})
+    await says("JOTTED gulls")
+    app.inject({"key": "w"})
+    await says("whose records", "watch · watcher")
+    app.inject({"text": "alice"}, {"key": "enter"})
+    await says("command", "took")
     app.inject({"key": "esc"})
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")
     assert "> zz" not in "\n".join(app.screen())
@@ -2918,9 +2968,12 @@ class TestKtuiWorkflow:
             "input:\n  type: none\noutput:\n  type: stdout\n"
             "compact:\n  keep_recent_turn: 8\n"
             "tools:\n  - name: ask\n    type: builtin\n"
-            "  - name: bash\n    type: builtin\n",
+            "  - name: bash\n    type: builtin\n"
+            "plugins:\n  - name: watch\n    type: custom\n"
+            "    module: ./watch.py\n    class: Watch\n",
             encoding="utf-8",
         )
+        (creature / "watch.py").write_text(WATCH, encoding="utf-8")
         skill = creature / "prompts" / "skills" / "greet" / "SKILL.md"
         skill.parent.mkdir(parents=True)
         skill.write_text(
@@ -3159,7 +3212,7 @@ class TestKtuiWorkflow:
         bob.mkdir()
         alone = (tmp_path / "alice" / "config.yaml").read_text(encoding="utf-8")
         (bob / "config.yaml").write_text(
-            alone.replace("alice", "bob"), encoding="utf-8"
+            alone.partition("plugins:")[0].replace("alice", "bob"), encoding="utf-8"
         )
         await _type(app, "take long")
         await _until(lambda: "still at it" in screen(), "alice at work")

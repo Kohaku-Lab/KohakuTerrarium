@@ -201,7 +201,7 @@ with their creature. A creature alone in its graph is not offered this.
 - `session/output/output.py`: the output consumer that writes events.
 - `session/resume/resume.py`: replay into a freshly built agent.
 - `session/search/index.py`: FTS5 queries and vector search.
-- `session/search/embedding.py`: model2vec / sentence-transformer / API
+- `session/search/models/embedding.py`: model2vec / sentence-transformer / API
   providers for embeddings.
 - `core/memory/`: the memory's notes, how they return and what the model is
   told about changes; `core/slips/` and `core/conversation/slips.py` place

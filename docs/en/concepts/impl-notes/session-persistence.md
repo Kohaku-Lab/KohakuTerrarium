@@ -213,9 +213,8 @@ a query accepts and touches no row. Text is stored once, in `history_blocks`.
 - Hybrid mode: reciprocal-rank fusion of both.
 - Auto mode: hybrid if vectors can be used, else FTS.
 
-Indexing runs in short steps. Each step commits its rows and then its progress;
-rows past the committed progress are not searched and are written again after an
-interruption. Vectors have their own progress, so keywords never wait for a model.
+Indexing runs in short steps. Each step commits its rows and its progress together,
+so after an interruption it goes on where it stopped. Vectors have their own progress, so keywords never wait for a model.
 
 A session file with an index in it (`memory_fts`, `memory_vec_<n>d`) opens as usual.
 The first search builds the index beside it from the events. The vectors in the file
@@ -338,7 +337,7 @@ all that is in it.
   and safe binary writes.
 - `src/kohakuterrarium/session/resume/resume.py`: the rebuild path.
 - `src/kohakuterrarium/session/search/index.py`: FTS and vector queries.
-- `src/kohakuterrarium/session/search/embedding.py`: embedding providers.
+- `src/kohakuterrarium/session/search/models/embedding.py`: embedding providers.
 - `src/kohakuterrarium/studio/persistence/session_index/`: listing
   sidecar: `entry.py` (row schema), `store.py` (KVault + TextVault
   wrapper), `reconcile.py` (fingerprint diff + parallel re-read),

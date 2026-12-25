@@ -20,6 +20,7 @@ from kohakuterrarium.api.schemas import (
     WireChannel,
 )
 from kohakuterrarium.studio.sessions import topology as topology_lib
+from kohakuterrarium.terrarium.multi_node.channels.reading import channel_named
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.routing import graph_there
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -181,8 +182,7 @@ async def rename_session_channel(
     """Rename a shared channel of a running session, on every machine that has it."""
     if await graph_there(service, session_id) is None:
         raise HTTPException(404, f"session {session_id!r} not found")
-    channels = await service.list_channels(session_id)
-    if not any(info.name == channel for info in channels):
+    if await channel_named(service, session_id, channel) is None:
         raise HTTPException(404, f"channel {channel!r} not found")
     name = req.name.strip()
     if not name or len(name) > 64 or ":" in name:

@@ -11,7 +11,7 @@ import yaml
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.command_words.origins import said_origin
-from kohakuterrarium.builtins.module_words import ModuleWords, together
+from kohakuterrarium.builtins.module_words import ModuleWords, together, why_held
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.tools.switch import (
     agent_tool_inventory,
@@ -92,12 +92,15 @@ class ModuleCommand(BaseUserCommand):
                 )
 
 
-def _inventory(agent: Any) -> list[dict[str, Any]]:
-    """Return normalized records for every configurable module type."""
+def _inventory(say: Say, agent: Any) -> list[dict[str, Any]]:
+    """Return normalized records for every configurable module type; ``held`` of a tool
+    says why the creature has not got it now though it is on."""
     out: list[dict[str, Any]] = []
     out.extend(_inventory_plugins(agent))
     out.extend(_as_modules("native_tool", native_tool_inventory(agent)))
     out.extend(_as_modules("tool", agent_tool_inventory(agent)))
+    for tool in out:
+        tool["held"] = why_held(tool, out, say.language)
     out.extend(subagent_inventory(agent))
     return out
 
@@ -133,6 +136,7 @@ def _as_modules(kind: str, tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),
+            "held_back_by": entry.get("held_back_by", ""),
             "origin": entry.get("origin"),
             "priority": None,
         }
@@ -144,7 +148,7 @@ def _resolve_or_error(
     say: Say, agent: Any, ref: str
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Resolve a module reference, returning either its record or an error."""
-    inv = _inventory(agent)
+    inv = _inventory(say, agent)
     if "/" in ref:
         type_part, _, name_part = ref.partition("/")
         for m in inv:
@@ -166,7 +170,7 @@ def _resolve_or_error(
 
 def _status_glyph(m: dict[str, Any]) -> str:
     if m["enabled"] is True:
-        return "●"
+        return "◌" if m.get("held") else "●"
     if m["enabled"] is False:
         return "○"
     return "-"
@@ -178,7 +182,7 @@ def _sort_key(m: dict[str, Any]) -> tuple[int, str]:
 
 
 def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
-    inv = _inventory(agent)
+    inv = _inventory(say, agent)
     if rest:
         type_filter = rest[0]
         inv = [m for m in inv if m["type"] == type_filter]
@@ -259,6 +263,8 @@ def _format_row(say: Say, m: dict[str, Any]) -> str:
     origin = said_origin(m, say)
     if origin:
         row = f"{row}  {origin}"
+    if m.get("held"):
+        row = f"{row}  {m['held']}"
     return row.rstrip()
 
 
@@ -278,8 +284,8 @@ def _render_show_module(say: Say, m: dict[str, Any]) -> str:
         out.append("  " + say("part of {name}", name=words.group))
     if words.about:
         out.append(f"  {words.about}")
-    if words.standing:
-        out.append(f"  {words.standing}")
+    if now := words.standing or m.get("held"):
+        out.append(f"  {now}")
 
     if not schema:
         out.append("")

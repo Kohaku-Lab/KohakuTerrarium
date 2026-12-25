@@ -194,7 +194,8 @@ class Forecast(BasePlugin):
   A plugin with `gone` or `replaced_by` there is not listed. The Library and `kt extension`
   leave out what the manifest does not list.
 - `standing()` returns one word for what the plugin does for its creature now. KT shows a text
-  for it where it has one.
+  for it where it has one. The same text stands above the tools that the plugin keeps from the
+  model with `get_tool_visibility()`; those of an unlisted plugin are not shown.
 
 Of KT's own plugins, `computer` and `browser` are one entry, and `sandbox` and `budget` have
 one each. `permgate`, `compact.auto`, `repeat_guard`, `goal`, `persistent`, `gems`, `ui.apps`,
@@ -437,7 +438,7 @@ reports the tokens with `context.record_usage("journal", usage, llm)` and writes
 
 ## Example: seamless memory (agent inside plugin)
 
-A `pre_llm_call` plugin that retrieves relevant past events and adds them behind the newest message, with `self.ctx.add_slip(text)` for what the model should keep or by appending a `user` message for this request only. At the beginning of the messages they would make the provider's cache of the whole conversation useless. You can call a small nested agent to decide what's relevant; plugins are plain Python, so agents are legal inside them. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
+A `pre_llm_call` plugin that retrieves relevant past events and adds them behind the newest message, with `self.ctx.add_slip(text)` for what the model should keep or by appending a `user` message for this request only. At the beginning of the messages they would make the provider's cache of the whole conversation useless. You can call a small nested agent to decide what's relevant: make it with [`self.ctx.build_agent()`](../reference/plugin-hooks.md#an-agent-beside-the-creature), and the session keeps what it did. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
 
 ## Built-in runtime plugins
 

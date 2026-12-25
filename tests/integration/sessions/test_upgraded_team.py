@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
-from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio import Studio

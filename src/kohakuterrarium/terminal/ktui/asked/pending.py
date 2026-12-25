@@ -238,7 +238,7 @@ class Pending:
                     dock="input",
                     question=titled,
                     placeholder=payload.get("placeholder") or None,
-                    multiline=bool(payload.get("multiline")) or None,
+                    multiline=payload.get("multiline", True) or None,
                     value=value or None,
                     esc=say("later"),
                     **REPORTS_DRAFT,

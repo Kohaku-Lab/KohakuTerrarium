@@ -3,7 +3,7 @@
     <!-- Agent picker -->
     <div class="flex items-center gap-1.5">
       <span class="text-warm-400">{{ t("sessionViewer.trace.filters.agent") }}:</span>
-      <el-select :aria-label="t('sessionViewer.trace.filters.agent')" v-model="agentModel" size="small" style="width: 140px" @change="onAgentChange">
+      <el-select :aria-label="t('sessionViewer.trace.filters.agent')" v-model="agentModel" size="small" :style="{ width: longLabels ? '340px' : '140px' }" @change="onAgentChange">
         <el-option v-for="a in agents" :key="a" :value="a" :label="labelOf(a)" />
       </el-select>
     </div>
@@ -69,6 +69,8 @@ const TYPE_CHIPS = [
   { id: "reasoning", matches: ["assistant_reasoning"] },
 ]
 
+// Wide enough to tell two records of one plugin apart, which differ in their time.
+const longLabels = computed(() => props.agents.some((agent) => props.labelOf(agent).length > 20))
 const agentModel = computed({
   get: () => props.modelValue.agent || "",
   set: (v) => emit("update:modelValue", { ...props.modelValue, agent: v }),

@@ -32,7 +32,7 @@ from kohakuterrarium.session.own.parts import saved_parts
 from kohakuterrarium.session.own.seals import look_first
 from kohakuterrarium.session.resume.looking import would_go_without
 from kohakuterrarium.session.search.beside import history_beside
-from kohakuterrarium.session.search.embedding import session_embedding
+from kohakuterrarium.session.search.models.embedding import session_embedding
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.terrarium.config import load_terrarium_config

@@ -19,15 +19,19 @@ def in_terminal() -> bool:
 class TerminalProgress:
     """A ``ProgressCallback`` printing one line per phase, and the percent as it grows
     (at most every 10%) so a pipe or log stays short. The end is for whoever started the
-    work to tell: only that one knows whether anything was installed."""
+    work to tell: only that one knows whether anything was installed.
 
-    def __init__(self, stream=None) -> None:
+    For what KT does ``unasked`` it says nothing until there is something to install.
+    """
+
+    def __init__(self, stream=None, *, unasked: bool = False) -> None:
         self.stream = stream or sys.stderr
+        self.unasked = unasked
         self.phase = ""
         self.shown = -10.0
 
     def __call__(self, phase: str, percent: float, message: str) -> None:
-        if phase == "done":
+        if phase == "done" or (self.unasked and phase == "resolve"):
             return
         if phase != self.phase:
             self.phase, self.shown = phase, -10.0

@@ -10,6 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.session.store.events.carried import is_carried
+from kohakuterrarium.session.store.events.discovery import is_beside
 from kohakuterrarium.studio.identity.session_summary import (
     SummarySettings,
     settings_now,
@@ -71,6 +72,8 @@ class SummaryHook:
         return self._llm_for
 
     def _on_event(self, key: str, data: dict) -> None:
+        if is_beside(key):
+            return
         if (data or {}).get("type") in {"btw_result", "activity:btw_result"}:
             if self._attached:
                 try:

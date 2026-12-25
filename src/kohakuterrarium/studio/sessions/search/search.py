@@ -37,9 +37,11 @@ from kohakuterrarium.utils.logging import get_logger
 # What the index puts before the text of a call, a result or a channel message.
 _MARK = re.compile(r"^\[(?:trigger|tool|result|subagent|subagent result):[^\]\n]*\] ?")
 
-create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embedder")
+create_embedder = deferred(
+    "kohakuterrarium.session.search.models.embedding:create_embedder"
+)
 session_embedding = deferred(
-    "kohakuterrarium.session.search.embedding:session_embedding"
+    "kohakuterrarium.session.search.models.embedding:session_embedding"
 )
 history_beside = deferred("kohakuterrarium.session.search.beside:history_beside")
 record_tokens_in = deferred("kohakuterrarium.session.search.spent:record_tokens_in")

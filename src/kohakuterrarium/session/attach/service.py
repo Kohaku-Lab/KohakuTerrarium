@@ -5,7 +5,9 @@ from typing import TYPE_CHECKING, Any
 from weakref import WeakSet
 
 from kohakuterrarium.session.errors import AlreadyAttachedError, NotAttachedError
+from kohakuterrarium.session.output.beside import BesideOutput
 from kohakuterrarium.session.output.output import SessionOutput
+from kohakuterrarium.session.store.events.discovery import beside_role
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -117,11 +119,13 @@ def attach_agent_to_session(
     role: str,
     *,
     attached_by: str | None = None,
+    opens: bool = True,
 ) -> None:
     """Attach an agent under a unique host-and-role namespace.
 
     Reattaching to the same session is idempotent; attachment to another session
-    requires explicit detachment first.
+    requires explicit detachment first. With ``opens`` viewers of the session open on
+    it, as on the one that its user talks to.
     """
     store: "SessionStore | None" = getattr(session, "store", None)
     if store is None:
@@ -183,7 +187,8 @@ def attach_agent_to_session(
     # The host namespace contains lineage only, so viewers default to the latest
     # attached conversation without adding it to the main-agent registry.
     try:
-        store.set_viewer_default_agent(prefix)
+        if opens:
+            store.set_viewer_default_agent(prefix)
     except Exception as e:  # pragma: no cover - viewer metadata is best-effort
         logger.warning(
             "set_viewer_default_agent failed",
@@ -200,6 +205,37 @@ def attach_agent_to_session(
         attach_seq=attach_seq,
         session_id=session_id,
     )
+
+
+def attach_beside(agent: "Agent", host: "Agent", plugin: str, role: str) -> None:
+    """Record ``agent``, which ``plugin`` runs beside ``host``, in the session of ``host``.
+
+    Each agent has a record of its own there, numbered on for the same ``role``. The log
+    of ``host`` and what viewers open on stay as they are. Without a session nothing is
+    recorded.
+    """
+    store = getattr(host, "session_store", None)
+    if store is None:
+        return
+    name, whole_role = host.config.name, beside_role(plugin, role)
+    number = _next_attach_seq(store, name, whole_role)
+    namespace = _build_event_key_prefix(name, whole_role, number)
+    about = {"plugin": plugin, "role": role, "attach_seq": number}
+    output = BesideOutput(
+        agent, store, namespace, about, lambda: _attached_agents.discard(agent)
+    )
+    agent.output_router.add_secondary(output)
+    state = {
+        "session": None,
+        "store": store,
+        "host": name,
+        "role": whole_role,
+        "attach_seq": number,
+        "prefix": namespace,
+        "output": output,
+    }
+    setattr(agent, _ATTACHED_STATE_ATTR, state)
+    _attached_agents.add(agent)
 
 
 def rebind_attached_agents(

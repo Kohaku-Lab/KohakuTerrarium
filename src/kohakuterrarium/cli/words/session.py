@@ -487,6 +487,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{session}을(를) 완전히 저장하지 못했습니다. 나머지는 {file}에 있으며 KT가 이 세션을 다시 열 때 들어갑니다.",
         "{session} konnte nicht vollständig gespeichert werden. Der Rest liegt in {file} und kommt in die Sitzung, wenn KT sie wieder öffnet.",
     ),
+    "The file of {session} is gone. The whole session is in {file}: a copy of that at the old place opens as before.": (
+        "{session} 的檔案不見了。整個工作階段都在 {file}：把它複製回原來的位置，就能照常開啟。",
+        "{session} 的文件不见了。整个会话都在 {file}：把它复制回原来的位置，就能照常打开。",
+        "{session} のファイルがなくなりました。セッション全体は {file} にあります。元の場所にコピーすれば、これまでどおり開けます。",
+        "{session} 파일이 없어졌습니다. 세션 전체는 {file}에 있으며, 원래 위치에 복사하면 전처럼 열립니다.",
+        "Die Datei von {session} ist weg. Die ganze Sitzung liegt in {file}: Eine Kopie davon am alten Platz öffnet sich wie zuvor.",
+    ),
+    "The file of {session} is gone and could not be read any more. {file} has only what was written since, without the beginning; it goes into the session when its file is back.": (
+        "{session} 的檔案不見了，也無法再讀取。{file} 只有之後寫入的內容，沒有開頭；檔案回來時會放回工作階段。",
+        "{session} 的文件不见了，也无法再读取。{file} 只有之后写入的内容，没有开头；文件回来时会放回会话。",
+        "{session} のファイルがなくなり、もう読めませんでした。{file} にあるのはその後に書かれた内容だけで、始まりの部分はありません。ファイルが戻るとセッションに戻されます。",
+        "{session} 파일이 없어졌고 더는 읽을 수 없었습니다. {file}에는 그 뒤에 쓴 내용만 있고 앞부분은 없습니다. 파일이 돌아오면 세션에 들어갑니다.",
+        "Die Datei von {session} ist weg und war nicht mehr lesbar. {file} enthält nur, was danach geschrieben wurde, ohne den Anfang; es kommt in die Sitzung, wenn ihre Datei wieder da ist.",
+    ),
     "{session} could not be saved, and no other place took its latest messages. They are lost.": (
         "{session} 無法儲存，最近的訊息也沒有其他地方可放，已經遺失。",
         "{session} 无法保存，最近的消息也没有其他地方可放，已经丢失。",

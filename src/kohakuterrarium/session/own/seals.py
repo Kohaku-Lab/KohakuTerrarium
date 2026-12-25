@@ -35,8 +35,8 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import read_json
 from kohakuterrarium.utils.file.private import write_private_text
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.process.identity import created_at
 
-_this_process = deferred("psutil:Process")
 archive_family = deferred(
     "kohakuterrarium.session.store.lifecycle.version:archive_family"
 )
@@ -229,8 +229,13 @@ def _put(made: str, file: Path) -> None:
 
 
 def _was_used(home: Path) -> bool:
-    """Whether something in ``home`` tells of a KT that ran before this process."""
-    started = _this_process().create_time()
+    """Whether something in ``home`` tells of a KT that ran before this process.
+
+    Yes as well where the system does not say when this process began.
+    """
+    if (created := created_at(os.getpid())) is None:
+        return True
+    started = created.timestamp()
 
     def is_before(entry: os.DirEntry) -> bool:
         if entry.is_dir():

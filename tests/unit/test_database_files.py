@@ -39,9 +39,9 @@ VAULT = {
     "session/store/lifecycle/tables.py",
     "session/store/records/allowed.py",
     "session/vault/aside.py",
+    "session/vault/library.py",
     "session/vault/read.py",
     "studio/persistence/session_index/older_rows.py",
-    "studio/persistence/session_index/said/table.py",
     "studio/persistence/session_index/store.py",
     "studio/sessions/live/registry.py",
 }
@@ -60,7 +60,9 @@ PLAIN = {
     "session/search/index.py": "tables of KohakuVault",
     "session/search/tables/inside.py": "tables of KohakuVault",
     "session/search/tables/previous.py": "tables of KohakuVault",
-    "session/vault/held.py": "Windows only, where closing takes no lock away",
+    "session/store/lifecycle/resources.py": "Windows only, where closing takes no lock away",
+    "session/store/lifecycle/tables.py": "tables of KohakuVault",
+    "session/vault/held/writes.py": "Windows only, where closing takes no lock away",
     "studio/persistence/deleted.py": "a text file with a line for each session",
     "studio/persistence/giving/copies.py": "files that a session shows",
     "studio/persistence/files/raw.py": "writes into the archive that is sent",
@@ -75,7 +77,7 @@ PLAIN = {
     "terrarium/session/record_copy.py": "pictures and other artifacts",
 }
 
-_VAULT_CLASSES = {"KVault", "TextVault", "VectorKVault"}
+_VAULT_CALLS = {"KVault", "TextVault", "Vault", "VectorKVault", "open_table"}
 _PLAIN = {"open", "read_bytes", "copy", "copy2", "copyfile", "copyfileobj", "move"}
 _MODULES = {"os", "io", "shutil", "aiofiles", "codecs"}
 
@@ -105,7 +107,7 @@ def _opens(source, folder_of_sessions):
     for owner, name in _calls(tree):
         if (owner, name) == ("sqlite3", "connect"):
             found.add("sqlite")
-        elif name in _VAULT_CLASSES:
+        elif name in _VAULT_CALLS:
             found.add("vault")
         elif folder_of_sessions and _is_plain(owner, name):
             found.add("plain")
@@ -130,7 +132,9 @@ def _places():
         text = file.read_text(encoding="utf-8")
         of_sessions = name.startswith(FOLDERS)
         # Outside those folders only these words can belong to an opening.
-        if of_sessions or "sqlite3" in text or "Vault" in text:
+        if of_sessions or any(
+            word in text for word in ("sqlite3", "Vault", "open_table")
+        ):
             for kind in _opens(text, of_sessions):
                 found[kind].add(name)
     return found
@@ -152,6 +156,8 @@ def test_only_known_places_open_database_files():
         ("from sqlite3 import connect\nconnect(path)", "sqlite"),
         ("run(sqlite3.connect, path)", "sqlite"),
         ("resources.open(TextVault, path)", "vault"),
+        ("Vault(path).kv('meta')", "vault"),
+        ("open_table(path, 'meta')", "vault"),
         ("path.open('rb').read()", "plain"),
         ("open(path, 'rb')", "plain"),
         ("os.open(path, 0)", "plain"),

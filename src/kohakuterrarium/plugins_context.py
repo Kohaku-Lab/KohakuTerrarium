@@ -9,8 +9,26 @@ imports this module before defining ``Agent``.
 import sys
 from typing import Any
 
-from kohakuterrarium.session.attach.service import attach_agent_to_session
+from kohakuterrarium.modules.plugin.beside import SpentBeside
+from kohakuterrarium.session.attach.service import (
+    attach_agent_to_session,
+    attach_beside,
+)
 from kohakuterrarium.session.session import Session as AsyncSession
+
+
+async def build_agent(context: Any, config: Any, role: str, **how: Any) -> Any:
+    """``Agent.build(config, **how)`` for the plugin of ``context``, not started yet.
+
+    The session of the creature keeps a record of the agent, and what it uses counts
+    there under the name of the plugin.
+    """
+    host = context.host_agent
+    plugin = context.plugin_name
+    agent = await sys.modules["kohakuterrarium.core.agent"].Agent.build(config, **how)
+    agent.output_router.add_secondary(SpentBeside(agent, host, plugin))
+    attach_beside(agent, host, plugin, role)
+    return agent
 
 
 def spawn_child_agent(
@@ -52,5 +70,6 @@ def spawn_child_agent(
         session,
         role=f"plugin:{plugin_name}/{role}",
         attached_by=f"plugin:{plugin_name}",
+        opens=False,
     )
     return child

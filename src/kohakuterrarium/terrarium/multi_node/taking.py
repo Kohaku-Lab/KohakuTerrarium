@@ -57,23 +57,23 @@ async def list_creatures_of(
     answers = await asyncio.gather(
         *(svc.list_creatures() for _, svc in asked), return_exceptions=True
     )
-    return take_in(service, begun, [(*one, a) for one, a in zip(asked, answers)])
+    return take_in(service, [(*one, a, begun) for one, a in zip(asked, answers)])
 
 
 def take_in(
     service: "MultiNodeTerrariumService",
-    begun: ListBegun,
-    answers: Iterable[tuple[str, Any, Any]],
+    answers: Iterable[tuple[str, Any, Any, ListBegun]],
 ) -> tuple[CreatureInfo, ...]:
     """Know what these machines run; the creatures among it that are theirs.
 
-    Each comes with the client that was asked, and its answer or exception.
+    Each comes with the client that was asked, its answer or exception, and what was
+    known when it was asked.
     """
     record = service._record
     # A worker that left while it was asked is known to the record alone.
     answered = [
-        (node_id, record.current(node_id, begun.asked, resp))
-        for node_id, svc, resp in answers
+        (node_id, record.current(node_id, begun.asked, resp), begun)
+        for node_id, svc, resp, begun in answers
         if service._remotes.get(node_id) is svc
     ]
 
@@ -87,7 +87,7 @@ def take_in(
     results: list[CreatureInfo] = []
     reported = {
         node_id: {one for c in resp for one in (c.creature_id, c.graph_id)}
-        for node_id, resp in answered
+        for node_id, resp, _begun in answered
         if not isinstance(resp, BaseException)
     }
     linked = set(service._cluster_links)
@@ -100,7 +100,7 @@ def take_in(
         service.team_sync.wake(graph_id)
     homes = back | graph_homes(service)
     creatures_at = dict(service._home)
-    for node_id, resp in answered:
+    for node_id, resp, begun in answered:
         if isinstance(resp, BaseException):
             _note_unanswered(service, node_id, resp)
             continue
@@ -228,4 +228,4 @@ def _keep_out(
         resumed_on(service, graph_id, owner)
 
 
-__all__ = ["begin_list", "bind_home", "list_creatures_of", "take_in"]
+__all__ = ["ListBegun", "begin_list", "bind_home", "list_creatures_of", "take_in"]

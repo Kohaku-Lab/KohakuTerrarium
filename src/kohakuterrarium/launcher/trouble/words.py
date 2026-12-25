@@ -35,6 +35,14 @@ NOT_TRUSTED = (
     "own that this computer does not know. Ask for its file and add it to the "
     "certificates of the system, or set SSL_CERT_FILE to it, then try again."
 )
+NO_LIST = (
+    "The list of versions of KohakuTerrarium cannot be read. Nothing was changed. Try "
+    "again later."
+)
+NOT_OFFERED = (
+    "The list of versions of KohakuTerrarium has none that fits this computer and its "
+    "settings. Nothing was changed. Try again later."
+)
 DISK_FULL = (
     "The disk is full. KohakuTerrarium needs more room in {folder}. Free some space, "
     "then try again."
@@ -143,6 +151,29 @@ WORDS: dict[str, tuple[str, ...]] = {
         "eigenes Zertifikat, das dieser Computer nicht kennt. Lass dir die Datei geben "
         "und füge sie den Zertifikaten des Systems hinzu, oder setze SSL_CERT_FILE "
         "darauf, und versuche es noch einmal.",
+    ),
+    NO_LIST: (
+        "無法讀取 KohakuTerrarium 的版本清單。沒有更動任何東西，請稍後再試。",
+        "无法读取 KohakuTerrarium 的版本列表。没有改动任何东西，请稍后再试。",
+        "KohakuTerrarium のバージョン一覧を読み取れません。何も変更していません。"
+        "しばらくしてからもう一度試してください。",
+        "KohakuTerrarium의 버전 목록을 읽을 수 없습니다. 바뀐 것은 없습니다. 나중에 다시 "
+        "시도하세요.",
+        "Die Liste der Versionen von KohakuTerrarium ist nicht lesbar. Es wurde nichts "
+        "geändert. Versuche es später noch einmal.",
+    ),
+    NOT_OFFERED: (
+        "KohakuTerrarium 的版本清單裡沒有適合這台電腦和目前設定的版本。沒有更動任何東西，"
+        "請稍後再試。",
+        "KohakuTerrarium 的版本列表里没有适合这台电脑和当前设置的版本。没有改动任何东西，"
+        "请稍后再试。",
+        "KohakuTerrarium のバージョン一覧に、このコンピューターと設定に合うものがありません。"
+        "何も変更していません。しばらくしてからもう一度試してください。",
+        "KohakuTerrarium의 버전 목록에 이 컴퓨터와 설정에 맞는 버전이 없습니다. 바뀐 것은 "
+        "없습니다. 나중에 다시 시도하세요.",
+        "Die Liste der Versionen von KohakuTerrarium enthält keine, die zu diesem "
+        "Computer und seinen Einstellungen passt. Es wurde nichts geändert. Versuche es "
+        "später noch einmal.",
     ),
     DISK_FULL: (
         "磁碟已滿。KohakuTerrarium 在 {folder} 需要更多空間；請先清出一些空間，再試一次。",

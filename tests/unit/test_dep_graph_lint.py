@@ -6,7 +6,8 @@ Re-runs the same checks the CI lint job runs:
 3. Every in-function import is either auto-allowed (optional/platform/
    try-except ImportError) or explicitly listed in
    ``scripts/dep_graph_allowlist.json`` with a reason.
-4. Every package imports only its own layer and those below, and no folder
+4. A plain installation has every module of others, or KT knows that it may be missing.
+5. Every package imports only its own layer and those below, and no folder
    outgrows its number (``scripts/dep_graph_layers.json``).
 """
 
@@ -49,6 +50,9 @@ def test_dep_graph_passes_all_gates(monkeypatch):
         "in-function-import policy violations; run "
         "`python scripts/dep_graph.py --lint-imports` for the full list"
     )
+
+    problems = dep_graph.check_declared(facts, all_modules, required, optional)
+    assert problems == [], "\n".join([*problems, dep_graph.DECLARED_HELP])
 
     problems = dep_graph.check_layers(facts, all_modules)
     problems += dep_graph.check_folders(dep_graph.folder_sizes())
@@ -124,6 +128,50 @@ def test_an_import_goes_down_the_layers_only(module, source, refused):
     )
     problems = dep_graph.check_layers(facts, modules | {"kohakuterrarium"}, LAYERS)
     assert len(problems) == bool(refused) and refused in "".join(problems)
+
+
+@pytest.mark.parametrize(
+    ("sources", "refused"),
+    [
+        ({"core.x": "import psutil"}, "psutil"),
+        ({"core.x": 'f = deferred("psutil:Process")'}, "psutil"),
+        ({"core.x": 'def f():\n    import_module("psutil")'}, "psutil"),
+        ({"core.x": "import httpx, json"}, None),
+        # In an extra, for Windows only, left out of the Android app.
+        ({"core.x": "import keyring"}, "core.x"),
+        ({"core.x": "import winpty"}, "core.x"),
+        ({"core.x": "import pymupdf"}, "core.x"),
+        ({"core.x": "try:\n    import keyring\nexcept ImportError:\n    pass"}, None),
+        ({"core.x": "def f():\n    import keyring"}, None),
+        # A part that needs its extra, and what imports it on a way around.
+        ({"terminal.ktui.x": "import kohakutui"}, None),
+        (
+            {
+                "terminal.ktui": "import kohakutui",
+                "terminal.ktui.words": "",
+                "cli.y": "from kohakuterrarium.terminal.ktui import words",
+                "cli.x": "import kohakuterrarium.cli.y",
+            },
+            "cli.x",
+        ),
+    ],
+)
+def test_a_plain_installation_has_what_kt_imports(monkeypatch, sources, refused):
+    monkeypatch.chdir(ROOT)
+    modules = {f"kohakuterrarium.{name}" for name in sources}
+    facts = [
+        fact
+        for name, source in sources.items()
+        for fact in dep_graph.extract_imports(
+            ast.parse(source), f"kohakuterrarium.{name}", Path("x.py")
+        )
+    ]
+    monkeypatch.setattr(dep_graph, "FROM_ELSEWHERE", {})
+    monkeypatch.setattr(dep_graph, "PARTS_FOR", {"terminal.ktui": "kohakutui"})
+    problems = dep_graph.check_declared(facts, modules, *dep_graph.load_dependencies())
+    problems = [one for one in problems if "take it from" not in one]
+    assert bool(problems) == bool(refused), problems
+    assert not refused or any(refused in one for one in problems)
 
 
 def test_a_new_package_needs_a_place_and_an_unused_exception_goes():

@@ -135,11 +135,15 @@ Scrolling up a long conversation stays smooth because a row that did not change 
 - What the list itself asks of every row at each drawing goes through `rowFacts`, which reads a message once until it
   changes.
 - One batch of rows is mounted between two frames, a smaller one on a slow computer. While the reader scrolls up, rows
-  far below leave as others come; once they rest, those far away on either side leave a few in each frame.
+  far below leave as others come, on a slow computer in a frame of their own; once they rest, those far away on either side leave a few in each frame.
 - An older page is replayed before it is shown (`readyOlderHistory`), in parts with frames between them. It counts only
   for the records and the branches it was made from: after a change, putting the page in replays it again.
 - A row is contained (`.kt-conversation-row`), so rows that come above it only move it. A part of a row that covers the
   whole page has to be named in that rule.
+
+A text field that grows with its text has `field-sizing: content`, and `platform/keyboard/fitToText.js` for browsers
+that do not know it. Never make the field small to measure it: the view above gets taller for that moment, the browser
+moves it, and the conversation takes that for a reader who scrolls up and stops following the answer.
 
 ## Where a file goes
 
@@ -150,6 +154,16 @@ All folders stand in one order, in `src/structure.json`. A folder imports its ow
 it, so no two features import each other. A feature that has to show a part of a later one gets it from its caller, or
 from the shell at the start. A folder holds at most 20 files without tests. `src/structure.test.js` checks both; its
 message says what to do with a wrong import.
+
+## Small endless animations
+
+A ring that turns or a line that breathes costs what the window costs each time it is drawn. What stands as long as
+something works therefore goes in steps, 30 a second, and all of them step at the same moments:
+`platform/device/inStep.js` has each one begin on a beat of 1/30 s. A new one takes `steps()` with one step for each
+1/30 s of its duration (1 s: `steps(30)`). What is seen only for a moment, or goes a way of many px, stays smooth.
+
+A drawn loop keeps the times its pictures were drawn with: never round them to a beat, one would see it stumble
+(`features/looks/figure/clock.js`).
 
 ## Sizes of text
 
@@ -221,11 +235,19 @@ is chosen by `aria-pressed`.
 
 A round pill (`chip-warm`, `gem-badge`) is a label that nobody presses.
 
+## One picture, large
+
+Every place that shows one picture large lets the user look into it in the same way: wheel, pinch, click,
+double tap, drag and keys are in `platform/pictures/pictureZoom.js`. A panel uses
+`features/pictures/PictureView.vue`; over the whole page it is `openImageLightbox()` of
+`platform/links/imageLightbox.js`. A field for an answer in words is `features/questions/AnswerField.vue`.
+
 ## WebSocket protocols
 
 ### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)
 Existing; managed by `features/chat/store/chat.js`. Streams text chunks, tool
-start/done, token usage, session info, compaction events.
+start/done, token usage, session info, compaction events. The page opens it with `?groups=1`: frames that are ready together
+come as one message, `{type: "frames", frames: [...]}`, and are taken one after the other (`_takeFrame`).
 
 Upstream model recovery uses transient `type: "model_recovery"` frames with
 `source`, `turn_index`, `branch_id`, `request_id`, `request_started_at`,

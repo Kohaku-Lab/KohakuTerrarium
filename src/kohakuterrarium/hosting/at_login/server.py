@@ -51,9 +51,14 @@ class ServerStart(LoginStart):
             for name, value in environment.items()
             if value and (name in _KEPT or name.startswith(_KEPT_GROUPS))
         }
+        self.add(order)
+
+    def add(self, order: Mapping[str, Any]) -> None:
+        """Also names the program of the keeper where it is another one."""
+        order = {name: value for name, value in order.items() if name != "keeper"}
         if (plain := plain_program()) != order["command"][0]:
             order["keeper"] = plain
-        self.add(order)
+        super().add(order)
 
     def state(self) -> dict[str, Any]:
         """Also names the command that lets it outlive a logout, where one is needed."""

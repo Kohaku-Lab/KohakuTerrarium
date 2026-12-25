@@ -17,6 +17,14 @@ def _name_in(path: Any) -> str:
     return normalize_session_stem(Path(str(path))) if path else ""
 
 
+def _beside(store: SessionStore, entry: dict[str, Any]) -> dict[str, Any]:
+    """The plugin of an agent beside a creature, and when its record began."""
+    if "plugin" not in entry:
+        return {}
+    first = next((one for _, one in store.iter_events(entry["namespace"], 0)), {})
+    return {"plugin": entry["plugin"], "started_at": first.get("ts")}
+
+
 def build_tree_payload(store: SessionStore, session_name: str) -> dict[str, Any]:
     """Return the focused session, adjacent forks, and attached agents.
 
@@ -109,6 +117,7 @@ def build_tree_payload(store: SessionStore, session_name: str) -> dict[str, Any]
                 "host": entry.get("host"),
                 "role": entry.get("role"),
                 "attach_seq": entry.get("attach_seq"),
+                **_beside(store, entry),
             }
         )
         edges.append(

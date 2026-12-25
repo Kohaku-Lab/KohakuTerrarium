@@ -53,6 +53,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     session_defaults,
 )
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
+    calling,
     free_in_team,
     of_team,
     keep_suggested_name,
@@ -594,18 +595,20 @@ async def _rename_session_now(
         raise ValueError("name must not be empty")
     part = cluster_fold.naming_member(service, session_id)
     if is_session_here(service, part):
-        renamed = await ask_here(
-            service,
-            "sessions.rename",
-            session_id=part,
-            name=name,
-        )
+        async with calling(service, part):
+            renamed = await ask_here(
+                service,
+                "sessions.rename",
+                session_id=part,
+                name=name,
+            )
         await name_team(service, part, name)
         if session_scope(service, part) == {part}:
             return Session(**renamed)
         return get_session(service, part)
     await learn_start(service, part)
-    await rename_remote_session(service, part, name)
+    async with calling(service, part):
+        await rename_remote_session(service, part, name)
     await name_team(service, part, name)
     return get_session(service, part)
 

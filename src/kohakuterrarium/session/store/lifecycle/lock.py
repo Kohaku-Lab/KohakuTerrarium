@@ -17,20 +17,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# SessionStore table attributes in close order.
-TABLE_ATTRS: tuple[str, ...] = (
-    "events",
-    "event_paths",
-    "meta",
-    "state",
-    "channels",
-    "subagents",
-    "jobs",
-    "conversation",
-    "messages",
-    "turn_rollup",
-)
-
 
 def unique_lock_authorities(targets: list[Path], suffix: str) -> list[str]:
     """Return listed targets deduplicated by their physical lock-file identities."""
@@ -81,24 +67,29 @@ def is_open_elsewhere(path: str | Path) -> bool:
 
 
 def release_writer_lock(lock: "FileLock | None") -> None:
-    """Release ``lock`` if present. Tolerates ``None`` (read-only opens)."""
-    if lock is not None:
+    """Release ``lock`` if present. Tolerates ``None`` (read-only opens).
+
+    One on a drive that went away cannot be given back; it ends with its handle.
+    """
+    if lock is None:
+        return
+    try:
         lock.release()
+    except OSError as error:
+        logger.info("Lock not given back", path=str(lock.path), error=str(error))
 
 
-def close_tables(
-    tables,
+def close_file(
+    file: Any,
     lock: "FileLock | None",
     companion_closers: Iterable[Callable[[], None]] = (),
 ) -> bool:
-    """Close companions (LIFO), then every table; release the lock.
+    """Close companions (LIFO), then the file with its tables; release the lock.
 
-    A table close failure propagates after the remaining tables were attempted.
-    The writer lock is released even if cleanup fails. Return True only when
-    companions succeeded and every native handle was released.
+    A failure to close the file propagates; the writer lock is released even then.
+    Return True only when companions succeeded and every native handle was released.
     """
     released = True
-    primary: BaseException | None = None
     try:
         for closer in reversed(list(companion_closers)):
             try:
@@ -106,46 +97,21 @@ def close_tables(
             except Exception:
                 released = False
                 logger.warning("Companion closer failed at close", exc_info=True)
-        for table in tables:
-            try:
-                if not dispose(table):
-                    released = False
-            except BaseException as exc:
-                released = False
-                if primary is None:
-                    primary = exc
-        if primary is not None:
-            raise primary
-    except BaseException:
-        released = False
-        raise
+        return dispose(file) and released
     finally:
         release_writer_lock(lock)
-    return released
 
 
-def discard_partial_open(handles: Iterable[tuple[str, Any]], path: str) -> bool:
-    """Release handles opened before a store construction failure.
+def discard_partial_open(file: Any, path: str) -> bool:
+    """Release the file after a store construction failure.
 
-    ``handles`` pairs every expected attribute name with its handle, or ``None``
-    when the failure happened before it opened. Every step is best-effort so one
-    failing handle cannot keep the others alive. Return True only after every
-    expected handle was assigned and released.
+    Return True only when nothing of it can be open: ``file`` is ``None`` when it failed
+    to open, which proves nothing.
     """
-    released = True
-    for name, table in handles:
-        if table is None:
-            released = False
-            continue
-        try:
-            if not dispose(table):
-                released = False
-        except Exception:
-            released = False
-            logger.warning(
-                "partial-open cleanup step failed",
-                table=name,
-                path=path,
-                exc_info=True,
-            )
-    return released
+    if file is None:
+        return False
+    try:
+        return dispose(file)
+    except Exception:
+        logger.warning("partial-open cleanup failed", path=path, exc_info=True)
+        return False

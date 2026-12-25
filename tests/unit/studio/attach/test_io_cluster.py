@@ -101,10 +101,10 @@ def _input(content, target=""):
     return {"type": "input", "content": content, "target": target}
 
 
-async def _attach(service, bound, *frames):
+async def _attach(service, bound, *frames, **options):
     socket = _Socket(*frames)
     with pytest.raises(WebSocketDisconnect):
-        await io_cluster.attach_io_cluster(socket, service, "g1", bound)
+        await io_cluster.attach_io_cluster(socket, service, "g1", bound, **options)
     return socket
 
 
@@ -168,7 +168,8 @@ class TestClusterMembership:
 
 
 class TestClusterFrames:
-    async def test_copies_of_a_channel_message_are_shown_once(self):
+    @pytest.mark.parametrize("groups", [False, True])
+    async def test_copies_of_a_channel_message_are_shown_once(self, groups):
         service = _Service(ALPHA, BRAVO)
 
         def speak(creature, stream):
@@ -177,8 +178,10 @@ class TestClusterFrames:
             stream.frames.put_nowait({"type": "text", "source": creature})
 
         service.on_open = speak
-        socket = await _attach(service, "alpha")
-        kinds = sorted(frame["type"] for frame in socket.sent)
+        socket = await _attach(service, "alpha", groups=groups)
+        shown = [one for frame in socket.sent for one in frame.get("frames", [frame])]
+        assert (len(socket.sent) < len(shown)) is groups
+        kinds = sorted(frame["type"] for frame in shown)
         assert kinds == ["channel_message", "text", "text"]
 
     async def test_a_lost_node_closes_the_websocket_for_a_new_connection(self):

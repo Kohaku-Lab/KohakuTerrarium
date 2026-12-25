@@ -4,7 +4,6 @@ Its engine runs in this process or in the node process. What is read here is kno
 once: from the engine, or from the last report of the node process.
 """
 
-import copy
 from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
@@ -125,17 +124,16 @@ def is_coming_here(service: Any, session_id: str) -> bool:
 
 def session_here(service: Any, session_id: str) -> Session:
     """A session that runs on this computer; ``KeyError`` when it does not."""
-    if directory_of(service) is None:
+    directory = directory_of(service)
+    if directory is None:
         here = local_service(service)
         if here is None:
             raise KeyError(f"session {session_id!r} not found")
         return session_handle(here.engine, session_id)
-    facts = _facts(service, session_id)
-    if facts is None:
+    if (graph := directory.graphs.get(session_id)) is None:
         raise KeyError(f"session {session_id!r} not found")
-    # Callers change what they get; the report stays as it came.
-    session = Session(**copy.deepcopy(dict(facts["session"])))
-    if not directory_of(service).is_current:
+    session = Session(**graph.session())
+    if not directory.is_current:
         for status in session.creatures:
             status |= {"turn": rested(status.get("turn")), "is_processing": False}
     return session

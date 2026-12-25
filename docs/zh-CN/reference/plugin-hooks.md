@@ -62,6 +62,7 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 | `await drives()` | `list[DriveInfo]`：生物正在做的目标与其他 Drive，由旧到新，已结束的也在内。各有 `drive_id`、`kind`（目标为 `goal`）、`title`、`status`、`objective`（目标要达成什么）、`stopped`（进行中或受阻的为什么没有下一轮，否则为空）、`created`、`changed`。 |
 | `data_dir()` | 插件放文件的文件夹，比会话活得久：`<账户数据>/plugins/<插件名>`，不存在就创建。没有账号时在设置目录里。UI owner 用 `context.data_dir` 拿到同一个文件夹。 |
 | `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物没有可用的模型时为 `None`。由调用者关闭 `llm`。 |
+| `await build_agent(config, role="child", ...)` | 插件在生物旁边运行的 `Agent`，还没启动。参数与 `Agent.build` 相同。会话会留下[它的记录](#生物旁边的代理)。 |
 | `record_usage(role, usage, llm=None)` | 把一次请求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名义算进会话总量，不算作生物的上下文。`llm` 是所问的模型：给了它，这些 Token 才有费用。 |
 
 `ConversationRecord` 的字段：
@@ -80,6 +81,29 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 | `pearls` | 一次工具调用做出或修改的珍珠，各是一个 `PearlRef`：`pearl_id`、`number`（版本，和页面上显示的一样）、`kind`、`title`。用户删掉的不在内。KT 3.0 之前记录的调用只有当时显示的图片。 |
 
 其他生物的消息就是这只生物读到的原文。KT 3.0 之前记录的会话只有缩短过的内容。
+
+### 生物旁边的代理
+
+要分好几步做的事，用 `build_agent()` 做一个插件自己的代理：
+
+```python
+agent = await context.build_agent(
+    AgentConfig(name="watcher", system_prompt=PROMPT, tool_format="native"),
+    role="watcher",
+    llm=llm,
+    tools=[look_up],
+    io="headless",
+)
+async with agent:
+    result = await agent.run("What matters in this?")
+```
+
+- 从第一轮起，它看到、想到、调用和回答的一切都记在生物的会话里。用户在页面的 Debug > 轨迹，或已保存会话的轨迹标签页里读；在终端则是 Debug 页按 `w`。生物什么都不会察觉，`conversation()` 里也没有。
+- 每做一个代理就有一份自己的记录，同一个 `role` 依次编号。属于同一件事的工作请留用同一个代理。
+- 它和它的子代理用掉的，以插件的名字算进会话。不要再用 `record_usage()` 报告一次。
+- 恢复会话时不会再启动它：请做一个新的。分叉会带走到那里为止的记录。送给别人或下载的会话里没有这些记录，搜索也找不到。
+- 只有内容属于这个会话的工作才放在这里。其他的请用不留记录的 `Agent.build()`，并自己报告 Token。
+- 会话没有保存时什么都不记。不在运行中的生物里调用会抛出 `RuntimeError`。
 
 ### 插件记着的会话
 
@@ -118,7 +142,7 @@ class Diary(BasePlugin):
 
 生物[分化成两只](../guides/become-two.md)时，新的那只一开始就有插件用 `set_state` 存在会话里的数据副本。只属于原来那只的 key（例如它花了多少），写在类属性 `not_for_buds = frozenset({"spent"})` 里。
 
-`examples/plugins/turn_journal.py` 用到 `memory()`、`sessions()`、`drives()` 以外的全部。
+`examples/plugins/turn_journal.py` 用到 `build_agent()`、`memory()`、`sessions()`、`drives()` 以外的全部。
 
 ---
 

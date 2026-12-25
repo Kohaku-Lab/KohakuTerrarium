@@ -49,6 +49,15 @@ class TestDiscoverAttachedAgents:
             },
         ]
 
+    def test_agents_beside_a_creature_name_their_plugin_and_come_by_number(self):
+        role = "alice:attached:beside:plug/in/watcher"
+        keys = [f"{role}:{n}:e000001" for n in (0, 1, 10, 2)]
+        found = discover_attached_agents(discover_namespaces(keys))
+        assert [one["attach_seq"] for one in found] == [0, 1, 2, 10]
+        assert {(one["plugin"], one["role"]) for one in found} == {
+            ("plug/in", "watcher")
+        }
+
     def test_ignores_plain_and_unparseable_namespaces(self):
         keys = [
             "alice:e000001",

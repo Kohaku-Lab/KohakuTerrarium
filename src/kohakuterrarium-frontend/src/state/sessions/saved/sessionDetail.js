@@ -18,6 +18,7 @@ import { getCurrentInstance } from "vue"
 
 import { injectScope, disposeScopeStore, registerScopeDisposer } from "@/platform/scope/useScope"
 import { sessionAPI } from "@/platform/api/api"
+import { besideRuns } from "@/state/sessions/saved/besideRuns"
 import { originNode, sessionStatus } from "@/state/sessions/saved/historyRows"
 import { useSessionRenameStore } from "@/state/sessions/names/sessionRename"
 
@@ -64,6 +65,8 @@ const _sessionDetailOptions = {
     /** The machine it last ran on, "" for this computer. */
     origin: "",
     viewerAgents: [],
+    /** Whose trace was asked for from outside the Trace tab, "" when nobody's was. */
+    traceOf: "",
     unfilteredSummary: null,
     tree: null,
     summary: null,
@@ -116,6 +119,8 @@ const _sessionDetailOptions = {
       for (const n of (state.meta && state.meta.agents) || []) add(n)
       return names
     },
+    /** What agents of plugins did beside the creatures, see `besideRuns`. */
+    beside: (state) => besideRuns(state.tree),
     /** What the reader sees for a creature of the session: its name, numbered when several had it. */
     labelOf() {
       const labels = new Map()
@@ -126,6 +131,7 @@ const _sessionDetailOptions = {
         times.set(name, time)
         labels.set(agent, time > 1 ? `${name} (${time})` : name)
       }
+      for (const run of this.beside) labels.set(run.id, run.label)
       return (agent) => labels.get(agent) || this.names[agent] || agent
     },
     traceDiscovery(state) {
@@ -156,6 +162,12 @@ const _sessionDetailOptions = {
     setTab(tab) {
       this.activeTab = validTab(tab)
       if (this.name && this.needsSummary) return this.ensureSummary()
+    },
+
+    /** Open the Trace tab on `agent`, a creature or an agent beside one. */
+    showTrace(agent) {
+      this.traceOf = agent
+      return this.setTab("trace")
     },
 
     ensureSummary() {
@@ -212,6 +224,7 @@ const _sessionDetailOptions = {
         this.standing = ""
         this.origin = ""
         this.viewerAgents = []
+        this.traceOf = ""
         this.tree = null
         this.summary = null
         this.error = ""

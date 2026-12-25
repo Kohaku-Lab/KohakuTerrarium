@@ -36,11 +36,11 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -58,7 +58,8 @@ final class Saves {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Map<Integer, Target> open = new ConcurrentHashMap<>();
-    private final AtomicInteger last = new AtomicInteger();
+    // No part of a page can guess the number of what another one saves.
+    private final SecureRandom numbers = new SecureRandom();
     // Main thread only; the next word does not wait behind it.
     private Toast told = null;
 
@@ -73,7 +74,7 @@ final class Saves {
     int begin(String name, String type) {
         try {
             Target target = new Target(name, type);
-            int id = last.incrementAndGet();
+            int id = 1 + numbers.nextInt(Integer.MAX_VALUE);
             open.put(id, target);
             return id;
         } catch (IOException | RuntimeException e) {
@@ -124,7 +125,7 @@ final class Saves {
     void url(String address, String name, String disposition, String type) {
         try {
             if (address.startsWith("data:")) {
-                later(name, () -> decode(address, name));
+                data(address, name);
             } else if (places.isPhone(address) || orElse(name, disposition).isEmpty()) {
                 later(orElse(name, lastOf(address)), () -> fetch(address, name));
             } else if (!Places.originOf(address).isEmpty()) {
@@ -134,6 +135,18 @@ final class Saves {
             }
         } catch (IOException | RuntimeException e) {
             failed(orElse(name, lastOf(address)), e);
+        }
+    }
+
+    /** Save what the ``data:`` address holds; no other address is read here. */
+    void data(String address, String name) {
+        try {
+            if (address == null || !address.startsWith("data:")) {
+                throw new IOException("no data address");
+            }
+            later(name, () -> decode(address, name));
+        } catch (IOException | RuntimeException e) {
+            failed(name, e);
         }
     }
 

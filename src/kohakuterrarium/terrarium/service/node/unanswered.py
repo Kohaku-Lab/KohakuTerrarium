@@ -10,7 +10,12 @@ from kohakuterrarium.laboratory._internal.client import (
 )
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
+from kohakuterrarium.utils.deferred import deferred_module
 
+# The commands say it too, so it stands among their words.
+away = deferred_module("kohakuterrarium.builtins.command_words.away")
+
+AWAY = "machine_away"
 LOST = "machine_lost"
 SLOW = "machine_slow"
 STARTING = "machine_starting"
@@ -49,7 +54,7 @@ def kind_of(exc: BaseException) -> str:
 
 def not_answered(code: str, machine: str) -> UnansweredError:
     """The error that says so in the words for ``code``."""
-    own, other = _SAID[code]
+    own, other = (away.HOST_AWAY, away.AWAY) if code == AWAY else _SAID[code]
     said = own if machine == HOST_NODE_ID else other.format(machine=machine)
     return UnansweredError(said, code=code, machine=machine)
 
@@ -70,6 +75,7 @@ def text_of(exc: BaseException) -> str:
 __all__ = [
     "ADD_CUT",
     "ADD_SLOW",
+    "AWAY",
     "LOST",
     "OF_ADDS",
     "OF_STARTS",

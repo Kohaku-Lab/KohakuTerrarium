@@ -25,7 +25,7 @@ beforeEach(() => {
 afterEach(() => frame.remove())
 
 /** The window of a page in the app; `save` presses a link there, in the page or in none. */
-function pageIn(app) {
+function pageIn(app, inFrame = false) {
   const win = frame.contentWindow
   let made = 0
   win.URL.createObjectURL = () => `blob:kt/${(made += 1)}`
@@ -33,7 +33,7 @@ function pageIn(app) {
   win.KohakuBridge = app
   win.document.head.innerHTML = '<base href="https://kt.example/">'
   // The frame of an app gets the function as text.
-  new Function(`return ${savesToPhone}`)()(win)
+  new Function(`return ${savesToPhone}`)()(win, inFrame)
   const browserSaves = vi.fn((event) => event.preventDefault())
   win.document.addEventListener("click", (event) => event.defaultPrevented || browserSaves(event))
   function save(href, name, inPage) {
@@ -83,6 +83,27 @@ it("gives the app the address of a file, and leaves an ordinary link and another
     ["https://kt.example/b", "b.md"],
     ["data:text/plain,hi", "c.txt"],
   ])
+})
+
+it("has the page around a frame open every address, and saves what the frame made", async () => {
+  const app = phone()
+  const { win, save, browserSaves } = pageIn(app, true)
+  const asked = []
+  const hear = ({ data }) => asked.push([data.method, data.params.url])
+  window.addEventListener("message", hear)
+  save("https://kt.example/api/a", "a", false)
+  save("https://elsewhere.example/b", "b", true)
+  save("data:text/plain,hi", "c.txt", true)
+  save(win.URL.createObjectURL(new win.Blob(["text"])), "d.txt", true)
+  await vi.waitFor(() => expect(app.kept.files).toHaveProperty(["d.txt"]))
+  await vi.waitFor(() => expect(asked).toHaveLength(2))
+  window.removeEventListener("message", hear)
+  expect(asked).toEqual([
+    ["kt/openLink", "https://kt.example/api/a"],
+    ["kt/openLink", "https://elsewhere.example/b"],
+  ])
+  expect(app.kept.urls).toEqual([["data:text/plain,hi", "c.txt"]])
+  expect(browserSaves).not.toHaveBeenCalled()
 })
 
 it("leaves a page alone that no phone shows", () => {

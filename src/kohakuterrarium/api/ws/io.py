@@ -69,10 +69,14 @@ async def session_creature_chat(
     websocket: WebSocket,
     session_id: str,
     creature_id: str,
+    groups: bool = False,
     service: TerrariumService = Depends(get_service),
     authority: CommandAuthority = Depends(get_command_authority),
 ):
-    """Bidirectional engine-backed chat for one creature."""
+    """Bidirectional engine-backed chat for one creature.
+
+    ``groups``: the client takes the frames that are ready together in one message.
+    """
     door = _Door(websocket)
     late = asyncio.create_task(door.open_late())
     try:
@@ -83,6 +87,7 @@ async def session_creature_chat(
             creature_id,
             authority=authority,
             attached=door.attached,
+            groups=groups,
         )
     except KeyError:
         try:

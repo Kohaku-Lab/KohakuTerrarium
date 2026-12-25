@@ -1,9 +1,10 @@
 """The host's side of the group tools: it alone sees a graph on several machines."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from contextlib import nullcontext, suppress
 from typing import TYPE_CHECKING, Any, Protocol
 
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
@@ -21,7 +22,12 @@ from kohakuterrarium.terrarium.multi_node.group.changes import (
 )
 from kohakuterrarium.terrarium.multi_node.group.joined import ids_now, joined_context
 from kohakuterrarium.terrarium.multi_node.group.kin import KinAcrossMachines
-from kohakuterrarium.terrarium.multi_node.group.node import DELIVER, DRIVES, MONEY
+from kohakuterrarium.terrarium.multi_node.group.node import (
+    ALLOW_MORE,
+    DELIVER,
+    DRIVES,
+    MONEY,
+)
 from kohakuterrarium.terrarium.multi_node.group.parts import (
     gather_parts,
     is_there,
@@ -39,6 +45,11 @@ from kohakuterrarium.terrarium.multi_node.routing import (
 )
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.terrarium.service.node.unanswered import (
+    AWAY,
+    kind_of,
+    not_answered,
+)
 from kohakuterrarium.terrarium.tools.changes import ChangeRefused
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.context import (
@@ -60,6 +71,7 @@ if TYPE_CHECKING:
 
 DELIVER_SECONDS = 5.0
 DRIVES_SECONDS = 15.0
+ALLOW_SECONDS = 10.0
 
 _TOOLS = {
     tool().tool_name: tool
@@ -218,17 +230,12 @@ class GroupHost:
         False while its machine is away; one that is not in the line of the asker, or
         whose KT does not know of it, is told nothing.
         """
-        parts, gctx = await self._joined(machine, creature_id)
-        now = ids_now(one for part in parts for one in part["creatures"])
         lines = {"held": ancestors, "gone": ancestors, "go_on": descendants}
-        target = now.get(to)
-        if word not in lines or target not in lines[word](gctx.graph, creature_id):
+        if word not in lines:
             return True
-        there = next(
-            part
-            for part in parts
-            if any(one["creature_id"] == target for one in part["creatures"])
-        )
+        there = await self._relative(machine, creature_id, to, lines[word])
+        if there is None:
+            return True
         if not is_there(there):
             return False
         body = {"to": to, "word": word, "value": value}
@@ -241,6 +248,49 @@ class GroupHost:
         except (NodeLostError, RequestAbortedError, RequestTimeoutError):
             return False
         return True
+
+    async def allow_more(self, machine: str, *, creature_id: str, to: str) -> bool:
+        """Raise the limit of the creator ``to``, which holds a creature of ``machine``.
+
+        False for one that is not above it. Raises what says why the machine of the
+        creator did not do it.
+        """
+        there = await self._relative(machine, creature_id, to, ancestors)
+        if there is None:
+            return False
+        node, service = there["machine"], self.service
+        if "away_since" in there:
+            raise not_answered(AWAY, node)
+        body = {"to": to, "held": creature_id}
+        call = service.node_call(ALLOW_MORE, body, node=node, timeout=ALLOW_SECONDS)
+        try:
+            return await while_heard(service._host, node, call)
+        except (NodeOperationError, ServiceNotAvailableError) as exc:
+            raise ConflictError(too_old(node)) from exc
+        except (NodeLostError, RequestAbortedError, RequestTimeoutError) as exc:
+            if not (kind := kind_of(exc)):
+                raise
+            raise not_answered(kind, node) from exc
+
+    async def _relative(
+        self,
+        machine: str,
+        creature_id: str,
+        to: str,
+        line: Callable[[Any, str], Collection[str]],
+    ) -> dict[str, Any] | None:
+        """The part of the graph with ``to``; None when it is not in ``line`` of the
+        creature."""
+        parts, gctx = await self._joined(machine, creature_id)
+        now = ids_now(one for part in parts for one in part["creatures"])
+        target = now.get(to)
+        if target not in line(gctx.graph, creature_id):
+            return None
+        return next(
+            part
+            for part in parts
+            if any(one["creature_id"] == target for one in part["creatures"])
+        )
 
     async def act(
         self, machine: str, *, creature_id: str, tool: str, args: dict[str, Any]

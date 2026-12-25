@@ -125,8 +125,9 @@ compactions, and the creatures it spawned with those they spawned, also on anoth
 opened again. At the second number the turns of all of them end, and the creature with the limit says once what was
 spent, by itself and by the others, with the names of those who spent the most. **Go on with $5.00 more** below that
 line allows as much again, and everybody takes up where they were; `alt+m` does it in ktui, `/more` in the other
-terminals and in chat apps. In the chat of a spawned creature a line says whose limit it waits for. A `/btw` that the
-limit stops says the same in its own window; the button there, or `/btw --more`, allows more and takes up the
+terminals and in chat apps. In the chat of a spawned creature a line says whose limit it waits for; `/more` there, or
+the button of its goal, raises that limit, also on another machine. While that machine is not connected, KT says so and
+changes nothing. A `/btw` that the limit stops says the same in its own window; the button there, or `/btw --more`, allows more and takes up the
 question that is still open. In a chat app the creature names
 the limit where you wrote to it, and its answer comes there after `/more`. What a removed creature cost still counts.
 

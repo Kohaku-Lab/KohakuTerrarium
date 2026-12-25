@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.session.search import embedding, torch_openmp
+from kohakuterrarium.session.search.models import embedding, torch_openmp
 
 
 @pytest.fixture

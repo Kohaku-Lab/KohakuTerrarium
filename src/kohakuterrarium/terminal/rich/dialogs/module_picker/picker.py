@@ -27,7 +27,12 @@ import json
 from typing import Any, Callable
 
 from kohakuterrarium.builtins.command_words.origins import said_origin
-from kohakuterrarium.builtins.module_words import ModuleWords, editor_kind, together
+from kohakuterrarium.builtins.module_words import (
+    ModuleWords,
+    editor_kind,
+    together,
+    why_held,
+)
 from kohakuterrarium.core.agent.tools.enablement import switch_tool
 from kohakuterrarium.core.tools.switch import (
     agent_tool_inventory,
@@ -52,7 +57,9 @@ from kohakuterrarium.utils.wording.language import system_language
 logger = get_logger(__name__)
 
 
-def _entries(kind: str, tools: list[dict[str, Any]]) -> list[ModuleEntry]:
+def _entries(
+    kind: str, tools: list[dict[str, Any]], plugins: list[dict[str, Any]]
+) -> list[ModuleEntry]:
     language = system_language()
     return [
         ModuleEntry(
@@ -64,6 +71,7 @@ def _entries(kind: str, tools: list[dict[str, Any]]) -> list[ModuleEntry]:
             enabled=tool["enabled"],
             priority=None,
             origin=said_origin(tool, say),
+            held=why_held(tool, plugins, language),
         )
         for tool in tools
     ]
@@ -113,10 +121,12 @@ class ModulePicker:
             return
         plugins: list[ModuleEntry] = []
         mgr = getattr(agent, "plugins", None)
+        there: list[dict[str, Any]] = []
         if mgr:
-            listed = together(mgr.list_plugins_with_options())
+            there = [{**p, "type": "plugin"} for p in mgr.list_plugins_with_options()]
+            listed = together(there)
             for entry in (plugin for entry in listed for plugin in entry):
-                words = ModuleWords({**entry, "type": "plugin"}, system_language())
+                words = ModuleWords(entry, system_language())
                 plugins.append(
                     ModuleEntry(
                         type="plugin",
@@ -129,8 +139,8 @@ class ModulePicker:
                         priority=entry.get("priority"),
                     )
                 )
-        natives = _entries("native_tool", native_tool_inventory(agent))
-        tools = _entries("tool", agent_tool_inventory(agent))
+        natives = _entries("native_tool", native_tool_inventory(agent), there)
+        tools = _entries("tool", agent_tool_inventory(agent), there)
         subagents = [
             ModuleEntry(
                 type="subagent",

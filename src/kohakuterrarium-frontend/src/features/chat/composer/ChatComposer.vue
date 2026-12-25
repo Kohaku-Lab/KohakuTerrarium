@@ -62,6 +62,7 @@ import { computed, nextTick, ref, watch } from "vue"
 import { buildMessageParts, formatBytes } from "./chatAttachments.js"
 import { shouldSendOnEnter } from "./chatInput.js"
 import { useGivenFiles } from "./useGivenFiles.js"
+import { fitToText } from "../../../platform/keyboard/fitToText.js"
 import "./chat-composer.css"
 
 const props = defineProps({
@@ -127,21 +128,13 @@ function label(key, values = {}, fallback = key) {
   for (const [name, replacement] of Object.entries(values)) value = value.replace(`{${name}}`, () => replacement)
   return value
 }
-function resize() {
-  if (!textarea.value) return
-  textarea.value.style.height = "auto"
-  textarea.value.style.height = `${Math.min(textarea.value.scrollHeight, 128)}px`
-}
-function resetHeight() {
-  if (textarea.value) textarea.value.style.height = "auto"
-}
+const resize = () => fitToText(textarea.value)
 function focus() {
   textarea.value?.focus()
 }
 function onInput(event) {
   emit("update:modelValue", event.target.value)
   emit("input", event)
-  resize()
 }
 function onFocus(event) {
   focused.value = true
@@ -175,8 +168,6 @@ async function submit() {
     emit("submit", { text, attachments, parts })
     emit("update:modelValue", "")
     emit("update:attachments", [])
-    await nextTick()
-    resetHeight()
   } catch (error) {
     emit("error", { code: "read-failed", error })
   }
@@ -210,5 +201,5 @@ watch(
   () => props.modelValue,
   () => nextTick(resize),
 )
-defineExpose({ textarea, focus, resize, resetHeight, openFile, openImage, addFiles })
+defineExpose({ textarea, focus, resize, openFile, openImage, addFiles })
 </script>

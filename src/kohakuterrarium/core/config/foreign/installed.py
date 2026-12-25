@@ -32,7 +32,7 @@ pack_agent_config = deferred("kohakuterrarium.core.config.serde:pack_agent_confi
 _loading = deferred_module("kohakuterrarium.core.loader")
 _load_backends = deferred("kohakuterrarium.llm.profiles.backends:load_backends")
 _load_profiles = deferred("kohakuterrarium.llm.profiles.resolve:load_profiles")
-_offers_model = deferred("kohakuterrarium.session.search.presets:offers_model")
+_offers_model = deferred("kohakuterrarium.session.search.models.presets:offers_model")
 
 
 def is_installed(part: Part, entry: Any, folder: str) -> bool:

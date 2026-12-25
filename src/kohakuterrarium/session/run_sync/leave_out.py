@@ -1,15 +1,17 @@
 """A copy of a session file for another machine, without what need not go along."""
 
+import sqlite3
 from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.library import open_table
 
 from kohakuterrarium.session.building import building_name, discard, discard_abandoned
 from kohakuterrarium.session.migrations.v4.copying import copy_database
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.discovery import IN_BESIDE
 from kohakuterrarium.session.store.records.allowed import forget_allowed
 from kohakuterrarium.session.store.records.secret_rows import (
     MOVED_KEY,
@@ -85,17 +87,19 @@ def copy_for_others(path: Path) -> Path:
     """:func:`own_copy` for whoever gets the file: no secret is in it, nor was.
 
     Settings that an earlier KT wrote have marks in their place then. What the user
-    allowed for the session is not in it either.
+    allowed for the session is not in it either, nor what agents of plugins did beside
+    its creatures: it can hold words of other sessions and of what a plugin remembers.
     """
     copy = own_copy(path)
     packed = building_name(path.with_name(f"clean-{path.name}"))
     try:
         with closing(connect_private(copy)) as db, db:
             forget_allowed(copy, db)
-        if not _has_secrets(copy):
+            left_out = _forget_beside(db)
+        if not left_out and not _has_secrets(copy):
             return copy
         for name in _SETTINGS:
-            table = KVault(str(copy), table=name)
+            table = open_table(copy, name)
             try:
                 table.enable_auto_pack()
                 drop_secrets(table)
@@ -111,6 +115,18 @@ def copy_for_others(path: Path) -> Path:
         raise
     discard(copy)
     return packed
+
+
+def _forget_beside(db: sqlite3.Connection) -> bool:
+    """Take the records of agents beside creatures out of ``db``; whether it had some."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'events'").fetchone():
+        return False
+    found = "DELETE FROM {} WHERE instr(CAST(key AS TEXT), ?)"
+    gone = [
+        db.execute(found.format(table), (IN_BESIDE,)).rowcount
+        for table in ("events", "state")
+    ]
+    return any(gone)
 
 
 def _has_secrets(copy: Path) -> bool:

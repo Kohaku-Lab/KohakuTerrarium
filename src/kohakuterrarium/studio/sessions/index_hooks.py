@@ -84,8 +84,9 @@ def detach(sid: str) -> None:
 def follow(engine: Any) -> None:
     """Keep the rows right of sessions whose graphs ``engine`` changes; idempotent.
 
-    The row follows who is in the session. Once a graph is saved in a store of another graph's session, that store gets a
-    hook, and the sessions it came from are read again, which are then part of it.
+    The row follows who is in the session. Once a graph is saved in a store of another
+    graph's session, that store gets a hook, and the sessions it came from are read
+    again, which are then part of it.
     """
     if engine is None or hasattr(engine, _FOLLOWED):
         return
@@ -93,7 +94,8 @@ def follow(engine: Any) -> None:
     left: set[Path] = set()
 
     def new(graph_id: str, store: Any) -> None:
-        if (before := given.get(graph_id)) is not None:
+        before = given.get(graph_id)
+        if before is not None and before is not store:
             left.add(Path(before.path))
         if isinstance(store, SessionStore):
             given[graph_id] = store
@@ -113,10 +115,10 @@ def follow(engine: Any) -> None:
         if left:
             _reader.submit(_renew, left)
 
-    for graph_id, store in getattr(engine, "_session_stores", {}).items():
-        new(graph_id, store)
     setattr(engine, _FOLLOWED, new)
-    observe_session_stores(engine, new, saved=saved, gone=gone)
+    there = observe_session_stores(engine, new, saved=saved, gone=gone)
+    for graph_id, store in list(there.items()):
+        new(graph_id, store)
 
 
 def _show_made(graph_id: str, store: SessionStore) -> None:

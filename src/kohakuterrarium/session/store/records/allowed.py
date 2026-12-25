@@ -8,7 +8,7 @@ from typing import Any
 from kohakuterrarium.session.store.records.plugin_state import PLUGIN_STATE_PREFIX
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text
-from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.library import open_table
 
 # Ends the key of the calls of a creature that a yes to its question lets run once.
 GRANTED = ":granted"
@@ -62,7 +62,7 @@ def _whose_word(key: bytes | str) -> str:
 
 def _gate_again(path: Path, creatures: list[str]) -> None:
     """Switch the gate on in those of ``creatures`` that were to go ahead."""
-    state: Any = KVault(str(path), table="state")
+    state: Any = open_table(path, "state")
     try:
         state.enable_auto_pack()
         for name in creatures:

@@ -136,7 +136,8 @@ def prepare(
     """
     log = get_logger(starting=True)
     try:
-        return _prepare(_parse_args(argv), progress, log)
+        words_given = sys.argv[1:] if argv is None else list(argv)
+        return _prepare(_parse_args(argv), words_given, progress, log)
     except OSError as e:
         log.error("launcher: could not prepare the runtime: %s", e)
         log.info("launcher: raised at", exc_info=True)
@@ -150,8 +151,20 @@ def _not_started(result: UpdateResult, *, exit_code: int = 5) -> PrepareResult:
     )
 
 
+def _is_about_the_install(argv: list[str]) -> bool:
+    """Whether a command changes or ends this KT itself: an update that came before it
+    would be what the command then goes back from, or removes."""
+    match argv:
+        case ["self-update" | "self-uninstall", *_] | ["serve", "stop", *_]:
+            return True
+    return False
+
+
 def _prepare(
-    args: argparse.Namespace, progress: ProgressCallback | None, log
+    args: argparse.Namespace,
+    argv: list[str],
+    progress: ProgressCallback | None,
+    log,
 ) -> PrepareResult:
     runtime_dir().mkdir(parents=True, exist_ok=True)
     trust_as_the_system_does()
@@ -235,11 +248,14 @@ def _prepare(
             log.info("launcher: adopted bundled release %s", adopted.version)
             told.append(adopted)
         pointer = read_active_pointer() or pointer
-        # That command itself decides about the version.
-        updates = args.command != "self-update"
-        update_result = maybe_update(progress) if updates else UpdateResult(ok=True)
+        if _is_about_the_install(argv):
+            update_result = UpdateResult(ok=True, skipped_reason="not-now")
+        elif isinstance(progress, TerminalProgress):
+            update_result = maybe_update(TerminalProgress(unasked=True))
+        else:
+            update_result = maybe_update(progress)
         if not update_result.ok:
-            log.warning(
+            log.info(
                 "launcher: maybe_update reported failure (%s); "
                 "starting the existing version anyway",
                 update_result.error,

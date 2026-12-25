@@ -4,7 +4,6 @@
 ``README.md`` for the part map and the assembly rules.
 """
 
-from collections.abc import Mapping
 from pathlib import Path
 
 from kohakuterrarium.session.store.events.branch_index import BranchIndexMixin
@@ -37,7 +36,6 @@ from kohakuterrarium.session.store.records.resume_point import open_point
 from kohakuterrarium.session.store.records.rooms import RoomRecordsMixin
 from kohakuterrarium.session.store.records.state_rows import StateRowsMixin
 from kohakuterrarium.session.store.records.subagents import SubagentRecordsMixin
-from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
 from kohakuterrarium.utils.file.computer import disk_full
 from kohakuterrarium.utils.logging import get_logger
 
@@ -83,7 +81,6 @@ class SessionStore(
         writer_lock: bool = False,
         read_only: bool = False,
         snapshot: bool = False,
-        table_policy: Mapping[str, TablePolicy] | None = None,
     ) -> None:
         self._init_affinity()
         self._init_handle(
@@ -91,7 +88,6 @@ class SessionStore(
             read_only=read_only,
             snapshot=snapshot,
             writer_lock=writer_lock,
-            table_policy=table_policy,
         )
         self._init_events(flush_every_n_events, flush_every_n_seconds)
         self._init_digest()

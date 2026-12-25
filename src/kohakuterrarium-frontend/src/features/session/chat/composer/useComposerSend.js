@@ -212,7 +212,7 @@ export function useComposerSend({
     ({ key, text }) => {
       if (key !== draftKey()) return
       inputText.value = text
-      nextTick(() => composerEl.value?.[text ? "resize" : "resetHeight"]?.())
+      nextTick(() => composerEl.value?.resize?.())
     },
     { flush: "sync" },
   )
