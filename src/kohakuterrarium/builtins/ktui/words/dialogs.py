@@ -208,8 +208,8 @@ WORDS = {
         "nicht gestartet: {why}",
     ),
     "continue another saved session (this one is saved)": (
-        "恢復另一個儲存的工作階段（這個會儲存）",
-        "恢复另一个保存的会话（这个会保存）",
+        "繼續另一個儲存的工作階段（這個會儲存）",
+        "继续另一个保存的会话（这个会保存）",
         "保存済みの別のセッションを再開（今のものは保存されます）",
         "저장된 다른 세션 이어서 하기(지금 세션은 저장됩니다)",
         "eine andere gespeicherte Sitzung fortsetzen (diese ist gespeichert)",

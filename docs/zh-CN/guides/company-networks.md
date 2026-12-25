@@ -20,7 +20,7 @@ KT 按这个顺序寻找代理：
 1. 环境变量 `HTTPS_PROXY`、`HTTP_PROXY`、`ALL_PROXY`。`NO_PROXY` 写出不经过代理的对象，用逗号分隔：主机、域名（包括它下面的全部），或 `10.0.0.0/8` 这样的网段。
 2. 系统的设置：Windows（也包括公司的设置脚本）、macOS，或使用 GNOME 设置的 Linux 桌面。
 
-KT 下载和询问的一切都走这条路，它启动的 `git`、`pip`、`uv`、MCP 服务器与代理程序也一样。连到这台电脑自己时从不经过代理。
+KT 下载和询问的一切都走这条路，它启动的 `git`、`pip`、`uv`、MCP 服务器与外面的 Agent 也一样。连到这台电脑自己时从不经过代理。
 
 `socks5://` 地址也可以用，这时由代理查询主机名。
 
@@ -62,7 +62,7 @@ $env:HTTPS_PROXY = "http://name:password@proxy.example:3128"
 | Python 包，也包括[浏览器](browser.md)用的 | `PIP_INDEX_URL` 或 pip 设置里的 `index-url`；使用 uv 时是 `UV_DEFAULT_INDEX` |
 | KT 的包 | `KT_MARKETPLACE_SOURCES`，见[包](packages.md)；git 的 `insteadOf` 把 GitHub 的地址转到你们自己的服务器 |
 | 浏览器用的 Chromium | `PLAYWRIGHT_DOWNLOAD_HOST` |
-| [贴图](stickers.md) | `KT_STICKERS_URL` |
+| [贴纸](stickers.md) | `KT_STICKERS_URL` |
 | 用 npm 安装的程序 | npm 自己的 `registry` 设置 |
 | 内部网络里的模型 | 有自己地址的供应商，见[模型与密钥](models-and-keys.md)。设了代理时，`NO_PROXY` 要写上它的主机 |
 

@@ -17,6 +17,7 @@ from kohakuterrarium.core.pending_input import pending_id_of, stamp_pending_id
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
 from kohakuterrarium.session.history.inbound import RESTARTED, SERVICE_BACK
+from kohakuterrarium.session.history.speaker import USER_NAMES
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -40,6 +41,13 @@ def _kind(event: TriggerEvent) -> str:
         origin = str((event.context or {}).get("source_event_type") or "")
         return "message" if origin.startswith("group_") else "wire"
     return "drive" if event.type.startswith("drive_") else "trigger"
+
+
+def is_from_teammate(event: TriggerEvent) -> bool:
+    """Whether another creature said ``event``, to this one or in a channel."""
+    if _kind(event) == "channel":
+        return (event.context or {}).get("sender") not in USER_NAMES
+    return event.type == EventType.CREATURE_OUTPUT
 
 
 def _is_mail(event: TriggerEvent) -> bool:
@@ -154,14 +162,14 @@ class AgentWaitingMixin:
         return [env.event.content for env in (*self._event_inbox.envelopes(), *running)]
 
     def _held_events(self) -> list[EventEnvelope]:
-        """Queued events no turn has taken yet; empty while nothing holds them."""
+        """Queued events no turn has taken yet; while nothing holds them, what is set aside."""
         workspace = getattr(self, "workspace", None)
         held = (
             not self._consumer_resume.is_set()
             or getattr(workspace, "move_boundary", None) is not None
         )
         if not held and getattr(self, "_active_event_run", None) is None:
-            return []
+            return list(self._event_inbox.aside)
         return [
             env
             for env in self._event_inbox.envelopes()

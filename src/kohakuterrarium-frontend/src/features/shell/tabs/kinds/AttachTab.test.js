@@ -281,13 +281,15 @@ describe("AttachTab while the session's machine is away", () => {
   it("offers to start a stopped session again", async () => {
     pending.load = null
     const conversations = useConversationsStore()
-    conversations.rows = [{ id: "c", saved_name: "sid", node_id: "lab-pc", is_live: false }]
+    conversations.rows = [{ id: "c", saved_name: "kept", node_id: "lab-pc", is_live: false }]
     const resume = vi.spyOn(conversations, "resume").mockResolvedValue("sid")
-    const w = await open()
+    const tab = { id: "attach:sid", target: "sid", saved_name: "kept" }
+    const w = mount(AttachTab, { props: { tab } })
+    await flushPromises()
     pending.load = INSTANCE
     await w.find("[data-test='attach-resume']").trigger("click")
     await flushPromises()
-    expect(resume.mock.calls[0][0].saved_name).toBe("sid")
+    expect(resume.mock.calls[0][0].saved_name).toBe("kept")
     expect(w.find("[data-test='shell-v2']").exists()).toBe(true)
     w.unmount()
   })

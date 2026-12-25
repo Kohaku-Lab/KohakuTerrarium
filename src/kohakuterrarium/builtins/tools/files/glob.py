@@ -28,7 +28,7 @@ def split_pattern(folder: str, pattern: str) -> tuple[str, str]:
     if not drive and not pattern.startswith(("/", "\\", "~")):
         return folder, pattern
     fixed = 0
-    while fixed < len(parts) - 1 and not any(sign in parts[fixed] for sign in "*?["):
+    while fixed < len(parts) - 1 and not any(sign in parts[fixed] for sign in "*?[{"):
         fixed += 1
     return "/".join(parts[:fixed]) + "/", "/".join(parts[fixed:])
 

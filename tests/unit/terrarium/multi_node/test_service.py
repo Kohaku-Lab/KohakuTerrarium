@@ -119,7 +119,7 @@ class _FakeService:
     async def connect(self, sid, rid, *, channel=None, into=None):
         return ConnectionResult(channel=channel or "ch", delta_kind="nothing")
 
-    async def disconnect(self, sid, rid, *, channel=None):
+    async def disconnect(self, sid, rid, *, channel=None, heard_elsewhere=()):
         return DisconnectionResult(channels=[channel or "ch"])
 
     async def inject_input(self, cid, msg, *, source="chat"):
@@ -271,7 +271,7 @@ def _make_service(remote_specs=None) -> MultiNodeTerrariumService:
     svc._id_claims = []
     svc._demux = None
     svc._remotes = {}
-    svc.on_remote, svc.directory = [], None
+    svc.on_remote, svc.on_machines, svc.directory = [], [], None
     svc._home = {}
     svc._creature_name_cache = {}
     svc._unanswered = {}

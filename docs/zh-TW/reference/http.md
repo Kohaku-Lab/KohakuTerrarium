@@ -132,7 +132,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {topology}/channels` | 工作階段的頻道。`attendance` 依時間列出誰加入和離開：`{creature_id, name, ts, joined}`。 |
 | `POST {topology}/channels` | 加入一個。內容：[`ChannelAdd`](#channeladd)。 |
 | `GET \| PATCH \| DELETE {topology}/channels/{channel}` | 讀取一個；修改 `description` 或 `closed`；移除。移除或切斷可能把工作階段分成兩個。 |
-| `POST {topology}/channels/{channel}/rename` | 重新命名：`{name}`，團隊的每台機器上都會改。有機器離線時回傳 409 `machine_away`；名字已被其他頻道或生物使用時回傳 `name_taken`。 |
+| `POST {topology}/channels/{channel}/rename` | 重新命名：`{name}`，團隊的每台機器上都會改，離線的機器回來後再改。名字已被其他頻道或生物使用時回傳 409 `name_taken`。 |
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的機器，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。 |
@@ -504,6 +504,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。帶上 `message_id`（訊息應有的 id）時，重複送出的訊息只算一次。回傳 `message_id`，以及還沒收到的機器 `held_for` / `not_delivered_to`。 |
 | `GET /api/sessions/rooms` | 每個執行中的工作階段與頻道：最新一則訊息 `last`、使用者還沒讀的數量 `new` 與從哪則開始 `first_new`，以及 `decisions` 的數量。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | 使用者讀到了 `message_id`；不給就是全部已讀。 |
+| `POST /api/sessions/rooms/{session_id}/{channel}/stop` | 一次停下全部成員。它們在那之前互相說的話，會等到下一則不是隊友寫的訊息才讀。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | 決定了事情的訊息，新的在前。對 `…/decisions/{message_id}` 用 `PUT` 加上標記，用 `DELETE` 取消。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | 內容或寫的人含有 `q` 每個詞的最新訊息，最多 `limit` 則。 |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 頻道訊息的一頁；`around=<message_id>` 回傳含有該訊息的那一頁。回覆其他訊息的訊息帶有 `reply_to` 與 `quote`（`sender`、`sender_id` 與前 120 個字元）。 |
@@ -1099,7 +1100,7 @@ KT 幾天後刪除[自己的日誌](configuration.md#記錄檔-logsjson)：`{"ke
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`。`kt.everywhere` 記錄 Gems 或外部代理為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
+`{"values": {...}}`。`kt.everywhere` 記錄 Gems 或外面的 agent 為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1283,7 +1284,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/page`
 
-打開著的頁面告訴該帳號的管理者（Gems、外部代理）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
+打開著的頁面告訴該帳號的管理者（Gems、外面的 agent）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
 
 - 送入：其中一項改變時 `{type: "here", place, layout, language, visible}`；
   `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；使用者每走一步

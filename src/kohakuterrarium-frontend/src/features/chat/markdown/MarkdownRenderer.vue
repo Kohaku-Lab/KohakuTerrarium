@@ -637,6 +637,9 @@ html.dark .md-content code {
 .md-content .md-cell-long {
   min-width: 9em;
 }
+.md-content .md-cell-short {
+  white-space: nowrap;
+}
 .md-content th {
   background: rgba(0, 0, 0, 0.04);
   font-weight: 600;

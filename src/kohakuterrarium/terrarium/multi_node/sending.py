@@ -62,6 +62,9 @@ class Message:
     typed_at: float = field(default_factory=time.time)
     number: int | None = None
     waited: bool = False
+    # How often it was written down, and how many of those outlast a power cut.
+    written: int = 0
+    secured: int = 0
     asked_at: float | None = None
     answer: Any = None
     failure: Exception | None = None
@@ -149,10 +152,22 @@ class MessagesToWorkers:
         self.restore()
         if self._line is None:
             return
+        message.written += 1
         if message.number is None:
             message.number = self._line.put(message.to_data())
         else:
             self._line.change(message.number, message.to_data())
+
+    async def secure(self, message: Message) -> None:
+        """Return once a message that was kept outlasts a power cut.
+
+        Whoever is told that it waits, or was sent, is told after this.
+        """
+        written = message.written
+        if self._line is None or message.secured >= written:
+            return
+        await asyncio.to_thread(self._line.secure)
+        message.secured = max(message.secured, written)
 
     def settle(self, message: Message) -> None:
         """Take a message that was only kept off the disk: it need not be sent."""
@@ -160,10 +175,22 @@ class MessagesToWorkers:
             self._line.take_off(message.number)
 
     def put(self, message: Message) -> asyncio.Future[Delivery]:
-        """Send behind the messages before; the future says how the first try went."""
+        """Send behind the messages before; the future says how the first try went.
+
+        A message is told to wait once it outlasts a power cut.
+        """
         if message.number is None:
             self.keep(message)
-        return self._held.put(message.target, message, message.number)
+        first = self._held.put(message.target, message, message.number)
+        return asyncio.ensure_future(self._answer(message, first))
+
+    async def _answer(
+        self, message: Message, first: asyncio.Future[Delivery]
+    ) -> Delivery:
+        how = await first
+        if how is Delivery.HELD:
+            await self.secure(message)
+        return how
 
     def has_waiting(self, target: Target) -> bool:
         self.restore()

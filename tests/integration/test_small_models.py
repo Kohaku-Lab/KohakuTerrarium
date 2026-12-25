@@ -196,3 +196,38 @@ async def test_what_no_context_has_room_for_is_told(tmp_path):
             events = host.agent.session_store.get_events(host.agent.config.name)
     [note] = [e for e in events if e.get("kind") == REQUEST_CUT]
     assert note["room"] == 4_096 < note["size"]
+
+
+async def test_a_long_message_is_cut_once_the_server_has_told_its_context(tmp_path):
+    """The context is known only from the refusal of the request with the message."""
+    creature = tmp_path / "creature"
+    creature.mkdir()
+    config = "name: kind\ncontroller: {llm: own/small}\nsystem_prompt: Be kind.\n"
+    (creature / "config.yaml").write_text(config, "utf-8")
+    words = " ".join(f"word{number}" for number in range(12_000))
+
+    def model(seen: Seen) -> Answer:
+        is_summary = "You are summarizing" in seen.text
+        return Answer("### Key Facts\nNone\n" if is_summary else "Read.")
+
+    with (
+        real_llm_providers(),
+        small_server("llamacpp", 8_192, model, tells=False) as server,
+    ):
+        save_backend(LLMBackend("own", "openai", base_url=server.base_url))
+        save_api_key("own", "any")
+        preset = LLMPreset("small", model=server.name, provider="own")
+        preset.max_context = 256_000
+        save_profile(preset)
+        async with Terrarium(session_dir=str(tmp_path / "s")) as engine:
+            host = await engine.add_creature(str(creature), pwd=str(tmp_path))
+            await host.run("One note. " * 400, timeout=60)
+            await host.run("Another one. " * 300, timeout=60)
+            assert not server.refused
+            told = await host.run(words, timeout=60)
+            events = host.agent.session_store.get_events(host.agent.config.name)
+    assert told.text == "Read." and len(server.refused) == 1
+    [note] = [e for e in events if e.get("kind") == LONG_MESSAGE]
+    assert note["room"] == 8_192 < note["size"]
+    path, _ = re.search(PLACE, server.seen[-1].text).groups()
+    assert Path(path).read_text("utf-8").replace("\n", "") == words

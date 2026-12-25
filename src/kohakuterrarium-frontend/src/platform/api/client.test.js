@@ -52,6 +52,9 @@ describe("what is sent", () => {
     ["only empty values", { a: null, b: undefined }, "/p"],
     ["falsy values", { a: 0, b: false, c: "" }, "/p?a=0&b=false&c="],
     ["a list", { a: [1, null, "x y"], b: [] }, "/p?a%5B%5D=1&a%5B%5D=x+y"],
+    ["an object", { a: { b: 1, c: { d: 2 } } }, "/p?a%5Bb%5D=1&a%5Bc%5D%5Bd%5D=2"],
+    ["a list of objects", { a: [{ b: 1 }] }, "/p?a%5B0%5D%5Bb%5D=1"],
+    ["a date", { a: new Date(0) }, "/p?a=1970-01-01T00%3A00%3A00.000Z"],
     ["signs with a meaning", { a: "1&2=3+4#5%/ä" }, "/p?a=1%262%3D3%2B4%235%25%2F%C3%A4"],
     ["search params", list, "/p?q=a+b&type=x&type=y"],
   ])("params: %s", async (_name, params, url) => {
