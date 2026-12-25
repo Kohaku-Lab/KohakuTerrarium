@@ -220,7 +220,7 @@ runs/run.kohakutr.drives   <- the Drive repository (its own SQLite database)
 因此有两点要提前考虑：
 
 - **持久的 Drive 跟着旁挂文件走。** 复制或移动记录文件又想带上 Drive，要把 `<name>.kohakutr.drives` 和 `<name>.kohakutr` 一起复制。单独的 `.kohakutr` 不带任何 Drive 状态。
-- **给对话开分支，Drive 不会跟过去。** 分支只复制 `.kohakutr`，所以天生没有 Drive，避免两个分支改同一个承诺。合并和拆分则通过行复制 hook 显式带上 Drive。
+- **给对话开分支，Drive 不会跟过去。** 分支只复制 `.kohakutr`，所以天生没有 Drive，避免两个分支改同一件任务。合并和拆分则通过行复制 hook 显式带上 Drive。
 
 要求持久化但找不到持久化后端时，引擎构造时就失败（`DrivePersistenceRequiredError`），不会等到 Drive 已经跑起来了才出错。
 

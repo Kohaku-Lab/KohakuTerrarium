@@ -328,7 +328,7 @@ LLM 凭据按进程算，不按集群算。默认**本地优先**：
 
 `--home-dir` 参数（`kt serve`、`kt lab-client`）设置的就是 `KT_CONFIG_DIR`，所以每台 worker 都可以在磁盘上有一套独立的凭据。
 
-在 设置 → **供应商** 里，用**管理哪台机器：**选要改哪个节点的凭据。选中某台 worker 后保存密钥，写操作经 Lab APP 发给那台 worker 的 `StudioIdentityAdapter`，存进它的本地文件。Codex 登录也一样：选中 worker 时点 Codex 的**登录**，OAuth 流程*在那台 worker 上*跑，浏览器在 worker 机器上打开，拿到的 Token 存在 worker 的磁盘上。
+在 设置 → **供应商** 里，用**管理哪台机器**：选要改哪个节点的凭据。选中某台 worker 后保存密钥，写操作经 Lab APP 发给那台 worker 的 `StudioIdentityAdapter`，存进它的本地文件。Codex 登录也一样：选中 worker 时点 Codex 的**登录**，OAuth 流程*在那台 worker 上*跑，浏览器在 worker 机器上打开，拿到的 Token 存在 worker 的磁盘上。
 
 ## 按节点生效的设置
 
