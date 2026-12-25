@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.core.config.settings import saved_settings
 from kohakuterrarium.session.conversation.continuation import saved_branch_views
+from kohakuterrarium.session.own.copies import known_to_tell
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.guests import GUESTS
 from kohakuterrarium.session.store.records.questions import OPEN_QUESTIONS
@@ -19,8 +20,9 @@ SETTINGS_KEY = "creature_settings"
 
 
 def told_meta(store: SessionStore) -> dict[str, Any]:
-    """The metadata of a session, and what is chosen for its creatures."""
-    return store.load_meta() | choices_of(store)
+    """The metadata of a session, what is chosen for its creatures and what is known."""
+    meta = store.load_meta()
+    return meta | choices_of(store) | known_to_tell(meta, store.path)
 
 
 def choices_of(store: SessionStore) -> dict[str, Any]:

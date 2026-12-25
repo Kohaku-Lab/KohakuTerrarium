@@ -475,7 +475,7 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 - `kt resume` 会列出来并询问一次。没有终端或用了 `--task` 时，不使用它们就继续，并且会说明；加上 `--all-parts` 就会使用。
 - 在 Python 里，`Terrarium.resume(...)` 会发出 `LeftOutWarning`；`use_all_parts=True` 就会使用。`guard_defaults={"permgate": {"enabled": True}}` 指定保护生物的插件一开始的状态；不写就依配置。
 
-自己的会话不会询问。KT 运行过的每个这类部分，以及你关掉或放宽的每个保护，都会用 KT 文件夹里的密钥（`own_sessions.json`）留下封印，所以文件不能自称是你的。封印在备份里、在送给同一台服务器上另一个账号的副本里，以及整个 KT 文件夹[搬到新电脑](back-up-and-move.md)之后都有效。这个 KT 第一次运行时已经在会话文件夹里的文件，也算是你的。如果只把会话文件带到新电脑，每个会询问一次。已连接的 [worker](laboratory.md) 上的会话，会依那个 worker 认得的内容打开；worker 离线时，就和从别处来的一样询问。
+自己的会话不会询问。KT 运行过的每个这类部分，以及你关掉或放宽的每个保护，都会用 KT 文件夹里的密钥（`own_sessions.json`）留下封印，所以文件不能自称是你的。封印在备份里，以及整个 KT 文件夹[搬到新电脑](back-up-and-move.md)之后都有效。服务器有账号时，封印只对一个账号有效：[别人送给你的副本](give-a-copy.md)，对你来说就是从别处来的会话。这个 KT 第一次运行时已经在会话文件夹里的文件，也算是你的。如果只把会话文件带到新电脑，每个会询问一次。[worker](laboratory.md) 上的会话也是你的：主机保存的副本会为那个 worker 认得的一切留下封印，所以在别的机器上继续时不会询问，那个 worker 离线时也一样。
 
 ## 从 Python 操作会话
 

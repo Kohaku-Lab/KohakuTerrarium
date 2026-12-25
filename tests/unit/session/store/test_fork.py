@@ -419,8 +419,11 @@ def _become(store, graph):
     store.meta["agents"] = [one["name"] for one in graph["creatures"]]
 
 
-def test_a_fork_has_the_team_of_its_moment(open_store, tmp_path):
+@pytest.mark.parametrize("clock", ["runs", "stands"])
+def test_a_fork_has_the_team_of_its_moment(open_store, tmp_path, monkeypatch, clock):
     """Who, and which channel, was taken out after the cut would be lost for good."""
+    if clock == "stands":
+        monkeypatch.setattr(time, "time", lambda: 1_700_000_000.0)
     source = open_store("team.kohakutr")
     news = {
         "name": "news",

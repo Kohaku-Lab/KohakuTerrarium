@@ -8,6 +8,7 @@ from typing import Any
 from kohakuterrarium.laboratory.protocols import LabNotifier, LabSender
 from kohakuterrarium.session.json_safe import json_safe
 from kohakuterrarium.session.mirror.channel_sync import ASK_KEY, CHANNEL_TYPE
+from kohakuterrarium.session.own.copies import known_to_tell
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.sync.wire import NAMESPACE
@@ -126,7 +127,8 @@ async def announce_copy(
     """
     meta = await asyncio.to_thread(read_session_meta, path)
     meta.pop(SUCCESSOR_KEY, None)
-    body = {"session_id": session_id, "meta": json_safe(meta | dict(changes))}
+    meta |= known_to_tell(meta, path) | dict(changes)
+    body = {"session_id": session_id, "meta": json_safe(meta)}
     await node.notify(to_node="_host", namespace=NAMESPACE, type="meta", body=body)
 
 

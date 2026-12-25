@@ -4,6 +4,7 @@ A call goes through a real plugin manager, so a hook that fails counts as an
 allowed call and never as a refusal.
 """
 
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -173,7 +174,12 @@ GLOBS = [
     (READS, {"pattern": "{nested,../outside}/*.txt"}, OUTSIDE),
     (READS, {"pattern": "{nested,/tmp}/*.txt"}, "relative"),
     (READS, {"pattern": "/tmp/*.txt"}, OUTSIDE),
-    (READS, {"pattern": "C:/outside/*.txt"}, OUTSIDE),
+    # A drive is a place on Windows only.
+    (
+        READS,
+        {"pattern": "C:/outside/*.txt"},
+        OUTSIDE if os.name == "nt" else "relative",
+    ),
     (READS, {"pattern": "C:*.txt"}, "relative"),
     (READS, {"pattern": "\\\\server/share/*.txt"}, OUTSIDE),
     # A bracket in the name of a folder is no wildcard.

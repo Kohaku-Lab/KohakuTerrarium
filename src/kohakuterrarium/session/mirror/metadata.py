@@ -14,6 +14,7 @@ from kohakuterrarium.session.machines.told import (
     take_news,
 )
 from kohakuterrarium.session.named import NAME_BY_KEY, named_by_user
+from kohakuterrarium.session.own.copies import KNOWN_KEY, sealed_here
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
@@ -86,6 +87,7 @@ class MirrorMetadataMixin:
             return None
         meta = {key: value for key, value in meta.items() if key not in _OWN_META}
         views, settings = meta.pop(VIEWS_KEY, None), meta.pop(SETTINGS_KEY, None)
+        known = meta.pop(KNOWN_KEY, None)
         # The end of a session whose copy was deleted does not bring it back.
         if body.get("last") and not self.path_of(session_id).exists():
             return None
@@ -103,7 +105,9 @@ class MirrorMetadataMixin:
                 kept = {k: v for k, v in kept.items() if k not in _OWN_META}
                 kept |= self._times_here(store, kept, sender)
                 chosen = kept.pop(VIEWS_KEY, None), kept.pop(SETTINGS_KEY, None)
+                known = kept.pop(KNOWN_KEY, known)
                 meta = take_news(store, kept, *chosen) | meta
+            meta |= sealed_here(store, meta, known)
             if named_by_user(store.meta) and not named_by_user(meta):
                 # A person gave it that name here, while its machine knew nothing of it.
                 meta = {k: v for k, v in meta.items() if k not in ("name", NAME_BY_KEY)}
