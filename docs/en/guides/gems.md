@@ -41,14 +41,14 @@ setup of a Gems offers it as well. The desktop app has **Start at login** under 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Set up a Gems | The **Gems** row of the sidebar → **Set up** | `/gems` says how | `kt gems new [name] --for "<what>"` |
-| See its diary and its list | Its row → **Diary**, **List** | | `kt gems diary <name>`, `kt gems work <name>` |
+| See its diary and its list | Its row → **Diary**, **Its list** | | `kt gems diary <name>`, `kt gems work <name>` |
 | Talk to it | Its row → **Talk** | | `kt gems open <name>` |
 | See what it used in the last days | Its row, below its name: with the sessions it started | | `kt usage` for all sessions |
 | See about what it uses in a month | Its row → **Settings**, below the rhythms | `/gems` | `kt gems show <name>` |
 | Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gems wake <name>`, `kt gems rest <name>` |
 | Change picture, model, rhythm, times or quiet hours | Its row → **Settings** | | `kt gems set <name> <key>=<value>` |
 | Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gems connect <name>`, `kt gems chat <name>` |
-| Remove it | Its row → **Settings** → **Remove** | | `kt gems remove <name>` |
+| Remove it | Its row → **Settings** → **Remove …** | | `kt gems remove <name>` |
 
 ## Setting one up
 
@@ -83,9 +83,9 @@ decides the usual times:
 
 | Rhythm | Usual times |
 |---|---|
-| `day` (default) | 09:00 and 21:00: it plans its day and closes it. |
-| `patrol` | 09:00, 13:00, 17:00 and 21:00. |
-| `steady` | 09:00 and 21:00, and about once an hour while its list has open entries. |
+| **A day of its own** `day` (default) | 09:00 and 21:00: it plans its day and closes it. |
+| **Rounds** `patrol` | 09:00, 13:00, 17:00 and 21:00. |
+| **One thing after another** `steady` | 09:00 and 21:00, and about once an hour while its list has open entries. |
 
 It also wakes when
 

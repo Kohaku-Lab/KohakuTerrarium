@@ -30,7 +30,7 @@ To open this KT in the browser of another computer, with the creatures staying h
 | Disconnect or block it | Settings → **Machines** → the machine's menu | | |
 | Let a blocked machine join again | Settings → **Machines** → its row → **Unblock** | | |
 
-**Run on** and **Manage on** appear while other machines may join, or while one that did is away.
+**Run on** and **Manage on** appear while another machine is connected.
 
 ## When to use it
 
@@ -271,7 +271,7 @@ the warning stays there.
 `Settings → Providers` has a **Manage on:** dropdown that picks the
 node whose credential store you're editing.
 
-- **Host**: keys + Codex tokens land on the host (the lab-host
+- **This computer**: keys + Codex tokens land on the host (the lab-host
   process's `--home-dir`).
 - **A worker name**: keys + Codex login route to that worker via
   Lab APP; the worker writes to its OWN `--home-dir`. For
@@ -315,7 +315,7 @@ host start a child on another worker, but not on the host itself.
 In **New session**, **Run on** shows
 the host and the connected workers. The host is selected at first. If the
 selected worker disconnects, choose a site again before
-starting. Pick a worker, choose the creature, click **Start**. **Browse…** shows the
+starting. Pick a worker, choose the creature and its working folder, click **Start**. **Browse…** shows the
 folders of that worker, from its home folder on.
 Creature choices reload from the selected worker's installed
 packages and local configuration roots (`KT_CREATURES_DIRS`, `./creatures`, and
@@ -356,7 +356,7 @@ one of the session or a new one, `team`.
 
 A session on another machine is worked on like one of this computer, in the page, on the phone and in ktui:
 rename, pin, search or export it, move it to another project of that machine, or go on from its middle in a
-new session, which starts there too. A team over several machines has one name on all of them; it cannot be
+new session, which starts there too. A team over several machines has one name on all of them and stands under the project of its part on this computer; it cannot be
 moved to another project or continued from its middle.
 
 ### From the HTTP API
