@@ -203,6 +203,21 @@ def test_text_that_had_no_effect_is_told(seat):
     assert hand.do(do="type", text="  \n", ms=0)["note"] is None
 
 
+def test_a_key_that_had_no_effect_is_told(seat):
+    hand, _, devices, _ = seat
+    program = Image.new("RGB", (600, 500), "white")
+    hand.shows(program)
+    assert "ctrl+s" in hand.do(do="key", keys="ctrl+s")["note"]["text"]
+    press = devices.key
+
+    def a_menu_drops(code, down):
+        press(code, down)
+        program.paste("black", (0, 0, 80, 200))
+
+    devices.key = a_menu_drops
+    assert hand.do(do="key", keys="ctrl+s")["note"] is None
+
+
 def test_a_key_for_a_letter_goes_past_the_input_method(seat):
     hand, _, devices, _ = seat
     for keys in ("s", "shift+s"):

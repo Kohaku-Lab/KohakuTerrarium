@@ -8,9 +8,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.computer.shared.files import is_there
-from PIL import Image, ImageChops
+from PIL import Image
 
+from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 
 CLICK_MS = 30.0
@@ -21,8 +22,6 @@ MOVE_STEP_S = 0.008
 SEEN_S, LOOK_EVERY_S = 0.6, 0.04
 # A window that stays the same as long as this has drawn what it got.
 DRAWN_S = 0.12
-# A letter changes more than a caret that blinks.
-WRITTEN_PIXELS = 4
 SHOWN_CHARS = 20
 NOT_SEEN = (
     "typed, but nothing in the window in front is seen to have changed: look where the "
@@ -152,6 +151,7 @@ class SeatHand:
                 self._turn_wheel(step.get("dx", 0), step.get("dy", 0))
                 self._release(with_keys)
             case "key":
+                before = self._front_picture()
                 with self._devices.letters as letters:
                     if gives_letter(step["keys"]):
                         letters.make_plain()
@@ -160,6 +160,8 @@ class SeatHand:
                         pressed = self._press(step["keys"])
                         time.sleep(max(CLICK_MS, step.get("ms", 0)) / 1000)
                         self._release(pressed)
+                if not effect.shows(before, self._front_picture, effect.PRESSED_S):
+                    return effect.unseen(step)
             case "keys_down":
                 with self._devices.letters as letters:
                     if gives_letter(step["keys"]):
@@ -265,7 +267,7 @@ class SeatHand:
         """Wait until the window shows ``piece``, for a moment at most."""
         until = time.monotonic() + SEEN_S
         while piece is not None and not piece.was_seen:
-            piece.was_seen = written(piece.before, self._front_picture())
+            piece.was_seen = effect.written(piece.before, self._front_picture())
             if time.monotonic() > until:
                 return
             time.sleep(0 if piece.was_seen else LOOK_EVERY_S)
@@ -277,7 +279,7 @@ class SeatHand:
         while time.monotonic() < until:
             time.sleep(DRAWN_S)
             before, now = now, self._front_picture()
-            if not written(before, now):
+            if not effect.written(before, now):
                 break
         return now
 
@@ -322,14 +324,6 @@ class SeatHand:
                 row = {"id": str(window), "title": title, **dict(box)}
                 found.append({**row, "active": window == front})
         return found
-
-
-def written(before: Image.Image, now: Image.Image) -> bool:
-    """Whether more changed than a caret that blinks."""
-    if before.size != now.size:
-        return True
-    box = ImageChops.difference(before, now).getbbox()
-    return box is not None and min(box[2] - box[0], box[3] - box[1]) >= WRITTEN_PIXELS
 
 
 def gives_letter(keys: str) -> bool:
