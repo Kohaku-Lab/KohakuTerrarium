@@ -73,8 +73,8 @@ const shown = () => {
   const editor = useEditorStore()
   return editor.activeFile && [editor.activeFile.node, editor.activeFile.content]
 }
-const press = async (name) => {
-  const found = [...document.querySelectorAll("button, [role=treeitem]")]
+const press = async (role, name) => {
+  const found = [...document.querySelectorAll(`[role=${role}]`)]
   found.find((one) => one.textContent.includes(name)).click()
   await flushPromises()
 }
@@ -92,7 +92,7 @@ it("opens a file on the machine of the creature it belongs to, whatever the tree
   expect(shown()).toEqual(["_host", "another file\n"])
 
   await wrapper.get("[data-test='v2-file-folders']").trigger("click")
-  await press("srv")
-  await press("notes.md")
+  await press("menuitem", "srv")
+  await press("treeitem", "notes.md")
   expect(shown()).toEqual(["quarry", "depths\n"])
 })

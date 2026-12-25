@@ -12,6 +12,13 @@ const sessionApi = vi.hoisted(() => ({
 const messages = vi.hoisted(() => ({ confirm: vi.fn(), error: vi.fn() }))
 const observed = vi.hoisted(() => ({ size: { width: 1000, height: 700 } }))
 vi.mock("@/platform/api/api", () => ({
+  // What this user has seen of the lessons on the pages.
+  default: {
+    get: async (url) => {
+      if (url !== "/lessons") throw new Error("not here")
+      return { data: { new: false, way: "", seen: [] } }
+    },
+  },
   runtimeGraphAPI: { snapshot: vi.fn(() => new Promise(() => {})) },
   statsAPI,
   sessionAPI: sessionApi,

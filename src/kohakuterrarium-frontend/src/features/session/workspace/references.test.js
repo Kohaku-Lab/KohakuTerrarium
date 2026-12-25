@@ -127,7 +127,7 @@ describe("the Workspace and its chat", () => {
     fileColumn.vm.$emit("open-file", "src/cart.py")
     await flushPromises()
     expect(useEditorStore().openFilePaths).toEqual([CART])
-    const edit = { path: "src/cart.py", old: "x = 1\n", new: "    return 0\n" }
+    const edit = { path: CART, node: "_host", old: "x = 1\n", new: "    return 0\n" }
     fileColumn.vm.$emit("open-diff", edit)
     await nextTick()
     const askDiff = async (side, text) => {

@@ -68,7 +68,7 @@ import { WHOLE, useSavedSessions } from "@/features/history/list/useSavedSession
 import { useHistoryPlaceStore } from "@/features/history/store/historyPlace"
 import BuildEmbeddingsModal from "@/features/history/search/BuildEmbeddingsModal.vue"
 import { useConversationsStore } from "@/state/sessions/conversations"
-import TeamsHere from "@/features/shell/rail/projects/TeamsHere.vue"
+import TeamsHere from "@/features/history/list/TeamsHere.vue"
 import { NO_PROJECT, useProjectsStore } from "@/state/sessions/projects/projects"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { asksOf } from "@/state/waiting/asks"
