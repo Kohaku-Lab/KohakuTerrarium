@@ -153,7 +153,7 @@ Studio 永遠不需要知道一隻生物住在 process 內還是遠端電腦上�
 - `RemoteTerrariumService`：把參數封裝成 `terrarium.runtime` 上的 APP 請求送出去、解開回應。每個已連線 worker 對應一個實例。
 - `MultiNodeTerrariumService`：同時持有一個 `LocalTerrariumService` 與每個 worker 一份的 `RemoteTerrariumService`，依 `creature_id → home_node` 註冊表 route 單一生物操作、扇出全域操作。
 
-在 lab-host 模式下，Studio 持有的是 composite。每一個過去呼叫 `engine.add_creature(...)` 的 Studio 方法現在改呼叫 `service.add_creature(..., on_node="worker-1")`。Studio 感覺不到中間隔著網路。
+在伺服器上，Studio 持有的一直是 composite。每一個過去呼叫 `engine.add_creature(...)` 的 Studio 方法現在改呼叫 `service.add_creature(..., on_node="worker-1")`。Studio 感覺不到中間隔著網路。
 
 ## 目標二：在 Terrarium 看來只有一個引擎
 
@@ -326,7 +326,7 @@ LLM 憑證屬於每個 process，不是整個叢集共用的。預設**先用自
 
 `--home-dir` 選項（`kt serve`、`kt lab-client`）會設定 `KT_CONFIG_DIR`，所以每個 worker 都可以在磁碟上攜帶自己獨立的憑證儲存。
 
-在 Settings → 供應商裡，使用者透過 **Manage on:** 選擇正在編輯哪一個節點的憑證儲存。在選定 worker 的情況下儲存一把 key 會透過 Lab APP 把寫入動作送到該 worker 的 `StudioIdentityAdapter`，adapter 會把它持久化到 worker 本地的檔案。Codex 登入也一樣：在選定 worker 的情況下按 Codex 的**登入**會*在該 worker 上*跑 OAuth 流程，所以瀏覽器是在 worker 的電腦上開啟、產生的 token 住在 worker 的磁碟上。
+在「設定」→ **供應商**裡，使用者用**管哪台電腦**：選擇正在編輯哪一個節點的憑證儲存。在選定 worker 的情況下儲存一把 key 會透過 Lab APP 把寫入動作送到該 worker 的 `StudioIdentityAdapter`，adapter 會把它持久化到 worker 本地的檔案。Codex 登入也一樣：在選定 worker 的情況下按 Codex 的**登入**會*在該 worker 上*跑 OAuth 流程，所以瀏覽器是在 worker 的電腦上開啟、產生的 token 住在 worker 的磁碟上。
 
 ## 按節點的設定
 
