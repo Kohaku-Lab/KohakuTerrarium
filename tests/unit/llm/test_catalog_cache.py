@@ -298,7 +298,7 @@ async def test_failed_refresh_keeps_the_previous_entry(upstream):
 async def test_unknown_backend_is_not_cached():
     cache = DiscoveryCache(clock=_Clock())
     for _ in range(2):
-        with pytest.raises(ModelDiscoveryError, match="Unknown provider") as error:
+        with pytest.raises(ModelDiscoveryError, match="no provider") as error:
             await cache.get("nope")
         assert error.value.status == 404
     assert not cache._entries

@@ -9,17 +9,13 @@ class RemoteError(RuntimeError):
     answer; None when it was not reached or gave none."""
 
     def __init__(self, detail: str, status: int | None = None):
-        super().__init__(detail if status is None else f"{status}: {detail}")
+        super().__init__(detail)
         self.status = status
         self.detail = detail
 
 
 class Unanswered(RemoteError):
     """A machine did not answer the server in time or at all: it may be done or not."""
-
-    def __init__(self, detail: str, status: int) -> None:
-        super().__init__(detail)
-        self.status = status
 
 
 class LineLost(RemoteError):

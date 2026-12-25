@@ -5,6 +5,7 @@
 
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { useChatStore } from "@/features/chat/store/chat"
+import { keptTabs } from "@/features/chat/store/keptTabs"
 import { moveDrafts } from "@/features/session/chat/drafts"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -17,7 +18,9 @@ function placeIn(loaded, tab, before) {
   const chat = useChatStore(tab.target)
   const there = before?.creatures || []
   const lead = (there.find((one) => one.is_lead) || there[0])?.name
-  const read = creatureNameFor(chat.activeTab, chat._rootSourceName)
+  const shown = chat.activeTab || keptTabs(tab.target)?.activeTab
+  if (shown === "root" && !chat._rootSourceName && loaded.has_root) return shown
+  const read = creatureNameFor(shown, chat._rootSourceName)
   const was = read || lead || tab.config_name || ""
   if (was.startsWith("ch:")) {
     return loaded.channels?.some(({ name }) => `ch:${name}` === was) ? was : null

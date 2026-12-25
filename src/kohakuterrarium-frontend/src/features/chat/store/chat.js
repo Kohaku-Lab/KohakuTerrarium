@@ -15,6 +15,7 @@ import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
+import { keepTabs, keptTabs } from "./keptTabs"
 import { isStillThere, releaseRoster, syncRoster } from "./roster"
 import { awayActions } from "./away"
 import { guestWordsActions } from "./guestWords"
@@ -109,7 +110,6 @@ import {
   widgetFromMessage,
 } from "@/features/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/kinds/widgets"
-import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 import { asShown, isRestartNote, RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { syncQueuedMessages } from "@/features/chat/store/inbound/waitingEvents"
 import { nextToolDraft } from "@/features/chat/tools/toolDraft"
@@ -7483,11 +7483,7 @@ const _chatStoreOptions = {
 
     _saveTabs() {
       if (!this._instanceId) return
-      const key = `chat-tabs-${this._instanceId}`
-      // Per-instance tab state is transient UI state, not a UI
-      // setting — keep it in localStorage only so tab churn never
-      // reaches the ui-prefs API.
-      writeLocalJsonPref(key, {
+      keepTabs(this._instanceId, {
         tabs: this.tabs,
         activeTab: this.activeTab,
         ...(this.secondTab ? { secondTab: this.secondTab } : {}),
@@ -7497,8 +7493,7 @@ const _chatStoreOptions = {
     /** Opens what was open last, without those who left the session since. */
     _restoreTabs(instance) {
       if (!this._instanceId) return
-      const key = `chat-tabs-${this._instanceId}`
-      const saved = readLocalJsonPref(key, null)
+      const saved = keptTabs(this._instanceId)
       if (saved?.tabs?.length) {
         for (const tab of saved.tabs) {
           if (isStillThere(instance, tab)) this._addTab(tab)

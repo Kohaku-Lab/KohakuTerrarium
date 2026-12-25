@@ -207,7 +207,9 @@ def _listed_rows(got: ProviderList, current: str) -> list[Row]:
     if got.rows is None:
         return [head, Row(say("reading its list…"), action=again, faint=True)]
     if got.why:
-        return [head, Row(got.why, action=again, enter=say("read again"), faint=True)]
+        why, *answered = got.why.split("\n")
+        told = Row(why, action=again, enter=say("read again"), faint=True)
+        return [head, told, *(Row(line, faint=True) for line in answered)]
     rows = []
     for item in offer_items(got.name, got.rows, current):
         # only a model saved more than once has choices of its name

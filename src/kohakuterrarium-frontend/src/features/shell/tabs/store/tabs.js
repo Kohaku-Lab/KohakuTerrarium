@@ -815,6 +815,11 @@ export const useTabsStore = defineStore("tabs", {
         if (!result) return null
         id = result.instance_id
         resumeMeta = resumedTabMeta(result, sessionName)
+        const { useConversationsStore } = await import("@/features/shell/store/conversations")
+        const { rows } = useConversationsStore()
+        const saved = rows.find((row) => row.saved_name === sessionName)
+        const { handOver } = await import("@/features/shell/store/lastRun")
+        await handOver([saved?.conversation_id, sessionName], id)
       } else {
         if (!configPath) throw new Error("createSession: configPath required")
         if (!pwd) throw new Error("createSession: pwd required")
