@@ -67,10 +67,12 @@ def _bright(sound, seconds: float) -> tuple[float, float, float]:
     """Where the picture is brightest: its row, and its first and last column."""
     pieces = [(RATE, sound[None, at : at + 5000]) for at in range(0, len(sound), 5000)]
     jpeg, _ = spectrogram(pieces, 0, seconds)
-    grey = np.asarray(Image.open(io.BytesIO(jpeg)).convert("L")).astype(float)
-    # the strip with the level is above
-    grey[: len(grey) // 5] = 0
-    rows, columns = np.nonzero(grey > grey.max() - 20)
+    colours = np.asarray(Image.open(io.BytesIO(jpeg)).convert("RGB")).astype(float)
+    # the strip with the level is above, and words beside it are grey
+    colours[: len(colours) // 5] = 0
+    is_tone = colours[..., 0] - colours[..., 2] > 40
+    strength = colours.mean(axis=2) * is_tone
+    rows, columns = np.nonzero(strength > strength.max() - 20)
     return rows.mean(), columns.min(), columns.max()
 
 
