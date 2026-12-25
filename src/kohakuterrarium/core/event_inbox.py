@@ -43,6 +43,19 @@ class EventEnvelope:
     def __post_init__(self) -> None:
         self.event.content = clean_content(self.event.content)
 
+    def resolve(
+        self,
+        status: str,
+        *,
+        was_primary: bool = False,
+        interrupted_by_user: bool = False,
+    ) -> None:
+        """Tell whoever waits for the event how it ended; the first word counts."""
+        if self.future is not None and not self.future.done():
+            self.future.set_result(
+                TurnOutcome(status, was_primary, interrupted_by_user)
+            )
+
 
 def keeps_own_turn(event: TriggerEvent) -> bool:
     """Whether the event opens a turn of its own instead of joining another."""
@@ -235,16 +248,6 @@ class EventInbox:
                 return True
         return False
 
-    def cancel(self, pending_id: str) -> bool:
-        """Drop a still-queued event by id; resolve its future if any."""
-        for idx, env in enumerate(self._dq):
-            if pending_id_of(env.event) == pending_id:
-                del self._dq[idx]
-                self._changed()
-                _reject_future(env, status="rejected")
-                return True
-        return False
-
     def withdraw(self, target: EventEnvelope) -> None:
         """Remove this envelope by identity if it is still queued."""
         for index, env in enumerate(self._dq):
@@ -256,18 +259,10 @@ class EventInbox:
     def remove_where(self, pred: Callable[[TriggerEvent], bool]) -> list[EventEnvelope]:
         """Remove and return envelopes whose events match ``pred``.
 
-        The caller must resolve futures because removal may represent cancellation,
-        interruption, or another domain-specific outcome.
+        The caller resolves them, for it knows what their removal means.
         """
         removed = [env for env in self._dq if pred(env.event)]
         if removed:
             self._dq = deque(env for env in self._dq if not pred(env.event))
             self._changed()
         return removed
-
-
-def _reject_future(env: EventEnvelope, *, status: str) -> None:
-    """Resolve an awaiting envelope's future so its caller never hangs."""
-    fut = env.future
-    if fut is not None and not fut.done():
-        fut.set_result(TurnOutcome(status=status, was_primary=False))

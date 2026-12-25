@@ -2,9 +2,9 @@
 
 WORDS: dict[str, tuple[str, ...]] = {
     "Secrets, accounts and invitations of a server: for who runs it": (
-        "伺服器的密鑰、帳號和邀請：給架設伺服器的人",
+        "伺服器的金鑰、帳號和邀請：給架設伺服器的人",
         "服务器的密钥、账号和邀请：给架设服务器的人",
-        "サーバーの鍵、アカウント、招待: サーバーを運営する人向け",
+        "サーバーの鍵、アカウント、招待：サーバーを運営する人向け",
         "서버의 비밀 값, 계정, 초대: 서버를 운영하는 사람용",
         "Geheimnisse, Konten und Einladungen eines Servers: für den, der ihn betreibt",
     ),
@@ -32,7 +32,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Make a new host_token; every device has to connect again with it": (
         "產生新的 host_token；每台裝置都要用它重新連線",
         "生成新的 host_token；每台设备都要用它重新连接",
-        "新しい host_token を作る。すべての端末がつなぎ直しになります",
+        "新しい host_token を作る。すべてのデバイスがつなぎ直しになります",
         "새 host_token 만들기. 모든 기기가 이것으로 다시 연결해야 합니다",
         "Einen neuen host_token erzeugen; jedes Gerät muss sich damit neu verbinden",
     ),
@@ -46,7 +46,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Address of this server as the phone reaches it, for example https://kt.home.lan:8001. Without it: http://<address in your network>:8001, which can be the wrong one on a computer with several networks": (
         "手機連得到的伺服器網址，例如 https://kt.home.lan:8001。不填就用 http://<區域網路位址>:8001；電腦有好幾個網路時可能會選錯",
         "手机连得到的服务器网址，例如 https://kt.home.lan:8001。不填就用 http://<局域网地址>:8001；电脑有好几个网络时可能会选错",
-        "スマホから届くこのサーバーのアドレス。例: https://kt.home.lan:8001。省略すると http://<LAN のアドレス>:8001 になり、ネットワークが複数あると違うものになることがあります",
+        "スマホから届くこのサーバーのアドレス。例：https://kt.home.lan:8001。省略すると http://<LAN のアドレス>:8001 になり、ネットワークが複数あると違うものになることがあります",
         "휴대폰에서 닿는 이 서버의 주소. 예: https://kt.home.lan:8001. 생략하면 http://<내부망 주소>:8001이며, 네트워크가 여러 개면 틀릴 수 있습니다",
         "Adresse dieses Servers, wie das Handy sie erreicht, z. B. https://kt.home.lan:8001. Ohne sie: http://<Adresse im eigenen Netz>:8001, bei mehreren Netzen vielleicht die falsche",
     ),
@@ -67,7 +67,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "What the person may be: user, or admin who also runs the server (default: user)": (
         "這個人的角色：user，或能管理伺服器的 admin（預設：user）",
         "这个人的角色：user，或能管理服务器的 admin（默认：user）",
-        "その人の役割: user、またはサーバーも管理できる admin（既定: user）",
+        "その人の役割：user、またはサーバーも管理できる admin（既定：user）",
         "이 사람의 역할: user 또는 서버도 관리하는 admin(기본값: user)",
         "Rolle der Person: user, oder admin, der auch den Server verwaltet (Standard: user)",
     ),
@@ -90,12 +90,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "把管理员改回普通用户",
         "管理者を普通のユーザーに戻す",
         "관리자를 일반 사용자로 되돌리기",
-        "Einen Admin wieder zum normalen Benutzer machen",
+        "Einen Admin wieder zum normalen Nutzer machen",
     ),
     "Everything works for the account: commands, terminal, all folders. In effect it can read everything on this machine": (
         "這個帳號什麼都能用：指令、終端機、所有資料夾。等於能讀這台機器上的一切",
         "这个账号什么都能用：命令、终端、所有文件夹。等于能读这台机器上的一切",
-        "このアカウントでは何でも使えます: コマンド、端末、すべてのフォルダー。事実上このマシンのすべてを読めます",
+        "このアカウントでは何でも使えます：コマンド、デバイス、すべてのフォルダー。事実上このマシンのすべてを読めます",
         "이 계정은 모든 것을 쓸 수 있습니다: 명령, 터미널, 모든 폴더. 사실상 이 컴퓨터의 모든 것을 읽을 수 있습니다",
         "Für das Konto geht alles: Befehle, Terminal, alle Ordner. Es kann praktisch alles auf dieser Maschine lesen",
     ),
@@ -109,7 +109,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Turn an account off and sign it out everywhere": (
         "停用帳號，並在所有裝置上登出",
         "停用账号，并在所有设备上登出",
-        "アカウントを止め、すべての端末でサインアウトさせる",
+        "アカウントを止め、すべてのデバイスでログアウトさせる",
         "계정을 끄고 모든 기기에서 로그아웃",
         "Ein Konto abschalten und überall abmelden",
     ),
@@ -123,7 +123,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Set a new password and sign the account out everywhere": (
         "設定新密碼，並在所有裝置上登出",
         "设置新密码，并在所有设备上登出",
-        "新しいパスワードにして、すべての端末でサインアウトさせる",
+        "新しいパスワードにして、すべてのデバイスでログアウトさせる",
         "새 비밀번호를 정하고 모든 기기에서 로그아웃",
         "Ein neues Passwort setzen und das Konto überall abmelden",
     ),
@@ -144,7 +144,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Invitations: each one is good for making one account": (
         "邀請：每個可以註冊一個帳號",
         "邀请：每个可以注册一个账号",
-        "招待: 1 つにつき 1 アカウントを作れます",
+        "招待：1 つにつき 1 アカウントを作れます",
         "초대: 하나로 계정 하나를 만들 수 있습니다",
         "Einladungen: jede reicht für ein Konto",
     ),
@@ -158,7 +158,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "How many hours it is valid (default: until it is used)": (
         "幾小時內有效（預設：用掉為止）",
         "几小时内有效（默认：用掉为止）",
-        "有効な時間数（既定: 使われるまで）",
+        "有効な時間数（既定：使われるまで）",
         "유효한 시간 수(기본값: 쓸 때까지)",
         "Wie viele Stunden sie gilt (Standard: bis sie benutzt wird)",
     ),

@@ -14,19 +14,19 @@ export default {
       "KohakuTerrarium {version} is newer than this extension. Update the extension in VS Code for the parts that are missing.",
   },
   "zh-TW": {
-    "vscode.away": "這個 KohakuTerrarium 跑在別的電腦或系統上，它的檔案不會在這裡打開。",
+    "vscode.away": "這個 KohakuTerrarium 在別的電腦或系統上執行，所以無法在這裡打開它的檔案。",
     "vscode.away.start": "在這裡啟動一個",
     "vscode.app.runs": "這是桌面應用程式的 KohakuTerrarium，結束應用程式時它也會結束。",
-    "vscode.app.gone": "KohakuTerrarium 應用程式沒有回應。它回來後，這裡會自己繼續。",
+    "vscode.app.gone": "KohakuTerrarium 應用程式沒有回應。它恢復後，這裡會自動繼續。",
     "vscode.update.kt": "KohakuTerrarium {version} 少了一些功能，更新 KohakuTerrarium 就能用。",
     "vscode.update.extension":
       "KohakuTerrarium {version} 比這個擴充功能新。在 VS Code 更新擴充功能，少掉的部分就能用。",
   },
   "zh-CN": {
-    "vscode.away": "这个 KohakuTerrarium 跑在别的电脑或系统上，它的文件不会在这里打开。",
+    "vscode.away": "这个 KohakuTerrarium 在别的电脑或系统上运行，所以无法在这里打开它的文件。",
     "vscode.away.start": "在这里启动一个",
     "vscode.app.runs": "这是桌面应用的 KohakuTerrarium，退出应用时它也会结束。",
-    "vscode.app.gone": "KohakuTerrarium 应用没有回应。它回来后，这里会自己继续。",
+    "vscode.app.gone": "KohakuTerrarium 应用没有回应。它恢复后，这里会自动继续。",
     "vscode.update.kt": "KohakuTerrarium {version} 少了一些功能，更新 KohakuTerrarium 就能用。",
     "vscode.update.extension":
       "KohakuTerrarium {version} 比这个扩展新。在 VS Code 里更新扩展，缺少的部分就能用。",

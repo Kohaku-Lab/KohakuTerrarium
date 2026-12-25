@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.pearls.read import (
     find_version,

@@ -95,12 +95,12 @@ WORDS: dict[str, tuple[str, ...]] = {
     "KT configuration environment (defaults to KT_CONFIG_DIR)": (
         "KT 的資料夾（預設：KT_CONFIG_DIR）",
         "KT 的文件夹（默认：KT_CONFIG_DIR）",
-        "KT のフォルダー（既定: KT_CONFIG_DIR）",
+        "KT のフォルダー（既定：KT_CONFIG_DIR）",
         "KT 폴더(기본값: KT_CONFIG_DIR)",
         "Ordner von KT (Standard: KT_CONFIG_DIR)",
     ),
     "Print status JSON without credentials": (
-        "用 JSON 印出狀態，不含密鑰",
+        "用 JSON 印出狀態，不含金鑰",
         "用 JSON 打印状态，不含密钥",
         "状態を JSON で表示（鍵は含みません）",
         "상태를 JSON으로 표시(비밀 값 제외)",
@@ -158,7 +158,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Search mode (default: auto)": (
         "搜尋方式（預設：auto）",
         "搜索方式（默认：auto）",
-        "検索の方法（既定: auto）",
+        "検索の方法（既定：auto）",
         "검색 방식(기본값: auto)",
         "Art der Suche (Standard: auto)",
     ),
@@ -186,21 +186,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Max results (default: 10)": (
         "最多幾筆結果（預設：10）",
         "最多几条结果（默认：10）",
-        "結果の最大数（既定: 10）",
+        "結果の最大数（既定：10）",
         "최대 결과 수(기본값: 10)",
         "Höchstzahl der Treffer (Standard: 10)",
     ),
     "Embedding provider (default: auto, that is model2vec on this computer)": (
         "算向量的供應商（預設：auto，也就是這台電腦上的 model2vec）",
         "算向量的供应商（默认：auto，也就是这台电脑上的 model2vec）",
-        "ベクトルを計算するプロバイダー（既定: auto、このコンピューターの model2vec）",
+        "ベクトルを計算するプロバイダー（既定：auto、このコンピューターの model2vec）",
         "벡터를 계산할 제공자(기본값: auto, 이 컴퓨터의 model2vec)",
         "Anbieter der Vektoren (Standard: auto, also model2vec auf diesem Computer)",
     ),
     "Model name (default: provider-dependent)": (
         "模型名稱（預設：看供應商）",
         "模型名称（默认：看供应商）",
-        "モデル名（既定: プロバイダーによる）",
+        "モデル名（既定：プロバイダーによる）",
         "모델 이름(기본값: 제공자에 따라 다름)",
         "Name des Modells (Standard: je nach Anbieter)",
     ),
@@ -214,14 +214,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Vector treatment: prompt when needed, drop old vectors, or re-embed": (
         "舊向量怎麼處理：需要時詢問、丟掉，或重新計算",
         "旧向量怎么处理：需要时询问、丢掉，或重新计算",
-        "古いベクトルの扱い: 必要なら尋ねる、捨てる、計算し直す",
+        "古いベクトルの扱い：必要なら尋ねる、捨てる、計算し直す",
         "오래된 벡터 처리: 필요할 때 묻기, 버리기, 다시 계산하기",
         "Was mit alten Vektoren geschieht: nachfragen, verwerfen oder neu berechnen",
     ),
     "Vector rebuild provider (default: saved provider)": (
         "重算向量的供應商（預設：原本儲存的）",
         "重算向量的供应商（默认：原本保存的）",
-        "ベクトルを計算し直すプロバイダー（既定: 保存されているもの）",
+        "ベクトルを計算し直すプロバイダー（既定：保存されているもの）",
         "벡터를 다시 계산할 제공자(기본값: 저장된 것)",
         "Anbieter für das Neuberechnen (Standard: der gespeicherte)",
     ),
@@ -368,7 +368,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Short name for the source (default: URL)": (
         "來源的簡稱（預設：網址）",
         "来源的简称（默认：网址）",
-        "配布元の短い名前（既定: URL）",
+        "配布元の短い名前（既定：URL）",
         "출처의 짧은 이름(기본값: URL)",
         "Kurzer Name der Quelle (Standard: die Adresse)",
     ),
@@ -417,7 +417,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Clear local MCP OAuth credentials": (
         "忘記這台電腦上的 MCP 登入",
         "忘记这台电脑上的 MCP 登录",
-        "このコンピューターの MCP サインインを消す",
+        "このコンピューターの MCP ログインを消す",
         "이 컴퓨터의 MCP 로그인 지우기",
         "Die MCP-Anmeldung auf diesem Computer vergessen",
     ),
@@ -662,7 +662,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Delete its models too, or keep them; asked in a terminal": (
         "它的模型要一起刪，還是留著；在終端機裡會詢問",
         "它的模型要一起删，还是留着；在终端里会询问",
-        "モデルも削除するか残すか。端末では尋ねます",
+        "モデルも削除するか残すか。デバイスでは尋ねます",
         "모델도 지울지 남길지. 터미널에서는 물어봅니다",
         "Auch seine Modelle löschen oder behalten; im Terminal wird gefragt",
     ),
@@ -900,9 +900,9 @@ WORDS: dict[str, tuple[str, ...]] = {
     'Persist a pinned version (e.g. "1.5.1"); empty string clears.': (
         '固定在這個版本（例如 "1.5.1"）；寫空字串就取消。',
         '固定在这个版本（例如 "1.5.1"）；写空字符串就取消。',
-        'このバージョンに固定します（例: "1.5.1"）。空文字で解除。',
+        'このバージョンに固定します（例："1.5.1"）。空文字で解除。',
         '이 버전에 고정합니다(예: "1.5.1"). 빈 문자열이면 풀립니다.',
-        'Bei dieser Version bleiben (z. B. "1.5.1"); leer hebt es auf.',
+        "Bei dieser Version bleiben (z. B. „1.5.1“); leer hebt es auf.",
     ),
     "Also remove sessions, settings, keys and packages (all of %(folder)s).": (
         "連工作階段、設定、金鑰和套件也一起刪（整個 %(folder)s）。",
@@ -919,8 +919,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Nicht nachfragen.",
     ),
     "Install a unit or a worker": (
-        "安裝服務或 worker",
-        "安装服务或 worker",
+        "安裝服務或工作機器",
+        "安装服务或工作机器",
         "サービスかワーカーを入れる",
         "서비스나 워커 설치",
         "Einen Dienst oder Worker einrichten",

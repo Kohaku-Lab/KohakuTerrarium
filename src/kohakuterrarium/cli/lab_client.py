@@ -52,11 +52,14 @@ from kohakuterrarium.llm.codex.auth import (
 )
 from kohakuterrarium.packages.installed.newer import keep_looking
 from kohakuterrarium.serving.at_login.here import RunningHere, set_worker
+from kohakuterrarium.serving.ending import end_process_soon
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.studio.node import operations
+from kohakuterrarium.studio.sessions.summary.tracking import track as track_summaries
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.utils.config_dir import config_path, speaks_from
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -144,7 +147,7 @@ def lab_client_cli(args: argparse.Namespace) -> int:
     enable_stderr_logging(args.log_level)
     undo = speaks_from("worker")
     try:
-        asyncio.run(_run_worker(args))
+        asyncio.run(_run_process(args))
         return 0
     except KeyboardInterrupt:
         print(f"\n{say('The worker is stopped.')}")
@@ -190,6 +193,7 @@ async def running_worker(
     if drive_kwargs is None:
         drive_kwargs = _drive_settings.resolve_drive_kwargs()
     engine = Terrarium(served=True, **drive_kwargs)
+    engine._runtime_prompt.attach()
     # The runtime adapter needs the attacher at construction time so newly
     # spawned creatures persist locally and mirror events to the controller.
     session_attacher = WorkerSessionAttacher(
@@ -222,6 +226,8 @@ async def running_worker(
         prepare_shared_models=parts.runtime.prepare_shared_models,
     )
     follow_host(parts.runtime.host_compact_model)
+    session_summary.follow_host(parts.runtime.host_summary_settings)
+    track_summaries(engine)
     StudioCatalogAdapter(client)
     # Identity remains node-local because OAuth tokens and provider credentials
     # may be process- or machine-specific.
@@ -250,6 +256,7 @@ async def running_worker(
         except Exception:  # pragma: no cover - defensive
             pass
         follow_host(None)
+        session_summary.follow_host(None)
         set_remote_default("")
         await parts.end_streams()
         await client.stop()
@@ -295,6 +302,14 @@ async def _work(
             print(note)
         # For as long as it serves: what is newer than the packages of this machine.
         await keep_looking()
+
+
+async def _run_process(args: argparse.Namespace) -> None:
+    """The worker and the end of its process."""
+    try:
+        await _run_worker(args)
+    finally:
+        end_process_soon()
 
 
 async def _run_worker(args: argparse.Namespace) -> None:

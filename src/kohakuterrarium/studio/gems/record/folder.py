@@ -13,6 +13,14 @@ from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.file.lock import FileLock
 
 
+def load_gem(folder: Path) -> Gem | None:
+    """The Gem stored in ``folder``, without its diary and news; ``None`` when unreadable."""
+    saved = read_json(folder / GEM_FILE)
+    if not isinstance(saved, dict) or not saved.get("id"):
+        return None
+    return Gem.from_dict(saved)
+
+
 class GemFolder:
     """Everything stored of one Gem (requires blocking)."""
 
@@ -32,10 +40,7 @@ class GemFolder:
 
     def load(self) -> Gem | None:
         """The stored Gem; ``None`` when its file cannot be read."""
-        saved = read_json(self.path / GEM_FILE)
-        if not isinstance(saved, dict) or not saved.get("id"):
-            return None
-        return Gem.from_dict(saved)
+        return load_gem(self.path)
 
     def save(self, gem: Gem) -> None:
         write_json(self.path / GEM_FILE, gem.to_dict())
@@ -64,4 +69,4 @@ class GemFolder:
                 one.unlink(missing_ok=True)
 
 
-__all__ = ["GemFolder"]
+__all__ = ["GemFolder", "load_gem"]

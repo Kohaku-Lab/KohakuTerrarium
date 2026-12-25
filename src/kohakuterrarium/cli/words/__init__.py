@@ -34,7 +34,7 @@ from kohakuterrarium.cli.words.help import commands, daily, gem, running, server
 from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.packages.installed.at_fault import with_package
-from kohakuterrarium.session import machine_words
+from kohakuterrarium.session.machines import words as machine_words
 from kohakuterrarium.session.repair import words as damage
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.computer import computer_refusal

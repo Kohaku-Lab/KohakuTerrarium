@@ -135,7 +135,7 @@ def search_cli(args) -> int:
         return 0
 
     if not results:
-        print(say("Nothing fits."))
+        print(say("Nothing matches."))
         return 0
 
     rows = []

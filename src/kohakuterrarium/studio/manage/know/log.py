@@ -4,10 +4,10 @@ import re
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 
 from kohakuterrarium.studio.attach.log import end_of_log
+from kohakuterrarium.studio.manage.clock import minute
 from kohakuterrarium.studio.manage.know.guide import subjects
 from kohakuterrarium.studio.manage.know.settings.entry import Here
 from kohakuterrarium.utils.logging import LOG_NAME, log_dir
@@ -46,7 +46,7 @@ class _Note:
         return self.level, self.module, _NUMBER.sub("0", self.text)
 
     def line(self) -> str:
-        when = datetime.fromtimestamp(self.at).strftime("%Y-%m-%d %H:%M")
+        when = minute(self.at)
         more = f" … {self.end}" if self.end else ""
         text = mask_secrets(hide_logins(" ".join((self.text + more).split())))[0]
         text = text if len(text) <= LINE else text[: LINE - 1] + "…"

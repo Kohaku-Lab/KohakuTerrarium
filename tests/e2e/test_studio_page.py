@@ -208,7 +208,8 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
         page.keyboard.press("Enter")
 
         # From the creature: the new tool is plugged into it without being asked.
-        page.locator("[data-test=raise-name]", has_text="店員").wait_for(timeout=SHOWN)
+        renamed = page.locator("[data-test=studio-rail-creature-店員][aria-current]")
+        renamed.wait_for(timeout=SHOWN)
         click("raise-part-does")
         click("pool-make-own")
         click("create-kind-tools")
@@ -236,7 +237,7 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
         page.locator("[data-test=v2-tab-chat]").wait_for(timeout=SHOWN)
         page.locator("textarea:visible").last.fill("Three ferns.", timeout=SHOWN)
         page.keyboard.press("Enter")
-        page.get_by_role("button", name="Allow once").click(timeout=SHOWN)
+        page.get_by_role("button", name="Allow once", exact=True).click(timeout=SHOWN)
         page.get_by_text("Reserved.", exact=True).first.wait_for(timeout=SHOWN)
         click("open-in-studio")
         page.locator("[data-test=slot-open-reserve]").wait_for(timeout=SHOWN)
@@ -295,7 +296,7 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             """Wait for the answer, and allow what the keeper asks for until then."""
 
             def there() -> bool:
-                asked = page.get_by_role("button", name="Allow once")
+                asked = page.get_by_role("button", name="Allow once", exact=True)
                 if asked.count():
                     asked.first.click()
                 return page.get_by_text(text, exact=True).count() > 0

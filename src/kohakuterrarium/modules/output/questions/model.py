@@ -12,6 +12,7 @@ from kohakuterrarium.modules.output.event import OutputEvent
 _VERSION_ID = re.compile(r"(q_[0-9a-f]{6})-(\d+)")
 _ADDRESS = re.compile(r'\[answer to q_[0-9a-f]{6} "[^\n]*?"(?: from [^\n\]]*)?\] ')
 _RUNS = ". The calls you listed run without asking again."
+_RUN_THEM = ". Now run the commands you listed, just as they stand on the card."
 YES = "yes"
 NO = "no"
 SUBMIT = "submit"
@@ -145,7 +146,7 @@ def answer_message(
     head = f"[answer to {named(widget_id, spec)}{f' from {by}' if by else ''}]"
     if answer.kind == YES and answer.pressed and spec.get("then"):
         words = answer_words(answer).removeprefix(YES)
-        return f"{head} yes{_RUNS}{words}"
+        return f"{head} yes{_RUN_THEM if spec.get('outside') else _RUNS}{words}"
     return f"{head} {answer_words(answer)}"
 
 
@@ -167,8 +168,9 @@ def as_text(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
     if spec.get("until"):
         parts.append(say("Until: {when}", when=spec["until"]))
     if spec.get("then"):
-        after = say("After a yes, without asking again:")
-        parts += [after, *_indented(spec["then"])]
+        again = "After a yes, without asking again:"
+        after = "After a yes, in its own program:" if spec.get("outside") else again
+        parts += [say(after), *_indented(spec["then"])]
     if spec.get("ran"):
         lines = ran_lines(spec, say("failed"))
         parts += [say("It ran:"), *(f"  {one}" for one in lines)]
@@ -191,7 +193,7 @@ def without_address(text: str) -> str:
     """The words of an answer message as a list shows them; other text unchanged."""
     if (found := _ADDRESS.match(text)) is None:
         return text
-    return text[found.end() :].replace(_RUNS, "", 1)
+    return text[found.end() :].replace(_RUNS, "", 1).replace(_RUN_THEM, "", 1)
 
 
 def in_full(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:

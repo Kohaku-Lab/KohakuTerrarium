@@ -172,7 +172,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "The settings file is not right: {why}": (
         "設定檔不對：{why}",
         "设置文件不对：{why}",
-        "設定ファイルに誤りがあります: {why}",
+        "設定ファイルに誤りがあります：{why}",
         "설정 파일이 올바르지 않습니다: {why}",
         "Die Einstellungsdatei stimmt nicht: {why}",
     ),

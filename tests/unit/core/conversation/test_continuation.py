@@ -32,6 +32,7 @@ from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
 
 import tests.helpers.history_protocol as history_protocol
 from tests.helpers.edge_cover import edge_cover
+from tests.helpers.shown_branch import show_branch
 from tests.helpers.waiting import wait_until
 from tests.helpers.history_protocol import (
     HistoryState,
@@ -805,7 +806,7 @@ async def test_user_input_folded_behind_a_channel_message_opens_its_turn(tmp_pat
             ("user", "U3"),
             ("assistant", "A4"),
         ]
-        agent._reload_conversation_under_branch_view(live_branch_path(agent))
+        show_branch(agent, live_branch_path(agent))
         assert _non_system(agent) == live
     finally:
         provider.release.set()

@@ -35,7 +35,7 @@ def add_setup_subparser(subparsers) -> None:
     parser.add_argument(
         "--api",
         choices=("openai", "responses", "anthropic"),
-        help="kind of API behind --url; told from the address without it",
+        help="kind of API behind --url; without it, KT tells from the address",
     )
     parser.add_argument("--model", help="the model to use")
     parser.add_argument(

@@ -3,7 +3,7 @@
 from collections.abc import Collection
 
 from kohakuterrarium.core.agent.history.message_history import (
-    reload_conversation_under_branch_view,
+    prepare_branch_view,
     snapshot_needs_settled_tool_replay,
 )
 from kohakuterrarium.core.conversation.locator import feedback_jobs
@@ -100,9 +100,7 @@ def prepare_mutation_prefix(
     if not isinstance(turn, int) or not isinstance(branch, int):
         raise ConflictError("Cannot identify pending-history mutation target")
     events = _told_before(events, (turn, branch), frozenset(told))
-    prepared = reload_conversation_under_branch_view(
-        agent, view, events=events, records=records, apply=False
-    )
+    prepared = prepare_branch_view(agent, view, events=events, records=records)
     matches = [
         i
         for i, message in enumerate(prepared["messages"])
@@ -129,12 +127,3 @@ def prepare_mutation_prefix(
         and message.metadata.get("turn_index") == turn
         and message.metadata.get("branch_id") == branch
     )
-
-
-def refresh_mutation_prefix(agent, index: int) -> int:
-    """Refresh a live pending prefix using a detached candidate."""
-    source = PreparedHistorySource.capture(agent)
-    result, index = prepare_mutation_prefix(agent, source, index)
-    if result is not source:
-        result.adopt(agent)
-    return index

@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     MODEL,
     PLUGINS,
 )
+from kohakuterrarium.builtins.ktui.room.finding import find_in_channel
 from kohakuterrarium.builtins.ktui.servers import (
     forget,
     someone_works,
@@ -39,6 +40,7 @@ ALSO = {
     "compact": "summarize",
     "config": "settings preferences options",
     "exit": "quit q bye",
+    "find": "search decisions decided",
     "keys": "shortcuts hotkeys",
     "logs": "errors debug",
     "new": "start create",
@@ -77,6 +79,7 @@ LOCAL_COMMANDS = [
     },
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
     {"name": "older", "args": "[all]", "desc": "load the older turns not shown"},
+    {"name": "find", "desc": "a message of this channel, or what was decided in it"},
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
@@ -122,13 +125,16 @@ def registry_of(entry: Any) -> dict:
 
 
 def command_list(
-    entry: Any, remote: bool = False, alone: bool = False
+    entry: Any, remote: bool = False, alone: bool = False, channel: bool = False
 ) -> list[dict[str, str]]:
     """The most used commands, then the rest of ktui's, then the creature's; ``also`` has the
     other names of each. ``/stop`` and ``/logout`` are ktui's only for a session in a server
     (``remote``), one of the creature's that is also called like one of ktui's is not listed
-    again, and ``/focus`` is for more than one creature (not ``alone``)."""
+    again, ``/focus`` is for more than one creature (not ``alone``), and ``/find`` for a
+    ``channel`` on screen."""
     left_out = {"focus"} if alone else set()
+    if not channel:
+        left_out.add("find")
     if not remote:
         left_out |= {"stop", "logout"}
     listed = [
@@ -221,6 +227,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     name, args = parse_slash_command(text)
     if name == "older" and shell.chrome.channel is not None:
         await shell.chrome.channel.load_older()
+        return
+    if name == "find" and shell.chrome.channel is not None:
+        await find_in_channel(shell)
         return
     section = SECTION_OF.get(name)
     if section is not None and not args.strip() and shell.mode == "fullscreen":

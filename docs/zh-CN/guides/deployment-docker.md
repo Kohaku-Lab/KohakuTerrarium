@@ -288,10 +288,13 @@ volumes:
 
 ```bash
 mkdir -p secrets
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/host_token
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/admin_token
+openssl rand -hex 32 > secrets/host_token
+openssl rand -hex 32 > secrets/admin_token
 chmod 600 secrets/*
+sudo chown -R 1000 secrets     # KT 在容器里用这个用户运行
 ```
+
+KT 必须读得到这些文件，否则令牌就当作没有设置，日志里会说明。
 
 接着打开网页：它会要求主机令牌，然后让你创建第一个管理员。也可以用命令：
 

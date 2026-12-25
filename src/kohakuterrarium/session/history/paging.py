@@ -479,7 +479,7 @@ def page_channel_store(
     if around is not None:
         found = store.find_channel_message(channel, around)
         kwargs["start"] = _page_around(refs.index(found[0]) if found else None, around)
-    return _page(
+    page = _page(
         refs,
         lambda ref: store.channels[ref],
         stream="channel",
@@ -487,6 +487,8 @@ def page_channel_store(
         session_id=session_id,
         **kwargs,
     )
+    page["items"] = store.with_decisions(page["items"])
+    return page
 
 
 def page_channels(

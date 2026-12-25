@@ -21,9 +21,14 @@ async def act(service: Any, *, lang: str) -> dict[str, Any]:
     return await Tutorial(service).act(lang)
 
 
+@node_op("tutorial.put_away")
+async def put_away(service: Any) -> str:
+    return await Tutorial(service).put_away()
+
+
 @node_op("tutorial.remove")
 async def remove(service: Any) -> None:
     await Tutorial(service).remove()
 
 
-__all__ = ["act", "remove", "start", "view"]
+__all__ = ["act", "put_away", "remove", "start", "view"]

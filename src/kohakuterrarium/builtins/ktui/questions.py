@@ -3,10 +3,9 @@
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.modules.output.questions.deeds import approval_question
 from kohakuterrarium.modules.output.questions.model import as_text
 
-_ALLOW = "Allow tool: {tool}?"
-_ALLOW_SUB = "Allow tool: {tool}? (sub-agent {name})"
 # what the answers say, by the id of the option
 _ANSWERS = {
     "allow_once": "Allow once",
@@ -15,7 +14,11 @@ _ANSWERS = {
     "never_ask": "Allow everything, never ask again",
 }
 # what an answer for the session holds for when it is more than one tool
-_FAMILIES = {"browser_*": "all browser tools", "computer_*": "all computer tools"}
+_FAMILIES = {
+    "browser_*": "all browser tools",
+    "computer_*": "all computer tools",
+    "group_add_node": "adding creatures",
+}
 
 
 def is_approval(payload: dict[str, Any]) -> bool:
@@ -32,8 +35,7 @@ def said_prompt(payload: dict[str, Any]) -> str:
         return as_text(payload, say)
     if not is_approval(payload):
         return str(payload.get("prompt") or "")
-    by = payload.get("subagent") or ""
-    return say(_ALLOW_SUB if by else _ALLOW, tool=payload["tool"], name=by)
+    return approval_question(payload, say)
 
 
 def said_options(payload: dict[str, Any]) -> list[dict[str, Any]]:

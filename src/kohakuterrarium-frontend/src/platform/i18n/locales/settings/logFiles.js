@@ -30,9 +30,9 @@ export default {
   },
   ko: {
     "settings.logs.title": "로그 파일",
-    "settings.logs.keep": "삭제하기까지의 일수",
+    "settings.logs.keep": "로그 보관 일수",
     "settings.logs.hint":
-      "KohakuTerrarium은 자신의 로그 파일을 마지막 줄부터 이 일수가 지나면 삭제합니다. 세션은 건드리지 않습니다. 0이면 모두 보관합니다.",
+      "KohakuTerrarium은 마지막 기록 이후 이 일수가 지난 자체 로그 파일을 삭제합니다. 세션은 건드리지 않습니다. 0이면 모두 보관합니다.",
     "settings.logs.all": "모든 로그 파일을 보관합니다",
   },
   de: {

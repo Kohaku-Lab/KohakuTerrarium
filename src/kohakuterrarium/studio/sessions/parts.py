@@ -15,8 +15,8 @@ from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory.file_transfer import stream_write_path
 from kohakuterrarium.session.artifact_sync.names import folder_files
 from kohakuterrarium.session.building import discard, place
-from kohakuterrarium.session.machines import HOST_NODE
-from kohakuterrarium.session.parts import (
+from kohakuterrarium.session.machines.holder import HOST_NODE
+from kohakuterrarium.session.machines.parts import (
     COMPLETE_KEY,
     PART_KEY,
     complete_parts,

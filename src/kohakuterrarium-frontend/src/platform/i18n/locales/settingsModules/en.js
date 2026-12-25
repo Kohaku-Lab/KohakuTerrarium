@@ -12,15 +12,17 @@ export default {
   "settings.modules.empty": "No matching configurable components.",
   "settings.modules.native": "Provider-native",
   "settings.modules.nativeTools": "Provider-native tools",
+  "settings.modules.subagents": "Sub-agents",
+  "settings.modules.subagent": "sub-agent",
   "settings.modules.groupByOrigin": "Group by origin",
   "settings.modules.originHint":
-    "Tools marked builtin run on this machine. When another source replaces a tool of the same name, the list shows the active one.",
+    "Tools marked builtin run on this machine. When another source replaces a tool of the same name, the list shows the active one. A tool you turn off is off for the sub-agents too.",
   "settings.modules.standing.browser.shared":
     "Works in the shared browser, with the logins from the settings.",
   "settings.modules.standing.browser.limited":
-    "Uses an empty browser of its own, because its network is limited. The logins from the settings do not count in it.",
+    "Uses an empty browser of its own, because its network is limited. The logins from the settings are not used there.",
   "settings.modules.standing.browser.own":
-    "Uses a browser of its own, as its options say. The logins from the settings do not count in it.",
+    "Uses a browser of its own, as its options say. The logins from the settings are not used there.",
   "settings.modules.standing.browser.apart":
     "Uses an empty browser of its own, because its account may not use the programs of the computer.",
   "settings.modules.standing.browser.closed": "The browser is not turned on.",
@@ -34,7 +36,8 @@ export default {
   "settings.modules.toggleMissing": "{name} is no longer on this creature. The list was refreshed.",
   "settings.modules.originKind.builtin": "Ships with KohakuTerrarium and runs on this machine.",
   "settings.modules.originKind.package": "Provided by an installed package.",
-  "settings.modules.originKind.custom": "A tool file of this creature.",
+  "settings.modules.originKind.custom": "Defined by this creature itself.",
+  "settings.modules.originKind.project": "Comes with the folder this creature works in.",
   "settings.modules.originKind.plugin": "Added by a plugin.",
   "settings.modules.originKind.mcp": "Provided by an MCP server.",
   "settings.modules.originKind.runtime": "Added while the creature was running.",

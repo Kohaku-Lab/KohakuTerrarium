@@ -118,6 +118,18 @@ def create_user_input_event(
     )
 
 
+# Where a message comes in that a person writes at a screen of KT.
+_SCREENS = frozenset({"web", "cli", "tui"})
+
+
+def is_asked_by_person(event: TriggerEvent) -> bool:
+    """Whether somebody at a screen of KT wrote this message, or asked for it again."""
+    if event.type != EventType.USER_INPUT:
+        return False
+    context = event.context or {}
+    return bool(context.get("rerun")) or context.get("source") in _SCREENS
+
+
 def message_source(event: TriggerEvent) -> str:
     """Where a message came in (``web``, ``cli``, ...), or how it arose."""
     if event.type != EventType.USER_INPUT:

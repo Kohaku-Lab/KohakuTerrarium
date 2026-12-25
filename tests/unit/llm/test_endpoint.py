@@ -24,7 +24,9 @@ class _PlainLoop(asyncio.SelectorEventLoop):
 @pytest.mark.parametrize("name", ["127.0.0.1", "model.test"])
 def test_a_server_is_found_at_any_address_of_its_name(name):
     async def story() -> list[bool]:
-        server = await asyncio.start_server(lambda *_: None, "127.0.0.1", 0)
+        server = await asyncio.start_server(
+            lambda _reader, writer: writer.close(), "127.0.0.1", 0
+        )
         port = server.sockets[0].getsockname()[1]
         found = [await listens(f"http://{name}:{port}/v1")]
         server.close()

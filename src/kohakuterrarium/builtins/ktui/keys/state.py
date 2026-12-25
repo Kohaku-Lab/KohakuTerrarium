@@ -26,6 +26,8 @@ class KeyState:
     draft: bool = False
     # a sent message is being edited in the input
     editing: bool = False
+    # the next message answers one of the channel
+    answering: bool = False
     # the creature whose conversation is shown works; empty: none does (or a channel is shown)
     working: str = ""
     # the ``!`` command there that runs last, after what the creature does
@@ -35,6 +37,10 @@ class KeyState:
     # conversations to switch between, approvals waiting, queued messages, active-row entries
     chats: int = 1
     waiting: int = 0
+    # drives of this session that stopped and need the user
+    stopped: int = 0
+    # what waits in other sessions of the server
+    elsewhere: int = 0
     queued: int = 0
     active: int = 0
     # what the keys of the shown page do where it is (its ``can``)

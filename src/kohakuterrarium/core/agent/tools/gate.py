@@ -76,6 +76,8 @@ class AgentToolGateMixin:
         name = self.registry.current_name(name)
         visibility = self._visible_catalog(aside=True)
         if name in self.registry.list_subagents():
+            if not self.registry.is_tool_enabled(name):
+                return tool_turned_off_message(name, "Sub-agent")
             allowed = is_subagent_visible(name, visibility)
         elif self.registry.get_tool(name) is not None:
             if not self.registry.is_tool_enabled(name):

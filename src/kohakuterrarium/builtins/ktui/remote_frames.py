@@ -343,6 +343,8 @@ class FrameDispatch:
         name = str(frame.get("channel", ""))
         message = {
             "sender": frame.get("sender", ""),
+            "sender_id": frame.get("sender_id"),
+            "decided": frame.get("decided"),
             "content": frame.get("content", ""),
             "message_id": frame.get("message_id", ""),
             "timestamp": frame.get("timestamp"),

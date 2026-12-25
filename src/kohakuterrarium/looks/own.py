@@ -24,6 +24,8 @@ class Look:
     id: str
     like: frozenset[str]
     given: bool = True
+    # What a Gems may have it do, by name, in words.
+    acts: tuple[tuple[str, str], ...] = ()
 
 
 @cache
@@ -31,7 +33,12 @@ def own_looks() -> dict[str, Look]:
     """KT's own looks by id, in order of their ids (blocking on the first call)."""
     said = json.loads(LOOKS.read_text(encoding="utf-8"))
     return {
-        name: Look(name, frozenset(one.get("like", ())), one.get("given", True))
+        name: Look(
+            name,
+            frozenset(one.get("like", ())),
+            one.get("given", True),
+            tuple((act, about["means"]) for act, about in one["acts"].items()),
+        )
         for name, one in sorted(said.items())
     }
 

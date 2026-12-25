@@ -10,7 +10,11 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.laboratory.delivery.shelf import host_line
-from kohakuterrarium.session.machines import MACHINE_KEYS, MIRROR_FOLDER, workers_of
+from kohakuterrarium.session.machines.holder import (
+    MACHINE_KEYS,
+    MIRROR_FOLDER,
+    workers_of,
+)
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.readonly.metadata import read_session_meta

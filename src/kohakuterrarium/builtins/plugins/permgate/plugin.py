@@ -19,6 +19,7 @@ from kohakuterrarium.builtins.plugins.permgate.inherit import child_options
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.calls import call_key
+from kohakuterrarium.modules.output.questions.deeds import approval_question
 from kohakuterrarium.modules.output.widgets.legacy import nobody_answered
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -88,7 +89,7 @@ class PermGatePlugin(BasePlugin):
                 "type": "list",
                 "item_type": "string",
                 "default": [],
-                "doc": "Tools you are asked about. Empty = every tool.",
+                "doc": "Tools you are asked about. Empty = every tool but ask.",
             },
             "allowlist": {
                 "type": "list",
@@ -206,12 +207,14 @@ class PermGatePlugin(BasePlugin):
             return True
         if self._gated and "*" not in self._gated:
             return False
+        known = tool or get_builtin_tool(tool_name)
+        if getattr(known, "asks_the_user", False):
+            return False
         if not self._skip_unchanging:
             return True
         if _only_reads(tool, args):
             return False
-        tool = tool or get_builtin_tool(tool_name)
-        return not getattr(tool, "changes_nothing", False)
+        return not getattr(known, "changes_nothing", False)
 
     def _asks_about(
         self, tool_name: str, tool: Any = None, args: dict | None = None
@@ -266,8 +269,8 @@ class PermGatePlugin(BasePlugin):
             return None
 
         subagent = kwargs.get("subagent")
-        asker = f" (sub-agent {subagent})" if subagent else ""
         shown = shown_args(_explained(tool, args, context))
+        asked = {"tool": tool_name, "args": shown, "subagent": subagent}
         always = _allowed_as(tool, tool_name)
         in_folder = getattr(tool, "runs_in_folder", True)
         event_id = f"permgate_{uuid4().hex[:12]}"
@@ -279,7 +282,7 @@ class PermGatePlugin(BasePlugin):
             id=event_id,
             timeout_s=self._timeout_s,
             payload={
-                "prompt": f"Allow tool: {tool_name}?{asker}",
+                "prompt": approval_question(asked),
                 "detail": describe_args(shown),
                 "tool": tool_name,
                 "always": always,

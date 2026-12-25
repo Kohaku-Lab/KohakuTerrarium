@@ -56,6 +56,7 @@ tags:
 | `tools` | list | `[]` | 否 | 工具条目。见 [工具](#工具)。 |
 | `subagents` | list | `[]` | 否 | 明确的子代理条目；名为 `fork` 的条目会覆盖隐含的 preset。见 [子代理](#子代理)。 |
 | `fork_enabled` | bool | `true` | 否 | 默认注册内置的上下文 `fork`。`false` 会停用它并拒绝 `/btw`；不影响复制会话的 `/fork` 命令。 |
+| `project_subagents` | bool | `true` | 否 | 使用生物工作的[项目里的子代理](../guides/sub-agents.md#项目的子代理)（`.kt/subagents/*.md`）。 |
 | `triggers` | list | `[]` | 否 | 触发器条目。见 [触发器](#触发器)。 |
 | `compact` | dict | `null` | 否 | 压缩设置。见 [压缩](#压缩)。 |
 | `startup_trigger` | dict \| str | `null` | 否 | 启动时触发一次的触发器。`{prompt: "..."}`，或只写文字。 |
@@ -1247,7 +1248,8 @@ python_dependencies:
 |---|---|---|
 | `name` | str | 包名称；会装在 `~/.kohakuterrarium/packages/<name>/`。 |
 | `version` | str | Semver。 |
-| `description` | str | 自由格式。 |
+| `description` | str | 这个包的用途。 |
+| `description_i18n` | dict[str,str] | 其他语言的 `description`，以界面语言为键：`zh-TW`、`zh-CN`、`ja`、`ko`、`de`。下面各列表的每一项也可以在自己的 `description` 旁边写一份。网页和 `kt-ui` 会显示它；没有那个语言时显示 `description`。 |
 | `framework` | str | 作者测试过这个包的 KT 版本。 |
 | `creatures` | list | `[{name, path?, description?}]`：生物 config，没写 `path` 时在 `creatures/<name>/` 下。 |
 | `terrariums` | list | `[{name, path?, description?}]`：生态瓶 config，没写 `path` 时在 `terrariums/<name>/` 下。 |

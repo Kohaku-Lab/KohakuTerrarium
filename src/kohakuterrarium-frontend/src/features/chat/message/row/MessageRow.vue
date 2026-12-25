@@ -59,7 +59,7 @@
   <!-- User message -->
   <div v-else-if="message.role === 'user'" class="ml-auto group relative" :class="editing ? 'w-[min(760px,92%)] max-w-[92%]' : 'max-w-[80%]'">
     <MessageDecorators position="header" :message="messageInfo" />
-    <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing, 'is-sticker': sticker }" @click="onBubbleTap">
+    <div class="kt-conversation-user-bubble" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing, 'is-sticker': sticker }" @click="onBubbleTap">
       <div v-if="!sticker || message.queued" class="kt-text-caption text-warm-500 mb-1 flex items-center gap-1.5">
         <span v-if="!sticker">{{ t("chat.you") }}</span>
         <span v-if="message.queued" class="px-1.5 py-0.5 rounded kt-text-micro font-medium bg-amber/15 text-amber-shadow dark:text-amber-light leading-none">{{ t("chat.row.queued") }}</span>
@@ -125,6 +125,7 @@
       </p>
     </div>
     <MessageDecorators position="footer" :message="messageInfo" />
+    <button v-if="!editing && !message.queued && !message.injectedMidTurn && messageIdx != null" type="button" class="chat-msg-ask sr-only" :aria-label="t('said.message')" :aria-expanded="actionsAsked || !!hasUserGroups" data-test="message-more" @click="actionsAsked = !actionsAsked" />
     <!-- Hover actions for user messages -->
     <div v-if="!editing && !message.queued && !message.injectedMidTurn && messageIdx != null" class="absolute -bottom-5 right-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--right" :class="{ 'is-quiet': !actionsAsked && !hasUserGroups }">
       <!-- Branch navigator on user message: shown only when this turn
@@ -156,7 +157,7 @@
        keyed on the first tool's id so streaming new tools into an
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-answer-width max-w-[90%] group relative">
-    <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden chat-cv" :class="message.stopped ? 'is-stopped' : 'is-error'">
+    <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden" :class="message.stopped ? 'is-stopped' : 'is-error'">
       <NoModelRow v-if="noModel !== null" :reason="noModel" :machine="chat.machineOfTab?.(messageTab) || ''" />
       <RefusedRow v-else-if="refused" :message="message" />
       <div v-else-if="!errorHasMore" class="flex items-baseline gap-2 py-2 px-3" data-test="error-row">
@@ -178,7 +179,7 @@
     </div>
     <template v-else>
       <MessageDecorators position="header" :message="messageInfo" />
-      <div class="chat-cv">
+      <div>
         <ConversationMessage :message="message" :render-text="renderSharedText" :render-content-part="renderSharedAssistantPart" bare />
       </div>
       <MessageDecorators position="footer" :message="messageInfo" />
@@ -220,7 +221,7 @@
   <ConversationMessage v-else-if="message.role === 'assistant'" :message="message" :render-text="renderSharedText" :render-content-part="renderSharedAssistantPart" />
 
   <!-- Channel message (group chat style) -->
-  <div v-else-if="message.role === 'channel'" class="kt-answer-width max-w-[90%] chat-cv">
+  <div v-else-if="message.role === 'channel'" class="kt-answer-width max-w-[90%]">
     <div v-if="showSenderHeader" class="flex items-center gap-2 mb-1" :class="{ 'mt-2': !isFirst }">
       <span class="w-5 h-5 rounded-md flex items-center justify-center kt-text-micro font-bold text-white" :style="{ background: `var(--kt-color-${senderGem})` }">
         {{ message.sender.charAt(0).toUpperCase() }}
@@ -665,6 +666,11 @@ const waitingPhaseLabel = computed(() => {
  * (e.g. duplicating the rule with a coarse-pointer media query in
  * style.css) would split the layout intent across two files.
  */
+@media not (pointer: coarse) {
+  .chat-msg-ask {
+    display: none;
+  }
+}
 @media (pointer: coarse) {
   .chat-msg-actions {
     position: static !important;

@@ -21,7 +21,7 @@ kt run my-creature --mode ktui         # the same from kt run
 ```
 
 The launcher lists the sessions that run, the saved ones, and what can be started. Type to search: a
-saved session is found by its title and by what you said in it. `enter` goes on with it, `→` offers to
+saved session is found by its title and by what was said in it. `enter` goes on with it, `→` offers to
 rename, delete or stop it, `esc` and `ctrl+c` leave.
 
 ## Three layouts
@@ -108,6 +108,11 @@ The Work page shows the whole question, such as a long command or a diff, and is
 [proposal](proposals.md) that nobody stands still for waits. Options are picked with their number, and
 your own words are always an answer.
 
+Attached to a server, the last line also says how much waits in its other sessions, and the
+title of the terminal counts everything. The Work page lists it under **needs you in other
+sessions**. `F2` with nothing left to answer here, or `enter` on one there, goes on in that
+session with the question open.
+
 After your answer the oldest question that a creature stands still for opens by itself, again on declining, and says which
 one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. A question
 that arrives within 2 seconds of your answer opens in the same way, unless you pressed something since.
@@ -123,7 +128,9 @@ Every creature has a conversation, a draft and a queue of its own.
 
 - `alt+↑` and `alt+↓` step through the conversations, channels included. `/focus <name>` goes to a creature.
 - `@name message` sends one message to another creature and keeps you where you are.
-- In a channel, what you write is sent to it as `human`.
+- In a channel, what you write is sent to it as `human`. `ctrl+↑` picks a message: `r` answers it, `d` marks it as a
+  decision or takes the mark away, `c` copies it. `/find` shows what was decided and finds messages by their words or writer.
+- `ctrl+k` and **Stop …** beside a channel stops one creature that works; the others go on.
 - `ctrl+b` lists creatures, sub-agents, jobs and approvals.
 
 On the Graph page, the arrow keys move over the creatures, the channels and where they cross:
@@ -179,9 +186,10 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |
-| `/resume` | Go on with another saved session, found by its title or by what you said in it. |
+| `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
+| `/find` | On a channel: what was decided in it; type to find messages. |
 | `/logs` | The newest log lines. |
 | `/invite` | Agents from outside KT: who is here, in which session, and what each did last; write to one, take one out, invite one. |
 | `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |

@@ -98,7 +98,7 @@ curl -H "Authorization: Bearer $TOKEN" http://你的區網IP:8001/api/sessions/a
 
 ### 步驟 4：把權杖發給朋友
 
-用安全的方式把 `$TOKEN` 交給他們，例如 Signal 或 1Password 的分享，不要用 LINE。
+用安全的方式把 `$TOKEN` 交給他們，例如 Signal 或 1Password 的分享。
 拿到的人就能用網頁或 `curl` 連進來。網頁上把它叫做**伺服器權杖**。
 
 ### 關掉 loopback 旁路（生產環境在反向代理後面）
@@ -228,7 +228,7 @@ kt admin invitations create --role user --expires-in-hours 168
 # 已建立邀請 1（角色 user，類型 trusted）。
 #   token:  9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
 #   有效到: 2026-05-29 12:00
-# 把 token 交給對方：可以用來註冊一個帳號。
+# 把權杖交給對方：可以用來註冊一個帳號。
 ```
 
 把每一份邀請用安全的方式交給那個人。每份只能用一次，也可以設定期限。
@@ -393,7 +393,7 @@ services:
       - host_token
       - admin_token
     volumes:
-      - kt-config:/root/.kohakuterrarium
+      - kt-config:/home/kt/.kohakuterrarium
     ports:
       - "127.0.0.1:8001:8001"   # 前面放反向代理處理 TLS
 secrets:
@@ -407,26 +407,32 @@ volumes:
 
 ```bash
 mkdir -p secrets
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/host_token
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/admin_token
+openssl rand -hex 32 > secrets/host_token
+openssl rand -hex 32 > secrets/admin_token
 chmod 600 secrets/*
+sudo chown -R 1000 secrets     # KT 在容器裡用這個使用者執行
 docker compose up -d
 docker compose exec kohakuterrarium kt admin users add operator --role admin
 ```
+
+KT 必須讀得到這些檔案，否則權杖就當作沒有設定，日誌裡會說明。
 
 完整的 Compose 範例在 [Docker 部署](../guides/deployment-docker.md)。
 
 ### systemd：透過 `LoadCredential=`
 
+先用 `sudo kt service install --host --home-dir /var/lib/kohakuterrarium/host` 裝好服務，
+做法見 [systemd 部署](../guides/deployment-systemd.md)。下面的指令替它加上權杖。
+
 ```bash
 sudo mkdir -p /etc/systemd/system/kohakuterrarium-host.service.d
-sudo cp packaging/systemd/auth-secrets.example.conf \
-    /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf
+sudo curl -fsSL -o /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf \
+    https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/packaging/systemd/auth-secrets.example.conf
 
 sudo mkdir -p /etc/kohakuterrarium/credentials
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/host_token
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/admin_token
 
 sudo systemctl daemon-reload

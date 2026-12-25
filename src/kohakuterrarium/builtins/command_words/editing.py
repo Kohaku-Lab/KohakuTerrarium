@@ -5,7 +5,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "The editor {editor} could not be started: {why}": (
         "編輯器 {editor} 無法啟動：{why}",
         "编辑器 {editor} 无法启动：{why}",
-        "エディター {editor} を起動できませんでした: {why}",
+        "エディター {editor} を起動できませんでした：{why}",
         "편집기 {editor}을(를) 시작할 수 없습니다: {why}",
         "Der Editor {editor} ließ sich nicht starten: {why}",
     ),
@@ -19,14 +19,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "What you saved is not valid YAML, so nothing was changed: {why}": (
         "存下的內容不是正確的 YAML，所以什麼都沒有改：{why}",
         "存下的内容不是正确的 YAML，所以什么都没有改：{why}",
-        "保存した内容が正しい YAML ではないため、何も変えていません: {why}",
+        "保存した内容が正しい YAML ではないため、何も変えていません：{why}",
         "저장한 내용이 올바른 YAML이 아니어서 아무것도 바꾸지 않았습니다: {why}",
         "Das Gespeicherte ist kein gültiges YAML, deshalb wurde nichts geändert: {why}",
     ),
     "What you saved has no line of the form name: value, so nothing was changed.": (
         "存下的內容裡沒有「名稱: 值」這樣的行，所以什麼都沒有改。",
         "存下的内容里没有“名称: 值”这样的行，所以什么都没有改。",
-        "「名前: 値」の形の行がないため、何も変えていません。",
+        "「名前：値」の形の行がないため、何も変えていません。",
         "'이름: 값' 형식의 줄이 없어 아무것도 바꾸지 않았습니다.",
         "Darin steht keine Zeile der Form Name: Wert, deshalb wurde nichts geändert.",
     ),
@@ -40,7 +40,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "kind: {kind}": (
         "種類：{kind}",
         "种类：{kind}",
-        "種類: {kind}",
+        "種類：{kind}",
         "종류: {kind}",
         "Art: {kind}",
     ),

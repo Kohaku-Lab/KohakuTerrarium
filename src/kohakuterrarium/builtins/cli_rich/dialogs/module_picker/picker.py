@@ -42,6 +42,7 @@ from kohakuterrarium.builtins.module_words import ModuleWords
 from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
 from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.core.tools.switch import subagent_inventory, switch_subagent
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -156,6 +157,16 @@ class ModulePicker:
                         origin=said_origin(entry, say),
                     )
                 )
+        subagents = [
+            ModuleEntry(
+                type="subagent",
+                name=entry["name"],
+                description=entry["description"],
+                enabled=entry["enabled"],
+                origin=entry["origin"]["label"],
+            )
+            for entry in subagent_inventory(agent)
+        ]
         plugins.sort(
             key=lambda m: (
                 0 if m.enabled else 1,
@@ -169,6 +180,7 @@ class ModulePicker:
             "plugin": plugins,
             "native_tool": natives,
             "tool": tools,
+            "subagent": subagents,
         }
         for tid, entries in self._entries_by_type.items():
             cur = self._cursor.get(tid, 0)
@@ -275,7 +287,7 @@ class ModulePicker:
         if entry is None or entry.enabled is None:
             return
         agent = self._get_agent()
-        if entry.type in ("tool", "native_tool"):
+        if entry.type != "plugin":
             self._toggle_tool(agent, entry)
             return
         mgr = getattr(agent, "plugins", None) if agent else None
@@ -298,19 +310,27 @@ class ModulePicker:
         if agent is None:
             return
         try:
-            result = switch_tool(
-                agent,
-                entry.name,
-                None,
-                provider_native=entry.type == "native_tool",
-            )
+            if entry.type == "subagent":
+                result = switch_subagent(agent, entry.name, None)
+            else:
+                result = switch_tool(
+                    agent,
+                    entry.name,
+                    None,
+                    provider_native=entry.type == "native_tool",
+                )
         except Exception as e:
             self._flash = reason_of(e)
         else:
-            on = "Tool '{name}' turned on."
-            turned = on if result["enabled"] else "Tool '{name}' turned off."
-            said = (say(turned, name=entry.name), result["warning"])
-            self._flash = " ".join(filter(None, said))
+            sub = entry.type == "subagent"
+            on = "Sub-agent '{name}' turned on." if sub else "Tool '{name}' turned on."
+            off = (
+                "Sub-agent '{name}' turned off."
+                if sub
+                else "Tool '{name}' turned off, for its sub-agents too."
+            )
+            turned = say(on if result["enabled"] else off, name=entry.name)
+            self._flash = " ".join(filter(None, (turned, result["warning"])))
         self._reload()
 
     def _open_form_for(self, entry: ModuleEntry) -> None:
@@ -450,7 +470,7 @@ class ModulePicker:
             return
         agent = self._get_agent()
         if agent is None:
-            self._form.message = say("no creature context")
+            self._form.message = say("There is no creature here.")
             return
         # Resolve by stable key because inventory ordering may change after reload.
         target: ModuleEntry | None = None

@@ -195,6 +195,7 @@ async def test_a_channel_message_names_the_machines_that_do_not_have_it():
     view = SimpleNamespace(
         _channel=lambda: channel,
         focused=False,
+        answering=None,
         shell=SimpleNamespace(app=Mock(notify=notify)),
     )
     await ChannelView.send(view, "hello")

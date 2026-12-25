@@ -20,6 +20,7 @@ from typing import Any, Literal
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.errors import RendererUnavailable
 from kohakuterrarium.modules.output.event import OutputEvent, Surface
+from kohakuterrarium.modules.output.questions.deeds import approval_question
 from kohakuterrarium.modules.output.questions.model import split_version_id
 from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
@@ -292,6 +293,8 @@ class WidgetService(LegacyWidgetsMixin):
         self._agent_ref: Callable[[], Any] | None = None
         self._restored_from: int | None = None
         self._tasks: set[asyncio.Task] = set()
+        # Sends the newest state of a client to the outputs, the session among them.
+        self.sending_state: asyncio.Task | None = None
         # The messages that came with an id, and what became of them.
         self._taken: dict[str, str] = {}
 
@@ -341,8 +344,8 @@ class WidgetService(LegacyWidgetsMixin):
         question = None if self.attended else self.pending_question()
         if question is None:
             return ""
-        tool = question["tool"]
-        return nobody_answered(f"Allow tool: {tool}?" if tool else question["text"])
+        asked = self.registry.get(question["id"]).spec if question["tool"] else None
+        return nobody_answered(approval_question(asked) if asked else question["text"])
 
     async def open(
         self,
@@ -632,7 +635,7 @@ class WidgetService(LegacyWidgetsMixin):
         if not state_fits(merged):
             return "dropped"
         record.state = merged
-        self._schedule(
+        self.sending_state = self._schedule(
             self._router.emit_widget(
                 OutputEvent(
                     type="widget_state",

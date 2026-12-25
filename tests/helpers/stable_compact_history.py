@@ -18,6 +18,7 @@ from kohakuterrarium.session.resume.resume import resume_agent
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
+from tests.helpers.shown_branch import show_branch
 
 
 def _parts(label):
@@ -146,7 +147,7 @@ async def exercise_compact_media_history(tmp_path, monkeypatch):
 
         with monkeypatch.context() as observation:
             observation.setattr(branch_history, "replay_with_settled_tools", observe)
-            agent._reload_conversation_under_branch_view(original)
+            show_branch(agent, original)
         assert replayed
         assert all(
             event_id > checkpoint["watermark"]
@@ -166,7 +167,7 @@ async def exercise_compact_media_history(tmp_path, monkeypatch):
             forced_miss.setattr(
                 branch_history, "prepare_snapshot", lambda *a, **kw: None
             )
-            agent._reload_conversation_under_branch_view(original)
+            show_branch(agent, original)
         async for _ in agent.controller._chat_with_recovery(
             agent.controller.conversation.to_messages()
         ):

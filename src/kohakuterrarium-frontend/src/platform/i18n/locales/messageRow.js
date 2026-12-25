@@ -14,7 +14,7 @@ export default {
     "chat.noModel.package.install": "Install on {machine}",
     "chat.noModel.package.running": "Installing…",
     "chat.noModel.package.done": "Installed. Send the message again.",
-    "chat.row.inboundFrom": "Inbound from {name}",
+    "chat.row.inboundFrom": "From {name}",
     "chat.row.inboundCount": ({ count }) => `${count} message${count === 1 ? "" : "s"}`,
     "chat.row.you": "You",
     "chat.row.inboundDirect": "direct",
@@ -40,8 +40,8 @@ export default {
     "chat.row.nextUserEdit": "Next user edit",
     "chat.row.edit": "Edit & rerun",
     "chat.row.editLabel": "Edit and rerun message",
-    "chat.row.prevRegen": "Previous regen",
-    "chat.row.nextRegen": "Next regen",
+    "chat.row.prevRegen": "Previous version of the reply",
+    "chat.row.nextRegen": "Next version of the reply",
     "chat.row.regenerate": "Regenerate",
     "chat.row.regenerateLabel": "Regenerate response",
     "chat.row.apart": "Go on from here in a new session",
@@ -67,7 +67,8 @@ export default {
     "chat.fileNote.goesOnHere":
       "This session was on {machine} and goes on here now. What is still done on {machine} comes in as a branch once it is connected again. To work with it on {machine}, open it in the app or on the page of KT.",
     "chat.fileNote.answering": "{machine} was answering this when it went out of reach.",
-    "chat.fileNote.answerWaits": "If it finishes, the answer comes when it is back.",
+    "chat.fileNote.answerWaits":
+      "If it finishes, its answer appears here once the machine is back.",
     "chat.fileNote.answerAgain": "Answer again here",
     "chat.fileNote.away": ({ machine, time, count }) =>
       `${machine} went on by itself (${time}): ${count} ${count === 1 ? "message" : "messages"}.`,
@@ -85,6 +86,7 @@ export default {
       "The former conversation of this creature is on another machine, so it began a new one here. It does not know what was said before.",
     "chat.fileNote.newConversation":
       "This creature could not go on with its former conversation, so it began a new one. It does not know what was said before.",
+    "chat.fileNote.soundLeftOut": "{service} refused the sound, so the work goes on without it.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
@@ -95,6 +97,8 @@ export default {
       "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}",
     "chat.fileNote.lessRoom":
       "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}",
+    "chat.fileNote.requestCut":
+      "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything. A long text is better kept in a file, which the creature reads in parts.",
     "chat.fileNote.callsAsText":
       "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them.",
     "chat.fileNote.folderGone":
@@ -163,7 +167,7 @@ export default {
     "chat.row.sender.stopped": "（被停下：{why}）",
     "chat.row.sender.interrupted": "（被中斷）",
     "chat.row.ping": "· 只有通知（無內容）",
-    "chat.row.triggered": "觸發器觸發了",
+    "chat.row.triggered": "觸發器啟動了",
     "chat.row.triggeredBy": "由 {name} 觸發",
     "trigger.kind.timer": "計時器",
     "trigger.kind.schedule": "排程",
@@ -184,7 +188,7 @@ export default {
     "chat.row.nextRegen": "下一個回覆版本",
     "chat.row.regenerate": "重新產生",
     "chat.row.regenerateLabel": "重新產生回覆",
-    "chat.row.apart": "從這裡在新的工作階段繼續",
+    "chat.row.apart": "從這裡開新的工作階段繼續",
     "chat.row.apartDone": "這是到那則回答為止的副本，原來的工作階段保持不變。",
     "chat.row.apartFailed": "無法從這裡繼續：{message}",
     "chat.row.compacting": "正在壓縮上下文…",
@@ -206,7 +210,7 @@ export default {
     "chat.fileNote.goesOnHere":
       "這個工作階段原本在 {machine} 上，現在在這裡繼續。{machine} 上若還有新的進展，重新連上後會以分支加入。想在 {machine} 上繼續，請從 KT 的應用程式或網頁開啟。",
     "chat.fileNote.answering": "{machine} 正在回答這則訊息時離線了。",
-    "chat.fileNote.answerWaits": "如果它答完了，重新連上後答案會出現在這裡。",
+    "chat.fileNote.answerWaits": "如果它答完了，重新連上後回答會出現在這裡。",
     "chat.fileNote.answerAgain": "在這裡重新回答",
     "chat.fileNote.away": "{machine} 離線時自己繼續了對話（{time}）：{count} 則訊息。",
     "chat.fileNote.show": "顯示",
@@ -222,15 +226,19 @@ export default {
       "這隻生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
     "chat.fileNote.newConversation":
       "這隻生物無法接續先前的對話，所以開始了新的對話，不知道之前說過什麼。",
-    "chat.fileNote.pictureLeftOut": "{service} 拒絕了 {count} 張圖片，所以生物略過繼續做下去。",
+    "chat.fileNote.soundLeftOut": "{service} 拒絕了音訊檔，所以略過它，繼續做下去。",
+    "chat.fileNote.pictureLeftOut":
+      "{service} 拒絕了 {count} 張圖片，所以生物略過它們，繼續做下去。",
     "chat.fileNote.pictureLeftOutBy":
-      "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過繼續做下去。",
+      "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過它們，繼續做下去。",
     "chat.fileNote.pictureLeftOutSide":
-      "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過繼續做下去。",
+      "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過它們，繼續做下去。",
     "chat.fileNote.littleRoom":
       "{program} 只給 {model} {room} Token 的上下文。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
     "chat.fileNote.lessRoom":
       "{model} 最多可以有 {most} Token 的上下文，{program} 只給它 {room}。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
+    "chat.fileNote.requestCut":
+      "剛才的請求大約有 {size} Token，而 {program} 只給 {model} {room}。多出來的部分它不說一聲就省略，所以模型沒有讀到全部。長的文字放進檔案比較好，生物會分段讀。",
     "chat.fileNote.callsAsText":
       "{model} 在它執行的地方不接受工具呼叫，所以 KT 讓它用文字寫出呼叫。效果比不上能直接呼叫工具的模型。",
     "chat.fileNote.folderGone":
@@ -252,7 +260,7 @@ export default {
     "chat.fileNote.conversation": "儲存的對話，已從歷史紀錄重新組成",
     "chat.fileNote.file": "未更動的檔案：",
     "chat.row.cleared": "上下文已清除",
-    "chat.row.stoppedByYou": "你停止了",
+    "chat.row.stoppedByYou": "已由你停止",
     "chat.row.messagesCleared": "{count} 則訊息",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "產生的圖片",
@@ -267,9 +275,9 @@ export default {
       "工具呼叫已達上限 {count} 次（工作階段的「設定」→ 工具與外掛 → budget）",
     "chat.stopped.budget.seconds":
       "執行時間已達上限 {count} 秒（工作階段的「設定」→ 工具與外掛 → budget）",
-    "chat.stopped.max_turns": "生物已結束：到了 {count} 輪的上限",
-    "chat.stopped.max_tokens": "生物已結束：到了 {limit} 個 Token 的上限",
-    "chat.stopped.max_duration": "生物已結束：到了工作 {seconds} 秒的上限",
+    "chat.stopped.max_turns": "生物已結束：已達 {count} 輪的上限",
+    "chat.stopped.max_tokens": "生物已結束：已達 {limit} 個 Token 的上限",
+    "chat.stopped.max_duration": "生物已結束：已達工作時間上限 {seconds} 秒",
     "chat.stopped.idle_timeout": "生物已結束：{seconds} 秒內沒有任何事發生",
     "chat.stopped.keyword": "生物已結束：它說了「{keyword}」",
     "chat.stopped.max_iterations": "生物已結束：模型呼叫的額度用完了",
@@ -295,7 +303,7 @@ export default {
     "chat.row.sender.stopped": "（被停下：{why}）",
     "chat.row.sender.interrupted": "（被中断）",
     "chat.row.ping": "· 仅通知（无内容）",
-    "chat.row.triggered": "触发器触发了",
+    "chat.row.triggered": "触发器启动了",
     "chat.row.triggeredBy": "由 {name} 触发",
     "trigger.kind.timer": "计时器",
     "trigger.kind.schedule": "定时任务",
@@ -316,7 +324,7 @@ export default {
     "chat.row.nextRegen": "下一个回复版本",
     "chat.row.regenerate": "重新生成",
     "chat.row.regenerateLabel": "重新生成回复",
-    "chat.row.apart": "从这里在新的会话继续",
+    "chat.row.apart": "从这里新建会话继续",
     "chat.row.apartDone": "这是到那条回答为止的副本，原来的会话保持不变。",
     "chat.row.apartFailed": "无法从这里继续：{message}",
     "chat.row.compacting": "正在压缩上下文…",
@@ -338,7 +346,7 @@ export default {
     "chat.fileNote.goesOnHere":
       "这个会话原本在 {machine} 上，现在在这里继续。{machine} 上如果还有新的进展，重新连上后会以分支加入。想在 {machine} 上继续，请从 KT 的应用或网页打开。",
     "chat.fileNote.answering": "{machine} 正在回答这条消息时离线了。",
-    "chat.fileNote.answerWaits": "如果它答完了，重新连上后答案会出现在这里。",
+    "chat.fileNote.answerWaits": "如果它答完了，重新连上后回答会出现在这里。",
     "chat.fileNote.answerAgain": "在这里重新回答",
     "chat.fileNote.away": "{machine} 离线时自己继续了对话（{time}）：{count} 条消息。",
     "chat.fileNote.show": "显示",
@@ -353,15 +361,19 @@ export default {
       "这只生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
     "chat.fileNote.newConversation":
       "这只生物无法接续之前的对话，所以开始了新的对话，不知道之前说过什么。",
-    "chat.fileNote.pictureLeftOut": "{service} 拒绝了 {count} 张图片，所以生物跳过继续做下去。",
+    "chat.fileNote.soundLeftOut": "{service} 拒绝了音频文件，所以跳过它，继续做下去。",
+    "chat.fileNote.pictureLeftOut":
+      "{service} 拒绝了 {count} 张图片，所以生物跳过它们，继续做下去。",
     "chat.fileNote.pictureLeftOutBy":
-      "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过继续做下去。",
+      "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过它们，继续做下去。",
     "chat.fileNote.pictureLeftOutSide":
-      "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过继续做下去。",
+      "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过它们，继续做下去。",
     "chat.fileNote.littleRoom":
       "{program} 只给 {model} {room} Token 的上下文。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
     "chat.fileNote.lessRoom":
       "{model} 最多可以有 {most} Token 的上下文，{program} 只给它 {room}。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
+    "chat.fileNote.requestCut":
+      "刚才的请求大约有 {size} Token，而 {program} 只给 {model} {room}。多出来的部分它不说一声就省略，所以模型没有读到全部。长的文字放进文件比较好，生物会分段读。",
     "chat.fileNote.callsAsText":
       "{model} 在它运行的地方不接受工具调用，所以 KT 让它用文字写出调用。效果比不上能直接调用工具的模型。",
     "chat.fileNote.folderGone":
@@ -383,7 +395,7 @@ export default {
     "chat.fileNote.conversation": "保存的对话，已从历史记录重新组成",
     "chat.fileNote.file": "未改动的文件：",
     "chat.row.cleared": "上下文已清除",
-    "chat.row.stoppedByYou": "你停止了",
+    "chat.row.stoppedByYou": "已由你停止",
     "chat.row.messagesCleared": "{count} 条消息",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "生成的图片",
@@ -398,20 +410,20 @@ export default {
       "工具调用已达上限 {count} 次（会话的“设置”→ 工具与插件 → budget）",
     "chat.stopped.budget.seconds":
       "运行时间已达上限 {count} 秒（会话的“设置”→ 工具与插件 → budget）",
-    "chat.stopped.max_turns": "生物已结束：到了 {count} 轮的上限",
-    "chat.stopped.max_tokens": "生物已结束：到了 {limit} 个 Token 的上限",
-    "chat.stopped.max_duration": "生物已结束：到了工作 {seconds} 秒的上限",
+    "chat.stopped.max_turns": "生物已结束：已达 {count} 轮的上限",
+    "chat.stopped.max_tokens": "生物已结束：已达 {limit} 个 Token 的上限",
+    "chat.stopped.max_duration": "生物已结束：已达工作时间上限 {seconds} 秒",
     "chat.stopped.idle_timeout": "生物已结束：{seconds} 秒内没有任何事发生",
     "chat.stopped.keyword": "生物已结束：它说了“{keyword}”",
     "chat.stopped.max_iterations": "生物已结束：模型调用的额度用完了",
   },
   ja: {
-    "chat.noModel.title": "モデルがつながっていません",
+    "chat.noModel.title": "モデルが接続されていません",
     "chat.noModel.text":
-      "モデルをつないでから、メッセージをもう一度送ってください。会話はそのまま残っています。",
+      "モデルを接続してから、メッセージをもう一度送ってください。会話はそのまま残っています。",
     "chat.noModel.ask":
-      "この KT を管理している人にモデルをつないでもらい、メッセージをもう一度送ってください。会話はそのまま残っています。",
-    "chat.noModel.open": "モデルをつなぐ",
+      "この KT の管理者にモデルの接続を頼み、メッセージをもう一度送ってください。会話はそのまま残っています。",
+    "chat.noModel.open": "モデルを接続",
     "chat.noModel.package.title": "{machine} に {package} がありません",
     "chat.noModel.package.text":
       "このクリーチャーのモデルに必要です。インストールしてから、もう一度メッセージを送ってください。会話は残っています。",
@@ -435,7 +447,7 @@ export default {
     "trigger.kind.schedule": "スケジュール",
     "trigger.kind.channel": "チャンネル",
     "trigger.kind.context": "コンテキストの変化",
-    "chat.row.queued": "待機中",
+    "chat.row.queued": "順番待ち",
     "chat.row.editHint": "Ctrl/Cmd+Enter で再実行 · Esc でキャンセル",
     "chat.row.saveRerun": "保存して再実行",
     "chat.row.saveRerunLabel": "保存して再実行",
@@ -452,12 +464,12 @@ export default {
     "chat.row.regenerateLabel": "回答を再生成",
     "chat.row.apart": "ここから新しいセッションで続ける",
     "chat.row.apartDone": "その回答までのコピーです。元のセッションはそのままです。",
-    "chat.row.apartFailed": "ここから続けられませんでした: {message}",
+    "chat.row.apartFailed": "ここから続けられませんでした：{message}",
     "chat.row.compacting": "コンテキストを圧縮しています…",
     "chat.row.compactAway": "マシンの接続が切れたとき、コンテキストを圧縮中でした",
     "chat.row.compactSkipped": "圧縮をスキップしました",
     "chat.row.memoryKept": "メモリはそのまま保持",
-    "chat.row.compactBy": "作成: {model}",
+    "chat.row.compactBy": "作成：{model}",
     "chat.row.compactInstead": "{failed} が失敗したため（{error}）、{model} が要約を作成しました",
     "chat.row.compactModelFailed": "{failed} が失敗しました（{error}）",
     "chat.compactSkip.nothing": "要約する内容がまだありません",
@@ -470,12 +482,12 @@ export default {
     "chat.row.compacted": "コンテキストを圧縮しました（{round} 回目）",
     "chat.row.messagesCompacted": "{count} 件のメッセージを要約",
     "chat.fileNote.goesOnHere":
-      "このセッションは {machine} にありましたが、これからはここで続きます。{machine} でまだ進んだ分は、つながり直したときにブランチとして加わります。{machine} で続けるには、KT のアプリかページで開いてください。",
+      "このセッションは {machine} で動いていましたが、これからはここで続きます。{machine} でその後に進んだ分は、再接続されたときに分岐として加わります。{machine} で続けるには、KT のアプリかページで開いてください。",
     "chat.fileNote.answering": "{machine} はこのメッセージに回答している途中で接続が切れました。",
-    "chat.fileNote.answerWaits": "最後まで回答できていれば、つながり直したときに回答が届きます。",
+    "chat.fileNote.answerWaits": "最後まで回答できていれば、再接続されたときに届きます。",
     "chat.fileNote.answerAgain": "ここで回答し直す",
     "chat.fileNote.away":
-      "{machine} は離れている間も続けていました（{time}）：メッセージ {count} 件。",
+      "{machine} は接続が切れている間も続けていました（{time}）：メッセージ {count} 件。",
     "chat.fileNote.show": "表示する",
     "chat.fileNote.back": "戻る",
     "chat.fileNote.wentOn":
@@ -485,25 +497,28 @@ export default {
     "chat.fileNote.damagedWithOld":
       "このセッションのファイルは破損していました。読み取れた内容と、古いファイルの内容がここにあります。",
     "chat.fileNote.notSaved":
-      "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、空きがあれば最近の会話は別のフォルダーに置かれ、次にこのセッションを開くと戻ります。",
+      "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了した場合、空き容量があれば最新のメッセージは別のフォルダーに保存され、次に KT でこのセッションを開いたときに元に戻ります。",
     "chat.fileNote.newElsewhere":
       "このクリーチャーのこれまでの会話は別のマシンにあるため、ここで新しい会話を始めました。以前の内容は知りません。",
     "chat.fileNote.newConversation":
       "このクリーチャーはこれまでの会話を続けられなかったため、新しい会話を始めました。以前の内容は知りません。",
+    "chat.fileNote.soundLeftOut": "{service} が音声を拒否したため、音声なしで続けます。",
     "chat.fileNote.pictureLeftOut":
-      "{service} が画像 {count} 枚を拒否したため、クリーチャーはそれなしで続けます。",
+      "{service} が画像 {count} 枚を拒否したため、クリーチャーはその画像なしで続けます。",
     "chat.fileNote.pictureLeftOutBy":
-      "{service} が画像 {count} 枚を拒否したため、サブエージェント {agent} はそれなしで続けます。",
+      "{service} が画像 {count} 枚を拒否したため、サブエージェント {agent} はその画像なしで続けます。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} が画像 {count} 枚を拒否したため、「ちなみに」の質問はそれなしで続けます。",
     "chat.fileNote.littleRoom":
       "{program} は {model} に {room} トークンのコンテキストしか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
     "chat.fileNote.lessRoom":
       "{model} は {most} トークンのコンテキストを持てますが、{program} は {room} しか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
+    "chat.fileNote.requestCut":
+      "今回のリクエストは約 {size} トークンですが、{program} が {model} に与えるのは {room} だけです。残りは何も言わずに省かれるため、モデルはすべてを読んでいません。長い文章はファイルに入れておくと、クリーチャーが分けて読みます。",
     "chat.fileNote.callsAsText":
       "{model} は今の実行環境ではツール呼び出しを受け付けないため、KT は呼び出しをテキストで書かせます。ツールに対応したモデルほどうまくは動きません。",
     "chat.fileNote.folderGone":
-      "作業フォルダー {folder} がありません。戻るか別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
+      "作業フォルダー {folder} がありません。フォルダーが元に戻るか、別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
     "chat.fileNote.keyMissingFile":
       "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。{file} に書いてから、セッションを開き直してください。",
@@ -560,7 +575,7 @@ export default {
     "chat.noModel.package.install": "{machine}에 설치",
     "chat.noModel.package.running": "설치 중…",
     "chat.noModel.package.done": "설치했습니다. 메시지를 다시 보내세요.",
-    "chat.row.inboundFrom": "{name}에서 받음",
+    "chat.row.inboundFrom": "{name}에게서 받음",
     "chat.row.inboundCount": "메시지 {count}개",
     "chat.row.you": "나",
     "chat.row.inboundDirect": "직접",
@@ -570,7 +585,7 @@ export default {
     "chat.row.sender.interrupted": "(중단됨)",
     "chat.row.ping": "· 알림만(내용 없음)",
     "chat.row.triggered": "트리거가 실행되었습니다",
-    "chat.row.triggeredBy": "{name}에 의해 시작됨",
+    "chat.row.triggeredBy": "{name}(으)로 시작됨",
     "trigger.kind.timer": "타이머",
     "trigger.kind.schedule": "예약",
     "trigger.kind.channel": "채널",
@@ -610,16 +625,16 @@ export default {
     "chat.row.compacted": "컨텍스트 압축됨({round}회차)",
     "chat.row.messagesCompacted": "메시지 {count}개 요약됨",
     "chat.fileNote.goesOnHere":
-      "이 세션은 {machine}에 있었고 이제 여기서 이어집니다. {machine}에서 더 진행된 내용은 다시 연결되면 브랜치로 들어옵니다. {machine}에서 이어 가려면 KT 앱이나 페이지에서 여세요.",
+      "이 세션은 {machine}에 있었고 이제 여기서 이어집니다. {machine}에서 더 진행된 내용은 다시 연결되면 분기로 들어옵니다. {machine}에서 이어 가려면 KT 앱이나 페이지에서 여세요.",
     "chat.fileNote.answering": "{machine}이(가) 이 메시지에 답하는 중에 연결이 끊어졌습니다.",
     "chat.fileNote.answerWaits": "답을 끝까지 마치면, 다시 연결될 때 그 답이 옵니다.",
     "chat.fileNote.answerAgain": "여기서 다시 답하기",
     "chat.fileNote.away":
-      "{machine}이(가) 떨어져 있는 동안 혼자 이어 갔습니다({time}): 메시지 {count}개.",
+      "{machine}의 연결이 끊긴 동안 그쪽에서 혼자 이어 갔습니다({time}): 메시지 {count}개.",
     "chat.fileNote.show": "보기",
     "chat.fileNote.back": "돌아가기",
     "chat.fileNote.wentOn":
-      "이전 버전의 KT가 이 세션의 이전 파일에서 대화를 이어 갔습니다. 그 부분은 이제 세션 “{session}”입니다.",
+      "이전 버전의 KT가 이 세션의 이전 파일에서 대화를 이어 갔습니다. 그 부분은 이제 세션 ‘{session}’입니다.",
     "chat.fileNote.damaged":
       "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용은 모두 여기에 있습니다.",
     "chat.fileNote.damagedWithOld":
@@ -630,20 +645,23 @@ export default {
       "이 크리처의 이전 대화는 다른 컴퓨터에 있어 여기서 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
     "chat.fileNote.newConversation":
       "이 크리처는 이전 대화를 이어 갈 수 없어 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
+    "chat.fileNote.soundLeftOut": "{service}에서 오디오를 거부해 오디오 없이 계속합니다.",
     "chat.fileNote.pictureLeftOut":
-      "{service}에서 사진 {count}장을 거부해 크리처가 그것 없이 계속합니다.",
+      "{service}에서 이미지 {count}장을 거부해 크리처가 이미지 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutBy":
-      "{service}에서 사진 {count}장을 거부해 서브 에이전트 {agent}이(가) 그것 없이 계속합니다.",
+      "{service}에서 이미지 {count}장을 거부해 하위 에이전트 {agent}이(가) 이미지 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutSide":
-      "{service}에서 사진 {count}장을 거부해 곁가지 질문이 그것 없이 계속합니다.",
+      "{service}에서 이미지 {count}장을 거부해 곁가지 질문이 이미지 없이 계속됩니다.",
     "chat.fileNote.littleRoom":
-      "{program}이(가) {model}에 주는 컨텍스트는 {room} 토큰뿐입니다. 들어가지 않는 것은 KT가 빼므로 이 크리처가 한 번에 아는 것이 줄어듭니다. 늘리는 설정: {setting}",
+      "{program}이(가) {model}에 주는 컨텍스트는 {room} 토큰뿐입니다. 들어가지 않는 내용은 KT가 빼므로 크리처가 한 번에 파악할 수 있는 내용이 줄어듭니다. 늘리는 설정: {setting}",
     "chat.fileNote.lessRoom":
-      "{model}은(는) 컨텍스트를 {most} 토큰까지 가질 수 있지만 {program}이(가) 주는 것은 {room}뿐입니다. 들어가지 않는 것은 KT가 빼므로 이 크리처가 한 번에 아는 것이 줄어듭니다. 늘리는 설정: {setting}",
+      "{model}은(는) 컨텍스트를 {most} 토큰까지 쓸 수 있지만 {program}이(가) 주는 것은 {room} 토큰뿐입니다. 들어가지 않는 내용은 KT가 빼므로 크리처가 한 번에 파악할 수 있는 내용이 줄어듭니다. 늘리는 설정: {setting}",
+    "chat.fileNote.requestCut":
+      "방금 보낸 요청은 약 {size} 토큰인데 {program}이(가) {model}에 주는 것은 {room}뿐입니다. 나머지는 아무 말 없이 빠지므로 모델이 전부 읽지는 못했습니다. 긴 글은 파일에 두는 편이 좋습니다. 크리처가 나누어 읽습니다.",
     "chat.fileNote.callsAsText":
-      "{model}은(는) 실행되는 곳에서 도구 호출을 받지 않아 KT가 호출을 텍스트로 쓰게 합니다. 도구 호출을 받는 모델보다는 잘 작동하지 않습니다.",
+      "{model}은(는) 지금 실행되는 곳에서 도구 호출을 지원하지 않아, KT가 호출을 텍스트로 쓰게 합니다. 도구 호출을 지원하는 모델만큼 잘 작동하지는 않습니다.",
     "chat.fileNote.folderGone":
-      "작업 폴더 {folder}이(가) 없습니다. 돌아오거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
+      "작업 폴더 {folder}이(가) 없습니다. 폴더가 다시 생기거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
     "chat.fileNote.keyMissingFile":
       "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. {file}에 적은 뒤 세션을 다시 여세요.",
@@ -662,7 +680,7 @@ export default {
     "chat.fileNote.conversation": "저장된 대화 (기록에서 다시 구성함)",
     "chat.fileNote.file": "그대로 둔 파일:",
     "chat.row.cleared": "컨텍스트 지워짐",
-    "chat.row.stoppedByYou": "직접 멈췄습니다",
+    "chat.row.stoppedByYou": "직접 중지했습니다",
     "chat.row.messagesCleared": "메시지 {count}개",
     "chat.row.thinking": "생각",
     "chat.row.generatedImage": "생성된 이미지",
@@ -672,31 +690,31 @@ export default {
     "chat.row.error": "오류",
     "chat.stopped.repeat_refused": "같은 호출이 {count}번 거부되었습니다({tool})",
     "chat.stopped.budget.model_calls":
-      "모델 호출이 한도 {count}회에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+      "모델 호출 한도({count}회)에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
     "chat.stopped.budget.tool_calls":
-      "도구 호출이 한도 {count}회에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+      "도구 호출 한도({count}회)에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
     "chat.stopped.budget.seconds":
-      "실행 시간이 한도 {count}초에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
-    "chat.stopped.max_turns": "크리처가 종료되었습니다: 턴 상한 {count}에 도달했습니다",
-    "chat.stopped.max_tokens": "크리처가 종료되었습니다: 토큰 상한 {limit}에 도달했습니다",
+      "실행 시간 한도({count}초)에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+    "chat.stopped.max_turns": "크리처가 종료되었습니다: 턴 한도({count})에 도달했습니다",
+    "chat.stopped.max_tokens": "크리처가 종료되었습니다: 토큰 한도({limit})에 도달했습니다",
     "chat.stopped.max_duration":
-      "크리처가 종료되었습니다: 작업 시간 상한 {seconds}초에 도달했습니다",
+      "크리처가 종료되었습니다: 작업 시간 한도({seconds}초)에 도달했습니다",
     "chat.stopped.idle_timeout": "크리처가 종료되었습니다: {seconds}초 동안 아무 일도 없었습니다",
     "chat.stopped.keyword": "크리처가 종료되었습니다: “{keyword}”라고 말했습니다",
-    "chat.stopped.max_iterations": "크리처가 종료되었습니다: 모델 호출 예산을 다 썼습니다",
+    "chat.stopped.max_iterations": "크리처가 종료되었습니다: 모델 호출 한도를 다 썼습니다",
   },
   de: {
     "chat.noModel.title": "Kein Modell ist verbunden",
     "chat.noModel.text":
       "Verbinde eins und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
     "chat.noModel.ask":
-      "Bitte wer dieses KT betreibt, eins zu verbinden, und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
+      "Bitte die Person, die dieses KT betreibt, eins zu verbinden, und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
     "chat.noModel.open": "Modell verbinden",
     "chat.noModel.package.title": "{machine} fehlt {package}",
     "chat.noModel.package.text":
       "Das Modell dieser Kreatur braucht es. Installiere es und sende die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
     "chat.noModel.package.ask":
-      "Das Modell dieser Kreatur braucht es. Bitte wer dieses KT betreibt, es dort zu installieren, und sende die Nachricht noch einmal.",
+      "Das Modell dieser Kreatur braucht es. Bitte die Person, die dieses KT betreibt, es dort zu installieren, und sende die Nachricht noch einmal.",
     "chat.noModel.package.install": "Auf {machine} installieren",
     "chat.noModel.package.running": "Wird installiert…",
     "chat.noModel.package.done": "Installiert. Sende die Nachricht noch einmal.",
@@ -709,7 +727,7 @@ export default {
     "chat.row.sender.stopped": "(angehalten: {why})",
     "chat.row.sender.interrupted": "(unterbrochen)",
     "chat.row.ping": "· nur Signal (ohne Inhalt)",
-    "chat.row.triggered": "Ein Auslöser hat ausgelöst",
+    "chat.row.triggered": "Ein Trigger wurde ausgelöst",
     "chat.row.triggeredBy": "Ausgelöst von {name}",
     "trigger.kind.timer": "Timer",
     "trigger.kind.schedule": "Zeitplan",
@@ -733,9 +751,10 @@ export default {
     "chat.row.apart": "Ab hier in einer neuen Sitzung weitermachen",
     "chat.row.apartDone":
       "Das ist eine Kopie bis zu dieser Antwort; die erste Sitzung bleibt, wie sie ist.",
-    "chat.row.apartFailed": "Von hier ging es nicht weiter: {message}",
+    "chat.row.apartFailed": "Weitermachen ab hier fehlgeschlagen: {message}",
     "chat.row.compacting": "Kontext wird verdichtet…",
-    "chat.row.compactAway": "Kontext wurde verdichtet, als die Maschine wegging",
+    "chat.row.compactAway":
+      "Der Kontext wurde gerade verdichtet, als die Verbindung zur Maschine abbrach",
     "chat.row.compactSkipped": "Verdichtung übersprungen",
     "chat.row.memoryKept": "Gedächtnis wörtlich erhalten",
     "chat.row.compactBy": "von {model}",
@@ -743,18 +762,18 @@ export default {
       "{failed} ist fehlgeschlagen ({error}); {model} hat die Zusammenfassung geschrieben",
     "chat.row.compactModelFailed": "{failed} ist fehlgeschlagen ({error})",
     "chat.compactSkip.nothing": "noch nichts zum Zusammenfassen",
-    "chat.compactSkip.plugin": "von einem Plugin gestoppt",
+    "chat.compactSkip.plugin": "von einem Plugin verhindert",
     "chat.compactSkip.failed":
       "die Zusammenfassung konnte nicht geschrieben werden; nichts wurde geändert",
     "chat.compactSkip.changed": "das Gespräch hat sich inzwischen geändert",
     "chat.compactSkip.closing": "KT wurde gerade beendet",
     "chat.compactSkip.cancelled": "abgebrochen",
     "chat.compactSkip.error": "ein Fehler ist aufgetreten",
-    "chat.row.compacted": "Kontext verdichtet (Durchgang {round})",
+    "chat.row.compacted": "Kontext verdichtet (Nr. {round})",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} ${count === 1 ? "Nachricht" : "Nachrichten"} zusammengefasst`,
     "chat.fileNote.goesOnHere":
-      "Diese Sitzung lag auf {machine} und geht jetzt hier weiter. Was auf {machine} noch geschieht, kommt als Zweig dazu, sobald sie wieder verbunden ist. Um auf {machine} weiterzuarbeiten, öffne sie in der App oder auf der Seite von KT.",
+      "Diese Sitzung lief auf {machine} und geht jetzt hier weiter. Was auf {machine} noch geschieht, kommt als Zweig dazu, sobald die Maschine wieder verbunden ist. Um dort weiterzuarbeiten, öffne die Sitzung auf {machine} in der App oder auf der Seite von KT.",
     "chat.fileNote.answering": "{machine} war dabei zu antworten, als die Verbindung abbrach.",
     "chat.fileNote.answerWaits": "Wird sie fertig, kommt die Antwort, sobald sie wieder da ist.",
     "chat.fileNote.answerAgain": "Hier neu antworten",
@@ -774,18 +793,22 @@ export default {
       "Das bisherige Gespräch dieser Kreatur liegt auf einer anderen Maschine, darum hat sie hier ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     "chat.fileNote.newConversation":
       "Diese Kreatur konnte ihr bisheriges Gespräch nicht fortsetzen und hat ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
+    "chat.fileNote.soundLeftOut":
+      "{service} hat die Tonaufnahme abgelehnt, daher geht es ohne sie weiter.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht die Kreatur ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
-      `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht der Subagent ${agent} ohne ${count === 1 ? "es" : "sie"} weiter.`,
+      `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht der Sub-Agent ${agent} ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum geht die Nebenfrage ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.littleRoom":
-      "{program} gibt {model} nur {room} Token Kontext. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
+      "{program} gibt {model} nur {room} Tokens Kontext. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
     "chat.fileNote.lessRoom":
-      "{program} gibt {model} nur {room} der {most} Token Kontext, die es haben kann. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
+      "{program} gibt {model} nur {room} der {most} Tokens Kontext, die es haben kann. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
+    "chat.fileNote.requestCut":
+      "Die letzte Anfrage hatte etwa {size} Tokens, und {program} gibt {model} nur {room}. Den Rest lässt es weg, ohne es zu sagen; das Modell hat also nicht alles gelesen. Ein langer Text gehört besser in eine Datei, die die Kreatur in Teilen liest.",
     "chat.fileNote.callsAsText":
-      "{model} nimmt dort, wo es läuft, keine Werkzeugaufrufe an. KT lässt es sie deshalb als Text schreiben. Das geht weniger gut als mit einem Modell, das sie annimmt.",
+      "{model} nimmt dort, wo es läuft, keine Werkzeugaufrufe an. KT lässt das Modell sie deshalb als Text schreiben. Das klappt schlechter als mit einem Modell, das sie annimmt.",
     "chat.fileNote.folderGone":
       "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
@@ -808,14 +831,14 @@ export default {
     "chat.fileNote.conversation": "das gespeicherte Gespräch, aus dem Verlauf neu zusammengesetzt",
     "chat.fileNote.file": "Unveränderte Datei:",
     "chat.row.cleared": "Kontext geleert",
-    "chat.row.stoppedByYou": "Von dir gestoppt",
+    "chat.row.stoppedByYou": "Von dir angehalten",
     "chat.row.messagesCleared": ({ count }) =>
       `${count} ${count === 1 ? "Nachricht" : "Nachrichten"}`,
-    "chat.row.thinking": "Überlegung",
+    "chat.row.thinking": "Denken",
     "chat.row.generatedImage": "erzeugtes Bild",
     "chat.row.subagentResult": "Ergebnis des Sub-Agenten · {label}",
     "chat.row.toolResult": "Werkzeugergebnis · {label}",
-    "chat.row.stopped": "Gestoppt",
+    "chat.row.stopped": "Angehalten",
     "chat.row.error": "Fehler",
     "chat.stopped.repeat_refused": "Derselbe Aufruf wurde {count}-mal abgelehnt ({tool})",
     "chat.stopped.budget.model_calls":
@@ -825,7 +848,7 @@ export default {
     "chat.stopped.budget.seconds":
       "Die Grenze von {count} Sekunden ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
     "chat.stopped.max_turns": "Die Kreatur ist beendet: Rundengrenze ({count}) erreicht",
-    "chat.stopped.max_tokens": "Die Kreatur ist beendet: Grenze von {limit} Token erreicht",
+    "chat.stopped.max_tokens": "Die Kreatur ist beendet: Grenze von {limit} Tokens erreicht",
     "chat.stopped.max_duration":
       "Die Kreatur ist beendet: Grenze von {seconds} Sekunden Arbeit erreicht",
     "chat.stopped.idle_timeout":

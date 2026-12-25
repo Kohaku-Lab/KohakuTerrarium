@@ -31,7 +31,7 @@ from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.session.repair import words as damage_words
 from kohakuterrarium.studio.gems.talk import kinds
-from kohakuterrarium.session import machine_words
+from kohakuterrarium.session.machines import words as machine_words
 from kohakuterrarium.terrarium.service.node import words as unanswered_words
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.language import system_language

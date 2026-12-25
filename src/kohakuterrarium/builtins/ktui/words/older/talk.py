@@ -228,7 +228,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "tools: {names}": (
         "工具：{names}",
         "工具：{names}",
-        "ツール: {names}",
+        "ツール：{names}",
         "도구: {names}",
         "Werkzeuge: {names}",
     ),
@@ -312,14 +312,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Said before:": (
         "之前說過：",
         "之前说过：",
-        "前に言ったこと:",
+        "前に言ったこと：",
         "앞서 한 말:",
         "Vorher gesagt:",
     ),
     "The last {n} seconds:": (
         "最近 {n} 秒：",
         "最近 {n} 秒：",
-        "直近 {n} 秒:",
+        "直近 {n} 秒：",
         "최근 {n}초:",
         "Die letzten {n} Sekunden:",
     ),
@@ -480,14 +480,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Yes means: {what}": (
         "同意的話：{what}",
         "同意的话：{what}",
-        "はいの場合: {what}",
+        "はいの場合：{what}",
         "예라고 하면: {what}",
         "Ja heißt: {what}",
     ),
     "Until: {when}": (
         "期限：{when}",
         "期限：{when}",
-        "期限: {when}",
+        "期限：{when}",
         "기한: {when}",
         "Bis: {when}",
     ),

@@ -15,7 +15,7 @@ from kohakuterrarium.session.building import (
     fold_in,
     place,
 )
-from kohakuterrarium.session.pearls.record import is_deletion
+from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.store.records.artifacts import is_incoming
 from kohakuterrarium.session.store.records.forked import carry_checkpoints
@@ -38,13 +38,15 @@ from kohakuterrarium.session.history.replay import (
     resolve_branch_view_strict,
 )
 from kohakuterrarium.session.store.cut import Cut
+from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
-from kohakuterrarium.session.machines import HEARD_BY_KEY, TEAM_KEY
+from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
+from kohakuterrarium.session.unread_mail import MAIL_PREFIX
 from kohakuterrarium.session.vault.io import (
     copy_rows,
     read_prefix,
@@ -121,15 +123,6 @@ def _decode_key(key_bytes: bytes | str) -> str:
     return key_bytes
 
 
-def _call_id_for(evt: dict[str, Any]) -> str:
-    """Extract a stable identifier for a call event.
-
-    Tool calls prefer ``call_id`` and fall back to ``job_id``; sub-agent calls
-    use ``job_id``. Unidentified calls cannot participate in span matching.
-    """
-    return str(evt.get("call_id") or evt.get("job_id") or "")
-
-
 def check_fork_stability(
     events_in_range: list[tuple[str, dict[str, Any]]],
     *,
@@ -150,11 +143,11 @@ def check_fork_stability(
     for _key, evt in events_in_range:
         etype = evt.get("type", "")
         if etype in _OPEN_CALL_TYPES:
-            call_id = _call_id_for(evt)
+            call_id = job_of(evt)
             if call_id:
                 opened[call_id] = evt
         elif etype in _CLOSE_RESULT_TYPES.values():
-            call_id = _call_id_for(evt)
+            call_id = job_of(evt)
             if call_id:
                 closed.add(call_id)
 
@@ -378,8 +371,8 @@ def _fill_child(
                 fork_point_key = key
                 break
 
-    if any(is_deletion(evt) for _, evt in in_range):
-        dest.note_pearls_deleted(True)
+    if any(is_by_others(evt) for _, evt in in_range):
+        dest.note_pearls_by_others(True)
     if mutate is None or fork_point_event is None:
         write_rows(dest.events, in_range, what="event")
     else:
@@ -408,7 +401,7 @@ def _fill_child(
         and not k.endswith(":branch_view")
         and not stays_when_forked(k)
         # What waits for its turn waits in the parent, and only that one runs.
-        and not k.startswith((TYPED_PREFIX, RUN_PREFIX))
+        and not k.startswith((TYPED_PREFIX, MAIL_PREFIX, RUN_PREFIX))
     ]
     _copy_table(source.state, dest.state, keys=state_keys)
     for agent in saved_agents(source):

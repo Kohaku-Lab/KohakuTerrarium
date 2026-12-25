@@ -39,7 +39,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "There is no settings file '{name}'. There are: {names}": (
         "沒有「{name}」這個設定檔。有的是：{names}",
         "没有“{name}”这个配置文件。有的是：{names}",
-        "「{name}」という設定ファイルはありません。あるもの: {names}",
+        "「{name}」という設定ファイルはありません。あるもの：{names}",
         "'{name}'이라는 설정 파일이 없습니다. 있는 것: {names}",
         "Eine Konfigurationsdatei „{name}“ gibt es nicht. Es gibt: {names}",
     ),
@@ -60,14 +60,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "The editor {name} could not be started: {why}": (
         "編輯器 {name} 無法啟動：{why}",
         "编辑器 {name} 无法启动：{why}",
-        "エディター {name} を起動できませんでした: {why}",
+        "エディター {name} を起動できませんでした：{why}",
         "편집기 {name}을(를) 시작할 수 없습니다: {why}",
         "Der Editor {name} ließ sich nicht starten: {why}",
     ),
     "There is no default model yet. To set one: {command}": (
         "還沒有預設模型。設定一個：{command}",
         "还没有默认模型。设置一个：{command}",
-        "既定のモデルはまだありません。決めるには: {command}",
+        "既定のモデルはまだありません。決めるには：{command}",
         "기본 모델이 아직 없습니다. 정하려면: {command}",
         "Es gibt noch kein Standardmodell. Lege eines fest: {command}",
     ),

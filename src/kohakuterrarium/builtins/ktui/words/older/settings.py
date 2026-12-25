@@ -116,7 +116,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "this is not valid JSON: {why}": (
         "這不是正確的 JSON：{why}",
         "这不是正确的 JSON：{why}",
-        "正しい JSON ではありません: {why}",
+        "正しい JSON ではありません：{why}",
         "올바른 JSON이 아닙니다: {why}",
         "das ist kein gültiges JSON: {why}",
     ),
@@ -235,7 +235,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Add MCP server: paste what its README gives, or fill in": (
         "新增 MCP 伺服器：貼上它的 README 給的內容，或自己填",
         "添加 MCP 服务器：粘贴它的 README 给的内容，或自己填",
-        "MCP サーバーを追加: README の内容を貼り付けるか、自分で入力",
+        "MCP サーバーを追加：README の内容を貼り付けるか、自分で入力",
         "MCP 서버 추가: README의 내용을 붙여넣거나 직접 입력",
         "MCP-Server hinzufügen: füge ein, was sein README angibt, oder fülle aus",
     ),
@@ -277,7 +277,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Still to fill in: {names}": (
         "還要填：{names}",
         "还要填：{names}",
-        "まだ入力が必要: {names}",
+        "まだ入力が必要：{names}",
         "아직 채울 것: {names}",
         "Noch auszufüllen: {names}",
     ),
@@ -340,14 +340,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "sign in with {command}": (
         "用 {command} 登入",
         "用 {command} 登录",
-        "{command} でサインイン",
+        "{command} でログイン",
         "{command}(으)로 로그인",
         "mit {command} anmelden",
     ),
     "{provider}: sign in with {command}": (
         "{provider}：用 {command} 登入",
         "{provider}：用 {command} 登录",
-        "{provider}: {command} でサインイン",
+        "{provider}: {command} でログイン",
         "{provider}: {command}(으)로 로그인",
         "{provider}: mit {command} anmelden",
     ),

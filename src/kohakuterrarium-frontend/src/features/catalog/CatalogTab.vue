@@ -2,7 +2,7 @@
   <div class="kt-tap kt-pane h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 tight:px-4 pt-3 shrink-0 flex-wrap">
-      <Segments v-model="activeTab" :options="tabs" test-id="library" />
+      <Segments v-model="activeTab" :options="tabs" :label="t('lab.library.title')" test-id="library" />
 
       <div class="relative flex-1 min-w-[12rem] tight:basis-[calc(100%-6.5rem)] tight:order-1">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search kt-text-body text-warm-400 pointer-events-none" aria-hidden="true" />
@@ -75,7 +75,7 @@
 
       <!-- Browse: card grid -->
       <div v-else-if="activeTab === 'browse'" class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 tight:grid-cols-1 gap-2">
-        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
+        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :about="about(pkg)" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
       </div>
 
       <!-- Installed: section header + accordion (one row per package,
@@ -130,7 +130,7 @@ import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
 import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
 import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
-import { useStudioWorkspace } from "@/features/shell/rail/useOpenStudio"
+import { openWorkspace } from "@/features/shell/rail/useOpenStudio"
 import { packagesAPI, registryAPI, runtimeGraphAPI } from "@/platform/api/api"
 import { saidOfUpdate } from "@/features/chat/message/row/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -143,10 +143,9 @@ const props = defineProps({ initialTab: { type: String, default: "browse" }, ini
 
 const emit = defineEmits(["view"])
 
-const { t, locale } = useI18n()
+const { t, locale, describe } = useI18n()
 const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
-const { openWorkspace } = useStudioWorkspace()
 
 // The machine that the packages are on. The picker says "" when it left.
 const THIS_MACHINE = "_host"
@@ -221,6 +220,9 @@ const installedByName = computed(() => {
   return found
 })
 // What "Update all" has to do; without any the button is disabled.
+/** What an entry of the marketplace says it is for; an installed package may say it in more languages. */
+const about = (pkg) => describe([pkg, installedByName.value.get(pkg.name)].find((one) => one?.description_i18n?.[locale.value]) || pkg)
+
 const gitInstalled = computed(() => installed.value.filter((p) => p.updates))
 
 const searchPlaceholder = computed(() => {
@@ -231,12 +233,12 @@ const searchPlaceholder = computed(() => {
 
 const currentList = computed(() => {
   if (activeTab.value === "browse") {
-    return marketplace.search({ query: query.value, tag: activeTag.value })
+    return marketplace.search({ query: query.value, tag: activeTag.value, describe: about })
   }
   const q = query.value.trim().toLowerCase()
   return installed.value.filter((pkg) => {
     if (!q) return true
-    return (packageName(pkg, t) || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
+    return `${packageName(pkg, t)} ${describe(pkg)}`.toLowerCase().includes(q)
   })
 })
 

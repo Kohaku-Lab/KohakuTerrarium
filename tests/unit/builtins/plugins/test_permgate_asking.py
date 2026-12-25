@@ -248,6 +248,25 @@ async def test_a_list_that_opens_an_address_is_asked_about_like_the_tool_for_it(
     assert asked == [asks_about], "one question for one call"
 
 
+@pytest.mark.parametrize("skips", [True, False])
+@pytest.mark.parametrize(
+    ("gated", "tool", "times"),
+    [([], "ask", 0), (["*"], "ask", 0), (["ask"], "ask", 1), ([], "bash", 1)],
+)
+async def test_a_question_to_the_user_needs_no_yes_unless_it_is_named(
+    tmp_path, gated, tool, times, skips
+):
+    creature = await _creature(
+        _engine(tmp_path / "s"), gated_tools=gated, skip_unchanging=skips
+    )
+    turn = asyncio.create_task(creature.call(tool, runs=get_builtin_tool(tool)))
+    await asyncio.wait({turn}, timeout=0.05)
+    assert creature.router.asked == times
+    if times:
+        creature.router.answer("allow_once")
+    await asyncio.wait_for(turn, 5)
+
+
 @pytest.mark.parametrize(
     "answer", [False, None, "yes", ["read", "wire"], AttributeError("no list")]
 )

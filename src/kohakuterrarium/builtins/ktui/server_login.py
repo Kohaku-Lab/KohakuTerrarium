@@ -113,7 +113,7 @@ def kept_line(url: str) -> str:
 def _over(url: str, wants: str) -> str:
     """That what was known of the server is not taken any more."""
     if wants == HOST:
-        return say("{url} does not take the host token of before any more", url=url)
+        return say("{url} no longer accepts the earlier host token", url=url)
     return say("you are not signed in to {url} any more", url=url)
 
 

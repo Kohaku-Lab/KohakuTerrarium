@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import TERMINAL_STATUSES
 from kohakuterrarium.builtins.command_words.drive import said_change
 from kohakuterrarium.builtins.ktui.format import clock, one_line, waited
-from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
+from kohakuterrarium.builtins.ktui.pages.work.memory import day_of, notes_in
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view_state import Job
 
 NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "drives"
+ELSEWHERE = "needs you in other sessions"
 MEMORY = "memory"
 TEAM_MEMORY = "memory, shared with the team"
 KEPT_MEMORY = "memory, kept for later sessions"
@@ -48,6 +49,7 @@ def groups(
     going = [d for d in open_ones if d not in held]
     found = [
         (NEEDS_YOU, waiting(shell) + [_goal(shell, d) for d in held]),
+        (ELSEWHERE, [one.entry() for one in shell.elsewhere.items]),
         (RUNNING, running(shell)),
         (GOALS, [_goal(shell, d) for d in going]),
         (MEMORY, memory(shell)),
@@ -161,7 +163,7 @@ def memory(shell: "KtuiShell") -> list[Entry]:
         Entry(
             name=one_line(note["name"], 60),
             about=one_line(note["text"], 120),
-            kind=entry.view.name if several else "",
+            kind=" ".join(filter(None, (several and entry.view.name, day_of(note)))),
             action=f"note:{cid}:{note['name']}",
             icon="≡",
         )
@@ -180,6 +182,7 @@ def shared_memory(shell: "KtuiShell", place: str) -> list[Entry]:
                 row = Entry(
                     name=one_line(note["name"], 60),
                     about=one_line(note["text"], 120),
+                    kind=day_of(note),
                     action=f"{place}:{cid}:{note['name']}",
                     icon="≡",
                 )

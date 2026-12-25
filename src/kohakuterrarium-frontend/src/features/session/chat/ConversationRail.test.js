@@ -14,6 +14,7 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
 import ConversationRail from "./ConversationRail.vue"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
+import { raiseAPI } from "@/features/studio/api/api"
 
 function mountRail(chatState, instanceState = {}, configure = () => {}) {
   const chat = reactive({
@@ -93,6 +94,24 @@ describe("ConversationRail busy marks", () => {
     remove.click()
     await flushPromises()
     expect(wrapper.findComponent(RemoveCreature).props("creatureId")).toBe("b")
+    wrapper.unmount()
+  })
+  it("makes a creature of the one in the row, but not of a guest", async () => {
+    const from = vi.spyOn(raiseAPI, "creatureFrom").mockRejectedValue(new Error("enough"))
+    const creatures = [
+      { name: "alice", creature_id: "a", running: true },
+      { name: "claude", creature_id: "c", running: true, guest: true },
+    ]
+    const { wrapper } = mountRail({}, { creatures })
+    const offers = async (name) => {
+      await wrapper.get(`[data-test="switch-${name}"]`).trigger("contextmenu")
+      return [...document.querySelectorAll("[role=menuitem]")].filter((one) =>
+        one.querySelector(".i-carbon-bee"),
+      )
+    }
+    expect(await offers("claude")).toEqual([])
+    ;(await offers("alice"))[0].click()
+    await vi.waitFor(() => expect(from).toHaveBeenCalledExactlyOnceWith("g1", "a"))
     wrapper.unmount()
   })
   it("marks an agent busy while its turn waits on its own background jobs", () => {

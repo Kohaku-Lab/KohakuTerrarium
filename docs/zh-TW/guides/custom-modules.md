@@ -133,6 +133,18 @@ class MirrorTool(BaseTool):
 函式以同名關鍵字參數宣告：
 `@kt.tool(url_arguments=["url"])`。
 
+其他取決於參數的情形，由 `touches` 對每次呼叫說明：
+
+```python
+class ReportTool(BaseTool):
+    def touches(self, args, context=None):
+        yield "read", args["template"]           # 或 "write"
+        yield "url", f"https://{args['site']}/"
+        yield "command", ["pandoc", args["template"]]
+```
+
+`"command"` 是工具不經 `subprocess_runner` 服務、直接在這台電腦上啟動的程式；`"program"` 是在容器裡或另一台電腦上啟動的程式。經由 `subprocess_runner` 啟動的不用說明。工具沒說的，沒有規則管得到；什麼都沒宣告的工具，設定頁會列在 sandbox 的開關下方。
+
 ### 受限帳戶的使用
 
 啟用帳號的伺服器可以有[受限帳號](authentication.md)，其生物不能執行指令。來自套件的工具、
@@ -478,7 +490,14 @@ class MyChat(ChatApp):
 - `confirms = True` 用於機器人確認之前會一直保留訊息的應用：KT 存好上一個事件之後，才向
   `receive()` 要下一個，所以請在 `yield` 之後繼續執行時確認。
 - 應用不告訴機器人屬於誰時，`owner_id` 留空。第一個把 KT 顯示的代碼傳給機器人的人就是
-  擁有者。`pair_url` 是能做到這件事的連結，裡面寫 `{code}`。
+  擁有者。`pair_url` 是能做到這件事的連結，裡面寫 `{code}`；連結要由應用產生時，就寫
+  `pair_link(code)`。
+- 由幾個部分組成的 token：`token_parts = ("App ID", "Secret")`。KT 會一個一個問，再用 `:` 連起來
+  交給你。
+- `ids_differ = True` 用在同一個人在每個群組裡編號都不同的應用。擁有者在群組裡把 KT 的短代碼寫給
+  機器人，就連上那個群組。
+- `message.last` 和 `message.last_at` 是那裡會被聽到的人的最後一則訊息和它的時間，給只在一段時間內
+  接受回覆的應用使用。
 - `message.speaker` 有值時，內容是使用者在 KT 裡寫的話。應用無法顯示時設
   `shows_user = False`。
 - `private_place(owner_id)` 開啟只有擁有者的聊天，用於機器人可以先開口的應用。機器人連上時

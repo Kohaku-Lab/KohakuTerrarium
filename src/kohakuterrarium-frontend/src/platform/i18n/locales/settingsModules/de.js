@@ -3,18 +3,20 @@ export default {
   "settings.desc.modules":
     "Wie Werkzeuge und Plugins in neuen Sitzungen arbeiten. Was eine Kreatur selbst einstellt, geht vor.",
   "settings.modules.sessionHint":
-    "Aktuelle Konfiguration der gewählten Kreatur bearbeiten. Änderungen werden in dieser Sitzung gespeichert.",
+    "Bearbeite die aktuelle Konfiguration der gewählten Kreatur. Änderungen werden mit dieser Sitzung gespeichert.",
   "settings.modules.tools": "Werkzeuge",
   "settings.modules.plugins": "Plugins",
   "settings.modules.filter": "Werkzeuge und Plugins filtern…",
   "settings.modules.refresh": "Neu laden",
   "settings.modules.loading": "Wird geladen…",
-  "settings.modules.empty": "Keine passenden konfigurierbaren Komponenten.",
+  "settings.modules.empty": "Keine passenden Werkzeuge oder Plugins zum Einstellen.",
   "settings.modules.native": "Anbieterintern",
   "settings.modules.nativeTools": "Anbieterinterne Werkzeuge",
+  "settings.modules.subagents": "Sub-Agenten",
+  "settings.modules.subagent": "Sub-Agent",
   "settings.modules.groupByOrigin": "Nach Herkunft gruppieren",
   "settings.modules.originHint":
-    "Werkzeuge mit der Markierung builtin laufen auf diesem Rechner. Ersetzt eine andere Quelle ein Werkzeug gleichen Namens, zeigt die Liste das aktive.",
+    "Werkzeuge mit der Markierung builtin laufen auf dieser Maschine. Ersetzt eine andere Quelle ein Werkzeug gleichen Namens, zeigt die Liste das aktive. Ein ausgeschaltetes Werkzeug fehlt auch den Sub-Agenten.",
   "settings.modules.standing.browser.shared":
     "Arbeitet im gemeinsamen Browser, mit den Anmeldungen aus den Einstellungen.",
   "settings.modules.standing.browser.limited":
@@ -33,11 +35,12 @@ export default {
   "settings.modules.off": "aus",
   "settings.modules.toggleWarning": "{name} ist aus. {warning}",
   "settings.modules.toggleMissing":
-    "{name} ist nicht mehr an dieser Kreatur. Die Liste wurde neu geladen.",
+    "{name} gehört nicht mehr zu dieser Kreatur. Die Liste wurde neu geladen.",
   "settings.modules.originKind.builtin":
-    "Wird mit KohakuTerrarium geliefert und läuft auf diesem Rechner.",
+    "Wird mit KohakuTerrarium geliefert und läuft auf dieser Maschine.",
   "settings.modules.originKind.package": "Wird von einem installierten Paket bereitgestellt.",
-  "settings.modules.originKind.custom": "Eine Werkzeugdatei dieser Kreatur.",
+  "settings.modules.originKind.custom": "Von dieser Kreatur selbst festgelegt.",
+  "settings.modules.originKind.project": "Kommt mit dem Ordner, in dem diese Kreatur arbeitet.",
   "settings.modules.originKind.plugin": "Von einem Plugin hinzugefügt.",
   "settings.modules.originKind.mcp": "Wird von einem MCP-Server bereitgestellt.",
   "settings.modules.originKind.runtime": "Während der Laufzeit der Kreatur hinzugefügt.",
@@ -58,6 +61,6 @@ export default {
   "settings.moduleForm.saveError": "Speichern fehlgeschlagen",
   "settings.moduleForm.operationError": "Vorgang fehlgeschlagen",
   "settings.moduleForm.deepseekUnavailable":
-    "Der DeepSeek-API-Schlüssel fehlt. Ausführen: {command}",
-  "settings.moduleForm.codexUnavailable": "Codex ist nicht verbunden. Ausführen: {command}",
+    "Der DeepSeek-API-Schlüssel fehlt. Führe aus: {command}",
+  "settings.moduleForm.codexUnavailable": "Codex ist nicht verbunden. Führe aus: {command}",
 }

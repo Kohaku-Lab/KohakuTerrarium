@@ -2,8 +2,8 @@
 
 WORDS = {
     # The end of a session
-    "Session saved. To resume:": "セッションを保存しました。続けるには:",
-    'Session "{title}" saved. To resume:': "セッション「{title}」を保存しました。続けるには:",
+    "Session saved. To resume:": "セッションを保存しました。再開するには：",
+    'Session "{title}" saved. To resume:': "セッション「{title}」を保存しました。再開するには：",
     # Shared
     "{n} message": "メッセージ {n} 件",
     "{n} messages": "メッセージ {n} 件",
@@ -12,14 +12,14 @@ WORDS = {
     "Your account is limited on this server and cannot run /{name}.": (
         "このサーバーではアカウントが制限されており、/{name} は実行できません。"
     ),
-    "No agent context.": "ここには対象のクリーチャーがありません。",
-    "no creature context": "ここには対象のクリーチャーがありません",
+    "There is no creature here.": "ここには対象のクリーチャーがありません。",
+    "no creature here": "ここには対象のクリーチャーがありません",
     "no focused creature": "フォーカス中のクリーチャーがありません",
     "No creature selected": "クリーチャーが選ばれていません",
     "unknown creature: {name}": "不明なクリーチャー：{name}",
-    "No agent / session store in context.": "クリーチャーまたは保存されたセッションがありません。",
+    "There is no creature here, or no saved session.": "クリーチャーまたは保存されたセッションがありません。",
     "Failed to parse arguments: {error}": "引数を読み取れません：{error}",
-    "Working directory: {path}": "作業ディレクトリ：{path}",
+    "Working directory: {path}": "作業フォルダー：{path}",
     "enabled": "有効",
     "disabled": "無効",
     "running": "実行中",
@@ -30,10 +30,10 @@ WORDS = {
     "status": "状態",
     # What each command does
     "List or switch the live branch of a turn (regen / edit alternatives)": (
-        "ターンの使用中のブランチを一覧・切り替え（regen / edit で生まれた別案）"
+        "ターンの使用中の分岐を一覧・切り替え（regen / edit で生まれた別案）"
     ),
     "Ask a context-aware side question; --continue/--open/--stop JOB_ID": (
-        "今のコンテキストについて別の会話で質問（--continue/--open/--stop JOB_ID）"
+        "今のコンテキストについてサイド会話で質問（--continue/--open/--stop JOB_ID）"
     ),
     "List channels the focused creature participates in": (
         "フォーカス中のクリーチャーが参加するチャンネルを一覧"
@@ -53,8 +53,8 @@ WORDS = {
     "Fork the current session into a new file": "今のセッションを新しいファイルに分岐",
     "Show available commands": "使えるコマンドを表示",
     "List running jobs for the focused creature": "フォーカス中のクリーチャーの実行中ジョブを一覧",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
-        "メモリを表示・変更：[名前] | set <名前> <内容> | share <名前> | keep <名前> | delete <名前> | clear | from <プロジェクト>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "メモリを表示・変更：[名前] | set <名前> <内容> | share <名前> | keep <名前> | delete <名前> | before <名前> | back <名前> [番号] | clear | from <プロジェクト>"
     ),
     "<name>": "<名前>",
     "<text>": "<内容>",
@@ -90,7 +90,7 @@ WORDS = {
         "未送信のメッセージ：一覧、send [NUMBER] で送信、drop [NUMBER] で破棄"
     ),
     "Show or switch the creature's working directory: /workspace [<path>]": (
-        "クリーチャーの作業ディレクトリを表示・切り替え：/workspace [<path>]"
+        "クリーチャーの作業フォルダーを表示・切り替え：/workspace [<path>]"
     ),
     "Manage drives with a goal (set/show/list/pause/…)": "目標のあるドライブを管理（set/show/list/pause/…）",
     "Desktops of the creatures: list, reset, delete <id>": (
@@ -100,32 +100,32 @@ WORDS = {
         "継続モード：タスクが終わるまで作業を続ける（on/off/status）"
     ),
     # /branch, /regen, /edit, /fork
-    "No branches recorded yet.": "まだブランチはありません。",
+    "No branches recorded yet.": "まだ分岐はありません。",
     "turn {turn} edit {n}/{count}: branches {branches} — {preview!r}": (
-        "ターン {turn} 編集 {n}/{count}：ブランチ {branches} — {preview!r}"
+        "ターン {turn} 編集 {n}/{count}：分岐 {branches} — {preview!r}"
     ),
     "turn {turn} regen 1..{count}: branches {branches} (latest: {latest})": (
-        "ターン {turn} 再生成 1..{count}：ブランチ {branches}（最新：{latest}）"
+        "ターン {turn} 再生成 1..{count}：分岐 {branches}（最新：{latest}）"
     ),
     "No multi-branch turns yet — every turn has a single live response.": (
-        "複数のブランチを持つターンはまだありません。どのターンも回答は 1 つです。"
+        "複数の分岐を持つターンはまだありません。どのターンも回答は 1 つです。"
     ),
     "Turns with alternatives:": "別案のあるターン：",
     "Use '/branch <turn> <branch_id>' to switch.": (
         "/branch <turn> <branch_id> で切り替えます。"
     ),
     "Switched every turn back to its latest branch ({messages}).": (
-        "すべてのターンを最新のブランチに戻しました（{messages}）。"
+        "すべてのターンを最新の分岐に戻しました（{messages}）。"
     ),
     "turn_index and branch_id must be integers.": (
         "turn_index と branch_id は整数で指定してください。"
     ),
     "Turn {turn} has no recorded events.": "ターン {turn} には記録がありません。",
     "Turn {turn} has no branch {branch}. Available: {branches}": (
-        "ターン {turn} にブランチ {branch} はありません。選べるもの：{branches}"
+        "ターン {turn} に分岐 {branch} はありません。選べるもの：{branches}"
     ),
     "Switched turn {turn} → branch {branch} ({messages} live).": (
-        "ターン {turn} を切り替えました → ブランチ {branch}（現在 {messages}）。"
+        "ターン {turn} を切り替えました → 分岐 {branch}（現在 {messages}）。"
     ),
     "Regenerating last response...": "直前の回答を再生成しています…",
     "Index {index} out of range (conversation has {messages})": (
@@ -171,7 +171,7 @@ WORDS = {
     "Compaction not configured.": "圧縮は設定されていません。",
     "Compaction already in progress.": "すでに圧縮中です。",
     "Compaction already in progress": "すでに圧縮中です",
-    "Compaction unavailable — no controller is bound to this creature.": (
+    "Cannot compact: this creature has no controller.": (
         "圧縮できません。このクリーチャーにはコントローラーがありません。"
     ),
     "Compaction unavailable": "圧縮できません",
@@ -199,16 +199,16 @@ WORDS = {
     "No environment variables visible.": "表示できる環境変数はありません。",
     "Environment ({n} vars):": "環境変数（{n} 個）：",
     "There is no terminal to leave here. The session runs on the server and goes on when you close this page; stop it from the session list.": (
-        "ここには終了する端末がありません。セッションはサーバーで動いており、このページを閉じても続きます。止めるにはセッション一覧から操作してください。"
+        "ここには終了するターミナルがありません。セッションはサーバーで動いており、このページを閉じても続きます。止めるにはセッション一覧から操作してください。"
     ),
     "Exiting session.": "セッションを終了します。",
     "Are you sure you want to exit this session?": "このセッションを終了しますか？",
-    "This creature has no workspace controller.": "このクリーチャーは作業ディレクトリを扱えません。",
-    "Working directory → {path}": "作業ディレクトリ → {path}",
+    "The working folder of this creature cannot be switched.": "このクリーチャーは作業フォルダーを扱えません。",
+    "Working directory → {path}": "作業フォルダー → {path}",
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
-        "この設定画面には端末が必要です。ここではアプリの設定ページを開いてください。"
+        "この設定画面にはターミナルが必要です。ここではアプリの設定ページを開いてください。"
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same changes, or\nedit {files} directly.": (
         "設定画面は Rich CLI でだけ使えます。\n同じ変更はシェルの `kt config` でできます。\n{files} を直接編集してもかまいません。"
     ),
     "Settings overlay unavailable in this frontend": "この画面では設定を開けません",
@@ -217,8 +217,7 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "システムプロンプトを読み取れません：{error}",
     "(system prompt is empty)": "（システムプロンプトは空です）",
-    "The model was told of these parts beside its messages. They become "
-    "part of the sent prompt with the next compaction: {parts}": (
+    "The model was told about these parts along with its messages. They become part of the system prompt with the next compaction: {parts}": (
         "モデルは次の部分をメッセージに添えて知らされています。次の圧縮で、送信されるプロンプト自体に入ります：{parts}"
     ),
     # /help
@@ -229,20 +228,20 @@ WORDS = {
     "Submit message": "メッセージを送信",
     "Insert newline": "改行を入れる",
     "Go on in a new line": "次の行に続ける",
-    "Move in buffer (falls through to history at edges)": "入力内を移動（端では履歴へ）",
+    "Move in the input (at its start or end: through the history)": "入力内を移動（端では履歴へ）",
     "Force prev / next in history": "履歴の前／次へ",
     "Reverse-incremental history search": "履歴をさかのぼって検索",
     "Start / end of line": "行頭／行末",
     "Delete previous word": "前の単語を削除",
-    "Kill to end / start of line": "行末／行頭まで切り取り",
-    "Yank (paste kill-ring)": "切り取った文字を貼り付け",
+    "Cut to end / start of line": "行末／行頭まで切り取り",
+    "Paste what was cut last": "切り取った文字を貼り付け",
     "Interrupt the running creature": "実行中のクリーチャーを中断",
     "Clear input, or Ctrl+C again to interrupt": "入力を消去。もう一度 Ctrl+C で中断",
     "Quit": "終了",
     "Clear the screen": "画面を消去",
     "Expand/collapse the most recent tool block": "直近のツールブロックを開く／閉じる",
     "Send the running tool to background": "実行中のツールをバックグラウンドへ",
-    "Cancel the most recent backgrounded tool": "直近のバックグラウンドのツールを中止",
+    "Cancel the most recent backgrounded tool": "直近のバックグラウンドのツールをキャンセル",
     "Open slash-command hint bar (try /model, /help, /exit)": (
         "スラッシュコマンドの候補を開く（/model、/help、/exit など）"
     ),
@@ -256,8 +255,8 @@ WORDS = {
         "Rich CLI のモデル選択（引数なしの `/model` で開く）："
     ),
     "Move through the models": "モデルの一覧を移動",
-    "Cycle variation option on the hovered row": "選択中の行のバリエーションを切り替え",
-    "Switch which variation group is being cycled": "切り替えるバリエーションのグループを変更",
+    "Switch the variation of the selected row": "選択中の行のバリエーションを切り替え",
+    "Go to another group of variations": "切り替えるバリエーションのグループを変更",
     "Apply the selected model + variations": "選んだモデルとバリエーションを適用",
     "Cancel": "キャンセル",
     "TUI model picker (opens on `/model` with no args or F3):": (
@@ -265,13 +264,17 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "メモリは空です",
+    "'{words}' still stands in '{name}'": "「{words}」は「{name}」にまだ残っています",
+    "Deleted: {names}. /memory back <name> brings one back": "削除済み: {names}。/memory back <名前> で元に戻せます",
+    "Nothing is known of what '{name}' said before": "「{name}」の以前の内容はわかりません",
+    "/memory back {name} [number] saves one of them again": "/memory back {name} [番号] でそのひとつを保存し直します",
     "There is no former project '{name}' here": "ここに以前のプロジェクト「{name}」はありません",
     "{name} had {n} kept notes, and its folder is gone. If it is this project "
     "under its former name: /memory from {name}": (
-        "{name} には長期メモが {n} 件ありましたが、フォルダーがなくなっています。このプロジェクトの以前の名前なら: /memory from {name}"
+        "{name} には長期ノートが {n} 件ありましたが、フォルダーがなくなっています。このプロジェクトの以前の名前なら: /memory from {name}"
     ),
     "[{n} characters in all: /memory {name}]": "[全部で {n} 文字: /memory {name}]",
-    "Not read, too large or no text: {files}": "読めませんでした（大きすぎるか、テキストではありません）: {files}",
+    "Not read, too large or no text: {files}": "読めませんでした（大きすぎるか、テキストではありません）：{files}",
     "There is no note '{name}'": "「{name}」というノートはありません",
     "What should '{name}' say?": "「{name}」に何と書きますか？",
     "Not done: '{name}' says something else already:\n{text}": (
@@ -311,7 +314,7 @@ WORDS = {
         "切り替え：/model <provider>/<name>（例：/model codex/gpt-6.2-sol、/model openai/gpt-6.2-sol@reasoning=high）"
     ),
     "Switch Model": "モデルを切り替え",
-    "No agent context for model switching.": "モデルを切り替えるクリーチャーがありません。",
+    "There is no creature here whose model could be switched.": "モデルを切り替えるクリーチャーがありません。",
     "Switched to: {name}": "切り替えました：{name}",
     "Model switched to {name}": "モデルを {name} に切り替えました",
     # /module, /plugin, /tool_options
@@ -332,8 +335,8 @@ WORDS = {
     "{n} opt": "設定 {n} 個",
     "(priority {n})": "（優先度 {n}）",
     "from {origin}": "提供元：{origin}",
-    "No runtime-mutable options.": "実行中に変更できる設定はありません。",
-    "{name} has no runtime-mutable options.": "{name} には実行中に変更できる設定がありません。",
+    "No options that can be changed while running.": "実行中に変更できる設定はありません。",
+    "{name} has no options that can be changed while running.": "{name} には実行中に変更できる設定がありません。",
     "Options:": "設定：",
     "options:": "設定：",
     "unavailable: {value} — {reason}": "使えません：{value} — {reason}",
@@ -341,8 +344,11 @@ WORDS = {
     "Plugin '{name}' enabled.": "プラグイン「{name}」を有効にしました。",
     "Plugin '{name}' disabled.": "プラグイン「{name}」を無効にしました。",
     "Tool '{name}' turned on.": "ツール「{name}」を有効にしました。",
-    "Tool '{name}' turned off.": "ツール「{name}」を無効にしました。",
-    "No {name} helper.": "{name} が使えません。",
+    "Tool '{name}' turned off, for its sub-agents too.": "ツール「{name}」を無効にしました。サブエージェントも使えません。",
+    "Sub-agents": "サブエージェント",
+    "Sub-agent '{name}' turned on.": "サブエージェント「{name}」を有効にしました。",
+    "Sub-agent '{name}' turned off.": "サブエージェント「{name}」を無効にしました。",
+    "{name} is not available here.": "{name} が使えません。",
     "Reset all options on {name} to defaults.": "{name} の設定をすべて既定値に戻しました。",
     "Cleared overrides on {name}.": "{name} の上書きを消去しました。",
     "Unknown option {key!r} for {name}.": "{name} に {key!r} という設定はありません。",
@@ -351,7 +357,7 @@ WORDS = {
     "No $EDITOR / $VISUAL set. Use /module set <name> <key> <value> for individual edits.": (
         "$EDITOR / $VISUAL が設定されていません。/module set <name> <key> <value> で個別に変更できます。"
     ),
-    "Edit cancelled (file unchanged).": "編集を取り消しました（ファイルは変わっていません）。",
+    "Edit cancelled (file unchanged).": "編集をキャンセルしました（ファイルは変わっていません）。",
     "Validation failed: {error}. (No changes applied.)": (
         "検証に失敗しました：{error}（変更は適用していません。）"
     ),
@@ -362,7 +368,7 @@ WORDS = {
     "Select a plugin to toggle it, or use /plugin enable|disable <name>": (
         "プラグインを選んで切り替えるか、/plugin enable|disable <name> を使います"
     ),
-    "Tip: /module covers plugins + provider-native tools in one surface.": (
+    "Tip: /module covers plugins + provider-native tools in one place.": (
         "ヒント：/module ならプラグインとプロバイダー標準ツールをまとめて扱えます。"
     ),
     "This creature does not expose native_tool_options.": (
@@ -376,7 +382,7 @@ WORDS = {
     "Set {name}: {options}": "{name} を設定しました：{options}",
     "Expected key=value, got {text!r}": "key=value の形で書いてください（入力：{text!r}）",
     "Missing key in {text!r}": "{text!r} に名前がありません",
-    "No registry available.": "ツールの一覧がありません。",
+    "There is no list of tools here.": "ツールの一覧がありません。",
     "(defaults)": "（既定値）",
     "No provider-native tools with editable options on this creature.": (
         "このクリーチャーには設定を変更できるプロバイダー標準ツールがありません。"
@@ -390,7 +396,7 @@ WORDS = {
     "Tool: {name}": "ツール：{name}",
     "(no editable options)": "（変更できる設定なし）",
     # /skill
-    "No skill registry on this creature.": "このクリーチャーではスキルを使えません。",
+    "This creature cannot use skills.": "このクリーチャーではスキルを使えません。",
     "Unknown /skill subcommand: {name!r}. Use list / enable / disable / toggle / show.": (
         "/skill の不明なサブコマンド：{name!r}。list / enable / disable / toggle / show が使えます。"
     ),
@@ -422,7 +428,7 @@ WORDS = {
     "{name} is already stopped": "{name} はすでに停止しています",
     "stop failed: {error}": "停止できませんでした：{error}",
     "Stopped {name}": "{name} を停止しました",
-    "No trigger manager on this creature.": "このクリーチャーではトリガーを使えません。",
+    "This creature cannot use triggers.": "このクリーチャーではトリガーを使えません。",
     "Failed to list triggers: {error}": "トリガーを一覧できません：{error}",
     "No active triggers.": "有効なトリガーはありません。",
     "Active triggers ({n}):": "有効なトリガー（{n}）：",
@@ -462,7 +468,7 @@ WORDS = {
         "ターン {turn}、メッセージ {message}、パート {part}：{url}"
     ),
     "Only this branch's context will change; recorded events are preserved.": (
-        "変わるのはこのブランチのコンテキストだけで、記録されたイベントは残ります。"
+        "変わるのはこの分岐のコンテキストだけで、記録されたイベントは残ります。"
     ),
     "Confirm with {command}": "確定するには {command}",
     # /drives and /goal
@@ -472,15 +478,15 @@ WORDS = {
     "Drive woken": "ドライブを起こしました",
     "Drive paused": "ドライブを一時停止しました",
     "Drive resumed": "ドライブを再開しました",
-    "Drive cancelled": "ドライブを取り消しました",
+    "Drive cancelled": "ドライブをキャンセルしました",
     "No drives in this graph.": "このグラフにドライブはありません。",
     "no such drive: {name}": "そのドライブはありません：{name}",
     "recorded progress on {name}": "{name} の進捗を記録しました",
-    "/drives needs a running terrarium service; none is available in this context": (
+    "/drives needs a running terrarium; there is none here": (
         "/drives には実行中のテラリウムが必要ですが、ここにはありません"
     ),
     "/drives has no focused creature to act on": "/drives の対象になるクリーチャーにフォーカスしていません",
-    "this mutation needs --revision N; run /drives show <id> to read it": (
+    "this change needs --revision N; run /drives show <id> to read it": (
         "この変更には --revision N が必要です。/drives show <id> で確認できます"
     ),
     "--{name} must be an integer, got {value!r}": (
@@ -510,26 +516,26 @@ WORDS = {
     "Drive assigned to {name}": "ドライブを {name} に渡しました",
     "No live drives with a goal in this graph.": "このグラフに、目標のある進行中のドライブはありません。",
     "No live drive with a goal for this creature.": "このクリーチャーに、目標のある進行中のドライブはありません。",
-    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list はグラフにある、目標のある進行中のドライブを表示し、show <id> は終わったものも表示します。id を省くと、フォーカス中のクリーチャーの該当するドライブが選ばれます。resume は手動のドライブを次の 1 ターン進め、resume <id> は取り消したドライブを再び始めます",
-    "/goal needs a running terrarium; none is available in this context": (
+    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list はグラフにある、目標のある進行中のドライブを表示し、show <id> は終わったものも表示します。id を省くと、フォーカス中のクリーチャーの該当するドライブが選ばれます。resume は手動のドライブを次の 1 ターン進め、resume <id> はキャンセルしたドライブを再び始めます",
+    "/goal needs a running terrarium; there is none here": (
         "/goal には実行中のテラリウムが必要ですが、ここにはありません"
     ),
     "/goal has no focused creature to act on": "/goal の対象になるクリーチャーにフォーカスしていません",
-    "/goal principal must be a user actor": "/goal を実行できるのはユーザーだけです",
+    "only the user can use /goal": "/goal を実行できるのはユーザーだけです",
     "note: {text}": "補足：{text}",
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual：今 1 ターン進みます。次は /goal resume で進めます"
     ),
     "(+{n} more)": "（ほか {n} 件）",
-    "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "ほかに進行中のドライブが {n} 件あります：{drives}。/goal pause|cancel <id> で一時停止・取り消しできます",
-    "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "ほかに進行中のドライブが {n} 件あります：{drives}。/goal pause|cancel <id> で一時停止・取り消しできます",
+    "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "ほかに進行中のドライブが {n} 件あります：{drives}。/goal pause|cancel <id> で一時停止・キャンセルできます",
+    "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "ほかに進行中のドライブが {n} 件あります：{drives}。/goal pause|cancel <id> で一時停止・キャンセルできます",
     "drive {name} has no goal (kind={kind!r}); use /drives for it": "ドライブ {name} には目標がありません（kind={kind!r}）。/drives を使ってください",
     "cannot {action} drive {name}: status is {status}; eligible statuses: {allowed}": "ドライブ {name} に {action} はできません。状態は {status}、可能な状態：{allowed}",
     "no drive eligible to {action} (statuses: {allowed}; give an id)": "{action} できるドライブがありません（状態：{allowed}。id を指定してください）",
     "completion rejected: {error}": "完了にできません：{error}",
     "invalid goal: {error}": "目標が正しくありません：{error}",
     "drives with a goal are not enabled on this terrarium; enable them in Drive settings": "このテラリウムでは目標のあるドライブが有効になっていません。ドライブの設定で有効にしてください",
-    "at the drive limit: {error}; pause or cancel a live drive (/goal list, then /goal pause|cancel <id>) before setting another": "ドライブの数が上限です：{error}。先に 1 つ一時停止するか取り消してください（/goal list、次に /goal pause|cancel <id>）",
+    "at the drive limit: {error}; pause or cancel a live drive (/goal list, then /goal pause|cancel <id>) before setting another": "ドライブの数が上限です：{error}。先に 1 つ一時停止するかキャンセルしてください（/goal list、次に /goal pause|cancel <id>）",
     "conflict: {error}; refresh and retry": "競合：{error}。更新してからもう一度試してください",
     "Started by {who}": "{who}が開始",
     "Resumed by {who}": "{who}が再開",
@@ -539,16 +545,16 @@ WORDS = {
     "Paused by {who}": "{who}が一時停止",
     "Completed by {who}": "{who}が完了",
     "Marked as failed by {who}": "{who}が失敗と記録",
-    "Cancelled by {who}": "{who}が取り消し",
-    "Retired by {who}": "{who}が片付け",
+    "Cancelled by {who}": "{who}がキャンセル",
+    "Retired by {who}": "{who}が保管",
     "Paused: the user interrupted its turn": "一時停止：ユーザーがターンを中断しました",
     "the user": "ユーザー",
     # /persistent and /computer
     "Persistent mode is off.": "継続モードはオフです。",
     "Persistent mode is on (for {time}).": "継続モードはオンです（{time} 経過）。",
     "Paused until your next message.": "次のメッセージまで一時停止しています。",
-    "{n} wake pending:": "予定された起床 {n} 件：",
-    "{n} wakes pending:": "予定された起床 {n} 件：",
+    "{n} wake pending:": "目を覚ます予定 {n} 件：",
+    "{n} wakes pending:": "目を覚ます予定 {n} 件：",
     "Next check in {time}.": "次の確認は {time} 後です。",
     "Next check now.": "今から確認します。",
     "About to ask the agent whether the task is finished.": (
@@ -558,13 +564,13 @@ WORDS = {
     "in {time}": "{time} 後",
     "{time} overdue": "{time} 超過",
     "/computer [list] shows the desktops that are kept, /computer reset starts this creature's desktop over, /computer delete <id> removes one": (
-        "/computer [list] は残っているデスクトップを表示、/computer reset はこのクリーチャーのデスクトップを最初から、/computer delete <id> は 1 つ削除"
+        "/computer [list] は残っているデスクトップを表示、/computer reset はこのクリーチャーのデスクトップを最初からやり直し、/computer delete <id> は 1 つ削除します"
     ),
     (
         "This desktop is yours and is not started over; sign it out in "
         "Settings > Computer and browser."
     ): (
-        "このデスクトップはあなたのもので、最初からにはなりません。設定の「コンピューターとブラウザー」でサインアウトしてください。"
+        "このデスクトップはあなたのものなので、最初からやり直すことはできません。設定の「コンピューターとブラウザー」でログアウトしてください。"
     ),
     "The next use starts a new desktop.": "次に使うと新しいデスクトップで始まります。",
     "No desktop is kept.": "残っているデスクトップはありません。",
@@ -572,14 +578,14 @@ WORDS = {
     "{name} is deleted.": "{name} を削除しました。",
     "size unknown": "サイズ不明",
     "session {id}": "セッション {id}",
-    "No model is connected": "モデルがつながっていません",
+    "No model is connected": "モデルが接続されていません",
     "Model profile not found: {name}. Did you mean {names}?": (
         "「{name}」というモデルはありません。{names} のことですか？"
     ),
     "Model profile not found: {name}": "「{name}」というモデルはありません。",
     "The service of the model cannot be reached": "モデルのサービスに接続できません",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
-        "{command} でモデルをつないでから、メッセージをもう一度送ってください。会話はそのまま残っています。"
+        "{command} でモデルを接続してから、メッセージをもう一度送ってください。会話はそのまま残っています。"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} のサービスが応答しません。",

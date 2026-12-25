@@ -181,9 +181,9 @@ async def test_a_worker_that_only_adds_starts_nothing_without_the_approvals(
         await lifecycle.stop_session(one.service, session.session_id)
         toggle = one.service.toggle_plugin
 
-        async def cut(*args):
+        async def cut(*args, **how):
             await one.leave()
-            return await toggle(*args)
+            return await toggle(*args, **how)
 
         monkeypatch.setattr(one.service, "toggle_plugin", cut)
         with pytest.raises(UnansweredError):

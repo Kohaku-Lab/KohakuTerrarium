@@ -13,6 +13,7 @@ import asyncio
 import os
 import ssl
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any
@@ -112,6 +113,8 @@ class HandshakeObserver:
         self.failure: HTTPOutcome | None = None
         self.last: HTTPOutcome | None = None
         self._armed = True
+        # Raises for an address that the creature may not reach.
+        self.check: Callable[[str], None] = lambda url: None
 
     def disarm(self) -> None:
         """Stop treating errors as handshake failures (the connect finished)."""
@@ -167,7 +170,12 @@ class HandshakeObserver:
                     "request": [auth.check_request],
                     "response": [auth.on_response],
                 }
+        hooks = kwargs.setdefault("event_hooks", {})
+        hooks["request"] = [self._check_address, *hooks.get("request", ())]
         return ObservingClient(self, **kwargs)
+
+    async def _check_address(self, request: httpx.Request) -> None:
+        self.check(str(request.url))
 
 
 class ObservingClient(httpx.AsyncClient):

@@ -5,6 +5,7 @@ reads of it with the next message.
 """
 
 import asyncio
+import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -197,6 +198,48 @@ def test_a_pearl_changed_while_its_session_is_closed_is_so_when_it_goes_on(
     assert client.delete(session.at("Plan")).status_code == 200
     assert client.get(session.at("Plan")).status_code == 404
     assert session.client.get("/api/pearls/nowhere/alice/x").status_code == 404
+
+
+@pytest.mark.parametrize("ends", ["once the user has the answer", "before the note"])
+def test_what_the_user_saved_outlives_a_kt_that_is_killed(
+    client, llm, tmp_path, monkeypatch, ends
+):
+    session = Session(client, tmp_path)
+    left = tmp_path / "left.kohakutr"
+    tell_change = creature_pearls.tell_change
+
+    def kill() -> None:
+        """Keep what is on the disk now."""
+        with (
+            closing(sqlite3.connect(session.file)) as source,
+            closing(sqlite3.connect(left)) as target,
+        ):
+            source.backup(target)
+
+    async def killed_there(*args):
+        kill()
+        await tell_change(*args)
+
+    if ends == "before the note":
+        monkeypatch.setattr(creature_pearls, "tell_change", killed_there)
+        assert session.save("Plan", content="# Water the fern").status_code == 200
+    else:
+        kept = client.post(f"{session.at('Clock')}/state", json={"state": {"tab": 2}})
+        assert kept.status_code == 200, kept.text
+        assert session.save("Plan", content="# Water the fern").status_code == 200
+        kill()
+    monkeypatch.setattr(creature_pearls, "tell_change", tell_change)
+    session.close()
+    left.replace(session.file)
+
+    session.resume()
+    assert session.newest("Plan")["text"] == "# Water the fern"
+    assert len(session.in_chat("Plan")["versions"]) == 2
+    if ends != "before the note":
+        assert session.read("Clock")["state"] == {"tab": 2}
+    for _ in range(2):
+        session.say("what now")
+        assert str(llm.call_log[-1]).count("# Water the fern") == 1
 
 
 def test_a_change_whose_session_ends_before_the_creature_hears_is_told_when_it_goes_on(

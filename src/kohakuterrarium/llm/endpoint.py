@@ -3,10 +3,14 @@
 import asyncio
 import ipaddress
 import socket
+from collections.abc import Callable
+from typing import Any
 from urllib.parse import urlsplit
 
 _NEAR_NAMES = (".local", ".lan", ".internal", ".home.arpa")
 _KNOCK_SECONDS = 2.0
+# Without a word from a server on this network, and to reach it.
+_NEAR_SILENT_S, _NEAR_CONNECT_S = 3600.0, 30.0
 # Addresses that a network among one's own computers, such as Tailscale, gives out.
 _SHARED = ipaddress.ip_network("100.64.0.0/10")
 
@@ -52,6 +56,14 @@ def is_this_computer(base_url: str) -> bool:
     except ValueError:
         return False
     return address.is_loopback or address.is_unspecified
+
+
+def near_patience(timeout: Callable[..., Any], seconds: float) -> Any:
+    """The ``timeout`` of an SDK, of ``seconds`` elsewhere, for a server on this network.
+
+    A model of one's own may read a long prompt for many minutes before its first word.
+    """
+    return timeout(max(seconds, _NEAR_SILENT_S), connect=_NEAR_CONNECT_S)
 
 
 async def listens(base_url: str) -> bool:

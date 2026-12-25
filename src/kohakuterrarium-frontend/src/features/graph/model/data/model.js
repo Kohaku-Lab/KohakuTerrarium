@@ -64,6 +64,7 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     status: creatureStatus(raw),
     // It waits for an answer of the user.
     asks: raw.turn?.state === "waiting" || !!raw.turn?.questions?.some((one) => one.wait),
+    interrupted: raw.turn?.state === "interrupted",
     // The service of its model does not answer.
     outage: !!raw.turn?.outage && !raw.turn.outage.who,
     ...absenceOf(raw),

@@ -339,7 +339,7 @@ class ModelPickerModal(ModalScreen[bool]):
         switch = getattr(self._agent, "switch_model", None)
         if not callable(switch):
             self._set_status(
-                f"[red]{say('No agent context for model switching.')}[/red]"
+                f"[red]{say('There is no creature here.')}[/red]"
             )
             return
         try:

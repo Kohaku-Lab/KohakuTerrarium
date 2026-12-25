@@ -18,7 +18,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.api.routes.looks import get_looks
-from kohakuterrarium.api.routes.persistence.coming_rows import is_restoring
+from kohakuterrarium.api.routes.persistence.lists.coming_rows import is_restoring
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
     detachable,
@@ -41,6 +41,7 @@ from kohakuterrarium.api.start_errors import start_errors_told
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.looks.made import MadeLooks
+from kohakuterrarium.studio.node.sessions.here import ask_here, runs_here
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import home_member
@@ -53,6 +54,9 @@ from kohakuterrarium.terrarium.multi_node.service import (
     MultiNodeTerrariumService,
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 router = Router()
 
@@ -106,11 +110,24 @@ async def _run_lifecycle_action(
             key,
             lambda: end(service, session_id),
             intent=f"{verb}:{conversation_id}",
+            ends=True,
         )
     except RuntimeError as exc:
         if "conflicting resume request" in str(exc):
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         raise
+
+
+async def _put_practice_away(service: TerrariumService) -> dict[str, str]:
+    """End a practice session that is over, now that there is a real one: ``put_away``, its id."""
+    if not runs_here(service):
+        return {}
+    try:
+        ended = await ask_here(service, "tutorial.put_away")
+    except Exception as error:  # noqa: BLE001 - the session that was asked for runs
+        logger.warning("The practice session was not ended", error=str(error))
+        ended = ""
+    return {"put_away": ended} if ended else {}
 
 
 @router.post("/creature")
@@ -142,7 +159,8 @@ async def create_creature_session(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
-        return {**session.to_dict(), "status": "running"}
+        away = await _put_practice_away(service)
+        return {**session.to_dict(), "status": "running", **away}
 
 
 @router.post("/terrarium")
@@ -170,7 +188,8 @@ async def create_terrarium_session(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
-        return {**session.to_dict(), "status": "running"}
+        away = await _put_practice_away(service)
+        return {**session.to_dict(), "status": "running", **away}
 
 
 # Compatibility routes preserve historical response identifiers while using the
@@ -209,6 +228,7 @@ async def create_agent_compat(
             "agent_id": creature_id,
             "session_id": session.session_id,
             "status": "running",
+            **await _put_practice_away(service),
         }
 
 
@@ -236,7 +256,8 @@ async def create_terrarium_compat(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
-        return {"terrarium_id": session.session_id, "status": "running"}
+        away = await _put_practice_away(service)
+        return {"terrarium_id": session.session_id, "status": "running", **away}
 
 
 @router.post("/agents/{creature_id}/rename")
