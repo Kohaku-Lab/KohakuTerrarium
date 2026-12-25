@@ -261,6 +261,8 @@ def test_a_change_acts_in_the_running_trial(studio):
     sid = studio.raising()["trial"]["session_id"]
     studio.ask("DELETE", f"/studio/creatures/{studio.name}?confirm=true")
     assert sid not in [row["session_id"] for row in studio.ask("GET", "/sessions/open")]
+    left = studio.ask("GET", "/sessions?hidden=false&refresh=true")
+    assert (left["sessions"], left["hidden"]) == ([], 2)
 
 
 def test_a_creature_under_a_name_that_is_free_again_is_a_new_one(studio):

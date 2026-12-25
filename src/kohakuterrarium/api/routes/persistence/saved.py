@@ -295,6 +295,8 @@ def _list_via_index(
     away: frozenset[str] = frozenset()
     hidden = 0
     tries = {name for name, by in kept.items() if by["kind"] == STUDIO}
+    if running is not None:
+        tries |= {row["name"] for row in index.rows() if row.get("studio")}
     if running is not None and (marks.hidden or tries):
         rows = index.matching(only=only, **query)
         away = out_of_sight(marks.hidden, rows, running) | tries

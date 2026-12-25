@@ -39,8 +39,6 @@ class Raised:
     before: str = ""
     # What the user went back from, which the keeper has not heard yet.
     went_back: str = ""
-    # The session files of conversations that were started over or outlived it.
-    ended: tuple[str, ...] = ()
     # The name its folder has now, once it was renamed.
     moved_to: str = ""
 
@@ -78,7 +76,6 @@ class Records:
         """The record goes along to ``new``; ``old`` says where it went."""
         moved = self._known.pop(_key(old), None) or Raised(str(old))
         moved.folder, moved.moved_to = str(new), ""
-        moved.ended += self.of(new).ended
         self._known[_key(new)] = moved
         if _key(old) != _key(new):
             self._known[_key(old)] = Raised(str(old), moved_to=Path(new).name)
@@ -89,7 +86,7 @@ class Records:
         return {
             path: one.folder
             for one in self._known.values()
-            for path in (one.trial, one.keeper, *one.ended)
+            for path in (one.trial, one.keeper)
             if path
         }
 
@@ -101,11 +98,7 @@ class Records:
         ]
 
     def forget(self, folder: str | Path) -> None:
-        """Nothing is known of a creature there, but which conversations were tries."""
-        one = self._known.pop(_key(folder), Raised(str(folder)))
-        ended = tuple(filter(None, (*one.ended, one.trial, one.keeper)))
-        if ended:
-            self._known[_key(folder)] = Raised(str(folder), ended=ended)
+        self._known.pop(_key(folder), None)
 
     def keys(self) -> list[str]:
         """What tells the creatures apart."""
