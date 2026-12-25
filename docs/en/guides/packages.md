@@ -137,7 +137,18 @@ my-pack/
 
 A plugin that your package had and has no more stays in the manifest for the configs that
 name it: `replaced_by: <the plugin to use now>` on its entry. Such a creature starts, the
-user reads what to use, and no list offers the old one.
+user reads what to use, and no list offers the old one. When no plugin takes its place,
+write `gone: true` instead; the user then reads the `description` of the entry, in their
+language where `description_i18n` has it:
+
+```yaml
+plugins:
+  - name: old_jar
+    module: my_pack.plugins.old_jar     # what the configs name
+    class: OldJarPlugin
+    gone: true
+    description: "The jar closes by itself now."
+```
 
 Under `description_i18n` a `description`, of the package or of one entry, is said in other
 languages; the page and `kt-ui` show the one of the user:
