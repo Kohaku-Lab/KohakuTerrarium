@@ -5,6 +5,7 @@
       <span class="flex-1 min-w-0 [overflow-wrap:anywhere] text-warm-700 dark:text-warm-200">{{ t("raise.talk.fault") }} {{ here.fault }}</span>
       <button type="button" class="shrink-0 text-iolite dark:text-iolite-light hover:underline" data-test="raise-mend" @click="raised.askKeeper(t('raise.talk.mendText', { fault: here.fault }))">{{ t("raise.talk.mend") }}</button>
     </div>
+    <NeedsBand :needs="raised.state.value?.needs" :give="raised.give" />
     <p v-if="error && here?.session_id" class="shrink-0 px-4 py-2 kt-text-caption text-coral [overflow-wrap:anywhere]" role="alert">{{ error }}</p>
     <div class="flex-1 min-h-0" @focusin="kind === 'trial' && raised.beforeTrying()">
       <RaiseChat v-if="here?.session_id" :key="here.session_id" :session-id="here.session_id" :revision="here.revision || ''" :mendable="kind === 'trial'" @mend="(notes) => raised.askKeeper(t('raise.talk.mendNotes', { notes }))" />
@@ -16,6 +17,7 @@
 <script setup>
 import { computed, watch } from "vue"
 
+import NeedsBand from "@/features/studio/raise/needs/NeedsBand.vue"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useI18n } from "@/platform/i18n/i18n"
 

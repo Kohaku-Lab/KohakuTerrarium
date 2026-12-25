@@ -10,7 +10,7 @@ tags:
 
 生物、生态瓶、LLM profile、MCP server、包 manifest 的所有字段。文件格式：YAML (建议)、JSON、TOML；生态瓶的配方只用 YAML。
 
-生物的 config 与配方加载时，`${VAR}` 与 `${VAR:default}` 会换成环境变量的值；没有设置也没有默认值的变量变成空字符串。MCP server 的 `command`、`args`、`env`、`url` 与 `headers` 也是如此；在 `mcp_servers.yaml` 里，没有设置也没有默认值的变量是错误，那个 server 不会连接。`llm_profiles.yaml` 只有 `base_url`、`api_keys.yaml` 只有密钥会这样处理。其他配置文件的文字照原样读取。
+生物的 config 与配方加载时，`${VAR}` 与 `${VAR:default}` 会换成环境变量的值。在 Studio 填的值（见[只有你有的东西](../guides/raising-creatures.md#只有你有的东西)）优先，它以 `variable:<名称>` 存在 `api_keys.yaml`。没有设置也没有默认值的变量变成空字符串。MCP server 的 `command`、`args`、`env`、`url` 与 `headers` 也是如此；在 `mcp_servers.yaml` 里，没有设置也没有默认值的变量是错误，那个 server 不会连接。`llm_profiles.yaml` 只有 `base_url`、`api_keys.yaml` 只有密钥会这样处理。其他配置文件的文字照原样读取。
 
 生物跟生态瓶怎么搭的心智模型请看 [适用范围](../concepts/boundaries.md)。实际操作的例子请看 [配置文件](../guides/configuration.md) 与 [做一只生物](../guides/creatures.md)。
 

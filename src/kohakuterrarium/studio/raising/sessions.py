@@ -36,6 +36,7 @@ from kohakuterrarium.studio.raising.generations import HAND, Generations
 from kohakuterrarium.studio.raising.generations import KEEPER as BY_KEEPER
 from kohakuterrarium.studio.raising.keeper.desk import DESK_KEY, SECTION, KeeperDesk
 from kohakuterrarium.studio.raising.keeper.ordered import by_keeper, by_trial
+from kohakuterrarium.studio.raising.needs import give_all, needs_of
 from kohakuterrarium.studio.raising.record import Raised, Records
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO, keep
 from kohakuterrarium.studio.sessions.stop.marks import mark_copies, stopped_mark
@@ -67,6 +68,8 @@ class _Place:
     looked: dict[str, float] = field(default_factory=dict)
     # Why the files of a creature could not be taken over, and what they were then.
     faults: dict[str, tuple[str, str]] = field(default_factory=dict)
+    # How often the trial took its files or what the user gave it, by its folder.
+    takes: dict[str, int] = field(default_factory=dict)
     # The comparison that is open, by the folder of the creature.
     pairs: dict[str, Pair] = field(default_factory=dict)
     sweeper: asyncio.Task | None = None
@@ -149,10 +152,12 @@ class Raising:
         works_in = self._trial_folder(place, record)
         return {
             "files": files,
+            # What it asks of its user, such as a key: `{name, secret, given}`.
+            "needs": await asyncio.to_thread(needs_of, self.folder),
             "trial": {
                 **_facts(self.live(record.trial), record.trial),
                 # Another one after every time the trial took its files again.
-                "revision": record.taken,
+                "revision": f"{record.taken}.{place.takes.get(str(self.folder), 0)}",
                 "current": record.taken == files,
                 "works_in": str(works_in),
                 # Whether that is the folder Studio made for it.
@@ -313,8 +318,18 @@ class Raising:
             return
         self._let_work(self.live(record.trial))
         place.faults.pop(str(self.folder), None)
+        place.takes[str(self.folder)] = place.takes.get(str(self.folder), 0) + 1
         record.taken = files
         await asyncio.to_thread(place.records.save)
+
+    async def give(self, values: dict[str, str]) -> None:
+        """Keep what the creature needs from its user; an idle trial takes it at once."""
+        place, record = await self.place(), await self.record()
+        async with place.lock:
+            await asyncio.to_thread(give_all, values)
+            place.faults.pop(str(self.folder), None)
+            record.taken = ""
+            await asyncio.to_thread(place.records.save)
 
     async def work_in(self, folder: str) -> None:
         """Have the trial work in another folder; its conversation goes on."""

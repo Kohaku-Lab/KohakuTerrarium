@@ -40,6 +40,25 @@ class Brew(BaseTool):
 """
 
 
+SHOP = """\
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+
+class Shop(BaseTool):
+    tool_name = "shop"
+    description = "Look into the tea shop."
+
+    def __init__(self, account="", code="", of=""):
+        super().__init__()
+        self._login = account, code
+
+    async def _execute(self, args, **kwargs):
+        if not all(self._login):
+            return ToolResult(error="There is no login.")
+        return ToolResult(output=f"signed in with {len(self._login[1])} letters")
+"""
+
+
 class _Model(ScriptedLLM):
     """Both creatures of Studio, told apart by their system prompts."""
 
@@ -78,6 +97,7 @@ class _Studio:
         self.client = client
         self.root = root
         self.name = ""
+        self.kept = root.parent / "sessions"
 
     def ask(self, method: str, url: str, /, status: int = 200, **body: Any) -> Any:
         answer = self.client.request(method, f"/api{url}", json=body or None)
@@ -262,6 +282,53 @@ def test_a_conversation_that_is_not_loaded_is_ended_all_the_same(studio):
         assert studio.raising()[kind]["exists"]
         studio.raising("/start-over", kind=kind)
         assert not studio.raising()[kind]["exists"]
+
+
+def test_a_creature_gets_what_only_its_user_has(studio):
+    """A login goes from the page to the tool, and neither into a session nor to a model."""
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    config = yaml.safe_load((studio.folder() / "config.yaml").read_text("utf-8"))
+    options = {"account": "${TEA_ACCOUNT}", "code": "${TEA_CODE}", "of": "${TEA_OF:x}"}
+    tool = {"name": "shop", "type": "custom", "module": "./tools/shop.py"}
+    config["tools"] = [tool | {"class": "Shop", "options": options}]
+    (studio.folder() / "tools").mkdir(exist_ok=True)
+    (studio.folder() / "tools" / "shop.py").write_text(SHOP, encoding="utf-8")
+    studio.save("You sell tea.", **config)
+    _Model.keeper += [
+        ScriptEntry(calls=[("look_at_creature", {}), ("try_tool", {"tool": "shop"})]),
+        ScriptEntry("I need your login."),
+    ]
+    studio.say("keeper", "Sell tea")
+    assert "TEA_ACCOUNT (not given yet), TEA_CODE (not given yet)" in str(
+        _Model.read_by_keeper
+    )
+    trial = studio.raising("/open", kind="trial")
+    given = {"TEA_ACCOUNT": "leaf@example.org", "TEA_CODE": "green-and-black"}
+    assert [(one["name"], one["given"]) for one in trial["needs"]] == [
+        (name, "") for name in given
+    ]
+    after = studio.raising("/values", values=given)
+    assert [one["given"] for one in after["needs"]] == ["kt", "kt"]
+    # The trial has it at once, in the same conversation.
+    assert after["trial"]["session_id"] == trial["trial"]["session_id"]
+    assert after["trial"]["revision"] != trial["trial"]["revision"]
+    _Model.keeper += [
+        ScriptEntry(calls=[("try_tool", {"tool": "shop"})]),
+        ScriptEntry("It is open."),
+    ]
+    studio.say("keeper", "Done")
+    assert "signed in with 15 letters" in str(_Model.read_by_keeper)
+    studio.say("trial", "Hello")
+    kept = [
+        one.read_bytes()
+        for one in studio.kept.rglob("*.kohakutr*")
+        if one.name.endswith((".kohakutr", "-wal"))
+    ]
+    assert kept and not any(
+        value.encode() in one for one in kept for value in given.values()
+    )
+    forgotten = studio.raising("/values", values={"TEA_CODE": ""})
+    assert [one["given"] for one in forgotten["needs"]] == ["kt", ""]
 
 
 def test_the_keeper_builds_a_creature(studio):
