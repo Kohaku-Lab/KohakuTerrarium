@@ -81,6 +81,7 @@ kt.__version__    # the version of KT
 - 輪次執行：
   - `TurnError(KTError)`：輪次失敗 (供應商錯誤、工具無法復原的崩潰)。
   - `TurnTimeoutError(TurnError, TimeoutError)`：輪次超出 `timeout=` 預算並被取消。
+  - `HeldUpError(KTError, RuntimeError)`：套件的程式碼一直執行而沒有 `await`，直到 KT [結束它](../guides/serving.md#伺服器停止回應時)；有 `seconds` 與它所在的那一行 `place`。
   - `FlowStoppedError(TurnError)`：有人停下了 [pipeline](#compose) 其中一步的生物，整條 pipeline 也跟著停。
   - `NotDoneError(TurnError)`：`.until()` 跑滿了輪數；`last` 是最後一次的輸出。
   - `AgentNotRunningError(KTError, RuntimeError)`：操作需要已啟動的 agent。

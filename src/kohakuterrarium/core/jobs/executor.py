@@ -78,6 +78,7 @@ class Executor(ExecutorContextMixin):
         self.binding = binding
         self.limits = current_limits()
         self.job_store = job_store or JobStore()
+        self._init_parts_state()
         self._tools: dict[str, Tool] = {}
         self._tasks: dict[str, asyncio.Task[JobResult]] = {}
         self._on_complete = on_complete

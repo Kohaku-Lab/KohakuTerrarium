@@ -38,6 +38,8 @@ class ChildExecutor(Executor):
         self._forked = forked
         self._file_read_state = FileReadState()
         self._agent = getattr(host, "_agent", None)
+        if host is not None:
+            self.tell_note, self._parts = host.tell_note, host._parts
 
     @property
     def _execution_plugins(self) -> Any:
@@ -66,9 +68,10 @@ class ChildExecutor(Executor):
         self._own_folder = folder
 
     def _run_of(self, tool: Tool) -> Callable[..., Any]:
+        run = super()._run_of(tool)
         if self._policy is None:
-            return tool.execute
-        return self._policy.wrap(tool.execute, tool_name=tool.tool_name, tool=tool)
+            return run
+        return self._policy.wrap(run, tool_name=tool.tool_name, tool=tool)
 
     def _build_tool_context(self, asker: str = "") -> ToolContext:
         """The creature's context for a call of the sub-agent.

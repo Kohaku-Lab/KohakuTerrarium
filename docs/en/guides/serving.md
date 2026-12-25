@@ -135,6 +135,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 ```
 
 - `loop_stack` is where the loop is stuck; the last entry is the running code.
+- `held_by` names the tool, plugin, trigger, input or output of a package that is running; `unknown` when none is.
 - `busy_threads` lists other threads that are running. They slow the loop down when they use a lot of CPU.
 - `gc_pause_ms` is the longest garbage collection during the stall.
 - `stalls_not_logged` counts stalls left out since the previous record.
@@ -142,6 +143,8 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 A stall that goes on is logged again every 10 seconds, and `Event loop responds again` gives its full length. `Event loop did not respond for a while` means the watching thread was stopped too: a garbage collection, a call into C code that keeps the interpreter lock, or a machine that was asleep. The code responsible may have moved on by then.
 
 Records contain file names, line numbers, function names, thread names and durations. They never contain messages, arguments or keys. Include them when you report a frozen server.
+
+Code of a package that never gives the loop back is ended, so that the other sessions go on: after 60 seconds while it runs, after 10 minutes while it stands in one call such as `time.sleep`. Its call fails with an error that names the line; the creature keeps working. A call into the system that never returns cannot be ended, only named here. `KT_LOOP_END_SECONDS` sets the 60 seconds (a waiting call gets ten times as long), `0` ends nothing. `kt run` and `kt resume` do the same.
 
 `KT_LOOP_STALL_MS` sets the threshold (`0` turns the watch off) and `KT_LOOP_STALL_LOG_SECONDS` the shortest time between records. The watch uses about 0.1% of one CPU core.
 
