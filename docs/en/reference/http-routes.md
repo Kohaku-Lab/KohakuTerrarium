@@ -133,6 +133,7 @@ server shows the types.
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/subagents/conversation` | Return a live or persisted sub-agent conversation. | `?job_id, name, run` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/subagents/{name}/send` | Send a user message to a running sub-agent. | `{content, message, job_id}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/system-prompt` |  |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/task` | Let a creature work on a task and wait for the answer, as lines of JSON. | `{text*, timeout, background_wait, commands, language}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/tasks/{job_id}/stop` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/triggers` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/undo` | Put back the lines a creature changed, where its own lines still stand. | `{changes*, again, texts}` |
@@ -350,6 +351,7 @@ server shows the types.
 | `POST /api/catalog/creatures` |  | `{name*, base_config, description, starter, purpose, model, fork_from}` |
 | `GET /api/catalog/creatures-scan` | Discover configurations for the selected execution node. | `?on_node` |
 | `GET /api/catalog/creatures-scan/before-start` | The description of a creature or recipe, and when it would first wake by itself. | `?path*` |
+| `GET /api/catalog/creatures-scan/last-folder` | `{folder}` where the caller last used a creature or recipe, or an empty text. | `?path*, on_node` |
 | `DELETE /api/catalog/creatures/{name}` |  | `?confirm` |
 | `GET /api/catalog/creatures/{name}` |  |  |
 | `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed}` |
@@ -702,6 +704,7 @@ server shows the types.
 | `GET /api/configs/commands` | List builtin slash commands with aliases and access layers. |  |
 | `GET /api/configs/creatures` | Discover configurations for the selected execution node. | `?on_node` |
 | `GET /api/configs/creatures/before-start` | The description of a creature or recipe, and when it would first wake by itself. | `?path*` |
+| `GET /api/configs/creatures/last-folder` | `{folder}` where the caller last used a creature or recipe, or an empty text. | `?path*, on_node` |
 | `GET /api/configs/models` | Load profile availability without blocking the event loop on config reads. |  |
 | `GET /api/configs/server-info` | Return server environment info (cwd, platform, etc.). | `?on_node` |
 | `GET /api/configs/server-info/diagnostics` | Return a paste-ready snapshot of runtime, paths, and daemon state. |  |
