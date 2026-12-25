@@ -457,6 +457,7 @@ class SessionReplay:
                 str(error),
                 returns_at=data.get("returns_at"),
                 refusal=data.get("refusal"),
+                stop_parts=data.get("stop_parts"),
             )
             label, text = map(escape, said)
             self._committer.text(f"[red]✗ {label}:[/red] {text}")

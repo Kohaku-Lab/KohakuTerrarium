@@ -67,6 +67,11 @@ export function fileNoteText(t, note) {
   if (note.kind === "output_failed") {
     return [t("chat.fileNote.outputFailed", { part: partNamed(note) }), note.error].join("\n")
   }
+  if (note.kind === "money_not_counted") {
+    const why = note.why === "subscription" ? "Subscription" : "Price"
+    const key = `chat.fileNote.notCounted${why}${note.model ? "" : "By"}`
+    return t(key, { model: note.model })
+  }
   if (note.kind === "text_repeated") {
     return t("chat.fileNote.textRepeated", { part: partNamed(note) })
   }

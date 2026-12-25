@@ -207,6 +207,14 @@ KEYS = (
         rare=True,
     ),
     Key(
+        "alt+m",
+        "when a money limit ended the turn: go on with more",
+        EVERYWHERE,
+        (("alt+m", "allow_more"),),
+        _when("go on with more", lambda s: s.more and s.typing),
+        rare=True,
+    ),
+    Key(
         "alt+g",
         "download what opens every kind of sound and video, where the creature runs",
         EVERYWHERE,

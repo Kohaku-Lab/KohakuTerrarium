@@ -184,6 +184,7 @@
       <div v-if="noModel === null && !refused && errorHasMore && errorExpanded" class="px-3 pb-2 kt-text-caption font-mono whitespace-pre-wrap" :class="errorDetailTone">
         {{ errorText }}
       </div>
+      <MoreStep v-if="message.stopParts?.more" :message="message" />
     </div>
     <template v-else>
       <MessageDecorators position="header" :message="messageInfo" />
@@ -272,6 +273,7 @@ import { askerOf } from "./asker.js"
 import { errorText as wholeError, errorTitle, noModelReason } from "./messageError.js"
 import { useLaterParts } from "./laterParts.js"
 import NoModelRow from "./NoModelRow.vue"
+import MoreStep from "./MoreStep.vue"
 import RefusedRow from "./RefusedRow.vue"
 import { knowsRefusal } from "./refusal.js"
 import { isSettled } from "@/features/chat/message/fileNote.js"

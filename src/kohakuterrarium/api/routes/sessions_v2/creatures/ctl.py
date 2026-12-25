@@ -49,18 +49,24 @@ async def interrupt_creature(
         raise HTTPException(404, f"creature {creature_id!r} not found")
 
 
+class GoOnBody(BaseModel):
+    """``more``: go on beyond the limit that ended the turn."""
+
+    more: bool = False
+
+
 @router.post("/{session_id}/creatures/{creature_id}/go-on")
 async def go_on(
     session_id: str,
     creature_id: str,
+    body: GoOnBody | None = None,
     service: TerrariumService = Depends(get_service),
 ):
-    """Have a creature go on with a turn that a crash or a silent service cut off."""
+    """Have a creature go on with a turn that a crash, a silent service or a limit cut off."""
     cid = await resolve_creature_id(service, creature_id, session_id)
+    asked = {"creature_id": cid, **({"more": True} if body and body.more else {})}
     try:
-        going = await service.node_call(
-            "creatures.go_on", {"creature_id": cid}, creature=cid
-        )
+        going = await service.node_call("creatures.go_on", asked, creature=cid)
     except KeyError as exc:
         raise HTTPException(404, error_text(exc)) from exc
     return {"going": going}
