@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from kohakuterrarium.builtins.tools.files.binary import is_not_text, not_text
-from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
+from kohakuterrarium.builtins.tools.files.missing import file_not_found, refused
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.core.conversation.text_size import closer_tokens
 from kohakuterrarium.core.given.played.facts import recording_of
@@ -263,8 +263,8 @@ class ReadTool(BaseTool):
 
             return ToolResult(output=output, exit_code=0)
 
-        except PermissionError:
-            return ToolResult(error=not_allowed(path))
+        except OSError as e:
+            return ToolResult(error=refused(path, e))
         except Exception as e:
             logger.error("Read failed", error=str(e))
             return ToolResult(error=str(e))

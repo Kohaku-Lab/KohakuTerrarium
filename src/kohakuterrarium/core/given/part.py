@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.given.played.converter.here import CONVERTER, converts
-from kohakuterrarium.core.given.played.sound import SOUND_BYTES
+from kohakuterrarium.core.given.played.recording import SOUND_BYTES
 from kohakuterrarium.core.given.unseen import agent_senses
 from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.message import FilePart, ImagePart

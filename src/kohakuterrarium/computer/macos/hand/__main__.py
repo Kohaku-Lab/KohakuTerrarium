@@ -13,9 +13,11 @@ from kohakuterrarium.computer.macos.hand.hand import Hand
 from kohakuterrarium.computer.macos.hand.leaving import close_programs
 from kohakuterrarium.computer.macos.hand.opening.opener import Opener
 from kohakuterrarium.computer.macos.hand.owners import Owners
+from kohakuterrarium.computer.macos.hand.playing import Playing
 from kohakuterrarium.computer.macos.hand.scripts import run_script
 from kohakuterrarium.computer.macos.hand.system import letters
 from kohakuterrarium.computer.macos.hand.system.api import MacApi
+from kohakuterrarium.computer.macos.hand.system.sound import ProgramSound, ask_first
 from kohakuterrarium.computer.macos.hand.user import (
     FrontGuard,
     UserWatch,
@@ -23,6 +25,9 @@ from kohakuterrarium.computer.macos.hand.user import (
 )
 from kohakuterrarium.computer.macos.hand.view import DeskView
 from kohakuterrarium.computer.macos.hand.writing import Writer
+from kohakuterrarium.computer.sound.live import Listeners
+from kohakuterrarium.computer.sound.mixing import Mixed
+from kohakuterrarium.computer.sound.takes import Takes
 
 
 async def main() -> None:
@@ -39,6 +44,12 @@ async def main() -> None:
     desk = MacDesk(api, owners)
     loop = asyncio.get_running_loop()
 
+    playing = Playing(api, owners)
+
+    def sound() -> Mixed:
+        ask_first()
+        return Mixed(playing, ProgramSound)
+
     def bring(process: int, window: int) -> None:
         values = {"window_id": window} if window else {}
         asked = driver.ask("bring_to_front", pid=process, **values)
@@ -54,14 +65,14 @@ async def main() -> None:
         partial(run_script, api, owners),
         WordReader(networks).lines,
         stop,
+        Takes(sound),
     )
     keep_looking(user.look, FrontGuard(api, owners, user, bring).look)
     # apart from the others, as a program may be slow to answer
     keep_looking(owners.look)
     view = DeskView(desk, driver)
-    await serve(
-        answers, hand.answer, view, partial(close_programs, api, desk, owners), stop
-    )
+    end = partial(close_programs, api, desk, owners)
+    await serve(answers, hand.answer, view, end, stop, Listeners(sound))
 
 
 if __name__ == "__main__":
