@@ -147,7 +147,10 @@ def _hide(reach: Reach, path: Path, word: str, on: bool) -> str:
         return f"{word} is in the lists again."
     return (
         f"{word} is hidden: the lists leave it out, a search still finds it. Back: "
-        f"kt_change(action='hide', at={word!r}, args={{\"on\": false}})"
+        f"kt_change(action='hide', at={word!r}, args={{\"on\": false}}). Deleting it for "
+        "good is the user's: tell them how many you put away and where that is, "
+        "[History](/?open=history); kt_point(history.hidden, history.choose) takes them "
+        "there."
     )
 
 
