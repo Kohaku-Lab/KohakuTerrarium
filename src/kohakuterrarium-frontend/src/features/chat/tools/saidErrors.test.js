@@ -66,6 +66,11 @@ describe("KT's own words for a failed call", () => {
     ["ERROR: 'old' and 'new' are required", "missing", { name: "old, new" }],
     ["ERROR: old is in the file 3 times\nmore", "textTwice", { count: "3" }],
     ["ERROR: Unknown shell type: fish. Available: bash", "noShell", { name: "fish" }],
+    [
+      "ERROR: C:\\w\\a. b.py cannot be reached, because D:\\ is not there.",
+      "computer.no_drive",
+      { path: "C:\\w\\a. b.py", drive: "D:\\" },
+    ],
     ["ERROR: SandboxViolation[fs_write]: path is denied", "sandbox.fs_write", {}],
   ])("%s", (result, key, values) => {
     const said = saidError(result)

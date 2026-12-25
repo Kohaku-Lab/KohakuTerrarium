@@ -16,7 +16,24 @@ export default {
     "chat.said.pathMissing": "{path} is not there.",
     "chat.said.notFile": "{path} is not a file.",
     "chat.said.notFolder": "{path} is not a folder.",
-    "chat.said.noAccess": "This computer does not allow access to {path}.",
+    "chat.said.computer.no_space":
+      "The disk is full, so {path} could not be written. Free some space.",
+    "chat.said.computer.denied":
+      "This computer does not let KT use {path}. It may be read-only, belong to another account, or be held by another program such as an antivirus or OneDrive.",
+    "chat.said.computer.held":
+      "Another program is using {path}, such as an antivirus or OneDrive. It can be used once that program lets go of it.",
+    "chat.said.computer.read_only": "{path} is on a disk that can only be read.",
+    "chat.said.computer.no_drive": "{path} cannot be reached, because {drive} is not there.",
+    "chat.said.computer.broken":
+      "The disk of {path} gave an error. Look whether it is still in order.",
+    "chat.said.computer.gone":
+      "{path} is not there. It was moved or deleted, or the drive it is on is not connected.",
+    "chat.said.computer.in_cloud":
+      "{path} is only in the cloud and could not be fetched. Look whether OneDrive, or the program that syncs this folder, is running and online.",
+    "chat.said.computer.too_long":
+      "The name of {path} is too long for this disk. Choose a shorter one.",
+    "chat.said.computer.bad_name":
+      'Windows does not take the name of {path}. Leave out these characters: < > : " | ? *',
     "chat.said.refused": "This computer does not allow it.",
     "chat.said.outside": "{path} is outside the folders the creature may use.",
     "chat.said.notText": "{path} is not a text file.",
@@ -79,7 +96,20 @@ export default {
     "chat.said.pathMissing": "找不到 {path}。",
     "chat.said.notFile": "{path} 不是檔案。",
     "chat.said.notFolder": "{path} 不是資料夾。",
-    "chat.said.noAccess": "這台電腦不允許存取 {path}。",
+    "chat.said.computer.no_space": "磁碟滿了，所以沒辦法寫入 {path}。請清出一些空間。",
+    "chat.said.computer.denied":
+      "這台電腦不讓 KT 使用 {path}。它可能是唯讀、屬於另一個帳號，或正被別的程式佔用，例如防毒軟體或 OneDrive。",
+    "chat.said.computer.held":
+      "別的程式正在使用 {path}，例如防毒軟體或 OneDrive。等它放開後就能使用。",
+    "chat.said.computer.read_only": "{path} 所在的磁碟只能讀取。",
+    "chat.said.computer.no_drive": "找不到 {drive}，所以沒辦法使用 {path}。",
+    "chat.said.computer.broken": "{path} 所在的磁碟發生錯誤。請檢查磁碟是否正常。",
+    "chat.said.computer.gone": "找不到 {path}。它可能被移動或刪除了，或是所在的磁碟沒有接上。",
+    "chat.said.computer.in_cloud":
+      "{path} 只在雲端，沒辦法取回。請看看 OneDrive 或同步這個資料夾的程式是否在執行、有沒有連上網路。",
+    "chat.said.computer.too_long": "{path} 的名稱對這個磁碟來說太長了。請換一個短一點的。",
+    "chat.said.computer.bad_name":
+      'Windows 不接受 {path} 這個名稱。請不要用這些字元：< > : " | ? *',
     "chat.said.refused": "這台電腦不允許這麼做。",
     "chat.said.outside": "{path} 不在生物可以使用的資料夾裡。",
     "chat.said.notText": "{path} 不是文字檔。",
@@ -142,7 +172,20 @@ export default {
     "chat.said.pathMissing": "找不到 {path}。",
     "chat.said.notFile": "{path} 不是文件。",
     "chat.said.notFolder": "{path} 不是文件夹。",
-    "chat.said.noAccess": "这台电脑不允许访问 {path}。",
+    "chat.said.computer.no_space": "磁盘满了，所以没办法写入 {path}。请清出一些空间。",
+    "chat.said.computer.denied":
+      "这台电脑不让 KT 使用 {path}。它可能是只读、属于另一个账号，或正被别的程序占用，例如杀毒软件或 OneDrive。",
+    "chat.said.computer.held":
+      "别的程序正在使用 {path}，例如杀毒软件或 OneDrive。等它放开后就能使用。",
+    "chat.said.computer.read_only": "{path} 所在的磁盘只能读取。",
+    "chat.said.computer.no_drive": "找不到 {drive}，所以没办法使用 {path}。",
+    "chat.said.computer.broken": "{path} 所在的磁盘发生错误。请检查磁盘是否正常。",
+    "chat.said.computer.gone": "找不到 {path}。它可能被移动或删除了，或是所在的磁盘没有接上。",
+    "chat.said.computer.in_cloud":
+      "{path} 只在云端，没办法取回。请看看 OneDrive 或同步这个文件夹的程序是否在运行、有没有连上网络。",
+    "chat.said.computer.too_long": "{path} 的名称对这个磁盘来说太长了。请换一个短一点的。",
+    "chat.said.computer.bad_name":
+      'Windows 不接受 {path} 这个名称。请不要用这些字符：< > : " | ? *',
     "chat.said.refused": "这台电脑不允许这么做。",
     "chat.said.outside": "{path} 不在生物可以使用的文件夹里。",
     "chat.said.notText": "{path} 不是文本文件。",
@@ -205,7 +248,24 @@ export default {
     "chat.said.pathMissing": "{path} が見つかりません。",
     "chat.said.notFile": "{path} はファイルではありません。",
     "chat.said.notFolder": "{path} はフォルダーではありません。",
-    "chat.said.noAccess": "このコンピューターは {path} へのアクセスを許可していません。",
+    "chat.said.computer.no_space":
+      "ディスクがいっぱいのため、{path} に書き込めませんでした。空きを作ってください。",
+    "chat.said.computer.denied":
+      "このコンピューターでは KT が {path} を使えません。読み取り専用か、別のアカウントのものか、ウイルス対策ソフトや OneDrive などのプログラムが使用中かもしれません。",
+    "chat.said.computer.held":
+      "ほかのプログラム（ウイルス対策ソフトや OneDrive など）が {path} を使っています。そのプログラムが手放せば使えます。",
+    "chat.said.computer.read_only": "{path} のあるディスクは読み取り専用です。",
+    "chat.said.computer.no_drive": "{drive} が見つからないため、{path} を使えません。",
+    "chat.said.computer.broken":
+      "{path} のあるディスクでエラーが起きました。ディスクに問題がないか確かめてください。",
+    "chat.said.computer.gone":
+      "{path} が見つかりません。移動または削除されたか、保存先のドライブがつながっていません。",
+    "chat.said.computer.in_cloud":
+      "{path} はクラウドにだけあり、取得できませんでした。OneDrive など、このフォルダーを同期するプログラムが動いていて、オンラインか確かめてください。",
+    "chat.said.computer.too_long":
+      "{path} の名前はこのディスクには長すぎます。短い名前にしてください。",
+    "chat.said.computer.bad_name":
+      'Windows では {path} の名前を使えません。次の文字を使わないでください: < > : " | ? *',
     "chat.said.refused": "このコンピューターが許可していません。",
     "chat.said.outside": "{path} はクリーチャーが使えるフォルダーの外にあります。",
     "chat.said.notText": "{path} はテキストファイルではありません。",
@@ -268,7 +328,24 @@ export default {
     "chat.said.pathMissing": "찾을 수 없습니다: {path}",
     "chat.said.notFile": "파일이 아닙니다: {path}",
     "chat.said.notFolder": "폴더가 아닙니다: {path}",
-    "chat.said.noAccess": "이 컴퓨터가 접근을 허용하지 않습니다: {path}",
+    "chat.said.computer.no_space":
+      "디스크가 가득 차서 {path}에 쓰지 못했습니다. 공간을 비워 주세요.",
+    "chat.said.computer.denied":
+      "이 컴퓨터에서 KT가 {path}을(를) 쓸 수 없습니다. 읽기 전용이거나, 다른 계정의 것이거나, 백신이나 OneDrive 같은 다른 프로그램이 사용 중일 수 있습니다.",
+    "chat.said.computer.held":
+      "백신이나 OneDrive 같은 다른 프로그램이 {path}을(를) 사용 중입니다. 그 프로그램이 사용을 끝내면 쓸 수 있습니다.",
+    "chat.said.computer.read_only": "{path}이(가) 있는 디스크는 읽기만 할 수 있습니다.",
+    "chat.said.computer.no_drive": "{drive}이(가) 없어서 {path}을(를) 쓸 수 없습니다.",
+    "chat.said.computer.broken":
+      "{path}이(가) 있는 디스크에서 오류가 났습니다. 디스크가 정상인지 확인하세요.",
+    "chat.said.computer.gone":
+      "{path}을(를) 찾을 수 없습니다. 옮겨졌거나 지워졌거나, 파일이 있는 드라이브가 연결되어 있지 않습니다.",
+    "chat.said.computer.in_cloud":
+      "{path}은(는) 클라우드에만 있어 가져오지 못했습니다. OneDrive처럼 이 폴더를 동기화하는 프로그램이 실행 중이고 온라인인지 확인하세요.",
+    "chat.said.computer.too_long":
+      "{path}의 이름이 이 디스크에는 너무 깁니다. 더 짧은 이름을 쓰세요.",
+    "chat.said.computer.bad_name":
+      'Windows에서는 {path}의 이름을 쓸 수 없습니다. 다음 문자를 빼 주세요: < > : " | ? *',
     "chat.said.refused": "이 컴퓨터가 허용하지 않습니다.",
     "chat.said.outside": "크리처가 쓸 수 있는 폴더 밖에 있습니다: {path}",
     "chat.said.notText": "텍스트 파일이 아닙니다: {path}",
@@ -332,7 +409,25 @@ export default {
     "chat.said.pathMissing": "{path} ist nicht da.",
     "chat.said.notFile": "{path} ist keine Datei.",
     "chat.said.notFolder": "{path} ist kein Ordner.",
-    "chat.said.noAccess": "Dieser Computer erlaubt keinen Zugriff auf {path}.",
+    "chat.said.computer.no_space":
+      "Der Datenträger ist voll, darum konnte {path} nicht geschrieben werden. Schaffe etwas Platz.",
+    "chat.said.computer.denied":
+      "Dieser Computer lässt KT {path} nicht benutzen. Vielleicht ist es schreibgeschützt, gehört einem anderen Konto oder wird von einem anderen Programm gehalten, etwa einem Virenscanner oder OneDrive.",
+    "chat.said.computer.held":
+      "Ein anderes Programm benutzt {path}, etwa ein Virenscanner oder OneDrive. Sobald es die Datei loslässt, geht es wieder.",
+    "chat.said.computer.read_only":
+      "{path} liegt auf einem Datenträger, der nur gelesen werden kann.",
+    "chat.said.computer.no_drive": "{path} ist nicht erreichbar, weil {drive} nicht da ist.",
+    "chat.said.computer.broken":
+      "Der Datenträger von {path} meldete einen Fehler. Prüfe, ob er noch in Ordnung ist.",
+    "chat.said.computer.gone":
+      "{path} ist nicht da. Die Datei wurde verschoben oder gelöscht, oder ihr Laufwerk ist nicht angeschlossen.",
+    "chat.said.computer.in_cloud":
+      "{path} liegt nur in der Cloud und konnte nicht geholt werden. Prüfe, ob OneDrive oder das Programm, das diesen Ordner abgleicht, läuft und online ist.",
+    "chat.said.computer.too_long":
+      "Der Name von {path} ist für diesen Datenträger zu lang. Wähle einen kürzeren.",
+    "chat.said.computer.bad_name":
+      'Windows nimmt den Namen von {path} nicht an. Lass diese Zeichen weg: < > : " | ? *',
     "chat.said.refused": "Dieser Computer erlaubt es nicht.",
     "chat.said.outside": "{path} liegt außerhalb der Ordner, die die Kreatur benutzen darf.",
     "chat.said.notText": "{path} ist keine Textdatei.",
