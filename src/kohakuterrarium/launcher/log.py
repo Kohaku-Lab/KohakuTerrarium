@@ -16,8 +16,12 @@ _FORMAT = "%(asctime)s [%(levelname)s] %(message)s"
 _logger: logging.Logger | None = None
 
 
-def get_logger() -> logging.Logger:
-    """Return the singleton launcher logger with handlers installed once."""
+def get_logger(*, starting: bool = False) -> logging.Logger:
+    """Return the singleton launcher logger with handlers installed once.
+
+    The launcher that is ``starting`` a KT tells its steps on stderr; in every other
+    process stderr has warnings only.
+    """
     global _logger
     if _logger is not None:
         return _logger
@@ -49,7 +53,7 @@ def get_logger() -> logging.Logger:
 
     stream_handler = logging.StreamHandler()
     stream_handler.setFormatter(formatter)
-    if in_terminal():
+    if in_terminal() or not starting:
         # a command's own output stays clean; the file keeps the details
         stream_handler.setLevel(logging.WARNING)
     logger.addHandler(stream_handler)

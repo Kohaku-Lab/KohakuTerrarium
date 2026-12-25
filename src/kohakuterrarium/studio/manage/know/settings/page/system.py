@@ -116,7 +116,11 @@ async def machines(here: Here) -> list[str]:
     take = await link.machines(as_engine(here.service)) if lab["connected"] else []
     for row in lab["connected"]:
         private = "" if row["private"] else ", connection not encrypted"
-        takes = ", takes sessions of kt_start" if row["name"] in take else ""
+        takes = (
+            ", takes sessions of kt_start and of kt_change's action move"
+            if row["name"] in take
+            else ""
+        )
         lines.append(f"{row['name']}: connected, KT {row['version']}{private}{takes}")
     lines += [f"{name}: away" for name in lab["away"]]
     if here.runs_host:

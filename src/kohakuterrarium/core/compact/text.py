@@ -16,6 +16,7 @@ from kohakuterrarium.core.compact.words import (
 )
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.conversation.slips import (
     SLIPS_KEY,
     render_slips,
@@ -229,23 +230,32 @@ def summary_request(covered: list, staying: list, answer: int) -> str:
     ``staying`` are the messages behind them that the summary must not tell of.
     """
     shown = "\n\n".join(_named(message, False) for message in staying[:_SHOWN_AFTER])
+    asked = [
+        message
+        for message in covered
+        if message.role == "user"
+        and (message.metadata or {}).get("kind") != TOOL_FEEDBACK_KIND
+    ]
+    last = f"In it the user said last:\n\n{_named(asked[-1], False)}\n\n"
     stays = (
-        "The messages after it stay as they are and are read right after your summary. "
-        f"They begin:\n\n{shown}\n\n"
-        "Write nothing into the summary that is only known from the messages that stay. "
-        "The last request of the part to summarize may be answered there, so say what "
-        "was asked last and not that it is open, pending or unanswered. "
+        "The messages after it are not part of it. They stay as they are and are read "
+        f"right after your summary. They begin:\n\n{shown}\n\n"
+        "Write as if you had stopped reading before them: no request, decision, file or "
+        "result that comes only there. What the user said last in the part may be "
+        "answered there, so say what was asked and not that it is open, pending or "
+        "unanswered."
     )
     return (
         "[From the runtime, not from the user. The older part of this conversation is "
         "about to be replaced by a summary, and you write it now. Do not go on with the "
         "work, do not answer the user and call no tool: your whole answer is the text "
         "of the summary.]\n\n"
+        f"{summary_prompt(answer)}"
+        f'- Of an earlier summary, the notes from "{AT_THIS_POINT}" on and the part '
+        f'"{WORDS_HEADING}" come back by themselves: leave them out\n\n'
         "The part to summarize begins after the system prompt and ends with this "
-        f"message:\n\n{_named(covered[-1], True)}\n\n{stays if staying else ''}"
-        f'Of an earlier summary, the notes from "{AT_THIS_POINT}" on and the part '
-        f'"{WORDS_HEADING}" come back by themselves: leave them out.'
-        f"\n\n{summary_prompt(answer)}"
+        f"message:\n\n{_named(covered[-1], True)}\n\n{last if asked else ''}"
+        f"{stays if staying else 'Nothing comes after it.'}"
     )
 
 

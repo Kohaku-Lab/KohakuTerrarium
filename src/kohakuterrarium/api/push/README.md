@@ -8,7 +8,7 @@ device on, no push service hears of this KT, and all that runs is a look at `dev
 | `push.py` | `Push`, one per server at `app.state.push`: keys, devices, open pages, one watch per account |
 | `routes.py` | `/api/push`: the public key, switch a device on or off, try it |
 | `watch.py` | `AccountWatch`: follows the sessions of an account, tells its devices, takes back what is over |
-| `items.py` | What can be told: a question that waits, a turn that a person asked for and that has ended, a result of a Gems |
+| `items.py` | What can be told: a question that waits, a turn that a person asked for and that has ended, a result of a Gems, a copy that another account gave |
 | `pages.py` | Where the user is: each open page says over `/ws/changes` whether it is in front, and what it shows |
 | `notices.py` | The messages, in the words of the device |
 | `proofs.py` | What let a device in, and whether it still would |
@@ -21,6 +21,8 @@ everywhere. It is read at news of a session and every 30 seconds, and with it th
 - **A question** is told at once, **an ended turn** after 2 seconds of rest, and not when its user stopped it.
 - **A result of a Gems** is told when its time to ring has come (`ringing` in `studio/gems/view.py`), and is over once
   it was opened. One notification stands for all unopened ones of a Gems.
+- **A copy that somebody gave** (`api/given/inbox.py`) is told after 5 seconds and is over once the account has seen it.
+  It needs no node of the account: it is also read while that sleeps, starts or never ran.
 - A device whose page is in front is told nothing: the page does that. While somebody has the session before them on
   another device, a question is held back and an ended turn is no news.
 - When it is over, each device that was told gets a message that takes the notification away. Safari ends a

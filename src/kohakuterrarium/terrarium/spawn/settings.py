@@ -76,7 +76,7 @@ def load_settings() -> SpawnSettings:
             return SpawnSettings()
         stamp = (str(path), stat.st_mtime_ns, stat.st_size)
         if _read is None or _read[0] != stamp:
-            _read = (stamp, _parse(json.loads(path.read_text("utf-8"))))
+            _read = (stamp, parse_settings(json.loads(path.read_text("utf-8"))))
         return _read[1]
     except (OSError, ValueError):
         return SpawnSettings()
@@ -88,7 +88,7 @@ def save_settings(values: dict[str, Any]) -> SpawnSettings:
     Raises :class:`~kohakuterrarium.errors.ConfigError` on a bad value.
     """
     global _read
-    settings = _parse({**asdict(load_settings()), **values})
+    settings = parse_settings({**asdict(load_settings()), **values})
     write_json(config_dir() / "spawn.json", asdict(settings))
     _read = None
     for watcher in list(_watchers):
@@ -101,7 +101,8 @@ def watch(watcher: Watcher) -> None:
     _watchers.add(watcher)
 
 
-def _parse(raw: Any) -> SpawnSettings:
+def parse_settings(raw: Any) -> SpawnSettings:
+    """Settings from plain data; what is missing has its default."""
     raw = raw if isinstance(raw, dict) else {}
     given = {key: check_spawn_value(key, raw.get(key)) for key in ("first", "ratio")}
     return SpawnSettings(**{k: v for k, v in given.items() if v is not None})

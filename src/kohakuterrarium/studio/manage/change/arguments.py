@@ -3,7 +3,8 @@
 import asyncio
 from typing import Any
 
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import ConfigError, InvalidRequestError
+from kohakuterrarium.modules.trigger.when import read_when
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.catalog import find_startable
 from kohakuterrarium.studio.manage.know.settings.write.kinds import switch
@@ -20,7 +21,9 @@ async def prepared(
         case "model":
             return {"model": text_of(given, "model")}
         case "switch":
-            return {"name": text_of(given, "name"), "on": _is_on(given.get("on"))}
+            return {"name": text_of(given, "name"), "on": is_on(given.get("on"))}
+        case "times":
+            return _time(given)
         case "remove_creature":
             return {"with_its_team": bool(given.get("with_its_team"))}
         case "add_creature":
@@ -59,7 +62,23 @@ def _channel(given: dict[str, Any], view: SessionView) -> dict[str, Any]:
     return ready
 
 
-def _is_on(given: Any) -> bool:
+def _time(given: dict[str, Any]) -> dict[str, Any]:
+    if gone := text_of(given, "remove", required=False):
+        return {"remove": gone}
+    try:
+        when = read_when(given)
+    except ConfigError as exc:
+        raise InvalidRequestError(
+            "args of times: one of daily_at ('09:00'), hourly_at (its minute, 0 to 59) "
+            "and every_minutes (1 to 1440); with it days, if not each day ('mon thu', "
+            f"'5 last'), and prompt. What is wrong: {exc}"
+        ) from exc
+    name = text_of(given, "name", required=False)
+    return {"when": when, "prompt": text_of(given, "prompt"), "name": name}
+
+
+def is_on(given: Any) -> bool:
+    """What an argument ``on`` says; left out it is true."""
     try:
         return given is None or switch(given)
     except ValueError as exc:
@@ -75,6 +94,8 @@ def facts_of(action: str, ready: dict[str, Any]) -> dict[str, Any]:
             return {"was": ready.get("was", ""), "now": ready["model"]}
         case "switch":
             return {"name": ready["name"], "on": ready["on"]}
+        case "times":
+            return {**ready.get("when", {}), "remove": "remove" in ready}
         case "add_creature":
             return {"name": ready["name"]}
         case "channel":
@@ -99,4 +120,4 @@ def _names(args: dict[str, Any], key: str) -> list[str]:
     return [str(name).lstrip("#") for name in value]
 
 
-__all__ = ["facts_of", "prepared", "text_of"]
+__all__ = ["facts_of", "is_on", "prepared", "text_of"]

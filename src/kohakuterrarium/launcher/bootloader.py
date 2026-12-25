@@ -133,7 +133,7 @@ def prepare(
     installation shows the splash window unless the caller supplies ``progress``
     and renders progress itself.
     """
-    log = get_logger()
+    log = get_logger(starting=True)
     try:
         return _prepare(_parse_args(argv), progress, log)
     except OSError as e:

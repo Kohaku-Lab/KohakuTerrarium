@@ -80,6 +80,14 @@ async def turn_end(
     return await store.run(end_of_turn, store, agent, turn, branch)
 
 
+@node_op("sessions.last_event")
+async def last_event(service: Any, *, name: str) -> int:
+    """The id of the last event a running session has written until now."""
+    _, store = require_open_store(service.engine, name)
+    await store.run(store.flush)
+    return store.global_max_event_id
+
+
 @node_op("sessions.fork")
 async def fork_session(
     service: Any,
@@ -92,6 +100,7 @@ async def fork_session(
     mutate_kind: str | None = None,
     mutate_args: dict[str, Any] | None = None,
     fork_name: str | None = None,
+    may_be_empty: bool = False,
 ) -> dict[str, Any]:
     """Fork a running session with everything it has written so far."""
     _, store = require_open_store(service.engine, name)
@@ -106,4 +115,5 @@ async def fork_session(
         mutate_args=mutate_args,
         name=fork_name,
         store=store,
+        may_be_empty=may_be_empty,
     )

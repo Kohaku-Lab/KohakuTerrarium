@@ -87,9 +87,10 @@ the next one.
 
 `when_idle`, a number of tokens and off by default, compacts a conversation once
 while its creature is idle, shortly before the provider's cache of it runs out.
-This one is asked as a next message of the same conversation, so the provider reads
-nearly all of the request from its cache, and it only begins when it costs less than
-coming back to the whole. See
+The summary is asked for as a next message of the same conversation, so the provider
+reads nearly all of the request from its cache, and it only begins when it costs less than
+coming back to the whole. Every other compaction goes this way too where it is cheaper than
+sending the older part as text. See
 [Compact while idle](../../guides/sessions.md#compact-while-idle).
 
 Before each request the manager also checks that the context fits

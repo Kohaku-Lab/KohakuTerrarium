@@ -56,9 +56,11 @@ def test_who_waits_is_content_with_a_look_begun_after_it_asked(
 
     monkeypatch.setattr(refresh, "reconcile", look)
 
+    index = SimpleNamespace(reads_behind=False)
+
     def ask(full):
         try:
-            refresh.reconcile_guarded(tmp_path, None, full_rescan=full)
+            refresh.reconcile_guarded(tmp_path, index, full_rescan=full)
         except RuntimeError:
             assert looks == "raise"
 

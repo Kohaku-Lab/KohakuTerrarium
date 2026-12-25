@@ -305,10 +305,10 @@ def _source_changed(index: SessionIndex, group: list[FoundFile]) -> bool:
     return False
 
 
-def _damage_met_since(index: SessionIndex, path: Path) -> bool:
+def _damage_met_since(index: SessionIndex, found: FoundFile) -> bool:
     """Whether somebody met damage in a file that its entry does not tell of."""
-    found = known_damage(path)
-    return bool(found) and (index.get(path.name) or {}).get("damage") != found
+    damage = known_damage(found.place)
+    return bool(damage) and (index.get(found.name) or {}).get("damage") != damage
 
 
 def _entries_of(
@@ -357,7 +357,7 @@ def _reconcile(
             aborted=True,
         )
     canonical = [group[0] for group in groups]
-    on_disk = {found.path.name: found for found in canonical}
+    on_disk = {found.name: found for found in canonical}
     in_index = set(index.all_filenames())
 
     # Remove missing files before fingerprint checks so the sidecar reflects
@@ -371,40 +371,40 @@ def _reconcile(
 
     # WAL-aware mtimes invalidate active sessions before checkpointing updates
     # the main file, keeping preview, status, and activity metadata current.
-    to_read: list[Path] = []
-    folders = {found.path.parent for found in canonical} if running else set()
+    to_read: list[FoundFile] = []
+    folders = {found.folder for found in canonical} if running else set()
     keys = {folder: file_key(folder) for folder in folders}
     for fname, found in on_disk.items():
-        path = found.path
         if (
             running
-            and lasting_path(os.path.join(keys[path.parent], os.path.normcase(fname)))
+            and lasting_path(os.path.join(keys[found.folder], os.path.normcase(fname)))
             in running
         ):
             continue
         if full or fname not in in_index:
-            to_read.append(path)
+            to_read.append(found)
             continue
         try:
             current = found.stat is None or is_current(index.fingerprint(fname), found)
         except OSError as exc:
             logger.warning(
                 "stat failed; will retry next reconcile",
-                path=str(path),
+                path=found.place,
                 error=str(exc),
                 exc_info=True,
             )
             continue
-        if not current or _damage_met_since(index, path):
-            to_read.append(path)
+        if not current or _damage_met_since(index, found):
+            to_read.append(found)
 
-    # Read order is irrelevant because the sidecar is unordered and listings
-    # apply their own sort.
+    # The newest first: those stand at the top of a list that is shown meanwhile.
+    to_read.sort(key=lambda one: one.stat.st_mtime if one.stat else 0, reverse=True)
     ended = False
     if on_read is not None:
         on_read(0, len(to_read))
     known = (lambda name: None) if full else index.stored_row
-    with closing(_entries_of(to_read, workers, known)) as entries:
+    paths = [found.path for found in to_read]
+    with closing(_entries_of(paths, workers, known)) as entries:
         for done, entry in enumerate(entries, 1):
             if entry is not None:
                 entry = entry.with_known(index.get(entry.filename))

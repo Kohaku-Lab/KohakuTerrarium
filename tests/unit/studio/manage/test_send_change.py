@@ -190,7 +190,7 @@ async def test_who_goes_on_without_asking_is_named_and_can_be_switched(desk):
     [
         ({"action": "explode", "at": "x"}, "No action"),
         ({"action": "stop"}, "'at'"),
-        ({"action": "stop", "at": "saved"}, "not running"),
+        ({"action": "stop", "at": "saved"}, "No session is called"),
         ({"action": "stop", "at": "x", "args": "y"}, "object"),
     ],
 )

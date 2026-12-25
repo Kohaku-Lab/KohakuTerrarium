@@ -105,22 +105,36 @@ def test_a_refused_or_stopped_call_reads_as_one_plain_line(app, error, said, sub
     assert not any(word in shown for word in ("ERROR", "permgate", "INTERRUPTED"))
 
 
-def test_a_refusal_of_a_saved_session_reads_the_same(app):
+@pytest.mark.parametrize(
+    "error, user, said",
+    [
+        (DENIED, "", "You said no to write."),
+        # In a copy that somebody gave.
+        (DENIED, "mia", "mia said no to write."),
+        (USER_STOPPED, "mia", "Stopped by mia."),
+        (AGENT_STOPPED, "mia", "Stopped together with its creature."),
+    ],
+)
+@pytest.mark.parametrize("subagent", [False, True])
+def test_a_refusal_of_a_saved_session_reads_the_same(app, error, user, said, subagent):
     app.set_mode("fullscreen")
     view = CreatureView(app, "c", "coder")
     view.focused = True
-    call = {"call_id": "j1", "name": "write"}
-    ended = {"output": "", "error": DENIED, "final_state": "error"}
+    kind, id = ("subagent", "job_id") if subagent else ("tool", "call_id")
+    call = {id: "j1", "name": "write"}
+    ended = {"output": "", "error": error, "final_state": "error"}
+    if user:
+        ended["written_by"] = user
     replay(
         view,
         [
-            {"type": "tool_call", **call, "args": {"path": "list.md"}},
-            {"type": "tool_result", **call, **ended},
+            {"type": f"{kind}_call", **call, "args": {"path": "list.md"}},
+            {"type": f"{kind}_result", **call, **ended},
         ],
     )
     app.sync()
     shown = "\n".join(app.screen())
-    assert "You said no to write." in shown and "permgate" not in shown
+    assert said in shown and "permgate" not in shown
 
 
 def test_a_real_error_is_shown_as_it_is(app):
@@ -352,6 +366,19 @@ def test_a_compaction_never_stands_inside_a_running_reply(app, skipped):
     assert "The answer is whole." in shown
     assert shown.index("The answer is whole.") < shown.index(said)
     assert "compacting context" not in shown
+
+
+@pytest.mark.parametrize("waits", [False, True])
+def test_a_no_to_what_nobody_waits_for_stands_in_the_history(app, waits):
+    lines = Lines(app, inline=False)
+    spec = {"question_id": "q_1", "title": "Take the lamp?", "wait": waits}
+    asked = {"type": "widget", "widget_id": "q_1-1", "interactive": True, "spec": spec}
+    closed = {"type": "widget_close", "widget_id": "q_1-1", "reason": "replied"}
+    closed |= {"action_id": "no", "values": {}}
+    said = {"type": "text_chunk", "content": "It is there."}
+    replay(lines.view, [said, asked, closed], dividers=False)
+    # one that its creature waited for is the result of its call
+    assert ("Take the lamp? · not now" in lines.screen()) is not waits
 
 
 def test_a_recorded_compaction_stands_behind_the_reply_it_ended_in(app):

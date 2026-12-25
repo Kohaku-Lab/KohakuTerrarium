@@ -5,7 +5,7 @@ Mounted at ``/api/given``; giving itself is under the address of the session or 
 
 from typing import Any
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
@@ -40,10 +40,14 @@ async def list_given(user: User | None = Depends(_account)) -> dict[str, Any]:
 
 
 @router.post("/seen", status_code=204)
-async def see(body: Seen, user: User | None = Depends(_account)) -> None:
+async def see(
+    body: Seen, request: Request, user: User | None = Depends(_account)
+) -> None:
     """The caller has seen that it was given these."""
     if user is not None and body.ids:
         await run_in_io_executor(mark_seen, user.id, set(body.ids))
+        # Its notifications go from the other devices.
+        request.app.state.push.wake(user.id)
 
 
 @router.get("/people")

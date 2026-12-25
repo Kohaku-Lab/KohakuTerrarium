@@ -34,12 +34,12 @@
       <span class="flex-1 min-w-0">{{ t("history.byProject") }}</span>
       <span class="shrink-0 text-sm text-warm-600 dark:text-warm-400">{{ t(grouped ? "history.on" : "history.off") }}</span>
     </button>
-    <button v-if="away || showAway" type="button" role="switch" :aria-checked="showAway" :class="SHEET_ROW" data-test="history-show-hidden" @click="showAway = !showAway">
+    <button v-if="away || showAway" type="button" role="switch" :aria-checked="showAway" :class="SHEET_ROW" data-control="history.hidden" data-test="history-show-hidden" @click="showAway = !showAway">
       <span :class="[SHEET_ICON, showAway ? 'i-carbon-view' : 'i-carbon-view-off']" />
       <span class="flex-1 min-w-0">{{ t("marks.show") }}</span>
       <span class="shrink-0 text-sm text-warm-600 dark:text-warm-400">{{ showAway ? t("history.on") : away }}</span>
     </button>
-    <button type="button" :class="SHEET_ROW" data-test="history-choose" @click="$emit('choose')">
+    <button type="button" :class="SHEET_ROW" data-control="history.choose" data-test="history-choose" @click="$emit('choose')">
       <span :class="SHEET_ICON" class="i-carbon-checkbox-checked" />
       <span class="flex-1 min-w-0">{{ t("history.choose") }}</span>
     </button>

@@ -1,6 +1,6 @@
 /**
  * What waits for the user in the session of `ctx`: every question, and those of
- * one creature by name. Nothing while its machine is away: no answer gets there.
+ * one creature by name.
  */
 
 import { computed } from "vue"
@@ -11,9 +11,7 @@ import { useWaiting } from "@/features/shell/waiting/useWaiting"
 export function useSessionWaits(ctx) {
   const waiting = useWaiting()
   const asks = computed(() =>
-    ctx.instance.value?.status === "away"
-      ? []
-      : asksOf(waiting.items.value, ctx.sessionId.value, ctx.instanceId.value),
+    asksOf(waiting.items.value, ctx.sessionId.value, ctx.instanceId.value),
   )
   return { asks, asksBy: (name) => asks.value.filter((ask) => ask.who === name) }
 }

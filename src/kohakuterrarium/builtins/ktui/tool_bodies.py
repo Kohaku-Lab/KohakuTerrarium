@@ -222,7 +222,7 @@ def image_cell(
     artifact included), with a link to open it; else only the link."""
     source: Any = None
     path = None
-    label = name or say("image")
+    label = say(name or "image")
     if url.startswith("data:") and "," in url:
         try:
             source = base64.b64decode(url.split(",", 1)[1], validate=False)
@@ -249,7 +249,8 @@ def media_cell(url: str, name: str, kind: str, place: MediaPlace | None = None) 
     path = media_path(url, place)
     target = _target(url, path, place)
     label = name or (path.name if path else url.rsplit("/", 1)[-1]) or kind
-    shown = str(path) if path is not None else url
+    # a file of a session has an address of the server, which tells nobody anything
+    shown = str(path) if path is not None else label if url.startswith("/") else url
     children: list[Component] = [
         Text(
             say("{shown} · open it in a player", shown=shown), link=target, tone="muted"

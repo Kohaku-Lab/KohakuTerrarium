@@ -111,7 +111,13 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
     idle_compaction: IdleCompaction
 
     async def _restore_triggers(self, saved_triggers: list[dict]) -> None:
-        """Re-create resumable triggers from saved state."""
+        """Re-create resumable triggers from saved state.
+
+        One of the config that was taken away in this session stays away.
+        """
+        for saved in saved_triggers:
+            if saved.get("dropped"):
+                await self.trigger_manager.remove(saved["trigger_id"])
         for saved in saved_triggers:
             trigger_id = saved.get("trigger_id", "")
             type_name = saved.get("type", "")

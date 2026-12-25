@@ -25,6 +25,7 @@ defineEmits(["pick"])
 const { t } = useI18n()
 const quiet = computed(() => isPatient(props.asks[0]))
 const lines = computed(() => props.asks.map((ask) => waitLine(ask, props.name, t)))
-const title = computed(() => lines.value.join("\n"))
+const later = ({ awayAt }) => (awayAt ? ` · ${t("interaction.getsLater", { machine: awayAt })}` : "")
+const title = computed(() => lines.value.map((line, i) => line + later(props.asks[i])).join("\n"))
 const more = computed(() => openCount(props.asks) - 1)
 </script>
