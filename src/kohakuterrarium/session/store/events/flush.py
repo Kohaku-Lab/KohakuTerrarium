@@ -1,4 +1,4 @@
-"""Commit a session's buffered event rows in groups."""
+"""Commit the rows of a session that wait in memory in groups."""
 
 import threading
 import time
@@ -12,10 +12,10 @@ logger = get_logger(__name__)
 
 
 class EventFlushPipeline:
-    """The gate of the events write-back cache: what is written together.
+    """The gate of the rows that wait in memory: what is written together.
 
-    Buffered events commit ``every_seconds`` after the first of them, when
-    there are ``every_n``, with an append marked ``now``, and on explicit
+    Rows commit ``every_seconds`` after the first of them, when there are
+    ``every_n`` events, with an append marked ``now``, and on explicit
     ``flush``. A gate set to 0 is off. After a failed commit the gates rest:
     ``writes`` tries again by itself.
     """
@@ -29,12 +29,15 @@ class EventFlushPipeline:
         timer_factory: Callable[..., threading.Timer] = threading.Timer,
     ) -> None:
         self._writes = writes
+        writes.gate = self
         self._every_n = every_n
         self._every_seconds = every_seconds
         self._timer_factory = timer_factory
         self._lock = threading.RLock()
         self._unflushed = 0
-        # When the oldest buffered event came in; None while nothing is buffered.
+        # Whether rows of other tables wait.
+        self._rows = False
+        # When the oldest waiting row came in; None while nothing waits.
         self._since: float | None = None
         self._timer: threading.Timer | None = None
         self._closed = False
@@ -49,6 +52,10 @@ class EventFlushPipeline:
     @property
     def unflushed(self) -> int:
         return self._unflushed
+
+    @property
+    def timed(self) -> bool:
+        return self._every_seconds > 0 and not self._closed
 
     @contextmanager
     def together(self) -> Iterator[None]:
@@ -68,9 +75,18 @@ class EventFlushPipeline:
         with self._lock:
             self._unflushed += count
             self._now = self._now or now
-            if self._since is None:
-                self._since = time.monotonic()
-            self._run_gate()
+            self._entered()
+
+    def wait(self) -> None:
+        """Commit the rows of other tables with the events that follow, or by time."""
+        with self._lock:
+            self._rows = True
+            self._entered()
+
+    def _entered(self) -> None:
+        if self._since is None:
+            self._since = time.monotonic()
+        self._run_gate()
 
     def _run_gate(self) -> None:
         if self._writes.failure is not None:
@@ -100,7 +116,12 @@ class EventFlushPipeline:
             self._commit()
 
     def flush_or_hold(self) -> None:
-        """Commit what is buffered, or leave it to wait when the file refuses."""
+        """``commit_or_hold``, unless this thread writes rows that are to wait."""
+        if not self._writes.holding:
+            self.commit_or_hold()
+
+    def commit_or_hold(self) -> None:
+        """Commit what is in memory now, or leave it when the file refuses."""
         with self._lock:
             if self._writes.failure is None:
                 self._try_commit()
@@ -117,6 +138,7 @@ class EventFlushPipeline:
         self._cancel_timer()
         self._writes.commit()
         self._unflushed = 0
+        self._rows = False
         self._since = None
         self._now = False
 
@@ -138,5 +160,5 @@ class EventFlushPipeline:
             self._timer = None
             if self._closed or self._writes.failure is not None:
                 return
-            if self._unflushed:
+            if self._unflushed or self._rows:
                 self._try_commit()

@@ -55,6 +55,7 @@ import {
   mcpProbeTimeout,
   nodeProxiedTimeout,
 } from "@/platform/api/apiDeadlines"
+import { askingAgain } from "@/platform/api/deadReads"
 import { hostHeaders } from "@/platform/api/hostHeaders"
 import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
@@ -181,6 +182,7 @@ async function followResume(sessionName, body, onProgress) {
 const api = axios.create({
   baseURL: "",
   timeout: 30000,
+  adapter: askingAgain((config) => axios.getAdapter(axios.defaults.adapter, config)(config)),
 })
 
 /** A request without an answer after this lets the page look whether the server is there. */
@@ -1959,6 +1961,11 @@ export const registryAPI = {
     )
     return data
   },
+  /** The packages that an update of all brings forward, `{name, version}` each. */
+  async newer() {
+    const { data } = await api.get("/registry/newer")
+    return data
+  },
   /** Install a package of this KT on the machine `onNode`, as it is here. */
   async bring(name, onNode) {
     const body = { name, on_node: onNode }
@@ -2111,6 +2118,12 @@ export const statsAPI = {
   /** @returns {Promise<{count, session_bytes, old_bytes, search_bytes, artifacts_bytes, total_bytes, oldest_at, newest_at, session_dir}>} */
   async diskUsage() {
     const { data } = await api.get("/sessions/disk-usage")
+    return data
+  },
+
+  /** Tokens and cost from `since` (ISO) on: in total and by session, the largest first. */
+  async usage(since) {
+    const { data } = await api.get("/usage", { params: { since } })
     return data
   },
 

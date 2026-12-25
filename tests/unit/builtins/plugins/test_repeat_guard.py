@@ -238,7 +238,6 @@ class TestTurnReset:
         plugin = RepeatGuardPlugin()
         await _fail(plugin, n=3)
         await plugin.on_event(create_tool_complete_event("job", "done"))
-        await plugin.on_event(TriggerEvent(type=EventType.SUBAGENT_OUTPUT))
         await plugin.on_event(None)
         with pytest.raises(PluginBlockError):
             await plugin.pre_tool_execute(_ARGS, tool_name="image_gen")

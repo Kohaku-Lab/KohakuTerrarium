@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup v-if="space?.accounts.length" :title="t('settings.people.title')" data-test="people-space">
+  <SettingsGroup v-if="space?.accounts.length" data-place="people-space" :title="t('settings.people.title')" data-test="people-space">
     <SettingsRow :title="t('settings.people.row')" :hint="t('settings.people.hint')" :status="t('settings.people.free', { size: formatBytes(space.free) })">
       <template #detail>
         <dl class="mt-2 grid grid-cols-[minmax(0,max-content)_auto] gap-x-4 gap-y-1 kt-text-caption">

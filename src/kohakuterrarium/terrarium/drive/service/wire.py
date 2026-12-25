@@ -43,6 +43,8 @@ class DriveView:
     pending_proposal_id: str | None = None
     # When it goes on by itself, after turns that got nothing done.
     goes_on_at: str | None = None
+    # Why it does not go on by itself, as ``drive.standing.Stop``.
+    stopped: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         r = self.record
@@ -76,6 +78,7 @@ class DriveView:
             "allowed_actions": list(self.allowed_actions),
             "pending_proposal_id": self.pending_proposal_id,
             "goes_on_at": self.goes_on_at,
+            "stopped": self.stopped,
         }
 
 
@@ -164,6 +167,7 @@ def pack_drive_view(view: DriveView) -> dict[str, Any]:
             "allowed_actions": list(view.allowed_actions),
             "pending_proposal_id": view.pending_proposal_id,
             "goes_on_at": view.goes_on_at,
+            "stopped": view.stopped,
         },
     )
 
@@ -179,6 +183,7 @@ def unpack_drive_view(payload: object) -> DriveView:
         allowed_actions=tuple(_str_list(d.get("allowed_actions"), "allowed_actions")),
         pending_proposal_id=d.get("pending_proposal_id"),
         goes_on_at=d.get("goes_on_at"),
+        stopped=d.get("stopped"),
     )
 
 

@@ -85,6 +85,7 @@ export default {
       "The former conversation of this creature is on another machine, so it began a new one here. It does not know what was said before.",
     "chat.fileNote.newConversation":
       "This creature could not go on with its former conversation, so it began a new one. It does not know what was said before.",
+    "chat.fileNote.soundLeftOut": "{service} refused the sound, so the work goes on without it.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
@@ -110,6 +111,8 @@ export default {
       "This creature works without {key}, which is not on the computer it runs on: give it again in the options of “{options}”.",
     "chat.fileNote.pluginFailed":
       "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
+    "chat.fileNote.callUnchecked":
+      "The plugin “{plugin}” failed, so this call of {tool} went on without its check.",
     "chat.row.notCompacted": "Not compacted",
     "chat.fileNote.unreadable": "Part of this session could not be read:",
     "chat.fileNote.entries": ({ count }) =>
@@ -222,6 +225,7 @@ export default {
       "這隻生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
     "chat.fileNote.newConversation":
       "這隻生物無法接續先前的對話，所以開始了新的對話，不知道之前說過什麼。",
+    "chat.fileNote.soundLeftOut": "{service} 拒絕了聲音檔，所以略過它繼續做下去。",
     "chat.fileNote.pictureLeftOut": "{service} 拒絕了 {count} 張圖片，所以生物略過繼續做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過繼續做下去。",
@@ -245,6 +249,8 @@ export default {
     "chat.fileNote.keyMissingOptions":
       "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在「{options}」的選項裡再填一次。",
     "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
+    "chat.fileNote.callUnchecked":
+      "外掛「{plugin}」出錯，所以這次 {tool} 呼叫沒有經過它的檢查就繼續了。",
     "chat.row.notCompacted": "沒有壓縮",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
     "chat.fileNote.entries": "{count} 筆歷史紀錄",
@@ -353,6 +359,7 @@ export default {
       "这只生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
     "chat.fileNote.newConversation":
       "这只生物无法接续之前的对话，所以开始了新的对话，不知道之前说过什么。",
+    "chat.fileNote.soundLeftOut": "{service} 拒绝了声音文件，所以跳过它继续做下去。",
     "chat.fileNote.pictureLeftOut": "{service} 拒绝了 {count} 张图片，所以生物跳过继续做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过继续做下去。",
@@ -376,6 +383,8 @@ export default {
     "chat.fileNote.keyMissingOptions":
       "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在“{options}”的选项里再填一次。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
+    "chat.fileNote.callUnchecked":
+      "插件“{plugin}”出错，所以这次 {tool} 调用没有经过它的检查就继续了。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
     "chat.fileNote.entries": "{count} 条历史记录",
@@ -490,6 +499,7 @@ export default {
       "このクリーチャーのこれまでの会話は別のマシンにあるため、ここで新しい会話を始めました。以前の内容は知りません。",
     "chat.fileNote.newConversation":
       "このクリーチャーはこれまでの会話を続けられなかったため、新しい会話を始めました。以前の内容は知りません。",
+    "chat.fileNote.soundLeftOut": "{service} が音声を拒否したため、それなしで続けます。",
     "chat.fileNote.pictureLeftOut":
       "{service} が画像 {count} 枚を拒否したため、クリーチャーはそれなしで続けます。",
     "chat.fileNote.pictureLeftOutBy":
@@ -515,6 +525,8 @@ export default {
       "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。「{options}」のオプションでもう一度入力してください。",
     "chat.fileNote.pluginFailed":
       "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
+    "chat.fileNote.callUnchecked":
+      "プラグイン「{plugin}」が失敗したため、この {tool} の呼び出しはそのチェックを受けずに進みました。",
     "chat.row.notCompacted": "圧縮できませんでした",
     "chat.fileNote.unreadable": "このセッションの一部を読み取れませんでした：",
     "chat.fileNote.entries": "履歴 {count} 件",
@@ -630,6 +642,7 @@ export default {
       "이 크리처의 이전 대화는 다른 컴퓨터에 있어 여기서 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
     "chat.fileNote.newConversation":
       "이 크리처는 이전 대화를 이어 갈 수 없어 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
+    "chat.fileNote.soundLeftOut": "{service}이(가) 소리 파일을 거부해, 그것 없이 계속합니다.",
     "chat.fileNote.pictureLeftOut":
       "{service}에서 사진 {count}장을 거부해 크리처가 그것 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutBy":
@@ -655,6 +668,8 @@ export default {
       "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. ‘{options}’의 옵션에서 다시 입력하세요.",
     "chat.fileNote.pluginFailed":
       "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
+    "chat.fileNote.callUnchecked":
+      "플러그인 ‘{plugin}’이(가) 실패해 이번 {tool} 호출은 그 검사 없이 진행되었습니다.",
     "chat.row.notCompacted": "압축하지 못함",
     "chat.fileNote.unreadable": "이 세션의 일부를 읽을 수 없습니다:",
     "chat.fileNote.entries": "기록 {count}개",
@@ -774,6 +789,8 @@ export default {
       "Das bisherige Gespräch dieser Kreatur liegt auf einer anderen Maschine, darum hat sie hier ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     "chat.fileNote.newConversation":
       "Diese Kreatur konnte ihr bisheriges Gespräch nicht fortsetzen und hat ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
+    "chat.fileNote.soundLeftOut":
+      "{service} hat die Tonaufnahme abgelehnt, daher geht es ohne sie weiter.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht die Kreatur ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
@@ -799,6 +816,8 @@ export default {
       "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es in den Optionen von „{options}“ noch einmal ein.",
     "chat.fileNote.pluginFailed":
       "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
+    "chat.fileNote.callUnchecked":
+      "Das Plugin „{plugin}“ ist gescheitert, daher lief dieser Aufruf von {tool} ohne seine Prüfung weiter.",
     "chat.row.notCompacted": "Nicht verdichtet",
     "chat.fileNote.unreadable": "Ein Teil dieser Sitzung war nicht lesbar:",
     "chat.fileNote.entries": ({ count }) =>

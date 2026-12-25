@@ -758,9 +758,9 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if error:
             tone = "muted" if plain or ended == "not_started" else "danger"
             cell.add(Text(error, tone=tone))
-        elif body is not None:
+        if body is not None:
             cell.add(body)
-        elif output.strip():
+        elif output.strip() and output.strip() != error.strip():
             cell.add(output_box(output))
         cell.update(status=status, summary=summary, trailer=duration(took))
         cell.seal()

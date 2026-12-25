@@ -5,11 +5,13 @@
 returns it to automatic writing); ``POST /{session_name}/summary/refresh``
 regenerates it now, and says in ``failed`` why the model did not write it. A
 live session is changed through its open store and its index row refreshed at
-once; a saved file is opened, changed, re-indexed and closed.
+once; a saved file is opened, changed, re-indexed and closed. One that another
+machine writes is changed there too.
 """
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, HTTPException
@@ -19,7 +21,12 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.persistence.live import (
+    Elsewhere,
+    SessionNotLiveError,
+    ask_live,
+    written_elsewhere,
+)
 from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.sessions.naming import show_remote_session_as
 from kohakuterrarium.studio.sessions.summary.edit import (
@@ -29,6 +36,9 @@ from kohakuterrarium.studio.sessions.summary.edit import (
     set_user_summary,
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 router = Router()
 
@@ -47,17 +57,33 @@ async def change_session(
     session_name: str,
     live: Callable[[], Awaitable[Any]],
     saved: Callable[[Any], Awaitable[Any]],
+    elsewhere: Callable[[Elsewhere], Awaitable[Any]] | None = None,
 ) -> Any:
     """Change a session through its open store, or its file when it does not run.
 
-    One that is just being resumed is changed once it runs.
+    One that is just being resumed is changed once it runs. One that another machine
+    writes is changed in its copy here and, by ``elsewhere``, at that machine.
     """
     path = await asyncio.to_thread(folders.exact, session_name)
     async with one_resume(*(() if path is None else (path,))):
         try:
             return await live()
         except SessionNotLiveError:
+            if elsewhere is not None and path is not None:
+                await _edit_elsewhere(service, path, elsewhere)
             return await _edit_saved(folders, session_name, saved)
+
+
+async def _edit_elsewhere(
+    service: TerrariumService, path: Path, action: Callable[[Elsewhere], Awaitable[Any]]
+) -> None:
+    there = await asyncio.to_thread(written_elsewhere, service, path)
+    if there is None or not there.connected:
+        return
+    try:
+        await action(there)
+    except Exception as exc:  # noqa: BLE001 - its copy here is changed all the same
+        logger.warning("Not changed at its machine", node=there.node, error=str(exc))
 
 
 async def _edit_saved(
@@ -91,6 +117,7 @@ async def put_summary_text(
         session_name,
         lambda: ask_live(service, "sessions.set_summary", session_name, text=body.text),
         lambda store: set_user_summary(store, body.text),
+        lambda there: there.ask(service, "sessions.set_summary", text=body.text),
     )
     return {"summary": record}
 
@@ -117,6 +144,7 @@ async def put_title(
         session_name,
         lambda: ask_live(service, "sessions.set_title", session_name, title=title),
         saved,
+        lambda there: there.ask(service, "sessions.set_title", title=title),
     )
 
 
@@ -126,12 +154,17 @@ async def post_summary_refresh(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    record = await change_session(
-        service,
-        folders,
-        session_name,
-        lambda: ask_live(service, "sessions.refresh_summary", session_name),
-        regenerate,
-    )
+    path = await asyncio.to_thread(folders.exact, session_name)
+    there = path and await asyncio.to_thread(written_elsewhere, service, path)
+    if there and there.connected:
+        record = await there.ask(service, "sessions.refresh_summary")
+    else:
+        record = await change_session(
+            service,
+            folders,
+            session_name,
+            lambda: ask_live(service, "sessions.refresh_summary", session_name),
+            regenerate,
+        )
     failed = record.pop("failed", "")
     return {"summary": record, **({"failed": failed} if failed else {})}

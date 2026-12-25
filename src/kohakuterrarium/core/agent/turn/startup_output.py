@@ -10,8 +10,6 @@ from typing import Any
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType
 
-_COMPLETION_TYPES = ("tool_complete", "subagent_output")
-
 
 class StartupOutput:
     """Track the running turn and the jobs a startup turn has left open.
@@ -32,7 +30,7 @@ class StartupOutput:
         if self._run[0].event.type == EventType.STARTUP:
             return True
         return all(
-            env.event.type in _COMPLETION_TYPES and env.event.job_id in self._jobs
+            env.event.type == EventType.TOOL_COMPLETE and env.event.job_id in self._jobs
             for env in self._run
         )
 

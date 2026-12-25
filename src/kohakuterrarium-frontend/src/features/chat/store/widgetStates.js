@@ -19,9 +19,10 @@ export const widgetStateActions = {
     const target = this._findWidgetMessage(tab, eventId)
     if (target?.role === "widget") target.state = { ...target.state, ...patch }
     this._ownWidgetStates ??= markRaw(new OwnStates(WIDGET_STATE_DEBOUNCE_MS))
-    this._ownWidgetStates.change(tab, eventId, patch, (state) =>
-      this._sendWidgetFrame({ type: "widget_state", target: tab, event_id: eventId, state }),
-    )
+    this._ownWidgetStates.change(tab, eventId, patch, (state, confirm) => {
+      const about = { target: tab, event_id: eventId }
+      this._sendWidgetFrame({ type: "widget_state", ...about, state, confirm })
+    })
   },
 
   /** Lay what this page set over the messages a history read brought. */
@@ -37,7 +38,14 @@ export const widgetStateActions = {
     this._ownWidgetStates?.settle(tab, eventId)
   },
 
+  /** Over a new connection: what widgets and blocks show that the server did not confirm. */
+  _sendStatesAgain() {
+    this._ownWidgetStates?.sendAgain()
+    this._ownInlineUiStates?.sendAgain()
+  },
+
   _clearOwnWidgetStates() {
+    this._ownWidgetStates?.flush()
     this._ownWidgetStates?.clear()
   },
 }

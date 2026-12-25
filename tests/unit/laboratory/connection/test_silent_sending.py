@@ -320,7 +320,7 @@ async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
 def _text(content) -> str:
     if isinstance(content, str):
         return content
-    return "".join(part["text"] for part in content)
+    return "\n\n".join(part["text"] for part in content)
 
 
 async def test_a_creature_does_not_wait_for_a_silent_machine(monkeypatch):

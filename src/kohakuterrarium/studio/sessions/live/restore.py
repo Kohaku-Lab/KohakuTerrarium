@@ -19,6 +19,7 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.kept import bring_up_to_date
 from kohakuterrarium.session.resume.target import (
     SUCCESSOR_KEY,
     current_file,
@@ -41,12 +42,16 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
 )
 from kohakuterrarium.studio.sessions.live.unfinished import remove_unfinished
 from kohakuterrarium.studio.sessions.registry import release_stale_store
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.computer import file_gone
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+practice_stays_closed = deferred(
+    "kohakuterrarium.studio.setup.tutorial.kept:stays_closed"
+)
 ServiceForDir = Callable[[str], Any]
 # Why a session of this session dir may not come back from this file; empty when it may.
 RefusalFor = Callable[[str, Path], str]
@@ -115,6 +120,7 @@ async def restore_row(
             refusal = await asyncio.to_thread(refusal_for, session_dir, target)
             if refusal:
                 raise SessionNotResumableError(refusal)
+        await asyncio.to_thread(bring_up_to_date, target)
         classes = await asyncio.to_thread(read_run_classes, target)
         jobs = await asyncio.to_thread(read_killed_jobs, target)
         inputs = await asyncio.to_thread(read_waiting_inputs, target)
@@ -280,6 +286,10 @@ async def restore_live_sessions(
             outcomes.append(
                 {"path": row["path"], "status": "failed", "error": str(exc)}
             )
+            continue
+        if await asyncio.to_thread(practice_stays_closed, target):
+            live_sessions().remove(row["path"])
+            outcomes.append({"path": row["path"], "status": "practice_over"})
             continue
         key = session_key(target)
         if key in seen or key in _running():

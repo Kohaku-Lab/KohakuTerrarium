@@ -57,6 +57,8 @@ logger = get_logger(__name__)
 PIN_SECTION = "pin:"
 # A server may be given more context meanwhile.
 _ROOM_HOLDS_S = 24 * 3600.0
+# How often within the life of a cache the time of a request is written down.
+TIMES_KEPT = 4
 
 
 def model_identity(llm: Any) -> str:
@@ -87,6 +89,8 @@ class AgentPromptMixin:
         self._prompt_sections: list[Section] = []
         # The tool list of the sent prompt, by the id of that prompt.
         self._sent_schemas: tuple[str, list[ToolSchema]] = ("", [])
+        # Which sent prompt the newest request carried, and when.
+        self._asked: tuple[str, float] = ("", 0.0)
         # The context that the prompt was composed for.
         self._prompt_room = Room()
         # The notes about the server of the model that the user has read.
@@ -279,7 +283,9 @@ class AgentPromptMixin:
             if change is not None:
                 if change:
                     self._prompt_addition = change.slip(record, self._named_off())
-                keep_sent_prompt(message, record.later(now))
+                self._asked = (record.id, now)
+                if now - record.at > self._cache_lifetime() / TIMES_KEPT:
+                    keep_sent_prompt(message, record.later(now))
                 return
             logger.debug("System prompt built anew", agent_name=self.config.name)
             self.renew_system_prompt()
@@ -330,7 +336,8 @@ class AgentPromptMixin:
         add_tool_change(change, live, self._sent_schemas[1], told)
         if change.replaced or (change.tools and not _takes_tools(self.llm)):
             return None
-        cold = now - record.at > self._cache_lifetime()
+        asked = self._asked[1] if self._asked[0] == record.id else record.at
+        cold = now - max(asked, record.at) > self._cache_lifetime()
         return None if cold and (change or told.changes) else change
 
     def _told_sections(self) -> list[Section]:

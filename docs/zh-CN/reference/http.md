@@ -217,14 +217,14 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 路由 | 作用 |
 |---|---|
-| `GET /api/setup` | 设置界面要显示的内容；第一个会话回答之前、也没有推迟设置时 `fresh` 为真，`logins` 列出 KT 正在读取的其他应用的登录，`practice` 是练习文件夹。无权设置的人只会得到 `{audience: "guest", reason, needed, texts}`，`reason` 为 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主机信息。不需登录即可读取。 |
+| `GET /api/setup` | 设置界面要显示的内容；第一个会话回答之前、也没有推迟设置时 `fresh` 为真，`logins` 列出 KT 正在读取的其他应用的登录，`practice` 是练习文件夹，`lessons_over` 表示用户已经上完课。无权设置的人只会得到 `{audience: "guest", reason, needed, texts}`，`reason` 为 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主机信息。不需登录即可读取。 |
 | `POST /api/setup/detect` | 在主机上寻找登录、key 与模型服务器，再返回同样的内容。 |
 | `POST /api/setup/connect` | 检查一个选择，模型回答之后才保存。内容：`{kind, provider?, key?, base_url?, model?, api?, same_computer?}`。指定另一个应用的登录，就是允许 KT 读取它。以 JSON 行流式返回：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。关闭连接即取消。 |
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的生物也生效。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`；不填就用设置时连接的那只。返回 `{creature, folder, message}`。 |
 | `GET /api/setup/tutorial` | 练习用的会话与当前这一课：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
-| `POST /api/setup/tutorial` | 教学的一步：`{action, demo?, lesson?}`。`start` 打开练习会话，`act` 做这一课的动作，`done` 标记 `lesson` 完成，`next` 到下一课，`leave` 结束，`remove` 删除练习文件夹。返回同样的内容；`act` 之后 `todo` 是 `{session_id, send, open, card}`：要发给生物的消息，或要显示的东西，`card` 为 `{title, lines}`。 |
+| `POST /api/setup/tutorial` | 教学的一步：`{action, demo?, lesson?}`。`start` 打开练习会话，`act` 做这一课的动作，`done` 标记 `lesson` 完成，`next` 到下一课，`leave` 结束（之后开始下一个会话时，练习会话会结束，那次回应里的 `put_away` 是它的 id；重启后也不会再回来，但留在历史里），`remove` 删除练习文件夹。返回同样的内容；`act` 之后 `todo` 是 `{session_id, send, open, card}`：要发给生物的消息，或要显示的东西，`card` 为 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一个问题已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供设置。 |
 | `POST /api/setup/withdraw` | 不再使用另一个程序的登录：`{source}`。 |
@@ -320,7 +320,7 @@ Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /ap
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
-最多 200 个字符）。所列是该生物最早的一个未答问题，`count` 是它未答问题的总数。
+最多 200 个字符；调用有文件、生物或频道的名称时，写在 `args`，每项 `{name, value}`）。所列是该生物最早的一个未答问题，`count` 是它未答问题的总数。
 
 加上 `?since=<mark>` 时，回答是 `{"mark", "whole", "rows", "gone"}`：带有该 `mark` 的那次回答之后有变化的列，以及已经不在的每一列的 `id`。`mark` 为空或无法识别时是完整列表（`whole` 为真）。`?told=true` 供刚从 `/ws/changes` 得知变化的一方使用：列表可以和那则通知一样新。
 
@@ -1203,7 +1203,8 @@ Response：`{"status": "removed", "name"}`。
 服务器发送：
 
 - 首先是频道里已有的消息（`history: true`），接着每只生物各一个 `activity_type: "session_info"` 的 `activity`：模型、上下文
-  大小、Token、`capabilities`，以及正在等待的内容。
+  大小、Token、`capabilities`、正在等待的内容，以及 `given`：模型会收到文件的哪些部分，即 `pictures`（看不看得到图片）、
+  `whole_text`、`lines`、`line_chars`（文字在这么多字节、行数、每行字符以内给全文）和 `read_bytes`（超过就只告诉它位置）。
 - `user_input`：一条消息，也包含其他客户端送的。`input_queued`：它在等运行中的这一轮。`input_waits`：它在等离线的机器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
 - `activity`：工具调用、结果、Token 等；见[事件类型](#事件型别)。
@@ -1251,13 +1252,14 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/changes`
 
-告知页面所显示的某个列表已变化，页面随后重新请求对应的普通路由，不必轮询。不发送任何内容。
+告知页面所显示的某个列表已变化，页面随后重新请求对应的普通路由，不必轮询。不发送内容，只有每个列表的戳记；连接中断后，
+戳记与先前相同的列表不必重新读取。
 
 - 送入：`{watch: [kind, ...]}`，替换当前关注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以保存的名称，各自编码）、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`returns`（其他机器上没能恢复的会话）、`packages`（已安装的包）。未知的 kind 不会出现在应答中。
-- 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
-  `{type: "changed", kinds}`；20 秒没有其他帧时发送 `{type: "alive"}`。列表每 4 秒读取一次；任何一台机器上的
+  `session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以保存的名称，各自编码）、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`returns`（其他机器上没能恢复的会话）、`packages`（已安装的包）、`saved_sessions`（列表中已保存会话的内容，不含最后使用时间）、`pearls`（所有已保存会话的珍珠）、`node`、`nodes`、`remote_access`、`joining`、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（该页面所显示的内容）。未知的 kind 不会出现在应答中。
+- 送出：开始关注后发送 `{type: "watching", kinds, stamps}`，读取较慢的列表加入时会再发送一次；有变化时发送
+  `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒没有其他帧时发送 `{type: "alive"}`。列表每 4 秒读取一次；会话开始、结束或成员改变时，也会读取 `projects` 和 `saved_sessions`；任何一台机器上的
   轮次开始、询问用户、继续或结束时，也会读取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
 - 列表以连接用户的身份读取，访问范围与各路由相同。
 
@@ -1282,12 +1284,12 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "line", "source", "ts", "level", "module", "text"}`：流式。
 - `{"type": "error", "text"}`。
 
-先重播每个文件的最后 ~200 行，再开始流式新行。会跟随最近三个节点进程的文件，所以崩溃的那个最后写了什么也看得到。文件在写下第一行时才创建，在那之前只送 `meta`。
+先重播每个文件的最后 ~200 行，再开始流式新行。会跟随最近三个节点进程的文件，所以崩溃的那个最后写了什么也看得到。文件在写下第一行时才创建，在那之前只送 `meta`。有账号时，服务器的日志行只送给管理员。
 
 ### `WS /ws/daemon/logs`
 
 后台服务器的日志，和 `kt serve logs --follow` 显示的相同：`{"line"}`。查询参数：`lines`（500，最多 5000）、`follow`
-（true）、`level`（`INFO`）。受限账号不能使用。
+（true）、`level`（`INFO`）。有账号时只有管理员能用。
 
 ### `WS /ws/app/update`
 

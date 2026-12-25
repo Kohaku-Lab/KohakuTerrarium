@@ -94,6 +94,7 @@ The old tool names keep one config working on both. The short form `- read` need
 A renamed tool has its new name in the creature, also when the config says the old one.
 Code that compares names has to know both:
 
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
 # before
 if kwargs.get("tool_name") == "search_memory":
@@ -112,16 +113,30 @@ Some helpers that the documentation never showed are gone:
 | `modules.subagent`: `InteractiveSubAgent`, `InteractiveOutput`, `ContextUpdate` | nothing: sub-agents answer their parent |
 | `llm.codex.auth.oauth_login` | nothing; in a test that replaces it, pass `raising=False` to `monkeypatch.setattr` |
 
+A tool, plugin, trigger or sub-agent whose code imports something that is gone is left out,
+and the creature starts without it. A message says what the code uses and, where there is
+one, its name in 3.0. `kt validate` reports it as a fault.
+
+Two things act differently without an error:
+
+- What your code puts into `context.session.scratchpad` is found by its name, but the model no
+  longer sees it in the list of its notes. Say the name in the answer of the tool.
+- A `pre_llm_call` hook that puts changing text near the beginning, such as the time after the
+  system prompt, still works, and makes the provider read the whole conversation anew each
+  time. Add it as the last message.
+
 A test that expects `max_turns == 14` of the built-in `explore` or `critic` fails: they have
 no fixed number of turns.
 
-## A page of a package (`ui.api`, `ui.handler`)
+## A page of a package (`ui.api`)
 
-On 3.0 the creatures may run in a process of their own. A route that takes the engine out of
-`LocalTerrariumService` then finds none. Move that part to the module that `ui.node` names:
+On 3.0 the creatures run in a process of their own, unless the settings say otherwise. A
+router that asks for `current_engine`, or whose module imports `LocalTerrariumService`, runs
+there too, so both ways of 2.2 to reach the engine still work. Write the shorter one:
 
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
-# before, my_pkg/api.py
+# before
 @router.get("/bots")
 async def bots(service=Depends(current_service)):
     if not isinstance(service, LocalTerrariumService):
@@ -129,26 +144,25 @@ async def bots(service=Depends(current_service)):
     return [c.name for c in service.engine.list_creatures()]
 ```
 
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
-# after, my_pkg/node.py                (ui.node: my_pkg.node)
-def bots(engine):
-    return [c.name for c in engine.list_creatures()]
-
-# after, my_pkg/api.py
+# after, for 2.2 and 3.0
 @router.get("/bots")
-async def bots(node=Depends(package_node)):
-    return await node.call("bots")
+async def bots(engine=Depends(current_engine)):
+    return [c.name for c in engine.list_creatures()]
 ```
 
-2.2 has no `package_node`, so this version of the package names `framework: ">=3.0.0,<4.0.0"`.
-[Code that runs beside the creatures](ui-extensions.md#code-that-runs-beside-the-creatures-uinode)
-has the rules.
+`ui.handler` stays in the server. Such a router and a handler no longer share memory: what
+one keeps in a variable, the other does not see. When they need each other, move what touches
+creatures to [`ui.node`](ui-extensions.md#code-that-runs-beside-the-creatures-uinode), which
+only 3.0 has.
 
 ## A Python program
 
 The twelve example programs of 2.2.7 that need no Discord bot run on 3.0 with the same
 calls, one of them only after the first change here:
 
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
 # before
 alice = await engine.add_creature("@kt-biome/creatures/general")
@@ -164,13 +178,17 @@ await engine.connect(alice, bob, channel="a_to_b")
 - With `io="headless"` a creature does not read from the terminal. Without it, a program on
   2.2.7 may not end when its code ends.
 
+A program that talks to the server over HTTP finds the REST routes of 2.2, except
+the two that listed packages to install (`registry/remote` and `catalog/registry`). Those are at
+`GET /api/catalog/marketplace/packages`.
+
 ## One package for 2.2 and 3.0
 
 1. Keep the old tool names in configs and the long form of each entry.
 2. Compare both names in code.
 3. Write `framework: ">=2.2.0,<4.0.0"`.
-4. Run your tests and `kt validate` with both versions, each in its own virtual environment.
-   2.2 has no `kt validate`; there, build the creature once with
+4. Run your tests with both versions, each in its own virtual environment, and
+   `kt validate` with 3.0. 2.2 has no such command; there, build the creature once with
    `await Agent.build(path, llm=ScriptedLLM(["ok"]), io="headless")`.
 
 When a package needs something only 3.0 has, publish it as a new version with

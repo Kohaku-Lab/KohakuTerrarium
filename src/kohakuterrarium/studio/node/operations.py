@@ -113,10 +113,29 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "gems.show",
             "gems.stop",
             "gems.tend",
+            "gems.used",
             "gems.user_answers",
             "gems.wake",
             "gems.work",
         ),
+        (),
+    ),
+    "kohakuterrarium.studio.node.sessions.rereading": (("sessions.reread",), ()),
+    "kohakuterrarium.studio.raising.ops": (
+        (
+            "raising.before",
+            "raising.forget",
+            "raising.look",
+            "raising.open",
+            "raising.rename",
+            "raising.restore",
+            "raising.start_over",
+            "raising.work_in",
+        ),
+        (),
+    ),
+    "kohakuterrarium.studio.raising.from_session": (
+        ("raising.creature_from", "raising.save_team", "raising.team_of"),
         (),
     ),
     "kohakuterrarium.studio.symbionts.ops": (
@@ -139,6 +158,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
     "kohakuterrarium.studio.setup.tutorial.ops": (
         ("tutorial.act", "tutorial.remove", "tutorial.start", "tutorial.view"),
+        (),
+    ),
+    "kohakuterrarium.studio.node.approvals": (
+        ("approvals.team_join", "approvals.team_read"),
         (),
     ),
     "kohakuterrarium.studio.node.audit": (

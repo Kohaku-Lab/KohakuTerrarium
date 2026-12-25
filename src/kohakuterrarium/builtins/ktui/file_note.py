@@ -31,6 +31,7 @@ LEFT_OUT_SIDE = (
     "{service} refused {n} picture, so the side question goes on without it.",
     "{service} refused {n} pictures, so the side question goes on without them.",
 )
+SOUND_LEFT_OUT = "{service} refused the sound, so the work goes on without it."
 ALONE = (
     "{machine} went on by itself from {since} to {until}: {n} message.",
     "{machine} went on by itself from {since} to {until}: {n} messages.",
@@ -96,7 +97,9 @@ def _without_key(note: dict) -> str:
 
 def _left_out(note: Mapping[str, Any]) -> Iterator[str]:
     service, reason = note["service"], note.get("said")
-    if note.get("side"):
+    if note.get("sound"):
+        yield say(SOUND_LEFT_OUT, service=service)
+    elif note.get("side"):
         yield many(note["count"], *LEFT_OUT_SIDE, service=service)
     elif agent := note.get("subagent"):
         yield many(note["count"], *LEFT_OUT_BY, service=service, agent=agent)
@@ -202,6 +205,9 @@ def file_note_line(note: Mapping[str, Any]) -> str:
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
             said = [say(line, plugin=note["plugin"], hook=note["hook"]), note["error"]]
+        case "call_unchecked":
+            line = "The plugin “{plugin}” failed, so this call of {tool} went on without its check."
+            said = [say(line, plugin=note["plugin"], tool=note["tool"]), note["error"]]
         case _:
             parts = [
                 many(note[key], *words)

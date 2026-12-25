@@ -51,6 +51,9 @@ KEY_MISSING = "key_missing"
 # The hook ``hook`` of the plugin ``plugin`` failed with ``error`` and did nothing.
 PLUGIN_FAILED = "plugin_failed"
 
+# The guard ``plugin`` failed with ``error``, so a call of ``tool`` went on unchecked.
+CALL_UNCHECKED = "call_unchecked"
+
 # The server ``program`` gives ``model`` only ``room`` tokens of context, where it could have
 # ``most``, 0 when it does not say. ``setting`` is what gives it more there.
 LITTLE_ROOM = "little_room"
@@ -206,7 +209,8 @@ def file_note_text(note: dict) -> str:
             )
         case "picture_left_out":
             count, said = note["count"], note.get("said")
-            what = "a picture" if count == 1 else f"{count} pictures"
+            kind = "sound" if note.get("sound") else "picture"
+            what = f"a {kind}" if count == 1 else f"{count} {kind}s"
             why = f" It said: {said}" if said else ""
             who = (
                 f"sub-agent {agent}" if (agent := note.get("subagent")) else "creature"
@@ -229,6 +233,12 @@ def file_note_text(note: dict) -> str:
             return (
                 f"The plugin {note['plugin']} failed in {note['hook']}, so it did "
                 f"nothing there: {why}"
+            )
+        case "call_unchecked":
+            why = str(note["error"]).partition("\n")[0]
+            return (
+                f"The plugin {note['plugin']} failed, so this call of {note['tool']} "
+                f"went on without its check: {why}"
             )
         case "little_room":
             most = f" of the {note['most']:,} it can have" if note["most"] else ""

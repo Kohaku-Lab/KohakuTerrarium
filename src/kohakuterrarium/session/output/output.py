@@ -12,6 +12,8 @@ import itertools
 import threading
 import time
 from concurrent.futures import Future
+from contextlib import nullcontext
+from functools import partial
 from typing import Any, Callable
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
@@ -45,6 +47,13 @@ logger = get_logger(__name__)
 # Shared by every session output and started from the clock, so the numbers of a
 # replacement output or a restarted process keep going upwards.
 _POSITIONS = itertools.count(time.time_ns() // 1000)
+
+
+def _written_soon(
+    store: Any, write: Callable[..., Any], *args: Any, **kwargs: Any
+) -> Any:
+    with getattr(store, "soon", nullcontext)():
+        return write(*args, **kwargs)
 
 
 class SessionOutput(
@@ -196,16 +205,19 @@ class SessionOutput(
     ) -> Future:
         """Queue a store write and expose its outcome to dependent writes.
 
-        Submission order matches call order. Stores without an affinity
-        executor run inline; failures retain the standard record warning.
+        Submission order matches call order. What is written may wait for the rows
+        that follow, except the events that are committed when they are appended.
+        Stores without an affinity executor run inline; failures retain the
+        standard record warning.
         """
+        write = partial(_written_soon, self._store, fn)
         try:
             submit = getattr(self._store, "submit", None)
             if callable(submit):
-                future = submit(fn, *args, **kwargs)
+                future = submit(write, *args, **kwargs)
                 self._pending_writes.append(future)
                 return future
-            result = fn(*args, **kwargs)
+            result = write(*args, **kwargs)
         except Exception as e:
             self._checkpoint_turn_ok = False
             self._store._resume_candidate = None
@@ -423,11 +435,12 @@ class SessionOutput(
         await self.drain()
         self._flush_text_segment()
         self._write_hook_times()
-        self._record("processing_end", {})
-        # A turn that the end of its server cuts off is no use of the session.
+        # A turn that the end of its server cuts off is no use of the session. Committed
+        # with the event that ends the turn.
         if not is_frozen(self._store):
             self._submit_store_write(self._store.touch)
         self._run.turn_ended()
+        self._record("processing_end", {})
         # _record flushed the open text segment and queued processing_end
         # itself; drain again so the turn's final events are durable and
         # the snapshot watermark below cannot run ahead of the log.
@@ -529,10 +542,6 @@ class SessionOutput(
                 self._store.save_state(
                     self._event_key_prefix, scratchpad=pad, notes=notes
                 )
-                # The notes themselves are in the event log.
-                flush = getattr(self._store, "flush_or_hold", None)
-                if callable(flush):
-                    flush()
             except BaseException:
                 with self._scratchpad_lock:
                     self._scratchpad_scheduled = False
@@ -551,8 +560,21 @@ class SessionOutput(
         is ``None`` when the controller was absent; the full event log is
         only replayed in that case (otherwise a single-key read supplies
         ``last_event_id`` — the O(N) scan here used to make every turn
-        cost linear in total session length).
+        cost linear in total session length). All of it is committed together,
+        with what else the end of the turn writes.
         """
+        with getattr(self._store, "soon", nullcontext)():
+            self._write_turn_snapshot(
+                messages, branch_tag, state_kwargs, saved_compact_state
+            )
+
+    def _write_turn_snapshot(
+        self,
+        messages: list | None,
+        branch_tag: dict | None,
+        state_kwargs: dict,
+        saved_compact_state: dict | None,
+    ) -> None:
         self._store._resume_candidate = None
         snapshot_saved = False
         try:
@@ -624,12 +646,7 @@ class SessionOutput(
             logger.warning("State save failed", error=str(e), exc_info=True)
             self.not_saved(e)
 
-        # Keep the on-disk event log consistent with the snapshot for immediate
-        # out-of-process readers; at most one buffered batch is flushed per turn.
         try:
-            flush = getattr(self._store, "flush_or_hold", None)
-            if callable(flush):
-                flush()
             agent = self._agent
             config = getattr(agent, "config", None)
             if (
@@ -663,7 +680,7 @@ class SessionOutput(
                 )
         except Exception as e:
             logger.warning(
-                "Events flush at turn end failed", error=str(e), exc_info=True
+                "Clean continuation point failed", error=str(e), exc_info=True
             )
             self.not_saved(e)
 

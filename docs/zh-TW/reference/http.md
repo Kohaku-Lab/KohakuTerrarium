@@ -220,14 +220,14 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 路由 | 作用 |
 |---|---|
-| `GET /api/setup` | 設定畫面要顯示的內容；第一個工作階段回答之前、也沒有延後設定時 `fresh` 為真，`logins` 列出 KT 正在讀取的其他應用程式的登入，`practice` 是練習資料夾。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
+| `GET /api/setup` | 設定畫面要顯示的內容；第一個工作階段回答之前、也沒有延後設定時 `fresh` 為真，`logins` 列出 KT 正在讀取的其他應用程式的登入，`practice` 是練習資料夾，`lessons_over` 表示使用者已經上完課。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
 | `POST /api/setup/detect` | 在主機上尋找登入、key 與模型伺服器，再回傳同樣的內容。 |
 | `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, api?, same_computer?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的生物也生效。 |
 | `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時連接的那隻。回傳 `{creature, folder, message}`。 |
 | `GET /api/setup/tutorial` | 練習用的工作階段與目前這一課：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
-| `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束，`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
+| `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束（之後開始下一個工作階段時，練習的工作階段會結束，那次回應裡的 `put_away` 是它的 id；重新啟動後也不會再回來，但留在歷史裡），`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一個問題已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
 | `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
@@ -323,7 +323,7 @@ Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`G
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
-最多 200 個字元）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。
+最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。
 
 加上 `?since=<mark>` 時，回答是 `{"mark", "whole", "rows", "gone"}`：帶有該 `mark` 的那次回答之後有變化的列，以及已經不在的每一列的 `id`。`mark` 為空或無法辨識時是完整清單（`whole` 為真）。`?told=true` 供剛從 `/ws/changes` 得知變化的一方使用：清單可以和那則通知一樣新。
 
@@ -1206,7 +1206,8 @@ Response：`{"status": "removed", "name"}`。
 伺服器送出：
 
 - 首先是頻道裡已有的訊息（`history: true`），接著每隻生物各一個 `activity_type: "session_info"` 的 `activity`：模型、上下文
-  大小、Token、`capabilities`，以及正在等待的內容。
+  大小、Token、`capabilities`、正在等待的內容，以及 `given`：模型會收到檔案的哪些部分，即 `pictures`（看不看得到圖片）、
+  `whole_text`、`lines`、`line_chars`（文字在這麼多位元組、行數、每行字元以內給全文）和 `read_bytes`（超過就只告訴它位置）。
 - `user_input`：一則訊息，也包含其他用戶端送的。`input_queued`：它在等執行中的這一輪。`input_waits`：它在等離線的機器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
 - `activity`：工具呼叫、結果、Token 等；見[事件型別](#事件型別)。
@@ -1254,13 +1255,14 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/changes`
 
-告知頁面所顯示的某個清單已變化，頁面隨後重新請求對應的一般路由，不必輪詢。不傳送任何內容。
+告知頁面所顯示的某個清單已變化，頁面隨後重新請求對應的一般路由，不必輪詢。不傳送內容，只有每個清單的戳記；連線中斷後，
+戳記與先前相同的清單不必重新讀取。
 
 - 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）。未知的 kind 不會出現在回應中。
-- 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
-  `{type: "changed", kinds}`；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；任何一台機器上的
+  `session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）、`saved_sessions`（清單中已儲存工作階段的內容，不含最後使用時間）、`pearls`（所有已儲存工作階段的珍珠）、`node`、`nodes`、`remote_access`、`joining`、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（該頁面所顯示的內容）。未知的 kind 不會出現在回應中。
+- 送出：開始關注後傳送 `{type: "watching", kinds, stamps}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
+  `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；工作階段開始、結束或成員改變時，也會讀取 `projects` 和 `saved_sessions`；任何一台機器上的
   輪次開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
 - 清單以連線使用者的身分讀取，存取範圍與各路由相同。
 
@@ -1285,12 +1287,12 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "line", "source", "ts", "level", "module", "text"}`：串流。
 - `{"type": "error", "text"}`。
 
-先重播每個檔案的最後 ~200 行，再開始串流新行。會跟隨最近三個節點程序的檔案，所以當掉的那個最後寫了什麼也看得到。檔案在寫下第一行時才建立，在那之前只送 `meta`。
+先重播每個檔案的最後 ~200 行，再開始串流新行。會跟隨最近三個節點程序的檔案，所以當掉的那個最後寫了什麼也看得到。檔案在寫下第一行時才建立，在那之前只送 `meta`。有帳號時，伺服器的日誌行只送給管理員。
 
 ### `WS /ws/daemon/logs`
 
 背景伺服器的日誌，和 `kt serve logs --follow` 顯示的相同：`{"line"}`。查詢參數：`lines`（500，最多 5000）、`follow`
-（true）、`level`（`INFO`）。受限帳號不能使用。
+（true）、`level`（`INFO`）。有帳號時只有管理員能用。
 
 ### `WS /ws/app/update`
 

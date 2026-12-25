@@ -3,7 +3,6 @@
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
 from kohakuvault.errors import KohakuVaultError
 
 from kohakuterrarium.session.moved import followed_meta, keys_to_follow, only
@@ -12,6 +11,7 @@ from kohakuterrarium.session.store.records.secret_rows import shown_row
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.vault.lenient import is_damage, is_damaged_value
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.session.vault.read import open_read_table
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path

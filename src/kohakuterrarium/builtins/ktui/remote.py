@@ -75,6 +75,7 @@ HISTORY_LIMIT = 400
 MEDIA_MAX_BYTES = 8 * 1024 * 1024
 RETRY_PAUSES = (1.0, 2.0, 4.0, 5.0)
 POLL_SECONDS = 5.0
+SELDOM_SECONDS = 60.0
 # a file goes to the server in pieces of so many bytes
 UPLOAD_PIECE = 64 * 1024
 
@@ -119,6 +120,9 @@ class RemoteSession(FrameDispatch):
         self._rejoining = False
         self._refreshing = asyncio.Lock()
         self._rejoin_wanted = False
+        # whether the server says when the session changed, and when it was looked at last
+        self.hears = False
+        self._looked_at = 0.0
         # whether the server runs the session
         self.running = True
         # set by the launcher: told about errors; told the state of the line (no text: fine);
@@ -276,11 +280,14 @@ class RemoteSession(FrameDispatch):
         path = f"/api/sessions/{self.session_id}/export?{query}"
         return (await self._request("GET", path, timeout=120)).text
 
+    async def opened(self) -> dict[str, Any]:
+        """What the server's list of open sessions says of this one."""
+        rows = await self.get("/api/sessions/open") or []
+        return next((r for r in rows if r.get("runtime_id") == self.session_id), {})
+
     async def title(self) -> str:
         """The name the session was given; empty when it has none."""
-        rows = await self.get("/api/sessions/open") or []
-        mine = (r for r in rows if r.get("runtime_id") == self.session_id)
-        return str(next(mine, {}).get("title") or "")
+        return str((await self.opened()).get("title") or "")
 
     async def rename(self, title: str) -> None:
         """Gives the session its name, however long the server is away."""
@@ -786,16 +793,24 @@ class RemoteSession(FrameDispatch):
         """Reads who is in the session; that it does not run is told by the reading."""
         await self._while_the_line_holds(self.refresh_creatures())
 
+    async def look(self) -> None:
+        """Reads who is in the session and what each creature has set, made elsewhere too."""
+        self._looked_at = asyncio.get_running_loop().time()
+        await self._quiet(self.follow_members())
+        await asyncio.gather(
+            *(c.agent.load_state() for c in self._present()), return_exceptions=True
+        )
+
     async def _poll(self) -> None:
-        """Creatures joining or leaving, model and folder changes made elsewhere."""
+        """Looks on every beat, or seldom while the server says what changed.
+
+        Notes, folders and variables set elsewhere between two turns are not told.
+        """
         while not self._closed:
             await asyncio.sleep(POLL_SECONDS)
-            if self.connected:
-                await self._quiet(self.follow_members())
-                await asyncio.gather(
-                    *(c.agent.load_state() for c in self._present()),
-                    return_exceptions=True,
-                )
+            silent = asyncio.get_running_loop().time() - self._looked_at
+            if self.connected and (not self.hears or silent >= SELDOM_SECONDS):
+                await self.look()
 
     async def drop(self) -> None:
         """Closes the socket as a network drop would (it is opened again)."""

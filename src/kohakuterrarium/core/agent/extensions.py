@@ -40,11 +40,8 @@ class AgentExtensionsMixin:
 
         The plugin joins the manager (created on demand), its hooks
         apply to the live controller, and — when the agent is already
-        running — its ``on_load`` fires immediately (plugins registered
-        after ``start()`` used to never receive it).  The aggregated
-        system prompt is recomputed so a plugin's ``get_prompt_content``
-        contribution enters the live prompt at once (it previously only
-        appeared on the next unrelated refresh).
+        running — its ``on_load`` fires immediately.  The prompt is composed
+        again, so what the plugin's ``get_prompt_content`` returns is in it.
         """
         check_plugins([plugin])
         if self.plugins is None:
@@ -62,8 +59,7 @@ class AgentExtensionsMixin:
             self.plugins.disable(name)
         if enabled and self._running and name:
             # load_all already ran at start() — queue + drain on_load now.
-            self.plugins._needs_load.add(name)
-            await self.plugins.load_pending()
+            await self.plugins.load_pending(name)
         # Prompt and command updates are atomic so collisions leave no partial install.
         try:
             self.refresh_plugin_tools()

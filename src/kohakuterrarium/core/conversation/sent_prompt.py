@@ -22,8 +22,8 @@ class SentPrompt:
     """The system prompt, tools and pins of the requests of one conversation.
 
     ``sections`` holds ``[key, digest, label]`` and ``tools`` ``[name, digest]``.
-    ``at`` is the time of the newest request and ``model`` what answered it. ``room`` is
-    the context of a small one that its server told, 0 otherwise.
+    ``at`` is a time shortly before the newest request, which ``model`` answered.
+    ``room`` is the context of a small one that its server told, 0 otherwise.
     """
 
     text: str

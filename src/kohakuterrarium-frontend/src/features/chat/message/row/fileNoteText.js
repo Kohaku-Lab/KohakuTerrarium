@@ -22,7 +22,8 @@ export function fileNoteText(t, note) {
   if (note.kind === "picture_left_out") {
     const named = { service: note.service, count: note.count, agent: note.subagent }
     const by = note.side ? "Side" : note.subagent ? "By" : ""
-    const left = t(`chat.fileNote.pictureLeftOut${by}`, named)
+    const key = note.sound ? "soundLeftOut" : `pictureLeftOut${by}`
+    const left = t(`chat.fileNote.${key}`, named)
     return [left, refusalReason(t, note)].filter(Boolean).join(" ")
   }
   if (note.kind === "mcp_missing") {
@@ -36,6 +37,10 @@ export function fileNoteText(t, note) {
   if (note.kind === "plugin_failed") {
     const failed = t("chat.fileNote.pluginFailed", { plugin: note.plugin, hook: note.hook })
     return [failed, note.error].join("\n")
+  }
+  if (note.kind === "call_unchecked") {
+    const went = t("chat.fileNote.callUnchecked", { plugin: note.plugin, tool: note.tool })
+    return [went, note.error].join("\n")
   }
   if (note.kind === "little_room") {
     const sizes = { room: note.room.toLocaleString(), most: note.most.toLocaleString() }

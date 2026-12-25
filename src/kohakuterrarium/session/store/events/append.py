@@ -4,7 +4,7 @@ import time
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
-from kohakuterrarium.session.pearls.record import is_deletion
+from kohakuterrarium.session.pearls.record import is_by_others
 from kohakuterrarium.session.store.events.branch_index import BranchIndex
 from kohakuterrarium.session.store.events.key_index import EventKeyIndex
 from kohakuterrarium.session.store.events.counters import (
@@ -15,6 +15,7 @@ from kohakuterrarium.session.store.events.counters import (
 from kohakuterrarium.session.store.events.discovery import discover_namespaces
 from kohakuterrarium.session.store.events.flush import EventFlushPipeline
 from kohakuterrarium.session.store.records.resume_point import appended_to_point
+from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 from kohakuterrarium.utils.logging import get_logger
 
@@ -23,7 +24,17 @@ logger = get_logger(__name__)
 HOOK_TIMING = "plugin_hook_timing"
 # Events that are on disk when ``append_event`` returns.
 WRITTEN_AT_ONCE = frozenset(
-    {"user_message", "tool_result", "processing_end", "processing_error"}
+    {
+        "user_message",
+        "inbound_message",
+        "tool_result",
+        "widget_close",
+        "widget_state",
+        "inline_ui_state",
+        "pearl_version",
+        "processing_end",
+        "processing_error",
+    }
 )
 
 
@@ -41,6 +52,7 @@ class EventAppendMixin:
     _readonly: bool
     events: Any
     state: Any
+    _writes: HeldWrites
     # Owned by the digest part.
     _reset_digest: Callable[[], None]
     _digest_record: Callable[[str, str, int, dict], None]
@@ -130,8 +142,9 @@ class EventAppendMixin:
         if event_id <= self._reserved_event_id:
             return
         upto = event_id + self.EVENT_ID_BLOCK
-        if reserve_event_ids(self.state, upto):
-            self._reserved_event_id = upto
+        with self._writes.at_once():
+            if reserve_event_ids(self.state, upto):
+                self._reserved_event_id = upto
 
     def append_event(
         self,
@@ -212,7 +225,7 @@ class EventAppendMixin:
                 if placed is not None:
                     placed(row, event_id)
             if commit:
-                self._flush.flush_or_hold()
+                self._flush.commit_or_hold()
         for key, data in written:
             self.publish_event(key, data)
         if not commit:
@@ -254,7 +267,8 @@ class EventAppendMixin:
         """
         if self._readonly:
             return None
-        ends = self.event_ends()
+        with self._flush.lock:
+            ends = dict(self._event_seq)
         names = [name for name, end in ends.items() if self._has_events(name, end)]
         return sorted(names, key=lambda name: f"{name}:e0".encode())
 
@@ -341,10 +355,12 @@ class EventAppendMixin:
             data["parent_branch_path"] = self._own_path(agent, parent_branch_path)
         if "ts" not in data:
             data["ts"] = time.time()
-        if is_deletion(data):
-            self.note_pearls_deleted(True)
+        if is_by_others(data):
+            self.note_pearls_by_others(True)
         try:
-            self._branch_maxima.append(self.events, key, agent, data)
+            # A new branch path waits as long as its event does.
+            with self._writes.soon():
+                self._branch_maxima.append(self.events, key, agent, data)
         except BaseException:
             # The row may or may not have landed, so derived indexes re-read the table.
             self._reset_digest()

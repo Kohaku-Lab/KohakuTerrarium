@@ -313,3 +313,5 @@ class ForkResponse(BaseModel):
     path: str
     # What the new session is opened by.
     name: str
+    # The machine it goes on at; empty for this computer.
+    on_node: str = ""

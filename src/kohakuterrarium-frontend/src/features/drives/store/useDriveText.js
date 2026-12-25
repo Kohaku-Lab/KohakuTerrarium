@@ -1,6 +1,7 @@
 /** The words of the drive pages in the language of the app. */
 
-import { parseActor } from "@/features/drives/store/driveStatus"
+import { parseActor, standingOf } from "@/features/drives/store/driveStatus"
+import { stopWords, wordOf } from "@/features/drives/store/stopWords"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
 
@@ -8,11 +9,10 @@ export function useDriveText() {
   const { t: translate, locale } = useI18n()
   const t = (key, params) => translate(`drive.${key}`, params)
 
+  const { why, stoppedLine } = stopWords(translate)
+
   /** `t` for a value of an open set: the value itself when it has no word. */
-  function word(group, value) {
-    const text = t(`${group}.${value}`)
-    return text === `drive.${group}.${value}` ? String(value || "—") : text
-  }
+  const word = (group, value) => wordOf(translate, `drive.${group}.${value}`, value)
 
   /** An actor for the reader; `names` maps creature ids to names. */
   function who(actor, names) {
@@ -41,10 +41,13 @@ export function useDriveText() {
   return {
     t,
     who,
+    why,
+    stoppedLine,
     change,
     goesOn,
     word,
     status: (value) => word("status", value),
+    standing: (record) => word("status", standingOf(record)),
     availability: (value) => word("availability", value),
     ago: (time, now) => relativeTime(time, locale.value, now),
   }

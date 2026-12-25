@@ -140,9 +140,11 @@ class ToolGuard(BasePlugin):
 
 ### 插件的持久状态
 
-`context.get_session_state(key)` / `set_session_state(key, value)` 保存会话里所有生物共享的状态。
+`context.get_session_state(key)` / `set_session_state(key, value)` 保存会话里所有生物共享的状态。团队分布在几台机器上时，每台机器各存一份；用户始终允许的工具（`permgate`）由 KT 保持一致。
 
 要在恢复会话后仍然存在的状态，用 `context.get_state(key)` 与 `context.set_state(key, value)`。写入的内容只属于这个生物名称与这个插件名称，即使多只生物共享一个会话存储。没有连上 store 时，读取返回 `None`，写入不做任何事。
+
+值必须是单纯的数据：文字、数字、列表、字典，也可以是集合、日期、路径与 numpy 数组。自己的类的对象无法读回，请存它的字段。
 
 会话在另一台机器上打开时，这些状态会一起过去。其中的路径或进程编号在那里可能没有意义，或者指向别的东西：使用之前先确认它是你的。
 
@@ -338,7 +340,7 @@ class TokenAccountant(BasePlugin):
 | `ui.view` | 插件 | `contribute_tools` | Agent 提出对网页某个视图的修改，由你应用。见[参考](../reference/builtin-plugins.md#uiview)。 |
 | `computer` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 默认打开；在设置里打开一个地方之前什么都不显示。给生物工作用的桌面。见[电脑操作](computer-use.md)。 |
 | `browser` | 插件 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 给生物用的浏览器。见[浏览器](browser.md)。 |
-| `goal` | 插件 | `contribute_user_commands`、`get_prompt_content` | `/goal`：跨越许多轮的任务。KT 会自己加入。见 [驱力与 /goal](goal.md)。 |
+| `goal` | 插件 | `contribute_user_commands` | `/goal`：跨越许多轮的任务。KT 会自己加入。见 [驱力与 /goal](goal.md)。 |
 | `gems` | 插件 | `contribute_tools`、`get_tool_visibility`、`get_prompt_content` | 让生物成为 [Gems](gems.md) 的部分。KT 会自己加入。 |
 | `auto-compact` | 插件包 |（无）| 展开为 `compact.auto`。唯一的内置运行时插件包。 |
 

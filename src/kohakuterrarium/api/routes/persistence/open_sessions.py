@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
@@ -15,6 +15,7 @@ from kohakuterrarium.api.json_response import json_response
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.routes.persistence.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.open_list import OpenList, open_list_of
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
@@ -23,6 +24,7 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     resume_coordinator,
     session_coordination_key,
 )
+from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.files import lasting_path, session_key
@@ -41,6 +43,7 @@ from kohakuterrarium.studio.persistence.session_index import (
 )
 from kohakuterrarium.studio.persistence.session_index.entry import starter_name
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
+from kohakuterrarium.studio.persistence.session_index.folding import PARTS
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
@@ -71,16 +74,27 @@ def _called(row: dict[str, Any]) -> dict[str, str]:
 def _call_as_saved(rows: list[dict[str, Any]], indexed: dict[str, dict]) -> None:
     """Name the running sessions that did not tell a name by their saved rows.
 
-    One on another machine tells the name of its team or creature like one it was given.
+    One on another machine tells the name of its team or creature like one it was given,
+    and what it is about only in what it saves.
     """
     for row in rows:
-        saved = indexed.get(str(row.get("saved_name") or ""))
+        away = normalize_node(row["node_id"])
+        name = row.get("saved_name") or (row["runtime_id"] if away else "")
+        saved = indexed.get(str(name))
         if not saved:
             continue
-        if normalize_node(row["node_id"]) and not saved.get("title"):
+        if away:
             members = {str(one.get("name") or "") for one in row["creatures"]}
-            if row["title"] in members | {saved.get("terrarium_name")}:
+            given = saved.get("title")
+            if not given and row["title"] in members | {saved.get("terrarium_name")}:
                 row["title"] = ""
+            row |= {**_called(saved), "title": row["title"] or str(given or "")}
+            row["last_active"] = max(
+                row["last_active"], str(saved.get("last_active") or "")
+            )
+            row["pwd"] = str(saved.get("pwd") or row["pwd"])
+            for moving in ("pwd_change_pending", "pwd_change_error"):
+                row[moving] = saved.get(moving) or row[moving]
         if not (row["title"] or row["summary"]):
             row.update(_called(saved))
 
@@ -243,6 +257,8 @@ def _dormant_row(
         "kept_by": kept.get(saved_name),
         "started_by": str(row.get("started_by") or ""),
         "questions": row.get("questions") or [],
+        "stop_reason": row.get("stop_reason"),
+        "stopped_drives": row.get("stopped_drives") or [],
     }
 
 
@@ -509,14 +525,21 @@ async def _node_turns(
     for creature in creatures:
         turn = creature.turn
         by_graph.setdefault(creature.graph_id, []).append(
-            {**turn, "creature": creature.name} if turn is not None else None
+            {
+                **turn,
+                "creature": creature.name,
+                "stopped_drives": creature.stopped_drives,
+            }
+            if turn is not None
+            else None
         )
     return by_graph
 
 
 async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
     """Add each live row's ``turn``, the creatures ``waiting`` for a person, what
-    they ask (``asks``) and all open ``questions`` of the tool ``ask``."""
+    they ask (``asks``), all open ``questions`` of the tool ``ask`` and the
+    ``stopped_drives`` that need the user."""
     live = [row for row in rows if row["is_live"]]
     if not live:
         return
@@ -564,9 +587,39 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
             for turn in turns
             for question in (turn or {}).get("questions") or ()
         ]
+        row["stopped_drives"] = [
+            {"creature": turn["creature"], **drive}
+            for turn in turns
+            for drive in (turn or {}).get("stopped_drives") or ()
+        ]
         if row["turn"] is not None:
-            row["turn"].pop("ask", None)
-            row["turn"].pop("questions", None)
+            for key in ("ask", "questions", "stopped_drives"):
+                row["turn"].pop(key, None)
+
+
+async def _say_what_waits(
+    app: Any, service: TerrariumService, folders: SessionFolders, rows: list[dict]
+) -> None:
+    """Judge the ``stop_reason`` of the rows that do not run as the saved list does.
+
+    One that did not come back gets ``return_failed`` too.
+    """
+    waiting = [row for row in rows if not row["is_live"]]
+    judged = [
+        {
+            "name": row["saved_name"],
+            "node_id": row["node_id"],
+            "stop_reason": row["stop_reason"],
+            PARTS: row["parts"],
+        }
+        for row in waiting
+    ]
+    judge_worker_rows(judged, service, getattr(service, "mirror", None))
+    if app is not None:
+        await run_in_persistence_executor(say_coming, app, folders, judged)
+    for row, found in zip(waiting, judged):
+        row["stop_reason"] = found["stop_reason"]
+        row["return_failed"] = found.get("return_failed")
 
 
 async def open_session_rows(
@@ -575,10 +628,12 @@ async def open_session_rows(
     user_id: int | None,
     *,
     running: bool = False,
+    app: Any = None,
 ) -> list[dict]:
     """The user's conversations that are live or not ended, with their running turns.
 
-    ``running`` leaves out those that are not live.
+    ``running`` leaves out those that are not live. ``app`` is the server, which
+    knows what it still brings back after a restart.
     """
     rows = await run_in_persistence_executor(
         build_running_rows if running else build_open_rows_with_projects,
@@ -587,6 +642,7 @@ async def open_session_rows(
         await live_facts(service),
         user_id,
     )
+    await _say_what_waits(app, service, folders, rows)
     try:
         await _attach_turns(service, rows)
     except Exception:
@@ -594,7 +650,7 @@ async def open_session_rows(
         for row in rows:
             if row["is_live"]:
                 row["turn"], row["waiting"], row["asks"] = None, [], []
-                row["questions"] = []
+                row["questions"], row["stopped_drives"] = [], []
     return rows
 
 
@@ -611,18 +667,20 @@ async def refreshed_open_list(
     folders: SessionFolders,
     user_id: int | None,
     *,
+    app: Any = None,
     within: float = 0.0,
 ) -> OpenList:
     """That list as it is now, or was ``within`` so many seconds."""
     kept = shared_open_list(service, folders, user_id)
     await kept.refresh(
-        lambda: open_session_rows(service, folders, user_id), within=within
+        lambda: open_session_rows(service, folders, user_id, app=app), within=within
     )
     return kept
 
 
 @router.get("/open")
 async def list_open_sessions(
+    request: Request,
     folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
@@ -640,9 +698,11 @@ async def list_open_sessions(
     """
     user_id = user.id if user is not None else None
     if since is None or running:
-        rows = await open_session_rows(service, folders, user_id, running=running)
+        rows = await open_session_rows(
+            service, folders, user_id, running=running, app=request.app
+        )
         return await json_response(rows)
     kept = shared_open_list(service, folders, user_id)
     if not (told and since and kept.is_behind(since)):
-        await refreshed_open_list(service, folders, user_id)
+        await refreshed_open_list(service, folders, user_id, app=request.app)
     return await json_response(kept.since(since))

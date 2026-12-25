@@ -69,19 +69,7 @@ class PluginDocsMixin:
         plugin = self.doc_owners().get(prefix)
         if plugin is None:
             return None
-        context = self._load_context
-        doc = None
-        if topic:
-            try:
-                doc = plugin.doc_topic(topic, context)
-            except Exception as e:
-                logger.warning(
-                    "Plugin doc_topic raised",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    error=str(e),
-                    exc_info=True,
-                )
-        if doc:
+        if topic and (doc := self.ask(plugin, "doc_topic", topic, self._load_context)):
             return doc
         topics = self._topics_of(plugin)
         listing = (
@@ -94,13 +82,7 @@ class PluginDocsMixin:
         )
 
     def _topics_of(self, plugin: BasePlugin) -> list[str]:
-        try:
-            return [str(t) for t in plugin.doc_topics(self._load_context) or []]
-        except Exception as e:
-            logger.warning(
-                "Plugin doc_topics raised",
-                plugin_name=getattr(plugin, "name", "?"),
-                error=str(e),
-                exc_info=True,
-            )
-            return []
+        return [
+            str(topic)
+            for topic in self.ask(plugin, "doc_topics", self._load_context) or []
+        ]

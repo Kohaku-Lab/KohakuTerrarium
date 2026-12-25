@@ -51,33 +51,36 @@ def resume_there(
     llm: str | None = None,
     io_mode: str | None = None,
     missing_images: "MissingImagesPolicy | None" = None,
-    reads_lines: bool = False,
+    by_script: bool = False,
 ) -> int | None:
     """Resume ``row`` on its machines and show it; the exit code.
 
     None when no KT runs here and this computer has a part of the team: that part can
-    go on without the others.
+    go on without the others. A script (``by_script``) reads why on stderr.
     """
     name, machine = called(row), ", ".join(row.machines)
     found, refused = _servers.reach_servers()
     server = _best(row, found)
+    told = sys.stderr if by_script else sys.stdout
     if server is None and row.here is not None:
         alone = "KT is not running here, so only the creatures on this computer go on."
         print(say(alone), file=sys.stderr)
         return None
     if server is None:
-        print(_no_server(name, machine, refused))
-    elif away := _reach.out_of_reach(row, server.status):
-        print(_reach.away_words(say, name, away))
-    elif reads_lines:
+        print(_no_server(name, machine, refused), file=told)
+    elif row.here is None and (
+        away := _reach.out_of_reach(row.machines, server.status)
+    ):
+        print(_reach.away_words(say, name, away), file=told)
+    elif by_script:
         piped = '"{session}" is on {machine}, where you talk to it in a terminal; the input of this command is none.'
-        print(say(piped, session=name, machine=machine))
+        print(say(piped, session=name, machine=machine), file=told)
     elif missing := ktui_unavailable():
         print(missing)
     else:
         return _go_on(server.url, row, name, pwd, llm, io_mode, missing_images)
-    print(say("To go on with it on this computer instead:"))
-    print(f"  kt resume {_typed(row.path)} --here")
+    print(say("To go on with it on this computer instead:"), file=told)
+    print(f"  kt resume {_typed(row.path)} --here", file=told)
     return 1
 
 

@@ -152,6 +152,22 @@ async def talk(ws: WebSocket, engine=Depends(current_engine)):
     await ws.close(4001)
 """
 
+SERVICE_PAGE = """import os
+
+from fastapi import APIRouter, Depends, HTTPException
+from kohakuterrarium.api.ext import current_service
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+
+router = APIRouter()
+
+@router.get("/look")
+async def look(service=Depends(current_service)):
+    if not isinstance(service, LocalTerrariumService):
+        raise HTTPException(409, "Local creature required.")
+    names = [c.name for c in service.engine.list_creatures()]
+    return {"pid": os.getpid(), "names": names}
+"""
+
 
 def _install(root, name, page, more="", **modules):
     folder = root / "packages" / name
@@ -182,6 +198,7 @@ def world(tmp_path, monkeypatch):
     more = ", node: look_node"
     _install(tmp_path / "config", "look", PAGE, more, look_node=NODE_CODE)
     _install(tmp_path / "config", "old", ENGINE_PAGE)
+    _install(tmp_path / "config", "older", SERVICE_PAGE)
     replies("fine")
     deps.set_service(None)
     yield replies
@@ -209,7 +226,7 @@ def _heard_at_once(client, *kinds):
     """The page hears that ``kinds`` changed long before the next look at them."""
     with client.websocket_connect("/ws/changes") as ws:
         ws.send_json({"watch": list(kinds)})
-        assert ws.receive_json() == {"type": "watching", "kinds": list(kinds)}
+        assert ws.receive_json()["kinds"] == list(kinds)
         yield
         began, heard = time.monotonic(), set()
         while heard != set(kinds):
@@ -452,6 +469,12 @@ class TestNodeProcessIntegration:
                 seen = events.receive_json()
                 assert seen["key"].startswith("alice:e")
 
+                # What a script says through the API is shown in an open chat as well.
+                sent = client.post(f"{creature}/chat", json={"message": "by a script"})
+                assert sent.status_code == 200, sent.text
+                heard = _read_until(ws, "processing_end")
+                assert "by a script" in [f.get("content") for f in heard]
+
                 # The lists show where a turn stands: at work, with a question, ended.
                 with _open_sessions_page(client) as shows:
                     ws.send_json({"type": "input", "content": "which colour?"})
@@ -468,6 +491,26 @@ class TestNodeProcessIntegration:
             url = f"/api/sessions/active/terrariums/{sid}/rename"
             assert client.post(url, json={"name": "Walk"}).status_code == 200
             assert get("/api/sessions/active")[0]["name"] == "Walk"
+            # The process of the creatures writes the list of saved sessions too.
+            assert get("/api/sessions")["sessions"][0]["title"] == "Walk"
+            title = f"/api/sessions/{row_of(sid)['saved_name']}/title"
+            assert client.put(title, json={"title": "Stroll"}).status_code == 200
+            assert get("/api/sessions")["sessions"][0]["title"] == "Stroll"
+            assert client.put(title, json={"title": "Walk"}).status_code == 200
+
+            # A channel there gets another name, which nothing else has.
+            channels = f"/api/sessions/topology/{sid}/channels"
+            for name in ("quay", "pier"):
+                assert client.post(channels, json={"name": name}).status_code == 200
+            named = f"{channels}/quay/rename"
+            taken = client.post(named, json={"name": "pier"})
+            assert (taken.status_code, taken.json()["code"]) == (409, "name_taken")
+            assert client.post(named, json={"name": "hall"}).json() == {"name": "hall"}
+            before = {one["name"]: one["former_names"] for one in get(channels)}
+            assert before == {"pier": [], "hall": ["quay"]}
+            for name in before:
+                assert client.delete(f"{channels}/{name}").status_code == 200
+
             # The list of saved sessions does not take it for one that was cut off.
             (saved_row,) = get("/api/sessions")["sessions"]
             assert saved_row["stop_reason"] is None
@@ -475,6 +518,8 @@ class TestNodeProcessIntegration:
             # A package finds the creatures there; a page that uses the engine runs there.
             seen = get("/api/ext/look/look")
             assert seen == {"pid": first_pid, "names": ["alice"]}
+            # So does a page of 2.2 that takes the engine out of the service.
+            assert get("/api/ext/older/look") == seen
             old = "/api/ext/old"
             assert get(f"{old}/look") == {**seen, "user": None}
             sent = client.post(

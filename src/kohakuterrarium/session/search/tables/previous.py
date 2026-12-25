@@ -10,7 +10,6 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 import numpy as np
-from kohakuvault import TextVault, VectorKVault
 
 from kohakuterrarium.session.search.tables.previous_keys import (
     DIMENSIONS_KEY,
@@ -18,6 +17,7 @@ from kohakuterrarium.session.search.tables.previous_keys import (
     STATE_KEY,
 )
 from kohakuterrarium.session.vault.io import key_text, scan_keys
+from kohakuterrarium.session.vault.library import TextVault, VectorKVault
 
 _VECTOR_KEY = re.compile(r".*:(?:cursor:|indexed_)vectors:(\d+)", re.S)
 # A table up to this size is emptied in one step, a larger one row by row.

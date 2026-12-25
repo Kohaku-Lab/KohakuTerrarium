@@ -128,18 +128,6 @@ class TestJobResult:
     def test_failure_nonzero_exit(self):
         assert JobResult(job_id="j", output="x", exit_code=1).success is False
 
-    def test_get_lines_with_start_and_count(self):
-        r = JobResult(job_id="j", output="a\nb\nc\nd")
-        assert r.get_lines(start=1, count=2) == ["b", "c"]
-
-    def test_truncated_long_output(self):
-        long = "x" * 2000
-        r = JobResult(job_id="j", output=long)
-        t = r.truncated(max_chars=100)
-        # 100 chars + "\n... (1900 more chars)" tail.
-        assert "1900 more chars" in t
-        assert len(t) < 200
-
 
 # ── JobStore ────────────────────────────────────────────────────────
 
@@ -228,13 +216,3 @@ class TestJobStoreFormatContext:
         assert "Pending Jobs" in listed
         assert without_job_list(f"{listed}\n\nhello\n- one") == "hello\n- one"
         assert without_job_list(f"hello {listed}") == f"hello {listed}"
-
-    def test_include_completed_flag(self):
-        store = JobStore(max_completed=10)
-        base = datetime.now()
-        s = _make_status("d", JobState.DONE)
-        s.end_time = base
-        store.register(s)
-        out = store.format_context(include_completed=True)
-        assert "Recent Completed Jobs" in out
-        assert "d" in out

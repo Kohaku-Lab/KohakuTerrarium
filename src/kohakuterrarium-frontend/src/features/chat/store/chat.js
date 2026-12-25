@@ -111,6 +111,8 @@ import { openSocket } from "@/platform/ws/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
 const RECONNECT_MS = 500
+// Why a connection is over while the server speaks on others.
+const SERVER_ANSWERS = "server answers"
 // Why the server ends a chat connection whose session got or lost a part on another machine.
 const TEAM_CHANGED = "team changed"
 // A connection that stayed open this long, or brought a frame, works.
@@ -391,6 +393,8 @@ function _rememberSentInput(store, id) {
  */
 function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   const reason = close.reason || ""
+  // the message of the user that was taken for the answer
+  if (close.input_id) message.saidAs = close.input_id
   if (message.role === "ui_event") {
     if (reason === "settled" || reason === "replaced") {
       message.ended = reason
@@ -2575,7 +2579,7 @@ const _chatStoreOptions = {
      * creature — before this map existed, every display surface read
      * the global object, so switching to another creature's tab kept
      * showing the primary's model.
-     * @type {Object<string, {model: string, llmName: string, configName: string, configRef: string, maxContext: number, contextWindow: number | null, compactThreshold: number}>}
+     * @type {Object<string, {model: string, llmName: string, configName: string, configRef: string, maxContext: number, contextWindow: number | null, compactThreshold: number, given: object | null}>}
      */
     modelByTab: {},
     /** Per-creature backend capability flags, keyed by tab/source
@@ -3564,6 +3568,7 @@ const _chatStoreOptions = {
         openedAt = Date.now()
         this._noteSocketOpen()
         this._sendClientHello()
+        this._sendStatesAgain()
         if (!this._helloWatchStop) {
           this._helloWatchStop = markRaw(watchHelloRenderers(() => this._sendClientHello()))
         }
@@ -3598,7 +3603,7 @@ const _chatStoreOptions = {
           lost: (doubted) => {
             if (!autoReconnect || ws !== this._ws) return
             if (doubted) doubtServer({ now: true })
-            ws.onclose()
+            ws.onclose(doubted ? undefined : { reason: SERVER_ANSWERS })
           },
         }),
       )
@@ -3630,7 +3635,8 @@ const _chatStoreOptions = {
         }
         // Exponential backoff, capped at 10s; an open that is closed at once keeps it.
         if (openedAt && Date.now() - openedAt >= STEADY_MS) this._reconnectDelay = RECONNECT_MS
-        const delay = event?.reason === TEAM_CHANGED ? 0 : this._reconnectDelay
+        const atOnce = [TEAM_CHANGED, SERVER_ANSWERS].includes(event?.reason)
+        const delay = atOnce ? 0 : this._reconnectDelay
         this._reconnectDelay = Math.min(this._reconnectDelay * 2, 10000)
         const again = () => {
           this._cancelReconnect()
@@ -4305,7 +4311,12 @@ const _chatStoreOptions = {
 
     _handleWidgetClose(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
-      if (target) _closeWidgetMessage(target, data.payload || data)
+      const close = data.payload || data
+      if (target) _closeWidgetMessage(target, close)
+      if (close.input_id) {
+        this._settle(close.input_id)
+        this._dropQueued(source || "", close.input_id)
+      }
       closeLiveWidget(this, data)
     },
 
@@ -4333,7 +4344,10 @@ const _chatStoreOptions = {
     /** ``widget_ack``: legacy kinds map like ``ui_reply_ack``; generic widgets keep the last ack. */
     _handleWidgetAck(source, data) {
       ackLiveWidget(this, data)
+      if (data.status === "accepted" && data.kind === "state")
+        return void this._ownWidgetStates?.confirmed(data.confirm)
       if (data.kind === "inline_ui_state") {
+        if (data.status === "accepted") return void this._ownInlineUiStates?.confirmed(data.confirm)
         this._ownInlineUiStates?.settle(source || "", data.event_id)
         return
       }
@@ -4588,6 +4602,7 @@ const _chatStoreOptions = {
         if (data.context_window !== undefined) info.contextWindow = data.context_window
         if (data.compact_threshold != null) info.compactThreshold = data.compact_threshold
         if (data.max_context != null) info.contextLimit = data.context_limit || data.max_context
+        if (data.given) info.given = data.given
         const tab = source || data.agent_name || ""
         if (tab && data.branch_view) this._adoptAuthoritativeBranchView(tab, data.branch_view)
         if (tab && data.token_usage)
@@ -4938,7 +4953,7 @@ const _chatStoreOptions = {
           tc.llm_name = data.llm_name || tc.llm_name || ""
           tc.model = data.model || tc.model || ""
         }
-        const payload = toolResultPayload(data.result || data.output || data.detail || "", data)
+        const payload = toolResultPayload(data.result || (data.output ?? data.detail) || "", data)
         tc.result = payload.result
         tc.resultParts = payload.resultParts
         tc.resultMeta = payload.resultMeta
@@ -4977,7 +4992,7 @@ const _chatStoreOptions = {
           tc.model = data.model || tc.model || ""
         }
         const payload = toolResultPayload(
-          resultWithError(data.result, data) || data.detail || "",
+          resultWithError(data.result || data.output, data) || data.detail || "",
           data,
         )
         tc.result = payload.result
@@ -6583,7 +6598,8 @@ const _chatStoreOptions = {
       this._touchPearls(tab)
       const queue = this.queuedMessagesByTab[tab]
       if (queue?.length) {
-        const said = new Set((next || []).map((row) => row.eventId).filter(Boolean))
+        const ids = (next || []).flatMap((row) => [row.eventId, row.saidAs])
+        const said = new Set(ids.filter(Boolean))
         this.queuedMessagesByTab[tab] = queue.filter((message) => !said.has(message.eventId))
       }
       this._settleArrived(tab)

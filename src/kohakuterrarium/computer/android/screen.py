@@ -23,6 +23,7 @@ from kohakuterrarium.computer.errors import (
     StepUnsureError,
 )
 from kohakuterrarium.computer.places.protocol import Region, Window, Words
+from kohakuterrarium.computer.shared import effect
 from kohakuterrarium.computer.shared.picture import for_a_person
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.watch import changed
@@ -47,6 +48,13 @@ FOCUS = "dumpsys window displays | grep -E 'mCurrentFocus|mFocusedApp'"
 APP = re.compile(r"mFocusedApp=ActivityRecord\{\S+ \S+ (\S+)")
 FRONT = re.compile(r"mCurrentFocus=Window\{\S+ \S+ ([^}]+)\}")
 BOUNDS = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
+# What the keyboard writes to; no field is null there.
+LISTENS = "dumpsys input_method | grep -E '^ *mServedInputConnection='"
+NO_LISTENER = "=null"
+NO_FIELD = (
+    "typed, but no text field was chosen, so the text may be nowhere: tap the field "
+    "before you type"
+)
 # The dump needs a moment without movement, which a running film never has.
 WORDS = "uiautomator dump /dev/tty"
 WORDS_S = 20.0
@@ -195,6 +203,17 @@ class PhoneScreen:
                 if step["do"] == "run" or control.given > given:
                     raise StepUnsureError(INTERRUPTED) from exc
 
+    async def _takes_text(self) -> bool:
+        """Whether a text field listens, which one that was just tapped does soon."""
+        until = asyncio.get_running_loop().time() + effect.TYPED_S
+        while True:
+            said = (await self._read(LISTENS)).decode("utf-8", "replace")
+            if NO_LISTENER not in said:
+                return True
+            if asyncio.get_running_loop().time() > until:
+                return False
+            await asyncio.sleep(effect.LOOK_EVERY_S)
+
     async def _perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         fingers = self._fingers
         fingers.size = self._size
@@ -238,8 +257,10 @@ class PhoneScreen:
             case "keys_up":
                 await fingers.keys_up(split(step["keys"]))
             case "type":
+                listens = await self._takes_text()
                 if await fingers.write(step["text"], step.get("ms", 0)):
                     await self._phone.shell(CLOSE_CLIPBOARD)
+                return None if listens else {"text": NO_FIELD}
             case other:
                 raise ScreenError(f"this screen has no step {other!r}")
         return None

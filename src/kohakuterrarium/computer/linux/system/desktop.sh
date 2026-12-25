@@ -38,6 +38,15 @@ eval "$(dbus-launch --sh-syntax)"
 printf 'DBUS_SESSION_BUS_ADDRESS=%s\n' "$DBUS_SESSION_BUS_ADDRESS" > "$RUN/bus"
 trap 'kill $DBUS_SESSION_BUS_PID $SCREEN 2>/dev/null' EXIT
 trap 'exit 0' TERM INT
+# Sound that nobody hears, without which some programs do not play; a recording of
+# "default" has it. The user's own computer has its own.
+if [ -z "$KT_RUN" ]; then
+    rm -f "$RUN/sound"
+    pulseaudio -n --exit-idle-time=-1 --use-pid-file=no \
+        -L "module-native-protocol-unix socket=$RUN/sound auth-anonymous=1" \
+        -L "module-null-sink sink_name=desktop norewinds=1" \
+        -L module-suspend-on-idle >/dev/null 2>&1 &
+fi
 xsetroot -solid '#2f343c'
 # a key held in a list of steps is one press, never a row of them
 xset r off

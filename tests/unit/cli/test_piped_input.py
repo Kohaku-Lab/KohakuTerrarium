@@ -149,8 +149,8 @@ async def test_a_question_does_not_wait_for_a_person_who_is_not_there(
     tool = {"name": "ask_user", "type": "builtin"}
     lines("go\n")
     assert await _run(_creature(tmp_path, tool_format="bracket", tools=[tool])) == 0
-    assert "Then the first." in capsys.readouterr().out
-    assert "no interactive UI is attached" in str(model.call_log[-1])
+    assert capsys.readouterr().out == "Then the first.\n"
+    assert "no responder" in str(model.call_log[-1])
 
 
 async def test_a_timer_goes_on_after_the_lines_until_exit_is_among_them(

@@ -1,0 +1,83 @@
+"""What Studio tells of a creature in words is read from it and from its base."""
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
+
+HARVEST = """\
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+
+class Harvest(BaseTool):
+    tool_name = "harvest"
+    description = "Pick what is ripe."
+
+    async def _execute(self, args, **kwargs):
+        return ToolResult(output="picked")
+"""
+FILES = {
+    "creatures/gardener/config.yaml": """\
+name: gardener
+system_prompt: You keep a garden.
+tools: [read, {name: add_schedule, type: trigger}]
+plugins: [{name: permgate}]
+triggers: [{type: timer, options: {interval: 3600}, prompt: Look at the plants.}]
+memory: {enabled: false}
+""",
+    "creatures/picker/config.yaml": """\
+name: Fruit picker
+base_config: ../gardener
+tools: [{name: harvest, type: custom, module: ./tools/harvest.py, class: Harvest}]
+""",
+    "creatures/picker/tools/harvest.py": HARVEST,
+    "terrariums/orchard/terrarium.yaml": """\
+terrarium:
+  name: orchard
+  root: {name: head, base_config: ../../creatures/gardener}
+  creatures: [{name: hand, base_config: ../../creatures/picker}]
+""",
+}
+
+
+@pytest.fixture
+def studio(tmp_path: Path):
+    for name, text in FILES.items():
+        file = tmp_path / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+    with TestClient(create_app()) as client:
+        client.post(
+            "/api/studio/workspace/open", json={"path": str(tmp_path)}
+        ).raise_for_status()
+        yield client
+    catalog_deps.set_workspace(None)
+
+
+def test_a_creature_is_told_with_what_it_has_from_its_base(studio):
+    summary = studio.get("/api/studio/workspace").json()
+    listed = {one["folder"]: one for one in summary["creatures"]}
+    assert listed["picker"]["name"] == "Fruit picker"
+
+    facts = studio.get("/api/studio/creatures/picker").json()["effective"]
+    assert {"read", "add_schedule", "harvest"} <= set(facts["tools"])
+    assert facts["own_tools"] == [
+        {"name": "harvest", "description": "Pick what is ripe."}
+    ]
+    assert facts["wakers"] == ["add_schedule"]
+    assert [(t["interval"], t["prompt"]) for t in facts["triggers"]] == [
+        (3600, "Look at the plants.")
+    ]
+    assert "permgate" in facts["plugins"]
+    assert (facts["remembers"], facts["compacts"]) == (False, True)
+
+    # The plugins of KT are offered with what they do.
+    offered = studio.get("/api/studio/catalog/plugins").json()
+    assert next(one for one in offered if one["name"] == "permgate")["description"]
+
+    (team,) = summary["terrariums"]
+    assert team["members"] == ["head", "hand"]
+    assert set(team["of_creatures"]) == {one["path"] for one in summary["creatures"]}

@@ -20,8 +20,6 @@ from threading import Event, RLock
 from typing import Any
 from uuid import uuid4
 
-from kohakuvault import KVault, TextVault
-
 from kohakuterrarium.session.files import (
     lasting_path,
     name_with_version,
@@ -30,10 +28,12 @@ from kohakuterrarium.session.files import (
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose, let_go
 from kohakuterrarium.session.vault.io import read_prefix, scan_keys
+from kohakuterrarium.session.vault.library import KVault, TextVault
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.session.search.query import searched_words, typing_expressions
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
+    SHOWN_FIELDS,
     SessionIndexEntry,
 )
 from kohakuterrarium.studio.persistence.session_index.folding import (
@@ -51,7 +51,10 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
 )
 from kohakuterrarium.studio.persistence.session_index.only import EVERYTHING, Only
 from kohakuterrarium.studio.persistence.session_index.said.blocks import SaidSince
-from kohakuterrarium.studio.persistence.session_index.said.place import place_of
+from kohakuterrarium.studio.persistence.session_index.said.place import (
+    place_of,
+    places_with,
+)
 from kohakuterrarium.studio.persistence.session_index.said.table import (
     SaidHit,
     SaidTable,
@@ -192,6 +195,8 @@ class SessionIndex:
         self._known: dict[str, dict[str, Any]] | None = None
         # The counts of ``location_counts`` and the revision they are of.
         self._counted: tuple[int, dict[tuple[str, str], tuple[int, str]]] | None = None
+        # What ``shown_stamp`` answered and the revision it is of.
+        self._stamped: tuple[int, int] | None = None
         self._stamp_schema()
         self._drop_marks()
         self._hold.take()
@@ -408,6 +413,19 @@ class SessionIndex:
             self._others, self._known = marks, None
             self._said.read_again()
             self._revision += 1
+
+    def shown_stamp(self) -> tuple[int, ...]:
+        """Another one once a list of these sessions tells something else of one.
+
+        When a session was used last and what its creatures answered does not count.
+        """
+        with self._write_lock:
+            self._see_others()
+            if self._stamped is None or self._stamped[0] != self._revision:
+                kept = sorted(self._kept().items())
+                told = [(n, [row.get(f) for f in SHOWN_FIELDS]) for n, row in kept]
+                self._stamped = self._revision, hash(repr(told))
+            return (self._stamped[1],)
 
     def _scan_revision(self) -> int:
         """Return the process-local mutation watermark for a directory scan."""
@@ -793,6 +811,13 @@ class SessionIndex:
             self._see_others()
             return self._said.state(filename)
 
+    def said_with(self, query: str) -> dict[str, str]:
+        """The session files in which each word of ``query`` was said, the last active one
+        first, with that part (see :func:`places_with`)."""
+        rows = sorted(self.rows(), key=lambda row: str(row.get("last_active") or ""))
+        names = [str(row["filename"]) for row in reversed(rows)]
+        return places_with(self._said, query, names)
+
     def keep_said(
         self,
         filename: str,
@@ -900,6 +925,5 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop(PLACES, None)
     e.pop("team", None)
     e.pop("kin", None)
-    e.pop("said", None)
     e.pop("heard", None)
     return with_stop_reasons(e)

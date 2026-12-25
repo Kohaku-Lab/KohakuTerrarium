@@ -43,7 +43,7 @@ class AgentScreen:
         known = known_places() if chosen else {}
         return tuple(place for place in chosen if place in known)
 
-    def session(self, place: str = "") -> "ComputerSession":
+    def session(self, place: str = "", programs: Any = None) -> "ComputerSession":
         places = self.places()
         if not places:
             raise PlaceUnavailableError(

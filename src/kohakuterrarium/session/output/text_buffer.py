@@ -1,13 +1,15 @@
 """Coalesce streamed assistant text and preserve partial segments for recovery.
 
 The buffer mirrors in-flight text to ``<namespace>:open_text`` while leaving
-event persistence to ``SessionOutput``. Of a long text that slot holds only the
-end: ``{"pieces": n, "tail": text}``, after the pieces in ``open_text:<i>``.
+event persistence to ``SessionOutput``. A long text goes on in ``open_text:<i>``, up to
+the first of these rows that is empty. In files of an earlier KT the slot can hold
+``{"pieces": n, "tail": end}``, the end after n such rows.
 """
 
 import time
 from collections.abc import Callable
 from concurrent.futures import Future
+from contextlib import nullcontext
 from threading import Lock
 from typing import Any
 
@@ -83,8 +85,9 @@ def _turn_branch(
 # hard crash can lose only the text accumulated since the most recent gate.
 _FLUSH_CHARS = 512
 _FLUSH_SECONDS = 0.8
-# Characters in one stored piece of a long text; each piece is written once.
-_PIECE_CHARS = 1500
+# Characters after which a long text goes on in another row. Only the last row is
+# written again as the text grows.
+_ROW_CHARS = 800
 
 
 class OpenTextSegment:
@@ -105,9 +108,11 @@ class OpenTextSegment:
         self._key = f"{prefix}:{_SLOT_SUFFIX}"
         self._buf = ""
         self._persisted_len = 0
-        # What the slot holds now, as far as known, and its pieces; the writer's.
+        # What the file holds now, as far as known, where each row of it begins in the
+        # text, and how many rows are not empty; the writer's.
         self._held: str | None = None
-        self._pieces: list[str] = []
+        self._starts = [0]
+        self._used = 0
         self._last_persist = time.monotonic()
         self._pending_lock = Lock()
         self._pending: list[str] | None = None
@@ -161,7 +166,7 @@ class OpenTextSegment:
         self._key = f"{prefix}:{_SLOT_SUFFIX}"
         self._slot_active = False
         self._held = None
-        self._pieces = []
+        self._used = 0
 
     def _reset(self) -> None:
         with self._pending_lock:
@@ -174,38 +179,39 @@ class OpenTextSegment:
         try:
             state = self._store.state
             value = state.get(self._key)
-            if not isinstance(value, dict):
-                return value if isinstance(value, str) else ""
-            stored = range(value["pieces"])
-            self._pieces = [state.get(self._piece(i), "") for i in stored]
-            return "".join(self._pieces) + value["tail"]
+            if isinstance(value, dict):
+                rows = range(1, value["pieces"] + 1)
+                self._used = len(rows) + 1
+                return "".join(state[self._row(i)] for i in rows) + value["tail"]
+            texts = []
+            while isinstance(value, str) and value:
+                texts.append(value)
+                value = state.get(self._row(len(texts)))
+            self._used = len(texts)
+            return "".join(texts)
         except (KeyError, TypeError):
             return ""
 
-    def _piece(self, index: int) -> str:
-        return f"{self._key}:{index}"
+    def _row(self, index: int) -> str:
+        return f"{self._key}:{index - 1}" if index else self._key
 
     def _put(self, text: str) -> None:
-        """Make the slot hold ``text``, writing only the pieces that changed."""
-        self._held = None
-        self._write_rows(text)
+        """Make the rows hold ``text``, writing only the one that grew."""
+        held, self._held = self._held, None
+        if not held or not text.startswith(held):
+            self._starts = [0]
+        elif len(held) - self._starts[-1] >= _ROW_CHARS:
+            self._starts.append(len(held))
+        last = len(self._starts) - 1
+        rows = [(self._row(last), text[self._starts[-1] :])]
+        rows += [(self._row(i), "") for i in range(last + 1, self._used)]
+        # Nothing follows a piece of running text that could share its commit. An emptied
+        # copy waits with the event it was made into, which is written before it.
+        how = getattr(self._store, "at_once" if text else "soon", nullcontext)
+        with how():
+            self._store.state.put_many(rows)
+        self._used = last + 1
         self._held = text
-
-    def _write_rows(self, text: str) -> None:
-        held, end = self._pieces, len(text) - len(text) % _PIECE_CHARS
-        pieces = [text[i : i + _PIECE_CHARS] for i in range(0, end, _PIECE_CHARS)]
-        if not pieces and not held:
-            self._store.state[self._key] = text
-            return
-        rows: list[tuple[str, Any]] = [
-            (self._piece(i), piece)
-            for i, piece in enumerate(pieces)
-            if held[i : i + 1] != [piece]
-        ]
-        rows += [(self._piece(i), "") for i in range(len(pieces), len(held))]
-        slot = {"pieces": len(pieces), "tail": text[end:]} if pieces else text
-        self._store.state.put_many([*rows, (self._key, slot)])
-        self._pieces = pieces
 
     def _persist(self, text: str, *, after: Future | None = None) -> None:
         if self._submit is None:
@@ -250,10 +256,6 @@ class OpenTextSegment:
                 after.result()
             if text == self._held:
                 return
-            if not text:
-                # Event appends may still be in the native write-back cache.
-                # Commit them before removing the durable recovery copy.
-                self._store.flush_or_hold()
             self._put(text)
         except Exception as e:  # pragma: no cover - buffering cannot fail the turn
             logger.warning("open_text slot write failed", error=str(e), exc_info=True)

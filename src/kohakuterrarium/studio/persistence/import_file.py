@@ -2,7 +2,7 @@
 
 import re
 import sqlite3
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile, is_zipfile
 
@@ -21,6 +21,8 @@ from kohakuterrarium.session.repair.mend import finish_mended
 from kohakuterrarium.session.repair.salvage import salvage
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
+from kohakuterrarium.session.vault.apart.process import connect_private
 from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
@@ -69,6 +71,7 @@ def import_session_file(source: Path, session_dir: Path) -> str:
     with ExitStack() as cleanup:
         cleanup.callback(discard, building)
         _copy_whole(source, building)
+        _leave_search_model(building)
         fold_in(building)
         copy_artifacts(source, target, Path(f"{building}.artifacts"))
         place(building, target)
@@ -117,6 +120,13 @@ def _unpack(archive: ZipFile, folder: Path) -> Path | None:
             # ``extract`` keeps every name inside the folder.
             archive.extract(entry, folder)
     return source
+
+
+def _leave_search_model(building: Path) -> None:
+    """Forget with which model, address and key its former place searched the session."""
+    with closing(connect_private(building)) as db, db:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'state'").fetchone():
+            db.execute("DELETE FROM state WHERE key = ?", (EMBEDDING_KEY.encode(),))
 
 
 def _copy_whole(source: Path, building: Path) -> None:

@@ -168,7 +168,9 @@ class TestFoldedMessageNotes:
         seen, kept = await _folded(
             tmp_path, [TextPart(text="TASK B"), image], "TASK C", [attached]
         )
-        assert [part.get("text", part["type"]) for part in seen] == [
+        said = [part.get("text", part["type"]) for part in seen]
+        assert said.pop(8).startswith("Attached file: spec.txt\nPath: ")
+        assert said == [
             FIRST_OF_SEVERAL,
             "TASK B",
             "image_url",
@@ -177,7 +179,7 @@ class TestFoldedMessageNotes:
             "TASK C",
             "\n\n",
             "[Message 3]\n\n",
-            "File: spec.txt\nthe spec",
+            "1\tthe spec",
         ]
         assert [type(part) for part in kept] == [
             TextPart,

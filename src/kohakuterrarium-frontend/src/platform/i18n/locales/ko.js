@@ -94,6 +94,7 @@ export default {
   "sessions.resumeFailed": "재개 실패: {message}",
   "sessions.deleteConfirm": '세션 "{name}"을(를) 삭제할까요?',
   "sessions.deleted": "세션이 삭제되었습니다",
+  "sessions.deletedNamed": "세션 “{name}”이(가) 삭제되었습니다",
   "sessions.deleteFailed": "삭제 실패: {message}",
   "sessions.buildEmbeddings": "임베딩 빌드",
   "sessions.rebuildEmbeddings": "임베딩 다시 빌드",
@@ -527,6 +528,18 @@ export default {
   "chat.sendMessage": "메시지 보내기",
   "chat.clearConfirm": "대화 컨텍스트를 지울까요? 채팅 기록은 세션에 그대로 보존됩니다.",
   "chat.attachmentTooLarge": "{name}의 크기는 {size}로, 첨부 한도 {limit}을(를) 넘습니다.",
+  "chat.given.picture": "이 모델은 그림을 볼 수 없어 {name}의 이름과 위치만 받습니다.",
+  "chat.given.sound": "{name}: 크리처는 이름과 위치만 받으며, 내용을 직접 보거나 듣지는 않습니다.",
+  "chat.given.pages": "{name}: 긴 PDF는 크리처가 필요한 쪽만 읽습니다.",
+  "chat.given.rest": "{name}: 크리처는 앞부분을 받고, 필요하면 이어서 읽습니다.",
+  "chat.given.content": "{name}: 크리처는 이름과 위치를 받고, 필요한 것을 직접 엽니다.",
+  "chat.given.saved":
+    "{name}: 메시지에 담기에는 커서 크리처의 ‘attachments’ 폴더에 저장되고, 크리처가 직접 엽니다.",
+  "chat.given.folder": "{name}은(는) 폴더입니다. 안의 파일을 첨부하거나 메시지에 경로를 적으세요.",
+  "chat.given.noRoom":
+    "{name}은(는) 채널에 담기에 너무 큽니다. 크리처 하나에게 주거나 메시지에 경로를 적으세요.",
+  "chat.given.notSaved":
+    "연결이 끊겨 {name}을(를) 저장하지 못했습니다. 메시지는 그대로 있으니 다시 연결되면 보내세요.",
   "chat.attachmentNotImage": "{name}은(는) 인식할 수 있는 이미지가 아닙니다.",
   "chat.disconnected": "연결이 끊겼습니다. 다시 연결하는 중…",
   "chat.queueShowMore": "대기 중 {count}개 더",
@@ -1535,7 +1548,6 @@ export default {
   "lab.rail.projects.hideHidden": "숨긴 프로젝트 그만 보기",
   "lab.rail.projects.newHere": "여기서 새 세션",
   "lab.rail.projects.newHereMissing": "폴더가 없습니다",
-  "lab.rail.projects.newHereRemote": "폴더가 {node}에 있습니다",
   "lab.rail.projects.openHistory": "기록에서 열기",
   "lab.rail.projects.rename": "이름 바꾸기…",
   "lab.rail.projects.renamePrompt": "프로젝트 이름 (비워 두면 폴더 이름 사용)",
@@ -1658,6 +1670,5 @@ export default {
   "studioApp.nav.creatures": "크리처",
   "studioApp.nav.modules": "모듈",
   "studioApp.nav.noCreatures": "아직 크리처가 없습니다.",
-  "studioApp.nav.noModules": "아직 모듈이 없습니다.",
   "studioApp.nav.terrariums": "테라리움",
 }

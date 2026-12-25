@@ -33,6 +33,10 @@ from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.profiles.variations import parse_variation_selector
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.session.readonly.models import config_models
+from kohakuterrarium.studio.identity.session_summary import (
+    SummarySettings,
+    parse_settings,
+)
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
@@ -72,6 +76,7 @@ from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.service.limited import received, without_caller
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.errors import (
+    ChannelRenameError,
     ConflictError,
     HistoryMutationConflictError,
     error_text,
@@ -156,11 +161,11 @@ class TerrariumRuntimeAdapter:
             return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ConflictError as e:
             # Coded conflicts carry their structured detail (code + data)
-            # so the caller can rebuild HistoryMutationConflictError.
+            # so the caller can rebuild the error.
             error = {"kind": "conflict", "message": str(e)}
-            if isinstance(e, HistoryMutationConflictError):
+            if isinstance(e, (ChannelRenameError, HistoryMutationConflictError)):
                 error["code"] = e.code
-                error["data"] = e.data
+                error["data"] = getattr(e, "data", None)
             return {"error": error}
         except (ValueError, GraphIdentityError) as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
@@ -319,6 +324,15 @@ class TerrariumRuntimeAdapter:
         if model:
             await self.prepare_model(model)
         return model
+
+    async def host_summary_settings(self) -> SummarySettings:
+        """How the host has sessions summarized, with what building its model needs."""
+        if self._identity_cache is None:
+            return SummarySettings()
+        settings = parse_settings(await self._identity_cache.get_session_summary())
+        if settings.model:
+            await self.prepare_model(settings.model)
+        return settings
 
     async def _use_host_default(self) -> None:
         """Know the host's default model, with what building it needs."""
@@ -582,6 +596,12 @@ class TerrariumRuntimeAdapter:
                     msg.body.get("description", ""),
                 )
                 return {"channel": pack_channel_info(info)}
+
+            case "rename_channel":
+                name = await self._engine.rename_channel(
+                    msg.body["graph_id"], msg.body["name"], msg.body["new_name"]
+                )
+                return {"name": name}
 
             case "update_channel":
                 info = await self._engine.update_channel(

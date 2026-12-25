@@ -2,12 +2,11 @@
 // edit must only settle onto the SAME live view. The stale results must never
 // dispatch a mutation, toast, or reopen an editor on the new owner's row.
 //
-// The file-prepare delay is a REAL I/O seam: ``buildMessageParts`` awaits the
-// attachment's ``File.text()``, so the test drives a genuinely async conversion
-// instead of mocking the attachment module. No source-text or size regexes.
+// The delay is the reading of the attached file: the browser's ``FileReader`` answers
+// when the test settles the ``text()`` of that file.
 import { mount } from "@vue/test-utils"
 import { defineComponent, h, nextTick, reactive, ref } from "vue"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { errorSpy } = vi.hoisted(() => ({
   errorSpy: vi.fn(),
@@ -54,7 +53,22 @@ function fileAttachment(text, name = "note.txt") {
 // the ``messageActions`` inject seam; exposes the returned action handle plus
 // the reactive inputs the test needs to mutate mid-flight.
 const mounted = []
+class HeldReader {
+  async readAsDataURL(file) {
+    try {
+      this.result = `data:${file.type};base64,${btoa(await file.text())}`
+    } catch (error) {
+      this.error = error
+      return this.onerror()
+    }
+    this.onload()
+  }
+}
+
+beforeEach(() => vi.stubGlobal("FileReader", HeldReader))
+
 afterEach(() => {
+  vi.unstubAllGlobals()
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   errorSpy.mockClear()
   vi.restoreAllMocks()
@@ -237,7 +251,7 @@ describe("useMessageRowActions edit lifecycle", () => {
     gate.resolve("correct pane")
     await pending
     expect(editMessage.mock.calls[0][2].tabId).toBe("main")
-    expect(editMessage.mock.calls[0][1][1].file.content).toBe("correct pane")
+    expect(editMessage.mock.calls[0][1][1].file.data_base64).toBe(btoa("correct pane"))
   })
 
   it("cancels a prepared edit when the row locator changed under the same id", async () => {
@@ -414,7 +428,7 @@ describe("useMessageRowActions order-preserving save", () => {
     ])
     expect(payload[0].meta.source_name).toBe("replaced.png")
     expect(payload[4].file.path).toBe("/workspace/other.txt")
-    expect(payload[5].file.content).toBe("TAIL")
+    expect(payload[5].file.data_base64).toBe(btoa("TAIL"))
     expect(originalParts[2].file.path).toBe("/workspace/note.txt")
   })
 
@@ -559,7 +573,7 @@ describe("useMessageRowActions order-preserving save", () => {
     await pending
     const payload = editMessage.mock.calls[0][1]
     expect(payload.map((part) => part.type)).toEqual(["file", "text"])
-    expect(payload[0].file.content).toBe("body")
+    expect(payload[0].file.data_base64).toBe(btoa("body"))
     expect(payload[1].text).toBe("hello")
     expect(payload[1].extension.nested[0].value).toBe("original")
     expect(rawContent[0].file.path).toBe("/workspace/note.txt")

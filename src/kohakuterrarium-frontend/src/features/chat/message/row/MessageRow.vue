@@ -78,11 +78,12 @@
               <span class="i-carbon-close" />
             </button>
           </div>
+          <GivenNotes :attachments="editAttachments" :chat="chat" :tab="messageTab || ''" />
         </div>
         <p v-if="editTextRestricted" data-testid="edit-text-restricted" class="kt-text-caption text-warm-500">{{ t("chat.editMergedTextDisabled") }}</p>
         <div class="message-edit-input-row flex gap-2 pl-2 pr-3 py-2 rounded-xl bg-warm-50 dark:bg-warm-800 border border-warm-200 dark:border-warm-700 focus-within:border-iolite/40 transition-colors items-end">
-          <input ref="editImageInputEl" data-edit-role="add-image" type="file" accept="image/*" class="hidden" @change="(e) => onEditFileChange(e, 'image')" />
-          <input ref="editFileInputEl" data-edit-role="add-file" type="file" class="hidden" @change="(e) => onEditFileChange(e, 'file')" />
+          <input ref="editImageInputEl" data-edit-role="add-image" type="file" accept="image/*" multiple class="hidden" @change="(e) => onEditFileChange(e, 'image')" />
+          <input ref="editFileInputEl" data-edit-role="add-file" type="file" multiple class="hidden" @change="(e) => onEditFileChange(e, 'file')" />
           <div class="message-edit-attach flex items-center gap-0 shrink-0 mb-0.5">
             <button class="w-10 h-10 sm:w-7 sm:h-7 flex items-center justify-center rounded-md transition-colors shrink-0 text-warm-400 hover:text-aquamarine dark:hover:text-aquamarine hover:bg-aquamarine/10 disabled:opacity-50" :title="t('chat.attachFile')" :aria-label="t('chat.attachFile')" :disabled="editSaving" @click="editFileInputEl?.click()">
               <span class="i-carbon-add kt-text-body sm:kt-text-body" />
@@ -233,11 +234,7 @@
           <template v-for="(part, i) in message.contentParts" :key="i">
             <MarkdownRenderer v-if="part.type === 'text'" :content="part.text || ''" :breaks="true" :origin="markdownOrigin" />
             <MediaImage v-else-if="part.type === 'image_url'" :src="part.image_url?.url" :name="part.meta?.source_name || part.file?.name || ''" :alt="part.meta?.source_name || t('chat.row.generatedImage')" />
-            <VideoFilePreview v-else-if="part.type === 'file' && part.file?.mime?.startsWith('video/')" :file="part.file" />
-            <div v-else-if="part.type === 'file'" class="px-3 py-2 rounded-lg border border-aquamarine/20 bg-aquamarine/5 kt-text-caption text-warm-600 dark:text-warm-300">
-              <span class="i-carbon-document mr-1 text-aquamarine" />
-              {{ part.file?.name || part.file?.path || "file" }}
-            </div>
+            <GivenFile v-else-if="part.type === 'file'" :file="part.file || {}" />
           </template>
         </div>
       </template>
@@ -275,7 +272,8 @@ import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
 import ScreenCard from "@/features/chat/tools/screen/ScreenCard.vue"
 import { screenCards, useScreenLink } from "@/features/chat/tools/screen/screenLink"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
-import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
+import GivenFile from "@/features/chat/message/GivenFile.vue"
+import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
 import { answerIn } from "@/features/questions/model"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import PearlCard from "@/features/canvas/cards/PearlCard.vue"
@@ -430,12 +428,7 @@ function renderSharedContentPart(part) {
     })
   }
   if (isPointing(part)) return h(PointingChip, { part, tab: messageTab.value })
-  if (part.type === "file" && part.file?.mime?.startsWith("video/")) {
-    return h(VideoFilePreview, { file: part.file })
-  }
-  if (part.type === "file") {
-    return h("div", { class: "px-3 py-2 rounded-lg border border-aquamarine/20 bg-aquamarine/5 kt-text-caption text-warm-600 dark:text-warm-300" }, [h("span", { class: "i-carbon-document mr-1 text-aquamarine" }), part.file?.name || part.file?.path || "file"])
-  }
+  if (part.type === "file") return h(GivenFile, { file: part.file || {} })
   return null
 }
 
