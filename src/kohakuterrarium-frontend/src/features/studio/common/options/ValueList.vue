@@ -6,7 +6,7 @@
         <button type="button" class="kt-tap-around w-7 h-full shrink-0 grid place-items-center st-mute hover:text-coral" :aria-label="t('option.remove', { value: one })" :title="t('option.remove', { value: one })" data-test="value-remove" @click="$emit('change', values.toSpliced(at, 1))"><span class="i-carbon-close" aria-hidden="true" /></button>
       </li>
     </ul>
-    <span class="kt-v2-edge h-8 flex items-center border border-dashed rounded-lg focus-within:border-iolite" :class="numbers ? 'w-36' : 'flex-1 min-w-36 max-w-64'">
+    <span class="kt-v2-edge h-8 flex items-center border !border-dashed rounded-lg focus-within:border-iolite" :class="numbers ? 'w-36' : 'flex-1 min-w-36 max-w-64'">
       <input v-model="text" :type="numbers ? 'number' : 'text'" step="any" class="min-w-0 flex-1 h-full px-2.5 border-0 bg-transparent kt-text-body outline-none" :placeholder="placeholder || t('option.add')" :aria-label="`${label}: ${t('option.add')}`" data-test="value-new" @keydown.enter.prevent="$event.isComposing || add()" @blur="add" />
       <button type="button" class="kt-tap-around w-7 h-full shrink-0 grid place-items-center st-mute hover:text-[var(--kg-ink-iolite)]" :aria-label="t('option.add')" :title="t('option.add')" data-test="value-add" @click="add"><span class="i-carbon-add" aria-hidden="true" /></button>
     </span>
