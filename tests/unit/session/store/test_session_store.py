@@ -535,7 +535,7 @@ def _fd_is_open(fd: int) -> bool:
 
 
 @pytest.mark.skipif(resource is None, reason="RLIMIT_NOFILE is POSIX-only")
-def test_failed_open_leaves_no_descriptors_behind(tmp_path):
+def test_failed_open_leaves_no_descriptors_behind(tmp_path, monkeypatch):
     path = tmp_path / "s.kohakutr"
     SessionStore(path).close()
 
@@ -546,6 +546,16 @@ def test_failed_open_leaves_no_descriptors_behind(tmp_path):
         # fstat needs no free descriptor, so counting works at zero headroom.
         return sum(1 for fd in range(limit) if _fd_is_open(fd))
 
+    # Those of this open only: what other tests left may start threads meanwhile.
+    here, start = threading.current_thread(), threading.Thread.start
+    started: list[threading.Thread] = []
+
+    def note(thread: threading.Thread) -> None:
+        start(thread)
+        if threading.current_thread() is here:
+            started.append(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", note)
     burned: list[int] = []
     failures = 0
     resource.setrlimit(resource.RLIMIT_NOFILE, (limit, hard))
@@ -560,14 +570,14 @@ def test_failed_open_leaves_no_descriptors_behind(tmp_path):
                 break
         while burned:
             fds_before = open_fds()
-            threads_before = threading.active_count()
+            started.clear()
             try:
                 store = SessionStore(path)
             except Exception:
                 failures += 1
                 gc.collect()
                 assert open_fds() <= fds_before
-                assert threading.active_count() <= threads_before
+                assert not [one for one in started if one.is_alive()]
                 os.close(burned.pop())
                 continue
             store.close()

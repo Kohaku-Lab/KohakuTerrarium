@@ -603,6 +603,8 @@ class TestUserInterrupt:
         ).drive_id
         for _ in range(3):
             await _round(h)
+            # Who had its turn comes after who still waits for one.
+            h.clock.advance(1)
         turns = len(h.sink.delivered)
 
         await h.manager.pause_going_on("worker")

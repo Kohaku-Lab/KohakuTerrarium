@@ -12,6 +12,7 @@ const OWN_SIZES = [
   "/phone/",
   "features/chat/composer/AttachSheet.vue",
   "features/chat/who/StripTabs.vue",
+  "features/files/choosing/FolderSheet.vue",
   // Drawn in the units of a graph, which is zoomed: signs on its cards, the small preview.
   "features/graph/canvas/nodes/",
   "features/graph/views/flow/",

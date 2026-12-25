@@ -208,7 +208,11 @@ async def test_only_the_last_messages_are_kept_on_the_screen():
     async with full_terminal("alice", "bob", max_chat_widgets=3, cull_keep=2) as screen:
         for index in range(8):
             screen.session.add_system_notice(f"note-{index}", target="bob")
-        text = await screen.reads("note-7", creature="bob")
+        # Those that leave are on the screen a moment longer.
+        await wait_until(
+            lambda: "note-7" in (said := screen.chat("bob")) and "note-5" not in said
+        )
+        text = screen.chat("bob")
         kept = [index for index in range(8) if f"note-{index}" in text]
         assert kept == list(range(kept[0], 8)) and len(kept) <= 3
         assert text.count("earlier line") == 1

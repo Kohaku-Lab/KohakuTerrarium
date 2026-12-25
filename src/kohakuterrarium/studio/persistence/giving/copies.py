@@ -31,8 +31,7 @@ from kohakuterrarium.session.given import GIVEN_KEY, given_by
 from kohakuterrarium.session.machines.holder import MACHINE_KEYS
 from kohakuterrarium.session.migrations import path_for_version
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, PAGE_RENDERER
-from kohakuterrarium.session.own.parts import vouch
-from kohakuterrarium.session.own.seals import goes_on_as
+from kohakuterrarium.session.own.parts import OWN_PARTS, vouch
 from kohakuterrarium.session.repair.damage import damaged_error, shows_damage
 from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.run_sync.leave_out import copy_for_others
@@ -71,8 +70,16 @@ from kohakuterrarium.utils.env_interp import KEY_SETTINGS
 SESSION_SUFFIX = ".kohakutr"
 # The session in the address of an artifact, and the artifact.
 _ADDRESS = re.compile(r"/api/sessions/([^/\s\"']+)/artifacts/([^\s\"'<>()\[\]?#\\]+)")
-# What the copy does not say: where it is from, whose it was, where it ran.
-_NOT_FOR_OTHERS = ("lineage", "converted_from", OWNERS_KEY, MOVED_KEY, *MACHINE_KEYS)
+# What the copy does not say: where it is from, whose it was, where it ran, and what its
+# giver allowed.
+_NOT_FOR_OTHERS = (
+    "lineage",
+    "converted_from",
+    OWNERS_KEY,
+    OWN_PARTS,
+    MOVED_KEY,
+    *MACHINE_KEYS,
+)
 # The rows of a creature that say nothing about code: its words, counts and model.
 _HARMLESS_ROWS = frozenset(
     "notes scratchpad turn_count token_usage snapshot_event_id snapshot_branch "
@@ -134,7 +141,8 @@ def give_session(
     The copy is a session of its own, closed, with the artifacts, and without secrets,
     Drives or who else was in it. What its user wrote has the name ``writer`` there, or
     ``by`` when they are the same. The files of the folder it worked in stay: its
-    creatures go on in the work folder of ``to`` and read so. Only ``files``, artifacts
+    creatures go on in the work folder of ``to`` and read so. For ``to`` it is a session
+    from elsewhere, as one from another computer. Only ``files``, artifacts
     by their names, come along beside its own; ``places`` says for each creature how the
     data of its pages names them.
     """
@@ -168,9 +176,7 @@ def _give_session(
             if isinstance(content, Path):
                 content = content.read_bytes()
             write_artifact_bytes(artifacts_folder(made), artifact, content)
-        session = put_into(to.sessions, made, name)
-        goes_on_as(source, _file_named(to.sessions, session))
-        return replace(given, session=session)
+        return replace(given, session=put_into(to.sessions, made, name))
 
 
 @contextmanager
