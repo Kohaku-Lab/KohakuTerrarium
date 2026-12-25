@@ -70,6 +70,13 @@ def test_the_e2e_jobs_run_every_e2e_file_once(ci, taken, repo_root):
 
 @pytest.mark.parametrize("part", ["0-of-2", "3-of-2", "1/2"])
 def test_a_part_that_does_not_exist_is_refused(run, tmp_path, part):
-    """An empty part would be green without a test."""
     with pytest.raises(SystemExit):
         run("ci_parts", part, "tests/unit", "--to", tmp_path / "part.txt")
+
+
+def test_a_part_without_a_file_is_refused(run, tmp_path):
+    """Fault: with an empty list pytest runs the folders of its settings instead."""
+    (tmp_path / "test_one.py").touch()
+    run("ci_parts", "1-of-1", tmp_path, "--to", tmp_path / "part.txt")
+    with pytest.raises(SystemExit):
+        run("ci_parts", "2-of-2", tmp_path, "--to", tmp_path / "part.txt")
