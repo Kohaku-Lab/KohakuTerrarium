@@ -8,6 +8,8 @@ from typing import Any
 
 FILE = Path(__file__).with_name("lessons.json")
 TEXTS = Path(__file__).with_name("texts")
+# What somebody new may want first.
+WAYS = ("creature", "gem")
 
 
 @dataclass(frozen=True)
@@ -49,7 +51,9 @@ def lessons() -> dict[str, Lesson]:
 def texts(language: str) -> dict[str, str]:
     """The words of the lessons in ``language``, or in English."""
     file = TEXTS / f"{language}.json"
-    return json.loads((file if file.is_file() else TEXTS / "en.json").read_text("utf-8"))
+    return json.loads(
+        (file if file.is_file() else TEXTS / "en.json").read_text("utf-8")
+    )
 
 
-__all__ = ["Lesson", "lessons", "texts"]
+__all__ = ["WAYS", "Lesson", "lessons", "texts"]

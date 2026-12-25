@@ -6,6 +6,7 @@
           <h1 class="kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ t("pearl.list.title") }}</h1>
           <span v-if="everything > gone.size" class="kt-text-caption font-mono text-warm-500" data-test="pearls-count">{{ filtered ? `${total} / ${everything - gone.size}` : everything - gone.size }}</span>
           <span class="flex-1" />
+          <slot name="aside" />
           <button type="button" :class="AGAIN" :disabled="busy" :title="t('common.refresh')" :aria-label="t('common.refresh')" data-test="pearls-refresh" @click="load(true)"><span class="i-carbon-renew" :class="busy ? 'animate-spin' : ''" /></button>
         </header>
         <div class="flex items-center gap-2" role="search">
@@ -15,6 +16,7 @@
             <button v-if="query" type="button" class="kt-tap-around shrink-0 flex text-warm-500" :aria-label="t('common.clear')" @click="query = ''"><span class="i-carbon-close" /></button>
           </label>
           <button v-if="byProject && isCompact" type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center kt-text-title" :class="project ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('lab.history.project'), project && nameOf(project)].filter(Boolean).join(': ')" aria-haspopup="dialog" data-test="pearls-project" @click="choosing = true"><span class="i-carbon-settings-adjust" /></button>
+          <slot v-if="isCompact" name="aside" />
           <button v-if="isCompact" type="button" :class="AGAIN" :disabled="busy" :aria-label="t('common.refresh')" data-test="pearls-refresh" @click="load(true)"><span class="i-carbon-renew" :class="busy ? 'animate-spin' : ''" /></button>
         </div>
         <div class="flex flex-wrap items-center gap-1">
@@ -35,7 +37,7 @@
 
       <ul v-if="cards.length" class="pearl-grid">
         <li v-for="pearl in cards" :key="pearl.same_as" class="pearl-place">
-          <div class="pearl-tile" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
+          <div class="pearl-tile" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" :data-control="`pearl.open:${pearl.pearl_id}`" @click="open(pearl)">
             <PearlLook :pearl="pearl" :scroller="root" :from="placeOf(pearl)" />
             <div class="pearl-tile-words">
               <button type="button" class="pearl-tile-open kt-tap-around" :title="pearl.title">

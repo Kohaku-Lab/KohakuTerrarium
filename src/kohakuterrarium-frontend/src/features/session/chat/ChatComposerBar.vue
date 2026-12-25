@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-tap relative flex flex-col gap-1.5">
+  <div class="kt-tap relative flex flex-col gap-1.5" data-control="session.say">
     <AnswersOut :chat="chat" :tab="tabKey || ''" />
     <UnheardNote v-if="guest" :name="guest.name" :row="guestRow" />
     <div v-if="queue.length" class="flex flex-col gap-1.5">

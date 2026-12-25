@@ -1,6 +1,6 @@
 <template>
   <div class="h-full w-full">
-    <RaiseFrame v-model:side="side" :name="creature.config.name || creatureNameProp" :description="creature.config.description || ''" :rename="rename" :wide="!!part" :marks="marks" @back="goBack">
+    <RaiseFrame v-model:side="side" :name="creature.config.name || creatureNameProp" :description="creature.config.description || ''" :rename="rename" :wide="!!part" :marks="marks" :built="built" @back="goBack">
       <template #actions>
         <KButton variant="secondary" icon="i-carbon-play" :disabled="creature.saving || !creature.saved" :title="creature.dirty ? t('studioApp.run.saveFirst') : t('studioApp.run.hint')" data-test="creature-run" @click="onRun">{{ t("studioApp.run.label") }}</KButton>
       </template>
@@ -79,6 +79,9 @@ const copying = ref(false)
 
 const markOf = (talk) => (talk?.asks ? "asks" : talk?.busy ? "busy" : "")
 const marks = computed(() => ({ build: markOf(raised.state.value?.keeper), try: markOf(raised.state.value?.trial) }))
+
+// The keeper has made it what it is, and rests.
+const built = computed(() => Boolean(raised.state.value?.keeper.exists && creature.config.description && !marks.value.build))
 
 function moved(name) {
   leavePart(name, part.value)

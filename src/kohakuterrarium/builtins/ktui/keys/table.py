@@ -593,6 +593,13 @@ KEYS = (
         "clear the draft, else stop at once; twice when idle: leave",
         EVERYWHERE,
     ),
+    Key(
+        "alt+l",
+        "end the short lesson above the input",
+        EVERYWHERE,
+        (("alt+l", "end_lesson"),),
+        rare=True,
+    ),
     Key("ctrl+d", "leave (in an empty input)", EVERYWHERE, (("ctrl+d", "leave"),)),
     Key(
         "F1",

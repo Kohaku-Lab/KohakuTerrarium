@@ -75,6 +75,11 @@ LOCAL_COMMANDS = [
     },
     {"name": "older", "args": "[all]", "desc": "load the older turns not shown"},
     {"name": "find", "desc": "a message of this channel, or what was decided in it"},
+    {
+        "name": "lesson",
+        "args": "[work|graph|palette]",
+        "desc": "how the Work page, the Graph page or ctrl+k works, by doing it",
+    },
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
@@ -320,6 +325,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "setup":
             await shell.setup.open()
+            return
+        case "lesson":
+            await shell.teaching.open(args.strip())
             return
         case "login":
             provider = args.strip()

@@ -9,6 +9,7 @@ import { translate } from "@/platform/i18n/i18n"
 import "@/platform/i18n/accountsTexts"
 import "@/platform/i18n/gemsTexts"
 import "@/platform/i18n/settingsTexts"
+import "@/platform/i18n/studioTexts"
 
 const LONGEST = 80
 
@@ -21,6 +22,13 @@ export const WORDS = {
   "session.new": "lab.new.title",
   "session.model": [],
   "session.screen": [],
+  "session.inside": "touch.session.inside",
+  "session.graph": [],
+  "session.add-creature": ["touch.session.add", "touch.graph.add"],
+  "session.add-channel": ["touch.session.add"],
+  "session.create": [],
+  "channel.open:": [],
+  "session.say": [],
   "history.search": "history.search",
   "history.filter": "history.filter",
   "history.hidden": ["marks.show", "marks.stopShowing"],
@@ -29,7 +37,23 @@ export const WORDS = {
   "history.give": "give.action",
   "history.delete": "common.delete",
   "pearls.search": "pearl.list.search",
+  "pearl.open:": [],
+  "canvas.session": ["pearl.openSession"],
+  "canvas.point": ["pearl.point.title", "pearl.point.short"],
+  "canvas.page": [],
+  "canvas.versions": ["pearl.version", "pearl.versions"],
   "creature.new": "studioApp.nav.new",
+  "studio.sentence": "raise.start.title",
+  "studio.begin": "raise.start.begin",
+  "studio.sides": ["raise.side.build", "raise.side.try"],
+  "graph.add": "graph.toolbar.add",
+  "graph.add-creature": "graph.action.addCreature",
+  "graph.create": "graph.action.create",
+  "graph.port:": [],
+  "graph.node:": [],
+  "graph.pick:": [],
+  "graph.links": "touch.graph.linksOf",
+  "graph.gets:": "touch.graph.gets",
   "agent.invite": ["guests.create", "guests.again"],
   "setup.way:": [],
   "setup.use:": [],
@@ -114,6 +138,9 @@ export const WORDS = {
   "machine.menu:": ["cluster.settings.headers.actions"],
   "machine.disconnect": "cluster.settings.disconnect",
   "machine.block": "cluster.settings.block",
+  "browser.switch": "browser.open",
+  "browser.program": [],
+  "browser.sign-in": ["browser.logins.signIn", "browser.logins.here"],
   "seat.open": "computer.seat.open",
   "seat.sound": "computer.seat.sound",
   "seat.sign-out": "computer.seat.signOut",
@@ -130,6 +157,7 @@ export const WORDS = {
   "library.search": ["library.search.browse"],
   "package.install:": "library.install",
   "package.confirm": "library.install",
+  "package.done": "library.close",
   "library.from-source": "library.fromSource",
   "source.address": "library.source.label",
   "source.install": "library.install",

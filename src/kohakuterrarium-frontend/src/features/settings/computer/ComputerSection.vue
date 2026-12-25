@@ -2,6 +2,7 @@
   <SectionShell :title="t('computer.section')" :hint="t('computer.desc')" :error="error" bare>
     <template #aside>
       <div class="flex flex-wrap items-center gap-2">
+        <LessonEntry id="computer" />
         <NodeScope v-model="node" />
         <KButton size="sm" icon="i-carbon-renew" data-test="computer-reload" @click="lookAgain">{{ t("common.refresh") }}</KButton>
       </div>
@@ -46,6 +47,7 @@ import SettingsRow from "@/design/settings/SettingsRow.vue"
 import NodeScope from "@/features/cluster/NodeScope.vue"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import ConverterGroup from "@/features/converter/ConverterGroup.vue"
+import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import BrowserGroup from "@/features/settings/computer/BrowserGroup.vue"
 import LicenceDialog from "@/features/settings/computer/LicenceDialog.vue"
 import PlaceRow from "@/features/settings/computer/PlaceRow.vue"

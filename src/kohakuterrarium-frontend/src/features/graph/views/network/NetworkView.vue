@@ -35,6 +35,7 @@ import { directionOf, throughPorts, withHeadroom } from "@/features/graph/model/
 import { joinOf, joinedSessions } from "@/features/graph/model/join"
 import { lineWords } from "@/features/graph/model/line"
 import { PORTS, portPoint } from "@/features/graph/model/ports"
+import { did } from "@/features/pointing/pointing"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -226,7 +227,9 @@ const pull = usePortPull({
     allowed: () => !props.view.isSample,
     line: (e) => host.value.takeLine(e),
     waits: props.actions.endWaits,
-    join: ({ intent, source, target }) => props.actions.connect(intent, source, target),
+    join: async ({ intent, source, target }) => {
+      if (await props.actions.connect(intent, source, target)) did("graph.port:")
+    },
     empty: ({ node, port }) => {
       if (NEW_AT[port]) emit("quick-add", { context: { creatureId: node.id, handle: NEW_AT[port] } })
     },

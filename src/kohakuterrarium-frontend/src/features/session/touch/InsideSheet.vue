@@ -7,11 +7,11 @@
       </button>
     </div>
 
-    <button v-if="graph" type="button" class="kt-v2-canvas kt-v2-line block w-[calc(100%-1.75rem)] h-[132px] mx-3.5 mt-3 border rounded-xl px-2 active:bg-warm-200/60 dark:active:bg-warm-800" aria-hidden="true" tabindex="-1" data-test="inside-graph" @click="ctx.setTab('graph')"><LabMiniGraph :session="graph" :width="330" /></button>
+    <button v-if="graph" type="button" class="kt-v2-canvas kt-v2-line block w-[calc(100%-1.75rem)] h-[132px] mx-3.5 mt-3 border rounded-xl px-2 active:bg-warm-200/60 dark:active:bg-warm-800" aria-hidden="true" tabindex="-1" data-test="inside-graph" data-control="session.graph" @click="ctx.setTab('graph')"><LabMiniGraph :session="graph" :width="330" /></button>
 
     <div :class="HEAD">
       <h3 :class="CAP">{{ t("touch.session.creatures") }} {{ pending ? ctx.instance.value.creature_count : creatures.length }}</h3>
-      <button type="button" :class="ADD" :aria-label="`${t('touch.session.add')}: ${t('touch.session.creatures')}`" data-test="inside-add-creature" @click="ctx.openAdd('creature')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
+      <button type="button" :class="ADD" :aria-label="`${t('touch.session.add')}: ${t('touch.session.creatures')}`" data-test="inside-add-creature" data-control="session.add-creature" @click="ctx.openAdd('creature')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
     </div>
     <p v-if="pending" class="px-4 py-3 text-[15px] text-warm-600 dark:text-warm-400" role="status" data-test="inside-loading">{{ t("touch.session.loading") }}</p>
     <div v-for="row in creatures" :key="row.key" class="kt-v2-line flex items-center border-b" :class="row.active ? 'bg-iolite/8' : ''">
@@ -35,10 +35,11 @@
 
     <div :class="HEAD">
       <h3 :class="CAP">{{ t("touch.session.channels") }} {{ pending ? "" : channels.length }}</h3>
-      <button type="button" :class="ADD" :aria-label="`${t('touch.session.add')}: ${t('touch.session.channels')}`" data-test="inside-add-channel" @click="ctx.openAdd('channel')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
+      <LessonEntry v-if="creatures.length > 1" id="channels" :busy="isSessionBusy(ctx.chat)" />
+      <button type="button" :class="ADD" :aria-label="`${t('touch.session.add')}: ${t('touch.session.channels')}`" data-test="inside-add-channel" data-control="session.add-channel" @click="ctx.openAdd('channel')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
     </div>
     <div v-for="row in channels" :key="row.key" class="kt-v2-line flex border-b" :class="row.active ? 'bg-iolite/8' : ''">
-      <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :aria-label="heardAs(row)" :data-test="`inside-channel-${row.name}`" @click="show(row)">
+      <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :aria-label="heardAs(row)" :data-test="`inside-channel-${row.name}`" :data-control="`channel.open:${row.name}`" @click="show(row)">
         <span class="w-5 shrink-0 text-center font-semibold text-aquamarine-shadow dark:text-aquamarine-light">#</span>
         <span class="flex-1 min-w-0">
           <span class="block truncate text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ row.name }}</span>
@@ -50,7 +51,7 @@
 
     <h3 class="m-0" :class="HEAD">{{ t("touch.session.tools") }}</h3>
     <div class="grid grid-cols-2 gap-2 px-3.5">
-      <button v-for="tool in tools" :key="tool.id" type="button" class="kt-v2-canvas kt-v2-line min-w-0 min-h-12 px-3 border rounded-xl flex items-center gap-2.5 text-left text-[15px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`inside-tool-${tool.id}`" @click="openTool(tool)">
+      <button v-for="tool in tools" :key="tool.id" type="button" class="kt-v2-canvas kt-v2-line min-w-0 min-h-12 px-3 border rounded-xl flex items-center gap-2.5 text-left text-[15px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`inside-tool-${tool.id}`" :data-control="tool.id === 'graph' && !graph ? 'session.graph' : null" @click="openTool(tool)">
         <span :class="tool.icon" class="text-[17px] text-warm-500 shrink-0" /><span class="flex-1 min-w-0 truncate">{{ tool.label }}</span
         ><span v-if="tool.count" class="shrink-0 font-mono text-[13px] text-warm-500">{{ tool.count }}</span>
       </button>
@@ -81,7 +82,7 @@ import LabMiniGraph from "@/features/lab/shared/LabMiniGraph.vue"
 import LookFace from "@/features/looks/figure/LookFace.vue"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { creatureState, rosterPending } from "@/features/session/model/creatures"
+import { creatureState, isSessionBusy, rosterPending } from "@/features/session/model/creatures"
 import { useContextFill } from "@/features/session/model/status/useUsage"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -95,6 +96,7 @@ import { dockPanelList } from "@/ext/kinds/dockPanels"
 import { useAccessStore } from "@/platform/hosts/access"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useGraphLiveStore } from "@/features/graph/store/live"
+import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

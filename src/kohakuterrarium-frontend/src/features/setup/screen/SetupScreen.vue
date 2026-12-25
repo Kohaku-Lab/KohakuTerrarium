@@ -1,6 +1,10 @@
 <template>
   <div v-if="view" class="kt-tap w-full max-w-[36rem] mx-auto flex flex-col gap-5 text-left" data-test="setup-screen">
-    <GuestCard v-if="guest" :view="view" @entered="open" />
+    <template v-if="stage === 'way'">
+      <ChoiceList :question="view.way" :busy="busy" test-id="setup-way" @pick="choose" />
+      <button type="button" :class="LINK" class="self-start" :disabled="!!busy" data-test="setup-later" @click="later">{{ t("setup.later") }}</button>
+    </template>
+    <GuestCard v-else-if="guest" :view="view" @entered="open" />
 
     <template v-else-if="attempt.request.value">
       <h2 :class="TITLE">{{ view.texts.title.text }}</h2>
@@ -15,12 +19,13 @@
         <button type="button" :class="LINK" class="-ml-1 flex items-center gap-1.5" :aria-expanded="showing" data-test="setup-show" @click="showing = !showing"><span class="i-carbon-idea" aria-hidden="true" />{{ t("connect.show") }}<span :class="showing ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" /></button>
       </header>
       <LessonList v-if="showing" @pick="lead" />
-      <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search"><LessonsCard v-if="!view.lessons_over" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" /></SourceList>
+      <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search"><LessonsCard v-if="!view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" /></SourceList>
       <template v-else>
         <p v-if="searching" class="m-0 flex items-center gap-2 kt-text-body text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
-        <LessonsCard v-if="!view.lessons_over" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
+        <LessonsCard v-if="!view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
       </template>
       <div class="flex flex-wrap items-center gap-x-4">
+        <button v-if="kept.way && kept.isNew && !again" type="button" :class="LINK" :disabled="!!busy" data-test="setup-way-back" @click="choose('')">{{ t("common.back") }}</button>
         <button type="button" :class="LINK" :disabled="searching" data-test="setup-search" @click="search">{{ t("setup.search") }}</button>
         <button v-if="view.needed" type="button" :class="LINK" :disabled="!!busy" data-test="setup-later" @click="later">{{ t("setup.later") }}</button>
       </div>
@@ -54,12 +59,14 @@ import LessonList from "@/features/setup/screen/LessonList.vue"
 import { showLesson } from "@/features/setup/screen/connectLessons"
 import SourceList from "@/features/setup/screen/SourceList.vue"
 import { useSetupFlow } from "@/features/setup/screen/useSetupFlow"
+import { kept } from "@/features/pointing/lessons/lessons"
 import { ownFolder, showing } from "@/features/setup/state"
 import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Setup in a page, from no model to the first session: the ways to a model,
+ * Setup in a page, from no model to the first session or the first Gems: which of
+ * the two, asked of somebody new, the ways to a model,
  * one attempt, whether creatures ask, and how to begin. `again` starts over
  * with the model, on a page that has a Back of its own.
  */
@@ -68,7 +75,7 @@ const props = defineProps({ again: { type: Boolean, default: false } })
 const TITLE = "m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100"
 
 const { t } = useI18n()
-const { view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, start, choosing, inFolder, tutorial, later } = useSetupFlow({ again: props.again })
+const { toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, start, choosing, inFolder, tutorial, later } = useSetupFlow({ again: props.again })
 defineExpose({
   /** Whether an attempt is shown, which `back` leaves. */
   trying: computed(() => Boolean(attempt.request.value)),

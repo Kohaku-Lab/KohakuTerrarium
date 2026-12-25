@@ -26,7 +26,7 @@
   "lesson.channels.after": "チャンネルなら全員に書けて、クリーチャーどうしの話も読めます。",
   "lesson.channels.add": "チャンネルは何体かが集まる部屋です。1 つ作ります。",
   "lesson.channels.create": "名前を付け、聞く人と書ける人を選んで、「追加」を押します。",
-  "lesson.channels.open": "この中で交わされる話は、ここで読めます。",
+  "lesson.channels.open": "このチャンネルで交わされる話は、ここで読めます。",
   "lesson.channels.write": "ここに書くと、聞いている全員に届きます。",
   "lesson.canvas.title": "直したいところを指さす",
   "lesson.canvas.after": "作られたものの場所に印を付けて直してもらい、前の版にも戻れます。",

@@ -24,7 +24,7 @@
     <PearlNotice v-if="older" :version="version" :comparing="comparing" :restorable="canvas.canRestore(active.pearl)" :busy="restoring" @compare="comparing = !comparing" @latest="canvas.select(active.key)" @restore="restore" />
     <PointingBar v-if="pointing" :kind="pointsAt" @cancel="pointing = false" />
     <p v-if="!active" class="px-4 py-6 text-sm text-warm-600 dark:text-warm-400" data-test="canvas-empty">{{ t("pearl.empty") }}. {{ t("pearl.emptyHint") }}</p>
-    <div v-else class="flex-1 min-h-0">
+    <div v-else class="flex-1 min-h-0" :data-control="pointing ? 'canvas.page' : null">
       <PearlViewer v-if="active.pearl" :key="active.key" ref="viewer" :pearl="active.pearl" :version="version" :source="source" :compare="comparing && older" :pointing="pointing" @pointed="pointed" />
       <DraftViewer v-else-if="active.draft" :key="`${active.key}:${active.draft.index}`" :draft="active.draft" />
       <ArtifactViewer v-else :key="active.key" ref="viewer" :artifact="active.local" :source="source" />
@@ -32,7 +32,7 @@
 
     <div v-if="composer" class="kt-v2-chrome kt-v2-line shrink-0 border-t px-2.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-test="canvas-composer"><ChatComposerBar :composer="composer" :chat="ctx.chat" :tab-key="ctx.chat.activeTab" @pick-file="ctx.openSide('files', { pick: true })" /></div>
     <footer v-else-if="active && !room.tight.value && steps.length" :class="FOOT">
-      <button v-for="step in steps" :key="step.id" type="button" class="flex-1 min-w-0 h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 active:bg-warm-200/60 dark:active:bg-warm-800" :class="step.id === 'point' ? 'text-iolite dark:text-iolite-light font-semibold' : 'text-warm-700 dark:text-warm-300'" :data-test="`canvas-${step.id}`" @click="act(step.id)">
+      <button v-for="step in steps" :key="step.id" type="button" class="flex-1 min-w-0 h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 active:bg-warm-200/60 dark:active:bg-warm-800" :class="step.id === 'point' ? 'text-iolite dark:text-iolite-light font-semibold' : 'text-warm-700 dark:text-warm-300'" :data-test="`canvas-${step.id}`" :data-control="{ versions: 'canvas.versions', point: 'canvas.point', session: 'canvas.session' }[step.id]" @click="act(step.id)">
         <span :class="step.icon" class="text-lg shrink-0" /><span class="max-w-full truncate px-1 text-[12.5px] leading-4">{{ step.label }}</span>
       </button>
     </footer>

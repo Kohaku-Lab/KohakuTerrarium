@@ -26,6 +26,7 @@ from kohakuterrarium.builtins.ktui.words import (
     server,
     settings,
     states,
+    teaching,
     work,
 )
 from kohakuterrarium.builtins.ktui.words.older import drives, talk
@@ -61,6 +62,7 @@ TABLES = (
     providers,
     graph,
     work,
+    teaching,
     debug,
     settings,
     blocks,

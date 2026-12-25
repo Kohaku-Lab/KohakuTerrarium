@@ -8,7 +8,9 @@ import { DONE } from "@/features/pointing/pointing"
 import { WORDS } from "@/features/pointing/words"
 import { messages } from "@/platform/i18n/locales"
 
-const NAMES = /data-control(?:-as)?="(?:[^"`]*`([^`$]*)\$\{|[^"]*?'([^']+)'|([^"`?]+)")/g
+const VALUES = /data-control(?:-as)?="([^"]*)"/g
+// In the script of a component: `"data-control": i ? undefined : "chat.token"`.
+const BOUND = /"data-control": [^"\n]*"([^"]+)"/g
 
 const IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*["'`](@\/|\.{1,2}\/)([^"'`]+)["'`]/g
 const SRC = join(process.cwd(), "src")
@@ -34,7 +36,16 @@ function filesOfPage() {
 }
 
 /** The controls of a component. */
-const namesIn = (text) => [...text.matchAll(NAMES)].map((found) => found[1] || found[2] || found[3])
+const namesIn = (text) => [
+  ...[...text.matchAll(BOUND)].map(([, name]) => name),
+  ...[...text.matchAll(VALUES)].flatMap(([, value]) => {
+    const parts = [
+      ...value.matchAll(/`([^`$]*)\$\{/g),
+      ...value.matchAll(/'([a-z][\w-]*\.[\w.:-]+)'/g),
+    ]
+    return parts.length ? parts.map(([, name]) => name) : [value]
+  }),
+]
 
 it("finds every listed control in a page, and lists every control of the pages", () => {
   const listed = Object.keys(CONTROLS)
@@ -50,7 +61,7 @@ it("finds every listed control in a page, and lists every control of the pages",
 it("knows for every control where it is, what it does and what ends a step on it", () => {
   for (const [name, control] of Object.entries(CONTROLS)) {
     expect(control.place, name).toMatch(
-      /^(settings|library|gems|symbionts|admin|lab|session|history|pearls|studio)(\/|$)/,
+      /^(settings|library|gems|symbionts|admin|lab|session|history|pearls|studio|graph)(\/|$)/,
     )
     expect(DONE, name).toContain(control.done)
     expect(control.what, name).toBeTruthy()

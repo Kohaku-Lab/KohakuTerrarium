@@ -13,6 +13,8 @@
         <span class="i-carbon-renew kt-text-body" :class="{ 'kohaku-pulse': loading }" />
       </button>
 
+      <LessonEntry v-if="activeTab === 'browse'" id="library" class="tight:order-1" />
+
       <SitePicker v-if="activeTab !== 'modules'" v-model="machine" :label="t('library.machine')" execution-target data-test="library-machine" />
 
       <button v-if="auth.mayChangeHost && activeTab === 'installed' && !elsewhere" type="button" class="btn-secondary tight:order-2 !py-1 !px-2 !kt-text-body" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
@@ -133,6 +135,7 @@ import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { openWorkspace } from "@/features/shell/rail/studioDoor"
 import { packagesAPI, registryAPI, runtimeGraphAPI } from "@/platform/api/api"
 import { saidOfUpdate } from "@/features/chat/message/row/refusedTool.js"
+import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { relativeTime } from "@/platform/time/relativeTime"

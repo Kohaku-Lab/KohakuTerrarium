@@ -9,14 +9,13 @@ from pathlib import Path
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.identity.ui_prefs import keep_first, load_prefs, save_prefs
-from kohakuterrarium.studio.lessons.lessons import lessons
+from kohakuterrarium.studio.lessons.lessons import WAYS, lessons
 from kohakuterrarium.studio.setup import state
 from kohakuterrarium.utils.saved_sessions import has_saved_session
 
 NEW = "kt.lessons.new"
 WAY = "kt.lessons.way"
 SEEN = "kt.lesson."
-WAYS = ("creature", "gem")
 # The lessons of ktui, which shows them by its own means.
 IN_TERMINAL = ("ktui.work", "ktui.graph", "ktui.palette")
 
@@ -72,4 +71,4 @@ def choose_way(way: str, *, user_id: int | None = None) -> None:
     save_prefs({WAY: way or None}, user_id=user_id)
 
 
-__all__ = ["IN_TERMINAL", "WAYS", "Kept", "begin", "choose_way", "kept"]
+__all__ = ["IN_TERMINAL", "Kept", "begin", "choose_way", "kept"]

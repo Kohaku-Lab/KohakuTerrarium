@@ -93,8 +93,8 @@
     "steps": [
       {"control": "browser.switch", "say": "switch", "unless": ["browser.program", "browser.sign-in"]},
       {"control": "browser.program", "say": "program", "unless": "browser.sign-in"},
-      {"control": "browser.sign-in", "say": "login"},
-      {"control": "setting:computer-places", "say": "places", "place": "settings/computer", "done": "next"}
+      {"control": "setting:computer-places", "say": "places", "place": "settings/computer", "done": "next"},
+      {"control": "browser.sign-in", "say": "login"}
     ]
   }
 }

@@ -77,6 +77,7 @@
 
         <!-- ════════════════════════ Sites (lab cluster) ════════════════════════ -->
         <SectionShell v-if="section.id === 'sites'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
+          <template #aside><LessonEntry id="machines" /></template>
           <SitesPane />
         </SectionShell>
 
@@ -143,6 +144,7 @@ import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import SettingsLayout from "@/features/settings/layout/SettingsLayout.vue"
 import { step } from "@/features/pointing/pointing"
 import NodeScope from "@/features/cluster/NodeScope.vue"
+import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import SitesPane from "@/features/settings/sections/SitesPane.vue"
 import { registerBuiltinSettingsSections } from "@/features/settings/builtinSections"
 import RemoteSection from "@/features/settings/remote/RemoteSection.vue"

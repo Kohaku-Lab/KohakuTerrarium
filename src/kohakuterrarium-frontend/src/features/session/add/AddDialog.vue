@@ -90,7 +90,7 @@
           <div v-if="failure" class="kt-text-caption text-coral" role="alert" data-test="add-failure">{{ failure }}</div>
           <div class="flex items-center justify-end gap-2">
             <button type="button" class="h-8 px-4 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="busy" @click="close">{{ resume || form.kind === "guest" ? t("add.done") : t("add.cancel") }}</button>
-            <button v-if="form.kind !== 'guest'" type="button" class="h-8 px-4 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="busy" data-test="add-submit" @click="submit">{{ busy ? t("add.working") : resume ? t("add.retry") : t("add.submit") }}</button>
+            <button v-if="form.kind !== 'guest'" type="button" class="h-8 px-4 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="busy" data-test="add-submit" data-control="session.create" @click="submit">{{ busy ? t("add.working") : resume ? t("add.retry") : t("add.submit") }}</button>
           </div>
         </footer>
       </div>

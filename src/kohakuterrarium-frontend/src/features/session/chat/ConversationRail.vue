@@ -12,11 +12,12 @@
             <span>{{ t(`rail.${group.id}`) }}</span> <span class="font-mono font-normal">{{ group.items.length }}</span>
           </h2>
           <span class="flex-1" />
-          <button type="button" class="w-5 h-5 rounded flex items-center justify-center normal-case text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(group.id === 'agents' ? 'add.addAgent' : 'add.addChannel')" :data-test="`rail-add-${group.id}`" @click="ctx.openAdd(group.id === 'agents' ? 'creature' : 'channel')"><span class="i-carbon-add" /></button>
+          <LessonEntry v-if="group.id === 'channels' && hasTeam" id="channels" small :busy="isSessionBusy(chat)" />
+          <button type="button" class="w-5 h-5 rounded flex items-center justify-center normal-case text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(group.id === 'agents' ? 'add.addAgent' : 'add.addChannel')" :data-test="`rail-add-${group.id}`" :data-control="group.id === 'agents' ? 'session.add-creature' : 'session.add-channel'" @click="ctx.openAdd(group.id === 'agents' ? 'creature' : 'channel')"><span class="i-carbon-add" /></button>
         </div>
         <div v-else-if="group.id === 'channels' && group.items.length" class="kt-v2-line mx-1.5 mb-2 border-t" />
         <div v-for="o in group.items" :key="o.creature?.creature_id || o.key" class="kt-v2-rail-row relative" @contextmenu="openMenu(o, contextMenuAnchor($event), $event)" :class="{ 'can-pair': !collapsed && canPair(o), 'can-more': !collapsed && hasMore(o), 'is-beside': !collapsed && o.key === beside }">
-          <button class="kt-v2-rail-pick relative w-full flex items-center rounded-lg kt-text-body transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && underName(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800']" :title="titleOf(o)" :aria-label="heardAs(o)" :aria-current="o.key === chat.activeTab || undefined" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
+          <button :data-control="o.kind === 'channel' ? `channel.open:${o.name}` : null" class="kt-v2-rail-pick relative w-full flex items-center rounded-lg kt-text-body transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && underName(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800']" :title="titleOf(o)" :aria-label="heardAs(o)" :aria-current="o.key === chat.activeTab || undefined" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
             <template v-if="collapsed">
               <span class="relative w-7 h-7 flex items-center justify-center kt-text-micro font-semibold" :class="[o.kind === 'channel' ? 'rounded-md' : 'rounded-full uppercase', badgeTone(o)]">
                 <template v-if="o.kind === 'channel'"><span class="opacity-60">#</span>{{ o.name.slice(0, 1) }}</template>
@@ -70,10 +71,11 @@ import InlineName from "@/design/InlineName.vue"
 import ModalShell from "@/design/ModalShell.vue"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
+import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import { useResizableWidth } from "@/design/split/useResizableWidth"
 import { useSidePanel } from "@/design/split/useSidePanel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { configNameOf, conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/creatures"
+import { configNameOf, conversationOptions, creatureState, creatureWork, isSessionBusy, otherMachine } from "@/features/session/model/creatures"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/features/session/model/v2Strings"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
@@ -111,6 +113,8 @@ const groups = computed(() =>
     { id: "channels", items: options.value.filter((o) => o.kind === "channel") },
   ].filter((g) => g.items.length || !collapsed.value),
 )
+
+const hasTeam = computed(() => options.value.filter((o) => o.kind === "creature").length > 1)
 
 const canPair = (o) => props.canOpenBeside && o.key !== chat.activeTab && o.key !== props.beside
 function pick(o, event) {

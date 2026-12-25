@@ -7,6 +7,8 @@ from typing import Any
 from kohakuterrarium.cli.setup.attempt import print_problem, run_attempt
 from kohakuterrarium.cli.setup.prompts import Left, Prompts
 from kohakuterrarium.llm.sign_in.browser import has_browser
+from kohakuterrarium.studio.lessons.kept import choose_way, kept
+from kohakuterrarium.studio.lessons.lessons import WAYS
 from kohakuterrarium.studio.setup.connect.address import is_near
 from kohakuterrarium.studio.setup.connect.choice import (
     INFORM,
@@ -19,9 +21,10 @@ from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.programs import not_installed
 from kohakuterrarium.utils.browser_page import shown_in_browser
-from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.config_dir import config_path, saved_sessions_dir
 
 DEMO = {"type": "demo"}
+_, GEM = WAYS
 
 
 class Dialog:
@@ -31,6 +34,22 @@ class Dialog:
         self._flow = flow
         self._prompts = prompts
         self._lang = lang
+
+    def wants_gem(self) -> bool:
+        """Ask somebody new once what they want first; whether it is a Gems."""
+        known = kept(saved_sessions_dir())
+        if known.way or not known.new:
+            return False
+        question = asyncio.run(self._flow.view(self._lang))["way"]
+        options = [
+            f"{option['title']['text']}\n     {option['detail']['text']}"
+            for option in question["options"]
+        ]
+        self._prompts.say()
+        picked = self._prompts.pick(question["title"]["text"], options)
+        way = question["options"][picked]["id"]
+        choose_way(way)
+        return way == GEM
 
     def connect(self) -> dict[str, Any]:
         """Ask until something answers; returns the ``done`` event, or ``DEMO``."""

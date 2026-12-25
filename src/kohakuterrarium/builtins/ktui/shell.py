@@ -53,6 +53,7 @@ from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.palette.palette import Palette
 from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
+from kohakuterrarium.builtins.ktui.teaching import Teaching
 from kohakuterrarium.builtins.ktui.updates import notice as update_notice
 from kohakuterrarium.builtins.ktui.updates import watch_packages
 from kohakuterrarium.builtins.ktui.room.lines import called
@@ -206,6 +207,7 @@ class KtuiShell(ShellInput):
         self._dialogs: list[asyncio.Task] = []
         self.keys = Keys(self)
         self.palette = Palette(self)
+        self.teaching = Teaching(self)
         self.models = ModelBook(self, self._models_read)
         # columns and rows, as the app last reported them
         self.size: tuple[int, int] = tuple(shutil.get_terminal_size((100, 30)))
@@ -352,6 +354,7 @@ class KtuiShell(ShellInput):
         while True:
             self.standing.look()
             await asyncio.sleep(1.0)
+            self.teaching.second_passed()
             for entry in self.entries.values():
                 entry.view.time_passes()
             if self.mode == "fullscreen":
@@ -469,6 +472,7 @@ class KtuiShell(ShellInput):
             self.spawn(self.gone.recall())
             self.spawn(watch_packages(self.app))
             self.spawn(self.setup.first_run())
+            self.spawn(self.teaching.load())
             consumer = asyncio.create_task(self._consume())
             watcher = asyncio.create_task(self._watch_engine())
             ticker = asyncio.create_task(self._tick())
@@ -618,6 +622,9 @@ class KtuiShell(ShellInput):
     def act(self, name: str, focus: Any = None) -> None:
         """What a bound key does (the actions of the key table), and esc. ``focus``: the id of
         the control that had the keys."""
+        self.teaching.pressed(name)
+        if name == "end_lesson":
+            return
         if name.startswith("pick_"):
             self.palette.key(name.removeprefix("pick_"))
             return
@@ -812,6 +819,7 @@ class KtuiShell(ShellInput):
             entry.view.stand(unheard_words(entry.creature))
         self.chrome.refresh()
         self.keys.refresh()
+        self.teaching.look()
         self.attention.update()
         shown = (*self._border(), self.placeholder())
         if shown != self._shown:

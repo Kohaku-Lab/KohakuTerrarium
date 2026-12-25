@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.studio.lessons.lessons import WAYS
 from kohakuterrarium.studio.setup import approvals, readiness, start
 from kohakuterrarium.studio.setup.detect import Sources
 from kohakuterrarium.studio.setup.state import SetupState
@@ -43,6 +44,7 @@ def build(
         "searched": sources is not None,
         "found": [source.view(lang) for source in sources.found] if sources else [],
         "other": [source.view(lang) for source in sources.other] if sources else [],
+        "way": _way(lang),
         "start": _start(lang),
         "lessons_over": all_taken(state.lessons_done),
         "approvals": _approvals(lang),
@@ -95,6 +97,7 @@ def build_guest(reason: str, *, lang: str, needed: bool) -> dict[str, Any]:
         "reason": reason,
         "language": language(lang),
         "needed": needed,
+        "way": _way(lang),
         "texts": {
             "title": message(f"view.{reason}.title", lang),
             "detail": detail,
@@ -108,6 +111,21 @@ def _step(state: SetupState) -> str:
     if not readiness.connected(state):
         return "model"
     return "done" if state.first_answer else "ready"
+
+
+def _way(lang: str) -> dict[str, Any]:
+    """The first question to somebody new: one creature, or a Gems."""
+    return {
+        "title": message("way.title", lang),
+        "options": [
+            {
+                "id": name,
+                "title": message(f"way.{name}.title", lang),
+                "detail": message(f"way.{name}.detail", lang),
+            }
+            for name in WAYS
+        ],
+    }
 
 
 def _start(lang: str) -> dict[str, Any]:

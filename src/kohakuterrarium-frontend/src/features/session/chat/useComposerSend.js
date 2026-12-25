@@ -33,6 +33,7 @@ import {
   namePastedFile,
   unsentFileText,
 } from "@/features/chat/composer/chatAttachments"
+import { did } from "@/features/pointing/pointing"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { changeDraftOf, changedDraft, draftKeyFor } from "@/features/session/chat/drafts"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -396,6 +397,7 @@ export function useComposerSend({
         if (sameSession()) {
           clearedDraft = true
           takeSent(sent)
+          did("session.say")
         }
         if (!isBtw && tabKey.value === sendTab) onSent?.()
         if (viaHttp) {
