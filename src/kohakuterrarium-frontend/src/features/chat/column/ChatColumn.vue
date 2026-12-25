@@ -85,6 +85,7 @@ import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { composerFiles } from "@/features/session/model/composerFiles"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
+import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
 import { SenderFiles, fileScope, provideConversationFiles, withSenderFiles } from "@/features/session/model/files/conversationFiles"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
@@ -163,7 +164,7 @@ const pictures = useGemSymbols({
 provideSymbols(pictures)
 useStickerMarks(() => (keptBy.value?.kind === "gem" ? { look: creature.value?.look } : null))
 
-const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
+const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, asksBy: useSessionWaits(ctx).asksBy, lands: !props.tab })
 const creature = computed(() => creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName))
 // Nobody gives the rest of the messages of a creature that left; the composer says that it did.
 const conversation = useConversation({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow"), fewRows: props.fewRows, gone: () => composer.gone.value, folder: () => baseName(creature.value?.pwd) })

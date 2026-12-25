@@ -19,7 +19,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { acquireScope, provideScope, releaseScope } from "@/platform/scope/useScope"
 
 /**
- * The conversation of a loaded session inside Studio. What stands beside a chat (files,
+ * The conversation of a loaded session on a page of another app: Studio. What stands beside a chat (files,
  * settings, a second conversation) opens in the session's own tab.
  */
 const props = defineProps({

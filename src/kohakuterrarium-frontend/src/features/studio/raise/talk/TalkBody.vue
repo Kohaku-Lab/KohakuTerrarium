@@ -7,7 +7,7 @@
     </div>
     <p v-if="error && here?.session_id" class="shrink-0 px-4 py-2 kt-text-caption text-coral [overflow-wrap:anywhere]" role="alert">{{ error }}</p>
     <div class="flex-1 min-h-0" @focusin="kind === 'trial' && raised.beforeTrying()">
-      <RaiseChat v-if="here?.session_id" :key="here.session_id" :session-id="here.session_id" :revision="here.revision || ''" />
+      <component :is="loadedChat" v-if="here?.session_id" :key="here.session_id" :session-id="here.session_id" :revision="here.revision || ''" />
       <RaiseStart v-else-if="here" :title="text('title')" :hint="(kind === 'trial' && creature.config.description) || text('hint')" :placeholder="text('placeholder')" :busy="busy" :earlier="here.exists" :error="error" @send="begin" />
     </div>
   </section>
@@ -19,7 +19,7 @@ import { computed, watch } from "vue"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useI18n } from "@/platform/i18n/i18n"
 
-import RaiseChat from "./RaiseChat.vue"
+import { loadedChat } from "./loadedChat"
 import RaiseStart from "./RaiseStart.vue"
 
 /** One of the two conversations of a creature: the box that begins it, or the chat. */

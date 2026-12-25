@@ -26,8 +26,7 @@ import {
 import { useRoomMembers } from "@/features/room/model/useRoomMembers"
 import { useRoomReading } from "@/features/room/model/useRoomReading"
 import { useRoomsStore } from "@/features/room/store/rooms"
-import { useSessionWaits } from "@/features/session/model/useSessionWaits"
-import { isPatient } from "@/features/shell/waiting/model"
+import { isPatient } from "@/features/questions/model"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { copyText } from "@/platform/clipboard/clipboard"
@@ -40,9 +39,9 @@ export const useRoom = () => inject(ROOM_KEY, null)
 
 /**
  * `tabKey` is the column's conversation; `touch` a ref: gestures and sheets instead of hover
- * and menus; `lands`: a message opened from another conversation is shown in this column.
+ * and menus; `asksBy(name)` gives what a member asks the user; `lands`: a message opened from another conversation is shown in this column.
  */
-export function provideRoom({ ctx, tabKey, touch, lands = true }) {
+export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
   const { chat } = ctx
   const t = useV2T()
   const notes = useNotificationsStore()
@@ -231,7 +230,6 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
   })
 
   // ── State under the last message ─────────────────────────────────
-  const { asksBy } = useSessionWaits(ctx)
   /** What members of the room ask the user; each stands still until it has its answer. */
   const asks = computed(() =>
     channel.value
