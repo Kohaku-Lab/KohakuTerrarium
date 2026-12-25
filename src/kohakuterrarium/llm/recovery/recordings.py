@@ -1,8 +1,9 @@
 """Services that refuse a sound or a video because the model takes none."""
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
+from weakref import WeakMethod
 
 from kohakuterrarium.llm.media.played import SOUND, VIDEO, kind_of, played_in
 
@@ -26,7 +27,9 @@ _THIS_ONE = re.compile(
 )
 
 # What each kind of provider, address and model refused in this process.
-_refused: dict[tuple[str, str, str], frozenset[str]] = {}
+Provider = tuple[str, str, str]
+_refused: dict[Provider, frozenset[str]] = {}
+_listeners: list[WeakMethod] = []
 
 
 class RecordingRefused(Exception):
@@ -64,12 +67,21 @@ def refusal_of(
     return RecordingRefused(frozenset(kinds), sum(k in kinds for k in sent), said)
 
 
-def remember_refused(provider: tuple[str, str, str], kinds: frozenset[str]) -> None:
+def remember_refused(provider: Provider, kinds: frozenset[str]) -> None:
     """Play ``provider`` no more recordings of these ``kinds`` in this process."""
     _refused[provider] = refused_by(provider) | kinds
+    for listener in [reference() for reference in _listeners]:
+        if listener is not None:
+            listener(provider)
 
 
-def refused_by(provider: tuple[str, str, str]) -> frozenset[str]:
+def when_refused(listener: Callable[[Provider], None]) -> None:
+    """Call a bound method with each provider that refuses, as long as its object lives."""
+    _listeners[:] = [one for one in _listeners if one() is not None]
+    _listeners.append(WeakMethod(listener))
+
+
+def refused_by(provider: Provider) -> frozenset[str]:
     """The kinds of recordings that ``provider`` refused in this process."""
     return _refused.get(provider, frozenset())
 
@@ -80,4 +92,5 @@ __all__ = [
     "refusal_of",
     "refused_by",
     "remember_refused",
+    "when_refused",
 ]

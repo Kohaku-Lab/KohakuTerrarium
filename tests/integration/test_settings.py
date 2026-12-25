@@ -288,6 +288,22 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
         now["runtime"]["retry"]
     )
     assert "generic" in kt("config", "drive", "apply")
+    # Whether idle conversations are compacted: off, by the switch, by a number, and
+    # it stays when the model for compactions changes.
+    idle = f"{SETTINGS}/compact-idle"
+    assert _done(client.get(idle)) == {"tokens": 0, "default": 100_000}
+    assert "when_idle: off" in kt("config", "compaction", "show")
+    kt("config", "compaction", "set", "when_idle", "on")
+    assert _done(client.get(idle))["tokens"] == 100_000
+    assert _done(client.put(idle, json={"tokens": 150_000}))["tokens"] == 150_000
+    for wrong in ({"tokens": -1}, {"tokens": "many"}, {"tokens": True}, {}):
+        assert client.put(idle, json=wrong).status_code == 400
+    kt("config", "compaction", "set", "when_idle", "soon", ends=1)
+    kt("config", "compaction", "set", "model", "no/such", ends=1)
+    kt("config", "compaction", "set", "model", "default")
+    assert "150000" in kt("config", "compaction", "show")
+    kt("config", "compaction", "set", "when_idle", "off")
+    assert _done(client.get(idle))["tokens"] == 0
     # A file that somebody broke by hand is said, and is not written over.
     broken = home / "drive-settings.yaml"
     broken.write_text("runtime: [", encoding="utf-8")

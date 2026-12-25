@@ -4,12 +4,7 @@ from collections.abc import Callable, Collection, Mapping
 from typing import Any
 
 from kohakuterrarium.session.state_sync.shelves import SHELVES, Shelf
-from kohakuterrarium.session.state_sync.values import (
-    MOST_BYTES,
-    digest,
-    from_text,
-    to_text,
-)
+from kohakuterrarium.session.state_sync.values import digest, from_text, to_text
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
 
@@ -42,6 +37,9 @@ class StateReceiver:
         """Answer one message of the worker whose session it is."""
         store, shelf = self._store_for(session_id), self._SHELVES[type_]
         if type_ == shelf.type:
+            if not await store.run(shelf.takes, store):
+                message = f"the copy is of a format without {shelf.what}"
+                return {"error": {"kind": "unknown_type", "message": message}}
             told = dict(body["marks"]), set(body["unsent"])
             return {"lacks": await store.run(_compare, shelf, store, *told)}
         place = (session_id, shelf.type)
@@ -50,7 +48,7 @@ class StateReceiver:
             # Another version of KT may send rows that this one does not take.
             logger.debug("Row not taken into a copy", key=key, session_id=session_id)
             return {"kept": True}
-        if not 0 < size <= MOST_BYTES:
+        if not 0 < size <= shelf.most:
             raise ValueError(f"a row of {size} bytes")
         begun, pieces = self._begun.get(place, ("", []))
         if begun != mark or body["offset"] == 0:

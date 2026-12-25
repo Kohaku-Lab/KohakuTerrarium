@@ -46,9 +46,14 @@ def trouble(told: dict[str, str]) -> str:
     return f"{say(known)} ({told['text']})" if told["text"] else say(known)
 
 
+def a_month(told: dict[str, Any], rhythm: str) -> str:
+    """What a Gem uses in a month."""
+    return kinds.a_month(told, rhythm, say)
+
+
 def linked(state: str) -> str:
     """How a chat app stands."""
     return say(LINKED[state]) if state in LINKED else state
 
 
-__all__ = ["WORDS", "linked", "problem", "refused", "say", "trouble", "why"]
+__all__ = ["WORDS", "a_month", "linked", "problem", "refused", "say", "trouble", "why"]

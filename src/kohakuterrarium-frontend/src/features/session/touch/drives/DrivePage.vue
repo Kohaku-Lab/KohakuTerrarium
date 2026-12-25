@@ -6,7 +6,7 @@
       <p class="px-4 pt-1 flex items-center gap-1.5 text-sm" :class="TONE_TEXT[look.tone]"><span :class="look.icon" class="shrink-0" />{{ words.standing(record) }}</p>
       <p v-if="change" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400" data-test="drive-change">{{ change }}</p>
       <StoppedDrive v-if="stop" class="mx-4 mt-3" :session-id="ctx.sessionId.value" :drive="stop" :readonly="!decides" @decided="store.reconcile()" />
-      <p v-else-if="record.status_reason && record.status_change?.what !== 'interrupted'" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400 break-words">{{ record.status_reason }}</p>
+      <p v-else-if="record.status_reason && record.status_change?.what !== 'interrupted'" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400 break-words">{{ words.cause(record.status_reason) }}</p>
       <p v-if="goesOn" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400" data-test="drive-goes-on">{{ goesOn }}</p>
       <p v-for="key in troubles" :key="key" class="mx-4 mt-3 px-3 py-2 rounded-xl bg-amber/12 flex items-center gap-2 text-sm text-warm-800 dark:text-warm-100"><span class="i-carbon-warning-alt text-amber shrink-0" />{{ t(key) }}</p>
       <p v-if="proposal" class="mx-4 mt-3 px-3 py-2 rounded-xl bg-iolite/10 text-sm text-warm-800 dark:text-warm-100" data-test="drive-proposal">{{ t("touch.drive.proposed") }}</p>
@@ -99,7 +99,7 @@ const { stop, decides } = useStopOf(
 const troubles = computed(() => driveTroubles(record.value, store.deliveryFlags[driveId.value]))
 const progress = computed(() => detail.value?.progress || [])
 const steps = computed(() => driveSteps(record.value, proposal.value, decides.value))
-const facts = computed(() => [["assignee", assigneeName(record.value, names.value) || t("touch.drive.nobody")], ["owner", words.who(record.value.owner, names.value)], ["kind", record.value.kind], ...(record.value.priority ? [["priority", record.value.priority]] : [])])
+const facts = computed(() => [["assignee", assigneeName(record.value, names.value) || t("touch.drive.nobody")], ["owner", words.who(record.value.owner, names.value)], ["kind", words.kind(record.value.kind)], ...(record.value.priority ? [["priority", record.value.priority]] : [])])
 
 const RUN = {
   approve: () => actions.onVerifyTerminal(true),

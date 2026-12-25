@@ -12,6 +12,7 @@ from kohakuterrarium.computer.steps.check import checked_steps
 from kohakuterrarium.computer.steps.kinds import GO, STOP
 from kohakuterrarium.computer.steps.run import StepRun, StepStopped
 from tests.helpers.fake_computer import SIZE, FakeDesktop, FakeScreen
+from tests.helpers.recordings import desk_sound
 
 
 @pytest.fixture(autouse=True)
@@ -239,6 +240,47 @@ async def test_a_cancelled_list_releases_what_it_holds(desktop):
     with pytest.raises(asyncio.CancelledError):
         await task
     assert desktop.let_go == 1
+
+
+@pytest.mark.parametrize("ends", ["cancelled", "lost"])
+async def test_a_recording_does_not_outlive_its_list(desktop, ends):
+    """The desk would record on for nobody, and keep the sound."""
+    desktop.plays = desk_sound
+    there = asyncio.Event()
+
+    async def end(desk, step):
+        there.set()
+        if ends == "lost":
+            raise ScreenLostError("the connection to the screen ended")
+        await asyncio.Event().wait()
+
+    desktop.on["click"] = end
+    listen = {"do": "listen", "seconds": 0.1}
+    task = asyncio.create_task(go(desktop, listen, CLICK))
+    await asyncio.wait_for(there.wait(), 5)
+    if ends == "cancelled":
+        task.cancel()
+    with pytest.raises((asyncio.CancelledError, ScreenLostError)):
+        await task
+    assert desktop.unheard == 1
+
+
+async def test_the_gate_ends_the_wait_for_a_recording(desktop):
+    desktop.plays, desktop.plays_on = desk_sound, True
+    done = 0
+
+    def gate():
+        nonlocal done
+        done += 1
+        if desktop.steps and done > 4:
+            raise StepStopped("the user took over the screen")
+
+    listen = {"do": "listen", "seconds": 3000}
+    desktop.plays = lambda seconds: desk_sound(0.1)
+    report = await asyncio.wait_for(go(desktop, listen, KEY, gate=gate), 5)
+    assert report.stopped == "the user took over the screen"
+    ((where, heard),) = report.sounds
+    assert where == "1" and heard.seconds == pytest.approx(0.1)
 
 
 async def test_pictures_in_between_keep_their_step(desktop):

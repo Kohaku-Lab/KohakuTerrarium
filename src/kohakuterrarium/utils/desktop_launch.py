@@ -10,6 +10,8 @@ import secrets
 LAUNCH_ENV = "KT_DESKTOP_LAUNCH_TOKEN"
 QUERY_PARAM = "kt_launch"
 COOKIE_NAME = "kt_launch"
+# Where a program that joined the server gets a token for a page in the browser.
+PAGE_PATH = "/api/desktop/page"
 LOOPBACK_HOST = "127.0.0.1"
 
 

@@ -48,6 +48,9 @@ kt web --log-level DEBUG
 ```
 
 - Default host `127.0.0.1`, port `8001` (the next free one if it is taken).
+- When a KT of yours runs on this computer already, `kt web` says where and opens its page
+  instead of starting a second one. `kt web --port 8002` starts another one beside it, and so
+  do `--host` and `--dev`. Without a terminal, as a service, it always starts a server.
 - `--dev` starts without a built page; run `npm run dev --prefix src/kohakuterrarium-frontend` separately for HMR. [Other devices](use-from-outside.md) get the last built page, so build once before you open KT to them.
 - In a terminal it says where the page is, who can reach it and where its log is.
   `--log-level` shows the log there instead.

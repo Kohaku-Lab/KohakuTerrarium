@@ -16,6 +16,7 @@ from kohakuterrarium.errors import (
     NotFoundError,
     ProjectsFileError,
 )
+from kohakuterrarium.packages.locations import packages_dir
 from kohakuterrarium.studio.gems.saved import gems_folder
 from kohakuterrarium.studio.persistence.projects.marks import marks_in
 from kohakuterrarium.studio.persistence.projects.membership import (
@@ -86,8 +87,8 @@ def _viewer(
 ) -> Callable[[dict[str, Any]], ProjectView]:
     """Makes the view of a projects document over the sessions as they are now.
 
-    The folders in which Gems live and creatures are tried are no projects, and the
-    conversations Studio keeps for itself are no work in one.
+    The folders in which Gems live, creatures are tried and installed packages are kept
+    are no projects, and the conversations Studio keeps for itself are no work in one.
     """
     kept = frozenset(
         normalize_session_stem(Path(file))
@@ -99,9 +100,12 @@ def _viewer(
         groups=index.location_counts(Only(without=kept)),
         live=tuple(live),
         no_projects=[
-            str(place(folder))
-            for folder in index.folders
-            for place in (gems_folder, studio_folder)
+            str(packages_dir()),
+            *(
+                str(place(folder))
+                for folder in index.folders
+                for place in (gems_folder, studio_folder)
+            ),
         ],
     )
 
@@ -138,6 +142,18 @@ def list_projects(
         "projects": view.projects(include_hidden=include_hidden),
         "unassigned": view.unassigned.public_counts(),
     }
+
+
+def last_folder(index: SessionIndex, node: str | None = None) -> str:
+    """The folder on ``node`` that a session worked in last, "" when there is none.
+
+    One on this host that is gone, or is no project, does not count.
+    """
+    node_id = normalize_node(node)
+    for folder in _viewer(index, ())({"projects": []}).latest_folders(node_id):
+        if node_id != LOCAL_NODE or os.path.isdir(folder):
+            return folder
+    return ""
 
 
 def _position_projects(document, view_of) -> ProjectView:

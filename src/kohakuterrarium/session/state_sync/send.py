@@ -11,7 +11,7 @@ from kohakuterrarium.laboratory._internal.client import RequestFailedError
 from kohakuterrarium.laboratory.delivery.pace import last_to
 from kohakuterrarium.session.following import Follower, NotTakenError
 from kohakuterrarium.session.state_sync.shelves import Kept, Shelf
-from kohakuterrarium.session.state_sync.values import MOST_BYTES, digest, to_text
+from kohakuterrarium.session.state_sync.values import digest, to_text
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
 
@@ -127,8 +127,8 @@ class StateTee(Follower):
         for key, value in rows.items():
             try:
                 text = to_text(value)
-                if len(text) > MOST_BYTES:
-                    raise ValueError(f"{len(text)} bytes are more than {MOST_BYTES}")
+                if len(text) > (most := self._shelf.most):
+                    raise ValueError(f"{len(text)} bytes are more than {most}")
             except (TypeError, ValueError, RecursionError) as exc:
                 if key not in self._told:
                     self._told.add(key)

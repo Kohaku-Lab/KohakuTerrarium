@@ -1,15 +1,20 @@
-"""A person names a session of another machine here; what the machine sends keeps the name."""
+"""What a machine sends of its session keeps the name a person gave it here, and has the
+times of the clock here."""
 
 import asyncio
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.api.routes.persistence import summary_edit
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory._internal import client as lab_client
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.utils.moment import moment
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
@@ -20,6 +25,9 @@ pytestmark = pytest.mark.timeout(60)
 async def test_a_title_stands_whatever_its_machine_sends_later(
     tmp_path, monkeypatch, away
 ):
+    # Of the machine whose clock is ten minutes ahead.
+    clock = SimpleNamespace(time=lambda: time.time() + 600)
+    monkeypatch.setattr(lab_client, "time", clock)
     async with host_and_worker(tmp_path, monkeypatch) as one:
         made = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
@@ -52,6 +60,10 @@ async def test_a_title_stands_whatever_its_machine_sends_later(
             lambda: kept().get("status") == "paused", timeout=10, what="end"
         )
         assert kept()["name"] == "The lighthouse"
+        there = await asyncio.to_thread(read_session_meta, path)
+        for key in ("created_at", "last_active"):
+            ahead = moment(there[key]) - moment(kept()[key])
+            assert ahead == pytest.approx(600, abs=5), key
 
 
 async def test_a_team_has_one_name_on_all_its_machines(tmp_path, monkeypatch):
