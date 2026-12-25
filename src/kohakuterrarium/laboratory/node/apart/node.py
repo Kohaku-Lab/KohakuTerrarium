@@ -198,6 +198,8 @@ class ApartNode(HostNode):
         if status.exit_code is not None and status.pid is None:
             self.record.own_node_ended(self.service)
         self.directory.asleep = status.state == ASLEEP
+        if status.pid is None:
+            self.directory.is_current = False
         if status.state == STOPPED:
             end_node_boot(self._boot)
 

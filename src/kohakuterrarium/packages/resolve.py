@@ -28,6 +28,7 @@ from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.file.scope import share_of
+from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import found_at
 from kohakuterrarium.utils.secrets import hide_logins
@@ -233,6 +234,14 @@ def declared_by(kind: str, name: str) -> tuple[str, dict] | None:
             if isinstance(entry, dict) and entry.get("name") == name:
                 return pkg.get("name", ""), entry
     return None
+
+
+def described_by(kind: str, name: str, package: str = "") -> dict[str, str]:
+    """What a manifest says of ``name`` in other languages; only that of ``package`` when given."""
+    found = declared_by(kind, name)
+    if found is None or package not in ("", found[0]):
+        return {}
+    return other_languages(found[1])
 
 
 def resolve_package_tool(tool_name: str) -> tuple[str, str] | None:
