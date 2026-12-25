@@ -75,6 +75,7 @@ const sidebarStructure = {
     "guides/desktop-app.md",
     "guides/vscode.md",
     "guides/package-managers.md",
+    "guides/company-networks.md",
     "guides/app-update.md",
     "guides/examples.md",
     "guides/frontend-layout.md",

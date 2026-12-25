@@ -72,6 +72,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Desktop app](desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
 - [VS Code](vscode.md): your creatures beside your code, installed and started from the editor.
 - [Package managers](package-managers.md): install and update with apt, dnf, winget or Homebrew.
+- [Company and school networks](company-networks.md): proxies, certificates of the network, mirrors, a home folder on a share.
 - [App update](app-update.md): how the desktop app and the one-line install update themselves.
 - [Frontend layout](frontend-layout.md): the pages of a session in the web dashboard.
 - [Two conversations at once](multi-chat.md): a second conversation beside the first.

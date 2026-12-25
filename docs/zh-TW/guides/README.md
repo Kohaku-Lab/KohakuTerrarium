@@ -81,6 +81,7 @@ tags:
 - [桌面應用程式](desktop-app.md)：安裝好的應用程式與 `kt app`、第一次開啟時系統的警告、終端機指令，以及本機服務怎麼受到保護。
 - [VS Code](vscode.md)：在程式碼旁邊和生物一起工作，從編輯器安裝與啟動。
 - [套件管理工具](package-managers.md)：用 apt、dnf、winget 或 Homebrew 安裝與更新。
+- [公司與學校網路](company-networks.md)：代理、網路自己的憑證、鏡像、家目錄在網路共用資料夾上。
 - [應用程式更新](app-update.md)：桌面應用程式與一行安裝怎麼更新自己。
 - [前端版面](frontend-layout.md)：網頁介面裡，一個工作階段有哪些頁面。
 - [同時看兩個對話](multi-chat.md)：在第一個對話旁邊打開第二個。
