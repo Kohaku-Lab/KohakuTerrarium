@@ -79,6 +79,8 @@ def test_a_session_waits_for_its_drive(tmp_path):
             what="the session",
             timeout=60,
         )
+        # The server hears a moment later what the process of the sessions brought back.
+        wait_until_sync(lambda: _history(server, place), what="its history")
         told = _history(server, place)
         assert "Tell me a story" in told and STORY[0] in told and STORY[3] in told
         type_to(server, place, "Are you there?")
