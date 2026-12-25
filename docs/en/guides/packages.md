@@ -158,7 +158,7 @@ Who has set one of them, in a config, in a saved session or as a default in Sett
 first of all that this limit does not hold any more, until it is set at its new place.
 
 Under `description_i18n` a `description`, of the package or of one entry, is said in other
-languages; the page and `kt-ui` show the one of the user:
+languages; the page and ktui show the one of the user:
 
 ```yaml
 creatures:
@@ -243,7 +243,7 @@ the `label` and `doc` of [`option_schema()`](plugins.md#settings-of-a-plugin) of
 | `settings.moduleValue.<value>` | the same for a value |
 
 `<type>` is `plugin`, `tool`, `native_tool` (a tool that the model's service runs) or `subagent`. The page,
-Studio, `kt-ui` and `/module` show these texts. What a file does not say is shown in English; a file that
+Studio, ktui and `/module` show these texts. What a file does not say is shown in English; a file that
 cannot be read counts as not there. `kt validate` names keys that fit no module, option or value.
 KohakuTerrarium 2.x does not read the folder.
 

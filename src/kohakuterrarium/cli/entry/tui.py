@@ -1,6 +1,6 @@
-"""``kt-tui`` — the full-screen terminal front door.
+"""``kt tui`` (also the command ``kt-tui``): the full-screen front door.
 
-With kohakutui installed it is ktui (``kt-ui``) opening full screen. Without it, and as
+With kohakutui installed it is ktui (``kt ui``) opening full screen. Without it, and as
 ``legacy-tui``, it is the Textual TUI: ``kt run <creature> --mode tui`` with an optional
 creature (startup picker when omitted) and a leading ``resume`` verb.
 """
@@ -26,12 +26,12 @@ resolve_then_run = deferred("kohakuterrarium.cli.run.run:resolve_then_run")
 
 
 def main(argv: list[str] | None = None) -> int:
-    """``kt-tui``: ktui (full screen); the full-screen Textual TUI when kohakutui is not installed."""
+    """``kt tui``: ktui (full screen); the full-screen Textual TUI when kohakutui is not installed."""
     if ktui_unavailable():
         if too_old := ktui_too_old():
             print(too_old, file=sys.stderr)
-        return legacy_main(argv, prog="kt-tui")
-    return ui_main(argv, prog="kt-tui", preset=fullscreen)
+        return legacy_main(argv, prog="kt tui")
+    return ui_main(argv, prog="kt tui", preset=fullscreen)
 
 
 def legacy_main(argv: list[str] | None = None, prog: str = "legacy-tui") -> int:
@@ -69,7 +69,7 @@ def legacy_main(argv: list[str] | None = None, prog: str = "legacy-tui") -> int:
 
 
 def fullscreen(_remembered: str) -> str:
-    """kt-tui always opens full screen."""
+    """kt tui always opens full screen."""
     return "fullscreen"
 
 

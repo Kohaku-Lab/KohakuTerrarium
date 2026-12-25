@@ -123,7 +123,7 @@ def _start(flow: SetupFlow, prompts: Prompts, lang: str, creature: str) -> int:
     prompts.say(view["defaults"]["folder_text"]["text"])
     prompts.say(view["defaults"]["approvals_text"]["text"])
     if not prompts.yes(prompts.text("cli.start_now"), default=True):
-        command = f"kt-ui {creature}"
+        command = f"kt ui {creature}"
         prompts.say(prompts.text("cli.next", command=command))
         return 0
     enter_first_folder(flow)

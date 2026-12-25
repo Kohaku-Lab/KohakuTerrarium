@@ -24,7 +24,7 @@ tags:
 | 新增模型 | 設定 → **模型** → **新增模型** | `ctrl+k` → **模型** | `kt config llm add` |
 | 選擇預設模型 | 設定 → **模型** → **預設模型** | `ctrl+k` → **預設模型** | `kt model default <name>` |
 | 更換執行中生物的模型 | 聊天裡的模型名稱 | `/model` | |
-| 只這一次用別的模型啟動 | | | `kt-ui`、`kt run` 或 `kt resume` 加上 `--llm <name>` |
+| 只這一次用別的模型啟動 | | | `kt ui`、`kt run` 或 `kt resume` 加上 `--llm <name>` |
 | 檢查能不能用 | | | `kt doctor`；`kt doctor --ping` 會送出一次真正的請求 |
 
 啟用[帳號](authentication.md)時，只有管理員看得到「供應商」與「模型」。KT 有[多台機器](laboratory.md)時，「供應商」裡的 **管理位置** 決定你改的是哪一台的金鑰。

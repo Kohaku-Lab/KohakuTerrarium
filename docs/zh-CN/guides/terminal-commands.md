@@ -1,6 +1,6 @@
 ---
-title: 终端命令（kt-ui、kt-cli、kt-tui）
-summary: 用一行命令为终端安装 KohakuTerrarium，在 kt-ui 里和生物一起工作，让会话在后台继续，以及管理安装。
+title: 终端命令（kt、kt ui、kt attach）
+summary: 用一行命令为终端安装 KohakuTerrarium，在 ktui 里和生物一起工作，让会话在后台继续，以及管理安装。
 tags:
   - guides
   - cli
@@ -10,13 +10,10 @@ tags:
 
 # 终端命令
 
-在终端里，你会用到两个命令：
+在终端里只有一个命令 `kt`：
 
-- **`kt-ui`**：和生物一起工作。它打开 KohakuTerrarium 的[终端界面](ktui.md) ktui。
-- **`kt`**：管理其他的事，例如设置、登录、包、`kt serve` 与更新。
-
-`kt-cli` 与 `kt-tui` 是用固定布局打开的 `kt-ui`（见下方）；`kt ui`、`kt cli`、`kt tui` 是同样的命令，写成 `kt`
-的子命令。
+- 单独的 **`kt`**，以及 `kt ui <生物>`：在 KohakuTerrarium 的[终端界面](ktui.md) ktui 里和生物一起工作。
+- 后面接别的词的 **`kt`**：管理其他的事，例如设置、登录、包、`kt serve` 与更新。
 
 ## 用一行命令安装
 
@@ -65,7 +62,7 @@ kt self-uninstall          # 卸载 KT，会话、设置与密钥会留下
 kt self-uninstall --purge  # 连这些也删除
 ```
 
-有新版本时，`kt-ui` 会告诉你。新旧版本并排安装，一次切换过去。
+有新版本时，ktui 会告诉你。新旧版本并排安装，一次切换过去。
 
 ### 改用 pip、pipx 或 uv
 
@@ -73,7 +70,7 @@ kt self-uninstall --purge  # 连这些也删除
 pipx install "kohakuterrarium[ktui]"     # 或：uv tool install "kohakuterrarium[ktui]"
 ```
 
-`ktui` 这个可选包会带来 `kt-ui` 需要的 kohakutui；没有它时，`kt-cli` 与 `kt-tui` 会运行较早的前端。
+`ktui` 这个可选包会带来 `kt ui` 需要的 kohakutui；没有它时，`kt cli` 与 `kt tui` 会运行较早的前端。
 `kt self-update` 只用于启动器管理的安装；用 pip 安装的请用 pip 更新。
 
 ### 卸载 KT，以后再回来
@@ -99,14 +96,14 @@ pipx install "kohakuterrarium[ktui]"     # 或：uv tool install "kohakuterrariu
 - 同一台电脑上还有别的 KT 时，两者共用的东西会留下。
 - `sudo kt service install` 建立的服务只会列出来，并附上给管理员的命令。
 
-## `kt-ui`
+## `kt` 与 `kt ui`
 
 ```sh
-kt-ui                                         # 启动画面
-kt-ui @kt-biome/creatures/general             # 启动一只生物（或一个生态瓶）
-kt-ui general --add critic --channel reviews  # 临时组成的团队
-kt-ui resume [query | --last]                 # 已保存的会话
-kt-ui attach [session]                        # 在 KT 服务器里运行的会话
+kt                                            # 启动画面
+kt ui @kt-biome/creatures/general             # 启动一只生物（或一个生态瓶）
+kt ui general --add critic --channel reviews  # 临时组成的团队
+kt resume [query | --last]                    # 已保存的会话
+kt attach [session]                           # 在 KT 服务器里运行的会话
 ```
 
 启动画面在同一份列表里列出：
@@ -116,16 +113,16 @@ kt-ui attach [session]                        # 在 KT 服务器里运行的会�
   图片、视频与其他文件。
 - 每个包的**生物与生态瓶**，可以直接启动。
 
-`--inline`、`--hybrid`、`--fullscreen` 选择这一次的布局，不写就用记住的那一个（用 `/renderer` 或在设置
+`kt ui` 的 `--inline`、`--hybrid`、`--fullscreen` 选择这一次的布局，不写就用记住的那一个（用 `/renderer` 或在设置
 里修改）。其他选项（`--llm`、`--session` / `--no-session`、`--log-level`、`--log-stderr`）和 `kt run` 相同。
 
 ### 关掉终端后仍继续的会话
 
 ```sh
-kt-ui --daemon @kt-biome/creatures/general
+kt ui --daemon @kt-biome/creatures/general
 ```
 
-这会让会话在后台的 KT 服务器里运行，而不是在终端里。`/exit` 离开后它会继续工作；`kt-ui attach`（或启动画面的
+这会让会话在后台的 KT 服务器里运行，而不是在终端里。`/exit` 离开后它会继续工作；`kt attach`（或启动画面的
 “运行中”）可以从任何终端回到它，也可以同时从好几个终端或网页界面连上。连着的时候，`/stop` 会在服务器里停止
 它；它仍然保存着，可以恢复。
 
@@ -136,7 +133,7 @@ kt-ui --daemon @kt-biome/creatures/general
 ### 别处的服务器
 
 ```sh
-kt-ui attach --url https://kt.example.org
+kt attach --url https://kt.example.org
 ```
 
 会打开另一台电脑上的 KT 里的会话。那个 KT 要求 host 令牌或账号时，ktui 会问你，并把登录和
@@ -154,20 +151,20 @@ API 密钥一起记在这台电脑上。要忘记它：在 ktui 里用 `/logout`
 
 ### 第一次运行
 
-单独运行 `kt` 会打开 `kt-ui`。还没有连接模型时，它会启动你的第一只生物，并列出在这台电脑上找到的登录、密钥与本机模型
+单独运行 `kt` 会打开 ktui。还没有连接模型时，它会启动你的第一只生物，并列出在这台电脑上找到的登录、密钥与本机模型
 服务器，以及其他所有连接方式。你可以先输入：消息会等着，有模型可以回答时就送出。接着它会问，生物在改东西之前要不要先
 问你。`/setup` 随时可以打开同一份列表；`ctrl+k` 加上设置的名称，或 `/login`，可以修改个别的供应商。
 
 从源码运行时没有任何包，它会先问要不要安装 `@kt-biome`。回答“n”就从一只你自己的简单生物开始；之后可以用
 `kt install @kt-biome` 安装。
 
-## `kt-cli` 与 `kt-tui`
+## `kt cli` 与 `kt tui`
 
-- **`kt-cli`** 以 `inline` 布局打开 `kt-ui`，对话就在终端的滚动内容里（你选过 `hybrid` 时就用它；不会打开全屏）。
-- **`kt-tui`** 以全屏打开 `kt-ui`。
+- **`kt cli`** 以 `inline` 布局打开 ktui，对话就在终端的滚动内容里（你选过 `hybrid` 时就用它；不会打开全屏）。
+- **`kt tui`** 以全屏打开 ktui。
 
-它们的参数和 `kt-ui` 相同。较早的前端，也就是 rich prompt-toolkit CLI 与 Textual TUI，在这一个版本里仍可用
-**`legacy-cli`** 与 **`legacy-tui`** 打开；没有安装 kohakutui 时，`kt-cli` / `kt-tui` 运行的也是它们。
+它们的参数和 `kt ui` 相同。较早的前端，也就是 rich prompt-toolkit CLI 与 Textual TUI，在这一个版本里仍可用
+**`legacy-cli`** 与 **`legacy-tui`** 打开；没有安装 kohakutui 时，`kt cli` / `kt tui` 运行的也是它们。
 
 ## 其他安装方式的命令：`kt shims`
 

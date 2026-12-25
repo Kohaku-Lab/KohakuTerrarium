@@ -1,6 +1,6 @@
 ---
-title: 終端機指令（kt-ui、kt-cli、kt-tui）
-summary: 用一行指令為終端機安裝 KohakuTerrarium，在 kt-ui 裡和生物一起工作，讓工作階段在背景繼續，以及管理安裝。
+title: 終端機指令（kt、kt ui、kt attach）
+summary: 用一行指令為終端機安裝 KohakuTerrarium，在 ktui 裡和生物一起工作，讓工作階段在背景繼續，以及管理安裝。
 tags:
   - guides
   - cli
@@ -10,13 +10,10 @@ tags:
 
 # 終端機指令
 
-在終端機裡，你會用到兩個指令：
+在終端機裡只有一個指令 `kt`：
 
-- **`kt-ui`**：和生物一起工作。它打開 KohakuTerrarium 的[終端機介面](ktui.md) ktui。
-- **`kt`**：管理其他的事，例如設定、登入、套件、`kt serve` 與更新。
-
-`kt-cli` 與 `kt-tui` 是用固定版面打開的 `kt-ui`（見下方）；`kt ui`、`kt cli`、`kt tui` 是同樣的指令，寫成 `kt`
-的子指令。
+- 單獨的 **`kt`**，以及 `kt ui <生物>`：在 KohakuTerrarium 的[終端機介面](ktui.md) ktui 裡和生物一起工作。
+- 後面接別的詞的 **`kt`**：管理其他的事，例如設定、登入、套件、`kt serve` 與更新。
 
 ## 用一行指令安裝
 
@@ -65,7 +62,7 @@ kt self-uninstall          # 移除 KT，工作階段、設定與金鑰會留下
 kt self-uninstall --purge  # 連這些也移除
 ```
 
-有新版本時，`kt-ui` 會告訴你。新舊版本並排安裝，一次切換過去。
+有新版本時，ktui 會告訴你。新舊版本並排安裝，一次切換過去。
 
 ### 改用 pip、pipx 或 uv
 
@@ -73,7 +70,7 @@ kt self-uninstall --purge  # 連這些也移除
 pipx install "kohakuterrarium[ktui]"     # 或：uv tool install "kohakuterrarium[ktui]"
 ```
 
-`ktui` 這個選用套件會帶來 `kt-ui` 需要的 kohakutui；沒有它時，`kt-cli` 與 `kt-tui` 會執行較早的前端。
+`ktui` 這個選用套件會帶來 `kt ui` 需要的 kohakutui；沒有它時，`kt cli` 與 `kt tui` 會執行較早的前端。
 `kt self-update` 只用於啟動器管理的安裝；用 pip 安裝的請用 pip 更新。
 
 ### 移除 KT，以後再回來
@@ -99,14 +96,14 @@ pipx install "kohakuterrarium[ktui]"     # 或：uv tool install "kohakuterrariu
 - 同一台電腦上還有別的 KT 時，兩者共用的東西會留下。
 - `sudo kt service install` 建立的服務只會列出來，並附上給管理員的指令。
 
-## `kt-ui`
+## `kt` 與 `kt ui`
 
 ```sh
-kt-ui                                         # 啟動畫面
-kt-ui @kt-biome/creatures/general             # 啟動一隻生物（或一個生態瓶）
-kt-ui general --add critic --channel reviews  # 臨時組成的團隊
-kt-ui resume [query | --last]                 # 已儲存的工作階段
-kt-ui attach [session]                        # 在 KT 伺服器裡執行的工作階段
+kt                                            # 啟動畫面
+kt ui @kt-biome/creatures/general             # 啟動一隻生物（或一個生態瓶）
+kt ui general --add critic --channel reviews  # 臨時組成的團隊
+kt resume [query | --last]                    # 已儲存的工作階段
+kt attach [session]                           # 在 KT 伺服器裡執行的工作階段
 ```
 
 啟動畫面在同一份清單裡列出：
@@ -116,16 +113,16 @@ kt-ui attach [session]                        # 在 KT 伺服器裡執行的工�
   圖片、影片與其他檔案。
 - 每個套件的**生物與生態瓶**，可以直接啟動。
 
-`--inline`、`--hybrid`、`--fullscreen` 選擇這一次的版面，不寫就用記住的那一個（用 `/renderer` 或在設定
+`kt ui` 的 `--inline`、`--hybrid`、`--fullscreen` 選擇這一次的版面，不寫就用記住的那一個（用 `/renderer` 或在設定
 裡修改）。其他選項（`--llm`、`--session` / `--no-session`、`--log-level`、`--log-stderr`）和 `kt run` 相同。
 
 ### 關掉終端機後仍繼續的工作階段
 
 ```sh
-kt-ui --daemon @kt-biome/creatures/general
+kt ui --daemon @kt-biome/creatures/general
 ```
 
-這會讓工作階段在背景的 KT 伺服器裡執行，而不是在終端機裡。`/exit` 離開後它會繼續工作；`kt-ui attach`（或啟動畫面的
+這會讓工作階段在背景的 KT 伺服器裡執行，而不是在終端機裡。`/exit` 離開後它會繼續工作；`kt attach`（或啟動畫面的
 「執行中」）可以從任何終端機回到它，也可以同時從好幾個終端機或網頁介面連上。連著的時候，`/stop` 會在伺服器裡停止
 它；它仍然保存著，可以恢復。
 
@@ -136,7 +133,7 @@ kt-ui --daemon @kt-biome/creatures/general
 ### 別處的伺服器
 
 ```sh
-kt-ui attach --url https://kt.example.org
+kt attach --url https://kt.example.org
 ```
 
 會打開另一台電腦上的 KT 裡的工作階段。那個 KT 要求 host 權杖或帳號時，ktui 會問你，並把登入和
@@ -154,20 +151,20 @@ API 金鑰一起記在這台電腦上。要忘記它：在 ktui 裡用 `/logout`
 
 ### 第一次執行
 
-單獨執行 `kt` 會打開 `kt-ui`。還沒有連接模型時，它會啟動你的第一隻生物，並列出在這台電腦上找到的登入、金鑰與本機模型
+單獨執行 `kt` 會打開 ktui。還沒有連接模型時，它會啟動你的第一隻生物，並列出在這台電腦上找到的登入、金鑰與本機模型
 伺服器，以及其他所有連接方式。你可以先輸入：訊息會等著，有模型可以回答時就送出。接著它會問，生物在改東西之前要不要先
 問你。`/setup` 隨時可以打開同一份清單；`ctrl+k` 加上設定的名稱，或 `/login`，可以修改個別的供應商。
 
 從原始碼執行時沒有任何套件，它會先問要不要安裝 `@kt-biome`。回答「n」就從一隻你自己的簡單生物開始；之後可以用
 `kt install @kt-biome` 安裝。
 
-## `kt-cli` 與 `kt-tui`
+## `kt cli` 與 `kt tui`
 
-- **`kt-cli`** 以 `inline` 版面打開 `kt-ui`，對話就在終端機的捲動內容裡（你選過 `hybrid` 時就用它；不會打開全螢幕）。
-- **`kt-tui`** 以全螢幕打開 `kt-ui`。
+- **`kt cli`** 以 `inline` 版面打開 ktui，對話就在終端機的捲動內容裡（你選過 `hybrid` 時就用它；不會打開全螢幕）。
+- **`kt tui`** 以全螢幕打開 ktui。
 
-它們的參數和 `kt-ui` 相同。較早的前端，也就是 rich prompt-toolkit CLI 與 Textual TUI，在這一個版本裡仍可用
-**`legacy-cli`** 與 **`legacy-tui`** 打開；沒有安裝 kohakutui 時，`kt-cli` / `kt-tui` 執行的也是它們。
+它們的參數和 `kt ui` 相同。較早的前端，也就是 rich prompt-toolkit CLI 與 Textual TUI，在這一個版本裡仍可用
+**`legacy-cli`** 與 **`legacy-tui`** 打開；沒有安裝 kohakutui 時，`kt cli` / `kt tui` 執行的也是它們。
 
 ## 其他安裝方式的指令：`kt shims`
 

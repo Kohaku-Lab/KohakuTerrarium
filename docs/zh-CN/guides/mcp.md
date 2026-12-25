@@ -31,7 +31,7 @@ MCP 是一种让程序提供工具给 AI 使用的通用协定。你把服务器
 
 ## 粘贴 README 给的内容
 
-几乎每个服务器的 README 都有一段给其他程序粘贴的内容。照原样粘贴到设置、ktui、`kt config mcp add`，或 `kt-cli` 里 `/settings` 的 MCP 标签页就好。KT 看得懂：
+几乎每个服务器的 README 都有一段给其他程序粘贴的内容。照原样粘贴到设置、ktui、`kt config mcp add`，或[较早的终端界面](cli-multi-creature.md)里 `/settings` 的 MCP 标签页就好。KT 看得懂：
 
 - 给 Claude、Cursor、Windsurf、VS Code 或 Zed 的 JSON，只有一部分或带注释也可以，以及 Codex 的 TOML
 - 一行命令，例如 `npx -y @playwright/mcp@latest`，或 `claude mcp add ...` 这类命令

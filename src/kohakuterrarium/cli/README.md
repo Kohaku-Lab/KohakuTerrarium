@@ -40,13 +40,13 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `gem/`           | `kt gems`: the Gems of the running KT server over HTTP: set up, wake, rest, diary, list, settings (`gem.py`), chat apps (`chat.py`) |
 | `serve/unrecorded.py` | Finds the address of a server that could not be recorded on a full disk |
 | `serve/serve.py`       | `kt serve start/stop/status`: manage a detached web server process (PID + state files under `~/.kohakuterrarium/run/`)  |
-| `serve/on_demand.py` | The same server started in the background when none runs (`kt-ui --daemon`); it stops itself once unused |
+| `serve/on_demand.py` | The same server started in the background when none runs (`kt ui --daemon`); it stops itself once unused |
 | `config/`        | `kt config` command group (`config.py`): unified LLM profile / backend / API-key / MCP management (+ interactive `prompts.py`) |
 | `identity/`      | Settings backends behind `kt config`: `llm`, `keys`, `mcp`, `codex`, `backend`, `drive`, `settings`                    |
 | `extension/`     | `kt extension list` / `info` / `new` (`extension.py`): inspect installed package extension modules; `scaffold.py` generates packages |
 | `admin/`         | Auth-layer administration (`admin.py`: admin token, users) (+ `qr.py`)                                                   |
 | `terminal/select/`        | Shared selection logic for interactive commands, with CLI and TUI front ends (`cli.py`, `tui.py`, `args.py`)             |
-| `entry/`         | Console-script entry points: `kt-ui` (ktui: launcher, start, resume, attach, `--daemon`), `kt-cli` / `kt-tui` (ktui inline / full screen; the old front ends as `legacy-cli` / `legacy-tui` and without kohakutui) |
+| `entry/`         | `kt ui` (ktui: launcher, start, resume, attach, `--daemon`), `kt cli` / `kt tui` (ktui inline / full screen; the old front ends as `legacy-cli` / `legacy-tui` and without kohakutui) |
 | `mcp/`           | `kt mcp serve` / `setup`                                                                                                 |
 | `link.py`        | `kt link`: which of the three ways; `add` (`connect/as_creature.py`), `invite` / `list` / `remove`, for a session or the whole KT; every other word goes to the `kt-link` client (`link/client/`)                   |
 | `worker/service.py`     | Multi-node service runner (+ `worker/lab_client.py`)                                                                            |

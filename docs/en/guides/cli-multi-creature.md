@@ -9,7 +9,7 @@ tags:
 
 # Rich CLI multi-creature
 
-The terminal interface of KT is [ktui](ktui.md) (`kt-ui`), for one creature
+The terminal interface of KT is [ktui](ktui.md) (`kt`), for one creature
 and for several. This page is about the rich CLI, the older inline front end:
 `kt run --mode cli`, or the `legacy-cli` command. `kt run` without `--mode`
 opens it for a creature whose input is `cli`.
@@ -171,8 +171,8 @@ in view and your draft for it stay as they are.
 
 | Want… | Use |
 |---|---|
-| Work in the terminal, in the scrollback or full screen | [`kt-ui`](ktui.md) |
-| Change the graph in the terminal, see what runs, approve | [`kt-ui`](ktui.md) in full screen |
+| Work in the terminal, in the scrollback or full screen | [`kt`](ktui.md) |
+| Change the graph in the terminal, see what runs, approve | [`kt`](ktui.md) in full screen |
 | The graph drawn, several sessions side by side, a browser | `kt app` / `kt serve` (web interface) |
 | The older front ends | `kt run --mode cli` (this page), `kt run --mode tui` |
 

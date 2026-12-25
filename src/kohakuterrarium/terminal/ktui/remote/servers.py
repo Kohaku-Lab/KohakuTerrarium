@@ -1,4 +1,4 @@
-"""Finding a KT server and its sessions, for ``kt attach``, ``kt resume`` and the ``kt-ui``
+"""Finding a KT server and its sessions, for ``kt attach``, ``kt resume`` and the ktui
 launcher: ``--url``, else ``KT_SERVER_URL``, else the server ``kt serve`` recorded in
 ``web.json`` (see ``server_run_dir``), else ``http://127.0.0.1:8001``. Where nobody named one,
 every other server of this user on this machine, the desktop app included, is asked too.

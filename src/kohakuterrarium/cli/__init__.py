@@ -24,7 +24,7 @@ from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
 
-# ``kt ui|cli|tui``: the same front doors as ``kt-ui`` / ``kt-cli`` / ``kt-tui``
+# ``kt ui|cli|tui``: the front doors in a terminal, also ``kt-ui`` / ``kt-cli`` / ``kt-tui``
 TERMINAL_DOORS = ("ui", "cli", "tui")
 # ``kt link`` with any other word is the ``kt-link`` command.
 LINK_USER_COMMANDS = (

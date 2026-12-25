@@ -1,4 +1,4 @@
-"""``kt`` alone, and what ``kt-ui`` starts on a new install."""
+"""``kt`` alone, and what ``kt ui`` starts on a new install."""
 
 import os
 import sys
@@ -118,7 +118,7 @@ def test_what_ktui_asks_for_runs_next(monkeypatch, tmp_path):
 
 @pytest.fixture
 def ran(monkeypatch):
-    """What ``kt-ui`` runs, in a terminal."""
+    """What ``kt ui`` runs, in a terminal."""
     tty = SimpleNamespace(isatty=lambda: True)
     streams = SimpleNamespace(stdin=tty, stdout=tty, stderr=sys.stderr)
     monkeypatch.setattr(ui, "sys", streams)

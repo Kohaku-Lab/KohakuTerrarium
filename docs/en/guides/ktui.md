@@ -10,13 +10,13 @@ tags:
 # Terminal interface
 
 ktui is KT in the terminal: one interface for a single creature, a terrarium, and a session that
-runs in a KT server. `kt-ui` opens it; [Terminal commands](terminal-commands.md) has every way to
+runs in a KT server. `kt` opens it; [Terminal commands](terminal-commands.md) has every way to
 start it, and how to install it; with `pip` it is the extra `ktui`:
 `pip install "kohakuterrarium[ktui]"`.
 
 ```sh
-kt-ui                                  # the launcher
-kt-ui @kt-biome/creatures/general      # start a creature or a terrarium
+kt                                     # the launcher
+kt ui @kt-biome/creatures/general      # start a creature or a terrarium
 kt run my-creature --mode ktui         # the same from kt run
 ```
 

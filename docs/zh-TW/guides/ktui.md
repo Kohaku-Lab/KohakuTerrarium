@@ -9,12 +9,12 @@ tags:
 
 # 終端機介面
 
-ktui 是終端機裡的 KT：一隻生物、一個生態瓶，或是在 KT 伺服器裡執行的工作階段，都用同一個介面。用 `kt-ui`
+ktui 是終端機裡的 KT：一隻生物、一個生態瓶，或是在 KT 伺服器裡執行的工作階段，都用同一個介面。用 `kt`
 打開，所有啟動方式見[終端機指令](terminal-commands.md)；`pip` 安裝時加上 `ktui` 這個選用套件：`pip install "kohakuterrarium[ktui]"`。
 
 ```sh
-kt-ui                                  # 啟動畫面
-kt-ui @kt-biome/creatures/general      # 啟動一隻生物或一個生態瓶
+kt                                     # 啟動畫面
+kt ui @kt-biome/creatures/general      # 啟動一隻生物或一個生態瓶
 kt run my-creature --mode ktui         # 從 kt run 啟動，結果相同
 ```
 

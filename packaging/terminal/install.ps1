@@ -134,8 +134,8 @@ function Install-KohakuTerrarium {
         $global:LASTEXITCODE = 0
     }
     Show-KtLostSettings
-    Write-Host "Start with:  kt-ui in the terminal, or kt web in the browser"
-    Write-Host "(open a new terminal if 'kt-ui' is not found yet)"
+    Write-Host "Start with:  kt in the terminal, or kt web in the browser"
+    Write-Host "(open a new terminal if 'kt' is not found yet)"
 }
 
 # The settings of this window that KT needs in every one, and how to keep them.

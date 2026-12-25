@@ -88,7 +88,7 @@ def resume_note(path: Path, root: Path, title: str = "", shown: str = "") -> str
     return f"{saved}\n  kt resume {session}"
 
 
-# ``kt-ui --inline|--hybrid|--fullscreen``: the renderer for this run, over the saved one
+# ``kt ui --inline|--hybrid|--fullscreen``: the renderer for this run, over the saved one
 RENDERER_ENV = RENDERER.name
 
 # a session ktui's /resume chose: the launcher that started ktui resumes it once ktui left

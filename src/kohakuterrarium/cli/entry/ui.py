@@ -1,19 +1,19 @@
-"""``kt-ui`` — the ktui front door.
+"""``kt ui``, the ktui front door; ``kt`` alone and the command ``kt-ui`` open it too.
 
-* ``kt-ui`` opens the launcher: running sessions in a KT server to attach to, recent saved
+* ``kt ui`` opens the launcher: running sessions in a KT server to attach to, recent saved
   sessions (search, resume, rename, delete), installed creatures and terrariums to start.
   With nothing to start yet it offers to install the starter package, and starts a plain
   creature without it or when it cannot be fetched. On a new install the first creature starts at once, and connecting a
   model is offered inside.
-* ``kt-ui <creature>`` starts it (``--add`` / ``--channel`` as in ``kt-cli``); with
+* ``kt ui <creature>`` starts it (``--add`` / ``--channel`` as in ``kt run``); with
   ``--daemon`` it runs in the background KT server and outlives the terminal.
-* ``kt-ui resume [query|--last]`` resumes a saved session.
-* ``kt-ui attach [session] [--url URL] [--creature NAME]`` joins a session running in a
+* ``kt ui resume [query|--last]`` resumes a saved session.
+* ``kt ui attach [session] [--url URL] [--creature NAME]`` joins a session running in a
   server; leaving detaches and the session goes on.
 
 ``--inline`` / ``--hybrid`` / ``--fullscreen`` override the remembered renderer for this run.
 Equivalent to ``kt run <creature> --mode ktui`` / ``kt resume --mode ktui`` / ``kt attach``.
-``kt-cli`` and ``kt-tui`` are this command opening inline / hybrid and full screen.
+``kt cli`` and ``kt tui`` are this command opening inline / hybrid and full screen.
 """
 
 import argparse
@@ -83,7 +83,7 @@ def _renderer_flags(parser: argparse.ArgumentParser) -> None:
         )
 
 
-def parse(argv: list[str], prog: str = "kt-ui") -> argparse.Namespace:
+def parse(argv: list[str], prog: str = "kt ui") -> argparse.Namespace:
     verb = argv[0] if argv and argv[0] in ("resume", "attach") else ""
     parser = Parser(
         prog=f"{prog} {verb}".strip(),
@@ -172,10 +172,10 @@ def _wants(package: str) -> bool | None:
 def main(
     argv: list[str] | None = None,
     *,
-    prog: str = "kt-ui",
+    prog: str = "kt ui",
     preset: Callable[[str], str] | None = None,
 ) -> int:
-    """Run the ``kt-ui`` entry point. ``kt-cli`` / ``kt-tui`` call it with their ``prog``
+    """Run ``kt ui``. ``kt cli`` / ``kt tui`` call it with their ``prog``
     and a ``preset`` that maps the remembered renderer to the one they open in."""
     configure_utf8_stdio(log=True)
     lift_process_limits(log=True)
