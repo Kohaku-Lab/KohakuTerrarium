@@ -41,6 +41,7 @@ tags:
   - `history_blocks`：建立在事件上的 SQLite FTS5 索引（關鍵字搜尋）。
   - `history_vectors`：同一批區塊的向量（選用），以及產生它們的模型。
   - `memory_state`：兩者各建立到哪裡。
+- `*.artifacts/`：對話旁邊的資料夾，放產生的圖片這類二進位輸出；它們不存進 SQLite，而是放在 `.kohakutr` 檔案旁邊。
 
 ### Resume 路徑
 
@@ -75,7 +76,7 @@ tags:
 
 ### 什麼時候寫進磁碟
 
-SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於提交次數和頁的大小。工作階段檔案的頁是 1 KB，靠得很近的寫入共用一次提交：
+SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於提交次數和頁的大小。紀錄檔的頁是 1 KB，靠得很近的寫入共用一次提交：
 
 - 使用者或其他生物的訊息、對提問的回答、珍珠的版本、工具或 sub-agent 的結果、輪次結束和生物的停止，在記錄的當下就已寫進磁碟，連同之前記錄的一切。
 - 其他事件在 0.1 秒內跟上。
@@ -87,7 +88,7 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
 
 ### 對話格式
 
-新對話使用格式 4。格式 2（每個事件帶完整分支路徑）和格式 3（分支路徑存成節點）都把每份對話整段儲存。舊格式的對話不會被原地改寫：開啟並繼續時，會在旁邊寫出一份 `.kohakutr-v4` 檔案，連同 Drive 和產物，並在新檔上繼續。新檔先在看不見的地方建好，完整之後才得到正式的檔名。對話會讀回來比對；不論結果如何工作階段都會開啟，聊天裡會有一行說明哪些部分無法讀取，以及未更動的原檔在哪裡。損壞的資料列也是這樣處理。
+新對話使用格式 4。格式 2（每個事件帶完整分支路徑）和格式 3（分支路徑存成節點）都把每份對話整段儲存。舊格式的對話不會被原地改寫：開啟並繼續時，會在旁邊寫出一份 `.kohakutr-v4` 檔案，連同 Drive 和產物，並在新檔上繼續。新檔先在看不見的地方建好，完整之後才得到正式的檔名。對話會讀回來比對；不論結果如何對話都會開啟，聊天裡會有一行說明哪些部分無法讀取，以及未更動的原檔在哪裡。損壞的資料列也是這樣處理。
 
 開啟對話並繼續時，會檢查紀錄檔是否損壞。損壞的檔案會改名為 `<name>.damaged-<n>` 保留下來，再用還能讀取的全部內容建立新檔。只是被鎖住或暫時無法存取的檔案不會被更動。
 
@@ -127,7 +128,7 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
 - **事件不可變。** 它們只會被追加。
 - **快照以每輪為單位。** 不是每個事件一份。恢復相對於快照是 O(1)，而不是相對於整段歷史的 O(N)。
 - **不可序列化的狀態會從 config 重建。** 像 sockets、pywebview handles、LLM provider sessions，這些都是重新建立，而不是還原。
-- **每個對話一個檔案。** 可攜、可複製；`.kohakutr` 副檔名也讓工具能辨識它。
+- **一段對話是一組東西。** 主體是那個 SQLite 檔案，二進位產物可能放在旁邊的 `<session>.artifacts/` 資料夾；複製或搬移時兩者要一起。
 - **恢復可選擇停用。** `--no-session` 會完全停用這個 store。
 
 ## 編輯、重新執行與切換分支怎麼改動歷史
@@ -175,6 +176,7 @@ Sidecar 是可以直接刪除的；下次呼叫 `get_session_index_default` 就�
 
 - `src/kohakuterrarium/session/store/`：`SessionStore` API。
 - `src/kohakuterrarium/session/output/output.py`：`SessionOutput` 透過 `OutputModule` 協定記錄事件，因此控制器層不需要特別處理。
+- `src/kohakuterrarium/llm/media/stored.py`：決定產物的路徑，並安全地寫入二進位檔。
 - `src/kohakuterrarium/session/resume/resume.py`：重建路徑。
 - `src/kohakuterrarium/session/search/index.py`：FTS 與向量查詢。
 - `src/kohakuterrarium/session/search/models/embedding.py`：embedding providers。

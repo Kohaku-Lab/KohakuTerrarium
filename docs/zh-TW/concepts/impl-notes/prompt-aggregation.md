@@ -119,6 +119,7 @@ tools:
 
 ## 維持不變的條件
 
+- **送出過的開頭不變。** 送過一次的內容會逐位元組照樣再送，直到提示詞重新建立（`tests/integration/creature/test_sent_prompt.py`）。
 - **具確定性。** 相同的設定、registry 與外掛集合，產生逐位元組穩定的提示詞。
 - **兩份內容不重複。** 供應商已經以 schema 傳送的東西，不在文字裡再說一次。
 - **條件是雙向的。** 每個區段的出現*與*不出現，都在 `tests/unit/prompt/test_aggregator.py` 中斷言。

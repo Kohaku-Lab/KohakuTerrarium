@@ -2,7 +2,6 @@
 
 import json
 import subprocess
-from pathlib import Path
 
 import pytest
 
@@ -25,11 +24,13 @@ def _record(home, exe):
 
 @pytest.fixture
 def launched(monkeypatch):
-    calls, start = [], subprocess.Popen
+    """What was started as the app. KT asks ``/bin/ps`` on macOS, and that goes on for real."""
+    calls = []
+    real = subprocess.Popen
 
-    def popen(argv, **kwargs):
-        if Path(argv[0]).name != "app.exe":
-            return start(argv, **kwargs)
+    def popen(argv, *args, **kwargs):
+        if argv[0] == "/bin/ps":
+            return real(argv, *args, **kwargs)
         calls.append((argv, kwargs))
 
     monkeypatch.setattr(subprocess, "Popen", popen)

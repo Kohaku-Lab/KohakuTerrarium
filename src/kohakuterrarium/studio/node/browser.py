@@ -59,7 +59,8 @@ async def set_up(service: Any, *, chromium: bool = True) -> dict[str, Any]:
     """Begin to fetch what is missing and return at once.
 
     Without ``chromium`` only what an installed browser needs to be driven is fetched.
-    Where that one keeps the user's own from opening, Chromium is taken once it is there.
+    Where that one keeps the user's own from opening, Chromium is taken once it is there,
+    unless the browser is in use then.
     """
     _go_on(_get(_kept(service), chromium))
     # one turn, so that the answer already says that it is being fetched
@@ -107,7 +108,7 @@ def _kept(service: Any) -> KeptBrowser:
 
 async def _get(kept: KeptBrowser, chromium: bool) -> None:
     await PROGRAM.set_up(chromium)
-    if chromium and ONE_APP:
+    if chromium and ONE_APP and not (kept.running or kept.signing_in):
         await kept.use(CHROMIUM)
 
 

@@ -486,7 +486,7 @@ for pkg in packages.list_packages():
 對話與讀取：
 
 - `BrowserSession(options, *, downloads_dir=None, driver=None, external_check=None, ...)`：一個延遲啟動、位在過濾 proxy 之後的 Chromium。操作逐一執行；閒置 `options.idle_close_s` 後關閉瀏覽器，下次呼叫時重新啟動；`await session.close()` 之後不能再用。`async with BrowserSession(...) as session:` 在離開時關閉它。沒有 `downloads_dir` 時下載會被取消。每個連線都會詢問 `external_check(host, port) -> str | None`（回傳原因即拒絕）。`reach() -> Reach` 說明網頁以外還能打開什麼；不給時全部可以。
-- `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`：在一段對話其他操作看不到的暫時分頁中載入 `url`，以資料形式回傳。URL 檢查、agent 與網路政策都與 `navigate` 相同。這不是隔離的讀取：這個分頁與對話共用 cookie、儲存空間、快取與 service worker。
+- `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`：在一段對話其他操作看不到的暫時分頁中載入 `url`，以資料形式回傳。URL 檢查、proxy 與網路政策都與 `navigate` 相同。這不是隔離的讀取：這個分頁與對話共用 cookie、儲存空間、快取與 service worker。
 - `await read_page(url, options=None, *, external_check=None, max_chars=1_000_000, driver=None) -> PageRead`：同上，但用自己的瀏覽器，並在回傳前關閉它。和 `BrowserSession` 一樣，除了 `external_check` 以外不套用任何框架政策。
 - `await read_page_for(context, url, options=None, *, max_chars=1_000_000, driver=None) -> PageRead`（模組 `kohakuterrarium.builtins.plugins.browser.reading`，不在這個入口裡）：給框架工具用的讀取。它接收工具的 `ToolContext`，不論外掛是否載入，都套用瀏覽器外掛對自身呼叫所做的檢查：sandbox 要求 OS 層級隔離，或 `options` 要求該生物不能使用的主機資源時，在啟動任何東西之前丟出 `BrowserUnavailableError`；這樣的生物只用內附的 Chromium；每個連線都依 sandbox 的網路規則判斷；不寫入任何下載。所用的 sandbox 是呼叫開始時 context 的 runtime services 裡的那個：它的 options 變更在讀取期間生效，之後才加入或移除的服務不生效。
 - `PageRead`：凍結的 dataclass。`url`（跟隨重新導向後的最終 URL）、`status`（`int | None`）、`title`、`html`（腳本執行後序列化的 DOM）、`text`（`document.body.innerText`）、`html_truncated`、`text_truncated`。`options.secrets` 中設定的密鑰以及頁面密碼欄位的值會從每一項中遮蔽；除此之外內容都是不受信任的頁面文字。

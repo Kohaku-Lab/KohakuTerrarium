@@ -136,7 +136,9 @@ class TestTerminal:
 
 
 def _change(*paths):
-    changes = [{"path": str(p), "abs_path": str(p), "action": "modified"} for p in paths]
+    changes = [
+        {"path": str(p), "abs_path": str(p), "action": "modified"} for p in paths
+    ]
     return {"type": "change", "changes": changes}
 
 

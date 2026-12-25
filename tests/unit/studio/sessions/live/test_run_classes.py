@@ -20,6 +20,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_whole_run,
 )
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.creature.host import CutOff
 from tests.helpers.waiting import wait_until
 
 
@@ -198,6 +199,45 @@ async def test_apply_stops_stopped_creatures_and_nudges_interrupted_ones(
         )
     finally:
         await engine.shutdown()
+
+
+async def test_who_had_only_something_to_read_waits_since_the_first_crash(
+    scripted, creature_dir, tmp_path
+):
+    """It waits for the user once, however often KT ends before the user has it go on."""
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    try:
+        keep = await engine.add_creature(str(creature_dir), name="keep", io="none")
+        mail = {"keep": [{"id": "m1", "text": "HELLO", "boot_id": "before"}]}
+        sid = keep.graph_id
+        await apply_run_classes(
+            engine, sid, {}, nudge=False, mail=mail, restart="first"
+        )
+        await apply_run_classes(engine, sid, {}, nudge=False, restart="second")
+        assert keep.turn_status()["restart"]["id"] == "first"
+    finally:
+        await engine.shutdown()
+
+
+@pytest.mark.parametrize("comes_back", [True, False])
+async def test_a_turn_whose_work_may_come_back_is_no_question_until_that_is_known(
+    scripted, creature_dir, comes_back
+):
+    async with Terrarium() as engine:
+        keep = await engine.add_creature(str(creature_dir), name="keep", io="none")
+        known, then = asyncio.get_running_loop().create_future(), asyncio.Event()
+
+        async def unless():
+            return await known
+
+        cut_off = CutOff("go on", restart={"id": "first", "at": 1.0})
+        keep.stand_unless(cut_off, unless, then.set)
+        await asyncio.sleep(0)
+        assert not keep.turn_status().get("cut_off") and keep.begins_to_go_on
+        known.set_result(comes_back)
+        await wait_until(lambda: not keep.begins_to_go_on, what="the end of the wait")
+        assert bool(keep.turn_status().get("cut_off")) is not comes_back
+        assert then.is_set() is not comes_back
 
 
 def _rows(creature, kind):

@@ -77,7 +77,7 @@ kt run my-creature --mode ktui         # 從 kt run 啟動，結果相同
 | `alt+t`、`alt+x` | 模型服務沒回應時：現在就試，或不再試。 |
 | `alt+n` | 伺服器上的生物超過一分鐘都沒回應，或跑它們的 process 停掉時：[重新啟動它們](serving.md#讓生物在自己的-process-裡執行)。 |
 | `alt+m` | 因為金額上限結束這一輪時：加錢繼續。 |
-| `alt+g` | 在跑生物的電腦上，下載能[打開各種聲音和影片](giving-files.md)的元件。 |
+| `alt+g` | 在跑生物的電腦上，下載能[打開各種聲音和影片](giving-files.md#聲音與影片)的元件。 |
 | `esc` | 退一步：關掉、離開頁面、清掉草稿。 |
 | `esc` `esc` | 停掉你眼前的東西：生物、頻道裡的整個團隊，或你最後跑的 `!` 指令。 |
 | `ctrl+l` | 重畫畫面。 |
@@ -212,5 +212,6 @@ ktui 預設主題是 `auto`：終端機是深色就用深色，淺色就用淺�
 
 ## 延伸閱讀
 
+- [終端機指令](terminal-commands.md)：安裝、啟動、連線，以及關掉終端機後還繼續的對話。
 - [CLI 與 UI 對照表](cli-and-ui-equivalents.md)：同樣的事在網頁上怎麼做。
 - [`kt ui`](../reference/cli.md)：所有選項。

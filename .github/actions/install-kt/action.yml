@@ -12,7 +12,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v5
+    - uses: ./.github/actions/setup-python
       with:
         python-version: ${{ inputs.python-version }}
     # uv takes a quarter of the time of pip. pipx keeps it off PATH, where KT would

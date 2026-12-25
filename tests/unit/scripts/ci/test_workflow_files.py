@@ -54,6 +54,10 @@ def test_a_mac_of_our_own_gets_no_secret_and_no_way_in(workflow, job):
         str(step.get("run")) for step in job["steps"] if "Linux" not in str(step)
     )
     assert not re.search(r"\b(sudo|brew)\b", steps)
+    # It looks for /Users/runner, which only GitHub's Macs have.
+    assert not any(
+        str(s.get("uses")).startswith("actions/setup-python") for s in job["steps"]
+    )
     # What it built is not in the cache that a signed release starts from.
     caches = [s["with"] for s in job["steps"] if "rust-cache" in str(s.get("uses"))]
     assert all(cache.get("save-if") == "${{ !inputs.mac }}" for cache in caches)

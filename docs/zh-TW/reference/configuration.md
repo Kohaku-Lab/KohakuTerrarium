@@ -235,7 +235,7 @@ controller:
 | `websocket_max_message_bytes` | `null` | 透過連線送出的 `response.create` 事件的最大大小；更大的一輪改走 HTTP。伺服器以代碼 1009（訊息太大）關閉時，會自動降到被拒絕的大小。 |
 | `websocket_fallback_after` | `3` | 連續幾輪 WebSocket 放棄而改用 HTTP 之後，這個對話就留在 HTTP。完成一輪 WebSocket 會歸零；`0` 表示一直重試連線。 |
 
-因位元組大小被拒絕的請求（任何 HTTP 413，包括 agent 的 HTML 頁面；「payload too large」、「request_too_large」、「message too big」）會先把學到的上限降到被拒絕大小的 3/4，把圖片壓縮到它以下再重試；只要請求還在變小，最多三次。學到的上限之後適用於這個供應商、它的 sub-agent 與它的其他模型的每個請求，即使 `request_max_bytes: 0`。
+因位元組大小被拒絕的請求（任何 HTTP 413，包括 proxy 回的 HTML 頁面；「payload too large」、「request_too_large」、「message too big」）會先把學到的上限降到被拒絕大小的 3/4，把圖片壓縮到它以下再重試；只要請求還在變小，最多三次。學到的上限之後適用於這個供應商、它的 sub-agent 與它的其他模型的每個請求，即使 `request_max_bytes: 0`。
 
 之後仍被拒絕，或因內容被拒絕（無效、不支援或過多的圖片，超過長度的欄位）的請求，會在有任何輸出之前移除被拒絕的內容再重試：先是最新一則帶圖片的訊息裡的圖片，再來是所有圖片，最後是最新一輪工具。移除處放入一則附有供應商錯誤的註記，存下的對話也做同樣的修改，所以之後的輪次不會再送出它。經過這一切仍因大小被拒絕時，退到 context 壓縮。
 
@@ -521,6 +521,8 @@ output_wiring:
 | `max_duration` | float | `0` | 秒，不含等待人回答的時間。 |
 | `idle_timeout` | float | `0` | 只在等待的秒數：沒有輪次、沒有背景工作或 sub-agent 在執行、沒有等你回答的問題、沒有在等服務恢復，也沒有暫停。 |
 | `keywords` | list[str] | `[]` | 輸出裡有這些字就停止，區分大小寫。 |
+
+內建的終止檢查先執行。外掛也可以用程式再加入終止投票者；任何一票贊成就停止執行。
 
 ### 生物 config 裡的 MCP server
 
@@ -1148,7 +1150,7 @@ presets:
       max_output: 2048
 ```
 
-供應商相容 OpenAI 的 `/chat/completions` 時，用 `backend_type: openai`；相容 Anthropic 的 `/v1/messages` 時，用 `backend_type: anthropic`。金鑰先從 `~/.kohakuterrarium/api_keys.yaml` 讀（`kt login <provider-name>` 或 `kt config key set <provider-name>` 存的），沒有時才用 `api_key_env`。
+供應商相容 OpenAI 的 `/chat/completions` 時，用 `backend_type: openai`；相容 Anthropic 的 `/v1/messages` 時，用 `backend_type: anthropic`。金鑰先從 `~/.kohakuterrarium/api_keys.yaml` 讀（`kt login <provider-name>` 或 `kt config key set <provider-name>` 存的），沒有時才用 `api_key_env`。Anthropic 後端的 preset 可以用 `extra_body` 傳 SDK 的請求欄位；供應商的 beta header 寫在 preset 的 `extra_body.extra_headers`。
 
 直連的 Anthropic provider 在串流與非串流請求之前都會準備內嵌圖片，包括工具結果裡的圖片。支援的靜態圖片會縮到 2000×2000 像素以內，並朝每張 512,000 位元組壓縮。完整的 JSON 請求超過 28 MB 時，供應商會降低每張圖片的目標，但保留每個圖片區塊。準備好的副本會快取；來源檔案與存下的對話不變。
 

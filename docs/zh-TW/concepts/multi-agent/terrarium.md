@@ -81,7 +81,7 @@ tags:
 
 超出單一團隊之後，引擎這一層給你：
 
-- **一個 process 多段對話**：伺服器可以同時容納上百個使用者的對話，不用每張圖開一個 process。
+- **一個 process 多段對話**：伺服器在同一個執行引擎裡，把許多使用者的對話當成彼此獨立的圖並排執行。
 - **執行中跨圖接線**：在兩個原本不相干的執行之間拉一條頻道就合併了，對話歷史自動併起來。
 - **一個地方看全部**：一個訂閱 filter 涵蓋所有事件。
 - **生物還是什麼都不知道**：它不知道自己在引擎裡，只知道自己的工具，和所在圖給它的頻道。
@@ -125,7 +125,7 @@ terrarium:
 
 ## 怎麼實作的
 
-- `terrarium/engine/engine.py`：`Terrarium` 類別。每個 process 一個。擁有拓樸狀態、live 生物、environment、掛著的對話儲存、訂閱者列表。是 async context manager (`async with Terrarium() as t:`)，並附 classmethod factory (`from_recipe`、`with_creature`、`resume`，最後一個尚未實作)。
+- `terrarium/engine/engine.py`：`Terrarium` 類別。每個 process 一個。擁有拓樸狀態、live 生物、environment、掛著的對話儲存、訂閱者列表。是 async context manager (`async with Terrarium() as t:`)，並附 classmethod factory (`from_recipe`、`with_creature`、`resume`)。
 - `terrarium/graph/topology.py`：純資料圖模型 (`TopologyState`、`GraphTopology`、`ChannelInfo`、`TopologyDelta`)。沒有 live agent 參考；不需 asyncio 就能測。連通分量透過 BFS 在「生物 ↔ 頻道」二部圖上算出；mutation 會回傳一個 delta 描述 `merge` / `split` / `nothing`。引擎在它上面疊 live state。
 - `terrarium/creature/host.py`：`Creature`，引擎對每隻生物的 wrapper。把以前獨立 agent 與頻道感知的兩個面合成同一個型別。
 - `terrarium/recipe/loader.py`：走完一份 `TerrariumConfig` 套到引擎上：宣告頻道、為每隻生物加一條 direct channel、若有 root 加 `report_to_root`、接 listen / send 邊、注入頻道觸發器、啟動一切。
@@ -134,7 +134,7 @@ terrarium:
 - `terrarium/session/coord.py`：對話合併 / 分裂策略。圖合併時把兩邊舊 store 合成一份新的；圖分裂時把 parent store 複製到兩邊。
 - `terrarium/events.py`：`EngineEvent` 分類，加 `EventFilter`、`ConnectionResult`、`DisconnectionResult`。
 
-新程式碼請直接用 `Terrarium`。頂層 re-export 是穩定的：`from kohakuterrarium import Terrarium, Creature, EngineEvent, EventFilter`。
+頂層 re-export 是穩定的：`from kohakuterrarium import Terrarium, Creature, EngineEvent, EventFilter`。引擎之上、面向使用者的管理工作，用 [`Studio`](../studio.md)。
 
 ## 所以你可以做什麼
 

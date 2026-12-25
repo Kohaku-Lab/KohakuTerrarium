@@ -153,7 +153,7 @@ Studio 永遠不需要知道一隻生物住在 process 內還是遠端電腦上�
 - `RemoteTerrariumService`：把參數封裝成 `terrarium.runtime` 上的 APP 請求送出去、解開回應。每個已連線 worker 對應一個實例。
 - `MultiNodeTerrariumService`：同時持有一個 `LocalTerrariumService` 與每個 worker 一份的 `RemoteTerrariumService`，依 `creature_id → home_node` 註冊表 route 單一生物操作、扇出全域操作。
 
-在 lab-host 模式下，Studio 持有的是 composite。每一個過去呼叫 `engine.add_creature(...)` 的 Studio 方法現在改呼叫 `service.add_creature(..., on_node="worker-1")`。Studio 感覺不到中間隔著網路。
+在伺服器上，Studio 持有的一直是 composite。每一個過去呼叫 `engine.add_creature(...)` 的 Studio 方法現在改呼叫 `service.add_creature(..., on_node="worker-1")`。Studio 感覺不到中間隔著網路。
 
 ## 目標二：在 Terrarium 看來只有一個引擎
 
@@ -201,7 +201,7 @@ worker 在掛上 store 的當下，也會安裝一個 **`SessionEventTee`**（`s
 3. 把每一個事件透過 namespace 為 `terrarium.session.sync` 的 APP 訊息（snapshot 是 type `meta`、每次 append 是 type `event`）泵送給主機。
 4. 每次圖檢查點之後，傳送有變動的 `meta` key，這樣之後加入的成員和頻道在恢復時也會回來。為生物選擇的內容（模型、外掛、工具及其選項、提示詞修改、所顯示的分支）一儲存就會送出。
 5. 送出每一則頻道訊息（type `channel`），編號與 worker 檔案裡的相同。送出前先詢問鏡像已有什麼。
-6. 送出生物和外掛保存的狀態（type `state` 和 `state_piece`）：計時器和其他觸發器、釘選的訊息、已知檔案、計數、scratchpad、等待輪到的輸入、哪些生物被使用者停止、外部程式的對話，以及外掛用 `set_state` 和 `set_session_state` 保存的內容。`state` 表的每一列都會送出，只有 `session/store/records/state_rows.py` 裡列出的除外；被刪除的列在鏡像裡也會刪除。送出在沒有記錄等待時進行：短時間內的多次寫入合併送出，而且只送鏡像沒有的列。對話結束時，這些內容送達之後工作階段才算送完，因為恢復從鏡像讀取它們。超過 8 MiB 的值，或不是一般資料的值，留在 worker，並寫入其 log。模型讀到的對話也以同樣的方式送出（type `conversation` 和 `conversation_piece`，每列最多 48 MiB）。在別處繼續的對話會送出同樣的系統提示詞和訊息，所以供應商對它們的快取仍然有效。紀錄檔旁邊的 Drive 也以同樣的方式逐列送出（type `drives` 和 `drives_piece`）。所以電腦離線時仍能讀取 Drive，對話在哪裡恢復，Drive 就在哪裡。鏡像不會因此喚醒任何生物：只有執行該工作階段的電腦才會。
+6. 送出生物和外掛保存的狀態（type `state` 和 `state_piece`）：計時器和其他觸發器、釘選的訊息、已知檔案、計數、scratchpad、等待輪到的輸入、哪些生物被使用者停止、外部程式的對話，以及外掛用 `set_state` 和 `set_session_state` 保存的內容。`state` 表的每一列都會送出，只有 `session/store/records/state_rows.py` 裡列出的除外；被刪除的列在鏡像裡也會刪除。送出在沒有記錄等待時進行：短時間內的多次寫入合併送出，而且只送鏡像沒有的列。對話結束時，這些內容送達之後整段對話才算送完，因為恢復從鏡像讀取它們。超過 8 MiB 的值，或不是一般資料的值，留在 worker，並寫入其 log。模型讀到的對話也以同樣的方式送出（type `conversation` 和 `conversation_piece`，每列最多 48 MiB）。在別處繼續的對話會送出同樣的系統提示詞和訊息，所以供應商對它們的快取仍然有效。紀錄檔旁邊的 Drive 也以同樣的方式逐列送出（type `drives` 和 `drives_piece`）。所以電腦離線時仍能讀取 Drive，對話在哪裡恢復，Drive 就在哪裡。鏡像不會因此喚醒任何生物：只有執行這段對話的電腦才會。
 7. 送出每個已結束的 sub-agent 的對話（type `runs` 和 `run_piece`），一次一小塊，而且只在沒有其他內容等待時送出。中斷的傳輸會從停下的地方繼續。
 
 主機執行一個 **`SessionMirrorWriter`**，接收這些訊息並寫進自己的對話目錄下的**鏡像 store**（`<KT_CONFIG_DIR>/sessions/mirror/<graph_id>.kohakutr`）。鏡像是一個真實的 `SessionStore`，跟 worker 的完全一樣，只是以追加方式對著線路驅動的串流開啟。
@@ -326,7 +326,7 @@ LLM 憑證屬於每個 process，不是整個叢集共用的。預設**先用自
 
 `--home-dir` 選項（`kt serve`、`kt lab-client`）會設定 `KT_CONFIG_DIR`，所以每個 worker 都可以在磁碟上攜帶自己獨立的憑證儲存。
 
-在 Settings → 供應商裡，使用者透過 **Manage on:** 選擇正在編輯哪一個節點的憑證儲存。在選定 worker 的情況下儲存一把 key 會透過 Lab APP 把寫入動作送到該 worker 的 `StudioIdentityAdapter`，adapter 會把它持久化到 worker 本地的檔案。Codex 登入也一樣：在選定 worker 的情況下按 Codex 的**登入**會*在該 worker 上*跑 OAuth 流程，所以瀏覽器是在 worker 的電腦上開啟、產生的 token 住在 worker 的磁碟上。
+在「設定」→ **供應商**裡，使用者用**管哪台電腦**：選擇正在編輯哪一個節點的憑證儲存。在選定 worker 的情況下儲存一把 key 會透過 Lab APP 把寫入動作送到該 worker 的 `StudioIdentityAdapter`，adapter 會把它持久化到 worker 本地的檔案。Codex 登入也一樣：在選定 worker 的情況下按 Codex 的**登入**會*在該 worker 上*跑 OAuth 流程，所以瀏覽器是在 worker 的電腦上開啟、產生的 token 住在 worker 的磁碟上。
 
 ## 按節點的設定
 
