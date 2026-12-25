@@ -48,7 +48,8 @@ A button on the page sets up each of them. On the Linux desktops the creature
 can install programs with `sudo apt-get install`, and it reaches none of your
 files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
-network. Both count for desktops made afterwards.
+network. Both count for desktops made afterwards. Programs there can play sound: you do
+not hear it, but the creature can record it into a file.
 
 With several places on, a creature works in the one you turned on first unless it, or you in
 the chat, names another. The set-up of WSL asks for an administrator, and Windows may have
