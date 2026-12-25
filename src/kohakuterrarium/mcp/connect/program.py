@@ -14,6 +14,7 @@ from typing import Any
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.mcp.entry.server import MCPServerConfig
+from kohakuterrarium.utils.file.long_path import program_folder
 from kohakuterrarium.utils.logging import get_logger
 
 program_environment = deferred(
@@ -133,6 +134,10 @@ def names_a_folder(config: MCPServerConfig) -> bool:
     )
 
 
+async def _started_in(folder: Path | None) -> str | None:
+    return folder and await asyncio.to_thread(program_folder, folder)
+
+
 @asynccontextmanager
 async def program(
     config: MCPServerConfig, working: Path | None, words: ProgramWords
@@ -148,7 +153,7 @@ async def program(
         command=config.command,
         args=config.args,
         env=await asyncio.to_thread(server_environment, config.env),
-        cwd=folder_of(config, working),
+        cwd=await _started_in(folder_of(config, working)),
         encoding_error_handler="replace",
     )
     async with stdio_client(params, errlog=words.file) as streams:

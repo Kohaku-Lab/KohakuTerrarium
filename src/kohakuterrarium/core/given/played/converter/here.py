@@ -19,6 +19,7 @@ from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fetching.errors import FetchError
 from kohakuterrarium.utils.fetching.once import Report, SetUp
 from kohakuterrarium.utils.fetching.wheels import PYTHON, Wheel, fetched, system
+from kohakuterrarium.utils.file.atomic import move_to
 
 READY, SETTING_UP = "ready", "setting_up"
 CAN_SET_UP, NOT_HERE = "can_set_up", "not_here"
@@ -165,7 +166,7 @@ class MediaConverter:
     def _put(self, fresh: Path) -> None:
         shutil.rmtree(self._path, ignore_errors=True)
         try:
-            fresh.rename(self._path)
+            move_to(fresh, self._path)
         except OSError as error:
             raise FetchError(f"it could not be put in its place: {error}") from error
 

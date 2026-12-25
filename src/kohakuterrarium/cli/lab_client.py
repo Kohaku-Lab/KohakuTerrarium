@@ -62,13 +62,13 @@ from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.sessions.summary.tracking import track as track_summaries
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.utils.config_dir import config_path, speaks_from
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.process_limits import lift_process_limits
 
 logger = get_logger(__name__)
 
@@ -141,7 +141,7 @@ def lab_client_cli(args: argparse.Namespace) -> int:
     # install stderr logging explicitly rather than relying on KT_LOG_STDERR.
     os.environ.setdefault("KT_LOG_STDERR", "1")
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
     tune_server_interpreter()
     set_level(args.log_level)
     enable_stderr_logging(args.log_level)

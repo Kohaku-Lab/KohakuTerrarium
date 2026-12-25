@@ -106,13 +106,14 @@ async def test_what_cannot_be_done_has_a_reason_and_changes_nothing(folder, act,
 
 
 @pytest.mark.parametrize(
-    "error, code", [(PermissionError("no"), "denied"), (OSError("disk"), "failed")]
+    "error, code",
+    [(PermissionError(errno.EACCES, "no"), "denied"), (OSError("disk"), "failed")],
 )
 @pytest.mark.parametrize(
     "step, act",
     [
         ("open", lambda at: wf.read_file(f"{at}/x.txt")),
-        ("write_text", lambda at: wf.write_file(f"{at}/x.txt", "new")),
+        ("write_bytes", lambda at: wf.write_file(f"{at}/x.txt", "new")),
         ("rename", lambda at: wf.rename_file(f"{at}/x.txt", f"{at}/y.txt")),
         ("unlink", lambda at: wf.delete_file(f"{at}/x.txt")),
         ("mkdir", lambda at: wf.make_directory(f"{at}/newd")),
@@ -210,7 +211,7 @@ class TestUpload:
         "error, code",
         [
             (OSError(errno.ENOSPC, "No space left on device"), "no_space"),
-            (PermissionError("locked"), "denied"),
+            (PermissionError(errno.EACCES, "locked"), "denied"),
             (OSError("broken"), "failed"),
         ],
     )

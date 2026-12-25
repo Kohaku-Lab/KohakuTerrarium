@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.file.listing import FOLD, shown_folder, shown_path
 from kohakuterrarium.utils.file.walk import walk_files
 
@@ -23,12 +24,9 @@ def folder_not_found(path: str, context: Any) -> str:
     return f"{text} (working folder: {Path(folder).as_posix()})" if folder else text
 
 
-def not_allowed(path: str) -> str:
+def refused(path: str, error: OSError) -> str:
     """What a tool answers when this computer does not let it use ``path``."""
-    return (
-        f"Permission denied: {path}. It may be read-only, or another program holds "
-        "it open."
-    )
+    return str(computer_refusal(error, path) or error)
 
 
 async def file_not_found(
@@ -106,4 +104,4 @@ def _listed(paths: Sequence[str], folder: str | Path) -> str:
     return ", ".join([*named, "..."] if len(paths) > _MAX_NAMED else named)
 
 
-__all__ = ["file_not_found", "folder_not_found", "not_allowed", "other_files"]
+__all__ = ["file_not_found", "folder_not_found", "other_files", "refused"]

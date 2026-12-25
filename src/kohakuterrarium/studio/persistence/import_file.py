@@ -29,6 +29,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,
 )
+from kohakuterrarium.utils.file.atomic import move_to
 
 SESSION_SUFFIX = ".kohakutr"
 
@@ -88,7 +89,7 @@ def import_upload(upload: Path, name: str, session_dir: Path) -> str:
     """
     if not is_zipfile(upload):
         source = upload.with_name(f"{_plain(name)}{SESSION_SUFFIX}")
-        upload.rename(source)
+        move_to(upload, source)
         return import_session_file(source, session_dir)
     try:
         with ZipFile(upload) as archive:

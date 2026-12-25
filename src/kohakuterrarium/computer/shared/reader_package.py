@@ -9,6 +9,7 @@ from pathlib import Path
 from kohakuterrarium.computer.places.protocol import Report
 from kohakuterrarium.computer.shared.reader import FINDS, READS
 from kohakuterrarium.computer.shared.wheels import FILES, Wheel, fetched
+from kohakuterrarium.utils.file.atomic import move_to
 
 VERSION = "1.32.0"
 # The runtime for Linux needs this version of the C library.
@@ -198,4 +199,4 @@ class ReaderPackage:
             text.rename(kept / text.name)
         shutil.rmtree(source)
         shutil.rmtree(self.path, ignore_errors=True)
-        fresh.rename(self.path)
+        move_to(fresh, self.path)

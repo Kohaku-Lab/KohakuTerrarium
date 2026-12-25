@@ -21,6 +21,7 @@ from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.cli.version import get_git_info, get_package_version
 from kohakuterrarium.utils.config_dir import config_path, server_run_dir, with_home
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.file.computer import cannot_lock, computer_refusal
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -143,7 +144,7 @@ def _remove_runtime_files() -> None:
     """Remove daemon PID and state files."""
     for path in (pid_path(), state_path()):
         try:
-            path.unlink()
+            remove_file(path)
         except FileNotFoundError:
             pass
 

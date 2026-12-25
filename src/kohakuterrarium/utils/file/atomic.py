@@ -1,17 +1,56 @@
 """Replace a file as a whole, so that no reader or crash meets half of it, and read one."""
 
 import ctypes
+import errno
 import json
 import os
 import stat
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, TypeVar
 
-PATIENCE = 10
+T = TypeVar("T")
+
+# How long another program, an antivirus or one that syncs, may hold a file.
+PATIENCE_SECONDS = 2.0
+_PAUSES = (0.02, 0.2)
+# A folder that takes no new file, or a file that is mounted by itself.
+_ONLY_IN_PLACE = {errno.EACCES, errno.EPERM, errno.EBUSY}
 # DACL_SECURITY_INFORMATION
 _ACCESS_LIST = 4
+
+
+def patiently(act: Callable[[], T]) -> T:
+    """What ``act`` gives, tried anew for a moment while Windows refuses it because
+    another program holds the file (requires blocking)."""
+    until = time.monotonic() + PATIENCE_SECONDS
+    pause, longest = _PAUSES
+    while True:
+        try:
+            return act()
+        except PermissionError as error:
+            if os.name != "nt" or time.monotonic() >= until or _lasting(error):
+                raise
+        time.sleep(pause)
+        pause = min(pause * 1.5, longest)
+
+
+def _lasting(error: PermissionError) -> bool:
+    """Whether no waiting changes ``error``: a folder that was opened as a file, or a
+    file that is marked read-only."""
+    opened = error.winerror is None
+    for name in (error.filename, error.filename2):
+        try:
+            found = os.lstat(name) if name else None
+        except (OSError, TypeError):
+            continue
+        if found and stat.S_ISDIR(found.st_mode):
+            return opened
+        if found and found.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
+            return not opened
+    return False
 
 
 def write_atomic(path: Path, data: bytes, *, keep_access: bool = False) -> None:
@@ -41,47 +80,43 @@ def write_atomic(path: Path, data: bytes, *, keep_access: bool = False) -> None:
 def write_user_file(path: Path, data: bytes) -> None:
     """Replace a file of the user's own work with ``data`` (requires blocking).
 
-    It keeps its access; a new one gets that of any file the user makes.
+    It keeps its access; a new one gets that of any file the user makes. One that
+    cannot be replaced, only written, is written in its place.
     """
-    new = not path.exists()
+    there = path.exists()
+    new = os.name != "nt" and not there
     if new:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
     try:
         write_atomic(path, data, keep_access=True)
-    except BaseException:
+    except BaseException as error:
         if new:
             path.unlink(missing_ok=True)
-        raise
+        if not (there and getattr(error, "errno", None) in _ONLY_IN_PLACE):
+            raise
+        path.write_bytes(data)
 
 
-def replace_file(source: str | Path, target: Path) -> None:
-    """Rename over ``target``; Windows refuses for a moment while somebody reads it.
+def replace_file(source: str | Path, target: str | Path) -> None:
+    """Rename over ``target``, also when a program holds one of both for a moment.
 
     Requires blocking.
     """
-    for _ in range(PATIENCE):
-        try:
-            os.replace(source, target)
-            return
-        except PermissionError:
-            time.sleep(0.02)
-    os.replace(source, target)
+    patiently(lambda: os.replace(source, target))
+
+
+def move_to(source: Path, target: Path) -> None:
+    """Rename a file or folder to a name that is free; the rest as :func:`replace_file`."""
+    patiently(lambda: source.rename(target))
 
 
 def remove_file(path: Path) -> None:
-    """Delete ``path`` if it is there; Windows refuses for a moment after the program
-    that wrote it was ended.
+    """Delete ``path`` if it is there, also when a program holds it for a moment.
 
     Requires blocking.
     """
-    for _ in range(PATIENCE):
-        try:
-            path.unlink(missing_ok=True)
-            return
-        except PermissionError:
-            time.sleep(0.02)
-    path.unlink(missing_ok=True)
+    patiently(lambda: path.unlink(missing_ok=True))
 
 
 def _copy_access_list(source: Path, target: str) -> None:
@@ -116,15 +151,7 @@ def open_to_read(path: Path, *, encoding: str | None = None) -> IO[Any]:
     Windows refuses for a moment after the file was renamed to ``path``.
     """
     mode = "r" if encoding else "rb"
-    left = PATIENCE if os.name == "nt" else 0
-    while True:
-        try:
-            return path.open(mode, encoding=encoding)
-        except PermissionError:
-            if not left:
-                raise
-        left -= 1
-        time.sleep(0.02)
+    return patiently(lambda: path.open(mode, encoding=encoding))
 
 
 def write_json(path: Path, value: Any) -> None:
@@ -155,7 +182,9 @@ def read_json_to_change(path: Path) -> Any:
 
 
 __all__ = [
+    "move_to",
     "open_to_read",
+    "patiently",
     "read_json",
     "read_json_to_change",
     "remove_file",
