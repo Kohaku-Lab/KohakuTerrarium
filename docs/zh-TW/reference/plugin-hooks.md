@@ -16,7 +16,7 @@ tags:
 ## 回傳值語意
 
 - **轉換型 hooks**（`pre_*`、`post_*`）：回傳 `None` 代表保持原值不變；回傳新值則會取代傳入下一個外掛或框架的值。
-- **Callback hooks**（`on_*`）：回傳值會被忽略；屬於 fire-and-forget。
+- **Callback hooks**（`on_*`）：只是通知，除了下面表格寫明的以外，回傳值會被忽略。
 
 Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結果不採用，輪次照常進行，對話會說一次是哪個外掛的哪個 hook 失敗、原因是什麼（`kind` 為 `file_note` 的 `Activity`）。sub-agent 裡的失敗會在父 agent 的對話裡說。表格裡是普通 `def` 的 hook 寫成 `async def`，也算失敗。
 
@@ -246,7 +246,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 
 ## Callback hooks
 
-所有 callback 都是 fire-and-forget，回傳值會被忽略；例外寫在表中。
+callback 只是通知。除了表格寫明的以外，回傳值會被忽略。
 
 | Hook | 簽章 | 觸發時機 |
 |---|---|---|

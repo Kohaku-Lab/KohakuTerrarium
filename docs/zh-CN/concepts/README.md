@@ -53,7 +53,7 @@ tags:
 4. [特权生物](multi-agent/privileged-node.md)
 5. [动态图](multi-agent/dynamic-graph.md)（团队在运行中会变化时）
 6. [频道](modules/channel.md)（它们依靠的基本构件）
-7. [Drive](multi-agent/drive.md)（可选：持久的承诺，由引擎作为事件投递）
+7. [Drive](multi-agent/drive.md)（可选：长期任务，由引擎作为事件投递）
 
 <a id="嵌入或做界面的人"></a>
 

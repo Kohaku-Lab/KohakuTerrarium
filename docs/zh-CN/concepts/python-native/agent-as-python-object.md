@@ -28,7 +28,7 @@ KohakuTerrarium 把这几层压成一层：`import kohakuterrarium`，加载配�
 
 ## 主要接口长什么样
 
-应用代码先用引擎层的 `Creature` 封装。它带着图成员身份，还有一个流式聊天接口：
+应用代码通常用引擎层的 `Creature`：它知道自己属于哪个团队，还带一个流式聊天接口。
 
 ```python
 from kohakuterrarium import Terrarium
@@ -77,7 +77,9 @@ async with Studio() as studio:
     print(session.session_id)
 ```
 
-## 于是你能做什么
+<a id="于是你能做什么"></a>
+
+## 所以你能做什么
 
 真正的好处不是“Agent 是 Python”，而是“Agent 是 Python，模块也是 Python，所以你可以把 Agent 放进任何模块里”。几种具体做法：
 

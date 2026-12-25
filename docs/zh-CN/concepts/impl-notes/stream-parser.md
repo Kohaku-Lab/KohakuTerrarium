@@ -67,7 +67,9 @@ tags:
 
 <a id="另请参阅"></a>
 
-## 另见
+<a id="另见"></a>
+
+## 延伸阅读
 
 - [组合一个 Agent](../foundations/composing-an-agent.md)：整个轮次的全景，本页放大的就是其中一段。
 - [工具](../modules/tool.md)：执行模式（direct / background / stateful）。

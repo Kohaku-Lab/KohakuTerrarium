@@ -182,8 +182,10 @@ SQLite 提交时会把动过的页整页写出，所以写多少，取决于提�
 - `src/kohakuterrarium/studio/persistence/session_index/`：列表缓存：`entry.py`（行的结构）、`store.py`（KVault + TextVault 封装）、`reconcile.py`（指纹比对 + 并行重读）、`hooks.py`（运行中 SessionStore 的实时推送）、`__init__.py`（进程级单例 + 启动对账）。
 - `src/kohakuterrarium/api/routes/persistence/saved.py`：HTTP 接口（`GET /api/sessions`、`DELETE /api/sessions/{name}`）。
 
-## 另见
+<a id="另见"></a>
+
+## 延伸阅读
 
 - [历史与压缩](../modules/history-and-compaction.md)：概念层面的全貌。
-- [团队与对话记录](graph-and-sessions.md)：生态瓶合并、拆分时记录存储怎么重建，以及继续对话时为什么以配方为准。
+- [团队与对话记录](graph-and-sessions.md)：生态瓶合并、拆分时记录存储怎么重建，以及继续对话时为什么以保存的清单为准。
 - [reference/cli.md 里的 kt resume、kt search、kt embedding](../../reference/cli.md)：用户能用到的入口。

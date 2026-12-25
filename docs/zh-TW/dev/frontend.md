@@ -12,7 +12,7 @@ Vue 3 網頁介面的開發者參考。包含元件樹、store 設計、WebSocke
 
 ## 開發迴圈
 
-原始碼在 `src/kohakuterrarium-frontend/`。build 完的輸出會落到 `src/kohakuterrarium/web_dist/` (在 `vite.config.js:48` 設定)，然後 `api/app.py` 與 `serving/web.py` 的 FastAPI app 會把它當靜態檔案讀出來。
+原始碼在 `src/kohakuterrarium-frontend/`。build 完的輸出會落到 `src/kohakuterrarium/web_dist/` (在 `vite.config.js` 設定)，然後 `api/app.py` 與 `serving/web.py` 的 FastAPI app 會把它當靜態檔案讀出來。
 
 ```bash
 # Dev server (hot reload，透過 proxy 指到 Python API)

@@ -111,7 +111,7 @@ tags:
 SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於提交次數和頁的大小。工作
 階段檔案的頁是 1 KB，靠得很近的寫入共用一次提交：
 
-- 使用者或其他生物的訊息、對提問的回答、珍珠的版本、工具或子代理的結果、輪次結束和生物的停止，在記錄的當下就已寫進磁碟，連同之前記錄的一切。
+- 使用者或其他生物的訊息、對提問的回答、珍珠的版本、工具或 sub-agent 的結果、輪次結束和生物的停止，在記錄的當下就已寫進磁碟，連同之前記錄的一切。
 - 其他事件在 0.1 秒內跟上。
 - 還在輸出的文字每 0.8 秒或每 512 個字元儲存一次。長文字分片儲存，只有結尾會重寫。
 
@@ -206,9 +206,9 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
   已經不同，就再準備一次；第三次直接在事件迴圈上進行，期間不會有任何變動。
 - **這不是交易。** 換上副本之後，如果寫入事件失敗，記憶體中的對話已經是改動後的內容。
 
-## 列表用 sidecar
+## 列表用的 sidecar
 
-`.kohakutr` 檔案是資料的來源，但用來「列表」的形狀不對：
+`.kohakutr` 檔案是資料的來源，但不適合拿來列清單：
 當 `GET /api/sessions` 面對 1000 個對話時，不應該為了渲染
 側邊欄就打開 1000 個 SQLite 檔案。我們在上層加了一個 write-through
 cache：
@@ -225,12 +225,11 @@ cache：
 `last_active`、`status`、`config_type`、`node_id`、
 `terrarium_name`、`preview`、`agents`、`parent_session_id`、
 `forked_children`…），再加上從 `stat()` 拿到的 `(mtime, size)`
-指紋。一隻對話一列。冷列表現在只需要一次檔案開啟 + 一次表格
-掃描，與對話數量無關；搜尋則是單一 FTS5 查詢。
+指紋。一隻對話一列。現在冷啟動列清單只要開一個檔、掃一次表格，跟對話有多少段無關；搜尋則是單一 FTS5 查詢。
 
 ### 索引怎麼和磁碟保持一致
 
-三條獨立路徑讓 entries 與磁碟上的檔案同步，任一條都不是單點：
+有三條各自獨立的路讓索引和磁碟上的檔案保持一致，任何一條壞掉都還有別條：
 
 1. **Push hook**（`studio/persistence/session_index/hooks.py`）。當 API server 自身
    擁有一個 `SessionStore` 時，`SessionIndexHook` 會訂閱其事件流，
@@ -249,17 +248,16 @@ cache：
    reconcile（bootstrap）並設定 `bootstrap_completed` 標記；之後的
    每次開啟（server 重啟）跑增量路徑，於是另一個 process 在 server
    關閉期間產出的對話（例如另一個終端機跑的 `kt run`）會被自動
-   接進來。這裡若失敗會大聲記進 log，但絕不擋 server 啟動；提供
-   過期資料，仍比完全無法服務好。
+   接進來。這裡失敗的話會在 log 裡寫得很清楚，但不會擋住伺服器啟動；給舊資料總比完全不能用好。
    KT 更新後若索引的版本不同，新的 sidecar 會先接收舊的條目
    （`older_rows.py`），列表立就可以用；檔案則在背景重新讀取，最新的先讀。
 
 ### 為什麼要用 sidecar（而不是只放在記憶體）
 
-- **可以撐過重啟。** 一個跑了很久的 server 即便崩在列表中途，下次
-  開起來只要做指紋差異比對，毫秒級就能恢復，不需要重新打開 N 個檔案。
-- **可以撐過搬家。** `mv ~/.kohakuterrarium/sessions /backup` 會把
-  sidecar 一起帶過去；之後在 `/backup` 列表是瞬間完成。
+- **重啟撐得過。** 跑很久的伺服器即使在列清單中途當掉，下次啟動只要比對指紋，
+  幾毫秒就恢復，不用重開一堆檔案。
+- **搬家撐得過。** `mv ~/.kohakuterrarium/sessions /backup` 會把
+  sidecar 一起帶過去；之後在 `/backup` 列清單一下就好。
 - **一次打開、一次查詢。** 列出 1000 個對話是一次 SQLite 打開
   + 一次 `ORDER BY last_active LIMIT 20`（或一次 FTS5 match）。
   沒有 sidecar 之前的路徑，光是渲染首頁都要打開 1000 個檔案。
@@ -284,7 +282,7 @@ Sidecar 是可以直接刪除的；下次呼叫 `get_session_index_default` 就�
 - `src/kohakuterrarium/api/routes/persistence/saved.py`：HTTP 介面
   （`GET /api/sessions`、`DELETE /api/sessions/{name}`）。
 
-## 另請參閱
+## 延伸閱讀
 
 - [歷史與壓縮](../modules/history-and-compaction.md)：概念層面的說明。
 - [命令列參考：kt resume, kt search, kt embedding](../../reference/cli.md)：使用者可見介面。
