@@ -1,11 +1,15 @@
-"""The package that a sentence about a part for an older KohakuTerrarium names."""
+"""Which installed package a part, a fault or a sentence about one belongs to."""
 
 import re
+import sys
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.packages.locations import is_local_project
 from kohakuterrarium.packages.resolve import package_ref
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.utils.loop_steps import module_of
 
 _NAMED = re.compile(
     r" of the package ([\w.-]+) (\S+?)(?=\. | is written for an older )"
@@ -16,6 +20,22 @@ def package_at(folder: Path) -> str:
     """The installed package that ``folder`` or a file is in, ``""`` outside of them."""
     ref = package_ref(folder)
     return ref[1:].split("/", 1)[0] if ref else ""
+
+
+def package_of(about: Any) -> str:
+    """The installed package with its version that a tool, a plugin or another part is
+    from, or ``""``."""
+    file = getattr(sys.modules.get(module_of(about)), "__file__", None)
+    return package_among([file]) if file else ""
+
+
+def package_among(files: Iterable[str]) -> str:
+    """The first installed package with its version that one of ``files`` is in, or ``""``."""
+    for file in files:
+        name = package_at(Path(file)) if Path(file).is_absolute() else ""
+        if name and not is_local_project(name):
+            return _with_version(name)
+    return ""
 
 
 def package_at_fault(error: BaseException) -> str:
@@ -53,4 +73,12 @@ def package_in(sentence: str) -> str:
     return found[1] if found else ""
 
 
-__all__ = ["of_package", "package_at", "package_at_fault", "package_in", "with_package"]
+__all__ = [
+    "of_package",
+    "package_among",
+    "package_at",
+    "package_at_fault",
+    "package_in",
+    "package_of",
+    "with_package",
+]

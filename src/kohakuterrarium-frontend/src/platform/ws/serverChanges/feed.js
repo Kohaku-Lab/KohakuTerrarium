@@ -4,7 +4,8 @@
  * A subscriber names a kind (`open_sessions`, `session:<id>`, …) and is told
  * `watching` (changes are seen from here on; `true` when the list is as this page was
  * last told), `changed`, and `down` (changes go unseen). The socket is open only while
- * the page is visible and something is watched. It carries no content, only a stamp of
+ * something is watched and the page is visible, or shows outside itself what a hidden one
+ * hears of (`hearHidden`). It carries no content, only a stamp of
  * each list, by which a list that did not change during a gap is known. The page says over
  * it where the user is, for notifications on other devices (`tellHere`).
  */
@@ -42,6 +43,8 @@ const subscribers = new Map()
 /** Kind → the stamp of its list this page was told last, also before a gap. */
 const told = new Map()
 let accepted = new Set()
+/** The kinds a hidden page hears of, and whether it does now. */
+const unseen = { kinds: [], wanted: () => false }
 // Nothing has come on this socket yet.
 let unspoken = false
 let lost = false
@@ -55,7 +58,7 @@ let whereNow = null
 let saidWhere = false
 
 const line = lastingSocket(() => openSocket(PATH), {
-  rests: true,
+  rests: () => !unseen.wanted(),
   opened() {
     unspoken = true
     trustServer()
@@ -74,6 +77,9 @@ const line = lastingSocket(() => openSocket(PATH), {
     else restServer()
   },
 })
+
+/** Whether a change of `kind` would be told now. */
+export const feedHears = (kind) => accepted.has(kind)
 
 /** Whether the feed is about to say what changed during a gap. */
 export const feedComes = () => !accepted.size && line.comes(COMES_MS)
@@ -121,6 +127,8 @@ function onMessage(raw) {
   }
   const kinds = Array.isArray(message?.kinds) ? message.kinds : []
   if (message?.type === "watching") {
+    // The answer to what was asked for before the page was hidden.
+    if (isHidden() && kinds.some((kind) => !unseen.kinds.includes(kind))) return
     if (lost) window.dispatchEvent(new Event(SERVER_BACK))
     lost = false
     // The stamp of one that is watched already may be of a change still to be told.
@@ -148,7 +156,32 @@ export function tellHere(read) {
   whereNow = read
 }
 
-const sendWatched = () => line.send({ watch: [...subscribers.keys()] })
+const isHidden = () => document.visibilityState === "hidden"
+
+function sendWatched() {
+  const kinds = [...subscribers.keys()]
+  if (!isHidden()) return line.send({ watch: kinds })
+  line.send({ watch: kinds.filter((kind) => unseen.kinds.includes(kind)), quiet: true })
+}
+
+/** Have the page hear of `kinds` that are watched also while it is hidden and `wanted()`. */
+export function hearHidden(kinds, wanted) {
+  Object.assign(unseen, { kinds, wanted })
+}
+
+/** Hidden, the page watches only what it shows outside itself, and all again once it is seen. */
+function onVisibility() {
+  if (!isHidden()) {
+    if (accepted.size && Date.now() - heardAt > QUIET_MS) line.lose()
+    else sendWatched()
+    return checkLinks()
+  }
+  if (!unseen.wanted()) return
+  const others = [...accepted].filter((kind) => !unseen.kinds.includes(kind))
+  for (const kind of others) accepted.delete(kind)
+  tell(others, "down")
+  sendWatched()
+}
 
 /** Several pollers start in one go: name the whole set once. */
 function queueWatched() {
@@ -160,10 +193,6 @@ function queueWatched() {
     sendWatched()
     line.open()
   })
-}
-
-function onVisibility() {
-  if (document.visibilityState === "visible") checkLinks()
 }
 
 // A socket that lost its network may stay open and silent.

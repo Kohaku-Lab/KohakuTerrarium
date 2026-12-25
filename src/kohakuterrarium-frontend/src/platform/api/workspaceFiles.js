@@ -94,13 +94,33 @@ export async function readWorkspaceImage(scope, path, options = {}) {
   return onlyImage(await readWorkspaceBlob(scope, path, options))
 }
 
-/** Read an image the creature saw anywhere on its machine (`file://` in the history). */
-export async function readSeenImage(scope, path, options = {}) {
+/** Read a file the creature saw anywhere on its machine, whether its session runs or not. */
+async function readSeen(scope, path, options) {
   const conversation = scope?.session && {
     conversation: scope.session,
     speaker: scope.creature || "",
   }
-  return onlyImage(await readBlob({ path, ...conversation }, options))
+  return readBlob({ path, ...conversation }, options)
+}
+
+/** Read an image the creature saw (`file://` in the history) by its whole path. */
+export async function readSeenImage(scope, path, options = {}) {
+  return onlyImage(await readSeen(scope, path, options))
+}
+
+/** The text at an artifact address of a session (`/api/sessions/…/artifacts/…`). */
+export async function readArtifactText(url, { signal } = {}) {
+  try {
+    const options = { signal, responseType: "blob" }
+    return (await api.get(url.replace(/^\/api/, ""), options)).data.text()
+  } catch (error) {
+    throw await toFileError(error)
+  }
+}
+
+/** Read a text file the creature saw by its whole path. */
+export async function readSeenText(scope, path, options = {}) {
+  return (await readSeen(scope, path, options)).text()
 }
 
 /**

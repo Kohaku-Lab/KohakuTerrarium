@@ -155,7 +155,8 @@ export function toolArgPieces(shown, { carded = false } = {}) {
       const file =
         PATH_KEYS.has(key) && typeof value === "string" ? fileTarget(call, args, value) : null
       const dot = team && at && WORDS.has(key) ? "· " : ""
-      const named = leads.includes(key) ? dot : `${key}=`
+      // The steps of a sub-agent have one line instead of arguments.
+      const named = leads.includes(key) ? dot : key === "info" ? "" : `${key}=`
       if (!file) return [{ text: `${named}${shown} `, file: null }]
       return [
         ...(named ? [{ text: named, file: null }] : []),

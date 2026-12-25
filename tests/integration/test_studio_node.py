@@ -527,6 +527,15 @@ async def _raise_creatures(
     assert folder.name not in marks
     await ask("raising.restore", at=at, files=["prompts/system.md"])
     assert prompt.read_text(encoding="utf-8") == before
+    kept = (await ask("raising.generations", at=at))["generations"]
+    assert [one["by"] for one in kept] == ["keeper", "hand"]
+    first = kept[-1]["id"]
+    paired = await ask("raising.compare", at=at, left=kept[0]["id"], right="")
+    assert len(paired["compared"]["sides"]) == 2
+    await ask("raising.say_to_both", at=at, messages=["Hi"])
+    assert (await ask("raising.end_comparison", at=at))["compared"] is None
+    await ask("raising.go_back", at=at, generation=first)
+    assert prompt.read_text(encoding="utf-8") == before
     elsewhere = str(script.root / "elsewhere")
     moved = await ask("raising.work_in", at=at, folder=elsewhere)
     assert moved["trial"]["works_in"] == elsewhere

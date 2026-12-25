@@ -1,13 +1,15 @@
 """A run that is stopped from outside: by Ctrl+C, or by a system that asks it to end."""
 
+import asyncio
 import signal
 import sys
 import threading
-from collections.abc import Iterator
+from collections.abc import Awaitable, Iterator
 from contextlib import contextmanager
 from types import FrameType
 
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.serving.ending import end_command_soon
 
 INTERRUPTED = 130
 # ``timeout``, ``docker stop``, systemd and a cancelled CI job; a terminal that closes;
@@ -42,6 +44,20 @@ class StoppedRun:
         finally:
             for number, handler in before.items():
                 signal.signal(number, handler)
+
+    async def ends_with(self, run: Awaitable[int]) -> int:
+        """The exit code of ``run``. For a script the process ends then, also when a
+        thread of a tool still waits for something."""
+        code = 1
+        try:
+            code = await run
+            return code
+        except asyncio.CancelledError:
+            code = self._code
+            raise
+        finally:
+            if self.by_script:
+                end_command_soon(code)
 
     def _end(self, number: int, frame: FrameType | None) -> None:
         if number != getattr(signal, "SIGBREAK", None):

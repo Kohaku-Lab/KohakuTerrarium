@@ -265,7 +265,9 @@ pub fn run() {
                         .hides_on_close() =>
                 {
                     api.prevent_close();
-                    let _ = window.hide();
+                    if let Some(main) = window.app_handle().get_webview_window("main") {
+                        crate::window::hide(&main);
+                    }
                 }
                 // Windows reports file drops through `page_drop` instead.
                 tauri::WindowEvent::DragDrop(drag) => {
