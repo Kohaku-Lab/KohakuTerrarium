@@ -31,6 +31,12 @@ export function toolPath(part) {
   return args.file_path || args.path || args.filename || ""
 }
 
+/** `toolPath`, or the whole path of the file that a call changed: its creature may work in
+ * another folder by now. */
+export function changedPath(part) {
+  return part.resultMeta?.change?.path || toolPath(part)
+}
+
 const BETWEEN = "\n⋯\n"
 
 /** {old, new} of one replacement as KT or another harness names it, else null. */
@@ -87,7 +93,7 @@ function touchOf(part) {
     const command = toolCommand(part)
     return command ? { action: failed(part) ? "errored" : "exec", path: "", command } : null
   }
-  const path = toolPath(part)
+  const path = changedPath(part)
   let action = null
   if (READ_TOOLS.has(part.name)) action = "read"
   else if (WRITE_TOOLS.has(part.name)) action = "wrote"

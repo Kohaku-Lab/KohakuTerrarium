@@ -11,6 +11,7 @@ from kohakuterrarium.session.json_safe import json_safe
 from kohakuterrarium.session.store.events.digest import COMPACT_TYPES
 from kohakuterrarium.session.unused import START_EVENTS
 from kohakuterrarium.terrarium.session.event_copy import comparable_event
+from kohakuterrarium.utils.moment import by_clock_here
 
 Pair = tuple[int, int]
 
@@ -152,13 +153,15 @@ def make_branch(
     machine: str,
     part: str,
     folders: tuple[str, str],
+    ahead: float = 0.0,
 ) -> AwayBranch:
     """Number the away rows as branches of their own and end them with a note.
 
     ``shown`` is the branch of each turn shown here, which stays the shown one if
     something was said here.
     ``highest`` tells the highest branch a turn has here. ``folders`` are where the
-    creature worked there and works here.
+    creature worked there and works here. The note tells its times by the clock here,
+    that of the other machine being ``ahead`` by so many seconds.
     """
     made = AwayBranch()
     numbers: dict[Pair, int] = {}
@@ -216,8 +219,8 @@ def make_branch(
             "file": "",
             "part": part,
             "machine": machine,
-            "since": spoken[0].get("ts"),
-            "until": spoken[-1].get("ts"),
+            "since": by_clock_here(spoken[0].get("ts"), ahead),
+            "until": by_clock_here(spoken[-1].get("ts"), ahead),
             "messages": _messages(said, made.path),
             "turn": turn,
             "here": shown.get(turn) if made.parted else None,

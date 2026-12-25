@@ -117,6 +117,10 @@ describe("changes", () => {
     expect(endsTurn(messages, 1, true)).toBe(true)
     expect(turnPaths(messages, 5, "/w")).toEqual(["/w/a.py", "/w/b.py"])
     expect(turnPaths(messages, 1, "/w")).toEqual(["/w/old.py"])
+    // It goes on in another folder now; the file is where it was written.
+    const change = { id: "c", path: "/far/old.py" }
+    const moved = [user(), says({ ...call("write", { path: "old.py" }), resultMeta: { change } })]
+    expect(turnPaths(moved, 1, "/w")).toEqual(["/far/old.py"])
   })
 
   it("rebuilds a change from the calls of every write tool", () => {

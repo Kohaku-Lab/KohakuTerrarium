@@ -12,7 +12,7 @@
 import { parsePatch, replacementHunk } from "@/design/diff/diffLines"
 import { startsTurn } from "@/features/chat/message/answers"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { toolPath } from "@/features/session/model/workspace/touchedFiles"
+import { changedPath } from "@/features/session/model/workspace/touchedFiles"
 import { fileKey, fullPath, pathBelow, pathKey } from "@/features/session/model/files/paths"
 
 const WRITE_TOOLS = new Set(["write", "edit", "multi_edit"])
@@ -23,7 +23,7 @@ const folderOf = (path) => path.slice(0, Math.max(0, path.lastIndexOf("/")))
 function writesIn(messages, take) {
   const visit = (part) => {
     if (WRITE_TOOLS.has(part?.name) && part.status === "done" && !part.error) {
-      const path = toolPath(part)
+      const path = changedPath(part)
       if (path) take(path, part)
     }
     for (const child of part?.children || []) visit(child)

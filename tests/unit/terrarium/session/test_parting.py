@@ -188,6 +188,20 @@ def test_nothing_is_added_when_the_away_side_said_nothing(two_sides, away):
     assert store.get_events("a") == before
 
 
+def test_the_time_alone_is_told_by_the_clock_of_the_host(two_sides):
+    """The clock of the other machine may be wrong by minutes."""
+    store, path = two_sides(
+        [_asks("one", 1)], [_asks("here", 2)], [_asks("away", 2), _answers("a", 2)]
+    )
+    part = SessionStore(path)
+    asked, answered = [e["ts"] for e in part.get_events("a") if e["turn_index"] == 2]
+    part.meta[PART_KEY] = dict(part.meta[PART_KEY]) | {"clock_ahead": 420}
+    part.close()
+    assert bring_into_file(store, path)
+    line = _line(store)
+    assert (line["since"], line["until"]) == (asked - 420, answered - 420)
+
+
 def test_a_part_that_comes_twice_is_added_once(two_sides):
     store, part = two_sides(
         [_asks("one", 1)], [_asks("here", 2)], [_asks("away", 2), _answers("a", 2)]

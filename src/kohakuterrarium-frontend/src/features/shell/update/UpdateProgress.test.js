@@ -11,6 +11,12 @@ import { _resetShellKindForTests, useShellKind } from "@/platform/device/useShel
 import { _resetTouchHistoryForTests } from "@/platform/navigation/touchHistory"
 import { useUpdateProgressStore } from "@/features/shell/update/store/updateProgress"
 
+let runs = "3.0.0"
+vi.mock("@/platform/api/api", async (original) => {
+  const api = await original()
+  return { ...api, configAPI: { ...api.configAPI, getDiagnostics: async () => ({ version: runs }) } }
+})
+
 const wait = (ms = 80) => new Promise((resolve) => setTimeout(resolve, ms))
 const shown = () => {
   const overlay = document.querySelector(".el-dialog")?.closest(".el-overlay")
@@ -82,6 +88,18 @@ it.each([
   expect(line().exists()).toBe(false)
   expect(document.querySelector("[data-test='update-message']").textContent).toBe("no space")
   expect(leaveButton().textContent).toContain("Close")
+})
+
+it("the finished window goes once the new version runs, and not for a lost line", async () => {
+  stream.onFrame({ phase: "done", status: "ok", version: "3.0.1", "restart-required": true })
+  await wait()
+  window.dispatchEvent(new Event("kt:server-back"))
+  await wait(400)
+  expect(shown()).toBe(true)
+  runs = "3.0.1"
+  window.dispatchEvent(new Event("kt:server-back"))
+  await wait(400)
+  expect(shown()).toBe(false)
 })
 
 it("each part of an update is named in the language of the page, not by the launcher's own word", async () => {
