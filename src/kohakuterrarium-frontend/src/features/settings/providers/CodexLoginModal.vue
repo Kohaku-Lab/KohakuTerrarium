@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" :title="t('codexLogin.title')" width="min(520px, calc(100vw - 2rem))" align-center :close-on-click-modal="false" @close="onCancel">
+  <el-dialog v-model="visible" :title="t('codexLogin.title')" width="min(520px, calc(100% - 2rem))" align-center :close-on-click-modal="false" @close="onCancel">
     <div v-if="phase === 'running' && !signIn" class="flex flex-col items-center gap-3 py-6 kt-text-body text-warm-500">
       <span class="i-carbon-renew text-2xl text-amber kohaku-pulse" aria-hidden="true" />
       <span>{{ t("codexLogin.starting") }}</span>

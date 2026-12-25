@@ -1,6 +1,6 @@
 <template>
-  <div class="px-4 py-3 flex items-center gap-4" :class="inline ? '' : 'flex-wrap gap-y-2 max-md:flex-col max-md:items-stretch max-md:gap-2'">
-    <div class="flex-1 min-w-0 [overflow-wrap:anywhere]" :class="inline ? '' : wraps ? 'md:basis-36' : 'md:basis-48'">
+  <div class="px-4 py-3 flex items-center gap-4" :class="inline ? 'flex-wrap gap-y-2' : 'flex-wrap gap-y-2 max-md:flex-col max-md:items-stretch max-md:gap-2'">
+    <div class="flex-1 min-w-0 [overflow-wrap:anywhere]" :class="inline ? 'basis-22' : wraps ? 'md:basis-36' : 'md:basis-48'">
       <div :id="nameId" class="kt-text-body font-medium" :class="off ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ title }}</div>
       <div v-if="hint" :id="hintId" class="kt-text-caption mt-0.5 text-warm-500 break-words">{{ hint }}</div>
       <slot name="detail" />
@@ -17,7 +17,7 @@ import { useRowName } from "@/design/settings/useRowName"
 
 /**
  * One setting: title, hint and an optional status line on the left, its control on the right.
- * The control drops under the text on phones and where the text gets too narrow, unless `inline` (a switch is small enough to stay).
+ * The control drops under the text on phones and where the text gets too narrow, unless `inline` (a switch is small enough to stay as long as the title has some room).
  * With `wraps` the control may shrink too; `atEnd` keeps it at the right end also under the text, as figures one compares. `off`: the setting has no effect at present, and is quiet but readable.
  */
 defineProps({

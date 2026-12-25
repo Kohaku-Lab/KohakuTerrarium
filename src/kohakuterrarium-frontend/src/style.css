@@ -247,7 +247,9 @@ html {
   background: var(--color-bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  height: 100%;
+  /* The screen as it is now, also while a browser puts its bars away. */
+  height: 100dvh;
+  container: kt-screen / size;
   /* Disable Android WebView / Chrome mobile "Font Boosting" (a.k.a.
    * text autosizing).  Without this, any text inside a narrow flex
    * column — chat textarea, settings tab strip, sidebar lists —
@@ -272,10 +274,16 @@ html {
      buttons from accidentally zooming the whole viewport. */
   touch-action: manipulation;
 }
-/* A browser that puts its bar away leaves the page more height. */
-@media (pointer: coarse) {
-  html {
-    height: 100dvh;
+/* One hundredth of the screen in pixels of the page, which the user may have made larger
+   (`platform/device/pageZoom.js`). The build puts them in place of `vh` and `vw`. */
+:root {
+  --kt-zoom: 1;
+  --kt-vh: calc(1vh / var(--kt-zoom));
+  --kt-vw: calc(1vw / var(--kt-zoom));
+}
+@supports (height: 1dvh) {
+  :root {
+    --kt-vh: calc(1dvh / var(--kt-zoom));
   }
 }
 

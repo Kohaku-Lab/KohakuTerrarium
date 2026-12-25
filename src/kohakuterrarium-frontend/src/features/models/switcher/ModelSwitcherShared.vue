@@ -195,7 +195,7 @@ const list = ref(null)
 const { isCompact } = useDensity()
 
 const drawerDirection = computed(() => (isCompact.value ? "btt" : "rtl"))
-const drawerSize = computed(() => (isCompact.value ? "85%" : "min(640px, 90vw)"))
+const drawerSize = computed(() => (isCompact.value ? "85%" : "min(640px, 90%)"))
 
 const draftProvider = ref("")
 const draftPreset = ref("")

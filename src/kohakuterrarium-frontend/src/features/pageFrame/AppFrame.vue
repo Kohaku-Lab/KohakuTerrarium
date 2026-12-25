@@ -45,7 +45,7 @@
       <div v-else-if="srcdoc === null" class="app-frame-notice text-warm-400">{{ t("app.loading") }}</div>
       <iframe v-else :key="frameKey" ref="frame" class="app-frame-iframe" :title="appTitle" :sandbox="inPhone ? PHONE_SANDBOX : SANDBOX" referrerpolicy="no-referrer" :srcdoc="srcdoc" :style="frameStyle" data-test="app-frame-iframe" @load="askForPlace" @mouseenter="bridge.setHovering(true)" @mouseleave="bridge.setHovering(false)" @focus="bridge.noteInteraction()" />
     </div>
-    <el-dialog v-model="sourceOpen" :title="t('app.sourceTitle', { title: appTitle })" width="min(860px, 94vw)" append-to-body data-test="app-frame-source-dialog">
+    <el-dialog v-model="sourceOpen" :title="t('app.sourceTitle', { title: appTitle })" width="min(860px, 94%)" append-to-body data-test="app-frame-source-dialog">
       <pre class="app-frame-source">{{ sourceHtml }}</pre>
     </el-dialog>
   </div>

@@ -741,6 +741,7 @@ const waitingPhaseLabel = computed(() => {
 }
 @media (pointer: coarse) {
   .chat-msg-actions {
+    flex-wrap: wrap;
     position: static !important;
     bottom: auto !important;
     margin-top: 0.4rem;

@@ -5,10 +5,14 @@
  * desktop unless the window is narrow. The user may choose instead, for this
  * browser only (`kt.density.override`): `auto`, `compact` (the phone layout),
  * `desktop`, or a desktop density (`regular`, `expansive`).
+ *
+ * A page the user made larger has less room on the same screen, and is laid out for that
+ * room. Made smaller, a phone stays a phone.
  */
 
 import { computed, ref } from "vue"
 
+import { ownPx } from "@/platform/device/pageZoom"
 import { isTouchScreen } from "@/platform/device/shellRule"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
@@ -18,7 +22,7 @@ const FLAT_MAX = 480
 const OVERRIDE_KEY = "kt.density.override"
 export const SHELL_OVERRIDES = ["auto", "compact", "desktop", "regular", "expansive"]
 
-/** Map a pointer and a viewport to `{ kind: "touch" | "desktop", columns }`. */
+/** Map a pointer and the room of the page to `{ kind: "touch" | "desktop", columns }`. */
 export function shellFor({ coarse, width, height }) {
   if (!isTouchScreen({ coarse, width })) return { kind: "desktop", columns: 1 }
   const one = !coarse || width < TWO_COLUMNS_MIN || height <= FLAT_MAX
@@ -58,13 +62,22 @@ function initialize() {
   window.addEventListener("storage", (e) => e.key === OVERRIDE_KEY && readOverride())
 }
 
-const automatic = computed(() => shellFor({ coarse: coarse.value, ...viewport.value }))
+const least = (px) => Math.min(px, ownPx(px))
+const automatic = computed(() => {
+  const { width, height } = viewport.value
+  return shellFor({ coarse: coarse.value, width: least(width), height: least(height) })
+})
 const shell = computed(() => {
   if (override.value === "auto") return automatic.value
   if (override.value !== "compact") return { kind: "desktop", columns: 1 }
   return { ...automatic.value, kind: "touch" }
 })
 const compact = computed(() => shell.value.kind === "touch")
+// Told by the screen alone: what it depended on the size of the page would change it again.
+const phoneSized = computed(() => {
+  if (override.value !== "auto") return override.value === "compact"
+  return isTouchScreen({ coarse: coarse.value, width: viewport.value.width })
+})
 
 function setOverride(value) {
   if (!SHELL_OVERRIDES.includes(value)) return
@@ -84,7 +97,10 @@ export function useShellKind() {
     automaticCompact: computed(() => automatic.value.kind === "touch"),
     /** Whether the touch shell is used with a finger, whose keyboard is on the screen; a narrow window has a real one. */
     byFinger: computed(() => compact.value && coarse.value),
-    width: computed(() => viewport.value.width),
+    /** Whether the page has the size the user chose for a phone, not the one for a desktop. */
+    phoneSized,
+    /** The width of the page in pixels of its own. */
+    width: computed(() => ownPx(viewport.value.width)),
     override,
     setOverride,
   }

@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
+import { ownPx } from "@/platform/device/pageZoom"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
 
 const SIDEWAYS_MIN = 560
@@ -7,7 +8,7 @@ const FLAT_MAX = 480
 const STRIP_MIN = 400
 
 /**
- * How much of the screen a phone session has: `sideways` when the phone lies
+ * How much room a phone session has: `sideways` when the phone lies
  * on its side, `strip` whether there is height for the strip over the
  * composer, and `tight` when a question may take only one line.
  */
@@ -18,8 +19,10 @@ export function useSessionRoom() {
   onMounted(() => window.addEventListener("resize", measure))
   onBeforeUnmount(() => window.removeEventListener("resize", measure))
 
-  const visible = computed(() => size.value.height - keyboard.covered.value)
-  const sideways = computed(() => size.value.width >= SIDEWAYS_MIN && visible.value <= FLAT_MAX)
+  const visible = computed(() => ownPx(size.value.height - keyboard.covered.value))
+  const sideways = computed(
+    () => ownPx(size.value.width) >= SIDEWAYS_MIN && visible.value <= FLAT_MAX,
+  )
   return {
     keyboard: keyboard.isOpen,
     sideways,

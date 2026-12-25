@@ -135,6 +135,21 @@
   min-width: 0;
 }
 
+/* Where one line of the conversation is worth more than a line for the buttons, all share one. */
+@media (pointer: coarse) and (max-height: 240px) and (min-width: 360px) {
+  .kt-chat-composer__shell.is-stacked {
+    flex-wrap: nowrap;
+  }
+  .kt-chat-composer__shell.is-stacked textarea {
+    order: 0;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .kt-chat-composer__toolbar {
+    flex: 0 1 auto;
+  }
+}
+
 /* In a narrow column the toolbar has a row of its own between the text and the buttons. */
 @container (max-width: 24rem) {
   .kt-chat-composer__shell.is-stacked.is-desktop textarea {
