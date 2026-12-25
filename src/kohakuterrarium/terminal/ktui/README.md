@@ -324,12 +324,12 @@ The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launc
 | `m` | the creature's model |
 | `t` | stop the creature, or start it again |
 | `x` | remove the creature or the channel whose name is selected |
-| `e` | change the channel, or how many the creature may spawn |
+| `e` | change the channel, when a creature reads it, or how many it may spawn |
 | `b` | whether the creature asks before it changes something |
 | `a` | add a creature |
 | `n` | a new channel |
 | `u` | undo the last change to a channel or to who sends or listens |
-| `i` | invite an agent outside KT; who was invited |
+| `i` | connect Claude Code, Codex, agy …; who is here |
 | `p` | another picture for the creature |
 | `d` | let the creature become two, with the same past |
 | `g` | have the second one tell the first what it learned, and leave |

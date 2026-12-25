@@ -34,6 +34,20 @@ def named(actions: list[dict]) -> list[dict]:
     return [{**action, "label": say(action["label"])} for action in actions]
 
 
+class AtLimit:
+    """What a conversation knows of the limit its creature stopped at, live and in a replay."""
+
+    # a limit ended its last turn, or only a side conversation (MORE_BESIDE), and the
+    # user can allow more
+    more: bool | str = False
+
+    def went_on(self) -> None:
+        """The creature said or did something, so no limit holds its turns. A turn that a
+        limit let do nothing does not come here."""
+        if self.more is True:
+            self.more = False
+
+
 @dataclass
 class Message:
     """A user message or reply in the transcript: what copy / edit / retry act on."""

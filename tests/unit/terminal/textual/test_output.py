@@ -90,7 +90,7 @@ async def test_answers_of_commands_and_results_stand_in_the_tab_of_their_creatur
             "/help",
             "/nope",
             "side conversation side-1",
-            "failure",
+            "Failure",
             "3 results delivered · read ×2 · bash ×1",
             "built",
             "The answer goes on and ends",
