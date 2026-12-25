@@ -13,11 +13,9 @@ tags:
 
 做完之後，你會有一份生態瓶設定檔，裡面是兩隻生物和幾個頻道。在終端機介面裡執行，就看得到訊息從一隻傳到另一隻。
 
-**先決條件：** [第一隻生物](first-creature.md)。你已經安裝好
-`kt-biome`，也能用 `kt ui` 啟動一隻生物。
+**先決條件：** [第一隻生物](first-creature.md)。你已經安裝好 `kt-biome`，也能用 `kt ui` 啟動一隻生物。
 
-生態瓶是**執行引擎**：誰連著誰、輸出送到哪裡、生物什麼時候開始和結束、對話存在哪裡，都由它管。它自己不問模型，也不做判斷；思考的是裡面的生物。詳細的說明在
-[生態瓶](../concepts/multi-agent/terrarium.md)。
+生態瓶是**執行引擎**：誰連著誰、輸出送到哪裡、生物什麼時候開始和結束、對話存在哪裡，都由它管。它自己不問模型，也不做判斷；思考的是裡面的生物。詳細的說明在[生態瓶](../concepts/multi-agent/terrarium.md)。
 
 ## 步驟 1：建立資料夾
 
@@ -25,8 +23,7 @@ tags:
 mkdir -p terrariums
 ```
 
-設定檔放哪裡都可以，習慣上放在生物旁邊的
-`terrariums/` 資料夾。
+設定檔放哪裡都可以，習慣上放在生物旁邊的 `terrariums/` 資料夾。
 
 ## 步驟 2：撰寫生態瓶設定
 
@@ -74,8 +71,7 @@ terrarium:
 - `can_send`：這隻生物的 `send_channel` 工具能送到哪些頻道。沒寫在這裡的，一般生物送不進去；特權生物哪裡都能送。
 - 頻道只在 `channels:` 裡寫一次，可以加一行說明。每一則訊息，所有收聽的生物都會收到。
 
-`system_prompt:` 會接在繼承來的提示詞後面。這裡直接寫在設定檔裡，是為了讓整個例子在同一頁；平常建議用
-`system_prompt_file:`。
+`system_prompt:` 會接在繼承來的提示詞後面。這裡直接寫在設定檔裡，是為了讓整個例子在同一頁；平常建議用 `system_prompt_file:`。
 
 ## 步驟 3：執行它
 
@@ -99,8 +95,7 @@ write a one-paragraph product description for a smart kettle
 
 ## 步驟 5：用輸出接線讓交接更可靠
 
-要看情況決定的事，適合用頻道，例如 reviewer 要說「可以了」還是「再改」。但 writer 到 reviewer 這一段**每次都一樣**：writer 一寫完，reviewer 就該看到。如果要靠模型記得呼叫
-`send_channel("review", ...)`，團隊最常就是在這裡卡住。
+要看情況決定的事，適合用頻道，例如 reviewer 要說「可以了」還是「再改」。但 writer 到 reviewer 這一段**每次都一樣**：writer 一寫完，reviewer 就該看到。如果要靠模型記得呼叫 `send_channel("review", ...)`，團隊最常就是在這裡卡住。
 
 這種時候用**輸出接線**：在設定檔裡寫明這條線，writer 每一輪結束，引擎就把它的回答直接交給 reviewer（一個 `creature_output` 事件），兩邊都不用呼叫 `send_channel`。
 

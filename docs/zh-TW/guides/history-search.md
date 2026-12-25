@@ -54,10 +54,8 @@ tags:
 
 可用的簡短模型名稱如下。供應商沒有的名稱會出錯：
 
-- `model2vec`：`@tiny`（約 2 MB）、`@base`（8 MB）、`@retrieval`（為搜尋而做）、`@best`、
-  `@multilingual`（101 種語言）、`@multilingual-best`（51 種語言，沒有選擇時用它）、`@science`（論文）。
-- `sentence-transformer`：`@tiny`、`@small`、`@base`（沒有選擇時用它）、`@nomic`、`@gemma`、
-  `@multilingual`（70 多種語言）。
+- `model2vec`：`@tiny`（約 2 MB）、`@base`（8 MB）、`@retrieval`（為搜尋而做）、`@best`、`@multilingual`（101 種語言）、`@multilingual-best`（51 種語言，沒有選擇時用它）、`@science`（論文）。
+- `sentence-transformer`：`@tiny`、`@small`、`@base`（沒有選擇時用它）、`@nomic`、`@gemma`、`@multilingual`（70 多種語言）。
 - `api`：服務自己的模型名稱；沒有選擇時用 `text-embedding-3-small`。
 
 也可以寫 Hugging Face 上的模型路徑。

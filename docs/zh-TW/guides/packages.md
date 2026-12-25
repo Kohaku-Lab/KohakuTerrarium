@@ -369,7 +369,7 @@ kt install ./my-pack.zip
 kt install https://github.com/you/my-pack/archive/refs/tags/v0.2.0.zip
 ```
 
-裝檔案裡的套件，放最上層或某資料夾都行。網頁上**選 zip 檔…**從你手邊裝置上傳。
+裝檔案裡的套件，放最上層或某資料夾都行。網頁上**選 zip 檔…** 從你手邊裝置上傳。
 
 ### 本地路徑（editable）
 

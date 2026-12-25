@@ -156,7 +156,7 @@ kt-link ask user --id q_1a2b3c --close "選藍色"
 - 它離開後它加的生物留下。
 - KT 不計算也不限制共生者和生物間的訊息數。兩個有訊息就回的 agent 可能一直聊，請告訴它們何時停。
 
-要請它離開，用**連接 Claude Code、Codex、agy…**的名單、ktui 的 `/invite`，或 `kt link list` 和 `kt link remove NAME`。之後它的金鑰打不開任何東西。
+要請它離開，用**連接 Claude Code、Codex、agy…** 的名單、ktui 的 `/invite`，或 `kt link list` 和 `kt link remove NAME`。之後它的金鑰打不開任何東西。
 
 ## 來訪結束，或看起來結束了
 

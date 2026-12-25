@@ -12,11 +12,9 @@ tags:
 
 ## 它是什麼
 
-[生態瓶](terrarium.md)的形狀不是固定的。有哪些生物、它們之間有哪些頻道、誰和誰共用一段對話，
-都可以在執行中改變，**不用重啟**，沒受影響的生物不會重建，歷史也不會丟。
+[生態瓶](terrarium.md)的形狀不是固定的。有哪些生物、它們之間有哪些頻道、誰和誰共用一段對話，都可以在執行中改變，**不用重啟**，沒受影響的生物不會重建，歷史也不會丟。
 
-引擎把整個系統看成一張由生物和頻道組成的**圖**。圖裡每一塊連在一起的部分有自己的
-「graph id」、自己的共用 environment 和自己的對話紀錄。連接關係改變時，引擎這樣反應：
+引擎把整個系統看成一張由生物和頻道組成的**圖**。圖裡每一塊連在一起的部分有自己的「graph id」、自己的共用 environment 和自己的對話紀錄。連接關係改變時，引擎這樣反應：
 
 - 加入一隻新生物：預設自己成一塊；呼叫的一方有指定的話，加進指定的那一塊。
 - 新的接線跨了兩塊：兩塊**自動合併**（對話紀錄也併成一份）。
@@ -37,9 +35,7 @@ tags:
 
 ## 怎麼理解「圖」
 
-每一塊連在一起的部分就是一張**圖**。兩隻生物在同一張圖裡，代表它們之間可以經由下面三種關係連到：
-共用的頻道（聽或送）、父子關係（一隻生了另一隻），或同一組對話成員
-（使用者用熱插拔或合併配方放進同一段對話的生物）。圖是下面這些事的單位：
+每一塊連在一起的部分就是一張**圖**。兩隻生物在同一張圖裡，代表它們之間可以經由下面三種關係連到：共用的頻道（聽或送）、父子關係（一隻生了另一隻），或同一組對話成員（使用者用熱插拔或合併配方放進同一段對話的生物）。圖是下面這些事的單位：
 
 - **共用 environment。** 在一張圖裡宣告的頻道放在那張圖的 `Environment`，只有圖裡的生物看得到。
 - **對話。** 一個 `.kohakutr` 檔對應一張圖。同一張圖裡的生物共用歷史，不同圖的不共用。
@@ -60,29 +56,19 @@ tags:
 | `Terrarium.disconnect(a, b, ...)` | 可能分裂 | 分裂側的記帳 |
 | 從頻道拿掉一條線：關係圖頁面、ktui、`group_channel` | 可能分裂：那隻生物不再收聽或發言，其他生物照舊 | 分裂側的記帳 |
 
-同樣的修改也可以透過[群組工具](../glossary.md#group-tools--群組工具)
-（`group_add_node`、`group_remove_node`、`group_control_node`、
-`group_channel`、`group_wire`）提供給圖中的生物。
-這些工具合起來就是圖裡面的**圖編輯器**：生物靠呼叫工具在執行中改自己的團隊，
-[特權節點](privileged-node.md)可以改整張圖。每一次修改都會發出 `EngineEvent`，
-讓旁觀者和執行期提示詞跟上。
+同樣的修改也可以透過[群組工具](../glossary.md#group-tools--群組工具)（`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`）提供給圖中的生物。這些工具合起來就是圖裡面的**圖編輯器**：生物靠呼叫工具在執行中改自己的團隊，[特權節點](privileged-node.md)可以改整張圖。每一次修改都會發出 `EngineEvent`，讓旁觀者和執行期提示詞跟上。
 
 ## 自動合併
 
 跨圖做 connect 時會合併。引擎會：
 
 1. 在拓樸層聯集兩張圖（生物 id、頻道宣告、listen / send 邊）。
-2. 聯集兩個 `Environment`：每一個頻道物件從被丟棄的圖搬到存活的
-   environment，已存在的頻道觸發器對著存活的 env 重新注入。
-3. 把兩個對話儲存合併為存活圖路徑下一個新的 store。每一個事
-   件從兩個舊 store 複製到新 store；新 store 的 meta 記下
-   `parent_session_ids` 與 `merged_at` 時間戳。
+2. 聯集兩個 `Environment`：每一個頻道物件從被丟棄的圖搬到存活的 environment，已存在的頻道觸發器對著存活的 env 重新注入。
+3. 把兩個對話儲存合併為存活圖路徑下一個新的 store。每一個事件從兩個舊 store 複製到新 store；新 store 的 meta 記下 `parent_session_ids` 與 `merged_at` 時間戳。
 4. 把每一隻受影響的生物的 `graph_id` 重指向存活圖。
-5. 發出 `TOPOLOGY_CHANGED` 事件，附 `kind="merge"`、`old_graph_ids`、
-   `new_graph_ids`、`affected_creatures`。
+5. 發出 `TOPOLOGY_CHANGED` 事件，附 `kind="merge"`、`old_graph_ids`、`new_graph_ids`、`affected_creatures`。
 
-合併之後，被丟棄的圖上原有頻道的流量都會經過合併後的 environment 路
-由，而對話寫入會指向合併後的 store。
+合併之後，被丟棄的圖上原有頻道的流量都會經過合併後的 environment 路由，而對話寫入會指向合併後的 store。
 
 ## 自動分裂
 
@@ -90,15 +76,9 @@ tags:
 
 1. 在 mutation 後的拓樸上計算連通分量。
 2. 最大分量保留原 graph id。其他分量鑄造新 id。
-3. 為每一個新分量分配新的 `Environment`，並把該分量的拓樸頻道註冊到
-   新 env 裡。
-4. 對每一隻受影響的生物：把 `creature.graph_id` 指向它的新分量、把
-   它的 agent 與 executor 綁到新 env、把它的每一個頻道監聽觸發器對
-   著新 env 的頻道物件拆掉重注入（讓訊息在正確的活動 registry 上流
-   動）。
-5. 把分裂前的對話儲存複製到每一個新分量的路徑下。每一個子
-   store 都繼承完整的分裂前歷史，meta 記下 `parent_session_ids` 與
-   `split_at` 時間戳。
+3. 為每一個新分量分配新的 `Environment`，並把該分量的拓樸頻道註冊到新 env 裡。
+4. 對每一隻受影響的生物：把 `creature.graph_id` 指向它的新分量、把它的 agent 與 executor 綁到新 env、把它的每一個頻道監聽觸發器對著新 env 的頻道物件拆掉重注入（讓訊息在正確的活動 registry 上流動）。
+5. 把分裂前的對話儲存複製到每一個新分量的路徑下。每一個子 store 都繼承完整的分裂前歷史，meta 記下 `parent_session_ids` 與 `split_at` 時間戳。
 6. 發出 `TOPOLOGY_CHANGED` 事件，附 `kind="split"` 與新的 graph id。
 
 分開時歷史不會遺失，只是複製一份；之後的對話從同一個起點各走各的。
@@ -107,8 +87,7 @@ tags:
 
 ## 恢復：圖存在對話裡
 
-對話保存圖最後的樣子：每隻生物和它執行用的設定、工作資料夾與權限、誰建立了誰、有哪些頻道、
-誰監聽、誰能送，以及輸出接線。`kt resume` 和其他恢復方式都照著它重建，再放回保存的對話。
+對話保存圖最後的樣子：每隻生物和它執行用的設定、工作資料夾與權限、誰建立了誰、有哪些頻道、誰監聽、誰能送，以及輸出接線。`kt resume` 和其他恢復方式都照著它重建，再放回保存的對話。
 
 意思是：
 
@@ -119,11 +98,7 @@ tags:
 
 ## 誰可以變更什麼
 
-生物變更自己的團隊：它衍生的生物、它們再衍生的生物，以及它們建立的頻道。
-[特權節點](privileged-node.md)變更整張圖，其他特權節點除外。使用者加入的生物是
-特權；生成出來的不是，底下可以活著多少生物[有上限](privileged-node.md#團隊可以長多大)。會把圖切成兩半的變更
-留給特權節點與使用者。完整表格見
-[特權節點](privileged-node.md#誰可以做什麼)。
+生物變更自己的團隊：它衍生的生物、它們再衍生的生物，以及它們建立的頻道。[特權節點](privileged-node.md)變更整張圖，其他特權節點除外。使用者加入的生物是特權；生成出來的不是，底下可以活著多少生物[有上限](privileged-node.md#團隊可以長多大)。會把圖切成兩半的變更留給特權節點與使用者。完整表格見[特權節點](privileged-node.md#誰可以做什麼)。
 
 ## 旁觀
 
@@ -132,24 +107,18 @@ tags:
 - `CREATURE_STARTED` / `CREATURE_STOPPED`
 - `OUTPUT_WIRE_ADDED` / `OUTPUT_WIRE_REMOVED`
 - `PARENT_LINK_CHANGED`
-- `TOPOLOGY_CHANGED`（merge / split / nothing，附帶新舊 graph id 與
-  受影響的生物）
+- `TOPOLOGY_CHANGED`（merge / split / nothing，附帶新舊 graph id 與受影響的生物）
 - `CREATURE_ADDED` / `CREATURE_TURN` / `CHANNEL_MESSAGE`
 
-訂閱的一方用 `EventFilter` 按種類、生物 id、graph id、頻道過濾。網頁介面用這條事件流更新即時面板；
-執行期提示詞在圖改變時用它刷新受影響生物的系統提示詞（所以特權節點看到的圖永遠是最新的）。
+訂閱的一方用 `EventFilter` 按種類、生物 id、graph id、頻道過濾。網頁介面用這條事件流更新即時面板；執行期提示詞在圖改變時用它刷新受影響生物的系統提示詞（所以特權節點看到的圖永遠是最新的）。
 
 ## 不用硬用它
 
-執行中完全不改的固定配方是最簡單的用法，也是好的預設。只有工作本身會變動時
-（團隊長什麼樣要做了才知道的開放研究、一段對話把另一段拉進來幫忙、邊分支邊合併的平行探索），
-才需要熱插拔和群組工具。
+執行中完全不改的固定配方是最簡單的用法，也是好的預設。只有工作本身會變動時（團隊長什麼樣要做了才知道的開放研究、一段對話把另一段拉進來幫忙、邊分支邊合併的平行探索），才需要熱插拔和群組工具。
 
 ## 延伸閱讀
 
 - [生態瓶](terrarium.md)：圖所在的執行引擎。
 - [特權節點](privileged-node.md)：使用群組工具的特權生物。
-- [圖與對話](../impl-notes/graph-and-sessions.md)：
-  合併和分開的整理工作怎麼實作的。
-- [內建功能參考：group_* 工具](../../reference/builtins.md)：
-  每個群組工具。
+- [圖與對話](../impl-notes/graph-and-sessions.md)：合併和分開的整理工作怎麼實作的。
+- [內建功能參考：group_* 工具](../../reference/builtins.md)：每個群組工具。

@@ -649,15 +649,12 @@ spawn:
   limit: 4             # 從 0 起的整數，或 unlimited
 ```
 
-第 n 代的生物底下可以有 `floor(first * ratio^(n-1))` 隻活著的生物，孩子的孩子也算。
-特權生物生成的是第 1 代。到 0 時該生物沒有 `group_add_node`。
+第 n 代的生物底下可以有 `floor(first * ratio^(n-1))` 隻活著的生物，孩子的孩子也算。特權生物生成的是第 1 代。到 0 時該生物沒有 `group_add_node`。
 
-- `first`、`ratio`：這隻生物底下整條線的規則。只看一條線最上面那隻，也就是不由其他
-  生物生成的那隻。沒寫的就用整個 KT 的值。
+- `first`、`ratio`：這隻生物底下整條線的規則。只看一條線最上面那隻，也就是不由其他生物生成的那隻。沒寫的就用整個 KT 的值。
 - `limit`：只給這隻生物的數字，取代規則。特權生物沒有上限，會忽略它。
 
-整個 KT 的值在設定裡 (網頁的「行為」、`kt ui` 的 Spawned creatures)，也可以用
-[`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
+整個 KT 的值在設定裡 (網頁的「行為」、`kt ui` 的 Spawned creatures)，也可以用 [`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
 
 ```json
 { "first": 16, "ratio": 0.5 }
@@ -665,13 +662,11 @@ spawn:
 
 [worker](../guides/laboratory.md#對每台電腦都有效的設定) 上的生物用主機的值。
 
-被衍生的生物，自己的設定只看 `limit`，而且只能降低規則給它的數字。見
-[特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
+被衍生的生物，自己的設定只看 `limit`，而且只能降低規則給它的數字。見[特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
 
 ### 頻道訊息什麼時候讀
 
-在聽一個頻道的每隻生物都會收到每則訊息。這裡決定誰立刻讀，也就是為它開一輪；
-其他生物稍後把收到的一起讀。
+在聽一個頻道的每隻生物都會收到每則訊息。這裡決定誰立刻讀，也就是為它開一輪；其他生物稍後把收到的一起讀。
 
 | 訊息 | 立刻讀的 |
 |---|---|
@@ -680,9 +675,7 @@ spawn:
 | 使用者寫的，沒有點名 | 正在對話的：最近 3 個輪內在這個頻道寫過。一隻都沒有時，所有生物 |
 | 生物寫的，沒有點名 | 唯一的另一個監聽者。有好幾隻在聽時，沒有。配方的 `root` 每個頻道都聽，旁邊有其他監聽者時不算。生物還欠生成它的那隻一個回答時，那隻也會立刻讀 |
 
-頻道安靜 60 秒，或累積 10 則時，生物就讀等著它的訊息，但離上次這樣讀至少隔 3 分鐘。
-它為了別的事開始的輪，或正在進行的輪，會順便帶上。等著的訊息跟對話一起保存，
-重新啟動不會遺失。數字和規則都能改：
+頻道安靜 60 秒，或累積 10 則時，生物就讀等著它的訊息，但離上次這樣讀至少隔 3 分鐘。它為了別的事開始的輪，或正在進行的輪，會順便帶上。等著的訊息跟對話一起保存，重新啟動不會遺失。數字和規則都能改：
 
 ```yaml
 # 寫在配方的頻道
@@ -707,13 +700,9 @@ attention:
   alarm: { quiet_seconds: 10, pause_seconds: 0 }
 ```
 
-沒寫的欄位，依序看：頻道的 `members`、生物的設定、頻道、整個 KT。用 `named` 時，沒點到名的
-訊息會等到別的事開始一輪。
+沒寫的欄位，依序看：頻道的 `members`、生物的設定、頻道、整個 KT。用 `named` 時，沒點到名的訊息會等到別的事開始一輪。
 
-整個 KT 的值在設定裡（網頁的「行為」、`kt ui` 的「頻道訊息」），也可以用
-[`kt config attention`](cli.md#kt-config-attention) 改，存在 `~/.kohakuterrarium/attention.json`。
-worker 上的生物用主機的值。頻道和成員各自的設定在頻道的成員那裡和關係圖裡，會跟著對話保存，
-從它做成的配方也會帶上。
+整個 KT 的值在設定裡（網頁的「行為」、`kt ui` 的「頻道訊息」），也可以用 [`kt config attention`](cli.md#kt-config-attention) 改，存在 `~/.kohakuterrarium/attention.json`。worker 上的生物用主機的值。頻道和成員各自的設定在頻道的成員那裡和關係圖裡，會跟著對話保存，從它做成的配方也會帶上。
 
 `group_send`、輸出接線和暫停中的生物不受影響。別人聊天不會叫醒 Gems（[什麼時候醒來](../guides/gems.md#什麼時候醒來)）。
 
@@ -721,23 +710,17 @@ worker 上的生物用主機的值。頻道和成員各自的設定在頻道的�
 
 ## 節點 process (`node.json`)
 
-伺服器（`kt web`、`kt serve`、`kt app`）讓生物在單獨的 process 裡執行，也可以在伺服器自己的 process 裡執行。
-在設定（行為 → 進階 → 生物在哪裡執行）、用 [`kt config node`](cli.md#kt-config-node)
-或在 `~/.kohakuterrarium/node.json` 裡選擇：
+伺服器（`kt web`、`kt serve`、`kt app`）讓生物在單獨的 process 裡執行，也可以在伺服器自己的 process 裡執行。在設定（行為 → 進階 → 生物在哪裡執行）、用 [`kt config node`](cli.md#kt-config-node) 或在 `~/.kohakuterrarium/node.json` 裡選擇：
 
 ```json
 { "process": "same", "idle_minutes": 15 }
 ```
 
-- `separate`（預設）：生物卡住自己的 process 時頁面仍然有反應；那個 process 結束時，KT 會重新啟動它並開啟
-  它的對話。每個帳號一個 process，各約 60 MB；兩種方式下一隻生物都約占 3 MB。
+- `separate`（預設）：生物卡住自己的 process 時頁面仍然有反應；那個 process 結束時，KT 會重新啟動它並開啟它的對話。每個帳號一個 process，各約 60 MB；兩種方式下一隻生物都約占 3 MB。
 - `same`：一個 process 做所有事，省下這些記憶體。生物卡住或結束這個 process 時，頁面也一起停下。
-- `idle_minutes`（預設 15；`0` 表示從不）：有[帳號](../guides/authentication.md)時，帳號的 process 這麼多
-  分鐘沒有事做就會結束，帳號需要時再啟動。沒有帳號時它一直執行。
+- `idle_minutes`（預設 15；`0` 表示從不）：有[帳號](../guides/authentication.md)時，帳號的 process 這麼多分鐘沒有事做就會結束，帳號需要時再啟動。沒有帳號時它一直執行。
 
-伺服器在啟動時讀取；環境變數 `KT_NODE_PROCESS` 優先於檔案。Android 上一切都在同一個 process 裡。
-`kt run` 不使用它。process 結束時會發生什麼，見
-[Serving](../guides/serving.md#讓生物在自己的-process-裡執行)。
+伺服器在啟動時讀取；環境變數 `KT_NODE_PROCESS` 優先於檔案。Android 上一切都在同一個 process 裡。`kt run` 不使用它。process 結束時會發生什麼，見 [Serving](../guides/serving.md#讓生物在自己的-process-裡執行)。
 
 ---
 
@@ -757,10 +740,7 @@ worker 上的生物用主機的值。頻道和成員各自的設定在頻道的�
 
 ## 記錄檔 (`logs.json`)
 
-KT 的每個 process 有東西要記錄時，會在 `~/.kohakuterrarium/logs/` 裡建立一個檔案。會執行一段時間的
-程式（伺服器、worker、終端機裡的對話）在啟動半分鐘後、之後每天一次，在背景刪掉舊的檔案。
-在設定（網頁：檔案；`kt ui`：Log files）、用 [`kt config logs`](cli.md#kt-config-logs)
-或在 `~/.kohakuterrarium/logs.json` 裡改天數：
+KT 的每個 process 有東西要記錄時，會在 `~/.kohakuterrarium/logs/` 裡建立一個檔案。會執行一段時間的程式（伺服器、worker、終端機裡的對話）在啟動半分鐘後、之後每天一次，在背景刪掉舊的檔案。在設定（網頁：檔案；`kt ui`：Log files）、用 [`kt config logs`](cli.md#kt-config-logs) 或在 `~/.kohakuterrarium/logs.json` 裡改天數：
 
 ```json
 { "keep_days": 30 }
@@ -768,9 +748,7 @@ KT 的每個 process 有東西要記錄時，會在 `~/.kohakuterrarium/logs/` �
 
 - `keep_days`（預設 30）：從檔案的最後一行算起的天數。`0` 表示全部保留。
 - 空的檔案一天後刪除。
-- 仍在執行的 process 的檔案會留下；不是 KT 自己命名的檔案
-  （`2026-12-23_101500_pid4242_1a2b3c4d.log`）、子資料夾裡的東西和連結也會留下。`logs`
-  資料夾本身是連結時，什麼都不刪。
+- 仍在執行的 process 的檔案會留下；不是 KT 自己命名的檔案（`2026-12-23_101500_pid4242_1a2b3c4d.log`）、子資料夾裡的東西和連結也會留下。`logs` 資料夾本身是連結時，什麼都不刪。
 
 ---
 
@@ -806,16 +784,9 @@ terrarium:
     # <name>: "description"
 ```
 
-> 所有圖頻道都是廣播：每個監聽者都收到每一次 send。舊的 `type:`
-> 欄位在引擎層被忽略，新 config 應該省略。
+> 所有圖頻道都是廣播：每個監聽者都收到每一次 send。舊的 `type:` 欄位在引擎層被忽略，新 config 應該省略。
 
-> **recipe 不攜帶任何 Drive 欄位。** 一個 `terrarium.yaml` recipe 只是
-> 圖建構的黏合——生物、頻道、接線。它從不設定 Drive 執行期、選擇
-> 註冊項或播種 Drive 記錄。Drive 執行期設定是一個顯式的 `Terrarium(...)`
-> 建構函式參數（被托管的產品從
-> [`drive-settings.yaml`](#drive-設定-drive-settingsyaml) 解析它）。因此
-> 把同一個 recipe 套用到兩個引擎上可能產生不同的 Drive 能力。所有既有
-> recipe 在零 Drive 感知下仍逐位元組有效。
+> **recipe 不攜帶任何 Drive 欄位。** 一個 `terrarium.yaml` recipe 只是圖建構的黏合——生物、頻道、接線。它從不設定 Drive 執行期、選擇註冊項或播種 Drive 記錄。Drive 執行期設定是一個顯式的 `Terrarium(...)` 建構函式參數（被托管的產品從 [`drive-settings.yaml`](#drive-設定-drive-settingsyaml) 解析它）。因此把同一個 recipe 套用到兩個引擎上可能產生不同的 Drive 能力。所有既有 recipe 在零 Drive 感知下仍逐位元組有效。
 
 生態瓶欄位摘要：
 
@@ -853,14 +824,12 @@ terrarium:
 | `closed` | bool | `false` | 只有建立者、它上面的生物和特權生物能加入成員。 |
 | `attention` | str \| dict | 跟 KT 一樣 | [它的訊息什麼時候讀](#頻道訊息什麼時候讀)；`members` 用名字寫個別的生物。 |
 
-所有圖頻道都是廣播：每個監聽者都收到每一次 send。
-舊的 `type:` 欄位仍會被解析，但引擎層直接忽略；新設定請省略它。
+所有圖頻道都是廣播：每個監聽者都收到每一次 send。舊的 `type:` 欄位仍會被解析，但引擎層直接忽略；新設定請省略它。
 
 自動建立的頻道：
 
 - 每隻生物一條以它名字命名的頻道（DM 用，透過 `send_channel`）。
-- 設了 `root:` 時多一條 `report_to_root` 頻道，並把圖中其他每隻生物
-  接線為可送往該頻道、只讓 root 監聽。
+- 設了 `root:` 時多一條 `report_to_root` 頻道，並把圖中其他每隻生物接線為可送往該頻道、只讓 root 監聽。
 
 Root（面向使用者的特權節點）：
 
@@ -873,20 +842,12 @@ Root（面向使用者的特權節點）：
 
 ## Drive 設定 (`drive-settings.yaml`)
 
-[Drive](../concepts/multi-agent/drive.md)由顯式的 `Terrarium(...)`
-建構函式參數（`drive_config` / `drive_registrations` / `drive_store`）
-設定。低層引擎從不讀任何檔案。對於被托管的介面（web、TUI、`kt`、桌面），
-**Studio** 擁有一個設定檔並把它解析成那些顯式參數：
+[Drive](../concepts/multi-agent/drive.md)由顯式的 `Terrarium(...)` 建構函式參數（`drive_config` / `drive_registrations` / `drive_store`）設定。低層引擎從不讀任何檔案。對於被托管的介面（web、TUI、`kt`、桌面），**Studio** 擁有一個設定檔並把它解析成那些顯式參數：
 
-- 規範路徑：`config_dir() / "drive-settings.yaml"`，通常是
-  `~/.kohakuterrarium/drive-settings.yaml`（尊重 `KT_CONFIG_DIR`）。它
-  **不是** launcher 的 `app-settings.json`。
+- 規範路徑：`config_dir() / "drive-settings.yaml"`，通常是 `~/.kohakuterrarium/drive-settings.yaml`（尊重 `KT_CONFIG_DIR`）。它**不是** launcher 的 `app-settings.json`。
 - 由 `kohakuterrarium.studio.identity.drive_settings.settings` 載入 / 校驗。
-- 只存可序列化的選擇和選項——絕不存活的 Python 物件，也絕不存 Drive
-  記錄（那些活在 Drive 倉庫 / session sidecar 裡）。
-- 沒有這個檔案時執行期是 **開啟** 的，帶內建的 `generic` 與 `goal` 兩種。**格式錯誤** 的檔案丟一個
-  型別化校驗錯誤，最後一個有效檔案保持不動——一個壞設定絕不會悄悄啟用
-  程式碼。
+- 只存可序列化的選擇和選項——絕不存活的 Python 物件，也絕不存 Drive 記錄（那些活在 Drive 倉庫 / session sidecar 裡）。
+- 沒有這個檔案時執行期是 **開啟** 的，帶內建的 `generic` 與 `goal` 兩種。**格式錯誤** 的檔案丟一個型別化校驗錯誤，最後一個有效檔案保持不動——一個壞設定絕不會悄悄啟用程式碼。
 
 完整 schema（所有欄位都可選；省略的欄位用下面顯示的文件預設值）：
 
@@ -920,8 +881,7 @@ registrations:                    # 省略：這兩項；寫出：只有寫到�
 
 ### `runtime` 欄位
 
-`runtime` 複用和 `DriveRuntimeConfig` 建構函式參數相同的校驗——荒謬的值在
-載入時失敗，而不是在一個 Drive 已經活躍之後。
+`runtime` 複用和 `DriveRuntimeConfig` 建構函式參數相同的校驗——荒謬的值在載入時失敗，而不是在一個 Drive 已經活躍之後。
 
 | 欄位 | 型別 | 預設 | 含義 |
 |---|---|---|---|
@@ -937,12 +897,7 @@ registrations:                    # 省略：這兩項；寫出：只有寫到�
 
 ### `registrations`：已安裝不等於已啟用
 
-`registrations` 下每個鍵是一個註冊項的穩定 **name**，值為
-`{ enabled: bool, unconditional_wake: bool, options: {...} }`。一個註冊項必須被 **安裝**（由某個套件的
-[`drive_registrations:`](#套件-manifest-kohakuyaml) manifest 槽位宣告，或
-直接傳給 `Terrarium`）*並且* 在這裡啟用，它的 `kind` 才能被建立、校驗、
-投影或排程。僅安裝絕不啟用任何東西。啟用執行期卻沒有已啟用的註冊項會被
-拒絕。只有已啟用的註冊項才被 import，也只有它們貢獻提示詞散文。
+`registrations` 下每個鍵是一個註冊項的穩定 **name**，值為 `{ enabled: bool, unconditional_wake: bool, options: {...} }`。一個註冊項必須被 **安裝**（由某個套件的 [`drive_registrations:`](#套件-manifest-kohakuyaml) manifest 槽位宣告，或直接傳給 `Terrarium`）*並且* 在這裡啟用，它的 `kind` 才能被建立、校驗、投影或排程。僅安裝絕不啟用任何東西。啟用執行期卻沒有已啟用的註冊項會被拒絕。只有已啟用的註冊項才被 import，也只有它們貢獻提示詞散文。
 
 `unconditional_wake` 是框架的規則，和擴充自己的 `options` 分開。預設 `false`：沒有 `not_before` 或 `dependency_ids` 時，Drive 停在 `waiting`，直到明確恢復。設為 `true` 時，那個註冊項的 kind 會自動從 `waiting` 進入 `active`。明確的時間與相依條件仍然決定何時進入；`paused` 與送達的就緒狀態不受影響。就緒 callback 仍會收到 active 的記錄，即使它們自己的送達條件還沒滿足。
 
@@ -964,13 +919,9 @@ apply_registration_wake_policy(registration, unconditional_wake=True)
 
 ### 儲存不是套用
 
-持久化設定和把它們套用到一個執行中的引擎是 **兩個分離的操作**，所以 UI
-絕不能把「已為下次啟動儲存」冒充成「現在正在執行」。網頁在每次更改後
-兩件都做，並在更改要等下次啟動時說明：
+持久化設定和把它們套用到一個執行中的引擎是 **兩個分離的操作**，所以 UI 絕不能把「已為下次啟動儲存」冒充成「現在正在執行」。網頁在每次更改後兩件都做，並在更改要等下次啟動時說明：
 
-- **儲存** 校驗並原子寫入檔案（`save_settings`）。它由一個內容雜湊
-  `revision` 做樂觀並行保護；一次陳舊的寫會丟衝突錯誤，呼叫者必須重新
-  抓取。
+- **儲存** 校驗並原子寫入檔案（`save_settings`）。它由一個內容雜湊 `revision` 做樂觀並行保護；一次陳舊的寫會丟衝突錯誤，呼叫者必須重新抓取。
 - **套用**（`apply_runtime`）是分離的，回傳其一：
 
   | 結果 | 何時 |
@@ -979,19 +930,11 @@ apply_registration_wake_policy(registration, unconditional_wake=True)
   | `restart_required` | 打開或關閉執行期，或改變執行期 tuning——v1 保守邊界。檔案成為期望的下次啟動設定；執行中的引擎不變。 |
   | `rejected` | 設定解析失敗（例如一個將無法 import 的已啟用註冊項）。 |
 
-套用結果同時報告 **期望的** 設定 revision 和 **執行中的** 執行期 revision，
-好讓各介面誠實地展示期望與執行的對比。停用一個已持久化的註冊項絕不刪除
-它的 Drive 記錄；那些變為不可投遞且可檢視，直到一個相容的註冊項被復原
-（見 [概念 / Drive：當註冊項被停用](../concepts/multi-agent/drive.md)）。
+套用結果同時報告 **期望的** 設定 revision 和 **執行中的** 執行期 revision，好讓各介面誠實地展示期望與執行的對比。停用一個已持久化的註冊項絕不刪除它的 Drive 記錄；那些變為不可投遞且可檢視，直到一個相容的註冊項被復原（見 [概念 / Drive：當註冊項被停用](../concepts/multi-agent/drive.md)）。
 
 ### 節點定向的設定（Laboratory）
 
-設定作用範圍是 **按執行節點 / config home** 的，不是按 recipe，也不是按
-生物。在一個 Laboratory 部署裡每個 worker 在它自己的 `KT_CONFIG_DIR`
-下有自己的 `drive-settings.yaml`，一次設定操作攜帶一個目標節點，好讓它
-route 到將執行這些 Drive 的電腦；host 也是其中之一。可用性是節點特定的，因為套件安裝是節點特定的。在 L4 多使用者模式裡
-operator 策略預設共享；每個按使用者的引擎收到它的一份全新不可變解析，而它的
-Drive 記錄保持按使用者隔離。
+設定作用範圍是 **按執行節點 / config home** 的，不是按 recipe，也不是按生物。在一個 Laboratory 部署裡每個 worker 在它自己的 `KT_CONFIG_DIR` 下有自己的 `drive-settings.yaml`，一次設定操作攜帶一個目標節點，好讓它 route 到將執行這些 Drive 的電腦；host 也是其中之一。可用性是節點特定的，因為套件安裝是節點特定的。在 L4 多使用者模式裡 operator 策略預設共享；每個按使用者的引擎收到它的一份全新不可變解析，而它的 Drive 記錄保持按使用者隔離。
 
 ---
 
@@ -1338,8 +1281,7 @@ python_dependencies:
 | `llm_presets` | list | `[{name, provider, model, ...}]`：提供的 LLM preset，欄位與 [LLM profile](#llm-profile-kohakuterrariumllm_profilesyaml) 的 preset 相同。 |
 | `python_dependencies` | list[str] | Pip requirement 字串。 |
 
-`class` 可以是類別、上面有 `@kohakuterrarium.tool` 的函式，或模組裡已經做好的物件。
-條目裡的 `class` 也可以寫成 `class_name`，`chat_apps` 除外。
+`class` 可以是類別、上面有 `@kohakuterrarium.tool` 的函式，或模組裡已經做好的物件。條目裡的 `class` 也可以寫成 `class_name`，`chat_apps` 除外。
 
 安裝模式：
 

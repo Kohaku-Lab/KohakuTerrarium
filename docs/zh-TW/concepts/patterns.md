@@ -8,8 +8,7 @@ tags:
 
 # 用法模式
 
-這一頁的每種用法都不需要框架加新功能，只是把現有的模組組起來。
-每一種現在就能用六個模組、頻道、外掛和 Python 本身做出來。
+這一頁的每種用法都不需要框架加新功能，只是把現有的模組組起來。每一種現在就能用六個模組、頻道、外掛和 Python 本身做出來。
 
 把它當型錄看，或當成一個證明：這些抽象值得保持精簡，因為它們真的能組出有用的東西。
 
@@ -121,9 +120,6 @@ terrarium:
 
 ## 延伸閱讀
 
-- [agent 作為 Python 物件](python-native/agent-as-python-object.md)：
-  讓第 2–4 種模式成立的關鍵性質。
-- [工具](modules/tool.md)、[觸發器](modules/trigger.md)、
-  [頻道](modules/channel.md)、[外掛](modules/plugin.md)：
-  這些模式所組合的基本元件。
+- [agent 作為 Python 物件](python-native/agent-as-python-object.md)：讓第 2–4 種模式成立的關鍵性質。
+- [工具](modules/tool.md)、[觸發器](modules/trigger.md)、[頻道](modules/channel.md)、[外掛](modules/plugin.md)：這些模式所組合的基本元件。
 - [適用範圍](boundaries.md)：抽象是預設做法，不是規定；有些用法就是刻意跨出去的。

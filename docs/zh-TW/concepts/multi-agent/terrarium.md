@@ -11,16 +11,9 @@ tags:
 
 ## 它是什麼
 
-**生態瓶 (terrarium)** 是執行引擎：一個 process 裡所有正在跑的生物都由它容納。它自己
-不跑 LLM，也沒有推理迴圈；思考的是裡面的生物。它管的是*結構*：
-哪些生物連在一起、之間有哪些頻道、每一輪的輸出送到哪裡、哪張圖用哪一份
-對話紀錄，以及圖的形狀變動時要跟著做的整理。每個 process 一個引擎，
-同一個引擎裡可以有好幾張互不相連的圖。
+**生態瓶 (terrarium)** 是執行引擎：一個 process 裡所有正在跑的生物都由它容納。它自己不跑 LLM，也沒有推理迴圈；思考的是裡面的生物。它管的是*結構*：哪些生物連在一起、之間有哪些頻道、每一輪的輸出送到哪裡、哪張圖用哪一份對話紀錄，以及圖的形狀變動時要跟著做的整理。每個 process 一個引擎，同一個引擎裡可以有好幾張互不相連的圖。
 
-單獨一隻 agent 在引擎裡是**只有一隻生物的圖**。多隻生物的團隊是用頻道連起來的
-**連通圖**。以前叫「生態瓶」的設定檔，現在是一份**配方 (recipe)**：
-「加這些生物、宣告這些頻道、接這些線」的一串步驟，由引擎執行。引擎一直
-都在，配方只是往裡面放東西。
+單獨一隻 agent 在引擎裡是**只有一隻生物的圖**。多隻生物的團隊是用頻道連起來的**連通圖**。以前叫「生態瓶」的設定檔，現在是一份**配方 (recipe)**：「加這些生物、宣告這些頻道、接這些線」的一串步驟，由引擎執行。引擎一直都在，配方只是往裡面放東西。
 
 引擎做這些事：
 
@@ -55,9 +48,7 @@ tags:
                     +-------+----------+--------+
 ```
 
-這是**單一張圖的視角**：一隻特權節點和它帶的團隊在同一張圖裡，
-引擎在底下管頻道和連接關係。框架直接提供這種形狀，大多數配方寫的也是它。
-如果你只需要這樣，看到這裡就夠了；這一節剩下的是超出單一團隊時才需要的引擎細節。
+這是**單一張圖的視角**：一隻特權節點和它帶的團隊在同一張圖裡，引擎在底下管頻道和連接關係。框架直接提供這種形狀，大多數配方寫的也是它。如果你只需要這樣，看到這裡就夠了；這一節剩下的是超出單一團隊時才需要的引擎細節。
 
 ### 引擎的全貌：所有圖都在它上面跑
 
@@ -130,19 +121,12 @@ terrarium:
     status:   "廣播的狀態 ping"
 ```
 
-所有頻道都是廣播：每個監聽者都收到每一次 send。執行期會自動為每隻
-生物建立一條頻道（名稱就是它自己的名字，方便其他成員透過
-`send_channel` 私訊它），而如果存在 root，還會建立一個
-`report_to_root` 頻道（其他每隻生物都被接線為可送往該頻道）。
+所有頻道都是廣播：每個監聽者都收到每一次 send。執行期會自動為每隻生物建立一條頻道（名稱就是它自己的名字，方便其他成員透過 `send_channel` 私訊它），而如果存在 root，還會建立一個 `report_to_root` 頻道（其他每隻生物都被接線為可送往該頻道）。
 
 ## 怎麼實作的
 
 - `terrarium/engine/engine.py`：`Terrarium` 類別。每個 process 一個。擁有拓樸狀態、live 生物、environment、掛著的對話儲存、訂閱者列表。是 async context manager (`async with Terrarium() as t:`)，並附 classmethod factory (`from_recipe`、`with_creature`、`resume`，最後一個尚未實作)。
-- `terrarium/graph/topology.py`：純資料圖模型 (`TopologyState`、
-  `GraphTopology`、`ChannelInfo`、`TopologyDelta`)。沒有 live agent 參
-  考；不需 asyncio 就能測。連通分量透過 BFS 在「生物 ↔ 頻道」
-  二部圖上算出；mutation 會回傳一個 delta 描述 `merge` /
-  `split` / `nothing`。引擎在它上面疊 live state。
+- `terrarium/graph/topology.py`：純資料圖模型 (`TopologyState`、`GraphTopology`、`ChannelInfo`、`TopologyDelta`)。沒有 live agent 參考；不需 asyncio 就能測。連通分量透過 BFS 在「生物 ↔ 頻道」二部圖上算出；mutation 會回傳一個 delta 描述 `merge` / `split` / `nothing`。引擎在它上面疊 live state。
 - `terrarium/creature/host.py`：`Creature`，引擎對每隻生物的 wrapper。把以前獨立 agent 與頻道感知的兩個面合成同一個型別。
 - `terrarium/recipe/loader.py`：走完一份 `TerrariumConfig` 套到引擎上：宣告頻道、為每隻生物加一條 direct channel、若有 root 加 `report_to_root`、接 listen / send 邊、注入頻道觸發器、啟動一切。
 - `terrarium/channels/channels.py`：頻道注入 (當一隻生物加入了一個有它要 listen 的頻道的圖，引擎會往它的 agent 加一個 `ChannelTrigger`)，以及 `connect_creatures` / `disconnect_creatures` 的本體。
@@ -187,7 +171,6 @@ terrarium:
 - [多 agent 概覽](README.md)：縱向與橫向。
 - [特權節點](privileged-node.md)：圖中代表使用者的特權生物。
 - [動態圖](dynamic-graph.md)：圖的自動合併、分開，以及群組工具。
-- [圖與對話](../impl-notes/graph-and-sessions.md)：
-  合併 / 分裂記帳的實作細節。
+- [圖與對話](../impl-notes/graph-and-sessions.md)：合併 / 分裂記帳的實作細節。
 - [頻道](../modules/channel.md)：生態瓶靠它組起來。
 - [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：生態瓶接下來的方向。
