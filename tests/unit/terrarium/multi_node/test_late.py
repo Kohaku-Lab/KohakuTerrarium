@@ -1,6 +1,7 @@
 """What a late machine said last: who reads it, and what is asked after it."""
 
 import asyncio
+from functools import partial
 
 import pytest
 
@@ -12,9 +13,13 @@ pytestmark = pytest.mark.timeout(20)
 
 
 class Machine:
-    """Says what is in ``rooms`` when it is asked, and answers when it ``may``."""
+    """Says what is in ``rooms`` when it is asked, and answers when it ``may``.
 
-    def __init__(self) -> None:
+    Only one that may not answer is late: ``patience`` sets how long it is waited for.
+    """
+
+    def __init__(self, patience) -> None:
+        self._patience = patience
         self.rooms = {"news": {"new": 2}}
         self.asked, self.may, self.told = 0, asyncio.Event(), []
         self.known = LateMachines()
@@ -29,14 +34,14 @@ class Machine:
         def came_late(answer, is_news):
             self.told.append((answer, is_news))
 
+        self._patience(10.0 if self.may.is_set() else 0.05)
         return (await self.known.soon("far", "rooms", self._answer, came_late)).value
 
 
 @pytest.fixture
 def machine(monkeypatch):
-    monkeypatch.setattr(late, "SOON_SECONDS", 0.05)
     monkeypatch.setattr(late, "AGAIN_SECONDS", 0.01)
-    return Machine()
+    return Machine(partial(monkeypatch.setattr, late, "SOON_SECONDS"))
 
 
 async def test_a_reader_changes_only_its_own_answer(machine):
@@ -82,7 +87,7 @@ async def test_who_waits_hears_of_it_also_when_another_is_answered_first(machine
     await _waits_for_the_next(machine)
     before, machine.may = machine.may, asyncio.Event()
     machine.may.set()
-    await machine.known.ask("far", asyncio.sleep(0))
+    await machine.known.ask("far", asyncio.sleep(0), within=10.0)
     assert await machine.read() == {"news": {"new": 0}}
     await wait_until(lambda: machine.told)
     assert machine.told == [({"news": {"new": 0}}, True)]

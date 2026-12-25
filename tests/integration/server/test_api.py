@@ -74,6 +74,7 @@ from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.core.incoming.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.machines.answers.terrarium.file_mutations import unlink_enrolled
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.search.models.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -4035,8 +4036,9 @@ terrarium:
         # again.
         assert not went_in & {*listed()}
         kept_in = Path(os.environ["KT_SESSION_DIR"])
+        # Not while the server reads there what a later search will ask for.
         for lost in list(kept_in.glob(f"{team_file}.kohakutr*")):
-            lost.unlink()
+            unlink_enrolled(lost)
         assert went_in <= {*listed()}
         assert in_terminal() == {*listed()}
         # It does not count as running or crashed, and goes on as a session of its
