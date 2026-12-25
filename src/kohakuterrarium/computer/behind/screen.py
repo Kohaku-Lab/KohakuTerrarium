@@ -3,12 +3,12 @@
 import base64
 from typing import Any
 
+from kohakuterrarium.computer.behind.browser import NOT_FREE, DeskBrowser
 from kohakuterrarium.computer.errors import ScreenError, UserWorksHereError
 from kohakuterrarium.computer.places.protocol import AtWork, Region, Window, Words
 from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.words import words_of
-from kohakuterrarium.computer.behind.browser import NOT_FREE, DeskBrowser
 from kohakuterrarium.errors import KTError
 
 NONE_SEEN = -1

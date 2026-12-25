@@ -3,7 +3,7 @@
 import json
 
 from kohakuterrarium.computer.linux.docker.command import docker
-from kohakuterrarium.modules.sandbox.services import FolderLimits
+from kohakuterrarium.utils.program_limits import FolderLimits
 
 BRIDGE = "bridge"
 HELD_S = 60.0

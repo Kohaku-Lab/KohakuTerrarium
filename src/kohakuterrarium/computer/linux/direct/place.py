@@ -28,12 +28,12 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
-from kohakuterrarium.utils.fetching.once import SetUp
 from kohakuterrarium.computer.shared.reader_package import (
     ReaderPackage,
     runtime_for_here,
 )
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.fetching.once import SetUp
 
 # Programs a desk needs, and the Debian and Ubuntu packages they come in.
 PROGRAMS = {

@@ -7,7 +7,6 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from kohakuterrarium.computer.shared.fetch import fetch_file, fetch_text, unpack
 from kohakuterrarium.computer.android.sdk.packages import (
     IMAGES_LIST,
     PROGRAMS_LIST,
@@ -19,6 +18,7 @@ from kohakuterrarium.computer.android.sdk.packages import (
 )
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.protocol import Licence, Report
+from kohakuterrarium.computer.shared.fetch import fetch_file, fetch_text, unpack
 
 _EXE = ".exe" if sys.platform == "win32" else ""
 _USUAL = {

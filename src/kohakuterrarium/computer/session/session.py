@@ -38,10 +38,10 @@ from kohakuterrarium.computer.steps.check import checked_region, checked_steps
 from kohakuterrarium.computer.steps.kinds import STOP
 from kohakuterrarium.computer.steps.reading import in_reading_order
 from kohakuterrarium.computer.steps.run import StepReport, StepRun, StepStopped
-from kohakuterrarium.modules.sandbox.services import FolderLimits
 from kohakuterrarium.screen.control import USER, USER_HOLDS, Control
 from kohakuterrarium.screen.source import Glance
 from kohakuterrarium.screen.steps import Steps
+from kohakuterrarium.utils.program_limits import FolderLimits
 
 # The part of the screen around a point that must still look the same.
 AROUND_POINT = 48
