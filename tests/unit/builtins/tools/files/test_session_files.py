@@ -5,8 +5,6 @@ import pytest
 from kohakuterrarium.builtins.tools.files.edit import EditTool
 from kohakuterrarium.builtins.tools.files.grep import GrepTool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
-from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.utils.file.guard import FileReadState
 
 OF_SESSIONS = [
     "s.kohakutr",
@@ -24,21 +22,11 @@ OTHERS = ["Main.kt", "s.kohakutr.md", "kohakutr-v4", "s.kohakutr-v4.txt"]
 
 
 @pytest.mark.parametrize("name", OF_SESSIONS + OTHERS)
-async def test_a_file_of_a_session_is_left_closed(tmp_path, name):
+async def test_a_file_of_a_session_is_left_closed(run, tmp_path, name):
     """Text in it would be found and changed if the tools opened it."""
     file = tmp_path / name
     file.write_text("needle\n", encoding="utf-8")
-    context = ToolContext(
-        agent_name="a",
-        session=None,
-        working_dir=tmp_path,
-        file_read_state=FileReadState(),
-    )
     ours = name in OF_SESSIONS
-
-    async def run(tool, **args):
-        return await tool.execute(args, context=context)
-
     found = await run(GrepTool(), pattern="needle")
     assert (f"{name}:1: needle" in found.output) is not ours
     read = await run(ReadTool(), path=name)

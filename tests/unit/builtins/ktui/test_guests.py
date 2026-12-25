@@ -8,6 +8,7 @@ import pytest
 
 import kohakuterrarium.builtins.ktui.guests as mod
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from tests.helpers.waiting import wait_until
 
 URL = "http://127.0.0.1:8001"
 CODE = "aaaa-bbbb-cccc-dddd"
@@ -99,14 +100,6 @@ def _quick(monkeypatch):
     monkeypatch.setattr(mod, "LOOKS_EVERY", 0.01)
 
 
-async def _until(check):
-    for _ in range(300):
-        if check():
-            return
-        await asyncio.sleep(0.01)
-    raise AssertionError("never happened")
-
-
 async def test_a_session_that_is_not_saved_is_not_offered_to_the_server():
     shell = _Shell(INTO_SESSION, "close")
     shell.engine.here = ""
@@ -191,7 +184,7 @@ async def test_the_card_closes_when_the_agent_has_joined():
     shell = _Shell(INTO_SESSION, "normal")
     engine = shell.engine
     task = asyncio.create_task(shell.guests.open())
-    await _until(lambda: len(shell.asked) == 3)
+    await wait_until(lambda: len(shell.asked) == 3)
     # a server that is away for a moment and another invitation being used change nothing
     engine.error = RemoteError("server not reachable")
     await asyncio.sleep(0.05)

@@ -12,16 +12,23 @@ import pytest
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage, WidgetRegistry
-from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.history.replay import select_live_event_ids
+from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import CARRIED
 from kohakuterrarium.testing.output import OutputRecorder
 
 
-def _sink(tmp_path, *, capture_activity=True):
-    store = SessionStore(str(tmp_path / "w.kohakutr"))
-    return store, SessionOutput("alice", store, None, capture_activity=capture_activity)
+@pytest.fixture
+def path(tmp_path):
+    return str(tmp_path / "w.kohakutr")
+
+
+@pytest.fixture
+def store(path):
+    store = SessionStore(path)
+    yield store
+    store.close()
 
 
 EVENTS = [
@@ -61,59 +68,68 @@ EVENTS = [
 ]
 
 
-async def test_widget_events_are_recorded_as_typed_rows(tmp_path):
-    store, out = _sink(tmp_path)
+async def test_a_widget_is_recorded_and_rebuilt_from_its_rows(record):
+    log = record()
     for event in EVENTS:
-        await out.on_widget(event)
-    await out.drain()
-    rows = [e for e in store.get_events("alice") if e["type"].startswith("widget")]
-    assert [r["type"] for r in rows] == [
+        await log.out.on_widget(event)
+    rows = await log.rows()
+    assert [row["type"] for row in rows] == [
         "widget",
         "widget_update",
         "widget_state",
         "widget_message",
         "widget_close",
     ]
-    opened = rows[0]
-    assert opened["widget_id"] == "w1" and opened["renderer"] == "kt.app"
-    assert opened["surface"] == "canvas" and opened["interactive"] is True
-    assert opened["spec"] == {"document_url": "a"} and opened["routing"] == "agent"
+    assert {row["widget_id"] for row in rows} == {"w1"}
     assert rows[1]["patch"] == {"state": {"b": 2}}
     assert rows[2]["state"] == {"a": 1, "b": 2, "c": 3}
-    assert rows[3]["origin"] == "app" and rows[3]["routed_to"] == "agent"
-    assert all(r["widget_id"] == "w1" for r in rows)
+    sent = {name: rows[3][name] for name in ("name", "data", "origin", "routed_to")}
+    assert sent == EVENTS[4].payload
 
-
-async def test_recorded_rows_rebuild_the_registry(tmp_path):
-    store, out = _sink(tmp_path)
-    for event in EVENTS[:4]:
-        await out.on_widget(event)
-    await out.drain()
     registry = WidgetRegistry()
-    assert registry.restore(store.get_events("alice")) == 1
-    record = registry.get("w1")
-    assert record.renderer == "kt.app" and record.title == "Planner"
-    assert record.state == {"a": 1, "b": 2, "c": 3} and record.closed is False
+    assert registry.restore(rows[:-1]) == 1
+    widget = registry.get("w1")
+    assert (widget.renderer, widget.title) == ("kt.app", "Planner")
+    assert (widget.surface, widget.interactive) == ("canvas", True)
+    assert (rows[0]["spec"], widget.routing) == ({"document_url": "a"}, "agent")
+    assert widget.state == {"a": 1, "b": 2, "c": 3} and not widget.closed
 
 
-async def test_nothing_is_recorded_without_activity_capture(tmp_path):
-    store, out = _sink(tmp_path, capture_activity=False)
+async def test_nothing_is_recorded_without_activity_capture(record):
+    log = record(capture_activity=False)
     for event in EVENTS:
-        await out.on_widget(event)
-    await out.drain()
-    assert not [e for e in store.get_events("alice") if e["type"].startswith("widget")]
+        await log.out.on_widget(event)
+    assert await log.rows() == []
 
 
-async def test_inline_ui_state_is_recorded_with_its_block_address(tmp_path):
-    store, out = _sink(tmp_path)
+async def test_inline_ui_state_is_recorded_with_its_block_address(record):
+    log = record()
     payload = {"ui_turn": 2, "ui_branch": 1, "block": "0a1b2c3d.0", "state": {"n": 4}}
-    await out.on_widget(
+    await log.out.on_widget(
         OutputEvent(type="inline_ui_state", id="2:1:0a1b2c3d.0", payload=payload)
     )
-    await out.drain()
-    (row,) = [e for e in store.get_events("alice") if e["type"] == "inline_ui_state"]
-    assert {k: row[k] for k in payload} == payload
-    store.close()
+    [row] = await log.rows("inline_ui_state")
+    assert {name: row[name] for name in payload} == payload
+
+
+async def test_a_question_is_recorded_with_its_answer_and_progress_is_not(record):
+    log = record()
+    router = OutputRouter(log.out)
+    question = OutputEvent(
+        type="confirm", id="c1", interactive=True, payload={"prompt": "Continue?"}
+    )
+    wait = asyncio.create_task(router.emit_and_wait(question))
+    await asyncio.sleep(0)
+    router.submit_reply(UIReply(event_id="c1", action_id="yes", values={"why": "ok"}))
+    await wait
+    for place, value in (({"id": "p1"}, 1), ({"update_target": "p1"}, 2)):
+        await router.emit(OutputEvent(type="progress", payload={"v": value}, **place))
+    await router.emit(OutputEvent(type="ui_supersede", payload={"event_id": "p1"}))
+    asked, answered = await log.rows("widget", "widget_update", "widget_close")
+    assert (asked["widget_id"], asked["renderer"]) == ("c1", "kt.confirm")
+    assert asked["interactive"] is True and asked["spec"] == {"prompt": "Continue?"}
+    assert (answered["widget_id"], answered["reason"]) == ("c1", "replied")
+    assert (answered["action_id"], answered["values"]) == ("yes", {"why": "ok"})
 
 
 class _Widgets(OutputRecorder):
@@ -192,8 +208,7 @@ async def _crash_while_waiting(path):
     return asked, page.id
 
 
-async def test_a_resume_closes_the_questions_nobody_waits_for(tmp_path):
-    path = str(tmp_path / "w.kohakutr")
+async def test_a_resume_closes_the_questions_nobody_waits_for(path):
     asked, page = await _crash_while_waiting(path)
 
     store = SessionStore(path)
@@ -215,9 +230,8 @@ async def test_a_resume_closes_the_questions_nobody_waits_for(tmp_path):
     store.close()
 
 
-async def test_a_question_somebody_waits_for_survives_a_new_store(tmp_path):
+async def test_a_question_somebody_waits_for_survives_a_new_store(store):
     """A merge or split moves a live agent to another file while it asks."""
-    store = SessionStore(str(tmp_path / "w.kohakutr"))
     agent, out = _agent(store)
     wait = asyncio.create_task(agent.output_router.emit_and_wait(_question("ask_1")))
     await asyncio.sleep(0)
@@ -232,12 +246,10 @@ async def test_a_question_somebody_waits_for_survives_a_new_store(tmp_path):
     assert (await wait).values == {"text": "b"}
     await again.drain()
     assert _closes(store)["ask_1"]["reason"] == "replied"
-    store.close()
 
 
-async def test_a_late_answer_closes_a_question_left_open(tmp_path):
+async def test_a_late_answer_closes_a_question_left_open(store):
     """A session that runs since before its questions were closed on resume."""
-    store = SessionStore(str(tmp_path / "w.kohakutr"))
     agent, out = _agent(store, turn=3)
     widgets = agent.output_router.widgets
     rows = {"ask_1": {"renderer": "kt.ask_text"}, "w_1": {"renderer": "kt.view"}}
@@ -259,12 +271,10 @@ async def test_a_late_answer_closes_a_question_left_open(tmp_path):
     closes = [e for e in store.get_events("alice") if e["type"] == "widget_close"]
     assert [row["widget_id"] for row in closes] == ["ask_1", "w_1"]
     assert {row["reason"] for row in closes} == {"cancelled"}
-    store.close()
 
 
 @pytest.mark.parametrize("later", [True, False])
-async def test_a_close_counts_in_every_branch_that_shows_the_card(tmp_path, later):
-    store = SessionStore(str(tmp_path / "w.kohakutr"))
+async def test_a_close_counts_in_every_branch_that_shows_the_card(store, later):
     agent, out = _agent(store)
     wait = asyncio.create_task(agent.output_router.emit_and_wait(_question("ask_1")))
     await asyncio.sleep(0)
@@ -286,11 +296,9 @@ async def test_a_close_counts_in_every_branch_that_shows_the_card(tmp_path, late
     live = select_live_event_ids(events)
     shown = [e["type"] for e in events if e["event_id"] in live]
     assert shown == ["widget", "widget_close", "user_message"]
-    store.close()
 
 
-async def test_a_repeated_row_does_not_open_a_closed_question(tmp_path):
-    store = SessionStore(str(tmp_path / "w.kohakutr"))
+async def test_a_repeated_row_does_not_open_a_closed_question(store):
     row = {"widget_id": "ask_1", "renderer": "kt.ask_text", "interactive": True}
     store.append_event("alice", "widget", row)
     assert store.open_questions("alice") == ["ask_1"]
@@ -300,4 +308,3 @@ async def test_a_repeated_row_does_not_open_a_closed_question(tmp_path):
     registry = WidgetRegistry()
     registry.restore(store.get_events("alice"))
     assert registry.get("ask_1").closed
-    store.close()

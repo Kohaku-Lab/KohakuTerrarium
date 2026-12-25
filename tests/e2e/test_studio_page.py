@@ -23,7 +23,7 @@ import shutil
 import pytest
 
 from tests.e2e._kt import Kt
-from tests.helpers.waiting import wait_until_sync
+from tests.helpers.waiting import not_in_use, wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -60,15 +60,6 @@ def _read(file):
         return file.read_text("utf-8")
     except PermissionError:
         return ""
-
-
-def _renamed(path, new) -> bool:
-    """Whether ``path`` has its new name; Windows refuses while somebody reads it."""
-    try:
-        path.rename(new)
-    except PermissionError:
-        return False
-    return True
 
 
 def _write_code(page, code: str) -> None:
@@ -130,9 +121,7 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
 
         # A save the disk refuses is said, and nothing typed is lost.
         config, kept = mine / "config.yaml", mine / "kept"
-        wait_until_sync(
-            lambda: _renamed(config, kept), what="the file, let go by the server"
-        )
+        wait_until_sync(not_in_use(lambda: config.rename(kept)), what="the file")
         config.mkdir()
         page.locator("[data-test=raise-part-who]").click()
         about.fill("Helps us all.")

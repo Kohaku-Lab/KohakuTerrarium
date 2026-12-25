@@ -308,6 +308,7 @@ Query params:
 | `gems` | bool | `true` | `false` leaves out the sessions that Gems live in. |
 | `refresh` | bool | `false` | Reconcile the index against disk before listing (incremental, fingerprint-diffed). Concurrent refreshes are single-flighted: a burst costs at most two scans, and each refresh reflects changes up to its own arrival. |
 | `hidden` | bool | `true` | `false` leaves out the sessions that the user put away and that neither run nor ask anything. |
+| `studio` | bool | `false` | `true` lists the sessions of Studio too, in which it raises creatures. |
 | `pinned_first` | bool | `false` | The pinned sessions first, in the order asked for. |
 | `project` | str | (none) | Only sessions of this project id (see [Projects](#projects)); `none` = sessions without a working folder. |
 
@@ -335,15 +336,17 @@ Side effects: the index is rebuilt on first request or after 30 seconds.
 Each row also has `"project": {"id", "name", "above"}` (the session's project, see
 [Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
 the session a [Gems](../guides/gems.md) lives in, else `null`. A session in which Studio raises a
-creature has `"studio": {"creature", "folder", "part", "now"}`: `part` is `trial` or
-`keeper`, and `now` says that Studio goes on with it; other rows have `null`. Under multi-user auth
+creature has `"studio": {"creature", "folder", "part", "now"}`: `part` is `trial`,
+`keeper` or `compared`, and `now` says that Studio goes on with it; other rows have `null`. Under multi-user auth
 the list reads the calling user's session folder only.
 
 The answer to a `search` has `unread`: in how many sessions what was said is not read yet;
 ask again with `read=true` until it is 0. A row found by what was said has `said`:
 `{"text", "agent", "turn"}`, the place of it, else `null`.
 
-With `hidden=false` the answer has `hidden`: how many sessions that left out.
+`hidden` in the answer is how many sessions fit and were left out: those of Studio without
+`studio=true`, and with `hidden=false` those that the user put away. The projects, `stats` and
+`choices` never count the sessions of Studio.
 
 ### `GET`, `PUT /api/sessions/marks`
 

@@ -2,8 +2,6 @@
 
 import pytest
 
-from kohakuterrarium.session.store import SessionStore
-
 
 def manifest(*creatures):
     return {
@@ -28,12 +26,12 @@ def said(store, name):
 
 
 @pytest.fixture
-def saved(tmp_path):
+def saved(tmp_path, open_store):
     """Build a file from ``(name, turn, text[, branch])`` turns and close it."""
 
     def build(turns, *creatures, extra=None):
         path = tmp_path / f"s{len(list(tmp_path.iterdir()))}.kohakutr"
-        store = SessionStore(path)
+        store = open_store(path)
         store.init_meta("s", "agent", "", ".", [turns[0][0]])
         for name, *turn in turns:
             add_turn(store, name, *turn)

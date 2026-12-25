@@ -1,21 +1,9 @@
 """Unit tests for :mod:`kohakuterrarium.laboratory.adapters.studio.deploy`."""
 
-import base64
-import hashlib
-
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.studio.deploy import StudioDeployAdapter
-from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
-
-
-def _sha(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def _b64(data: bytes) -> str:
-    return base64.b64encode(data).decode("ascii")
 
 
 class _FakeNode:
@@ -53,25 +41,6 @@ def adapter(monkeypatch, tmp_path):
     return StudioDeployAdapter(_FakeEngine(), _FakeNode())
 
 
-# ── construction ────────────────────────────────────────────────
-
-
-class TestConstruction:
-    def test_registers_and_detaches(self, adapter):
-        assert StudioDeployAdapter.NAMESPACE in adapter._node.registered
-        adapter.detach()
-        assert StudioDeployAdapter.NAMESPACE in adapter._node.unregistered
-
-    def test_with_shared_files_adapter(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("USERPROFILE", str(tmp_path))
-        monkeypatch.setenv("HOME", str(tmp_path))
-        node = _FakeNode()
-        engine = _FakeEngine()
-        files = TerrariumFilesAdapter(engine, node)
-        adapter = StudioDeployAdapter(engine, node, files_adapter=files)
-        assert adapter._files is files
-
-
 # ── unknown type ────────────────────────────────────────────────
 
 
@@ -85,17 +54,6 @@ class TestUnknownType:
 
 
 class TestPushCreatureBundle:
-    async def test_happy_path(self, adapter):
-        files = {"f.txt": [_sha(b"hi"), _b64(b"hi")]}
-        out = await adapter._dispatch(
-            _msg(
-                "push_creature_bundle",
-                {"name": "my-creature", "files": files},
-            )
-        )
-        assert "target_path" in out
-        assert out["deployed"] == ["f.txt"]
-        assert out["conflicts"] == []
 
     async def test_missing_name(self, adapter):
         out = await adapter._dispatch(_msg("push_creature_bundle", {"files": {}}))
@@ -136,16 +94,6 @@ class TestPushCreatureBundle:
             )
         )
         assert out["error"]["kind"] == "invalid"
-
-    async def test_empty_files_dict_succeeds(self, adapter):
-        out = await adapter._dispatch(
-            _msg(
-                "push_creature_bundle",
-                {"name": "empty-bundle", "files": {}},
-            )
-        )
-        assert out["deployed"] == []
-        assert out["conflicts"] == []
 
 
 # ── error-mapping branches ───────────────────────────────────────

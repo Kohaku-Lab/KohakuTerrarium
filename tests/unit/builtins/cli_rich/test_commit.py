@@ -1,59 +1,36 @@
-"""Unit tests for ``builtins/cli_rich/commit.py`` — SessionReplay rendering."""
+"""The conversation of a resumed session, written above the prompt."""
 
-from kohakuterrarium.builtins.cli_rich.commit import (
-    ScrollbackCommitter,
-    SessionReplay,
-)
+from types import SimpleNamespace
 
-
-class StubApp:
-    """Duck-typed RichCLIApp: committer writes straight to stdout."""
-
-    def __init__(self):
-        self.app = None
-        self.committer = ScrollbackCommitter(self)
-
-    def _terminal_width(self) -> int:
-        return 80
+from kohakuterrarium.builtins.cli_rich.commit import ScrollbackCommitter, SessionReplay
 
 
-def test_replay_renders_multimodal_user_input_as_text(capsys):
-    replay = SessionReplay(StubApp())
-    events = [
-        {
-            "type": "user_input",
-            "content": [{"text": "hello from web", "type": "text"}],
-        },
-        {"type": "text", "content": "answer"},
-        {"type": "processing_end", "content": ""},
-    ]
-
-    replay.replay(events)
-
-    assert "hello from web" in capsys.readouterr().out
-
-
-def test_replay_keeps_plain_string_user_input(capsys):
-    replay = SessionReplay(StubApp())
-
-    replay.replay([{"type": "user_input", "content": "plain text"}])
-
-    assert "plain text" in capsys.readouterr().out
-
-
-def test_replay_shows_how_a_turn_failed(capsys):
-    replay = SessionReplay(StubApp())
-    events = [
-        {"type": "user_input", "content": "go"},
-        {"type": "text", "content": "trying"},
-        {
-            "type": "processing_error",
-            "error_type": "Stopped",
-            "error": "refused [10] times",
-        },
-        {"type": "processing_end"},
-    ]
-    replay.replay(events)
+def test_what_was_said_and_how_a_turn_failed_is_written_as_text(capsys):
+    app = SimpleNamespace(app=None, _terminal_width=lambda: 80)
+    app.committer = ScrollbackCommitter(app)
+    SessionReplay(app).replay(
+        [
+            {
+                "type": "user_input",
+                "content": [{"text": "hello from web", "type": "text"}],
+            },
+            {"type": "text", "content": "trying"},
+            {
+                "type": "processing_error",
+                "error_type": "Stopped",
+                "error": "refused [b]10[/red] times",
+            },
+            {"type": "processing_end"},
+            {"type": "user_input", "content": "plain text"},
+        ]
+    )
     out = capsys.readouterr().out
-    assert "refused [10] times" in out
-    assert out.index("trying") < out.index("Stopped:")
+    order = [
+        "hello from web",
+        "trying",
+        "Stopped:",
+        "refused [b]10[/red] times",
+        "plain text",
+    ]
+    assert [out.index(text) for text in order] == sorted(map(out.index, order))
+    assert "'type'" not in out

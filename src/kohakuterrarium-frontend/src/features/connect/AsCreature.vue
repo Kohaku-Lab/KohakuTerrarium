@@ -261,7 +261,7 @@ watch(
 )
 watch(locale, load)
 // What a press opened is in view.
-watch([open, problem, prepared], async () => {
+watch([open, problem, prepared, working], async () => {
   await nextTick()
   const row = root.value?.querySelector(`[data-program="${open.value}"]`)
   row?.scrollIntoView?.({ block: "nearest" })

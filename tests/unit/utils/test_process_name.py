@@ -4,7 +4,8 @@ import sys
 
 import pytest
 
-from kohakuterrarium.utils import host_api, process_name as naming
+from kohakuterrarium.utils import host_api
+from kohakuterrarium.utils import process_name as naming
 from kohakuterrarium.utils.process_name import process_name
 
 

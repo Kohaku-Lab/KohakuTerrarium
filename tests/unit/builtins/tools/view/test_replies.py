@@ -30,26 +30,24 @@ def _action(**changes):
 @pytest.mark.parametrize(
     "data",
     [
+        {},
+        {"views": "nope"},
+        {"views": ["not an object"]},
+        _with(id=""),
+        _with(revision=True),
+        _with(revision="7"),
         _with(revision=-1),
         _with(revision=2**53 + 1),
         _with(revision=float("nan")),
-        _with(state={"errors_only": float("inf")}),
+        _with(state=[]),
+        _with(title=5),
         _with(state={"nested": [1, float("-inf")]}),
         _with(id="v" * 201),
         _action(name="n" * 201),
+        _action(name=""),
+        _action(args={"v": 1}),
         _action(args={f"k{i}": "boolean" for i in range(9)}),
         _with(state={f"k{i}": i for i in range(17)}),
-    ],
-    ids=[
-        "negative-revision",
-        "revision-over-2**53",
-        "nan-revision",
-        "inf-state",
-        "nested-inf",
-        "long-id",
-        "long-action-name",
-        "nine-action-args",
-        "seventeen-state-keys",
     ],
 )
 def test_listing_rejects(data):
@@ -67,15 +65,6 @@ def test_listing_rejects(data):
         (_with(title="t" * 300), '"' + "t" * 200 + '"'),
         (_with(state={"s": "x" * 300}), '"' + "x" * 200 + '"'),
     ],
-    ids=[
-        "revision-0",
-        "revision-2**53",
-        "id-at-bound",
-        "eight-action-args",
-        "sixteen-state-keys",
-        "title-cut",
-        "state-string-cut",
-    ],
 )
 def test_listing_accepts(data, expected):
     out = describe_views(data)
@@ -85,26 +74,18 @@ def test_listing_accepts(data, expected):
 @pytest.mark.parametrize(
     "data",
     [
+        {},
         {"outcome": []},
-        {"outcome": {}},
-        {"outcome": None},
+        {"outcome": "done"},
+        {"outcome": "applied"},
+        {"outcome": "applied", "state": {"errors_only": True}, "revision": "8"},
+        {"outcome": "stale", "state": "x", "revision": 2},
         {"outcome": "applied", "state": {"errors_only": True}, "revision": 7},
         {"outcome": "applied", "state": {"errors_only": True}, "revision": -1},
         {"outcome": "applied", "state": {"e": float("nan")}, "revision": 8},
         {"outcome": "stale", "state": {"e": True}, "revision": 2**53 + 1},
         {"outcome": "stale", "state": {f"k{i}": i for i in range(17)}, "revision": 8},
         {"outcome": "invalid", "detail": "x", "extra": float("inf")},
-    ],
-    ids=[
-        "list-outcome",
-        "dict-outcome",
-        "null-outcome",
-        "applied-revision-unmoved",
-        "applied-negative-revision",
-        "applied-nan-state",
-        "stale-huge-revision",
-        "stale-many-state-keys",
-        "nonfinite-anywhere",
     ],
 )
 def test_result_rejects(data):
@@ -125,22 +106,22 @@ def test_result_rejects(data):
             "revision 7",
         ),
         (
-            {"outcome": "invalid", "detail": "d" * 300, "state": {}, "revision": 7},
+            {
+                "outcome": "invalid",
+                "detail": "d" * 300 + "\nfake",
+                "state": {},
+                "revision": 7,
+            },
             "invalid:",
             "d" * 200,
         ),
+        ({"outcome": "unavailable"}, "unavailable:", ""),
         ({"outcome": "unchanged", "state": {}, "revision": 7}, "unchanged:", ""),
         ({"outcome": "cancelled", "state": {}, "revision": 7}, "cancelled:", ""),
-    ],
-    ids=[
-        "applied",
-        "stale-same-revision",
-        "invalid-detail-cut",
-        "unchanged",
-        "cancelled",
     ],
 )
 def test_result_accepts(data, prefix, expected):
     out = describe_result(data, PROPOSAL)
     assert out.startswith(prefix) and expected in out
-    assert "d" * 201 not in out
+    assert "d" * 201 not in out and "\n" not in out
+    assert ("nothing changed" in out) is (prefix != "applied:")

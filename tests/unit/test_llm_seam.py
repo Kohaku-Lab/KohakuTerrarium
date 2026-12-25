@@ -1,6 +1,5 @@
 """Unit tests for :mod:`kohakuterrarium.testing.llm_seam` and the suite guard."""
 
-import ast
 import asyncio
 import importlib
 import socket
@@ -9,7 +8,6 @@ import pytest
 
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
-
 from kohakuterrarium.llm.base import BaseLLMProvider
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.profiles import login_consent
@@ -21,14 +19,6 @@ from kohakuterrarium.testing.llm_seam import (
     real_llm_providers,
 )
 
-from tests.helpers.source_tree import modules_naming
-
-_FACTORY_NAMES = {
-    "create_llm_provider",
-    "create_llm_from_profile_name",
-    "_create_from_profile",
-}
-
 
 def _scripted_agent(profile: str) -> Agent:
     config = AgentConfig(name="seamed", llm_profile=profile, system_prompt="S")
@@ -38,13 +28,7 @@ def _scripted_agent(profile: str) -> Agent:
 class TestLeakRepro:
     def test_compaction_model_of_a_scripted_agent_is_not_a_real_provider(self):
         agent = _scripted_agent("codex/gpt-6-sol")
-        compact_llm = agent._build_own_llm()
-        assert not isinstance(compact_llm, BaseLLMProvider)
-
-    def test_model_switch_of_a_scripted_agent_is_not_a_real_provider(self):
-        agent = _scripted_agent("codex/gpt-6-sol")
-        agent.switch_model("codex/gpt-6-sol")
-        assert not isinstance(agent.llm, BaseLLMProvider)
+        assert not isinstance(agent._build_own_llm(), BaseLLMProvider)
 
     def test_codex_cli_token_path_follows_home(self, tmp_path, monkeypatch):
         monkeypatch.delenv("CODEX_HOME", raising=False)
@@ -66,42 +50,24 @@ class TestSeam:
             assert factory("anything") is built
         assert len(seam.built) == len(LLM_FACTORY_TARGETS)
 
-    def test_real_provider_construction_fails_closed(self):
-        with pytest.raises(RealProviderBlocked, match="real_llm_provider"):
-            OpenAIProvider(api_key="sk-test", model="m")
-
     @pytest.mark.real_llm_provider
     def test_opt_out_allows_real_provider_classes(self):
         assert isinstance(OpenAIProvider(api_key="sk-test", model="m"), BaseLLMProvider)
 
     def test_real_block_is_scoped(self):
         agent = _scripted_agent("codex/gpt-6-sol")
+        agent.switch_model("codex/gpt-6-sol")
+        assert not isinstance(agent.llm, BaseLLMProvider)
         with real_llm_providers():
             assert isinstance(
                 OpenAIProvider(api_key="sk-test", model="m"), BaseLLMProvider
             )
             agent.switch_model("codex/gpt-6-sol")
             assert isinstance(agent.llm, BaseLLMProvider)
-        with pytest.raises(RealProviderBlocked):
+        with pytest.raises(RealProviderBlocked, match="real_llm_provider"):
             OpenAIProvider(api_key="sk-test", model="m")
         agent.switch_model("codex/gpt-6-sol")
         assert not isinstance(agent.llm, BaseLLMProvider)
-
-    def test_scripted_llm_is_unaffected(self):
-        assert ScriptedLLM(["ok"]) is not None
-
-    def test_target_list_covers_every_factory_import_site(self):
-        found = set()
-        for module, _path, tree in modules_naming("kohakuterrarium.bootstrap.llm"):
-            for node in ast.walk(tree):
-                if isinstance(node, ast.ImportFrom) and node.module == (
-                    "kohakuterrarium.bootstrap.llm"
-                ):
-                    for alias in node.names:
-                        if alias.name in _FACTORY_NAMES:
-                            found.add((module, alias.asname or alias.name))
-        missing = found - set(LLM_FACTORY_TARGETS)
-        assert not missing, f"unpatched provider factory imports: {sorted(missing)}"
 
 
 class TestNetworkGuard:

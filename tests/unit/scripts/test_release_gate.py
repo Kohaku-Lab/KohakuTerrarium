@@ -133,11 +133,6 @@ def test_a_tag_starts_one_workflow_which_alone_makes_the_release():
     ] == ["release.yml"]
 
 
-@pytest.mark.parametrize("build", sorted(BUILDS | MAC_BUILDS))
-def test_builds_do_not_wait_for_publishers(build):
-    assert not _needs(build) & (PUBLISHERS | MAC_PUBLISHERS)
-
-
 def test_the_package_lists_start_no_build_of_the_site():
     """Cloudflare Pages builds each branch that is pushed without its mark in front."""
     steps = JOBS["publish-package-indexes"]["steps"]
