@@ -10,9 +10,10 @@ their `config.yaml`.
 | `subagents/` | `explore`, `critic`, `fork`, `summarize`, `memory_read`, `memory_write`; see `subagents/README.md` |
 | `plugins/` | `browser`, `budget`, `compact.auto`, `computer`, `gems`, `goal`, `permgate`, `persistent`, `repeat_guard`, `sandbox`, `ui.apps`, `ui.declarative`, `ui.view` |
 | `inputs/` | `cli`, `tui`, `none` (triggers only) |
-| `outputs/` | `stdout`, `tui`, `tts`, `none` |
+| `outputs/` | `stdout`, `tui`, `tts`, `none`, and the line of a session's note (`file_note.py`) |
 | `user_commands/` | the slash commands; see `user_commands/README.md` |
 | `command_words/` | what those commands say, in six languages |
+| `plain_words/` | what the plain terminal and the notes of a session say, in six languages |
 | `kt_ui/` | the `kt.ui` format: inline markup, its check, expressions, the text a terminal shows |
 | `cli_rich/` | the inline interface, the default of `kt run`; see `cli_rich/README.md` |
 | `ktui/` | KohakuTUI, the full-screen interface; see `ktui/README.md` |
