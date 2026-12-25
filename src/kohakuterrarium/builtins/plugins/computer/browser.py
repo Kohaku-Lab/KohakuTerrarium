@@ -7,7 +7,7 @@ from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.utils.deferred import deferred
 
 kept_browser = deferred("kohakuterrarium.browser.kept.browser:kept_browser")
-playwright = deferred("kohakuterrarium.browser.driver:PlaywrightDriver")
+playwright = deferred("kohakuterrarium.browser.driver.playwright:PlaywrightDriver")
 
 # What the browser plugin says of the creature: with the logins that are kept, or
 # with a browser that starts empty.

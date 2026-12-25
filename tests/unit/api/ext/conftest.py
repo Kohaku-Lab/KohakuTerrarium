@@ -7,13 +7,13 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.packages import locations
 from kohakuterrarium.packages.slots.ui import invalidate_ui_cache

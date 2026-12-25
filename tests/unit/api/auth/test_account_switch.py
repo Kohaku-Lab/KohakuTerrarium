@@ -3,15 +3,15 @@
 import pytest
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.users import create_user, list_users
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.users import create_user, list_users
 from kohakuterrarium.api.deps import set_service
-from tests.helpers.one_loop_client import one_loop_client
+from tests.helpers.network.one_loop_client import one_loop_client
 
 ACCOUNT = {"username": "ada", "password": "right"}
 ON, OFF = "/api/auth/accounts/on", "/api/auth/accounts/off"

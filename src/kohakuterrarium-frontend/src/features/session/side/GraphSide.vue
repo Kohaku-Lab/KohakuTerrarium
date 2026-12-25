@@ -10,7 +10,7 @@ import { computed } from "vue"
 
 import GraphSurface from "@/features/graph/GraphSurface.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 
 /** The session's live graph beside the chat, locked to this session. */
 defineProps({ payload: { type: Object, default: () => ({}) } })

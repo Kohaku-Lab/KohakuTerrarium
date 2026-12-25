@@ -3,8 +3,8 @@ import { computed, defineComponent, h, ref } from "vue"
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import SessionBar from "@/features/session/bar/SessionBar.vue"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useProjectsStore } from "@/features/shell/store/projects"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useProjectsStore } from "@/state/sessions/projects/projects"
 import { sessionAPI } from "@/platform/api/api"
 
 vi.mock("@/platform/prefs/uiPrefs", async (importOriginal) => {

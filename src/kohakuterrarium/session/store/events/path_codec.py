@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 from kohakuterrarium.session.store.events.former_names import with_current_types
 from kohakuterrarium.session.store.lifecycle.marker import format_marker
-from kohakuterrarium.session.store.records.key_order import (
+from kohakuterrarium.session.store.records.conversation.key_order import (
     event_in_order,
     keep_event_order,
 )

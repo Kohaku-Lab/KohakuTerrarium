@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
-from kohakuterrarium.llm.discovery import (
+from kohakuterrarium.llm.discovery.discovery import (
     DiscoveredModel,
     ModelDiscoveryError,
     discover_models,

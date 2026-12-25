@@ -3,7 +3,7 @@ import { defineComponent } from "vue"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const { firePaletteOpen } = vi.hoisted(() => ({ firePaletteOpen: vi.fn() }))
-vi.mock("@/features/shell/palette/layoutEvents", () => ({ firePaletteOpen }))
+vi.mock("@/state/palette/layoutEvents", () => ({ firePaletteOpen }))
 
 import {
   SUMMON_EVENT,

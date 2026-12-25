@@ -17,8 +17,8 @@ from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.identity.module_defaults import load_defaults
 from kohakuterrarium.studio.identity.session_summary import load_settings
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.language import english
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.language import english
 
 GemFolder = deferred("kohakuterrarium.studio.gems.record.folder:GemFolder")
 

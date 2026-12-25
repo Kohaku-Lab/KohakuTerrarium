@@ -20,11 +20,11 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.file.atomic import replace_file
-from kohakuterrarium.utils.file.change import lost_change, split_lines, text_change
 from kohakuterrarium.utils.file.computer import device_name, kept_name
-from kohakuterrarium.utils.file.encoding import Encoding, encoding_of
 from kohakuterrarium.utils.file.guard import FileReadState, check_read_before_write
-from kohakuterrarium.utils.file.text_form import CRLF, LF, TextForm, newline_of
+from kohakuterrarium.utils.file.text.change import lost_change, split_lines, text_change
+from kohakuterrarium.utils.file.text.encoding import Encoding, encoding_of
+from kohakuterrarium.utils.file.text.form import CRLF, LF, TextForm, newline_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

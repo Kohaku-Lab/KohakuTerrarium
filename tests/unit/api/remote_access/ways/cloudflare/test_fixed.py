@@ -10,8 +10,13 @@ from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.cloudflare.fixed import CloudflareFixedWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 
-from tests.helpers.fake_internet import FakeInternet, name_known
-from tests.helpers.fake_tunnel_programs import LOGIN_PAGE, TUNNEL_ID, about, launcher
+from tests.helpers.network.fake_internet import FakeInternet, name_known
+from tests.helpers.network.fake_tunnel_programs import (
+    LOGIN_PAGE,
+    TUNNEL_ID,
+    about,
+    launcher,
+)
 
 WAY = "cloudflare_fixed"
 TIMING = Timing(first_answer=2, retry=0.05, longest_retry=0.1)

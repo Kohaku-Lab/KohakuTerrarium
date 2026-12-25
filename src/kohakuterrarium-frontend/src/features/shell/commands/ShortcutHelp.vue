@@ -20,7 +20,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue"
 
 import LaterDialog from "@/design/dialog/LaterDialog.vue"
-import { usePaletteStore } from "@/features/shell/palette/palette"
+import { usePaletteStore } from "@/state/palette/palette"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The keys that work on this page now, opened with "?". */

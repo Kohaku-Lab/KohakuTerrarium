@@ -6,7 +6,7 @@
 <script setup>
 import { computed, onBeforeUnmount } from "vue"
 
-import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
 /** Follows the switch while the app runs and asks about a device or an agent on whatever page is open of somebody who may answer. */

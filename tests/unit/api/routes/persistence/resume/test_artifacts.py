@@ -3,10 +3,10 @@
 import pytest
 
 from kohakuterrarium.api.auth.host_paths import HostPaths
+from kohakuterrarium.api.caller.work_folders import WorkFolders
 from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
-from kohakuterrarium.api.work_folders import WorkFolders
+from kohakuterrarium.llm.media.stored import carried_name
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import carried_name
 
 
 @pytest.fixture

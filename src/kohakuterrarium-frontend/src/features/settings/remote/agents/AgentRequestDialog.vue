@@ -21,7 +21,7 @@ import { computed } from "vue"
 import { ElMessage } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
-import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/settingsTexts"
 

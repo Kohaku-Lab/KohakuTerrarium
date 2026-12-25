@@ -8,8 +8,8 @@ import os
 import pytest
 
 from kohakuterrarium.browser.session import lifecycle, reading, tab_ops
-from tests.helpers.browser_session import make, shop, show
-from tests.helpers.browser_site import browsers_env
+from tests.helpers.browser.session import make, shop, show
+from tests.helpers.browser.site import browsers_env
 
 
 @pytest.fixture

@@ -2,7 +2,7 @@
 
 import { effectScope, watch } from "vue"
 
-import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import { renewPush } from "@/features/attention/push/push"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"

@@ -17,7 +17,7 @@ import TabItem from "@/features/shell/tabs/strip/TabItem.vue"
 import NewTabMenu from "@/features/shell/tabs/strip/NewTabMenu.vue"
 import { stripCollapsedShifts, stripTabShifts } from "@/features/shell/tabs/strip/tabStripLayout"
 import { useSplitDrag } from "@/features/shell/tabs/strip/useSplitDrag"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 // Optional ``groupId``: when set, the strip shows only that group's

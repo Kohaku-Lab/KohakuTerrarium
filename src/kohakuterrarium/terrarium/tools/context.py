@@ -15,9 +15,9 @@ import weakref
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.machines.holder import HOST_NODE, TEAM_KEY
-from kohakuterrarium.terrarium.creature.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.terrarium.graph.identity import (
     CallerGraphNotFoundError,
     GraphIdentityError,

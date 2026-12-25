@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import Depends, HTTPException, Request
 from starlette.requests import HTTPConnection
 
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.dependencies import (
     get_auth_config,
     get_optional_user,
@@ -27,7 +28,6 @@ from kohakuterrarium.api.auth.dependencies import (
     refuse_anonymous,
     verify_admin_token,
 )
-from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service, live_services
 from kohakuterrarium.api.ext.package_node import PackageNode
 from kohakuterrarium.modules.ui_owner import (

@@ -1,4 +1,4 @@
-import { momentLabel } from "@/features/cluster/away/useMachineTexts"
+import { momentLabel } from "@/state/machines/useMachineTexts"
 
 /** Since when an outside agent does not hear a message at once. */
 export const deafSince = (one, locale) =>

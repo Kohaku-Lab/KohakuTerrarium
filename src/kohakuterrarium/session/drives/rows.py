@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.session.drives.migration_lock import drive_sidecar_path
 from kohakuterrarium.session.drives.schema import DRIVE_SCHEMA, DRIVE_SCHEMA_VERSION
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.file.computer import is_cut_off
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.share import journal_mode

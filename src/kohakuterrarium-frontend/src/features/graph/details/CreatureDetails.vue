@@ -90,14 +90,14 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import { offeredAction } from "@/features/cluster/away/absent"
+import { offeredAction } from "@/state/machines/absent"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
-import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { creatureDeleteRequest } from "@/features/graph/details/deleteRequests"
 import CreatureModelPicker from "@/features/graph/details/CreatureModelPicker.vue"
 import SpawnLimits from "@/features/graph/details/SpawnLimits.vue"
-import { formatTokens, percentOf } from "@/design/format/usage"
+import { formatTokens, percentOf } from "@/platform/cost/usage"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { channelNodeId, childrenOf } from "@/features/graph/model/data/model"
 import { useI18n } from "@/platform/i18n/i18n"

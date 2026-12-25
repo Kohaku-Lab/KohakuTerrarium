@@ -18,9 +18,9 @@
 <script setup>
 import { computed } from "vue"
 
-import { otherClock, zoneHere } from "@/features/gems/model/clock"
+import { otherClock, zoneHere } from "@/state/gems/clock"
 import { ownTimes, timesOf } from "@/features/gems/model/rhythm"
-import { HINT, LABEL, LINK } from "@/features/gems/setup/words"
+import { HINT, LABEL, LINK } from "@/design/settings/formText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The times at which the Gem wakes in any case, and the clock they go by. */

@@ -11,7 +11,7 @@ import {
   _resetForTests,
   useSplitDrag,
 } from "@/features/shell/tabs/strip/useSplitDrag"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 const Host = {
   props: { groupId: { type: String, default: null } },

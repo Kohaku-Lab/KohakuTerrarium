@@ -16,8 +16,8 @@ from typing import Any
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.given import asked_by, given_in
 from kohakuterrarium.session.machines.holder import workers_of
+from kohakuterrarium.session.readonly.target import merged_into
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
-from kohakuterrarium.session.resume.target import merged_into
 from kohakuterrarium.session.search.query import split_words
 from kohakuterrarium.session.store.owners import owners_of
 from kohakuterrarium.session.store.records.questions import (
@@ -30,7 +30,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     primary_agent,
     saved_summary,
 )
-from kohakuterrarium.studio.persistence.teams import named_by
+from kohakuterrarium.studio.persistence.teams.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 

@@ -4,8 +4,8 @@
  * canvas artifacts); none touches chat messages.
  */
 
-import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { visibleChannels } from "@/features/session/model/sessionChannels"
+import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
+import { visibleChannels } from "@/state/sessions/members/sessionChannels"
 
 /**
  * The creature a per-creature widget acts on, by real name: the open

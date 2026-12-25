@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from kohakuterrarium.api.routes.persistence.cluster_merge import merge_summary
+from kohakuterrarium.api.routes.persistence.viewer.cluster_merge import merge_summary
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.viewer.costs import with_costs
 from kohakuterrarium.studio.persistence.viewer.rollups import rollups_or_derived

@@ -6,10 +6,10 @@
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useClusterStore } from "@/state/machines/cluster"
 import { useGraphLiveStore } from "@/features/graph/store/live"
-import { useRoomsStore } from "@/features/room/store/rooms"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useRoomsStore } from "@/state/rooms/rooms"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 

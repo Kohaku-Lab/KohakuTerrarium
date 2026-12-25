@@ -26,7 +26,7 @@ from kohakuterrarium.studio.identity.llm.backends import (
 from kohakuterrarium.studio.identity.llm.uses import told
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.wording.language import system_language
 
 look = deferred("kohakuterrarium.studio.setup.connect.look:look")
 

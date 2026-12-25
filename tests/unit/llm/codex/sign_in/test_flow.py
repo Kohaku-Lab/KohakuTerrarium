@@ -14,7 +14,12 @@ from kohakuterrarium.llm.codex.sign_in import browser, code, flow
 from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.utils.config_dir import config_dir
-from tests.helpers.fake_codex_issuer import fake_codex_issuer, occupied, query_of, visit
+from tests.helpers.logins.fake_codex_issuer import (
+    fake_codex_issuer,
+    occupied,
+    query_of,
+    visit,
+)
 
 
 @pytest.fixture

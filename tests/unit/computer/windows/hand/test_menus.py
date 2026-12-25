@@ -4,7 +4,7 @@ import pytest
 
 from kohakuterrarium.computer.windows.hand.keys import split_keys
 from kohakuterrarium.computer.windows.hand.menus import Entry, MenuError, Menus
-from tests.helpers.fake_windows import FakeMenuCalls
+from tests.helpers.computer.fake_windows import FakeMenuCalls
 
 BAR = (
     Entry(

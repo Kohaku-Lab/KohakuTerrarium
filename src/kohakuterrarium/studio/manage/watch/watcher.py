@@ -15,7 +15,7 @@ from typing import Any, Callable
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.run_state import (
     LIFECYCLE_KEY,
     STOP_USER,

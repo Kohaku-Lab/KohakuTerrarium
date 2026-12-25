@@ -9,17 +9,17 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.builtins.inputs.terminal import (
+    reads_terminal,
+    replace_input,
+)
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
-from kohakuterrarium.cli.piped_input import TurnNotes
+from kohakuterrarium.cli.run.piped_input import TurnNotes
 from kohakuterrarium.cli.task.answer import TIMED_OUT, TOO_LATE, answered
 from kohakuterrarium.cli.task.given import Task
 from kohakuterrarium.cli.task.news import TaskNews
 from kohakuterrarium.cli.words import say
-from kohakuterrarium.terrarium.engine.cli.terminal_input import (
-    reads_terminal,
-    replace_input,
-)
 from kohakuterrarium.terrarium.task.account import Account
 from kohakuterrarium.terrarium.task.news import News
 from kohakuterrarium.terrarium.task.work import Work

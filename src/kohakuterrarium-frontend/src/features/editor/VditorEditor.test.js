@@ -4,12 +4,12 @@ import { createPinia, setActivePinia } from "pinia"
 import { nextTick } from "vue"
 import { VditorEditor } from "./lazyVditor"
 import EditorColumn from "@/features/session/workspace/EditorColumn.vue"
-import { useEditorStore } from "@/features/editor/store/editor"
+import { useEditorStore } from "@/features/editor/editor"
 import { filesAPI } from "@/platform/api/api"
 import { loadView } from "@/platform/pageVersion/lazyView"
 
 const native = vi.hoisted(() => ({ editor: null, edit: null, finish: null }))
-vi.mock("@/platform/theme/theme", () => ({ useThemeStore: () => ({ dark: false }) }))
+vi.mock("@/platform/prefs/theme", () => ({ useThemeStore: () => ({ dark: false }) }))
 vi.mock("@/platform/api/api", () => ({ filesAPI: { readFile: vi.fn(), writeFile: vi.fn() } }))
 vi.mock("@/features/session/model/sessionContext", () => ({
   useSessionV2: () => ({ viewing: { show: vi.fn() }, chat: {}, undo: {} }),

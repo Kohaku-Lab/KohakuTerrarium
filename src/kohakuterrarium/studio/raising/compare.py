@@ -14,7 +14,7 @@ from typing import Any
 from kohakuterrarium.builtins.plugins.permgate.ordered import ORDERED
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.events import create_user_input_event
-from kohakuterrarium.core.pending_input import PENDING_ID_KEY, new_pending_id
+from kohakuterrarium.core.incoming.pending import PENDING_ID_KEY, new_pending_id
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.manage.targets import session_path
 from kohakuterrarium.studio.manage.unattended import mark_started

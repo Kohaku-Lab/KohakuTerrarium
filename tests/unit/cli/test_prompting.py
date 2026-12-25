@@ -31,7 +31,7 @@ def test_an_interrupted_run_is_not_an_unanswered_question(monkeypatch):
     def interrupted(_args):
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("kohakuterrarium.cli.packages.list_cli", interrupted)
+    monkeypatch.setattr("kohakuterrarium.cli.packages.packages.list_cli", interrupted)
     monkeypatch.setattr("sys.argv", ["kt", "list"])
     with pytest.raises(KeyboardInterrupt):
         cli.main()

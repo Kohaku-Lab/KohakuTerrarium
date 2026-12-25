@@ -25,7 +25,7 @@ _PLUGINS: dict[str, dict[str, str]] = {
         "class": "ComputerPlugin",
     },
     "goal": {
-        "module": "kohakuterrarium.builtins.plugins.goal.plugin",
+        "module": "kohakuterrarium.terrarium.drive.goal_plugin.plugin",
         "class": "GoalPlugin",
     },
     "permgate": {

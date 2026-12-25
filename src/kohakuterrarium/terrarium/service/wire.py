@@ -41,7 +41,7 @@ from kohakuterrarium.core.config.serde import (
     unpack_agent_config,
 )
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.external.access import normalize_capabilities
+from kohakuterrarium.llm.profiles.access import normalize_capabilities
 from kohakuterrarium.terrarium.drive.errors import (
     CrossNodeDriveNotSupportedError,
     DriveBackpressureError,

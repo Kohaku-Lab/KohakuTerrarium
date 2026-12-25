@@ -12,7 +12,7 @@ from kohakuterrarium.terrarium.multi_node import sending
 from kohakuterrarium.terrarium.multi_node.sending import Message, MessagesToWorkers
 from kohakuterrarium.terrarium.service.limited import rights_here
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
-from tests.helpers.power_cut import Disk
+from tests.helpers.system.power_cut import Disk
 from tests.helpers.waiting import wait_until
 
 ADMIN = CommandAuthority("user:1", True)

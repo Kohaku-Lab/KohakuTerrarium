@@ -11,8 +11,8 @@ from kohakuterrarium.computer.steps import conditions, run
 from kohakuterrarium.computer.steps.check import checked_steps
 from kohakuterrarium.computer.steps.kinds import GO, STOP
 from kohakuterrarium.computer.steps.run import StepRun, StepStopped
-from tests.helpers.fake_computer import SIZE, FakeDesktop, FakeScreen
-from tests.helpers.recordings import desk_sound
+from tests.helpers.computer.fake_computer import SIZE, FakeDesktop, FakeScreen
+from tests.helpers.models.recordings import desk_sound
 
 
 @pytest.fixture(autouse=True)

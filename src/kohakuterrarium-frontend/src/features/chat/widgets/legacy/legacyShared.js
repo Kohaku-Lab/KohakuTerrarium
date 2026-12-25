@@ -8,7 +8,7 @@ import { computed } from "vue"
 import "./legacy.css"
 import { ASKS_SIGN } from "@/design/signs"
 import { answerAwaits } from "@/features/questions/answerGiven"
-import { approvalOf, confirmWords, promptSummary } from "@/features/shell/waiting/approval"
+import { approvalOf, confirmWords, promptSummary } from "@/state/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The label of the option with this id, or the id when no option has it. */

@@ -2,12 +2,12 @@
 
 import { reactive, watch } from "vue"
 
-import { pearlTab } from "@/features/canvas/alone/pearlTab"
+import { pearlTab } from "@/state/tabs/pearlTab"
 import { providePearlHost } from "@/features/canvas/cards/pearlHost"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { pearlKey } from "@/features/canvas/store/pearls"
-import { widgetFromMessage } from "@/features/chat/widgets/widgetModel"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { widgetFromMessage } from "@/state/message/widgetModel"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 /** The id of the pearl a message tells of, or "". */
 function pearlOf(message) {

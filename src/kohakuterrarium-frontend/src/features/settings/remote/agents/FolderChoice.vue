@@ -16,10 +16,10 @@
 <script setup>
 import { computed, onMounted, ref } from "vue"
 
-import DirectoryPickerDialog from "@/design/folders/DirectoryPickerDialog.vue"
+import DirectoryPickerDialog from "@/design/dialog/DirectoryPickerDialog.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
-import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
-import { projectLabel } from "@/features/shell/store/projectName"
+import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
+import { projectLabel } from "@/state/sessions/projects/projectName"
 import { projectsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 

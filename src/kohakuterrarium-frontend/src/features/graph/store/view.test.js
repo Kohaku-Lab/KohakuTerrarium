@@ -11,7 +11,7 @@ vi.mock("@/platform/prefs/uiPrefs", async (original) => ({
   writeLocalJsonPref: vi.fn(),
 }))
 
-import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useConversationsStore } from "@/state/sessions/conversations"
 
 import { useGraphLiveStore } from "./live"
 import { useGraphViewStore } from "./view"

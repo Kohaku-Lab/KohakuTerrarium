@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({
     ]),
   },
 }))
-vi.mock("@/features/studio/api/api", () => api)
+vi.mock("@/features/studio/store/api", () => api)
 vi.mock("element-plus", () => ({ ElMessage: { error: vi.fn() } }))
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (k) => k }) }))
 vi.mock("@/features/studio/common/FolderPickerDialog.vue", () => ({
@@ -23,7 +23,7 @@ vi.mock("@/features/studio/common/FolderPickerDialog.vue", () => ({
   },
 }))
 
-vi.mock("@/features/shell/newSession/NewSessionDialog.vue", () => ({
+vi.mock("@/features/newSession/NewSessionDialog.vue", () => ({
   default: {
     props: ["initialConfig"],
     template: "<div data-test='run-dialog' :data-config='initialConfig' />",

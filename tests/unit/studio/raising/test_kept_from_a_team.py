@@ -5,7 +5,7 @@ import pytest
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.node.sessions.here import ask_here
-from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.machines.host_and_worker import host_and_worker
 
 
 @pytest.mark.timeout(60)

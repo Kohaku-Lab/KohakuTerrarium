@@ -1,6 +1,6 @@
 /** What a row of the History list on a touch screen shows, taken from a `historyRow` with its running conversation as `live`. Pure functions. */
 
-import { groupByProject, whenLabel } from "@/features/history/list/historyRows"
+import { groupByProject, whenLabel } from "@/state/sessions/saved/historyRows"
 import { CLOCK, dateText } from "@/platform/time/dateText"
 
 const DAY_MS = 86400000

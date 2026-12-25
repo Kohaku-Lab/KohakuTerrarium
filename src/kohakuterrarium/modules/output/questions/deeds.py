@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import PureWindowsPath
 from typing import Any
 
-from kohakuterrarium.utils.language import english
+from kohakuterrarium.utils.wording.language import english
 
 WRITE, CHANGE, COMMAND = "write {what}", "change {what}", "run a command"
 ADD_CREATURE, ADD_CHANNEL = "add the creature {what}", "open the channel {what}"

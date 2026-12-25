@@ -2,10 +2,10 @@ import { onActivated, onBeforeUnmount, onDeactivated, watch } from "vue"
 
 import { heardHere } from "@/features/attention/heard"
 import { answerRows, rowText } from "@/features/chat/message/answers"
-import { plainText } from "@/features/chat/message/plainText"
-import { isMine, readableOf } from "@/features/room/model/rows"
+import { plainText } from "@/state/message/plainText"
+import { isMine, readableOf } from "@/features/chat/room/rows"
 import { spokenPieces } from "@/features/session/chat/spokenPieces"
-import { say } from "@/platform/announce/say"
+import { say } from "@/platform/device/say"
 
 /** How often a running answer is looked at. */
 const LOOK_MS = 400

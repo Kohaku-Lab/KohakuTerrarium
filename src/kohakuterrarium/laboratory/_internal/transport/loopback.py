@@ -10,8 +10,8 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     ConnectionRefused,
     Server,
 )
-from kohakuterrarium.utils.clock import awake
-from kohakuterrarium.utils.local_port import open_local
+from kohakuterrarium.utils.network.local_port import open_local
+from kohakuterrarium.utils.timing.clock import awake
 
 LOOPBACK = "127.0.0.1"
 

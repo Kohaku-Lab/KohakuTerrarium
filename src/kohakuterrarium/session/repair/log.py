@@ -3,7 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.session.history.message_events import events_of_message
-from kohakuterrarium.session.store.records.snapshot import (
+from kohakuterrarium.session.store.records.conversation.snapshot import (
     forget_checkpoints,
     load_records,
     saved_agents,

@@ -11,7 +11,7 @@ from kohakuterrarium.api.ws import runtime_graph
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.node_link import node_under_test
+from tests.helpers.machines.node_link import node_under_test
 
 
 class _Page:

@@ -6,6 +6,11 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
+from kohakuterrarium.core.conversation.file_note import (
+    FILE_NOTE,
+    MCP_MISSING,
+    file_note_text,
+)
 from kohakuterrarium.core.tools.gate import visible_catalog, visible_tool_names
 from kohakuterrarium.mcp.client import (
     ConnectReplaced,
@@ -24,11 +29,6 @@ from kohakuterrarium.mcp.listing import (
     tool_names,
 )
 from kohakuterrarium.mcp.parameters import parameter_lines
-from kohakuterrarium.session.file_note import (
-    FILE_NOTE,
-    MCP_MISSING,
-    file_note_text,
-)
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import limits_of, under
 from kohakuterrarium.utils.logging import get_logger

@@ -4,9 +4,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.browser.network.policy import EVERYTHING, Reach
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import EVERYTHING, Reach
-from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
+from kohakuterrarium.core.host_resources import host_resources_allowed
 
 NETWORK_POLICY = "network_policy"
 WRITE_POLICY = "write_policy"

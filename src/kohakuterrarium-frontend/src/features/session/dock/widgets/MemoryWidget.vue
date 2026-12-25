@@ -6,7 +6,7 @@
 import { computed } from "vue"
 
 import CreatureMemory from "@/features/memory/CreatureMemory.vue"
-import { tabKeyFor } from "@/features/session/model/creatureKeys"
+import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { focusedCreature } from "@/features/session/model/widgets/widgetData"
 

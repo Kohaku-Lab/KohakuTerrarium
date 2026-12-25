@@ -3,7 +3,7 @@
 import pymupdf
 import pytest
 
-from kohakuterrarium.browser import snapshot as snap
+from kohakuterrarium.browser.page import snapshot as snap
 from kohakuterrarium.browser.shown.long import long_view
 from kohakuterrarium.browser.shown.pdf import local_pdf, page_query, pdf_nodes
 from kohakuterrarium.browser.shown.tidy import Tidy, tidy

@@ -11,9 +11,9 @@ from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
 from kohakuterrarium.core.memory.model import CREATURE, KEPT, TEAM, USER
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.core.registry import Registry
-from kohakuterrarium.llm.tools.build import tool_parameters
+from kohakuterrarium.core.tools.schemas import tool_parameters
 from kohakuterrarium.modules.tool.base import ToolContext
-from tests.helpers.team import join_team
+from tests.helpers.creatures.team import join_team
 
 
 @pytest.fixture

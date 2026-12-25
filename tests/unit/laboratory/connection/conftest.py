@@ -2,8 +2,8 @@
 
 import pytest
 
-from kohakuterrarium.laboratory.adapters.terrarium import broadcast
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.machines.answers.terrarium import broadcast
 from kohakuterrarium.studio.sessions import parts
 
 

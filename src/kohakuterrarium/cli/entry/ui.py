@@ -24,7 +24,7 @@ from typing import Callable
 
 from kohakuterrarium.cli.entry.first import first_session, plain_session, ready_session
 from kohakuterrarium.cli.parser.base import Parser
-from kohakuterrarium.cli.select.args import (
+from kohakuterrarium.cli.parser.doors import (
     add_attach_args,
     add_resume_like_args,
     add_run_like_args,
@@ -32,7 +32,7 @@ from kohakuterrarium.cli.select.args import (
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.texts import system_language, text
-from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+from kohakuterrarium.terminal.launch.ktui_support import (
     RENDERER_ENV,
     ktui_unavailable,
 )
@@ -40,20 +40,22 @@ from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import configure_utf8_stdio
-from kohakuterrarium.utils.process_limits import lift_process_limits
-from kohakuterrarium.utils.startup_trace import mark as mark_startup
+from kohakuterrarium.utils.process.limits import lift_process_limits
+from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
 # kohakutui is optional for KT: what needs it is imported once it is known to be there
-attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
-load_config = deferred("kohakuterrarium.builtins.ktui.config:KtuiConfig.load")
-launch = deferred("kohakuterrarium.builtins.ktui.launcher:launch")
-say = deferred("kohakuterrarium.builtins.ktui.words:say")
+attach_cli = deferred("kohakuterrarium.terminal.launch.ktui_remote:attach_cli")
+load_config = deferred(
+    "kohakuterrarium.terminal.ktui.settings.remembered:KtuiConfig.load"
+)
+launch = deferred("kohakuterrarium.terminal.ktui.start.launcher:launch")
+say = deferred("kohakuterrarium.terminal.ktui.words:say")
 cli_say = deferred("kohakuterrarium.cli.words:say")
 
 daemon_cli = deferred("kohakuterrarium.cli.entry.daemon:daemon_cli")
-install_cli = deferred("kohakuterrarium.cli.packages:install_cli")
-resolve_then_run = deferred("kohakuterrarium.cli.run:resolve_then_run")
-resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
+install_cli = deferred("kohakuterrarium.cli.packages.packages:install_cli")
+resolve_then_run = deferred("kohakuterrarium.cli.run.run:resolve_then_run")
+resume_cli = deferred("kohakuterrarium.cli.resume.resume:resume_cli")
 run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
 
 

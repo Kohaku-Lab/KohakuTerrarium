@@ -6,7 +6,7 @@ import { ref } from "vue"
 vi.mock("@/features/session/model/sessionContext", () => ({
   useSessionV2: () => ({ instanceId: ref("inst-1"), openHere: ref(null) }),
 }))
-vi.mock("@/features/session/model/v2Strings", () => ({ useV2T: () => (k) => k }))
+vi.mock("@/platform/i18n/sessionTexts", () => ({ useV2T: () => (k) => k }))
 
 import WorkspaceTab from "./WorkspaceTab.vue"
 

@@ -4,8 +4,8 @@ import os
 from typing import Any
 
 from kohakuterrarium.core.config.secrets.home import KEPT
-from kohakuterrarium.llm.catalog_cache import invalidate_discovery
-from kohakuterrarium.llm.catalog_endpoints import CATALOG_KEY_ENVS
+from kohakuterrarium.llm.discovery.cache import invalidate_discovery
+from kohakuterrarium.llm.discovery.endpoints import CATALOG_KEY_ENVS
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.llm.profiles.api_keys import (
     _keys_path,

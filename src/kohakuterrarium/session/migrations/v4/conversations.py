@@ -3,8 +3,8 @@
 from typing import Any
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.segments import Segments
-from kohakuterrarium.session.store.records.snapshot import (
+from kohakuterrarium.session.store.records.conversation.segments import Segments
+from kohakuterrarium.session.store.records.conversation.snapshot import (
     SavedConversations,
     is_records_key,
     saved_agents,

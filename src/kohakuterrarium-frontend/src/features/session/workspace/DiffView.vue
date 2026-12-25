@@ -15,7 +15,7 @@ import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { editorText } from "@/features/editor/editorText"
 import { useLineMark } from "@/features/editor/useLineMark"
 import { useI18n } from "@/platform/i18n/i18n"
-import { useThemeStore } from "@/platform/theme/theme"
+import { useThemeStore } from "@/platform/prefs/theme"
 
 /**
  * Read-only side-by-side diff of two texts (Monaco's diff editor, loaded on mount).

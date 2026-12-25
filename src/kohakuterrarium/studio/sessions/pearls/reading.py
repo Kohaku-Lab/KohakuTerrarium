@@ -15,9 +15,9 @@ from kohakuterrarium.session.pearls.shelf import (
 )
 from kohakuterrarium.studio.attach.workspace.source import FileSource
 from kohakuterrarium.studio.node.sessions.here import paths_here, session_of_creature
-from kohakuterrarium.studio.persistence.artifact_source import artifact_source
-from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, copy_from
-from kohakuterrarium.studio.persistence.running import where_running
+from kohakuterrarium.studio.persistence.artifacts.kept_copy import KeptCopy, copy_from
+from kohakuterrarium.studio.persistence.artifacts.source import artifact_source
+from kohakuterrarium.studio.persistence.resume.running import where_running
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.pearls.copies import away_machine, owner_of
 from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id

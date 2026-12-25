@@ -14,7 +14,7 @@ from kohakuterrarium.screen.panel import Panel
 from kohakuterrarium.screen.source import Glance
 from kohakuterrarium.computer.session.session import ComputerSession
 from kohakuterrarium.computer.shared import watch
-from tests.helpers.fake_computer import FakePlace, FakeScreen
+from tests.helpers.computer.fake_computer import FakePlace, FakeScreen
 
 
 @pytest.fixture(autouse=True)

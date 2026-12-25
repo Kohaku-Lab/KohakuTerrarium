@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
-from tests.helpers.response_socket import Ev
+from tests.helpers.models.response_socket import Ev
 
 
 def delta(text, kind="text", **fields):

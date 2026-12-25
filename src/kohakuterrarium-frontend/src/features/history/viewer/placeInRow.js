@@ -1,4 +1,4 @@
-import { probeOf } from "@/features/room/model/rows"
+import { probeOf } from "@/features/chat/room/rows"
 import { cssZoom } from "@/platform/textSize/cssZoom"
 
 const SHOWN_MS = 2200

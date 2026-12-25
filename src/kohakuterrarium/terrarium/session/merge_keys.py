@@ -3,9 +3,9 @@
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.session.creature_ids import next_free
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.discovery import is_agent
-from kohakuterrarium.terrarium.creature.ids import next_free
 from kohakuterrarium.terrarium.creature.naming import joined_keys, record_key
 from kohakuterrarium.terrarium.session.event_copy import comparable_event
 

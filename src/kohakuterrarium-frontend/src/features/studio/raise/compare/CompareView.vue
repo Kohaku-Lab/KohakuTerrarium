@@ -48,7 +48,7 @@ import { ElMessage } from "element-plus"
 
 import Segments from "@/design/choice/Segments.vue"
 import { useNarrow } from "@/design/split/useNarrow"
-import { raiseAPI } from "@/features/studio/api/api"
+import { raiseAPI } from "@/features/studio/store/api"
 import KButton from "@/features/studio/common/KButton.vue"
 import CompareAnswers from "@/features/studio/raise/compare/CompareAnswers.vue"
 import CompareSide from "@/features/studio/raise/compare/CompareSide.vue"

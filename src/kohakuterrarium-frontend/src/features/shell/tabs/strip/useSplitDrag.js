@@ -19,7 +19,7 @@ import {
   stripGroupOf,
   stripInsertionIndex,
 } from "@/features/shell/tabs/strip/tabStripLayout"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { openSessionScopeAt } from "@/features/attention/attentionNavigation"
 import {
   dockPopoutWindow,

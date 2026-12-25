@@ -8,15 +8,15 @@ hold the pictures of messages; Markdown gives their names.
 import html as _html_lib
 from typing import Any
 
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.session.conversation.continuation import (
     load_persisted_branch_view,
 )
-from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.record_json import RecordEncoder
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.known_as import title_in
+from kohakuterrarium.studio.persistence.files.known_as import title_in
 from kohakuterrarium.studio.persistence.viewer.export_pictures import (
     files_of,
     pictures_of,

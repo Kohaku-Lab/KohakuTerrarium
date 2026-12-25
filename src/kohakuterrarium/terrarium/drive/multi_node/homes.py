@@ -19,11 +19,11 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveNotFoundError,
     DriveValidationError,
 )
-from kohakuterrarium.terrarium.drive.fencing import (
+from kohakuterrarium.terrarium.drive.models import SYSTEM_ACTOR, ActorRef
+from kohakuterrarium.terrarium.drive.multi_node.fencing import (
     FencingRegistry,
     monotonic_token_counter,
 )
-from kohakuterrarium.terrarium.drive.models import SYSTEM_ACTOR, ActorRef
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.record import resumed_at
 from kohakuterrarium.utils.logging import get_logger

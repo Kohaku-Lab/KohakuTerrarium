@@ -16,7 +16,7 @@ from examples.packages.virtual_pet.kt_virtual_pet.atlas import (
     PetFormatError,
     parse_pet,
 )
-from tests.helpers.pet_archive import pet_archive
+from tests.helpers.packages.pet_archive import pet_archive
 
 
 @pytest.mark.parametrize("version,rows", [(1, 9), (2, 11)])

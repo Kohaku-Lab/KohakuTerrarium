@@ -20,7 +20,7 @@ from kohakuterrarium.builtins.outputs import (
 )
 from kohakuterrarium.bootstrap.packaged import io_from_package
 from kohakuterrarium.bootstrap.problems import config_problem
-from kohakuterrarium.core.config.check.wording import (
+from kohakuterrarium.utils.wording.config_values import (
     A_NAME,
     did_you_mean,
     is_name,

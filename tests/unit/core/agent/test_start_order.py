@@ -5,8 +5,8 @@ import threading
 
 from kohakuterrarium import Agent
 from kohakuterrarium.core.agent import startup
-from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import create_user_input_event
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.testing.llm import ScriptedLLM
 

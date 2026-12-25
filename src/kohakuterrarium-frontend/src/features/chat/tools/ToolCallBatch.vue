@@ -35,13 +35,13 @@ import { computed } from "vue"
 
 import { summarizeBatch } from "./chatToolGrouping.js"
 import { argsOf } from "./toolArgs.js"
-import { useMediaParts } from "../markdown/mediaResolver.js"
+import { useMediaParts } from "@/features/markdown/media/mediaResolver.js"
 import { useI18n } from "../../../platform/i18n/i18n"
 import ToolCallBlock from "./ToolCallBlock.vue"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { isMediaPinned } from "./pinnedMedia.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
-import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
+import { MediaImage } from "@/features/markdown/media/MediaPreview.js"
 import GivenFile from "../message/GivenFile.vue"
 
 const { t } = useI18n()

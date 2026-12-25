@@ -56,27 +56,30 @@ from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_4
 from kohakuterrarium.api.routes.persistence.lists.open_rows import say_open_elsewhere
 from kohakuterrarium.api.routes.persistence.lists.worker_rows import judge_worker_rows
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
-from kohakuterrarium.laboratory.node.apart.stopped import NodeStoppedError
+from kohakuterrarium.hosting.node_stopped import NodeStoppedError
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store.records.guests import GUESTS, guests_in
 from kohakuterrarium.studio.node.sessions.letting_go import let_go
 from kohakuterrarium.studio.persistence.deletion import Deletion
-from kohakuterrarium.studio.persistence.leftovers import (
+from kohakuterrarium.studio.persistence.files.leftovers import (
     delete_leftovers,
     find_leftovers,
 )
 from kohakuterrarium.studio.persistence.live import live_facts
-from kohakuterrarium.studio.persistence.old_files import (
+from kohakuterrarium.studio.persistence.files.old import (
     delete_old_files,
     find_old_files,
 )
 from kohakuterrarium.studio.persistence.given_names import show_given
-from kohakuterrarium.studio.persistence.one_resume import one_end
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_end
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
     forget_marks,
@@ -115,7 +118,7 @@ from kohakuterrarium.studio.sessions.deleting import delete_team, describe_team
 from kohakuterrarium.studio.sessions.lifecycle import end_session
 from kohakuterrarium.studio.sessions.registry import release_stale_store
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
-from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.logging import get_logger

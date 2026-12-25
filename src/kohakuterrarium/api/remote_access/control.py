@@ -14,10 +14,10 @@ from starlette.requests import HTTPConnection
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.caller import is_at_the_computer
+from kohakuterrarium.api.auth.gates.caller import is_at_the_computer
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.routes import router
-from kohakuterrarium.utils.remote_control_key import CONTROL_HEADER, is_signed
+from kohakuterrarium.utils.network.remote_control_key import CONTROL_HEADER, is_signed
 
 PREFIX = "/api/remote-access"
 

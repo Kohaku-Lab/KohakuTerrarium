@@ -8,10 +8,10 @@ from pathlib import Path
 from fastapi import Depends, HTTPException
 from starlette.requests import HTTPConnection
 
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.utils.logging import get_logger

@@ -11,7 +11,7 @@ import {
   namePastedFile,
   validateAttachments,
 } from "@/features/chat/composer/chatAttachments"
-import { addReference } from "@/features/canvas/pointing/fileReference"
+import { addReference } from "@/features/files/reference/fileReference"
 import { useGivenFiles } from "@/features/chat/composer/useGivenFiles"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import {

@@ -240,7 +240,7 @@ picture is put together from the windows of the desk alone.
 `macos.background` is made like `windows.background`: one process for each desk,
 `macos/hand/`, the same lines, the same driver. `hand/system/` holds every call into macOS
 (ctypes) and loads only there; the rest is tested with a Mac made of plain values
-(`tests/helpers/fake_mac.py`).
+(`tests/helpers/computer/fake_mac.py`).
 
 - **Permissions.** macOS counts Accessibility and Screen Recording for the app that answers
   for a process: KohakuTerrarium.app, or the terminal `kt` was started in. A running
@@ -292,7 +292,7 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   opened stays: on Linux a program with a window or detached with `setsid` or in a sandbox
   such as flatpak's, with all it started and what reads its output (`linux/hand/ending.py`); on Windows a program with
   a window or outside the console of the script, as with `Start-Process`
-  with the launcher of the Python it runs in (`windows/hand/scripts.py`); on a phone every app. On Linux the keys and buttons that
+  with the launcher of the Python it runs in (`windows/hand/programs/scripts.py`); on a phone every app. On Linux the keys and buttons that
   are still pressed are let go, also those the script pressed.
 - A `run` has ten minutes when no `timeout` is given (`SCRIPT_S` in `steps/run.py`); the
   hands have no time of their own. A script on Linux or Windows that waits for nothing but

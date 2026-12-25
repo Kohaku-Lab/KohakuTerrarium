@@ -22,7 +22,7 @@ from kohakuterrarium.computer.settings import load_settings
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from tests.helpers.fake_computer import FakePlace
+from tests.helpers.computer.fake_computer import FakePlace
 
 URL = "/api/settings/computer"
 

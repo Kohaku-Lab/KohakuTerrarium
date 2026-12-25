@@ -3,9 +3,9 @@
 <script setup>
 import { computed, watch } from "vue"
 
-import { follow, loadSetup } from "@/features/setup/state"
+import { follow, loadSetup } from "@/state/setup/state"
 import { useChatStore } from "@/features/chat/store/chat"
-import { setupAPI } from "@/features/setup/setupApi"
+import { setupAPI } from "@/state/setup/setupApi"
 
 /** Watches the first session until it has answered, which ends the first run. */
 const chat = useChatStore()

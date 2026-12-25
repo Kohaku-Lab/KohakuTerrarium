@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from contextlib import ExitStack
 
-from kohakuterrarium.llm.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
 from kohakuterrarium.llm.profiles.api_keys import NO_KEY, trial_key
 from kohakuterrarium.llm.profiles.resolve import model_trial
 from kohakuterrarium.studio.setup.connect import check

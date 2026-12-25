@@ -10,7 +10,7 @@ import { computed } from "vue"
 
 import GraphSurface from "@/features/graph/GraphSurface.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 
 /**
  * The Graph tab: the session's live graph on the whole page, locked to this
