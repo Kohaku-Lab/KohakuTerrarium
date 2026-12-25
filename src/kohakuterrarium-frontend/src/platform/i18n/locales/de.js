@@ -1123,6 +1123,9 @@ export default {
   "software.mode.manual": "Nicht von selbst suchen",
   "software.mode.notify-on-launch": "Beim Start melden",
   "software.mode.auto-on-launch": "Beim Start installieren",
+  "software.keep.title": "Ältere Versionen behalten",
+  "software.keep.hint":
+    "Damit du nach einem Update zurückkannst. Wie viel Platz sie brauchen, steht unter „Dateien“.",
   "software.channel.title": "Welche Versionen",
   "software.channel.stable": "Stabil",
   "software.channel.beta": "Beta",

@@ -174,7 +174,7 @@ class ChosenCopies(BaseModel):
 
 @router.get("/old-copies", dependencies=[Depends(require_operator)])
 async def get_old_copies(request: Request) -> dict[str, Any]:
-    """Releases of KT and libraries for another Python that this KT no longer uses."""
+    """Older releases of KT and libraries for another Python that this KT can do without."""
     _wrapper_mode_only(request)
     return describe_old_copies(await asyncio.to_thread(find_old_copies))
 

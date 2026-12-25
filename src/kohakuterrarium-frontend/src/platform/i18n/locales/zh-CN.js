@@ -268,6 +268,8 @@ export default {
   "software.mode.manual": "不自动检查",
   "software.mode.notify-on-launch": "启动时提醒我",
   "software.mode.auto-on-launch": "启动时自动安装",
+  "software.keep.title": "保留几个旧版本",
+  "software.keep.hint": "更新之后还可以回到旧版本。它们占用多少空间，可以在「文件」里看到。",
   "software.channel.title": "要哪种版本",
   "software.channel.stable": "稳定版",
   "software.channel.beta": "测试版",

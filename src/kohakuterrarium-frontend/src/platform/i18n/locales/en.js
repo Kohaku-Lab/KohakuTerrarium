@@ -258,6 +258,9 @@ export default {
   "software.mode.manual": "Never look for one by itself",
   "software.mode.notify-on-launch": "Notify me on launch",
   "software.mode.auto-on-launch": "Install on launch",
+  "software.keep.title": "Older versions to keep",
+  "software.keep.hint":
+    "So that you can go back to one after an update. Files shows how much space they take.",
   "software.channel.title": "Which versions",
   "software.channel.stable": "Stable",
   "software.channel.beta": "Beta",
