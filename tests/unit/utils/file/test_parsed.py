@@ -96,16 +96,16 @@ class TestParsedFile:
                     file.read(path)
                 with pytest.raises(PermissionError):
                     file.read_to_show(other)
-            return value, this.as_of
+            return value, this.again_at < math.inf
 
         _write(path, "by another program")
-        assert shown() == ("read", -math.inf)
+        assert shown() == ("read", True)
         _write(path, "written by this one")
         file.wrote(path, path.read_text("utf-8"))
-        assert shown() == ("written by this one", -math.inf)
+        assert shown() == ("written by this one", True)
         with reading() as this:
             assert file.read_to_show(path) == "written by this one"
-        assert this.as_of > -math.inf
+        assert this.again_at == math.inf
 
         path.unlink()
         with pytest.raises(FileNotFoundError):

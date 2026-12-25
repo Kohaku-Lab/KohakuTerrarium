@@ -17,7 +17,7 @@ from kohakuterrarium.studio.persistence.session_index.reconcile import (
 from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.timing.found_at import found_at
+from kohakuterrarium.utils.timing.found_at import found_at, refused
 
 logger = get_logger(__name__)
 
@@ -33,6 +33,13 @@ class _Folder:
         self.scan: Scan | None = None
         # The number of the newest scan that the whole index was brought up to.
         self.whole = 0
+        # What the last pass could not read.
+        self.unread: list[Path] = []
+
+    def tell(self) -> None:
+        """Say what the index lacks since the last pass."""
+        for path in self.unread:
+            refused(path)
 
 
 # One for each session folder this process has listed: a handful.
@@ -73,8 +80,8 @@ def reconcile_guarded(
     So a burst costs at most two scans of the folder, and each caller still gets the
     changes that made it ask. ``full_rescan`` reads everything again.
 
-    While the files are read behind the lists that are shown nobody waits for it. That,
-    and a file that cannot be read now, are told with ``found_at``.
+    While the files are read behind the lists that are shown nobody waits for it. That
+    is told with ``found_at``, and what cannot be read now with ``refused``.
 
     A pass that failed leaves no scan to go by. One that left out the files of
     ``running`` sessions (see ``reconcile``) did not bring up the whole index.
@@ -91,6 +98,7 @@ def reconcile_guarded(
         with _folders_lock:
             folder.waiting -= 1
         if not full_rescan and folder.whole > came_at:
+            folder.tell()
             return
         seen = folder.scan if not full_rescan and folder.scans > came_at else None
         folder.scan = None
@@ -103,10 +111,10 @@ def reconcile_guarded(
             # The new sessions are in the list this request gives.
             folder.scans += 1
             report = reconcile(index, session_dir, running=running)
-        if report.aborted or report.unread:
-            found_at()
+        folder.unread = [session_dir] if report.aborted else report.unread
+        folder.tell()
         if report.aborted:
             return
-        if not running and not report.unread:
+        if not running:
             folder.whole = folder.scans
         folder.scan = report.scan if folder.waiting else None

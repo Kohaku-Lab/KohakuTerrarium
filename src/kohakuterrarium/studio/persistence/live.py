@@ -22,7 +22,7 @@ from kohakuterrarium.terrarium.multi_node.own.held_up import unless_held_up
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.timing.found_at import found_at, moment, reading
+from kohakuterrarium.utils.timing.found_at import found_at, moment, reading, refused
 
 logger = get_logger(__name__)
 
@@ -114,6 +114,8 @@ class _LastFacts:
     facts: dict[str, dict[str, Any]] = field(default_factory=dict)
     # When the question was asked that ``facts`` answer, and when the last one was.
     as_of: float = -math.inf
+    # When a file that was refused for them is worth to be asked for again.
+    again_at: float = math.inf
     asked_at: float = -math.inf
     asking: asyncio.Task | None = None
     # What it had reported of each session when that question was asked, and the
@@ -131,7 +133,7 @@ class _LastFacts:
 
     def told(self, directory: OwnDirectory) -> dict[str, dict[str, Any]]:
         """The last answer, with what the node reported since of others."""
-        found_at(self.as_of)
+        found_at(self.as_of, again_at=self.again_at)
         return _with_reported(self.facts, directory)
 
 
@@ -203,9 +205,10 @@ async def _ask_for_facts(service: Any, node: str, last: _LastFacts) -> None:
     try:
         with reading() as this:
             last.facts = await service.node_call("sessions.live_facts", node=node)
-            if any(fact.get("unread") for fact in last.facts.values()):
-                found_at()
-        last.as_of = min(asked_at, this.as_of)
+            for fact in last.facts.values():
+                if fact.get("unread"):
+                    refused(fact["path"])
+        last.as_of, last.again_at = min(asked_at, this.as_of), this.again_at
     except Exception as exc:
         logger.debug("the node did not say what its sessions are", error=str(exc))
 

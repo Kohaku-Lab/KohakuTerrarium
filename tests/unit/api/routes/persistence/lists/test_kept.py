@@ -125,5 +125,5 @@ def test_a_kept_file_that_somebody_holds_is_looked_at_again(save, monkeypatch):
         with reading() as this:
             names = kept_names(folder)
         assert names == {"gem": RUBY, "to_come": RUBY}
-        seen.append(this.as_of == -math.inf)
+        seen.append(this.again_at < math.inf)
     assert seen == [True, False]

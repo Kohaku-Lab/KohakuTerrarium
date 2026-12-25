@@ -159,7 +159,7 @@ def test_a_session_that_another_program_holds_is_told_as_not_judged_yet(
         for held in (True, False):
             with reading() as this:
                 refresh.reconcile_guarded(tmp_path, index, full_rescan=False)
-            seen.append((this.as_of == -math.inf, index.count()))
+            seen.append((this.again_at < math.inf, index.count()))
         assert seen == [(True, 0), (False, 1)]
     finally:
         index.close()
@@ -176,7 +176,7 @@ def test_a_file_that_may_be_in_the_making_is_told_as_not_judged_yet(tmp_path):
             os.utime(file, (time.time() - age,) * 2)
             with reading() as this:
                 refresh.reconcile_guarded(tmp_path, index, full_rescan=False)
-            seen.append((this.as_of == -math.inf, index.count()))
+            seen.append((this.again_at < math.inf, index.count()))
         assert seen == [(True, 0), (False, 1)]
     finally:
         index.close()

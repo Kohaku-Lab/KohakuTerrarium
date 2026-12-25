@@ -20,7 +20,7 @@ from kohakuterrarium.studio.sessions.live.tracking import (
 )
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import file_key, stat_of
-from kohakuterrarium.utils.timing.found_at import found_at
+from kohakuterrarium.utils.timing.found_at import refused
 
 Generations = deferred("kohakuterrarium.studio.raising.generations:Generations")
 
@@ -74,7 +74,7 @@ def kept_names(
             keeper = kept_by(path, _started_by(path, key), key=key)
         except Exception:  # noqa: BLE001 - it is just being loaded, by its keeper
             if any(_state(path)):
-                found_at()
+                refused(path)
         if keeper is not None:
             names[name] = keeper
     return names

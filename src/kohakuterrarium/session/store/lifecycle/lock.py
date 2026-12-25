@@ -14,7 +14,7 @@ from kohakuterrarium.session.occupancy.open_words import OPEN
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.timing.found_at import found_at
+from kohakuterrarium.utils.timing.found_at import refused
 
 logger = get_logger(__name__)
 
@@ -64,7 +64,7 @@ def is_open_elsewhere(path: str | Path) -> bool:
     try:
         return lock.is_taken() and lock.read_holder_pid() != os.getpid()
     except OSError:
-        found_at()
+        refused(lock.path)
         return False
 
 

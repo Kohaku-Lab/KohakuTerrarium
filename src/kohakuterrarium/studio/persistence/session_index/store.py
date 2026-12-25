@@ -87,7 +87,7 @@ from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.platform.disk_room import is_full
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import has_moved, now_at
-from kohakuterrarium.utils.timing.found_at import found_at
+from kohakuterrarium.utils.timing.found_at import refused
 
 logger = get_logger(__name__)
 
@@ -548,7 +548,7 @@ class SessionIndex:
             marks = dict(read_prefix(self._meta, _WRITER, what="index mark"))
         except Exception as exc:  # noqa: BLE001 - what is known stays good to show
             logger.info("marks of the session index not read", error=str(exc))
-            found_at()
+            refused(self._path)
             return
         marks.pop(self._mark, None)
         if marks != self._others:

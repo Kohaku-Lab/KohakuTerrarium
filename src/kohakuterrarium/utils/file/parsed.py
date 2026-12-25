@@ -8,9 +8,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.utils.file.atomic import open_to_read
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.look import stat_of
-from kohakuterrarium.utils.timing.found_at import found_at
 
 # A file changed this recently may change again within one step of its clock.
 _SETTLED_NS = 2_000_000_000
@@ -38,10 +37,7 @@ class ParsedFile:
         kept = self._kept
         if kept is not None and kept[0] == identity:
             return pickle.loads(kept[1])
-        # The handle is released before parsing, so a Windows writer can replace it.
-        with open_to_read(path, encoding="utf-8") as file:
-            text = file.read()
-        value = self._parse(text)
+        value = self._parse(read_all(path, encoding="utf-8"))
         self._last[str(path)] = content = pickle.dumps(value)
         settled = time.time_ns() - identity[-1] > _SETTLED_NS
         if settled and _identity(path, os.stat(path)) == identity:
@@ -49,14 +45,13 @@ class ParsedFile:
         return value
 
     def read_to_show(self, path: Path) -> Any:
-        """:meth:`read`, or what ``path`` held last while another program holds it, which
-        :func:`found_at` tells. Not for who writes the file back."""
+        """:meth:`read`, or what ``path`` held last while another program holds it.
+        Not for who writes the file back."""
         try:
             return self.read(path)
         except FileNotFoundError:
             raise
         except OSError:
-            found_at()
             if (last := self._last.get(str(path))) is None:
                 raise
             return pickle.loads(last)

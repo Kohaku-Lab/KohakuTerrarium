@@ -23,7 +23,7 @@ from kohakuterrarium.studio.persistence.projects import projects_path, session_m
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.multi_node.own.held_up import unless_held_up
 from kohakuterrarium.utils.file import atomic
-from kohakuterrarium.utils.timing.found_at import reading
+from kohakuterrarium.utils.timing.found_at import found_at, moment, reading
 
 
 class _Node:
@@ -207,6 +207,28 @@ async def test_a_list_shows_what_a_held_file_said_last_and_is_read_again(
     assert await _beat(page) == [] and len(readings) == done
 
 
+async def test_a_list_that_lacks_a_file_is_read_again_when_that_is_worth_it(
+    node, monkeypatch
+):
+    worth_it, done = math.inf, []
+    opened = OpenList()
+
+    async def rows():
+        done.append(1)
+        found_at(math.inf, again_at=worth_it)
+        return []
+
+    async def read(_caller, _):
+        await opened.refresh(rows)
+
+    monkeypatch.setattr(changes, "KINDS", {"open": Kind(read, of=(PREFS,))})
+    for worth_it, readings in ((moment() + 1000, 1), (moment(), 2)):
+        done.clear()
+        page = await _window("open")
+        await _beat(page)
+        assert len(done) == readings
+
+
 async def test_what_a_node_could_not_read_of_a_session_is_asked_again(node):
     async def answer(_operation, *, node):
         return {"g1": {"path": "a", "meta": {}, "unread": unread}}
@@ -215,7 +237,7 @@ async def test_what_a_node_could_not_read_of_a_session_is_asked_again(node):
     for unread in (True, False):
         with reading() as this:
             await live_facts(node)
-        assert (this.as_of == -math.inf) == unread
+        assert (this.again_at < math.inf) == unread
 
 
 def test_a_lock_that_cannot_be_asked_is_no_answer(tmp_path, monkeypatch):
@@ -225,5 +247,5 @@ def test_a_lock_that_cannot_be_asked_is_no_answer(tmp_path, monkeypatch):
     for name in ("a.kohakutr", "b.kohakutr"):
         with reading() as this:
             assert not is_open_elsewhere(tmp_path / name)
-        seen.append(this.as_of == -math.inf)
+        seen.append(this.again_at < math.inf)
     assert seen == [True, False]
