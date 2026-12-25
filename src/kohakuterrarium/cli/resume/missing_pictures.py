@@ -29,10 +29,14 @@ def ask_about(
     """What to go on with: the confirmation that puts a note in place of the pictures, or
     None to look for them again. ``detail`` is that of a ``ResumeImageReport``; with a
     ``policy`` nobody is asked. Raises :class:`NotRepaired`."""
-    print(detail["message"], file=sys.stderr)
+    n = detail["total"]
+    gone = "{n} picture of this session is no longer there:"
+    more = "{n} pictures of this session are no longer there:"
+    print(say(gone if n == 1 else more, n=n), file=sys.stderr)
     for image in detail["examples"]:
-        turn = f" turn {image['turn_index']}" if image["turn_index"] else ""
-        print(f"  {image['namespace']}{turn}: {image['url']!r}", file=sys.stderr)
+        at = image["turn_index"]
+        turn = f" ({say('turn {n}', n=at)})" if at else ""
+        print(f"  {image['namespace']}{turn}: {image['url']}", file=sys.stderr)
     confirmation = detail.get("confirmation")
     replaceable = confirmation and detail["repairable"] == detail["total"]
     if policy in ("ignore", "warn") and replaceable:

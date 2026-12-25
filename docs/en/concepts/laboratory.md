@@ -273,6 +273,9 @@ may be starting on another node.
 of every part, so it copies the whole team, and the new session is on its computer. A
 session that is all on the host is copied where it runs.
 
+The host also tells a plugin on any node what became of a session it remembers
+(`studio.sessions`), such as that the user deleted it, for the host has the list.
+
 - While a node that a change needs is away, nothing changes and the answer says
   since when. It is not carried out later either. A `group_send` message waits.
 - When a creature is removed while the node of one of its children is away, that

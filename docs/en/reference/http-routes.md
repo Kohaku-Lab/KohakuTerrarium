@@ -62,7 +62,7 @@ server shows the types.
 | `POST /api/sessions/topology/{session_id}/channels` | Declare a shared channel in a local or worker-hosted session. | `{name*, channel_type, description}` |
 | `DELETE /api/sessions/topology/{session_id}/channels/{channel}` | Remove a shared channel, unwiring every member; the graph may split. |  |
 | `GET /api/sessions/topology/{session_id}/channels/{channel}` | Return one shared channel or distinguish missing sessions and channels. |  |
-| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a shared channel's description, or close or open it. | `{description, closed}` |
+| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a shared channel's description, close or open it, or change when its messages are read; of `attention` only the fields named. | `{description, closed, attention}` |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel of a running session, on every machine that has it. | `{name*}` |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message to a channel of the session, wherever it runs. | `{content*, sender, reply_to, message_id}` |
 | `POST /api/sessions/topology/{session_id}/connect` | Connect two creatures through a channel, merging graphs when possible. | `{sender*, receiver*, channel, channel_type}` |
@@ -142,6 +142,9 @@ server shows the types.
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/system-prompt` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/tasks/{job_id}/stop` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/triggers` |  |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/triggers` | Give a running creature a timed check of the user's own. | `{prompt*, every_minutes, hourly_at, daily_at, days}` |
+| `DELETE /api/sessions/{session_id}/creatures/{creature_id}/triggers/{trigger_id}` | Take one of its times from a creature, also one it or its config set. |  |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/triggers/{trigger_id}` | Give one of its times another time or text; it keeps its name. | `{prompt*, every_minutes, hourly_at, daily_at, days}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/undo` | Put back the lines a creature changed, where its own lines still stand. | `{changes*, again, texts}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/undone` | The places of the creature's changes that are taken back now. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  |  |
@@ -206,6 +209,7 @@ server shows the types.
 | `PUT /api/sessions/rooms/{session_id}/{channel}/decisions/{message_id}` | Mark a message as one that settles something. |  |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find` | The newest messages of a channel with every word of `q` in them or their sender. | `?q*, limit` |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read a channel; `changed` when that was not known yet. | `{message_id}` |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read-now` | Have creatures read now what waits for them in a channel; `readers` are the names of those who had something to read. | `{creatures}` |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members of a channel at once; `stopped` when somebody was at work. |  |
 | `GET /api/sessions/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `POST /api/sessions/{session_id}/go-on` | Have every creature of a session go on that one restart of KT cut off. | `{id*}` |
@@ -454,6 +458,8 @@ server shows the types.
 
 | Route | Purpose | Takes |
 |---|---|---|
+| `GET /api/settings/attention` |  |  |
+| `PUT /api/settings/attention` | Store `mode` and any of the numbers; null brings a default back. |  |
 | `GET /api/settings/backend-types` | Return every backend type a backend record may use. |  |
 | `GET /api/settings/backends` | Return all configured LLM backends, and the file they and the presets are in. |  |
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |

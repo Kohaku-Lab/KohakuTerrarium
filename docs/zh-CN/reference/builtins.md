@@ -373,7 +373,9 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 | `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | 列出或切换程序式 skill。 |
 | `/<skill-name> [args]` | | 运行已启用的程序式 skill（没有同名命令时）。 |
 | `/system_prompt` | `/sysprompt`, `/system-prompt` | 显示模型实际收到的系统提示词。 |
-| `/triggers` | `/trigger` | 列出活动中的触发器。 |
+| `/triggers` | `/trigger` | 列出会唤醒生物的东西，其中的时间有编号。 |
+| `/triggers every 30m\|hourly 15\|daily 09:00 [on mon,thu] <内容>` | | 到这些时间就告诉生物这句话（[定时提醒](../guides/creatures.md#定时提醒)）。 |
+| `/triggers remove <编号\|名称>` | | 移除其中一个时间。 |
 | `/workspace [path]` | `/pwd`, `/cwd` | 显示或切换工作文件夹。 |
 | `/env [filter]` | `/environment` | 列出环境变量。看起来像凭据的值会隐藏。 |
 | `/repair-images` | | 列出历史里丢失的图片，经你确认后替换。 |

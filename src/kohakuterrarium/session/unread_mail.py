@@ -1,16 +1,19 @@
 """What others than the user sent to a creature, on disk until its event log holds it.
 
 ``state["mail:<agent>"]`` = [{id, text, boot_id}]: the messages of creatures and
-channels and the triggers that wait for a turn, as the model would read them. All
-functions read and write the file (require blocking).
+channels and the triggers that wait for a turn, as the model would read them. A channel
+message that is read later has ``later``, ``channel``, ``message_id`` and ``sender`` too.
+All functions read and write the file (require blocking).
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from contextlib import nullcontext
 from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.core.events import LATER
 from kohakuterrarium.core.slips.saved import told_in_slips
+from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.session.typed_inputs import logged_ids
 
 MAIL_PREFIX = "mail:"
@@ -22,22 +25,22 @@ def _read(store: Any, agent: str) -> list[dict[str, Any]]:
     return list(store.state.get(f"{MAIL_PREFIX}{agent}") or ())
 
 
-def keep(store: Any, agent: str, waiting: dict[str, str]) -> None:
-    """Hold ``waiting`` (id to text) as all that waits now; not while the server closes.
+def keep(store: Any, agent: str, waiting: list[dict[str, Any]]) -> None:
+    """Hold ``waiting`` as all that waits now; not while the server closes.
 
-    What an earlier process left stays until :func:`settle`.
+    What an earlier process left stays until it waits here too or :func:`settle`.
     """
     if run_state.is_frozen(store):
         return
+    held, ids = _read(store, agent), {one["id"] for one in waiting}
     earlier = [
-        one for one in _read(store, agent) if one["boot_id"] != run_state.BOOT_ID
+        one
+        for one in held
+        if one["boot_id"] != run_state.BOOT_ID and one["id"] not in ids
     ]
-    now = [
-        {"id": mail_id, "text": text, "boot_id": run_state.BOOT_ID}
-        for mail_id, text in waiting.items()
-    ]
+    now = [{**one, "boot_id": run_state.BOOT_ID} for one in waiting]
     # The log says already what is no longer here.
-    has_new = not waiting.keys() <= {one["id"] for one in _read(store, agent)}
+    has_new = not ids <= {one["id"] for one in held}
     with store.at_once() if has_new else nullcontext():
         store.state[f"{MAIL_PREFIX}{agent}"] = [*earlier, *now]
 
@@ -68,4 +71,32 @@ def settle(store: Any, agent: str, ids: Collection[str]) -> None:
     store.state[f"{MAIL_PREFIX}{agent}"] = left
 
 
-__all__ = ["MAIL_PREFIX", "keep", "left_unread", "settle", "until_kept"]
+def carry_later(
+    source: Any, dest: Any, agent: str, behind: Iterable[dict[str, Any]]
+) -> None:
+    """Have the channel messages wait in the fork ``dest`` that waited to be read later at
+    the cut. ``behind`` are the events of ``agent`` after it, which may have read some.
+    """
+    if not dest.channel_ends():
+        return
+    rows = {one["id"]: one for one in _read(source, agent) if one.get(LATER)}
+    for event in behind:
+        if event.get("type") == "inbound_message" and event.get(LATER):
+            rows[event["pending_id"]] = {
+                "id": event["pending_id"],
+                "text": render_content_text(event.get("content")),
+                LATER: True,
+                "channel": event.get("channel") or "",
+                "message_id": event.get("message_id") or "",
+                "sender": event.get("from") or "",
+            }
+    kept = [
+        {**row, "boot_id": ""}
+        for row in rows.values()
+        if dest.find_channel_message(row["channel"], row["message_id"])
+    ]
+    if kept:
+        dest.state[f"{MAIL_PREFIX}{agent}"] = kept
+
+
+__all__ = ["MAIL_PREFIX", "carry_later", "keep", "left_unread", "settle", "until_kept"]

@@ -40,6 +40,7 @@ import json
 import os
 import re
 import shutil
+import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
@@ -1651,6 +1652,29 @@ class TestApiIntegration:
         resp = client.get(f"{base}/triggers")
         assert resp.status_code == 200
         assert resp.json() == []
+        #     The user has it told something at set times, changes that and ends it.
+        check = {"every_minutes": 30, "prompt": "Read your rules again."}
+        resp = client.post(f"{base}/triggers", json=check)
+        assert resp.status_code == 200, resp.text
+        at = f"{base}/triggers/{resp.json()['id']}"
+        daily = {"daily_at": "09:00", "days": ["thu", "mon"], "prompt": "Look."}
+        assert client.put(at, json=daily).status_code == 200
+        (row,) = client.get(f"{base}/triggers").json()
+        assert row["time"] == {"daily_at": "09:00", "days": ["mon", "thu"]}
+        assert row["prompt"] == "Look." and row["next_at"] > time.time()
+        for wrong in ({}, {"every_minutes": 0}, {"hourly_at": 5, "daily_at": "9:00"}):
+            resp = client.post(f"{base}/triggers", json={"prompt": "Look.", **wrong})
+            assert resp.status_code == 400
+        said = client.post(
+            f"{base}/command", json={"command": "triggers", "args": "every 2h Rest."}
+        )
+        assert said.status_code == 200, said.text
+        rows = client.get(f"{base}/triggers").json()
+        assert [one["time"] for one in rows][1:] == [{"every_minutes": 120}]
+        client.post(f"{base}/command", json={"command": "triggers", "args": "remove 2"})
+        assert client.delete(at).status_code == 200
+        assert client.delete(at).status_code == 404
+        assert client.get(f"{base}/triggers").json() == []
         resp = client.get(f"{base}/env")
         assert resp.status_code == 200
         # ``/env`` reports the creature's real working dir + redacted env.

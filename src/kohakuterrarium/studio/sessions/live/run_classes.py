@@ -20,6 +20,7 @@ import kohakuterrarium.session.run_state as run_state
 import kohakuterrarium.session.typed_inputs as typed_inputs
 import kohakuterrarium.session.unread_mail as unread_mail
 from kohakuterrarium.core.agent.turn.inbound import INBOUND_EVENT
+from kohakuterrarium.core.events import LATER
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
 from kohakuterrarium.modules.output.questions.model import named
@@ -346,9 +347,10 @@ async def apply_run_classes(
     that its turn was cut off; else it waits until the user writes or has the creature go
     on. No such word goes to one that only stood still for the user's answer, which starts
     its next turn, whose Drive gives it the work again, or whose last answer was whole:
-    that one goes to its receivers. ``inputs`` are given to their
-    creatures either way; without ``send_inputs``, or in a stopped creature, they wait for
-    the user to send them. A creature whose last turn failed, or that asked and stood
+    that one goes to its receivers. Channel messages for later are read in time again with
+    ``nudge``, else with the next turn. ``inputs`` are given to their creatures either way;
+    without ``send_inputs``, or in a stopped creature, they wait for the user to send them.
+    A creature whose last turn failed, or that asked and stood
     still, is still told so. The creator of one whose first task stands still is told
     with whatever it reads next. ``restart`` is the boot that ended while it ran the
     session: what it cut off and nobody goes on with waits for the user, by its name.
@@ -366,7 +368,9 @@ async def apply_run_classes(
         key = record_key(creature)
         verdict = classes.get(key, run_state.IDLE)
         waiting = (inputs or {}).get(key, [])
-        lost, unread = jobs.get(key, []), (mail or {}).get(key, [])
+        lost = jobs.get(key, [])
+        # What is for later waits again since the session was opened.
+        unread = [one for one in (mail or {}).get(key, []) if not one.get(LATER)]
         if verdict == run_state.STOPPED:
             await _tell(creature, store, lost_text(False, lost, unread), lost, unread)
             await engine.stop(creature_id)
@@ -399,6 +403,8 @@ async def apply_run_classes(
                 {"job_id": job["job_id"], "kind": job["kind"], "name": job["name"]}
                 for job in lost
             ]
+        if nudge:
+            creature.agent.reads_later.go_on()
         text = lost_text(cut_off, lost, unread, asks)
         await _tell(creature, store, text, lost, unread)
         slip = creature.agent.waiting_slip(JOBS_LOST, None)

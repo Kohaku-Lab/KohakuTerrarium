@@ -243,6 +243,9 @@ def waiting_line(item: dict) -> tuple[str, str]:
             source = f"#{item.get('channel', '')} · {sender}"
             if quote := item.get("quote"):
                 source += f" ↳ {quote['sender']}"
+            if item.get("later"):
+                line = say("  reads later · {source}: {said}", source=source, said=said)
+                return line, "faint"
         case "job":
             named = _JOB_ID.sub("", said)
             return say("  queued · result of {said}", said=named), "faint"

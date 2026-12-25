@@ -10,7 +10,9 @@ from kohakuterrarium.core.events import EventType
 from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.assistant import project_assistant_rounds
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
+from kohakuterrarium.session.pearls.made import PearlRef, pearls_by_call
 from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.events.tally import event_failed
 from kohakuterrarium.session.history.replay import (
@@ -93,7 +95,9 @@ class ConversationRecord:
     part of KT that added it, of a memory entry its place, ``session``, ``team``
     or ``kept``.
     ``visible`` tells whether the creature still has the
-    event in its context.
+    event in its context. ``written_by`` names the person who wrote a user's message
+    when that was somebody else, who gave the session. ``pearls`` are the versions that
+    a call of a tool made.
     """
 
     event_id: int
@@ -106,20 +110,35 @@ class ConversationRecord:
     source: str = ""
     ok: bool = True
     visible: bool = True
+    written_by: str = ""
+    pearls: tuple[PearlRef, ...] = ()
 
 
 def read_conversation(
-    store: Any, agent: str, branch_view: Mapping[int, int] | None = None
+    store: Any,
+    agent: str,
+    branch_view: Mapping[int, int] | None = None,
+    made: Mapping[str, tuple[PearlRef, ...]] | None = None,
 ) -> list[ConversationRecord]:
-    """The conversation ``agent`` recorded in ``store``, oldest first (blocking)."""
+    """The conversation ``agent`` recorded in ``store``, oldest first (blocking).
+
+    ``made`` is what :func:`pearls_by_call` gives, for a ``store`` that is only a view.
+    """
     rows = [_slim(event) for event in store.get_events(agent)]
-    return conversation_records(rows, branch_view)
+    if made is None:
+        made = pearls_by_call(store, agent, dict(branch_view) if branch_view else None)
+    return conversation_records(rows, branch_view, made)
 
 
 def conversation_records(
-    events: Iterable[dict[str, Any]], branch_view: Mapping[int, int] | None = None
+    events: Iterable[dict[str, Any]],
+    branch_view: Mapping[int, int] | None = None,
+    made: Mapping[str, tuple[PearlRef, ...]] | None = None,
 ) -> list[ConversationRecord]:
-    """What happened on the live branch of ``events``, oldest first."""
+    """What happened on the live branch of ``events``, oldest first.
+
+    ``made`` has the pearls that calls made, by the id of the call.
+    """
     rows = dedupe_adjacent_duplicate_events(events)
     view = dict(branch_view) if branch_view else None
     paths = index_parent_paths(rows)
@@ -133,7 +152,7 @@ def conversation_records(
         ),
         default=0,
     )
-    builder = _Builder(covered, cleared)
+    builder = _Builder(covered, cleared, made or {})
     for row in project_assistant_rounds(rows, live):
         if row.get("event_id") in live:
             builder.add(row)
@@ -165,10 +184,16 @@ def _slim(event: dict[str, Any]) -> dict[str, Any]:
 class _Builder:
     """Turns live events, in order, into records."""
 
-    def __init__(self, covered: set[int], cleared: int) -> None:
+    def __init__(
+        self,
+        covered: set[int],
+        cleared: int,
+        made: Mapping[str, tuple[PearlRef, ...]],
+    ) -> None:
         self.records: list[ConversationRecord] = []
         self._covered = covered
         self._cleared = cleared
+        self._made = made
         self._calls: dict[str, int] = {}
         self._text: list[str] = []
         self._text_row: dict[str, Any] = {}
@@ -257,7 +282,14 @@ class _Builder:
         if not origin and self._fill_notice("", text, by_name=True):
             return
         source = _SOURCES.get(origin, origin) or UNKNOWN_SOURCE
-        index = self._put(row, "message", sender=USER, text=text, source=source)
+        index = self._put(
+            row,
+            "message",
+            sender=USER,
+            text=text,
+            source=source,
+            written_by=str(row.get(WRITTEN_BY) or ""),
+        )
         if not origin:
             self._messages.append(index)
 
@@ -332,9 +364,17 @@ class _Builder:
         self._notices.append(index)
 
     def _add_call(self, row: dict[str, Any], name: str, text: str) -> None:
-        index = self._put(row, "tool", sender=CREATURE, text=text, name=name)
+        job = job_of(row)
+        index = self._put(
+            row,
+            "tool",
+            sender=CREATURE,
+            text=text,
+            name=name,
+            pearls=self._made.get(job, ()),
+        )
         self._called = True
-        if job := job_of(row):
+        if job:
             self._calls[job] = index
 
     def _end_call(self, row: dict[str, Any]) -> None:

@@ -44,6 +44,7 @@ from kohakuterrarium.terrarium.drive.standing import (
     LIVE_DELIVERY_STATES,
     ask_readiness,
 )
+from kohakuterrarium.terrarium.spawn.given import LOOK_SECONDS
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -569,6 +570,8 @@ class ManagerReadinessMixin:
             (d.acknowledged_at for d in settled if d.acknowledged_at is not None),
             default=None,
         )
+        if await self._waits_for_others(record.drive_id, assignee, last_ack):
+            return ReadinessOutcome.DEFERRED
         cooldown = self._pause_of(record, assignment, deliveries)
         if (
             last_ack is not None
@@ -594,6 +597,29 @@ class ManagerReadinessMixin:
         self._readiness_gen[record.drive_id] = gen + 1
         await self._enqueue_reason(record, assignment, reason)
         return ReadinessOutcome.REARMED
+
+    async def _waits_for_others(
+        self, drive_id: str, assignee: str, last_ack: datetime | None
+    ) -> bool:
+        """Whether a drive rests because the work its creature gave away goes on.
+
+        One of its creatures that ended without a word since ``last_ack`` ends that.
+        """
+        self._waits.discard(drive_id)
+        look = getattr(self._sink, "work_given", None)
+        if look is None:
+            return False
+        given = await look(assignee)
+        ended = given.ended_at
+        if ended is not None and (last_ack is None or ended > last_ack):
+            self._roused[assignee] = max(ended, self._roused.get(assignee, ended))
+            return False
+        if given.goes_on:
+            self._waits.add(drive_id)
+            self._dispatcher.rest.look_at(
+                self._clock() + timedelta(seconds=LOOK_SECONDS)
+            )
+        return given.goes_on
 
     def rouse(self, creature_id: str) -> None:
         """End the pause of the creature's idle drives: it has something new."""

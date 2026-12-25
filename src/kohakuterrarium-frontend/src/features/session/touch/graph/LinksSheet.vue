@@ -40,6 +40,7 @@
           <span class="flex-1 min-w-0">{{ t("graph.team.closed") }}</span>
           <span class="text-lg shrink-0" :class="item.closed ? 'i-carbon-checkbox-checked text-iolite dark:text-iolite-light' : 'i-carbon-checkbox text-warm-400'" />
         </button>
+        <AttentionRule class="px-4 pt-2" :rule="ruleOf(item)" :above="all" :change="(attention) => actions.updateChannel(item, { attention })" touch />
       </template>
       <template v-if="removable && sure && choices.length">
         <p :class="NOTE" class="!pt-4" data-test="links-remove-note">{{ t("touch.graph.removeCreatureMeans") }}</p>
@@ -67,6 +68,8 @@ import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { removalChoices } from "@/features/graph/details/deleteRequests"
 import SpawnLimits from "@/features/graph/details/SpawnLimits.vue"
+import AttentionRule from "@/features/room/attention/AttentionRule.vue"
+import { ruleOf, useAttentionOfAll } from "@/features/room/attention/attention"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { CAP, NOTE } from "@/features/session/touch/files/look"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
@@ -89,6 +92,7 @@ const ctx = useSessionV2()
 const { t } = useI18n()
 const { changeWaits } = useMachineTexts()
 const live = useGraphLiveStore()
+const all = useAttentionOfAll()
 const model = computed(() => live.model)
 const actions = useGraphActions({
   isSample: false,

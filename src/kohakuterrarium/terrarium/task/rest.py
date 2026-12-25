@@ -19,6 +19,8 @@ QUIET_SECONDS = 60.0
 _APART_SECONDS = 30.0
 # How long a message between two creatures may be on its way.
 _DELIVERY_SECONDS = 0.1
+# How long to wait before looking again whether a creature may read what waits for it.
+_LATER_LOOK_SECONDS = 1.0
 # How often work that waits for background jobs says so.
 WAIT_NOTICE_SECONDS = 3600.0
 
@@ -48,6 +50,10 @@ class OnlyServers:
     def jobs(self) -> frozenset[str]:
         """The jobs that nobody waits for."""
         return self._servers | self._earlier
+
+    def is_of(self, agent: "Agent") -> bool:
+        """Whether these are the jobs of ``agent``."""
+        return self._agent is agent
 
     async def only_earlier(self) -> bool:
         """Whether all that still runs was there before the task."""
@@ -125,7 +131,12 @@ class TeamAtRest:
                 for member in self._members()
                 if member.creature_id in self._servers
             ):
-                return
+                # What waits in a channel is read now: nobody writes there any more.
+                readers = [m.agent.reads_later.finish() for m in self._members()]
+                left = [seconds for seconds in readers if seconds is not None]
+                if not left:
+                    return
+                await asyncio.sleep(min([*left, _LATER_LOOK_SECONDS]))
 
 
 __all__ = ["WAIT_NOTICE_SECONDS", "OnlyServers", "TeamAtRest", "TellJobs"]

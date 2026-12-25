@@ -1,6 +1,7 @@
 """A team on two machines as one thing: branched as a whole, and under the host's limits."""
 
 import asyncio
+import time
 from pathlib import Path
 
 import pytest
@@ -55,6 +56,15 @@ def _said(path: Path) -> list[str]:
         store.close(update_status=False)
 
 
+def _recorded(path: Path) -> list[dict]:
+    """The creatures in the graph record of a saved session."""
+    store = SessionStore.open_to_read(path)
+    try:
+        return store.meta["live_graph_manifest"]["creatures"]
+    finally:
+        store.close(update_status=False)
+
+
 async def test_a_team_is_branched_as_a_whole(tmp_path, monkeypatch):
     async with host_and_worker(tmp_path, monkeypatch) as one:
         lead, scout = await _team(one, tmp_path / "scout")
@@ -81,6 +91,35 @@ async def test_a_team_is_branched_as_a_whole(tmp_path, monkeypatch):
         up_to_the_pier = {"_host": ["plan the harbour"], "w1": ["plan the pier"]}
         assert await fork(at_turn=1, agent="scout@w1") == up_to_the_pier
         assert fork.made["on_node"] == ""
+
+        # Who is taken out right after a turn was there at its end, also when the clock
+        # has not moved since.
+        helper = await one.node.engine.add_creature(
+            AgentConfig(name="helper"),
+            graph=lead.graph_id,
+            parent_creature_id=scout.creature_id,
+        )
+        await lead.agent.run("and the crane")
+        await fork(at_turn=3)
+        [end] = [
+            event["ts"]
+            for _key, event in lead.agent.session_store.get_all_events()
+            if event["event_id"] == fork.made["fork_point"]
+        ]
+        with monkeypatch.context() as clock:
+            clock.setattr(time, "time", lambda: end)
+            await one.node.engine.remove_creature(helper)
+        await fork(at_turn=3)
+        team = {
+            part.node: {one["name"]: one for one in _recorded(part.path)}
+            for part in await asyncio.to_thread(
+                parts_of, Path(fork.made["path"]), one.folders.exact
+            )
+        }
+        assert list(team["_host"]) == ["lead", "helper"]
+        creator = team["w1"]["scout"]["creature_id"]
+        assert team["_host"]["helper"]["parent_elsewhere"] == creator
+        assert await fork(at_turn=1, agent="scout@w1") == up_to_the_pier
 
         # The copy runs beside the first team, and each hears its own.
         before = {lead.creature_id, scout.creature_id}

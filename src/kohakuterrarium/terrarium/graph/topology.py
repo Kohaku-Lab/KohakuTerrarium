@@ -10,6 +10,7 @@ can split them; the resulting deltas drive session-store coordination.
 from collections import deque
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
+from typing import Any
 from uuid import uuid4
 
 from kohakuterrarium.utils.ordered_set import OrderedSet
@@ -46,6 +47,8 @@ class ChannelInfo:
     attendance: tuple[Attendance, ...] | None = None
     # The names it had before in this run, oldest first.
     former: tuple[str, ...] = ()
+    # When its messages are read (core/config/attention.py); None as KT has it.
+    attention: dict[str, Any] | None = None
 
 
 def direct_channel_description(creature_name: str) -> str:
@@ -325,6 +328,7 @@ def add_channel(
     creator: str | None = None,
     closed: bool | None = None,
     attendance: tuple[Attendance, ...] | None = (),
+    attention: dict[str, Any] | None = None,
 ) -> ChannelInfo:
     """Declare a channel inside a graph.  Channel names are
     graph-unique; declaring a channel that already exists is an error.
@@ -343,6 +347,7 @@ def add_channel(
         creator=creator,
         closed=direct if closed is None else closed,
         attendance=attendance,
+        attention=attention,
     )
     g.channels[name] = info
     return info
@@ -355,8 +360,9 @@ def update_channel(
     *,
     description: str | None = None,
     closed: bool | None = None,
+    attention: dict[str, Any] | None = None,
 ) -> ChannelInfo:
-    """Change a channel's description or whether it is closed; None keeps one."""
+    """Change what is given of a channel; None keeps the rest."""
     g = state.graphs.get(graph_id)
     if g is None:
         raise KeyError(f"graph {graph_id!r} does not exist")
@@ -367,6 +373,7 @@ def update_channel(
         info,
         description=info.description if description is None else description,
         closed=info.closed if closed is None else closed,
+        attention=info.attention if attention is None else attention,
     )
     return g.channels[name]
 

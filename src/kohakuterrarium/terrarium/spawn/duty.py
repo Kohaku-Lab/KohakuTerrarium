@@ -12,6 +12,8 @@ class Duty:
     speaks: bool = False
     # At all, and it did no work without a word since.
     heard: bool = False
+    # Whether its creator had a word of it, or about it, since it last wrote to it.
+    word: bool = False
     # A turn that ended without an answer while others may still write to it.
     held: dict[str, Any] | None = None
 

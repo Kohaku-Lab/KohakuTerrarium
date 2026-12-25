@@ -31,12 +31,14 @@ from kohakuterrarium.core.agent.tools.options import (
     agent_set_tool_options,
     agent_tool_inventory,
 )
+from kohakuterrarium.core.config.attention import without_time
 from kohakuterrarium.session.conversation.continuation import (
     encode_branch_view,
     selected_branch_view,
 )
 from kohakuterrarium.core.jobs.output import job_output
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.modules.trigger.times import time_of
 from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.host import Creature
@@ -113,6 +115,7 @@ def agent_set_working_dir(agent: Any, new_path: str) -> str:
 
 
 def agent_triggers(agent: Any) -> list[dict[str, Any]]:
+    """What wakes the creature; ``time`` says when for those that go by a clock."""
     tm = getattr(agent, "trigger_manager", None)
     if tm is None:
         return []
@@ -123,6 +126,8 @@ def agent_triggers(agent: Any) -> list[dict[str, Any]]:
             "running": info.running,
             "created_at": info.created_at.astimezone().isoformat(),
             "next_at": tm.next_at(tm.get_trigger(info.trigger_id)),
+            "time": time_of(tm.get_trigger(info.trigger_id)),
+            "prompt": getattr(tm.get_trigger(info.trigger_id), "prompt", None) or "",
         }
         for info in tm.list()
     ]
@@ -608,6 +613,7 @@ def _channels_for_graph(engine: Terrarium, graph: GraphTopology) -> list[dict]:
                 "direct": bool(getattr(topo_info, "direct", False)),
                 "creator": getattr(topo_info, "creator", None),
                 "closed": bool(getattr(topo_info, "closed", False)),
+                "attention": without_time(getattr(topo_info, "attention", None)),
                 "qsize": int(getattr(runtime_channel, "qsize", 0) or 0),
                 "message_count": len(history),
             }

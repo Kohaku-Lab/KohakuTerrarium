@@ -22,7 +22,8 @@ through the `TerrariumService` abstraction in `service/`.
   Each merge or split coordinates the session stores and records lineage.
 - **Creature**: a live `Agent` plus engine-side metadata (`graph_id`,
   `is_privileged`, `listen_channels`, `send_channels`, `parent_creature_id`).
-- **Channels** are broadcast-only: every listener receives every send.
+- **Channels** are broadcast-only: every listener receives every send. Who reads a
+  message at once and who later is a rule (`attention/README.md`).
   **Output wiring** provides deterministic pipeline edges for turn-end output.
 - **Privileged node**: every creature has the `group_*` tools and acts with them
   on the creatures it spawned; a privileged one acts on the whole graph
@@ -63,6 +64,7 @@ terrarium/
 │   ├── snapshot.py        runtime snapshot and replay (+ leftovers.py)
 │   ├── manifest.py        versioned reconstruction manifests (+ checkpoint.py)
 │   └── identity.py        graph-local creature identity (+ identity_engine.py guards)
+├── attention/             who reads a channel message at once, and who later
 ├── channels/              channel layer (channels.py) and disconnect / split lifecycle
 ├── session/               engine-owned session stores
 │   ├── autosession.py     session_dir autosession: one store per graph
@@ -135,7 +137,8 @@ in `spawn/budget.py`: how many creatures may live below one, by its generation.
 host has set for the creatures of its workers, and `spawn/answer.py` knows
 whether a creature has answered its creator, who is told when it never will, or, by
 `spawn/cut_off.py`, that a restart of KT cut its first task off.
-`spawn/duty.py` holds what its creator heard of it on channels.
+`spawn/duty.py` holds what its creator heard of it, and `spawn/given.py` knows whether
+the work a creature gave away still goes on, which a goal waits for.
 
 ## Key entry points
 

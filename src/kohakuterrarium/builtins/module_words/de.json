@@ -42,6 +42,8 @@
   "settings.moduleInfo.plugin.budget.gap.cost_price.doc": "KT kennt den Preis dieses Modells nicht. Was es kostet, zählt deshalb nicht für die Grenze.",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.label": "Geld wird hier nicht gezählt",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.doc": "Ein Abo bezahlt dieses Modell, deshalb zählt nichts davon für die Grenze.",
+  "settings.moduleInfo.plugin.budget.gap.cost_turn.label": "Nur zwischen den Runden geprüft",
+  "settings.moduleInfo.plugin.budget.gap.cost_turn.doc": "Ein Programm, das selbst arbeitet (zum Beispiel Antigravity), macht eine ganze Runde, bevor KT diese Grenze wieder prüft. Eine lange Runde kann also mehr kosten.",
   "settings.moduleInfo.plugin.compact.auto": "Beginnt das Gespräch zu verdichten, sobald eine Antwort es zu lang macht, statt erst am Ende der Runde.",
   "settings.moduleInfo.plugin.computer": "Lässt eine Kreatur an einem Bildschirm arbeiten, den du gewählt hast.",
   "settings.moduleInfo.plugin.computer.places.doc": "Orte nur für diese Kreatur; leer gelten die aus den Einstellungen.",
