@@ -1,5 +1,6 @@
 """The tables of a session file as a store opens them."""
 
+import threading
 from contextlib import closing
 from pathlib import Path
 
@@ -7,10 +8,6 @@ import pytest
 from kohakuvault import KVault
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.table_policy import (
-    DEFAULT_TABLE_POLICY,
-    TablePolicy,
-)
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
 from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE, page_size
 from tests.helpers.system.other_process import (
@@ -26,16 +23,7 @@ def test_a_new_file_has_the_page_size_of_sessions(store):
     assert page_size(Path(store.path)) == SESSION_PAGE_SIZE
 
 
-def test_a_table_may_get_sizes_of_its_own(open_store):
-    store = open_store(table_policy={"jobs": TablePolicy(reader_idle_limit=0)})
-    store.save_job("j", {"name": "bash"})
-    assert store.load_job("j")["name"] == "bash"
-    assert store.jobs.reader_pool_stats()["idle_connections"] == 0
-    assert DEFAULT_TABLE_POLICY["jobs"].reader_idle_limit > 0
-    with pytest.raises(ValueError, match="evnets"):
-        open_store(table_policy={"evnets": TablePolicy()})
-
-
+FULL, DAMAGED = "database or disk is full", "database disk image is malformed"
 REFUSE = """
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1], isolation_level=None)
@@ -70,6 +58,43 @@ def test_nothing_is_written_before_the_events_it_refers_to(store):
     store.flush()
     assert events_on_disk(store.path) == 1
     assert rows_on_disk(store.path, "state") > before
+
+
+def test_a_table_that_takes_nothing_keeps_no_event_from_the_file(store):
+    """A damaged page refuses the common commit, not the commits of the other tables."""
+    run_elsewhere(REFUSE.replace("events", "jobs").replace(FULL, DAMAGED), store.path)
+    store.save_job("j", {"name": "bash"})
+    store.append_event("a", "text", {"content": "x"})
+    with pytest.raises(Exception, match="malformed"):
+        store.flush()
+    assert events_on_disk(store.path) == 1
+    assert store.load_job("j")["name"] == "bash"
+    run_elsewhere(TAKE, store.path)
+    store.flush()
+    assert rows_on_disk(store.path, "jobs") == 1
+
+
+def test_no_commit_takes_a_part_of_what_is_written_as_one(store):
+    """A kill between the two would leave a message that names a run nobody has."""
+    with store.as_one():
+        store.save_job("j", {"name": "bash"})
+        others = threading.Thread(target=_another_agent, args=(store,))
+        others.start()
+        others.join(20)
+        assert events_on_disk(store.path) == 1
+        assert rows_on_disk(store.path, "jobs") == 0
+        with store.at_once():
+            store.state["reserved"] = 5
+        assert rows_on_disk(store.path, "state") > 0
+        assert rows_on_disk(store.path, "jobs") == 0
+        store.append_event("a", "text", {"content": "x"})
+    assert events_on_disk(store.path) == 2
+    assert rows_on_disk(store.path, "jobs") == 1
+
+
+def _another_agent(store):
+    store.append_event("b", "text", {"content": "y"})
+    store.flush()
 
 
 def test_read_only_open_never_creates_tables(tmp_path):

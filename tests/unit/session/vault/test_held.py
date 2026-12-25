@@ -1,9 +1,10 @@
 """Unit tests for :mod:`kohakuterrarium.session.vault.held`."""
 
+import threading
 from contextlib import closing
 
 import pytest
-from kohakuvault import KVault
+from kohakuvault import KohakuVaultError, KVault, Vault
 
 from kohakuterrarium.session.vault.held import HeldWrites
 from tests.helpers.system.other_process import run_elsewhere
@@ -53,9 +54,9 @@ def _contents(table):
 def test_changes_made_while_the_file_refuses_read_and_end_as_usual(tmp_path, buffers):
     path = str(tmp_path / "f.db")
     writes = HeldWrites(timer_factory=_NoTimer)
-    with closing(KVault(path, table="t")) as raw:
-        raw.enable_auto_pack()
-        table = writes.table(raw, buffers=buffers)
+    with closing(Vault(path)) as file:
+        writes.open(file)
+        table = writes.table("t", buffers=buffers)
         table.put_many([("a", 1), ("b", 1), ("c", 1)])
         table.flush_cache()
         run_elsewhere(REFUSE, path)
@@ -77,3 +78,110 @@ def test_changes_made_while_the_file_refuses_read_and_end_as_usual(tmp_path, buf
         with closing(KVault(path, table="t")) as other:
             other.enable_auto_pack()
             assert {k.decode(): v for k, v in other.items()} == {**expected, "a": 5}
+
+
+def _die(vault):
+    """Nothing reaches the file through ``vault`` any more."""
+
+    def flush(tables=None):
+        raise KohakuVaultError("SQLite error: disk I/O error")
+
+    vault.flush = flush
+
+
+class _File:
+    """A file that is opened anew, as when its drive is back."""
+
+    def __init__(self, path):
+        self.path, self.there, self.takes = str(path), True, True
+        self.made = 0
+
+    def is_there(self):
+        return self.there
+
+    def prepare(self):
+        pass
+
+    def open(self):
+        if not self.takes:
+            raise OSError("database or disk is full")
+        self.made += 1
+        return Vault(self.path)
+
+    def opened(self):
+        pass
+
+
+def test_a_file_that_did_not_open_again_is_tried_until_it_does(tmp_path):
+    """Whatever kept it from opening, also a full disk, which else is no dead file."""
+    file = _File(tmp_path / "f.db")
+    writes = HeldWrites(file=file, timer_factory=_NoTimer)
+    writes.open(file.open())
+    table = writes.table("t")
+    table["a"] = 1
+    _die(writes.vault)
+    file.takes = False
+    table["b"] = 2
+    for _ in range(3):
+        with pytest.raises(Exception):
+            writes.commit()
+        assert table["b"] == 2
+    table.delete("b")
+    table["c"] = 3
+    file.takes = True
+    writes.commit()
+    assert file.made == 2 and writes.failure is None
+    assert _contents(table) == {"a": 1, "c": 3}
+    table["d"] = 4
+    writes.vault.close()
+    with closing(KVault(file.path, table="t")) as other:
+        other.enable_auto_pack()
+        assert {k.decode(): v for k, v in other.items()} == {"a": 1, "c": 3, "d": 4}
+
+
+def test_no_file_is_made_in_place_of_one_that_goes_away_meanwhile(tmp_path):
+    """An empty session would stand where the drive was, with the newest rows in it."""
+    file = _File(tmp_path / "f.db")
+    writes = HeldWrites(file=file, timer_factory=_NoTimer)
+    writes.open(file.open())
+    table = writes.table("t")
+    table["a"] = 1
+    _die(writes.vault)
+    table["b"] = 2
+    looks = iter([True, False])
+    file.is_there = lambda: next(looks)
+    with pytest.raises(Exception, match="not there"):
+        writes.commit()
+    assert file.made == 1
+    file.is_there = lambda: True
+    writes.commit()
+    assert file.made == 2 and _contents(table) == {"a": 1, "b": 2}
+    writes.vault.close()
+
+
+def test_a_thread_that_writes_much_as_one_holds_up_nobody(tmp_path):
+    """Its rows wait; those of the others are in the file at once."""
+    writes = HeldWrites(timer_factory=_NoTimer)
+    with closing(Vault(tmp_path / "f.db")) as file:
+        writes.open(file)
+        first, second = writes.table("t"), writes.table("u")
+        entered, leave = threading.Event(), threading.Event()
+
+        def much():
+            with writes.as_one():
+                first["a"] = 1
+                entered.set()
+                assert leave.wait(20)
+                second["a"] = 1
+
+        thread = threading.Thread(target=much)
+        thread.start()
+        try:
+            assert entered.wait(20)
+            second["b"] = 2
+            assert file.waiting() == {"t": [b"a"]}
+        finally:
+            leave.set()
+            thread.join(20)
+        assert file.waiting() == {}
+        assert first["a"] == second["a"] == 1

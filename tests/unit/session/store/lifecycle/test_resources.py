@@ -7,8 +7,8 @@ proven that no native handle of a store is left.
 import threading
 
 import pytest
+from kohakuvault import Vault
 
-import kohakuterrarium.session.search.index as memory_module
 import kohakuterrarium.session.store.lifecycle.handle as handle_module
 import kohakuterrarium.session.store.lifecycle.resources as resources_module
 import kohakuterrarium.session.store.lifecycle.tables as tables_module
@@ -26,7 +26,7 @@ from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.lock import discard_partial_open
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
-from kohakuterrarium.session.vault.handles import dispose, is_disposed
+from kohakuterrarium.session.vault.handles import is_disposed
 from tests.helpers.waiting import wait_until
 
 
@@ -43,15 +43,27 @@ def _reason(path):
     return answer.reason
 
 
-def _table_opens(monkeypatch, before):
-    """Call ``before(table)`` each time a store is about to open a table."""
+FILE = "file"
 
-    class Watched(tables_module.KVault):
+
+def _opens(monkeypatch, before, after_close=None):
+    """Call ``before(FILE)`` or ``before(table)`` as a store is about to open it."""
+
+    class Watched(tables_module.Vault):
         def __init__(self, *args, **kwargs):
-            before(kwargs["table"])
+            before(FILE)
             super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr(tables_module, "KVault", Watched)
+        def kv(self, name, **options):
+            before(name)
+            return super().kv(name, **options)
+
+        def close(self, **options):
+            super().close(**options)
+            if after_close is not None:
+                raise after_close
+
+    monkeypatch.setattr(tables_module, "Vault", Watched)
 
 
 # ── opening ───────────────────────────────────────────────────────
@@ -83,9 +95,9 @@ def test_a_store_is_known_before_it_touches_the_file(path, monkeypatch):
         return real_lock(target)
 
     monkeypatch.setattr(resources_module, "acquire_writer_lock", lock)
-    _table_opens(monkeypatch, look)
+    _opens(monkeypatch, look)
     SessionStore(path, writer_lock=True).close()
-    assert seen == [(1, True)] * (1 + len(TABLE_NAMES))
+    assert seen == [(1, True)] * (2 + len(TABLE_NAMES))
 
 
 def test_a_refused_writer_leaves_no_doubt_about_the_file(path):
@@ -115,30 +127,29 @@ async def test_an_open_waits_for_who_has_the_file_alone(path):
 
 
 @pytest.mark.parametrize(
-    ("table", "error", "cleanup_error"),
+    ("failed", "error", "cleanup_error"),
     [
-        (TABLE_NAMES[0], RuntimeError, None),
-        (TABLE_NAMES[-1], RuntimeError, None),
-        (TABLE_NAMES[-1], KeyboardInterrupt, None),
+        (FILE, RuntimeError, None),
+        (FILE, KeyboardInterrupt, None),
         (TABLE_NAMES[-1], RuntimeError, KeyboardInterrupt),
     ],
-    ids=["first-table", "last-table", "interrupted", "interrupted-in-cleanup"],
+    ids=["file", "interrupted", "interrupted-in-cleanup"],
 )
-def test_after_an_open_that_failed_halfway_the_file_stays_in_doubt(
-    path, monkeypatch, table, error, cleanup_error
+def test_after_an_open_that_proves_nothing_the_file_stays_in_doubt(
+    path, monkeypatch, failed, error, cleanup_error
 ):
-    """The table that failed may still have the file open."""
+    """What failed may still have the file open."""
 
     def fail(name):
-        if name == table:
-            raise error("no table")
+        if name == failed:
+            raise error("not opened")
 
     def interrupted(*args):
         discard_partial_open(*args)
         raise cleanup_error("stopped")
 
     with monkeypatch.context() as failing:
-        _table_opens(failing, fail)
+        _opens(failing, fail)
         if cleanup_error is not None:
             failing.setattr(resources_module, "discard_partial_open", interrupted)
         with pytest.raises(cleanup_error or error):
@@ -151,6 +162,19 @@ def test_after_an_open_that_failed_halfway_the_file_stays_in_doubt(
     assert GATE.snapshot(path).legacy_active == 1
     retry.close()
     assert _reason(path) == REASON_LEGACY_RELEASE_UNCERTAIN
+
+
+@pytest.mark.parametrize("table", [TABLE_NAMES[0], TABLE_NAMES[-1]])
+def test_an_open_that_fails_at_a_table_releases_the_file(path, monkeypatch, table):
+    def fail(name):
+        if name == table:
+            raise RuntimeError("no table")
+
+    with monkeypatch.context() as failing:
+        _opens(failing, fail)
+        with pytest.raises(RuntimeError, match="no table"):
+            SessionStore(path, writer_lock=True)
+    assert _reason(path) == REASON_OK
 
 
 def test_an_open_that_fails_with_every_table_there_releases_them(path, monkeypatch):
@@ -168,30 +192,6 @@ def test_an_open_that_fails_with_every_table_there_releases_them(path, monkeypat
 # ── closing ───────────────────────────────────────────────────────
 
 
-@pytest.fixture
-def stuck_worker():
-    """Give a table a flush worker that does not end in time."""
-    release = threading.Event()
-    worker = threading.Thread(target=release.wait, args=(30,), daemon=True)
-    # A close gives up on it at once rather than after seconds.
-    worker.join = lambda timeout=None: None
-    worker.start()
-
-    def stuck_worker(table):
-        table._daemon_thread = worker
-
-    yield stuck_worker
-    release.set()
-    threading.Thread.join(worker, 5)
-
-
-def test_a_file_whose_flush_worker_lives_on_is_in_doubt(path, stuck_worker):
-    store = SessionStore(path)
-    stuck_worker(store.events.raw.raw)
-    store.close()
-    assert _reason(path) == REASON_LEGACY_RELEASE_UNCERTAIN
-
-
 def test_a_failed_companion_leaves_the_file_in_doubt(path):
     store = SessionStore(path)
 
@@ -205,20 +205,10 @@ def test_a_failed_companion_leaves_the_file_in_doubt(path):
     assert _reason(path) == REASON_LEGACY_RELEASE_UNCERTAIN
 
 
-def _fail_to_close(table, error):
-    close = table.close
-
-    def fail():
-        close()
-        raise error
-
-    table.close = fail
-
-
-def test_a_table_that_fails_to_close_keeps_no_other_open(path):
+def test_a_file_that_fails_to_close_keeps_no_table_open(path, monkeypatch):
+    _opens(monkeypatch, lambda name: None, RuntimeError("close failed"))
     store = SessionStore(path)
-    _fail_to_close(store.events.raw.raw, RuntimeError("table close failed"))
-    with pytest.raises(RuntimeError, match="table close failed"):
+    with pytest.raises(RuntimeError, match="close failed"):
         store.close()
     assert all(is_disposed(getattr(store, name)) for name in TABLE_NAMES)
     assert _reason(path) == REASON_LEGACY_RELEASE_UNCERTAIN
@@ -229,14 +219,14 @@ class _Interrupted(BaseException):
 
 
 def test_the_first_error_of_a_close_is_the_one_told(path, monkeypatch):
-    store = SessionStore(path)
     primary, secondary = _Interrupted("saving"), RuntimeError("closing")
+    _opens(monkeypatch, lambda name: None, secondary)
+    store = SessionStore(path)
 
     def persist(*args):
         raise primary
 
     monkeypatch.setattr(handle_module, "persist_event_counter", persist)
-    _fail_to_close(store.events.raw.raw, secondary)
     with pytest.raises(_Interrupted) as caught:
         store.close(update_status=False)
     assert caught.value is primary
@@ -289,8 +279,8 @@ def test_an_interrupt_while_work_runs_leaves_the_tables_to_it(path, monkeypatch)
         store._close_enrolled_resources()
 
 
-class _Table:
-    """A table stand-in that records ``close`` and can fail it."""
+class _File:
+    """A stand-in for a file that records ``close`` and can fail it."""
 
     def __init__(self, fail=False):
         self.closed = False
@@ -303,17 +293,15 @@ class _Table:
 
 
 @pytest.mark.parametrize(
-    ("first", "released"),
-    [(_Table(), True), (_Table(fail=True), False), (None, False)],
+    ("file", "released"),
+    [(_File(), True), (_File(fail=True), False), (None, False)],
     ids=["closed", "failed", "never-opened"],
 )
-def test_a_half_open_file_is_released_only_when_every_table_is(first, released):
-    last = _Table()
-    assert discard_partial_open([("meta", first), ("last", last)], "s") is released
-    assert last.closed
+def test_a_half_open_file_is_released_only_when_that_is_proven(file, released):
+    assert discard_partial_open(file, "s") is released
 
 
-def test_a_table_of_the_search_that_was_lost_leaves_the_file_in_doubt(path):
+def test_a_file_of_the_search_that_was_lost_leaves_the_file_in_doubt(path):
     memory = HistoryIndex(str(path))
     opened = []
 
@@ -325,10 +313,10 @@ def test_a_table_of_the_search_that_was_lost_leaves_the_file_in_doubt(path):
     memory._resources._handles = RejectAppend(memory._resources._handles)
     try:
         with pytest.raises(MemoryError):
-            memory._resources.open(memory_module.TextVault, str(path), table="extra")
+            memory._resources.open(Vault, str(path))
         memory.close()
         assert _reason(path) == REASON_LEGACY_RELEASE_UNCERTAIN
     finally:
         memory.close()
-        for table in opened:
-            dispose(table)
+        for file in opened:
+            file.close()

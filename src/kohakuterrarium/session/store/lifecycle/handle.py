@@ -1,6 +1,6 @@
 """Open, path, artifact, flush and close surface of ``SessionStore``."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
@@ -19,10 +19,6 @@ from kohakuterrarium.session.store.lifecycle.resources import OpenedAnew
 from kohakuterrarium.session.store.lifecycle.tables import (
     clean_settings,
     open_store_tables,
-)
-from kohakuterrarium.session.store.lifecycle.table_policy import (
-    TablePolicy,
-    resolve_table_policy,
 )
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
 from kohakuterrarium.session.vault.aside import keep_aside, take_in
@@ -62,7 +58,6 @@ class StoreHandleMixin:
         read_only: bool,
         snapshot: bool,
         writer_lock: bool,
-        table_policy: Mapping[str, TablePolicy] | None,
     ) -> None:
         self._path = str(coerce_fs_path(path))
         # Read-only stores open existing files and never write to them.
@@ -85,7 +80,6 @@ class StoreHandleMixin:
         # Occupancy is enrolled before native open; the writer lock is optional.
         self._ready = False
         self._enroll_resources(writer_lock=writer_lock and not read_only)
-        self._table_policy = resolve_table_policy(table_policy)
         self._writes = HeldWrites(self._saving_changed, file=OpenedAnew(self))
 
     @property
@@ -110,7 +104,6 @@ class StoreHandleMixin:
             self._path,
             read_only=self._readonly,
             snapshot=self._snapshot,
-            policy=self._table_policy,
             writes=self._writes,
         )
         self._hold.take()
@@ -287,7 +280,7 @@ class StoreHandleMixin:
                     )
             if waiting := self._writes.left():
                 keep_aside(self._path, waiting)
-                # Closing a table would wait for the file once more.
+                # Closing the file would wait for it once more.
                 self._writes.let_go()
         except BaseException as primary:
             try:

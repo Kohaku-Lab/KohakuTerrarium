@@ -40,7 +40,6 @@ VAULT = {
     "session/vault/aside.py",
     "session/vault/read.py",
     "studio/persistence/session_index/older_rows.py",
-    "studio/persistence/session_index/said/table.py",
     "studio/persistence/session_index/store.py",
     "studio/sessions/live/registry.py",
 }
@@ -72,7 +71,7 @@ PLAIN = {
     "terrarium/session/record_copy.py": "pictures and other artifacts",
 }
 
-_VAULT_CLASSES = {"KVault", "TextVault", "VectorKVault"}
+_VAULT_CLASSES = {"KVault", "TextVault", "Vault", "VectorKVault"}
 _PLAIN = {"open", "read_bytes", "copy", "copy2", "copyfile", "copyfileobj", "move"}
 _MODULES = {"os", "io", "shutil", "aiofiles", "codecs"}
 
@@ -149,6 +148,7 @@ def test_only_known_places_open_database_files():
         ("from sqlite3 import connect\nconnect(path)", "sqlite"),
         ("run(sqlite3.connect, path)", "sqlite"),
         ("resources.open(TextVault, path)", "vault"),
+        ("Vault(path).kv('meta')", "vault"),
         ("path.open('rb').read()", "plain"),
         ("open(path, 'rb')", "plain"),
         ("os.open(path, 0)", "plain"),

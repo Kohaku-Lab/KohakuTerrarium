@@ -17,11 +17,22 @@ import kohakuterrarium.session.store.lifecycle.tables as store_tables_mod
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
+from tests.helpers.system.other_process import run_elsewhere
 
 try:
     import resource
 except ImportError:
     resource = None
+
+REFUSE_EVENTS = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+db.execute(
+    "CREATE TRIGGER refused BEFORE INSERT ON events "
+    "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
+)
+db.close()
+"""
 
 
 def _say(store, *contents, agent="a"):
@@ -117,11 +128,7 @@ class TestEventIdWatermark:
         failing = open_store(flush_every_n_events=1000)
         _say(failing, "lost in cache")
 
-        def broken_flush():
-            raise OSError("disk full")
-
-        # The KVault below the layers that decode and hold rows.
-        failing.events.raw.raw.flush_cache = broken_flush
+        run_elsewhere(REFUSE_EVENTS, failing.path)
         failing.close()
         assert _counters(store.path) == [1 + SessionStore.EVENT_ID_BLOCK, 0]
 
@@ -496,13 +503,13 @@ def test_one_writer_at_a_time(open_store, tmp_path):
 
 
 def _fail_in_the_last_table(monkeypatch):
-    class Failing(store_tables_mod.KVault):
-        def __init__(self, *args, **kwargs):
-            if kwargs["table"] == TABLE_NAMES[-1]:
+    class Failing(store_tables_mod.Vault):
+        def kv(self, name, **options):
+            if name == TABLE_NAMES[-1]:
                 raise RuntimeError("last table failed")
-            super().__init__(*args, **kwargs)
+            return super().kv(name, **options)
 
-    monkeypatch.setattr(store_tables_mod, "KVault", Failing)
+    monkeypatch.setattr(store_tables_mod, "Vault", Failing)
 
 
 def _fail_after_the_tables(monkeypatch):

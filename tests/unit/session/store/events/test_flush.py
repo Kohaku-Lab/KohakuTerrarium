@@ -41,24 +41,25 @@ class _ManualTimer:
 
 
 class _Events:
+    """The file of the events, of which only its commits count."""
+
     def __init__(self, fail=0):
         self.flushes, self.fail = 0, fail
 
     def enable_cache(self, **sizes):
         pass
 
-    def flush_cache(self):
+    def flush(self):
         if self.fail:
             self.fail -= 1
             raise OSError("flush failed")
         self.flushes += 1
-        return 0
 
 
 def _pipeline(events, *, n=3, seconds=60.0):
     timers = _Timers()
     writes = HeldWrites(timer_factory=timers)
-    writes.table(events, buffers=True)
+    writes.open(events)
     pipe = EventFlushPipeline(
         writes, every_n=n, every_seconds=seconds, timer_factory=timers
     )

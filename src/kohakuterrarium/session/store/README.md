@@ -25,11 +25,10 @@ store/
 │   ├── handle.py        StoreHandleMixin        path, tables, artifacts, flush, close
 │   ├── affinity.py      StoreAffinityMixin      one worker thread per store
 │   ├── resources.py     StoreResourceMixin      occupancy + writer-lock enrollment
-│   ├── lock.py          writer lock, table disposal helpers
+│   ├── lock.py          writer lock, closing of the file
 │   ├── open.py          open_owned_store        cancellation-safe off-loop open
-│   ├── tables.py        open_store_tables       native table open order
+│   ├── tables.py        open_store_tables       the file, opened once, and its tables
 │   ├── marker.py        the format a file says it has
-│   ├── table_policy.py  per-table cache and reader-pool sizing
 │   └── version.py       format detection and fail-closed writable admission
 ├── events/              the event log
 │   ├── append.py        EventAppendMixin        ids, watermark, buffering, subscribers
@@ -155,13 +154,14 @@ whole ones.
 
 ## A file that cannot be written
 
-A write that fails for its file (full disk, locked by another program) makes every
-table of the store keep its rows in memory (`vault/held.py`), so nothing else waits
-for SQLite's five seconds. Reads through the store see these rows; a second handle on
-the file does not. `HeldWrites` tries again every second and writes the tables in one
-order: branch paths, events, conversations, then the rest, so that a checkpoint is never
-ahead of its events, nor its marks ahead of the conversation. Rows put together with `put_many` are committed together. One table keeps at
-most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own
+After a write that fails for its file (full disk, locked by another program) the rows
+stay in memory (`vault/held.py`), so nothing else waits for SQLite's five seconds.
+Reads through the store see these rows; a second handle on the file does not.
+`HeldWrites` tries again every second. One commit takes the rows of all tables, or none:
+a checkpoint is never ahead of its events, nor its marks ahead of the conversation.
+Where a damaged page refuses that commit each table is written by itself, branch paths,
+events and conversations before the rest, so that events are saved as long as their own
+table takes them. One table keeps at most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own
 and raises when it fails; `store.flush_or_hold()` and every read leave the rows waiting. The chat shows one line
 (`session/output/saving.py`). A store that is closed before that writes what waits to a
 file of its own (`vault/aside.py`), in `unsaved/` of KT's folder or in the user's folder
@@ -175,17 +175,20 @@ same way, and reads of what is not in memory fail at once with the sentence of
 `utils/file/computer.py`. Open handles on a drive that went away stay dead when it is
 back: SQLite then says "disk I/O error" or "locking protocol" for ever. So when an
 attempt fails at a file that is there again, `HeldWrites` takes the rows that wait out
-of the old tables, lets all of them go and opens them anew (`_open_anew`), with the
+of the old opening, lets it go and opens the file anew (`_open_anew`), with the
 writer lock and what `register_companion_closer(..., in_file=True)` named. Meanwhile
-`vault/unopened.py` stands for each table. All of them must go first: connections of one
-process share SQLite's shared memory, and a dead one keeps the new ones out.
+`vault/unopened.py` stands for each table. All that is open on the file must go first:
+connections of one process share SQLite's shared memory, and a dead one keeps the new
+ones out. The file is looked for again right before it is opened: one that is gone would
+be made as an empty session.
 The databases beside a session (Drives, session index, waiting messages) let go of a
 dead connection themselves and open the file that is there at the next use.
 
 ## What a commit costs
 
-Every table is a SQLite connection of its own, and a commit writes each page it
-touches as a whole into the write-ahead log. Session files are created with pages of
+All tables share one opening of the file (`Vault` of KohakuVault) with one connection
+that writes, and a commit writes each page it touches as a whole into the write-ahead
+log. Session files are created with pages of
 1 KB (`session/vault/pages.py`): nearly every commit adds a few hundred bytes, and
 reading a long session takes as long as with larger pages.
 
@@ -195,7 +198,8 @@ at once. A thread that says so has it wait (`vault/held.py`):
 - `store.soon()`: up to 0.1 seconds, for the rows that follow. `SessionOutput` writes
   everything but running text this way; `events/flush.py` keeps the time. The kinds in `WRITTEN_AT_ONCE`
   (`events/append.py`) are committed when they are appended, with everything that waits.
-- `store.as_one()`: until the block ends, for the rows of one checkpoint.
+- `store.as_one()`: until the block ends, for rows that belong together. No commit of
+  another thread takes a part of them, and nobody waits for the block.
 - `store.at_once()`: not at all, inside one of the others.
 
 `flush_or_hold()` does nothing inside either, and a read never commits. Running text

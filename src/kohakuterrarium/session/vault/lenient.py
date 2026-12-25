@@ -23,7 +23,12 @@ _CHUNK = 256
 
 def is_damage(error: BaseException) -> bool:
     """Whether a read failed for what the file holds, not for its use just now."""
-    passing = (_errors.DatabaseBusy, _errors.IoError, _errors.NotFound)
+    passing = (
+        _errors.BatchFailed,
+        _errors.DatabaseBusy,
+        _errors.IoError,
+        _errors.NotFound,
+    )
     if not isinstance(error, _errors.KohakuVaultError) or isinstance(error, passing):
         return False
     text = str(error)

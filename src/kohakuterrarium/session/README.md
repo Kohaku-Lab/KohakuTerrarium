@@ -14,7 +14,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `__init__.py`       | Lazy facade: `SessionStore`                                                                                                  |
 | `store/`            | `SessionStore` (8 table groups via KohakuVault), assembled from parts, plus its internals: key index, branch index, table policy, format version, artifacts, rollups, snapshots, identity, token views; see `store/README.md` |
-| `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files, and files on a network share), `lenient` (damaged rows read as absent), `watched` (tells of every row written or deleted), `held` (rows wait in memory for a commit, also while the file cannot be written), `aside` (what still waited at the closing, kept in a file elsewhere), `apart/` (Python's own SQLite on these files, see below) |
+| `vault/`            | `handles` (release a file or a table), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files, and files on a network share), `lenient` (damaged rows read as absent), `watched` (tells of every row written or deleted), `held` (one commit for all tables: when it is made, and what happens while the file cannot be written), `aside` (what still waited at the closing, kept in a file elsewhere), `apart/` (Python's own SQLite on these files, see below) |
 | `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
@@ -53,7 +53,7 @@ the session in one place, whole, with at most the rows lost that were in memory 
 
 | Step | Order | After a kill in the middle |
 | ---- | ----- | -------------------------- |
-| written | branch paths, events, conversations, then every other table; a message of the user or of another creature, an answer to a question, a version of a pearl, a tool result, the end of a turn and the stop of a creature at once, the rest within 0.1 seconds; what a user typed or another creature sent also outlasts a power cut before it is told as sent (`secure`) | a checkpoint or counter may be older than the events, never ahead: they are read again from the events. Streamed text is in `<creature>:open_text`, which is emptied after its event is written |
+| written | one commit for all tables, which has no row without those written before it; what belongs together (a checkpoint, a bud, a move of the workspace) is in one commit (`store.as_one()`). A message of the user or of another creature, an answer to a question, a version of a pearl, a tool result, the end of a turn and the stop of a creature at once, the rest within 0.1 seconds; what a user typed or another creature sent also outlasts a power cut before it is told as sent (`secure`) | every table is as it was at one moment. In a file with a damaged page each table is written by itself: branch paths, events, conversations, then the rest, so a checkpoint or counter may be older than the events, never ahead, as in a file of an earlier KT: they are read again from the events. Streamed text is in `<creature>:open_text`, which is emptied after its event is written |
 | copied ahead (`terrarium/session/precopy.py`) | into a hidden file, while the source goes on | nothing refers to the hidden file; the next engine that makes a session in the folder deletes it |
 | merged, split (`terrarium/session/coord.py`) | the target with all its rows, the mark `resume_successor` in the source (`pending`), the graph in the target, the mark (`ready`) | with the graph saved, the session goes on in the target; without it, in the source, which is whole until then (`repair/unfinished.py`) |
 | forked, imported, converted (`building.py`) | everything under a hidden name, pictures and Drives, the session file last | no session of that name; what is hidden goes at the next conversion of the same file, else after six hours |
@@ -110,7 +110,8 @@ on several machines are kept with their times in `cluster_was` (`machines/holder
 
 Locks are taken in this order: the occupancy of the file, its writer lock, the lock of its
 Drives; inside a running store the thread of the store, the flush lock, the lock of the
-rows that wait. An engine takes its topology lock before any of them.
+rows that wait, the opening of the file in KohakuVault. An engine takes its topology
+lock before any of them.
 
 ## Opening a file that somebody may have open
 
@@ -134,6 +135,11 @@ One rule for session files, the session index and every other KohakuVault file:
 Linux `utils/file/hold.py` also locks an open file by handle, so a tool or plugin
 that opens a running session by itself does no harm; macOS has no such second line.
 Where no process can be started (Android) the work is done in the same process.
+
+A file on a share has no write-ahead log. A kill in the middle of a commit leaves a
+`<file>-journal` there, and SQLite reads the file only after an opening that may write
+has undone that commit: `vault/read.py` (`undid_cut_off`) does so before it reads. A
+file with a journal is never read as one that nobody changes.
 
 A copy is whole or an error. SQLite looks through every copy it made, a file copied
 byte by byte is compared, and rows that a file does not take raise. A copy whose rows

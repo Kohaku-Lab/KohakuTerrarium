@@ -11,16 +11,14 @@ from kohakuterrarium.session.occupancy.registry import (
 )
 from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
 from kohakuterrarium.session.store.lifecycle.lock import (
-    TABLE_ATTRS,
     acquire_writer_lock,
-    close_tables,
+    close_file,
     discard_partial_open,
     release_writer_lock,
 )
-from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
-from kohakuterrarium.session.store.lifecycle.tables import new_table
-from kohakuterrarium.session.vault.handles import let_go
+from kohakuterrarium.session.store.lifecycle.tables import open_file
 from kohakuterrarium.session.vault.held import HeldWrites
+from kohakuterrarium.session.vault.library import Vault
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
 
@@ -57,14 +55,9 @@ class OpenedAnew:
             store._writer_lock = None
             store._writer_lock = acquire_writer_lock(self.path)
 
-    def open_table(self, name: str) -> Any:
-        table = new_table(self.path, name, self._store._table_policy)
-        try:
-            table.enable_auto_pack()
-        except BaseException:
-            let_go(table)
-            raise
-        return table
+    def open(self) -> Vault:
+        self._store._vault = open_file(self.path)
+        return self._store._vault
 
     def opened(self) -> None:
         self._store._hold.take()
@@ -74,7 +67,6 @@ class StoreResourceMixin:
     """Enroll legacy occupancy before native open and finish it after disposal."""
 
     _path: str
-    _table_policy: dict[str, TablePolicy]
     _writer_lock: Any
     _resource_lease: ResourceLease | None
     _companion_closers: list[Callable[[], None]]
@@ -85,8 +77,10 @@ class StoreResourceMixin:
         """Register, enroll, then take the optional writer lock."""
         self._resource_lease = None
         self._writer_lock = None
+        # The file with all tables; None until it is open.
+        self._vault: Vault | None = None
         self._locks_writers = writer_lock
-        # Closers of what is open on the session file itself, besides the tables.
+        # Closers of what else is open on the session file itself.
         self._in_file_closers: list[Callable[[], None]] = []
         self._hold = FileHold(self._path)
         register_open_store(self._path, self)
@@ -106,9 +100,7 @@ class StoreResourceMixin:
         self._writes.end()
         self._hold.release()
         try:
-            released = discard_partial_open(
-                [(name, getattr(self, name, None)) for name in TABLE_ATTRS], self._path
-            )
+            released = discard_partial_open(self._vault, self._path)
         finally:
             self._hold.close()
             try:
@@ -126,15 +118,14 @@ class StoreResourceMixin:
         lease.finish(source_released=bool(source_released))
 
     def _close_enrolled_resources(self) -> None:
-        """Close tables, companions, and the writer lock, then finish occupancy."""
+        """Close companions, the file and the writer lock, then finish occupancy."""
         unregister_open_store(self._path, self)
         released = False
         self._writes.end()
         self._hold.release()
         try:
-            tables = tuple(getattr(self, name) for name in TABLE_ATTRS)
             closers = [*self._companion_closers, *self._in_file_closers]
-            released = close_tables(tables, self._writer_lock, closers)
+            released = close_file(self._vault, self._writer_lock, closers)
         finally:
             self._writer_lock = None
             self._hold.close()

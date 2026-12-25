@@ -4,7 +4,7 @@ import shutil
 from pathlib import Path
 
 import kohakuterrarium.studio.sessions.live.registry as registry
-from kohakuterrarium.session.vault.held import HeldTable
+from kohakuterrarium.session.vault.held import HeldWrites
 
 _LOGS = "logs"
 # Held by the running KT, and nothing a process that begins would read.
@@ -12,7 +12,7 @@ _NOT_COPIED = shutil.ignore_patterns("*.lock", "*-lock", "*-shm", ".kt-index.*",
 
 
 class Moments:
-    """The folder ``home`` after each row that was written to a file in it.
+    """The folder ``home`` after each commit to a file in it.
 
     The writer stands still while a copy is made, so ``copies[n]`` is what a kill
     leaves between the write ``n`` and the next one.
@@ -26,20 +26,13 @@ class Moments:
         # What somebody outside had seen, with the number of copies there were then.
         self._seen: list[tuple[int, object]] = []
         self._into: Path | None = None
-        flush, delete = HeldTable._flush, HeldTable._delete_now
+        opened = HeldWrites.open
 
-        def flushed(table) -> None:
-            waiting = sorted(map(bytes.decode, table._waiting))
-            flush(table)
-            if waiting:
-                self._written(f"{table.name}: {', '.join(waiting)}")
+        def watched(writes, vault) -> None:
+            opened(writes, vault)
+            vault.on_commit(self._committed)
 
-        def deleted(table, key) -> None:
-            delete(table, key)
-            self._written(f"{table.name}: {key!r} deleted")
-
-        monkeypatch.setattr(HeldTable, "_flush", flushed)
-        monkeypatch.setattr(HeldTable, "_delete_now", deleted)
+        monkeypatch.setattr(HeldWrites, "open", watched)
         for name in ("add", "update", "remove"):
             monkeypatch.setattr(registry.LiveSessions, name, self._after(name))
 
@@ -52,6 +45,13 @@ class Moments:
             return done
 
         return acted
+
+    def _committed(self, rows: dict[str, list[bytes]]) -> None:
+        named = (
+            f"{name}: {', '.join(map(bytes.decode, keys))}"
+            for name, keys in rows.items()
+        )
+        self._written("; ".join(named))
 
     def _written(self, what: str) -> None:
         if self._into is not None:

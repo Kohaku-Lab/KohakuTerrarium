@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.store.events.path_codec import coded_events, writes_nodes
-from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
 from kohakuterrarium.session.store.records.conversation.storage import ConversationTable
 from kohakuterrarium.session.store.records.secret_rows import (
     MOVED_KEY,
@@ -16,9 +15,9 @@ from kohakuterrarium.session.store.records.secret_rows import (
 )
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.lenient import LenientTable
-from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.library import Vault
 from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE, ready_share
-from kohakuterrarium.session.vault.read import open_read_table_or_absent
+from kohakuterrarium.session.vault.read import open_read_file, read_table_or_absent
 from kohakuterrarium.session.vault.watched import WatchedTable
 from kohakuterrarium.utils.file.computer import opening_database
 from kohakuterrarium.utils.file.share import on_share
@@ -26,8 +25,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Open order; each table is assigned as soon as it opens so a failed open
-# can release the ones before it.
 TABLE_NAMES: tuple[str, ...] = (
     "meta",
     "state",
@@ -42,8 +39,18 @@ TABLE_NAMES: tuple[str, ...] = (
 )
 
 
-# What a table refers to is written before it: events name branch paths, and the
-# marks in ``state`` say which conversation is saved. The rest follows in open order.
+# Memory of one open file, for the writer and for each of its readers. SQLite takes
+# it as pages are touched.
+_SIZES = {
+    "cache_kb": 16384,
+    "reader_cache_kb": 4096,
+    "reader_idle_limit": 4,
+    "mmap_size": 256 << 20,
+}
+
+# All tables are written by one commit. Where a damaged file needs one for each, what a
+# table refers to goes first: events name branch paths, and the marks in ``state`` say
+# which conversation is saved.
 _WRITTEN_FIRST = ("event_paths", "events", "conversation", "messages")
 
 
@@ -56,54 +63,37 @@ def _tell_state(store: Any, keys: Iterable[Any]) -> None:
     store.tell_marks(keys)
 
 
-def new_table(path: str, name: str, policy: dict[str, TablePolicy]) -> KVault:
-    """Open one table to write to; it does not pack its values yet."""
-    return KVault(
-        path,
-        table=name,
-        page_size=SESSION_PAGE_SIZE,
-        enable_wal=not on_share(path),
-        **policy[name].kvault_options(),
+def open_file(path: str) -> Vault:
+    """Open the file of a session to write to; its tables open by name."""
+    return Vault(
+        path, page_size=SESSION_PAGE_SIZE, enable_wal=not on_share(path), **_SIZES
     )
 
 
 def open_store_tables(
-    store: Any,
-    path: str,
-    *,
-    read_only: bool,
-    snapshot: bool = False,
-    policy: dict[str, TablePolicy],
-    writes: HeldWrites,
+    store: Any, path: str, *, read_only: bool, snapshot: bool, writes: HeldWrites
 ) -> None:
-    """Assign every table on ``store``; those of a writable one belong to ``writes``.
+    """Assign the file and every table on ``store``; ``writes`` has the writable ones.
 
     Read-only tables never write: a table missing from the file reads as empty.
     """
-    if not read_only:
+    if read_only:
+        # One that may outlive a writer's start shares the WAL.
+        store._vault = open_read_file(Path(path), snapshot=snapshot, **_SIZES)
+        for name in TABLE_NAMES:
+            setattr(store, name, read_table_or_absent(store._vault, name))
+    else:
         ready_share(path)
-    for name in TABLE_NAMES:
-        if read_only:
-            # One that may outlive a writer's start shares the WAL.
-            table = open_read_table_or_absent(
-                Path(path), name, snapshot=snapshot, **policy[name].kvault_options()
-            )
-            setattr(store, name, table)
-            continue
         with opening_database(path):
-            table = new_table(path, name, policy)
-            # The first read; one that fails must leave the table to its store.
-            setattr(store, name, table)
-            table.enable_auto_pack()
-    if not read_only:
-        for name in sorted(TABLE_NAMES, key=lambda name: name not in _WRITTEN_FIRST):
-            table = writes.table(
-                getattr(store, name),
-                name,
-                buffers=name == "events",
-                leads=name in _WRITTEN_FIRST,
-            )
-            setattr(store, name, table)
+            store._vault = open_file(path)
+            writes.open(store._vault)
+            for name in sorted(
+                TABLE_NAMES, key=lambda name: name not in _WRITTEN_FIRST
+            ):
+                table = writes.table(
+                    name, buffers=name == "events", leads=name in _WRITTEN_FIRST
+                )
+                setattr(store, name, table)
     store.meta = SettingsTable(store.meta)
     store.state = WatchedSettingsTable(store.state, partial(_tell_state, store))
     store.messages = WatchedTable(store.messages, store.tell_conversation)
