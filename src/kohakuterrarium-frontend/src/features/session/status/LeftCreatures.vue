@@ -2,7 +2,7 @@
   <details v-if="left.length" class="kt-v2-line border-t" data-test="status-left">
     <summary class="px-4 py-2 min-h-9 tight:min-h-11 flex items-center gap-2 cursor-pointer list-none kt-text-caption text-warm-500 hover:text-warm-700 dark:hover:text-warm-200">
       <span class="kt-v2-left-mark i-carbon-chevron-right shrink-0 transition-transform" />
-      <span class="flex-1 min-w-0 truncate">{{ left.length === 1 ? t("status.left.one") : t("status.left.many", { n: left.length }) }}</span>
+      <span class="flex-1 min-w-0 truncate">{{ t("status.left", { n: left.length }) }}</span>
       <span class="shrink-0 font-mono">{{ formatTokens(together) }}</span>
     </summary>
     <button v-for="one in left" :key="one.name" type="button" class="w-full min-h-8 tight:min-h-12 pl-9.5 pr-4 py-1 flex items-center gap-3 text-left kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-50 dark:hover:bg-warm-800/40" :title="t('status.left.read')" :aria-label="`${t('status.left.read')}: ${one.name}`" :data-test="`status-left-${one.name}`" @click="read(one)">

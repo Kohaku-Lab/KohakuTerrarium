@@ -11,6 +11,9 @@ export default {
       "They get a copy of their own: the whole conversation, with what tools read and wrote, its pictures and Pearls. What you wrote has your name there. The files of the working folder, except pictures that answers and Pearls show, and your keys stay with you. What you change later does not reach them.",
     "give.stays.pearl":
       "They get a copy of the newest version, with the pictures it shows from your working folder. The conversation, the creature that made it and earlier versions stay with you. What you change later does not reach them.",
+    "give.looking": "Looking for what goes along…",
+    "give.outside": "Also goes along, from outside the folder: {names}",
+    "give.unknown": "Could not check whether pictures from outside the folder go along.",
     "give.done": "{name} has a copy now",
     "give.failed": "Not given: {error}",
     "give.left": "Without these parts, whose code is in your folder: {parts}",
@@ -34,6 +37,9 @@ export default {
       "對方會得到自己的一份副本：完整的對話，包含工具讀寫過的內容、圖片和珍珠。你寫的內容在那裡會標上你的名稱。工作資料夾裡的檔案（回答和珍珠顯示的圖片除外）和你的金鑰都留在你這裡。你之後的變更不會傳給對方。",
     "give.stays.pearl":
       "對方會得到最新版本的一份副本，連同它從你的工作資料夾顯示的圖片。對話、製作它的生物和先前的版本都留在你這裡。你之後的變更不會傳給對方。",
+    "give.looking": "正在查看哪些會一起送出…",
+    "give.outside": "也會一起送出，來自資料夾以外：{names}",
+    "give.unknown": "無法確認是否有資料夾以外的圖片會一起送出。",
     "give.done": "{name} 現在有一份副本了",
     "give.failed": "沒有送出：{error}",
     "give.left": "不包含這些部分，因為程式碼在你的資料夾裡：{parts}",
@@ -55,6 +61,9 @@ export default {
       "对方会得到自己的一份副本：完整的对话，包括工具读写过的内容、图片和珍珠。你写的内容在那里会标上你的名称。工作文件夹里的文件（回答和珍珠显示的图片除外）和你的密钥都留在你这里。你之后的更改不会传给对方。",
     "give.stays.pearl":
       "对方会得到最新版本的一份副本，连同它从你的工作文件夹显示的图片。对话、制作它的生物和之前的版本都留在你这里。你之后的更改不会传给对方。",
+    "give.looking": "正在查看哪些会一起送出…",
+    "give.outside": "也会一起送出，来自文件夹以外：{names}",
+    "give.unknown": "无法确认是否有文件夹以外的图片会一起送出。",
     "give.done": "{name} 现在有一份副本了",
     "give.failed": "没有送出：{error}",
     "give.left": "不包含这些部分，因为代码在你的文件夹里：{parts}",
@@ -76,6 +85,9 @@ export default {
       "相手は自分用のコピーを受け取ります。会話のすべてと、ツールが読み書きした内容、画像、パールが含まれます。あなたが書いた内容には、あなたの名前が付きます。作業フォルダーのファイル（回答とパールが表示する画像を除く）とあなたのキーは渡りません。あとで変更しても相手には届きません。",
     "give.stays.pearl":
       "相手は最新バージョンのコピーを受け取ります。作業フォルダーから表示している画像も含まれます。会話、作ったクリーチャー、以前のバージョンは渡りません。あとで変更しても相手には届きません。",
+    "give.looking": "一緒に渡されるものを確認しています…",
+    "give.outside": "フォルダーの外から一緒に渡されるもの：{names}",
+    "give.unknown": "フォルダーの外の画像が一緒に渡されるかどうかを確認できませんでした。",
     "give.done": "{name} にコピーを渡しました",
     "give.failed": "渡せませんでした：{error}",
     "give.left": "コードがあなたのフォルダーにあるため、含まれない部分：{parts}",
@@ -99,6 +111,9 @@ export default {
       "상대방은 자신만의 사본을 받습니다. 도구가 읽고 쓴 내용을 포함한 전체 대화와 이미지, 진주가 들어 있습니다. 내가 쓴 내용에는 내 이름이 붙습니다. 작업 폴더의 파일(답변과 진주가 보여 주는 이미지 제외)과 키는 넘어가지 않습니다. 나중에 바꾼 내용은 상대방에게 전달되지 않습니다.",
     "give.stays.pearl":
       "상대방은 최신 버전의 사본을 받습니다. 작업 폴더에서 보여 주는 이미지도 포함됩니다. 대화, 만든 크리처, 이전 버전은 넘어가지 않습니다. 나중에 바꾼 내용은 상대방에게 전달되지 않습니다.",
+    "give.looking": "함께 넘어가는 것을 확인하는 중…",
+    "give.outside": "폴더 밖에서 함께 넘어가는 것: {names}",
+    "give.unknown": "폴더 밖의 이미지가 함께 넘어가는지 확인하지 못했습니다.",
     "give.done": "{name}에게 사본을 주었습니다",
     "give.failed": "주지 못했습니다: {error}",
     "give.left": "코드가 내 폴더에 있어 포함되지 않은 부분: {parts}",
@@ -122,6 +137,9 @@ export default {
       "Die Person bekommt eine eigene Kopie: das ganze Gespräch, auch was Werkzeuge gelesen und geschrieben haben, mit Bildern und Perlen. Was du geschrieben hast, trägt dort deinen Namen. Die Dateien des Arbeitsordners, außer Bildern, die Antworten und Perlen zeigen, und deine Schlüssel bleiben bei dir. Was du später änderst, kommt dort nicht an.",
     "give.stays.pearl":
       "Die Person bekommt eine Kopie der neuesten Version, mit den Bildern, die sie aus deinem Arbeitsordner zeigt. Das Gespräch, die Kreatur, die sie gemacht hat, und frühere Versionen bleiben bei dir. Was du später änderst, kommt dort nicht an.",
+    "give.looking": "Es wird nachgesehen, was mitgeht …",
+    "give.outside": "Geht auch mit, von außerhalb des Ordners: {names}",
+    "give.unknown": "Es ließ sich nicht prüfen, ob Bilder von außerhalb des Ordners mitgehen.",
     "give.done": "{name} hat jetzt eine Kopie",
     "give.failed": "Nicht gegeben: {error}",
     "give.left": "Ohne diese Teile, deren Code in deinem Ordner liegt: {parts}",

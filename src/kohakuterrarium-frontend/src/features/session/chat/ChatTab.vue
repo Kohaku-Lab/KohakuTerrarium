@@ -31,7 +31,7 @@
 </template>
 
 <script setup>
-import { computed, provide, ref, watch } from "vue"
+import { computed, provide, ref, watch, watchEffect } from "vue"
 
 import { WIDGET_SURFACE_KEY } from "@/features/chat/widgets/useWidget"
 import MembersPanel from "@/features/room/members/MembersPanel.vue"
@@ -117,11 +117,13 @@ const columnRef = ref(null)
 const windowEl = ref(null)
 const columnEmpty = computed(() => !!columnRef.value?.empty)
 const composerEl = computed(() => columnRef.value?.composerColumnEl || null)
+// The dock moves sideways without a new size when a second conversation opens.
+const dockRight = ref("")
 const dockFloor = useBottomFootprint(
   areaEl,
   computed(() => (columnEmpty.value ? null : composerEl.value)),
   "--kt-v2-dock-floor",
-  { beside: dockEl },
+  { beside: dockEl, moved: dockRight },
 )
 const place = useWindowPlace(
   { area: areaEl, first: columnHostEl, columns: columnsEl, composer: composerEl, window: windowEl },
@@ -133,6 +135,7 @@ const place = useWindowPlace(
     size: computed(() => textSize("chat")),
   },
 )
+watchEffect(() => (dockRight.value = place.dock.value.right))
 </script>
 
 <style scoped>

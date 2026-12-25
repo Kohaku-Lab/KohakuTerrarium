@@ -14,6 +14,7 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.given.receiver import (
     GiveAnswer,
+    GiveLook,
     GiveRequest,
     answer,
     folders_of,
@@ -32,6 +33,22 @@ files_along_session = deferred(
 give_session = deferred("kohakuterrarium.studio.persistence.giving.copies:give_session")
 
 router = Router()
+
+
+@router.get("/{session_name}/give", dependencies=[Depends(get_current_user)])
+async def look_before_giving(
+    session_name: str,
+    folders: SessionFolders = Depends(get_session_folders),
+    service: TerrariumService = Depends(get_service),
+    paths: HostPaths = Depends(get_host_paths),
+) -> GiveLook:
+    """What a copy of the session would bring from ``outside`` its working folders."""
+    path = await run_in_io_executor(folders.exact, session_name)
+    if path is None:
+        raise HTTPException(404, f"Session not found: {session_name}")
+    reach = reach_of(paths)
+    along = await files_along_session(service, path, reach, only_look=True)
+    return GiveLook(outside=along.outside)
 
 
 @router.post("/{session_name}/give", status_code=201)

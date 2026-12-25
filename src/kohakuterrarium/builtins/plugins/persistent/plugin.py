@@ -54,6 +54,7 @@ class PersistentPlugin(BasePlugin):
     """Persistent mode for one creature: its switch, its wakes and its scheduler."""
 
     name = "persistent"
+    listed = False
     description = (
         "Persistent mode: /persistent on keeps the agent working, waking itself "
         "as needed, until the task is done."
