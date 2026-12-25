@@ -227,9 +227,12 @@ Know this before you open it:
 - **Programs that start with Windows** start there once more and need memory.
 - **Questions of Windows for an administrator** cannot be answered there.
 
-Text is typed there with the keys of the keyboard, as programs such as games read nothing
-else, and an input method is set to plain letters meanwhile. Characters without a key, such
-as Chinese, are sent as text. When the window does not change, the creature is told so, and
+Fields for text get what the creature types as text. Programs that do not say they have
+one, such as games and Blender, get the keys of the keyboard, and an input method makes way
+meanwhile. With Chinese, Japanese or Korean as the only keyboards of your Windows, such
+programs can get capitals and signs wrong; add an English keyboard in the language settings
+of Windows to avoid it. Characters without a key, such as Chinese, always go as text, which
+some of these programs ignore. When the window does not change, the creature is told so, and
 can paste from the clipboard instead.
 
 What is opened there stays open when the session or KohakuTerrarium ends, and `/computer
