@@ -68,7 +68,7 @@ export default {
       "{name} 從 {since} 起沒在聽，下次查看時才會讀到。要它現在讀，就到它自己的程式裡說：看一下 KT。",
     "guests.unheardBusy": "{name} 從 {since} 起在忙，做完就會讀。",
     "guests.waiting": "正在等訊息",
-    "guests.confirmBody": "{name} 會離開這個工作階段，它的金鑰會失效。它自己的程式會繼續執行。",
+    "guests.confirmBody": "{name} 會離開這段對話，它的金鑰會失效。它自己的程式照樣跑。",
     "guests.placeholder": "傳訊息給 {name}",
     "guests.joined": "{name} 已經加入。",
     "guests.talk": "和它說話",

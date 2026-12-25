@@ -110,7 +110,7 @@ export default {
     "gems.look.fault.nothing_known": "這個 zip 檔裡沒有 PNG、WebP 或 GIF 圖片。",
     "gems.look.fault.heavy": "超過 {most} MB。",
     "gems.look.fault.not_picture": "不是 PNG、WebP 或 GIF 圖片。",
-    "gems.look.fault.broken": "檔案壞了，沒辦法完整讀完。",
+    "gems.look.fault.broken": "檔案壞了，讀不完整。",
     "gems.look.fault.wide": "寬或高超過 {most} 像素。",
     "gems.look.fault.long": "超過 {most} 格。",
     "gems.look.fault.too_much": "以這麼多格來說太大了，請縮小或剪短。",

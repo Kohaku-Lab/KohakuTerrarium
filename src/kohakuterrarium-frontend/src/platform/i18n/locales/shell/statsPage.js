@@ -35,11 +35,11 @@ export default {
     "shell.stats.kindOf.Plugin": "Plugin",
   },
   "zh-TW": {
-    "shell.stats.runningSessions": "執行中的工作階段",
+    "shell.stats.runningSessions": "執行中的對話",
     "shell.stats.untouched": "30 天沒用過",
-    "shell.stats.notCounted": "以下機器沒有回應，沒有算進這些數字：{machines}",
+    "shell.stats.notCounted": "以下電腦沒有回應，沒有算進這些數字：{machines}",
     "shell.stats.creatures": "生物",
-    "shell.stats.inFlight": "執行中的工具／子代理",
+    "shell.stats.inFlight": "執行中的工具／sub-agent",
     "shell.stats.cost": "估計費用",
     "shell.stats.noProviders": "尚未設定供應商。請在「設定 → 供應商」新增 API 金鑰或登入。",
     "shell.stats.platform": "平台",
@@ -64,7 +64,7 @@ export default {
     "shell.stats.state.unconfigured": "未設定",
     "shell.stats.kindOf.LLM": "LLM",
     "shell.stats.kindOf.Tool": "工具",
-    "shell.stats.kindOf.Sub": "子代理",
+    "shell.stats.kindOf.Sub": "sub-agent",
     "shell.stats.kindOf.Plugin": "外掛",
   },
   "zh-CN": {

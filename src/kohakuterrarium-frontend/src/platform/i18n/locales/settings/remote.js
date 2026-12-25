@@ -163,7 +163,7 @@ export default {
     "remote.ways.title": "其他裝置如何連到這台電腦",
     "remote.ways.hint":
       "預設關閉，需要時再開啟。KT 重新啟動後，你自己的網域和 ngrok 會自動再開啟，其他的不會。",
-    "remote.cutOff": "這個裝置已經斷線，要等網址再次開啟才能連上。",
+    "remote.cutOff": "這個裝置現在斷線了，要等網址再打開才連得上。",
     "remote.state.openHere":
       "已開啟，這個裝置就是從這裡進來的。關閉它或改用其他方式後，這個裝置會斷線，要等有人再次開啟才能連上。",
     "remote.state.waiting": "目前連不到，KT 會自己再試。",
@@ -172,7 +172,7 @@ export default {
       "kt mcp-serve 也開著這個網址，所以 agent 或裝置可能連到兩者中的任何一個。要停止那一個，請執行：{command}",
     "remote.shared.ngrok":
       "kt mcp-serve 也開著這個網址，而 ngrok 只會把它連到兩者中的一個。要停止那一個，請執行：{command}",
-    "remote.reason.tunnel_ended": "已關閉：通道程式結束了，請重新開啟。",
+    "remote.reason.tunnel_ended": "已關閉：tunnel 程式結束了，請重新打開。",
     "remote.devices.hint":
       "裝置配對後一直有效，直到你移除它。移除後它會立刻斷線，要再用就得重新配對。",
     "remote.device.unused": "90 天沒有使用。如果已經不在你手上，請移除。",
@@ -182,12 +182,12 @@ export default {
       "新裝置會顯示一組數字。請在執行 KT 的電腦或配對過的裝置上核對，並在那裡允許。",
     "remote.public.title": "來自網際網路的請求",
     "remote.public.refused": "已拒絕：經由 {name} 的請求",
-    "remote.public.unnamed": "通道",
+    "remote.public.unnamed": "一條 tunnel",
     "remote.public.refusedHint":
-      "KT 沒有設定登入，知道網址的人都能在這台電腦上執行指令。如果你自己的通道或代理已經會檢查誰能進來，就可以放行。",
+      "KT 沒有設定登入，知道網址的人都能在這台電腦上執行指令。如果你自己的 tunnel 或 proxy 已經會檢查誰能進來，就可以放行。",
     "remote.public.allow": "我已自行保護",
     "remote.public.allowed": "來自網際網路的請求會放行",
-    "remote.public.allowedHint": "KT 沒有設定登入，誰能進來只由你自己的通道或代理決定。",
+    "remote.public.allowedHint": "KT 沒有設定登入，誰能進來只由你自己的 tunnel 或 proxy 決定。",
     "remote.public.refuse": "改回拒絕",
     "remote.way.home": "家中網路",
     "remote.way.home.hint": "給同一個網路上的裝置使用。連線沒有加密，請只在信任的網路上使用。",
@@ -243,13 +243,13 @@ export default {
     "remote.reason.name_taken": "你的網域已經用了這個名稱，請換一個。",
     "remote.reason.wrong_domain":
       "登入的是另一個網域：{detail}。請用那個網域的名稱，或刪除 .cloudflared 資料夾裡的 cert.pem 再重新登入。",
-    "remote.reason.setup_failed": "設定失敗，原因請看日誌。",
+    "remote.reason.setup_failed": "設定失敗，原因看 log。",
     "remote.reason.key_invalid": "這看起來不是 ngrok 的金鑰。",
     "remote.reason.key_refused": "ngrok 不接受這個金鑰（{detail}），請重新設定。",
     "remote.reason.ngrok_refused":
       "ngrok 拒絕了：{detail}。錯誤代碼的說明在 ngrok.com/docs/errors。",
-    "remote.reason.tunnel_failed": "已關閉：通道沒有給網址。請稍後再試，詳情請看日誌。",
-    "remote.reason.failed": "無法開啟，原因請看日誌。",
+    "remote.reason.tunnel_failed": "已關閉：tunnel 沒給網址。請晚點再試，詳情看 log。",
+    "remote.reason.failed": "打不開，原因看 log。",
     "remote.pair.title": "加入裝置",
     "remote.pair.qr": "給裝置掃描的 QR code",
     "remote.pair.scan": "用手機的相機掃描 QR code。",
@@ -291,7 +291,7 @@ export default {
     "remote.pages.linkHere": "或在這台電腦的瀏覽器打開這個連結；其他裝置連不到這個 KT：",
     "remote.pages.refused": "已拒絕：{name}（{n} 個請求）",
     "remote.pages.refusedHint":
-      "如果這是你自己的網站，用代碼允許它。如果請求是經由你自己的代理進來，而且代理會檢查誰能進來，就可以全部放行。",
+      "如果這是你自己的網站，用代碼允許它。如果請求是從你自己的 proxy 進來、而且 proxy 會檢查誰能進來，就可以全部放行。",
     "remote.pages.nameless": "沒有網址的網頁",
     "remote.ask.comparePage": "那個網頁上必須顯示相同的數字：",
     "remote.ask.meansPage":

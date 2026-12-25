@@ -51,7 +51,7 @@ export default {
     "settings.push.told": "Gems 有結果時",
     "settings.push.toldHint": "安靜時間不會通知；而且只有設定成用通知告訴你的 Gems 才會發。",
     "settings.push.given": "有人送你副本時",
-    "settings.push.givenHint": "這台伺服器上的另一個人送了你一個工作階段或珍珠。",
+    "settings.push.givenHint": "這台伺服器上的另一個人送了你一份對話或珍珠。",
     "settings.push.try": "試試看",
     "settings.push.tryHint": "現在就發一則通知到這台裝置。",
     "settings.push.tryNow": "發送",
@@ -72,7 +72,7 @@ export default {
     "settings.push.why.insecure":
       "瀏覽器只在 https 網址，或在執行 KT 的那台電腦上，才允許這項功能。到「手機與遠端」把 KT 開放到網際網路，再在這台裝置上用那個網址開啟。",
     "settings.push.why.homescreen":
-      "iPhone 和 iPad 只有主畫面上的網頁能用：點「分享」，選「加入主畫面」，從那裡開啟 KT，再到這裡打開。",
+      "iPhone 和 iPad 只有主畫面上的網頁能用：點「分享」，選「加入主畫面」，從那裡打開 KT，再回到這裡開啟。",
     "settings.push.why.unsupported": "這個瀏覽器無法在網頁關閉時接收通知，無痕視窗也不行。",
     "settings.push.why.denied":
       "這個網址的通知被封鎖了。請在瀏覽器的網站設定裡允許，再重新開啟這一頁。",

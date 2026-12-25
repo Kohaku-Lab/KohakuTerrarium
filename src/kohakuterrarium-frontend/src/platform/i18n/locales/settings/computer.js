@@ -270,7 +270,7 @@ export default {
       "你要求時，生物才會用你的視窗；你在裡面工作時它會等。有你的視窗的程式，它絕不會結束。",
     "computer.mac.fact.sound":
       "macOS 14.2 以上，生物聽得到它開啟的程式播放的聲音。你也在用的程式，它聽不到。第一次使用時，macOS 可能會問你是否允許。",
-    "computer.mac.fact.unsaved": "有內容還沒儲存的視窗，在工作階段停止後會留著，並且問你。",
+    "computer.mac.fact.unsaved": "有內容還沒儲存的視窗，在對話停止後會留著，並問你。",
     "computer.mac.allow": "macOS 要你允許 {app}：在「系統設定」>「隱私權與安全性」裡有兩個開關。",
     "computer.mac.accessibility": "輔助使用",
     "computer.mac.accessibility.for": "用來點擊、按鍵和選單",
@@ -287,7 +287,7 @@ export default {
     "computer.background.fact.yours": "你開口時，生物才會用你的視窗；你在那裡操作時它會等。",
     "computer.background.fact.sound":
       "生物聽得到自己的程式播放的聲音，Microsoft Store 的應用程式也可以。你也在用的程式，它聽不到。",
-    "computer.background.fact.unsaved": "工作階段停止時，有內容還沒儲存的程式會繼續開著。",
+    "computer.background.fact.unsaved": "對話停止時，有內容還沒儲存的程式會繼續開著。",
     "computer.seat.facts": "要先知道的事",
     "computer.seat.fact.account":
       "它沒有跟你隔離：用的是你的 Windows 帳號，生物碰得到你的檔案、你的程式和你登入過的網站。想要隔離的地方，請用 Linux 桌面。",
@@ -349,7 +349,7 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝就會補上；WSL 裡正在跑的桌面會先結束，檔案會留著。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那裡讀不到文字：缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新啟動工作階段。",
+      "可以用，但生物在那裡讀不到文字：缺 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新啟動對話。",
     "computer.runtime.get": "到 Microsoft 下載",
     "computer.reason.words_missing":
       "可以用，但生物在那裡還讀不到文字。重新安裝就能讀，約需 {size} GB。",
@@ -388,11 +388,11 @@ export default {
     "computer.new.network.hint": "桌面上的程式可以連網。",
     "computer.new.project_folder": "專案資料夾",
     "computer.new.project_folder.hint":
-      "桌面上看得到工作階段的工作資料夾，在那裡修改會直接改到真正的檔案。",
+      "桌面上看得到對話的工作資料夾，在那裡改就是改到真正的檔案。",
     "computer.desks.title": "保留中的桌面",
     "computer.desks.hint": "桌面會一直保留裡面的程式和檔案，直到刪除為止。",
     "computer.desks.running": "執行中",
-    "computer.desks.unknown": "工作階段 {id}",
+    "computer.desks.unknown": "對話 {id}",
     "computer.desks.confirm": "要刪除這個桌面和裡面的檔案嗎？",
   },
   "zh-CN": {

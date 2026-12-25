@@ -134,7 +134,7 @@ export default {
     "studioApp.away.hint":
       "在這裡做的東西屬於這個 KT。做成套件就能帶走：你選的生物，連同它們用到的工具和外掛。",
     "studioApp.away.make": "做成套件…",
-    "studioApp.away.how": "把這個資料夾帶到另一台電腦，或放到一個 git 位址，在那裡安裝：",
+    "studioApp.away.how": "把這個資料夾帶到另一台電腦，或放到某個 git 位址，在那裡安裝：",
     "studioApp.away.page": "在那個 KT 的網頁上：資源庫 → 從來源安裝。",
     "studioApp.away.brings": "KT 會一起裝好：{names}",
     "studioApp.away.needs": "那裡還需要：{names}",
@@ -194,7 +194,7 @@ export default {
     "studioApp.create.defaultModel": "預設模型",
     "studioApp.create.plugInto": "接到",
     "studioApp.limited.code":
-      "你的帳號在這台伺服器上受限，你的生物啟動時不會載入你自己寫的程式碼。你可以在這裡撰寫，但它不會執行。管理員可以更改你的帳號可以做什麼。",
+      "你的帳號在這台伺服器上受限，你的生物啟動時不會載入你自己寫的程式碼。你可以在這裡寫，但不會執行。管理員可以改你帳號能做什麼。",
     "studioApp.create.noCreatures": "這個工作區還沒有生物，之後再接上也可以。",
     "studioApp.create.submit": "建立{noun}",
     "studioApp.create.preview": "會寫入的內容",
@@ -204,8 +204,7 @@ export default {
     "studioApp.run.short": "對話",
     "studioApp.run.hint": "選它工作的資料夾，開始一段會留下來的對話",
     "studioApp.creature.more": "更多設定",
-    "studioApp.running.note":
-      "以下生物仍以修改前的內容執行：{names}。新的工作階段才會套用這次的變更。",
+    "studioApp.running.note": "以下生物跑的還是改之前的內容：{names}。新開的對話才會套用這次改動。",
     "studioApp.try.title": "試一下",
     "studioApp.try.noParams": "它不需要參數。",
     "studioApp.try.folder": "在哪個資料夾裡執行",
@@ -230,7 +229,7 @@ export default {
     "studioApp.kind.tools.noun": "工具",
     "studioApp.kind.tools.title": "它能呼叫的工具",
     "studioApp.kind.tools.what": "模型帶著參數呼叫它，並讀取它回傳的內容。",
-    "studioApp.kind.subagents.noun": "子代理",
+    "studioApp.kind.subagents.noun": "sub-agent",
     "studioApp.kind.subagents.title": "它能委派的幫手",
     "studioApp.kind.subagents.what": "有自己的提示詞和工具的小型 agent，生物會把任務交給它。",
     "studioApp.kind.plugins.noun": "外掛",

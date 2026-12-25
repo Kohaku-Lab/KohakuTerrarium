@@ -63,7 +63,7 @@ export default {
     "connect.ask": "你手上有什麼？",
     "connect.providers": "KT 可以一步一步帶你做，最後會測試模型。",
     "connect.another": "連接其他模型",
-    "behaviour.ask": "更動前先詢問",
+    "behaviour.ask": "改東西前先問我",
     "behaviour.ask.more": "會問哪些事、怎麼問",
     "behaviour.ask.hint": "生物執行指令或更改檔案前，會等你同意。",
     "connect.have.codex": "ChatGPT 訂閱",
@@ -78,11 +78,10 @@ export default {
     "connect.signIn": "登入：在那台電腦的終端機執行這行指令。",
     "connect.look": "然後再找一次。",
     "connect.send": "KT 會先問有哪些模型，再送出一個簡短的請求。有回答才會儲存。",
-    "connect.models": "選一個模型開始。之後每個工作階段都可以換別的。",
+    "connect.models": "選一個模型開始。之後每段對話都可以換別的。",
     "connect.problem": "還沒成功：文字說明了原因，第一個按鈕通常就能解決。目前什麼都沒有儲存。",
     "connect.done": "模型有回答，已經連接好了。請在下面繼續。",
-    "connect.done.program":
-      "{program} 已經連接好了。在工作階段裡，點輸入框下方的模型名稱就能換模型。",
+    "connect.done.program": "{program} 已經連接好了。在對話裡點輸入框下方的模型名稱就能換模型。",
     "connect.codex.way": "這會使用你的 ChatGPT 訂閱，不需要金鑰。",
     "connect.codex.page":
       "打開頁面，登入 ChatGPT 並同意。如果這裡顯示代碼，就在那個頁面輸入。之後 KT 會自己繼續。",

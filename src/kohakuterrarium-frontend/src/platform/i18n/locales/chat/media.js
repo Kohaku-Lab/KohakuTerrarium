@@ -29,7 +29,7 @@ export default {
     "chat.media.unavailable": "媒体不可用",
   },
   "zh-TW": {
-    "chat.media.notReady": "工作階段還沒準備好，請稍等再載入媒體。",
+    "chat.media.notReady": "對話還沒準備好，稍等一下再載入媒體。",
     "chat.media.prepareFailed": "無法載入 {name}",
     "chat.media.loading": "正在載入媒體…",
     "chat.media.open": "開啟",

@@ -410,8 +410,8 @@ export default {
     "settings.models.allSettings": "所有設定",
     "settings.models.discard": "捨棄修改",
     "settings.models.usual.title": "慣用設定",
-    "settings.models.usual.hint": "使用這個模型的地方都會套用，工作階段仍可另外選擇。",
-    "settings.models.fromWhen": "正在執行的生物要等工作階段結束並重新開啟後才會套用變更。",
+    "settings.models.usual.hint": "使用這個模型的地方都會套用，個別對話仍可另外選擇。",
+    "settings.models.fromWhen": "正在跑的生物要等對話結束再重新打開，才會套用改動。",
     "settings.models.usual.none": "由模型決定",
     "settings.models.usual.reasoning": "推理",
     "settings.models.usual.effort": "強度",
@@ -419,7 +419,7 @@ export default {
     "settings.models.usual.mode": "模式",
     "settings.models.usual.thinking": "思考",
     "settings.models.usual.cache": "快取",
-    "settings.models.price": "每百萬 Token 輸入 ${input}、輸出 ${output}",
+    "settings.models.price": "每百萬 token 輸入 ${input}、輸出 ${output}",
     "settings.models.bySubscription": "包含在訂閱中",
     "settings.models.ownPrice.title": "價格",
     "settings.models.ownPrice.input": "輸入",
@@ -427,9 +427,9 @@ export default {
     "settings.models.ownPrice.cache_write": "寫入快取",
     "settings.models.ownPrice.output": "輸出",
     "settings.models.ownPrice.hint":
-      "每百萬 Token 的美元價格，你付的和 KT 知道的不同時填寫。留空就用 KT 的價格。",
+      "每百萬 token 的美元價格，你付的跟 KT 知道的不一樣時才填。留空就用 KT 的價格。",
     "settings.models.ownPrice.unknown":
-      "KT 沒有這個模型的價格，所以它花的錢哪裡都不算，金額上限也不算。請填你付的價格（每百萬 Token 多少美元），免費的填 0。",
+      "KT 沒有這個模型的價格，所以它花的錢哪裡都不算，金額上限也不算。請填你付的價格（每百萬 token 多少美元），免費的填 0。",
     "settings.models.ownPrice.subscription":
       "這個模型由訂閱支付。價格只用來說明以 API 計價是多少，金額上限不計算它。",
     "settings.models.ownPrice.none": "價格未知",

@@ -51,7 +51,7 @@ export default {
   "zh-TW": {
     "refusal.account_off": "你的帳號已停用。管理員可以重新啟用。",
     "refusal.username_taken": "使用者名稱 {username} 已經有人用了，請換一個。",
-    "refusal.username_invalid": "使用者名稱需要 2 到 64 個字元：字母 a 到 z、數字、- 和 _。",
+    "refusal.username_invalid": "帳號名稱要 2 到 64 個字元，只能用英文字母 a 到 z、數字、- 和 _。",
     "refusal.folder_missing": "{folder} 不是這台伺服器上的資料夾。",
     "refusal.folder_closed": "{folder} 裡是 KohakuTerrarium 自己的資料，請指定別的資料夾。",
     "refusal.last_admin": "這是最後一位管理員。請先把另一個帳號設為管理員。",
@@ -66,7 +66,7 @@ export default {
     "refusal.accounts_already": "剛剛有別人改了這個設定，請重新整理頁面。",
     "refusal.wrong_password": "密碼不對。若要新增管理員，請用一個還沒有帳號使用的名稱。",
     "refusal.admin_only": "只有管理員可以這麼做。",
-    "refusal.token_not_found": "這個權杖已經不存在。",
+    "refusal.token_not_found": "這個 token 已經不存在。",
     "refusal.config_toml_unsupported_shape":
       "KT 寫入這個 config.toml 會遺失其中一部分。請把每個設定放到某個 [section] 下，再試一次。",
   },

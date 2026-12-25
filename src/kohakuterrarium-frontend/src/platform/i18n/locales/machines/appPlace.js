@@ -64,7 +64,7 @@ export default {
     "appPlace.none": "電腦上還沒有 KT？",
     "appPlace.install": "在電腦的終端機執行其中一行。裝好之後，用這個指令在電腦的瀏覽器打開 KT：",
     "appPlace.send": "把這個傳給自己",
-    "appPlace.sent": "在電腦上安裝 KohakuTerrarium，在終端機執行：",
+    "appPlace.sent": "在電腦上裝 KohakuTerrarium，在終端機執行：",
     "appPlace.sent.open": "然後打開它：",
     "appPlace.code":
       "在電腦的 KT 裡打開「設定 > 手機與遠端」，在「家中網路」按「開啟」，再掃描出現的 QR code。手機要連到同一個 Wi-Fi。",
