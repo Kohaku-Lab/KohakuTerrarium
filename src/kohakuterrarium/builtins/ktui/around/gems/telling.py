@@ -6,7 +6,7 @@ from typing import Any
 from kohakuterrarium.builtins.ktui.around.gems.changed import changed_text
 from kohakuterrarium.builtins.ktui.format import duration, literal, tokens
 from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.cli.gem.words import trouble, why
+from kohakuterrarium.studio.gems.words import trouble, why
 from kohakuterrarium.studio.usage.report import money
 
 ELSEWHERE = "elsewhere"

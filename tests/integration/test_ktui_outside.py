@@ -376,7 +376,7 @@ async def _asked_by_studio(url: str, folder: Path, monkeypatch) -> None:
         monkeypatch.setattr(shell, "App", lambda **_given: app)
         run = asyncio.create_task(attach_ktui(url, here, renderer="fullscreen"))
         try:
-            terminal = _Terminal(app)
+            terminal = Terminal(app)
             await terminal.shows("message alice", "1 in another session")
             terminal.keys("alt+3")
             await terminal.shows(wish, "the rest of the making is on the page")
