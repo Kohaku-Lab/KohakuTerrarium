@@ -1,6 +1,6 @@
 /** What a creature comes to while its page holds changes that are not saved. */
 
-import { SCHEDULE } from "./schedule"
+import { SCHEDULE, timeOf } from "./schedule"
 
 const named = (list) => (list || []).map((one) => (typeof one === "string" ? one : one?.name))
 /** A setting as text, its keys in one order. */
@@ -20,7 +20,7 @@ const triggerFacts = (one) => {
   const { interval, channel } = given
   const times = [...SCHEDULE, "days"]
     .filter((key) => given[key] != null)
-    .map((key) => [key, given[key]])
+    .map((key) => [key, key === "daily_at" ? timeOf({ daily_at: given[key] }).value : given[key]])
   return {
     type: one.type || "",
     name: one.name || "",

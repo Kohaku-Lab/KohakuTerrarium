@@ -57,6 +57,10 @@ class FolderBody(BaseModel):
     folder: str
 
 
+class ShownBody(BaseModel):
+    what: str = ""
+
+
 class ValuesBody(BaseModel):
     values: dict[str, str]
 
@@ -68,6 +72,8 @@ class FilesBody(BaseModel):
 class PairBody(BaseModel):
     left: str = ""
     right: str = ""
+    # A plugin that the left one goes without.
+    without: str = ""
 
 
 class MessagesBody(BaseModel):
@@ -282,6 +288,18 @@ async def work_in(
     return await ask_here(service, "raising.work_in", at=at, folder=body.folder)
 
 
+@router.post("/{of}/{name}/shown")
+async def shown(
+    body: ShownBody,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """The page has ``what`` of the creature open; the keeper hears it with the next
+    message of the user."""
+    await ask_here(service, "raising.show", at=at, what=body.what)
+    return {}
+
+
 @router.post("/{of}/{name}/wake")
 async def wake(
     body: TriggerBody,
@@ -355,9 +373,15 @@ async def compare(
     at: dict[str, str] = Depends(raised_creature),
     service: Any = Depends(get_service),
 ) -> dict:
-    """Load two generations beside each other; an empty one is the present state."""
+    """Load two generations beside each other; an empty one is the present state. With
+    ``without`` the left one lacks that plugin."""
     return await ask_here(
-        service, "raising.compare", at=at, left=body.left, right=body.right
+        service,
+        "raising.compare",
+        at=at,
+        left=body.left,
+        right=body.right,
+        without=body.without,
     )
 
 

@@ -51,7 +51,8 @@ class ScaffoldBody(BaseModel):
 
 class SaveBody(BaseModel):
     config: dict = Field(default_factory=dict)
-    prompts: dict[str, str] = Field(default_factory=dict)
+    #: A text for each file, None for one that goes.
+    prompts: dict[str, str | None] = Field(default_factory=dict)
     #: The settings that go, each as the keys that lead to it.
     removed: list[list[str]] = Field(default_factory=list)
 

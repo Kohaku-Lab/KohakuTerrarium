@@ -13,12 +13,14 @@ raising/
 ├── files.py         one creature as files: reading, starting, naming; files_of chooses
 ├── team/            the same for a team: files, generations, and recipe (changing it)
 ├── generations.py   its files as they were after each change: comparing and going back
-├── compare.py       two generations as sessions side by side, given the same messages
+├── compare.py       two generations, or one with and without a plugin, as sessions side by
+│                    side, given the same messages
 ├── needs.py         what it needs from its user: the ${VAR} in its config
 ├── from_session.py  a creature or a team made of a running session
 ├── ops.py           the node operations the API calls
 ├── facts/           what can be told of it: every trial with its cost (trials), what the
-│                    loaded one reads each time and one call of a tool (trial), its skills
+│                    loaded one reads each time, what a tool of it takes and one call of it
+│                    (trial), its skills
 └── keeper/          desk (what its tools do), tools, offers (what a creature can be given),
                      ordered and within (what runs without a question),
                      creature/ (config and prompt of the keeper)
@@ -47,6 +49,10 @@ raising/
 - An input that arrives during the loading waits (`studio/node/sessions/changing/reloading.py`). A
   chat connection ends when its creature was replaced; the client connects again.
 - After the loading the prompt is built anew and takes the place of the sent one.
+- `show` tells the keeper which part the user has open on the page; it stands in front of
+  their next message when it is another one than before.
+- Every creature has one picture from the start (`Raised.looks`): the one its config states,
+  else one that is kept for its trials. The keeper has its own (`KEEPER_LOOK`).
 - What the user tried stands in front of their next message to the keeper, once
   (`Raising.tried`, `keeper/keeping.py`).
 - With "ask before changes" on, the keeper asks only for what leaves the folder of the

@@ -11,9 +11,11 @@
 import { computed, h } from "vue"
 
 import JumpToLatest from "@/features/chat/column/JumpToLatest.vue"
-import { startsTurn } from "@/features/chat/message/answers"
+import { beginsAnswer, startsTurn } from "@/features/chat/message/answers"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
+import { useSpeaker } from "@/features/chat/message/speaker"
+import SpeakerLine from "@/features/chat/message/SpeakerLine.vue"
 import { useMathAhead } from "@/features/chat/transcript/mathAhead"
 import { perMessage, placesIn } from "@/features/chat/transcript/places"
 import { useV2T } from "@/platform/i18n/sessionTexts"
@@ -75,6 +77,9 @@ function askPlace(message) {
   return askers.get(message)
 }
 
+const speaker = useSpeaker()
+const isNamed = (message) => Boolean(speaker?.value) && beginsAnswer(viewport.messages.value, placeOf(message))
+
 function renderMessage(message, context) {
   const row = h(ChatMessage, {
     key: "row",
@@ -90,7 +95,8 @@ function renderMessage(message, context) {
   const details = message._historyDetails || []
   // An answer has its box from the start: what comes below it at the end draws nothing of it anew.
   if (!details.length && !Array.isArray(drawn) && message.role !== "assistant") return drawn
-  return h("div", { class: "flex flex-col" }, [...details.map(detailButton), ...[drawn].flat()])
+  const named = isNamed(message) ? [h(SpeakerLine, { key: "speaker", speaker: speaker.value })] : []
+  return h("div", { class: "flex flex-col" }, [...details.map(detailButton), ...named, ...[drawn].flat()])
 }
 </script>
 

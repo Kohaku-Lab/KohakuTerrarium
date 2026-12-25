@@ -122,6 +122,10 @@ class KeeperDesk:
         """Keep its files as they are now, for the user to compare and take back."""
         await self._raising.keep_before(asked_for)
 
+    async def opened(self) -> str:
+        """What of the creature the page shows, "" for all of it."""
+        return await self._raising.opened()
+
     async def went_back(self) -> str:
         """That the user went back to an earlier state of the creature, or nothing."""
         why = await self._raising.went_back()

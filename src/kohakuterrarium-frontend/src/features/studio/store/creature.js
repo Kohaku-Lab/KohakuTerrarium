@@ -2,6 +2,7 @@ import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
 import { creatureAPI, validateAPI } from "@/features/studio/store/api"
+import { joined } from "@/features/studio/store/joined"
 
 /**
  * Studio creature editor store.
@@ -242,10 +243,11 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
   }
 
   /**
-   * Take over what others wrote into the files since. A draft with changes stays and
-   * the answer is "differs"; "same" when nothing was written.
+   * Take over what others wrote into the files since. Changes made here stay on top; where
+   * both changed the same thing nothing is taken and the answer is "differs", unless `mine`
+   * says that what is here counts. "same" when nothing was written.
    */
-  async function refresh() {
+  async function refresh({ mine = false } = {}) {
     const of = name.value
     const fresh = withNamedEntries(await creatureAPI.load(of))
     if (name.value !== of || saving.value || loading.value) return "same"
@@ -259,7 +261,14 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
       saved.value = fresh
       return "same"
     }
-    if (dirty.value) return "differs"
+    if (dirty.value) {
+      const { config, prompts, clash } = joined(...[saved, draft].map((one) => one.value), fresh)
+      if (clash && !mine) return "differs"
+      saved.value = fresh
+      draft.value = cloneJSON({ ...fresh, config, prompts })
+      schedulePersist()
+      return "taken"
+    }
     saved.value = fresh
     draft.value = cloneJSON(fresh)
     return "taken"
@@ -333,10 +342,12 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     schedulePersist()
   }
 
+  /** Write a file of `prompts/`; without `content` it goes. */
   function setPromptFile(relPath, content) {
     if (!draft.value) return
     if (!draft.value.prompts) draft.value.prompts = {}
-    draft.value.prompts[relPath] = content
+    if (content === undefined) delete draft.value.prompts[relPath]
+    else draft.value.prompts[relPath] = content
     schedulePersist()
   }
 
@@ -475,6 +486,8 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     const elsewhere = () => name.value !== of || saved.value?.path !== folder
     const sent = cloneJSON(contentOf(draft.value))
     const removed = removedFrom(saved.value?.config, sent.config)
+    const gone = Object.keys(saved.value?.prompts || {}).filter((file) => !(file in sent.prompts))
+    const prompts = { ...sent.prompts, ...Object.fromEntries(gone.map((file) => [file, null])) }
     try {
       const res = await validateAPI.creature(sent.config)
       if (elsewhere()) return { ok: false, errors: [] }
@@ -483,7 +496,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
         validationErrors.value = res?.errors || []
         return { ok: false, errors: validationErrors.value }
       }
-      const fresh = withNamedEntries(await creatureAPI.save(of, { ...sent, removed }))
+      const fresh = withNamedEntries(await creatureAPI.save(of, { ...sent, prompts, removed }))
       if (elsewhere()) return { ok: true }
       const typed = !equalDeep(sent, contentOf(draft.value))
       saved.value = fresh

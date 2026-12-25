@@ -29,9 +29,15 @@ from kohakuterrarium.studio.raising.keeper.ordered import by_keeper, by_trial
 from kohakuterrarium.studio.raising.keeper.tools import KeeperTool
 from kohakuterrarium.studio.raising.needs import give_all
 from kohakuterrarium.studio.raising.record import Raised
-from kohakuterrarium.studio.raising.sessions.place import TRIAL, Place, Placed
+from kohakuterrarium.studio.raising.sessions.place import (
+    KEEPER_LOOK,
+    TRIAL,
+    Place,
+    Placed,
+)
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO, keep
 from kohakuterrarium.studio.sessions.stop.marks import mark_copies, stopped_mark
+from kohakuterrarium.terrarium.creature.looks import show_look
 from kohakuterrarium.terrarium.creature.ops import agent_working_dir
 from kohakuterrarium.utils.logging import get_logger
 
@@ -89,6 +95,11 @@ class Loading(Placed):
             session = await self.files.start(self.service, pwd)
             _note_taken(record, files, states)
             record.works_in = str(pwd)
+            for one in self.engine.list_creatures():
+                stated = one.agent.config.look
+                if one.graph_id == session.session_id and not stated:
+                    name = one.name if self.files.team else ""
+                    show_look(self.engine, one, self._look_of(record, name))
         else:
             session = await start_creature(
                 self.service,
@@ -112,6 +123,7 @@ class Loading(Placed):
         environment = self.engine._environments[creature.graph_id]
         environment.register(DESK_KEY, desk)
         environment.register(ORDERED, by_keeper(self))
+        show_look(self.engine, creature, KEEPER_LOOK)
         registry = creature.agent.registry
         for tool in map(registry.get_tool, registry.list_tools()):
             if isinstance(tool, KeeperTool):

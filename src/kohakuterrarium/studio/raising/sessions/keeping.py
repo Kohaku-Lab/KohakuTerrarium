@@ -17,6 +17,8 @@ TRIED = 3
 SAID_CHARS = 1500
 # How many messages of the trial are remembered for a comparison, and up to which length.
 SAID, WHOLE_CHARS = 5, 8000
+# How much is kept of what the page says it shows.
+OPENED_CHARS = 200
 
 
 class Keeping(Placed):
@@ -129,8 +131,9 @@ class Keeping(Placed):
 
     # ── comparing two of them ────────────────────────────────────
 
-    async def compare(self, left: str, right: str) -> None:
-        """Load two generations beside each other; "" is the creature as it is now."""
+    async def compare(self, left: str, right: str, without: str = "") -> None:
+        """Load two generations beside each other; "" is the creature as it is now. The
+        left one goes without the plugin ``without``."""
         place, record = await self.place(), await self.record()
         self._keeper_rests(record)
         async with place.lock:
@@ -143,6 +146,7 @@ class Keeping(Placed):
                 (left or newest, right or newest),
                 place.records.home,
                 self._trial_folder(record),
+                without,
             )
 
     async def say_to_both(self, messages: list[str]) -> None:
@@ -163,6 +167,13 @@ class Keeping(Placed):
             await end_pair(self, pair)
 
     # ── what was tried ───────────────────────────────────────────
+
+    async def show(self, what: str) -> None:
+        """The page has ``what`` of the creature open, "" for all of it."""
+        (await self.place()).opened[str(self.folder)] = what[:OPENED_CHARS]
+
+    async def opened(self) -> str:
+        return (await self.place()).opened.get(str(self.folder), "")
 
     async def went_back(self) -> str:
         """What the user went back from since the keeper last heard, once."""

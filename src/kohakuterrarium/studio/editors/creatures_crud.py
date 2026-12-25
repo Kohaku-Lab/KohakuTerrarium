@@ -20,7 +20,8 @@ from kohakuterrarium.studio.editors.yaml.creature import (
     merge_yaml_text,
     save_creature_merged,
 )
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import remove_file, replace_file
+from kohakuterrarium.utils.file.path import real_path
 
 
 def scaffold_creature(
@@ -127,7 +128,7 @@ def fork_creature(
 
 
 def save_creature(creatures_dir: Path, name: str, body: dict) -> Path:
-    """Merge a creature config and write any supplied prompt files.
+    """Merge a creature config and write any supplied prompt files; one that is None goes.
 
     ``removed`` in ``body`` lists the settings that go, each as the keys that lead to it.
     Nothing is written when a prompt path leaves the creature directory. The creature
@@ -146,9 +147,21 @@ def save_creature(creatures_dir: Path, name: str, body: dict) -> Path:
         body.get("removed") or (),
     )
     for target, content in prompts.items():
+        if content is None:
+            _remove(target, real_path(creature_dir))
+            continue
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
     return creature_dir
+
+
+def _remove(file: Path, creature_dir: Path) -> None:
+    """Delete a file, and the folders of the creature that are empty then."""
+    remove_file(file)
+    for folder in file.parents:
+        if folder == creature_dir or not folder.is_dir() or any(folder.iterdir()):
+            return
+        folder.rmdir()
 
 
 def rename_creature(

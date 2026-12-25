@@ -7,7 +7,7 @@ from typing import Any
 from kohakuterrarium.studio.raising.record import Raised, is_team
 from kohakuterrarium.studio.raising.sessions.keeping import Keeping
 from kohakuterrarium.studio.raising.sessions.loading import Loading
-from kohakuterrarium.studio.raising.sessions.place import Place, facts
+from kohakuterrarium.studio.raising.sessions.place import KEEPER_LOOK, Place, facts
 from kohakuterrarium.studio.raising.team.recipe import recipe_file
 
 
@@ -51,7 +51,12 @@ class Looking(Loading, Keeping):
                 "fault": self._fault(place, files),
                 "wakes": await self._wakes(record),
             },
-            "keeper": facts(self.members(record.keeper), record.keeper),
+            "keeper": {
+                **facts(self.members(record.keeper), record.keeper),
+                "look": KEEPER_LOOK,
+            },
+            # The picture of each creature by its name in a team, by "" of one alone.
+            "looks": await self._looks(place, record),
             # Another one for every state the keeper changed; "" when nothing differs,
             # and after the first build, before which there was no creature.
             "before": (
@@ -95,7 +100,8 @@ class Looking(Loading, Keeping):
         return sorted(rows, key=lambda row: row["at"])
 
     def _compared(self, place: Place) -> dict[str, Any] | None:
-        """The two generations that are compared, or None."""
+        """The two generations that are compared, or None. The first one is ``without``
+        that plugin."""
         pair = place.pairs.get(str(self.folder))
         if pair is None:
             return None
@@ -103,7 +109,12 @@ class Looking(Loading, Keeping):
             {"generation": one.generation, **facts(self.members(one.path), one.path)}
             for one in pair.sides
         ]
-        return {"sides": sides, "works_in": pair.works_in, "copied": pair.copied}
+        return {
+            "sides": sides,
+            "works_in": pair.works_in,
+            "copied": pair.copied,
+            "without": pair.without,
+        }
 
 
 def _doing(creature: Any) -> dict[str, Any]:

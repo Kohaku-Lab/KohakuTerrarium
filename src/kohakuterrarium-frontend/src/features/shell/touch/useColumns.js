@@ -11,7 +11,7 @@ const isList = (id) => LISTS.includes(id)
 /**
  * What the touch shell shows where. In one column `main` is the active page.
  * In two (`two`) the left holds one of the session lists (`list`) and `main`
- * the active page, or null while a list itself is active; with `studio` both are Studio's. `go` opens a main
+ * the active page, or null while a list itself is active; with `studio` all of it is Studio's. `go` opens a main
  * page; a list then changes the left and leaves the session open. History may
  * be asked for one `project`, or with "" for all.
  */
@@ -19,8 +19,7 @@ export function useColumns() {
   const tabs = useTabsStore()
   const { columns } = useShellKind()
   const two = computed(() => columns.value === 2)
-  const { inStudio } = useAppMode()
-  const studio = computed(() => two.value && inStudio.value)
+  const { inStudio: studio } = useAppMode()
   const listId = ref(HOME)
   const lastOpened = ref(null)
 

@@ -1,8 +1,8 @@
 <template>
   <div class="h-full w-full flex overflow-hidden bg-warm-50 dark:bg-warm-950" data-test="touch-shell">
-    <TouchList v-if="two" :page="list" :studio="studio" class="shrink-0 w-[var(--kt-list-column)]"><TouchNav v-show="!keyboard.isOpen.value" studio :current="current" @go="go" /></TouchList>
+    <TouchList v-if="two" :page="list" :studio="studio" class="shrink-0 w-[var(--kt-list-column)]"><TouchNav v-show="!keyboard.isOpen.value" :current="current" @go="go" /></TouchList>
     <div ref="mainEl" class="flex-1 min-w-0 flex flex-col overflow-hidden" role="main" :aria-label="main || studio || !two ? title : null" data-test="touch-main">
-      <TouchHeader v-if="main && !studio && !hasOwnHeader" v-show="!cramped" :title="title" :root="!!root || alone" @back="back" />
+      <TouchHeader v-if="studio ? !two && !deep : main && !hasOwnHeader" v-show="!cramped" :title="title" :root="studio || !!root || alone" @back="back" />
       <!-- A flex column: the page takes its height with `flex-1`. -->
       <StudioApp v-if="studio" data-region data-page />
       <div v-else-if="main || !two" class="flex-1 min-h-0 flex flex-col overflow-hidden"><TabContent /></div>
@@ -10,7 +10,7 @@
         <BrandMark class="w-14 h-14 rounded-full opacity-80" />
         <p class="m-0 text-[15px] leading-6 text-warm-600 dark:text-warm-400">{{ t("touch.lab.pick") }}</p>
       </div>
-      <TouchNav v-if="root && !two" v-show="!keyboard.isOpen.value" :current="current" @go="go" />
+      <TouchNav v-if="!two && (studio ? !deep : root)" v-show="!keyboard.isOpen.value" :current="current" @go="go" />
       <div v-else-if="studio || main?.kind !== 'attach'" class="shrink-0 h-[env(safe-area-inset-bottom)]" />
     </div>
     <WaitingSheet v-if="waiting.open.value" />
@@ -21,7 +21,7 @@
 import { computed, onBeforeUnmount, provide, ref, watch } from "vue"
 
 import BrandMark from "@/design/marks/BrandMark.vue"
-import { StudioApp } from "@/features/studio/app/useOpenStudio"
+import { StudioApp, useStudioRoute } from "@/features/studio/app/useOpenStudio"
 import TabContent from "@/features/shell/tabs/strip/TabContent.vue"
 import TouchHeader from "@/features/phone/TouchHeader.vue"
 import TouchList from "@/features/shell/touch/TouchList.vue"
@@ -47,7 +47,7 @@ import { enterTapped } from "@/platform/keyboard/focus/regions"
  * The phone's shell: one page at a time under one header, the main pages
  * in a bar at the bottom, and the sheet of everything that waits for the user.
  * A tablet has two columns: the sessions with that bar, and the page that is
- * open; or Studio in both. The Lab, a session and a pearl draw their own header.
+ * open; or Studio in both. A creature or a part in Studio, the Lab, a session and a pearl draw their own header.
  */
 const UPRIGHT_MAX = 480
 const LIST_WIDTH = "calc(320px + env(safe-area-inset-left, 0px))"
@@ -63,6 +63,9 @@ provide(GO, go)
 provide(HEADER_PILL, WaitingPill)
 
 const root = computed(() => rootOf(tabs.activeId))
+const { route } = useStudioRoute()
+/** Whether Studio shows one thing, whose page has a header with a way back. */
+const deep = computed(() => route.value.view !== "overview")
 const SESSION_KINDS = ["attach", "inspector", "session-viewer"]
 const sessionTitle = useSessionTitle({
   target: () => (SESSION_KINDS.includes(tabs.activeTab?.kind) ? tabs.activeTab.target : null),

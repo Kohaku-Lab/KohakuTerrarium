@@ -73,6 +73,8 @@ class Raised:
     grows: bool = False
     # The team or the creature that its conversations went on as.
     went_into: str = ""
+    # Which picture stands for it, by ""; in a team for each member by its name.
+    looks: dict[str, str] = field(default_factory=dict)
     # Of a team: the folder of the creature it grew from, and the generation that one
     # was in then.
     grown_from: str = ""

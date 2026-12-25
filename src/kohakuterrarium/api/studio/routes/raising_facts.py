@@ -91,6 +91,18 @@ async def skills(
     return await ask_here(service, "raising.skills", at=at, creature=creature)
 
 
+@router.get("/{of}/{name}/tools/{tool}")
+async def tool_of(
+    tool: str,
+    creature: str = "",
+    at: dict[str, str] = Depends(present_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """What a tool of the creature on trial says of itself and takes, which loads the
+    trial: ``{description, params, fault}``."""
+    return await ask_here(service, "raising.tool", at=at, tool=tool, creature=creature)
+
+
 @router.post("/{of}/{name}/tools/{tool}/try")
 async def try_tool(
     tool: str,

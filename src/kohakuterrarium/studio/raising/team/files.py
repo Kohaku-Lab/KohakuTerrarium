@@ -129,8 +129,14 @@ class TeamFiles:
     async def start(self, service: Any, works_in: Path) -> Session:
         return await self.start_copy(service, self.folder, works_in)
 
-    async def start_copy(self, service: Any, folder: Path, works_in: Path) -> Session:
+    async def start_copy(
+        self, service: Any, folder: Path, works_in: Path, lacks: str = ""
+    ) -> Session:
         """Start the team whose recipe is in ``folder``; no clock wakes a member."""
+        if lacks:
+            raise InvalidRequestError(
+                "Only a creature by itself is tried without a plugin"
+            )
         if not entries_of(load_terrarium_config(folder)):
             raise InvalidRequestError("The team has no member yet")
         return await start_terrarium(

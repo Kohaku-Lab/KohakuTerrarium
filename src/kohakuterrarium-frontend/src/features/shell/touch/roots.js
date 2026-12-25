@@ -12,7 +12,7 @@ export const ROOTS = Object.freeze([
   { id: "settings", kind: "settings", label: "common.settings", icon: "i-carbon-settings" },
 ])
 
-/** Studio, in the bar only beside a second column. */
+/** Studio, which is a mode of the shell and no tab. */
 export const STUDIO_ROOT = Object.freeze({
   id: "studio",
   label: "lab.rail.studio",
