@@ -9,7 +9,12 @@ vi.mock("@/platform/ws/serverChanges/feed", () => ({
   }),
 }))
 vi.mock("@/platform/time/useVisibilityInterval", () => ({
-  createVisibilityInterval: () => ({ start: vi.fn(), stop: vi.fn(), isRunning: () => true }),
+  createVisibilityInterval: (run) => ({
+    start: vi.fn(),
+    stop: vi.fn(),
+    run,
+    isRunning: () => true,
+  }),
 }))
 vi.mock("@/platform/api/api", () => ({
   attachAPI: {},
@@ -23,6 +28,7 @@ vi.mock("@/platform/api/api", () => ({
 }))
 
 import { nodesAPI, sessionAPI } from "@/platform/api/api"
+import { watchKind } from "@/platform/ws/serverChanges/feed"
 import { useClusterStore } from "./cluster"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useTabsStore } from "@/state/tabs/tabs"
@@ -153,6 +159,21 @@ describe("cluster store: machines that are not there", () => {
     expect(cluster.awayKey).not.toBe(before)
     cluster.stopPolling()
     expect(feed.unwatch).toHaveBeenCalled()
+  })
+
+  it("reads the inventory again when a machine left and came back between two looks", async () => {
+    const cluster = await lab([], [])
+    cluster.startPolling()
+    expect(cluster.workerSites).toEqual([])
+    nodesAPI.list.mockResolvedValue(nodes(["lab-pc", "online"]))
+    nodesAPI.labStatus.mockResolvedValue(status(["lab-pc"]))
+    const { changed } = watchKind.mock.calls.find(([kind]) => kind === "active_sessions")[1]
+    await changed()
+    await vi.waitFor(() => expect(cluster.workerSites.map((s) => s.nodeId)).toEqual(["lab-pc"]))
+    const asked = nodesAPI.list.mock.calls.length
+    await changed()
+    expect(nodesAPI.list).toHaveBeenCalledTimes(asked)
+    cluster.stopPolling()
   })
 
   it("keeps the last answer when the lab does not answer, and drops an answer that a newer one passed", async () => {

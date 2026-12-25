@@ -228,6 +228,19 @@ export const useClusterStore = defineStore("cluster", () => {
   /** Ask which machines are connected and which are away. Keeps the last answer on a failure. */
   const refreshAway = () => askStatus().catch(() => {})
 
+  /** Whether `sites` has just the machines that are connected as the lab status says. */
+  function sitesFit() {
+    if (!connected.value) return true
+    const listed = workerSites.value.map((site) => site.nodeId)
+    return [...listed].sort().join("\n") === [...connected.value].sort().join("\n")
+  }
+
+  /** As `refreshAway`; the site inventory is read too when a machine came or left since. */
+  async function refreshMachines() {
+    await refreshAway()
+    if (!sitesFit()) interval?.changed()
+  }
+
   function forgetAway() {
     statusRequest += 1
     away.value = []
@@ -296,7 +309,7 @@ export const useClusterStore = defineStore("cluster", () => {
     if (interval) return
     stopWatching = watchKind("active_sessions", {
       watching: () => {},
-      changed: refreshAway,
+      changed: refreshMachines,
       down: () => {},
     })
     interval = createChangePoller("nodes", hydrate, POLL_INTERVAL_MS)
