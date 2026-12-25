@@ -34,13 +34,13 @@ from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.host_paths import user_paths
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import get_user_by_id
-from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.laboratory.node.settings import runs_separate
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.persistence.saved_folders import saved_folders
 from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
+from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.studio.sessions.live.registry import hosted_by_another_server
 from kohakuterrarium.studio.sessions.live.restore import (
     drop_merged,

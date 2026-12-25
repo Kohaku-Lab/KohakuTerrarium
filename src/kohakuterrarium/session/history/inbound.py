@@ -2,6 +2,8 @@
 
 # The trigger whose notice tells that the server restarted.
 RESTARTED = "server_restart"
+# The trigger whose notice tells that the process of the creatures ended.
+CRASHED = "creatures_crash"
 # The source of the slip that tells which jobs a restart killed and what mail it holds.
 JOBS_LOST = "restart"
 # The trigger whose notice tells that a model's service answers again.

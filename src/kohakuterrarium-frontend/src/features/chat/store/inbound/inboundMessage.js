@@ -3,6 +3,7 @@ export const RESTARTED = "server_restart"
 
 const NOTICES = {
   [RESTARTED]: "chat.row.serverRestarted",
+  creatures_crash: "chat.row.processEnded",
   service_back: "chat.row.answerBrokeOff",
   screen_returned: "chat.row.screenReturned",
 }

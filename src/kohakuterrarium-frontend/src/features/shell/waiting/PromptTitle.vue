@@ -15,7 +15,7 @@ import { computed } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { askOf, deedOf } from "@/features/shell/waiting/approval"
-import { creaturesOf, shownWho } from "@/features/shell/waiting/shownWho"
+import { creaturesOf, cutOffKey, shownWho } from "@/features/shell/waiting/shownWho"
 import { generationText } from "@/features/studio/raise/compare/generationText"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -31,7 +31,7 @@ const deed = computed(() => (ask.value?.tool ? deedOf(ask.value, t) : ""))
 const side = computed(() => (props.item.generation ? generationText(props.item.generation, t) : ""))
 const says = computed(() => {
   if (props.item.drive) return "drive.stop.of"
-  if (props.item.cutOff) return creaturesOf(props.item).length > 1 ? "node.cutOff.were" : "node.cutOff.was"
+  if (props.item.cutOff) return cutOffKey(props.item, creaturesOf(props.item).length > 1 ? "were" : "was")
   if (deed.value) return "touch.ask.wantsTo"
   if (!ask.value) return "touch.ask.waits"
   return ask.value.tool ? "touch.ask.wantsToRun" : "touch.ask.asksYou"

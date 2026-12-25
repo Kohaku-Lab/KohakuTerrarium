@@ -20,6 +20,13 @@ export default {
     "node.cutOff.line": "Cut off when KT restarted",
     "node.cutOff.told": "{target}: cut off when KT restarted. Continue?",
     "node.cutOff.toldMany": "{n} sessions were cut off when KT restarted. Continue?",
+    "node.crashed.was": "was cut off when the creatures' process ended",
+    "node.crashed.were": "were cut off when the creatures' process ended",
+    "node.crashed.line": "Cut off when the creatures' process ended",
+    "node.crashed.told": "{target}: cut off when the creatures' process ended. Continue?",
+    "node.crashed.toldMany":
+      "{n} sessions were cut off when the creatures' process ended. Continue?",
+    "chat.row.processEnded": "The creatures' process ended. The creature goes on from there.",
     "settings.node.title": "Where creatures run",
     "settings.node.hint":
       "In a process of their own, a creature that crashes or hangs does not take this page with it: they come back by themselves, and a turn that was cut off waits for you.",
@@ -50,6 +57,12 @@ export default {
     "node.cutOff.line": "KT 重新啟動時中斷",
     "node.cutOff.told": "{target}：KT 重新啟動時中斷了，要繼續嗎？",
     "node.cutOff.toldMany": "KT 重新啟動時有 {n} 個工作階段中斷了，要繼續嗎？",
+    "node.crashed.was": "在執行生物的程序結束時中斷了",
+    "node.crashed.were": "在執行生物的程序結束時中斷了",
+    "node.crashed.line": "執行生物的程序結束時中斷",
+    "node.crashed.told": "{target}：執行生物的程序結束時中斷了，要繼續嗎？",
+    "node.crashed.toldMany": "執行生物的程序結束時有 {n} 個工作階段中斷了，要繼續嗎？",
+    "chat.row.processEnded": "執行生物的程序結束了，生物會接著做下去。",
     "settings.node.title": "生物在哪裡執行",
     "settings.node.hint":
       "放在自己的程序裡時，生物當掉或卡住不會連帶影響這個頁面：它們會自己回來，中斷的那一輪會等你決定。",
@@ -78,6 +91,12 @@ export default {
     "node.cutOff.line": "KT 重启时中断",
     "node.cutOff.told": "{target}：KT 重启时中断了，要继续吗？",
     "node.cutOff.toldMany": "KT 重启时有 {n} 个会话中断了，要继续吗？",
+    "node.crashed.was": "在运行生物的进程结束时中断了",
+    "node.crashed.were": "在运行生物的进程结束时中断了",
+    "node.crashed.line": "运行生物的进程结束时中断",
+    "node.crashed.told": "{target}：运行生物的进程结束时中断了，要继续吗？",
+    "node.crashed.toldMany": "运行生物的进程结束时有 {n} 个会话中断了，要继续吗？",
+    "chat.row.processEnded": "运行生物的进程结束了，生物会接着做下去。",
     "settings.node.title": "生物在哪里运行",
     "settings.node.hint":
       "放在自己的进程里时，生物崩溃或卡住不会影响这个页面：它们会自己回来，中断的那一轮会等你决定。",
@@ -109,6 +128,14 @@ export default {
     "node.cutOff.line": "KT の再起動で中断",
     "node.cutOff.told": "{target}：KT の再起動で途切れました。続けますか？",
     "node.cutOff.toldMany": "KT の再起動で {n} 件のセッションが途切れました。続けますか？",
+    "node.crashed.was": "はクリーチャーのプロセスが終了して途切れました",
+    "node.crashed.were": "はクリーチャーのプロセスが終了して途切れました",
+    "node.crashed.line": "クリーチャーのプロセス終了で中断",
+    "node.crashed.told": "{target}：クリーチャーのプロセスが終了して途切れました。続けますか？",
+    "node.crashed.toldMany":
+      "クリーチャーのプロセスが終了し、{n} 件のセッションが途切れました。続けますか？",
+    "chat.row.processEnded":
+      "クリーチャーのプロセスが終了しました。クリーチャーは続きから作業します。",
     "settings.node.title": "クリーチャーを動かす場所",
     "settings.node.hint":
       "専用のプロセスで動かすと、クリーチャーが落ちたり固まったりしてもこのページは影響を受けません。自動で戻り、途切れたターンはあなたを待ちます。",
@@ -141,6 +168,12 @@ export default {
     "node.cutOff.line": "KT 재시작으로 끊김",
     "node.cutOff.told": "{target}: KT가 다시 시작되면서 끊겼습니다. 계속할까요?",
     "node.cutOff.toldMany": "KT가 다시 시작되면서 세션 {n}개가 끊겼습니다. 계속할까요?",
+    "node.crashed.was": "크리처 프로세스가 종료되면서 끊겼습니다",
+    "node.crashed.were": "크리처 프로세스가 종료되면서 끊겼습니다",
+    "node.crashed.line": "크리처 프로세스 종료로 끊김",
+    "node.crashed.told": "{target}: 크리처 프로세스가 종료되면서 끊겼습니다. 계속할까요?",
+    "node.crashed.toldMany": "크리처 프로세스가 종료되면서 세션 {n}개가 끊겼습니다. 계속할까요?",
+    "chat.row.processEnded": "크리처 프로세스가 종료되었습니다. 크리처가 이어서 진행합니다.",
     "settings.node.title": "크리처를 실행하는 곳",
     "settings.node.hint":
       "별도 프로세스에서 실행하면 크리처가 멈추거나 비정상 종료되어도 이 페이지는 영향을 받지 않습니다. 크리처는 자동으로 다시 시작되고, 끊긴 턴은 사용자가 계속할지 정할 때까지 기다립니다.",
@@ -174,6 +207,15 @@ export default {
     "node.cutOff.line": "Beim Neustart von KT unterbrochen",
     "node.cutOff.told": "{target}: beim Neustart von KT unterbrochen. Fortsetzen?",
     "node.cutOff.toldMany": "Beim Neustart von KT wurden {n} Sitzungen unterbrochen. Fortsetzen?",
+    "node.crashed.was": "wurde unterbrochen, als der Prozess der Kreaturen endete",
+    "node.crashed.were": "wurden unterbrochen, als der Prozess der Kreaturen endete",
+    "node.crashed.line": "Unterbrochen, als der Prozess der Kreaturen endete",
+    "node.crashed.told":
+      "{target}: unterbrochen, als der Prozess der Kreaturen endete. Fortsetzen?",
+    "node.crashed.toldMany":
+      "{n} Sitzungen wurden unterbrochen, als der Prozess der Kreaturen endete. Fortsetzen?",
+    "chat.row.processEnded":
+      "Der Prozess der Kreaturen hat sich beendet. Die Kreatur macht dort weiter.",
     "settings.node.title": "Wo Kreaturen laufen",
     "settings.node.hint":
       "Laufen sie in einem eigenen Prozess, reißt eine Kreatur, die abstürzt oder hängt, diese Seite nicht mit: Die Kreaturen kommen von selbst zurück, und eine abgebrochene Runde wartet auf dich.",

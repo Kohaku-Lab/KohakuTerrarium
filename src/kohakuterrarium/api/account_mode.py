@@ -23,9 +23,9 @@ from kohakuterrarium.api.deps import (
     open_shared,
     stop_shared,
 )
-from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.laboratory.node.settings import load_settings, runs_separate
 from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

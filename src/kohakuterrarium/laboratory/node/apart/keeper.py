@@ -45,7 +45,8 @@ CRASH_WINDOW_SECONDS = 600.0
 PAUSES = (600.0, 3600.0)
 
 
-# From the boot id of a process, the session files with a turn it had not ended.
+# Told once of the boot id of a process that crashed; gives the session files with a turn
+# it had not ended.
 AtWork = Callable[[str], set[str]]
 # From the boot id of a process that ended, what it was doing, for the log.
 WasDoing = Callable[[str], list[str]]

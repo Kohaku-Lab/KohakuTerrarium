@@ -63,6 +63,8 @@ const WORDS = {
   allowTool: "chat.widget.allowTool",
   cutOffBody: "node.cutOff.told",
   cutOffMany: "node.cutOff.toldMany",
+  crashedBody: "node.crashed.told",
+  crashedMany: "node.crashed.toldMany",
   completedTitle: "attention.notify.completedTitle",
   completedBody: "attention.notify.completedBody",
   completedBodySummary: "attention.notify.completedBodySummary",

@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.ktui.format import (
 from kohakuterrarium.builtins.ktui.interactions import away_at
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.servers import OPEN
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.utils.logging import get_logger
 
@@ -33,7 +34,6 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-OPEN = "/api/sessions/open"
 STUDIO, GEMS = "studio", "gem"
 DRIVE = "drive:"
 
@@ -61,7 +61,8 @@ class Next(NamedTuple):
 class Asked:
     """One creature of another session that waits, one question it left open, a drive of it
     that stopped, or the creatures of a session that a restart cut off, with the id of that
-    as ``cut_off``. ``away_at`` is its machine while that is away."""
+    as ``cut_off``, and ``crashed`` when only their process ended. ``away_at`` is its machine
+    while that is away."""
 
     id: str
     creature: str
@@ -71,6 +72,7 @@ class Asked:
     row: dict[str, Any]
     away_at: str = ""
     cut_off: str = ""
+    crashed: bool = False
 
     @property
     def session(self) -> str:
@@ -172,16 +174,22 @@ def _cut_off(row: dict[str, Any]) -> Iterator[Asked]:
     called = row.get("called") or {}
     for one in row.get("cut_off") or ():
         names = ", ".join(called.get(name) or name for name in one["creatures"])
-        text = say("cut off when KT restarted. Continue?")
-        item_id = f"{one['id']}@{row['id']}"
-        yield Asked(item_id, names, text, True, one.get("at"), row, cut_off=one["id"])
+        crashed, item_id = bool(one.get("crashed")), f"{one['id']}@{row['id']}"
+        text = "cut off when KT restarted. Continue?"
+        if crashed:
+            text = "cut off when the creatures' process ended. Continue?"
+        by = {"cut_off": one["id"], "crashed": crashed}
+        yield Asked(item_id, names, say(text), True, one.get("at"), row, **by)
 
 
 def _told_of(news: list[Asked]) -> str:
     """The one line for all of ``news``: a thing, or what one restart did in each session."""
-    if len(news) > 1:
-        return say("{n} sessions were cut off when KT restarted", n=len(news))
     one = news[0]
+    if len(news) > 1:
+        text = "{n} sessions were cut off when KT restarted"
+        if one.crashed:
+            text = "{n} sessions were cut off when the creatures' process ended"
+        return say(text, n=len(news))
     return " · ".join(filter(None, (one.session, one.side, one.text)))
 
 

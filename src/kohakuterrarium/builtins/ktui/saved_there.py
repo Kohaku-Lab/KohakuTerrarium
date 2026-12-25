@@ -9,7 +9,13 @@ from urllib.parse import quote
 
 from kohakuterrarium.builtins.ktui.format import age, one_line, who_is_in
 from kohakuterrarium.builtins.ktui.said_search import Look, SavedEntry
-from kohakuterrarium.builtins.ktui.servers import client_of, refusal, said_below
+from kohakuterrarium.builtins.ktui.servers import (
+    OPEN,
+    client_of,
+    refusal,
+    said_below,
+    to_decide_by_name,
+)
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_COMING, STOP_ELSEWHERE
@@ -34,7 +40,8 @@ Row = dict[str, Any]
 
 async def rows_of(url: str) -> list[Row] | None:
     """The saved sessions of the server at ``url``, the pinned ones and then the newest
-    first, those put away last; None when it does not list them."""
+    first, those put away last, each with ``to_decide``, how much waits for the user in it;
+    None when it does not list them."""
     try:
         async with client_of(url) as http:
             patience = httpx.Timeout(30, connect=CONNECT_SECONDS)
@@ -42,6 +49,8 @@ async def rows_of(url: str) -> list[Row] | None:
             asked = {"limit": MOST, "refresh": "true", "pinned_first": "true"}
             response = await http.get("/api/sessions", params=asked, timeout=patience)
             listed = response.raise_for_status().json()["sessions"]
+            opened = await http.get(OPEN, timeout=patience)
+            waits = to_decide_by_name(opened.raise_for_status().json())
             marks = await _marks_of(http)
     except (httpx.HTTPError, ValueError, KeyError):
         return None
@@ -50,6 +59,7 @@ async def rows_of(url: str) -> list[Row] | None:
     for row in rows:
         row["pinned"] = not marks.pinned.isdisjoint(names_of(row))
         row["hidden"] = row["name"] in away
+        row["to_decide"] = sum(waits.get(name, 0) for name in names_of(row))
     return sorted(rows, key=lambda row: row["hidden"])
 
 
@@ -108,7 +118,7 @@ def entry_of(row: Row) -> SavedEntry:
     who = who or who_is_in(row.get("agents") or ())
     shown = row.get("title") or row.get("summary") or row.get("preview")
     turns = many(int(row.get("turn_count") or 0), "{n} turn", "{n} turns")
-    asks = len(row.get("questions") or ())
+    asks = row.get("to_decide") or 0
     waits = many(asks, "{n} for you to decide", "{n} for you to decide") if asks else ""
     turns = turns if shown else say("nothing said yet")
     giver = (row.get("given") or {}).get("by")

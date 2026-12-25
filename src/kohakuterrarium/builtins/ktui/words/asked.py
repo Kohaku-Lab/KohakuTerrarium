@@ -37,6 +37,20 @@ WORDS = {
         "KT가 다시 시작되면서 세션 {n}개가 끊겼습니다",
         "{n} Sitzungen wurden beim Neustart von KT unterbrochen",
     ),
+    "cut off when the creatures' process ended. Continue?": (
+        "執行生物的程序結束時中斷了，要繼續嗎？",
+        "运行生物的进程结束时中断了，要继续吗？",
+        "クリーチャーのプロセスが終了して途切れました。続けますか？",
+        "크리처 프로세스가 종료되면서 끊겼습니다. 계속할까요?",
+        "abgebrochen, als der Prozess der Kreaturen endete. Fortsetzen?",
+    ),
+    "{n} sessions were cut off when the creatures' process ended": (
+        "執行生物的程序結束時有 {n} 個工作階段中斷了",
+        "运行生物的进程结束时有 {n} 个会话中断了",
+        "クリーチャーのプロセスが終了し、{n} 件のセッションが途切れました",
+        "크리처 프로세스가 종료되면서 세션 {n}개가 끊겼습니다",
+        "{n} Sitzungen brachen ab, als der Prozess der Kreaturen endete",
+    ),
     "goes on: {names}": (
         "接著做：{names}",
         "接着做：{names}",

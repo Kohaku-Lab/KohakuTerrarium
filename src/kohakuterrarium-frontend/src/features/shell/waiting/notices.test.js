@@ -101,6 +101,11 @@ it("tells of one restart once, however many sessions it cut off, and leads to th
   await list(cut("g1"), cut("g2"), cut("g3"))
   expect(told.map((edge) => edge.eventId)).toEqual(["cut_off:b1"])
   expect(told[0].body).toBe(useI18n().t("node.cutOff.toldMany", { n: 2 }))
+  // The end of the creatures' process alone is not called a restart.
+  const crash = { id: "cut_off:b2", creatures: ["ada"], at: 6, crashed: true }
+  const crashed = { ...row("g4"), title: "Paint", cut_off: [crash] }
+  await list(cut("g1"), cut("g2"), row("g3"), crashed)
+  expect(told[1].body).toBe(useI18n().t("node.crashed.told", { target: "Paint · ada" }))
   // It is over when the last of them goes on.
   await list(row("g1"), cut("g2"), row("g3"))
   expect(useWaiting().isOver("cut_off:b1", "g1")).toBe(false)

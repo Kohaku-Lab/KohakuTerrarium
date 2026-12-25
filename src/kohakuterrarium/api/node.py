@@ -9,7 +9,6 @@ from typing import Any
 import kohakuterrarium.builtins.plugins.permgate.asking as asking
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium import __version__
-from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api.routes.persistence.resume.absent import (
     bring_members_back,
     bring_sessions_back,
@@ -29,8 +28,9 @@ from kohakuterrarium.studio.sessions.cluster.host_settings import SettingsForAll
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.saved_teams import SavedTeams
 from kohakuterrarium.studio.sessions.cluster.team_names import TeamNames
-from kohakuterrarium.studio.sessions.live.after_start import at_work
+from kohakuterrarium.studio.sessions.live.after_start import crashed
 from kohakuterrarium.studio.sessions.deleting import refuse_deleted
+from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.studio.sessions.parts import PartKeeper
 from kohakuterrarium.studio.sessions.registry import get_session_meta
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions, stop_returned
@@ -98,7 +98,7 @@ def make_node(
                 brings_back=auto_resume_enabled(),
                 log_level=get_level_name(),
             ),
-            at_work=partial(at_work, session_dir),
+            at_work=partial(crashed, session_dir),
             was_doing=partial(was_doing, session_dir),
             version=__version__,
             on_join=take_in,

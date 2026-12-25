@@ -26,6 +26,9 @@ tags:
    工作階段裡回絕的問題）用 `tell_asked(service)` 說。為不在的機器保存的回答，或把它收回，另外以 `held` 這一類說出：打開著的
    聊天會重新讀取保存著的內容。
 
+`to_decide` 只在一處計算：`studio/persistence/listed/waiting.py`。`kt` 的清單和 `/resume` 顯示這台電腦上的伺服器給的數字；
+沒有伺服器列出的工作階段，則按檔案來算（`to_decide_in_files`）。
+
 用戶端聽到了才讀清單；只有連不上時，才按自己的節拍讀。
 
 ## 各處
@@ -77,10 +80,12 @@ Studio 的工作階段以它所做的生物稱呼，不叫飼養者：伺服器�
 - **「永不再問」**在一個程序裡選了，節點程序一秒內會跟上（`studio/node/process.py`），每台工作機器也是（`studio/sessions/cluster/host_settings.py`）。
 
 - **被重新啟動中斷的輪次**（當掉、更新、節點程序結束），只有 KT 不會自己接著做時才算在等。`cut_off` 每次重新啟動一筆，
-  `{id, creatures, at}`：一個團隊是一列，`id` 指的是那次重新啟動，所以在每個工作階段裡都一樣。通知按 id 來：一次重新啟動一則，
+  `{id, creatures, at, crashed}`：一個團隊是一列，`id` 指的是那次重新啟動，所以在每個工作階段裡都一樣。`crashed` 表示只有節點程序結束了，
+  伺服器還在；伺服器當下就記在 live 清單裡（`studio/sessions/live/after_start.py` 的 `crashed`），每一處於是寫「執行生物的程序結束了」，
+  而不是「KT 重新啟動了」。通知按 id 來：一次重新啟動一則，
   寫明有幾個工作階段。`POST /api/sessions/{session_id}/go-on` 讓它們全部接著做，被生出來的先於等它的。接著做了、有了下一則訊息
   或生物被停止時就結束。檔案裡的執行記錄保存著它（`session/run_state.py` 的 `cut_by`），所以睡著的工作階段也還有；哪些算數由
-  `lists/cut_off.py` 決定。手動停止的、KT 結束時沒有開著的，以及 Studio 和 Gems 保管的工作階段都沒有。
+  `studio/persistence/listed/waiting.py` 決定。手動停止的、KT 結束時沒有開著的，以及 Studio 和 Gems 保管的工作階段都沒有。
 
 ## 新的位置
 

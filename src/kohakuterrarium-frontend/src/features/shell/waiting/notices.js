@@ -14,6 +14,7 @@ import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { askOf, waitLine } from "@/features/shell/waiting/approval"
 import { askedId } from "@/features/shell/waiting/model"
+import { cutOffKey } from "@/features/shell/waiting/shownWho"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
@@ -52,8 +53,11 @@ export function useWaitingNotices() {
     const n = waiting.all.value.filter((one) => askedId(one) === asked.id).length
     const target = waiting.whereAsked({ cutOff, ...item })
     return {
-      summary: t("node.cutOff.line"),
-      body: n > 1 ? t("node.cutOff.toldMany", { n }) : t("node.cutOff.told", { target }),
+      summary: t(cutOffKey({ cutOff }, "line")),
+      body:
+        n > 1
+          ? t(cutOffKey({ cutOff }, "toldMany"), { n })
+          : t(cutOffKey({ cutOff }, "told"), { target }),
     }
   }
 

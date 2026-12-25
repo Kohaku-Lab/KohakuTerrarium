@@ -18,11 +18,6 @@ from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import say_coming
-from kohakuterrarium.api.routes.persistence.lists.cut_off import (
-    left_in_files,
-    noted_in,
-    of_turns,
-)
 from kohakuterrarium.api.routes.persistence.lists.kept import (
     call_by_creature,
     kept_names,
@@ -53,6 +48,13 @@ from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.studio.node.sessions.letting_go import let_go
 from kohakuterrarium.studio.persistence.ended import end_saved
 from kohakuterrarium.studio.persistence.given_names import show_given
+from kohakuterrarium.studio.persistence.listed.waiting import (
+    is_open,
+    left_in_files,
+    noted_in,
+    of_turns,
+    to_decide,
+)
 from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.one_resume import one_end
 from kohakuterrarium.studio.persistence.projects import (
@@ -357,14 +359,10 @@ def _open_rows(
     entries = index.stored()
     _call_as_saved(live_rows, {str(one.get("name") or ""): one for one in entries})
     for indexed in entries:
-        if indexed.get("conversation_open") is not True:
+        if not is_open(indexed):
             continue
-        if indexed.get("status") == "completed":
-            continue
-        saved_name = str(indexed.get("name", "") or "")
-        conversation_id = str(indexed.get("conversation_id") or "")
-        if not saved_name or not conversation_id:
-            continue
+        saved_name = str(indexed["name"])
+        conversation_id = str(indexed["conversation_id"])
         if saved_name in live_saved_names:
             continue
         if conversation_id in live_conversation_ids:
@@ -720,7 +718,7 @@ async def open_session_rows(
     await run_in_persistence_executor(say_what_files_say, service, folders.own, rows)
     await say_what_is_asked_away(service, rows, silent)
     for row in rows:
-        row["to_decide"] = _to_decide(row)
+        row["to_decide"] = to_decide(row)
     return rows
 
 
@@ -737,20 +735,6 @@ async def saved_open_rows(
     for row in rows:
         row["cut_off"] = noted_in(row)
     return rows
-
-
-def _to_decide(row: dict[str, Any]) -> int:
-    """How much waits for the user in a session: every surface shows this number."""
-    held = row.get("waiting") or ()
-    asks = {ask["creature"]: ask.get("count") or 1 for ask in row.get("asks") or ()}
-    beside = [
-        one
-        for one in row.get("questions") or ()
-        if not (one.get("wait") and one.get("creature") in held)
-    ]
-    stopped = row.get("stopped_drives") or ()
-    alone = len(beside) + len(stopped) + len(row.get("cut_off") or ())
-    return sum(asks.get(name, 1) for name in held) + alone
 
 
 def shared_open_list(

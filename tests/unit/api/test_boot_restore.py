@@ -11,7 +11,6 @@ from fastapi.testclient import TestClient
 
 import kohakuterrarium.session.run_state as rs
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api import boot_restore
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
@@ -27,6 +26,7 @@ from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 
 from kohakuterrarium.studio.sessions.live import live_sessions, restore
+from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.open_folders import closed_message
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
