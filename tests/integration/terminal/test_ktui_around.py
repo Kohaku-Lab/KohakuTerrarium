@@ -15,6 +15,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terminal.ktui.asked import interactions
+from kohakuterrarium.terminal.ktui.palette.palette import ANYTHING
 from kohakuterrarium.terminal.ktui.shell import shell
 from kohakuterrarium.terminal.launch.ktui_remote import attach_ktui
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -89,7 +90,7 @@ async def _story(url: str, folder: Path, monkeypatch) -> None:
 async def _found(terminal: Terminal, word: str, command: str) -> None:
     """Opens in the palette what ``word`` finds first."""
     terminal.keys("ctrl+k")
-    await asyncio.sleep(0.2)
+    await terminal.shows(ANYTHING)
     terminal.text(word)
     await terminal.shows(f"›   {command} ")
     terminal.keys("enter")

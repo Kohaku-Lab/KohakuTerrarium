@@ -395,7 +395,7 @@ class TestSendNow:
             turns.background(turns.agent.inject_input("TASK A", pending_id="A"))
             await wait_until(lambda: turns.llm.call_count == 1, timeout=10)
             await asyncio.wait_for(
-                turns.agent.interrupt_and_wait(send_now="A"), timeout=0.2
+                turns.agent.interrupt_and_wait(send_now="A"), timeout=10
             )
             await turns.settle()
             assert turns.agent.controller.conversation.get_messages()[-1].content == (

@@ -34,6 +34,7 @@ tags:
 
 - 狀態碼：`200` 成功、`400` 輸入錯誤、`404` 資源不存在、`409` 衝突、`500` server error。複製工作階段、建立生物或模組時是 `201`，關閉工作區時是 `204`。
 - `404` 帶有標頭 `X-KT-Unknown-Route: <版本>` 時，表示這個版本的 KT 沒有這條路由；沒有這個標頭的 `404` 說的是要找的東西不存在。
+- Studio 的路由在最後開啟的工作區裡工作（`POST /api/studio/workspace/open`），每個帳號一個。標頭 `X-KT-Folder`（百分號編碼的路徑）只為該次請求指定另一個，因此多個視窗可以各用各的工作區。
 - Payload 除非另註明，都是 JSON。
 - 錯誤 body 是 `{"detail": "<message>"}`。Studio 層拋出型別化的
   `kohakuterrarium.errors` 例外；`api/app.py` 裡的單一 adapter 負責對應

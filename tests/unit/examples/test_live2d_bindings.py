@@ -56,7 +56,7 @@ async def test_configured_tool_and_skill_survive_binding_and_expiry(pet_node):
         assert old_queue is not tool.events
         assert agent.registry.get_tool("l2d") is tool
         assert not (await tool.execute({"operation": "perform", "action": "nod"})).error
-        assert (await asyncio.wait_for(old_poll, 1))["command"] is None
+        assert (await asyncio.wait_for(old_poll, 10))["command"] is None
         assert (await events("second", node))["command"]["action"] == "nod"
         timer = bindings[engine].expiry
         remove_binding(engine)

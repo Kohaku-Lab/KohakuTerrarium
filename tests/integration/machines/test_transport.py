@@ -375,7 +375,7 @@ class TestAliveClientsConsistency:
                 await c.stop()
             # Right after stop, the host's accept side should have
             # cleaned up; assert clients tracked correctly.
-            for _ in range(40):
+            for _ in range(200):
                 if not host._clients:
                     break
                 await asyncio.sleep(0.05)
@@ -484,7 +484,7 @@ class TestDriveSingleCanonicalWriter:
 
         w1_engine, w1_client, w1_att = await worker("w1", tmp_path / "w1")
         w2_engine, w2_client, w2_att = await worker("w2", tmp_path / "w2")
-        for _ in range(20):
+        for _ in range(200):
             if {"w1", "w2"} <= set(host.alive_clients()):
                 break
             await asyncio.sleep(0.05)

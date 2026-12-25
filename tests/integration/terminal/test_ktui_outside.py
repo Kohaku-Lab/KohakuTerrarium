@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 import httpx
+import pytest
 from kohakutui import App
 
 from kohakuterrarium.api.app import create_app
@@ -53,6 +54,7 @@ async def _started(http: httpx.AsyncClient, folder: Path, title: str = "") -> st
     return made.json()["session_id"]
 
 
+@pytest.mark.timeout(180)
 def test_who_manages_kt_is_seen_and_answered_in_ktui(monkeypatch, tmp_path):
     """The cards of a guest, a Symbiont and a Gems in one queue; a remark on a line, the next
     version with what is new in it; the list of agents outside KT: what each did last, in
@@ -330,7 +332,7 @@ async def _answered_there(
     terminal.keys("alt+1")
     await terminal.shows("message painter")
     terminal.keys("ctrl+k")
-    await asyncio.sleep(0.2)
+    await terminal.shows("a name, a command")
     terminal.text("back to")
     await terminal.shows("Back to alice")
     await asyncio.sleep(0.2)

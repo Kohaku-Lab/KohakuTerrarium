@@ -27,6 +27,7 @@ from kohakuterrarium.browser.network.policy import (
     parse_ip,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.listening import keep_listening
 
 logger = get_logger(__name__)
 
@@ -280,6 +281,7 @@ class FilteringProxy:
         """Listen on an ephemeral loopback port."""
         if self._server is not None:
             raise RuntimeError("the proxy was already started")
+        keep_listening()
         self._server = await asyncio.start_server(
             self._handle, "127.0.0.1", 0, limit=self._max_head_bytes
         )

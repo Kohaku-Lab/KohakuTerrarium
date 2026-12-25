@@ -255,6 +255,7 @@ async function onSave() {
 
 /** Write the module; whether that worked. */
 async function saveModule() {
+  if (copying.value) return false
   const res = await mod.save()
   if (!res?.ok) return false
   saves.value += 1
@@ -265,23 +266,21 @@ async function saveModule() {
 
 const copying = ref(false)
 
-/** Open a copy in the user's own project; what is not saved yet goes with it. */
+/** Open a copy in the user's own project; what is typed until it is open goes with it. */
 async function onCopy() {
   if (docDirty.value && !window.confirm(t("studio.module.doc.confirmClose"))) return
   copying.value = true
   try {
-    const made = await moduleAPI.copy(mod.kind, mod.name)
-    if (mod.dirty) mod.leaveDraft(made)
-    mod.discard()
-    closeDocTab(true)
     const { done } = copyTexts(ws.summary?.package)
+    const made = await moduleAPI.copy(mod.kind, mod.name)
     await ws.open(PROJECT_REF)
+    mod.goOnAs(made)
+    closeDocTab(true)
     rememberWorkspace(PROJECT_REF)
     ElMessage.success(t(done, { name: made.name }))
     studioNav.openModule(made.kind, made.name, { workspace: made.root })
-    // Under another name the page loads it by itself.
+    // Under another name it is another page.
     if (made.name === nameParam.value) {
-      await reload()
       introspectKey.value += 1
       docRefreshKey.value += 1
     }

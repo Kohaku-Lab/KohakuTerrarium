@@ -8,7 +8,7 @@
  * depend on studio's surface.
  */
 
-import { openAgain } from "@/features/studio/store/lostFolder"
+import { folderHeader } from "@/features/studio/store/openFolder"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { SLOW_READ_TIMEOUT_MS } from "@/platform/api/apiDeadlines"
 import { createClient } from "@/platform/api/client"
@@ -31,7 +31,11 @@ http.interceptors.request.use((config) => {
   if (/^https?:\/\//.test(path)) return config
   const apiPath = path.startsWith("/") ? `/api/studio${path}` : `/api/studio/${path}`
   config.url = `${hosts?.activeHost?.url || ""}${apiPath}`
-  config.headers = Object.assign(config.headers || {}, hostHeaders(hosts?.loginHost))
+  config.headers = Object.assign(
+    config.headers || {},
+    folderHeader(),
+    hostHeaders(hosts?.loginHost),
+  )
   return config
 })
 
@@ -51,22 +55,12 @@ function unwrapError(err) {
   return err
 }
 
-async function ask(send) {
+async function run(send) {
   try {
     const { data } = await send()
     return data
   } catch (err) {
     throw unwrapError(err)
-  }
-}
-
-/** Ask the server, once more when it had lost the folder that is open here. */
-async function run(send) {
-  try {
-    return await ask(send)
-  } catch (err) {
-    if (err.code !== "no_workspace" || !(await openAgain())) throw err
-    return ask(send)
   }
 }
 
@@ -76,12 +70,12 @@ export const metaAPI = {
 }
 
 export const workspaceAPI = {
-  get: () => ask(() => http.get("/workspace")),
+  get: () => run(() => http.get("/workspace")),
   /** `path` is a folder or an `@pkg` ref; "@" opens (and creates) the local project.
    *  With `unlessOpen` the server keeps the folder it has open, and answers with that one. */
   open: (path, { unlessOpen = false } = {}) =>
-    ask(() => http.post("/workspace/open", unlessOpen ? { path, unless_open: true } : { path })),
-  close: () => ask(() => http.post("/workspace/close")),
+    run(() => http.post("/workspace/open", unlessOpen ? { path, unless_open: true } : { path })),
+  close: () => run(() => http.post("/workspace/close")),
   /** Make the package `name` in `folder` of `parts` (paths in the workspace) and link it:
    *  `{name, root, needs}`. */
   makePackage: (body) =>

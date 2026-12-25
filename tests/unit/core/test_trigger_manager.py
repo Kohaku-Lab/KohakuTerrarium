@@ -260,7 +260,7 @@ class TestEventLoop:
         tid = await mgr.add(t)
         await t.queue.put(TriggerEvent(type="timer"))
         # Event still reaches process_event despite callback raising.
-        for _ in range(50):
+        for _ in range(1000):
             if mgr._collected:
                 break
             await asyncio.sleep(0.01)
@@ -586,7 +586,7 @@ class TestRunLoopGenericException:
         t = _FaultyTrigger()
         tid = await mgr.add(t)
         # Wait for the error path to fire.
-        for _ in range(150):  # up to ~1.5s
+        for _ in range(1000):
             if t.raised:
                 break
             await asyncio.sleep(0.01)

@@ -156,17 +156,17 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     }
   }
 
+  function persistNow() {
+    clearTimeout(autosaveTimer)
+    autosaveTimer = null
+    if (!draft.value || !name.value) return
+    if (dirty.value) leaveDraft(saved.value.path || name.value, draft.value)
+    else clearLocalDraft()
+  }
+
   function schedulePersist() {
     if (autosaveTimer) clearTimeout(autosaveTimer)
-    autosaveTimer = setTimeout(() => {
-      autosaveTimer = null
-      if (!draft.value || !name.value) return
-      try {
-        localStorage.setItem(draftKey(), JSON.stringify(draft.value))
-      } catch {
-        /* noop — storage full / private mode */
-      }
-    }, AUTOSAVE_DEBOUNCE_MS)
+    autosaveTimer = setTimeout(persistNow, AUTOSAVE_DEBOUNCE_MS)
   }
 
   function clearLocalDraft() {
@@ -222,6 +222,8 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
 
   async function load(creatureName) {
     if (!creatureName) return
+    // Nothing is typed into, or saved from, the one before while this one comes.
+    if (name.value !== creatureName) close()
     name.value = creatureName
     loading.value = true
     error.value = null
@@ -248,9 +250,10 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
    * says that what is here counts. "same" when nothing was written.
    */
   async function refresh({ mine = false } = {}) {
-    const of = name.value
+    const [of, folder] = [name.value, saved.value?.path]
     const fresh = withNamedEntries(await creatureAPI.load(of))
-    if (name.value !== of || saving.value || loading.value) return "same"
+    const elsewhere = name.value !== of || saved.value?.path !== folder
+    if (elsewhere || saving.value || loading.value) return "same"
     if (!saved.value) {
       error.value = null
       saved.value = fresh
@@ -274,11 +277,20 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     return "taken"
   }
 
+  /** Go on with `copy`, a loaded creature made of this one; what is not saved goes along. */
+  function goOnAs(copy) {
+    const fresh = withNamedEntries(copy)
+    const { config, prompts } = joined(saved.value, draft.value, fresh)
+    clearLocalDraft()
+    name.value = fresh.name
+    saved.value = fresh
+    draft.value = cloneJSON({ ...fresh, config, prompts })
+    persistNow()
+  }
+
+  /** Leave the creature; what is not saved is there again when it opens. */
   function close() {
-    if (autosaveTimer) {
-      clearTimeout(autosaveTimer)
-      autosaveTimer = null
-    }
+    if (autosaveTimer) persistNow()
     saved.value = null
     draft.value = null
     name.value = ""
@@ -552,6 +564,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     load,
     leaveDraft,
     refresh,
+    goOnAs,
     close,
     patch,
     setPromptFile,

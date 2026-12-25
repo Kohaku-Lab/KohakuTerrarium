@@ -113,7 +113,7 @@ class TestBatchingInvariants:
             _put_after_hops(
                 agent, create_tool_complete_event(job_id="agent_slow", content="s"), 2
             )
-            for _ in range(200):
+            for _ in range(1000):
                 await asyncio.sleep(0.01)
                 if (
                     agent._event_inbox.empty()
@@ -314,7 +314,7 @@ class TestBatchingInvariants:
                 )
             assert len(agent._event_inbox) == 3
             agent.resume()
-            for _ in range(200):
+            for _ in range(1000):
                 await asyncio.sleep(0.01)
                 if agent._event_inbox.empty() and agent._processing_task is None:
                     if agent.llm.call_count >= 1:

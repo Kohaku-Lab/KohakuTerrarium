@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import { flushPromises, mount } from "@vue/test-utils"
 
-import { creatureAPI, raiseAPI } from "@/features/studio/store/api"
+import { creatureAPI, raiseAPI, validateAPI } from "@/features/studio/store/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
@@ -89,6 +89,39 @@ describe("the page of a creature whose files others change too", () => {
     disk.moved = "tea-timer"
     await look(raised)
     expect(moved.mock.calls).toEqual([["tea-timer"]])
+  })
+})
+
+describe("a creature that goes on as a copy in another folder", () => {
+  it("has what was typed until then, and nothing is written into its namesake there", async () => {
+    const raised = await open()
+    const creature = useStudioCreatureStore()
+    const wrote = []
+    vi.spyOn(validateAPI, "creature").mockResolvedValue({ ok: true })
+    vi.spyOn(creatureAPI, "save").mockImplementation(async (name, body) => {
+      wrote.push([name, body.config.description])
+      return { ...copy, config: body.config }
+    })
+    const copy = {
+      name: "tea-2",
+      path: "C:\\mine\\creatures\\tea-2",
+      config: { name: "tea-2", description: "Brews.", base_config: "../../work" },
+      prompts: {},
+    }
+    let opened
+    const goesOn = raised.goOnAsCopy(() => new Promise((done) => (opened = () => done(copy))))
+    await flushPromises()
+    creature.patch("description", "Mine.")
+    const saved = raised.save()
+    await flushPromises()
+    expect(wrote).toEqual([])
+
+    creatureAPI.load.mockResolvedValue(copy)
+    opened()
+    await goesOn
+    expect(creature.config).toEqual({ ...copy.config, description: "Mine." })
+    expect(await saved).toBe(true)
+    expect(wrote).toEqual([["tea-2", "Mine."]])
   })
 })
 

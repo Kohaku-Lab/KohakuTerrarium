@@ -34,6 +34,7 @@ tags:
 
 - 状态码：`200` 成功、`400` 输入错误、`404` 资源不存在、`409` 冲突、`500` server error。复制会话、创建生物或模块时是 `201`，关闭工作区时是 `204`。
 - `404` 带有标头 `X-KT-Unknown-Route: <版本>` 时，表示这个版本的 KT 没有这条路由；没有这个标头的 `404` 说的是要找的东西不存在。
+- Studio 的路由在最后打开的工作区里工作（`POST /api/studio/workspace/open`），每个账号一个。标头 `X-KT-Folder`（百分号编码的路径）只为该次请求指定另一个，因此多个窗口可以各用各的工作区。
 - Payload 除非另注明，都是 JSON。
 - 错误体为 `{"detail": "<message>"}`。Studio 层抛类型化的 `kohakuterrarium.errors` 异常；`api/app.py` 里的单一适配器负责映射（`NotFoundError` → 404、`ConflictError` → 409、`InvalidRequestError`/`ValueError` → 400、其他 `KTError` → 500）。
 - 该做事的机器没有回应时，错误体是 `{"code", "detail", "machine"}`，没有人知道事情做了没有：`machine_lost` (`502`，它不在了)、`machine_slow` (`504`，太久没有回应，可能还会完成)。`machine_starting` (`503`) 表示什么都还没做。启动时的 code 是 `start_cut_off` 与 `start_slow`，生物加入会话时是 `add_cut_off` 与 `add_slow`。`machine` 为 `_host` 时，是这台电脑上运行生物的进程；KT 会自己重新启动它。它一再结束而停下时，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次再试的时间。

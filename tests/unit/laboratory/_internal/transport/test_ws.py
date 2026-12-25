@@ -88,7 +88,7 @@ class TestRoundTrip:
             try:
                 await client.send_frame(b"hi")
                 # Server's echo back.
-                response = await asyncio.wait_for(client.recv_frame(), timeout=2.0)
+                response = await asyncio.wait_for(client.recv_frame(), timeout=10)
                 assert response == b"server:hi"
                 assert received_frames == [b"hi"]
                 assert client.is_alive

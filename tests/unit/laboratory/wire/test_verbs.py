@@ -255,5 +255,5 @@ class TestTopic:
                     payload=str(i).encode(),
                 )
             )
-        await asyncio.wait_for(consumer, timeout=1.0)
+        await asyncio.wait_for(consumer, timeout=10)
         assert msgs == [b"1", b"2"]

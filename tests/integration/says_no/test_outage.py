@@ -32,6 +32,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.utils.timing import work_clock
 from tests.helpers.models.fake_model_server import Answer, fake_model_server
+from tests.helpers.sessions.log_rows import rows_of
 from tests.helpers.waiting import wait_until
 
 START = 1_700_000_000.0
@@ -89,12 +90,12 @@ class _World:
             creature=self.creature.creature_id,
         )
 
-    def kinds(self) -> list[str]:
+    async def kinds(self) -> list[str]:
         """The type of everything in the session, in order."""
-        return [row["type"] for row in self.agent.session_store.get_events("alice")]
+        return [row["type"] for row in await rows_of(self.agent)]
 
-    def rows(self, kind: str) -> list[dict]:
-        events = self.agent.session_store.get_events("alice")
+    async def rows(self, kind: str) -> list[dict]:
+        events = await rows_of(self.agent)
         return [row for row in map(as_shown, events) if row["type"] == kind]
 
 
@@ -173,7 +174,7 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path, monkeypat
             *_, half, event = server.chats[-1]["messages"]
             assert (half["role"], half["content"]) == ("assistant", "The first half")
             assert event["content"] == GO_ON_TEXT
-            assert [r["trigger_id"] for r in world.rows("trigger_fired")] == [
+            assert [r["trigger_id"] for r in await world.rows("trigger_fired")] == [
                 SERVICE_BACK
             ]
             assert world.waits() is None and world.state() == "completed"
@@ -269,7 +270,7 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path, monkeypat
             script += [Answer(status=429, error=quota, headers=days)]
             assert (await world.say("sixth thing in days")).status == "error"
             assert world.creature.turn_status()["cut_off"]
-            told = world.rows("processing_error")[-1]
+            told = (await world.rows("processing_error"))[-1]
             at = datetime.fromisoformat(told["returns_at"]).timestamp()
             assert at == pytest.approx(world.clock.now() + 3 * 24 * 3600, abs=1)
             assert "Weekly usage limit" in told["error"]
@@ -312,12 +313,12 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path, monkeypat
                 script += [DOWN, DOWN, DOWN, Answer("worked")]
                 turn = world.say("sixth thing in time")
                 await world.waiting(1)
-                saved = world.kinds()
+                saved = await world.kinds()
                 for attempt in (2, 3):
                     work.now += 3600
                     assert await world.press()
                     await world.waiting(attempt)
-                assert world.kinds() == saved
+                assert await world.kinds() == saved
                 work.now += 3600
                 assert world.creature.turn_status()["waits_since"]
                 assert await world.press()

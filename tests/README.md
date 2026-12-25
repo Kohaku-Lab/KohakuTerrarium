@@ -79,6 +79,27 @@ What keeps tests independent across workers:
   A new test that bounds elapsed time is a check on the machine, not the
   design.
 
+### On a slow machine
+
+A machine of GitHub is several times slower than one of ours, and stands still for a
+second now and then. A test holds there when it follows the order of the work, not its
+speed:
+
+- A wait for something that must happen names no seconds
+  (`wait_until(..., what=...)`), or at least ten. When it comes, the wait costs
+  nothing; when it never comes, a longer wait tells it as well.
+- KT writes the log of a session on a thread of its own. `rows_of(agent)`
+  (`tests/helpers/sessions/log_rows.py`) reads behind what is under way; a read from the
+  test's own thread may come before the last row.
+- A patience of KT that a test shortens also runs out while the server only thinks.
+  Shorten it for the step that is about it, not for the whole story.
+- A copy of a folder that KT writes in is made with `copy_of_live`
+  (`tests/helpers/sessions/live_copy.py`): the `-wal` of a database goes when it is closed.
+- What a test leaves behind is found by its name, or among what began since; threads and
+  processes of earlier tests end and begin at any time.
+- A test that needs more than half of its limit on one of GitHub's machines
+  (`test-times-…`) gets a larger one: over its limit it takes the whole worker along.
+
 ### Browser-backed tests
 
 `tests/integration/screen/test_browser.py`, `tests/unit/browser/driver/test_driver.py` and

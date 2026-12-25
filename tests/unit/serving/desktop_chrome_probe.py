@@ -82,7 +82,7 @@ def run():
         user.WindowFromPoint.restype = ctypes.c_void_p
 
         def wait_for(predicate):
-            for _ in range(100):
+            for _ in range(500):
                 if predicate():
                     form.Invoke(Action(lambda: None))
                     time.sleep(0.3)

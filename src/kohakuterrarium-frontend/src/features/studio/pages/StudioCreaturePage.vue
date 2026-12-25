@@ -195,27 +195,21 @@ function goBack() {
   else studioNav.openHome()
 }
 
-/** Open a copy in the user's own project; what is not saved yet goes with it. */
+/** Open a copy in the user's own project; what is typed until it is open goes with it. */
 async function onCopy() {
   copying.value = true
+  const { done } = copyTexts(ws.summary?.package)
   try {
-    const before = creature.saved
-    const unsaved = creature.dirty ? JSON.parse(JSON.stringify(creature.draft)) : null
-    const made = await creatureAPI.copy(creature.name)
-    if (unsaved) {
-      const config = { ...unsaved.config }
-      // The copy may have another name, and names its base from where it is now.
-      for (const key of ["name", "base_config"]) if (config[key] === before.config[key]) config[key] = made.config[key]
-      creature.leaveDraft(made.path, { ...unsaved, name: made.name, path: made.path, config })
-      creature.discard()
-    }
-    const { done } = copyTexts(ws.summary?.package)
-    await ws.open(PROJECT_REF)
+    const made = await raised.goOnAsCopy(async () => {
+      const copy = await creatureAPI.copy(creature.name)
+      await ws.open(PROJECT_REF)
+      return copy
+    })
     rememberWorkspace(PROJECT_REF)
     ElMessage.success(t(done, { name: made.name }))
     studioNav.openCreature(made.name, { workspace: made.root })
-    // Under another name the page loads it by itself.
-    if (made.name === props.creatureNameProp) await Promise.all([catalog.fetchAll(), raised.reload(), raised.look()])
+    // Under another name it is another page.
+    if (made.name === props.creatureNameProp) await Promise.all([catalog.fetchAll(), raised.look()])
   } catch (err) {
     ElMessage.error(err?.message || String(err))
   } finally {

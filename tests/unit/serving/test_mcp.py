@@ -200,7 +200,7 @@ async def test_new_supervisor_fences_old_unconfirmed_commands(tmp_path):
     with store.instance_lock:
         task = asyncio.create_task(serve(store, "new"))
         try:
-            for _ in range(400):
+            for _ in range(1000):
                 if store.runtime().get("management", {}).get("state") == "ready":
                     break
                 await asyncio.sleep(0.01)

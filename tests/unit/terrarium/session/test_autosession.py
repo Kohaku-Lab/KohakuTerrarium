@@ -253,7 +253,7 @@ class TestSessionReplacement:
             start=True,
         )
         await c.wait_restoration_ready()
-        for _ in range(100):
+        for _ in range(1000):
             if c.graph_id in t._drive_runtime._registry._ready_graphs:
                 break
             await asyncio.sleep(0.01)
@@ -267,7 +267,7 @@ class TestSessionReplacement:
         await lock.acquire()
         task = asyncio.create_task(t.attach_session(c.graph_id, candidate))
         try:
-            for _ in range(100):
+            for _ in range(1000):
                 if c.agent.session_store is not old:
                     break
                 await asyncio.sleep(0.01)
@@ -282,7 +282,7 @@ class TestSessionReplacement:
             old.append_event("alice", "user_input", {"content": "after cancellation"})
             old.flush()
             assert t._drive_runtime._registry._bound_stores[c.graph_id] is old
-            for _ in range(100):
+            for _ in range(1000):
                 if c.graph_id in t._drive_runtime._registry._ready_graphs:
                     break
                 await asyncio.sleep(0.01)

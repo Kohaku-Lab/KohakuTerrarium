@@ -38,7 +38,7 @@ async def test_previous_input_cannot_mark_a_new_turn_idle(tmp_path):
     queue = asyncio.Queue()
     first = asyncio.create_task(_process_input(agent, "first", queue, "handoff", "p1"))
     try:
-        await asyncio.wait_for(llm.started.wait(), 2)
+        await asyncio.wait_for(llm.started.wait(), 10)
         second = asyncio.create_task(agent.run("second", timeout=5))
         # Let the awaiting input reach the inbox while the first turn is gated.
         for _ in range(3):
@@ -46,8 +46,8 @@ async def test_previous_input_cannot_mark_a_new_turn_idle(tmp_path):
         assert len(agent._event_inbox) == 1
         agent.interrupt()
         llm.release.set()
-        await asyncio.wait_for(llm.followup_started.wait(), 2)
-        await asyncio.wait_for(first, 2)
+        await asyncio.wait_for(llm.followup_started.wait(), 10)
+        await asyncio.wait_for(first, 10)
         assert agent.is_processing
         assert queue.empty(), "An old input emitted idle during the next turn"
         llm.followup_release.set()

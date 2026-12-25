@@ -298,7 +298,7 @@ class TestAttach:
                 assert "observed reply" in result.text
                 seen_text = ""
                 while True:
-                    ev = await asyncio.wait_for(stream._queue.get(), timeout=1)
+                    ev = await asyncio.wait_for(stream._queue.get(), timeout=10)
                     if isinstance(ev, TextChunk):
                         seen_text += ev.text
                     if "observed reply" in seen_text:

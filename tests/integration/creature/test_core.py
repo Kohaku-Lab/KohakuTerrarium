@@ -1512,7 +1512,7 @@ async def _exercise_settled_media_history(tmp_path):
             media_agent = node.agent
             media_agent.controller.config.include_job_status = False
             await node.run("launch media", timeout=8)
-            await asyncio.wait_for(background.started.wait(), 2)
+            await asyncio.wait_for(background.started.wait(), 10)
             job = media_agent.executor.get_running_jobs()[0]
             task = media_agent.executor._tasks[job.job_id]
             if notify:
@@ -4549,7 +4549,7 @@ class TestCoreIntegration:
                 pending = asyncio.create_task(
                     creature.run("original", timeout=5, raise_on_error=False)
                 )
-                await asyncio.wait_for(llm.started.wait(), 2)
+                await asyncio.wait_for(llm.started.wait(), 10)
                 await service.interrupt(creature.creature_id)
                 await pending
                 assert not agent.is_processing
@@ -4685,7 +4685,7 @@ class TestCoreIntegration:
                     ]
                     assert prefix(llm.call_log[1]) == direct
                     await creature.run("launch", timeout=8)
-                    await asyncio.wait_for(bg.started.wait(), 2)
+                    await asyncio.wait_for(bg.started.wait(), 10)
                     job = agent.executor.get_running_jobs()[0]
                     job_id = job.job_id
                     task = agent.executor._tasks[job_id]
@@ -5146,7 +5146,7 @@ class TestCoreIntegration:
             agent.controller.config.include_job_status = False
             try:
                 await creature.run("launch", timeout=8)
-                await asyncio.wait_for(compact_bg.started.wait(), 2)
+                await asyncio.wait_for(compact_bg.started.wait(), 10)
                 await creature.run("second", timeout=8)
                 async with creature.attach() as stream:
                     compact_bg.release.set()

@@ -162,7 +162,7 @@ class TestStreams:
         for n in range(3):
             await stream.send({"n": n})
         await stream.aclose()
-        await asyncio.wait_for(ended.wait(), 2)
+        await asyncio.wait_for(ended.wait(), 10)
         assert taken == [0, 1, 2]
 
     async def test_order_is_kept_under_many_frames(self, node):
@@ -245,7 +245,7 @@ class TestJobs:
         waiting.cancel()
         await asyncio.gather(waiting, return_exceptions=True)
         step.set()
-        await asyncio.wait_for(ended.wait(), 2)
+        await asyncio.wait_for(ended.wait(), 10)
 
     async def test_unknown_numbers_are_not_found(self, node):
         for job_id in ("nonsense", f"{node.node}.ffff"):

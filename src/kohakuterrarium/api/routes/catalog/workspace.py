@@ -100,12 +100,12 @@ async def get_project(paths: HostPaths = Depends(get_host_paths)) -> dict:
 @router.post("/open")
 async def open_workspace(
     body: OpenBody,
+    already: Workspace | None = Depends(get_workspace_optional),
     paths: HostPaths = Depends(get_host_paths),
     owner: int | None = Depends(get_workspace_owner),
     auth: AuthConfig = Depends(get_auth_config),
 ) -> dict:
-    already = get_workspace_optional(paths, owner) if body.unless_open else None
-    if already is not None:
+    if body.unless_open and already is not None:
         return _summary(already, paths, auth)
     root = _resolve_root(body.path, paths)
     if paths.limited:

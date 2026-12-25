@@ -6,7 +6,6 @@ message be read: a name, enough messages, another turn.
 
 import asyncio
 import re
-import shutil
 from collections import defaultdict
 
 from kohakuterrarium.core.channel import ChannelMessage
@@ -15,6 +14,7 @@ from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.sessions.live_copy import copy_of_live
 from tests.helpers.waiting import wait_until
 
 RULE = {"quiet_seconds": 3600, "messages": 3, "pause_seconds": 0}
@@ -141,8 +141,7 @@ async def test_a_team_reads_what_is_for_it_at_once_and_the_rest_later(tmp_path):
         for one in team:
             await wait_until(lambda: not one.agent.is_processing)
         # KT is killed here: only what is on disk is left.
-        locks = shutil.ignore_patterns("*.lock")
-        shutil.copytree(tmp_path / "live", tmp_path / "killed", ignore=locks)
+        copy_of_live(tmp_path / "live", tmp_path / "killed")
         saved = engine.get_graph(graph_id).channels["market"].attention
 
     [path] = (tmp_path / "killed").glob("*.kohakutr")

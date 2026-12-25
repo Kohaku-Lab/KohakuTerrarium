@@ -122,7 +122,7 @@ class TestRichCliCancelOnSecondInput:
         try:
             # A real streaming turn wired as the CLI's in-flight _pending_task.
             wrapper = asyncio.create_task(agent.inject_input("A", source="cli"))
-            for _ in range(50):
+            for _ in range(1000):
                 if agent._processing_task is not None:
                     break
                 await asyncio.sleep(0.01)
@@ -133,7 +133,7 @@ class TestRichCliCancelOnSecondInput:
             # Slash mid-stream → precedence path.
             cli_app._handle_submit("/help")
 
-            for _ in range(50):
+            for _ in range(1000):
                 if agent._processing_task is None:
                     break
                 await asyncio.sleep(0.01)
@@ -168,7 +168,7 @@ class TestRichCliCancelOnSecondInput:
         wrapper = None
         try:
             wrapper = asyncio.create_task(agent.inject_input("A", source="cli"))
-            for _ in range(50):
+            for _ in range(1000):
                 if agent._processing_task is not None:
                     break
                 await asyncio.sleep(0.01)

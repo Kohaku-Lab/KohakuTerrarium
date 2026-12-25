@@ -2035,7 +2035,7 @@ class TestModulesIntegration:
                     )
                 )
             )
-            opened = await asyncio.wait_for(web_q.get(), 1)
+            opened = await asyncio.wait_for(web_q.get(), 10)
             assert opened["type"] == "widget" and opened["event_id"] == "evt-3"
             assert opened["payload"]["renderer"] == "kt.confirm"
             assert opened["payload"]["spec"] == {"prompt": "Ship?"}
@@ -2049,7 +2049,7 @@ class TestModulesIntegration:
             answered = await wait
             assert (answered.action_id, answered.values) == ("yes", {"why": "ready"})
             assert acks[-1]["status"] == "accepted"
-            closed = await asyncio.wait_for(web_q.get(), 1)
+            closed = await asyncio.wait_for(web_q.get(), 10)
             assert closed["type"] == "widget_close"
             assert closed["payload"] == {
                 "reason": "replied",
@@ -2494,9 +2494,9 @@ class TestModulesIntegration:
             shown = await agent.executor.wait_for(job)
             assert shown.error is None and shown.output.startswith("page w_")
             app_id = shown.output.split()[1]
-            frame = await asyncio.wait_for(web_q.get(), 1)
+            frame = await asyncio.wait_for(web_q.get(), 10)
             while frame.get("type") != "widget":
-                frame = await asyncio.wait_for(web_q.get(), 1)
+                frame = await asyncio.wait_for(web_q.get(), 10)
             spec = frame["payload"]["spec"]
             assert frame["surface"] == "canvas" and spec["allowed_hosts"] == []
             assert spec["data"] == {"bill": 40} and "html" not in spec

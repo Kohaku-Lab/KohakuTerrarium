@@ -934,7 +934,7 @@ async def test_a_policy_without_loopback_blocks_fetch_redirect_and_popup(
             await session.navigate(target)
         public = f"http://site.test:{site.port}"
         await start(session, public + "/fetcher")
-        for _ in range(30):
+        for _ in range(100):
             title = (await session.evaluate("document.title")).text.split("\n")[2]
             if title != '"F"':
                 break

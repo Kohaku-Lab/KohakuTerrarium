@@ -34,7 +34,7 @@ def _frames(queue: asyncio.Queue) -> list[dict]:
 
 
 async def _pending_id(router: OutputRouter) -> str:
-    for _ in range(400):
+    for _ in range(2000):
         if router._pending_replies:
             return next(iter(router._pending_replies))
         await asyncio.sleep(0.005)

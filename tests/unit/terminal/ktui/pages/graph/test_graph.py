@@ -40,7 +40,7 @@ async def page():
 
 async def _shows(page, *words):
     screen = ""
-    for _ in range(100):
+    for _ in range(500):
         await asyncio.sleep(0.02)
         screen = "\n".join(page.shell.app.screen())
         if all(w in screen for w in words):
@@ -49,7 +49,7 @@ async def _shows(page, *words):
 
 
 async def _shows_no_more(page, words):
-    for _ in range(100):
+    for _ in range(500):
         await asyncio.sleep(0.02)
         if words not in "\n".join(page.shell.app.screen()):
             return

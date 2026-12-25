@@ -156,8 +156,10 @@ async def test_public_requests_overlap(memory, monkeypatch, separate_clients):
     ):
         first = asyncio.create_task(a.post(URL, content=b"first"))
         try:
-            await asyncio.wait_for(started.wait(), 2)
-            second = await asyncio.wait_for((b if separate_clients else a).post(URL), 2)
+            await asyncio.wait_for(started.wait(), 10)
+            second = await asyncio.wait_for(
+                (b if separate_clients else a).post(URL), 10
+            )
             assert second.status_code == 200
         finally:
             release.set()

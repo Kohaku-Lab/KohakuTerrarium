@@ -207,22 +207,21 @@ class TestRepeat:
         self, made, monkeypatch
     ):
         session, page = made
-        monkeypatch.setattr(run_module, "ENDED_S", 0.5)
+        monkeypatch.setattr(run_module, "ENDED_S", 20)
         shown = page_number(1)
-        clicked_at = []
+        clicked, busy = [], []
 
         def click(**_):
-            clicked_at.append(asyncio.get_running_loop().time())
+            clicked.append(True)
+            busy.extend([True, True])
 
         def look(**_):
-            now = asyncio.get_running_loop().time()
-            busy = clicked_at and now - clicked_at[-1] < 0.4
-            return "- status [ref=e9]: Loading" if busy else shown
+            return "- status [ref=e9]: Loading" if busy and busy.pop() else shown
 
         page.handlers.update(click=click, snapshot=look)
         again = {"kind": "repeat", "steps": [{"kind": "click", **NEXT}], "times": 2}
         result = await session.act([{**again, "until": {"control_gone": NEXT}}])
-        assert "still not so after 2 rounds" in result.text and len(clicked_at) == 2
+        assert "still not so after 2 rounds" in result.text and len(clicked) == 2
 
     async def test_the_end_may_come_after_the_last_look(self, made):
         session, page = made
