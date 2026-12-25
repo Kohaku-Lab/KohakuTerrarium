@@ -5,7 +5,8 @@ The harness opens after the agent starts and closes after it stops. With
 turn and on stop, tagged with the turn and branch it is current to, and handed
 to ``restore_harness`` before the first turn of a resumed session. A state from
 a later turn or another branch (a fork cut earlier) is not restored, nor is one
-from another machine. The user is told with the first turn that began anew.
+from another machine. The user is told with the first turn that began anew, and
+when the harness lost its conversation while it was open (``host.begins_anew``).
 """
 
 import asyncio
@@ -155,7 +156,6 @@ class ExternalHarnessMixin:
             await self.restore_harness(record["state"])
         except Exception as exc:
             self._begin_anew(elsewhere)
-            self.renew_system_prompt()
             logger.warning(
                 "restore_harness() failed; the harness continues fresh",
                 creature=self.config.name,
@@ -183,7 +183,17 @@ class ExternalHarnessMixin:
         self._unasked = unpacked(rows) or self._unasked
 
     def _begin_anew(self, elsewhere: bool) -> None:
+        """The harness knows nothing of before: tell the user, and it the notes again."""
+        self.repeat_notes()
         self._new_conversation = {"kind": NEW_CONVERSATION, "elsewhere": elsewhere}
+
+    def conversation_lost(self) -> None:
+        """Go on with a harness that begins a new conversation by itself; in a turn the
+        user is told at once, else with the next one."""
+        self._begin_anew(elsewhere=False)
+        if self._external_turn_active:
+            self.open_system_prompt()
+            self._tell_new_conversation()
 
     def _tell_new_conversation(self) -> None:
         """Tell, once, that the harness does not know what was said before this turn."""
