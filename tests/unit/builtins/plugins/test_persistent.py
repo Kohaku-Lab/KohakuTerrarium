@@ -73,6 +73,7 @@ class _Agent:
         self.subagent_manager = _Jobs()
         self.session_store = SimpleNamespace(state={})
         self.injected: list[TriggerEvent] = []
+        self.idle_compaction = SimpleNamespace(wakes={})
         self.refreshed = 0
         self.arrived = asyncio.Event()
 
@@ -490,7 +491,11 @@ class TestScheduling:
         first = await _loaded(agent, clock)
         first.set_mode(True)
         first.schedule_wake(600, "check build")
+        # Whoever asks what the agent waits for hears of it while it is planned.
+        wakes_at = agent.idle_compaction.wakes["persistent"]
+        assert wakes_at() == T0 + 600
         await first.on_agent_stop()
+        assert wakes_at() is None
         clock.now += 4200
         await _quiet(agent)
 
