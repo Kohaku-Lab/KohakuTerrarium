@@ -69,6 +69,7 @@ watch(
     delete wantedQuestions[raised.state.value[kind].session_id]
     raised.show(TALKS[kind])
   },
+  { immediate: true },
 )
 const part = ref(takePart(props.creatureNameProp))
 watch(part, (id) => leavePart(props.creatureNameProp, id))

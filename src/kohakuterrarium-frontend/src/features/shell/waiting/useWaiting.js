@@ -210,21 +210,23 @@ function create() {
     }
   }
 
-  /** Show `item` on the page of the creature that Studio keeps its session for; false without one. */
-  async function showInStudio(item, shown) {
+  /** The place in Studio of the creature that Studio keeps the session of `item` for; null without one. */
+  function studioPlaceOf(item) {
     const row = conversations.rows.find((one) => one.runtime_id === item.sessionId)
-    if (!hasStudio.value || row?.kept_by?.kind !== "studio") return false
-    const place = placeIn({ folder: row.kept_by.id })
-    if (!place) return false
-    const question = questionId(item)
-    if (question) wantedQuestions[item.sessionId] = { id: question, show: shown }
-    return openCreatureInStudio(place)
+    return hasStudio.value && row?.kept_by?.kind === "studio"
+      ? placeIn({ folder: row.kept_by.id })
+      : null
   }
 
   /** Show the conversation `item` waits in, a question of `ask` as a whole, at the thing `shown` of it. */
   async function show(item, shown = "") {
     open.value = false
-    if (await showInStudio(item, shown)) return
+    const place = studioPlaceOf(item)
+    if (place) {
+      wantedQuestions[item.sessionId] = { id: questionId(item), show: shown }
+      if (await openCreatureInStudio(place)) return
+      delete wantedQuestions[item.sessionId]
+    }
     setAppMode("terrarium")
     if (item.symbiont) {
       wantedQuestions[item.sessionId] = { id: item.key, show: shown }
