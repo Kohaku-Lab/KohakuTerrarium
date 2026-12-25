@@ -24,6 +24,7 @@ tool of your own and a package, see [First package in Studio](../tutorials/first
 | Give it another name | Click its name at the top |
 | Start a session of it | **Run** at the top right |
 | Make one from a session you have | Right-click the session in the left column → **Make a creature of this** |
+| Keep a team from a session you have | The same menu → **Save this team…** |
 
 Phones do not have Studio.
 
@@ -58,6 +59,9 @@ The parts it changed are marked **changed**. **Before and after** shows the sent
 entries and lines of files that are different, and nothing else. **Take back** makes one part
 what it was and leaves the others.
 
+When its files cannot be read or it does not start after a change, the page says why. **Let the
+keeper mend it** beside it has that repaired.
+
 ## Run it
 
 **Run** starts a session of the creature, like any other session. The dialog shows the
@@ -65,8 +69,11 @@ description of the creature, and with it what it expects to find in the folder y
 
 A creature that wakes by itself says there when it does so next, and so does the empty
 conversation of its session. It wakes while KT is open and its session is running; the desktop
-app may stay in the tray. What you can set under **When it wakes** is described in
-[Configuration](configuration.md).
+app may stay in the tray.
+
+Say to the keeper when it shall wake, or set it yourself under **When it wakes**: **Wake it at
+intervals**, or **Wake it at a time**, every day, on certain weekdays or on certain days of the
+month, the last one too. How that is written in its config is in [Configuration](configuration.md).
 
 A running session keeps what it began with. After a change in Studio, **Run** starts another.
 

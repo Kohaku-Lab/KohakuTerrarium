@@ -505,7 +505,7 @@ KT says how many there are, and they are ended there too.
 phone number. It stands on the login page and wherever KT says that an administrator is needed.
 Everybody who can open the page can read it. In the configuration it is ``contact``.
 
-Logging out removes from the browser what was typed there and not sent, also changes to files and
+Logging out ends all windows and tabs of that browser at once. It removes from the browser what was typed there and not sent, also changes to files and
 Pearls that were not saved, so that nobody who uses the browser next finds it. A login that ran
 out removes nothing.
 

@@ -65,7 +65,8 @@ A creature works in KT, not in the window. It goes on as long as the KT it runs 
 | The lid: the computer sleeps | They stand still and go on when it wakes. **Keep the computer awake** in Settings → **Desktop** prevents that |
 
 Sessions that ran come back when the same KT starts again, and a creature that was in the
-middle of a turn goes on with it. Anything else you open from **History** → **Resume**.
+middle of a turn goes on with it. One that you had paused or stopped stays so. Each is told once which of
+its jobs ended with KT, and what others wrote to it that it had not read. Anything else you open from **History** → **Resume**.
 
 ## When you deleted a session
 
@@ -502,8 +503,10 @@ synchronize this marker with the saved store before the rail refreshes.
 
 Resume is singleflight per saved session: concurrent browser requests share
 one server operation, while cancellation of one waiter does not cancel the
-shared resume. A failed operation can be retried. Cluster resume is all-or-error:
-if any member cannot resume or any saved link cannot be restored, the server
+shared resume. A failed operation can be retried. In a team over several
+machines, members whose machine is away do not hold up the others and
+[join later](laboratory.md#resume). For the others the resume is all-or-error:
+if one of them cannot resume or any saved link cannot be restored, the server
 compensates already resumed members, removes partial runtime metadata, preserves
 the original saved lifecycle, and returns a non-success response rather than a
 degraded partial cluster.
@@ -547,7 +550,9 @@ is merged into another one, that one is pinned.
 The branch button under an answer copies the session up to that answer into a new one and
 opens it. The first session stays as it is. The new one has the files, turns and token
 counts up to there. **View** → **Diff** compares the two, and **Session tree** beside it
-shows what came from what. There is no button for a session on another machine or one that a Gems lives in.
+shows what came from what. The new one starts on the machine of
+the first. There is no button for a team spread over several machines, while that machine is away,
+or for the session a Gems lives in.
 
 ## Projects
 
@@ -568,9 +573,10 @@ its filter shows one project only.
 - **Order:** pinned projects first, then those used last. Drag a project to put it where
   you want it; a new one then comes first. The sessions of a project are dragged the same way.
 - **Move a session to another project** by dragging it there: its creatures work in that
-  folder from then on. A running one moves when its turn has ended. Not possible for
-  sessions on other machines, with [external creatures](external-creatures.md), with
-  creatures in different folders, or with a sandbox that locks the folder.
+  folder from then on. A running one moves when its turn has ended. A
+  session on another machine moves between the projects of that machine while it is connected. Not
+  possible for a team spread over several machines, with [external creatures](external-creatures.md),
+  with creatures in different folders, or with a sandbox that locks the folder.
 - Sessions with no folder (older sessions, terrariums whose creatures use
   different folders) are listed as **unassigned**.
 
