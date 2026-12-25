@@ -1673,9 +1673,6 @@ export default {
   "lab.history.status.elsewhereHint":
     "Ein anderes KT, etwa ein Terminal, hat diese Sitzung geöffnet. Dort weitermachen oder sie dort zuerst schließen.",
   "lab.history.status.coming": "kommt zurück",
-  "lab.history.status.elsewhere": "in einem anderen KT offen",
-  "lab.history.status.elsewhereHint":
-    "Ein anderes KT auf diesem Computer hat diese Sitzung offen; dort geht es weiter",
   "lab.history.status.comingHint":
     "Der Server ist wieder gestartet und stellt diese Sitzung wieder her",
   "lab.history.turns": ({ n }) => (n === 1 ? "1 Runde" : `${n} Runden`),

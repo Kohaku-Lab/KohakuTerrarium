@@ -98,3 +98,14 @@ def test_a_real_path_follows_links(tmp_path):
     folder = tmp_path / "folder"
     folder.mkdir()
     assert real_path(tmp_path / "x" / ".." / "folder") == folder.resolve()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="network paths of Windows")
+def test_a_share_that_does_not_answer_keeps_its_path(monkeypatch):
+    def gone(self, strict=False):
+        raise OSError(22, "network name no longer available", str(self), 64)
+
+    monkeypatch.setattr(Path, "resolve", gone)
+    assert str(real_path(r"\\server\share\a.txt")) == r"\\server\share\a.txt"
+    with pytest.raises(OSError):
+        real_path(r"C:\a.txt")
