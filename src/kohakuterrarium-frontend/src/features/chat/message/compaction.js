@@ -42,6 +42,12 @@ export function writerOf(event) {
   return { ...(name && { writtenBy: name }), ...(failed && { failedModel: failed }) }
 }
 
+/** What made KT compact, when nobody asked for it and it was not full, and the error that ended it. */
+export function whyOf(event) {
+  const { because, error } = event
+  return { ...(because && { because }), ...(error && { error }) }
+}
+
 /** The row that is still running, of `round` if there is one. */
 export function runningRow(rows, round) {
   const running = rows.filter((row) => row.role === "compact" && row.status === "running")

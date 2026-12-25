@@ -2450,10 +2450,11 @@ describe("chat store — compact round handling", () => {
     const { messages: replayed } = _replayEvents(
       [],
       [
-        { type: "compact_start", round: 9 },
+        { type: "compact_start", round: 9, because: "idle" },
         {
           type: "compact_complete",
           round: 9,
+          because: "idle",
           summary: "summary text",
           messages_compacted: 7,
         },
@@ -2467,6 +2468,7 @@ describe("chat store — compact round handling", () => {
       summary: "summary text",
       status: "done",
       messagesCompacted: 7,
+      because: "idle",
     })
   })
 
@@ -2478,12 +2480,14 @@ describe("chat store — compact round handling", () => {
     chat._handleActivity("main", {
       activity_type: "compact_start",
       round: 3,
+      because: "idle",
     })
-    expect(chat.messagesByTab.main[0].status).toBe("running")
+    expect(chat.messagesByTab.main[0]).toMatchObject({ status: "running", because: "idle" })
     chat._handleActivity("main", {
       activity_type: "compact_skipped",
       round: 3,
       reason: "conversation_changed",
+      error: "away",
     })
 
     expect(chat.messagesByTab.main).toHaveLength(1)
@@ -2492,6 +2496,7 @@ describe("chat store — compact round handling", () => {
       round: 3,
       status: "skipped",
       reason: "conversation_changed",
+      error: "away",
     })
   })
 

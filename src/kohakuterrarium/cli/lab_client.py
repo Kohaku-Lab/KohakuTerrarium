@@ -43,6 +43,7 @@ from kohakuterrarium.llm.profiles.api_keys import (
     register_api_key_resolver,
 )
 from kohakuterrarium.llm.presets.store import set_remote_default
+from kohakuterrarium.llm.profiles import compact_idle
 from kohakuterrarium.llm.profiles.compact_model import follow_host
 from kohakuterrarium.llm.codex.auth import (
     clear_codex_lender,
@@ -226,6 +227,7 @@ async def running_worker(
         prepare_shared_models=parts.runtime.prepare_shared_models,
     )
     follow_host(parts.runtime.host_compact_model)
+    compact_idle.follow_host(parts.runtime.host_compact_when_idle)
     session_summary.follow_host(parts.runtime.host_summary_settings)
     track_summaries(engine)
     StudioCatalogAdapter(client)
