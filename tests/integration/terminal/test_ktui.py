@@ -2493,6 +2493,10 @@ class TestKtuiWorkflow:
             # ctrl+k on a page: esc gives the keys back to the control that had them
             await says("Your KT", "Plugins", "Providers")
             await asyncio.sleep(0.2)
+            # Many notices below it leave the list less room, until they go.
+            await _until(
+                lambda: "more · ctrl+end" not in _page_text(app), "the whole list"
+            )
             before = _page(app)
             app.inject({"key": "ctrl+k"})
             await _until(lambda: "/new" in "\n".join(app.screen()), "the palette")
