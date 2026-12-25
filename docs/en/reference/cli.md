@@ -318,8 +318,9 @@ comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
 ### `kt doctor`
 
 Check the setup: config folder, installed packages, the libraries of KT itself, terminal
-commands, desktop window support, and the default model. Exit code `0` only when every check
-passed. After the checks it lists what is open: the same list as **Settings →
+commands, desktop window support, and the default model. Exit code `0` only when no check
+failed: what is only not set up yet, such as the model of a new installation, is marked with `–` and
+fails nothing. After the checks it lists what is open: the same list as **Settings →
 Check**, read from the servers that run on this computer, or from the computer
 itself when none runs. The list never changes the exit code.
 
