@@ -59,6 +59,7 @@ export default defineComponent({
     processingActions: { type: Array, default: () => [] },
     // The line stands still, for a wait during which nothing works.
     processingStill: { type: Boolean, default: false },
+    processingQuiet: { type: Boolean, default: false },
     reconnecting: { type: Boolean, default: false },
     reconnectLabel: { type: String, default: "" },
     partial: { type: Boolean, default: false },
@@ -303,7 +304,10 @@ export default defineComponent({
             "div",
             {
               key: "sentinel:processing",
-              class: ["kt-transcript-processing", { "is-still": props.processingStill }],
+              class: [
+                "kt-transcript-processing",
+                { "is-still": props.processingStill, "is-quiet": props.processingQuiet },
+              ],
             },
             [
               h("span", { class: "kt-transcript-processing__dot", "aria-hidden": "true" }),

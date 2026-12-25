@@ -232,6 +232,7 @@ def _pip_install_to(target: Path, source: str, extras: str) -> None:
         "-m",
         "pip",
         "install",
+        "--compile",
         "--no-warn-script-location",
         "--target",
         str(target),
@@ -259,13 +260,16 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def _without_caches(entry: tarfile.TarInfo) -> tarfile.TarInfo | None:
-    """Leave out compiled caches; Python writes them when a module is first used."""
-    return None if entry.name.endswith(("/__pycache__", ".pyc")) else entry
+def _in_whole_seconds(entry: tarfile.TarInfo) -> tarfile.TarInfo:
+    """Keep the time as bytecode names it, which takes no header of its own."""
+    entry.mtime = int(entry.mtime)
+    return entry
 
 
 def _pack_tarball(root: Path, tarball: Path, *, use_zstd: bool) -> None:
     """Pack ``root``'s **contents** (not ``root`` itself) into a tarball.
+
+    The bytecode of its modules goes with them, so that a first start compiles nothing.
 
     The launcher extracts straight into ``runtime/versions/<v>/`` and
     expects ``site-packages/`` + ``manifest.json`` at the top level —
@@ -283,11 +287,13 @@ def _pack_tarball(root: Path, tarball: Path, *, use_zstd: bool) -> None:
             with cctx.stream_writer(dst) as compressor:
                 with tarfile.open(fileobj=compressor, mode="w|") as tar:
                     for child in children:
-                        tar.add(str(child), arcname=child.name, filter=_without_caches)
+                        tar.add(
+                            str(child), arcname=child.name, filter=_in_whole_seconds
+                        )
     else:
         with tarfile.open(str(tarball), mode="w:gz", compresslevel=9) as tar:
             for child in children:
-                tar.add(str(child), arcname=child.name, filter=_without_caches)
+                tar.add(str(child), arcname=child.name, filter=_in_whole_seconds)
 
 
 def main() -> int:

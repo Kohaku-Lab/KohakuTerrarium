@@ -69,6 +69,20 @@ def away_at(pending: Pending) -> str:
     return getattr(pending.router, "away_at", "")
 
 
+def after(pending: Pending) -> str:
+    """What the user is told of the time after the answer: that its machine gets it later,
+    or where the rest is done; else empty."""
+    if machine := away_at(pending):
+        return say("{machine} gets the answer once it is back", machine=machine)
+    return getattr(pending.router, "then", "")
+
+
+def _outsider(pending: Pending) -> str:
+    """The name of who asks when they are not in the session on screen, else empty."""
+    outside = getattr(pending.view, "is_outside", False)
+    return pending.view.name if outside else ""
+
+
 class LocalRouter:
     """Takes the reply to a question ktui itself asks."""
 
@@ -408,7 +422,7 @@ class Interactions:
 
     def _who(self, pending: Pending) -> str:
         """Who asks, where that can be more than one."""
-        return pending.view.name if self.shell.multi else ""
+        return pending.view.name if self.shell.multi else _outsider(pending)
 
     def _place(self, pending: Pending) -> str:
         """Such as "2 of 3" among those answered since the queue was empty and those that
@@ -431,10 +445,8 @@ class Interactions:
 
     def _hint(self, pending: Pending, opened: bool) -> str:
         said = [say("answer below") if opened else say(self._keys())]
-        if machine := away_at(pending):
-            said.append(
-                say("{machine} gets the answer once it is back", machine=machine)
-            )
+        if then := after(pending):
+            said.append(then)
         elif not pending.waits:
             said.append(say("it goes on without the answer"))
         if self.count > 1 and not opened:
@@ -662,7 +674,7 @@ class Interactions:
         action_id, values = asked.reply_of(answer)
         values |= remarks
         self._reply(pending, action_id, values)
-        if action_id == NO and not pending.waits and not away_at(pending):
+        if action_id == NO and not pending.waits and not after(pending):
             text = f"{pending.title} · {pending.answer(action_id, values)}"
             pending.view.render("notice", text, "muted", None)
 
@@ -692,9 +704,10 @@ class Interactions:
             question = str(pending.spec["question_id"])
             self._newest[question].said = pending.answer(action_id, values)
         self._drop(pending)
-        if machine := away_at(pending):
-            waits = say("{machine} gets the answer once it is back", machine=machine)
-            text = f"{pending.title} · {pending.answer(action_id, values)} · {waits}"
+        if then := after(pending):
+            answer = pending.answer(action_id, values)
+            said = filter(None, (_outsider(pending), pending.title, answer, then))
+            text = " · ".join(said)
             pending.view.render("notice", text, "muted", None)
         self._send(pending, action_id, values)
         if not isinstance(pending.router, LocalRouter):

@@ -452,6 +452,7 @@ function mapConversation(data, hostScope) {
     project: data.project || null,
     kept_by: data.kept_by || null,
     called: data.called || {},
+    generation: data.generation || null,
     started_by: data.started_by || "",
     turn: data.turn || null,
     waiting: data.waiting || [],

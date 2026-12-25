@@ -179,6 +179,10 @@ turn; the error carries the time as `returns_at`. The limits of `core/terminatio
 idle time of `run_until_settled` stand still with `OutageDesk.waits`. A request that is only
 sent again begins no new round, so the tries leave nothing in the session.
 
+A request without an answer yet is not such a wait. `agent.silence`, a `SilenceDesk`
+(`core/silence.py`), tells the output `service_silence` when one has been out for 20 seconds, its
+own or that of a sub-agent, and again when the service gives a sign or begins to answer.
+
 ## Constructor order
 
 `Agent.__new__` first picks the class: a plain `Agent(...)` whose selected
