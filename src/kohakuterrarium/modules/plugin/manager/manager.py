@@ -31,6 +31,7 @@ from kohakuterrarium.modules.plugin.tool_visibility import (
     ToolVisibilityCollectorMixin,
 )
 from kohakuterrarium.utils.file.computer import GONE, NO_DRIVE
+from kohakuterrarium.utils.language import with_words
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -255,7 +256,10 @@ class PluginManager(
                 "enabled": getattr(p, "name", "") not in self._disabled,
                 "description": getattr(p, "description", ""),
                 "description_i18n": getattr(p, "description_i18n", {}),
-                "schema": self.ask(p, "option_schema") or {},
+                "schema": with_words(
+                    self.ask(p, "option_schema") or {},
+                    getattr(p, "option_words", {}),
+                ),
                 "options": self.ask(p, "get_options") or {},
                 "standing": self.ask(p, "standing") or "",
                 "gaps": list(self.ask(p, "gaps") or ()),

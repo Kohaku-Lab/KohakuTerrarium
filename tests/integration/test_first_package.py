@@ -2,6 +2,7 @@
 part of it is wrong."""
 
 import asyncio
+import json
 import re
 import shlex
 import shutil
@@ -43,6 +44,13 @@ def _write_tutorial(folder: Path, language: str = "en") -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, "utf-8")
     return folder / "shopkit"
+
+
+def _write_words(package: Path, language: str, words: dict | str) -> None:
+    """The texts of the package for its modules in ``language``."""
+    text = words if isinstance(words, str) else json.dumps(words, indent=2)
+    (package / "module_words").mkdir(exist_ok=True)
+    (package / "module_words" / f"{language}.json").write_text(text, "utf-8")
 
 
 def _forget_its_code() -> None:
@@ -243,19 +251,41 @@ async def test_a_function_and_ready_objects_are_parts_too(package):
 
 
 async def test_its_words_and_settings_are_shown(package):
-    """What the manifest says in another language, in the modules of a creature and in the
-    terminal, and the settings of its plugin in Studio."""
+    """What the package says in another language, in the modules of a creature, in the
+    terminal and in Studio: of its parts, and of the settings of its plugin."""
     for part in ("class: ReserveTool", "class: OrderLimit"):
         said = "description_i18n: {ja: 'KOTOBA'}"
         _change(package, MANIFEST, part, f"{part}\n    {said}")
+    limit = "settings.moduleInfo.plugin.order_limit"
+    _write_words(package, "ja", {f"{limit}.most.label": "SUU", limit: "not this one"})
+    _write_words(package, "de", {"settings.moduleField.most.doc": "WIE VIELE"})
+    _write_words(package, "ko", "{ this is no JSON")
     async with Terrarium() as engine:
         clerk = await engine.add_creature(CLERK, llm=ScriptedLLM(["ok"]), io="headless")
-        rows = await LocalTerrariumService(engine).list_modules(clerk.creature_id)
+        service = LocalTerrariumService(engine)
+        rows = await service.list_modules(clerk.creature_id)
+        opened = await service.get_module_options(
+            clerk.creature_id, "plugin", "order_limit"
+        )
     shown = {one["name"]: one for one in rows}
     for name in ("reserve", "order_limit"):
         assert ModuleWords(shown[name], "ja").about == "KOTOBA"
         assert ModuleWords(shown[name], "de").about == shown[name]["description"]
     declared = plugin_schema("order_limit", "shopkit.plugins.order_limit")
+    for schema in (
+        shown["order_limit"]["schema"],
+        opened["schema"],
+        declared["schema"],
+    ):
+        spec = schema["most"]
+        for language, label, doc in (
+            ("ja", "SUU", spec["doc"]),
+            ("de", None, "WIE VIELE"),
+            ("ko", None, spec["doc"]),
+        ):
+            words = ModuleWords(shown["order_limit"], language)
+            assert words.option("most", "label", spec) == label
+            assert words.option("most", "doc", spec) == doc
     assert declared["schema"]["most"]["type"] == "int"
     assert plugin_schema("order_limit", "another.module") is None
 
@@ -307,6 +337,29 @@ def _named_lines(said: str, root: Path) -> list[str]:
             lines = (root.parent / place[1]).read_text("utf-8").splitlines()
             found.append(lines[int(place[2]) - 1])
     return found
+
+
+def test_the_check_names_words_that_fit_nothing(package, monkeypatch, capsys):
+    """They are notes: the package works without them."""
+    limit = "settings.moduleInfo.plugin.order_limit"
+    wrong = {
+        f"{limit}.mots.label": "x",
+        "settings.moduleInfo.tool.resreve": "x",
+        "settings.moduleValue.never": "x",
+        f"{limit}.most.placeholder": 5,
+    }
+    right = {f"{limit}.most.doc": "x", "settings.moduleInfo.tool.reserve": "x"}
+    _write_words(package, "de", {**right, **wrong})
+    _write_words(package, "zh", {})
+    _write_words(package, "ja", '{\n  "a": 1,,\n}')
+    said = kt_here(monkeypatch, capsys)("validate", "shopkit")
+    notes = [line for line in said.splitlines() if "module_words" in line]
+    for key in wrong:
+        assert sum(f"`{key}`" in line for line in notes) == 1, key
+    assert f"did you mean `{limit}.most.label`" in said
+    assert any("zh.json:1:" in line for line in notes)
+    assert any("ja.json:2:" in line for line in notes)
+    assert len(notes) == len(wrong) + 2
 
 
 def test_the_check_names_every_fault_with_its_line(package, monkeypatch, capsys):

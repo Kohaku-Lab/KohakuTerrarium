@@ -56,6 +56,7 @@ def _inventory_native_tools(
             "type": "native_tool",
             "name": entry["name"],
             "description": entry.get("description", ""),
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),
