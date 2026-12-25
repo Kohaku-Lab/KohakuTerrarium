@@ -662,6 +662,8 @@ spawn:
 { "first": 16, "ratio": 0.5 }
 ```
 
+[工作节点](../guides/laboratory.md#对每台机器都有效的设置)上的生物用主机的值。
+
 被派生的生物，自己的设置只看 `limit`，而且只能降低规则给它的数字。见
 [特权节点](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
 

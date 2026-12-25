@@ -118,6 +118,25 @@ def held_answers(service: Any, creature_id: str) -> list[dict[str, Any]]:
     ]
 
 
+def answers_held(service: Any) -> set[str]:
+    """The ids of all questions with an answer that waits for a machine."""
+    given = (answers_before(message.body["frame"]) for message in _held(service))
+    return {str(one.get("event_id")) for answers in given for one in answers}
+
+
+def held_now(service: Any) -> list[Any]:
+    """What tells one state of all that waits for machines from another."""
+    return [
+        [
+            message.target,
+            message.body["frame"].get("event_id"),
+            message.typed_at,
+            answers_before(message.body["frame"]),
+        ]
+        for message in _held(service)
+    ]
+
+
 def addressee(service: Any, session_id: str, called: str) -> tuple[str, str] | None:
     """The creature id and machine of an input that waits, by the names it was sent to.
 
@@ -175,8 +194,10 @@ __all__ = [
     "ChatPlace",
     "addressee",
     "answers_alone",
+    "answers_held",
     "confirmed_as",
     "held_answers",
+    "held_now",
     "input_message",
     "inputs_of_session",
     "saved_addressee",
