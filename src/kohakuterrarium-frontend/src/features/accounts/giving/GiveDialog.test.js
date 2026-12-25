@@ -63,10 +63,12 @@ it("stays open when the copy was not given, and closes with it", async () => {
 it("tells what did not come along until the user closes it", async () => {
   await opens()
   server.without = { left: ["ruler"], pictures: ["gone.png"], away: "greenhouse" }
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
   await givesToMira()
+  vi.advanceTimersByTime(3_600_000)
+  vi.useRealTimers()
   const [told] = useNotificationsStore().toasts
   for (const word of ["ruler", "gone.png", "greenhouse"]) expect(told.body).toContain(word)
-  expect(told.timeoutMs).toBe(0)
 })
 
 it("names what comes from outside the folder before anything can be given", async () => {

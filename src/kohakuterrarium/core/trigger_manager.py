@@ -79,6 +79,8 @@ class TriggerManager:
         self._resume_gate.set()
         # The agent attaches persistence after session initialization.
         self._session_store: Any = None
+        # The store of a session that comes back, while it is not attached yet.
+        self.returns_to: Any = None
         self._agent_name: str = ""
         # Saved triggers that are not made here and stay in the session.
         self.only_kept: list[dict[str, Any]] = []
@@ -305,7 +307,8 @@ class TriggerManager:
     @property
     def clock_rests(self) -> bool:
         """Whether the session wants its creatures not to be woken by a clock."""
-        meta = getattr(self._session_store, "meta", None)
+        store = self.returns_to if self._session_store is None else self._session_store
+        meta = getattr(store, "meta", None)
         try:
             return meta is not None and bool(meta.get(CLOCK_RESTS))
         except Exception as e:
