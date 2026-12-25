@@ -463,6 +463,8 @@ class AgentEventLoopMixin:
                 payload["pending_id"] = pending_id
             if request_id := primary.context.get("request_id"):
                 payload["request_id"] = request_id
+            if way := way_said(primary):
+                payload["way"] = way
             await self.output_router.emit(
                 OutputEvent(type="user_input", content=content, payload=payload)
             )

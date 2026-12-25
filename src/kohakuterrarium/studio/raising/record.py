@@ -82,6 +82,13 @@ class Records:
             if path
         }
 
+    def under(self, folder: str | Path) -> list[Raised]:
+        """The records of the creatures whose folders are in ``folder``."""
+        home = _key(folder)
+        return [
+            one for one in self._known.values() if _key(Path(one.folder).parent) == home
+        ]
+
     def forget(self, folder: str | Path) -> None:
         self._known.pop(_key(folder), None)
 

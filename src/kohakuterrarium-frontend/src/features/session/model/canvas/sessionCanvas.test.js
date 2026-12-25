@@ -279,6 +279,18 @@ describe("session canvas", () => {
     },
   )
 
+  it("goes on showing the pearl of a creature that another window gave another name", async () => {
+    listed = { c1: [pearl("w1")] }
+    const { canvas, instance, ctx } = await open()
+    canvas.show("pearl:lead:w1")
+    expect(canvas.active.value.key).toBe("pearl:lead:w1")
+    ctx.chat._rootSourceName = "chief"
+    instance.value = { ...instance.value, creatures: [{ name: "chief", creature_id: "c1" }] }
+    await flushPromises()
+    expect(canvas.active.value.key).toBe("pearl:chief:w1")
+    expect(ctx.side.value.kind).toBe("canvas")
+  })
+
   it("follows new versions unless an earlier one was chosen", async () => {
     listed.c1 = [pearl("w1", 2)]
     const { canvas, made } = await open()

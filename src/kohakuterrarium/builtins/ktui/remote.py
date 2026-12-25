@@ -413,7 +413,7 @@ class RemoteSession(FrameDispatch):
             await self._refresh(announce)
 
     async def _refresh(self, announce: bool) -> None:
-        before = self.session_id
+        session = self.session_id
         try:
             listed = await self._members()
         except NotRunning as exc:
@@ -425,7 +425,7 @@ class RemoteSession(FrameDispatch):
             raise
         self.running = True
         seen, met = set(), []
-        moved = changed = self.session_id != before
+        moved = changed = self.session_id != session
         for info in listed:
             cid = str(info.get("creature_id") or info.get("agent_id") or "")
             if not cid:
@@ -433,9 +433,10 @@ class RemoteSession(FrameDispatch):
             seen.add(cid)
             self.moved.pop(cid, None)
             if (creature := self.creatures.get(cid)) is not None:
-                was_away, heard = absence_of(creature) is not None, creature.hearing
+                was_away = absence_of(creature) is not None
+                before = creature.name, creature.hearing
                 creature.update(info)
-                changed = changed or creature.hearing != heard
+                changed = changed or (creature.name, creature.hearing) != before
                 away = absence_of(creature) is not None
                 if away:
                     creature.agent.processing = False
@@ -468,8 +469,11 @@ class RemoteSession(FrameDispatch):
             channels = []
         names = {c.get("name") for c in self.channels}
         self.channels = [c for c in channels or [] if c.get("name")]
+        there = {c["name"] for c in self.channels}
         for c in self.channels:
-            self.channel_history.setdefault(c["name"], [])
+            said = self.channel_history.setdefault(c["name"], [])
+            for former in {*(c.get("former_names") or ())} - there:
+                said[:0] = self.channel_history.pop(former, [])
         moved = moved or names != {c.get("name") for c in self.channels}
         if (moved or changed) and announce:
             self._publish(
@@ -637,8 +641,9 @@ class RemoteSession(FrameDispatch):
         """Keeps the socket up until :meth:`close`, reconnecting after a drop."""
         failures = 0
         first = True
-        followed = (self._poll(), follow_news(self), self.line.watch())
+        followed = (self._poll(), self.line.watch())
         beside = [asyncio.create_task(one) for one in followed]
+        news = asyncio.create_task(follow_news(self))
         try:
             while not self._closed:
                 try:
@@ -692,6 +697,9 @@ class RemoteSession(FrameDispatch):
                     self._old_clients.append(self.http)
                     self.http = self._client()
                     self.line.drop()
+                    # its socket went the same way, and may not notice for long
+                    news.cancel()
+                    news = asyncio.create_task(follow_news(self))
                 if not self.connected:
                     # an attempt failed: whatever comes next is a real reconnect
                     self._rejoining = False
@@ -702,7 +710,7 @@ class RemoteSession(FrameDispatch):
                 await self._pause(RETRY_PAUSES[min(failures, len(RETRY_PAUSES) - 1)])
                 failures += 1
         finally:
-            for task in beside:
+            for task in (*beside, news):
                 task.cancel()
 
     async def _pause(self, seconds: float) -> None:

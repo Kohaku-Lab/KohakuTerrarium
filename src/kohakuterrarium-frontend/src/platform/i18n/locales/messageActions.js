@@ -3,6 +3,7 @@
 export default {
   en: {
     "chat.you": "You",
+    "chat.byKeeper": "Asked by your keeper",
     "chat.openInCanvas": "Open in canvas",
     "chat.copy": "Copy",
     "chat.copyDone": "Copied!",
@@ -31,6 +32,7 @@ export default {
   },
   "zh-CN": {
     "chat.you": "你",
+    "chat.byKeeper": "飼育員代你問的",
     "chat.openInCanvas": "在画布中打开",
     "chat.copy": "复制",
     "chat.copyDone": "已复制！",
@@ -58,6 +60,7 @@ export default {
   },
   "zh-TW": {
     "chat.you": "你",
+    "chat.byKeeper": "饲育员代你问的",
     "chat.openInCanvas": "在畫布中開啟",
     "chat.copy": "複製",
     "chat.copyDone": "已複製！",
@@ -90,6 +93,7 @@ export default {
       "このメッセージには複数の文章が入り交じっているため、まとめて編集できません。添付の変更や、そのままの保存はできます。",
 
     "chat.you": "あなた",
+    "chat.byKeeper": "飼育員が代わりに質問",
     "chat.openInCanvas": "キャンバスで開く",
     "chat.copy": "コピー",
     "chat.copyDone": "コピーしました",
@@ -119,6 +123,7 @@ export default {
       "이 메시지에는 여러 텍스트 블록이 섞여 있어 합쳐서 편집할 수 없습니다. 첨부 파일을 바꾸거나 그대로 저장할 수는 있습니다.",
 
     "chat.you": "나",
+    "chat.byKeeper": "사육사가 대신 질문",
     "chat.openInCanvas": "캔버스에서 열기",
     "chat.copy": "복사",
     "chat.copyDone": "복사됨",
@@ -148,6 +153,7 @@ export default {
       "Diese Nachricht besteht aus mehreren verschachtelten Textblöcken und lässt sich nicht am Stück bearbeiten. Anhänge ändern oder unverändert speichern geht weiterhin.",
 
     "chat.you": "Du",
+    "chat.byKeeper": "Vom Pfleger gefragt",
     "chat.openInCanvas": "Im Canvas öffnen",
     "chat.copy": "Kopieren",
     "chat.copyDone": "Kopiert!",

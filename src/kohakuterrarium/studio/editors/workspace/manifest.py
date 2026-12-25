@@ -138,7 +138,7 @@ def _told_facts(cfg_path: Path, cfg: Any) -> dict:
                 "prompt": t.prompt or "",
                 **{
                     key: value
-                    for key in ("daily_at", "hourly_at", "every_minutes")
+                    for key in ("daily_at", "hourly_at", "every_minutes", "days")
                     if (value := (t.options or {}).get(key)) is not None
                 },
             }
