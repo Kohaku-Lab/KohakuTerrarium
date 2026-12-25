@@ -122,14 +122,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{service} hat {n} Bilder abgelehnt, darum macht der Sub-Agent {agent} ohne sie weiter.",
     ),
     "{service} refused {n} picture, so the side question goes on without it.": (
-        "{service} 拒絕了 {n} 張圖片，所以「順便問一下」略過它繼續做下去。",
+        "{service} 拒絕了 {n} 張圖片，所以順便問的那段略過它繼續做下去。",
         "{service} 拒绝了 {n} 张图片，所以“顺便问一下”跳过它继续做下去。",
         "{service} が画像 {n} 枚を拒否したため、サイド会話はそれなしで続けます。",
         "{service}에서 이미지 {n}장을 거부하여 곁가지 질문은 이미지 없이 계속됩니다.",
         "{service} hat {n} Bild abgelehnt, darum geht die Nebenfrage ohne es weiter.",
     ),
     "{service} refused {n} pictures, so the side question goes on without them.": (
-        "{service} 拒絕了 {n} 張圖片，所以「順便問一下」略過它們繼續做下去。",
+        "{service} 拒絕了 {n} 張圖片，所以順便問的那段略過它們繼續做下去。",
         "{service} 拒绝了 {n} 张图片，所以“顺便问一下”跳过它们继续做下去。",
         "{service} が画像 {n} 枚を拒否したため、サイド会話はそれらなしで続けます。",
         "{service}에서 이미지 {n}장을 거부하여 곁가지 질문은 이미지 없이 계속됩니다.",
@@ -164,14 +164,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{service} hat {n} Aufnahmen abgelehnt, darum macht der Sub-Agent {agent} ohne sie weiter.",
     ),
     "{service} refused {n} recording, so the side question goes on without it.": (
-        "{service} 拒絕了 {n} 段錄音或影片，所以「順便問一下」略過它繼續做下去。",
+        "{service} 拒絕了 {n} 段錄音或影片，所以順便問的那段略過它繼續做下去。",
         "{service} 拒绝了 {n} 段录音或视频，所以“顺便问一下”跳过它继续做下去。",
         "{service} が音声・動画 {n} 件を拒否したため、「ちなみに」の質問はそれなしで続けます。",
         "{service}에서 음성·동영상 {n}개를 거부해 곁가지 질문이 그것 없이 계속합니다.",
         "{service} hat {n} Aufnahme abgelehnt, darum geht die Nebenfrage ohne sie weiter.",
     ),
     "{service} refused {n} recordings, so the side question goes on without them.": (
-        "{service} 拒絕了 {n} 段錄音或影片，所以「順便問一下」略過它們繼續做下去。",
+        "{service} 拒絕了 {n} 段錄音或影片，所以順便問的那段略過它們繼續做下去。",
         "{service} 拒绝了 {n} 段录音或视频，所以“顺便问一下”跳过它们继续做下去。",
         "{service} が音声・動画 {n} 件を拒否したため、「ちなみに」の質問はそれらなしで続けます。",
         "{service}에서 음성·동영상 {n}개를 거부해 곁가지 질문이 그것들 없이 계속합니다.",

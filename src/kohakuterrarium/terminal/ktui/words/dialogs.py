@@ -10,7 +10,7 @@ WORDS = {
         "es läuft nichts",
     ),
     "Creatures · jobs · approvals": (
-        "生物 · job · 等你同意",
+        "生物 · 工作 · 等你同意",
         "生物 · 任务 · 确认",
         "クリーチャー · ジョブ · 承認",
         "크리처 · 작업 · 승인",
@@ -53,7 +53,7 @@ WORDS = {
         "? {count} warten · F2",
     ),
     "that job already finished": (
-        "這個 job 已經跑完了",
+        "這個工作已經跑完了",
         "这个任务已经结束",
         "そのジョブはもう終わっています",
         "이미 끝난 작업입니다",
@@ -67,7 +67,7 @@ WORDS = {
         "dieser Sub-Agent steht nicht mehr in der Liste",
     ),
     "this job cannot move to the background": (
-        "這個 job 沒辦法移到背景",
+        "這個工作沒辦法移到背景",
         "这个任务不能移到后台",
         "このジョブはバックグラウンドへ移せません",
         "이 작업은 백그라운드로 옮길 수 없습니다",
@@ -89,7 +89,7 @@ WORDS = {
     ),
     # ktui's commands
     "creatures, sub-agents, jobs and approvals (↓ from the input)": (
-        "生物、sub-agent、job 和等你同意的（在輸入框按 ↓）",
+        "生物、sub-agent、工作和等你同意的（在輸入框按 ↓）",
         "生物、子代理、任务和确认（输入框按 ↓）",
         "クリーチャー、サブエージェント、ジョブ、承認（入力欄で ↓）",
         "크리처, 하위 에이전트, 작업, 승인(입력란에서 ↓)",

@@ -63,7 +63,7 @@ TEXTS: dict[str, str] = {
     "check.answer.loading": "等待 {model} 回答。模型如果要先載入，可能需要一分鐘。",
     "sign_in.code": "打開 {url}\n輸入代碼 {code}。"
     "只有在你自己從 KohakuTerrarium 開始這次登入時才繼續。如果這個代碼是某個網站或別人給你的，請取消。",
-    "sign_in.browser": "在這個網頁同意：{url}",
+    "sign_in.browser": "到這個網頁同意授權：{url}",
     "sign_in.paste": "然後貼上頁面顯示的代碼。",
     "sign_in.waiting": "等你在瀏覽器完成。",
     "models.choose": "KT 要用哪個模型？",

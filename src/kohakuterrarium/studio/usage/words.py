@@ -164,7 +164,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "answers": ("回答", "回答", "回答", "답변", "Antworten"),
     "compaction": ("壓縮", "压缩", "圧縮", "압축", "Verdichtung"),
     "side conversations (/btw)": (
-        "旁邊那段對話（/btw）",
+        "順便問（/btw）",
         "旁支对话（/btw）",
         "サイド会話（/btw）",
         "곁가지 대화(/btw)",

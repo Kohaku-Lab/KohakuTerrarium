@@ -808,7 +808,7 @@ WORDS = {
         "wird gelesen…",
     ),
     "⟳ drive turn · {kind} {id}": (
-        "⟳ Drive 的一輪 · {kind} {id}",
+        "⟳ Drive 觸發 · {kind} {id}",
         "⟳ 驱力的一轮 · {kind} {id}",
         "⟳ ドライブのターン · {kind} {id}",
         "⟳ 드라이브 턴 · {kind} {id}",
