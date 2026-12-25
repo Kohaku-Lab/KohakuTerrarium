@@ -1,8 +1,9 @@
 """What a Gem reads when it wakes up."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
+from datetime import tzinfo
 from functools import partial
-from typing import Any
+from typing import Any, NamedTuple
 
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.plan import FIRST, LOOK, MORNING
@@ -13,8 +14,14 @@ from kohakuterrarium.studio.manage.record.work import WorkItem
 
 LATE_S = 20 * 60
 NEWS_SHOWN = 20
+UNOPENED_SHOWN = 5
+FILES_SHOWN = 8
 # Wakes for nothing in particular.
 _FREE = {MORNING, LOOK}
+_SHORTENED = """
+Of what your tools returned at earlier wakes only the first lines are left above. What has
+changed since you learn from what is there now, held against your notes, the history of the
+project or the full text in search_history."""
 _FIRST = """
 This is your first wake, and your user is probably looking at your page. Look around and
 do a first piece of work if there is one. End your turn with two or three sentences to
@@ -34,7 +41,16 @@ _HAPPENED = {
     "cut_off": "{creature} was at work when KT ended on its machine and is back without "
     "going on; a message has it go on",
     "message": "{creature} writes to you",
+    "manager": "{creature}, who looks after this KT as you do, writes to you. If it asks "
+    "for something, answer with kt_send to {creature}; else it expects nothing",
 }
+
+
+class Written(NamedTuple):
+    """The files of one folder that were written since the last wake, newest first."""
+
+    folder: str
+    files: list[tuple[float, str]]
 
 
 def wake_text(
@@ -47,11 +63,19 @@ def wake_text(
     items: Iterable[WorkItem],
     states: dict[str, str],
     held: Iterable[str] = (),
+    shortened: bool = False,
+    written: Iterable[Written] = (),
+    unopened: Sequence[str] = (),
+    around: tuple[str, str] = ("", ""),
 ) -> str:
     """The text of one wake: time, why, what happened, and the list.
 
     ``since`` is when the earliest reason was due; ``states`` tells for a session
     file what its session does now; ``held`` says what of its words waits in KT.
+    ``unopened`` are the results nobody opened yet, newest first. ``shortened``:
+    of what its tools returned earlier only the first lines are left. ``written``
+    tells what became of the folders it looks after. ``around`` is what runs, and
+    which sessions have something new since the last finished wake.
     """
     zone = zone_of(gem.settings.timezone)
     moment = local(now, zone)
@@ -69,9 +93,26 @@ def wake_text(
         if len(news) > NEWS_SHOWN:
             lines.append(f"- {len(news) - NEWS_SHOWN} earlier events are left out")
         lines += [_news_line(entry) for entry in news[-NEWS_SHOWN:]]
+    if told := [_written_line(one, zone) for one in written]:
+        lines += ["\nFiles written since your last wake, by whoever:", *told]
     lines += held
     lines.append("\nYour list:")
     lines += work_lines(items, states, partial(say_rule, zone=zone)) or ["- empty"]
+    runs, new = around
+    if runs:
+        lines += ["\nWhat runs now:", runs]
+    if new:
+        lines += ["\nSessions with something new since you last looked:", new]
+    if unopened:
+        lines.append(
+            "\nYour user has these results and, as far as KT knows, has not opened them "
+            "yet. Do not tell them again, and do not wait for an answer:"
+        )
+        lines += [f'- "{cut(text, 160)}"' for text in unopened[:UNOPENED_SHOWN]]
+        if len(unopened) > UNOPENED_SHOWN:
+            lines.append(f"- and {len(unopened) - UNOPENED_SHOWN} older ones")
+    if shortened:
+        lines.append(_SHORTENED)
     if FIRST in reasons:
         lines.append(_FIRST)
     elif not news and _FREE.issuperset(reasons):
@@ -89,8 +130,19 @@ def wake_text(
     return "\n".join(lines)
 
 
+def _written_line(one: Written, zone: tzinfo | None) -> str:
+    files = [
+        f"{name} ({local(at, zone):%m-%d %H:%M})"
+        for at, name in one.files[:FILES_SHOWN]
+    ]
+    if len(one.files) > FILES_SHOWN:
+        files.append(f"{len(one.files) - FILES_SHOWN} more")
+    return f"- {one.folder}: {', '.join(files) or 'none'}"
+
+
 def _news_line(entry: dict[str, Any]) -> str:
     kind = "hands_in" if entry.get("for_user") else entry["kind"]
+    kind = "manager" if entry.get("manager") else kind
     what = _HAPPENED[kind].format_map({"question": "", **entry})
     where = (
         f'{entry["session"]} "{cut(entry["title"], 60)}": ' if entry["title"] else ""
@@ -103,4 +155,4 @@ def _news_line(entry: dict[str, Any]) -> str:
     return f"- {where}{what}{text}{options}"
 
 
-__all__ = ["wake_text"]
+__all__ = ["Written", "wake_text"]

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
-from kohakuterrarium.session.machines import workers_of
+from kohakuterrarium.session.machines.holder import workers_of
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
 from kohakuterrarium.session.search.query import split_words

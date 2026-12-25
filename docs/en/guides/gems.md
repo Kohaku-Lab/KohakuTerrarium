@@ -22,7 +22,8 @@ kt gems open Ruby
 A Gems sees every session and every project of your KT, new ones too, and can read
 files anywhere on this machine. You need not name a folder. To have it look somewhere
 first, ask it to pay special attention: `--folder ~/code/project`, or
-**Pay special attention to** on its page. It still sees everything else. When accounts
+**Pay special attention to** on its page. Each wake is told which files were written
+there since the last one. It still sees everything else. When accounts
 are on, a Gems sees the sessions of its account and the files that account may open.
 
 Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it
@@ -88,7 +89,20 @@ because the model cannot be reached, is tried again after 5, 30 and 120 minutes
 and then at the usual times.
 
 `kt gems rest Ruby` interrupts its work and that of the sessions it started, and
-lets it sleep until the next morning.
+lets it sleep until the next morning. When you say it in the morning, before its first wake,
+it sleeps through that day too.
+
+Wakes that found nothing are one line in the diary, which opens to each of them. A wake that
+ran commands belongs there only when no commit, branch or file of the projects is newer than
+the wake.
+
+## Several Gems
+
+Each Gems knows the others by name, sees in `kt_look` which session is whose, and can write
+to them with `kt_send`. Such a letter wakes the other one, which answers when it is asked for
+something. What arrives while it works, or right after, it reads together at its next wake; one that rests, after the rest. When two write to and fro, the
+pause before each next letter doubles from `collect_seconds` on, within a day; the usual times
+stay as they are, and every wake reads the letters that wait.
 
 ## What it can do
 
@@ -154,22 +168,30 @@ there it gives you the link. Saved sessions are deleted on the page only.
 
 An [agent from outside](symbionts.md#the-whole-kt) that manages the whole KT does the same.
 
+## What its figure does
+
+Its figure works while it works, calls you while it has a question for you, and sleeps in
+its quiet hours. After a wake a Gems may choose what the figure does until the next one, so
+that you see how it went before you read a word: one sits in the rain, another shows a
+thumb up. When you come back after more than ten minutes, it greets you.
+
 ## A picture of your own
 
 KT draws a Gems as one of its small dragon girls. To use your own drawing, open its row →
-**Settings** → **Look** → **Your own** (the first step when you set one up). Choose a
-zip file with all pictures, or one picture after the other; on a phone that is easier.
+**Settings** → **Look** → **Your own** (the first step when you set one up). One picture
+is enough: KT moves it a little as a whole. Choose a zip file with all pictures, or one picture after the other; on a phone that is easier.
 You see it act before you take it. **Download an example** on that page gives you a zip
 file that works, to replace the pictures in.
 
 | Picture | Name in the zip file | |
 |---|---|---|
 | Still | `still.png` | needed: stands there when nothing moves |
-| Working | `working.webp` | needed: moves while it works |
+| Working | `working.webp` | moves while it works |
 | Waiting | `waiting.webp` | calls you when it has a question |
 | Idle | `idle.webp` | moves now and then |
 | Sleeping | `sleeping.webp` | after three minutes without anything |
 | Face | `face.png` | for small places; KT cuts one out of the still picture otherwise |
+| Acts | any other name | shown now and then; `glad` after work is done, `sorry` after a failure |
 
 - PNG, WebP or GIF; the moving ones are animated WebP, GIF or APNG. The endings may differ
   from those in the table.
@@ -355,14 +377,14 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `stickers` | `on` | It may end an answer with a [sticker](stickers.md) when KT has some. `off`: never. |
 | `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
-| `compact_at` | 200000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. A model that holds less compacts earlier. 0: only when its model needs it. |
+| `compact_at` | 200000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. When nobody has spoken to it for an hour, it keeps only the first lines of what its tools returned before, but its notes, its list and your answers whole; the session has the full text, for you and for its `search_history`. A model that holds less compacts earlier. 0: only when its model needs it. |
 | `collect_seconds` | 10 | How long news of a session is collected before it wakes. |
 | `calm_wakes_per_hour` | 6 | From this many wakes by one session on, the pause doubles each time, |
 | `longest_collect_seconds` | 300 | up to this one. |
 | `merge_minutes` | 15 | Times this close together are one wake. |
 | `retry_minutes` | `5,30,120` | Pauses after failed wakes. |
 | `longest_turn_hours` | 12 | A longer turn is stopped and tried again. |
-| `unopened_results` | 3 | With this many unread results, new ones wait for the evening, unless you gave it the task. Writing to it counts as having read them. |
+| `unopened_results` | 3 | With this many unread results, new ones wait for the evening, unless you gave it the task. It is told at each wake which ones you have not opened, so that it does not tell them again. Writing to it counts as having read them. |
 | `keep_done_days` | 14 | How long finished entries stay in the list. |
 | `quote_chars` | 600 | How much of a session's answer it reads when it wakes. |
 

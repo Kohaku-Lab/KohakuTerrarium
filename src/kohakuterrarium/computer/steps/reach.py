@@ -5,7 +5,7 @@ import re
 from collections.abc import Iterator
 from typing import Any
 
-from kohakuterrarium.llm.media.reference import file_reference_path
+from kohakuterrarium.utils.file.path import file_reference_path
 from kohakuterrarium.utils.steps.words import COMPUTER, WordsError, own_words
 
 _ADDRESS = re.compile(r"(?:https?|wss?|ftp)://|www\.", re.I)

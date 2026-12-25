@@ -8,17 +8,9 @@ const state = vi.hoisted(() => ({
   },
 }))
 vi.mock("@/platform/hosts/hosts", () => ({ useHostsStore: () => state }))
-vi.mock("axios", async (original) => {
-  const { default: axios } = await original()
-  const create = (options) =>
-    axios.create({
-      ...options,
-      adapter: async (config) => {
-        state.sent.push(config)
-        return { data: {}, status: 200, headers: {}, config }
-      },
-    })
-  return { default: { ...axios, create } }
+vi.stubGlobal("fetch", async (url, { headers }) => {
+  state.sent.push({ url, headers: new Headers(headers) })
+  return Response.json({})
 })
 
 import { appUpdateAPI } from "@/features/shell/update/appUpdateApi"
@@ -54,10 +46,11 @@ describe("hostHeaders", () => {
       await call()
       const [remote, local] = state.sent
       expect(remote.url).toBe(`http://kt.lan:8001${path}`)
-      expect(remote.headers).toMatchObject(hostHeaders(REMOTE))
+      for (const [name, value] of Object.entries(hostHeaders(REMOTE)))
+        expect(remote.headers.get(name)).toBe(value)
       expect(local.url).toBe(path)
-      expect(local.headers["X-KT-Host-Token"]).toBe("OWN")
-      expect(local.headers.Authorization).toBeUndefined()
+      expect(local.headers.get("X-KT-Host-Token")).toBe("OWN")
+      expect(local.headers.has("Authorization")).toBe(false)
     },
   )
 })
