@@ -7,8 +7,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.builtins.plugins.sandbox import plugin as sandbox
+from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.computer.behind import package
+from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.macos import place as module
+from kohakuterrarium.computer.macos.hand.scripts import command_of
 from kohakuterrarium.computer.macos.permissions import Permissions
 from kohakuterrarium.computer.macos.place import MacPlace
 from kohakuterrarium.computer.places.protocol import (
@@ -138,3 +142,24 @@ async def test_programs_see_no_keys_and_the_driver_stays_inside(tmp_path, monkey
     assert environment["CUA_DRIVER_EMBEDDED"] == "1"
     assert environment["CUA_DRIVER_RS_TELEMETRY_ENABLED"] == "false"
     assert environment["LANG"] and "/opt/homebrew/bin" in environment["PATH"]
+
+
+@pytest.mark.parametrize("on", [True, False])
+async def test_a_script_starts_behind_the_rule_of_the_sandbox(
+    tmp_path, monkeypatch, on
+):
+    monkeypatch.setattr(sandbox, "confinement_backend", lambda: "seatbelt")
+    given = {}
+
+    async def start(folder, environment):
+        given.update(environment)
+        raise PlaceUnavailableError("only looked at")
+
+    desk = Desk("s1", "alice", folder=tmp_path, programs=SandboxPlugin(enabled=on))
+    with pytest.raises(PlaceUnavailableError, match="only looked at"):
+        await MacPlace(tmp_path / "macos", start).open(desk)
+    for name, value in given.items():
+        monkeypatch.setenv(name, value)
+    argv = command_of("bash", "echo x")
+    assert argv[-3:] == ["/bin/bash", "-c", "echo x"]
+    assert argv[0].endswith("sandbox-exec") is on

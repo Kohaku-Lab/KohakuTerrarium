@@ -555,7 +555,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         )
         pictures, [notes, agenda] = was_read(server, "What do you see?")
         assert pictures == [square("green")]
-        assert "notes.txt" in str(notes) and "a square" in str(notes)
+        assert notes["file"]["name"] == "notes.txt"
+        assert server.http.get(notes["file"]["path"]).content == b"a square"
         assert "agenda.txt" in str(agenda)
 
         say("Look around")
@@ -947,7 +948,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
 
         def given_back():
             memory.send("HeapProfiler.collectGarbage")
-            return page.evaluate(CLOSED_CHATS) <= 1
+            return not page.evaluate(CLOSED_CHATS)
 
         wait_until_sync(given_back, what="the closed chats to leave the memory")
 
@@ -1146,6 +1147,51 @@ def test_an_open_chat_follows_a_replacement_with_the_same_name(tmp_path, browser
         assert not page.get_by_text("before removal", exact=True).is_visible()
         assert not page.get_by_text("first reply", exact=True).is_visible()
         assert errors == []
+        page.close()
+
+
+def test_the_save_keys_save_the_file_on_the_screen(tmp_path, browser):
+    """Of two sessions with an open file, the keys save the one the user looks at."""
+    kt = Kt(tmp_path / "home", ["Noted."] * 4)
+    config = tmp_path / "clerk"
+    config.mkdir()
+    (config / "config.yaml").write_text(
+        "name: clerk\nsystem_prompt: You help.\ninput: {type: none}\n",
+        encoding="utf-8",
+    )
+    files, sessions = {}, {}
+    with kt.serve() as server:
+        for name in ("one", "two"):
+            files[name] = tmp_path / name / "notes.txt"
+            files[name].parent.mkdir()
+            files[name].write_text(f"of {name}")
+            body = {"config_path": str(config), "pwd": str(files[name].parent)}
+            made = server.post("/api/sessions/active/creature", {**body, "name": name})
+            sessions[name] = made["session_id"]
+        page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-US")
+        page.goto(server.url)
+        editor = page.locator(".monaco-editor:visible")
+
+        def look_at(name):
+            page.locator("[data-test=rail-nav-lab]").click()
+            tile = f"[data-test=lab-tile-{sessions[name]}] [data-test=lab-tile-open]"
+            page.locator(tile).click(timeout=SHOWN)
+            page.locator("[data-test=v2-tab-workspace]:visible").click(timeout=SHOWN)
+
+        for name in ("one", "two"):
+            look_at(name)
+            tree = page.locator("[data-test=v2-file-tree]:visible")
+            tree.get_by_text("notes.txt").click(timeout=SHOWN)
+            editor.get_by_text(f"of {name}").wait_for(timeout=SHOWN)
+        look_at("one")
+        editor.get_by_text("of one").click(timeout=SHOWN)
+        page.keyboard.press("Control+End")
+        page.keyboard.type(" and more")
+        page.keyboard.press("Control+s")
+        wait_until_sync(
+            lambda: files["one"].read_text() == "of one and more", what="the saved file"
+        )
+        assert files["two"].read_text() == "of two"
         page.close()
 
 

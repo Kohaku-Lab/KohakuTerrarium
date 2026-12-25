@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.core.controller import controller as controller_module
 from kohakuterrarium.core.controller.controller import (
     Controller,
     ControllerConfig,
@@ -593,12 +594,6 @@ class TestResolveMessageFilesNoExecutor:
         assert "Attached file: a" in joined and "Not shown here" in joined
 
 
-# ── _format_events_for_context image / file in user_input (369, 371) ──
-
-
-# ── _format_events_for_context tool_complete else branch (line 396) ──
-
-
 # ── _run_native_completion interrupted in stream (lines 484-485) ──
 
 
@@ -711,7 +706,7 @@ class TestBuildTurnContextPartOrder:
     def _ctrl(self):
         return TestAgentBuilder().with_llm_script(["x"]).build().controller
 
-    def test_preserves_ordered_text_file_image_text(self):
+    def test_preserves_ordered_text_file_image_text(self, monkeypatch):
         c = self._ctrl()
         ordered = [
             TextPart(text="before"),
@@ -719,7 +714,9 @@ class TestBuildTurnContextPartOrder:
             ImagePart(url="https://x/i.png"),
             TextPart(text="after"),
         ]
-        c._format_events_for_context = lambda events: ordered  # type: ignore[method-assign]
+        monkeypatch.setattr(
+            controller_module, "format_events_for_context", lambda events: ordered
+        )
         user_content, combined = c._build_turn_context(
             [create_user_input_event("ignored")]
         )
@@ -738,7 +735,7 @@ class TestBuildTurnContextPartOrder:
         assert combined == "before\n\nafter"
         assert user_content[0].text != combined
 
-    def test_job_status_prepended_without_regrouping(self):
+    def test_job_status_prepended_without_regrouping(self, monkeypatch):
         c = self._ctrl()
         c.job_store.register(
             JobStatus(
@@ -754,7 +751,9 @@ class TestBuildTurnContextPartOrder:
             ImagePart(url="https://x/i.png"),
             TextPart(text="after"),
         ]
-        c._format_events_for_context = lambda events: ordered  # type: ignore[method-assign]
+        monkeypatch.setattr(
+            controller_module, "format_events_for_context", lambda events: ordered
+        )
         user_content, combined = c._build_turn_context(
             [create_user_input_event("ignored")]
         )

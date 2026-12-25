@@ -1,6 +1,7 @@
 """Do a checked list of steps on a screen, one after the other."""
 
 import asyncio
+import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -40,6 +41,8 @@ SETTLE_S = 1.5
 # Steps after which the screen is as the creature asked for it.
 WATCHES = frozenset({"wait", "check", "picture", "open"})
 REPEAT_TIMES = 100
+# The plus between two keys that are pressed together, with what spaces it has.
+JOINED = re.compile(r"(?<=[^\s+])\s*\+\s*(?=\S)")
 
 # Called before each step; raises ``StepStopped`` when the list must not go on.
 Gate = Callable[[], None]
@@ -197,11 +200,34 @@ class StepRun:
                 said = await self._doer.perform(step) or {}
                 self.report.notes.append(f"{where} open: {said.get('text', '')}")
                 await self._judge.wait_for({"still": OPENED_STILL_MS}, OPENED_S)
-            case "type" | "key" as kind:
-                if said := await self._doer.perform(step):
-                    self._note_once(step, f"{where} {kind}: {said['text']}")
+            case "key" if len(row := combinations(step["keys"])) > 1:
+                await self._press_row(step, row, where)
+            case "type" | "key":
+                await self._perform_and_note(step, step, where)
             case _:
                 await self._doer.perform(step)
+
+    async def _press_row(
+        self, step: dict[str, Any], row: list[str], where: str
+    ) -> None:
+        """Press one combination after the other, as if each were a step."""
+        row = row * step.get("count", 1)
+        one = {field: value for field, value in step.items() if field != "count"}
+        for number, keys in enumerate(row, 1):
+            self._gate()
+            await self._perform_and_note({**one, "keys": keys}, step, where)
+            if number == len(row):
+                return
+            try:
+                await self._look_for_windows(step, where, step)
+            except StepStopped as exc:
+                raise StepStopped(f"after key {number} of {len(row)}, {exc}") from None
+
+    async def _perform_and_note(
+        self, action: dict[str, Any], step: dict[str, Any], where: str
+    ) -> None:
+        if said := await self._doer.perform(action):
+            self._note_once(step, f"{where} {step['do']}: {said['text']}")
 
     async def _at_text(self, step: dict[str, Any]) -> dict[str, Any]:
         """The click with the point where its text stands."""
@@ -282,6 +308,11 @@ class StepRun:
         return {window.id: window.title for window in listed}
 
 
+def combinations(keys: str) -> list[str]:
+    """``ctrl+a delete`` as the combinations to press one after the other."""
+    return JOINED.sub("+", keys).split() or [keys]
+
+
 def _uses(steps: list[dict[str, Any]], condition: str) -> bool:
     for step in steps:
         for name in ("until", "that"):
@@ -305,7 +336,7 @@ def _told(step: dict[str, Any]) -> dict[str, Any]:
             return {"kind": "type", "length": len(step["text"])}
         case "key":
             # single characters may be typed text too
-            plain = len(step["keys"]) == 1
+            plain = any(len(keys) == 1 for keys in combinations(step["keys"]))
             return {"kind": "key", "target": "" if plain else step["keys"]}
         case "run":
             return {"kind": "run", "target": _first_line(step["code"])}

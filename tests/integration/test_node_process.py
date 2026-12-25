@@ -469,6 +469,12 @@ class TestNodeProcessIntegration:
                 seen = events.receive_json()
                 assert seen["key"].startswith("alice:e")
 
+                # What a script says through the API is shown in an open chat as well.
+                sent = client.post(f"{creature}/chat", json={"message": "by a script"})
+                assert sent.status_code == 200, sent.text
+                heard = _read_until(ws, "processing_end")
+                assert "by a script" in [f.get("content") for f in heard]
+
                 # The lists show where a turn stands: at work, with a question, ended.
                 with _open_sessions_page(client) as shows:
                     ws.send_json({"type": "input", "content": "which colour?"})

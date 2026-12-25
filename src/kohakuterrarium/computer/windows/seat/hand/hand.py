@@ -18,7 +18,7 @@ SETTLE_S = 0.05
 MOVE_STEP_S = 0.008
 
 # How long a window has to show what was typed.
-SEEN_S, LOOK_EVERY_S = 0.6, 0.04
+SEEN_S, LOOK_EVERY_S = 1.5, 0.04
 # A window that stays the same as long as this has drawn what it got.
 DRAWN_S = 0.12
 # A letter changes more than a caret that blinks.
@@ -30,9 +30,17 @@ NOT_SEEN = (
 )
 NOT_TAKEN = (
     "nothing in the window in front is seen to have changed from {text!r}, which went "
-    "as text and not with keys. Some programs take nothing but keys: put the text on the "
+    "as text and not with keys. Look whether it is there. Some programs take nothing but "
+    "keys: then put the text on the "
     "clipboard with a `run` step (Set-Clipboard) and paste it with ctrl+v. If it was "
     "not in a text field, click there first"
+)
+SHIFT_IS_LATE = (
+    "typed with keys through the input method of this desktop, and some programs, such "
+    "as Blender, then get capitals and signs with Shift wrong: look at what arrived. If "
+    "it is wrong, put the text on the clipboard with a `run` step (Set-Clipboard) and "
+    "paste it with ctrl+v. It does not happen once the user adds an English keyboard in "
+    "the language settings of Windows"
 )
 
 Script = Callable[[str, str, float, Path, threading.Event], dict[str, Any]]
@@ -234,6 +242,7 @@ class SeatHand:
         seen: dict[bool, Piece] = {}
         with self._devices.letters as letters:
             piece: Piece | None = None
+            with_shift = False
             for char in text.replace("\r\n", "\n"):
                 self._go_on()
                 if char in "\n\t":
@@ -255,11 +264,16 @@ class SeatHand:
                     piece.text += char
                 if stroke is not None:
                     self._devices.stroke(stroke)
+                    with_shift = with_shift or bool(stroke.held)
                 else:
                     self._devices.character(char)
                 time.sleep(gap_ms / 1000)
             self._end(piece)
-        return self._without_effect([one for one in seen.values() if not one.was_seen])
+        unseen = [piece for piece in seen.values() if not piece.was_seen]
+        notes = [self._without_effect(unseen)] if unseen else []
+        if letters.is_slow and with_shift:
+            notes.append(SHIFT_IS_LATE)
+        return {"text": ". Also: ".join(notes)} if notes else None
 
     def _end(self, piece: "Piece | None") -> None:
         """Wait until the window shows ``piece``, for a moment at most."""
@@ -292,14 +306,12 @@ class SeatHand:
             return self._eyes.image()
         return self._eyes.image((left, top, right - left, bottom - top))
 
-    def _without_effect(self, pieces: "list[Piece]") -> dict[str, Any] | None:
-        if not pieces:
-            return None
+    def _without_effect(self, pieces: "list[Piece]") -> str:
         if all(piece.by_key for piece in pieces):
-            return {"text": NOT_SEEN}
+            return NOT_SEEN
         kept = next(piece.text for piece in pieces if not piece.by_key)
         shown = kept[:SHOWN_CHARS] + ("..." if len(kept) > SHOWN_CHARS else "")
-        return {"text": NOT_TAKEN.format(text=shown)}
+        return NOT_TAKEN.format(text=shown)
 
     def _code(self, name: str) -> int:
         code = self._devices.code_of(name)

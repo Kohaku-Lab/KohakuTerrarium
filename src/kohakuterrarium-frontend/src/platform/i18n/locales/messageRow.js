@@ -85,6 +85,7 @@ export default {
       "The former conversation of this creature is on another machine, so it began a new one here. It does not know what was said before.",
     "chat.fileNote.newConversation":
       "This creature could not go on with its former conversation, so it began a new one. It does not know what was said before.",
+    "chat.fileNote.soundLeftOut": "{service} refused the sound, so the work goes on without it.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
@@ -222,6 +223,7 @@ export default {
       "這隻生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
     "chat.fileNote.newConversation":
       "這隻生物無法接續先前的對話，所以開始了新的對話，不知道之前說過什麼。",
+    "chat.fileNote.soundLeftOut": "{service} 拒絕了聲音檔，所以略過它繼續做下去。",
     "chat.fileNote.pictureLeftOut": "{service} 拒絕了 {count} 張圖片，所以生物略過繼續做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過繼續做下去。",
@@ -353,6 +355,7 @@ export default {
       "这只生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
     "chat.fileNote.newConversation":
       "这只生物无法接续之前的对话，所以开始了新的对话，不知道之前说过什么。",
+    "chat.fileNote.soundLeftOut": "{service} 拒绝了声音文件，所以跳过它继续做下去。",
     "chat.fileNote.pictureLeftOut": "{service} 拒绝了 {count} 张图片，所以生物跳过继续做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过继续做下去。",
@@ -490,6 +493,7 @@ export default {
       "このクリーチャーのこれまでの会話は別のマシンにあるため、ここで新しい会話を始めました。以前の内容は知りません。",
     "chat.fileNote.newConversation":
       "このクリーチャーはこれまでの会話を続けられなかったため、新しい会話を始めました。以前の内容は知りません。",
+    "chat.fileNote.soundLeftOut": "{service} が音声を拒否したため、それなしで続けます。",
     "chat.fileNote.pictureLeftOut":
       "{service} が画像 {count} 枚を拒否したため、クリーチャーはそれなしで続けます。",
     "chat.fileNote.pictureLeftOutBy":
@@ -630,6 +634,7 @@ export default {
       "이 크리처의 이전 대화는 다른 컴퓨터에 있어 여기서 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
     "chat.fileNote.newConversation":
       "이 크리처는 이전 대화를 이어 갈 수 없어 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
+    "chat.fileNote.soundLeftOut": "{service}이(가) 소리 파일을 거부해, 그것 없이 계속합니다.",
     "chat.fileNote.pictureLeftOut":
       "{service}에서 사진 {count}장을 거부해 크리처가 그것 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutBy":
@@ -774,6 +779,8 @@ export default {
       "Das bisherige Gespräch dieser Kreatur liegt auf einer anderen Maschine, darum hat sie hier ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     "chat.fileNote.newConversation":
       "Diese Kreatur konnte ihr bisheriges Gespräch nicht fortsetzen und hat ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
+    "chat.fileNote.soundLeftOut":
+      "{service} hat die Tonaufnahme abgelehnt, daher geht es ohne sie weiter.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht die Kreatur ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>

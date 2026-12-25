@@ -15,11 +15,23 @@ from kohakuterrarium.computer.windows.seat.hand.hand import HandError, SeatHand,
 from tests.helpers.fake_windows import USERS, FakeApi
 
 
+class Key(tuple):
+    """A key by its character, with Shift for a capital."""
+
+    def __new__(cls, char):
+        return super().__new__(cls, ("key", char))
+
+    @property
+    def held(self):
+        return (1,) if self[1].isupper() else ()
+
+
 class FakeKeyboard:
     """One with the keys of plain letters, or none while an input method takes them."""
 
     def __init__(self, devices) -> None:
         self._devices, self.takes_keys = devices, True
+        self.is_slow = False
 
     def __enter__(self):
         self._devices.said.append("letters")
@@ -35,7 +47,7 @@ class FakeKeyboard:
         pass
 
     def stroke(self, char):
-        return ("key", char) if self.takes_keys and char.isascii() else None
+        return Key(char) if self.takes_keys and char.isascii() else None
 
 
 class FakeDevices:
@@ -244,3 +256,19 @@ def test_keys_that_are_drawn_late_do_not_pass_for_the_text_after_them(seat):
     devices.arrives = lambda what: isinstance(what, tuple) and waiting.append(what)
     note = hand.do(do="type", text="ab琥珀", ms=0)["note"]
     assert note is not None and "'琥珀'" in note["text"]
+
+
+def test_a_shift_that_may_be_late_is_told(seat):
+    hand, _, devices, _ = seat
+    program = Image.new("RGB", (600, 500), "white")
+    hand._eyes = Eyes(devices, None, lambda box: program.crop((0, 0, *box[2:])))
+    devices.arrives = lambda what: program.paste("black", (len(devices.said), 0, 90, 9))
+
+    def note(text, is_slow):
+        devices.letters.is_slow = is_slow
+        program.paste("white", (0, 0, 600, 500))
+        return hand.do(do="type", text=text, ms=0)["note"]
+
+    assert "Shift" in note("aB", True)["text"]
+    assert note("ab", True) is None
+    assert note("aB", False) is None

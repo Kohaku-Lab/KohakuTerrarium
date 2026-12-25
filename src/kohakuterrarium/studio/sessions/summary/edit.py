@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.modules.plugin.usage import last_rows
-from kohakuterrarium.studio.identity.session_summary import load_settings
+from kohakuterrarium.studio.identity.session_summary import settings_now
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
@@ -68,7 +68,7 @@ async def regenerate(store: Any) -> dict:
 
     ``failed`` of the answer, which is not stored, says why the model did not write it.
     """
-    settings = load_settings()
+    settings = await settings_now()
     hook = hook_of(store)
     agent = primary_agent(await store.run(store.load_meta))
     used: list[dict] = []

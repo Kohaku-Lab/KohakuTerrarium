@@ -94,6 +94,10 @@ class Hands:
                 self._held_keys.remove(code)
             self._next_at = time.monotonic() + KEY_GAP_S
 
+    @property
+    def holds_keys(self) -> bool:
+        return bool(self._held_keys)
+
     def type_text(self, text: str, gap_ms: float) -> None:
         """Type ``text``; characters the keyboard lacks borrow a spare key."""
         for char in text.replace("\r\n", "\n"):
