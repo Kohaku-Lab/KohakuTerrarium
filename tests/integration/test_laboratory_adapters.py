@@ -1438,7 +1438,6 @@ class TestWorkerSessionResume:
         service = cluster.service
         engines["_host"] = service.engine
         await wait_until(lambda: service._record.unheard, timeout=10)
-        assert cluster_groups(service) == {}
         back = await resume_session(service, ann_path)
         assert back.session_id == here.session_id
         await service.list_creatures()
@@ -1976,8 +1975,8 @@ class TestWorkerSessionResume:
         before = await active()
         assert before[1:] == (200, sorted([alpha, bravo]))
         service.drop_remote("w1")
-        assert cluster_groups(service) == {}
-        assert await active() == ({stays.session_id: "w3"}, *before[1:])
+        assert cluster_groups(service) == team
+        assert await active() == ({min(before[0]): "w3"}, *before[1:])
         service.add_remote("w1")
         await service.list_creatures()
         assert cluster_groups(service) == team
@@ -2260,6 +2259,8 @@ class TestWorkerSessionResume:
 
         await cluster.stop_worker("w1")
         await wait_until(lambda: "w1" not in service.connected_nodes())
+        # The sessions wait for the user here, instead of coming back by themselves.
+        monkeypatch.setenv("KT_AUTO_RESUME", "0")
         for name in ("w1", "w3"):
             await cluster.start_worker(name)
         await service.list_creatures()
@@ -2274,6 +2275,7 @@ class TestWorkerSessionResume:
                     f"/sessions/{one}/resume", json={"on_node": node}
                 )
                 assert resumed.status_code == 200, resumed.text
+        monkeypatch.delenv("KT_AUTO_RESUME")
         assert cluster_groups(service) == team
         there = workers["w3"][1].get_creature(bravo)
 
@@ -2328,13 +2330,20 @@ class TestWorkerSessionResume:
                 assert resumed.status_code == 200, resumed.text
                 answer = resumed.json()
                 assert answer.get("already_running", False) is already
-                assert answer["instance_id"] == graph_id
+                assert answer["instance_id"] == min(graph_id, other_id)
                 [missing] = answer["absent"]
                 assert (missing["creature_id"], missing["home_node"]) == (bravo, "w3")
         await cluster.start_worker("w3")
-        await wait_until(lambda: cluster_groups(service) == team, timeout=15)
         # The session was stopped, not its creature: that one runs with it again.
-        assert workers["w3"][1].get_creature(bravo).is_running
+        await wait_until(
+            lambda: any(
+                one.creature_id == bravo and one.is_running
+                for one in workers["w3"][1].list_creatures()
+            ),
+            timeout=15,
+            what="the creature of the machine that is back",
+        )
+        assert cluster_groups(service) == team
 
     async def _same_recipe_twice(self, cluster, tmp_path, monkeypatch):
         service, workers = cluster.service, cluster.workers

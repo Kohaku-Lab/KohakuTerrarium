@@ -6,8 +6,9 @@ from types import ModuleType
 from typing import Any
 from urllib.parse import urlsplit
 
+from kohakuterrarium.launcher.outside.filters import may_be_a_filter, shown_instead
 from kohakuterrarium.launcher.outside.proxies import ask, known_proxy, proxy_for
-from kohakuterrarium.launcher.outside.told import why
+from kohakuterrarium.launcher.outside.told import NOT_ALLOWED, Way, why
 from kohakuterrarium.launcher.outside.trust import trusted
 from kohakuterrarium.launcher.outside.waiting import CONNECT_S, for_each_address
 
@@ -53,7 +54,10 @@ class _Ways:
         kind = type(error)
         if kind.__name__ not in _NO_CONNECTION:
             return None
-        way = why(error, str(request.url), proxy)
+        return self._told(kind, why(error, str(request.url), proxy), request)
+
+    @staticmethod
+    def _told(kind: type[Exception], way: Way, request: Any) -> Exception:
         told = kind(way.plain(), request=request)
         told.way = way
         return told
@@ -64,6 +68,21 @@ class _Ways:
             return None
         refused = self.library.ProxyError("407 Proxy Authentication Required")
         return self._failed(refused, request, proxy)
+
+    def _read(self, answer: Any, body: bytes, request: Any) -> Any:
+        """``answer`` with its ``body``; raises when that is the page of a filter."""
+        given = {"headers": answer.headers, "extensions": answer.extensions}
+        page = self.library.Response(answer.status_code, content=body, **given).text
+        if came := shown_instead(page):
+            way = Way(NOT_ALLOWED, request.url.host, said=came)
+            raise self._told(self.library.ConnectError, way, request)
+        whole = self.library.ByteStream(body)
+        return self.library.Response(answer.status_code, stream=whole, **given)
+
+
+def _unsure(answer: Any, request: Any) -> bool:
+    accept = request.headers.get("accept", "")
+    return may_be_a_filter(answer.status_code, answer.headers, accept)
 
 
 @lru_cache(maxsize=None)
@@ -88,6 +107,10 @@ def transports_for(library: ModuleType) -> tuple[type, type]:
             if told := self._wants_sign_in(answer, request, proxy):
                 await answer.aclose()
                 raise told
+            if _unsure(answer, request):
+                body = b"".join([part async for part in answer.stream])
+                await answer.aclose()
+                return self._read(answer, body, request)
             return answer
 
         async def aclose(self) -> None:
@@ -109,6 +132,10 @@ def transports_for(library: ModuleType) -> tuple[type, type]:
             if told := self._wants_sign_in(answer, request, proxy):
                 answer.close()
                 raise told
+            if _unsure(answer, request):
+                body = b"".join(answer.stream)
+                answer.close()
+                return self._read(answer, body, request)
             return answer
 
         def close(self) -> None:

@@ -98,14 +98,33 @@ The last line of the screen shows the keys that work where you are. `F1` lists a
 ## Go to anything
 
 `ctrl+k` finds creatures, channels, running work, commands, models, plugins and settings by a few
-letters. `/` in an empty input lists the commands alone.
+letters, also by other words for the same: *rubbish*, *cost* or *phone* lead somewhere. What only the web
+page has is listed with `↗` and opens there. `/` in an empty input lists the commands alone.
 
 `ctrl+k` and the name of a setting, such as `Default model` or `Log files`, opens it in every layout, and `/settings` lists
 them. What the Settings page only shows (environment, cost, packages) is there in full screen.
-Accounts, other devices and machines, screens, drives and updates are set in the web page: **KT itself** →
+Accounts, other devices, screens, the kinds of drives and updates are set in the web page: **KT itself** →
 **More on the page** opens it when the session runs in a server.
 
 What waits for you is at the top of the list. Choosing it opens the question; it does not answer it.
+
+## Your whole KT
+
+These work in every session, also in one that runs in ktui itself:
+
+| Command | Does |
+| --- | --- |
+| `/gems` | Your [Gems](gems.md): set one up, talk to it, its diary and list, wake it or let it rest, its settings and chat apps. |
+| `/pearls` | The [pearls](canvas.md) of every session, found by name, text or creature: read one, its versions, copy, delete. |
+| `/studio` | [Creatures of your own](raising-creatures.md): raise one, change one by talking, try it, start it, give it a login or a key it needs, make one of the creature you talk with. |
+| `/invite` | Agents from outside KT, in a session or managing the whole KT ([Symbionts](symbionts.md)): what each did last; write to one, take one out, invite one. |
+| `/sessions` | The saved sessions: rename, pin, hide, delete one, or go on with it. |
+| `/usage` | What all sessions used and cost, by day, model and session, and what is left of subscriptions. |
+| `/space` | What sessions take on the disk, and the files that may go. |
+| `/machines` | The [machines](laboratory.md) of this KT; add one. |
+
+An agent from outside and a creature on another machine need a session that runs in the KT server. ktui
+offers to go on there: the conversation stays the same.
 
 ## Approvals and questions
 
@@ -119,7 +138,9 @@ your own words are always an answer.
 Attached to a server, the last line also says how much waits in its other sessions, and the
 title of the terminal counts everything. The Work page lists it under **needs you in other
 sessions**. `F2` with nothing left to answer here, or `enter` on one there, goes on in that
-session with the question open.
+session with the question open. There `ctrl+k` and **Back to …** lead to the session you came from.
+A question about a creature that is being made in Studio stands there by the name of that creature, and `F2` asks it
+right here, a folder too; the rest of the making is on the page.
 
 After your answer the oldest question that a creature stands still for opens by itself, again on declining, and says which
 one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. A question
@@ -147,7 +168,7 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | --- | --- |
 | `s`, `l` | The creature sends to the channel or listens to it, or no longer. |
 | `n`, `a` | A new channel, on which everyone sends and listens at first; a new creature. |
-| `m`, `t` | The creature's model; stop it or start it again. |
+| `m`, `b`, `t` | The creature's model; whether it asks before changes; stop it or start it again. |
 | `e` | Change the channel, or how many creatures this one may spawn. |
 | `x` | Remove the creature or the channel. |
 | `i` | Invite an agent from outside KT, a [Symbiont](symbionts.md). |
@@ -194,13 +215,14 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |
+| `/look` | Another picture for this creature. The Graph page shows it; `p` there changes that of the selected creature. |
 | `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. Attached to a server these are the sessions of that server, with those of its other machines. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
+| `/parts` | In [a session from elsewhere](sessions.md#a-session-from-elsewhere): what was left out of it, and use it. |
+| `/give [name]` | Attached to a server with accounts: give another account [a copy of this session](give-a-copy.md). |
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
 | `/find` | On a channel: what was decided in it; type to find messages. |
 | `/logs` | The newest log lines. |
-| `/invite` | Agents from outside KT: who is here, in which session, and what each did last; write to one, take one out, invite one. |
-| `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |
 | `/sticker` | Choose a [sticker](stickers.md) by its words; with words after it, send the one that fits. |
 | `/exit` | Leave. A session in a KT server keeps running; `/stop` stops it there. |
 

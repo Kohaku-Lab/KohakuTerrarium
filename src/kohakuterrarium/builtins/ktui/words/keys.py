@@ -1,6 +1,14 @@
 """The keys: what the last line, the notices and the list of all keys say."""
 
 WORDS = {
+    "before changes": ("更動之前", "更改之前", "変更の前", "변경 전", "vor Änderungen"),
+    "whether the creature asks before it changes something": (
+        "生物更動東西之前會不會先問",
+        "生物更改东西之前会不会先问",
+        "変更の前に確認するかどうか",
+        "크리처가 바꾸기 전에 물을지 여부",
+        "ob die Kreatur vor Änderungen fragt",
+    ),
     "F2 to answer": (
         "按 F2 回答",
         "按 F2 回答",
@@ -36,11 +44,11 @@ WORDS = {
         "{machine} 回来后就会收到回答",
         "回答は {machine} が戻ったときに届きます",
         "{machine}이(가) 돌아오면 답이 전달됩니다",
-        "{machine} erhält die Antwort, sobald es wieder da ist",
+        "{machine} erhält die Antwort, sobald die Maschine wieder da ist",
     ),
     "{why} · the answer waits for it": (
-        "{why} · 回答在等它",
-        "{why} · 回答在等它",
+        "{why} · 回答會等到它回來",
+        "{why} · 回答会等到它回来",
         "{why} · 回答はそれを待っています",
         "{why} · 답이 기다리는 중",
         "{why} · die Antwort wartet darauf",

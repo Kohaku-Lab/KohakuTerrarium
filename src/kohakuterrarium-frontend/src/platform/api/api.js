@@ -609,6 +609,17 @@ export const terrariumAPI = {
     return data
   },
 
+  /** Whether a creature `asks` before changes (null: it cannot), and `whose` choice that is. */
+  async getAsking(id, name) {
+    return (await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/asking`)).data
+  },
+
+  /** Have it `ask`, go ahead (`free`), or do as `settings` say; answers like `getAsking`. */
+  async setAsking(id, name, choice) {
+    const at = `/sessions/${id}/creatures/${encodeTarget(name)}/asking`
+    return (await api.put(at, { choice })).data
+  },
+
   /**
    * Read a creature sub-agent's inner conversation. Identify by live
    * ``job_id``, live-interactive ``name``, or persisted ``name`` + ``run``.
@@ -647,14 +658,15 @@ export const terrariumAPI = {
     return data
   },
 
-  /** Execute a slash command on a terrarium creature */
-  async executeCreatureCommand(id, name, command, args = "") {
+  /** Execute a slash command on a terrarium creature; the answer to a line `typed` into its conversation stays there */
+  async executeCreatureCommand(id, name, command, args = "", typed = "") {
     const { data } = await detached.post(
       `/sessions/${id}/creatures/${encodeTarget(name)}/command`,
       {
         command,
         args,
         language: useLocaleStore().locale,
+        typed,
       },
     )
     return data
@@ -1166,6 +1178,12 @@ export const sessionAPI = {
 
   async stopActive(id) {
     const { data } = await detached.delete(`/sessions/active/${encodeTarget(id)}`)
+    return data
+  },
+
+  /** Load a session from elsewhere again with all that its file names; it stays so. */
+  async useAllParts(id) {
+    const { data } = await detached.post(`/sessions/active/${encodeTarget(id)}/use-all-parts`)
     return data
   },
 
@@ -1763,14 +1781,11 @@ export const settingsAPI = {
     const url = `/settings/backends/${encodeURIComponent(name)}/models`
     const { data } = await api.post(url, undefined, {
       timeout: LLM_CALL_TIMEOUT_MS,
-      ...(refresh || revalidate
-        ? {
-            params: {
-              ...(refresh ? { refresh: true } : {}),
-              ...(revalidate ? { revalidate: true } : {}),
-            },
-          }
-        : {}),
+      params: {
+        lang: useLocaleStore().locale,
+        ...(refresh ? { refresh: true } : {}),
+        ...(revalidate ? { revalidate: true } : {}),
+      },
     })
     return data
   },

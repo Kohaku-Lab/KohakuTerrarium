@@ -17,6 +17,7 @@ from kohakuterrarium.core.agent.history.settings import (
     MODEL_SELECTION_STATE_KEY,
     keep_setting,
 )
+from kohakuterrarium.core.agent.part_notes import check_lost_limits
 from kohakuterrarium.errors import ProviderMissingError
 from kohakuterrarium.utils.logging import get_logger
 
@@ -261,10 +262,11 @@ def restore_selections(
         if pm.get_plugin(name) is None:
             continue
         try:
-            pm.disable(name)
+            pm.disable(name, by_hand=False)
         except Exception:
             logger.warning(
                 "stale plugin selection ignored",
                 plugin_name=name,
                 exc_info=True,
             )
+    check_lost_limits(agent)

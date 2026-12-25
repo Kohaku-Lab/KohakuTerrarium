@@ -1,6 +1,6 @@
 <template>
-  <div class="relative h-8 flex items-center bg-[var(--kt-shell-strip)] dark:bg-warm-900 border-b border-warm-200 dark:border-warm-700" data-region :data-tab-strip="groupId">
-    <div ref="stripEl" role="tablist" :aria-label="i18n.t('keys.tabs')" class="relative flex items-center overflow-x-auto h-8 flex-1 min-w-0">
+  <div class="kt-tap relative h-8 [@media(pointer:coarse)]:h-11 flex items-center bg-[var(--kt-shell-strip)] dark:bg-warm-900 border-b border-warm-200 dark:border-warm-700" data-region :data-tab-strip="groupId">
+    <div ref="stripEl" role="tablist" :aria-label="i18n.t('keys.tabs')" class="relative flex items-center overflow-x-auto [@media(pointer:coarse)]:overflow-y-hidden h-8 [@media(pointer:coarse)]:h-11 flex-1 min-w-0">
       <TabItem v-for="t in stripTabs" :key="t.id" :tab="t" :active="t.id === activeId" :group-id="groupId" :shift="shiftOf(t.id)" :dragging="draggingId === t.id" @activate="tabs.activateTab(t.id)" @close="tabs.closeTab(t.id)" />
     </div>
     <button class="w-8 h-8 flex items-center justify-center text-warm-600 dark:text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/50 dark:hover:bg-warm-800/50 shrink-0" :title="i18n.t('newTab.menu')" aria-haspopup="menu" :aria-expanded="menuOpen" data-test="new-tab" @click="openMenu">

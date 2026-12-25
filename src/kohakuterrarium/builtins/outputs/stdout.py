@@ -11,7 +11,7 @@ from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.modules.output.questions.model import in_full
+from kohakuterrarium.modules.output.questions.model import how_to_answer, in_full
 from kohakuterrarium.session.file_note import FILE_NOTE
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
@@ -204,7 +204,9 @@ class StdoutOutput(BaseOutputModule):
             return
         await self.flush()
         self._begin()
-        _write_safe(sys.stdout, f"\n? {in_full(event.payload, say)}\n")
+        asks = in_full(event.payload, say)
+        how = how_to_answer(event.payload, say)
+        _write_safe(sys.stdout, f"\n? {asks}\n\n{how}\n")
         _flush_safe(sys.stdout)
 
     async def flush(self) -> None:

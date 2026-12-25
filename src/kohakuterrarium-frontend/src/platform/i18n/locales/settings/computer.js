@@ -63,9 +63,10 @@ export default {
       "A second desktop of this Windows with its own mouse, keyboard and front window, for 3D, drawing and games. You do not see it on your monitors; watch it beside the conversation.",
     "computer.place.macos.background.hint":
       "Recommended on a Mac. Creatures open programs in windows behind yours. Your mouse, your keyboard and the window you are in stay yours.",
-    "computer.mac.fact.tried": "New, and not tried on a Mac yet. Tell us what does not work.",
+    "computer.mac.fact.tried":
+      "New: tried by a script on Macs with macOS 15, not by a person yet. Tell us what does not work.",
     "computer.mac.fact.programs":
-      "Clicks, typing, shortcuts and menus work in most programs. Programs that draw their whole window themselves, such as games, may miss some.",
+      "Clicks, typing, shortcuts and menus work in most programs. Programs that draw their whole window themselves, such as games, may miss some, and those made with Tk take no clicks.",
     "computer.mac.fact.yours":
       "A creature uses a window of yours when you ask for it, and waits while you work in it. It never quits a program that has windows of yours.",
     "computer.mac.fact.sound":
@@ -261,9 +262,10 @@ export default {
       "這台 Windows 的第二個桌面，有自己的滑鼠、鍵盤和前景視窗，適合 3D、繪圖和遊戲。它不會出現在你的螢幕上，可以在對話旁邊看。",
     "computer.place.macos.background.hint":
       "Mac 上建議用這個。生物會在你的視窗後面開程式。滑鼠、鍵盤和你正在用的視窗都還是你的。",
-    "computer.mac.fact.tried": "新功能，還沒有在 Mac 上試過。有什麼不能用，請告訴我們。",
+    "computer.mac.fact.tried":
+      "新功能：由腳本在 macOS 15 的 Mac 上試過，還沒有人親自用過。有什麼不能用，請告訴我們。",
     "computer.mac.fact.programs":
-      "點擊、打字、快速鍵和選單在大多數程式都能用。整個視窗都自己畫的程式（例如遊戲）可能會漏掉一些。",
+      "點擊、打字、快速鍵和選單在大多數程式都能用。整個視窗都自己畫的程式（例如遊戲）可能會漏掉一些，用 Tk 做的程式則收不到點擊。",
     "computer.mac.fact.yours":
       "你要求時，生物才會用你的視窗；你在裡面工作時它會等。有你的視窗的程式，它絕不會結束。",
     "computer.mac.fact.sound":
@@ -450,9 +452,10 @@ export default {
       "这台 Windows 的第二个桌面，有自己的鼠标、键盘和前台窗口，适合 3D、绘图和游戏。它不会出现在你的屏幕上，可以在对话旁边看。",
     "computer.place.macos.background.hint":
       "Mac 上推荐用这个。生物会在你的窗口后面打开程序。鼠标、键盘和你正在用的窗口都还是你的。",
-    "computer.mac.fact.tried": "新功能，还没有在 Mac 上试过。有什么不能用，请告诉我们。",
+    "computer.mac.fact.tried":
+      "新功能：由脚本在 macOS 15 的 Mac 上试过，还没有人亲自用过。有什么不能用，请告诉我们。",
     "computer.mac.fact.programs":
-      "点击、打字、快捷键和菜单在大多数程序里都能用。整个窗口都自己绘制的程序（例如游戏）可能会漏掉一些。",
+      "点击、打字、快捷键和菜单在大多数程序里都能用。整个窗口都自己绘制的程序（例如游戏）可能会漏掉一些，用 Tk 做的程序则收不到点击。",
     "computer.mac.fact.yours":
       "你要求时，生物才会用你的窗口；你在里面工作时它会等。有你的窗口的程序，它绝不会退出。",
     "computer.mac.fact.sound":
@@ -647,9 +650,9 @@ export default {
     "computer.place.macos.background.hint":
       "Mac ではこれがおすすめです。クリーチャーはあなたのウインドウの後ろでプログラムを開きます。マウス、キーボード、使用中のウインドウはあなたのもののままです。",
     "computer.mac.fact.tried":
-      "新しい機能で、まだ Mac で試していません。動かないことがあれば知らせてください。",
+      "新しい機能です。macOS 15 の Mac でスクリプトが試しましたが、人はまだ使っていません。動かないことがあれば知らせてください。",
     "computer.mac.fact.programs":
-      "クリック、入力、ショートカット、メニューはほとんどのプログラムで使えます。ゲームなど画面全体を自分で描くプログラムでは、届かないことがあります。",
+      "クリック、入力、ショートカット、メニューはほとんどのプログラムで使えます。ゲームなど画面全体を自分で描くプログラムでは届かないことがあり、Tk で作られたプログラムはクリックを受け取りません。",
     "computer.mac.fact.yours":
       "あなたが頼んだときだけあなたのウインドウを使い、あなたが作業している間は待ちます。あなたのウインドウがあるプログラムを終了することはありません。",
     "computer.mac.fact.sound":
@@ -855,9 +858,9 @@ export default {
     "computer.place.macos.background.hint":
       "Mac에서는 이것을 권장합니다. 크리처는 내 창 뒤에서 프로그램을 엽니다. 마우스와 키보드, 쓰고 있는 창은 그대로 내 것입니다.",
     "computer.mac.fact.tried":
-      "새 기능이며 아직 Mac에서 시험하지 않았습니다. 안 되는 것이 있으면 알려 주세요.",
+      "새 기능입니다. macOS 15 Mac에서 스크립트로 시험했고, 아직 사람이 써 보지는 않았습니다. 안 되는 것이 있으면 알려 주세요.",
     "computer.mac.fact.programs":
-      "클릭, 입력, 단축키, 메뉴는 대부분의 프로그램에서 됩니다. 게임처럼 창 전체를 직접 그리는 프로그램은 일부를 놓칠 수 있습니다.",
+      "클릭, 입력, 단축키, 메뉴는 대부분의 프로그램에서 됩니다. 게임처럼 창 전체를 직접 그리는 프로그램은 일부를 놓칠 수 있고, Tk로 만든 프로그램은 클릭을 받지 않습니다.",
     "computer.mac.fact.yours":
       "부탁할 때만 내 창을 쓰고, 내가 그 안에서 일하는 동안은 기다립니다. 내 창이 있는 프로그램은 절대 종료하지 않습니다.",
     "computer.mac.fact.sound":
@@ -1064,9 +1067,9 @@ export default {
     "computer.place.macos.background.hint":
       "Auf einem Mac empfohlen. Kreaturen öffnen Programme in Fenstern hinter deinen. Maus, Tastatur und das Fenster, in dem du bist, bleiben deine.",
     "computer.mac.fact.tried":
-      "Neu und noch nicht auf einem Mac ausprobiert. Sag uns, was nicht geht.",
+      "Neu: von einem Skript auf Macs mit macOS 15 ausprobiert, noch von keinem Menschen. Sag uns, was nicht geht.",
     "computer.mac.fact.programs":
-      "Klicks, Tippen, Kurzbefehle und Menüs gehen in den meisten Programmen. Programme, die ihr ganzes Fenster selbst zeichnen, etwa Spiele, bekommen manches vielleicht nicht mit.",
+      "Klicks, Tippen, Kurzbefehle und Menüs gehen in den meisten Programmen. Programme, die ihr ganzes Fenster selbst zeichnen, etwa Spiele, bekommen manches vielleicht nicht mit, und solche mit Tk nehmen keine Klicks an.",
     "computer.mac.fact.yours":
       "Ein Fenster von dir benutzt eine Kreatur, wenn du darum bittest, und sie wartet, solange du darin arbeitest. Ein Programm mit Fenstern von dir beendet sie nie.",
     "computer.mac.fact.sound":

@@ -41,6 +41,7 @@ class DriveRuntimePromptPlugin(BasePlugin):
     """Add generic and registration-specific Drive guidance to the prompt."""
 
     name = "drive_runtime"
+    listed = False
     description = "Bounded Drive runtime guidance from enabled registrations."
     # Runtime guidance belongs after tool instructions and before framework hints.
     priority = 55

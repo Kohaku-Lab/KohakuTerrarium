@@ -55,6 +55,13 @@ describe("a tab whose session was joined to another one", () => {
     expect(localStorage.getItem(draftKeyFor("team", place))).toBe(at ? "half a thought" : null)
   })
 
+  it("opens at the creature that was read before the page was loaded again", () => {
+    const tabs = open("solo")
+    localStorage.setItem("chat-tabs-solo", '{"tabs":["anna","otto"],"activeTab":"otto"}')
+    followJoined(tabs.byId["attach:solo"], null, { ...JOINED, id: "next" })
+    expect(useChatStore("next").activeTab).toBe("otto")
+  })
+
   it("takes along the pearl it was opened for", () => {
     const tabs = open("solo")
     const wanted = useWantedPearl()

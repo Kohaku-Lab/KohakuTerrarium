@@ -17,6 +17,10 @@ from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.packages.locations import packages_dir
+from kohakuterrarium.studio.catalog.builtins import (
+    get_extension_modules,
+    list_extension_packages,
+)
 from kohakuterrarium.studio.catalog.catalog_sources import package_entries
 
 
@@ -184,21 +188,70 @@ class TestPackageDiscovery:
 
 
 @pytest.mark.parametrize("entry", [{}, {"module": "pots.old", "class": "Old"}])
-def test_a_config_with_a_replaced_plugin_starts_and_says_what_to_use(entry):
+@pytest.mark.parametrize(
+    "said, instead, abroad",
+    [
+        ("replaced_by: new_jar", "new_jar", "new_jar"),
+        (
+            "gone: true, description: The jar closes by itself., "
+            "description_i18n: {ja: 瓶は自分で閉まる。}",
+            "The jar closes by itself.",
+            "瓶は自分で閉まる。",
+        ),
+        ("gone: true", "", ""),
+    ],
+)
+def test_a_config_with_a_plugin_that_is_gone_starts_and_says_what_to_use(
+    entry, said, instead, abroad
+):
     folder = packages_dir() / "pots"
     folder.mkdir(parents=True)
     (folder / "kohaku.yaml").write_text(
         "name: pots\nplugins:\n  - {name: old_jar, module: pots.old, class: Old, "
-        "replaced_by: new_jar}\n",
+        f"{said}}}\n",
         encoding="utf-8",
     )
     notes = []
     with noting(notes):
         manager = init_plugins([{"name": "old_jar", **entry}], strict=True)
     [note] = notes
-    assert "new_jar" in note and not manager.list_plugins()
+    assert "old_jar" in note and instead in note and not manager.list_plugins()
+    # The user reads all of it in their language.
+    japanese = translated(note, "ja")
+    assert abroad in japanese and "entry does" not in japanese
+    assert not instead or instead == abroad or instead not in japanese
     # No list of what there is offers it.
     assert "old_jar" not in {one["name"] for one in package_entries("plugins")}
+    [package] = list_extension_packages()
+    assert package["plugins"] == get_extension_modules("pots", "plugins") == []
+
+
+@pytest.mark.parametrize(
+    "written, is_told",
+    [
+        ({"options": {"budget": 5.0}}, True),
+        ({"options": {"budget": 0}}, False),
+        ({"options": {"budget": 5.0}, "enabled": False}, False),
+    ],
+)
+def test_a_limit_that_no_longer_holds_is_told_first_and_with_its_value(
+    written, is_told
+):
+    folder = packages_dir() / "pots"
+    folder.mkdir(parents=True)
+    (folder / "kohaku.yaml").write_text(
+        "name: pots\nplugins:\n  - {name: old_jar, gone: true}\n"
+        "  - {name: old_purse, gone: true, limits: {budget: budget.turn_budget.hard}}\n",
+        encoding="utf-8",
+    )
+    notes = []
+    with noting(notes):
+        init_plugins([{"name": "old_jar"}, {"name": "old_purse", **written}])
+    assert len(notes) == 2
+    assert ("`budget: 5.0`" in notes[0]) is is_told
+    assert ("`turn_budget: {hard: 5.0}`" in translated(notes[0], "de")) is is_told
+    assert "old_purse" in notes[0 if is_told else 1]
+    assert translated(notes[0], "de") != notes[0]
 
 
 class TestLoadOneStrict:

@@ -27,6 +27,7 @@ from kohakuterrarium.builtins.ktui.change import Line, change_lines
 from kohakuterrarium.builtins.ktui.format import headed, one_line
 from kohakuterrarium.builtins.ktui.questions import (
     is_approval,
+    said_args,
     said_options,
     said_prompt,
 )
@@ -69,7 +70,7 @@ class Pending:
     # whether its dialog takes words now and not one of the answers it offers
     in_words: bool = False
     # what the user said to lines of its files, ``{place, text}``; it goes with the answer
-    remarks: list[dict[str, str]] = field(default_factory=list)
+    remarks: list[dict[str, Any]] = field(default_factory=list)
     # the version before this one, if this ktui saw it
     former: Former | None = None
 
@@ -113,11 +114,22 @@ class Pending:
         return f"…{rest.strip()}" if rest and self.title.endswith("…") else rest
 
     @property
+    def _call_args(self) -> list[dict] | None:
+        """The arguments of the call it asks about; None when it asks about no call."""
+        args = (self.event.payload or {}).get("args") or []
+        readable = all(
+            isinstance(a, dict) and {"name", "value"} <= set(a) for a in args
+        )
+        return args if self._is_approval and readable else None
+
+    @property
     def about(self) -> str:
         """What the question is about: the whole command, file or card."""
         payload = self.event.payload or {}
         if self.spec is not None:
-            return brief(self.spec)
+            return brief(self.spec, self.remarks)
+        if args := self._call_args:
+            return said_args(args)
         said = str(payload.get("detail") or payload.get("body") or "").strip("\n")
         if self.event.type != "card":
             return said
@@ -135,14 +147,9 @@ class Pending:
 
     def change(self, context: int | None = None) -> list[Line] | None:
         """The change of a file it asks about, if it is that (see :func:`change_lines`)."""
-        payload = self.event.payload or {}
-        args = payload.get("args") or []
-        readable = all(
-            isinstance(a, dict) and {"name", "value"} <= set(a) for a in args
-        )
-        if not (self._is_approval and readable):
+        if (args := self._call_args) is None:
             return None
-        return change_lines(payload["tool"], args, context)
+        return change_lines(self.event.payload["tool"], args, context)
 
     def lines(self, context: int | None = None) -> list[Line]:
         """:attr:`body` line by line; of a change with ``context`` lines around it."""

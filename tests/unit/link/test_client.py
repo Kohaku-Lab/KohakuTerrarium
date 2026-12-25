@@ -1,5 +1,6 @@
 """``kt-link``: what it remembers, prints and does when KT is away."""
 
+import base64
 import io
 import json
 import os
@@ -846,7 +847,17 @@ class TestTheWholeKt:
         main(["deny", "fox"])
         main(["listen", "fox"])
         assert "You listen to fox." in capsys.readouterr().out
-        main(["spawn", "swe", "fix  the\nbug", "--project", "/w", "--machine", "w1"])
+        main(
+            [
+                "spawn",
+                "swe",
+                "fix  the\nbug, then tell",
+                "--project",
+                "/w",
+                "--machine",
+                "w1",
+            ]
+        )
         main(["spawn", "swe", "fix", "--name", "Bug"])
         assert seat.asked[1:5] == [
             ("read", {"at": "fox", "last": 2}),
@@ -858,7 +869,7 @@ class TestTheWholeKt:
         assert first["tool"] == "kt_start"
         assert first["args"] == {
             "with": "swe",
-            "task": "fix  the\nbug",
+            "task": "fix  the\nbug, then tell",
             "title": "fix the bug",
             "project": "/w",
             "machine": "w1",
@@ -895,6 +906,34 @@ class TestTheWholeKt:
             "https://a.b/c",
         ]
         assert "clip.mp4 is too large" in capsys.readouterr().err
+
+    def test_the_change_of_a_branch_goes_along_with_files_git_does_not_know(
+        self, seat, tmp_path
+    ):
+        def git(*words: str) -> str:
+            name = ("-c", "user.name=a", "-c", "user.email=a@b.invalid")
+            done = subprocess.run(
+                ["git", *name, *words], cwd=tmp_path, capture_output=True, check=True
+            )
+            return done.stdout.decode()
+
+        git("init", "-q", "-b", "main")
+        (tmp_path / "lamp.txt").write_text("dim\n")
+        git("add", "lamp.txt")
+        git("commit", "-q", "-m", "one")
+        git("switch", "-q", "-c", "lamp")
+        (tmp_path / "lamp.txt").write_text("bright\n")
+        git("commit", "-q", "-am", "two")
+        (tmp_path / "shade.txt").write_text("new\n")
+        before = git("status", "--porcelain")
+        seat.answers["ask_user"] = [{"id": "q_00000a", "version": 1}]
+        main(["ask", "user", "Take it?", "--show", "git diff main", "--yes", "in"])
+        [shown] = seat.asked[-1][1]["show"]
+        patch = base64.b64decode(shown["data"]).decode()
+        assert shown["name"] == "lamp.diff"
+        assert "+bright" in patch and "+new" in patch
+        assert git("status", "--porcelain") == before
+        assert main(["ask", "user", "Take it?", "--show", "git diff nothing"]) == 1
 
     def test_a_session_alone_is_enough_for_only(self, seat, capsys):
         seat.answers["wait"] = [

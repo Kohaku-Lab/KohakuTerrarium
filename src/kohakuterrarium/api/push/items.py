@@ -6,11 +6,15 @@ and in its notification. Pure functions.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
+from urllib.parse import quote
 
 from kohakuterrarium.modules.output.widgets.question import summarize_question
 
-WAITS, ENDED, TOLD = "waits", "ended", "told"
+WAITS, ENDED, TOLD, GIVEN = "waits", "ended", "told", "given"
+# Stands in ``Item.side`` for the word that a device has for it.
+NOW = "{now}"
 # Begins the row of an agent outside KT, and of a Gems.
 OUTSIDE, GEMS = "symbiont:", "gem:"
 # How a turn ends that its user stopped, which is no news to them.
@@ -20,14 +24,18 @@ _GOES_ON = ("running", "waiting")
 
 @dataclass(frozen=True)
 class Item:
-    """A question (``waits``), the end of a turn that a person asked for (``ended``), or
-    the newest result of a Gems that nobody opened (``told``).
+    """A question (``waits``), the end of a turn that a person asked for (``ended``), the
+    newest result of a Gems that nobody opened (``told``), or a copy that another account
+    gave and the user has not seen (``given``).
 
     ``row`` is the id of its session in the list, ``scope`` the one a page opens it by,
     ``names`` all it is known by there and ``saved`` that of its file. ``how`` is the state the turn ended in, ``more``
     how many other results wait beside this one, ``since`` the time from which a result
-    may be told; 0 where the list does not say it. ``here``: whether its session runs in
-    this server, and is not only read from its file.
+    may be told; 0 where the list does not say it, and ``at`` when a turn ended.
+    ``place``: where a tap leads, as the page names its places, if not to the session.
+    ``called``: the name to show for ``who``, if it is another one; ``side``: which of two
+    compared generations of it asks. ``here``: whether its session runs in this server,
+    and is not only read from its file.
     """
 
     id: str
@@ -42,15 +50,18 @@ class Item:
     how: str = ""
     more: int = 0
     since: float = 0.0
+    at: float = 0.0
     here: bool = True
     saved: str = ""
+    place: tuple[str, ...] = ()
+    called: str = ""
+    side: str = ""
 
 
 @dataclass(frozen=True)
 class Read:
     """One reading of the list: what waits and which turns ended, and the ids of the
-    sessions. ``unclear`` ones may have questions that were not read, as on a machine that is
-    away; ``asked`` is when a
+    sessions. ``unclear`` ones may have questions that were not read; ``asked`` is when a
     person last asked each for something, and of a Gems its result that rang last."""
 
     items: dict[str, Item]
@@ -73,6 +84,22 @@ def _names(row: dict[str, Any]) -> tuple[str, ...]:
     return tuple(names)
 
 
+def _called(row: dict[str, Any], who: str) -> str:
+    """By which other name the user knows the creature ``who`` of a session."""
+    return str((row.get("called") or {}).get(who) or "")
+
+
+def _side(row: dict[str, Any]) -> str:
+    """The generation that speaks in a session, ``{now}`` for the one the creature is now,
+    and what the user had asked for; "" but in a comparison."""
+    one = row.get("generation")
+    if not one:
+        return ""
+    made = datetime.fromisoformat(one["at"]).astimezone().strftime("%H:%M")
+    why = " ".join(str(one["why"]).split())
+    return " · ".join(part for part in (NOW if one["now"] else made, why) if part)
+
+
 def _questions(row: dict[str, Any]) -> Iterable[dict[str, Any]]:
     """What the page counts as waiting in a session, each once."""
     held = row.get("waiting") or ()
@@ -83,6 +110,11 @@ def _questions(row: dict[str, Any]) -> Iterable[dict[str, Any]]:
     for drive in row.get("stopped_drives") or ():
         id = f"drive:{drive['drive_id']}@{drive['at']}"
         yield {"id": id, "creature": drive["creature"], "text": drive.get("title")}
+
+
+def waiting_in(saved: Iterable[dict[str, Any]]) -> frozenset[str]:
+    """The ids of all that waits in the rows of the session index."""
+    return frozenset(one["id"] for row in saved for one in _questions(row))
 
 
 def end_id(row: str, asked: str) -> str:
@@ -113,7 +145,10 @@ def _asked_turn(row: dict[str, Any], before: str) -> tuple[str, Item | None]:
         names=names,
         session=_name_of(row),
         who=str(turn.get("creature") or ""),
+        called=_called(row, str(turn.get("creature") or "")),
+        side=_side(row),
         how=state,
+        at=datetime.fromisoformat(turn["ended_at"]).timestamp(),
         saved=str(row.get("saved_name") or ""),
     )
 
@@ -135,13 +170,15 @@ def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
                 names=names,
                 session=_name_of(row),
                 who=str(one.get("creature") or ""),
+                called=_called(row, str(one.get("creature") or "")),
+                side=_side(row),
                 tool=str(one.get("tool") or ""),
                 text=str(one.get("text") or ""),
                 here=bool(row.get("is_live")),
                 saved=str(row.get("saved_name") or ""),
             )
         if not row.get("is_live") or row.get("turn") is None:
-            if row.get("is_live") or row.get("is_away"):
+            if row.get("is_live"):
                 unclear.add(row_id)
             if row_id in asked:
                 now[row_id] = asked[row_id]
@@ -217,9 +254,49 @@ def told_items(
     return found, times
 
 
+def _seconds(at: Any) -> float:
+    try:
+        return datetime.fromisoformat(at).timestamp()
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def given_items(given: list[dict[str, Any]]) -> dict[str, Item]:
+    """The copies that the user was given and has not seen, from the list of an account.
+
+    ``who`` gave it, ``session`` is its title and ``how`` its kind.
+    """
+    found = {}
+    for one in given:
+        if one.get("seen"):
+            continue
+        id, name = f"{GIVEN}:{one['id']}", str(one["session"])
+        place = ("history", name)
+        if one["kind"] == "pearl":
+            names = (name, one["creature"], one["pearl"])
+            place = ("pearl", *(quote(str(part), safe="") for part in names))
+        found[id] = Item(
+            id=id,
+            kind=GIVEN,
+            row=id,
+            scope=name,
+            names=(name,) if one["kind"] == "session" else (),
+            session=str(one.get("title") or ""),
+            who=str(one.get("by") or ""),
+            how=str(one["kind"]),
+            since=_seconds(one.get("at")),
+            here=False,
+            saved=name,
+            place=place,
+        )
+    return found
+
+
 __all__ = [
     "ENDED",
     "GEMS",
+    "GIVEN",
+    "NOW",
     "OUTSIDE",
     "STOPPED_BY_USER",
     "TOLD",
@@ -227,8 +304,10 @@ __all__ = [
     "Item",
     "Read",
     "end_id",
+    "given_items",
     "is_elsewhere",
     "outside_items",
     "read_items",
     "told_items",
+    "waiting_in",
 ]

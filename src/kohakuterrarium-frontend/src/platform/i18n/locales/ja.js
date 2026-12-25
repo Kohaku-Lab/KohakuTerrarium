@@ -1663,7 +1663,7 @@ export default {
   "lab.history.project": "プロジェクト",
   "lab.history.allProjects": "すべてのプロジェクト",
   "lab.history.noProject": "プロジェクトなし",
-  "lab.history.groupByProject": "プロジェクトごとに表示",
+  "lab.history.groupByProject": "プロジェクト別",
   "lab.history.projectEmpty": "このプロジェクトに保存したセッションはありません。",
   "lab.history.openAll": "すべての履歴",
   "lab.restore.restoring": "サーバー再起動後、{n} 件のセッションを復元しています…",

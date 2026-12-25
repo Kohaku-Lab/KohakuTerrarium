@@ -30,7 +30,7 @@ _WENT_BACK = (
 )
 _LACKS = (
     "[The user has not given {names} yet. The page shows them a field for it above "
-    "both conversations.]"
+    "both conversations; in a terminal it is in `/studio`, at this creature.]"
 )
 _IN_USE = (
     "The creature is answering the user right now, and takes changed files when it is "
@@ -176,6 +176,17 @@ class KeeperDesk:
         if result.error and (lacks := await self._lacks()):
             result.error = f"{result.error}\n{lacks}"
         return result
+
+    async def work_in(self, folder: str) -> str:
+        """Have the trial work in a folder of the user."""
+        path = Path(folder.strip().strip("\"'")).expanduser()
+        if not path.is_absolute():
+            raise InvalidRequestError("folder is the whole path of a folder")
+        await self._raising.work_in(str(path))
+        return (
+            f"The trial works in {path} from now on. What is in there is the user's: "
+            "write no examples into it."
+        )
 
     # ── its name ─────────────────────────────────────────────────
 

@@ -21,15 +21,17 @@ from kohakuterrarium.session.pearls.record import (
 from kohakuterrarium.session.pearls.shelf import pearl_of_file, version_of_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.written_by import named_event
 from kohakuterrarium.studio.persistence.artifact_source import artifact_source
-from kohakuterrarium.studio.persistence.giving import (
+from kohakuterrarium.studio.persistence.giving.copies import (
+    Copy,
     addresses_in,
     being_made,
     put_into,
 )
-from kohakuterrarium.studio.sessions.giving.along import files_along
+from kohakuterrarium.studio.persistence.giving.files import data_with_places
+from kohakuterrarium.studio.sessions.giving.along import Taken
 from kohakuterrarium.studio.sessions.giving.reach import Reach
-from kohakuterrarium.studio.sessions.giving.shown import files_shown
 from kohakuterrarium.studio.sessions.pearls.reading import bytes_of, source_of
 
 # Where the picture of a message goes that is a pearl by itself now.
@@ -44,27 +46,18 @@ async def give_pearl(
     folder: Path,
     by: str,
     reach: Reach,
-) -> str:
+) -> Copy:
     """Copy a pearl of the session at ``path`` into ``folder``.
-
-    Returns the machine that was away and has more of its pictures, or "".
 
     The pictures that its text shows come along: those of a session, and those of the
     folder its creature worked in, as far as ``reach`` lets the giver read them.
     """
-    found = await asyncio.to_thread(pearl_of_file, path, creature, pearl_id)
-    newest = found["pearl"]["versions"][-1]["version_id"]
-    asked = path, found["creature"], pearl_id, newest
-    pearl, version = await asyncio.to_thread(version_of_file, *asked)
+    found, pearl, version = await asyncio.to_thread(_newest, path, creature, pearl_id)
     content = await bytes_of(await source_of(service, path, version))
-    names, files, away = set(), {}, ""
+    names, files, taken = set(), {}, Taken(service, path, reach)
+    data = version.get("data")
     if pearl["kind"] not in PICTURES:
         text = content.decode("utf-8", "ignore")
-        shown = {
-            found["creature"]: files_shown(pearl["kind"], text, version.get("data"))
-        }
-        along = await files_along(service, path, shown, reach)
-        files, away = dict(along.files), along.away
         for name, artifact in addresses_in(text):
             names.add(name)
             try:
@@ -74,9 +67,13 @@ async def give_pearl(
                 source = None
             if source is not None:
                 files[artifact] = await bytes_of(source)
+        content = await taken.pearl(found["creature"], pearl["kind"], content, data)
+        if places := taken.along.places.get(found["creature"]):
+            data = data_with_places(data, places)
     artifact = version["artifact"]
     if not own_file(artifact):
         artifact = f"{_PICTURES}/{PurePosixPath(artifact).name}"
+    files |= taken.along.files
     files[artifact] = content
     record = new_version(
         pearl_id,
@@ -86,26 +83,56 @@ async def give_pearl(
         media_type=version["media_type"],
         size=len(content),
         made_by=version["made_by"],
-        by=version.get("by") or (by if version["made_by"] == "user" else ""),
-        data=version.get("data"),
+        by=version.get("by") or "",
+        data=data,
         allowed_hosts=version.get("allowed_hosts"),
         surface=pearl["surface"],
     )
-    await asyncio.to_thread(
+    name = await asyncio.to_thread(
         _write, folder, found["creature"], record, files, found["state"], by, names
     )
-    return away
+    return Copy(
+        name,
+        record["title"],
+        pictures=tuple(taken.along.missing),
+        away=taken.along.away,
+        creature=found["creature"],
+        pearl=pearl_id,
+    )
+
+
+async def outside_of_pearl(
+    service: Any, path: Path, creature: str, pearl_id: str, reach: Reach
+) -> list[str]:
+    """The pictures that :func:`give_pearl` takes from outside the creature's folder."""
+    found, pearl, version = await asyncio.to_thread(_newest, path, creature, pearl_id)
+    if pearl["kind"] in PICTURES:
+        return []
+    content = await bytes_of(await source_of(service, path, version))
+    taken = Taken(service, path, reach, only_look=True)
+    said = pearl["kind"], content, version.get("data")
+    await taken.pearl(found["creature"], *said)
+    return taken.along.outside
+
+
+def _newest(
+    path: Path, creature: str, pearl_id: str
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """``(found, pearl, version)``: where the pearl is, and its newest version (blocking)."""
+    found = pearl_of_file(path, creature, pearl_id)
+    newest = found["pearl"]["versions"][-1]["version_id"]
+    return found, *version_of_file(path, found["creature"], pearl_id, newest)
 
 
 def _write(
     folder: Path,
     creature: str,
     record: dict[str, Any],
-    files: dict[str, Path | bytes],
+    files: dict[str, bytes | Path],
     state: dict[str, Any],
     by: str,
     names: set[str],
-) -> None:
+) -> str:
     """Make the file of the pearl ``record`` in ``folder`` (blocking)."""
     name = f"pearl_{uuid4().hex[:8]}"
     with being_made(folder, name) as made:
@@ -120,7 +147,9 @@ def _write(
                 html = files[record["artifact"]].decode("utf-8")
                 page = _page(store, record, html, state)
                 store.append_event(creature, "widget", page)
-            store.append_event(creature, EVENT_TYPE, record)
+            told = named_event({"type": EVENT_TYPE, **record}, by)
+            told.pop("type")
+            store.append_event(creature, EVENT_TYPE, told)
             names.add(artifacts_folder(made).name.removesuffix(".artifacts"))
             store.meta["name"] = record["title"]
             store.meta["conversation_open"] = False
@@ -129,7 +158,7 @@ def _write(
             store.flush()
         finally:
             store.close(update_status=False)
-        put_into(folder, made, name)
+        return put_into(folder, made, name)
 
 
 def _page(
@@ -147,4 +176,4 @@ def _page(
     }
 
 
-__all__ = ["give_pearl"]
+__all__ = ["give_pearl", "outside_of_pearl"]

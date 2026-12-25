@@ -39,6 +39,8 @@ from kohakuterrarium.terrarium.spawn.answer import (
     UNANSWERED,
     UNANSWERED_SILENT,
     is_waited_for,
+    note_answered,
+    note_told,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -399,14 +401,15 @@ class TerrariumOutputWiringResolver:
         creator = getattr(creature, "parent_creature_id", None)
         if self._engine is None or not creator:
             return
-        told_before, creature.failure_told = creature.failure_told, bool(problem)
+        told_before = creature.failure_told
+        note_told(creature, bool(problem))
         if problem:
             due = not told_before
         else:
-            due = is_waited_for(self._engine, creature)
+            due = await is_waited_for(self._engine, creature)
         if not due:
             return
-        creature.owes_answer = False
+        note_answered(creature)
         if any(self._is_creator(entry.to, creature) for entry in entries):
             return
         await self.emit(

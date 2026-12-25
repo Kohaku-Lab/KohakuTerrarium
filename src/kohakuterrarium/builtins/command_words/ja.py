@@ -335,6 +335,7 @@ WORDS = {
     "Turn a tool off / on: {commands}": "ツールの無効化／有効化：{commands}",
     "{n} opt": "設定 {n} 個",
     "(priority {n})": "（優先度 {n}）",
+    "part of {name}": "{name} の一部",
     "from {origin}": "提供元：{origin}",
     "No options that can be changed while running.": "実行中に変更できる設定はありません。",
     "{name} has no options that can be changed while running.": "{name} には実行中に変更できる設定がありません。",
@@ -587,6 +588,16 @@ WORDS = {
     "The service of the model cannot be reached": "モデルのサービスに接続できません",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command} でモデルを接続してから、メッセージをもう一度送ってください。会話はそのまま残っています。"
+    ),
+    # While a service has a request and has not begun to answer
+    "The service of {service} has the request and has not begun to answer": (
+        "{service} のサービスはリクエストを受け取り、まだ答え始めていません"
+    ),
+    "The service of {service} is at work and has not begun to answer": (
+        "{service} のサービスは処理中で、まだ答え始めていません"
+    ),
+    "The model of {service} is thinking and has not begun to answer": (
+        "{service} のモデルは考え中で、まだ答え始めていません"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} のサービスが応答しません。",

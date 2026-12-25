@@ -395,7 +395,7 @@ async def test_remote_cluster_stop_rejects_a_member_without_teardown_target(tmp_
     assert set(meta) == {"primary", "peer"}
 
 
-async def test_cluster_marker_failure_rolls_back_updated_members(tmp_path, monkeypatch):
+async def test_cluster_marker_failure_rolls_back_updated_members(tmp_path):
     class _Host:
         def __init__(self):
             self.calls: list[dict] = []
@@ -410,7 +410,7 @@ async def test_cluster_marker_failure_rolls_back_updated_members(tmp_path, monke
         def __init__(self):
             self._host = _Host()
             self._cluster_links = {
-                frozenset({("worker-1", "z-primary"), ("worker-2", "member")})
+                frozenset({("worker-1", "a-primary"), ("worker-2", "member")})
             }
             self.removed: list[str] = []
 
@@ -418,13 +418,8 @@ async def test_cluster_marker_failure_rolls_back_updated_members(tmp_path, monke
             self.removed.append(creature_id)
 
     service = _Service()
-    monkeypatch.setattr(
-        stop.cluster_fold,
-        "cluster_groups",
-        lambda _service: {"z-primary": {"z-primary", "member"}},
-    )
     meta = {
-        "z-primary": {
+        "a-primary": {
             "on_node": "worker-1",
             "creature_id": "creature-1",
             "remote_session_path": "C:/sessions/primary.kohakutr",
@@ -439,14 +434,14 @@ async def test_cluster_marker_failure_rolls_back_updated_members(tmp_path, monke
     with pytest.raises(RuntimeError, match="second marker failed"):
         await stop.stop_session(
             service,
-            "z-primary",
+            "a-primary",
             meta=meta,
             mirror_dir=tmp_path,
             end_conversation=True,
         )
 
     assert service.removed == []
-    assert set(meta) == {"z-primary", "member"}
+    assert set(meta) == {"a-primary", "member"}
     assert [
         (call["to_node"], call["body"]["conversation_open"], call["body"]["status"])
         for call in service._host.calls
@@ -505,7 +500,7 @@ async def test_cluster_links_go_only_after_every_member_has_stopped(tmp_path):
 
 
 @pytest.mark.parametrize("entry", [None, {}, {"on_node": ""}])
-async def test_remote_unload_validates_all_targets_before_requests(entry):
+async def test_a_stop_validates_all_members_before_requests(tmp_path, entry):
     class Host:
         def __init__(self):
             self.calls = []
@@ -522,7 +517,13 @@ async def test_remote_unload_validates_all_targets_before_requests(entry):
     if entry is not None:
         meta["missing"] = entry
     with pytest.raises(RuntimeError, match="missing.*(metadata|node)"):
-        await stop._unload_remote_sessions(service, ["first", "missing"], meta)
+        await stop.stop_members(
+            service,
+            ["first", "missing"],
+            meta=meta,
+            mirror_dir=tmp_path,
+            end_conversation=False,
+        )
     assert service._host.calls == []
 
 

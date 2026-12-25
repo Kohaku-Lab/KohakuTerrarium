@@ -9,6 +9,7 @@ import {
   waiterKey,
   waitingItems,
 } from "@/features/shell/waiting/model"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 import {
   askingTargets,
   followedScopes,
@@ -16,8 +17,10 @@ import {
 } from "@/features/attention/store/attention"
 import { chatStoreOf, loadChatStores } from "@/features/chat/store/chatStores"
 import { isPatient } from "@/features/questions/model"
+import { speakerOf } from "@/features/shell/waiting/approval"
 import { wantedQuestions } from "@/features/questions/wanted"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { isShownBeside } from "@/features/shell/waiting/shownBeside"
 import { questionId, sessionOf } from "@/features/shell/waiting/sinceAsked"
 import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import { messageOf } from "@/features/symbionts/model/questions"
@@ -25,8 +28,10 @@ import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { inSight } from "@/platform/device/pageInSight"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
+import { openCreatureInStudio, placeIn } from "@/features/shell/rail/studioDoor"
 import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { translate } from "@/platform/i18n/i18n"
@@ -44,6 +49,7 @@ function create() {
   const tabs = useTabsStore()
   const symbionts = useSymbiontsStore()
   const { inStudio } = useAppMode()
+  const { hasStudio } = useShellKind()
   const open = ref(false)
   const targets = shallowRef([])
   const finished = shallowRef({})
@@ -59,8 +65,8 @@ function create() {
     const key = JSON.stringify([waiting, ended])
     if (key === seen) return
     seen = key
-    targets.value = waiting
     finished.value = Object.fromEntries(ended.map((s) => [s.scope, s.completed]))
+    targets.value = waiting
   }
   read()
 
@@ -74,13 +80,16 @@ function create() {
   const unsent = computed(() =>
     chats.value.filter(({ chat }) => Object.keys(chat.answersOut || {}).length),
   )
-  // Who has an answer of this page that waits for a connection or a machine.
+  // What has an answer of this page that waits for a connection or a machine: the questions,
+  // and who asked them, for the lists that do not name the question.
   const answered = computed(() => {
     const keys = new Set()
     for (const { sessionId, chat } of unsent.value) {
-      const waits = Object.values(chat.answersOut).filter((answer) => !answer.ended)
-      for (const { tab } of waits)
+      for (const [id, { tab, ended }] of Object.entries(chat.answersOut)) {
+        if (ended) continue
+        keys.add(id)
         keys.add(waiterKey(sessionId, creatureNameFor(tab, chat._rootSourceName)))
+      }
     }
     return keys
   })
@@ -100,7 +109,7 @@ function create() {
       rows,
       chatOf: chatStoreOf,
       settledAt: (key) => settled.get(key) || 0,
-      answered: (key) => answered.value.has(key),
+      answered: (item) => answered.value.has(askedId(item) || waiterKey(item.sessionId, item.who)),
     })
   // An agent that manages KT from outside asks on its own page, in no session.
   const outside = computed(() =>
@@ -123,12 +132,11 @@ function create() {
     ),
   )
   const items = computed(() => all.value.filter((item) => !isPatient(item)))
-  // What holds up the session on the screen is asked there.
-  const beside = ({ sessionId, scope }) =>
-    inStudio.value || (!tabs.showsSession(scope) && !tabs.showsSession(sessionId))
-  const elsewhere = computed(() =>
-    all.value.filter((item) => !inSight.value || isPatient(item) || beside(item)),
-  )
+  const onScreen = (id) => (inStudio.value ? isShownBeside(id) : tabs.showsSession(id))
+  /** Whether `item` holds up a session that is on the screen, where it is asked. */
+  const isHere = (item) =>
+    inSight.value && !isPatient(item) && (onScreen(item.scope) || onScreen(item.sessionId))
+  const elsewhere = computed(() => all.value.filter((item) => !isHere(item)))
   const count = computed(() => openCount(elsewhere.value))
   const held = computed(() => elsewhere.value.some((item) => !isPatient(item)))
   /** The user decided about the drive `id` here: no older list brings it back. */
@@ -136,13 +144,19 @@ function create() {
     settled.set(driveKey(id), Date.now() + FETCH_MS)
     setTimeout(() => conversations.fetchAll(), FETCH_MS)
   }
-  const asked = computed(() => list([]).map((item) => waiterKey(item.sessionId, item.who)))
+  // Who waits in the sessions this window follows, each with its `scope`.
+  const asked = computed(
+    () => new Map(list([]).map((item) => [waiterKey(item.sessionId, item.who), item.scope])),
+  )
 
-  // An answered question leaves the server's list only at its next read.
+  // An answered question leaves the server's list only at its next read; one of a session
+  // that this window follows no longer goes on waiting there.
   lastingWatch(
     asked,
     (now, before) => {
-      const gone = before.filter((key) => !now.includes(key))
+      const gone = [...before]
+        .filter(([key, scope]) => !now.has(key) && scope in finished.value)
+        .map(([key]) => key)
       if (!gone.length) return
       for (const key of gone) settled.set(key, Date.now() + FETCH_MS)
       setTimeout(() => conversations.fetchAll(), FETCH_MS)
@@ -157,9 +171,10 @@ function create() {
   }
 
   /** Who asks `item` and in which session; one name when both have the same. */
-  function whereAsked({ sessionId, who }) {
-    const session = sessionName(sessionId)
-    return session && session !== who ? `${session} · ${who}` : who
+  function whereAsked(item) {
+    const session = sessionName(item.sessionId)
+    const who = speakerOf(item, (...said) => translate(useLocaleStore().current || "en", ...said))
+    return session && session !== shownWho(item) ? `${session} · ${who}` : who
   }
 
   /** Answer `item`; false, and said so, when the session cannot be reached now. */
@@ -201,9 +216,23 @@ function create() {
     }
   }
 
+  /** The place in Studio of the creature that Studio keeps the session of `item` for; null without one. */
+  function studioPlaceOf(item) {
+    const row = conversations.rows.find((one) => one.runtime_id === item.sessionId)
+    return hasStudio.value && row?.kept_by?.kind === "studio"
+      ? placeIn({ folder: row.kept_by.id })
+      : null
+  }
+
   /** Show the conversation `item` waits in, a question of `ask` as a whole, at the thing `shown` of it. */
   async function show(item, shown = "") {
     open.value = false
+    const place = studioPlaceOf(item)
+    if (place) {
+      wantedQuestions[item.sessionId] = { id: questionId(item), show: shown }
+      if (await openCreatureInStudio(place)) return
+      delete wantedQuestions[item.sessionId]
+    }
     setAppMode("terrarium")
     if (item.symbiont) {
       wantedQuestions[item.sessionId] = { id: item.key, show: shown }
@@ -290,6 +319,7 @@ function create() {
     elsewhere,
     count,
     held,
+    isHere,
     unsent,
     unsentCount,
     finished,
@@ -313,6 +343,7 @@ function create() {
  * someone stands still for, `all` also the questions left open. `elsewhere` is `all` without
  * what holds up the session on the screen, while the user is at this window; `count` is the
  * number of those, which each of them shows, and `held` that someone stands still for one.
+ * `isHere` tells of one item whether it is among those left out.
  * `unsent` are the sessions with answers that their creatures do not have yet.
  */
 export function useWaiting() {

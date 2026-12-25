@@ -381,6 +381,7 @@ WORDS = {
     "Turn a tool off / on: {commands}": "Werkzeug aus- / einschalten: {commands}",
     "{n} opt": "{n} Opt.",
     "(priority {n})": "(Priorität {n})",
+    "part of {name}": "Teil von {name}",
     "from {origin}": "aus {origin}",
     "No options that can be changed while running.": "Keine zur Laufzeit änderbaren Optionen.",
     "{name} has no options that can be changed while running.": (
@@ -653,6 +654,16 @@ WORDS = {
     "The service of the model cannot be reached": "Der Dienst des Modells ist nicht erreichbar",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "Verbinde eins mit {command} und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten."
+    ),
+    # While a service has a request and has not begun to answer
+    "The service of {service} has the request and has not begun to answer": (
+        "Der Dienst von {service} hat die Anfrage und hat noch nicht zu antworten begonnen"
+    ),
+    "The service of {service} is at work and has not begun to answer": (
+        "Der Dienst von {service} arbeitet und hat noch nicht zu antworten begonnen"
+    ),
+    "The model of {service} is thinking and has not begun to answer": (
+        "Das Modell von {service} denkt nach und hat noch nicht zu antworten begonnen"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "Der Dienst von {service} antwortet nicht.",

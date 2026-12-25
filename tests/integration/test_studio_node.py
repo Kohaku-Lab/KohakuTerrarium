@@ -441,8 +441,16 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         part["graph_id"], "talk", "Blue tiles", sender="human"
     )
     said = sent.message_id
-    assert await ask("rooms.decide", **room, message_id=said, decided=True)
+    assert await ask("rooms.decide", **room, message_id=said, decided=True, at=1.0)
     assert [m["message_id"] for m in await ask("rooms.decisions", **room)] == [said]
+    marks = await ask("rooms.team_read", graph_id=part["graph_id"])
+    assert marks == {said: [True, 1.0]}
+    # Taken away on another machine: before it was set here, later, and set again.
+    for at, decided, left in ((0.5, False, [said]), (2, False, []), (3, True, [said])):
+        marks = {said: [decided, at]}
+        await ask("rooms.team_join", graph_id=part["graph_id"], marks=marks)
+        kept = await ask("rooms.decisions", **room)
+        assert [m["message_id"] for m in kept] == left
     assert await ask("rooms.stop", **room) == 0
     found = await ask("rooms.find", **room, words="tiles", limit=5)
     assert [m["message_id"] for m in found["messages"]] == [said]
@@ -518,14 +526,22 @@ async def _raise_creatures(
     folder = Path(own) / "creatures" / made["name"]
     at = {"folder": str(folder), "workspace": own, "works_in": ""}
 
+    config = yaml.safe_load((folder / "config.yaml").read_text(encoding="utf-8"))
+    daily = {"type": "schedule", "options": {"daily_at": "08:00"}, "prompt": "Rise."}
+    text = yaml.safe_dump(config | {"triggers": [daily]})
+    (folder / "config.yaml").write_text(text, encoding="utf-8")
+
     await ask("raising.before", at=at)
-    await ask("raising.open", at=at, kind="trial")
+    [due] = (await ask("raising.open", at=at, kind="trial"))["trial"]["wakes"]
+    await ask("raising.wake", at=at, trigger=due["id"])
+    look = "raising.look", {"at": at}
+    while (await script.service.node_call(*look, node=script.node()))["trial"]["busy"]:
+        await asyncio.sleep(0.01)
     keeper = (await ask("raising.open", at=at, kind="keeper"))["keeper"]
     prompt = folder / "prompts" / "system.md"
     before = prompt.read_text(encoding="utf-8")
     async for _ in script.service.chat(keeper["creature_id"], "Hi"):
         prompt.write_text("You are a bird.", encoding="utf-8")
-    look = "raising.look", {"at": at}
     while (await script.service.node_call(*look, node=script.node()))["keeper"]["busy"]:
         await asyncio.sleep(0.01)
     assert await ask("raising.before", at=at)

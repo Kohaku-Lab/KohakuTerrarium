@@ -197,7 +197,7 @@ def require_no_active_compact(agent: Any) -> None:
     """Reject history mutation while a compaction round can still splice it."""
     if compact_in_flight(agent):
         raise HistoryMutationConflictError(
-            "Cannot change conversation history while compaction is running",
+            "The conversation is being compacted. Try again once that is done.",
             code="compaction_running",
         )
 
@@ -206,7 +206,7 @@ def require_no_running_jobs(agent: Any) -> None:
     """Reject history changes until running jobs and promoted handoffs settle."""
     if getattr(agent, "_interrupt_finalizers", ()):
         raise HistoryMutationConflictError(
-            "Cannot continue a selected branch while interruption settlement is pending",
+            "What was stopped is still ending. Try again in a moment.",
             code="interrupt_settling",
         )
     promoted = any(
@@ -215,7 +215,7 @@ def require_no_running_jobs(agent: Any) -> None:
     jobs = running_jobs(agent)
     if jobs or promoted:
         raise HistoryMutationConflictError(
-            "Cannot continue a selected branch while a tool or background job is running",
+            "A tool or a job in the background is still running. Stop it, or wait for it.",
             code="jobs_running",
             data={"jobs": _job_infos(agent, jobs)},
         )
@@ -241,7 +241,7 @@ def _job_infos(agent: Any, jobs: list[Any]) -> list[dict[str, Any]]:
 def _require_history_switch_available(agent: Any) -> None:
     if _history_mutation_in_flight(agent):
         raise HistoryMutationConflictError(
-            "Cannot continue a selected branch while history is mutating",
+            "The conversation is being changed. Try again in a moment.",
             code="turn_active",
         )
     require_switch_admissible(agent)
@@ -259,7 +259,7 @@ def require_switch_admissible(
         )
     if getattr(agent, "_paused", False):
         raise HistoryMutationConflictError(
-            "Cannot continue a selected branch while paused",
+            "The creature is paused. Start it again first.",
             code="paused",
         )
     require_no_running_jobs(agent)

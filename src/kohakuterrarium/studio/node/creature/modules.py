@@ -20,6 +20,7 @@ Adding a type requires one entry in :data:`_TYPE_DISPATCH`.
 from typing import Any
 
 from kohakuterrarium.core.agent.tools.enablement import switch_tool
+from kohakuterrarium.modules.plugin.listing import same_place
 from kohakuterrarium.studio.node.creature import plugins as creature_plugins
 from kohakuterrarium.studio.node.find import find_creature
 from kohakuterrarium.studio.node.creature import state as creature_state
@@ -41,6 +42,7 @@ def _inventory_plugins(
             "options": entry.get("options", {}),
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
+            **same_place(entry),
             "standing": entry.get("standing", ""),
             "gaps": entry.get("gaps", []),
         }

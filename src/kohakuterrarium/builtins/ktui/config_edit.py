@@ -189,9 +189,8 @@ class ConfigEdit:
                     await self.shell.chrome.pages.work.new_goal()
         except Exception as exc:
             logger.warning("ktui config edit failed", kind=kind, error=str(exc))
-            self.shell.app.notify(
-                f"{say(kind)}: {one_line(reason_of(exc), 300)}", "error"
-            )
+            why = " ".join(reason_of(exc).split("\n"))
+            self.shell.app.notify(f"{say(kind)}: {one_line(why, 300)}", "error")
 
     async def _menu(self, title: str, actions: list[tuple[str, str]]) -> str | None:
         items = [{"label": label, "value": value} for value, label in actions]

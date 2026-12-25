@@ -29,6 +29,9 @@ export function picturesNamed(text) {
   return [...new Set(names)].filter(isFilePath)
 }
 
+/** `text`, and again with what is escaped in it as in an address (`%20`) in plain letters. */
+export const readable = (text) => `${text}\n${text.replace(/(?:%[0-9a-f]{2})+/gi, decoded)}`
+
 /**
  * The pictures one page asks for. They load through `media`, the resolver of
  * the conversation around it, when `mentions(name)` says the page has the name

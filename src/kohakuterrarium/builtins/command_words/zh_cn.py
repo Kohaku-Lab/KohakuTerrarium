@@ -325,6 +325,7 @@ WORDS = {
     "Turn a tool off / on: {commands}": "停用 / 启用工具：{commands}",
     "{n} opt": "{n} 个选项",
     "(priority {n})": "（优先级 {n}）",
+    "part of {name}": "属于「{name}」",
     "from {origin}": "来自 {origin}",
     "No options that can be changed while running.": "没有运行时可改的选项。",
     "{name} has no options that can be changed while running.": "{name} 没有运行时可改的选项。",
@@ -569,6 +570,16 @@ WORDS = {
     "The service of the model cannot be reached": "连不上模型的服务",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "先用 {command} 连接模型，再把消息发一次。对话都还在。"
+    ),
+    # While a service has a request and has not begun to answer
+    "The service of {service} has the request and has not begun to answer": (
+        "{service} 的服务收到了请求，还没有开始回答"
+    ),
+    "The service of {service} is at work and has not begun to answer": (
+        "{service} 的服务正在处理，还没有开始回答"
+    ),
+    "The model of {service} is thinking and has not begun to answer": (
+        "{service} 的模型正在思考，还没有开始回答"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} 的服务没有回应。",

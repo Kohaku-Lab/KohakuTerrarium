@@ -56,19 +56,29 @@ def is_incoming(name: str) -> bool:
     return name.partition("/")[0] in (INCOMING_FOLDER, INCOMING_RUNS)
 
 
-def carried_name(path: str) -> str:
-    """The artifact name of a file that came along from ``path`` of another machine."""
+def carried_name(path: str, creature: str = "") -> str:
+    """The artifact name of a file that came along from ``path`` of another machine.
+
+    ``creature`` says whose it is when several have another file at that path.
+    """
+    whole = f"{creature}\n{path}" if creature else path
     last = re.split(r"[\\/]", path)[-1]
     plain = re.sub(r"[^\w.-]", "_", last)[-80:]
-    return f"carried/{hashlib.sha256(path.encode()).hexdigest()[:32]}/{plain or 'file'}"
+    return (
+        f"carried/{hashlib.sha256(whole.encode()).hexdigest()[:32]}/{plain or 'file'}"
+    )
 
 
-def carried_file(folder: Path, path: str) -> Path | None:
-    """The file in the artifact ``folder`` that came along from ``path``, however it is quoted."""
-    for name in dict.fromkeys((path, unquote(path))):
-        found = folder / carried_name(name)
-        if found.is_file():
-            return found
+def carried_file(folder: Path, path: str, creature: str = "") -> Path | None:
+    """The file in the artifact ``folder`` that came along from ``path``, however it is quoted.
+
+    That of ``creature`` goes before one that is not said to be anybody's.
+    """
+    for whose in dict.fromkeys((creature, "")):
+        for name in dict.fromkeys((path, unquote(path))):
+            found = folder / carried_name(name, whose)
+            if found.is_file():
+                return found
     return None
 
 

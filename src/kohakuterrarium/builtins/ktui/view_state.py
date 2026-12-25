@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakutui.ui import Node
 
+from kohakuterrarium.builtins.command_words.silence import silence_line
 from kohakuterrarium.builtins.ktui.words import say
 
 # keys on a message in full-screen navigation (ctrl+↑ or a click): copy, edit, retry, versions
@@ -64,6 +65,8 @@ class Job:
     holder: str = ""
     # it runs once the user has allowed it
     asks: bool = False
+    # its request that a service has not begun to answer
+    silence: dict[str, Any] | None = None
     # the machine it runs on, while that is away
     away: str = ""
     _away_since: float = 0.0
@@ -82,7 +85,14 @@ class Job:
             return say("waiting for your answer")
         if self.waiting_for:
             return say("waiting for {name}", name=self.waiting_for)
+        if self.silence:
+            return silence_line(self.silence, say)
         return say("background" if self.background else "foreground")
+
+    @property
+    def told(self) -> str:
+        """What its call says of it beside its name: empty while it simply runs."""
+        return self.where if self.waits or self.silence else ""
 
     @property
     def waits(self) -> bool:

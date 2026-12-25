@@ -147,6 +147,11 @@ class HostNode:
         """Whether the creatures were made for a limited account."""
         return self.engine.limits is not None
 
+    @property
+    def acts_for_host(self) -> bool:
+        """Whether the creatures are those of whoever runs this KT."""
+        return self.engine.host_resources and self.engine.limits is None
+
     def set_rights(self, host_resources: bool, limits: Limits | None) -> None:
         """Change what the creatures may use, also for those that run."""
         self.engine.set_host_resources(host_resources)

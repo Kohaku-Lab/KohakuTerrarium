@@ -331,6 +331,7 @@ WORDS = {
     "Turn a tool off / on: {commands}": "도구 끄기 / 켜기: {commands}",
     "{n} opt": "옵션 {n}개",
     "(priority {n})": "(우선순위 {n})",
+    "part of {name}": "{name}의 일부",
     "from {origin}": "출처: {origin}",
     "No options that can be changed while running.": "실행 중에 바꿀 수 있는 옵션이 없습니다.",
     "{name} has no options that can be changed while running.": "{name}에는 실행 중에 바꿀 수 있는 옵션이 없습니다.",
@@ -581,6 +582,16 @@ WORDS = {
     "The service of the model cannot be reached": "모델 서비스에 연결할 수 없습니다",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command}(으)로 모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다."
+    ),
+    # While a service has a request and has not begun to answer
+    "The service of {service} has the request and has not begun to answer": (
+        "{service} 서비스가 요청을 받았고 아직 답을 시작하지 않았습니다"
+    ),
+    "The service of {service} is at work and has not begun to answer": (
+        "{service} 서비스가 처리 중이며 아직 답을 시작하지 않았습니다"
+    ),
+    "The model of {service} is thinking and has not begun to answer": (
+        "{service} 모델이 생각하는 중이며 아직 답을 시작하지 않았습니다"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} 서비스가 응답하지 않습니다.",

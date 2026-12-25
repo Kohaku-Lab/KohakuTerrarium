@@ -26,6 +26,10 @@ PROXY_REFUSED = (
     "it through. Check HTTPS_PROXY, or ask whoever runs the network to allow "
     "github.com."
 )
+NOT_ALLOWED = (
+    "KohakuTerrarium could not be downloaded: this network shows a page of its own "
+    "instead. Ask whoever runs it to allow github.com and githubusercontent.com."
+)
 NOT_TRUSTED = (
     "KohakuTerrarium could not be downloaded: this network uses a certificate of its "
     "own that this computer does not know. Ask for its file and add it to the "
@@ -44,7 +48,9 @@ BUSY = (
     "try again."
 )
 ONLY_MANAGER = "KohakuTerrarium was installed by {manager}. Use: {command}"
-UNPACKING = "Unpacking {version}, once. This may take a minute or two."
+CHECKING = "Looking for a newer KohakuTerrarium"
+DOWNLOADING = "Downloading KohakuTerrarium {version}: {size}"
+UNPACKING = "Unpacking version {version}, only this once; the next start takes seconds."
 TRYING = "Trying it out"
 INSTALLED = "KohakuTerrarium {version} is installed"
 FIRST_START = "Starting. The first time takes a little longer."
@@ -109,6 +115,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "lässt es nicht durch. Prüfe HTTPS_PROXY, oder bitte die Verwaltung des Netzes, "
         "github.com zu erlauben.",
     ),
+    NOT_ALLOWED: (
+        "無法下載 KohakuTerrarium：這個網路擋下了它，改為顯示自己的頁面。請管理網路的人放行 "
+        "github.com 和 githubusercontent.com。",
+        "无法下载 KohakuTerrarium：这个网络拦下了它，改为显示自己的页面。请管理网络的人放行 "
+        "github.com 和 githubusercontent.com。",
+        "KohakuTerrarium をダウンロードできませんでした。このネットワークが代わりに独自のページを"
+        "返しています。管理者に github.com と githubusercontent.com の許可を頼んでください。",
+        "KohakuTerrarium을 다운로드하지 못했습니다. 이 네트워크가 대신 자체 페이지를 보여 줍니다. "
+        "네트워크 관리자에게 github.com과 githubusercontent.com을 허용해 달라고 하세요.",
+        "KohakuTerrarium konnte nicht heruntergeladen werden: Dieses Netz zeigt "
+        "stattdessen eine eigene Seite. Bitte die Verwaltung des Netzes, github.com und "
+        "githubusercontent.com zu erlauben.",
+    ),
     NOT_TRUSTED: (
         "無法下載 KohakuTerrarium：這個網路用自己的憑證，而這台電腦不認得它。請索取憑證檔案，"
         "加到系統的憑證裡，或把 SSL_CERT_FILE 設成它的路徑，然後再試一次。",
@@ -163,12 +182,28 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KohakuTerrarium은 {manager}(으)로 설치되었습니다. 다음을 사용하세요: {command}",
         "KohakuTerrarium wurde mit {manager} installiert. Benutze: {command}",
     ),
+    CHECKING: (
+        "正在看有沒有新版的 KohakuTerrarium",
+        "正在看有没有新版的 KohakuTerrarium",
+        "KohakuTerrarium の新しい版を探しています",
+        "KohakuTerrarium 새 버전을 찾는 중",
+        "Suche nach einem neueren KohakuTerrarium",
+    ),
+    DOWNLOADING: (
+        "正在下載 KohakuTerrarium {version}：{size}",
+        "正在下载 KohakuTerrarium {version}：{size}",
+        "KohakuTerrarium {version} をダウンロードしています: {size}",
+        "KohakuTerrarium {version} 다운로드 중: {size}",
+        "KohakuTerrarium {version} wird heruntergeladen: {size}",
+    ),
     UNPACKING: (
-        "正在解開 {version}，只需要做一次，可能要一兩分鐘。",
-        "正在解压 {version}，只需要做一次，可能要一两分钟。",
-        "{version} を展開しています。最初の一度だけで、1～2 分かかることがあります。",
-        "{version}의 압축을 푸는 중입니다. 한 번만 하면 되며 1~2분 걸릴 수 있습니다.",
-        "{version} wird entpackt, nur dieses eine Mal. Das kann ein, zwei Minuten dauern.",
+        "正在解開 {version} 版，只需要這一次，下次幾秒就能啟動。",
+        "正在解压 {version} 版，只需要这一次，下次几秒就能启动。",
+        "バージョン {version} を展開しています。この一度だけで、次は数秒で起動します。",
+        "버전 {version}의 압축을 푸는 중입니다. 이번 한 번뿐이며 다음에는 몇 초 만에 "
+        "시작합니다.",
+        "Version {version} wird entpackt, nur dieses eine Mal; der nächste Start dauert "
+        "Sekunden.",
     ),
     TRYING: (
         "正在試用",

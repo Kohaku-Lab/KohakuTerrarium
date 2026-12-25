@@ -1350,6 +1350,7 @@ class SessionMirrorWriter:
                 _set_team(store, team)
             if isinstance(kept := body.get(_KEPT), dict):
                 kept = {k: v for k, v in kept.items() if k not in _OWN_META}
+                kept |= self._times_here(store, kept, sender)
                 chosen = kept.pop(_VIEWS_KEY, None), kept.pop(_SETTINGS_KEY, None)
                 meta = take_news(store, kept, *chosen) | meta
             if named_by_user(store.meta) and not named_by_user(meta):
@@ -1617,7 +1618,9 @@ class SessionMirrorWriter:
                 and session_id not in self._late
                 and not self.path_of(session_id).exists()
             )
-            if gone or self._opens(session_id):
+            if not isinstance(body.get("meta"), dict):
+                logger.warning("session-sync mirror: bad meta for %s", session_id)
+            elif gone or self._opens(session_id):
                 self._apply_meta(session_id, body, msg.sender_node)
             else:
                 self._late.keep(session_id, "meta", (body, msg.sender_node))

@@ -37,4 +37,20 @@ def times_here(told: Any, ahead: float, *, is_to_come: bool = False) -> Any:
     }
 
 
-__all__ = ["clock_ahead", "times_here"]
+def goes_on_here(told: dict[str, Any], ahead: float) -> dict[str, Any]:
+    """A frame or row of a creature, or a piece of the news of its task, that says when
+    it goes on, with that time by the clock here."""
+    if not ahead:
+        return told
+    here = {}
+    if told.get("outage"):
+        here["outage"] = times_here(told["outage"], ahead, is_to_come=True)
+    if told.get("silence"):
+        here["silence"] = times_here(told["silence"], ahead)
+    for key in ("returns_at", *(("at",) if told.get("news") == "returns" else ())):
+        if told.get(key):
+            here[key] = by_clock_here(told[key], ahead, is_to_come=True)
+    return told | here if here else told
+
+
+__all__ = ["clock_ahead", "goes_on_here", "times_here"]

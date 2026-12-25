@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.ktui.change import change_lines, drawn
 from kohakuterrarium.builtins.ktui.format import clock
 from kohakuterrarium.builtins.ktui.pages.work.detail import FINAL, Detail
 from kohakuterrarium.builtins.ktui.plain import Plain
+from kohakuterrarium.builtins.ktui.questions import argument_name
 from kohakuterrarium.builtins.ktui.view_commands import LEFT_OUT
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.plugins.permgate.arguments import shown_args
@@ -145,5 +146,9 @@ def command_text(job: "Job") -> str:
     if (command := _command(job)) is not None:
         return command
     args = job.args if isinstance(job.args, dict) else {}
-    lines = [f"{k}: {v}" for k, v in args.items() if not str(k).startswith("_")]
+    lines = [
+        f"{argument_name(k)}: {v}"
+        for k, v in args.items()
+        if not str(k).startswith("_")
+    ]
     return "\n".join([job.name, *lines] if lines else [f"{job.name}  {job.detail}"])

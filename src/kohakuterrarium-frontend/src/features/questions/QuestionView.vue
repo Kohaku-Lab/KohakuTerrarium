@@ -3,7 +3,7 @@
     <div class="flex-1 min-h-0 flex flex-col" :class="item ? '' : 'overflow-y-auto'">
       <nav v-if="files.length" class="shrink-0 flex items-center gap-1 px-2 py-1.5 border-b kt-v2-line overflow-x-auto" :aria-label="t('question.look')">
         <button type="button" class="kt-question-tab" :class="item ? '' : 'is-on'" :aria-pressed="!item" data-test="question-tab-text" @click="key = ''">{{ t("question.whole") }}</button>
-        <button v-for="one in files" :key="one.key" ref="tabs" type="button" class="kt-question-tab" :class="item?.key === one.key ? 'is-on' : ''" :aria-pressed="item?.key === one.key" :title="one.name" :data-test="`question-tab-${one.key}`" @click="key = one.key"><span :class="shownIcon(one)" />{{ one.path ? baseName(one.name) : one.name }}</button>
+        <button v-for="one in files" :key="one.key" ref="tabs" type="button" class="kt-question-tab" :class="item?.key === one.key ? 'is-on' : ''" :aria-pressed="item?.key === one.key" :title="one.name" :data-test="`question-tab-${one.key}`" @click="key = one.key"><span :class="shownIcon(one)" />{{ shownLabel(one) }}</button>
       </nav>
       <ShownFile v-if="item" :key="`${message.eventId}:${item.key}`" class="flex-1" :item="item" :former="formerOf(item, message, versions)" :number="spec.number" :version="leaves" :marks="marks" :closed="!open" :picking="picking" @pick="picking = $event" />
       <div v-else class="px-4 py-3">
@@ -43,7 +43,7 @@
         </li>
       </ol>
       <p v-if="open && away" class="m-0 kt-text-caption text-warm-500" data-test="question-later">{{ t("interaction.getsLater", { machine: away }) }}</p>
-      <QuestionAnswer v-if="open" :id="message.eventId" :key="message.eventId" :spec="spec" @answer="(action, values) => $emit('answer', action, values)" />
+      <QuestionAnswer v-if="open" :id="message.eventId" :key="message.eventId" :spec="spec" :machine="machine" @answer="(action, values) => $emit('answer', action, values)" />
       <AnswerGiven v-else :spec="spec" :resolution="resolution" />
       <button v-if="!open && next" type="button" class="kt-question-tab self-start !max-w-full -ml-2.5" data-test="question-next" @click="$emit('next')">
         <span class="shrink-0 i-carbon-arrow-right" /><span class="truncate">{{ t("question.next", { title: next }) }}</span>
@@ -60,17 +60,17 @@ import { isOpenQuestion, widgetFromLegacyMessage } from "@/features/chat/widgets
 import AnswerGiven from "@/features/questions/AnswerGiven.vue"
 import QuestionAnswer from "@/features/questions/QuestionAnswer.vue"
 import QuestionText from "@/features/questions/QuestionText.vue"
-import { allShown, endOf, formerOf, hasParts, shownIcon, shownKind } from "@/features/questions/model"
+import { allShown, endOf, formerOf, hasParts, shownIcon, shownKind, shownLabel } from "@/features/questions/model"
 import { keepRemarks, remarksOf } from "@/features/questions/remarks"
 import ShownFile from "@/features/questions/shown/ShownFile.vue"
 import ShownList from "@/features/questions/shown/ShownList.vue"
-import { baseName } from "@/features/session/model/workspace/languageOf"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * All of one question: its text and each file it shows, with remarks on places of them,
  * and the answers below. `versions` are its other versions, `show` the key of the thing
- * to begin with, `away` the machine that gets the answer once it is back, `next` the
+ * to begin with, `machine` the one its creature runs on when that is
+ * not the server, `away` the same while it is away and gets the answer later, `next` the
  * title of another one that waits. Emits `answer(action, values)`, `pearl(item)` and `next`.
  */
 const props = defineProps({
@@ -78,6 +78,7 @@ const props = defineProps({
   versions: { type: Array, default: () => [] },
   show: { type: String, default: "" },
   away: { type: String, default: "" },
+  machine: { type: String, default: "" },
   next: { type: String, default: "" },
 })
 const emit = defineEmits(["answer", "pearl", "next"])

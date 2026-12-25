@@ -97,8 +97,34 @@ drawn, loaded or scrolled is made there once.
 that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
 `features/session/chat/ChatComposer.vue`.
 
+What a turn changed is one card, `features/session/chat/TurnChanges.vue`, on every surface: whole where there is room, one
+line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
+change. The answer to a command that a person typed is a row of the log (`session/command_answers.py`), so a reloaded and a
+saved conversation show it. It also goes to every window that has the conversation open, which knows by `answer_id` one it has
+already; until the log is read the page shows its own copy (`chat/store/commandResults.js`).
+
+When a tool fails with a sentence that KT itself wrote, `chat/tools/saidErrors.js` finds the text of the page for it
+(`platform/i18n/locales/toolErrors.js`), and the opened call has what the tool said below. Its test reads the sentences in
+the Python source: who changes one there changes it here. What a program or a service says is never translated.
+
 A row keeps its message object when the log takes the place of the live stream (`chat/store/continuedRows.js`), so what the
 reader opened or marked in it stays. State of a row is therefore never kept under the id of its message.
+
+Scrolling up a long conversation stays smooth because a row that did not change is not drawn again:
+
+- `keptRows` gives Vue the same vnode for a row until its message, or something reactive that `draw` read, changes. So
+  `draw` must not read the whole list; what a row needs from it goes through `perMessage` (`transcript/places.js`), which
+  tells the row only when the answer for its message changes.
+- What appears only under the pointer (`useLaterParts`) is drawn once the rows stand still, or at once under the pointer
+  and the keyboard.
+- What the list itself asks of every row at each drawing goes through `rowFacts`, which reads a message once until it
+  changes.
+- One batch of rows is mounted between two frames, a smaller one on a slow computer. While the reader scrolls up, rows
+  far below leave as others come; once they rest, those far away on either side leave a few in each frame.
+- An older page is replayed before it is shown (`readyOlderHistory`), in parts with frames between them. It counts only
+  for the records and the branches it was made from: after a change, putting the page in replays it again.
+- A row is contained (`.kt-conversation-row`), so rows that come above it only move it. A part of a row that covers the
+  whole page has to be named in that rule.
 
 ## Where a file goes
 
@@ -121,7 +147,10 @@ every stop and expect nothing.
 - `say(text)` from `platform/announce/say.js` waits for its turn, `{ urgent: true }` interrupts: only questions,
   approvals and refusals do.
 - A running reply is told in whole paragraphs, a long one in sentences, code and tables at once
-  (`features/session/chat/spokenPieces.js`). While nothing comes, "still working" is said now and then.
+  (`features/session/chat/spokenPieces.js`). While nothing comes, "still working" is said now and then, but not while
+  the turn waits for the user.
+- What asks is a group whose name is the question and what its answer waits for, so that whoever comes to its first button
+  hears both.
 - Readers say of a button only its name, so no control lies inside another. A row that is pressed as a whole has a
   `RowButton` (`design/`) over it as its first child; the other buttons of the row lie beside that.
 - Where the arrow keys do something of their own, the place that takes the focus is a `toolbar` (the graph) inside an

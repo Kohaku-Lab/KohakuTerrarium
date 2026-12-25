@@ -19,10 +19,13 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     SECTIONS,
     look_key,
 )
+from kohakuterrarium.builtins.ktui.palette.also import PLACES
+from kohakuterrarium.builtins.ktui.palette.also import SECTIONS as SECTION_WORDS
+from kohakuterrarium.builtins.ktui.palette.elsewhere import elsewhere
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
 from kohakuterrarium.builtins.ktui.settings import shown_item
 from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.builtins.module_words import ModuleWords, together
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
 
@@ -44,15 +47,18 @@ def entries(shell: "KtuiShell") -> list[Entry]:
     for source in (
         waiting,
         creatures,
+        before,
         running,
         stopping,
         channels,
         adding,
         commands,
+        asks,
         models,
         plugins,
         settings,
         pages,
+        on_the_page,
         offers,
     ):
         try:
@@ -110,6 +116,23 @@ def creatures(shell: "KtuiShell") -> list[Entry]:
     return out
 
 
+def before(shell: "KtuiShell") -> list[Entry]:
+    """The session of the server that ktui showed before this one."""
+    there = shell.came_from
+    if there is None:
+        return []
+    return [
+        Entry(
+            name=say("Back to {name}", name=there.called),
+            about=say("the session you came from"),
+            kind=say("session"),
+            action=f"session:{there.session_id}",
+            icon="‹",
+            words="back return previous other",
+        )
+    ]
+
+
 def running(shell: "KtuiShell") -> list[Entry]:
     """Tool calls and sub-agents at work."""
     items = [*data.jobs(shell), *data.running_traces(shell)]
@@ -162,6 +185,8 @@ def adding(shell: "KtuiShell") -> list[Entry]:
     offered = [("Add a creature", "creature")]
     if shell.mode == "fullscreen":
         offered.append(("Add a channel", "channel"))
+    away = Entry(say("Remove a creature"), kind=say("creature"), action="remove:")
+    gone = [away] if len(shell.entries) > 1 else []
     return [
         Entry(name=say(name), about="", kind=say(kind), action=f"add:{kind}", icon="+")
         for name, kind in offered
@@ -171,7 +196,8 @@ def adding(shell: "KtuiShell") -> list[Entry]:
             kind=say("new session"),
             action="start:",
             icon="+",
-        )
+        ),
+        *gone,
     ]
 
 
@@ -182,7 +208,7 @@ def commands(shell: "KtuiShell") -> list[Entry]:
             name=f"/{c['name']}",
             about=f"{c['args']} · {c['desc']}" if c.get("args") else c["desc"],
             kind=COMMAND,
-            action=f"{'fill' if c.get('args') else COMMAND}:{c['name']}",
+            action=f"{'fill' if c.get('args', '').startswith('<') else COMMAND}:{c['name']}",
             words=c["also"],
         )
         for c in command_list(
@@ -199,6 +225,25 @@ def commands(shell: "KtuiShell") -> list[Entry]:
             action=f"fill:{c['name']}",
         )
         for c in skill_list(shell.focused)
+    ]
+
+
+def asks(shell: "KtuiShell") -> list[Entry]:
+    """Whether the creature on screen asks before it changes something."""
+    entry = shell.focused
+    now = shell.asks.words(entry)
+    if not now:
+        return []
+    name = say("Before {name} changes something", name=entry.view.name)
+    return [
+        Entry(
+            name=name,
+            about=now,
+            kind=say("creature"),
+            action=f"asks:{entry.creature.creature_id}",
+            icon="?",
+            words=f"{say('Ask me first')} {say('Go ahead')} ask approve allow permission",
+        )
     ]
 
 
@@ -251,17 +296,18 @@ def plugins(shell: "KtuiShell") -> list[Entry]:
     """The plugins of the creature on screen (none until they are read)."""
     modules = shell.chrome.pages.settings.modules
     out = []
-    for module in modules.loaded.get(shell.focused.creature.creature_id, []):
-        if module["type"] != "plugin":
-            continue
-        on = bool(module.get("enabled"))
-        about = one_line(ModuleWords(module, system_language()).about, 120)
+    loaded = modules.loaded.get(shell.focused.creature.creature_id, [])
+    for entry in together(m for m in loaded if m["type"] == "plugin"):
+        module, words = entry[0], ModuleWords(entry[0], system_language())
+        on = any(m.get("enabled") for m in entry)
+        about = one_line(words.group_about if words.group else words.about, 120)
+        action = f"plugin:{module['name']}"
         out.append(
             Entry(
-                name=str(module["name"]),
+                name=words.group or str(module["name"]),
                 about=" · ".join(p for p in (say("on" if on else "off"), about) if p),
                 kind=say("plugin"),
-                action=f"plugin:{module['name']}",
+                action=f"plugins:{module['group']}" if words.group else action,
                 icon="✓" if on else "○",
             )
         )
@@ -276,7 +322,7 @@ def settings(shell: "KtuiShell") -> list[Entry]:
             name=say(s.title),
             about=say(s.about),
             kind=say("settings"),
-            words=f"{s.title} {s.words}",
+            words=f"{s.title} {s.words} {SECTION_WORDS.get(s.id, '')}",
             action=f"settings:{s.id if full else s.listed}",
             icon="≡",
         )
@@ -289,6 +335,9 @@ def settings(shell: "KtuiShell") -> list[Entry]:
             continue
         for item in shell.settings.items_of(s.listed):
             at = item["value"]
+            if at.startswith("around:"):
+                # those are listed as commands
+                continue
             if full and s.id == LOOK:
                 at = look_key(at.partition(":")[2])
             rows.append(
@@ -314,8 +363,13 @@ def pages(shell: "KtuiShell") -> list[Entry]:
             kind=say("page"),
             action=f"page:{page}",
             icon="▤",
-            words=name,
+            words=f"{name} {PLACES['waiting'] if page == 'work' else ''}",
         )
         for name, about, page in PAGES
         if page != shell.chrome.page
     ]
+
+
+def on_the_page(shell: "KtuiShell") -> list[Entry]:
+    """What a terminal does not have."""
+    return elsewhere()

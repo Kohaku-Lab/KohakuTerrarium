@@ -32,6 +32,8 @@ import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 export const RECENT_LIMIT = 12
+/** How many more are read when all of those run. */
+const MORE = 48
 
 export function useRecentSessions(refreshKey) {
   const { t } = useI18n()
@@ -55,6 +57,14 @@ export function useRecentSessions(refreshKey) {
       return { ...row, live, status: statusNow(row, live) }
     }),
   )
+  /** Whether none of the newest rests, though there are older ones. */
+  function onlyRunning(data) {
+    const found = data?.sessions || []
+    return (
+      data?.total > found.length &&
+      found.every((s) => s.status === "running" || liveOf(s, conversations.liveBySavedName))
+    )
+  }
   const starts = computed(() => quickStarts(sessions.value))
 
   async function load() {
@@ -62,9 +72,10 @@ export function useRecentSessions(refreshKey) {
     loading.value = true
     error.value = ""
     try {
-      const data = await fromSidebar("recent", () =>
-        sessionAPI.list({ limit: RECENT_LIMIT, sort: "last_active", gems: false, hidden: false }),
-      )
+      const newest = (limit) =>
+        sessionAPI.list({ limit, sort: "last_active", gems: false, hidden: false })
+      let data = await fromSidebar("recent", () => newest(RECENT_LIMIT))
+      if (mine === request && onlyRunning(data)) data = await newest(RECENT_LIMIT + MORE)
       if (mine !== request) return
       sessions.value = data?.sessions || []
       total.value = data?.total ?? sessions.value.length

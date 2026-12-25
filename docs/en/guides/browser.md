@@ -35,8 +35,8 @@ contributes the tools; nothing about it is built into the framework core.
 | Open the browser for every creature | Settings → **Computer and browser** → **Browser** | | |
 | Get Chromium, or delete it | the same place | | |
 | Sign in to websites, forget the logins | the same place | | |
-| Switch it on for a running creature, change its options | The session's **Settings** → **Tools & Plugins** → **Plugins** → `browser` | `/plugin` → `browser` | |
-| Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `browser` | | |
+| Switch it on for a running creature, change its options | The session's **Settings** → **Tools & Plugins** → **Plugins** → **Computer and browser** → **Browser** | `/plugin` → **Computer and browser** | |
+| Default for every new session | Settings → **Tools & Plugins** → **Plugins** → **Computer and browser** → **Browser** | | |
 | Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
 | Watch it, work in it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 

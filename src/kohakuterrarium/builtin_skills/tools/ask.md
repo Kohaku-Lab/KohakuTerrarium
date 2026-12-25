@@ -1,38 +1,39 @@
 ---
 name: ask
-description: "Hand in finished work for the user's yes, or ask a question or a choice. Use it when the next step is theirs to decide. Not for a teammate - use send_channel."
+description: "Put finished work, versions to pick from or a question to the user. Use it when you would end by waiting for their word. Not for a teammate - use send_channel."
 category: builtin
 tags: [interaction]
 ---
 
 # ask
 
-A card for the user, who presses a button or answers.
+A card the user answers.
 
 ## Arguments
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | title | string | no | What the user decides, as a question |
-| text | string | no | For a reader new to it: what was wrong or wanted, what is new, what is uncertain |
+| text | string | no | For a reader new to it: what was wanted, what is new, what is uncertain |
 | show | array | no | Files, pearl ids, links, `git diff main` |
-| options | array | no | Alternatives `{name, note?, show?}`, not yes and no |
+| options | array | no | Versions to pick from, `{name, note?, show?}`, not yes and no |
 | wait | boolean | no | `true`: the result is the answer |
+| folder | boolean | no | The answer is a folder they pick |
 | yes | string | no | What a yes does, in plain words |
 | then | array | no | Up to 10 calls you make after a yes, exact |
 | ran | array | no | Commands that prove it, as you ran them |
 | undo | string | no | How to undo it |
 | until | string | no | Latest time to answer |
-| id | string | no | An earlier question: this is its next version |
+| id | string | no | An earlier question this renews |
 | close | string | no | Ends `id`: their answer, or why |
 
 ## Behavior
 
-- Without `wait` the answer comes later as a message.
+- Without `wait` the answer is a later message.
 - After a pressed yes each call of `then` runs once unasked.
 - `show` is copied as it is now; `git diff main` with uncommitted and new files.
-- Asked to change what you handed in, do it, then call `ask` with its `id`: `text`
-  says what is different now, then the whole again.
+- Asked for changes, make them, then call `ask` with its `id`: `text` says what is
+  different, then the whole again.
 
 ## Limits
 

@@ -20,6 +20,7 @@ package, with the family prefix dropped from file names.
 | `cost.py`                | What tokens cost: one shape for a call, a turn, a sub-agent and a session, with the part a subscription pays and the tokens without a known price |
 | `cache_lifetime.py`      | How long each provider keeps the beginning of a request in its cache, by the setting KT sends: one table |
 | `litellm_provider.py`    | LiteLLM provider (optional dep)                                                                                           |
+| `discovery.py`, `discovery_words.py` | The model list of a provider (`discover_models`), and why it was not read, in the six languages |
 | `deferred_provider.py`   | Placeholder provider for the "no model configured yet" state                                                              |
 | `openai/`                | `provider.py` (`OpenAIProvider`: OpenAI/OpenRouter/compatible), `manners` (what a service refuses), `reshape`, `thinking`, `helpers`, `sanitize`, `tool_calls`, `ws` (Responses WebSocket driver); see [openai/README.md](openai/README.md) |
 | `anthropic/`             | `provider.py` (native Messages API, official SDK), `format`, `pairing`, `cache`, `images` (outgoing image dimension limits) |
@@ -27,7 +28,7 @@ package, with the family prefix dropped from file names.
 | `codex/`                 | Codex (ChatGPT subscription) provider: OAuth, Responses format, rate limits, image limits, web search; see `codex/README.md` |
 | `grok/`                  | Grok subscription provider: `provider`, `auth`, and the xAI `image_gen`, `video`, `media` clients                         |
 | `responses/`             | Responses-API transport shared by the OpenAI and Codex providers: `ws` (persistent WebSocket, `previous_response_id` continuation), `ws_options`, `ws_recovery`, `reasoning`, `tools`, `models` (what a GPT model takes, by its version) |
-| `stream/`                | `segments` (ordered reasoning/text/tool-call segments), `tool_progress`, `replay`, `closing`                              |
+| `stream/`                | `segments` (ordered reasoning/text/tool-call segments), `tool_progress`, `signs` (what a service shows before its first word), `replay`, `closing`                              |
 | `recovery/`              | `errors` (error classes, retry policy, tool-round drop), `context_repair`, `request_budget` (`fit_request`, `RequestCeiling`), `status`, `outage` (which faults pass, how long to wait, turns of those who wait for one service) |
 | `media/`                 | `preparation` (cached image compression), `reference` (local image references), `artifacts` (session/Studio artifact resolution) |
 | `tools/`                 | `build` (`build_tool_schemas`), `schemas` (builtin tool parameter schemas)                                                |

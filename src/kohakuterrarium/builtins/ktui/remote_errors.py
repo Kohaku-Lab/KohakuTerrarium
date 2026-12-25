@@ -1,25 +1,30 @@
 """What a call to the server a session runs in can fail with."""
 
+from typing import Any
+
 from kohakuterrarium.builtins.ktui.absence import Absence
 from kohakuterrarium.builtins.ktui.words import say
 
 
 class RemoteError(RuntimeError):
     """``detail``: what went wrong, in the server's words when it answered. ``status``: its
-    answer; None when it was not reached or gave none."""
+    answer; None when it was not reached or gave none. ``problem``: what a chat app of a
+    Gems refused, told apart (``key``, ``text``, ``values``)."""
 
-    def __init__(self, detail: str, status: int | None = None):
-        super().__init__(detail if status is None else f"{status}: {detail}")
+    def __init__(
+        self,
+        detail: str,
+        status: int | None = None,
+        problem: dict[str, Any] | None = None,
+    ):
+        super().__init__(detail or (f"HTTP {status}" if status else ""))
         self.status = status
         self.detail = detail
+        self.problem = problem
 
 
 class Unanswered(RemoteError):
     """A machine did not answer the server in time or at all: it may be done or not."""
-
-    def __init__(self, detail: str, status: int) -> None:
-        super().__init__(detail)
-        self.status = status
 
 
 class LineLost(RemoteError):

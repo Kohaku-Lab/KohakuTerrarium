@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
 from threading import local
+from typing import Any
 
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.installed.needed import named_in
@@ -234,8 +235,23 @@ def _list_installed() -> list[dict]:
     return results
 
 
+def is_gone(entry: Any) -> bool:
+    """Whether ``entry`` of a manifest is only there for the configs that still name it."""
+    return isinstance(entry, dict) and bool(
+        entry.get("gone") or entry.get("replaced_by")
+    )
+
+
+def is_shown(entry: Any) -> bool:
+    """Whether a list that a user reads has ``entry`` of a manifest: it is not gone, and
+    does not say ``listed: false``."""
+    return not is_gone(entry) and not (
+        isinstance(entry, dict) and entry.get("listed") is False
+    )
+
+
 def get_package_modules(package_name: str, module_type: str) -> list[dict]:
-    """Get modules of a specific type from a package manifest.
+    """Get modules of a specific type from a package manifest, without those that are gone.
 
     Args:
         package_name: Name of the installed package.
@@ -248,4 +264,7 @@ def get_package_modules(package_name: str, module_type: str) -> list[dict]:
     if pkg_root is None:
         return []
     manifest = _load_manifest(pkg_root)
-    return manifest.get(module_type, [])
+    listed = manifest.get(module_type, [])
+    if not isinstance(listed, list):
+        return listed
+    return [entry for entry in listed if not is_gone(entry)]

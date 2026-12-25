@@ -23,8 +23,8 @@
       <div class="kt-tap relative flex shrink-0 items-center gap-2 px-3 py-3">
         <BrandMark class="round-left w-7 h-7 rounded-full shrink-0" />
         <!-- The name is there as a whole or not at all. -->
-        <span class="kt-text-body flex-1 min-w-0 h-6 leading-6 overflow-hidden flex flex-wrap"
-          ><span class="w-0 h-6" /><span class="whitespace-nowrap" data-test="rail-brand"><span class="font-bold text-[var(--kt-color-amber)]">Kohaku</span><span class="font-light text-iolite dark:text-iolite-light">Terrarium</span></span></span
+        <span class="kt-text-body flex-1 min-w-0 h-6 -mr-2 leading-6 overflow-hidden flex flex-wrap"
+          ><span class="w-0 h-6" /><span class="whitespace-nowrap pr-2" data-test="rail-brand"><span class="font-bold text-[var(--kt-color-amber)]">Kohaku</span><span class="font-light text-iolite dark:text-iolite-light">Terrarium</span></span></span
         >
         <SitePill data-test="cluster-pill" @click.stop="togglePopover" />
         <SitePopover class="left-2 right-2" :open="popoverOpen" @close="popoverOpen = false" />
@@ -40,20 +40,22 @@
         <template v-else>
           <RailNav class="shrink-0" />
 
-          <div class="flex shrink-0 items-center gap-1 ml-3 mt-1" data-test="rail-view-switch">
+          <div class="kt-tap flex shrink-0 items-center gap-1 ml-3 mt-1" data-test="rail-view-switch">
             <button type="button" class="flex-1 px-2 py-1 rounded kt-text-body font-medium" :class="railView === 'projects' ? 'bg-warm-300/60 dark:bg-warm-700 text-warm-800 dark:text-warm-200' : 'text-warm-600 dark:text-warm-400 hover:bg-warm-300/40 dark:hover:bg-warm-700/40'" :aria-pressed="railView === 'projects'" data-test="rail-view-projects" @click="setRailView('projects')">{{ t("lab.rail.view.projects") }}</button>
             <button type="button" class="flex-1 px-2 py-1 rounded kt-text-body font-medium" :class="railView === 'running' ? 'bg-warm-300/60 dark:bg-warm-700 text-warm-800 dark:text-warm-200' : 'text-warm-600 dark:text-warm-400 hover:bg-warm-300/40 dark:hover:bg-warm-700/40'" :aria-pressed="railView === 'running'" data-test="rail-view-running" @click="setRailView('running')">{{ t("lab.rail.view.running") }}</button>
           </div>
 
           <div class="shrink-0 ml-3 mt-1 border-t border-warm-200 dark:border-warm-700" />
 
-          <UpdateLine class="shrink-0 mx-2 mt-1 rounded" />
+          <UpdateLine class="shrink-0 mx-2 mt-1 rounded [@media(pointer:coarse)]:min-h-11" />
           <RailProjects v-if="railView === 'projects'" />
           <RailRunning v-else class="shrink-0" />
 
           <component :is="group.component" v-for="group in extraRailGroups" :key="group.id" :data-rail-group="group.id" class="shrink-0" />
         </template>
       </div>
+
+      <RailWaiting v-if="inStudio" class="shrink-0 mr-3 mb-1" />
 
       <!-- Footer -->
       <div class="mx-3 shrink-0 border-t border-warm-200 dark:border-warm-700" />
@@ -94,6 +96,7 @@ import RailAppSwitch from "@/features/shell/rail/RailAppSwitch.vue"
 import RailNav from "@/features/shell/rail/RailNav.vue"
 import RailProjects from "@/features/shell/rail/RailProjects.vue"
 import RailRunning from "@/features/shell/rail/RailRunning.vue"
+import RailWaiting from "@/features/shell/rail/RailWaiting.vue"
 import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
 import { useRailView } from "@/features/shell/rail/useRailView"
 import { StudioRailNav, goStudio, useGoToApp } from "@/features/shell/rail/useOpenStudio"

@@ -59,6 +59,7 @@ READ_ONLY = "Read only"
 GROUPS = (THIS_SESSION, YOUR_KT, READ_ONLY)
 
 MODEL = "model"
+BEFORE = "before"
 PLUGINS = "plugins"
 LOOK = "look"
 PROVIDERS = "providers"
@@ -73,7 +74,13 @@ NONE = "none"
 MORE = "more"
 
 # what enter does with a row of the kinds ``/config`` lists too
-ENTER = {"cfg": "actions", "model": "choose", "setup": "open", "page": "open"}
+ENTER = {
+    "cfg": "actions",
+    "model": "choose",
+    "setup": "open",
+    "page": "open",
+    "around": "open",
+}
 ADDS = {ADD_PROVIDER, "cfg:model:", "cfg:mcp:"}
 
 
@@ -207,7 +214,9 @@ def _listed_rows(got: ProviderList, current: str) -> list[Row]:
     if got.rows is None:
         return [head, Row(say("reading its list…"), action=again, faint=True)]
     if got.why:
-        return [head, Row(got.why, action=again, enter=say("read again"), faint=True)]
+        why = got.why.replace("\n", " ")
+        told = Row(say("no list"), why, again, say("read again"), faint=True)
+        return [head, told]
     rows = []
     for item in offer_items(got.name, got.rows, current):
         # only a model saved more than once has choices of its name
@@ -259,10 +268,9 @@ def _plugins(source: Source, entry: "Entry") -> Reading:
     rows = source.modules.rows(entry, (PLUGIN,))
     if not source.modules.known(entry):
         return Reading(_unread(source, entry), rows)
-    on = sum(bool(r.on) for r in rows)
-    return Reading(
-        say("{on} of {all} on", on=on, all=len(rows)) if rows else say(NONE), rows
-    )
+    switches = [row.on for row in rows if row.on is not None]
+    said = say("{on} of {all} on", on=sum(switches), all=len(switches))
+    return Reading(said if switches else say(NONE), rows)
 
 
 def _tools(source: Source, entry: "Entry") -> Reading:
@@ -297,6 +305,29 @@ def _trigger_rows(source: Source, entry: "Entry") -> list[Row]:
         ]
         rows.append(Row(name, " · ".join(told)))
     return rows
+
+
+def _before(source: Source, entry: "Entry") -> Reading:
+    """Whether it asks before it changes something."""
+    asks = source.shell.asks
+    if (away := absence_of(entry.creature)) is not None:
+        return Reading("", [Row(away.why, faint=True)])
+    if asks.now(entry) is None:
+        asks.look(entry)
+        return Reading(READING, [Row(say("loading…"), faint=True)])
+    rows = [
+        Row(
+            one["label"],
+            one["detail"],
+            action=f"asks:{one['value']}",
+            enter="choose",
+            current=one["current"],
+        )
+        for one in asks.choices(entry)
+    ]
+    if rows:
+        rows.append(Row(asks.words(entry), faint=True))
+    return Reading(asks.short(entry), rows)
 
 
 def _triggers(source: Source, entry: "Entry") -> Reading:
@@ -424,6 +455,16 @@ SECTIONS = (
         listed="models",
         whose=True,
         seen=lambda source, entry: model_id(entry.agent),
+    ),
+    Section(
+        BEFORE,
+        "Before changes",
+        "Whether it asks you before it runs a command or changes something.",
+        THIS_SESSION,
+        _before,
+        whose=True,
+        words="ask approve allow permission",
+        seen=lambda source, entry: source.shell.asks.now(entry),
     ),
     Section(
         PLUGINS,

@@ -396,12 +396,15 @@ Construction:
 - `await Terrarium.from_recipe(recipe, *, pwd=None, llm=None, io="config", session=None) -> Terrarium`:
   engine with a recipe applied (`TerrariumConfig` or YAML path / `@pkg` ref);
   the arguments are those of `apply_recipe`.
-- `await Terrarium.resume(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None) -> Terrarium`:
+- `await Terrarium.resume(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False) -> Terrarium`:
   fresh engine + adopt a saved session (`SessionStore` or path;
   `llm` is a selector string or a provider). `io` as in `add_creature`; the
   default leaves out the saved config's input. `workspace_overrides` gives single
   creatures another folder and does not go with `pwd` ([Sessions](../guides/sessions.md#cli-resume)).
   `missing_images` is `"warn"`, `"ignore"` or `"error"` for pictures whose files are gone.
+  `use_all_parts=True` uses what only the file of
+  [a session from elsewhere](../guides/sessions.md#a-session-from-elsewhere) names; without it
+  that is left out, with a `LeftOutWarning`.
 - `await Terrarium.with_creature(config, *, pwd=None, io=None) -> tuple[Terrarium, Creature]`:
   engine + one creature in one call; `io` as in `add_creature`.
 - `async with Terrarium() as engine: ...`: `__aexit__` calls `shutdown()`.
@@ -471,7 +474,7 @@ Recipes and resume-into:
   `session` follows the `add_creature` contract but mints one
   terrarium-typed store for the whole graph, which a non-empty
   `session_name` names from its first record on.
-- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, graph_id=None, closed_members=()) -> str`:
+- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False, graph_id=None, closed_members=()) -> str`:
   resume a saved session into this running engine; returns the
   `graph_id`. Saved ids are kept unless a live creature or graph has them;
   see [Ids after resuming](../guides/sessions.md#ids-after-resuming).

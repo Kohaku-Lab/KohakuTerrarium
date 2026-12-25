@@ -101,6 +101,7 @@ class UiDeclarativePlugin(BasePlugin):
     """Teaches inline ``<ui>`` components and reports what of them was lost."""
 
     name = "ui.declarative"
+    listed = False
     description = "Inline UI: the model writes tables, charts, diagrams and controls in its replies."
     priority = 50
     prompt_renderers = frozenset({RENDERER, APP_RENDERER})

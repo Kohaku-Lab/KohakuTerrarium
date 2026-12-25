@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -67,6 +68,7 @@ try:
 except SystemExit as end:
     sys.exit(2 if end.code == {_HAS_NEWS} else 0)
 """
+_GIT_DIFF = re.compile(r"git diff(?: ([^\s-]\S*))?")
 # What `ask user` can say beside the question itself.
 _ASKS = ("say", "show", "option", "yes", "then", "undo", "until", "ran", "id", "close")
 
@@ -93,24 +95,28 @@ _BASICS = """\
     kt-link leave                go
 
 - The user reads KT, not the chat you run in. What they asked you to tell or to find
-  out, and what became of your work, goes there: `kt-link send user "text"`, in the
-  language the user writes.
-- What the user has to decide, put to them as a card with buttons, not as a message: a
-  question, a choice, or work that is ready for their yes. Not what you can decide.
-    kt-link ask user "Merge the login fix?" --show fix.diff --show new.png \\
-        --yes "it is on main" --then "git merge login-fix" --undo "git revert"
+  out goes there: `kt-link send user "text"`, in the language the user writes.
+- Before you end, look at what you leave to the user: whether to merge or commit, which
+  version to take, whether a draft may go out. "Not merged yet" is such a thing. It goes
+  to them as a card with buttons, and the card is your report, not a message: so work on
+  a branch of its own ends with one. Questions go there too. Not what you can decide.
+    kt-link ask user "Merge the login fix?" --text "What was wrong, what is new, how \\
+        you checked" --show "git diff main" --show new.png --yes "it is on main" \\
+        --then "git switch main && git merge --no-ff login-fix" \\
+        --undo "git revert -m 1 HEAD"
     kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red" \\
         --text "Then I paint sign.svg in it and hand it in."
-  The card has Yes and No by itself: --yes says what you do after a yes, --then
-  each command you run for it, which you run yourself, just as it stands there, and not
-  before the yes. --undo says how to take that back later. --option is for other choices; then --text says what you do
-  next, which you read here if you come back in a new conversation. --show takes a file
-  or picture of yours, a link or a pearl, --until when it is too late, --ran a command
-  that proves it. It prints an id and ends at once: go on with the rest. The answer comes
-  through `kt-link wait`, with remarks on lines and pictures. Remarks alone are no yes
-  and no choice: change your files as they say, with your own tools as always, and hand
-  in the next version with `--id ID`. If they answered in a message, end the card with
-  `--id ID --close "what they said"`.
+  The card has Yes and No by itself: --yes says what you do after a yes, --then each
+  command you run for it, which you run yourself, just as it stands there, and not
+  before the yes. --undo says how to take that back later. --option is for other
+  choices; then --text says what you do next, which you read here if you come back in a
+  new conversation. --show takes "git diff main" for the change of this folder's
+  branch, a file or picture of yours, a link or a pearl; --until says when it is too
+  late, --ran a command that proves it. It prints an id and ends at once: go on with the
+  rest. The answer comes through `kt-link wait`, with remarks on lines and pictures.
+  Remarks alone are no yes and no choice: change your files as they say, with your own
+  tools as always, and hand in the next version with `--id ID`. If they answered in a
+  message, end the card with `--id ID --close "what they said"`.
 - Each creature works in a folder of its own, not in yours: ask it about its files.
 - Write when it moves the work on. A thank-you or "understood" only wakes the other
   side, which may answer again.
@@ -166,7 +172,7 @@ _WHOLE_KT = """\
                                       the user. What it hands in the user decides, and
                                       your words are kept on its card
     kt-link spawn CONFIG "task"       start a session with a creature: its folder or
-                                      name; --name is the title, --project where it works,
+                                      name; --name is a short title, --project where it works,
                                       --machine the other machine it runs on
     kt-link listen SESSION            hear from it each time; mute ends that
     kt-link allow SESSION/CREATURE    let its waiting tool call run; deny refuses it
@@ -177,8 +183,20 @@ _WHOLE_KT = """\
 - You hear when the user or a creature writes to you, and when a session you started,
   wrote to or listen to ends its turn, fails or asks something.
 - `kt-link tools` lists the rest, `kt-link call TOOL "NAME=VALUE"` runs one: kt_look finds saved sessions, projects and creatures to
-  start, kt_change stops sessions and changes their graph, kt_set changes a setting,
-  kt_point shows the user where to click, kt_work keeps your list.
+  start, kt_change stops, ends, moves or hides sessions, sets when a creature wakes
+  and changes the graph, kt_set changes a setting, kt_point shows the user where to click,
+  kt_work keeps your list.
+- An order you carry out yourself, to its end, and look whether it holds. Before you ask
+  the user which one is meant, look: kt_look "at=machines", "at=projects", "at=recent",
+  "at=catalog" name what there is, and where only one fits, that one is meant. "Make me a
+  creature that does X every morning" is a session you start and a time you give it:
+    kt-link spawn CONFIG "X, and what to know for it" --name "TITLE" --project FOLDER
+    kt-link call kt_change "action=times" "at=SESSION" "args.daily_at=09:00" \\
+        "args.prompt=Do X now"
+  "Clean up" is yours as well: kt_look "at=recent" has the saved sessions too. Read them,
+  hide what was a try or is done, and say what you put away. Hiding is undone in one call,
+  so do it instead of asking which. Deleting for good is theirs: "Put away 12; to delete
+  them for good: [History](/?open=history)".
 - `kt-link read` without a session is your own record, also of what you missed.
 - A question about KT ("what is a creature?", "why does it ask me first?", "what does this
   cost?", "where are my sessions?") is about KT and its creatures, not about you. The user speaks with you in
@@ -1273,7 +1291,11 @@ def _write_settings(file: Path, settings: dict[str, Any]) -> None:
 
 
 def hear_cmd(args: argparse.Namespace) -> None:
-    """What the hooks run: stays until there is something to read, and hands it over."""
+    """What the hooks run: stays until there is something to read, and hands it over.
+
+    `claude -p` stands still until a hook ends, so there only the one at the end of its
+    turn stays; the others look once.
+    """
     asked = json.loads(sys.stdin.buffer.read() or b"{}")
     place = Place(home() / f"{args.as_name}.json")
     if not place.path.exists():
@@ -1286,9 +1308,13 @@ def hear_cmd(args: argparse.Namespace) -> None:
     place.path.with_suffix(".heard").touch()
     if place.is_woken():
         return
+    in_print = os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "sdk-cli"
+    stays = not in_print or asked.get("hook_event_name") == "Stop"
     with redirect_stdout(sys.stderr), place.listening(), place.waking() as is_mine:
         try:
-            messages, cursor = _hear(place, is_mine)
+            messages, cursor = (
+                _hear(place, is_mine) if stays else _unread(place, stays=True)
+            )
         except LinkError as exc:
             if exc.code != "link_void":
                 raise
@@ -1423,19 +1449,55 @@ def _shown(words: list[str]) -> tuple[list[Any], list[str]]:
     shown, too_large, left = [], [], _SENDS
     for word in words:
         path = Path(os.path.abspath(word))
-        if "://" in word or not path.is_file():
+        if asked := _GIT_DIFF.fullmatch(word.strip()):
+            name, data = _diff(asked[1] or "HEAD")
+        elif "://" in word or not path.is_file():
             shown.append(word)
             continue
-        inside = path.is_relative_to(Path.cwd())
-        name = path.relative_to(Path.cwd()).as_posix() if inside else str(path)
-        file: dict[str, Any] = {"name": name, "size": path.stat().st_size}
-        if file["size"] <= left:
-            left -= file["size"]
-            file["data"] = base64.b64encode(path.read_bytes()).decode("ascii")
+        else:
+            inside = path.is_relative_to(Path.cwd())
+            name = path.relative_to(Path.cwd()).as_posix() if inside else str(path)
+            data = path.read_bytes() if path.stat().st_size <= left else None
+        size = path.stat().st_size if data is None else len(data)
+        file: dict[str, Any] = {"name": name, "size": size}
+        if data is not None and size <= left:
+            left -= size
+            file["data"] = base64.b64encode(data).decode("ascii")
         else:
             too_large.append(name)
         shown.append(file)
     return shown, too_large
+
+
+def _diff(against: str) -> tuple[str, bytes]:
+    """The change of this folder since its branch left ``against``, new files too, and a
+    name for it."""
+    with tempfile.TemporaryDirectory() as folder:
+        # The index of the user stays as it is.
+        env = {**os.environ, "GIT_INDEX_FILE": os.path.join(folder, "index")}
+
+        def git(*words: str) -> bytes:
+            done = subprocess.run(["git", *words], env=env, capture_output=True)
+            if done.returncode:
+                why = done.stderr.decode("utf-8", "replace").strip()
+                raise LinkError(f"`git diff` cannot be shown: {why}")
+            return done.stdout
+
+        try:
+            branch = git("rev-parse", "--abbrev-ref", "HEAD").decode("utf-8").strip()
+            start, _, end = against.partition("..")
+            between = [start, end.lstrip(".")] if end else [start, "HEAD"]
+            since = git("merge-base", *between).decode("ascii").strip()
+            if not end:
+                git("read-tree", "HEAD")
+                git("add", "--intent-to-add", ":/")
+            to = between[1:] if end else []
+            patch = git("diff", "--no-color", "--no-ext-diff", since, *to)
+        except OSError as exc:
+            raise LinkError(f"`git diff` cannot be shown: {exc}") from exc
+    if not patch:
+        raise LinkError(f"`git diff {against}` is empty: nothing differs here.")
+    return f"{to[0] if to else branch}.diff", patch
 
 
 def _print_answer(
@@ -1541,7 +1603,10 @@ def call_cmd(args: argparse.Namespace) -> None:
 
 
 def _named_values(words: list[str], schema: dict[str, Any]) -> dict[str, Any]:
-    """``NAME=VALUE`` and ``NAME.INNER=VALUE`` as arguments of the declared types."""
+    """``NAME=VALUE`` and ``NAME.INNER=VALUE`` as arguments of the declared types.
+
+    A text that is given more than once has a line for each.
+    """
     values: dict[str, Any] = {}
     for word in words:
         name, equals, text = word.partition("=")
@@ -1555,7 +1620,7 @@ def _named_values(words: list[str], schema: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(into, dict):
                 raise LinkError(f"{part!r} is given both as a value and with parts")
         kind = about.get("properties", {}).get(last, {}).get("type")
-        value: Any = text
+        value: Any = f"{into[last]}\n{text}" if last in into else text
         if kind != "string":
             try:
                 value = json.loads(text)
@@ -1571,7 +1636,12 @@ def _named_values(words: list[str], schema: dict[str, Any]) -> dict[str, Any]:
 def spawn_cmd(args: argparse.Namespace) -> None:
     task = _text(args, 'The task is missing: kt-link spawn CONFIG "task"')
     if my_place(args.as_name).load().get("whole_kt"):
-        title = args.name or " ".join(task.split())[:60]
+        title = (
+            args.name
+            or " ".join(re.split(r"[。，；！？]|[.,;:!?]\s", task.strip())[0].split())[
+                :60
+            ]
+        )
         values = {"with": args.config, "task": task, "title": title}
         for name in ("project", "machine"):
             if given := getattr(args, name):
@@ -1670,7 +1740,7 @@ def _parser() -> argparse.ArgumentParser:
     card = sub.add_argument_group("for the user, who gets a card with buttons")
     card.add_argument("--text", dest="say", help="more about it; - for standard input")
     for name, about in (
-        ("--show", "file, picture, link or pearl to look at"),
+        ("--show", "file, picture, link, pearl or 'git diff main' to look at"),
         ("--option", "'NAME: note' to choose; each one its own --option"),
         ("--then", "command you run after a yes, not before"),
         ("--ran", "command you ran, as proof"),

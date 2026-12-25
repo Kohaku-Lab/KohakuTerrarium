@@ -1,4 +1,4 @@
-"""Read the engine's host-resources flag from inside a creature."""
+"""What the engine and the host of its laboratory have set, read from inside a creature."""
 
 import weakref
 from typing import Any
@@ -30,6 +30,15 @@ def engine_of(source: Any) -> Any:
     environment = _environment_of(source)
     engine = environment.get(TERRARIUM_ENGINE_KEY) if environment is not None else None
     return engine() if isinstance(engine, weakref.ref) else engine
+
+
+def settings_of_host(source: Any) -> Any:
+    """The ``HostSettings`` that the host told the engine of the creature behind ``source``.
+
+    None where the files of this computer hold: on the host itself, without a
+    laboratory, and with a host that does not tell.
+    """
+    return getattr(engine_of(source), "settings_of_host", None)
 
 
 def _environment_of(source: Any) -> Any:

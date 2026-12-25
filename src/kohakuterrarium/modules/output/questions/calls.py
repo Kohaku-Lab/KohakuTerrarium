@@ -1,22 +1,49 @@
 """The calls listed with a question, compared exactly with those that are made."""
 
 import json
+import ntpath
+import os
 import re
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 MAX_CALLS = 10
 SHELL = "bash"
 _TOOL_CALL = re.compile(r"([A-Za-z_]\w*)\s+(\{.*\})", re.DOTALL)
+# "bash cp a b": the tool named before its command, which bash takes for a script.
+_NAMED_SHELL = re.compile(rf"{SHELL}\s+(?=([\w-]*\w)(?:\s|$))(?!-)")
+# `cd FOLDER && ` before a command; a name the shell would change is not read.
+_INTO_FOLDER = re.compile(
+    r"""cd\s+(?:"([^"$`\n]+)"|'([^'\n]+)'|([^\s"'$`;&|()<>*?~]+))\s*&&\s*(?=\S)"""
+)
 # What a call may carry without doing anything else.
 _NOT_COMPARED = frozenset({"_tool_call_id", "run_in_background"})
 _NOT_COMPARED_IN_SHELL = frozenset({"timeout", "allow_concurrent"})
 
 
-def call_key(tool: str, args: dict[str, Any]) -> str:
-    """One text for all calls that do the same."""
+def call_key(tool: str, args: dict[str, Any], cwd: str = "") -> str:
+    """One text for all calls that do the same, those from ``cwd`` if it is given."""
     kept = _compared(tool, args)
+    if tool == SHELL and cwd and isinstance(kept.get("command"), str):
+        kept["command"] = _in_folder(kept["command"], cwd)
     return json.dumps(kept, sort_keys=True, ensure_ascii=False, default=str)
+
+
+def _in_folder(command: str, cwd: str) -> str:
+    """``command`` without the step into the folder it runs in anyway."""
+    if (found := _INTO_FOLDER.match(command)) is None:
+        return command
+    into = _folder(found[1] or found[2] or found[3])
+    return command[found.end() :] if into == _folder(cwd) else command
+
+
+def _folder(path: str) -> str:
+    if os.name != "nt":
+        return os.path.normpath(path)
+    # Git Bash writes J:\work as /j/work.
+    path = re.sub(r"^/([A-Za-z])(?=/|$)", r"\1:", path)
+    return ntpath.normcase(ntpath.normpath(path))
 
 
 def _compared(tool: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -53,12 +80,14 @@ def read_call(
         elif call:
             shown = f"{call[0]}\n{describe(call[1])}"
             return {"tool": call[0], "call": call_key(*call), "shown": shown}
+    elif (named := _NAMED_SHELL.match(text)) and not Path(cwd, named[1]).exists():
+        text = text[named.end() :]
     shown = describe({"command": text}).removeprefix("command: ")
     if "\n" not in text and shown != text:
         raise ValueError("an entry of `then` has characters that nobody can see")
     return {
         "tool": SHELL,
-        "call": call_key(SHELL, {"command": text}),
+        "call": call_key(SHELL, {"command": text}, cwd),
         "shown": text,
         "cwd": cwd,
     }

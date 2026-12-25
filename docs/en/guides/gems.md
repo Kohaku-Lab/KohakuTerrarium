@@ -40,15 +40,15 @@ setup of a Gems offers it as well. The desktop app has **Start at login** under 
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Set up a Gems | The **Gems** row of the sidebar → **Set up** | `/gems` says how | `kt gems new [name] --for "<what>"` |
-| See its diary and its list | Its row → **Diary**, **Its list** | | `kt gems diary <name>`, `kt gems work <name>` |
-| Talk to it | Its row → **Talk** | | `kt gems open <name>` |
-| See what it used in the last days | Its row, below its name: with the sessions it started | | `kt usage` for all sessions |
-| See about what it uses in a month | Its row → **Settings**, below the rhythms | `/gems` | `kt gems show <name>` |
-| Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gems wake <name>`, `kt gems rest <name>` |
-| Change picture, model, rhythm, times or quiet hours | Its row → **Settings** | | `kt gems set <name> <key>=<value>` |
-| Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gems connect <name>`, `kt gems chat <name>` |
-| Remove it | Its row → **Settings** → **Remove …** | | `kt gems remove <name>` |
+| Set up a Gems | The **Gems** row of the sidebar → **Set up** | `/gems` → **Set up a Gems** | `kt gems new [name] --for "<what>"` |
+| See its diary and its list | Its row → **Diary**, **Its list** | `/gems` → the Gems → **Diary**, **Its list** | `kt gems diary <name>`, `kt gems work <name>` |
+| Talk to it | Its row → **Talk** | `/gems` → the Gems → **Talk** | `kt gems open <name>` |
+| See what it used in the last days | Its row, below its name: with the sessions it started | `/usage`, for all sessions | `kt usage` for all sessions |
+| See about what it uses in a month | Its row → **Settings**, below the rhythms | `/gems` → the Gems → **Settings** → **Rhythm** | `kt gems show <name>` |
+| Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | `/gems` → the Gems → **Wake now**, **Rest today** | `kt gems wake <name>`, `kt gems rest <name>` |
+| Change picture, model, rhythm, times or quiet hours | Its row → **Settings** | `/gems` → the Gems → **Settings** | `kt gems set <name> <key>=<value>` |
+| Reach it from a chat app | Its row → **Settings** → **Chat apps** | `/gems` → the Gems → **Chat apps** | `kt gems connect <name>`, `kt gems chat <name>` |
+| Remove it | Its row → **Settings** → **Remove …** | `/gems` → the Gems → **Let it go** | `kt gems remove <name>` |
 
 ## Setting one up
 
@@ -126,8 +126,8 @@ stay as they are, and every wake reads the letters that wait.
 A Gems has seven tools for the whole KT: `kt_look` (what runs, what is saved, what
 waits for an answer, the documentation, the settings, the tokens used, the warnings and
 errors in KT's log, and which page you have open), `kt_start` (start or continue a session), `kt_send` (write to a
-creature, a channel or you), `kt_change` (interrupt, stop, end, rename, change the
-model, switch a tool, plugin or sub-agent of a running creature, add creatures, channels and wires), `kt_set` (change a setting you asked for),
+creature, a channel or you), `kt_change` (interrupt, stop, end, rename, hide, move to another machine, change the
+model, set the times at which a creature wakes by itself, switch a tool, plugin or sub-agent of a running creature, add creatures, channels and wires), `kt_set` (change a setting you asked for),
 `kt_point` (show you in the page where to press) and `kt_work` (its list and its
 next time).
 Besides them it has the tools of the creature it is made from.

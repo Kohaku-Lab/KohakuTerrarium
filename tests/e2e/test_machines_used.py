@@ -196,13 +196,10 @@ def test_a_person_works_on_a_machine_that_joined(tmp_path):
         # Without its machine the team is still the one session it was.
         both.worker.kill()
         wait_until_sync(lambda: not both.connected(), what="the desk to be away")
+        parts = {sid, made["session_id"]}
         rows = server.get("/api/sessions/open")
-        team = [
-            (row["runtime_id"], row.get("part_of"))
-            for row in rows
-            if sid in (row["runtime_id"], row.get("part_of"))
-        ]
-        assert sorted(team, key=str) == [(sid, None), (None, sid)]
+        team = [row for row in rows if {row["runtime_id"], row["saved_name"]} & parts]
+        assert [row["runtime_id"] for row in team] == [min(parts)]
 
 
 def test_a_machine_started_again_has_its_session_and_repeats_nothing(tmp_path):

@@ -36,6 +36,8 @@ def _bind(host: str, port: int) -> socket.socket:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind((host, candidate))
+            # Two programs may bind a port that nobody listens on; only one can listen.
+            sock.listen()
         except OSError:
             sock.close()
             if candidate == 0:

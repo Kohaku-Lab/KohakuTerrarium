@@ -10,6 +10,7 @@ from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
 from kohakuterrarium.builtins.ktui.asked.card import (
     answers,
+    remark_lines,
     said_lines,
     since_asked,
     whole,
@@ -58,17 +59,19 @@ class Gone(Detail):
 
 
 class FarQuestion(Detail):
-    """What waits in another session: answering it goes there."""
+    """What waits in another session: answering it goes there, or is done here."""
 
     def __init__(self, shell: "KtuiShell", there: "Asked"):
         super().__init__(shell)
         self._there = there
         self.doc.add(Text(there.text or there.creature, bold=True, tone="attention"))
         said = say("asked in {session} · answering goes there", session=there.session)
+        if there.is_made:
+            said = f"{say('{name} is made in Studio', name=there.who)} · {there.then}"
         self.doc.add(Text(said, tone="muted"))
 
     def facts(self) -> str:
-        return self._there.creature
+        return self._there.speaker
 
 
 class Question(Detail):
@@ -79,6 +82,7 @@ class Question(Detail):
         self.pending = pending
         # How many remarks of managers it shows; None until all else is there.
         self._said: int | None = None
+        self._remarks: Node | None = None
         self.doc.add(Text(pending.question, bold=True, tone="attention"))
         change, about = pending.change(), pending.about
         if pending.spec is not None:
@@ -101,6 +105,11 @@ class Question(Detail):
     def refresh(self) -> None:
         if self._said is None:
             return
+        remarks = "\n".join(remark_lines(self.pending.remarks))
+        if remarks and self._remarks is None:
+            self._remarks = self.doc.add(Text(remarks, tone="accent"), index=1)
+        elif self._remarks is not None:
+            self._remarks.update(value=remarks, hidden=not remarks)
         for line in said_lines(self.pending.spec or {}, self._said):
             self.doc.add(Text(line))
             self._said += 1
@@ -109,9 +118,12 @@ class Question(Detail):
         pending = self.pending
         passed = time.monotonic() - pending.created
         name = pending.view.name
-        since = "waiting {waited}" if pending.waits else "asked {waited} ago"
-        # An age of days says "ago" itself.
-        said = age(passed) if passed >= 86400 else say(since, waited=clock(passed))
+        if not pending.waits:
+            said = say("asked {when}", when=age(passed))
+        elif passed < 86400:
+            said = say("waiting {waited}", waited=clock(passed))
+        else:
+            said = age(passed)
         parts = [said] + ([name] if name else [])
         if machine := away_at(pending):
             parts.append(

@@ -14,6 +14,7 @@ from kohakuterrarium.core.config.history import history_embedding
 from kohakuterrarium.core.config.secrets.home import filled_options
 from kohakuterrarium.errors import ClosedPathError, KTError
 from kohakuterrarium.llm.recovery.service import service_refusal
+from kohakuterrarium.session.own.parts import may_search_with
 from kohakuterrarium.session.search.index_files import model_of
 from kohakuterrarium.session.search.torch_openmp import load_torch_openmp
 from kohakuterrarium.utils.deferred import deferred_module
@@ -339,7 +340,8 @@ def list_embedding_presets() -> dict[str, dict[str, dict[str, Any]]]:
 def session_embedding(store: Any, config: Any = None) -> dict[str, Any]:
     """The embedding settings a session is searched with.
 
-    Those of the creature's config, else those its vectors were made with. Under
+    Those of the creature's config, else those its vectors were made with, unless only
+    the file of the session names their address. Under
     limits the session file does not say which key goes to which address.
     """
     if chosen := history_embedding(config) or model_of(store.path):
@@ -349,7 +351,7 @@ def session_embedding(store: Any, config: Any = None) -> dict[str, Any]:
     except Exception as e:
         logger.warning("Saved embedding settings unreadable", error=str(e))
         saved = None
-    if isinstance(saved, dict):
+    if isinstance(saved, dict) and may_search_with(store, saved):
         return saved if current_limits() is None else without_env_vars(saved)
     return {"provider": "auto"}
 

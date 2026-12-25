@@ -87,6 +87,7 @@ from kohakuterrarium.api.routes import metrics as metrics_route
 from kohakuterrarium.api.routes import nodes as nodes_route
 from kohakuterrarium.api.routes import own_node
 from kohakuterrarium.api.link.routes import router as link_router
+from kohakuterrarium.api.routes import given as given_routes
 from kohakuterrarium.api.routes import setup as setup_route
 from kohakuterrarium.api.routes.attach import files as catalog_attach_files
 from kohakuterrarium.api.routes.attach import policies as attach_policies
@@ -173,6 +174,9 @@ from kohakuterrarium.api.routes.sessions_v2 import (
     task as sessions_task,
     topology as sessions_topology,
     wiring as sessions_wiring,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    asking as sessions_creatures_asking,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     chat as sessions_creatures_chat,
@@ -479,6 +483,7 @@ def create_app(
         persistence_sidebar.router, prefix="/api/sidebar", tags=["sessions"]
     )
     app.include_router(persistence_pearls.router, prefix="/api/pearls", tags=["pearls"])
+    app.include_router(given_routes.router, prefix="/api/given", tags=["given"])
     app.include_router(persistence_usage.router, prefix="/api/usage", tags=["usage"])
 
     # Registry and config prefixes mount the catalog routers directly so existing
@@ -752,6 +757,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_modules.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_asking.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_model.router, prefix="/api/sessions", tags=["sessions"]

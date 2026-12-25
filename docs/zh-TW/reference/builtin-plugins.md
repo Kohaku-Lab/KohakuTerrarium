@@ -83,6 +83,7 @@ plugins:
 
 ### 行為
 
+- **沙箱自己出錯時**：檢查當掉的呼叫會被拒絕，沙箱的選項寫錯時也一樣。生物會讀到是沙箱出錯，不是它的呼叫有問題。對話上方有一則寫著原因的警告，直到沙箱恢復正常；上面的按鈕可以關掉沙箱（終端機裡用 `/plugin disable sandbox`）。`backend` 是 `audit` 或 `off` 時，呼叫照常繼續。
 - **路徑範圍**：`workspace` 允許工作資料夾（寫入時還包括系統暫存目錄與使用者快取）；`broad` 到處都允許；`deny` 擋下所有路徑。不論哪個範圍，拒絕清單都優先：內建清單包含憑證與 shell 啟動檔、`/etc` 與 KohakuTerrarium 的設定目錄，再加上你的 `fs_deny`。選項寫 `default` 表示使用設定檔的值。
 - **網路閘門**：當 `network=allow` 且設定了 `network_allowlist` 時，
   只有清單上的主機能過；否則在網路允許時全過。當 `network=deny` 時，
@@ -442,6 +443,9 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 會等到 `timeout_s` 到時為止。沒有 permgate 的衍生者不傳遞任何設定。由使用者啟動的
 生物不受影響。
 
+使用者在一隻生物上打開或關掉它時，它把這記成使用者為這隻生物和它衍生的生物所做的選擇：打開時，整個 KT 都不問它也會問，
+直到你再次選擇都不問；關掉時，正在詢問的呼叫也會放行。見[單一生物](../guides/asking-before-changes.md#單一生物)。
+
 網頁 UI 與 TUI 把核准渲染成輸出流上的內聯提示詞；CLI 也透過同一個
 output bus 出場，並經由 input loop 回覆。沒有使用者介面的無頭部署應該
 關掉 permgate 或設 `timeout_s`，讓沒人回應的呼叫被拒絕，而不是一直等。模型會被告知當時沒有人能回答。
@@ -504,7 +508,7 @@ plugins:
 
 提供 `adjust_view` 工具：agent 對送出訊息的那個 web UI 視窗中的某個檢視提出修改，例如在 Trace 分頁上「只顯示錯誤」。使用者在該視窗套用之前什麼都不會改變；工具回傳實際發生的結果。只有在已連線的用戶端會渲染 `kt.view` 時，模型才看得到這個工具及其說明。實作：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 與 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
 
-此外掛**預設關閉**。在 `plugins:` 中加一項，或在工作階段的 **設定 → 工具與外掛** 開啟。
+此外掛**預設關閉**。在 `plugins:` 中加一項，或在聊天輸入 `/plugin enable ui.view`。
 
 ### Options
 
@@ -541,7 +545,8 @@ plugins:
 ## `computer`
 
 每隻生物自己的桌面，附 `computer_look` 與 `computer_do`。外掛對所有生物都是開的，但在**設定 >
-電腦操作**開啟一個地方之前什麼都不顯示。
+電腦和瀏覽器**開啟一個地方之前什麼都不顯示。
+列出外掛的地方把它和 [`browser`](#browser) 顯示成一項「電腦和瀏覽器」，裡面各有一個開關。
 
 | 選項 | 預設 | 說明 |
 | --- | --- | --- |

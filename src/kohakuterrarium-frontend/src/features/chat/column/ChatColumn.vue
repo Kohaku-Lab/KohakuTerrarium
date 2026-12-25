@@ -6,7 +6,7 @@
       <RoomEmpty v-if="room.channel.value" />
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
-    <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :reconnecting="chat.wsStatus === 'reconnecting' && !(chat.awaitsFirstConnection && opening) && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw">
+    <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :processing-quiet="silent" :reconnecting="chat.wsStatus === 'reconnecting' && !(chat.awaitsFirstConnection && opening) && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw">
       <template v-if="room.channel.value" #over>
         <RoomScreens @shown="viewport.isNearBottom.value && viewport.followAfterSend()" />
         <RoomPill v-if="room.pill.value || newBelow" :has-new="newBelow" @latest="conversation.jumpToLatest" />
@@ -49,6 +49,7 @@ import { provideSymbols } from "@/features/chat/markdown/symbols"
 import { useGemSymbols } from "@/features/gems/store/useGemSymbols"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import { figureOfGem, gemOfCreature } from "@/features/gems/face/ofCreature"
 import { situationOf } from "@/features/looks/play/situation"
 import EdgeFigure from "@/features/looks/chat/EdgeFigure.vue"
@@ -69,6 +70,7 @@ import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
 import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
+import { endedTurns } from "@/features/chat/column/endedTurns"
 import { useConversation } from "@/features/chat/column/useConversation"
 import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
@@ -79,6 +81,7 @@ import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
 import { popupOpen } from "@/platform/keyboard/focus/popups"
 import { openModel } from "@/features/session/chat/slash/commandPages"
 import { useOutage } from "@/features/session/chat/outage/useOutage"
+import { useSilence } from "@/features/session/chat/outage/useSilence"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
 import { commandPages } from "@/features/session/chat/slash/commandPages"
 import { useComposerSend } from "@/features/session/chat/useComposerSend"
@@ -95,8 +98,6 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/history/list/historyRows"
 import { useFirstMessage } from "@/features/shell/newSession/firstMessage"
-import TurnFiles from "@/features/session/touch/files/TurnFiles.vue"
-import { endsTurn } from "@/features/session/touch/files/changes"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
 import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
@@ -119,7 +120,7 @@ import { serverSilent } from "@/platform/ws/serverSilent"
  * conversation chips above it where no rail lists them. On a phone the
  * `above` slot (props `atEnd`, `find(messageId)`) lies on the composer, which
  * stays at the bottom, an approval it shows is only noted in the transcript, and
- * the card at the end of a turn that wrote files leads to their pages. While the session's machine
+ * the card at the end of a turn that wrote files leads to their changes. While the session's machine
  * is missing, the notice above says so and the reconnect line stays away.
  */
 const props = defineProps({
@@ -199,6 +200,7 @@ const outage = useOutage(
   () => chat,
   (tab) => openModel(ctx, tab),
 )
+const silence = useSilence(tabKey, () => chat)
 // Nothing is known of the work while the server does not answer.
 const answerWaits = computed(() => Object.values(chat.answersOut || {}).some((answer) => !answer.ended && answer.tab === tabKey.value))
 const showProcessing = computed(() => !serverSilent.value && !answerWaits.value && (!!outage.line.value || !!room.workingLine.value || !!recovery.value || (!waitingBelow.value.length && (runningJobs.value > 0 || streaming.value))))
@@ -212,6 +214,7 @@ const processingLabel = computed(() => {
   const n = runningJobs.value
   if (recovery.value) return recoveryLabel(recovery.value, n, it)
   if (asked.value) return it("chat.processingAsk")
+  if (silence.line.value) return silence.line.value
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
   if (streaming.value && n) return it("chat.processingStreamingBg", { n })
@@ -221,12 +224,15 @@ const processingLabel = computed(() => {
   return it("chat.processing")
 })
 
+const { creatureIn } = useSessionNames()
 useSpokenChat({
   scope: () => scopeOfStoreId(chat.$id) || "default",
   tabKey: () => tabKey.value,
-  name: () => creatureNameFor(tabKey.value, chat._rootSourceName),
+  name: () => creatureIn(chat._instanceGraphId, creatureNameFor(tabKey.value, chat._rootSourceName)),
   rows: () => viewport.messages.value || [],
   working: () => streaming.value,
+  waits: () => asked.value,
+  away: () => away.value,
   isChannel: () => Boolean(room.channel.value),
   t: it,
 })
@@ -238,7 +244,8 @@ const watchDraft = computed(() => {
   return key && !pearlHost.isShown(key) ? { label: it("pearl.watch"), run: () => pearlHost.show(key) } : null
 })
 
-const lineActions = computed(() => (outage.line.value ? outage.actions.value : watchDraft.value ? [watchDraft.value] : []))
+const silent = computed(() => !!silence.line.value && processingLabel.value === silence.line.value)
+const lineActions = computed(() => (outage.line.value ? outage.actions.value : silent.value ? silence.actions.value : watchDraft.value ? [watchDraft.value] : []))
 
 // With a look the creature itself stands at the end of the conversation, also when it rests.
 const look = computed(() => (looksShown.value && !room.channel.value && lookOf(creature.value?.look)) || null)
@@ -288,13 +295,18 @@ provide(
 )
 provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
-function draw(drawn, message, context) {
+// The phone has a page for one change, with the others of its turn beside it.
+const showChange = (list, at) => ctx.openSide("diff", { ...list[at], list, at })
+
+const turnEndedBy = endedTurns(viewport.messages, () => viewport.processing.value)
+
+function draw(drawn, message) {
   // One line stands for all that are answered there.
   if (answeredBelow(message)) return message === waitingBelow.value.at(-1) ? h(WaitsBelow, { count: waitingBelow.value.length }) : h("span", { hidden: true })
   const row = withSenderFiles(message, drawn)
-  const messages = viewport.messages.value
-  if (!endsTurn(messages, context.absoluteIndex, viewport.processing.value)) return row
-  return [row, h(slots.above ? TurnFiles : TurnChanges, { class: "kt-below-answer", messages, index: context.absoluteIndex, creature: writer() })]
+  const turn = turnEndedBy(message)
+  if (!turn) return row
+  return [row, h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: writer(), folded: props.narrow, show: slots.above ? showChange : null })]
 }
 
 const {

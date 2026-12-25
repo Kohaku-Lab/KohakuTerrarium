@@ -26,9 +26,12 @@ LOOKS_EVERY, SELDOM = 5.0, 60.0
 SYMBIONTS, GEMS = "/api/symbionts", "/api/gems"
 
 
-class _Asker:
+class Asker:
     """One of them where the queue expects the view of a creature: it has no conversation
     here, so what is told of it goes into the one on screen."""
+
+    # Its name is always said: it is none of those on screen.
+    is_outside = True
 
     def __init__(self, shell: "KtuiShell", name: str) -> None:
         self.shell = shell
@@ -67,7 +70,7 @@ class Managers:
         self.shell = shell
         self.session = session
         # by the address of each in the server
-        self._askers: dict[str, tuple[_Asker, _Desk]] = {}
+        self._askers: dict[str, tuple[Asker, _Desk]] = {}
         # Answered here: a list read just before may still have them.
         self._answered: set[str] = set()
         # How many messages to the user were told of, by address.
@@ -130,7 +133,7 @@ class Managers:
                 if not open_:
                     continue
                 desk = _Desk(self, address)
-                self._askers[address] = _Asker(self.shell, one["name"]), desk
+                self._askers[address] = Asker(self.shell, one["name"]), desk
             self._hold(*self._askers[address], open_)
         gone = [a for a in self._askers if a.startswith(path) and a not in there]
         for address in gone:
@@ -140,7 +143,7 @@ class Managers:
             ]:
                 self.shell.interactions.supersede(pending.id, "cancelled")
 
-    def _hold(self, asker: _Asker, desk: _Desk, asked: list[dict[str, Any]]) -> None:
+    def _hold(self, asker: Asker, desk: _Desk, asked: list[dict[str, Any]]) -> None:
         queue = self.shell.interactions
         events = [
             OutputEvent(
@@ -188,4 +191,4 @@ class Managers:
         self.shell.interactions.answered(reply.event_id, reply.action_id, values)
 
 
-__all__ = ["LOOKS_EVERY", "Managers"]
+__all__ = ["LOOKS_EVERY", "Asker", "Managers"]

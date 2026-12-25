@@ -6,14 +6,17 @@ a line of its own and leaves the draft alone.
 """
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from inspect import iscoroutinefunction
 from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakutui import Event
 from kohakutui.ui import Composer, Node, Text, Tree
 
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, Place
 from kohakuterrarium.builtins.ktui.pages.graph.graph import GRAPH, NAME
+from kohakuterrarium.builtins.ktui.palette.elsewhere import guide_address
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry, row
 from kohakuterrarium.builtins.ktui.palette.rank import SLASH, found
 from kohakuterrarium.builtins.ktui.palette.sources import commands, entries
@@ -102,7 +105,7 @@ class Palette:
         if cid not in modules.loaded:
             await modules.load(cid)
             self.reread()
-        await shell.kept.load()
+        await asyncio.gather(shell.kept.load(), shell.asks.load(shell.focused))
         self.reread()
 
     def reread(self) -> None:
@@ -123,18 +126,21 @@ class Palette:
         self,
         hint: str,
         loading: str,
-        read: Callable[[], list[Entry]],
+        read: Callable[[], list[Entry] | Awaitable[list[Entry]]],
         search: Search | None = None,
     ) -> str | None:
-        """Lists what ``read`` returns (it runs in a thread) and waits: the chosen action, or
-        None when closed. ``search`` hears what is typed and answers by :meth:`relist`.
+        """Lists what ``read`` returns and waits: the chosen action, or None when closed.
+        A plain function runs in a thread. ``search`` hears what is typed and answers by :meth:`relist`.
         """
         done: asyncio.Future = asyncio.get_running_loop().create_future()
         await self.shell.close_dialogs()
         self._open([Entry(name=loading, tone="muted")], hint, done.set_result)
         self._waiting, self._search = done, search
         try:
-            rows = await asyncio.to_thread(read)
+            if iscoroutinefunction(read):
+                rows = await read()
+            else:
+                rows = await asyncio.to_thread(read)
         except BaseException:
             self.close()
             raise
@@ -324,12 +330,13 @@ class Palette:
 
     def _send(self, entry: Entry | None) -> None:
         """Enter under the input box: the command as typed when it names one, else the one the
-        list is on."""
-        typed, _, rest = self.query.partition(" ")
+        list is on. One that takes more is filled in first, and sent by the next enter.
+        """
+        typed, filled, rest = self.query.partition(" ")
         known = {e.name for e in self._entries}
         name = typed if typed in known or entry is None else entry.name
         chosen = next((e for e in self._entries if e.name == name), None)
-        if chosen is not None and chosen.action.startswith("fill:") and not rest:
+        if chosen is not None and chosen.action.startswith("fill:") and not filled:
             self._fill(chosen)
             return
         self.shell.spawn(self.shell.submit_command(f"{name} {rest}".rstrip()))
@@ -347,6 +354,8 @@ class Palette:
                 shell.chrome.open(entry.action)
             case "job" | "trace":
                 shell.chrome.choose(entry.action)
+            case "session" if (before := shell.came_from) is not None:
+                shell.leave_for(Next(before.session_id, before.creature))
             case "stop" if which in shell.entries:
                 shell.entries[which].agent.interrupt()
             case "add" if which == "channel":
@@ -354,6 +363,10 @@ class Palette:
             case "add":
                 edits = shell.chrome.pages.graph.edits
                 edits.start(edits.add_creature())
+            case "remove":
+                shell.chrome.to_chat()
+                edits = shell.chrome.pages.graph.edits
+                edits.start(edits.choose_removed())
             case "start":
                 shell.chrome.to_chat()
                 shell.spawn(shell.starting.choose())
@@ -366,11 +379,16 @@ class Palette:
                 shell.spawn(shell.command(entry.name))
             case "model":
                 shell.spawn(shell.settings.use_model(shell.focused, which))
+            case "asks" if which in shell.entries:
+                shell.spawn(shell.asks.open(shell.entries[which]))
             case "offer":
                 shell.spawn(shell.models.use(shell.focused, which))
             case "plugin":
                 modules = shell.chrome.pages.settings.modules
                 shell.spawn(modules.menu(shell.focused, f"plugin:{which}"))
+            case "plugins":
+                modules = shell.chrome.pages.settings.modules
+                shell.spawn(modules.menu_of_group(shell.focused, which))
             case "settings" if shell.mode == "fullscreen":
                 shell.chrome.go(Place(page=what, area=DETAIL, item=which))
             case "settings":
@@ -378,3 +396,7 @@ class Palette:
                 shell.spawn(shell.settings.open(group, at))
             case "page":
                 shell.chrome.go(Place(page=which))
+            case "web":
+                shell.spawn(shell.kt.open_page(which))
+            case "guide":
+                shell.app.open_url(guide_address())

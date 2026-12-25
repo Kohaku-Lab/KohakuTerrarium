@@ -1,6 +1,8 @@
 // Texts of one row of the conversation: where it came from, its edit form, its versions.
 export default {
   en: {
+    "chat.row.folderMoved": "The working folder was changed from {from} to {to}",
+    "chat.row.folderNow": "The working folder is now {to}",
     "chat.noModel.title": "No model is connected",
     "chat.noModel.text": "Connect one, then send the message again. The conversation is kept.",
     "chat.noModel.ask":
@@ -122,6 +124,8 @@ export default {
       "This creature works without {key}, which is not on the computer it runs on: give it again in the options of “{options}”.",
     "chat.fileNote.pluginFailed":
       "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
+    "chat.fileNote.guardFailed":
+      "The plugin “{plugin}” failed, so calls are refused until it works again or is switched off.",
     "chat.fileNote.callUnchecked":
       "The plugin “{plugin}” failed, so this call of {tool} went on without its check.",
     "chat.fileNote.heldUp":
@@ -139,6 +143,7 @@ export default {
     "chat.fileNote.file": "Untouched file:",
     "chat.row.cleared": "Context Cleared",
     "chat.row.stoppedByYou": "Stopped by you",
+    "chat.row.stoppedBy": "Stopped by {name}",
     "chat.row.messagesCleared": ({ count }) => `${count} message${count === 1 ? "" : "s"}`,
     "chat.row.thinking": "Thinking",
     "chat.row.generatedImage": "generated image",
@@ -162,6 +167,8 @@ export default {
     "chat.stopped.max_iterations": "The creature has ended: its budget of model calls is used up",
   },
   "zh-TW": {
+    "chat.row.folderMoved": "工作資料夾已從 {from} 改為 {to}",
+    "chat.row.folderNow": "工作資料夾現在是 {to}",
     "chat.noModel.title": "還沒有連接模型",
     "chat.noModel.text": "接上一個，再把訊息送一次。對話都還在。",
     "chat.noModel.ask": "請管理這個 KT 的人接上一個，再把訊息送一次。對話都還在。",
@@ -276,6 +283,7 @@ export default {
     "chat.fileNote.keyMissingOptions":
       "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在「{options}」的選項裡再填一次。",
     "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
+    "chat.fileNote.guardFailed": "外掛「{plugin}」出錯，在它恢復正常或被關掉之前，呼叫都會被拒絕。",
     "chat.fileNote.callUnchecked":
       "外掛「{plugin}」出錯，所以這次 {tool} 呼叫沒有經過它的檢查就繼續了。",
     "chat.fileNote.heldUp":
@@ -290,6 +298,7 @@ export default {
     "chat.fileNote.file": "未更動的檔案：",
     "chat.row.cleared": "上下文已清除",
     "chat.row.stoppedByYou": "已由你停止",
+    "chat.row.stoppedBy": "已由 {name} 停止",
     "chat.row.messagesCleared": "{count} 則訊息",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "產生的圖片",
@@ -312,6 +321,8 @@ export default {
     "chat.stopped.max_iterations": "生物已結束：模型呼叫的額度用完了",
   },
   "zh-CN": {
+    "chat.row.folderMoved": "工作文件夹已从 {from} 改为 {to}",
+    "chat.row.folderNow": "工作文件夹现在是 {to}",
     "chat.noModel.title": "还没有连接模型",
     "chat.noModel.text": "接上一个，再把消息发一次。对话都还在。",
     "chat.noModel.ask": "请管理这个 KT 的人接上一个，再把消息发一次。对话都还在。",
@@ -425,6 +436,7 @@ export default {
     "chat.fileNote.keyMissingOptions":
       "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在“{options}”的选项里再填一次。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
+    "chat.fileNote.guardFailed": "插件“{plugin}”出错，在它恢复正常或被关掉之前，调用都会被拒绝。",
     "chat.fileNote.callUnchecked":
       "插件“{plugin}”出错，所以这次 {tool} 调用没有经过它的检查就继续了。",
     "chat.fileNote.heldUp":
@@ -439,6 +451,7 @@ export default {
     "chat.fileNote.file": "未改动的文件：",
     "chat.row.cleared": "上下文已清除",
     "chat.row.stoppedByYou": "已由你停止",
+    "chat.row.stoppedBy": "已由 {name} 停止",
     "chat.row.messagesCleared": "{count} 条消息",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "生成的图片",
@@ -461,6 +474,8 @@ export default {
     "chat.stopped.max_iterations": "生物已结束：模型调用的额度用完了",
   },
   ja: {
+    "chat.row.folderMoved": "作業フォルダーを {from} から {to} に変更しました",
+    "chat.row.folderNow": "作業フォルダーは {to} になりました",
     "chat.noModel.title": "モデルが接続されていません",
     "chat.noModel.text":
       "モデルを接続してから、メッセージをもう一度送ってください。会話はそのまま残っています。",
@@ -581,6 +596,8 @@ export default {
       "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。「{options}」のオプションでもう一度入力してください。",
     "chat.fileNote.pluginFailed":
       "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
+    "chat.fileNote.guardFailed":
+      "プラグイン「{plugin}」が失敗したため、直るかオフにするまで呼び出しは拒否されます。",
     "chat.fileNote.callUnchecked":
       "プラグイン「{plugin}」が失敗したため、この {tool} の呼び出しはそのチェックを受けずに進みました。",
     "chat.fileNote.heldUp":
@@ -596,6 +613,7 @@ export default {
     "chat.fileNote.file": "元のままのファイル：",
     "chat.row.cleared": "コンテキストを消去しました",
     "chat.row.stoppedByYou": "あなたが停止しました",
+    "chat.row.stoppedBy": "{name} が停止しました",
     "chat.row.messagesCleared": "{count} 件のメッセージ",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "生成された画像",
@@ -620,6 +638,8 @@ export default {
       "クリーチャーは終了しました：モデル呼び出しの予算を使い切りました",
   },
   ko: {
+    "chat.row.folderMoved": "작업 폴더를 {from}에서 {to}(으)로 바꿨습니다",
+    "chat.row.folderNow": "이제 작업 폴더는 {to}입니다",
     "chat.noModel.title": "연결된 모델이 없습니다",
     "chat.noModel.text": "모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
     "chat.noModel.ask":
@@ -670,7 +690,7 @@ export default {
     "chat.row.compactAway": "컴퓨터 연결이 끊겼을 때 컨텍스트를 압축하는 중이었습니다",
     "chat.row.compactSkipped": "압축을 건너뜀",
     "chat.row.memoryKept": "메모리는 그대로 유지",
-    "chat.row.compactIdle": "자리를 비운 사이, 모델의 캐시가 끝나기 전에",
+    "chat.row.compactIdle": "자리를 비운 동안, 모델의 캐시가 만료되기 전에",
     "chat.row.compactBy": "작성: {model}",
     "chat.row.compactInstead": "{failed} 실패({error}), {model}이(가) 요약을 작성함",
     "chat.row.compactModelFailed": "{failed} 실패({error})",
@@ -739,6 +759,8 @@ export default {
       "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. ‘{options}’의 옵션에서 다시 입력하세요.",
     "chat.fileNote.pluginFailed":
       "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
+    "chat.fileNote.guardFailed":
+      "플러그인 ‘{plugin}’이(가) 실패해 다시 작동하거나 꺼질 때까지 호출이 거부됩니다.",
     "chat.fileNote.callUnchecked":
       "플러그인 ‘{plugin}’이(가) 실패해 이번 {tool} 호출은 그 검사 없이 진행되었습니다.",
     "chat.fileNote.heldUp":
@@ -754,6 +776,7 @@ export default {
     "chat.fileNote.file": "그대로 둔 파일:",
     "chat.row.cleared": "컨텍스트 지워짐",
     "chat.row.stoppedByYou": "직접 중지했습니다",
+    "chat.row.stoppedBy": "{name}님이 중지했습니다",
     "chat.row.messagesCleared": "메시지 {count}개",
     "chat.row.thinking": "생각",
     "chat.row.generatedImage": "생성된 이미지",
@@ -777,6 +800,8 @@ export default {
     "chat.stopped.max_iterations": "크리처가 종료되었습니다: 모델 호출 한도를 다 썼습니다",
   },
   de: {
+    "chat.row.folderMoved": "Der Arbeitsordner wurde von {from} zu {to} geändert",
+    "chat.row.folderNow": "Der Arbeitsordner ist jetzt {to}",
     "chat.noModel.title": "Kein Modell ist verbunden",
     "chat.noModel.text":
       "Verbinde eins und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
@@ -902,6 +927,8 @@ export default {
       "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es in den Optionen von „{options}“ noch einmal ein.",
     "chat.fileNote.pluginFailed":
       "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
+    "chat.fileNote.guardFailed":
+      "Das Plugin „{plugin}“ ist gescheitert, daher werden Aufrufe abgelehnt, bis es wieder läuft oder ausgeschaltet ist.",
     "chat.fileNote.callUnchecked":
       "Das Plugin „{plugin}“ ist gescheitert, daher lief dieser Aufruf von {tool} ohne seine Prüfung weiter.",
     "chat.fileNote.heldUp":
@@ -919,6 +946,7 @@ export default {
     "chat.fileNote.file": "Unveränderte Datei:",
     "chat.row.cleared": "Kontext geleert",
     "chat.row.stoppedByYou": "Von dir angehalten",
+    "chat.row.stoppedBy": "Von {name} angehalten",
     "chat.row.messagesCleared": ({ count }) =>
       `${count} ${count === 1 ? "Nachricht" : "Nachrichten"}`,
     "chat.row.thinking": "Denken",

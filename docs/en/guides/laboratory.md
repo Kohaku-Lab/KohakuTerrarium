@@ -22,8 +22,8 @@ To open this KT in the browser of another computer, with the creatures staying h
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Let other machines join | Settings → **Machines** → **Let other machines join** | | `kt serve start --mode lab-host` on the first machine |
-| Join a machine | Settings → **Machines** → **Copy command** | | `kt lab-client` on the second machine |
+| Let other machines join | Settings → **Machines** → **Let other machines join** | `/machines` | `kt serve start --mode lab-host` on the first machine |
+| Join a machine | Settings → **Machines** → **Copy command** | `/machines` → **add a machine** gives the line for it | `kt lab-client` on the second machine |
 | Start a creature on it | **New session** → **Run on** | | |
 | Add one there to a session | **Add to session** → **Creature** | Graph page → `a` | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
@@ -195,7 +195,8 @@ machine that could not join for this reason. `GET /api/lab/status` gives `lab_ve
 `kt_version` of the host and of each connected worker.
 
 The machines may have different clocks. The host measures how far the clock of each worker is from its
-own, and the lists of sessions go by the time of the host. When it is a minute or more off, Settings >
+own; the lists of sessions, and the time at which a silent service is asked again, go by the time of the
+host. When it is a minute or more off, Settings >
 **Machines** says so at that machine, and `clock_ahead` in `GET /api/lab/status` gives the seconds. The
 records inside a session keep the time of the machine that wrote them.
 
@@ -615,6 +616,17 @@ over the connection the worker opened. No port has to be opened on a worker.
   an unfinished upload leaves no file.
 - With accounts, an account's folder limits hold on every machine.
 
+## Settings that hold on every machine
+
+Whether creatures ask before changes, **Allow everything, never ask again** included, and how
+many creatures others may start are settings of the whole KT. The host has them, and every
+worker follows a change within a second or two; while it is away it keeps what it heard last. The
+same settings on the worker's own computer count only for a KohakuTerrarium that runs there by itself.
+**Allow everything** pressed on a question of a creature on a worker holds everywhere. What
+you [choose for one creature](asking-before-changes.md#one-creature) holds for that one, on
+whichever machine it runs. A host or a worker with an
+older KohakuTerrarium leaves the worker with the settings of its own computer.
+
 ## When a worker is away
 
 A worker that loses its connection keeps running its creatures and joins
@@ -642,6 +654,11 @@ again by itself. Until then the host remembers what it runs:
 - In a team that goes on without it, and in the graph, its creatures stay visible in
   grey with `away since` and what waits for them. Stop, start and remove are there as
   for any other creature. The graph does not show which outputs they are wired to.
+- That team keeps its id, its name and its place in the lists, also when the machine of
+  its first part is the one that is away. Its chat, its channels and the graph show the
+  rest of it, and it can be renamed and stopped as before. `going_on` in
+  `GET /api/lab/status` has the ids of such teams. A new name, notes and what you mark as
+  a decision in a channel meanwhile reach the machine when it is back.
 - The channels of the team go on, also when the team was started on the machine that is
   away: the others read and write there, and you can add, change and remove channels.
 - Creatures that you parted from each other stay parted when their machine or the host is
@@ -694,7 +711,8 @@ worker is away the chat shows its creatures as `away`, and your message above
 the text box, where you can take it back. An answer you gave to a question before the
 worker was known to be away waits in the same way and counts before what you wrote after it. A question
 that is still open can be answered at once, in the browser and in a terminal: the host keeps the answer, the
-question says that it waits, and you can take it back until the worker is there. When the session goes on on another
+question says that it waits, and you can take it back until the worker is there. Such a question also stays in
+**For you to decide** and in every number and notification, with the name of the machine that is away. When the session goes on on another
 worker, the message arrives there. It waits at the host for as long as it takes,
 also over a restart of the host, and the chat shows since when. It is sent with
 the rights your account has when it goes out, and it is gone when you delete the session. On a worker with an older
