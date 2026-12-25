@@ -237,7 +237,7 @@ class AgentTurnMixin:
         Returns once no background job that reports back is running and no
         event is queued. ``text`` is the last reply that said anything;
         activities and tool calls cover every turn, but those in which the
-        creature answers what a user says meanwhile.
+        creature only answers what a user says meanwhile.
 
         Args:
             timeout: As for :meth:`run`, follow-up turns included.
@@ -256,7 +256,7 @@ class AgentTurnMixin:
         started = time.monotonic()
         clock = WorkClock()
         driven = TurnCapture()
-        follow_up = FollowUpCapture(driven, self.answers_user)
+        follow_up = FollowUpCapture(driven, self.answers_user_only)
         self.output_router.add_secondary(follow_up)
         try:
             with self._turn_waits.followed(clock):
@@ -284,10 +284,11 @@ class AgentTurnMixin:
                 raise TurnError(result.error or "turn failed")
         return result
 
-    def answers_user(self) -> bool:
-        """Whether the running turn answers a message of a user."""
+    def answers_user_only(self) -> bool:
+        """Whether the running turn answers a user and no background work."""
         run = getattr(self, "_active_event_run", None) or ()
-        return any(env.event.type == EventType.USER_INPUT for env in run)
+        kinds = {env.event.type for env in run}
+        return EventType.USER_INPUT in kinds and EventType.TOOL_COMPLETE not in kinds
 
     @property
     def settled(self) -> bool:
