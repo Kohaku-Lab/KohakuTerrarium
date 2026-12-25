@@ -96,6 +96,9 @@ It also wakes when
   rests, it reads them when the rest is over;
 - a creature writes to it. Every creature sees your Gems in `group_status` and
   reaches them with `group_send`;
+- a message in a channel it listens to names it with `@`, answers it, or has no other
+  listener. What others talk about there does not wake it: it reads that at its next wake.
+  While it rests, only its name, an answer to it or `@all` wakes it;
 - you wake it.
 
 A session you started yourself does not wake it, and neither does an answer it has

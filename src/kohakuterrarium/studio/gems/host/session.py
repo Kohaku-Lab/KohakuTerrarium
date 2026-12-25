@@ -177,6 +177,8 @@ class GemSession:
                 return
             await asyncio.to_thread(mark_live, self._engine, session_id, store)
             if self.creature is not None:
+                self.creature.agent.reads_later.is_resting = None
+                self.creature.agent.reads_later.look()
                 await agent_toggle_plugin(
                     self.creature.agent, GemsPlugin.name, False, by_hand=False
                 )
@@ -310,6 +312,7 @@ class GemSession:
 
     async def _equip(self, agent: Any) -> None:
         self._desk.agent = agent
+        agent.reads_later.is_resting = self._is_resting
         agent.outage.clock = self._clock
         if agent._path_guard.mode == "warn":
             # No folder is outside for somebody who looks after all of them.
@@ -325,6 +328,10 @@ class GemSession:
                 await agent_toggle_plugin(agent, name, wanted, by_hand=False)
         if self._desk.prompt() not in agent.get_system_prompt():
             agent.refresh_system_prompt()
+
+    def _is_resting(self) -> bool:
+        until = self._gem.state.rest_until
+        return until is not None and until > self._clock.now()
 
     def _folder(self) -> str:
         """Where it starts: what its user named first, the account's folder, or its own."""

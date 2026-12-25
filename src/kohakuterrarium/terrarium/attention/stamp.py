@@ -50,6 +50,8 @@ def _attention(
         return {"named": [], "now": [], OPEN: True}
     if message.sender_id is None:
         active = [one.id for one in listeners if one.active]
+        if not active and len(listeners) == 1:
+            return {"named": [], "now": _only_one(listeners)}
         return {"named": [], "now": active or ALL}
     return {"named": [], "now": _only_one(listeners)}
 
@@ -59,8 +61,7 @@ def _only_one(listeners: list[Listener]) -> list[str] | str:
     counted = [one for one in listeners if not one.follows] or listeners
     if len(counted) != 1:
         return []
-    is_all = len(listeners) == 1 or counted[0].is_unknown
-    return ALL if is_all else [counted[0].id]
+    return ALL if counted[0].is_unknown else [counted[0].id]
 
 
 def _named(

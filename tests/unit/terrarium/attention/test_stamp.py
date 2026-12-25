@@ -35,11 +35,12 @@ def _engine(*listeners):
         # The user: those at work in the channel, or everybody.
         ([ANN, BOB], None, "hello", NOBODY, ["ann"]),
         ([BOB, ROOT], None, "hello", NOBODY, ALL),
+        ([BOB], None, "hello", NOBODY, ["bob"]),
         # A creature: only the one other listener, not counting who follows the team.
         ([ANN, BOB], "cem", "done", NOBODY, NOBODY),
-        ([ANN, BOB], "ann", "done", NOBODY, ALL),
+        ([ANN, BOB], "ann", "done", NOBODY, ["bob"]),
         ([ANN, BOB, ROOT], "ann", "done", NOBODY, ["bob"]),
-        ([ROOT], "ann", "done", NOBODY, ALL),
+        ([ROOT], "ann", "done", NOBODY, ["root"]),
         # Names, also former ones, and the word for all.
         ([ANN, BOB], "cem", "@ben look", ["bob"], NOBODY),
         ([ANN, BOB], None, "@bob look", ["bob"], NOBODY),
@@ -73,4 +74,6 @@ def test_who_writes_a_name_that_reaches_nobody_is_told():
     assert misnamed(_engine(ANN, BOB), "g", "shop", "@ann and @all") == ""
     told = misnamed(_engine(ANN, BOB), "g", "shop", "@dora look")
     assert "@dora" in told and "ann, bob" in told
+    # Fault: a creature was told that nobody is called @human and wrote to the user twice.
+    assert misnamed(_engine(ANN, BOB), "g", "shop", "@human it is done, @User") == ""
     assert misnamed(_engine(UNKNOWN), "g", "shop", "@dora look") == ""

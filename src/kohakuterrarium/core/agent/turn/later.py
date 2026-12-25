@@ -71,6 +71,8 @@ class ReadsLater:
         self._is_running = is_running
         # Gives the pace of a channel now; whoever wires the channels sets it.
         self.pace_of: Callable[[str], Pace] = lambda _channel: AT_ONCE
+        # Set for an agent that wakes at times of its own: whether it rests now.
+        self.is_resting: Callable[[], bool] | None = None
         self._read_at = -math.inf
         self._rests = False
         self._comes_again = False
