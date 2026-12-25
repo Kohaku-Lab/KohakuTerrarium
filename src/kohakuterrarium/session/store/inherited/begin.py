@@ -10,6 +10,7 @@ from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
     persist_branch_view,
 )
+from kohakuterrarium.core.scratchpad import entries_until
 from kohakuterrarium.core.slips.saved import slips_key
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.session.store.identity import CACHE_KEY
@@ -50,6 +51,7 @@ class Taken:
     ``before`` is the sequence number behind it. ``messages`` are what the model was
     given up to there, or None to read them out of the record. ``branch`` is the turn it
     ends in with the ones before it, and ``is_open`` says that this turn went on.
+    ``moment`` is when an earlier end was, None for now.
     """
 
     before: int
@@ -57,6 +59,7 @@ class Taken:
     messages: list[dict] | None = None
     compact: dict[str, Any] | None = None
     is_open: bool = False
+    moment: float | None = None
 
 
 def taken_after(store: Any, agent: str, turn: int, branch: int | None) -> Taken:
@@ -70,7 +73,7 @@ def taken_after(store: Any, agent: str, turn: int, branch: int | None) -> Taken:
     if last is None or branch not in (None, chosen):
         raise InvalidRequestError(f"No turn {turn} of {agent!r} in this session")
     return Taken(
-        last + 1,
+        last[0] + 1,
         {
             "turn_index": turn,
             "branch_id": chosen,
@@ -78,14 +81,18 @@ def taken_after(store: Any, agent: str, turn: int, branch: int | None) -> Taken:
                 (one, path[one]) for one in sorted(path) if one < turn
             ],
         },
+        moment=last[1],
     )
 
 
-def _last_of(store: Any, agent: str, pair: tuple[int, int]) -> int | None:
+def _last_of(
+    store: Any, agent: str, pair: tuple[int, int]
+) -> tuple[int, float | None] | None:
+    """The number and the time of the last event of the version ``pair`` of a turn."""
     last = None
     for seq, event in store.iter_events(agent, 0):
         if (event.get("turn_index"), event.get("branch_id")) == pair:
-            last = seq
+            last = seq, event.get("ts")
     return last
 
 
@@ -105,6 +112,9 @@ def begin_bud(
     through = _through(store, agent, taken.before)
     with store.as_one():
         _copy_rows(store, agent, bud, without)
+        notes = store.load_note_entries(bud)
+        if notes is not None and taken.moment is not None:
+            store.save_state(bud, notes=entries_until(notes, taken.moment))
         runs = _runs(store, agent, through)
         store.bud(bud, Beginning(agent, taken.before, through, runs), about)
         for question in _asked_before(store, agent, taken.before):

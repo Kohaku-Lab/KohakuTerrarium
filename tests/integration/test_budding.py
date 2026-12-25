@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium import Terrarium, tool
-from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.search import search_session_history
@@ -134,9 +134,12 @@ async def test_a_bud_whose_original_left_keeps_the_whole_past(tmp_path):
     """Search, a copy of the session and its resume still reach the shared part, once."""
     work = tmp_path / "work"
     work.mkdir()
-    llm = ScriptedLLM([f"answer {number}" for number in range(9)])
+    writes = ScriptEntry("", calls=[("write", {"path": "b.txt", "content": "b"})])
+    llm = ScriptedLLM(["answer", writes, *["answer"] * 9])
+    config = _config("ann")
+    config.tools = [ToolConfigItem(name="write")]
     async with Terrarium(session_dir=str(tmp_path / "s"), pwd=str(work)) as engine:
-        ann = await engine.add_creature(_config("ann"), llm=llm, io="none")
+        ann = await engine.add_creature(config, llm=llm, io="none")
         await ann.agent.run("the apple fell")
         await ann.agent.run("the banana grew")
         late = await engine.bud(ann, name="late", turn=1)
@@ -144,6 +147,8 @@ async def test_a_bud_whose_original_left_keeps_the_whole_past(tmp_path):
         assert _folder(bud).samefile(work)
         await late.agent.run("what do you know")
         assert "banana" not in json.dumps(llm.call_log[-1])
+        changed = {one.name: one.agent.scratchpad.notes for one in (late, bud)}
+        assert [len(notes.changed_files()) for notes in changed.values()] == [0, 1]
         await bud.agent.run("the cherry is mine")
         await ann.agent.run("ann alone: apple pie")
         await engine.remove_creature(late)
