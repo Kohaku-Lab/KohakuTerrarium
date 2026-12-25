@@ -5,6 +5,7 @@ Command reads and mutations always use the live Drive service resolved from the
 trusted user-command context.
 """
 
+from difflib import get_close_matches
 from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
@@ -111,9 +112,11 @@ _USAGE_NOTE = (
 
 
 def _is_objective(text: str) -> bool:
-    """Whether words without an action are a goal; one plain word is a mistyped action."""
+    """Whether words without an action are a goal, and not a mistyped action."""
     words = text.split()
-    return len(words) > 1 or not words[0].isascii()
+    if len(words) == 1:
+        return not words[0].isascii()
+    return len(words) > 2 or not get_close_matches(words[0].lower(), _SUBCOMMANDS)
 
 
 class _GoalUnavailable(Exception):

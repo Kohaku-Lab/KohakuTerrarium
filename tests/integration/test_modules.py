@@ -2967,7 +2967,8 @@ class TestModulesIntegration:
             cmd = agent.list_user_commands()["goal"]
 
             typo = UserCommandContext(agent=agent, extra=dict(extra))
-            assert not (await cmd.execute("lsit", typo)).success
+            for mistyped in ("lsit", "puase goal-1"):
+                assert not (await cmd.execute(mistyped, typo)).success
 
             # /goal through the resolved command object, without an action: the words
             # are the goal. It immediately wakes the assigned creature once;
