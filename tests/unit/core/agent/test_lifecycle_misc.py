@@ -221,6 +221,7 @@ class TestPauseResumeMixin:
         a._paused = False
         a._running = True
         a._restore_hold = None
+        a._session_output = None
         a._suspended = []
         a._resumed = []
         a._gate_calls = []
