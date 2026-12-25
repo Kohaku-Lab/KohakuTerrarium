@@ -184,6 +184,8 @@ picture is put together from the windows of the desk alone.
 - **A borrowed pointer.** Programs written with Tk hear no posted click; the driver makes
   one with the pointer there. `hand/own/pointer.py` puts it back where the user had it,
   unless they moved it on, and what Windows tells meanwhile does not count as the user.
+  The buttons of Tk (`hand/tk.py`) and its drags hear not even that: the step fails, and
+  the creature is told to use keys.
 - **Giving the front back.** A window that Windows only takes the front from by minimising
   it is shown again at once. Until then the desk has it as it lay before, and the next
   step waits for it.

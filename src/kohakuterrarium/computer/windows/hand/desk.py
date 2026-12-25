@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from kohakuterrarium.computer.windows.hand import qt
+from kohakuterrarium.computer.windows.hand import qt, tk
 from kohakuterrarium.computer.windows.hand.arrivals import CREATURES, USERS, Arrivals
 from kohakuterrarium.computer.windows.hand.documents import Documents
 from kohakuterrarium.computer.windows.hand.listening import Listening
@@ -86,6 +86,18 @@ class WindowsDesk:
         """Whether Qt draws what lies at a spot of the monitors; the bar with the title
         is mostly of Windows."""
         named = qt.is_of_qt(self._api.class_of(window))
+        return named and self._api.is_inside(window, *spot)
+
+    def loses_clicks(self, window: int, spot: tuple[int, int]) -> bool:
+        """Whether nothing in the background can click what lies at a spot."""
+        if not tk.is_of_tk(self._api.class_of(window)):
+            return False
+        parts = self._api.parts_at(window, *spot)
+        return bool(parts) and tk.is_button(self._api.class_of(parts[0]))
+
+    def loses_drags(self, window: int, spot: tuple[int, int]) -> bool:
+        """The same for a drag that begins there."""
+        named = tk.is_of_tk(self._api.class_of(window))
         return named and self._api.is_inside(window, *spot)
 
     def is_turned_to(self, window: int) -> bool:
