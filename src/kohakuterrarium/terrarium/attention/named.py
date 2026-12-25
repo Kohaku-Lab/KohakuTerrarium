@@ -3,6 +3,8 @@
 import re
 from collections.abc import Iterable, Mapping
 
+from kohakuterrarium.session.history.speaker import USER_NAMES
+
 EVERYBODY = "all"
 
 _CODE = re.compile(r"(`{3,}|~{3,}).*?(?:\1|\Z)|`[^`\n]*`", re.DOTALL)
@@ -29,7 +31,8 @@ def _names_here(rest: str, name: str) -> bool:
 
 def names_in(text: str, known: Iterable[str]) -> tuple[set[str], list[str]]:
     """The names of ``known`` and :data:`EVERYBODY` that ``text`` calls, and what else
-    stands after an ``@``. Case does not count, and the longest name is meant."""
+    stands after an ``@``; the user reads every channel and is left out there. Case does
+    not count, and the longest name is meant."""
     found: set[str] = set()
     others: list[str] = []
     if "@" not in text:
@@ -49,7 +52,8 @@ def names_in(text: str, known: Iterable[str]) -> tuple[set[str], list[str]]:
             exact = [name for name in written if rest.startswith(name)]
             found.add((exact or written)[0])
         elif (word := _A_NAME.match(rest)) is not None:
-            others.append(word.group())
+            if word.group().casefold() not in USER_NAMES:
+                others.append(word.group())
     return found, others
 
 

@@ -984,7 +984,8 @@ messages) and in [`kt config attention`](cli.md#kt-config-attention), stored in
 Those of a channel and its members are at the members of the channel and in the
 graph; they stay with the session and go along with a recipe made from it.
 
-`group_send`, output wiring and a paused creature do not depend on this.
+`group_send`, output wiring and a paused creature do not depend on this. A Gems is not
+woken by the talk of others ([when a Gems wakes](../guides/gems.md#when-a-gems-wakes)).
 
 ---
 

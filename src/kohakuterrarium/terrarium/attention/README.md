@@ -21,6 +21,8 @@ The sender's engine writes `{"named": ids, "now": ids}` once, so that all machin
 `"*"` stands for everyone. `named` are those called with `@` or answered, `now` those who
 read it at once under the mode `addressed`: of a creature's message the only other listener,
 not counting the root of a recipe, which listens to every channel to follow the team.
+For a creature that wakes at times of its own (`reads_later.is_resting` is set, as for a
+Gems) `now: "*"` is no reason to wake, nor is what waits; while it rests only `named` is.
 A message without the mark is read at once.
 
 `"open": true` stands there while another machine has not said yet who listens on it, and
