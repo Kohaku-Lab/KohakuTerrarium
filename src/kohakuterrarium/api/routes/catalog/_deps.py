@@ -51,10 +51,14 @@ def get_workspace_owner(
     return user.id if accounts and user is not None else None
 
 
-def _named_folder(name: str) -> Workspace | None:
-    """The folder a page names; ``None`` when it is gone."""
+def _named_folder(name: str, paths: HostPaths) -> Workspace | None:
+    """The folder a page names; ``None`` when it is gone or closed to the caller."""
+    path = unquote(name)
+    # Asked before the folder is touched: one on the network would be signed in to.
+    if paths.limited and paths.refuses(path):
+        return None
     try:
-        return _open_folder(unquote(name))
+        return _open_folder(path)
     except (OSError, ValueError):
         return None
 
@@ -66,7 +70,7 @@ def get_workspace_optional(
 ) -> Workspace | None:
     """The workspace of the request, for routes that also work without one."""
     name = conn_info.headers.get(FOLDER_HEADER)
-    ws = _named_folder(name) if name else open_workspace_of(owner)
+    ws = _named_folder(name, paths) if name else open_workspace_of(owner)
     if ws is not None and paths.limited and paths.refuses(ws.root):
         return None
     return ws
