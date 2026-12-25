@@ -723,8 +723,10 @@ class RemoteSession(FrameDispatch):
                     self.line.refused = _refusal(exc)
                 if self._closed:
                     break
-                # a drop asked for is a loss when it cannot be opened again
-                if self.connected != self._rejoining:
+                # a drop asked for is a loss when it cannot be opened again, and so is a
+                # line that went before it was open for the first time
+                never_open = not self.connected and not self.line.lost
+                if self.connected != self._rejoining or never_open:
                     self._gone.set()
                     self._old_clients.append(self.http)
                     self.http = self._client()
@@ -734,7 +736,7 @@ class RemoteSession(FrameDispatch):
                     news = asyncio.create_task(follow_news(self))
                 if not self.connected:
                     # an attempt failed: whatever comes next is a real reconnect
-                    self._rejoining = False
+                    self._rejoining = first = False
                 self.connected = False
                 self._early.clear()
                 if self._rejoining:

@@ -158,6 +158,7 @@ _WHILE_STOPPING = {
     "cache_stats",
     "job_told",
     "plugin_hook_timing",
+    "processing_end",
     "subagent_result",
     "token_usage",
     "tool_result",
