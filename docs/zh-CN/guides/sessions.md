@@ -463,8 +463,7 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 
 自己的对话从不问。KT 对它运行过的每个这类部分、以及你关掉或放宽的每项保护，都用 KT 文件夹里的一把密钥（`own_sessions.json`）盖一个封印，所以文件没法自称是你的。封印在备份里有效；整个 KT 文件夹[搬过去](back-up-and-move.md)后在新电脑上也有效。开了账号的服务器上，封印只对一个账号有效：[别人发给你的副本](give-a-copy.md)对你来说就是外来记录。更早版本的 KT 留在记录文件夹里的东西也算你的。只把记录文件拿到新电脑时，每个对话会问一次，即使你在 KT 第一次运行前就放进去也一样。[worker](laboratory.md) 上的对话也是你的：host 保存的副本对 worker 知道的一切都有封印，所以它在别处接着做时不会问，那个 worker 离线时也一样。
 
-<a id="在-python-里使用会话"></a>
-<a id="从-python-操作会话"></a>
+<a id="在-python-里使用会话"></a> <a id="从-python-操作会话"></a>
 
 ## 在 Python 里处理对话
 
