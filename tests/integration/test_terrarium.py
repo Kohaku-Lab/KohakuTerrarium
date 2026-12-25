@@ -460,6 +460,20 @@ class TestTerrariumIntegration:
         graphs = await service.list_graphs()
         members = sorted(sorted(g.creature_ids) for g in graphs)
         assert members == [["alice", "carol"], ["bob"]]
+        # One line pulled off is the same for the graph: carol, whom only ``side``
+        # held, goes on in a session of her own, and alice stays on the channel.
+        alice_gid = alice.graph_id
+        await service.wire_creature(alice_gid, "carol", "side", "listen", enabled=False)
+        assert {len(g.creature_ids) for g in await service.list_graphs()} == {1}
+        carol = await service.get_creature_info("carol")
+        assert carol.listen_channels == ()
+        alice = await service.get_creature_info("alice")
+        assert alice.send_channels == ("side",)
+        # Put on again from there, she is back in the session.
+        alice_gid = alice.graph_id
+        await service.wire_creature(alice_gid, "carol", "side", "listen", join=True)
+        carol = await service.get_creature_info("carol")
+        assert (carol.graph_id, carol.listen_channels) == (alice_gid, ("side",))
         # ``remove_channel`` tears ``side`` out of the alice+carol graph.
         # ``side`` is the sole bridge between alice and carol, so removing
         # it auto-splits that component into two singletons.

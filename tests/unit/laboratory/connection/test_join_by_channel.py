@@ -152,6 +152,7 @@ async def test_two_part_and_the_others_go_on_over_the_same_channel():
             graph = engines[node].get_creature(ids[beside]).graph_id
             made = await engines[node].add_creature(AgentConfig(name=name), graph=graph)
             ids[name] = made.creature_id
+            await engines[node].enroll_members(graph)
         await service.list_creatures()
         await service.connect(ids["a"], ids["b"], channel="news")
         await service.connect(ids["a2"], ids["b2"], channel="news")

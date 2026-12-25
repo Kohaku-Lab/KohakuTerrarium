@@ -377,6 +377,9 @@ class TestRuntimeTopologyResume:
         quote = {"sender": "human", "sender_id": None, "text": "before rename"}
         assert (last["reply_to"], last["quote"]) == (asked.message_id, quote)
 
+        # That line is taken off again: bob only listens, also after the resume.
+        await service.wire_creature(gid, "bob", "renamed_chat", "send", enabled=False)
+
         # Pre-shutdown sanity: live engine has the wiring.
         info_alice = await service.get_creature_info("alice")
         info_bob = await service.get_creature_info("bob")
@@ -494,6 +497,7 @@ class TestRuntimeTopologyResume:
             f"alice wiring lost after resume; send_channels = "
             f"{info_alice2.send_channels!r}"
         )
+        assert "renamed_chat" not in info_bob2.send_channels
         assert "renamed_chat" in info_bob2.listen_channels, (
             f"bob wiring lost after resume; listen_channels = "
             f"{info_bob2.listen_channels!r}"
