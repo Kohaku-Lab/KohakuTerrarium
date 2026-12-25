@@ -823,23 +823,26 @@ tags:
 | `GET /api/studio/raise/{of}` | Which creatures wait for the user (`asks`) or are at work (`busy`). |  |
 | `GET /api/studio/raise/{of}/{name}` | Both conversations of a creature; `moved_to` alone when it has another name, and `became` alone for a team that is that one creature again. |  |
 | `POST /api/studio/raise/{of}/{name}/back-to-one` | Raise only the creature again that the team grew from; its trial goes on, and the files of the others stay in the workspace. | `{as_before}` |
-| `GET /api/studio/raise/{of}/{name}/before` | The creature as it was when the user last asked the keeper for something. |  |
+| `GET /api/studio/raise/{of}/{name}/before` | The creature as it was when the user last asked the keeper for something; with `member` that one of a team, and without it also which `members` changed. | `?member` |
 | `DELETE /api/studio/raise/{of}/{name}/compare` | Leave the comparison; the creature stays as it is. |  |
 | `POST /api/studio/raise/{of}/{name}/compare` | Load two generations beside each other; an empty one is the present state. | `{left, right, without}` |
 | `POST /api/studio/raise/{of}/{name}/compare/say` | Give both the same messages, one after the other. | `{messages*}` |
 | `GET /api/studio/raise/{of}/{name}/generations` | The generations of a creature, the newest first, and what it was tried with. |  |
 | `POST /api/studio/raise/{of}/{name}/generations/{generation}` | Make the creature what it was in a generation, and end the comparison. | `?member` |
-| `GET /api/studio/raise/{of}/{name}/generations/{generation}/changes` | What is different in a generation from another one, or from the one before it. | `?since` |
+| `GET /api/studio/raise/{of}/{name}/generations/{generation}/changes` | What is different in a generation from another one, or from the one before it. | `?since, member` |
 | `POST /api/studio/raise/{of}/{name}/members` | Raise one creature more; a single one becomes a team with it, and its trial goes on there. | `{name*, description, uses, channels}` |
 | `DELETE /api/studio/raise/{of}/{name}/members/{member}` | Take a creature out of the team; its files stay. |  |
 | `POST /api/studio/raise/{of}/{name}/members/{member}/name` | Give a creature of the team another name, and its folder in the workspace too. | `{name*, description}` |
 | `POST /api/studio/raise/{of}/{name}/name` | Give the creature another name; its conversations go along. | `{name*, description}` |
 | `POST /api/studio/raise/{of}/{name}/open` |  | `{kind*, grows}` |
-| `POST /api/studio/raise/{of}/{name}/restore` | Make files of the creature what they were then. | `{files*}` |
+| `GET /api/studio/raise/{of}/{name}/parts/{kind}/{part}` | One tool, sub-agent, plugin or skill: what it is for, its code, who uses it. | `?creature` |
+| `PUT /api/studio/raise/{of}/{name}/parts/{kind}/{part}` | Write a part whose code is in the workspace; the answer is that of the GET. | `{source, form, prompt, description, body, creature}` |
+| `POST /api/studio/raise/{of}/{name}/restore` | Make files of the creature what they were then. | `{files, member, talk}` |
 | `POST /api/studio/raise/{of}/{name}/shown` | The page has `what` of the creature open; the keeper hears it with the next message of the user. | `{what}` |
 | `GET /api/studio/raise/{of}/{name}/sizes` | Tokens of each part that the loaded trial reads with every request. | `?creature` |
 | `GET /api/studio/raise/{of}/{name}/skills` | The skills of a creature with their text. | `?creature` |
 | `POST /api/studio/raise/{of}/{name}/start-over` |  | `{kind*}` |
+| `GET /api/studio/raise/{of}/{name}/team` | What a team is for, who is in it, and its channels and wires. |  |
 | `GET /api/studio/raise/{of}/{name}/tools/{tool}` | What a tool of the creature on trial says of itself and takes, which loads the trial: `{description, params, fault}`. | `?creature` |
 | `POST /api/studio/raise/{of}/{name}/tools/{tool}/try` | Call a tool once as the creature on trial; `{ok, output, error, line, seconds}`. | `{args, creature}` |
 | `GET /api/studio/raise/{of}/{name}/trials` | Every trial of a creature with its last exchanges, and what they all cost. | `?count, said` |

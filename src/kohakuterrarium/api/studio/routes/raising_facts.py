@@ -60,16 +60,22 @@ def present_creature(at: dict[str, str] = Depends(raised_creature)) -> dict[str,
 async def changes(
     generation: str,
     since: str | None = None,
+    member: str = "",
     at: dict[str, str] = Depends(present_creature),
     service: Any = Depends(get_service),
 ) -> dict:
     """What is different in a generation from another one, or from the one before it.
 
-    ``now`` stands for the present state.
+    ``now`` stands for the present state. With ``member`` it is about that one of a team.
     """
     keys = ["" if one == PRESENT else one for one in (generation, since)]
     return await ask_here(
-        service, "raising.changed", at=at, generation=keys[0], since=keys[1]
+        service,
+        "raising.changed",
+        at=at,
+        generation=keys[0],
+        since=keys[1],
+        member=member,
     )
 
 
@@ -94,6 +100,14 @@ async def sizes(
 ) -> dict:
     """Tokens of each part that the loaded trial reads with every request."""
     return await ask_here(service, "raising.sizes", at=at, creature=creature)
+
+
+@router.get("/{of}/{name}/team")
+async def team(
+    at: dict[str, str] = Depends(present_creature), service: Any = Depends(get_service)
+) -> dict:
+    """What a team is for, who is in it, and its channels and wires."""
+    return await ask_here(service, "raising.team", at=at)
 
 
 @router.get("/{of}/{name}/skills")

@@ -25,14 +25,17 @@ from kohakuterrarium.studio.raising.generations import BACK, HAND, Generations
 from kohakuterrarium.studio.raising.record import TEAMS, is_team
 from kohakuterrarium.studio.raising.team.recipe import (
     NAMES,
+    TALK,
     Member,
     body_of,
     change,
     entry_in,
     members_in,
     put_back_entry,
+    put_back_talk,
     read_recipe,
     recipe_file,
+    talk_of,
 )
 from kohakuterrarium.utils.file.atomic import remove_file
 
@@ -144,7 +147,42 @@ class TeamGenerations(Generations):
         found = super().changed(key, since)
         before = found["before"]["id"]
         was = self._by_name(before) if before is not None else {}
-        now = self._by_name(key)
+        return {**found, "members": self._who(was, self._by_name(key), found["files"])}
+
+    def compared(self, key: str) -> dict[str, Any]:
+        """Also ``members``, as in :meth:`changed`, and whether they talk in another way
+        (``rewired``).
+
+        Who came, went or was wired after the generation that followed is left out.
+        """
+        found = super().compared(key)
+        after = next((one.id for one in self.rows() if one.id > key), "")
+        then = self._by_name(after)
+        rows = [
+            one
+            for one in self._who(self._by_name(key), self._by_name(""), found["files"])
+            if one["change"] not in ("added", "removed")
+            or (one["name"] in then) == (one["change"] == "added")
+        ]
+        was, next_, now = (self._talk(one) for one in (key, after, ""))
+        return {**found, "members": rows, "rewired": was not in (next_, now)}
+
+    def _talk(self, key: str) -> dict[str, Any]:
+        """See :func:`talk_of`; empty while the recipe cannot be read."""
+        try:
+            return talk_of(self._recipe(key))
+        except InvalidConfig:
+            return {}
+
+    def talk_again(self, key: str) -> None:
+        """Have the members talk with each other as they did in ``key``."""
+        before = _plain(self._talk(key))
+        if before:
+            change(self.creature, lambda body: put_back_talk(body, before))
+
+    def _who(
+        self, was: dict[str, Member], now: dict[str, Member], files: Mapping[str, Any]
+    ) -> list[dict[str, str]]:
         rows = []
         for name in dict.fromkeys((*was, *now)):
             if name not in was or name not in now:
@@ -154,15 +192,17 @@ class TeamGenerations(Generations):
                 continue
             homes = [self.home_of(one[name]) for one in (was, now)]
             other = any(
-                home and file.startswith(home)
-                for home in homes
-                for file in found["files"]
+                home and file.startswith(home) for home in homes for file in files
             )
-            if other or was[name].about_itself != now[name].about_itself:
+            if other or _alone(was[name]) != _alone(now[name]):
                 rows.append({"name": name, "change": "changed"})
             elif was[name].entry != now[name].entry:
                 rows.append({"name": name, "change": "wired"})
-        return {**found, "members": rows}
+        return rows
+
+    def of_member(self, name: str) -> "MemberGenerations":
+        """Those of one member, as if it was raised by itself."""
+        return MemberGenerations(self, name)
 
     def _by_name(self, key: str) -> dict[str, Member]:
         return {one.name: one for one in self.members(key)}
@@ -258,6 +298,47 @@ class TeamGenerations(Generations):
             entry["base_config"] = ref
 
 
+class MemberGenerations(Generations):
+    """What the generations of a team hold of one member; its files have the names they
+    have in its own folder."""
+
+    def __init__(self, team: TeamGenerations, name: str) -> None:
+        member = team._by_name("").get(name)
+        if member is None or not team.home_of(member):
+            raise InvalidRequestError(f"Studio keeps no files of {name!r} in this team")
+        super().__init__(member.folder)
+        self._team, self._member = team, name
+        self.home = team.home
+
+    def files(self, key: str = "") -> dict[str, Path]:
+        if not key:
+            return _below(self.creature)
+        home = self._home_in(key)
+        return {
+            name.removeprefix(home): file
+            for name, file in self._team.files(key).items()
+            if home and name.startswith(home)
+        }
+
+    def _home_in(self, key: str) -> str:
+        was = self._team._by_name(key).get(self._member)
+        return self._team.home_of(was) if was is not None else ""
+
+    def state(self) -> str:
+        return self._team.state()
+
+    def _texts(self, key: str) -> tuple[dict[str, Any], dict[str, str]]:
+        if not key:
+            return creature_texts(self.creature)
+        home = self._home_in(key)
+        return creature_texts(self.folder(key) / home) if home else ({}, {})
+
+
+def _alone(member: Member) -> dict[str, Any]:
+    """What the recipe says of a member beside how it reaches the others."""
+    return {k: v for k, v in member.about_itself.items() if k not in TALK}
+
+
 def generations_of(folder: Path) -> Generations:
     """Those of the creature or the team in ``folder``."""
     return TeamGenerations(folder) if is_team(folder) else Generations(folder)
@@ -300,4 +381,4 @@ def _plain(value: Any) -> Any:
     return value
 
 
-__all__ = ["OWN", "TeamGenerations", "generations_of"]
+__all__ = ["MemberGenerations", "OWN", "TeamGenerations", "generations_of"]

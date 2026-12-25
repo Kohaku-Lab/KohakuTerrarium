@@ -16,6 +16,9 @@ before that and the one after answer the same question side by side, and one is 
 config that nobody can read is handed to the keeper as well. On a tablet and on a phone they
 open it with a finger, for which every button is large enough.
 
+A fourth asks the keeper for somebody else beside the creature. The page shows the team, one
+of it is opened and changed, on a phone too. When that one leaves, it is one creature again.
+
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
@@ -482,4 +485,73 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         phone.locator("[data-test=raise-tab-design]").tap()
         phone.locator("[data-test=design-part-read]").wait_for(timeout=SHOWN)
         assert phone.evaluate(TOO_SMALL) == []
+        assert not errors
+
+
+def test_a_creature_grows_into_a_team(tmp_path, browser):
+    prompt = "creatures/orders/prompts/system.md"
+    script = [
+        {"response": "", "calls": [["add_creature", {"name": "orders"}]]},
+        {"response": "", "calls": [["read", {"path": prompt}]]},
+        {
+            "response": "",
+            "calls": [["write", {"path": prompt, "content": "You count orders.\n"}]],
+        },
+        {"response": "There are two now."},
+    ]
+    kt = Kt(tmp_path / "home", script)
+    project = tmp_path / "home" / "kt" / "project"
+    one = project / "creatures" / "helper"
+    one.mkdir(parents=True)
+    (one / "config.yaml").write_text(CONFIG, encoding="utf-8")
+    recipe = project / "terrariums" / "helper" / "terrarium.yaml"
+    errors = []
+    with kt.serve() as server:
+        page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=studio")
+        page.locator("[data-test=studio-creature-helper]").click(timeout=SHOWN)
+        page.locator("[data-test=raise-build] textarea:visible").last.fill(
+            "Somebody for the orders too", timeout=SHOWN
+        )
+        page.keyboard.press("Enter")
+        page.locator("[data-test=design-node-orders]").wait_for(timeout=SHOWN)
+        # The conversation in which it was asked for goes on there.
+        page.get_by_text("There are two now.", exact=True).wait_for(timeout=SHOWN)
+        page.get_by_text("Somebody for the orders too").first.wait_for(timeout=SHOWN)
+
+        page.locator("[data-test=design-node-orders]").click()
+        page.locator("[data-test=design-who-text]").click(timeout=SHOWN)
+        page.keyboard.press("ControlOrMeta+End")
+        page.keyboard.type("You are polite.")
+        page.locator("[data-test=design-who] h3").click()
+        wait_until_sync(
+            lambda: "You are polite." in _read(project / prompt),
+            what="the prompt of the second one",
+            timeout=SHOWN / 1000,
+        )
+
+        phone = browser.new_context(**PHONE, is_mobile=True, locale="en-US").new_page()
+        phone.on("pageerror", lambda error: errors.append(str(error)))
+        phone.goto(server.url)
+        phone.locator("[data-test=touch-nav-studio]").tap(timeout=SHOWN)
+        phone.locator("[data-test=studio-terrarium-helper]").tap(timeout=SHOWN)
+        phone.locator("[data-test=design-member-orders]").tap(timeout=SHOWN)
+        phone.get_by_text("You are polite.").wait_for(timeout=SHOWN)
+        assert phone.evaluate(TOO_SMALL) == []
+        phone.context.close()
+
+        page.locator("[data-test=raise-team-back]").click()
+        page.locator("[data-test=design-member-orders]").click(timeout=SHOWN)
+        page.locator("[data-test=design-member-leave]").click(timeout=SHOWN)
+        # The one that is left is a creature by itself again, and is the one that is open.
+        page.locator(
+            "[data-test=design-jar], [data-test=raise-team-back]"
+        ).first.wait_for(state="detached", timeout=SHOWN)
+        page.locator("[data-test=raise-name]", has_text="helper").wait_for(
+            timeout=SHOWN
+        )
+        assert not recipe.exists()
+        assert _read(one / "config.yaml") == CONFIG
+        assert "You are polite." in _read(project / prompt)
         assert not errors

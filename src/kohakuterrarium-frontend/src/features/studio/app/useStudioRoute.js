@@ -1,5 +1,5 @@
 /**
- * Where Studio is: the overview, a creature, a module, or making something
+ * Where Studio is: the overview, a creature, a team or a member of it, a module, or making something
  * new. One module-level cell shared by the rail navigator and the Studio
  * surface, remembered per browser together with the workspace it belongs to.
  */
@@ -11,7 +11,7 @@ const WORKSPACE_KEY = "kt.studio.workspace"
 export const PROJECT_REF = "@"
 /** The project of the server, which is another one for an account with a project of its own. */
 export const SERVER_PROJECT_REF = "@/"
-const VIEWS = ["overview", "creature", "module", "new"]
+const VIEWS = ["overview", "creature", "team", "module", "new"]
 const OVERVIEW = Object.freeze({ view: "overview" })
 
 function readJson(key, fallback) {
@@ -33,7 +33,7 @@ function writeJson(key, value) {
 
 function normalize(route) {
   if (!route || !VIEWS.includes(route.view)) return { ...OVERVIEW }
-  if (route.view === "creature" && !route.name) return { ...OVERVIEW }
+  if (["creature", "team"].includes(route.view) && !route.name) return { ...OVERVIEW }
   if (route.view === "module" && !(route.kind && route.name)) return { ...OVERVIEW }
   return { ...route }
 }
@@ -42,8 +42,18 @@ const route = ref(normalize(readJson(ROUTE_KEY, OVERVIEW)))
 const workspaceRef = ref(readJson(WORKSPACE_KEY, PROJECT_REF) || PROJECT_REF)
 
 export function goStudio(next) {
-  route.value = normalize(next)
+  const { view, name, page } = route.value
+  const same = view === "team" && next?.view === "team" && next.name === name
+  route.value = normalize(same && page ? { page, ...next } : next)
   writeJson(ROUTE_KEY, route.value)
+}
+
+/** Which page shows the route; the same one while what is open there goes on as something else. */
+export const pageOf = ({ view, name, page }) => page || `${view}:${name}`
+
+/** Open what the open creature or team has become, in the page that is there. */
+export function goOnStudio(next) {
+  goStudio({ ...next, page: pageOf(route.value) })
 }
 
 /** Remember which workspace Studio reopens (a path, or "@" for the local project). */
@@ -53,7 +63,7 @@ export function rememberWorkspace(ref_) {
 }
 
 export function useStudioRoute() {
-  return { route, workspaceRef, goStudio, rememberWorkspace }
+  return { route, workspaceRef, goStudio, goOnStudio, rememberWorkspace }
 }
 
 export function _resetStudioRouteForTests() {

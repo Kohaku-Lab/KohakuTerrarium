@@ -76,6 +76,14 @@ class Placed:
     def _generations(self) -> Generations:
         return self.files.generations
 
+    def _generations_of(self, member: str) -> Generations:
+        """Those of one member of the team, of all of it with ""."""
+        if not member:
+            return self._generations
+        if not self.files.team:
+            raise InvalidRequestError("Only a team has members")
+        return self.files.generations.of_member(member)
+
     async def _state(self) -> str:
         """The mark of what the files say now."""
         return await asyncio.to_thread(self._generations.state)

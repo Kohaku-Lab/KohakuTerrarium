@@ -1,53 +1,63 @@
 <template>
   <div class="h-full w-full">
-    <StudioFrame v-model:side="side" :name="raised.title.value" :within="part?.name || ''" :rename="rename" :forward="raised.forward.value" :marks="marks" :changed="changed" @back="goBack" @up="design.close()">
+    <StudioFrame v-model:side="side" :name="title" :above="member && teamTitle" :within="part?.name || ''" :rename="rename" :forward="raised.forward.value" :marks="marks" :changed="changed" @back="goBack" @up="design.close()" @top="openMember('')">
       <template #face
-        ><LookFace :id="looks.creature" :size="28" chosen><span :class="CREATURE_ICON" /></LookFace
+        ><LookFace :id="looks.creature" :size="28" chosen><span :class="icon" /></LookFace
       ></template>
       <template #actions="{ narrow }">
-        <PastButton v-if="!part && creature.saved" :small="narrow" />
-        <button v-if="!(narrow && part)" type="button" class="h-9 px-4 tight:px-3 rounded-lg flex items-center gap-1.5 kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!creature.saved" :title="t('studioApp.run.hint')" :aria-label="t('studioApp.run.label')" data-test="creature-run" @click="onRun"><span class="i-carbon-chat-launch" aria-hidden="true" />{{ t(narrow ? "studioApp.run.short" : "studioApp.run.label") }}</button>
+        <PastButton v-if="!part && (isWhole || creature.saved)" :small="narrow" />
+        <button v-if="!(narrow && part)" type="button" class="h-9 px-4 tight:px-3 rounded-lg flex items-center gap-1.5 kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!!creatureNameProp && !creature.saved" :title="t('studioApp.run.hint')" :aria-label="t('studioApp.run.label')" data-test="creature-run" @click="onRun"><span class="i-carbon-chat-launch" aria-hidden="true" />{{ t(narrow ? "studioApp.run.short" : "studioApp.run.label") }}</button>
       </template>
-      <template v-if="raised.state.value?.compared && !raised.state.value.compared.without" #whole><CompareView :name="creatureNameProp" :raised="raised" /></template>
+      <template v-if="raised.state.value?.compared && !raised.state.value.compared.without" #whole><CompareView :name="wholeOf(at())" :raised="raised" /></template>
       <template #design>
-        <DesignNotes :copying="copying" @copy="onCopy" />
-        <template v-if="creature.saved">
-          <PartPage v-if="part" :key="`${creatureNameProp}/${part.kind}:${part.name}`" :row="part" />
-          <CreatureDesign v-else />
+        <TeamDesign v-if="isWhole" @open="openMember" />
+        <MemberAway v-else-if="isAway" />
+        <LoadingLine v-else-if="!folder" class="p-6" />
+        <template v-else>
+          <DesignNotes :copying="copying" @copy="onCopy" />
+          <template v-if="creature.saved">
+            <PartPage v-if="part" :key="`${folder}/${part.kind}:${part.name}`" :row="part" />
+            <CreatureDesign v-else :key="folder" />
+          </template>
         </template>
       </template>
       <template #build-face
         ><LookFace :id="looks.keeper" :size="32" chosen><span class="i-carbon-tools" /></LookFace
       ></template>
       <template #try-face
-        ><LookFace :id="looks.creature" :size="32" chosen><span :class="CREATURE_ICON" /></LookFace
+        ><LookFace :id="looks.creature" :size="32" chosen><span :class="icon" /></LookFace
       ></template>
-      <template #build="{ narrow }"><TalkBody kind="keeper" :raised="raised" :seen="part?.name || raised.title.value" :alone="narrow" /></template>
-      <template #try="{ narrow }"><TalkBody kind="trial" :raised="raised" :alone="narrow" /></template>
+      <template #build="{ narrow }"><TalkBody kind="keeper" :raised="raised" :seen="part?.name || title" :alone="narrow" /></template>
+      <template #try="{ narrow }"><TalkBody kind="trial" :raised="raised" :member="member" :about="about" :alone="narrow" /></template>
     </StudioFrame>
     <NewSessionDialog v-if="run.config" :mode="run.mode" :initial-config="run.config" @started="(started) => started.opened && setAppMode('terrarium')" @close="run = {}" />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from "vue"
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import LoadingLine from "@/design/LoadingLine.vue"
 import { copyTexts } from "@/features/catalog/packageCopy"
 import { wantedQuestions } from "@/state/waiting/wanted"
 import LookFace from "@/features/looks/figure/LookFace.vue"
 import NewSessionDialog from "@/features/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/state/tabs/useAppMode"
 import { creatureAPI, raiseAPI } from "@/features/studio/store/api"
-import { CREATURE_ICON, folderOf } from "@/features/studio/app/studioKinds"
+import { CREATURE_ICON, TERRARIUM_ICON, folderOf, teamFolderOf } from "@/features/studio/app/studioKinds"
 import { PROJECT_REF, rememberWorkspace } from "@/features/studio/app/useStudioRoute"
 import CreatureDesign from "@/features/studio/design/creature/CreatureDesign.vue"
 import DesignNotes from "@/features/studio/design/DesignNotes.vue"
 import StudioFrame from "@/features/studio/design/frame/StudioFrame.vue"
 import PartPage from "@/features/studio/design/part/PartPage.vue"
 import PastButton from "@/features/studio/design/frame/PastButton.vue"
+import MemberAway from "@/features/studio/design/team/MemberAway.vue"
+import TeamDesign from "@/features/studio/design/team/TeamDesign.vue"
+import { useTeam } from "@/features/studio/design/team/useTeam"
 import { useAutosave } from "@/features/studio/design/useAutosave"
 import { provideDesign } from "@/features/studio/design/useDesign"
+import { wholeOf } from "@/features/studio/raise/address"
 import CompareView from "@/features/studio/raise/compare/CompareView.vue"
 import { leavePart } from "@/features/studio/raise/openPart"
 import TalkBody from "@/features/studio/raise/talk/TalkBody.vue"
@@ -60,10 +70,14 @@ import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/studioTexts"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 
-/** A creature being raised: what it is made of, and beside it the talk with the keeper or with the creature. What is changed by hand is written at once. */
+/** A creature or a team being raised: what it is made of, and beside it the talk with the keeper or with itself. What is changed by hand is written at once. */
 const props = defineProps({
-  /** The name of its folder. */
+  /** The name of the folder of a creature by itself, "" for a team. */
   creatureNameProp: { type: String, required: true },
+  /** That of a team. */
+  team: { type: String, default: "" },
+  /** Which creature of the team is open, "" for the whole team. */
+  member: { type: String, default: "" },
 })
 
 const { t } = useI18n()
@@ -74,10 +88,24 @@ const catalog = useStudioCatalogStore()
 
 registerUnsaved("studio", () => creature.dirty)
 
-const raised = useRaised(() => props.creatureNameProp, { moved })
-const design = provideDesign({ name: () => props.creatureNameProp, raised })
+/** What `raiseAPI` calls what is open. */
+const at = () => (props.team ? { of: "teams", name: props.team, member: props.member } : props.creatureNameProp)
+const isWhole = computed(() => !!props.team && !props.member)
+const row = computed(() => raised.state.value?.members?.find((one) => one.name === props.member))
+/** The folder of the creature that is open, "" for none. */
+const folder = computed(() => (props.team ? row.value?.creature || "" : props.creatureNameProp))
+const isAway = computed(() => !!row.value && !row.value.creature)
+
+const raised = useRaised(at, { folder: () => folder.value, moved, became })
+const together = useTeam({ name: at, raised })
+const design = provideDesign({ name: at, folder: () => folder.value, raised, team: together })
 const { part } = design
 useAutosave(raised)
+
+const teamTitle = computed(() => together.facts.value?.name || props.team)
+const title = computed(() => (isWhole.value ? teamTitle.value : raised.title.value))
+const icon = computed(() => (isWhole.value ? TERRARIUM_ICON : CREATURE_ICON))
+const about = computed(() => (isWhole.value ? together.facts.value?.description : creature.config.description) || "")
 
 const side = computed({ get: () => raised.side.value, set: raised.show })
 // The conversation with the question that was chosen somewhere else comes forward.
@@ -97,19 +125,45 @@ const copying = ref(false)
 const markOf = (talk) => (talk?.asks ? "asks" : talk?.busy ? "busy" : "")
 const marks = computed(() => ({ build: markOf(raised.state.value?.keeper), try: markOf(raised.state.value?.trial) }))
 
-const looks = computed(() => ({ creature: raised.state.value?.looks?.[""] || "", keeper: raised.state.value?.keeper?.look || "" }))
+const looks = computed(() => ({ creature: (!isWhole.value && raised.state.value?.looks?.[props.member]) || "", keeper: raised.state.value?.keeper?.look || "" }))
 /** What the last answer of the keeper changed, as one text; null until that is known. */
-const changed = computed(() => (design.units.before.value ? [...design.units.changed.value.keys()].join() : null))
+const changed = computed(() => {
+  if (isWhole.value) return raised.state.value ? [together.added.value, together.left.value, together.rewired.value ? "talk" : ""].join() : null
+  return design.units.before.value ? [...design.units.changed.value.keys()].join() : null
+})
 
 function moved(name) {
+  if (props.team) return studioNav.openTeam(name, { member: props.member })
   if (part.value) leavePart(name, `${part.value.kind}:${part.value.name}`)
   studioNav.openCreature(name)
 }
 
+/** The same page goes on with the team that a creature became, or with the creature that a team is again. */
+async function became(where, first) {
+  if (typeof where === "string") return studioNav.goOnAsCreature(where)
+  // Whoever opened a creature that is in a team sees that one.
+  const members = first ? (await raiseAPI.look(where).catch(() => null))?.members : null
+  const member = members?.find((one) => one.creature === props.creatureNameProp)?.name || ""
+  studioNav.openTeam(where.name, { member, goesOn: true })
+}
+
+const openMember = (name) => studioNav.openTeam(props.team, { member: name })
+let renaming = false
+// A member that left.
+watch(
+  () => !!props.member && !!raised.state.value?.members && !row.value,
+  (gone) => gone && !renaming && openMember(""),
+)
+watch(folder, async () => {
+  await raised.save()
+  await raised.reload()
+})
+
 /** Unsaved changes go along; the page follows once the server has moved it. */
 async function rename(to) {
   try {
-    await raiseAPI.rename(props.creatureNameProp, to)
+    if (props.member) return await renameMember(to)
+    await raiseAPI.rename(wholeOf(at()), to)
   } catch (err) {
     ElMessage.error(err?.message || String(err))
     return false
@@ -119,9 +173,24 @@ async function rename(to) {
   await raised.look()
 }
 
-/** From a part to the creature, from there to the first page. */
+async function renameMember(to) {
+  await raised.save()
+  renaming = true
+  try {
+    const { name } = await raiseAPI.renameMember(wholeOf(at()), props.member, to)
+    void ws.refresh().catch(() => {})
+    await raised.look()
+    openMember(name)
+    await nextTick()
+  } finally {
+    renaming = false
+  }
+}
+
+/** From a part to the creature, from there to its team, and then to the first page. */
 function goBack() {
   if (part.value) return design.close()
+  if (props.member) return openMember("")
   if (ws.root) studioNav.openWorkspace(ws.root)
   else studioNav.openHome()
 }
@@ -157,6 +226,11 @@ async function onCopy() {
 /** Run starts a session from what is on disk, so unsaved edits are saved first. */
 async function onRun() {
   if (!(await raised.save())) return
+  if (props.team) {
+    const listed = ws.summary?.terrariums?.find((one) => teamFolderOf(one) === props.team)
+    run.value = { mode: "terrarium", config: listed?.ref || `${ws.root}/terrariums/${props.team}` }
+    return
+  }
   const listed = ws.creatures.find((one) => folderOf(one) === props.creatureNameProp)
   run.value = { mode: "creature", config: listed?.ref || creature.saved?.path || "" }
 }

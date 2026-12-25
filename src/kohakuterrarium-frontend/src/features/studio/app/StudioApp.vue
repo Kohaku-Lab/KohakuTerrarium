@@ -12,7 +12,7 @@
       </template>
     </div>
     <StudioStart v-else-if="route.view === 'overview'" />
-    <StudioCreaturePage v-else-if="route.view === 'creature'" :key="`c:${route.name}`" :creature-name-prop="route.name" />
+    <StudioCreaturePage v-else-if="route.view === 'creature' || route.view === 'team'" :key="pageOf(route)" :creature-name-prop="route.view === 'creature' ? route.name : ''" :team="route.view === 'team' ? route.name : ''" :member="route.member || ''" />
     <StudioModulePage v-else-if="route.view === 'module'" :key="`m:${route.kind}:${route.name}`" :module-kind-prop="route.kind" :module-name-prop="route.name" />
     <StudioCreate v-else-if="route.view === 'new'" :key="`n:${route.kind || ''}:${route.mode || ''}:${route.into || ''}`" :kind="route.kind || null" :starter="route.starter || null" :mode="route.mode || 'starter'" :into="route.into || ''" />
   </div>
@@ -23,7 +23,7 @@ import { onMounted, provide, ref } from "vue"
 
 import StudioCreate from "@/features/studio/app/create/StudioCreate.vue"
 import StudioStart from "@/features/studio/start/StudioStart.vue"
-import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { goOnStudio, goStudio, pageOf, useStudioRoute } from "@/features/studio/app/useStudioRoute"
 import { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
 import StudioCreaturePage from "@/features/studio/pages/StudioCreaturePage.vue"
 import StudioModulePage from "@/features/studio/pages/StudioModulePage.vue"
@@ -50,6 +50,9 @@ provide(STUDIO_NAV_INJECT_KEY, {
     else goStudio({ view: "overview" })
   },
   openCreature: (name) => goStudio({ view: "creature", name }),
+  /** A team, or a `member` of it; `goesOn` when the open page has become it. */
+  openTeam: (name, { member = "", goesOn = false } = {}) => (goesOn ? goOnStudio : goStudio)({ view: "team", name, member }),
+  goOnAsCreature: (name) => goOnStudio({ view: "creature", name }),
   openModule: (kind, name) => goStudio({ view: "module", kind, name }),
 })
 

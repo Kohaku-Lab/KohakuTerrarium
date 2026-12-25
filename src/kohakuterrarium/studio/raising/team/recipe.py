@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.load import load_config_file
+from kohakuterrarium.core.output_wiring import ROOT_TARGET
 from kohakuterrarium.errors import ConfigError, InvalidRequestError
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.studio.editors.yaml.creature import (
@@ -18,6 +19,8 @@ from kohakuterrarium.studio.raising.record import TEAMS
 
 NAMES = ("terrarium.yaml", "terrarium.yml")
 ROOT = "root"
+# What of an entry says how a member reaches the others.
+TALK = ("channels", "output_wiring")
 # What of an entry says how a member belongs to its team, and not what it is.
 OF_THE_TEAM = frozenset(
     "channels parent privileged generation output_log output_log_size".split()
@@ -262,19 +265,70 @@ def put_back_entry(body: dict[str, Any], before: Mapping[str, Any]) -> None:
     body["creatures"].append(entry)
 
 
+def talk_of(body: Mapping[str, Any]) -> dict[str, Any]:
+    """How the members reach each other: the ``channels``, and what each of the ``members``
+    has of ``TALK``."""
+    return {
+        "channels": body.get("channels") or {},
+        "members": {
+            str(one.get("name", ROOT)): {key: one[key] for key in TALK if one.get(key)}
+            for one in _others(body)
+        },
+    }
+
+
+def put_back_talk(body: dict[str, Any], before: Mapping[str, Any]) -> None:
+    """Have the members talk as :func:`talk_of` told ``before``, as far as they are still
+    there; one that joined later keeps what it has."""
+    channels = copy.deepcopy(dict(before["channels"]))
+    there = {str(one.get("name", ROOT)) for one in _others(body)}
+    ways = there | channels.keys()
+    for said in channels.values():
+        if isinstance(said, dict) and said.get("creator") not in there:
+            said.pop("creator", None)
+    for entry in _others(body):
+        name = str(entry.get("name", ROOT))
+        if name not in before["members"]:
+            kept = body.get("channels")
+            kept = kept if isinstance(kept, dict) else {}
+            own = _channels_of(entry) & kept.keys()
+            channels |= {one: kept[one] for one in own - channels.keys()}
+            continue
+        was = copy.deepcopy(before["members"][name])
+        if isinstance(lists := was.get("channels"), dict):
+            was["channels"] = {
+                key: [one for one in listed_channels(was, key) if one in ways]
+                for key in lists
+            }
+        if isinstance(wired := was.get("output_wiring"), list):
+            known = there | {ROOT_TARGET}
+            was["output_wiring"] = [to for to in wired if _target(to) in known]
+        for key in TALK:
+            if was.get(key):
+                entry[key] = was[key]
+            else:
+                entry.pop(key, None)
+    if channels:
+        body["channels"] = channels
+    else:
+        body.pop("channels", None)
+
+
 def _others(body: Mapping[str, Any]) -> list[dict[str, Any]]:
     entries = [*(body.get("creatures") or ()), body.get(ROOT)]
     return [one for one in entries if isinstance(one, dict)]
 
 
-def _channels_of(entry: Mapping[str, Any]) -> set[str]:
+def listed_channels(entry: Mapping[str, Any], key: str) -> list[str]:
+    """The channels a member has under ``listen`` or ``can_send``."""
     lists = entry.get("channels")
-    lists = lists if isinstance(lists, dict) else {}
-    named = (lists.get(key) or () for key in ("listen", "can_send"))
+    there = (lists.get(key) if isinstance(lists, dict) else None) or ()
+    return [str(one) for one in ([there] if isinstance(there, str) else there)]
+
+
+def _channels_of(entry: Mapping[str, Any]) -> set[str]:
     return {
-        str(name)
-        for there in named
-        for name in ([there] if isinstance(there, str) else there)
+        name for key in ("listen", "can_send") for name in listed_channels(entry, key)
     }
 
 
@@ -296,16 +350,20 @@ def _target(wire: Any) -> Any:
 __all__ = [
     "Member",
     "NAMES",
+    "TALK",
     "add_entry",
     "body_of",
     "change",
     "drop_entry",
     "entry_in",
     "follow",
+    "listed_channels",
     "members_in",
     "new_recipe",
     "put_back_entry",
+    "put_back_talk",
     "read_recipe",
     "recipe_file",
     "rename_entry",
+    "talk_of",
 ]

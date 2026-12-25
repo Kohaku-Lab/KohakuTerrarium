@@ -11,11 +11,11 @@ import { useStudioCreatureStore, withNamedEntries } from "@/features/studio/stor
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)))
 
 /** The last generation of the keeper as `{ ids, config, prompts }`, `ids` being what it changed; null without one. */
-async function lastOf(name) {
-  const { generations } = await raiseAPI.generations(name)
+async function lastOf(at) {
+  const { generations } = await raiseAPI.generations(at)
   const last = generations.find((one) => one.by === "keeper")
   if (!last) return null
-  const { before, now, files } = await raiseAPI.changes(name, last.id)
+  const { before, now, files } = await raiseAPI.changes(at, last.id)
   const made = withNamedEntries(now)
   return {
     ...made,
@@ -24,10 +24,10 @@ async function lastOf(name) {
 }
 
 /**
- * `beforeId()` is another one for every state the keeper began with, "" without one.
+ * `name()` is what `raiseAPI` calls the creature. `beforeId()` is another one for every state the keeper began with, "" without one.
  * `busy()` says that the keeper is at it. `save()` writes the page.
  */
-export function useUnits({ beforeId, busy, save }) {
+export function useUnits({ name, beforeId, busy, save }) {
   const creature = useStudioCreatureStore()
   const before = shallowRef(null)
   /** What it left, null while it is at it: then nobody else changes anything. */
@@ -38,10 +38,12 @@ export function useUnits({ beforeId, busy, save }) {
     const [id, of] = [beforeId(), creature.name]
     if (!id || !of) return void (before.value = null)
     try {
-      const [found, done] = await Promise.all([raiseAPI.before(of), busy() ? null : lastOf(of)])
+      const at = name()
+      const [found, done] = await Promise.all([raiseAPI.before(at), busy() ? null : lastOf(at)])
       if (creature.name !== of) return
       its.value = done
-      before.value = withNamedEntries(found)
+      // One that was not in the team yet is new as a whole.
+      before.value = Object.keys(found.config).length ? withNamedEntries(found) : null
     } catch {
       // Without it the page shows no change.
       before.value = null
@@ -76,7 +78,7 @@ export function useUnits({ beforeId, busy, save }) {
             ? withoutIts(text, its.value.prompts?.[file], creature.draft.prompts?.[file])
             : text,
       )
-      if (files.length) await raiseAPI.restore(of, files)
+      if (files.length) await raiseAPI.restore(name(), files)
       if (creature.name !== of) return
       for (const [key, value] of Object.entries(config)) creature.patch(key, copy(value))
       for (const [file, text] of Object.entries(prompts)) creature.setPromptFile(file, text)

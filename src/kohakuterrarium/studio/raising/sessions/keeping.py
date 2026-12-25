@@ -61,11 +61,14 @@ class Keeping(Placed):
             record.asked = record.asked_for = ""
             await asyncio.to_thread(place.records.save)
 
-    async def compared_before(self) -> dict[str, Any]:
-        """The creature as the keeper found it; see :meth:`Generations.compared`."""
+    async def compared_before(self, member: str = "") -> dict[str, Any]:
+        """The creature as the keeper found it; see :meth:`Generations.compared`. With
+        ``member`` that one of the team."""
         before = await self._before()
-        found = await asyncio.to_thread(self._generations.compared, before.id)
-        return {"id": before.state, **found}
+        found = await asyncio.to_thread(
+            lambda: self._generations_of(member).compared(before.id)
+        )
+        return {"id": before.state, "generation": before.id, **found}
 
     async def _before(self) -> Any:
         record = await self.record()
@@ -74,11 +77,22 @@ class Keeping(Placed):
             raise InvalidRequestError("The keeper has changed nothing yet")
         return known
 
-    async def restore(self, files: list[str]) -> None:
-        """Make files of the creature what they were before the keeper."""
+    async def restore(
+        self, files: list[str], member: str = "", talk: bool = False
+    ) -> None:
+        """Make files of the creature, or of a member of the team, what they were
+        before the keeper; with ``talk`` also how the members of the team talk."""
         self._keeper_rests(await self.record())
+        if talk and not self.files.team:
+            raise InvalidRequestError("Only a team has members")
         before = await self._before()
-        await asyncio.to_thread(self._generations.restore, before.id, files)
+
+        def put_back() -> None:
+            self._generations_of(member).restore(before.id, files)
+            if talk:
+                self._generations.talk_again(before.id)
+
+        await asyncio.to_thread(put_back)
 
     async def generations(self) -> dict[str, Any]:
         """Those there are, the newest first, and the messages it was tried with."""

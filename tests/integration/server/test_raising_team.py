@@ -125,6 +125,51 @@ def test_a_creature_becomes_a_team_and_one_creature_again(team):
     assert team.tell("heron", "And you?").startswith("You watch.")
     assert "Hello" in _Model.read_by_trial[-1]
     assert _files(heron) == before
+    # What the page draws of it: nothing has happened since it grew.
+    assert found["fresh"]
+    drawn = team.ask("GET", "/team")
+    both = ["heron", "orders"]
+    assert [one["name"] for one in drawn["members"]] == both
+    [way] = drawn["channels"]
+    assert (way["listens"], way["sends"], drawn["wires"]) == (both, both, [])
+
+    # The keeper changes both and how they talk; each of it is taken back alone, and
+    # what the user wrote since stays.
+    own, ibis = "prompts/system.md", "creatures/heron/prompts/system.md"
+    recipe, first = f"terrariums/{team.name}/terrarium.yaml", "    - name: heron\n"
+    wired = f"{first}      output_wiring: [orders]\n"
+    _Model.keeper += [
+        ScriptEntry(calls=[("read", {"path": orders}), ("read", {"path": ibis})]),
+        ScriptEntry(calls=[("write", {"path": orders, "content": "You sell.\n"})]),
+        ScriptEntry(calls=[("write", {"path": ibis, "content": "You sing.\n"})]),
+        ScriptEntry(calls=[("read", {"path": recipe})]),
+        ScriptEntry(calls=[("edit", {"path": recipe, "old": first, "new": wired})]),
+        ScriptEntry("Both are another one now."),
+    ]
+    base = f"/sessions/{keeper['session_id']}/creatures/{keeper['creature_id']}"
+    page.ask("POST", f"{base}/chat", message="Change them both")
+    page.until(lambda: "You sing" in (heron / own).read_text(encoding="utf-8"))
+    page.until(lambda: not team.look()["keeper"]["busy"])
+    assert not team.look()["fresh"]
+    changed = team.ask("GET", "/before")
+    assert changed["members"] == [{"name": n, "change": "changed"} for n in both]
+    assert changed["rewired"]
+    assert team.ask("GET", "/team")["wires"] == [{"from": "heron", "to": "orders"}]
+    team.ask("POST", "/name", name=team.name, description="They sell birds.")
+    team.ask("POST", "/restore", talk=True)
+    drawn = team.ask("GET", "/team")
+    assert (drawn["wires"], drawn["channels"]) == ([], [way])
+    assert drawn["description"] == "They sell birds."
+    assert not team.ask("GET", "/before")["rewired"]
+    was = team.ask("GET", "/before?member=orders")
+    assert was["prompts"][own] == "You order.\n"
+    step = f"/generations/now/changes?since={was['generation']}&member=orders"
+    assert team.ask("GET", step)["now"]["prompts"] == {own: "You sell.\n"}
+    team.ask("POST", "/restore", files=[own], member="orders")
+    assert (page.root / orders).read_text(encoding="utf-8") == "You order.\n"
+    assert (heron / own).read_text(encoding="utf-8") == "You sing.\n"
+    team.ask("POST", "/restore", files=[own], member="heron")
+    assert _files(heron) == before
 
     # A changed file reaches the one it belongs to; the other keeps the prompt it sent.
     sent = _prompt()
