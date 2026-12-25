@@ -53,7 +53,7 @@ def deletion_in(
         for one in every_pearl(store, name):
             if (name, one["pearl_id"]) == (agent, pearl_id):
                 pearl = one
-            else:
+            elif not one["inherited"]:
                 elsewhere.update(version["artifact"] for version in one["versions"])
     begun = None
     if pearl is not None:

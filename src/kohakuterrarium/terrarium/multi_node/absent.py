@@ -35,6 +35,7 @@ def known_row(info: "CreatureInfo", node: str) -> dict[str, Any]:
         "running": info.is_running,
         "is_privileged": info.is_privileged,
         "parent_creature_id": info.parent_creature_id,
+        "bud_of": info.bud_of,
         "listen_channels": list(info.listen_channels),
         "send_channels": list(info.send_channels),
         "model": info.model,
