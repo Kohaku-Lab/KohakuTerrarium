@@ -8,6 +8,7 @@ import model2vec
 import numpy as np
 import pytest
 
+from kohakuterrarium.errors import ClosedPathError
 from kohakuterrarium.session.search import embedding as emb_mod
 from kohakuterrarium.session.search.embedding import (
     DEFAULT_API_MODEL,
@@ -23,6 +24,9 @@ from kohakuterrarium.session.search.embedding import (
     create_embedder,
     session_embedding,
 )
+from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.utils.file.scope import FolderScope
+from kohakuterrarium.utils.limits import Limits, under
 
 
 @pytest.fixture
@@ -55,8 +59,10 @@ class _SentenceModel:
     """Like transformers: a model class refuses an argument it does not know."""
 
     tasks = {}
+    trusted = {}
 
     def __init__(self, name, *, device, trust_remote_code, model_kwargs=None):
+        self.trusted[name] = trust_remote_code
         task = (model_kwargs or {}).get("default_task")
         if task and "jina" not in name:
             raise TypeError("__init__() got an unexpected argument 'default_task'")
@@ -187,3 +193,35 @@ def test_the_config_of_the_creature_comes_first(state, configured, chosen):
     store = SimpleNamespace(state=state, path="no-such-session.kohakutr")
     found = session_embedding(store, config)
     assert found == {"provider": chosen}
+
+
+def test_a_limited_creature_runs_no_program_of_a_model(monkeypatch, tmp_path):
+    module = SimpleNamespace(SentenceTransformer=_SentenceModel)
+    monkeypatch.setitem(sys.modules, "sentence_transformers", module)
+    offered = ST_PRESETS["nomic"]["model"]
+    SentenceTransformerEmbedder("some/model")
+    assert _SentenceModel.trusted["some/model"] is True
+    with under(Limits(FolderScope)):
+        for name in ("some/model", offered):
+            SentenceTransformerEmbedder(name)
+        with pytest.raises(ClosedPathError):
+            SentenceTransformerEmbedder(str(tmp_path))
+    assert _SentenceModel.trusted["some/model"] is False
+    assert _SentenceModel.trusted[offered] is True
+
+
+def test_no_file_keeps_the_key_of_the_config(tmp_path, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    file = tmp_path / "s.search"
+    history = HistoryIndex(str(file))
+    history.remember_model(
+        {"provider": "api", "base_url": "http://a", "api_key": "Key-Of-The-Config"}
+    )
+    kept = history.model
+    history.close()
+    assert b"Key-Of-The-Config" not in file.read_bytes()
+    # The search in a closed session still reaches the same service.
+    assert create_embedder(kept).identity
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "elsewhere"))
+    with pytest.raises(ValueError, match="api_key"):
+        create_embedder(kept)

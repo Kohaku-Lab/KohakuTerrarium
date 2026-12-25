@@ -19,7 +19,7 @@ class _Client:
     def __init__(self):
         self.calls = []
 
-    async def generate(self, args):
+    async def generate(self, args, told=None):
         self.calls.append(args)
         return GrokVideoResult(
             content=b"mp4",

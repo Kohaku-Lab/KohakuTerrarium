@@ -18,7 +18,7 @@ tags:
 - **转换型 hooks**（`pre_*`、`post_*`）：返回 `None` 代表保持原值不变；返回新值则会取代传入下一个插件或框架的值。
 - **Callback hooks**（`on_*`）：返回值会被忽略；属于 fire-and-forget。
 
-Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结果不采用，轮次照常进行，会话会说一次是哪个插件的哪个 hook 失败、原因是什么（`kind` 为 `file_note` 的 `Activity`）。
+Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结果不采用，轮次照常进行，会话会说一次是哪个插件的哪个 hook 失败、原因是什么（`kind` 为 `file_note` 的 `Activity`）。子代理里的失败会在父代理的会话里说。表格里是普通 `def` 的 hook 写成 `async def`，也算失败。
 
 ## 阻断
 
@@ -37,13 +37,15 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 | `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | 加载之后，接上控制器时。 | 控制器命令名称的对应表。 |
 | `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | 接上终止条件时。 | 检查函数，或 `None`。 |
 
-`PluginContext` 让插件能访问所在的 Agent、会话存储、记忆（`context.scratchpad`）、registry、控制器、子代理管理器，以及 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等辅助方法。`inject_event(...)` 在返回前就把事件排进队列：运行中的轮次在下一个轮次边界取用，闲置的 Agent 则开始一轮。`inject_message_before_llm(...)` 只在下一次请求中，把一条消息放在最新一条旁边；请用 `user` 角色，因为多数供应商把 `system` 当作系统提示词的一部分，缓存就认不出它。插件也可以用 `applies_to = {agent_names, model_patterns}` 声明固定的筛选条件。
+`context.working_dir`、`context.model` 与 `context.session_id` 是读取当下的值，切换之后也一样。`PluginContext` 让插件能访问所在的 Agent、会话存储、记忆（`context.scratchpad`）、registry、控制器、子代理管理器，以及 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等辅助方法。`inject_event(...)` 在返回前就把事件排进队列：运行中的轮次在下一个轮次边界取用，闲置的 Agent 则开始一轮。`inject_message_before_llm(...)` 只在下一次请求中，把一条消息放在最新一条旁边；请用 `user` 角色，因为多数供应商把 `system` 当作系统提示词的一部分，缓存就认不出它。插件也可以用 `applies_to = {agent_names, model_patterns}` 声明固定的筛选条件。
 
 `add_slip(text, key=None, in_summary=False, meta=None)` 让模型在下一次请求时读到一段文字，用户看到的对话里不会出现；返回的 id 可以交给 `withdraw_slip(id)`，在放进对话之前收回。它不会开始新的轮次。同一个 `key` 还在等待的纸条会被取代，离开分支时那个分支的纸条会丢掉。纸条随会话记录，下次压缩时离开上下文；`in_summary=True` 让摘要可以使用它。文字本身要说明它从哪里来。
 
 在 hook 中读取 `context.model_identity` 可取得宿主控制器当前选用的只读 `ModelIdentity`，包括只切换变体的情况。它包含 `provider`（设置识别码）、`provider_name`（设置的名称）、`preset`（预设名称）、`model`（请求的模型名称）和 `selected_variations`（正规化的变体选择）。未知值为 `None`；空映射表示已知预设未选择变体。切换后请重新读取，先前取得的对象不会改变。此属性不代表独立子代理或压缩请求所用的模型。
 
 没有预设配置的客户端可能只提供模型名称。对于外部生物，即使外部运行器尚未确认切换，此属性也会反映 KT 当前的选择。若运行器拒绝切换，再次读取时会得到还原后的选择。
+
+`context.room` 是同一个模型的上下文。少于 100,000 个 Token 时 `room.small` 为真，`room.tokens` 是大小（不知道时为 0），`room.of(limit)` 是你自己的上限按比例缩小后的值。会在提示里加入很多内容的插件应该照着它做。
 
 ---
 
@@ -123,6 +125,7 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 | Hook | 签名 | 触发时机 | 返回语义 |
 |---|---|---|---|
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | 每个插件实例一次：构建 Agent 时，或插件被加入、启用或加载时。 | 插件启用期间工具保持注册，停用或取消注册时移除。名称已被使用时抛出 `PluginToolConflictError`。 |
+| `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | 构建 Agent 时、工作文件夹改变时，以及每次问模型之前（这时在线程里）。 | 只要有返回而且插件启用，这些子代理就存在。`folders` 是项目的文件夹，仓库根目录在最前、工作文件夹在最后；`project_subagents: false` 时是空的。名称相同时，配置里和 `.kt/subagents` 的子代理优先；Agent 没有的工具会略过。 |
 
 ---
 
@@ -149,7 +152,7 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 | Hook | 签名 | 触发时机 | 返回语义 |
 |---|---|---|---|
 | `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | 子代理被创建并启动前。 | `None` 保留任务；返回字符串则替换。可抛出 `PluginBlockError`。`kwargs` 包含 `name`、`job_id`、`is_background`。 |
-| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成后（其输出即将以 `subagent_output` 事件送回），或被取消后：用户取消时 `result.cancelled` 为真，Agent 停止时 `result.interrupted` 为真。 | `None` 保留结果；返回值则取代，但已取消的结果不会被取代。`kwargs` 包含 `name`、`job_id`。 |
+| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成后（其结果即将送到父生物），或被取消后：用户取消时 `result.cancelled` 为真，Agent 停止时 `result.interrupted` 为真。 | `None` 保留结果；返回值则取代，但已取消的结果不会被取代。`kwargs` 包含 `name`、`job_id`。 |
 
 ---
 
@@ -158,6 +161,8 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 父代理的插件不会自动成为子代理的插件。插件设 `inherit_fork_policy = True`（默认 `False`），就会为每个子代理提供一个工具调用前的授权检查。`fork_tool_policy() -> Callable[..., Any]` 返回某一次子代理运行所用的检查，默认返回 `self.pre_tool_execute`；有状态的策略应覆盖它，为该次运行配置私有状态。检查会收到 `args`、`tool_name`、`subagent`（子代理名称）与运行参数；返回 `None` 或未改动的参数表示放行，抛出 `PluginBlockError` 表示拒绝。
 
 运行时会在每次子代理的工具调用时，于子代理自己的参数转换之后，依父代理当下启用且适用的插件检查。检查可以是同步或异步。改动参数、改写返回值与未预期的异常都会阻断该次调用：继承来的检查只负责授权，不负责转换。异步批准还在等待时，如果适用的父代理策略或其选项改变，该次调用会以要求重试的错误被阻断，不会依过时的批准运行。父代理的预算计算、上下文 hook 与生命周期 hook 不会继承。
+
+负责检查的插件可以设 `guards_calls = True`，`sandbox` 与 `permgate` 都设了：生物自己的调用在 `pre_tool_execute` 抛出 `PluginBlockError` 以外的异常时会继续，而每一次这样的调用，用户都会读到它没有经过检查。子代理的调用这时会被拒绝。
 
 内置的 `sandbox` 与 `permgate` 采用这个机制。`permgate` 遵守父代理当下的策略，“这个会话都允许”对整个会话有效：父代理、子代理，以及同一张图里的其他生物。
 
@@ -176,7 +181,7 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 | Hook | 签名 | 触发时机 |
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` 完成。 |
-| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 开始；后台子代理已经结束。 |
+| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 已经结束正在进行的回合（它的 `on_turn_end` 在此之前）和后台子代理。接着是 `on_unload`。 |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件被注入控制器。 |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | `event` 开始的轮次已结束，在发送 `processing_end` 之前。用户提前中断时 `interrupted` 为 true。 |
 | `on_interrupt` | `async on_interrupt() -> None` | 用户中断 Agent。 |
@@ -192,14 +197,21 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 `BasePlugin`（位于 `kohakuterrarium.modules.plugin.base`）也可以向 `prompt/aggregator.py` 组装的系统提示词贡献文字：
 
 ```python
-priority: int       # 越小越早
-name: str
-prompt_renderers: frozenset[str]   # 其附加/移除会改变文字的 renderer id
-def get_prompt_content(self, context: PluginContext) -> str | None: ...
-def presentation_contribution(self, context: PluginContext) -> str | None: ...
+from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+
+class HouseRules(BasePlugin):
+    name = "house_rules"
+    priority = 50                      # 越小越靠前
+    prompt_renderers = frozenset()     # 这些 renderer 出现或离开时，文字会变
+
+    def get_prompt_content(self, context: PluginContext) -> str | dict[str, str] | None:
+        return "Answer in short sentences."
+
+    def presentation_contribution(self, context: PluginContext) -> str | None:
+        return None
 ```
 
-- `get_prompt_content(context) -> str | None`：返回要插入的文字块；返回 `None` 代表不提供内容。KT 在生物的每次请求前询问；与模型手上的不同时，新文字放在最新消息旁告诉它，系统提示词则从下一次重建起包含它。没有改变时请返回相同的文字，并且要快：这个 hook 不是 async。
+- `get_prompt_content(context) -> str | dict[str, str] | None`：返回要插入的文字块；返回 `None` 代表不提供内容。KT 在生物的每次请求前询问；与模型手上的不同时，新文字放在最新消息旁告诉它，系统提示词则从下一次重建起包含它。没有改变时请返回相同的文字，并且要快：这个 hook 不是 async。`dict` 是好几个有名称的部分，哪个改变就只告诉模型那一个；每个部分的开头请写自己的标题。
 - `presentation_contribution(context) -> str | None`：返回此插件在 `## Presenting your answer` 中的部分，或 `None`。
 - `priority`：插件贡献之间的排序键。
 

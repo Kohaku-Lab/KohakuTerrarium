@@ -74,6 +74,7 @@ class GemHost:
     async def start(self) -> None:
         letters.register(self.engine, self)
         self.engine.looks_taken = self._looks
+        self.engine.look_chosen = self._look_chosen
         await self.tend()
 
     async def tend(self) -> None:
@@ -87,6 +88,7 @@ class GemHost:
         """End every life in this process; another one may go on with them."""
         letters.unregister(self.engine, self)
         self.engine.looks_taken = tuple
+        self.engine.look_chosen = lambda _id, _look: None
         async with self._lock:
             living, self._living = list(self._living.values()), {}
             for gem in living:
@@ -188,6 +190,9 @@ class GemHost:
 
     async def remove(self, gem_id: str) -> None:
         """Remove a Gem with its list and diary; every session stays."""
+        if gem_id in self._elsewhere:
+            # The process that let it live may have ended since.
+            await self.tend()
         living = self.get(gem_id)
         async with self._lock:
             await living.stop()
@@ -222,10 +227,8 @@ class GemHost:
             raise ConflictError(TAKEN_BY_OTHERS.format(name=name))
         if about.get("creature") and self._reach.refuses(about["creature"]):
             raise InvalidRequestError(f"{about['creature']!r} cannot be used")
-        if about.get("look") and not self._has_look(about["look"]):
-            made = [f"{one['id']} ({one['name']})" for one in self._made.all()]
-            known = ", ".join([*own_looks(), *made])
-            raise InvalidRequestError(f"There is no look {about['look']!r}: {known}")
+        if about.get("look"):
+            self._made.check(about["look"])
         settings = GemSettings.from_dict(gem.settings.to_dict())
         settings.change(values.get("settings") or {})
         for key, value in about.items():
@@ -234,6 +237,12 @@ class GemHost:
 
     def _has_look(self, look: str) -> bool:
         return look in own_looks() or self._made.has(look)
+
+    def _look_chosen(self, creature_id: str, look: str) -> None:
+        """Keep the look the user chose for the creature of a Gems as that of the Gems."""
+        for living in self.living():
+            if living.gem.state.creature_id == creature_id:
+                self.change(living.gem.id, {"look": look})
 
     def _looks(self) -> list[str]:
         return [living.gem.look for living in self._living.values()]

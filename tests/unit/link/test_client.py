@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from types import SimpleNamespace
@@ -12,7 +13,7 @@ from typing import NamedTuple
 import pytest
 
 from kohakuterrarium.link import client
-from kohakuterrarium.link.client import LinkError, Unreachable
+from kohakuterrarium.link.client import LinkError, Unreachable, main
 from kohakuterrarium.link.lines import invitation_text
 
 
@@ -81,7 +82,8 @@ class Server:
 def kt(tmp_path, monkeypatch):
     """A scripted server behind a client that has joined nothing yet."""
     monkeypatch.setenv("KT_LINK_HOME", str(tmp_path / "links"))
-    for name in ("KT_LINK", "KT_LINK_URL", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
+    inside = ("CLAUDE_PID", "CLAUDE_CODE_EXECPATH", *client._AGENT_SESSIONS)
+    for name in ("KT_LINK", "KT_LINK_URL", *inside):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.chdir(tmp_path)
     # A clock of its own: threads that other tests left behind sleep on theirs.
@@ -309,7 +311,9 @@ class TestCodex:
             "    print(os.environ.get('CODEX_HELP', 'Usage: codex queue --thread ID'))\n"
             "    print(os.environ.get('CODEX_WARNS', ''), file=sys.stderr)\n"
             f"else:\n    open({str(log)!r}, 'a').write("
-            "json.dumps(sys.argv[1:]) + '\\n')\n",
+            "json.dumps(sys.argv[1:]) + '\\n')\n"
+            f"    busy = {str(folder / 'busy')!r}\n"
+            "    if os.path.exists(busy):\n        os.remove(busy)\n        sys.exit(1)\n",
             encoding="utf-8",
         )
         if os.name == "nt":
@@ -345,7 +349,9 @@ class TestCodex:
         monkeypatch.setattr(client.time, "time", lambda: 1000.0 + sum(slept))
         assert link("wait", "--wake", "codex").code == 1
         prompt = "kt-link has new messages. Read them: kt-link --as claude wait --for 0"
-        assert codex() == [["queue", "--thread", "thread-1", "--message", prompt]] * 2
+        *woken, last = codex()
+        assert woken == [["queue", "--thread", "thread-1", "--message", prompt]] * 2
+        assert last[-1] == "You were removed."
 
     def test_a_second_wait_leaves_the_news_to_the_one_that_wakes(
         self, codex, joined, link
@@ -388,7 +394,35 @@ class TestCodex:
         # It waits as long as the turn that started it works, then looks from there.
         assert slept[0] == slept[1] >= 10
         assert joined.asked[1][1]["cursor"] == {"at": 2}
-        assert len(codex()) == 1
+        assert len(codex()) == 2, "one batch, and that it was removed"
+
+    def test_a_prompt_that_codex_does_not_take_is_given_again(
+        self, kt, codex, tmp_path, monkeypatch
+    ):
+        """The waker runs where nobody sees it end: one failure would silence it for good."""
+        slept = []
+        monkeypatch.setattr(client.time, "sleep", slept.append)
+        monkeypatch.setattr(client.time, "time", lambda: 1000.0 + sum(slept))
+        main(["join", "a", "--name", "codex"])
+        kt.answers["wait"] = [
+            *[news(message("one"), at=1)] * 3,
+            LinkError("You were removed.", 403, "link_void"),
+        ]
+        (tmp_path / "bin" / "busy").touch()
+        assert main(["wait", "--wake", "codex"]) == 1
+        refused, taken, last = [call[-1] for call in codex()]
+        assert refused == taken and last == "You were removed."
+
+    def test_it_ends_with_the_codex_it_wakes(self, kt, codex, monkeypatch):
+        """Nobody reads what it would queue then, and KT would say that somebody waits."""
+        with subprocess.Popen([sys.executable, "-c", ""]) as ended:
+            ended.wait()
+        main(["join", "a", "--name", "codex"])
+        place = client.places()[0]
+        monkeypatch.setenv(client._BESIDE, str(ended.pid))
+        assert main(["wait", "--wake", "codex"]) == 0
+        assert [verb for verb, _ in kt.asked] == ["join"]
+        assert not place.is_woken()
 
     def test_only_the_newest_wait_wakes(
         self, codex, joined, link, tmp_path, monkeypatch
@@ -482,6 +516,75 @@ class TestCodex:
             client.post("http://127.0.0.1:1", "join", {})
 
 
+class TestHook:
+    """What joining writes into the settings of a folder of Claude Code."""
+
+    @pytest.fixture(autouse=True)
+    def claude(self, kt, tmp_path, monkeypatch):
+        program = tmp_path / "claude"
+        program.write_bytes(b"asyncRewake")
+        monkeypatch.setattr(client.Path, "home", lambda: tmp_path.parent)
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "talk")
+        monkeypatch.setenv("CLAUDE_CODE_EXECPATH", str(program))
+        kt.answers["leave"] = [{}]
+        return program
+
+    @pytest.fixture
+    def settings(self, tmp_path):
+        return tmp_path / ".claude" / "settings.local.json"
+
+    @pytest.mark.parametrize(
+        "before",
+        [
+            None,
+            "{}",
+            '{\n\t"model": "é",\n\t"hooks": {"Stop": [{"hooks": [{"command": "say"}]}]}\n}\n',
+        ],
+    )
+    def test_leaving_gives_the_file_back(self, settings, before, capsys):
+        if before is not None:
+            settings.parent.mkdir()
+            settings.write_text(before, encoding="utf-8")
+        main(["join", "a"])
+        assert "KT wakes you: a hook in" in capsys.readouterr().out
+        hooks = json.loads(settings.read_text(encoding="utf-8"))["hooks"]
+        assert {"Stop", "SessionStart", "PostToolUse"} == set(hooks)
+        main(["leave"])
+        if before and before != "{}":
+            assert json.loads(settings.read_text(encoding="utf-8")) == json.loads(
+                before
+            )
+            assert "\n\t" in settings.read_text(encoding="utf-8")
+        else:
+            assert not settings.parent.exists()
+
+    @pytest.mark.parametrize("case", ["broken", "off", "old", "unwanted"])
+    def test_where_it_cannot_be_the_agent_listens_itself(
+        self, settings, claude, case, capsys
+    ):
+        texts = {"broken": "{ // mine\n}", "off": '{"disableAllHooks": true}'}
+        settings.parent.mkdir()
+        settings.write_text(before := texts.get(case, "{}"), encoding="utf-8")
+        if case == "old":
+            claude.write_bytes(b"nothing")
+        main(["join", "a", *(["--no-wake"] if case == "unwanted" else [])])
+        said = capsys.readouterr().out
+        assert "KT wakes you:" not in said and "`kt-link wait`" in said
+        assert settings.read_text(encoding="utf-8") == before
+
+    def test_a_hook_that_never_runs_is_not_relied_on(self, kt, monkeypatch, capsys):
+        """The folder is not trusted, or hooks are switched off somewhere else."""
+        clock = [1000.0]
+        monkeypatch.setattr(client.time, "time", lambda: clock[0])
+        main(["join", "a"])
+        kt.answers["send"] = [{"to": "bob"}] * 2
+        main(["send", "bob", "hi"])
+        assert capsys.readouterr().err == ""
+        clock[0] += 60
+        main(["send", "bob", "hi"])
+        assert "Nothing wakes you yet" in capsys.readouterr().err
+
+
 class TestWhoCanBeWoken:
     DEAF = "Nothing wakes you yet"
 
@@ -496,6 +599,12 @@ class TestWhoCanBeWoken:
             [mark] = (tmp_path / "links").glob("*.wait")
             os.utime(mark, (time.time() - 60, time.time() - 60))
             assert self.DEAF in link("send", "bob", "hi").err
+        # Or the program that made it runs no more.
+        with subprocess.Popen([sys.executable, "-c", ""]) as ended:
+            ended.wait()
+        label = client.places()[0].label
+        (tmp_path / "links" / f"{label}.{ended.pid}.wait").touch()
+        assert not client.places()[0].is_listening()
 
     def test_a_running_wait_counts_and_one_that_ended_does_not(
         self, joined, link, monkeypatch

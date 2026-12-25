@@ -44,6 +44,16 @@ function _rec(extra = {}) {
   }
 }
 
+describe("DriveDetail - a pause after turns with nothing done", () => {
+  it("says when it goes on, only while it waits", async () => {
+    const at = new Date(Date.now() + 5_000).toISOString()
+    const wrapper = mountDetail({ record: _rec({ status: "active", goes_on_at: at }) })
+    expect(wrapper.get("[data-test=drive-goes-on]").text()).toMatch(/1 min/)
+    await wrapper.setProps({ record: _rec({ status: "active" }) })
+    expect(wrapper.find("[data-test=drive-goes-on]").exists()).toBe(false)
+  })
+})
+
 function mountDetail(props) {
   return mount(DriveDetail, {
     props: { record: _rec(), allowedActions: ["read", "transition"], ...props },
@@ -123,7 +133,7 @@ describe("DriveDetail — R1-38 timeline sections", () => {
     expect(text).toContain("did step one")
     expect(text).toContain("Progress")
     expect(text).toContain("create")
-    expect(text).toContain("Recent audit")
+    expect(text).toContain("Recent changes")
   })
 })
 

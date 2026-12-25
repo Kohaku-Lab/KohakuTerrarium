@@ -2,7 +2,8 @@
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="history-touch">
     <div v-if="choosing" class="kt-v2-line shrink-0 flex items-center gap-1 pl-4 pr-1 py-2.5 border-b" data-test="history-choosing">
       <label class="flex-1 min-w-0 min-h-11 flex items-center gap-3 text-[15px] text-warm-800 dark:text-warm-100"><input type="checkbox" :class="BOX" :checked="all" :indeterminate="chosenRows.length > 0 && !all" data-test="history-choose-all" @change="toggleAll" />{{ t("history.chosen", { n: chosenRows.length }) }}</label>
-      <button type="button" :class="RETRY" class="!text-coral-shadow dark:!text-coral-light disabled:opacity-50 tabular-nums" :disabled="!chosenRows.length || !!deleting" data-test="history-delete-chosen" @click="deleteChosen()">{{ deleting ? `${deleting.done + 1} / ${deleting.total}` : t("common.delete") }}</button>
+      <button type="button" :class="RETRY" class="!text-coral-shadow dark:!text-coral-light disabled:opacity-50 tabular-nums" :disabled="!chosenRows.length || !!deleting" data-test="history-delete-chosen" @click="deleteChosen()">{{ deleting ? `${deleting.done} / ${deleting.total}` : t("common.delete") }}</button>
+      <button v-for="one in marking" :key="one.id" type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 bg-transparent flex items-center justify-center text-[19px] text-iolite dark:text-iolite-light disabled:opacity-50" :disabled="!chosenRows.length || !!deleting" :aria-label="t(one.text)" :title="t(one.text)" :data-test="`history-${one.id}-chosen`" @click="setMark(one.id)"><span :class="one.icon" /></button>
       <button type="button" :class="RETRY" :disabled="!!deleting" data-test="history-choose-end" @click="choosing = false">{{ t("history.chooseEnd") }}</button>
     </div>
     <div v-else class="kt-v2-line shrink-0 flex items-center gap-2 pl-4 pr-1 py-2.5 border-b" role="search">
@@ -27,7 +28,7 @@
       <div v-else-if="!rows.length && !error" :class="NOTE" data-test="history-empty">
         <p class="m-0">{{ nothing }}</p>
         <p v-if="filtered && !reading && !unread" class="m-0 mt-1 kt-text-caption" data-test="history-covers">{{ t("find.covers") }}</p>
-        <p v-if="!filtered && !project && !narrowed" class="m-0 mt-1 text-[13px]">{{ t("sessions.noSavedHint") }}</p>
+        <p v-if="!filtered && !project && !narrowed && !away" class="m-0 mt-1 text-[13px]">{{ t("sessions.noSavedHint") }}</p>
         <button v-if="project || narrowed" type="button" :class="RETRY" class="mt-2" data-test="history-everywhere" @click="everywhere">{{ t(narrowed ? "history.everywhere" : "lab.history.allProjects") }}</button>
       </div>
 
@@ -45,7 +46,7 @@
       </div>
     </div>
 
-    <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" v-model:month="month" v-model:creature="creature" :sorts="sorts" :months="months" :creatures="creatures" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" @choose="startChoosing" @import="takeIn" />
+    <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" v-model:month="month" v-model:creature="creature" v-model:show-away="showAway" :away="filtered ? 0 : away" :sorts="sorts" :months="months" :creatures="creatures" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" @choose="startChoosing" @import="takeIn" />
     <ActionsSheet v-if="chosen" :row="chosen" :takeover="takeoverOf(chosen)" :busy="!!resuming" @close="chosenKey = ''" @act="run" @read="fetchSessions(false, true)" />
     <BuildEmbeddingsModal v-if="embeddings.row" v-model="embeddings.open" :session-name="embeddings.row.key" :rebuild="embeddings.rebuild" @completed="fetchSessions(true)" />
   </div>
@@ -71,10 +72,11 @@ import { asksOf } from "@/features/shell/waiting/asks"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useBackClose } from "@/platform/navigation/useBackClose"
 
 /**
  * Every saved session on a phone or tablet: one line to search with the sheet
- * of order and filter beside it (several can be chosen there to delete them together), then the sessions under the day they were
+ * of order and filter beside it (several can be chosen there to pin, put away or delete them together), then the sessions under the day they were
  * last active, or under their project. A tap opens the chat of a running one, what can be
  * done with a damaged one, and the reading view of any other; the rest is behind the three dots. The
  * list grows at its end, is read again when pulled down, and is found as it
@@ -98,9 +100,10 @@ const places = useHistoryPlaceStore()
 // One who comes with something to search for begins with that.
 const place = props.tab?.search ? null : places.returnTo(props.tab?.project || "")
 const list = useSavedSessions(() => props.tab, { endless: true, place })
-const { rows, total, loading, adding, error, moreError, hasMore, search, sort, sorts, unread, reading, narrowing, chosen: choice, importFile, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, more, takeoverOf, view, resume, act } = list
+const { rows, total, loading, adding, error, moreError, hasMore, search, sort, sorts, unread, reading, narrowing, chosen: choice, importFile, project, projectOptions, grouped, away, showAway, resumeOn, resuming, embeddings, filtered, fetchSessions, more, takeoverOf, view, resume, act } = list
 const { month, creature, months, creatures, narrowed } = narrowing
-const { choosing, chosen: chosenRows, all, deleting, isChosen, toggle: pick, toggleAll, remove: deleteChosen } = choice
+const { choosing, chosen: chosenRows, all, deleting, isChosen, toggle: pick, toggleAll, marking, setMark, remove: deleteChosen } = choice
+useBackClose(() => (choosing.value = false), choosing)
 const { line } = useIndexReading(() => loading.value)
 
 const scroller = ref(null)
@@ -112,7 +115,7 @@ const chosen = computed(() => rows.value.find((row) => row.key === chosenKey.val
 const sections = computed(() => {
   // Dates are written in the language of the page.
   void locale.value
-  return grouped.value ? projectSections(rows.value, sort.value, t, WHOLE) : daySections(rows.value, sort.value, t)
+  return grouped.value ? projectSections(rows.value, sort.value, t, WHOLE) : daySections(rows.value, sort.value, t, new Date(), !filtered.value)
 })
 const projectName = computed(() => {
   if (!project.value) return ""
@@ -127,6 +130,7 @@ const nothing = computed(() => {
   if (reading.value) return line.value
   if (filtered.value) return t("sessions.noMatch", { query: search.value.trim() })
   if (narrowed.value) return t("history.noneHere")
+  if (away.value) return t("marks.count", { n: away.value })
   return t(project.value ? "lab.history.projectEmpty" : "sessions.noSaved")
 })
 

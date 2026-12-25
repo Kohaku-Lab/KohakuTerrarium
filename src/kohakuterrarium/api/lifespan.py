@@ -11,6 +11,7 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.account_mode import AccountMode
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
+from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.boot_restore import restore_on_boot
 from kohakuterrarium.api.deps import _session_dir, stop_shared
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
@@ -23,12 +24,14 @@ from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
     get_session_index_default,
 )
+from kohakuterrarium.studio.persistence.session_index.said.reader import SaidReader
 from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
+keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 
 logger = get_logger(__name__)
@@ -85,10 +88,14 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     except Exception:
         logger.exception("what was kept aside of sessions was not looked at")
     parts.stops_with("session index", _read_index(Path(_session_dir())))
+    words = SaidReader(lambda: _is_busy(app))
+    words.start()
+    parts.stops_with("words of the sessions", words.stop)
     if is_wanting():
         # creatures that start meanwhile wait for it
         libraries = asyncio.create_task(asyncio.to_thread(bring_back))
         parts.ends("libraries of packages", libraries)
+    parts.ends("newer packages", asyncio.create_task(keep_looking()))
     watchdog = LoopWatchdog()
     watchdog.start()
     parts.stops_with("watchdog", watchdog.stop)
@@ -119,6 +126,7 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     for name, keeper in keepers.items():
         parts.stops_with(name, keeper.stop)
     parts.stops_with("restore", mode.end_restore)
+    parts.stops_with("notifications", app.state.push.stop)
     if auto_resume_enabled():
         restore_task = asyncio.create_task(restore_on_boot(app))
     app.state.restore_task = restore_task
@@ -128,6 +136,12 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     await app.state.remote_access.reopen()
     for keeper in keepers.values():
         keeper.start(after=restore_task)
+    await app.state.push.start()
+
+
+async def _is_busy(app: FastAPI) -> bool:
+    """Whether a creature works or somebody asks for something."""
+    return app.state.asked.lately or await sessions_at_work(app.state)
 
 
 def _read_index(session_dir: Path) -> Callable[[], Awaitable[None]]:

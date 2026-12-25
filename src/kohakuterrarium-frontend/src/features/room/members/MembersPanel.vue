@@ -8,9 +8,11 @@
       </div>
       <button class="i-carbon-close mt-0.5 text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('members.hide')" :aria-label="t('members.hide')" data-test="channel-members-hide" @click="$emit('hide')" />
     </header>
-    <MemberList class="flex-1 min-h-0 overflow-y-auto" :channel="channel" :people="people" @options="(name, event) => (menu = { name, anchor: buttonMenuAnchor(event) })" />
+    <RoomFinder class="flex-1 min-h-0 overflow-y-auto" :session="ctx.sessionId.value" :channel="channel" @go="goTo">
+      <MemberList :channel="channel" :people="people" @options="(name, event) => (menu = { name, anchor: buttonMenuAnchor(event) })" />
+    </RoomFinder>
     <div v-if="menu" ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="close" @contextmenu.prevent.stop="close">
-      <div ref="menuEl" class="kt-v2-float kt-v2-edge absolute min-w-48 max-w-72 p-1 rounded-xl border shadow-lg kt-text-body" role="menu" data-test="member-menu" @click.stop @contextmenu.prevent.stop>
+      <div ref="menuEl" class="kt-v2-float kt-v2-edge absolute min-w-48 max-w-72 p-1 rounded-xl border shadow-lg kt-text-body" :aria-label="menu.name" role="menu" data-test="member-menu" @click.stop @contextmenu.prevent.stop>
         <template v-for="action in actions" :key="action.id">
           <div v-if="action.line" class="kt-v2-line border-t my-1" />
           <button type="button" role="menuitem" class="w-full min-h-8 flex items-center gap-2.5 px-2.5 rounded-lg border-0 bg-transparent text-left hover:bg-warm-200/60 dark:hover:bg-warm-800" :class="action.danger ? 'text-coral-shadow dark:text-coral-light' : 'text-warm-800 dark:text-warm-100'" :data-test="`member-act-${action.id}`" @click="run(action)">
@@ -29,6 +31,7 @@ import { computed, ref, watch } from "vue"
 
 import { buttonMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import { useResizableWidth } from "@/design/split/useResizableWidth"
+import RoomFinder from "@/features/room/find/RoomFinder.vue"
 import MemberList from "@/features/room/members/MemberList.vue"
 import { memberActions } from "@/features/room/members/memberActions"
 import { useRoomMembers } from "@/features/room/model/useRoomMembers"
@@ -37,7 +40,7 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** The panel beside a channel: what it is for, who is in it and who can join. As wide as its left edge is dragged; a double click there resets it. */
+/** The panel beside a channel: what it is for, what was decided, a field to find messages, who is in it and who can join. As wide as its left edge is dragged; a double click there resets it. */
 const props = defineProps({
   channel: { type: String, required: true },
   // In the place of a pinned window, which has a head of its own.
@@ -61,8 +64,14 @@ watch(() => props.channel, close)
 const actions = computed(() => {
   const name = menu.value?.name
   if (!name) return []
-  return memberActions({ people, name, t, open: () => ctx.chat.openTab(tabKeyFor(name, ctx.chat._rootSourceName)) })
+  return memberActions({ people, name, t, chat: ctx.chat, open: () => ctx.chat.openTab(tabKeyFor(name, ctx.chat._rootSourceName)) })
 })
+/** Show a message in the conversation the panel belongs to. */
+function goTo(message) {
+  const tab = `ch:${props.channel}`
+  ctx.chat.landing = { tab, message }
+  if (!ctx.chat.visibleTabs?.includes(tab)) ctx.showConversation(tab)
+}
 function run(action) {
   close()
   action.run()

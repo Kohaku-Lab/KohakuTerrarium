@@ -1,40 +1,44 @@
 <template>
-  <div class="flex flex-col gap-6" data-test="computer-settings">
-    <div class="flex items-center gap-2 max-md:flex-wrap">
-      <NodeScope v-model="node" />
-      <KButton class="ml-auto max-md:ml-0" size="sm" icon="i-carbon-renew" data-test="computer-reload" @click="lookAgain">{{ t("common.refresh") }}</KButton>
-    </div>
-    <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 kt-text-body text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</div>
-    <BrowserGroup ref="browser" :node="node" />
-    <template v-if="settings">
-      <SettingsGroup data-place="computer-places" :title="t('computer.places.title')" :description="t('computer.places.hint')">
-        <PlaceRow v-for="place in places" :key="place.id" :place="place" :busy="busy" @choose="choose(place, $event)" @set-up="setUp(place)" @control="(name, value) => run(() => computerAPI.control(node, place.id, name, value))" @clear="clear(place)" />
-      </SettingsGroup>
-      <SettingsGroup data-place="computer-new" :title="t('computer.new.title')" :description="t('computer.new.hint')">
-        <SettingsRow v-for="option in ['network', 'project_folder']" :key="option" :title="t(`computer.new.${option}`)" :hint="t(`computer.new.${option}.hint`)" inline>
-          <el-switch :model-value="settings[option]" :disabled="busy" :aria-label="t(`computer.new.${option}`)" :data-option="option" @change="save({ [option]: $event })" />
-        </SettingsRow>
-      </SettingsGroup>
-      <SettingsGroup data-place="computer-desks" v-if="desks.length" :title="t('computer.desks.title')" :description="t('computer.desks.hint')" data-test="computer-desks">
-        <SettingsRow v-for="desk in desks" :key="`${desk.place}/${desk.id}`" :title="desk.creature" :hint="factsOf(desk)" :status="desk.running ? t('computer.desks.running') : ''" tone="ok" :data-desk="desk.id" inline>
-          <template #detail>
-            <div class="kt-text-caption mt-0.5 text-warm-500 truncate">{{ desk.about || t("computer.desks.unknown", { id: desk.session }) }}</div>
-          </template>
-          <el-popconfirm :title="t('computer.desks.confirm')" width="260" @confirm="removeDesk(desk)">
-            <template #reference>
-              <KButton size="sm" :disabled="busy">{{ t("common.delete") }}</KButton>
-            </template>
-          </el-popconfirm>
-        </SettingsRow>
-      </SettingsGroup>
+  <SectionShell :title="t('computer.section')" :hint="t('computer.desc')" :error="error" bare>
+    <template #aside>
+      <div class="flex flex-wrap items-center gap-2">
+        <NodeScope v-model="node" />
+        <KButton size="sm" icon="i-carbon-renew" data-test="computer-reload" @click="lookAgain">{{ t("common.refresh") }}</KButton>
+      </div>
     </template>
-    <LicenceDialog v-if="asking" :licences="asking.licences" @accept="acceptLicences" @close="asking = null" />
-  </div>
+    <div class="flex flex-col gap-6" data-test="computer-settings">
+      <BrowserGroup ref="browser" :node="node" />
+      <template v-if="settings">
+        <SettingsGroup data-place="computer-places" :title="t('computer.places.title')" :description="t('computer.places.hint')">
+          <PlaceRow v-for="place in places" :key="place.id" :place="place" :first="place.id === first" :busy="busy" @choose="choose(place, $event)" @set-up="setUp(place)" @control="(name, value) => run(() => computerAPI.control(node, place.id, name, value))" @clear="clear(place)" />
+        </SettingsGroup>
+        <SettingsGroup data-place="computer-new" :title="t('computer.new.title')" :description="t('computer.new.hint')">
+          <SettingsRow v-for="option in ['network', 'project_folder']" :key="option" :title="t(`computer.new.${option}`)" :hint="t(`computer.new.${option}.hint`)" inline>
+            <el-switch :model-value="settings[option]" :disabled="busy" :aria-label="t(`computer.new.${option}`)" :data-option="option" @change="save({ [option]: $event })" />
+          </SettingsRow>
+        </SettingsGroup>
+        <SettingsGroup data-place="computer-desks" v-if="desks.length" :title="t('computer.desks.title')" :description="t('computer.desks.hint')" data-test="computer-desks">
+          <SettingsRow v-for="desk in desks" :key="`${desk.place}/${desk.id}`" :title="desk.creature" :hint="factsOf(desk)" :status="desk.running ? t('computer.desks.running') : ''" tone="ok" :data-desk="desk.id" inline>
+            <template #detail>
+              <div class="kt-text-caption mt-0.5 text-warm-500 truncate">{{ desk.about || t("computer.desks.unknown", { id: desk.session }) }}</div>
+            </template>
+            <el-popconfirm :title="t('computer.desks.confirm')" width="260" @confirm="removeDesk(desk)">
+              <template #reference>
+                <KButton size="sm" :disabled="busy">{{ t("common.delete") }}</KButton>
+              </template>
+            </el-popconfirm>
+          </SettingsRow>
+        </SettingsGroup>
+      </template>
+      <LicenceDialog v-if="asking" :licences="asking.licences" @accept="acceptLicences" @close="asking = null" />
+    </div>
+  </SectionShell>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from "vue"
 
+import SectionShell from "@/features/session/settings/SectionShell.vue"
 import KButton from "@/design/ActionButton.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
@@ -51,7 +55,7 @@ import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Settings: the browser of the creatures, the places where they work at a screen, what a new desktop reaches, and the desktops that are kept. */
 /** A place of another system than this machine's can never be used here. */
-const FOREIGN = new Set(["not_linux", "not_windows"])
+const FOREIGN = new Set(["not_linux", "not_windows", "not_macos"])
 
 const { t } = useI18n()
 const node = ref("_host")
@@ -64,14 +68,16 @@ const {
   run,
 } = usePolled(
   () => computerAPI.read(node.value),
-  (now) => now.known.some((place) => place.status === "setting_up"),
+  (now) => now.known.some((place) => place.status === "setting_up" || (place.chosen && place.reason === "permissions_missing")),
 )
 const desks = ref([])
 /** The place whose licences the user is reading, and these. */
 const asking = ref(null)
 
 const places = computed(() => settings.value.known.filter((place) => !FOREIGN.has(place.reason) || place.chosen))
-const factsOf = (desk) => [t(`computer.place.${desk.place}`), desk.size_bytes == null ? "" : formatBytes(desk.size_bytes)].filter(Boolean).join(" · ")
+/** The place to begin with, while there is none to work at. */
+const first = computed(() => (places.value.some((place) => place.status === "ready") ? "" : places.value.find((place) => place.status === "can_set_up")?.id))
+const factsOf = (desk) => [t(`computer.place.${desk.place}`), desk.size_bytes == null ? "" : formatBytes(desk.size_bytes)].filter(Boolean).join(", ")
 
 async function readDesks() {
   const from = node.value

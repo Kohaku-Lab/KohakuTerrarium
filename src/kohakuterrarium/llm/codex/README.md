@@ -15,13 +15,13 @@ codex/
 ├── claims.py          account id and end of a token, read from the token
 ├── rate_limits.py     rate-limit / credit / usage snapshots and cache
 ├── web_search.py      subscription-backed web search backend
+├── effort.py       reasoning efforts the backend takes
 ├── presets.py         model presets (pure data)
 └── image/
     ├── budget.py      outbound image limits, image-count rejection recognition
     └── client.py      standalone Images endpoints (generate / edit) with the Codex login
 ```
 
-Shared Responses-API transport (`responses_ws.py`, `responses_reasoning.py`,
-`responses_tools.py`) stays in `llm/` because the OpenAI provider uses it too.
+The Responses-API transport is `../responses/`; the OpenAI provider uses it too.
 
 Tests mirror the tree under `tests/unit/llm/codex/`.

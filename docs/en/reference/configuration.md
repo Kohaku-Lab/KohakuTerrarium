@@ -53,12 +53,13 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `name` | str | the folder's name | no | Creature name. A member of a terrarium needs one. |
 | `description` | str | `""` | no | Shown in the lists of creatures. |
 | `version` | str | `"1.0"` | no | Informational. |
+| `look` | str | at random | no | The [picture](../guides/settings.md#the-pictures-of-creatures) the creature starts with: `aquamarine`, `black-jade`, `celestite`, `coral`, `fluorite`, `iolite`, `jade`, `kohaku`, `kt`, `lapis`, `moss-agate`, `obsidian`, `onyx`, `opal`, `rubellite`, `sapphire`, `shell`, `sunstone`, `taaffeite`, or the id of one of your own (`own-…`). A look chosen in the session goes before. |
 | `base_config` | str | `null` | no | Parent config to inherit from (`@package/path`, `creatures/<name>`, or relative). |
 | `controller` | dict | `{}` | no | LLM/controller block. See [Controller](#controller-block). |
 | `system_prompt` | str | `"You are a helpful assistant."` | no | Inline system prompt. |
 | `system_prompt_file` | str | `null` | no | Path to a markdown prompt file; relative to the agent folder. Concatenated through the inheritance chain. |
 | `prompt_context_files` | dict[str,str] | `{}` | no | Jinja variable → file path; files are read and injected when the prompt is rendered. |
-| `tool_doc_mode` | str | `"standard"` | no | `brief` (name + description only, `info` gated), `standard` (plus full parameter schema), or `full` (usage tier inlined). Per-tool override: `doc_mode` on a `tools:` entry. |
+| `tool_doc_mode` | str | `"standard"` | no | `brief` (name + description only, `info` gated), `standard` (plus full parameter schema), or `full` (usage tier inlined). Per-tool override: `doc_mode` on a `tools:` entry. Holds for its sub-agents too; one without `info` gets `standard` in place of `brief`. |
 | `background_jobs` | bool | `true` | no | `false` runs every tool and sub-agent call in the foreground: `run_in_background` is withdrawn from the tool schemas, ignored if passed, and the prompt says nothing about background work. A call the user moves to the background (from the UI, or by sending a message while it runs) is unaffected. |
 | `mcp_tool_listing` | str | `"compact"` | no | MCP startup prompt listing: `compact` (bounded server names + first non-empty instructions line + discovery guidance; details via `mcp_list`) or `full` (legacy full server/tool/parameter listing). Independent of `tool_doc_mode`. |
 | `include_tools_in_prompt` | bool | `true` | no | Include auto-generated tool list. |
@@ -71,6 +72,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `tools` | list | `[]` | no | Tool entries. See [Tools](#tools). |
 | `subagents` | list | `[]` | no | Explicit sub-agent entries; an entry named `fork` overrides the implicit preset. See [Sub-agents](#sub-agents). |
 | `fork_enabled` | bool | `true` | no | Register the builtin context `fork` by default. `false` disables it and rejects `/btw`; does not change the `/fork` session-copy command. |
+| `project_subagents` | bool | `true` | no | Take in the [sub-agents of the project](../guides/sub-agents.md#sub-agents-of-a-project) the creature works in (`.kt/subagents/*.md`). |
 | `triggers` | list | `[]` | no | Trigger entries. See [Triggers](#triggers). |
 | `compact` | dict | `null` | no | Compaction config. See [Compact](#compact). |
 | `startup_trigger` | dict \| str | `null` | no | One-shot trigger fired on start. `{prompt: "..."}`, or the text alone. |
@@ -639,7 +641,7 @@ block it does not compact.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `type` | str | (none) | `timer`, `context`, `channel`, `custom`, `package`. |
+| `type` | str | (none) | `timer`, `schedule`, `context`, `channel`, `custom`, `package`. |
 | `name` | str | (none) | What the trigger is called, and its id. A child config replaces an inherited trigger by it. For `type: package` without `module`, the trigger of that name in an installed package. Two triggers of one list need different names. |
 | `module` | str | (none) | For `custom`/`package`. |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; stored on the `class_name` dataclass attribute. |
@@ -647,7 +649,7 @@ block it does not compact.
 | `options` | dict | `{}` | Trigger-specific options. |
 
 An entry may be a name alone: `triggers: [timer]`. A trigger of an installed package
-works this way too. `channel`, `custom` and `package` need more than their name.
+works this way too. `schedule`, `channel`, `custom` and `package` need more than their name.
 
 Without a `name`, KT makes the id from the type and the class: `timer_builtin`, then
 `timer_builtin_2` for the second one. When two entries of a list have the same `name`,
@@ -656,12 +658,16 @@ only the last of them runs; `kt doctor`, a line above the chat and the log say s
 Common per-type options:
 
 - `timer`: `interval` (seconds, default `60`), `immediate` (bool, default `false`).
+- `schedule`: one of `daily_at` (`"HH:MM"`, 24 hours), `hourly_at` (minute, `0` to `59`)
+  and `every_minutes` (`1` to `1440`, counted from midnight). `days` (optional) with any of
+  them: a list of weekdays (`mon` to `sun`), days of the month (`1` to `31`) and `last`; it
+  fires on each day that is in the list, without `days` on every day. A day that a month does
+  not have is its last day.
 - `context`: `debounce_ms` (int, default `100`); a debounced context-update trigger.
 - `channel`: `channel` (name), `filter_sender` (optional).
 
-For a clock-aligned scheduler, expose `SchedulerTrigger` as an LLM-callable
-setup tool via a `tools` entry with `type: trigger, name: add_schedule`
-(see [Tools](#tools)) rather than declaring it in the `triggers:` list.
+A creature that shall set its own times gets the setup tool: a `tools` entry with
+`type: trigger, name: add_schedule` (see [Tools](#tools)).
 
 ### Compact
 
@@ -764,7 +770,8 @@ same `name` goes before.
 | `transport` | `stdio` \| `streamable_http` \| `http` \| `sse` | `stdio` | Transport. `streamable_http` is preferred for modern HTTP MCP; `http`/`sse` are legacy SSE aliases. |
 | `command` | str | (none) | stdio executable. |
 | `args` | list[str] | `[]` | stdio args. |
-| `env` | dict[str,str] | `{}` | stdio env. |
+| `env` | dict[str,str] | `{}` | stdio env, added to that of KT without its keys. |
+| `cwd` | str | working folder | Folder a stdio server runs in; a relative one starts at the working folder. |
 | `url` | str | (none) | URL for `streamable_http`, `http`, or `sse` transports. |
 | `headers` | dict[str,str] | `{}` | HTTP headers sent to `url`, such as `Authorization`. |
 | `connect_timeout` | float | no limit | Seconds that connecting may take. |
@@ -987,6 +994,7 @@ or in `~/.kohakuterrarium/logs.json`:
 
 Loaded by `kohakuterrarium.terrarium.config.load_terrarium_config`.
 
+<!-- kt-docs: not run: the fields and their types -->
 ```yaml
 terrarium:
   name: str
@@ -1187,10 +1195,12 @@ For an explicitly constructed engine, configure the registration before passing 
 to `Terrarium(drive_registrations=[registration])`:
 
 ```python
+from kohakuterrarium.terrarium.drive.config import default_registrations
 from kohakuterrarium.terrarium.drive.registration.options import (
     apply_registration_wake_policy,
 )
 
+registration = default_registrations()[0]
 apply_registration_wake_policy(registration, unconditional_wake=True)
 ```
 
@@ -1397,7 +1407,7 @@ recipes, or direct Python API calls. An explicit `llm` argument wins. A named
 `@pkg/...` entry overrides a concrete config model, while table `default` does not;
 it applies only to an absent model or `parent`, `inherit`, or `default`. The result
 reports `requested_llm`, `llm`, `llm_source`, `matched_key`, `llm_fallback_from`,
-and `fallback_reason`. The table matches normalized
+and `fallback_reason`, without those that are empty. The table matches normalized
 `@pkg/...` refs from the creature through its `base_config` ancestors, nearest
 first. It does not match `config.name`, the spawn `name`, or a local filesystem
 path. The table key `default` is the global child fallback. An unavailable table
@@ -1584,10 +1594,10 @@ Global MCP registry. Every creature gets these servers, beside those of its own
 [`mcp_servers:`](#mcp-servers-in-agent-config).
 
 ```yaml
-- name: sqlite
+- name: git
   transport: stdio
-  command: mcp-server-sqlite
-  args: ["/path/to/db"]
+  command: uvx
+  args: ["mcp-server-git"]
   env: {}
 - name: web_api
   transport: streamable_http
@@ -1603,7 +1613,8 @@ Fields:
 | `transport` | `stdio` \| `streamable_http` \| `http` \| `sse` | `stdio` | Transport. `streamable_http` is preferred for modern HTTP MCP; `http`/`sse` are legacy SSE aliases. |
 | `command` | str | (none) | stdio executable. |
 | `args` | list[str] | `[]` | stdio args. |
-| `env` | dict[str,str] | `{}` | stdio env. |
+| `env` | dict[str,str] | `{}` | stdio env, added to that of KT without its keys. |
+| `cwd` | str | working folder | Folder a stdio server runs in; a relative one starts at the working folder. |
 | `url` | str | (none) | URL for `streamable_http`, `http`, or `sse` transports. |
 | `headers` | dict[str,str] | `{}` | HTTP headers sent to `url`, such as `Authorization`. |
 | `connect_timeout` | float | no limit | Seconds that connecting may take. |
@@ -1671,7 +1682,8 @@ python_dependencies:
 |---|---|---|
 | `name` | str | Package name; installed as `~/.kohakuterrarium/packages/<name>/`. |
 | `version` | str | Semver. |
-| `description` | str | Free-form. |
+| `description` | str | What the package is for. |
+| `description_i18n` | dict[str,str] | `description` in other languages, by the language of the interface: `zh-TW`, `zh-CN`, `ja`, `ko`, `de`. Each entry of a list below may have one beside its own `description`. The page and `kt-ui` show it; a missing one shows `description`. |
 | `framework` | str | The KT version the author tried the package with. |
 | `creatures` | list | `[{name, path?, description?}]`: creature configs, under `creatures/<name>/` unless `path` says otherwise. |
 | `terrariums` | list | `[{name, path?, description?}]`: terrarium configs, under `terrariums/<name>/` unless `path` says otherwise. |

@@ -1,16 +1,19 @@
 """Atomic restoration of manifest-backed Terrarium graph sessions."""
 
+import asyncio
 import os
 from collections.abc import Collection
 from copy import deepcopy
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
+import kohakuterrarium.session.run_state as run_state
 import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.resume.workspace as _workspace
+from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
@@ -168,8 +171,9 @@ async def _resume_reserved_manifest(
     generations = _manifest.saved_generations(manifest.creatures)
     try:
         for item in manifest.creatures:
+            config, missing = await asyncio.to_thread(item.filled_config)
             creature = await engine.add_creature(
-                _manifest.unpack_creature_config(item),
+                saved_agent_config(config),
                 llm=llm,
                 pwd=item.pwd,
                 io=io,
@@ -184,6 +188,8 @@ async def _resume_reserved_manifest(
                 _identity_reserved=True,
                 _generation=generations[item.creature_id],
             )
+            if missing:
+                creature.agent.missing_keys.marks = missing
             creature.agent._llm_spec = None
             creature.config_name = item.config_name
             creature.config_ref = item.config_ref
@@ -271,6 +277,9 @@ async def _resume_reserved_manifest(
             # Their turns are still held.
             for creature in created:
                 await engine.settle(creature)
+                record = run_state.read_run(store, record_key(creature)) or {}
+                if record.get("paused"):
+                    creature.pause()
         engine._restoring_stores.end(manifest.graph_id)
         engine._owned_sessions.add(manifest.graph_id)
         for creature in created:

@@ -1,18 +1,19 @@
 <template>
-  <section v-if="view" class="kt-v2 kt-v2-chrome kt-v2-line kt-tap shrink-0 border-b px-4 py-2.5 flex flex-col gap-2 max-h-[60%] overflow-y-auto" :aria-label="view.texts.title.text" data-test="lesson-bar">
+  <section v-if="view" class="relative kt-v2 kt-v2-chrome kt-v2-line kt-tap shrink-0 border-b px-4 py-2.5 max-sm:py-2 flex flex-col gap-2 max-sm:gap-1.5 max-h-[60%] overflow-y-auto" :aria-label="view.texts.title.text" data-test="lesson-bar">
     <template v-if="lesson">
+      <button v-if="isCompact && !(lesson.done && lesson.last)" type="button" class="absolute top-0 right-1 w-10 h-10 flex items-center justify-center bg-transparent border-none text-warm-500" :aria-label="view.texts.leave.text" :disabled="busy" data-test="lesson-leave" @click="leave"><span class="i-carbon-close" /></button>
       <div class="flex items-start gap-x-4 gap-y-2 flex-wrap">
         <div class="flex-1 min-w-[15rem]">
-          <h2 class="m-0 flex items-center gap-2 kt-text-body font-semibold text-warm-800 dark:text-warm-100" data-test="lesson-title">
+          <h2 class="m-0 flex items-center gap-2 max-sm:pr-8 kt-text-body font-semibold text-warm-800 dark:text-warm-100" data-test="lesson-title">
             <span class="flex gap-1" aria-hidden="true"><i v-for="n in lesson.total" :key="n" class="w-4 h-1 rounded-full" :class="n < lesson.number || (n === lesson.number && lesson.done) ? 'bg-sage' : n === lesson.number ? 'bg-iolite-mark' : 'bg-warm-300 dark:bg-warm-600'" /></span>
             {{ lesson.number }}/{{ lesson.total }} {{ lesson.title.text }}
           </h2>
           <p class="m-0 mt-1 kt-text-caption leading-5 text-warm-600 dark:text-warm-300">{{ lesson.say.text }}</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 max-sm:w-full">
           <button v-if="!lesson.done" type="button" :class="PRIMARY" :disabled="busy || working" data-test="lesson-act" @click="act"><span v-if="busy || (working && !stopped)" class="i-carbon-circle-dash animate-spin" />{{ working && stopped ? t("chat.processingAsk") : lesson.action.text }}</button>
           <button type="button" :class="lesson.done ? PRIMARY : SECONDARY" :disabled="busy" data-test="lesson-next" @click="next">{{ view.texts[lesson.last ? "finish" : "next"].text }}</button>
-          <button v-if="!(lesson.done && lesson.last)" type="button" :class="LINK" :disabled="busy" data-test="lesson-leave" @click="leave">{{ view.texts.leave.text }}</button>
+          <button v-if="!(lesson.done && lesson.last) && !isCompact" type="button" :class="LINK" :disabled="busy" data-test="lesson-leave" @click="leave">{{ view.texts.leave.text }}</button>
         </div>
       </div>
       <div v-if="card" class="kt-v2-card p-3 max-h-40 overflow-y-auto flex items-start gap-3" data-test="lesson-card">
@@ -23,7 +24,7 @@
         <button type="button" class="w-9 h-9 shrink-0 flex items-center justify-center bg-transparent border-none text-warm-500" :aria-label="t('common.close')" data-test="lesson-card-close" @click="card = null"><span class="i-carbon-close" /></button>
       </div>
       <p v-if="view.demo_text" class="m-0 kt-text-caption leading-5 text-warm-500" data-test="lesson-demo">
-        {{ view.demo_text.text }} <button type="button" class="p-0 bg-transparent border-none kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="lesson-connect" @click="connectModel">{{ t("setup.connect") }}</button>
+        {{ isCompact ? t("setup.demoShort") : view.demo_text.text }} <button type="button" class="p-0 bg-transparent border-none kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="lesson-connect" @click="connectModel">{{ t("setup.connect") }}</button>
       </p>
     </template>
     <template v-else>
@@ -57,6 +58,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useGemsStore } from "@/features/gems/store/gems"
+import { bringsOwnPhone } from "@/features/settings/remote/ownPhone"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
@@ -100,7 +102,7 @@ const ways = computed(() =>
       go: () => (connected.value ? (choosing.value = true) : connectModel({ own: true })),
     },
     // For somebody who is not on a phone.
-    { id: "phone", label: "setup.outside", go: () => openSettingsSection("remote"), closed: !useRemoteAccessStore().relevant, absent: isCompact.value },
+    { id: "phone", label: "setup.outside", go: () => openSettingsSection("remote"), closed: !useRemoteAccessStore().relevant && !bringsOwnPhone(), absent: isCompact.value },
     { id: "canvas" },
     { id: "gems", label: "setup.after.gems.go", go: () => tabs.openTab({ kind: "gem", id: "gem" }), absent: useGemsStore().missing },
     { id: "agents", label: "setup.after.agents.go", go: () => tabs.openTab({ kind: "symbiont", id: "symbiont" }), absent: useSymbiontsStore().missing },

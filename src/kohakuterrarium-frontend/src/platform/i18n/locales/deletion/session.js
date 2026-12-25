@@ -10,12 +10,6 @@ export default {
     "sessionDelete.desksLeft":
       "Session deleted; a desktop could not be deleted and stays in the settings",
     "sessionDelete.filesStay": "Otherwise they stay on the disk.",
-    "sessionDelete.several": ({ n }) =>
-      n === 1 ? "Delete this session?" : `Delete these ${n} sessions?`,
-    "sessionDelete.severalRun": "Still running, and stopped first: {n}",
-    "sessionDelete.severalFiles": "Also delete their pictures, videos and other files",
-    "sessionDelete.severalDone": "Sessions deleted: {n}",
-    "sessionDelete.severalLeft": "Not deleted: {n}. {message}",
     "sessionDelete.shared":
       "Another session may show its pictures and videos, so these files stay on the disk.",
     "sessionDelete.pearls": ({ n }) =>
@@ -37,11 +31,6 @@ export default {
     "sessionDelete.desks": "一併刪除其中生物的桌面（{n} 個）",
     "sessionDelete.desksLeft": "工作階段已刪除，但有桌面沒刪掉，仍列在設定裡",
     "sessionDelete.filesStay": "不勾選的話，它們會留在磁碟上。",
-    "sessionDelete.several": "要刪除這 {n} 個工作階段嗎？",
-    "sessionDelete.severalRun": "仍在執行、會先停止的：{n} 個",
-    "sessionDelete.severalFiles": "一併刪除它們的圖片、影片與其他檔案",
-    "sessionDelete.severalDone": "已刪除 {n} 個工作階段",
-    "sessionDelete.severalLeft": "有 {n} 個沒有刪除。{message}",
     "sessionDelete.shared": "其他工作階段可能還會顯示它的圖片與影片，因此這些檔案會留在磁碟上。",
     "sessionDelete.pearls":
       "它的 {n} 顆珍珠會跟著工作階段一起刪除。分支出去的工作階段保有自己的珍珠。",
@@ -60,11 +49,6 @@ export default {
     "sessionDelete.desks": "同时删除其中生物的桌面（{n} 个）",
     "sessionDelete.desksLeft": "会话已删除，但有桌面没删掉，仍列在设置里",
     "sessionDelete.filesStay": "不勾选的话，它们会留在磁盘上。",
-    "sessionDelete.several": "要删除这 {n} 个会话吗？",
-    "sessionDelete.severalRun": "仍在运行、会先停止的：{n} 个",
-    "sessionDelete.severalFiles": "一并删除它们的图片、视频与其他文件",
-    "sessionDelete.severalDone": "已删除 {n} 个会话",
-    "sessionDelete.severalLeft": "有 {n} 个没有删除。{message}",
     "sessionDelete.shared": "其他会话可能还会显示它的图片和视频，因此这些文件会留在磁盘上。",
     "sessionDelete.pearls": "它的 {n} 颗珍珠会跟着会话一起删除。分支出去的会话保有自己的珍珠。",
     "sessionDelete.unsaved": "你在 {titles} 写的内容还没保存，也会一并删除。",
@@ -78,20 +62,15 @@ export default {
     "sessionDelete.files": "画像、動画、その他のファイルも削除する（{n} 件、{size}）",
     "sessionDelete.filesAway": "{machine} にあるかもしれない画像、動画、その他のファイルも削除する",
     "sessionDelete.filesAndDesks":
-      "画像、動画、その他のファイルも削除する（{n} 件、{size}）、クリーチャーのデスクトップ（{desks} 件）も",
+      "画像、動画、その他のファイル（{n} 件、{size}）と、クリーチャーのデスクトップ（{desks} 件）も削除する",
     "sessionDelete.desks": "クリーチャーのデスクトップも削除する（{n} 件）",
     "sessionDelete.desksLeft":
       "セッションを削除しました。削除できなかったデスクトップは設定に残っています",
     "sessionDelete.filesStay": "選ばない場合、ディスクに残ります。",
-    "sessionDelete.several": "この {n} 件のセッションを削除しますか？",
-    "sessionDelete.severalRun": "実行中のため先に停止: {n} 件",
-    "sessionDelete.severalFiles": "画像、動画などのファイルも削除する",
-    "sessionDelete.severalDone": "{n} 件のセッションを削除しました",
-    "sessionDelete.severalLeft": "{n} 件は削除できませんでした。{message}",
     "sessionDelete.shared":
       "ほかのセッションが画像や動画を表示する可能性があるため、これらのファイルはディスクに残ります。",
     "sessionDelete.pearls":
-      "パール {n} 個はセッションと一緒に削除されます。分岐したセッションは自分のパールを保ちます。",
+      "パール {n} 個はセッションと一緒に削除されます。分岐したセッションのパールは残ります。",
     "sessionDelete.unsaved": "{titles} に書いた内容はまだ保存されておらず、一緒に削除されます。",
     "sessionDelete.machine": "{machine} にあるコピーも削除されます。",
     "sessionDelete.machineNow": "{machines} にある分は今すぐ削除されます。",
@@ -109,11 +88,6 @@ export default {
     "sessionDelete.desksLeft":
       "세션이 삭제되었습니다. 삭제하지 못한 데스크톱은 설정에 남아 있습니다",
     "sessionDelete.filesStay": "선택하지 않으면 디스크에 남습니다.",
-    "sessionDelete.several": "이 세션 {n}개를 삭제할까요?",
-    "sessionDelete.severalRun": "실행 중이라 먼저 멈추는 세션: {n}개",
-    "sessionDelete.severalFiles": "그림, 동영상 등 파일도 삭제",
-    "sessionDelete.severalDone": "세션 {n}개를 삭제했습니다",
-    "sessionDelete.severalLeft": "{n}개는 삭제하지 못했습니다. {message}",
     "sessionDelete.shared":
       "다른 세션이 이 이미지와 동영상을 표시할 수 있으므로 파일은 디스크에 남습니다.",
     "sessionDelete.pearls":
@@ -136,12 +110,6 @@ export default {
     "sessionDelete.desksLeft":
       "Sitzung gelöscht; ein Desktop konnte nicht gelöscht werden und steht noch in den Einstellungen",
     "sessionDelete.filesStay": "Sonst bleiben sie auf der Festplatte.",
-    "sessionDelete.several": ({ n }) =>
-      n === 1 ? "Diese Sitzung löschen?" : `Diese ${n} Sitzungen löschen?`,
-    "sessionDelete.severalRun": "Laufen noch und werden zuerst beendet: {n}",
-    "sessionDelete.severalFiles": "Auch ihre Bilder, Videos und anderen Dateien löschen",
-    "sessionDelete.severalDone": "Gelöschte Sitzungen: {n}",
-    "sessionDelete.severalLeft": "Nicht gelöscht: {n}. {message}",
     "sessionDelete.shared":
       "Eine andere Sitzung zeigt die Bilder und Videos vielleicht noch, daher bleiben diese Dateien auf der Festplatte.",
     "sessionDelete.pearls": ({ n }) =>

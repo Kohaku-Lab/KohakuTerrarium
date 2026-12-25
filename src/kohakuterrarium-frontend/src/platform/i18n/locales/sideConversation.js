@@ -27,7 +27,7 @@ export default {
     "btw.reopen": "再び開く：",
   },
   ko: {
-    "btw.title": "그런데 말이죠",
+    "btw.title": "곁가지 대화",
     "btw.from": "{name}에서 · 그 시점의 컨텍스트",
     "btw.about":
       "별도의 대화입니다. 이 창을 닫아도 멈추지 않으며 답변이 원래 채팅으로 전송되지도 않습니다.",

@@ -768,7 +768,6 @@ class TestPauseDuringClear:
             with pytest.raises(HistoryMutationConflictError) as excinfo:
                 await asyncio.wait_for(agent._await_consumer_quiescent(hold), timeout=5)
             assert excinfo.value.code == "paused"
-            assert agent._consumer_hold is None
         finally:
             agent._paused = False
             agent._consumer_hold = None

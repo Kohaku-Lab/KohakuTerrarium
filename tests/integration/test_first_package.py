@@ -14,6 +14,7 @@ import pytest
 
 from kohakuterrarium import Agent, Terrarium, errors, validate
 from kohakuterrarium.cli.extension.scaffold import scaffold_package
+from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.turn import Activity
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.install import install_package
@@ -100,6 +101,7 @@ async def test_the_tutorial_works_as_it_is_written(package, language):
     assert manifest_notes(package) == []
     report = validate.creature(CLERK, llm_binding=ScriptedLLM(["ok"]))
     assert "reserve" in report.tools and not report.warnings
+    assert "order_limit" in report.plugins and "sandbox" not in report.plugins
 
     results, notes, _ = await _reserve(3, 2)
     assert "At most 2" in results[0] and "Reserved 2 x fern." in results[1]
@@ -317,6 +319,24 @@ def test_the_check_names_every_fault_with_its_line(package, monkeypatch, capsys)
     assert _named_lines(kt("validate"), package) == []
 
 
+def test_a_tool_that_is_gone_is_told_to_who_lists_it(package, tmp_path):
+    """Not to who inherits it from the package of somebody else."""
+    _change(package, CONFIG, "\ntools:\n", "\ntools:\n  - show_card\n")
+    heir = tmp_path / "heir"
+    heir.mkdir()
+    own = f"name: heir\nbase_config: '{CLERK}'\n"
+
+    def warnings(creature: str | Path) -> str:
+        model = ScriptedLLM(["ok"])
+        return " ".join(validate.creature(creature, llm_binding=model).warnings)
+
+    (heir / "config.yaml").write_text(own, "utf-8")
+    assert "show_card" in warnings(CLERK)
+    assert "show_card" not in warnings(heir)
+    (heir / "config.yaml").write_text(own + "tools: [show_card]\n", "utf-8")
+    assert "show_card" in warnings(heir)
+
+
 @pytest.mark.parametrize("wrong", UNUSABLE)
 async def test_a_part_that_cannot_be_used_says_what_to_do(package, wrong):
     name, right, written, named = UNUSABLE[wrong]
@@ -325,6 +345,58 @@ async def test_a_part_that_cannot_be_used_says_what_to_do(package, wrong):
         await Agent.build(CLERK, llm=ScriptedLLM(["ok"]), io="headless")
     for part in named:
         assert part in str(caught.value)
+
+
+async def test_parts_for_an_older_kt_are_left_out_by_name(package):
+    """A tool, a plugin and a trigger that import what this KT has elsewhere or no more:
+    the creature starts and works without them, also when it is built strictly."""
+    moved = "kohakuterrarium.builtins.tools.search_memory"
+    gone = "kohakuterrarium.modules.subagent.interactive"
+    _change(
+        package,
+        TOOL,
+        "from kohakuterrarium",
+        f"from {moved} import SearchMemoryTool\nfrom kohakuterrarium",
+    )
+    _change(
+        package,
+        PLUGIN,
+        "from kohakuterrarium",
+        "from kohakuterrarium.utils.async_utils import to_thread\nfrom kohakuterrarium",
+    )
+    (package / "shopkit/watch.py").write_text(f"import {gone}\n", "utf-8")
+    _change(
+        package,
+        CONFIG,
+        "tools:\n",
+        "triggers:\n  - {name: watch, type: package, module: shopkit.watch, class: Watch}"
+        "\n\ntools:\n  - glob\n",
+    )
+
+    agent = await Agent.build(CLERK, llm=ScriptedLLM(["Hello."]), io="headless")
+    await agent.start()
+    try:
+        assert (await agent.run("Hello?")).text == "Hello."
+    finally:
+        await agent.stop()
+    assert "glob" in agent.registry.list_tools()
+    assert "reserve" not in agent.registry.list_tools()
+    assert agent.plugins.get_plugin("order_limit") is None
+
+    told = {
+        part: [note for note in agent.config_notes if part in note]
+        for part in (moved, "kohakuterrarium.utils.async_utils.to_thread", gone)
+    }
+    for part, notes in told.items():
+        assert notes, (part, agent.config_notes)
+        for note in notes:
+            assert "python_dependencies" not in note
+            german = in_all_languages(note)["de"]
+            assert part in german and "Failed" not in german
+    assert "kohakuterrarium.builtins.tools.search_history" in told[moved][0]
+
+    with pytest.raises(errors.PackageError, match=re.escape(moved)):
+        validate.package(package)
 
 
 # What the tool does instead of returning a ToolResult -> what the model reads of it.

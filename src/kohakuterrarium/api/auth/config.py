@@ -30,6 +30,11 @@ _SWITCHES = {
     "bcrypt_rounds": switches.BCRYPT_ROUNDS,
 }
 
+# The variable of each secret, and the one that names a file with it.
+_HOST_TOKEN = ("KT_AUTH_HOST_TOKEN", "KT_AUTH_HOST_TOKEN_FILE")
+_ADMIN_TOKEN = ("KT_AUTH_ADMIN_TOKEN", "KT_AUTH_ADMIN_TOKEN_FILE")
+_SECRETS = (_HOST_TOKEN, _ADMIN_TOKEN)
+
 
 @dataclass(frozen=True)
 class AuthConfig:
@@ -73,6 +78,9 @@ class AuthConfig:
     session_idle_minutes: int = 0
     """L4 idle expiry (last_seen).  ``0`` = no idle expiry."""
 
+    contact: str = ""
+    """Whom to ask, as an administrator wrote it; everybody who opens the page reads it."""
+
     bcrypt_rounds: int = 12
     """Password hash work factor.  12 is bcrypt's modern recommendation."""
 
@@ -93,7 +101,7 @@ class AuthConfig:
         """Whether nobody gets past the page without a token or a login."""
         return self.host_token_enabled or self.multi_user == "required"
 
-    def as_capabilities_dict(self) -> dict[str, dict[str, object]]:
+    def as_capabilities_dict(self) -> dict[str, object]:
         """Return non-secret policy metadata for frontend authentication prompts."""
         return {
             "host_token": {
@@ -106,6 +114,7 @@ class AuthConfig:
                 "mode": self.multi_user,
                 "registration": self.registration,
             },
+            "contact": self.contact,
         }
 
 
@@ -180,13 +189,13 @@ def load_auth_config() -> AuthConfig:
     # Token precedence is environment presence, secret file, TOML, then disabled.
     # Empty environment values are authoritative because they intentionally turn gates off.
     host_token = _resolve_secret(
-        env_var="KT_AUTH_HOST_TOKEN",
-        env_file_var="KT_AUTH_HOST_TOKEN_FILE",
+        env_var=_HOST_TOKEN[0],
+        env_file_var=_HOST_TOKEN[1],
         toml_value=toml_section.get("host_token", ""),
     )
     admin_token = _resolve_secret(
-        env_var="KT_AUTH_ADMIN_TOKEN",
-        env_file_var="KT_AUTH_ADMIN_TOKEN_FILE",
+        env_var=_ADMIN_TOKEN[0],
+        env_file_var=_ADMIN_TOKEN[1],
         toml_value=toml_section.get("admin_token", ""),
     )
 
@@ -194,15 +203,33 @@ def load_auth_config() -> AuthConfig:
         field: switch.read(getattr(defaults, field), toml_section.get(field))
         for field, switch in _SWITCHES.items()
     }
-    return AuthConfig(host_token=host_token, admin_token=admin_token, **chosen)
+    contact = str(toml_section.get("contact") or "").strip()
+    return AuthConfig(
+        host_token=host_token, admin_token=admin_token, contact=contact, **chosen
+    )
+
+
+def _unread_secret_files() -> list[Unread]:
+    """The files of secrets that count and cannot be read."""
+    named = {
+        file_var: os.environ.get(file_var, "")
+        for var, file_var in _SECRETS
+        if var not in os.environ
+    }
+    takes = "a file that KT can read"
+    return [
+        Unread(f"{file_var}={path}", takes)
+        for file_var, path in named.items()
+        if path and not os.access(path, os.R_OK)
+    ]
 
 
 def unread_settings() -> list[Unread]:
-    """What the environment and ``config.toml`` say that nobody knows."""
+    """What the environment and ``config.toml`` say that nobody knows or can read."""
     section = _read_toml_auth_section()
     stored = {f"config.toml: {field}": value for field, value in section.items()}
     named = [(f"config.toml: {field}", one) for field, one in _SWITCHES.items()]
-    return [*unread(), *unread(stored, named)]
+    return [*_unread_secret_files(), *unread(), *unread(stored, named)]
 
 
 __all__ = ["AuthConfig", "load_auth_config", "unread_settings"]

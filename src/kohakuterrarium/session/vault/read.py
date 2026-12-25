@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
+from kohakuterrarium.session.vault.library import KVault
 
 _MISSING_TABLE = "no such table"
 

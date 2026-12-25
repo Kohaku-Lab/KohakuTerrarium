@@ -314,7 +314,10 @@ async def test_a_message_before_a_compaction_is_run_again_from_a_part_of_the_log
         else:
             await agent.regenerate_last_response(turn_index=2)
         said = [m["content"] for m in agent.llm.call_log[before] if m["role"] == "user"]
-        assert said == [first, asked]
+        assert [text for text in said if not text.startswith("[Tool ")] == [
+            first,
+            asked,
+        ]
         assert reads == []
     finally:
         await _close(agent, store)

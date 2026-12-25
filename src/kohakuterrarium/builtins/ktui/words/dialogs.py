@@ -20,8 +20,8 @@ WORDS = {
     "{name} · waiting for you": (
         "{name} · 等你決定",
         "{name} · 等你决定",
-        "{name} · あなたを待っています",
-        "{name} · 기다리는 중",
+        "{name} · 対応待ち",
+        "{name} · 답변을 기다리는 중",
         "{name} · wartet auf dich",
     ),
     "{n} background task": (
@@ -41,7 +41,7 @@ WORDS = {
     "⋯ {queued} queued": (
         "⋯ {queued} 則排隊中",
         "⋯ {queued} 条排队中",
-        "⋯ {queued} 件待機中",
+        "⋯ {queued} 件が順番待ち",
         "⋯ {queued}개 대기 중",
         "⋯ {queued} warten",
     ),
@@ -77,8 +77,8 @@ WORDS = {
         "停止它在等的項目",
         "停止它在等的项目",
         "待っている相手を停止",
-        "기다리는 것 중지",
-        "Stoppen, worauf sie wartet",
+        "기다리는 작업 중지",
+        "Anhalten, worauf sie wartet",
     ),
     "Move to background": (
         "移到背景",
@@ -140,7 +140,7 @@ WORDS = {
     "copy the last reply to the clipboard": (
         "把最後的回覆複製到剪貼簿",
         "把最后的回复复制到剪贴板",
-        "最後の返信をクリップボードにコピー",
+        "最後の回答をクリップボードにコピー",
         "마지막 답변을 클립보드에 복사",
         "die letzte Antwort in die Zwischenablage kopieren",
     ),
@@ -152,7 +152,7 @@ WORDS = {
         "alle Tasten (auch ? oder F1)",
     ),
     "start another creature or a team in a session of its own (this one is saved)": (
-        "用另一隻生物或一個團隊開始新的工作階段（這個會保存）",
+        "用另一隻生物或一個團隊開始新的工作階段（這個會儲存）",
         "用另一只生物或一个团队开始新的会话（这个会保存）",
         "別のクリーチャーやチームを新しいセッションで始める（今のものは保存されます）",
         "다른 크리처나 팀을 새 세션에서 시작(지금 세션은 저장됩니다)",
@@ -173,7 +173,7 @@ WORDS = {
         "neue Sitzung",
     ),
     "a creature or a team · this session is saved first": (
-        "生物或團隊 · 這個工作階段會先保存",
+        "生物或團隊 · 這個工作階段會先儲存",
         "生物或团队 · 这个会话会先保存",
         "クリーチャーかチーム · 今のセッションは先に保存されます",
         "크리처나 팀 · 지금 세션은 먼저 저장됩니다",
@@ -208,7 +208,7 @@ WORDS = {
         "nicht gestartet: {why}",
     ),
     "continue another saved session (this one is saved)": (
-        "恢復另一個儲存的工作階段（這個會保存）",
+        "恢復另一個儲存的工作階段（這個會儲存）",
         "恢复另一个保存的会话（这个会保存）",
         "保存済みの別のセッションを再開（今のものは保存されます）",
         "저장된 다른 세션 이어서 하기(지금 세션은 저장됩니다)",
@@ -219,7 +219,7 @@ WORDS = {
         "加载没有显示的较早内容",
         "表示していない以前のターンを読み込む",
         "표시하지 않은 이전 턴 불러오기",
-        "die älteren, nicht gezeigten Durchgänge laden",
+        "die älteren, nicht gezeigten Runden laden",
     ),
     "connect a model: what was found, and every other way": (
         "連接模型：找到的，以及其他方式",
@@ -231,7 +231,7 @@ WORDS = {
     "sign in to a provider: /login <provider>": (
         "登入供應商：/login <供應商>",
         "登录供应商：/login <供应商>",
-        "プロバイダーにサインイン：/login <プロバイダー>",
+        "プロバイダーにログイン：/login <プロバイダー>",
         "제공자에 로그인: /login <제공자>",
         "bei einem Anbieter anmelden: /login <Anbieter>",
     ),
@@ -249,12 +249,12 @@ WORDS = {
         "KT 전체를 스스로 돌보는 크리처",
         "eine Kreatur, die von selbst nach deinem ganzen KT sieht",
     ),
-    'A Gems is a creature that looks after your whole KT. It wakes by itself, at least once a day, and tells you what is worth knowing, in Discord or Telegram too.\n\nSet one up in a terminal. The first line makes it, the second talks with it here, the third links a chat app:\n\n```\nkt gems new Ruby --for "keep my projects tidy"\nkt gems open Ruby\nkt gems connect Ruby\n```': (
-        'Gems 是照看你整個 KT 的生物。它會自己醒來，至少一天一次，把值得知道的事告訴你，也能在 Discord 或 Telegram 說。\n\n在終端機裡設定。第一行建立它，第二行在這裡和它聊天，第三行連接聊天軟體：\n\n```\nkt gems new Ruby --for "整理我的專案"\nkt gems open Ruby\nkt gems connect Ruby\n```',
-        'Gems 是照看你整个 KT 的生物。它会自己醒来，至少一天一次，把值得知道的事告诉你，也能在 Discord 或 Telegram 说。\n\n在终端里设置。第一行创建它，第二行在这里和它聊天，第三行连接聊天软件：\n\n```\nkt gems new Ruby --for "整理我的项目"\nkt gems open Ruby\nkt gems connect Ruby\n```',
-        'Gems は KT 全体を見守るクリーチャーです。少なくとも 1 日 1 回は自分で目を覚まし、知っておくとよいことを Discord や Telegram でも知らせます。\n\nターミナルで設定します。1 行目で作り、2 行目でここで話し、3 行目でチャットアプリをつなぎます:\n\n```\nkt gems new Ruby --for "プロジェクトを整理"\nkt gems open Ruby\nkt gems connect Ruby\n```',
-        'Gems는 KT 전체를 돌보는 크리처입니다. 적어도 하루에 한 번 스스로 깨어나 알아 둘 만한 것을 Discord나 Telegram으로도 알려 줍니다.\n\n터미널에서 설정하세요. 첫 줄은 만들고, 둘째 줄은 여기서 대화하고, 셋째 줄은 채팅 앱을 연결합니다:\n\n```\nkt gems new Ruby --for "내 프로젝트 정리"\nkt gems open Ruby\nkt gems connect Ruby\n```',
-        'Ein Gems ist eine Kreatur, die nach deinem ganzen KT sieht. Es wacht von selbst auf, mindestens einmal am Tag, und sagt dir, was wissenswert ist, auch in Discord oder Telegram.\n\nRichte es in einem Terminal ein. Die erste Zeile legt es an, die zweite öffnet das Gespräch hier, die dritte verbindet eine Chat-App:\n\n```\nkt gems new Ruby --for "halte meine Projekte in Ordnung"\nkt gems open Ruby\nkt gems connect Ruby\n```',
+    'A Gems is a creature that looks after your whole KT. It wakes by itself, at least once a day, and tells you what is worth knowing, in Discord, Telegram or QQ too.\n\nSet one up in a terminal. The first line makes it, the second talks with it here, the third links a chat app:\n\n```\nkt gems new Ruby --for "keep my projects tidy"\nkt gems open Ruby\nkt gems connect Ruby\n```': (
+        'Gems 是照看你整個 KT 的生物。它會自己醒來，至少一天一次，把值得知道的事告訴你，也能在 Discord、Telegram 或 QQ 說。\n\n在終端機裡設定。第一行建立它，第二行在這裡和它聊天，第三行連接聊天軟體：\n\n```\nkt gems new Ruby --for "整理我的專案"\nkt gems open Ruby\nkt gems connect Ruby\n```',
+        'Gems 是照看你整个 KT 的生物。它会自己醒来，至少一天一次，把值得知道的事告诉你，也能在 Discord、Telegram 或 QQ 说。\n\n在终端里设置。第一行创建它，第二行在这里和它聊天，第三行连接聊天软件：\n\n```\nkt gems new Ruby --for "整理我的项目"\nkt gems open Ruby\nkt gems connect Ruby\n```',
+        'Gems は KT 全体を見守るクリーチャーです。少なくとも 1 日 1 回は自分で目を覚まし、知っておくとよいことを Discord、Telegram、QQ でも知らせます。\n\nターミナルで設定します。1 行目で作り、2 行目でここで話し、3 行目でチャットアプリをつなぎます：\n\n```\nkt gems new Ruby --for "プロジェクトを整理"\nkt gems open Ruby\nkt gems connect Ruby\n```',
+        'Gems는 KT 전체를 돌보는 크리처입니다. 적어도 하루에 한 번 스스로 깨어나 알아 둘 만한 것을 Discord, Telegram, QQ로도 알려 줍니다.\n\n터미널에서 설정하세요. 첫 줄은 만들고, 둘째 줄은 여기서 대화하고, 셋째 줄은 채팅 앱을 연결합니다:\n\n```\nkt gems new Ruby --for "내 프로젝트 정리"\nkt gems open Ruby\nkt gems connect Ruby\n```',
+        'Ein Gems ist eine Kreatur, die nach deinem ganzen KT sieht. Es wacht von selbst auf, mindestens einmal am Tag, und sagt dir, was wissenswert ist, auch in Discord, Telegram oder QQ.\n\nRichte es in einem Terminal ein. Die erste Zeile legt es an, die zweite öffnet das Gespräch hier, die dritte verbindet eine Chat-App:\n\n```\nkt gems new Ruby --for "halte meine Projekte in Ordnung"\nkt gems open Ruby\nkt gems connect Ruby\n```',
     ),
     "title this session": (
         "為這個工作階段命名",
@@ -282,7 +282,7 @@ WORDS = {
         "连接到服务器时：停止那里的会话，然后离开",
         "サーバーに接続中：そこのセッションを停止してから終了",
         "서버에 연결된 경우: 그곳의 세션을 중지하고 나가기",
-        "mit einem Server verbunden: die Sitzung dort stoppen, dann beenden",
+        "mit einem Server verbunden: die Sitzung dort anhalten, dann beenden",
     ),
     "<name>": ("<名稱>", "<名称>", "<名前>", "<이름>", "<Name>"),
     "<path>": ("<路徑>", "<路径>", "<パス>", "<경로>", "<Pfad>"),
@@ -299,12 +299,12 @@ WORDS = {
         "还有生物正在工作。停止服务器里的 {session_id}，然后离开？",
         "まだ作業中のクリーチャーがいます。サーバーの {session_id} を停止してから終了しますか？",
         "아직 작업 중인 크리처가 있습니다. 서버의 {session_id}을(를) 중지하고 나갈까요?",
-        "Eine Kreatur arbeitet noch. {session_id} im Server stoppen und dann beenden?",
+        "Eine Kreatur arbeitet noch. {session_id} auf dem Server anhalten und dann beenden?",
     ),
     "no reply to copy yet": (
         "還沒有可以複製的回覆",
         "还没有可以复制的回复",
-        "コピーできる返信がまだありません",
+        "コピーできる回答がまだありません",
         "아직 복사할 답변이 없습니다",
         "noch keine Antwort zum Kopieren",
     ),
@@ -320,7 +320,7 @@ WORDS = {
         "沒有儲存：{name} {why}",
         "没有保存：{name} {why}",
         "保存していません：{name} {why}",
-        "저장하지 않음: {name} {why}",
+        "저장하지 못함: {name} {why}",
         "nicht gespeichert: {name} {why}",
     ),
     "  ←→ choose · enter": (
@@ -335,7 +335,7 @@ WORDS = {
         "启动新的",
         "新しく始める",
         "새로 시작",
-        "neu starten",
+        "etwas Neues starten",
     ),
     # agents outside KT
     "invite an agent": (
@@ -394,12 +394,26 @@ WORDS = {
         "{name}에게 전달됨",
         "{name} hat es",
     ),
-    "{name} reads it later": (
-        "{name} 之後會讀到",
-        "{name} 之后会读到",
-        "{name} は後で読みます",
-        "{name}이(가) 나중에 읽습니다",
-        "{name} liest es später",
+    "{name} has not been listening since {since} and reads this when it looks again.": (
+        "{name} 從 {since} 起沒在聽，下次查看時才會讀到。",
+        "{name} 从 {since} 起没在听，下次查看时才会读到。",
+        "{name} は {since} から待機しておらず、次に確認したときに読みます。",
+        "{name}은(는) {since}부터 듣고 있지 않으며, 다음에 확인할 때 읽습니다.",
+        "{name} hört seit {since} nicht zu und liest das, wenn er wieder nachsieht.",
+    ),
+    "To have it read now, tell it in its own program: read KT.": (
+        "要它現在讀，就到它自己的程式裡說：看一下 KT。",
+        "要它现在读，就到它自己的程序里说：看一下 KT。",
+        "今読ませるには、そのプログラムで「KT を見て」と伝えてください。",
+        "지금 읽게 하려면 그 프로그램에서 ‘KT 확인해’라고 말하세요.",
+        "Soll er es jetzt lesen, sag ihm in seinem Programm: Lies KT.",
+    ),
+    "{name} has been busy since {since} and reads this when it is done.": (
+        "{name} 從 {since} 起在忙，做完就會讀。",
+        "{name} 从 {since} 起在忙，做完就会读。",
+        "{name} は {since} から作業中で、終わったら読みます。",
+        "{name}은(는) {since}부터 작업 중이며, 끝나면 읽습니다.",
+        "{name} ist seit {since} beschäftigt und liest das, sobald er fertig ist.",
     ),
     "in this session": (
         "在這個工作階段",
@@ -457,6 +471,13 @@ WORDS = {
         "나: {text}",
         "du: {text}",
     ),
+    "{name} writes to you · {where} to switch to it": (
+        "{name} 寫給你 · {where} 切過去",
+        "{name} 写给你 · {where} 切过去",
+        "{name} からメッセージ · {where} で切り替え",
+        "{name}이(가) 메시지를 보냄 · {where}로 전환",
+        "{name} schreibt dir · {where}, um zu wechseln",
+    ),
     "{name} writes to you: {text} · /invite, then enter on it, to answer": (
         "{name} 寫給你：{text} · 要回覆，輸入 /invite 再選它",
         "{name} 写给你：{text} · 要回复，输入 /invite 再选它",
@@ -503,7 +524,7 @@ WORDS = {
     "talks with every creature, adds and manages its own": (
         "和每隻生物對話，新增並管理自己的生物",
         "和每只生物对话，添加并管理自己的生物",
-        "すべてのクリーチャーと話し、自分のクリーチャーを追加、管理",
+        "すべてのクリーチャーと話し、自分のクリーチャーを追加・管理",
         "모든 크리처와 대화하고, 자기 크리처를 추가하고 관리",
         "spricht mit jeder Kreatur, fügt eigene hinzu und verwaltet sie",
     ),
@@ -513,7 +534,7 @@ WORDS = {
         "还可以更改整个关系图",
         "グラフ全体も変更できます",
         "그래프 전체도 바꿀 수 있음",
-        "darf auch den ganzen Graph ändern",
+        "darf auch den ganzen Graphen ändern",
     ),
     "The whole KT": ("整個 KT", "整个 KT", "KT 全体", "KT 전체", "Das ganze KT"),
     "manages KT from outside: starts sessions, talks with every creature": (
@@ -530,19 +551,19 @@ WORDS = {
         "메시지를 기다리는 중",
         "wartet auf Nachrichten",
     ),
-    "seen {minutes}m ago": (
-        "{minutes} 分鐘前還在",
-        "{minutes} 分钟前还在",
-        "{minutes} 分前に接続",
-        "{minutes}분 전 접속",
-        "vor {minutes} min gesehen",
+    "not listening since {since}": (
+        "從 {since} 起沒在聽",
+        "从 {since} 起没在听",
+        "{since} から待機していません",
+        "{since}부터 듣고 있지 않음",
+        "hört seit {since} nicht zu",
     ),
-    "seen just now": (
-        "剛剛還在",
-        "刚刚还在",
-        "たった今接続",
-        "방금 접속",
-        "gerade eben gesehen",
+    "busy since {since}": (
+        "從 {since} 起在忙",
+        "从 {since} 起在忙",
+        "{since} から作業中",
+        "{since}부터 작업 중",
+        "beschäftigt seit {since}",
     ),
     "Invite an agent outside KT": (
         "邀請 KT 外的 agent",
@@ -561,7 +582,7 @@ WORDS = {
     "removed {name}": (
         "已移除 {name}",
         "已移除 {name}",
-        "{name} を取り除きました",
+        "{name} を外しました",
         "{name} 제거됨",
         "{name} entfernt",
     ),
@@ -635,6 +656,13 @@ WORDS = {
         "저장된 세션을 읽는 중…",
         "liest die gespeicherten Sitzungen…",
     ),
+    "reading what was said · sessions left: {n}": (
+        "正在讀過去說過的話 · 還有 {n} 個工作階段",
+        "正在读过去说过的话 · 还有 {n} 个会话",
+        "これまでの発言を読み込み中 · 残り {n} セッション",
+        "지금까지 한 말을 읽는 중 · 세션 {n}개 남음",
+        "liest das Gesagte · verbleibende Sitzungen: {n}",
+    ),
     "this session is not saved": (
         "這個工作階段沒有儲存",
         "这个会话没有保存",
@@ -687,6 +715,19 @@ WORDS = {
     "rename": ("重新命名", "重命名", "名前を変更", "이름 바꾸기", "umbenennen"),
     "attach": ("連接", "连接", "接続", "연결", "verbinden"),
     "recent": ("最近", "最近", "最近", "최근", "zuletzt"),
+    "hidden sessions": (
+        "隱藏的工作階段",
+        "隐藏的会话",
+        "隠したセッション",
+        "숨긴 세션",
+        "ausgeblendete Sitzungen",
+    ),
+    "pin": ("釘選", "置顶", "ピン留め", "고정", "anheften"),
+    "unpin": ("取消釘選", "取消置顶", "ピン留めを外す", "고정 해제", "lösen"),
+    "hide": ("隱藏", "隐藏", "隠す", "숨기기", "ausblenden"),
+    "unhide": ("取消隱藏", "取消隐藏", "再表示", "다시 표시", "wieder einblenden"),
+    "pinned": ("已釘選", "已置顶", "ピン留め", "고정됨", "angeheftet"),
+    "hidden": ("已隱藏", "已隐藏", "非表示", "숨김", "ausgeblendet"),
     "Session {name}": (
         "工作階段 {name}",
         "会话 {name}",
@@ -726,21 +767,21 @@ WORDS = {
         "可能有其他工作階段在顯示它的圖片和其他檔案：這些會保留。",
         "可能有其他会话在显示它的图片和其他文件：这些会保留。",
         "別のセッションがその画像やファイルを表示しているかもしれません。それらは残ります。",
-        "다른 세션이 그 사진과 파일을 보여 줄 수 있으므로 그대로 둡니다.",
+        "다른 세션이 그 이미지와 파일을 보여 줄 수 있으므로 그대로 둡니다.",
         "Eine andere Sitzung zeigt vielleicht ihre Bilder und Dateien: sie bleiben.",
     ),
     "Its pictures, videos and other files: {files} ({size}).": (
         "它的圖片、影片和其他檔案：{files} 個（{size}）。",
         "它的图片、视频和其他文件：{files} 个（{size}）。",
         "画像、動画、その他のファイル：{files} 件（{size}）。",
-        "사진, 동영상, 그 밖의 파일: {files}개({size}).",
+        "이미지, 동영상, 그 밖의 파일: {files}개({size}).",
         "Ihre Bilder, Videos und anderen Dateien: {files} ({size}).",
     ),
     "{node} may have pictures, videos and other files of it.": (
         "{node} 上可能還有它的圖片、影片和其他檔案。",
         "{node} 上可能还有它的图片、视频和其他文件。",
-        "{node} にその画像、動画、ファイルがあるかもしれません。",
-        "{node}에 이 세션의 사진, 동영상, 파일이 있을 수 있습니다.",
+        "このセッションの画像、動画、その他のファイルが {node} に残っているかもしれません。",
+        "{node}에 이 세션의 이미지, 동영상, 그 밖의 파일이 있을 수 있습니다.",
         "Auf {node} liegen vielleicht Bilder, Videos und andere Dateien davon.",
     ),
     "Its creatures' desktops: {desks}.": (
@@ -753,7 +794,7 @@ WORDS = {
     "Delete, keep these": (
         "刪除，保留這些",
         "删除，保留这些",
-        "削除、これらは残す",
+        "これらを残して削除",
         "삭제하되 이것들은 남기기",
         "Löschen, diese behalten",
     ),
@@ -767,8 +808,8 @@ WORDS = {
     "Its pearls go with the session; a fork keeps its own.": (
         "它的珍珠會一起刪除；分支保有自己的。",
         "它的珍珠会一起删除；分支保有自己的。",
-        "パールはセッションと一緒に消えます。フォークのものは残ります。",
-        "진주는 세션과 함께 지워집니다. 포크한 세션은 자기 것을 유지합니다.",
+        "パールはセッションと一緒に消えます。分岐したセッションのものは残ります。",
+        "진주는 세션과 함께 삭제됩니다. 분기한 세션의 진주는 그대로 남습니다.",
         "Ihre Perlen gehen mit der Sitzung; eine Abzweigung behält ihre eigenen.",
     ),
     "The copy on {node} is deleted when it next connects.": (
@@ -788,14 +829,14 @@ WORDS = {
     "not deleted: {why}": (
         "沒有刪除：{why}",
         "没有删除：{why}",
-        "削除されませんでした: {why}",
+        "削除されませんでした：{why}",
         "삭제하지 못함: {why}",
         "nicht gelöscht: {why}",
     ),
     "It is saved. To resume it:": (
         "它已經儲存。要繼續：",
         "它已经保存。要继续：",
-        "保存されています。再開するには:",
+        "保存されています。再開するには：",
         "저장되어 있습니다. 재개하려면:",
         "Sie ist gespeichert. Zum Fortsetzen:",
     ),
@@ -832,7 +873,7 @@ WORDS = {
         "{session_id} 已停止；内容会保留。",
         "{session_id} を停止しました。保存内容は残ります。",
         "{session_id}을(를) 중지했습니다. 내용은 저장된 채로 남습니다.",
-        "{session_id} ist gestoppt und bleibt gespeichert.",
+        "{session_id} ist angehalten und bleibt gespeichert.",
     ),
     # which part of a stopped session is on a machine that is away
     "{name} on {machine}": (
@@ -847,28 +888,42 @@ WORDS = {
         "{names} 等机器回来后才会停止",
         "{names} は戻りしだい停止します",
         "{names}은(는) 돌아오면 중지됩니다",
-        "{names} stoppt nach der Rückkehr",
+        "{names} wird angehalten, sobald die Maschine zurück ist",
     ),
     "A creature is still working. Stop {session_id}? It stays saved.": (
         "還有生物正在工作。停止 {session_id}？內容會保留。",
         "还有生物正在工作。停止 {session_id}？内容会保留。",
         "まだ作業中のクリーチャーがいます。{session_id} を停止しますか？保存内容は残ります。",
         "아직 작업 중인 크리처가 있습니다. {session_id}을(를) 중지할까요? 내용은 저장된 채로 남습니다.",
-        "Eine Kreatur arbeitet noch. {session_id} stoppen? Gespeichert bleibt sie.",
+        "Eine Kreatur arbeitet noch. {session_id} anhalten? Gespeichert bleibt sie.",
     ),
     "stopped {session_id}": (
         "已停止 {session_id}",
         "已停止 {session_id}",
         "{session_id} を停止しました",
         "{session_id} 중지됨",
-        "{session_id} gestoppt",
+        "{session_id} angehalten",
     ),
-    "kt-ui · start, resume or attach": (
-        "kt-ui · 啟動、恢復或連接",
-        "kt-ui · 启动、恢复或连接",
-        "kt-ui · 開始、再開、接続",
-        "kt-ui · 시작, 이어서 하기, 연결",
-        "kt-ui · starten, fortsetzen oder verbinden",
+    "Go on, or start something new": (
+        "繼續之前的，或開始新的",
+        "继续之前的，或开始新的",
+        "続ける、または新しく始める",
+        "이어서 하거나 새로 시작",
+        "Weitermachen oder Neues beginnen",
+    ),
+    "It is open in another window: go on there, or close it there first.": (
+        "它在另一個視窗裡開著：到那裡繼續，或先在那裡關掉。",
+        "它在另一个窗口里开着：到那里继续，或先在那里关掉。",
+        "別のウィンドウで開いています。そちらで続けるか、先に閉じてください。",
+        "다른 창에서 열려 있습니다. 거기서 계속하거나 먼저 닫으세요.",
+        "Sie ist in einem anderen Fenster offen: dort weitermachen oder sie dort zuerst schließen.",
+    ),
+    "rename, pin, hide, delete": (
+        "改名、釘選、隱藏、刪除",
+        "重命名、置顶、隐藏、删除",
+        "名前の変更、ピン留め、隠す、削除",
+        "이름 변경, 고정, 숨기기, 삭제",
+        "umbenennen, anheften, ausblenden, löschen",
     ),
     "Attach · {url}": (
         "連接 · {url}",
@@ -902,7 +957,7 @@ WORDS = {
     "what waits for you, runs, is planned or done": (
         "等你的、執行中的、計畫中和完成的",
         "等你的、运行中的、计划中和完成的",
-        "あなたを待つもの、実行中、予定、完了",
+        "対応待ち、実行中、予定、完了",
         "기다리는 것, 실행 중인 것, 예정된 것, 끝난 것",
         "was auf dich wartet, läuft, geplant oder fertig ist",
     ),
@@ -916,7 +971,7 @@ WORDS = {
     "needs you · {name}": (
         "等你決定 · {name}",
         "等你决定 · {name}",
-        "あなた待ち · {name}",
+        "対応待ち · {name}",
         "확인 필요 · {name}",
         "braucht dich · {name}",
     ),
@@ -952,9 +1007,16 @@ WORDS = {
     "Detached; {session_id} keeps running at {url}. Back to it:": (
         "已離開；{session_id} 繼續在 {url} 執行。要回來：",
         "已离开；{session_id} 继续在 {url} 运行。要回来：",
-        "切り離しました。{session_id} は {url} で動き続けます。戻るには：",
-        "분리했습니다. {session_id}은(는) {url}에서 계속 실행됩니다. 돌아가려면:",
+        "接続を終了しました。{session_id} は {url} で動き続けます。戻るには：",
+        "연결을 끊었습니다. {session_id}은(는) {url}에서 계속 실행됩니다. 돌아가려면:",
         "Getrennt; {session_id} läuft bei {url} weiter. Zurück geht es mit:",
+    ),
+    "Detached; KT at {url} does not answer. Once it runs again:": (
+        "已離開；{url} 的 KT 沒有回應。等它再次執行後：",
+        "已离开；{url} 的 KT 没有回应。等它再次运行后：",
+        "切り離しました。{url} の KT は応答しません。また動き始めたら：",
+        "분리했습니다. {url}의 KT가 응답하지 않습니다. 다시 실행되면:",
+        "Getrennt; KT bei {url} antwortet nicht. Sobald es wieder läuft:",
     ),
     "no running sessions at {url} (start one in its web page)": (
         "{url} 沒有執行中的工作階段（可以在它的網頁裡啟動）",
@@ -988,7 +1050,7 @@ WORDS = {
         "之後可以用 `kt install {package}` 安裝。",
         "之后可以用 `kt install {package}` 安装。",
         "後から `kt install {package}` で追加できます。",
-        "나중에 `kt install {package}`로 추가할 수 있습니다.",
+        "나중에 `kt install {package}`(으)로 추가할 수 있습니다.",
         "`kt install {package}` fügt es später hinzu.",
     ),
     "You start with a plain creature for now.": (

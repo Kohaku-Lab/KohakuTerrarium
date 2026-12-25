@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.core.agent.history.selection`."""
 
 import json
+from contextlib import closing
 
 import pytest
 
@@ -10,6 +11,7 @@ from kohakuterrarium.core.agent.history.selection import (
     persist_plugin_selection,
     restore_selections,
 )
+from kohakuterrarium.core.agent.history.settings import keep_settings, saved_settings
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -190,6 +192,24 @@ class TestRestore:
         agent = _Agent(store=store, plugins=_PluginManager(["budget"]))
         restore_selections(agent)
         assert agent.plugins.is_enabled("budget") is False
+
+
+def test_a_copy_of_the_session_has_all_of_the_choice(tmp_path):
+    """What nobody chose is on by default there too, not a choice of the user."""
+    names = ["browser", "budget", "ui.apps"]
+    with (
+        closing(SessionStore(tmp_path / "one.kohakutr")) as store,
+        closing(SessionStore(tmp_path / "copy.kohakutr")) as copy,
+    ):
+        store.meta["agents"] = ["alice"]
+        plugins = _PluginManager(names, by_default=["browser"])
+        persist_plugin_selection(_Agent(store=store, plugins=plugins), ["browser"])
+        keep_settings(copy, saved_settings(store))
+        assert dict(copy.state.items()) == dict(store.state.items())
+        restored = _PluginManager(names, by_default=["browser"])
+        restore_selections(_Agent(store=copy, plugins=restored))
+        assert restored.is_enabled("browser") and not restored.is_enabled("budget")
+        assert "browser" in restored.default_on_names()
 
 
 class TestRuntimeToggleIsPersisted:

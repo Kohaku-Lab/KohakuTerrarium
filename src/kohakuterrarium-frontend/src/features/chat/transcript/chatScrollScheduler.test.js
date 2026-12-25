@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { createChatScrollScheduler } from "./chatScrollScheduler"
 
-describe("ChatPanel scroll scheduling", () => {
+describe("transcript scroll scheduling", () => {
   function setupScheduler({ nearBottom = true } = {}) {
     const frames = new Map()
     let nextFrame = 1

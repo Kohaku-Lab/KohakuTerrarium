@@ -58,6 +58,7 @@ Agent 和 async 函数都可以当成积木。四个运算子 `>>`、`&`、`|`�
 
 前两个会为流水线生成一只生物，接受同样的关键字参数：
 
+<!-- kt-docs: not run: the arguments, not a call -->
 ```python
 await agent(config, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
 factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
@@ -81,11 +82,11 @@ from kohakuterrarium.compose import agent, factory
 
 async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     r1 = await swe("Read the repo.")
-    r2 = await swe("Now fix the auth bug.")   # same conversation
+    r2 = await swe("Now fix the auth bug.")   # 同一段对话
 
-coder = factory(some_config)
-r1 = await coder("Task 1")                    # fresh agent
-r2 = await coder("Task 2")                    # another fresh agent
+coder = factory("@kt-biome/creatures/swe")
+r1 = await coder("Task 1")                    # 全新的生物
+r2 = await coder("Task 2")                    # 又一个全新的生物
 ```
 
 构造是严格的：错误路径抛 `ConfigNotFoundError`，未安装的包抛
@@ -101,9 +102,9 @@ from kohakuterrarium import Terrarium
 from kohakuterrarium.compose import step
 
 async with Terrarium(session_dir="sessions") as engine:
-    await engine.apply_recipe("my-team")
-    draft = step(engine["writer"]) >> step(engine["reviewer"])
-    print(await draft("Write a label for the fern."))
+    await engine.apply_recipe("@kt-biome/terrariums/swe_team")
+    draft = step(engine["swe"]) >> step(engine["reviewer"])
+    print(await draft("Fix the off-by-one in pagination.py."))
 ```
 
 这个团队的两只生物存在同一个会话里，之后可以在网页、ktui 或用
@@ -138,7 +139,12 @@ asyncio.run(main())
 把同样的循环交给 `async for`：
 
 ```python
-async for feedback in pipeline.iterate("Write a haiku about coding."):
+from kohakuterrarium.compose import factory
+
+writer = factory(make("writer", "You are a writer."))
+reviewer = factory(make("reviewer", "Strict reviewer. Say APPROVED when good."))
+
+async for feedback in (writer >> reviewer).iterate("Write a haiku about coding."):
     print(f"Reviewer: {feedback[:120]}")
     if "APPROVED" in feedback:
         break
@@ -196,7 +202,8 @@ best = await ensemble("What is recursion?")
 ```python
 from kohakuterrarium.compose import first
 
-quick = first(factory(config, llm="claude-haiku-5.5"), factory(config, llm="gpt-6-luna"))
+config = make("brief", "Answer in one sentence.")
+quick = first(factory(config, llm="anthropic/claude-haiku-5.5"), factory(config, llm="openai/gpt-6-luna"))
 answer = await quick("What is recursion?")
 ```
 
@@ -205,6 +212,9 @@ answer = await quick("What is recursion?")
 昂贵的专家试两次，再回退到便宜的通才：
 
 ```python
+expert = factory(make("expert", "Explain in depth."), llm="anthropic/claude-opus-5.6")
+generalist = factory(make("generalist", "Explain simply."), llm="anthropic/claude-haiku-5.5")
+
 safe = (expert * 2) | generalist
 result = await safe("Explain JSON-RPC.")
 ```
@@ -230,12 +240,21 @@ pipeline = cheap | deep            # if fast returns < 50 chars, try deep
 `>>` 右侧的 dict 会变成 `Router`：
 
 ```python
-router = classifier >> {
-    "code":   coder,
-    "math":   solver,
-    "prose":  writer,
-    "_default": generalist,       # optional catch-all
+from typing import Literal
+
+from kohakuterrarium.compose import pure
+
+kind = ask("Code, math or prose?") >> creature.returns(Literal["code", "math", "prose"])
+
+async def classify(task):
+    return await kind(task), task
+
+router = pure(classify) >> {
+    "code": factory(make("coder", "You write code.")),
+    "math": factory(make("solver", "You solve problems step by step.")),
+    "_default": generalist,       # 可省略；接住其余的
 }
+print(await router("Write a function that reverses a string."))
 ```
 
 路由器根据上游输出选键：二元组 `(key, payload)` 把 `payload` 路由到
@@ -291,13 +310,20 @@ async for event in audit.stream("src/"):
 普通可调用对象自动包成 `Pure`：
 
 ```python
+from pathlib import Path
+
+async def save_review(text):
+    Path("review.md").write_text(text, encoding="utf-8")
+    return text
+
 pipeline = (
     writer
-    >> str.strip                      # plain callable on the output
+    >> str.strip                      # 对输出套用普通函数
     >> (lambda t: f"Review:\n{t}")    # lambda
     >> reviewer
-    >> save_review                    # 你自己的异步函数
+    >> save_review                    # 你自己的 async 函数
 )
+print(await pipeline("Write a haiku about coding."))
 ```
 
 同步、异步都行；异步会自动 await。

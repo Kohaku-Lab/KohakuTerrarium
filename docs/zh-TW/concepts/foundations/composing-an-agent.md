@@ -18,7 +18,7 @@ tags:
 - 使用者輸入文字 → `TriggerEvent(type="user_input", content=...)`
 - 計時器觸發 → `TriggerEvent(type="timer", ...)`
 - 工具執行完成 → `TriggerEvent(type="tool_complete", job_id=..., content=...)`
-- 子代理回傳 → `TriggerEvent(type="subagent_output", ...)`
+- 子代理回傳 → `TriggerEvent(type="tool_complete", ...)`
 - 頻道訊息 → `TriggerEvent(type="channel_message", ...)`
 - 上下文注入 → `TriggerEvent(type="context_update", ...)`
 - 錯誤 → `TriggerEvent(type="error", stackable=False, ...)`

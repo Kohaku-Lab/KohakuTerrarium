@@ -19,12 +19,27 @@ Concept primer: [terrarium](../concepts/multi-agent/terrarium.md), [privileged n
 
 We treat terrarium as a **proposed architecture** for horizontal multi-agent: the pieces work together (wiring + channels + hot-plug + observation + lifecycle pings to root), and kt-biome's three terrariums exercise them end to end. What we're still learning is the idiom; see [position, honestly](#position-honestly) below and the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
 
+## Two creatures together
+
+No file is needed for that. In a session that runs:
+
+- **Tell the creature you talk to**: "Get a second creature that checks your work." It adds one,
+  gives it the task and tells you what came of it. You can also name the creature it should take.
+- **Add one yourself**: **+** beside **Creatures** in the session. Then say to one of them what
+  the other is there for: they can write to each other.
+- **Let them talk in a room**: **+** beside **Channels**, with both as members. What one says
+  there, the others hear, and you can write there too.
+
+For a team that you want to start again and again, choose **New session** → **A team**, or write
+a recipe as below. Two creatures use about twice the tokens of one: worth it when they do different
+things, such as writing and checking.
+
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
 | Write a team as a recipe | | | A folder with a `terrarium.yaml` |
-| Start one | **New session** → **From a recipe** | | `kt run <recipe>`, `kt-ui <recipe>` |
+| Start one | **New session** → **A team** | | `kt run <recipe>`, `kt-ui <recipe>` |
 | Add a creature or a channel to a running session | **+** beside **Creatures** or **Channels** in the session; the graph → **Add** | The Graph page (`alt+2`), or `/spawn` | `--add`, `--channel` of `kt run` |
 | Change who hears whom | The members of the channel; the graph | The Graph page | `channels` and `output_wiring` in the recipe |
 | Set how far a team may grow | Settings → **Behaviour**; for one creature, its details in the graph | `ctrl+k` → **Spawned creatures** | `kt config spawn` |
@@ -151,8 +166,17 @@ On the web page a channel is a chat room. Choose it under **Channels** in the li
 - The list of members beside the room shows who listens and who writes, and lets you change that. A creature of the
   session joins there with one click, **New creature…** starts another, and a removal can be undone.
 - A new member does not get the earlier messages. It can read them itself with `group_channel`.
+- The list of members also stops one creature: **Stop …** ends what it does now, the others go on.
 
-In ktui, a channel is one of the conversations: `alt+↑` and `alt+↓` step to it.
+What you have read is kept with the session: another page, a phone or a later day starts at the line
+**New messages**. The row of the session on the first page shows the newest message of its rooms and how many are new.
+
+To find what was decided, open the list of members: **Decisions** stands above it, and the field **Find in #…**
+finds messages by their words or their writer. Choosing one goes to its place in the room. A creature marks its own
+message with `decision` in `send_channel`; you mark any message with **Mark as decision**, and take the mark away again.
+
+In ktui, a channel is one of the conversations: `alt+↑` and `alt+↓` step to it, and `/find` shows its decisions and
+finds its messages. See [ktui](ktui.md#several-creatures).
 
 ## Running a terrarium
 
@@ -241,8 +265,9 @@ Watching a channel takes nothing from it: every listener still gets every messag
 ```python
 from kohakuterrarium import EventFilter, EventKind
 
-async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
-    print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
+async def watch(engine):
+    async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
+        print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
 On the web page and in ktui, the channel itself shows its traffic live.
@@ -313,6 +338,13 @@ Both mechanisms compose freely in one terrarium. [`auto_research`](examples.md) 
 ### How the receiver sees a wiring event
 
 The event lands in the target creature's event queue and takes the same path as any trigger: a busy receiver takes it at its next round boundary, an idle one opens a turn. The receiver tab in the TUI renders the ensuing turn normally (prompt injection, LLM text, tools). Plugins registered on the receiver see the event via the existing `on_event` hook; there is no new plugin API.
+
+### Creatures wired in a circle
+
+Two creatures wired to each other wake each other at every turn end. From the third round on, the
+event tells the receiver, and you, that this is a circle and which round it is. A creature that has nothing
+left to do ends its turn without a written answer: it is not passed on, and the circle ends. So does one that
+repeats its last answer without having done anything. Your next message starts the count anew.
 
 ## Position, honestly
 

@@ -4,17 +4,21 @@ import os
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 import numpy as np
 
 from kohakuterrarium.core.config.history import history_embedding
-from kohakuterrarium.errors import KTError
+from kohakuterrarium.core.config.secrets.home import filled_options
+from kohakuterrarium.errors import ClosedPathError, KTError
 from kohakuterrarium.llm.recovery.service import service_refusal
 from kohakuterrarium.session.search.index_files import model_of
 from kohakuterrarium.session.search.torch_openmp import load_torch_openmp
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.env_interp import without_env_vars
+from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.refusal import Refusal
 
@@ -77,6 +81,8 @@ class BaseEmbedder(ABC):
 
     dimensions: int = 0
     model_name: str = ""
+    # Tokens a service counted and nobody has recorded yet.
+    unrecorded: int = 0
 
     @property
     def identity(self) -> str:
@@ -117,14 +123,24 @@ class Model2VecEmbedder(BaseEmbedder):
 
 
 def _load_for_retrieval(load: Any, model_name: str, device: str) -> Any:
-    """Load a model; the Jina ones require a default task, others may refuse it."""
-    options = {"device": device, "trust_remote_code": True}
+    """Load a model; the Jina ones require a default task, others may refuse it.
+
+    Under limits no program of a model runs but of those that KT offers itself.
+    """
+    offered = {preset["model"] for preset in ST_PRESETS.values()}
+    trusted = current_limits() is None or model_name in offered
+    if not trusted and Path(model_name).is_dir():
+        raise ClosedPathError(f"A model in a folder may run a program: {model_name}")
+    options = {"device": device, "trust_remote_code": trusted}
+    # Weights in the other format are a program too.
+    weights = {} if trusted else {"use_safetensors": True}
+    tasked = {"default_task": "retrieval", **weights}
     try:
-        return load(model_name, model_kwargs={"default_task": "retrieval"}, **options)
+        return load(model_name, model_kwargs=tasked, **options)
     except TypeError as error:
         if "default_task" not in str(error):
             raise
-        return load(model_name, **options)
+        return load(model_name, model_kwargs=weights, **options)
 
 
 class SentenceTransformerEmbedder(BaseEmbedder):
@@ -187,7 +203,7 @@ class APIEmbedder(BaseEmbedder):
             headers={"Authorization": f"Bearer {api_key}"},
             timeout=30.0,
         )
-        self._service = _host_of(base_url)
+        self._service = self.provider_name = _host_of(base_url)
         self._model = self.model_name = model
         self.dimensions = dimensions or 1536
         self._request_dims = dimensions
@@ -204,7 +220,9 @@ class APIEmbedder(BaseEmbedder):
             resp = self._client.post("/embeddings", json=body)
             resp.raise_for_status()
         try:
-            rows = sorted(resp.json()["data"], key=lambda row: row["index"])
+            answer = resp.json()
+            self.unrecorded += _tokens_of(answer)
+            rows = sorted(answer["data"], key=lambda row: row["index"])
             vecs = [row["embedding"] for row in rows]
         except (ValueError, KeyError, TypeError) as exc:
             raise EmbeddingRefusedError(Refusal("address", self._service)) from exc
@@ -213,6 +231,14 @@ class APIEmbedder(BaseEmbedder):
         if self.dimensions == 0:
             self.dimensions = result.shape[1]
         return result
+
+
+def _tokens_of(answer: Any) -> int:
+    """The tokens an answer of an embeddings endpoint says it took."""
+    usage = answer.get("usage") if isinstance(answer, dict) else None
+    usage = usage if isinstance(usage, dict) else {}
+    count = usage.get("prompt_tokens") or usage.get("total_tokens")
+    return count if type(count) is int and count > 0 else 0
 
 
 class NullEmbedder(BaseEmbedder):
@@ -312,7 +338,8 @@ def list_embedding_presets() -> dict[str, dict[str, dict[str, Any]]]:
 def session_embedding(store: Any, config: Any = None) -> dict[str, Any]:
     """The embedding settings a session is searched with.
 
-    Those of the creature's config, else those its vectors were made with.
+    Those of the creature's config, else those its vectors were made with. Under
+    limits the session file does not say which key goes to which address.
     """
     if chosen := history_embedding(config) or model_of(store.path):
         return chosen
@@ -322,7 +349,7 @@ def session_embedding(store: Any, config: Any = None) -> dict[str, Any]:
         logger.warning("Saved embedding settings unreadable", error=str(e))
         saved = None
     if isinstance(saved, dict):
-        return saved
+        return saved if current_limits() is None else without_env_vars(saved)
     return {"provider": "auto"}
 
 
@@ -354,6 +381,7 @@ def create_embedder(config: dict[str, Any] | None = None) -> BaseEmbedder:
     """
     if not config:
         return NullEmbedder()
+    config = filled_options(config)[0]
 
     provider = config.get("provider", "auto")
 

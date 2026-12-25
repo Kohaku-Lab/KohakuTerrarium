@@ -110,6 +110,29 @@ async def test_the_error_page_of_a_site_is_not_the_page(web):
     assert "403" in refused.error and "no browser" in refused.error
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://localhost:8000/x?key=secret",
+        "http://127.0.0.1/x",
+        "http://192.168.1.4/x",
+        "http://[::1]/x",
+        "http://nas.local/x",
+        "http://wiki/x",
+    ],
+)
+async def test_an_address_of_this_network_is_not_told_to_the_reader(web, url):
+    asked = []
+
+    def handle(request):
+        asked.append(request.url.host)
+        return httpx.Response(403)
+
+    web.answer = handle
+    result = await _fetch({"url": url})
+    assert not result.success and "r.jina.ai" not in asked
+
+
 def test_a_page_is_read_as_a_browser_holds_it():
     """Links of tables without a body stay, words for browsers without scripts do not."""
     row = '<tr><td><a href="https://a.test/{0}">Story {0}</a></td><td>{0} points</td>'

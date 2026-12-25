@@ -7,6 +7,7 @@ rendering remain outside the catalog layer.
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -28,6 +29,7 @@ head_commit = deferred("kohakuterrarium.packages.git_backend:head_commit")
 in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 installs_again = deferred("kohakuterrarium.packages.installed.record:installs_again")
 install_package_spec = deferred("kohakuterrarium.packages.install:install_package_spec")
+newer_packages = deferred("kohakuterrarium.packages.installed.newer:newer_packages")
 lacking = deferred("kohakuterrarium.packages.libraries.restore:lacking")
 read_record = deferred("kohakuterrarium.packages.installed.record:read_record")
 untried_note = deferred("kohakuterrarium.packages.installed.record:untried_note")
@@ -45,17 +47,36 @@ def list_installed_packages() -> list[dict]:
 
 def packages_with_state() -> list[dict]:
     """The installed packages, each with whether it ``updates``, the Python libraries it
-    ``lacks``, and its ``problem`` as ``text`` and ``said`` when it cannot be read."""
+    ``lacks``, and its ``problem`` as ``text`` and ``said`` when it cannot be read.
+
+    ``tag`` is the version it was taken at and ``pinned`` whether that one was asked for;
+    ``newer`` says what is there beyond it, its ``version`` empty for a git repository.
+    """
+    packages = list_packages()
+    newer = newer_packages(packages)
     return [
         package
         | {
             "problem": problem and {"text": problem, "said": in_all_languages(problem)},
             "updates": not package["editable"] and can_update(Path(package["path"])),
             "lacks": lacking(Path(package["path"])),
+            "tag": str(record.get("version") or ""),
+            "pinned": bool(record.get("pinned")),
+            "newer": _newer_record(newer.get(package["name"])),
         }
-        for package in list_packages()
+        for package in packages
+        for record in (_taken(package),)
         for problem in (package["problem"],)
     ]
+
+
+def _taken(package: dict) -> dict:
+    """The record of an installed package; empty for a linked folder."""
+    return (not package["editable"] and read_record(Path(package["path"]))) or {}
+
+
+def _newer_record(newer: Any) -> dict | None:
+    return newer and {"version": newer.version, "linked": not newer.command}
 
 
 def list_missing_packages() -> list[dict]:
@@ -86,10 +107,13 @@ class Installed:
         gives it; ``running`` adds what only a server has to tell."""
         notes = [*self.notes]
         if running and self.new_code:
-            notes.append(
-                f"KT uses the new Python code of {self.name} after its next start"
-            )
+            notes.append(new_code_note(self.name))
         return [{"text": note, "said": in_all_languages(note)} for note in notes]
+
+
+def new_code_note(names: str) -> str:
+    """What a running KohakuTerrarium says after it got other code of ``names``."""
+    return f"KT uses the new Python code of {names} after its next start"
 
 
 def package_notes(name: str) -> list[str]:
@@ -241,29 +265,52 @@ def _pinned_to(name: str) -> str:
 
 def update_all_packages_op() -> tuple[int, list[str], int, int]:
     """Update all eligible packages and aggregate messages and counts."""
+    done = update_all_and_tell()
+    return done.code, done.messages, done.updated, done.skipped
+
+
+@dataclass
+class UpdatedAll:
+    """What became of an update of all packages; ``code`` is that of a command, and
+    ``new_code`` names those whose Python code is another one now."""
+
+    code: int = 0
+    messages: list[str] = field(default_factory=list)
+    updated: int = 0
+    skipped: int = 0
+    new_code: list[str] = field(default_factory=list)
+
+    def told(self) -> list[str]:
+        """The messages for the page of a running KohakuTerrarium."""
+        after = [new_code_note(", ".join(self.new_code))] if self.new_code else []
+        return [*self.messages, *after]
+
+
+def update_all_and_tell() -> UpdatedAll:
+    """Update every package that can be, one after the other."""
     packages = list_packages()
     if not packages:
-        return 0, [f"No packages installed in {packages_dir()}"], 0, 0
+        return UpdatedAll(messages=[f"No packages installed in {packages_dir()}"])
 
-    messages: list[str] = []
-    exit_code = 0
-    updated = 0
-    skipped = 0
+    done = UpdatedAll()
     for pkg in packages:
         pinned = _pinned_to(pkg["name"])
         if pinned and not lacking(Path(pkg["path"])):
-            messages.append(f"{SKIPPED}pinned package: {pkg['name']} stays at {pinned}")
-            skipped += 1
+            stays = f"{SKIPPED}pinned package: {pkg['name']} stays at {pinned}"
+            done.messages.append(stays)
+            done.skipped += 1
             continue
-        code, msg = update_package_op(pkg["name"])
-        messages.append(msg)
+        code, message, one = update_and_tell(pkg["name"])
+        done.messages.append("\n".join([message, *one.notes]))
+        if one.new_code:
+            done.new_code.append(one.name)
         if code:
-            exit_code = code
-        elif msg.startswith((NEWEST, SKIPPED)):
-            skipped += 1
+            done.code = code
+        elif message.startswith((NEWEST, SKIPPED)):
+            done.skipped += 1
         else:
-            updated += 1
-    return exit_code, messages, updated, skipped
+            done.updated += 1
+    return done
 
 
 def _names(entries: list | None) -> list[str]:

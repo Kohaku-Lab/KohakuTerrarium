@@ -10,11 +10,11 @@ tags:
 
 執行期的實作地圖，分成三層。這份文件假設你會把 `src/kohakuterrarium/` 開著一起看。`../concepts/` 下的概念文件講的是「為什麼」；這裡講的是「在哪裡」。
 
-下面記錄 16 條流程，分組如下：
+下面的流程分成三組：
 
-1. **agent 執行期**：生命週期、控制器迴圈、工具管線、子代理、觸發器、提示詞組裝、外掛。
+1. **agent 執行期**：生命週期、控制器迴圈、工具管線、子代理、觸發器、提示詞組裝、外掛、等待模型服務。
 2. **持久化與記憶**：工作階段持久化、壓縮。
-3. **多代理與 serving**：生態瓶執行期、頻道、environment 與工作階段、serving 層、compose 代數、套件系統、MCP。
+3. **多代理與 serving**：生態瓶執行期、頻道、environment 與工作階段、serving 層、compose 代數、套件系統、MCP、機器與程序、伺服器、保留登入的瀏覽器。
 
 最後一節 [跨層不變條件](#跨層不變條件) 把適用於整個系統的規則整理在一起。
 
@@ -26,7 +26,7 @@ tags:
 
 CLI 入口在 `cli/run.py:run_agent_cli()`。它會驗證設定檔路徑、挑一種 I/O 模式 (`cli` / TUI)，然後一切都走 Terrarium 引擎：`Terrarium(pwd=…)` 加 `engine.add_creature(…)` (配方則用 `engine.apply_recipe(…)`)，再把引擎交給 `run_engine_with_rich_cli()` / `run_engine_with_tui()`。程式化嵌入則直接用 `await Agent.build(…)` 建構 agent。
 
-`Agent.__init__` (`src/kohakuterrarium/core/agent/assembly.py`) 會依固定順序跑一連串 bootstrap：`_init_llm`、`_init_registry`、`_init_executor`、`_init_subagents`、`_init_output`、`_init_controller`、`_init_input`、`_init_user_commands`、`_init_triggers`。Mixin 的堆疊是 `AgentInitMixin` (`bootstrap/agent_init.py`) + `AgentHandlersMixin` (`core/agent/turn/handlers.py`) + `AgentToolsMixin` (`core/agent/tools/dispatch.py`)，再加上：`AgentConstructMixin` (`Agent.build` / `Agent.from_path`)、`AgentTurnMixin` (有型別的 `run` / `run_stream`)、`AgentExtensionsMixin`、`AgentMessagesMixin`、`AgentModelMixin`、`AgentCompactMixin`、`AgentLifecycleMixin`。
+`Agent.__init__` (`src/kohakuterrarium/core/agent/assembly.py`) 會依固定順序跑一連串 bootstrap：`_init_llm`、`_init_registry`、`_init_executor`、`_init_plugins`、`_init_subagents`、`_init_output`、`_init_skills`、`_init_controller`、`_init_input`、`_init_user_commands`、`_init_triggers`。這個類別由每個主題一個 mixin 組成，各自的用途見 `core/agent/README.md`。
 
 Registry 初始化有三個階段：接上生物宣告的工具、丟掉當前供應商不支援的 provider-native 工具，再自動注入該供應商宣告的 provider-native 工具 (除非生物明確退出)。
 
@@ -38,7 +38,7 @@ Registry 初始化有三個階段：接上生物宣告的工具、丟掉當前�
 
 ### 1.2 控制器迴圈與事件模型
 
-一切都走 `TriggerEvent` (`core/events.py`)。欄位：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。型別包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`subagent_output`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
+一切都走 `TriggerEvent` (`core/events.py`)。欄位：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。型別包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
 
 每個產生事件的地方都呼叫 `agent.post_event(event)`，它在返回之前就把事件放進 agent 的 `EventInbox` (`core/event_inbox.py`)。每個 agent 有一個消費者 (`core/agent/turn/event_loop.py`)，以最前面的事件開啟輪次；`core/agent/turn/mid_turn.py` 在每個輪次邊界把等待中的事件併入執行中的輪次。可堆疊事件合併成同一則 user message；不可堆疊事件與被等待的 `run()` 有自己的輪次，只會擋住同一個發送者後來的事件。
 
@@ -63,9 +63,9 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 
 三種模式：
 
-- **Direct**：在同一輪 await 完成。結果會批次塞進下一個控制器回饋事件。
+- **Direct**：在同一輪 await 完成；沒有寫 `execution_mode` 的工具就是這種。結果會批次塞進下一個控制器回饋事件。
 - **Background**：呼叫時設 `run_in_background=true`。Task 繼續跑，完成時發出未來的 `tool_complete` 事件。指令（`moves_to_background`）會先在輪次裡停留 `Executor.start_seconds`，讓模型讀到它怎麼啟動的。
-- **Stateful**：子代理這類長期存在的 handle。結果會存在 `jobs` 裡，用 `wait` 框架指令取回。
+- **Stateful**：跨好幾輪保持開啟的工具。它結束時不會自己開始新的一輪。
 
 不變條件 (在 `core/agent/turn/handlers.py` 與 `core/jobs/executor.py` 裡強制)：
 
@@ -79,9 +79,9 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 
 ### 1.4 子代理派發
 
-子代理由 `modules/subagent/manager.py:spawn` 產生。子代理不能再產生子代理，因此沒有深度設定。新的 `SubAgent` (`modules/subagent/base.py`) 共用父代理的 registry、LLM、工具格式，但維護自己的對話。
+子代理由 `modules/subagent/manager.py:spawn` 產生。子代理不能再產生子代理，因此沒有深度設定。新的 `SubAgent` (`modules/subagent/base.py`) 使用父代理的工具、LLM 和工具格式，並有自己的 `Controller` 和 `Executor`。每一步做什麼、在那一步被停止時會怎樣，見 `modules/subagent/README.md`。
 
-執行完成後會推一個 `subagent_output` 事件回父控制器。
+在背景執行的子代理，結果和工具一樣以 `tool_complete` 事件送到父代理。
 
 共用的迭代預算由 `SubAgentManager._resolve_child_budget` 決定：`budget_allocation` 建立子代理自己的新預算；否則父代理有預算物件時，`budget_inherit` 重用它。
 
@@ -91,7 +91,7 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 
 `modules/trigger/base.py` 定義 `BaseTrigger`：一個產生 `TriggerEvent` 的 async generator。`to_resume_dict()` / `from_resume_dict()` 負責持久化。
 
-內建的有 `TimerTrigger`、`SchedulerTrigger`、`ChannelTrigger` 與 `ContextUpdateTrigger`。`TriggerManager` (`core/trigger_manager.py`) 拿一個 dict 存每個觸發器與它的背景 task。啟動時，它為每個觸發器開一個 task，不斷呼叫 `fire()` 並把事件推進 agent 的佇列。`CallableTriggerTool` (`modules/trigger/callable.py`) 把每個通用觸發器類別包起來，這樣 agent 就可以在執行期熱插拔觸發器。
+內建的有 `TimerTrigger`、`SchedulerTrigger`、`ChannelTrigger` 與 `ContextUpdateTrigger`。`TriggerManager` (`core/trigger_manager.py`) 拿一個 dict 存每個觸發器與它的背景 task。啟動時，它為每個觸發器開一個 task，不斷呼叫 `wait_for_trigger()` 並把事件推進 agent 的佇列。`CallableTriggerTool` (`modules/trigger/callable.py`) 把每個通用觸發器類別包起來，這樣 agent 就可以在執行期熱插拔觸發器。
 
 恢復時，觸發器的狀態會從工作階段儲存的 `state[agent:triggers]`重新建回來。
 
@@ -101,7 +101,7 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 
 `prompt/aggregator.py:aggregate_system_prompt` 組出最終的系統提示詞：先是 `system.md`，用 `render_template_safe` 渲染（未定義的變數變成空字串），再加上這隻生物真的用得到的框架段落。關於頻道與團隊的文字來自 `terrarium/runtime_prompt.py`，圖變更時重新組合；已讀過提示詞的模型會得知差異。
 
-各段之間以雙換行串接。`system.md` **絕不**能放工具清單、工具呼叫語法、或完整工具說明：那些要嘛是自動組進來，要嘛用 `info` 框架指令按需載入。
+各段之間以雙換行串接。`system.md` **絕不**能放工具清單、工具呼叫語法、或完整工具說明：那些要嘛是自動組進來，要嘛用 `info` 工具按需載入。
 
 細節參考 [impl-notes/prompt-aggregation.md](../concepts/impl-notes/prompt-aggregation.md)。
 
@@ -119,13 +119,17 @@ LLM 之後的路徑是一條改寫鏈：外掛可以改寫最終的助理文字�
 
 細節參考 [concepts/modules/plugin.md](../concepts/modules/plugin.md)。
 
+### 1.8 等待模型服務
+
+`llm/recovery/outage.py` 分辨哪些錯誤會自己過去（連不上、服務過載、有明確結束時間的頻率限制），哪些需要人處理（沒有額度、金鑰錯誤）。遇到會自己過去的錯誤時，這一輪不會失敗：生物的 `OutageDesk` (`core/outage.py`) 會留住它，每次等得更久一點再問一次；同一個程序裡等同一個服務的生物會輪流問。子代理在它所屬生物的 `OutageDesk` 等。用戶端從 `service_outage` activity 讀到狀態，也可以結束等待或立刻再問。等待期間，工作的時間限制會停住 (`utils/work_clock.py`)。每個供應商要等多久是一項設定 (`llm/profiles/outage.py`)。
+
 ---
 
 ## 2. 持久化與記憶
 
 ### 2.1 工作階段持久化
 
-一個工作階段是一個 `.kohakutr` 檔案，底下是 KohakuVault (SQLite)。資料表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (訊息歷史)、`subagents` (銷毀前的快照)、`jobs`、`messages` (儲存的對話，切成共用的段)。搜尋索引是 `.kt-search` 裡單獨的檔案 (`session/search/beside.py`)。二進位 artifact 放在資料庫旁邊的 `<session>.artifacts/`，由 `session/store/records/artifacts.py` 管理。
+一個工作階段是一個 `.kohakutr` 檔案，底下是 KohakuVault (SQLite)，格式版本是 4 (`session/store/lifecycle/version.py`)。較舊格式的檔案會在旁邊轉換成一個新檔 (`session/migrations/`)，原來的檔案不變。資料表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (訊息歷史)、`subagents` (銷毀前的快照)、`jobs`、`messages` (儲存的對話，切成共用的段)。搜尋索引是 `.kt-search` 裡單獨的檔案 (`session/search/beside.py`)。二進位 artifact 放在資料庫旁邊的 `<session>.artifacts/`，由 `session/store/records/artifacts.py` 管理。
 
 寫入發生的時機：
 
@@ -168,7 +172,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個 agent 的 conversat
 
 **工作階段合併 / 分裂**。工作階段的單位是圖的連通分量。不影響圖成員的拓樸變更會沿用既有的 store。`terrarium/session/coord.py` 實作兩條分支並發出 `TOPOLOGY_CHANGED` 事件。
 
-**事件 bus**。`terrarium/events.py:EngineEvent` 是統一的可觀測面。kind 涵蓋 text chunk、頻道訊息、拓樸變更、session fork、生物生命週期、processing start / end、error。`Terrarium.subscribe(filter)` 回傳與 `EventFilter` 匹配的事件 async iterator。每個訂閱者各有一個 queue；取消 iterator 會自動撤銷訂閱。
+**事件 bus**。`terrarium/events.py:EngineEvent` 說明結構發生了什麼事：拓樸與接線的變更、生物生命週期、頻道訊息、Drive，以及生物是否正在一個輪次裡。單一生物的文字、工具活動與錯誤則走 `Creature.run_stream` / `Creature.attach`。`Terrarium.subscribe(filter)` 回傳與 `EventFilter` 匹配的事件 async iterator。每個訂閱者各有一個 queue；取消 iterator 會自動撤銷訂閱。
 
 HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route / 工作階段模組。
 
@@ -240,6 +244,26 @@ HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route / 工作階段�
 
 Transport：`stdio` (子程序走 stdin/stdout) 與 `streamable_http`、`http` / `sse`。
 
+### 3.8 機器與程序
+
+`HostNode` (`laboratory/node/host.py`) 是一個帳號 (或沒有帳號的伺服器) 的引擎，以及服務它的 worker 的部分。預設情況下，這個引擎在網頁伺服器旁邊自己的程序裡跑 (`laboratory/node/apart/`)，死掉時會被重新啟動；兩者之間的連線，與 host 和另一台電腦上的 worker 之間的相同。
+
+要對生物做任何事，都是問 `TerrariumService` (`terrarium/service/`)，由它找到生物所在的機器。在那裡執行的是 `studio/node/` 的一個操作，用 `@node_op` 以名稱註冊。worker 記錄自己的工作階段，host 保留每一份的副本 (`session/sync.py`)，所以 worker 不在時仍然可以讀取與恢復。
+
+細節參考 [concepts/laboratory.md](../concepts/laboratory.md)。
+
+### 3.9 伺服器
+
+`api/lifespan.py` 對每種模式都用同一個順序啟動和停止伺服器的各部分。`api/account_mode.py` 管理取決於帳號的部分，並在伺服器執行中開啟或關閉帳號。`api/routes/` 的模組宣告的是 `api/routing.py` 的 `Router`：FastAPI 在第一次請求時才分析它的路由，好幾百條路由因此不會拖慢啟動。
+
+每個主控台指令都從 `doors.py` 開始，它只需要標準函式庫：安裝不完整時，會用句子說明。
+
+### 3.10 保留登入的瀏覽器
+
+一個帳號的登入狀態放在一個瀏覽器裡 (`browser/kept/`)，由它的生物的工作階段共用。每個工作階段拿到一份租約，只看得到自己的分頁。最後一個工作階段結束時，瀏覽器也結束；有自己網路規則的工作階段會得到自己的瀏覽器。
+
+細節參考 `browser/README.md`。
+
 ---
 
 ## 跨層不變條件
@@ -252,7 +276,7 @@ Transport：`stdio` (子程序走 stdin/stdout) 與 `streamable_http`、`http` /
 - **略過 provider-native 工具。** Provider-native 工具絕不能進入 executor 執行。
 - **非阻塞壓縮。** 對話的替換是原子的，而且只發生在輪次之間。控制器絕對不會在 LLM 呼叫中間看到訊息消失。
 - **事件可堆疊性。** 一連串同類的可堆疊事件會合併成一則 user message；不可堆疊事件永遠會切斷批次。
-- **Backpressure。** 佇列滿時，`controller.push_event` 會 await。失控的觸發器會被節流，而不是丟事件。
+- **不丟事件。** agent 的收件匣沒有上限；等待中的事件看得到，在 `agent.waiting_events`。
 - **生態瓶的工作階段隔離。** 生物絕不碰別人的工作階段。共享狀態一律走 `environment.shared_channels`，沒有例外。
 
 如果你改了上面任何一條流程，請回頭檢查這些不變條件。

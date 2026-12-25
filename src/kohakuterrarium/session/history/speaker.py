@@ -3,6 +3,7 @@
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
@@ -11,6 +12,7 @@ from kohakuterrarium.modules.trigger.channel_text import (
     channel_senders,
     said_in_channel,
 )
+from kohakuterrarium.skills.user_slash import typed_line
 
 # The names the user writes to a channel under.
 USER_NAMES = frozenset({"human", "user"})
@@ -25,7 +27,7 @@ _FROM = re.compile(
     r"(?:, an agent outside KT)?\](?:\s+|$)"
 )
 _EVENT = re.compile(
-    r"\s*\[(?:(?:Sub-agent|Tool) [^\]\n]*|trigger fired: [^\]\n]*|drive_\w+|timer|idle"
+    r"\s*\[(?:(?:Sub-agent|Tool|Trigger) [^\]\n]*|trigger fired: [^\]\n]*|drive_\w+|timer|idle"
     r"|context_update|channel_message|creature_output|monitor|startup"
     r"|The server restarted while [^\]\n]*)\](?:\s+|$)"
 )
@@ -38,6 +40,8 @@ _NOTES = re.compile(
     r"Known files with these names: |Files in the folder of |"
     r"[^\]\n]* is on another machine, )[^\n]*\]\s*$"
 )
+# Longer texts are few and would take much memory.
+KEPT_CHARS = 2000
 _SIGNAL = "(turn-end signal, no content)"
 
 
@@ -60,6 +64,12 @@ def said_in(text: str, *, inbound: bool = False) -> Said:
     What several said at once is the user's words when the user is among them, else
     the words of all with every name.
     """
+    if len(text) > KEPT_CHARS:
+        return _said_in(text, inbound)
+    return _kept_said_in(text, inbound)
+
+
+def _said_in(text: str, inbound: bool) -> Said:
     text = without_job_list(text).strip()
     pieces = [_one(piece) for piece in _NEXT.split(text)]
     if inbound and pieces[0].by_user and not channel_senders(text):
@@ -69,6 +79,10 @@ def said_in(text: str, *, inbound: bool = False) -> Said:
     words = (one.text for one in own or pieces)
     way = "" if own else pieces[0].way
     return Said("\n\n".join(filter(None, words)), ", ".join(names), way)
+
+
+# A list reads the same prompts of a long conversation again with each change.
+_kept_said_in = lru_cache(maxsize=4096)(_said_in)
 
 
 def _one(text: str) -> Said:
@@ -84,7 +98,7 @@ def _one(text: str) -> Said:
         return Said(words, found["by"], found["way"])
     if found := _EVENT.match(text):
         return Said(text[found.end() :].strip(), "", EVENT)
-    return Said(text)
+    return Said(typed_line(text))
 
 
 def with_breaks(content: Any) -> Any:

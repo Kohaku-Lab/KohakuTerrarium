@@ -14,6 +14,8 @@ import kohakuterrarium.studio.persistence.session_index.reconcile as reconcile_m
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.skills.registry import Skill
+from kohakuterrarium.skills.user_slash import build_user_skill_turn
 from kohakuterrarium.studio.persistence.session_index.first_said import (
     first_said,
     first_said_in,
@@ -84,8 +86,8 @@ def test_scan_does_not_undo_mutations_or_outlive_close(
     release = threading.Event()
     original = reconcile_mod.read_entry_from_disk
 
-    def paused_read(path):
-        entry = original(path)
+    def paused_read(path, known=None):
+        entry = original(path, known)
         captured.set()
         assert release.wait(10)
         return entry
@@ -266,7 +268,7 @@ class TestReconcile:
         # on ``session_index``.
         monkeypatch.setattr(
             "kohakuterrarium.studio.persistence.session_index.reconcile.read_entry_from_disk",
-            lambda p: None,
+            lambda *_: None,
         )
         report = reconcile(idx, session_dir, full=True)
         # File was attempted but no entry inserted.
@@ -387,15 +389,26 @@ def test_cleared_snapshot_does_not_resurrect_old_prompt(session_dir, snapshot):
                 },
                 {"role": "user", "content": "  "},
             ],
-            "Read this [image]",
+            "Read this",
         ),
         ([None, {"role": "user", "content": "x" * 250}], "x" * 200),
+        (
+            [
+                {
+                    "role": "user",
+                    "content": build_user_skill_turn(
+                        Skill("tidy", "", "Tidy $0.\n\nThen say so."), "a.py now"
+                    ),
+                }
+            ],
+            "/tidy a.py now",
+        ),
     ],
 )
 def test_snapshot_preview_compatibility(snapshot, expected):
     log = [{"type": "user_input", "content": "of the log"}]
     meta = {"agents": ["alice"]}
-    assert first_said(meta, lambda _: snapshot, lambda _: log) == expected
+    assert first_said(meta, lambda _: snapshot, lambda *_: enumerate(log)) == expected
 
 
 def _labelled_session(session_dir: Path) -> Path:

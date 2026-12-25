@@ -16,6 +16,7 @@ from kohakuterrarium.core.agent.history.clear_way import AgentClearWayMixin
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
 from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
+from kohakuterrarium.core.agent.missing_keys import MissingKeys
 from kohakuterrarium.core.agent.model import AgentModelMixin
 from kohakuterrarium.core.agent.observability import (
     init_branch_state,
@@ -29,6 +30,9 @@ from kohakuterrarium.core.agent.startup import AgentStartupMixin
 from kohakuterrarium.core.agent.tools.enablement import AgentToolEnablementMixin
 from kohakuterrarium.core.agent.tools.gate import AgentToolGateMixin
 from kohakuterrarium.core.agent.tools.plugin_tools import AgentPluginToolsMixin
+from kohakuterrarium.core.agent.tools.project_subagents import (
+    AgentProjectSubagentsMixin,
+)
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
 from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
 from kohakuterrarium.core.agent.turn.ending import AgentEndingMixin
@@ -82,6 +86,7 @@ class Agent(
     AgentLifecycleMixin,
     AgentToolGateMixin,
     AgentPluginToolsMixin,
+    AgentProjectSubagentsMixin,
     AgentToolEnablementMixin,
 ):
     """Main agent orchestrator. Wires LLM, controller, executor, I/O.
@@ -195,6 +200,7 @@ class Agent(
         self.compact_manager: Any = None
         self.plugins: Any = None  # PluginManager | None
         attach_session_helpers(self)
+        self.missing_keys = MissingKeys()
 
         init_branch_state(self)
         self._init_slips_state()
@@ -242,7 +248,8 @@ class Agent(
             self.refresh_plugin_tools()
             self._init_subagents()
             for subagent_cfg in subagents or []:
-                self.subagent_manager.register(subagent_cfg)
+                self.subagent_manager.register(subagent_cfg, origin=RUNTIME_ORIGIN)
+            self.refresh_project_subagents()
             self._init_iteration_budget()
             self._init_output(output_module)  # Before controller - sets _known_outputs
             # Instance-injected named outputs join before the parser learns

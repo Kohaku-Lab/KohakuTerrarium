@@ -20,8 +20,8 @@ of the sandbox plugin, see
 
 | Name | Priority | Hooks | Implements |
 |---|---|---|---|
-| [`sandbox`](#sandbox) | 1 | `pre_tool_execute`, `runtime_services`, `on_load` | Filesystem / network / subprocess capability gating. |
-| [`budget`](#budget) | 5 | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Turn / tool-call / walltime budget accounting. |
+| [`sandbox`](#sandbox) | 90 | `pre_tool_execute`, `runtime_services`, `on_load` | Filesystem / network / subprocess capability gating. |
+| [`budget`](#budget) | 5 | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `post_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Turn / tool-call / walltime budget accounting. |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`, `post_tool_execute`, `on_call_end`, `on_event` | Blocks a tool call that keeps failing the same way; ends a turn that repeats a refused call. |
 | [`persistent`](#persistent) | 50 | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `get_tool_visibility`, `on_event`, `on_turn_end`, `on_interrupt`, `on_compact_end` | `/persistent`: a mode that keeps the agent on its task, waking itself, until the task is done. |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`, `on_load` | Trigger eager context compaction after high-token LLM calls. |
@@ -30,12 +30,23 @@ of the sandbox plugin, see
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`, `pre_llm_call` | Inline UI: `<ui>` components in replies (renderer `kt.ui`). |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | Adds `adjust_view`: the agent proposes view changes the user applies (renderer `kt.view`). Off by default. |
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | An interactive Chromium driven by six `browser_*` tools. |
-| [`computer`](#computer) | 0 | `contribute_tools`, `runtime_services`, `pre_llm_call`, `get_prompt_content`, `get_tool_visibility` | A desktop of its own for a creature, driven by `computer_look` and `computer_do`. |
-| `goal` | 50 | `contribute_user_commands`, `get_prompt_content` | `/goal`: a piece of work the creature keeps at over many turns. See [Drives and /goal](../guides/goal.md). |
+| [`computer`](#computer) | 50 | `contribute_tools`, `runtime_services`, `pre_llm_call`, `get_prompt_content`, `get_tool_visibility` | A desktop of its own for a creature, driven by `computer_look` and `computer_do`. |
+| `goal` | 50 | `contribute_user_commands` | `/goal`: a piece of work the creature keeps at over many turns. See [Drives and /goal](../guides/goal.md). |
 | `gems` | 40 | `contribute_tools`, `get_prompt_content`, `get_tool_visibility` | The tools (`kt_*`) and the prompt text of a [Gems](../guides/gems.md). The KT server switches it on for a Gems; in any other creature it adds nothing. |
 
-Lower priority runs earlier on `pre_*` hooks. The order above is the
-default registration order.
+Lower priority runs earlier, on `pre_*` and `post_*` hooks alike. A tool call goes
+through `browser`, `budget`, `repeat_guard`, then your own plugins (50 unless they say
+otherwise), then `sandbox` and at last `permgate`. So `sandbox` judges the arguments the
+tool really gets, also when a plugin before it rewrote them, and you are asked only about
+a call that nothing else refuses. Give a plugin that rewrites arguments a priority below
+90, and one that only watches a high one, such as 1000.
+
+A sub-agent has `repeat_guard`, the plugins of its own entry and those of the parent's
+`default_plugins`. The `sandbox` and `permgate` of its parent judge its calls as well; the
+prompt texts and the other hooks of the parent's plugins do not reach it.
+
+An option that a plugin does not have changes nothing, and the start says so with the name
+that was meant.
 
 `computer`, `persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on
 by default**, and so is `goal` in every creature of a `Terrarium`; every other plugin starts off. `computer` adds nothing until a place
@@ -167,13 +178,10 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
   the plugin again hands out the same objects. Consumers can type against
   the interfaces `NetworkPolicy` and `WritePolicy` from
   `kohakuterrarium.modules.sandbox`.
-- **Which tool calls see them**: a tool call gets the services of the
-  plugin manager that built its tool context. A context-fork sub-agent's
-  calls get the parent's objects, and the parent's sandbox also checks them.
-  A regular sub-agent's tool context is built by the parent, so its calls
-  carry the parent's services, while its hooks run only through its own
-  plugins; a sandbox configured on the sub-agent itself gates those hooks
-  but publishes no services to its tools.
+- **Which tool calls see them**: every tool call of the creature and of its
+  sub-agents. Each call of a sub-agent is also checked by the creature's
+  sandbox. A sandbox configured on the sub-agent itself adds its own rules:
+  the services its tools get then follow the tighter of the two on every axis.
 - **Subprocess gating**: the plugin publishes a `subprocess_runner`
   service via `runtime_services()`. Tools that need to spawn
   subprocesses (`bash`, etc.) consume it from
@@ -243,6 +251,48 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
   rebuilds the internal capability struct; subsequent
   `pre_tool_execute` calls see the new policy without restart.
 
+### Where each rule holds
+
+Every way by which a creature touches files, hosts or programs, and what decides about it.
+"Commands" are the rules about programs: `syscall`, `fs_write=deny` together with
+`syscall=fs`, and `network=deny` for a command with a URL or a known network program.
+
+| Way | Files | Network | Programs |
+|---|---|---|---|
+| File and notebook tools, `grep`, `glob`, `tree` | path | – | – |
+| `bash`, `python` | what they write, where the kernel can hold it | commands; `host_api` on macOS | commands |
+| `web_fetch`, `web_search`, `browser_*`, image and video tools | files they send or save | each host | – |
+| `ask` (files it shows), `group_add_node` (a folder as config), files a Gems sends | path | – | – |
+| Computers with a desktop of their own (Docker, WSL, Android) | the project folder on Docker and WSL: `fs_read`, `fs_write` and `fs_deny` | `network`; addresses in `open` steps | `run` and `open`: commands |
+| Computers that use this machine (Windows, Mac, second seat, second Linux screen) | files in `open` steps; what `run` writes on a Mac and everything on Linux, where the kernel can hold it | `network=deny` closes the place; addresses in steps | `run` and `open`: commands |
+| MCP servers | what the program writes, where the kernel can hold it; a `file://` resource | address, redirects and sign-in | commands |
+| Tools of packages | what they declare: `path_arguments`, `touches` | `url_arguments`, `network_hosts`, `network_access`, `touches` | `subprocess_runner`, `touches` |
+| Sub-agents | all of the above, by the rules of the creature and by a sandbox of their own: the tighter of the two | the same | the same |
+| Spawned creatures | all of the above, see "Spawned creatures" | the same | the same |
+| Agents from outside (Claude Code, Codex, …) | paths of their own tools | addresses of their own tools; commands | commands, before they run |
+
+A desktop is started again when what it may reach has changed; the programs in it end then
+and the creature is told. A program of an MCP server keeps the rules it was started under,
+but each call to it is judged anew; it starts again when the working folder changes and the
+kernel holds it. With `os_enforce=require` a place that cannot hold what programs write
+(Windows, Mac, the second seat) does not open.
+
+**What no rule reaches.** The settings show it below the switch while the sandbox is on, for a
+creature with the names of its own tools, plugins and servers:
+
+- which files a command reads, and which hosts it reaches beyond an address written in it;
+- on Windows, and with `os_enforce=off`, what a command writes;
+- tools of packages that declare nothing, and all plugins of packages: their code runs
+  inside KohakuTerrarium;
+- what an MCP server reads or connects to by itself, and paths in the arguments of its tools;
+- what clicks and keys do in a program on a screen; an allowlist and `host_api` inside a
+  desktop, where only `network=deny` closes it;
+- tools that the model provider runs on its own computers;
+- the commands an agent from outside runs are judged before, but no kernel rule holds them;
+- links and pictures in an answer, which your browser loads when you look at it.
+
+A path that does not exist yet when a desktop starts is not covered in it.
+
 ### Example configurations
 
 ```yaml
@@ -292,11 +342,10 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
 | `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
 
-When the hard threshold is crossed on any axis, the next
-`pre_tool_execute` / `pre_llm_call` / `pre_subagent_run` raises
-`PluginBlockError` with a message naming the axis. When the soft
-threshold is crossed, an alert is injected so the LLM can wind the
-work down voluntarily before the hard cap fires.
+At the soft number of an axis the model reads a reminder beside its newest message. At
+the hard one every further tool call and sub-agent is refused with a message that names
+the axis, and the model gives its answer with what it has; it may still be asked. Calls of
+one answer start together, so all of them run when there was room for the first.
 
 ### State
 
@@ -490,9 +539,9 @@ New installs turn it on for sessions a person watches; see
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. |
+| `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. `ask`, which is a question to the user already, is only gated when it is named. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
-| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and `group_channel` when it reads. A tool named in `gated_tools` is asked about all the same. |
+| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and who hears whom in the group (`group_channel`, `group_wire`). Adding a creature is asked about. A tool named in `gated_tools` is asked about all the same. |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |
 | `surface` | `modal` / `chat` | `modal` | Where the approval prompt appears. |
 
@@ -687,7 +736,7 @@ Computer and browser**.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `places` | `[]` | Places for this creature alone: `linux.docker`, `linux.wsl`, `linux.direct`, `android`, `windows.background`, `windows.seat`. Empty means those of the settings. |
+| `places` | `[]` | Places for this creature alone: `linux.docker`, `linux.wsl`, `linux.direct`, `android`, `windows.background`, `windows.seat`, `macos.background`. Empty means those of the settings. |
 
 The slash command `/computer` lists the desktops that are kept, `/computer reset`
 starts this creature's desktop over, and `/computer delete <id>` removes one. See the

@@ -10,7 +10,11 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.laboratory.delivery.shelf import host_line
-from kohakuterrarium.session.machines import MACHINE_KEYS, MIRROR_FOLDER, workers_of
+from kohakuterrarium.session.machines.holder import (
+    MACHINE_KEYS,
+    MIRROR_FOLDER,
+    workers_of,
+)
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -65,11 +69,12 @@ class Deletion:
 
 
 def describe_deletion(
-    session_name: str, session_dir: Path | None = None
+    session_name: str, session_dir: Path | None = None, *, shared: bool | None = None
 ) -> dict[str, Any] | None:
     """What deleting a session concerns; ``None`` when there is no such session.
 
-    ``shown_elsewhere`` says that another session may show its files, so they stay.
+    ``shown_elsewhere`` says that another session may show its files, so they stay;
+    ``shared`` gives it when it is known.
     """
     session_dir = session_dir or default_session_dir()
     targets = session_targets_of(session_name, session_dir)
@@ -78,10 +83,12 @@ def describe_deletion(
     files, size = count_files(targets)
     copies = worker_copies(targets, session_dir)
     nodes = [copy.node for copy in copies]
+    if shared is None:
+        shared = is_shared(targets) if copies else shown_elsewhere(targets)
     return {
         "files": files,
         "bytes": size,
-        "shown_elsewhere": is_shared(targets) if copies else shown_elsewhere(targets),
+        "shown_elsewhere": shared,
         "pearls": len(set().union(*map(_pearl_ids, targets))),
         "node": ", ".join(nodes),
         "nodes": nodes,

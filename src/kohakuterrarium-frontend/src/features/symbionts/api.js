@@ -6,7 +6,7 @@ import { OUTLIVES_PAGE } from "@/platform/api/outlivesPage"
 const one = (id, path = "") => `/symbionts/${encodeURIComponent(id)}${path}`
 
 export const symbiontsAPI = {
-  /** `{symbionts: [{id, name, left, here, waiting, last_seen, unread, open_work, questions}], invitations: [{guest_id, expires_at}]}` */
+  /** `{symbionts: [{id, name, left, here, waiting, deaf_since, works, unheard, last_seen, unread, open_work, questions}], invitations: [{guest_id, expires_at}]}` */
   async list() {
     return (await api.get("/symbionts")).data
   },

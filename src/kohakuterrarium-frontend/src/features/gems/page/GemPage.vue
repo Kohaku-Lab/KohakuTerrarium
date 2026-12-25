@@ -2,10 +2,11 @@
   <div ref="rootEl" class="kt-tap kt-v2 kt-v2-canvas kt-pane h-full flex flex-col overflow-hidden" data-test="gem-page">
     <header class="kt-v2-chrome kt-v2-tabbar shrink-0 px-6 tight:px-4 pt-3">
       <div v-if="gem" class="flex items-center gap-3 flex-wrap">
-        <GemFace :look="gem.look" :state="gem.state" :size="44" :figure="72" :class="{ 'mt-4': looksShown }" />
+        <GemFace :look="gem.look" :state="gem.state" :gem="gem" :size="44" :figure="72" :class="{ 'mt-4': looksShown }" />
         <div class="flex-1 min-w-40">
           <h1 v-if="!isCompact" class="m-0 truncate kt-text-emphasis leading-[1.375rem] font-semibold text-warm-800 dark:text-warm-100">{{ gem.name }}</h1>
           <p class="m-0 kt-text-body" :class="gem.state === 'working' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-600 dark:text-warm-400'" data-test="gem-state">{{ stateText }}</p>
+          <p v-if="used?.tokens" class="m-0 kt-text-caption text-warm-600 dark:text-warm-400" :title="costNotes" data-test="gem-used">{{ usedText }}</p>
         </div>
         <div v-if="gem.state !== 'elsewhere'" class="flex items-center gap-1 tight:w-full tight:flex-wrap">
           <button type="button" :class="[QUIET, 'tight:flex-auto']" :disabled="gem.state === 'working' || node.isStopped" data-test="gem-wake" @click="wake"><span class="i-carbon-sunrise shrink-0" />{{ t("gems.page.wake") }}</button>
@@ -14,12 +15,12 @@
           <button type="button" class="h-9 px-3.5 rounded-lg bg-iolite text-white hover:bg-iolite-shadow flex items-center justify-center gap-1.5 kt-text-body font-medium whitespace-nowrap tight:flex-auto disabled:opacity-50" :disabled="node.isStopped" data-test="gem-talk" @click="talk"><span class="i-carbon-chat shrink-0" />{{ t("gems.page.talk") }}</button>
         </div>
       </div>
-      <nav class="mt-2 flex" role="tablist">
+      <nav class="mt-2 flex" role="tablist" :aria-label="gem?.name || 'Gems'">
         <button v-for="one in views" :key="one" type="button" role="tab" :aria-selected="view === one" class="kt-v2-tab h-9 px-4 kt-text-body" :class="view === one ? 'kt-v2-tab--active text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-400'" :data-control="{ settings: 'gem.settings' }[one]" :data-test="`gem-view-${one}`" @click="view = one">{{ t(`gems.page.${one}`) }}</button>
       </nav>
     </header>
     <div class="flex-1 min-h-0 flex">
-      <main :key="view" class="flex-1 min-w-0 overflow-y-auto overscroll-contain px-6 tight:px-4 py-5">
+      <div :key="view" data-test="gem-view" class="flex-1 min-w-0 overflow-y-auto overscroll-contain px-6 tight:px-4 py-5">
         <p v-if="error && !serverSilent && !node.isStopped" class="m-0 mb-3 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
         <p v-if="gem?.failures" class="m-0 mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-failed">
           <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: troubleText(gem.trouble, t) }) }} <button v-if="auth.mayChangeHost && ['model', 'key', 'address'].includes(gem.trouble?.kind)" type="button" :class="LINK" data-test="gem-connect" @click="connectModel({ from: { kind: 'gem', id: `gem:${id}`, name: gem.name }, then: wake })">{{ t("gems.setup.connect") }}</button>
@@ -30,7 +31,7 @@
           <GemWork v-else-if="view === 'list'" :items="work" :soon="soon" v-on="onWork" />
           <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @chat-begun="beginChat = false" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
         </template>
-      </main>
+      </div>
       <aside v-if="!oneColumn && gem && view === 'diary'" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><GemWork :items="work" :soon="soon" v-on="onWork" /></aside>
     </div>
   </div>
@@ -40,6 +41,7 @@
 import { ElMessageBox } from "element-plus"
 import { computed, ref, watch } from "vue"
 
+import { formatTokens } from "@/design/format/usage"
 import { useNarrow } from "@/design/split/useNarrow"
 import { useDensity } from "@/platform/device/useDensity"
 import { gemsAPI } from "@/features/gems/api"
@@ -60,6 +62,8 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { filesAPI } from "@/platform/api/api"
+import { costIn } from "@/platform/cost/cost"
+import { useCostWords } from "@/platform/cost/costWords"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { saveBlob } from "@/platform/clipboard/clipboardMedia"
@@ -84,7 +88,7 @@ const auth = useAuthStore()
 const gems = useGemsStore()
 const node = useNodeProcessStore()
 const conversations = useConversationsStore()
-const { gem, entries, more, work, unopened, loaded, error, gone, loadOlder, act, leave, markOpened } = useGem(props.id)
+const { gem, entries, more, work, used, unopened, loaded, error, gone, loadOlder, act, leave, markOpened } = useGem(props.id)
 
 const view = ref("diary")
 // Somebody asked for a chat app: the page goes there, once.
@@ -111,6 +115,10 @@ const stateText = computed(() => {
   return t("gems.page.next", { when, why: whyText(next.why, t) })
 })
 
+const costWords = useCostWords()
+const cost = computed(() => costWords(costIn(used.value, used.value.tokens), 2))
+const usedText = computed(() => t("gems.page.used", { days: used.value.days, tokens: formatTokens(used.value.tokens), cost: cost.value.main.text }))
+const costNotes = computed(() => cost.value.notes.map((one) => one.text).join(" · ") || undefined)
 // A new entry of the list wakes it, unless it rests.
 const soon = computed(() => ["working", "waiting"].includes(gem.value?.state) && !node.isStopped)
 

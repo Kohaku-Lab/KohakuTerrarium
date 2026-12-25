@@ -145,7 +145,7 @@ async def test_an_answer_to_a_command_comes_by_the_one_reader(keyboard, kind, an
     module, asked = await _asking(kind)
     reading = asyncio.create_task(module.get_input())
     keyboard.type(answer)
-    assert (await asyncio.wait_for(asked, 5)).output == "Cancelled."
+    assert (await asyncio.wait_for(asked, 5)).output == "cancelled"
     keyboard.type("ordinary")
     assert (await asyncio.wait_for(reading, 5)).content == "ordinary"
     assert keyboard.reads == 2
@@ -155,11 +155,11 @@ async def test_the_end_of_the_terminal_answers_with_nothing(keyboard):
     module, asked = await _asking()
     keyboard.type(None)
     assert await module.get_input() is None
-    assert (await asyncio.wait_for(asked, 5)).output == "Cancelled."
+    assert (await asyncio.wait_for(asked, 5)).output == "cancelled"
     late = module.render_command_data(
         UserCommandResult(data={"type": "confirm"}), "confirm"
     )
-    assert (await asyncio.wait_for(late, 5)).output == "Cancelled."
+    assert (await asyncio.wait_for(late, 5)).output == "cancelled"
 
 
 @pytest.mark.parametrize("stop", [True, False])
@@ -178,7 +178,7 @@ async def test_a_question_left_by_a_stop_or_a_cancel_makes_room(keyboard, stop):
     await asyncio.sleep(0)
     reading = asyncio.create_task(module.get_input())
     keyboard.type("n")
-    assert (await asyncio.wait_for(again, 5)).output == "Cancelled."
+    assert (await asyncio.wait_for(again, 5)).output == "cancelled"
     await module.stop()
     assert await asyncio.wait_for(reading, 5) is None
 

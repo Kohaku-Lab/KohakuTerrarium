@@ -102,3 +102,15 @@ def test_a_question_is_asked_once_and_stays_until_its_answer_is_taken(
     assert router.replies == ["allow_once"]
     assert overlay.visible is open_still
     assert overlay.pending_event_ids == ({"e1"} if open_still else set())
+
+
+def test_whether_a_tool_may_run_is_asked_in_the_language_of_the_user(monkeypatch):
+    monkeypatch.setenv("LC_ALL", "zh_TW.UTF-8")
+    ids = ("allow_once", "allow_session", "deny", "never_ask")
+    overlay = BusInteractiveOverlay(Router)
+    payload = {"prompt": "Allow tool: bash?", "tool": "bash", "always": "bash"}
+    payload["options"] = [{"id": one, "label": f"english {one}"} for one in ids]
+    overlay.open(OutputEvent("confirm", id="e1", interactive=True, payload=payload))
+    shown = _text(overlay)
+    assert "允許它" in shown
+    assert "Allow" not in shown and "english" not in shown

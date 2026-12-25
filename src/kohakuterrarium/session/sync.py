@@ -42,14 +42,14 @@ from kohakuterrarium.session.channel_sync import (
 )
 from kohakuterrarium.session.drives.changes import Written, watch_rows
 from kohakuterrarium.session.json_safe import json_safe
-from kohakuterrarium.session.machines import (
+from kohakuterrarium.session.machines.holder import (
     HOST_KEYS,
     MACHINE_KEYS,
     TEAM_KEY,
     ends_left_by,
     workers_of,
 )
-from kohakuterrarium.session.parts import (
+from kohakuterrarium.session.machines.parts import (
     COMPLETE_KEY,
     PART_KEY,
     branch_of,
@@ -61,6 +61,7 @@ from kohakuterrarium.session.output.text_buffer import (
     cut_off_texts,
     record_cut_off_texts,
 )
+from kohakuterrarium.session.named import NAME_BY_KEY, named_by_user
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.state_sync.receive import StateReceiver
@@ -76,6 +77,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.store.records.guests import GUESTS
 from kohakuterrarium.session.store.records.questions import OPEN_QUESTIONS
 from kohakuterrarium.session.store.records.key_order import (
     event_in_order,
@@ -921,11 +923,13 @@ def _told_meta(store: SessionStore) -> dict[str, Any]:
 
 
 def _choices(store: SessionStore) -> dict[str, Any]:
-    """Which branch each creature shows, its settings, and what it asks the user."""
+    """Which branch each creature shows, its settings, what it asks the user, and who
+    visits the session from outside."""
     return {
         _VIEWS_KEY: saved_branch_views(store),
         _SETTINGS_KEY: saved_settings(store),
         OPEN_QUESTIONS: store.open_questions_noted(),
+        GUESTS: store.guests_noted(),
     }
 
 
@@ -1234,6 +1238,9 @@ class SessionMirrorWriter:
                 store.meta.setdefault("on_node", sender)
             if (team := self._teams.pop(session_id, None)) is not None:
                 _set_team(store, team)
+            if named_by_user(store.meta) and not named_by_user(meta):
+                # A person gave it that name here, while its machine knew nothing of it.
+                meta = {k: v for k, v in meta.items() if k not in ("name", NAME_BY_KEY)}
             keep_branch_views(store, views)
             keep_settings(store, settings)
         except Exception:  # pragma: no cover - mirroring must not affect the source

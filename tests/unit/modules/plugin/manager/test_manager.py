@@ -153,7 +153,7 @@ class TestHooks:
 
 
 class TestCollectors:
-    def test_a_broken_plugin_and_one_that_is_off_add_nothing(self):
+    async def test_a_broken_plugin_and_one_that_is_off_add_nothing(self):
         def told(name, priority=50, value=None):
             return _plugin(
                 name,
@@ -161,7 +161,7 @@ class TestCollectors:
                 get_prompt_content=value and value.upper(),
                 contribute_commands=value and {value: "command"},
                 contribute_user_commands=value and {value: SimpleNamespace()},
-                contribute_termination_check=(lambda self: value),
+                contribute_termination_check=lambda self: value and value.upper,
                 runtime_services=value and {value: 1},
                 contribute_tools=value and [value],
             )
@@ -181,13 +181,18 @@ class TestCollectors:
             told("late", 90, "b"), told("early", 10, "a"), told("empty"), broken, off
         )
         manager.disable("off")
+        await _load(manager)
         assert manager.collect_prompt_contributions(PluginContext()) == ["A", "B"]
         assert {
             name: command
             for _, commands in manager.collect_commands()
             for name, command in commands.items()
         } == {"a": "command", "b": "command"}
-        assert manager.collect_termination_checkers() == [("early", "a"), ("late", "b")]
+        checkers = manager.collect_termination_checkers()
+        assert [(name, check()) for name, check in checkers] == [
+            ("early", "A"),
+            ("late", "B"),
+        ]
         assert manager.collect_runtime_services(None) == {"a": 1, "b": 1}
         assert manager.collect_contributed_tools() == [("early", "a"), ("late", "b")]
         commands = manager.collect_user_commands()
@@ -313,6 +318,7 @@ class TestLoading:
                 for priority, name in enumerate(("first", "middle", "last"))
             )
         )
+        await _load(manager)
         await manager.unload_all()
         assert order == ["last", "middle", "first"]
 

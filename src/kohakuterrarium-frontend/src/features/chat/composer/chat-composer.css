@@ -6,6 +6,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  max-height: 32vh;
+  margin-bottom: 0.5rem;
+  overflow-y: auto;
+}
+
+.kt-chat-composer__attachments + .kt-given-notes {
   margin-bottom: 0.5rem;
 }
 
@@ -28,6 +34,12 @@
   text-overflow: ellipsis;
   unicode-bidi: plaintext;
   white-space: nowrap;
+}
+
+.kt-chat-composer__size {
+  flex: none;
+  color: var(--kg-muted);
+  font-size: var(--kt-fs-micro);
 }
 
 .kt-chat-composer__shell {

@@ -23,6 +23,7 @@ tags:
 - [備份與搬家](back-up-and-move.md)：複製 KT、換新電腦，以及換了位置的資料夾。
 - [費用](cost.md)：一個工作階段花了多少，以及怎麼少花一點。
 - [終端機指令](terminal-commands.md)：一行指令安裝、`kt-ui` 與它的啟動畫面、關掉終端機後仍繼續的工作階段。
+- [在腳本裡使用 KT](scripts.md)：從 shell 腳本、CI、cron 或 PowerShell 交給生物一件任務，取得回答與結束碼。
 - [終端機介面](ktui.md)：ktui 的頁面、按鍵與指令。
 
 <a id="撰寫"></a>
@@ -30,6 +31,7 @@ tags:
 ## 做生物，讓它們工作
 
 - [設定檔](configuration.md)：依你想做的事，說明生物的設定檔怎麼寫。
+- [養一隻生物](raising-creatures.md)：在 Studio 說出它要做什麼、試用、說哪裡不對，然後執行。
 - [做一隻生物](creatures.md)：寫提示詞、選工具、子代理和模型，再分享給別人。
 - [生態瓶](terrariums.md)：讓好幾隻生物一起工作：頻道、輸出接線，以及在執行中增加或減少成員。
 - [組合代數](composition.md)：用 `>>`、`&`、`|`、`*` 把 agent 和函式串起來。
@@ -69,6 +71,7 @@ tags:
 - [提案](proposals.md)：回答生物的問題，看它交出來的東西，指出要改的地方。
 - [貼圖](stickers.md)：傳送貼圖、讓 Gems 用貼圖回答，以及製作自己的貼圖包。
 - [聊天小工具](chat-widgets.md)：回答裡的圖表和按鈕、生物怎麼使用 `canvas`，以及套件自己的小工具。
+- [從 2.2 到 3.0](from-2-to-3.md)：為 2.2 寫的套件、生物或程式要改什麼。
 - [UI 擴充](ui-extensions.md)：在網頁介面加入自己的分頁和面板。
 - [套件](packages.md)：安裝套件，以及發布自己的。
 - [用伺服器提供 KT](serving.md)：用 `kt web`、`kt app` 或 `kt serve` 打開網頁介面和 API。
@@ -84,6 +87,7 @@ tags:
 - [應用程式更新](app-update.md)：桌面應用程式與一行安裝怎麼更新自己。
 - [前端版面](frontend-layout.md)：網頁介面裡，一個工作階段有哪些頁面。
 - [同時看兩個對話](multi-chat.md)：在第一個對話旁邊打開第二個。
+- [把檔案交給生物](giving-files.md)：圖片、文件和其他檔案，模型各會收到什麼。
 - [並排顯示分頁](split-tabs.md)：把好幾個分頁並排。
 - [網頁聊天的斜線指令](web-chat-slash-commands.md)
 - [命令列與網頁對照](cli-and-ui-equivalents.md)：每個 `kt` 指令在網頁上的位置。

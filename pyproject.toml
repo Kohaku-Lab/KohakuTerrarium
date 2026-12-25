@@ -69,6 +69,9 @@ dependencies = [
     "websockets>=10.4",
     # API auth (L4 multi-user accounts); used only under api/auth/.
     "bcrypt>=4.0.0",
+    # Seals notifications for closed pages (Web Push); used only under api/push/. The
+    # floor is what Chaquopy has.
+    "cryptography>=42.0.0",
     # QR codes for `kt admin show-host-qr` (tiny, no PIL transitive).
     "segno>=1.6.0",
     # Web tools
@@ -172,7 +175,7 @@ keychain = [
 # ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
 # one-line installers include it.
 ktui = [
-    "kohakutui>=0.3.10",
+    "kohakutui>=0.3.12",
 ]
 
 full = [
@@ -207,14 +210,17 @@ exclude = ["kohakuterrarium-frontend*"]
 
 [tool.setuptools.package-data]
 "kohakuterrarium.builtin_skills" = ["**/*.md"]
+"kohakuterrarium.builtins.module_words" = ["*.json"]
 "kohakuterrarium.builtins.subagents" = ["*.md"]
 "kohakuterrarium.studio.gems" = ["creature/*"]
+"kohakuterrarium.studio.raising.keeper" = ["creature/*"]
 "kohakuterrarium.studio.manage.point" = ["controls.json"]
 "kohakuterrarium.computer.linux.system" = ["Dockerfile", "*.sh", "tint2rc"]
 "kohakuterrarium.computer.windows.seat" = ["*.ps1"]
 "kohakuterrarium.computer.windows.seat.holder" = ["*.ps1"]
 "kohakuterrarium.api.remote_access.agents.signin" = ["page.html"]
 "kohakuterrarium.api.remote_access.pairing" = ["page.html"]
+"kohakuterrarium.launcher" = ["*.ps1"]
 "kohakuterrarium.looks" = ["looks.json"]
 "kohakuterrarium.llm.sign_in" = ["page.html"]
 "kohakuterrarium.studio.editors" = ["templates_data/*.j2"]

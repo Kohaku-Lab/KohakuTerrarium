@@ -67,10 +67,6 @@ describe("StudioRailNav", () => {
     await w.find("[data-test='studio-rail-module-tools-echo']").trigger("click")
     expect(route.value).toEqual({ view: "module", kind: "tools", name: "echo" })
     await w.find("[data-test='studio-rail-new']").trigger("click")
-    expect(route.value).toEqual({ view: "new" })
-    await w.find("[data-test='studio-rail-new-creature']").trigger("click")
-    expect(route.value).toEqual({ view: "new", kind: "creatures" })
-    await w.find("[data-test='studio-rail-overview']").trigger("click")
     expect(route.value).toEqual({ view: "overview" })
     w.unmount()
   })
@@ -108,6 +104,22 @@ describe("StudioRailNav", () => {
     await flushPromises()
     expect(api.workspaceAPI.open).toHaveBeenLastCalledWith("/picked")
     expect(JSON.parse(localStorage.getItem("kt.studio.workspace"))).toBe("/picked")
+    w.unmount()
+  })
+
+  it("leads from a project of one's own to the one of the server", async () => {
+    const summary = { ...SUMMARY, ref_prefix: null, own_project: true }
+    useStudioWorkspaceStore().summary = summary
+    const servers = { ...summary, root: "/server", ref_prefix: "@", is_project: false }
+    api.workspaceAPI.open.mockResolvedValue(servers)
+    const w = mount(StudioRailNav, { attachTo: document.body })
+    const shown = () => w.get("[data-test='studio-ws-switch']").text()
+    expect(shown()).toBe("studioApp.ws.mine")
+    await w.get("[data-test='studio-ws-switch']").trigger("click")
+    await w.get("[data-test='studio-ws-server']").trigger("click")
+    await flushPromises()
+    expect(api.workspaceAPI.open).toHaveBeenLastCalledWith("@/")
+    expect(shown()).toBe("studioApp.ws.server")
     w.unmount()
   })
 

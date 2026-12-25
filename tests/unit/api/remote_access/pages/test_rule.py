@@ -1,6 +1,10 @@
+from urllib.parse import urlencode
+
 import pytest
 
-from kohakuterrarium.api.remote_access.pages.rule import foreign_page
+from kohakuterrarium.api.remote_access.pages.rule import foreign_page, page_after_share
+
+SITE = "https://evil.example"
 
 
 def _scope(host, *origins):
@@ -57,3 +61,26 @@ def test_a_forwarded_name_does_not_make_a_page_the_own_one():
     scope = _scope("localhost:8001", "https://evil.example")
     scope["headers"].append((b"x-forwarded-host", b"evil.example"))
     assert foreign_page(scope) == "https://evil.example"
+
+
+@pytest.mark.parametrize(
+    "value, headers, page",
+    [
+        (r"\\far\share\a.png", {}, "null"),
+        ("//far/share/a.png", {"referer": "https://evil.example/x"}, SITE),
+        ("file://far/share/a.png", {}, "null"),
+        ("file:////far/share/a.png", {}, "null"),
+        # Its own page at another address, a program, and what lies on this computer.
+        (r"\\far\share\a.png", {"referer": "http://127.0.0.1:5173/"}, None),
+        (r"\\far\share\a.png", {"sec-fetch-site": "same-origin"}, None),
+        ("C:/a.png", {}, None),
+        ("/home/a.png", {}, None),
+        ("file:///C:/a.png", {}, None),
+    ],
+)
+def test_a_picture_of_a_website_opens_no_network_folder(value, headers, page):
+    scope = _scope("localhost:8001")
+    sent = {"sec-fetch-site": "cross-site", **headers}
+    scope["headers"] += [(k.encode(), v.encode()) for k, v in sent.items()]
+    scope["query_string"] = urlencode({"path": value}).encode()
+    assert page_after_share(scope) == page

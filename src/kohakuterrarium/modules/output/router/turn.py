@@ -154,7 +154,8 @@ class TurnObserver(BaseOutputModule):
         """The turn's ``number``, state and times, the ``job`` it runs now, by name, the
         ``ask`` it waits with (``WidgetService.pending_question``), all its open
         ``questions`` of the tool ``ask``, the model's service it waits for
-        (``OutageDesk.told``), since when, and how long it waited before.
+        (``OutageDesk.told``), since when, how long it waited before, and when a person
+        last asked it for something (``asked_at``).
         """
         started_at, ended_at = self.started_at, self.ended_at
         job_name = ask = None
@@ -197,11 +198,11 @@ class TurnObserver(BaseOutputModule):
             "outage": agent.outage.told() if state == "running" else None,
             "waits_since": self.waits_since if state == "running" else None,
             "waited_s": round(self.waited_s, 1),
+            "asked_at": getattr(agent, "person_asked_at", None),
         }
 
 
 def _has_queued_results(agent: Any) -> bool:
     return any(
-        env.event.type in ("tool_complete", "subagent_output")
-        for env in agent._event_inbox._dq.copy()
+        env.event.type == "tool_complete" for env in agent._event_inbox._dq.copy()
     )

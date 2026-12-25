@@ -18,8 +18,8 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 
 | 名称 | Priority | Hooks | 实现 |
 |------|----------|-------|------|
-| [`sandbox`](#sandbox) | 1 | `pre_tool_execute`、`runtime_services`、`on_load` | 文件 / 网络 / 子进程能力闸门。 |
-| [`budget`](#budget) | 5 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 轮次 / 工具调用 / 墙钟预算记账。 |
+| [`sandbox`](#sandbox) | 90 | `pre_tool_execute`、`runtime_services`、`on_load` | 文件 / 网络 / 子进程能力闸门。 |
+| [`budget`](#budget) | 5 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 轮次 / 工具调用 / 墙钟预算记账。 |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 阻挡一直以同样方式失败的工具调用；结束反复发出被拒绝调用的轮次。 |
 | [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：让 Agent 持续处理任务、自行唤醒，直到任务完成的模式。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 Token LLM 调用之后触发 context 压缩。 |
@@ -28,11 +28,15 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`、`pre_llm_call` | 行内 UI：回答里的 `<ui>` 组件（渲染器 `kt.ui`）。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：Agent 提出视图修改，由用户套用（渲染器 `kt.view`）。默认关闭。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六个 `browser_*` 工具驱动的交互式 Chromium。 |
-| [`computer`](#computer) | 0 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 与 `computer_do` 操作。 |
-| `goal` | 50 | `contribute_user_commands`、`get_prompt_content` | `/goal`：生物会跨越许多轮持续进行的事。见 [驱力与 /goal](../guides/goal.md)。 |
+| [`computer`](#computer) | 50 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 与 `computer_do` 操作。 |
+| `goal` | 50 | `contribute_user_commands` | `/goal`：生物会跨越许多轮持续进行的事。见 [驱力与 /goal](../guides/goal.md)。 |
 | `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gems](../guides/gems.md) 的工具（`kt_*`）与提示词。由 KT server 为 Gems 打开；在其他生物里不增加任何东西。 |
 
-`pre_*` hook 由 priority 低的先运行。上面的顺序是默认的注册顺序。
+priority 低的先运行，`pre_*` 和 `post_*` hook 都一样。一个工具调用依次经过 `browser`、`budget`、`repeat_guard`、你自己的插件（没写就是 50）、`sandbox`，最后是 `permgate`。因此 `sandbox` 判断的是工具真正收到的参数，前面的插件改写过也一样；而只有其他插件都没拒绝的调用才会来问你。会改写参数的插件请用低于 90 的 priority，只观察的插件用高的，例如 1000。
+
+子代理有 `repeat_guard`、它自己那一项里的插件，以及父代理 `default_plugins` 里的插件。父代理的 `sandbox` 与 `permgate` 也会判断它的调用；父代理其他插件的提示词和 hook 不会到它那里。
+
+插件没有的选项不会有任何作用，启动时会说出来，并指出你可能想写的名称。
 
 `computer`、`persistent`、`repeat_guard`、`ui.apps` 与 `ui.declarative` **默认打开**，生态瓶里每只生物的 `goal` 也是；其他插件默认关闭。`computer` 在设置里打开一个地方之前不加入任何东西。`persistent` 只有在用户用 `/persistent on` 打开模式期间才加入提示词与工具。`repeat_guard` 不加入提示词，也不加入工具；两个 `ui.*` 在连着的客户端画得出它们的渲染器之前不加入任何东西，所以无头的生物不会从它们得到提示词或工具。在 `plugins:` 里加一项就能关闭：
 
@@ -134,11 +138,9 @@ plugins:
   回答，重新启用后交出的是同一组对象。使用方可以依
   `kohakuterrarium.modules.sandbox` 的 `NetworkPolicy` 与 `WritePolicy`
   接口标注类型。
-- **哪些工具调用看得到**：工具调用拿到的是创建其工具 context 的插件管理器
-  的服务。context-fork 子代理的调用拿到父 Agent 的对象，并且也会经过
-  父 Agent 的 sandbox 检查。一般子代理的工具 context 由父 Agent 创建，
-  所以它的调用带着父 Agent 的服务，而它的 hook 只经过它自己的插件；设置
-  在子代理本身的 sandbox 会管制这些 hook，但不会把服务发布给它的工具。
+- **哪些工具调用看得到**：生物与它的子代理的每次工具调用。子代理的每次调用也会经过
+  生物的 sandbox 检查。设置在子代理本身的 sandbox 会加上它自己的规则：它的工具拿到的
+  服务在每个方面都取两者中较严的一方。
 - **子进程闸门**：插件通过 `runtime_services()` 发布 `subprocess_runner` 服务。需要启动子进程的工具（`bash` 等）从 `ToolContext.runtime_services` 取用。交给 `asyncio.create_subprocess_exec` 之前，runner 会拒绝：`syscall=pure` 时的一切启动、`syscall=fs` 且 `fs_write=deny` 时的一切启动，以及 `network=deny` 时含有网址或启动已知网络程序（`curl`、`git`、`pip`、`python`……）的命令。命令在生物文件夹以外的地方运行时，工具会传入 `workspace=<生物的文件夹>`：不论命令在哪里运行，可写范围都属于那个文件夹。
 - **核心层的写入限制**（macOS 与 Linux）：runner 启动每个命令时，让系统核心限制它与它启动的所有进程，不论它们做什么。调用 `shutil.rmtree(os.environ["HOME"])` 的脚本会得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允许写入生物的工作文件夹、系统暂存目录、用户缓存（`~/.cache`、`~/Library/Caches`、`~/.npm`）与 `/dev`；`deny` 只允许 `/dev`；`broad` 全部允许。之后 `fs_deny` 的路径变成不可写，它们上层的目录条目也一样，所以无法靠改名上层目录把被拒绝的路径移走。`fs_write_allow` 的条目重新可写，所以 `~/.ssh/sockets`（ssh 连接共享）或 `~/.config/gcloud` 这种小范围的例外，在上层被拒绝时仍然有效。`fs_write=workspace` 时，`write` / `edit` 的检查接受相同的目录。
   - **macOS** 在 `sandbox-exec` 下以 Seatbelt 配置文件运行命令。会在沙箱外运行工作的启动器（`open`、`osascript`、`launchctl` 与 LaunchServices / Apple Events 服务）会被拒绝；连到 Docker（Desktop、Colima、OrbStack）、Podman、GNU screen、tmux（包括 `TMUX_TMPDIR`）与 iTerm2 控制 socket 的连接也一样，因为它们会运行不受限制的命令。这是一份拒绝列表：其他本机 unix socket 仍连得到，因为默认全部拒绝也会切断 DNS（`mDNSResponder`）与 `ssh-agent`。
@@ -149,6 +151,39 @@ plugins:
   在新 workload 上做第一轮发现。
 - **热重设**：调用插件的 `refresh_options()` 会重建内部能力结构；
   随后的 `pre_tool_execute` 调用看到的就是新政策，无须重启。
+
+### 每条规则管到哪里
+
+生物碰到文件、主机或程序的每一种途径，以及由什么决定。“命令规则”指关于程序的规则：`syscall`、`fs_write=deny` 搭配 `syscall=fs`，以及 `network=deny` 时含有网址或已知网络程序的命令。
+
+| 途径 | 文件 | 网络 | 程序 |
+|---|---|---|---|
+| 文件与 notebook 工具、`grep`、`glob`、`tree` | 路径 | – | – |
+| `bash`、`python` | 写入的内容（核心能限制时） | 命令规则；macOS 上还有 `host_api` | 命令规则 |
+| `web_fetch`、`web_search`、`browser_*`、图片与视频工具 | 送出或存下的文件 | 每个主机 | – |
+| `ask`（展示的文件）、`group_add_node`（以文件夹当设置）、Gems 送出的文件 | 路径 | – | – |
+| 有自己桌面的电脑（Docker、WSL、Android） | Docker 与 WSL 的项目文件夹：`fs_read`、`fs_write`、`fs_deny` | `network`；`open` 步骤里的网址 | `run` 与 `open`：命令规则 |
+| 使用这台机器的电脑（Windows、Mac、第二个座位、Linux 第二个屏幕） | `open` 步骤里的文件；核心能限制时，Mac 上 `run` 写入的内容，以及 Linux 上的一切写入 | `network=deny` 时这个地方不会打开；步骤里的网址 | `run` 与 `open`：命令规则 |
+| MCP 服务器 | 程序写入的内容（核心能限制时）；`file://` 资源 | 网址、重定向与登录 | 命令规则 |
+| 包里的工具 | 它们声明的：`path_arguments`、`touches` | `url_arguments`、`network_hosts`、`network_access`、`touches` | `subprocess_runner`、`touches` |
+| 子代理 | 以上全部，依生物的规则与它自己的 sandbox，取较严的一方 | 相同 | 相同 |
+| 衍生的生物 | 以上全部，见“衍生的生物” | 相同 | 相同 |
+| 外部的代理（Claude Code、Codex 等） | 它们自己工具的路径 | 它们自己工具的网址；命令规则 | 命令规则，运行前检查 |
+
+能碰到的范围改变时，桌面会重新启动：里面的程序会结束，生物也会被告知。MCP 服务器的程序沿用启动时的规则，但每次调用都会重新检查；工作文件夹改变、而且核心限制着它时，它会重新启动。`os_enforce=require` 时，无法限制程序写入的地方（Windows、Mac、第二个座位）不会打开。
+
+**没有规则管得到的。**sandbox 打开时，设置页会在开关下方列出；看某只生物时会列出它自己的工具、插件与服务器的名字：
+
+- 命令读了哪些文件，以及除了写在命令里的网址以外连到哪些主机；
+- 在 Windows 上，以及 `os_enforce=off` 时，命令写了什么；
+- 什么都没声明的包工具，以及所有包里的插件：它们的代码在 KohakuTerrarium 里面运行；
+- MCP 服务器自己读了什么、连到哪里，以及它的工具参数里的路径；
+- 在屏幕上的程序里点击和按键做了什么；允许列表与 `host_api` 在桌面里面不起作用，只有 `network=deny` 会关掉它的网络；
+- 模型供应商在自己的电脑上运行的工具；
+- 外部代理运行的命令会先检查，但没有核心规则限制它；
+- 回答里的链接与图片，由你的浏览器在你看的时候加载。
+
+桌面启动时还不存在的路径，在里面不会被遮住。
 
 ### 设置示例
 
@@ -194,10 +229,7 @@ plugins:
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 总工具调用数上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型调用所花秒数的上限；不含工具与等待审批的时间。 |
 
-任何轴跨越 hard 阈值时，下一个 `pre_tool_execute` /
-`pre_llm_call` / `pre_subagent_run` 会抛 `PluginBlockError`，错误消息
-点出哪个轴。跨过 soft 阈值时则注入警告，让 LLM 在 hard 阈值之前主动
-收尾。
+到达一个轴的 soft 时，模型会在最新的消息旁边读到提醒。到达 hard 之后，每个工具调用和子代理都会被拒绝，消息会说是哪个轴；模型就用手上有的东西回答，它仍然可以被询问。同一个回答里的调用是一起开始的，所以只要第一个还有额度，就会全部运行。
 
 ### 状态
 
@@ -361,9 +393,9 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 
 | Option | 类型 | 默认 | 用途 |
 |--------|------|------|------|
-| `gated_tools` | list[str] | `[]` | 需要批准的工具。空列表 = 每个工具；`"*"` 也符合每个工具。 |
+| `gated_tools` | list[str] | `[]` | 需要批准的工具。空列表 = 每个工具；`"*"` 也符合每个工具。`ask` 本身就是在问用户，只有写出名称时才需要批准。 |
 | `allowlist` | list[str] | `[]` | 永远不需要批准的工具，即使也列在 `gated_tools` 里。 |
-| `skip_unchanging` | bool | `false` | 不询问不改动任何东西的调用（工具类上的 `changes_nothing`，或单次调用的 `only_reads(args)`）：读取、搜索、笔记、消息、只是给你看的内容（`canvas`），以及 `group_channel` 的读取。写在 `gated_tools` 里的工具照样询问。 |
+| `skip_unchanging` | bool | `false` | 不询问不改动任何东西的调用（工具类上的 `changes_nothing`，或单次调用的 `only_reads(args)`）：读取、搜索、笔记、消息、只是给你看的内容（`canvas`），以及队伍里谁听得到谁（`group_channel`、`group_wire`）。加入生物仍会询问。写在 `gated_tools` 里的工具照样询问。 |
 | `timeout_s` | float | null | 等待用户的秒数；null = 一直等。超时没有响应就拒绝。 |
 | `surface` | `modal` / `chat` | `modal` | 批准提示出现的位置。 |
 
@@ -376,7 +408,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 字符会写成跳脱序列。超过 64 KB 的值会截断：该项带有 `truncated: true` 与
 `size`（整个值的字节数），`detail` 在那个值的最后一行写明，整份内容的
 `truncated` 也为 true。选项为 `allow_once`、
-`allow_session`（“Always allow”）、`deny` 与 `never_ask`（“Allow everything, never ask again”）。
+`allow_session`（“这个会话都允许”）、`deny` 与 `never_ask`（“全部允许，以后不再问”）。
 `allow_session` 让整个会话不再询问该工具：其中每只生物与子代理都算，恢复后也一样，它们已经在问的也会放行。
 内容里的 `always` 说明它涵盖什么：该工具本身，或工具的 `allowed_as` 样式，例如每个浏览器工具都是 `browser_*`。
 `never_ask` 让[整个 KT](../guides/asking-before-changes.md) 不再询问。其他任何结果（拒绝、取消、
@@ -393,7 +425,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 
 由带 permgate 的生物衍生出来的生物（`group_add_node`）也运行 permgate，它再衍生的也一样。它以衍生当下衍生者的
 选项为起点，即使自身设置没有启用 permgate。自身设置只能更严格：只有两边都放行
-的工具才不询问，`timeout_s` 取较短的一方。“Always allow”属于会话，对它同样有效。问题出现在
+的工具才不询问，`timeout_s` 取较短的一方。“这个会话都允许”属于会话，对它同样有效。问题出现在
 衍生的生物自己的输出上，生物列表会显示它在等待。没有人能回答时，调用
 会等到 `timeout_s` 到时为止。没有 permgate 的衍生者不传递任何设置。由用户启动的
 生物不受影响。
@@ -501,7 +533,7 @@ plugins:
 
 | 选项 | 默认 | 说明 |
 | --- | --- | --- |
-| `places` | `[]` | 只给这只生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`、`windows.seat`。空的就用设置里的。 |
+| `places` | `[]` | 只给这只生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`、`windows.seat`、`macos.background`。空的就用设置里的。 |
 
 slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生物的桌面重新开始，
 `/computer delete <id>` 删除一个。请见[指南](../guides/computer-use.md)。

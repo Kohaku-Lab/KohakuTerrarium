@@ -51,7 +51,8 @@ from kohakuterrarium.api.deps import (
 from kohakuterrarium.api import node as host_nodes
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import history as persistence_history
-from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
+from kohakuterrarium.api.routes.persistence import summary_edit
+from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.api.routes.persistence import restore_state
 from kohakuterrarium.api.routes.persistence import saved as saved_sessions
 from kohakuterrarium.api.routes.persistence import viewer as persistence_viewer
@@ -70,7 +71,7 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.errors import SessionLockedError, error_text
 from kohakuterrarium.session import run_state
-from kohakuterrarium.session.machines import take_from_worker
+from kohakuterrarium.session.machines.holder import take_from_worker
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
@@ -2210,8 +2211,6 @@ class TestWorkerSessionResume:
         (alpha, graph_id), (bravo, other_id) = sender, receiver
         await service.connect(alpha, bravo, channel="team")
         team = cluster_groups(service)
-        # Nobody uses the other channels any more.
-        heard = {key: n for key, n in service._cross_subs.items() if key[3] == "team"}
         await service.wire_output(alpha, bravo)
         await cluster.stop_worker("w3")
         await wait_until(lambda: "w3" not in service.connected_nodes())
@@ -2275,7 +2274,7 @@ class TestWorkerSessionResume:
                     f"/sessions/{one}/resume", json={"on_node": node}
                 )
                 assert resumed.status_code == 200, resumed.text
-        assert cluster_groups(service) == team and service._cross_subs == heard
+        assert cluster_groups(service) == team
         there = workers["w3"][1].get_creature(bravo)
 
         def read():

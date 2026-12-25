@@ -122,7 +122,7 @@ async def test_without_an_engine_it_says_so():
     async with app.run_test(size=(120, 45)) as pilot:
         await app.push_screen(DriveScreen(None, None, creature_id="alice"))
         await pilot.pause()
-        assert "not available" in words(app.screen.query_one("#drive-status-line"))
+        assert "no drive runtime" in words(app.screen.query_one("#drive-status-line"))
 
 
 def test_saved_settings_keep_what_the_pane_does_not_show():

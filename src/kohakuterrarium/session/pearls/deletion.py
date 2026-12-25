@@ -4,20 +4,18 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.core.slips.model import SLIP_EVENT
-from kohakuterrarium.core.slips.saved import leave_slip, saved_rows
+from kohakuterrarium.core.slips.saved import leave_slip
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.session.machines import HIDDEN_PEARLS
+from kohakuterrarium.session.machines.holder import HIDDEN_PEARLS
+from kohakuterrarium.session.pearls.written import write_out
 from kohakuterrarium.session.pearls.read import (
-    deletions,
-    ever_deleted,
     every_pearl,
     hidden_pearls,
     recorded_version,
     session_agents,
 )
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, deletion_of, own_file
-from kohakuterrarium.session.pearls.told import NOTED_BY, deletion_slip, tells_deletion
+from kohakuterrarium.session.pearls.told import NOTED_BY, deletion_slip
 from kohakuterrarium.session.store.records.artifacts import (
     FileState,
     deleted_state,
@@ -95,6 +93,7 @@ def delete_saved_pearl(
     """
     found = deletion_in(store, agent, pearl_id, version_id)
     _record(store, agent, found.record, recorded=found.recorded)
+    write_out(store)
     delete_files(store, found.files)
 
 
@@ -195,36 +194,6 @@ def record_hidden(store: Any) -> None:
     del store.meta[HIDDEN_PEARLS]
 
 
-def untold_deletions(store: Any, agent: str) -> list[dict[str, Any]]:
-    """The records of deletions that ``agent`` never read of (requires blocking).
-
-    No slip about them waits either: a session may move to another machine, or end,
-    between the record and its slip.
-    """
-    if not ever_deleted(store):
-        return []
-    left = {record["pearl_id"]: record for record in deletions(store, agent)}
-    for row in saved_rows(store, agent):
-        if tells_deletion(row):
-            left.pop(row.get("key"), None)
-    oldest = next(iter(left.values()), None)
-    if oldest is None:
-        return []
-    for event in store.iter_events_reversed(agent):
-        if event.get("type") == SLIP_EVENT and tells_deletion(event):
-            left.pop(event.get("key"), None)
-        if not left or event.get("version_id") == oldest["version_id"]:
-            break
-    return list(left.values())
-
-
-def leave_untold(store: Any, agents: Iterable[str]) -> None:
-    """Have creatures that do not run read of :func:`untold_deletions` (blocking)."""
-    for agent in agents:
-        for record in untold_deletions(store, agent):
-            leave_slip(store, agent, deletion_slip(record), instead_of=NOTED_BY)
-
-
 __all__ = [
     "PearlDeletion",
     "delete_files",
@@ -234,8 +203,6 @@ __all__ = [
     "follow_deletion",
     "hidden_record",
     "hide_pearl",
-    "leave_untold",
     "record_hidden",
     "show_hidden",
-    "untold_deletions",
 ]

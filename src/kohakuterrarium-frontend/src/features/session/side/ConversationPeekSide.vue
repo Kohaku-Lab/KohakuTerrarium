@@ -7,30 +7,27 @@
       <span class="flex-1" />
       <button class="h-6 px-2 rounded kt-text-body text-iolite hover:bg-iolite/10" @click="openInChat">{{ t("side.peek.open") }}</button>
     </div>
-    <div v-if="!isOpen" class="flex-1 flex flex-col items-center justify-center gap-2 kt-text-caption text-warm-400">
-      <span>{{ t("side.peek.notOpen") }}</span>
-      <button class="text-iolite hover:underline" @click="openInChat">{{ t("side.peek.open") }}</button>
-    </div>
-    <ChatTranscriptSection v-else class="flex-1 min-h-0 kt-v2-peek" :messages="windowMessages" :message-offset="windowStart" :total-count="messages.length" :previous-message="windowStart > 0 ? messages[windowStart - 1] : null" :empty-title="t('side.peek.empty')" :can-load-earlier="windowStart > 0" :earlier-count="windowStart" :earlier-label="t('side.peek.earlier', { n: windowStart })" :render-message="renderMessage" @load-earlier="showEarlier" @viewport-ready="onViewport" />
+    <ConversationError :conversation="conversation" class="shrink-0 px-3 py-2" />
+    <ChatTranscript :conversation="conversation" narrow :empty-title="t('side.peek.empty')" :draw="(row, message) => withSenderFiles(message, row)" />
   </div>
 </template>
 
 <script setup>
-import { computed, h, nextTick, provide, watch } from "vue"
+import { computed, onUnmounted, provide, watch } from "vue"
 
-import ChatMessage from "@/features/chat/message/ChatMessage.vue"
+import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
+import ConversationError from "@/features/chat/column/ConversationError.vue"
+import { useConversation } from "@/features/chat/column/useConversation"
 import { CREATURE_NAMES_KEY, SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
-import { useChatRenderWindow } from "@/features/chat/transcript/chatRenderWindow"
-import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
 import { creatureNames } from "@/features/session/model/creatureNames"
 import { tabLabel } from "@/features/session/model/creatureKeys"
-import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
+import { SenderFiles, fileScope, provideConversationFiles, withSenderFiles } from "@/features/session/model/files/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 import { provideSessionScreens } from "@/features/session/side/screen/sessionScreens"
 
-/** A read-only view of another conversation (`payload.key`, a creature or `ch:<name>`) beside the chat, tail-windowed. */
+/** Another conversation (`payload.key`, a creature or `ch:<name>`) to read beside the chat. */
 const props = defineProps({ payload: { type: Object, default: () => ({}) } })
 
 const ctx = useSessionV2()
@@ -48,63 +45,22 @@ provideConversationFiles(ctx, () => key.value, { inSide: true })
 provideSessionScreens(ctx, () => fileScope(ctx, key.value).creature)
 const isChannel = computed(() => key.value.startsWith("ch:"))
 const label = computed(() => (isChannel.value ? key.value.slice(3) : tabLabel(key.value, ctx.chat._rootSourceName)))
-const isOpen = computed(() => (ctx.chat.tabs || []).includes(key.value))
-const messages = computed(() => ctx.chat.messagesByTab?.[key.value] || [])
-const { windowMessages, windowStart, enterHistoryAt, expandHistory, leaveHistory } = useChatRenderWindow(messages, () => `v2-peek:${key.value}`)
+const conversation = useConversation({ chat: ctx.chat, tabKey: computed(() => key.value || null), instanceId: computed(() => `peek:${ctx.sessionId.value}`) })
 
-let viewport = null
-
-function renderMessage(message, context) {
-  const row = h(ChatMessage, {
-    message,
-    prevMessage: context.previousMessage,
-    isFirst: context.isFirst,
-    messageIdx: context.absoluteIndex,
-    isLastAssistant: context.isLastAssistant,
-    endsAnswer: context.endsAnswer,
-    tabId: key.value,
-  })
-  return message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row
-}
-
-function nearBottom() {
-  return !viewport || viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 80
-}
-
-function toBottom() {
-  if (viewport) viewport.scrollTop = viewport.scrollHeight
-}
-
-function onViewport(el) {
-  viewport = el
-  nextTick(toBottom)
-}
-
-function showEarlier() {
-  enterHistoryAt(windowStart.value)
-  expandHistory()
-}
+let ends = null
+watch(
+  key,
+  (shown) => {
+    ends?.()
+    ends = shown ? ctx.chat.showTab(shown) : null
+  },
+  { immediate: true },
+)
+onUnmounted(() => ends?.())
 
 function openInChat() {
   ctx.chat.openTab(key.value)
   ctx.closeSide()
   ctx.setTab("chat")
 }
-
-watch(
-  key,
-  (k) => {
-    leaveHistory()
-    if (k && isOpen.value) ctx.chat.ensureVisibleHistory?.(k)
-    nextTick(toBottom)
-  },
-  { immediate: true },
-)
-// Follow new messages only while the reader is at the bottom.
-watch(
-  () => messages.value.length,
-  () => {
-    if (nearBottom()) nextTick(toBottom)
-  },
-)
 </script>

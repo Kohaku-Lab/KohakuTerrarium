@@ -26,7 +26,7 @@ export default {
     "picture.saveAs": "名前を付けて画像を保存…",
     "picture.openWindow": "新しいウィンドウで開く",
     "picture.unreadable": "この画像を読み込めません。",
-    "picture.saveFailed": "画像を保存できませんでした: {reason}",
+    "picture.saveFailed": "画像を保存できませんでした：{reason}",
   },
   ko: {
     "picture.copy": "이미지 복사",

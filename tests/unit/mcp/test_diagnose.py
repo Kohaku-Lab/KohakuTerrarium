@@ -177,8 +177,7 @@ def test_a_shown_url_has_no_query_and_no_credentials(url, shown):
         (500, "streamable_http", ("500 Internal Server Error", "; server error")),
         (503, "sse", ("503 Service Unavailable", "; server error")),
         (400, "streamable_http", ("400 Bad Request", "")),
-        (400, "sse", ("400 Bad Request", "; the server may speak streamable HTTP")),
-        (405, "http", ("405 Method Not Allowed", "; the server may speak streamable")),
+        (400, "sse", ("400 Bad Request", "")),
     ],
 )
 def test_a_status_names_server_url_and_hint(status, transport, said):

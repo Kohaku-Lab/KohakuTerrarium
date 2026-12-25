@@ -2,29 +2,31 @@
  * One socket that says which server lists changed, shared by every poller.
  *
  * A subscriber names a kind (`open_sessions`, `session:<id>`, …) and is told
- * `watching` (changes are seen from here on), `changed`, and `down` (the
- * socket is gone, so changes go unseen). The socket is open only while the
- * page is visible and something is watched. It carries no content.
+ * `watching` (changes are seen from here on; `true` when the list is as this page was
+ * last told), `changed`, and `down` (changes go unseen). The socket is open only while
+ * the page is visible and something is watched. It carries no content, only a stamp of
+ * each list, by which a list that did not change during a gap is known. The page says over
+ * it where the user is, for notifications on other devices (`tellHere`).
  */
 
-import { watch } from "vue"
+import { effectScope } from "vue"
 
-import { watchRuntimeScope } from "@/platform/scope/runtimeScope"
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
+import { lastingWatch } from "@/platform/reactivity/lastingWatch"
+import { lastingSocket } from "@/platform/ws/lastingSocket"
 import {
   checkLinks,
   doubtServer,
   heardServer,
   linkChecks,
   lookAgain,
+  newerAnswered,
   restServer,
   trustServer,
 } from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const PATH = "/ws/changes"
-const RETRY_MIN_MS = 1000
-const RETRY_MAX_MS = 30000
 /** The server speaks at least every 20 s; after longer silence it is asked. */
 const QUIET_MS = 25000
 const ANSWER_MS = 5000
@@ -32,57 +34,85 @@ const ANSWER_MS = 5000
 export const SILENCE_MS = QUIET_MS + ANSWER_MS
 // One that spoke just now needs no question.
 const FRESH_MS = 3000
+/** So long a list waits for the feed before it is read without it. */
+const COMES_MS = 3000
 
-/** @type {Map<string, Set<{watching: () => void, changed: () => void, down: () => void}>>} */
+/** @type {Map<string, Set<{watching: (same: boolean) => void, changed: () => void, down: () => void}>>} */
 const subscribers = new Map()
+/** Kind → the stamp of its list this page was told last, also before a gap. */
+const told = new Map()
 let accepted = new Set()
-let socket = null
-let open = false
+// Nothing has come on this socket yet.
+let unspoken = false
 let lost = false
-let retryMs = RETRY_MIN_MS
-let retryTimer = null
 let silenceTimer = null
 let heardAt = 0
 let sendQueued = false
-let stopWatches = null
+let linkWatch = null
+/** Tells where the user is; null while nobody can. */
+let whereNow = null
+/** Whether the server knows it, and so has to hear of changes. */
+let saidWhere = false
 
-const visible = () => document.visibilityState === "visible"
+const line = lastingSocket(() => openSocket(PATH), {
+  rests: true,
+  opened() {
+    unspoken = true
+    trustServer()
+    sendWatched()
+    if (saidWhere) sayHere()
+    armSilenceTimer()
+  },
+  message: ({ data }) => onMessage(data),
+  closed(why) {
+    clearTimeout(silenceTimer)
+    if (why === "scope") told.clear()
+    lost = true
+    accepted = new Set()
+    tell([...subscribers.keys()], "down")
+    if (why === "lost") doubtServer()
+    else restServer()
+  },
+})
 
-function tell(kinds, event) {
+/** Whether the feed is about to say what changed during a gap. */
+export const feedComes = () => !accepted.size && line.comes(COMES_MS)
+
+function tell(kinds, event, ...said) {
   for (const kind of kinds)
-    for (const subscriber of [...(subscribers.get(kind) || [])]) subscriber[event]()
+    for (const subscriber of [...(subscribers.get(kind) || [])]) subscriber[event](...said)
 }
 
-function armSilenceTimer(current) {
+function armSilenceTimer() {
   clearTimeout(silenceTimer)
   heardAt = Date.now()
-  silenceTimer = setTimeout(() => ask(current), QUIET_MS)
+  silenceTimer = setTimeout(ask, QUIET_MS)
 }
 
 /** Name the watched kinds again: a socket that works answers. */
-function ask(current) {
+function ask() {
   clearTimeout(silenceTimer)
   sendWatched()
-  silenceTimer = setTimeout(() => lose(current), ANSWER_MS)
-}
-
-/** A dead socket tells of its end late or never, so it counts as closed now. */
-function lose(current) {
-  if (current !== socket) return
-  drop(current)
-  current.close()
-  doubtServer()
-  scheduleRetry()
+  silenceTimer = setTimeout(line.lose, ANSWER_MS)
 }
 
 function onLinkCheck() {
-  if (open && Date.now() - heardAt > FRESH_MS) ask(socket)
+  if (line.status.value === "open" && Date.now() - heardAt > FRESH_MS) ask()
 }
 
-function onMessage(current, raw) {
-  if (current !== socket) return
-  armSilenceTimer(current)
+/** Keep the stamp of `kind`; whether it is the one that was told before. */
+function takeStamp(kind, stamps) {
+  const stamp = stamps?.[kind]
+  const same = stamp !== undefined && told.get(kind) === stamp
+  told.set(kind, stamp)
+  return same
+}
+
+function onMessage(raw) {
+  armSilenceTimer()
   heardServer()
+  if (unspoken) newerAnswered()
+  unspoken = false
   let message
   try {
     message = JSON.parse(raw)
@@ -91,72 +121,34 @@ function onMessage(current, raw) {
   }
   const kinds = Array.isArray(message?.kinds) ? message.kinds : []
   if (message?.type === "watching") {
-    retryMs = RETRY_MIN_MS
     if (lost) window.dispatchEvent(new Event(SERVER_BACK))
     lost = false
+    // The stamp of one that is watched already may be of a change still to be told.
     const fresh = kinds.filter((kind) => !accepted.has(kind))
     accepted = new Set(kinds)
-    tell(fresh, "watching")
+    for (const kind of fresh) tell([kind], "watching", takeStamp(kind, message.stamps))
   } else if (message?.type === "changed") {
+    for (const kind of kinds) takeStamp(kind, message.stamps)
     tell(kinds, "changed")
+  } else if (message?.type === "here") {
+    sayHere(message.ask)
   }
 }
 
-/** Forget the socket; the watched kinds hear `down` once. */
-function drop(current) {
-  if (current !== socket) return
-  socket = null
-  open = false
-  lost = true
-  clearTimeout(silenceTimer)
-  accepted = new Set()
-  tell([...subscribers.keys()], "down")
+/** Say where the user is, when that changed or as the answer to question `ask`. */
+export async function sayHere(ask) {
+  if (!whereNow) return
+  saidWhere = true
+  const here = await whereNow()
+  line.send({ here: { ...here, ...(ask === undefined ? {} : { answer: ask }) } })
 }
 
-function connect() {
-  clearTimeout(retryTimer)
-  retryTimer = null
-  if (socket || !subscribers.size || !visible() || typeof WebSocket === "undefined") return
-  let current
-  try {
-    current = openSocket(PATH)
-  } catch {
-    scheduleRetry()
-    return
-  }
-  socket = current
-  armSilenceTimer(current)
-  current.onopen = () => {
-    if (current !== socket) return
-    open = true
-    trustServer()
-    sendWatched()
-  }
-  current.onmessage = (event) => onMessage(current, event.data)
-  current.onclose = () => lose(current)
+/** Have `read()` tell `{device, front, sessions, idle}` once the server asks for it. */
+export function tellHere(read) {
+  whereNow = read
 }
 
-function scheduleRetry() {
-  if (retryTimer || !subscribers.size || !visible()) return
-  retryTimer = setTimeout(connect, retryMs)
-  retryMs = Math.min(retryMs * 2, RETRY_MAX_MS)
-}
-
-function disconnect() {
-  clearTimeout(retryTimer)
-  retryTimer = null
-  retryMs = RETRY_MIN_MS
-  restServer()
-  const current = socket
-  if (!current) return
-  drop(current)
-  current.close()
-}
-
-function sendWatched() {
-  if (!open) return
-  socket.send(JSON.stringify({ watch: [...subscribers.keys()] }))
-}
+const sendWatched = () => line.send({ watch: [...subscribers.keys()] })
 
 /** Several pollers start in one go: name the whole set once. */
 function queueWatched() {
@@ -164,32 +156,22 @@ function queueWatched() {
   sendQueued = true
   queueMicrotask(() => {
     sendQueued = false
-    if (!subscribers.size) {
-      disconnect()
-      return
-    }
-    if (socket) sendWatched()
-    else if (!retryTimer) connect()
+    if (!subscribers.size) return line.close()
+    sendWatched()
+    line.open()
   })
 }
 
 function onVisibility() {
-  if (!visible()) return disconnect()
-  connect()
-  checkLinks()
+  if (document.visibilityState === "visible") checkLinks()
 }
 
 // A socket that lost its network may stay open and silent.
 function onNetwork() {
-  if (!visible()) return
+  if (document.visibilityState !== "visible") return
   if (!navigator.onLine) return doubtServer()
   lookAgain()
   checkLinks()
-}
-
-function onScope() {
-  disconnect()
-  connect()
 }
 
 /** Listen for changes of `kind`; returns the function that stops listening. */
@@ -198,28 +180,25 @@ export function watchKind(kind, subscriber) {
     document.addEventListener("visibilitychange", onVisibility)
     window.addEventListener("offline", onNetwork)
     window.addEventListener("online", onNetwork)
-    const stops = [
-      watchRuntimeScope(onScope, { flush: "sync" }),
-      watch(linkChecks, onLinkCheck, { flush: "sync" }),
-    ]
-    stopWatches = () => stops.forEach((stop) => stop())
+    linkWatch = effectScope(true)
+    linkWatch.run(() => lastingWatch(linkChecks, onLinkCheck, { flush: "sync" }))
   }
   const known = subscribers.get(kind)
   if (known) known.add(subscriber)
   else subscribers.set(kind, new Set([subscriber]))
-  if (accepted.has(kind)) subscriber.watching()
+  if (accepted.has(kind)) subscriber.watching(false)
   else queueWatched()
   return () => {
     const group = subscribers.get(kind)
     if (!group?.delete(subscriber) || group.size) return
     subscribers.delete(kind)
     accepted.delete(kind)
+    told.delete(kind)
     if (!subscribers.size) {
       document.removeEventListener("visibilitychange", onVisibility)
       window.removeEventListener("offline", onNetwork)
       window.removeEventListener("online", onNetwork)
-      stopWatches?.()
-      stopWatches = null
+      linkWatch.stop()
     }
     queueWatched()
   }

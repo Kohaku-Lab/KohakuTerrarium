@@ -84,7 +84,7 @@ async def test_the_list_shows_every_tool_with_its_origin_and_state(agent):
 
 
 async def test_a_tool_is_turned_off_and_on(agent):
-    assert await _run(agent, "disable probe") == "Tool 'probe' turned off."
+    assert "'probe' turned off" in await _run(agent, "disable probe")
     assert agent.disabled_tools == {"probe"}
     listed, _, off = agent.get_system_prompt().partition("## Tools turned off")
     assert "`probe`" not in listed and "`probe`" in off.split("\n## ", 1)[0]

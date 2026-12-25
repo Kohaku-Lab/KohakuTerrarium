@@ -162,8 +162,17 @@ class Board:
             segments.append(
                 {"label": say("⋯ {queued} queued", queued=queued), "value": "queued"}
             )
-        if waiting := shell.interactions.answerable:
-            label = say("! {count} waiting · F2", count=waiting)
+        waiting, elsewhere = shell.interactions.answerable, shell.elsewhere
+        if shell.interactions.one_in_sight:
+            waiting = 0
+        waiting += len(elsewhere.stopped())
+        label = say("! {count} waiting · F2", count=waiting) if waiting else ""
+        if elsewhere.count:
+            more = elsewhere.label()
+            label = f"{label} · {more}" if label else f"! {more}"
+            if shell.interactions.current is None:
+                label += " · F2"
+        if label:
             segments.append({"label": label, "value": "approvals"})
         return segments
 

@@ -2,11 +2,14 @@
 
 import asyncio
 
+import pytest
 from textual.widgets import Button, Label, TabbedContent
 from textual.widgets._markdown import MarkdownFence
 
 from kohakuterrarium.builtins.tui.app import IDLE_STATUS, _safe_id
 from kohakuterrarium.builtins.tui.output import TUIOutput
+from kohakuterrarium.builtins.tui.session import TUISession
+from kohakuterrarium.builtins.tui.widgets.blocks import SubAgentBlock, ToolBlock
 from kohakuterrarium.builtins.tui.widgets.messages import StreamingText
 from kohakuterrarium.builtins.tui.widgets.panels import LoadOlderButton
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
@@ -32,27 +35,27 @@ async def test_the_tabs_say_who_works_who_is_ready_and_who_asks():
                 what=title,
             )
             status = words(screen.app.query_one("#quick-status"))
-            assert (IDLE_STATUS in status) is (title != "Working")
+            assert (IDLE_STATUS in status) is (title != "working")
 
         alice, bob = screen.outputs["alice"], screen.outputs["bob"]
         await alice.on_processing_start()
-        await shows("Working", "alice", "bob")
+        await shows("working", "alice", "bob")
         await screen.pilot.press("h", "i", "enter")
         assert "hi" in words(screen.app.query_one("#queued-area"))
 
         # what bob does leaves the tab in view as it is
         await bob.on_processing_start()
         await bob.on_processing_end()
-        await shows("Working", "alice", "● bob")
+        await shows("working", "alice", "● bob")
         tabs.active = f"tab-{_safe_id('bob')}"
         await shows("agent", "alice", "bob")
         tabs.active = f"tab-{_safe_id('alice')}"
-        await shows("Working", "alice", "bob")
+        await shows("working", "alice", "bob")
         question = OutputEvent(type="confirm", id="q", interactive=True)
         asked = asyncio.create_task(screen.routers["bob"].emit_and_wait(question))
         await wait_until(
             lambda: (screen.app.title, label("bob"))
-            == ("KohakuTerrarium - Input required", "! bob"),
+            == ("KohakuTerrarium - input required", "! bob"),
             timeout=10,
             what="the question of bob",
         )
@@ -66,7 +69,7 @@ async def test_the_tabs_say_who_works_who_is_ready_and_who_asks():
             UIReply(event_id="q", action_id="yes")
         )
         await asked
-        await shows("Working", "alice", "bob")
+        await shows("working", "alice", "bob")
         await alice._on_stop()
         await shows("agent", "alice", "bob")
 
@@ -88,7 +91,7 @@ async def test_answers_of_commands_and_results_stand_in_the_tab_of_their_creatur
             "/nope",
             "side conversation side-1",
             "failure",
-            "results (3) delivered: read ×2 · bash ×1",
+            "3 results delivered · read ×2 · bash ×1",
             "built",
             "The answer goes on and ends",
             creature="bob",
@@ -208,8 +211,8 @@ async def test_only_the_last_messages_are_kept_on_the_screen():
         text = await screen.reads("note-7", creature="bob")
         kept = [index for index in range(8) if f"note-{index}" in text]
         assert kept == list(range(kept[0], 8)) and len(kept) <= 3
-        assert text.count("earlier message") == 1
-        assert f"[{kept[0]} earlier messages" in text
+        assert text.count("earlier line") == 1
+        assert f"{kept[0]} earlier lines" in text
 
 
 async def test_older_history_comes_back_in_its_order(monkeypatch):
@@ -225,6 +228,66 @@ async def test_older_history_comes_back_in_its_order(monkeypatch):
             if hidden:
                 screen.app.query_one("#chat-scroll").scroll_home(animate=False)
                 await screen.pilot.pause()
-                assert f"({hidden} hidden)" in text
+                assert f"({hidden} more)" in text
                 await screen.pilot.click(LoadOlderButton)
-        assert "hidden" not in screen.chat()
+        assert "show older" not in screen.chat()
+
+
+def _calls_side_by_side():
+    """Two sub-agents and the creature use the same tool at the same time."""
+    one, two = ({"job_id": f"agent_look_{n}", "subagent": "look"} for n in (1, 2))
+    grep = {"tool": "grep"}
+    yield "subagent_start", {**one, "task": "first"}
+    yield "subagent_start", {**two, "task": "second"}
+    yield "tool_start", {"job_id": "grep_9", "args": {"pattern": "own"}}
+    for call, about in (("c1", "alpha"), ("c2", "beta")):
+        yield "subagent_tool_start", {**one, **grep, "call": call, "detail": about}
+    yield "subagent_tool_start", {**two, **grep, "call": "c3", "detail": "gamma"}
+    yield "subagent_tool_error", {**one, **grep, "call": "c2", "detail": "no"}
+    yield "subagent_tool_done", {**two, **grep, "call": "c3", "detail": "yes"}
+    yield "tool_done", {"job_id": "grep_9", "output": "found"}
+
+
+def _as_logged(kind, metadata):
+    if kind.startswith("subagent_tool"):
+        activity = kind.removeprefix("subagent_")
+        return {
+            **metadata,
+            "type": "subagent_tool",
+            "tool_name": metadata["tool"],
+            "activity": activity,
+        }
+    logged = {"tool_start": "tool_call", "tool_done": "tool_result"}
+    name = "look" if kind.startswith("subagent") else "grep"
+    event = {**metadata, "name": name, "type": logged.get(kind, "subagent_call")}
+    return {**event, "call_id": metadata["job_id"]}
+
+
+@pytest.mark.parametrize("resumed", [False, True])
+async def test_calls_side_by_side_end_where_they_began(resumed):
+    session = TUISession()
+    await session.start()
+    output = TUIOutput()
+    output._tui = session
+    async with session._app.run_test() as pilot:
+        if resumed:
+            asked = {"type": "user_input", "content": "look"}
+            await output.on_resume(
+                [asked, *(_as_logged(*one) for one in _calls_side_by_side())]
+            )
+        else:
+            for kind, metadata in _calls_side_by_side():
+                name = "look" if kind.startswith("subagent") else "grep"
+                output.on_activity_with_metadata(kind, f"[{name}] ", metadata)
+                await pilot.pause()
+        await pilot.pause()
+        lines = [
+            [str(line.render()).split() for line in block.query(".sa-tool-line")]
+            for block in session._app.query(SubAgentBlock)
+        ]
+        assert lines == [
+            [["○", "grep", "alpha"], ["✗", "grep", "beta"]],
+            [["●", "grep", "gamma"]],
+        ]
+        (own,) = session._app.query(ToolBlock)
+        assert own.state == "done"

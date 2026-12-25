@@ -38,7 +38,7 @@ tags:
 - 選用：覆寫 `get_full_documentation()`（由 `info` 框架指令載入）
 - 如果呼叫只讀取、與使用者或隊伍對話、或只記 agent 自己的筆記，設 `changes_nothing = True`；審批（開了 `skip_unchanging` 的 `permgate`）便不會詢問它。工具只有一部分呼叫如此時，覆寫 `only_reads(args)`，對那些呼叫回傳 `True`
 - 選用：參數只有模型看得懂時，覆寫 `explained(args, context)`，呼叫前的詢問會顯示它的回傳值（`browser_act` 會在 ref 後面加上控制項的名稱）。工作與工作資料夾無關時，設 `runs_in_folder = False`
-- 選用：幾個工具屬於同一組時，為它們設定 `allowed_as = "myfamily_*"`；使用者對其中一個選了「Always allow」，就等於允許符合這個樣式的每個工具（瀏覽器工具都是 `browser_*`）
+- 選用：幾個工具屬於同一組時，為它們設定 `allowed_as = "myfamily_*"`；使用者對其中一個選了「這個工作階段都允許」，就等於允許符合這個樣式的每個工具（瀏覽器工具都是 `browser_*`）
 - 設 `shows_draft = True` 並實作 `draft(arguments)`，用戶端便能在模型還在寫呼叫時顯示已寫出的內容（例如 `canvas`）
 
 最小工具：
@@ -132,6 +132,18 @@ class MirrorTool(BaseTool):
 與 `web_search`。其他三者都沒宣告的工具不受網路軸管制。`@kt.tool`
 函式以同名關鍵字參數宣告：
 `@kt.tool(url_arguments=["url"])`。
+
+其他取決於參數的情形，由 `touches` 對每次呼叫說明：
+
+```python
+class ReportTool(BaseTool):
+    def touches(self, args, context=None):
+        yield "read", args["template"]           # 或 "write"
+        yield "url", f"https://{args['site']}/"
+        yield "command", ["pandoc", args["template"]]
+```
+
+`"command"` 是工具不經 `subprocess_runner` 服務、直接在這台電腦上啟動的程式；`"program"` 是在容器裡或另一台電腦上啟動的程式。經由 `subprocess_runner` 啟動的不用說明。工具沒說的，沒有規則管得到；什麼都沒宣告的工具，設定頁會列在 sandbox 的開關下方。
 
 ### 受限帳戶的使用
 
@@ -459,9 +471,12 @@ class MyChat(ChatApp):
 `ChatRefused` 也可以用使用者的語言說話：`key` 指到 `errors_i18n` 裡的句子（先依語言，再依 key），`{名稱}` 換成 `values` 裡的值；沒有那個語言或 key 時，頁面顯示英文的那一句。
 
 ```python
-errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
+class MyChat(ChatApp):
+    errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
 
-raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": PAGE})
+    async def check(self):
+        page = "https://chat.example.com/bots"
+        raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": page})
 ```
 
 - `receive()` 建立連線並產出訊息。每次新連線後先產出 `Connected()`，KT 會用 `history()`
@@ -471,11 +486,19 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
   訊息時拋出 `MessageRefused(message)`；應用暫時不收訊息時拋出 `NotNow(again_in=...)`，不給
   時間的話，那個地點下次有訊息時 KT 再試。其他錯誤都表示訊息可能已經送達：KT 會先用
   `history()` 尋找，再決定是否重送。同一則訊息的 `key` 不變。
-- `history()` 可以不寫。這樣的話，不確定是否送達的訊息會再送一次。
+- `history()` 可以不寫。這樣的話，不確定是否送達的訊息會再送一次；如果也沒有 `confirms`，使用者會看到
+  KT 關著時寫的話會遺失。
 - `confirms = True` 用於機器人確認之前會一直保留訊息的應用：KT 存好上一個事件之後，才向
   `receive()` 要下一個，所以請在 `yield` 之後繼續執行時確認。
 - 應用不告訴機器人屬於誰時，`owner_id` 留空。第一個把 KT 顯示的代碼傳給機器人的人就是
-  擁有者。`pair_url` 是能做到這件事的連結，裡面寫 `{code}`。
+  擁有者。`pair_url` 是能做到這件事的連結，裡面寫 `{code}`；連結要由應用產生時，就寫
+  `pair_link(code)`。
+- 由幾個部分組成的 token：`token_parts = ("App ID", "Secret")`。KT 會一個一個問，再用 `:` 連起來
+  交給你。
+- `ids_differ = True` 用在同一個人在每個群組裡編號都不同的應用。擁有者在群組裡把 KT 的短代碼寫給
+  機器人，就連上那個群組。
+- `message.last` 和 `message.last_at` 是那裡會被聽到的人的最後一則訊息和它的時間，給只在一段時間內
+  接受回覆的應用使用。
 - `message.speaker` 有值時，內容是使用者在 KT 裡寫的話。應用無法顯示時設
   `shows_user = False`。
 - `private_place(owner_id)` 開啟只有擁有者的聊天，用於機器人可以先開口的應用。機器人連上時
@@ -494,7 +517,10 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
 from kohakuterrarium.modules.chat_app import ChatSymbol, replace_tokens
 
 wave = ChatSymbol(":wave:", key="emoji/7", ref={"url": "https://chat.example.com/e/7"})
-ChatMessage(..., text="hi :wave:", symbols=(wave,))
+ChatMessage(
+    id="8", place="garden", author_id="u1", author="Eve",
+    text="hi :wave:", at=time.time(), symbols=(wave,),
+)
 ```
 
 - `picture(symbol)` 只從該應用自己的伺服器讀取。沒有寫的話 KT 會呼叫 `fetch()`。
@@ -593,7 +619,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-子代理裡面要跑的是別的框架或你自己寫的 agent 時，就繼承 `SubAgent` 實作 `async run(input_text) -> SubAgentResult`。見 [子代理](../concepts/modules/sub-agent.md)。
+要把工作交給別的框架或你自己寫的 agent 時，寫一個執行它的工具，或把它加成[外部生物](external-creatures.md)。見 [子代理](../concepts/modules/sub-agent.md)。
 
 ## 打包自訂模組
 

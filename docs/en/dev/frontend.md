@@ -81,11 +81,45 @@ component draws what, and each loads on first use:
 `provideSessionV2` gives every part the session's context (`features/session/model/sessionContext.js`): the instance, the
 open page, and the functions that open a widget or a side view.
 
+## One conversation, one column
+
+Every place that shows a conversation draws it with `features/chat/column/ChatTranscript.vue`, and
+`useConversation.js` beside it loads the messages, older pages and the details of a record. A repair of how messages are
+drawn, loaded or scrolled is made there once.
+
+| Part | For |
+| --- | --- |
+| `ChatColumn.vue` | the open session: transcript, questions, queue and the message box. The session page, the two-column chat, Workspace, a node of the graph, Studio's talk, the phone and VS Code use it |
+| `SavedConversation.vue` | a session of the history, to read, on a desktop and on a phone |
+| `features/session/side/ConversationPeekSide.vue` | another conversation beside the chat |
+
+`features/chat/transcript/` holds which rows are mounted, following the end, the place of the reader and paging. A place
+that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
+`features/session/chat/ChatComposer.vue`.
+
 ## Where a file goes
 
 A file belongs to the feature whose subject it is about. `design/` takes what has no subject, `platform/` what every
 feature needs and that knows none of them. `platform` imports only `platform`; `design` imports `design` and
 `platform`. A folder holds at most about 25 files; split it by subject before that.
+
+## What a screen reader hears
+
+`platform/announce/` says what happens without being asked; the rest is told by names. `tests/helpers/ears.py` reads the
+browser's accessibility tree and names what could not be told: the page and phone journeys of `tests/e2e/` call it at
+every stop and expect nothing.
+
+- Every button, field, tab, picture and dialog has a name in the language of the page. Two of a kind in one place have
+  two names: a button in a row says of which row it is (`aria-describedby`, or the name of the thing in its own).
+- The name comes first, then what it is, how it stands and what is new: `rowWords` in `design/stateWords.js`.
+- A colour, a dot or an icon that means something has words too. What only decorates is `aria-hidden`; an `ElIcon` is
+  hidden by itself (`platform/announce/heardParts.js`).
+- A tooltip that repeats the name is not read a second time; the same file sees to it.
+- `say(text)` from `platform/announce/say.js` waits for its turn, `{ urgent: true }` interrupts: only questions,
+  approvals and refusals do.
+- A running reply is told in whole paragraphs, a long one in sentences, code and tables at once
+  (`features/session/chat/spokenPieces.js`). While nothing comes, "still working" is said now and then.
+- A page has one `main`. What opens over it takes the focus and gives it back.
 
 ## Sizes of text
 
@@ -169,7 +203,8 @@ describe the model connection, independently of the browser's `wsStatus`.
 
 ### Logs (`/ws/logs`)
 Server process log tail. Messages: `{type: "meta"|"line"|"error", ...}`.
-Lines parsed into `{source, ts, level, module, text}`; `source` is `server` or `creatures`.
+Lines parsed into `{source, ts, level, module, text}`; `source` is `server`
+(administrators only) or `creatures`.
 
 ### Terminal (`/ws/sessions/{session_id}/creatures/{creature_id}/pty`)
 PTY shell in the agent's working directory. Messages:

@@ -143,6 +143,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, on every machine. One whose machine is away has `away_since` (seconds since the epoch, 0 when not known) and `held`: what the machine does to it once it is back (`stop`, `kill`, `pause` or empty). One whose session did not come back to its machine has `return_failed`: `{error, again_at, path}`, with `again_at` in seconds since the epoch, `null` when it is not tried again by itself. The graph and the rows and `parts` of `GET /api/sessions` have it too. |
 | `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). Without an answer, `add_cut_off` or `add_slow` as for a start. |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
+| `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | Show a creature with another picture: `{look}`, the id of a look of KT or one of `GET /api/looks`. 400 names those there are. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
 | `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason, did not come back; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
 | `POST /api/sessions/restore-state/retry`, `POST /api/sessions/restore-state/dismiss` | Try one of those sessions again, or stop listing it: `{path}`. |
@@ -161,7 +162,7 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 | `GET {topology}/channels` | The channels of the session. `attendance` lists who joined and left each, oldest first: `{creature_id, name, ts, joined}`. |
 | `POST {topology}/channels` | Add one. Body: [`ChannelAdd`](#channeladd). |
 | `GET \| PATCH \| DELETE {topology}/channels/{channel}` | Read one; change its `description` or `closed`; remove it. Removing or cutting may split the session in two. |
-| `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`. |
+| `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`, on every machine of the team. 409 `machine_away` while one of them is away, `name_taken` for a name of another channel or creature. |
 | `POST {topology}/channels/{channel}/send` | Send a message. Body: [`ChannelSend`](#channelsend). Returns `{"message_id", "status": "sent"}`. `held_for` names machines that are away and get it when they are back, `not_delivered_to` those it did not reach. |
 | `POST {topology}/creatures/{creature_id}/wire` | Let a creature listen to a channel or send on it. Body: [`WireChannel`](#wirechannel). |
 | `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. |
@@ -259,14 +260,14 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 
 | Route | What it does |
 |---|---|
-| `GET /api/setup` | What the setup screen shows; `fresh` until a first session has answered or setup was put off, `logins` lists the logins of other applications that KT reads, `practice` is the practice folder. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
+| `GET /api/setup` | What the setup screen shows; `fresh` until a first session has answered or setup was put off, `logins` lists the logins of other applications that KT reads, `practice` is the practice folder, `lessons_over` says that the user has been through the lessons. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
 | `POST /api/setup/detect` | Look for logins, keys and model servers on the host, then the same view. |
 | `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, api?, same_computer?}`. Naming a login of another application allows KT to read it. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
 | `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
 | `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
 | `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`; without it, the creature that setup connected. Returns `{creature, folder, message}`. |
 | `GET /api/setup/tutorial` | The practice session and the current lesson: `{available, session_id, creature_id, demo, lesson, after, texts}`. |
-| `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it, `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
+| `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it (its session is ended when the next one is started, `put_away` in the answer of that start, and does not come back after a restart; it stays in History), `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
 | `POST /api/setup/answered` | The first question was answered. |
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
 | `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
@@ -301,6 +302,8 @@ Query params:
 | `creature` | str | (none) | Only sessions with a creature of this name. |
 | `gems` | bool | `true` | `false` leaves out the sessions that Gems live in. |
 | `refresh` | bool | `false` | Reconcile the index against disk before listing (incremental, fingerprint-diffed). Concurrent refreshes are single-flighted: a burst costs at most two scans, and each refresh reflects changes up to its own arrival. |
+| `hidden` | bool | `true` | `false` leaves out the sessions that the user put away and that neither run nor ask anything. |
+| `pinned_first` | bool | `false` | The pinned sessions first, in the order asked for. |
 | `project` | str | (none) | Only sessions of this project id (see [Projects](#projects)); `none` = sessions without a working folder. |
 
 Response:
@@ -332,6 +335,16 @@ the list reads the calling user's session folder only.
 The answer to a `search` has `unread`: in how many sessions what was said is not read yet;
 ask again with `read=true` until it is 0. A row found by what was said has `said`:
 `{"text", "agent", "turn"}`, the place of it, else `null`.
+
+With `hidden=false` the answer has `hidden`: how many sessions that left out.
+
+### `GET`, `PUT /api/sessions/marks`
+
+What the calling user pinned and put away, as session names: `{"pinned": [str, ...],
+"hidden": [str, ...]}`. Both answer with it.
+
+- Body of `PUT`: `{"names": [str, ...], "pinned": bool, "hidden": bool}`. Only sent flags
+  change. A session with parts on several machines is meant by the names of all of them.
 
 ### `GET /api/sessions/choices`
 
@@ -376,8 +389,20 @@ the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
 when unknown), `waiting`, the names of its creatures that wait for an answer
 from the user, and `asks`, the question of each: `creature`, `id`, `tool` and
 `subagent` (empty when it is not a tool approval), and `text`, the first line of
-the call or of the question, at most 200 characters. It is the oldest open
+the call or of the question, at most 200 characters; `args` (`{name, value}` each) names
+the file, creature or channel of a call where there is one. It is the oldest open
 question of that creature; `count` is how many it has.
+
+With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that
+changed since the answer with that `mark`, and the `id` of each that is gone. For an empty
+or unknown mark it is the whole list (`whole` is true). `?told=true` is for who was just
+told of a change by `/ws/changes`: the list may be as old as that news.
+
+### `GET /api/sidebar`
+
+What the sidebar of the web page shows, in one answer: `{"open", "projects", "recent"}`,
+as `GET /api/sessions/open?since=`, `GET /api/projects` and the `?recent=` (12) newest rows of
+`GET /api/sessions?gems=false` give it. `projects` is `null` when it cannot be read.
 
 ### `DELETE /api/sessions/{session_name}`
 
@@ -392,6 +417,19 @@ Response: `{"status": "deleted", "name", "files", "artifacts", "node",
 "node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
 `node` names the machines with a copy, separated by commas (empty without one).
 With `node_waits` it names those that still have to delete theirs.
+
+### `POST /api/sessions/delete`
+
+Delete several sessions in one go: `{"names": [...], "artifacts": false}`. Each is
+deleted as by `DELETE /api/sessions/{session_name}?team=true`; one that cannot be
+deleted does not stop the others. Of pictures that several of them show, none is kept
+for a session that is deleted with it.
+
+Response: `{"deleted": [names], "failed": [{"name", "error"}], "artifacts",
+"desks_left", "node", "node_waits"}`. `POST /api/sessions/deletion` with
+`{"names": [...]}` answers the question before it: the sums of what
+`GET /api/sessions/{session_name}/deletion` gives, where `files` and `bytes` count
+only what goes and `shown_elsewhere` says that there are more files, which stay.
 
 ### `GET /api/sessions/{session_name}/deletion`
 
@@ -582,7 +620,7 @@ Read `{"type", "name", "schema", "options"}`, or apply
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
 The notes in a creature's memory, newest first: `{"notes": [{"name", "text",
-"where", "by", "at", "change_id", "secret", "after_web"}]}`. `by` is
+"where", "by", "at", "change_id", "secret", "after_web", "earlier"}]}`. `by` is
 `creature`, `user`, or `earlier` for a note of an older session; for a team or kept
 note also `creature:<name>`, and `outside` when a kept note's file was edited by hand; `secret` is
 `masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
@@ -593,12 +631,17 @@ notes, `kept` says who shares the kept ones and in which folder they lie:
 readable note, `former` (`[{"name", "folder", "notes"}]`) projects beside this one whose folder
 is gone, while this one has no kept notes; `POST .../memory/take-over` with
 `{"folder"}` gives it theirs. `team` is true while others in the graph would see a team note.
+`earlier` is true for a note that said something else before, and `gone`
+(`[{"name", "where", "by", "at"}]`) names the deleted ones, with who deleted them when.
+`GET .../memory/earlier?name=&where=` has the former texts of either, the newest first:
+`{"texts": [...]}`, each like a note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
 the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
 deletes the note. With `base`, the `change_id` you edited (`""` for a new
 note), a note that changed since is left as it is and comes back in `conflict`;
-without it the text is saved in any case. A name that cannot be used is a 400.
+without it the text is saved in any case. `stale` (`[{"words", "name", "where"}]`)
+names the other notes that still say what the new text replaced. A name that cannot be used is a 400.
 `GET` / `PATCH .../scratchpad` keep working as `{key: value}`.
 
 #### Who made what, and spawn limits
@@ -614,6 +657,10 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. With `message_id`, the id it shall have, a message that is sent again counts once. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
+| `GET /api/sessions/rooms` | Per running session and channel: the `last` message, how many are `new` to the user from `first_new` on, and how many `decisions` there are. |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read up to `message_id`; without it, everything. |
+| `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | The messages that settled something, newest first. `PUT` or `DELETE` on `…/decisions/{message_id}` sets or takes the mark. |
+| `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | The newest messages with every word of `q` in them or their sender; at most `limit`. |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). |
 
 ### Live creature jobs
@@ -792,6 +839,7 @@ logged in gets 401.
 | `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |
 | `POST /api/gems/{gem_id}/open` | Load its session; returns `session_id` and `creature_id` to talk to. |
+| `GET /api/gems/{gem_id}/used` | `days`, `tokens` and the cost of the last seven days: its own session and those it started. |
 | `POST /api/gems/{gem_id}/wake` | Wake it now. |
 | `POST /api/gems/{gem_id}/rest` | Rest until the next morning, until `until`, or stop resting with `end: true`. |
 | `GET /api/gems/{gem_id}/diary` | Its wakes, newest first. Query: `limit`, `before`. |
@@ -804,7 +852,7 @@ logged in gets 401.
 | `POST /api/gems/{gem_id}/chat/links` | Connect a bot: `app`, `token`, `language`. 400 with a sentence that says what to click. |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | Ask the app again and reconnect; or remove the bot with its token. |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | Change `kind` (`mine`, `group`), `everybody`, `people` (`{id: name}`), `collect_seconds` (`null`: 2 in `mine`, 10 in `group`), `shows_typing`; or forget the place. |
-| `GET /api/looks` | The pictures the account made for its Gems, `{looks, limits}`: `id` (for `look`), `name`, `color`, `pictures`, `loops`, `version`, and how large files may be. |
+| `GET /api/looks` | The pictures the account made for its creatures and Gems, `{looks, limits}`: `id` (for `look`), `name`, `color`, `pictures`, `loops`, `version`, and how large files may be. |
 | `POST /api/looks/drafts` | Begin one. The body is a zip file with the pictures, or empty. Every answer about a draft says all of it: `id`, `parts` (by picture `file`, `fault`, `notes`), `missing`, `unused`, `look`. `fault` (`code`, `text`) says why a zip file is of no use. |
 | `PUT \| DELETE /api/looks/drafts/{draft}/{part}` | Take the body as one picture (`still`, `work`, `wait`, `idle`, `sleep`, `face`; `?name=` its file name), or take it out. |
 | `POST /api/looks` | Keep a draft: `{draft, name}`. |
@@ -870,7 +918,8 @@ Bodies and semantics:
 - Detail/response shapes are the service `DriveView` serialization
   (record + assignment + derived `availability`/`durability` +
   actor-scoped `allowed_actions`). `pending_proposal_id` names the
-  terminal proposal that waits for an approver, or is null. `status_change`
+  terminal proposal that waits for an approver, or is null. `goes_on_at` is
+  when a Drive goes on whose last turns got nothing done, or null. `status_change`
   is `{"what", "by", "at"}`: what gave the Drive its status (`resumed`,
   `restarted`, `paused`, `interrupted`, `cancelled`, …), the actor and the time;
   null in records written before it was kept.
@@ -1307,7 +1356,14 @@ every browser of the user: the key, and when it was set in milliseconds.
 
 #### `GET /api/settings/mcp`
 
-`{"servers": [...]}`: each entry as stored, with `${VAR}` markers left unexpanded.
+`{"servers": [...]}`: each entry as stored, with `${VAR}` markers left unexpanded. This and the
+routes below take `node`, the name of a connected machine, for the servers of that machine.
+
+#### `POST /api/settings/mcp/read`
+
+Read what the README of a server gives for other programs. Body `{"text"}`; response
+`{"servers": [...], "blanks": [{"server", "field", "key", "value"}]}`, where `blanks` are the places it
+leaves to the user. Nothing is saved. A text without a server answers 400.
 
 #### `POST /api/settings/mcp`
 
@@ -1320,7 +1376,7 @@ Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`
 
 #### `POST /api/settings/mcp/{name}/test`
 
-Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false`. The first line of `error` says what it means (`sandbox (MCP) does not let KT in without a valid sign-in.`) when KT knows it, then comes the cause (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
+Connect, list tools, disconnect. The optional body has fields as in `PATCH`, which are tried without being saved. Without a `connect_timeout` a program has three minutes and an address 20 seconds. Response `MCPTestResult`: `{"ok", "error", "tool_count", "tools", "elapsed_ms"}`; a failure is `ok: false`. The first line of `error` says what it means (`sandbox (MCP) does not let KT in without a valid sign-in.`) when KT knows it, then comes the cause (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1433,7 +1489,10 @@ From the server:
 
 - First the messages the channels already had (`history: true`), then an `activity`
   with `activity_type: "session_info"` for each creature: model, context size,
-  tokens, `capabilities` and what waits.
+  tokens, `capabilities`, what waits, and `given`: what the model gets of files: `pictures`
+  (whether it sees them), `whole_text`, `lines`, `line_chars` (up to so many bytes,
+  lines and characters in a line it gets all of a text) and
+  `read_bytes` (above it only the place of a file is told).
 - `user_input`: a message, also of another client. `input_queued`: it waits
   for the running turn. `input_waits`: it waits for a machine that is away.
 - `processing_start`, `text` (a piece of the answer), `processing_end`, `idle`.
@@ -1493,18 +1552,24 @@ Outbound:
 ### `WS /ws/changes`
 
 Says that one of the lists a page shows changed, so the page asks its normal
-route again instead of polling it. No content is sent.
+route again instead of polling it. No content is sent, only a stamp of each list. After a
+gap a list with the same stamp as before does not have to be read again.
 
 - Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
   `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
-  `session:<id>`, `drives:<id>`, `pearl:<session>/<creature>/<pearl>` (by the names it is
+  `session:<id>`, `drives:<id>`, `drive:<session>/<drive>`, `guests:<id>`, `pearl:<session>/<creature>/<pearl>` (by the names it is
   saved under, each URL-encoded), `prefs` (values set for every browser of the user),
   `settings` (those of the whole KT), `returns` (sessions of other machines that did
-  not come back), `packages` (the installed ones). Unknown kinds are left out of the answer.
-- Outbound: `{type: "watching", kinds}` once the kinds are watched, and
+  not come back), `packages` (the installed ones), `saved_sessions` (what the lists tell of
+  saved sessions, other than when one was used last), `pearls` (those of all saved
+  sessions), `node`, `nodes`, `remote_access`,
+  `joining`, `gems`, `symbionts`, `gem:<id>` and `symbiont:<id>` (what the page of that one
+  shows). Unknown kinds are left out of the answer.
+- Outbound: `{type: "watching", kinds, stamps}` once the kinds are watched, and
   again when a list that was slow to read joins them,
-  `{type: "changed", kinds}`, `{type: "alive"}` after 20 seconds without another
-  frame. The lists are read every 4 seconds. `open_sessions` and `session:<id>` are also read,
+  `{type: "changed", kinds, stamps}` (`stamps`: `{kind: text}`), `{type: "alive"}` after 20 seconds without another
+  frame. The lists are read every 4 seconds; `projects` and `saved_sessions` also when a
+  session begins, ends or gets another member. `open_sessions` and `session:<id>` are also read,
   at most every half second, when a turn on any machine begins, asks the user, goes on or ends.
 - The lists are read as the connected user, with the same access as the routes.
 
@@ -1535,13 +1600,14 @@ Outbound:
 
 The server first replays the last ~200 lines of each file, then streams new ones. The files
 of the last three node processes are followed, so the end of one that crashed is there. A
-file is made with its first line; until then only `meta` is sent.
+file is made with its first line; until then only `meta` is sent. With accounts, the lines of
+the server go to administrators only.
 
 ### `WS /ws/daemon/logs`
 
 The log of the background server, as `kt serve logs --follow` shows it:
 `{"line"}`. Query: `lines` (500, at most 5000), `follow` (true), `level` (`INFO`).
-Not for limited accounts.
+With accounts, for administrators only.
 
 ### `WS /ws/app/update`
 

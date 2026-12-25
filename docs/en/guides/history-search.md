@@ -21,7 +21,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 |---|---|---|---|
 | Search a saved session | **History** → **View** → **Find** | | `kt search <session> <query>` |
 | Build the index for search by meaning | **History** → **View** → **Find** → **Build embeddings** | | `kt embedding <session>` |
-| Choose the embedder of a creature | **Studio** → the creature → **History search / embedding** | | `history.embedding` in its config |
+| Choose the embedder of a creature | **Studio** → the creature → **What it remembers** → **History search / embedding** | | `history.embedding` in its config |
 | Let the creature search | Ask it; its tool is `search_history` | The same | |
 
 ## What's searchable
@@ -117,7 +117,8 @@ unsupported archive formats are refused before index replacement.
 
 A verified logical SQLite backup includes prior indexes and committed WAL
 data; the index beside the session is copied to a `.search` file next to it. Rebuild
-updates the existing database in place. If maintenance fails
+updates the existing database in place. A session of an older format is converted first:
+its file stays as it is and is the backup, and the command names the new file. If maintenance fails
 after updates start, the indexes and embedding configuration may be
 inconsistent. **Keep the Session offline until a rebuild succeeds or the
 backup is restored.** Resume and ordinary search do not guarantee detection

@@ -15,6 +15,8 @@ The page does the same while the server runs, with a machine that is connected.
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
+import contextlib
+import json
 import os
 from pathlib import Path
 
@@ -37,6 +39,7 @@ SCRIPT = [
     {"response": "Nothing to do."},
 ]
 COMMAND = "kt admin users add NAME --role admin"
+MARKS = "/api/sessions/marks"
 
 
 def _ruby(folder: Path) -> Path:
@@ -278,6 +281,8 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
             _start(server, kt, creature, name)
         _joined_and_divided(server, "one", "other")
         server.post("/api/projects", {"path": str(kt.work), "name": "My work"})
+        pinned = {"names": ["one"], "pinned": True}
+        assert server.http.put(MARKS, json=pinned).is_success
         server.post("/api/gems", {"name": "Ruby", "creature": str(creature)})
         gem = _gem_rests(server)
         key = _agent_joins(server)
@@ -346,6 +351,7 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
         assert _gem_rests(server)["id"] == gem["id"]
         [project] = server.get("/api/projects")["projects"]
         assert (project["name"], project["saved"]) == ("My work", True)
+        assert server.get(MARKS)["pinned"] == pinned["names"]
     kept = kt.sessions(".kohakutr")
     assert sorted(path.name for path in kept) == names, "nobody began a new one"
     assert len({path.parent for path in kept}) == 1
@@ -423,8 +429,11 @@ def test_three_people_share_one_server(tmp_path, browser):
 
     A machine that came before there was an administrator waits for them. Each sees and
     counts the own sessions only, also what came back after a restart; a team is saved
-    with its owner. A Gems lives by the clock of its browser. The limited one is offered
-    no closed command, and reads that the account is off when it is.
+    with its owner. Each does everything with the own sessions, the log of the server is
+    the administrator's. Who forgot the password gets a new one; who leaves leaves a
+    folder the administrator is told of. A copy of a session goes to somebody by name.
+    A Gems lives by the clock of its browser. The limited one is offered no closed
+    command, and reads that the account is off when it is.
     """
     creature = _ruby(tmp_path)
     recipe = _pair(tmp_path, creature)
@@ -472,6 +481,12 @@ def test_three_people_share_one_server(tmp_path, browser):
         offered = _commands(jo)
         assert "clear" in offered and "env" not in offered
 
+        _drives_of_their_own(mira)
+        _the_log_is_for_administrators(server, ada, mira)
+        _a_new_password(browser, server, ada, mira)
+        _whom_to_ask(browser, server, ada)
+        _gives_a_copy_and_leaves(browser, server, mira, jo)
+
         path = f"/api/auth/users/{limited['id']}"
         assert ada.http.patch(path, json={"is_active": False}).is_success
         password = jo.account["password"]
@@ -480,7 +495,8 @@ def test_three_people_share_one_server(tmp_path, browser):
         assert ada.http.patch(path, json={"is_active": True}).is_success
 
     with kt.serve(*lab, port=port) as server:
-        ada, mira = (_Person(server, name).signs_in() for name in ("ada", "mira"))
+        ada.http.base_url = mira.http.base_url = server.url
+        ada.signs_in(), mira.signs_in()
         wait_until_sync(
             lambda: "pair" in {row["name"] for row in mira.get("/api/sessions/active")},
             what="the team to come back to its owner",
@@ -493,6 +509,161 @@ def test_three_people_share_one_server(tmp_path, browser):
         )
         assert refused.status_code == 404
         assert _state_paths(mira) == {came_back}
+
+        assert ada.http.delete(path).is_success
+        assert mira.http.get("/api/auth/users/space").status_code == 403
+        rows = ada.get("/api/auth/users/space")["accounts"]
+        space = {row["username"]: row for row in rows}
+        assert space["mira"]["bytes"] > space[None]["bytes"] > 0
+        assert Path(space[None]["folder"]).is_dir()
+
+
+def _drives_of_their_own(person: _Person) -> None:
+    """``person``, no administrator, makes, reads and ends a Drive in the own session."""
+    session = person.get("/api/sessions/active")[0]["session_id"]
+    path = f"/api/sessions/{session}/drives"
+    body = {"kind": "generic", "title": "water the garden", "spec": {}}
+    made = person.post(path, body)
+    one = f"{path}/{made['drive_id']}"
+    assert person.get(f"{one}/audit")
+    end = {"target_status": "cancelled", "expected_revision": made["revision"]}
+    assert person.post(f"{one}/transition", end)["status"] == "cancelled"
+    elsewhere = person.http.post("/api/sessions/none/drives", json=body)
+    assert elsewhere.status_code == 404
+
+
+def _log_sources(server, person: _Person) -> set[str]:
+    """Whose lines ``person`` is sent of the log."""
+    cookies = "; ".join(
+        f"{name}={value}" for name, value in person.http.cookies.items()
+    )
+    address = f"{server.url.replace('http', 'ws', 1)}/ws/logs"
+    sources = set()
+    with connect(address, additional_headers={"Cookie": cookies}) as log:
+        with contextlib.suppress(TimeoutError):
+            while "server" not in sources:
+                sources.add(json.loads(log.recv(timeout=3))["source"])
+    return sources
+
+
+def _the_log_is_for_administrators(server, ada: _Person, mira: _Person) -> None:
+    assert "server" in _log_sources(server, ada)
+    assert "server" not in _log_sources(server, mira)
+
+
+def _a_new_password(browser, server, ada: _Person, mira: _Person) -> None:
+    """The page says whom to ask, and what the administrator sets is the only one."""
+    [account] = [
+        u for u in ada.get("/api/auth/users")["users"] if u["username"] == "mira"
+    ]
+    page = browser.new_page(locale="en-US")
+    page.goto(f"{server.url}/#invite=old")
+    page.locator("[data-test=login-closed]").wait_for(timeout=30_000)
+    assert "invitation" in page.locator("[data-test=login-closed]").inner_text()
+    page.locator("[data-test=login-username]").fill("mira")
+    page.locator("[data-test=login-password]").fill("what was it")
+    assert not page.locator("[data-test=login-forgot]").count()
+    page.locator("[data-test=login-submit]").click()
+    page.locator("[data-test=login-forgot]").wait_for()
+    running = set(_running(mira))
+    new = {"password": "roses-pass-2"}
+    path = f"/api/auth/users/{account['id']}"
+    assert mira.http.patch(path, json=new).status_code == 403
+    assert ada.http.patch(path, json=new).is_success
+    assert mira.http.get("/api/sessions/active").status_code == 401
+    old = mira.http.post("/api/auth/login", json=mira.account)
+    assert old.status_code == 401
+    mira.account.update(new)
+    page.locator("[data-test=login-password]").fill(new["password"])
+    page.locator("[data-test=login-submit]").click()
+    page.locator("[data-test=login-pane]").wait_for(state="detached")
+    page.close()
+    assert set(_running(mira.signs_in())) == running
+
+
+def _page_of(browser, server, person: _Person):
+    """A new browser in which ``person`` has logged in."""
+    page = browser.new_context(locale="en-US").new_page()
+    page.goto(server.url)
+    _enters(page, person)
+    return page
+
+
+def _enters(page, person: _Person) -> None:
+    for field, text in person.account.items():
+        page.locator(f"[data-test=login-{field}]").fill(text)
+    page.locator("[data-test=login-submit]").click()
+    page.locator("[data-test=login-pane]").wait_for(state="detached")
+
+
+def _whom_to_ask(browser, server, ada: _Person) -> None:
+    """The administrator writes their name into a field, and the login shows it."""
+    page = _page_of(browser, server, ada)
+    page.locator("[data-test=rail-admin]").click()
+    page.get_by_role("tab", name="Security").click()
+    page.locator("[data-test=contact-text]").fill("Ada, kitchen table")
+    page.locator("[data-test=contact-save]").click()
+    page.locator("[data-test=contact-save]:disabled").wait_for()
+    page.context.close()
+
+
+def _gives_a_copy_and_leaves(browser, server, mira: _Person, jo: _Person) -> None:
+    """``mira`` gives a session to ``jo``, takes a new password and logs out in the page.
+
+    The copy is ``jo``'s; the other browser of ``mira`` is asked for the password, and
+    what she typed and did not send is not left in the first one.
+    """
+    page, other = _page_of(browser, server, mira), _page_of(browser, server, mira)
+    page.locator("[data-test=rail-nav-history]").click()
+    row = page.locator(".history-row", has_text="pair")
+    row.get_by_title("More", exact=True).click()
+    page.locator("[data-test=history-give]:visible").click()
+    box = page.locator(".el-message-box")
+    for name in ("joe", "jo"):
+        box.locator("input").fill(name)
+        box.locator(".el-button--primary").click()
+        if name == "joe":
+            box.get_by_text("joe").wait_for()
+    box.wait_for(state="hidden")
+    assert [
+        (saved["agents"], saved["given"]["by"])
+        for saved in jo.saved()
+        if saved.get("given")
+    ] == [(["gamma", "delta"], "mira")]
+
+    session = next(
+        row["session_id"]
+        for row in mira.get("/api/sessions/active")
+        if row["name"] == "pair"
+    )
+    page.goto(f"{server.url}/?open=session/{session}")
+    page.locator("textarea").first.fill("a secret plan")
+    kept = "() => JSON.stringify(localStorage).includes('a secret plan')"
+    wait_until_sync(lambda: page.evaluate(kept), what="the draft to be kept")
+
+    page.goto(f"{server.url}/?open=settings/account")
+    page.locator("[data-login=browser]").nth(1).wait_for()
+    new = "violets-pass-3"
+    fields = page.locator("input[type=password]")
+    for i, text in enumerate((mira.account["password"], new, new)):
+        fields.nth(i).fill(text)
+    page.get_by_role("button", name="Change password").click()
+    page.locator("[data-test=password-done]").wait_for()
+    assert page.locator("[data-login=browser]").count() == 1
+    other.locator("[data-test=login-pane]").wait_for(timeout=30_000)
+    assert mira.http.get("/api/auth/me").status_code == 401
+    mira.account["password"] = new
+
+    with page.expect_navigation():
+        page.get_by_role("button", name="Log out").click()
+    page.locator("[data-test=login-username]").wait_for()
+    assert not page.evaluate(kept)
+    page.locator("[data-test=login-username]").fill("mira")
+    page.locator("[data-test=login-password]").fill("what was it")
+    page.locator("[data-test=login-submit]").click()
+    page.locator("[data-test=login-forgot]", has_text="Ada, kitchen table").wait_for()
+    page.context.close(), other.context.close()
+    mira.signs_in()
 
 
 def _switched_off_and_on(kt, server, ada: _Person, mira: _Person, creature) -> None:

@@ -37,7 +37,7 @@ contributes the tools; nothing about it is built into the framework core.
 | Sign in to websites, forget the logins | the same place | | |
 | Switch it on for a running creature, change its options | The session's **Settings** → **Tools & Plugins** → **Plugins** → `browser` | `/plugin` → `browser` | |
 | Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `browser` | | |
-| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
 | Watch it, work in it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 
 ## Open it
@@ -139,7 +139,7 @@ from kohakuterrarium import Agent
 from kohakuterrarium.builtins.plugins.browser.plugin import BrowserPlugin
 
 agent = await Agent.build(
-    "path/to/creature",
+    "@kt-biome/creatures/general",
     plugins=[BrowserPlugin(options={"headless": False})],
 )
 ```

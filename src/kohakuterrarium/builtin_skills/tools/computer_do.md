@@ -7,21 +7,21 @@ tags: [computer, screen]
 
 # computer_do
 
-Does any number of steps in one call and returns what happened, the open
-windows and a picture of the screen afterwards.
+Does steps and returns what happened, the open windows and a picture,
+once it is still (1.5 s at most).
 
 ## Arguments
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| steps | array | yes | Step objects, e.g. `[{"do": "click", "x": 400, "y": 300}]` |
-| on_new_window | string | no | `stop` (default) or `go` when a window opens unexpectedly |
-| place | string | no | Which of your computers; `""` for the first |
+| steps | array | yes | E.g. `[{"do": "click", "x": 400, "y": 300}]` |
+| on_new_window | string | no | `stop` (default) or `go` when one opens unexpectedly |
+| place | string | no | Which computer; `""` for the first |
 
 ## Behavior
 
-- One list can hold a whole stretch of work: act, `wait` until it shows, take a
-  `picture`, go on.
+- One list can hold a whole stretch: act, `wait` until it shows, changes or is
+  still, `picture`, go on. A `region` leaves out what always moves.
 - With a fault in the list nothing is done. It ends early at a step that fails, a
   `wait` or `check` that does not hold, or a window that opens without one of them
   as the next step; `computer_do` calls after it in the same answer are not done.
@@ -54,7 +54,7 @@ windows and a picture of the screen afterwards.
 | down, up | `x`, `y`; `button` |
 | drag | `path` of two points or more; `button`, `with`, `ms` for the whole way |
 | scroll | `dy` notches down, `dx` right, negative for the other way; `x`, `y`; `with` |
-| key | `keys` such as `ctrl+shift+s`; `count`; `ms` held down |
+| key | `keys` such as `ctrl+shift+s`, or several to press one after the other: `n 7 e shift+g`; `count`; `ms` held down |
 | menu | `text` such as `File > Save`, where a menu bar closes when it is clicked; not on every computer |
 | open | `text`: a program by name, a file or an address; `arguments` for the program; `timeout` seconds (20) for its window; not on a phone |
 | type | `text`, line breaks are Enter; `ms` between characters |
@@ -87,10 +87,12 @@ it does not hold, the list ends there. `3.2.1` is step 3, round 2, inner step 1.
 | `{"text": "Done"}` | these words can be read; slow and unsure for small letters |
 | `{"text_gone": "Loading"}` | they cannot be read any more |
 | `{"changed": true}` | the picture differs from before the last step that did something; `false` for no difference |
-| `{"still": 300}` | nothing moved for so many milliseconds |
+| `{"still": 300}` | nothing moved for so many milliseconds; when it does not hold, you get where it moves |
 | `{"file": "/work/out.png"}` | the file exists; with `"text": "done"` beside it, has that in it, as a log |
 
-`"region": [x, y, width, height]` limits text, text_gone, changed and still to a part.
+`"region": [x, y, width, height]` limits text, text_gone, changed and still to a part, as
+to the button or figure that matters on a map that never stands still. Such a wait goes
+on at once when it holds; one with `ms` always takes its time.
 
 ### Scripts
 

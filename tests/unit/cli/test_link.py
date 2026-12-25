@@ -101,11 +101,11 @@ def test_list_and_remove(kt):
         "claude  privileged  ada  away\ncodex  manages the whole KT  away\n"
         "Invitations not used yet: 1\n",
     )
-    assert kt("remove", "@claude") == (0, "claude is out.\n")
+    assert kt("remove", "@claude") == (0, "claude is removed.\n")
     assert kt.asked[-1][0] == "DELETE"
     code, said = kt("remove", "bob")
     assert code == 1 and "Invited: claude" in said
-    assert kt("remove", "codex") == (0, "codex is out.\n")
+    assert kt("remove", "codex") == (0, "codex is removed.\n")
 
 
 def test_one_name_in_two_places_is_asked_for(kt):
@@ -113,7 +113,7 @@ def test_one_name_in_two_places_is_asked_for(kt):
     code, said = kt("remove", "claude")
     assert code == 1 and "  ada\n  --kt" in said
     assert kt.asked[-1][0] == "GET"
-    assert kt("remove", "claude", "--session", "ada") == (0, "claude is out.\n")
+    assert kt("remove", "claude", "--session", "ada") == (0, "claude is removed.\n")
     assert kt.asked[-1][2] == "sessions/g1/guests/guest_1"
 
 
@@ -158,7 +158,7 @@ def test_the_whole_kt_needs_no_session(kt):
     assert code == 0
     assert "  kt-link join cc-dd\n" in said and "manages the whole KT" in said
     assert kt("list", "--kt") == (0, "codex  manages the whole KT  away\n")
-    assert kt("remove", "codex", "--kt") == (0, "codex is out.\n")
+    assert kt("remove", "codex", "--kt") == (0, "codex is removed.\n")
     code, said = kt("remove", "old", "--kt")
     assert code == 1 and "Invited: codex" in said
     assert all(asked[2].startswith("symbionts") for asked in kt.asked)

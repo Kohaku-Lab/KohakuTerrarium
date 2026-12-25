@@ -140,6 +140,8 @@ export default defineExtension((kt) => {
 })
 ```
 
+The pieces below that begin with `kt.` stand inside this function.
+
 ### The `kt` handle (passed to `register(kt)`)
 
 | Member | Purpose |
@@ -151,7 +153,7 @@ export default defineExtension((kt) => {
 | `kt.t(key, params)` | message from the package's i18n bundles (`{name}` interpolation) |
 | `kt.assetUrl(path)` | URL of a file under the UI root, with a currently valid token (tokens are renewed before they expire) |
 | `await kt.freshAssetUrl(path)` | Mint a new asset token and return a URL; use for iframe navigation or resource loads after a long idle period. Rejects if renewal fails or the extension/host changes. Do not reuse an iframe's old token-bearing URL for navigation. |
-| `kt.api.get/post/put/patch/delete/request` | raw-route fallback, `/api/ext/<pkg>/<path>` on the active host |
+| `kt.api.get/post/put/patch/delete/request` | raw-route fallback, `/api/ext/<pkg>/<path>` on the active host. Resolves to `{data, status, headers}`; a refusal rejects with `error.response` of the same shape. The last argument takes `params`, `headers`, `timeout` (ms), `signal`, `responseType` (`text`, `blob`, `arraybuffer`) and `onUploadProgress({loaded, total, progress})` |
 | `kt.ws(path)` | WebSocket to `/api/ext/<pkg>/<path>` (raw fallback) |
 | `kt.openTab(id)` | open one of the package's tab contributions by its string id; use the SDK's named `openTab` export for core tabs such as Settings |
 | `kt.registerCommand(id, handler, options?)`, `kt.storage` | provide a [command](#commands-and-shortcuts) handler; per-package [storage](#host-services) |
@@ -320,6 +322,7 @@ contributes:
 ```
 
 ```js
+const Pet = { template: `<img src="${kt.assetUrl("pet.png")}" alt="Pet">` }
 kt.registerOverlay("pet", Pet, { anchor: "top-left" })   // options override the manifest
 kt.showOverlay("pet"); kt.hideOverlay("pet"); kt.toggleOverlay("pet")
 kt.isOverlayVisible("pet")  // reactive visibility, including a native window still loading
@@ -747,11 +750,15 @@ ui:
 
 ```js
 // ui/app.js (a classic script)
-const ctx = await kt.ready // { package, id, locale, dark, tokens, subject }
-const data = await kt.api.get("items")       // /api/ext/<package>/items
-const result = await kt.owner.call("reset", {}) // the contribution's owner
-kt.owner.onState((state) => draw(state))
-kt.notify("saved", "success")
+async function start() {
+  const ctx = await kt.ready // { package, id, locale, dark, tokens, subject }
+  const data = await kt.api.get("items") // /api/ext/<package>/items
+  const result = await kt.owner.call("reset", {}) // the contribution's owner
+  const show = (state) => (document.querySelector("#app").textContent = JSON.stringify(state))
+  kt.owner.onState(show)
+  kt.notify("saved", "success")
+}
+start()
 ```
 
 | `window.kt` | Purpose |
@@ -949,8 +956,9 @@ whether it may use them:
 ```python
 from kohakuterrarium.terrarium import host_resources_allowed
 
-if not host_resources_allowed(context):  # ToolContext / PluginContext /
-    raise PermissionError("...")          # bound trigger / Agent
+def use_the_device(context):  # ToolContext / PluginContext / bound trigger / Agent
+    if not host_resources_allowed(context):
+        raise PermissionError("Only an administrator may use the device.")
 ```
 
 The answer comes from the engine's `host_resources` flag
@@ -1059,7 +1067,8 @@ subscriptions are removed.
   `api.auth`.
 - Reach creatures through `current_service` or
   [`ui.node`](#code-that-runs-beside-the-creatures-uinode). A router with a
-  route that depends on `current_engine` works too: when the creatures run in a
+  route that depends on `current_engine`, or whose module imports
+  `LocalTerrariumService`, works too: when the creatures run in a
   process of their own, all its routes run there, WebSockets and streams
   included. It then shares no memory with `ui.handler` or the server
   (`request.app.state`), and it knows neither the creatures of connected machines nor those of

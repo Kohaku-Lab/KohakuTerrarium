@@ -63,7 +63,7 @@ class SubagentCells:
             self._promote(job_id, name)
 
     def _subagent_tool(
-        self, job_id: str, activity: str, tool: str, detail: str
+        self, job_id: str, activity: str, tool: str, detail: str, call: str = ""
     ) -> None:
         parent = self._cells.get(job_id)
         children = self._children.get(job_id)
@@ -85,10 +85,10 @@ class SubagentCells:
                         Cell(role="tool", batch=self.batch_size, title=say(BATCH_TITLE))
                     )
                     self._sub_batch[job_id] = batch
-            children.append((tool, batch.add(spec)))
+            children.append(((call, tool), batch.add(spec)))
             return
-        for i, (child_name, node) in enumerate(children):
-            if child_name == tool:
+        for i, (started, node) in enumerate(children):
+            if started == (call, tool):
                 status = "error" if activity == "error" else "ok"
                 if status == "error":
                     detail = said_service_error(detail, tool)
@@ -113,23 +113,30 @@ class SubagentCells:
         status = "error" if error else "ok"
         if plain:
             status = "interrupted"
-        room = self.room(name if cell is None else "")
-        summary = one_line(error, room) if error else stats
+        summary = one_line(error, self.room()) if error else stats
+        held: list[Any] = []
+        if error:
+            held.append(Text(error, tone="muted" if plain else "danger"))
+        elif result.strip():
+            held.append(Markdown(source=result))
         if cell is None:
+            job = self.job(job_id)
+            task = job.detail if job is not None else ""
             spec = Cell(
                 role="tool",
                 icon="◆",
                 title=name,
+                detail=one_line(task, self.room(name)) or None,
+                children=held,
                 status=status,
                 tone="agent",
-                detail=summary,
+                summary=summary,
+                collapsed=self.collapse_tools or None,
             )
             self._seal_late(spec)
             return
-        if error:
-            cell.add(Text(error, tone="muted" if plain else "danger"))
-        elif result.strip():
-            cell.add(Markdown(source=result))
+        for part in held:
+            cell.add(part)
         cell.update(status=status, summary=summary)
         cell.seal()
 

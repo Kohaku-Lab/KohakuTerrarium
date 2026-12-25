@@ -7,7 +7,8 @@ import pytest
 
 from kohakuterrarium.llm.sign_in.callback import Callback
 from kohakuterrarium.llm.sign_in.failure import NoCallbackPort, SignInFailed
-from tests.helpers.fake_codex_issuer import free_port, free_ports, occupied, visit
+from tests.helpers.fake_codex_issuer import occupied, visit
+from tests.helpers.ports import free_port, free_ports
 
 
 class _SignIn:

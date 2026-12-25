@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import subprocess
 import sys
 
 import pytest
@@ -11,6 +12,7 @@ from kohakuterrarium.cli.shims import apply_plan, build_plan, shim_path
 from kohakuterrarium.cli.uninstall import command, commands
 from kohakuterrarium.utils import user_path
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.process_identity import identity
 
 
 @pytest.fixture
@@ -54,3 +56,18 @@ def test_nothing_goes_while_the_server_does_not_end(kt, monkeypatch, purge):
     monkeypatch.setattr(command, "serve_stop_cli", lambda _args: 1)
     assert _uninstall(purge) == 1
     assert state.exists() and kt.exists()
+
+
+def test_a_program_that_got_the_servers_id_survives(kt):
+    """The server ended without cleaning up, and its id went to something else."""
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    record = {"pid": child.pid, "process": identity(os.getpid())}
+    state = config_path() / "run" / "web.json"
+    state.parent.mkdir(parents=True)
+    state.write_text(json.dumps({"python": sys.executable, **record}), encoding="utf-8")
+    try:
+        assert _uninstall() == 0
+        assert child.poll() is None and not kt.exists()
+    finally:
+        child.kill()
+        child.wait()

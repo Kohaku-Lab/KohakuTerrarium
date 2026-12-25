@@ -172,11 +172,13 @@ zero persistence ceremony.
 
 ```python
 import asyncio
+from pathlib import Path
 
 from kohakuterrarium import Terrarium
 
 
 async def main() -> None:
+    Path("workdir").mkdir(exist_ok=True)
     async with Terrarium() as engine:
         clerk = await engine.add_creature(
             "@kt-biome/creatures/general",

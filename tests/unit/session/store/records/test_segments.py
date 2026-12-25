@@ -156,7 +156,7 @@ def test_a_turn_writes_only_what_changed(store, monkeypatch):
         written.append([key for key, _ in rows])
         return put_many(rows)
 
-    messages = [{"role": "user", "content": f"{i} " * 300} for i in range(1000)]
+    messages = [{"role": "user", "content": f"{i} " * 60} for i in range(1000)]
     tag = {"turn_index": 1, "branch_id": 1, "parent_branch_path": []}
     save = {"branch": tag, "watermark": 1, "compact_state": ZERO}
     store.save_branch_snapshot("a", messages, **save)

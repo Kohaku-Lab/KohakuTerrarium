@@ -33,9 +33,31 @@ describe("toolArgPieces", () => {
 
   it("puts what the call is about first and without its name, whatever the order of the arguments", () => {
     const edits = [{ old: "a", new: "b" }]
-    expect(text({ name: "multi_edit", args: { edits, path: "a.py" } })).toMatch(/^a\.py edits=/)
+    // What a tool changes stands below its line, which names only the file.
+    for (const args of [
+      { edits, path: "a.py" },
+      { content: "x = 1", path: "a.py" },
+    ]) {
+      expect(text({ name: "multi_edit", args })).toBe("a.py")
+      expect(text({ name: "write", args: JSON.stringify(args) })).toBe("a.py")
+    }
     expect(text({ name: "bash", args: { timeout: 9, command: "ls" } })).toMatch(/^ls timeout=9$/)
     expect(text({ name: "grep", args: { path: "src", pattern: "low" } })).toBe("low path=src")
+  })
+
+  it.each([
+    [
+      "group_add_node",
+      { config_path: "@a/creatures/general", task: "Write the texts", name: "writer" },
+      "writer · Write the texts config_path=@a/creatures/general",
+    ],
+    ["group_add_node", { config_path: "./tester" }, "config_path=./tester"],
+    ["group_send", { message: "Is it ready?", to: "writer" }, "writer · Is it ready?"],
+    ["group_channel", { channel: "shop", action: "create" }, "create shop"],
+    ["group_control_node", { creature_id: "writer", action: "pause" }, "pause writer"],
+  ])("says a call of %s as one reads it, live and saved", (name, args, said) => {
+    expect(text({ name, args })).toBe(said)
+    expect(text({ name, args: JSON.stringify(args) })).toBe(said)
   })
 
   it("names only what a tool with its own card made", () => {

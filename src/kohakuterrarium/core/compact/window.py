@@ -1,5 +1,6 @@
 """Measure the next model request, and make one anew that was refused for its length."""
 
+import json
 from typing import Any, NamedTuple
 
 from kohakuterrarium.core.compact.splice import latest_user_index
@@ -8,6 +9,10 @@ from kohakuterrarium.core.conversation.elide import (
     estimate_messages_tokens,
 )
 from kohakuterrarium.core.conversation.locator import is_summary_message
+from kohakuterrarium.core.conversation.text_size import closer_tokens
+from kohakuterrarium.llm.base import ToolSchema
+from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.llm.room import PICTURE_TOKENS, room_of
 
 
 class PromptMeasure(NamedTuple):
@@ -43,6 +48,27 @@ def record_prompt_usage(host: Any, reply: Any, usage: dict | None) -> None:
         host._measured_prompt = PromptMeasure(host._sent_head, reply, tokens)
 
 
+def _unestimated(host: Any, messages: list[Any], tools: bool) -> int:
+    """What the text of ``messages`` does not tell: pictures, and the tool list.
+
+    0 for a large context, where neither decides whether a request fits.
+    """
+    if not room_of(getattr(host, "llm", None)).small:
+        return 0
+    size = PICTURE_TOKENS * sum(map(_pictures, messages))
+    schemas = getattr(host, "_sent_tools", None) if tools else None
+    for schema in schemas or ():
+        size += int(closer_tokens(json.dumps(schema.to_api_format())))
+    return size
+
+
+def _pictures(message: Any) -> int:
+    content = message.content
+    if not isinstance(content, list):
+        return 0
+    return sum(isinstance(part, ImagePart) for part in content)
+
+
 def counted_tokens(host: Any) -> int:
     """The last measured prompt plus an estimate of what followed it.
 
@@ -54,7 +80,9 @@ def counted_tokens(host: Any) -> int:
         return 0
     for index in range(len(messages) - 1, 0, -1):
         if messages[index] is measured.reply:
-            return measured.prompt_tokens + estimate_messages_tokens(messages[index:])
+            newer = messages[index:]
+            size = measured.prompt_tokens + estimate_messages_tokens(newer)
+            return size + _unestimated(host, newer, tools=False)
     return 0
 
 
@@ -68,7 +96,8 @@ def request_tokens(host: Any) -> int:
     if counted := counted_tokens(host):
         return counted
     messages = host.conversation.get_messages()
-    return estimate_messages_tokens(messages) + _pinned_tokens(host)
+    size = estimate_messages_tokens(messages) + _pinned_tokens(host)
+    return size + _unestimated(host, messages, tools=True)
 
 
 def _pinned_tokens(host: Any) -> int:
@@ -84,6 +113,26 @@ def mandatory_tokens(host: Any) -> int:
     if newest is not None:
         kept.append(messages[newest])
     return estimate_messages_tokens(kept) + _pinned_tokens(host)
+
+
+def sent_tokens(
+    llm: Any, messages: list[dict[str, Any]], tools: list[ToolSchema]
+) -> int:
+    """About how large the request with ``messages`` and ``tools`` is.
+
+    0 when the service of ``llm`` never told how much context the model has.
+    """
+    if not getattr(llm, "told_window", 0):
+        return 0
+    size = sum(closer_tokens(json.dumps(tool.to_api_format())) for tool in tools)
+    for message in messages:
+        content = message.get("content") or ""
+        for part in [content] if isinstance(content, str) else content:
+            words = part if isinstance(part, str) else part.get("text")
+            size += PICTURE_TOKENS if words is None else closer_tokens(words)
+        if calls := message.get("tool_calls"):
+            size += closer_tokens(json.dumps(calls, default=str))
+    return int(size)
 
 
 def request_again(host: Any) -> list[dict[str, Any]]:

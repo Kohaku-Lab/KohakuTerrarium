@@ -17,8 +17,8 @@ from kohakuterrarium.laboratory._internal.protocol import too_old
 from kohakuterrarium.laboratory.bundle import DeployError
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.session.machines import HOST_NODE, TEAM_KEY, is_of_worker
-from kohakuterrarium.session.parts import is_part
+from kohakuterrarium.session.machines.holder import HOST_NODE, TEAM_KEY, is_of_worker
+from kohakuterrarium.session.machines.parts import is_part
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.opening import once_open
 from kohakuterrarium.session.sync import SESSION_ENDED
@@ -138,6 +138,21 @@ class ManagedAfar:
         parts = await self._read(wanted, exchanges, limit)
         names = {one.session_id: one.name for one in lifecycle.list_sessions(service)}
         return [self._team(team, places, parts, names) for team in teams]
+
+    async def changed(
+        self, *, folders: Mapping[str, list[str]], since: float
+    ) -> dict[str, list[dict[str, Any]]]:
+        """What changed in folders of the workers; one that does not tell is left out."""
+        connected = self._service.connected_nodes()
+        answers = await ask_each(
+            (node, self._there(node, "manage.changed", folders=there, since=since))
+            for node, there in folders.items()
+            if node in connected
+        )
+        silent = {n: str(a) for n, a in answers if isinstance(a, BaseException)}
+        if silent:
+            logger.warning("folders not read", machines=silent)
+        return {node: rows for node, rows in answers if node not in silent}
 
     async def coming(self, *, path: str) -> bool:
         """Whether a session comes back by itself, now or at a later try."""
@@ -512,6 +527,7 @@ class ManagedAfar:
 _ANSWERS: dict[str, Callable[..., Awaitable[Any]]] = {
     "answer": ManagedAfar.reply,
     "change": ManagedAfar.change,
+    "changed": ManagedAfar.changed,
     "channel": ManagedAfar.channel,
     "coming": ManagedAfar.coming,
     "machines": ManagedAfar.machines,

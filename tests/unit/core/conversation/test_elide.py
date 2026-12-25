@@ -86,6 +86,35 @@ class TestElideStaleToolResults:
         assert old.role == "tool"
         assert latest.content.endswith(BIG)
 
+    def test_a_result_that_a_stub_would_hardly_shorten_stays(self):
+        # A long command in the stub takes the room that the output leaves.
+        conv = Conversation()
+        call = {
+            "id": "call_1",
+            "type": "function",
+            "function": {"name": "bash", "arguments": '{"command": "' + "x" * 99},
+        }
+        conv.append("assistant", "dispatch", tool_calls=[call])
+        result = conv.append("tool", "R" * 420, tool_call_id="call_1")
+        conv.append("assistant", "answer")
+        assert elide_stale_tool_results(conv) == 0
+        assert result.content == "R" * 420
+
+    def test_results_of_the_named_tools_stay_whole(self):
+        conv = Conversation()
+        native = {}
+        for name in ("ask", "grep"):
+            call = {"id": name, "function": {"name": name, "arguments": "{}"}}
+            conv.append("assistant", "", tool_calls=[call])
+            native[name] = conv.append("tool", BIG, tool_call_id=name)
+        own = _feedback(conv, f"[Tool batch completed]\n## ask_0123abcd - OK\n{BIG}")
+        other = _feedback(conv, f"## grep_0123abcd - OK\nabout ask\n{BIG}")
+        conv.append("assistant", "answer")
+        assert elide_stale_tool_results(conv, {"ask"}) == 2
+        assert native["ask"].content == BIG and own.content.endswith(BIG)
+        for shortened in (native["grep"], other):
+            assert ELISION_MARKER in shortened.content
+
     def test_small_results_and_repeat_calls_are_noops(self):
         conv = Conversation()
         conv.append("system", "sys")
@@ -117,7 +146,6 @@ class TestElideStaleToolResults:
 
         assert elide_stale_tool_results(conv) == 1
         assert 'read({"path": "big.py"})' in old.content
-        assert "from read" in old.content
         assert latest.content.endswith(BIG)
 
     def test_stub_without_call_id_falls_back_to_generic(self):
@@ -128,7 +156,7 @@ class TestElideStaleToolResults:
         _feedback(conv, "[tool result] round2 " + BIG)
 
         assert elide_stale_tool_results(conv) == 1
-        assert "from a tool" in first.content
+        assert "characters of a tool" in first.content
 
 
 class TestEstimateTokens:

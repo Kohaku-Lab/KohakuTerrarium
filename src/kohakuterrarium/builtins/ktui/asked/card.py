@@ -17,10 +17,15 @@ from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, link_of, media_path
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.modules.output.questions.model import NO, YES, ran_lines
+from kohakuterrarium.skills.user_slash import typed_line
+from kohakuterrarium.studio.sessions.questions import since_asked_in
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
     from kohakuterrarium.builtins.ktui.view import CreatureView
+
+logger = get_logger(__name__)
 
 # lets a prompt say what is typed in it, with a KohakuTUI that can
 REPORTS_DRAFT = (
@@ -38,7 +43,7 @@ MOST_KEYS = 9
 MAX_SHOWN = 200_000
 _IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
 _NO_TEXT = {".pdf", ".zip", ".mp3", ".wav", ".ogg", ".mp4", ".webm", ".mov", ".docx"}
-_BOLD = re.compile(r"\*\*(.+?)\*\*")
+_MARKS = re.compile(r"\*\*(.+?)\*\*|`([^`\n]+)`")
 _ANSWER = re.compile(
     r'\[answer to q_[0-9a-f]{6} "(?P<title>[^\n]*?)"(?: from (?P<by>[^\n\]]*))?\] '
 )
@@ -59,7 +64,7 @@ def is_asked(payload: dict | None) -> bool:
 
 def brief(spec: dict[str, Any]) -> str:
     """The card at the input: everything but its title, with the options by number."""
-    parts = [_BOLD.sub(r"\1", str(spec.get("text") or ""))]
+    parts = [_MARKS.sub(lambda m: m[1] or m[2], str(spec.get("text") or ""))]
     if shown := spec.get("show"):
         parts.append("\n".join(f"↗ {name_of(item)}" for item in shown))
     parts.append(
@@ -72,12 +77,21 @@ def brief(spec: dict[str, Any]) -> str:
     if spec.get("yes"):
         parts.append(say("Yes: {what}", what=spec["yes"]))
     if then := spec.get("then"):
-        lines = "\n".join(f"  {entry['shown']}" for entry in then)
-        parts.append(f"{say('After a yes, without asking again:')}\n{lines}")
+        between = " " if len(then) == 1 else "\n  "
+        parts.append(
+            between.join([_after_a_yes(spec), *(one["shown"] for one in then)])
+        )
     if spec.get("until"):
         parts.append(say("Until {when}", when=spec["until"]))
     parts += said_lines(spec)
     return "\n".join(part for part in parts if part)
+
+
+def _after_a_yes(spec: dict[str, Any]) -> str:
+    """What stands above the commands of ``then``."""
+    if spec.get("outside"):
+        return say("After a yes, in its own program:")
+    return say("After a yes, without asking again:")
 
 
 def said_lines(spec: dict[str, Any], start: int = 0) -> list[str]:
@@ -115,7 +129,7 @@ def answers(
     found.append((OWN_WORDS, say("In my own words")))
     found.append((NO, say("No, or not now")))
     if any(map(_is_text, _all_shown(spec))):
-        found.append((REMARK, say("Say something to a line")))
+        found.append((REMARK, say("Comment on a line")))
     if clipped:
         found.append((SHOW_ALL, say("Show all of it")))
     return found
@@ -187,12 +201,39 @@ def unsent(values: dict[str, Any]) -> str:
 
 
 def shown_message(text: str) -> str:
-    """A message that brings an answer, as the user reads their own answer."""
+    """A message as its user wrote it: an answer to a question, or the line of a skill."""
     found = _ANSWER.match(text)
     if found is None:
-        return text
+        return typed_line(text)
     by = f" ({found['by']})" if found["by"] else ""
     return f"{found['title']}{by}\n→ {text[found.end():]}"
+
+
+async def since_asked(
+    version: str, view: "CreatureView", shell: "KtuiShell"
+) -> Component | None:
+    """What became of the work that a proposal hands in, when there is something to tell."""
+    entry = shell.entries.get(view.creature_id)
+    ask = getattr(getattr(entry, "creature", None), "questions_since", None)
+    store = getattr(getattr(entry, "agent", None), "session_store", None)
+    try:
+        if ask is not None:
+            found = await ask()
+        elif store is not None:
+            found = await since_asked_in(store)
+        else:
+            return None
+    except Exception as exc:  # noqa: BLE001 - the question is shown without it
+        logger.debug("What became of a proposal is not known", error=str(exc))
+        return None
+    match found.get(version) or {}:
+        case {"in": branch}:
+            return Text(
+                f"✓ {say('Already in {branch}', branch=branch)}", tone="success"
+            )
+        case {"gone": name}:
+            return Text(f"· {say('{name} is gone', name=name)}", tone="attention")
+    return None
 
 
 async def whole(
@@ -228,7 +269,7 @@ async def whole(
     if spec.get("yes"):
         parts.append(Text(say("Yes: {what}", what=spec["yes"])))
     if then := spec.get("then"):
-        parts.append(Text(say("After a yes, without asking again:")))
+        parts.append(Text(_after_a_yes(spec)))
         done = spec.get("done") or ()
         parts += [
             Code(value=("✓ " if index in done else "") + entry["shown"])

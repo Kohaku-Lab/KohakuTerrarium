@@ -118,7 +118,7 @@ async def _on_disk(store):
 def view(monkeypatch):
     """What setup shows: one login of another application."""
     monkeypatch.setenv("LC_ALL", "en")
-    shown = {"found": [CODEX], "other": [], "connected": False}
+    shown = {"found": [CODEX], "other": [], "connected": False, "lessons_over": False}
     options = [
         {"id": name, "title": {"text": name}, "detail": {"text": ""}}
         for name in ("ask", "free")

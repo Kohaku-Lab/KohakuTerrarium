@@ -24,15 +24,19 @@ from textual.widgets import (
 )
 
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
+    ACTIONS,
     TERMINAL_STATUSES,
+    durability_label,
     enabled_actions,
     last_change_at,
     next_wake,
     owner_assignee,
     project_view,
+    scope_label,
     status_label,
     warning_badges,
 )
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.tui.widgets.drive_panel_goal import (
     GoalCreateModal,
     graph_members,
@@ -44,9 +48,12 @@ from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.goal import GoalSpecError, build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
+from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.utils.logging import get_logger
 
+# What the count of active Drives has in it.
+GOING = frozenset({"active", "resting", "waiting"})
 _DRIVE_EVENT_KINDS = frozenset(
     {
         EventKind.DRIVE_CREATED,
@@ -67,11 +74,20 @@ logger = get_logger(__name__)
 
 
 SCOPES: list[str] = ["mine", "graph"]
+_HINTS = (
+    ("↑↓", "choose"),
+    ("f", "filter"),
+    ("v", "scope"),
+    ("m", "creature"),
+    ("n", "new drive"),
+    ("f5", "read again"),
+    ("esc", "close"),
+)
 STATUS_FILTERS: list[tuple[str, frozenset[str] | None]] = [
     ("all", None),
     ("active", frozenset({"active", "waiting"})),
-    ("attention", frozenset({"blocked", "paused"})),
-    ("terminal", frozenset(TERMINAL_STATUSES)),
+    ("needs you", frozenset({"blocked", "paused"})),
+    ("over", frozenset(TERMINAL_STATUSES)),
 ]
 
 
@@ -109,32 +125,38 @@ def detail_lines(row: dict[str, Any], progress: list[Any]) -> list[str]:
     """Build escaped Textual markup for a drive's detail pane."""
     lines = [
         f"[b]{escape(str(row['title']))}[/b]",
-        f"id: {escape(str(row['drive_id']))}",
-        f"kind: {escape(str(row['kind']))}  rev {row['revision']}",
-        f"status: {escape(status_label(row['status']))}",
+        _line("id", row["drive_id"]),
+        _line("kind", f"{row['kind']}  ({say('revision')} {row['revision']})"),
+        _line("state", status_label(standing_word(row))),
     ]
+    if stopped := row.get("stopped"):
+        lines.append(_line("why", stop_text(stopped, say)))
+        if stopped["last"]:
+            lines.append(_line("last result", stopped["last"]))
     if row.get("status_reason"):
-        lines.append(f"reason: {escape(str(row['status_reason']))}")
+        lines.append(_line("reason", row["status_reason"]))
     if change := last_change_at(row):
-        lines.append(f"last change: {escape(change)}")
-    lines.append(f"owner → assignee: {escape(owner_assignee(row))}")
-    lines.append(
-        f"scope: {escape(str(row.get('scope_type', '?')))}   "
-        f"priority: {row.get('priority', 0)}"
-    )
-    lines.append(f"durability: {escape(str(row.get('durability', 'unknown')))}")
+        lines.append(_line("last change", change))
+    lines.append(_line("owner → who does it", owner_assignee(row)))
+    lines.append(_line("scope", scope_label(row)))
+    lines.append(_line("priority", row.get("priority", 0)))
+    lines.append(_line("durability", durability_label(row)))
     badges = warning_badges(row)
     if badges:
-        lines.append("warnings: " + ", ".join(escape(t) for t, _ in badges))
+        lines.append("! " + ", ".join(escape(t) for t, _ in badges))
     wake = next_wake(row)
     if wake:
-        lines.append(f"next wake: {escape(wake)}")
+        lines.append(_line("next look", wake))
     if progress:
         lines.append("")
-        lines.append("progress:")
+        lines.append(f"{say('Progress')}:")
         for p in progress[-4:]:
             lines.append(f"  • {escape(str(getattr(p, 'summary', ''))[:70])}")
     return lines
+
+
+def _line(label: str, value: Any) -> str:
+    return f"{say(label)}: {escape(str(value))}"
 
 
 def _sort_key(view: Any) -> tuple[int, int, str]:
@@ -154,12 +176,12 @@ class DriveProgressModal(ModalScreen[str | None]):
     }
     """
 
-    BINDINGS = [Binding("escape", "cancel", "Cancel")]
+    BINDINGS = [Binding("escape", "cancel", say("Cancel"))]
 
     def compose(self) -> ComposeResult:
         with Vertical(id="drive-progress-box"):
-            yield Label("Progress note")
-            yield Input(placeholder="what happened…", id="drive-progress-input")
+            yield Label(say("Progress to record"))
+            yield Input(id="drive-progress-input")
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         text = (event.value or "").strip()
@@ -194,12 +216,12 @@ class DriveScreen(ModalScreen[None]):
     """
 
     BINDINGS = [
-        Binding("escape", "close", "Close", show=True),
-        Binding("f5", "reload", "Reload", show=True),
-        Binding("f", "cycle_filter", "Filter", show=True),
-        Binding("v", "cycle_scope", "Scope", show=True),
-        Binding("m", "cycle_creature", "Creature", show=True),
-        Binding("n", "new_goal", "New Drive", show=True),
+        Binding("escape", "close", say("Close"), show=True),
+        Binding("f5", "reload", say("read again"), show=True),
+        Binding("f", "cycle_filter", say("filter"), show=True),
+        Binding("v", "cycle_scope", say("scope"), show=True),
+        Binding("m", "cycle_creature", say("creature"), show=True),
+        Binding("n", "new_goal", say("new drive"), show=True),
     ]
 
     def __init__(
@@ -228,28 +250,27 @@ class DriveScreen(ModalScreen[None]):
     def compose(self) -> ComposeResult:
         with Vertical(id="drive-container"):
             with TabbedContent(id="drive-tabs"):
-                with TabPane("Records", id="drive-records"):
+                with TabPane(say("Drives"), id="drive-records"):
                     yield Static("", id="drive-status-line")
                     with Horizontal(id="drive-split"):
                         yield DataTable(id="drive-list", cursor_type="row")
                         with VerticalScroll(id="drive-detail-pane"):
-                            yield Static("Select a drive.", id="drive-detail")
+                            yield Static(say("Choose a drive."), id="drive-detail")
                             yield Horizontal(id="drive-actions")
-                with TabPane("Settings", id="drive-settings"):
+                with TabPane(say("Settings"), id="drive-settings"):
                     yield DriveSettingsPane(get_engine=lambda: self._engine)
             yield Static(
-                "↑↓ select · f filter · v scope · m creature · n new drive · "
-                "f5 reload · esc close",
+                " · ".join(f"{key} {say(does)}" for key, does in _HINTS),
                 classes="drive-hint",
             )
 
     def on_mount(self) -> None:
-        self.query_one("#drive-container", Vertical).border_title = "Drives"
+        self.query_one("#drive-container", Vertical).border_title = say("Drives")
         table = self.query_one("#drive-list", DataTable)
-        table.add_columns("st", "title", "owner→assignee")
+        table.add_columns(say("state"), say("title"), say("owner → who does it"))
         if self._service is None:
             self.query_one("#drive-status-line", Static).update(
-                "[yellow]Drive runtime is not available in this context.[/yellow]"
+                f"[yellow]{say('this session has no drive runtime')}[/yellow]"
             )
             return
         self.run_worker(self._reload, exclusive=True, group="drive-reload")
@@ -283,7 +304,7 @@ class DriveScreen(ModalScreen[None]):
             badges = "".join(f" ({t})" for t, _ in warning_badges(row))
             # User-controlled cells must bypass Textual markup parsing.
             table.add_row(
-                Text(status_label(row["status"])),
+                Text(status_label(standing_word(row))),
                 Text(row["title"][:28] + badges),
                 Text(owner_assignee(row)),
             )
@@ -293,7 +314,9 @@ class DriveScreen(ModalScreen[None]):
             # Detail loads are serialized to prevent overlapping action remounts.
             self._show_detail(self._selected)
         else:
-            self.query_one("#drive-detail", Static).update("(no drives)")
+            self.query_one("#drive-detail", Static).update(
+                say("No drives in this graph.")
+            )
             await self._clear_actions()
 
     def creature_label(self) -> str:
@@ -304,13 +327,19 @@ class DriveScreen(ModalScreen[None]):
         return self._creature_id or "-"
 
     def _update_status_line(self) -> None:
-        active = sum(1 for r in self._rows if r["status"] in ("active", "waiting"))
+        active = sum(1 for r in self._rows if standing_word(r) in GOING)
         blocked = sum(1 for r in self._rows if r["status"] == "blocked")
         label = STATUS_FILTERS[self._filter_idx][0]
+        scope = "of this creature" if self._scope == "mine" else "whole graph"
         text = (
-            f"creature: {escape(self.creature_label())}   "
-            f"scope: {'assigned to me' if self._scope == 'mine' else 'whole graph'}"
-            f"   filter: {label}   {len(self._rows)} shown · {active} active · {blocked} blocked"
+            f"{_line('creature', self.creature_label())}   "
+            f"{_line('scope', say(scope))}   {_line('filter', say(label))}   "
+            + say(
+                "{n} shown · {active} active · {blocked} blocked",
+                n=len(self._rows),
+                active=active,
+                blocked=blocked,
+            )
         )
         self.query_one("#drive-status-line", Static).update(text)
 
@@ -339,7 +368,9 @@ class DriveScreen(ModalScreen[None]):
             )
             return
         if view is None:
-            self.query_one("#drive-detail", Static).update("(drive no longer exists)")
+            self.query_one("#drive-detail", Static).update(
+                say("this drive no longer exists")
+            )
             await self._clear_actions()
             return
         row = project_view(view)
@@ -362,7 +393,7 @@ class DriveScreen(ModalScreen[None]):
         for action in enabled_actions(row):
             # Rebuilt buttons use names because Textual requires unique IDs.
             await actions.mount(
-                Button(action["label"], name=action["id"], variant="default")
+                Button(say(action["label"]), name=action["id"], variant="default")
             )
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -385,9 +416,9 @@ class DriveScreen(ModalScreen[None]):
                     exclusive=False,
                 )
 
-        self.app.push_screen(
-            ConfirmModal(f"{action_id} drive {record.drive_id}?"), _on_confirm
-        )
+        label = next(a["label"] for a in ACTIONS if a["id"] == action_id)
+        asked = f"{say(label)} · {record.title}"
+        self.app.push_screen(ConfirmModal(f"{escape(asked)}?"), _on_confirm)
 
     def _on_progress_submitted(self, text: str | None) -> None:
         if not text or not (0 <= self._selected < len(self._views)):
@@ -482,7 +513,7 @@ class DriveScreen(ModalScreen[None]):
         )
         if target is None:
             self.query_one("#drive-status-line", Static).update(
-                "[yellow]no other creature in this graph[/yellow]"
+                f"[yellow]{say('There is no other creature in this graph.')}[/yellow]"
             )
             return
         self._creature_id = target
@@ -509,7 +540,9 @@ class DriveScreen(ModalScreen[None]):
         try:
             spec = build_goal_spec(objective)
         except GoalSpecError as exc:
-            status.update(f"[red]invalid goal: {escape(str(exc))}[/red]")
+            status.update(
+                f"[red]{escape(say('invalid goal: {error}', error=exc))}[/red]"
+            )
             return
         try:
             info = await self._service.get_creature_info(self._creature_id)
@@ -525,16 +558,14 @@ class DriveScreen(ModalScreen[None]):
                 spec=spec,
                 assignee_creature_id=self._creature_id,
             )
-            view = await self._service.create_drive(
+            await self._service.create_drive(
                 request,
                 graph_id=graph_id,
                 actor=self._actor,
                 operator=self._is_operator,
             )
             await self._reload()
-            status.update(
-                f"drive created: {escape(view.record.drive_id)} (manual autonomy)"
-            )
+            status.update(escape(say("new drive: {objective}", objective=objective)))
         except DriveError as exc:
             status.update(f"[red]{escape(str(exc))}[/red]")
 

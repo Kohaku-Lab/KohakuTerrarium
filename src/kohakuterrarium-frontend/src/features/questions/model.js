@@ -10,6 +10,10 @@ import { fileKind } from "@/features/session/model/files/fileKind"
 /** Whether `message` was put with `ask`. */
 export const isAsked = (message) => !!message?.payload?.question_id
 
+/** Whether the question `spec` hands in something for a yes, which only the user gives. */
+export const isProposal = (spec) =>
+  !!(spec?.yes || spec?.then?.length || spec?.show?.length) && !spec.options?.length
+
 /** Whether its creature goes on and does not stand still for the answer. */
 export const goesOn = (message) => isAsked(message) && message.payload.wait === false
 
@@ -88,7 +92,7 @@ export function endOf(spec, resolution, t) {
 const ANSWER = /^\[answer to q_[0-9a-f]{6} "([^\n]*?)"(?: from ([^\n\]]*))?\] /
 
 const PRESSED =
-  /^(?:(yes)(?:\. The calls you listed run without asking again\.)?|(no), or not now|picked "([^\n]*)")(?=\n|$)/
+  /^(?:(yes)(?:\. The calls you listed run without asking again\.|\. Now run the commands you listed, just as they stand on the card\.)?|(no), or not now|picked "([^\n]*)")(?=\n|$)/
 
 /** `{title, by, text}` of a message that brings an answer, or null for any other text. */
 export function answerIn(text, t) {

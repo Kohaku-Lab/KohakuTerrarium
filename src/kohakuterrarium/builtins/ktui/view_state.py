@@ -62,6 +62,9 @@ class Job:
     holder: str = ""
     # it runs once the user has allowed it
     asks: bool = False
+    # the machine it runs on, while that is away
+    away: str = ""
+    _away_since: float = 0.0
     # since when it waits, for the user or another job, and how long it did before
     _waits_since: float = field(default_factory=time.monotonic)
     _waited: float = 0.0
@@ -71,6 +74,8 @@ class Job:
     @property
     def where(self) -> str:
         """Where it runs, or what it waits for."""
+        if self.away:
+            return say("waiting for {name}", name=self.away)
         if self.asks:
             return say("waiting for your answer")
         if self.waiting_for:
@@ -79,23 +84,37 @@ class Job:
 
     @property
     def waits(self) -> bool:
+        return self._held or bool(self.away)
+
+    @property
+    def _held(self) -> bool:
+        """Whether it does not run until something happens."""
         return self.asks or bool(self.waiting_for)
 
     def now(self, **waits: Any) -> None:
         """What it waits for from now on: ``asks``, ``waiting_for`` and ``holder``."""
-        waited, at = self.waits, time.monotonic()
+        held, at = self._held, time.monotonic()
         for name, value in waits.items():
             setattr(self, name, value)
-        if self.waits and not waited:
+        if self._held and not held:
             self._waits_since = at
-        elif waited and not self.waits:
+        elif held and not self._held:
             self._waited += at - self._waits_since
+
+    def leaves(self, machine: str, since: float) -> None:
+        """``machine``, which it runs on, is away ``since`` then, in seconds since the
+        epoch; empty: it is back. The call itself may go on there."""
+        self.away = machine
+        gone = max(0.0, time.time() - since) if since else 0.0
+        self._away_since = max(self.started, time.monotonic() - gone)
 
     def took(self) -> float:
         """How long it ran, without the time it waited."""
-        end = self._waits_since if self.waits else self.ended or time.monotonic()
+        end = self._waits_since if self._held else self.ended or time.monotonic()
         return max(0.0, end - self.started - self._waited)
 
     def so_far(self) -> float:
         """How long it does what :attr:`where` says."""
-        return time.monotonic() - self._waits_since if self.waits else self.took()
+        if self.away:
+            return time.monotonic() - self._away_since
+        return time.monotonic() - self._waits_since if self._held else self.took()

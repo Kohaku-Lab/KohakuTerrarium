@@ -7,7 +7,6 @@ variable is absent. ``kt serve`` is started like this by every e2e journey.
 
 import json
 import os
-import socket
 import subprocess
 import sys
 import threading
@@ -19,6 +18,7 @@ import pytest
 
 from kohakuterrarium.llm.scripted_model import SCRIPT_ENV
 from tests.helpers.local_http import LocalHTTPServer
+from tests.helpers.ports import free_port
 
 pytestmark = pytest.mark.timeout(180)
 
@@ -74,12 +74,6 @@ def world(tmp_path, provider):
     return creature, env, asked
 
 
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 def _run_task(creature, env):
     return subprocess.run(
         [*KT, "run", str(creature), "--task", "hello", "--task-timeout", "60"],
@@ -127,7 +121,7 @@ def _chat(base: str, creature, tmp_path) -> str:
 
 def test_the_server_child_of_the_app_uses_the_script(world, tmp_path):
     creature, env, asked = world
-    port = _free_port()
+    port = free_port()
     module = "kohakuterrarium.serving.desktop.server"
     command = [sys.executable, "-m", module, "--source", "--port", str(port)]
     command += ["--state-path", str(tmp_path / "desktop.json")]

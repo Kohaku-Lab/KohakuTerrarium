@@ -418,6 +418,8 @@ class TestStudio:
         assert Path(theirs["root"]) == host.root / "users" / "2" / "project"
         shared = boss.post(self.OPEN, json={"path": "@"}).json()
         assert Path(shared["root"]) == host.root / "project"
+        hers = tess.post(self.OPEN, json={"path": "@"}).json()
+        assert Path(hers["root"]) == host.root / "users" / "4" / "project"
 
         made = ann.post("/api/studio/creatures", json={"name": "helper"})
         assert made.is_success, made.text
@@ -474,6 +476,7 @@ class TestStudio:
         app = _app()
         ann, tess = _as(app, ANN), _as(app, TESS)
         about = {"name": "crew", "on_update": "kept", "shared": True, "linked": False}
+        about["copy_shared"] = False
         for client, writable in ((ann, False), (tess, True)):
             opened = client.post(self.OPEN, json={"path": "@crew"}).json()
             assert opened["package"] == about | {"writable": writable}
@@ -515,6 +518,12 @@ class TestStudio:
         body = {"kind": "tools", "name": "knock"}
         second = ann.post("/api/registry/crew/copy", json=body).json()
         assert (first["name"], second["path"]) == ("knock", "modules/tools/knock-2.py")
+        # The copy is read and changed where the answer says, by its owner alone.
+        copy = f"/api/registry/{second['package']}/files/{second['path']}"
+        saved = ann.put(copy, json={"content": "# mine\n"})
+        assert saved.is_success, saved.text
+        assert ann.get(copy).json()["content"] == "# mine\n"
+        assert _as(_app(), BEN).get(copy).status_code == 404
         mine = host.root / "users" / "1" / "project" / "modules" / "tools"
         assert sorted(p.name for p in mine.iterdir()) == [
             "knock-2.md",
@@ -673,7 +682,9 @@ class TestSockets:
         with TestClient(app):
             for path in (*self.LOGS, self.PTY):
                 assert self._status(_as(app, ANN), path) == 403
-                assert self._status(_as(app, TESS), path) == 101
+                # The log of the server tells what everybody does.
+                whole = path == "/ws/daemon/logs"
+                assert self._status(_as(app, TESS), path) == (403 if whole else 101)
                 assert self._status(_as(app, BOSS), path) == 101
 
     def test_the_terminal_of_a_creature_stays_closed_behind_the_route(self, host):
@@ -1040,7 +1051,7 @@ def test_a_message_that_waited_has_the_rights_of_now(host):
         set_kind(conn, BOSS, "limited")
         set_folders(conn, BOSS, [f"laptop: {host.open}"])
     now = rights_now(app, BOSS, admin)
-    assert (now.principal, now.is_operator) == ("user:3", False)
+    assert (now.principal, now.is_operator) == ("user:3", True)
     assert now.folders["laptop"] == OpenFolders((str(host.open),))
     # Nobody sends in the name of an account that is off or gone.
     with connection() as conn:

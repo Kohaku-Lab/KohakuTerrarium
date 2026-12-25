@@ -8,6 +8,7 @@ from kohakuterrarium.session.pearls.book import pearl_book
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.studio.manage.unattended import asks_first, started_by
 from kohakuterrarium.studio.persistence.session_index.exchange import recent_exchanges
+from kohakuterrarium.studio.persistence.viewer.exchanges import with_times
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.creature.screens import screens_of
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
@@ -39,6 +40,14 @@ def newest_pearls(store: Any, name: str, view: dict | None = None) -> dict[str, 
         return {}
     last = [{"title": one["title"], "kind": one["kind"]} for one in pearls[-MADE:]]
     return {"count": len(pearls), "last": last}
+
+
+async def timed(agent: Any, exchanges: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The last exchanges of a running creature with the time each began."""
+    book = pearl_book(agent)
+    if book.store is None or not exchanges:
+        return exchanges
+    return await book.store.run(with_times, book.store, book.creature, exchanges)
 
 
 async def pearls_of(agent: Any) -> dict[str, Any]:
@@ -122,4 +131,5 @@ __all__ = [
     "model_of",
     "newest_pearls",
     "pearls_of",
+    "timed",
 ]

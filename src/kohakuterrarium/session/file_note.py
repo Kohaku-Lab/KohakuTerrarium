@@ -43,11 +43,32 @@ PICTURE_LEFT_OUT = "picture_left_out"
 # The creature works without the MCP server ``server``: ``error`` says why.
 MCP_MISSING = "mcp_missing"
 
+# The secret ``key`` of a saved session is not on the computer of the creature. It can be
+# written into the config ``file``, given by ``command``, or in the ``options`` of a tool
+# or plugin.
+KEY_MISSING = "key_missing"
+
 # The hook ``hook`` of the plugin ``plugin`` failed with ``error`` and did nothing.
 PLUGIN_FAILED = "plugin_failed"
 
+# The guard ``plugin`` failed with ``error``, so a call of ``tool`` went on unchecked.
+CALL_UNCHECKED = "call_unchecked"
+
+# The server ``program`` gives ``model`` only ``room`` tokens of context, where it could have
+# ``most``, 0 when it does not say. ``setting`` is what gives it more there.
+LITTLE_ROOM = "little_room"
+
+# ``model`` takes no tools where it runs, so KT has it write its calls as text.
+CALLS_AS_TEXT = "calls_as_text"
+
+# The last request had about ``size`` tokens: more than the ``room`` that ``program`` gives
+# ``model``, which leaves out the rest without saying so.
+REQUEST_CUT = "request_cut"
+
 # What each start of the creature may tell of again.
-AT_EACH_START = frozenset({MCP_MISSING, PLUGIN_FAILED})
+AT_EACH_START = frozenset(
+    {MCP_MISSING, KEY_MISSING, PLUGIN_FAILED, LITTLE_ROOM, CALLS_AS_TEXT}
+)
 
 # The working folder ``folder`` of the creature is not there.
 FOLDER_GONE = "folder_gone"
@@ -92,7 +113,8 @@ def _without_settled(events: list[dict]) -> list[dict]:
             if settled or (event["turn"], event["branch"]) not in asked:
                 continue
         if event.get("type") == FILE_NOTE and event.get("kind") in AT_EACH_START:
-            what = tuple(event.get(key) for key in ("server", "plugin", "hook"))
+            keys = ("kind", "server", "key", "plugin", "hook")
+            what = tuple(event.get(key) for key in keys)
             if what in told:
                 continue
             told.add(what)
@@ -140,6 +162,17 @@ def is_over(event: dict, unsaved_since: float | None) -> bool:
     return unsaved_since is None or event.get("ts", 0) < unsaved_since
 
 
+def _where_to_give(note: Mapping[str, Any]) -> str:
+    if note.get("options"):
+        return f"give it again in the options of {note['options']}"
+    way = (
+        f"write it into {note['file']}"
+        if note.get("file")
+        else f'give it with "{note["command"]}"'
+    )
+    return f"{way}, then open the session again"
+
+
 def file_note_text(note: dict) -> str:
     """The line of a note, in English."""
     file = str(note.get("file") or "")
@@ -176,7 +209,8 @@ def file_note_text(note: dict) -> str:
             )
         case "picture_left_out":
             count, said = note["count"], note.get("said")
-            what = "a picture" if count == 1 else f"{count} pictures"
+            kind = "sound" if note.get("sound") else "picture"
+            what = f"a {kind}" if count == 1 else f"{count} {kind}s"
             why = f" It said: {said}" if said else ""
             who = (
                 f"sub-agent {agent}" if (agent := note.get("subagent")) else "creature"
@@ -189,11 +223,41 @@ def file_note_text(note: dict) -> str:
         case "mcp_missing":
             why = str(note["error"]).partition("\n")[0]
             return f"{note['server']} (MCP) is not there for this creature. {why}"
+        case "key_missing":
+            return (
+                f"This creature works without {note['key']}, which is not on the "
+                f"computer it runs on: {_where_to_give(note)}."
+            )
         case "plugin_failed":
             why = str(note["error"]).partition("\n")[0]
             return (
                 f"The plugin {note['plugin']} failed in {note['hook']}, so it did "
                 f"nothing there: {why}"
+            )
+        case "call_unchecked":
+            why = str(note["error"]).partition("\n")[0]
+            return (
+                f"The plugin {note['plugin']} failed, so this call of {note['tool']} "
+                f"went on without its check: {why}"
+            )
+        case "little_room":
+            most = f" of the {note['most']:,} it can have" if note["most"] else ""
+            return (
+                f"{note['program']} gives {note['model']} only {note['room']:,} tokens "
+                f"of context{most}. KT leaves out what does not fit, so the creature "
+                f"knows less at a time. This gives it more: {note['setting']}"
+            )
+        case "calls_as_text":
+            return (
+                f"{note['model']} takes no tool calls where it runs, so KT has it write "
+                "them as text. That works less well than with a model that takes them."
+            )
+        case "request_cut":
+            return (
+                f"The last request was about {note['size']:,} tokens, and {note['program']} gives "
+                f"{note['model']} only {note['room']:,}. It leaves out the rest without "
+                "saying so, so the model has not read everything. A long text is better "
+                "kept in a file, which the creature reads in parts."
             )
         case "folder_gone":
             return (

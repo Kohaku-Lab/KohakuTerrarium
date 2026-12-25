@@ -7,24 +7,29 @@
  * leaves or comes back, and when the server is back. Another host or login
  * starts from an empty list. A session deleted
  * elsewhere in the window leaves the list at once, then the list is read
- * again, and one renamed there shows its new name. Older replies are dropped. The session a Gem lives in is left out.
+ * again, and one renamed there shows its new name; what another window did is read
+ * once the server tells of it. Older replies are dropped. The session a Gem lives in
+ * and the ones the user put away are left out.
  */
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { ElMessage } from "element-plus"
 
 import { quickStarts } from "@/features/lab/model/quickStarts"
 import { historyRow, liveOf, resumeNode, statusNow } from "@/features/history/list/historyRows"
 import { useComingBack } from "@/features/history/list/useComingBack"
 import { openSaved } from "@/features/history/list/openSaved"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
+import { useSessionMarksStore } from "@/features/shell/store/sessionMarks"
+import { fromSidebar } from "@/features/shell/store/sidebarStart"
 import { useListInStep } from "@/features/shell/store/useListInStep"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 export const RECENT_LIMIT = 12
 
@@ -33,8 +38,11 @@ export function useRecentSessions(refreshKey) {
   const tabs = useTabsStore()
   const conversations = useConversationsStore()
   const cluster = useClusterStore()
+  const marks = useSessionMarksStore()
   const sessions = ref([])
   const total = ref(0)
+  /** How many the user put away. */
+  const away = ref(0)
   const loading = ref(false)
   const error = ref("")
   const resuming = ref("")
@@ -54,14 +62,13 @@ export function useRecentSessions(refreshKey) {
     loading.value = true
     error.value = ""
     try {
-      const data = await sessionAPI.list({
-        limit: RECENT_LIMIT,
-        sort: "last_active",
-        gems: false,
-      })
+      const data = await fromSidebar("recent", () =>
+        sessionAPI.list({ limit: RECENT_LIMIT, sort: "last_active", gems: false, hidden: false }),
+      )
       if (mine !== request) return
       sessions.value = data?.sessions || []
       total.value = data?.total ?? sessions.value.length
+      away.value = data?.hidden || 0
     } catch (err) {
       if (mine === request) error.value = err?.response?.data?.detail || err?.message || String(err)
     } finally {
@@ -89,11 +96,7 @@ export function useRecentSessions(refreshKey) {
         onNode: resumeNode(session, "", cluster.connected),
       })
     } catch (err) {
-      ElMessage.error(
-        t("sessions.resumeFailed", {
-          message: err?.response?.data?.detail || err?.message || String(err),
-        }),
-      )
+      tellNotResumed(t, err)
     } finally {
       resuming.value = ""
     }
@@ -102,17 +105,16 @@ export function useRecentSessions(refreshKey) {
   watch(refreshKey, (next, prev) => {
     if (prev != null) load()
   })
-  watch(
-    () => cluster.awayKey,
-    () => load(),
-  )
+  watch([() => cluster.awayKey, () => marks.version], () => load())
   watch(getRuntimeScope, () => {
     sessions.value = []
     total.value = 0
+    away.value = 0
     load()
   })
   useListInStep(sessions, () => load())
   useComingBack(rows, load)
+  useServerChanged(["saved_sessions"], load)
   onMounted(() => {
     window.addEventListener(SERVER_BACK, load)
     load()
@@ -122,6 +124,7 @@ export function useRecentSessions(refreshKey) {
   return {
     rows,
     total,
+    away,
     loading,
     error,
     resuming,

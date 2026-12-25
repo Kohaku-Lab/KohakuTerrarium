@@ -25,6 +25,7 @@ from kohakuterrarium.session.occupancy.gate import (
     try_fast,
 )
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.engine.arrivals import Arrivals
 from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     assert_idle,
     wait_pending,
@@ -51,6 +52,7 @@ class _FakeEngine:
         self._owned_sessions = set()
         self._creatures = {}
         self._removed = []
+        self.arrivals = Arrivals()
 
     def list_creatures(self):
         return list(self._creatures.values())

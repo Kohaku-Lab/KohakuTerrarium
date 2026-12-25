@@ -38,7 +38,7 @@
  *   Workspace each mount their own): the attachments of the open conversation,
  *   per-conversation scroll offsets (kept with the chat store, so they also survive the shell
  *   remounting on a session switch) and the shown column's `actions`
- *   ({compact, clear, insert(text), focus, composer}) for what lies over it.
+ *   ({compact, clear, insert(text), focus, toEnd, composer}) for what lies over it.
  * - `secondColumn`: the same for the conversation beside the active one;
  *   `secondFocused` says whether that one was used last (Esc stops its turn).
  */
@@ -49,7 +49,9 @@ import { agentAPI, terrariumAPI } from "@/platform/api/api"
 import { besideEditor } from "@/platform/hosts/besideEditor"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { markDirectOpen } from "@/features/settings/store/settingsNav"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { chatViewState } from "@/features/chat/transcript/chatRenderWindow"
+import { askForLook, hasLook } from "@/features/looks/choose/asked"
 import { provideLookByName } from "@/features/looks/figure/lookByName"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
@@ -123,6 +125,16 @@ export function createSessionV2({
     if (phone.value) over.retargetSide(payload)
     else beside.value = { ...beside.value, payload }
   }
+  // A channel seen beside the chat may get another name in any window.
+  watch(
+    () => instance.value?.channels,
+    (channels) => {
+      const key = side.value?.kind === "peek" ? side.value.payload.key : ""
+      if (!key.startsWith("ch:") || channels?.some((one) => `ch:${one.name}` === key)) return
+      const now = channels?.find((one) => one.former_names?.includes(key.slice(3)))
+      if (now) retargetSide({ ...side.value.payload, key: `ch:${now.name}` })
+    },
+  )
 
   function setTab(id) {
     if (!sessionTabs(phone.value).some((s) => s.id === id)) return
@@ -153,13 +165,13 @@ export function createSessionV2({
     sessionId,
     canRenameChannel(channel) {
       const current = instance.value
-      const local = !current?.home_node || current.home_node === "_host"
+      const home = current?.home_node
+      const homes = [home, ...(current?.creatures || []).map((c) => c.home_node || home)]
       return (
         !!current &&
         current.state !== "paused" &&
         current.is_live !== false &&
-        local &&
-        (current.creatures || []).every((c) => !c.home_node || c.home_node === "_host") &&
+        !!useClusterStore().oneThere(homes) &&
         visibleChannels(current).some((c) => c.name === channel?.name)
       )
     },
@@ -203,6 +215,11 @@ export function createSessionV2({
         !!(creature?.creature_id || creature?.id || (current.type === "creature" && current.id))
       )
     },
+    canChangeLook(creature) {
+      return hasLook(creature) && this.canRenameCreature(creature)
+    },
+    /** Lets the user choose another look for a creature. */
+    changeLook: (creature) => askForLook(sessionId.value, creature),
     async renameCreature(creature, name) {
       const current = instance.value
       const scope = getRuntimeScope()

@@ -42,6 +42,7 @@ def test_text_becomes_one_bounded_line():
     assert len(long) <= 50 and long.endswith("...")
     assert first_nonempty_line(" \n\t") == ""
     assert first_nonempty_line("\n  first   line \nsecond") == "first line"
+    assert first_nonempty_line("# Files\n\nReads files.") == "Reads files."
     assert first_nonempty_line("x" * 500, 120) == "x" * 117 + "..."
 
 
@@ -56,8 +57,8 @@ def test_server_instructions_capped_with_marker():
 @pytest.mark.parametrize(
     ("asked", "page"),
     [
-        ({}, (0, 10)),
-        ({"offset": -5, "limit": 999}, (0, 50)),
+        ({}, (0, 50)),
+        ({"offset": -5, "limit": 999}, (0, 200)),
         ({"offset": "20", "limit": "3"}, (20, 3)),
         ({"offset": "bad", "limit": 0}, (0, 1)),
     ],
@@ -75,7 +76,12 @@ def test_a_page_stays_within_its_bounds(asked, page):
         ("sum numbers", None, ["add"]),
         ("needle", None, ["add"]),
         ("CAFÉ straße", None, ["read_total"]),
-        ("café missing", None, []),
+        ("missing", None, []),
+        (
+            "how do I sum up the numbers in files?",
+            None,
+            ["add", "read_file", "read", "reader"],
+        ),
         ("read", "math", ["read_total"]),
         ("broken", None, []),
         ("   ", None, []),
@@ -87,7 +93,8 @@ def test_a_page_stays_within_its_bounds(asked, page):
         "description",
         "long description",
         "unicode case",
-        "one word missing",
+        "a word nobody has",
+        "a sentence, by the most of its words",
         "one server",
         "server that failed",
         "blank",

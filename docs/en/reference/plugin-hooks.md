@@ -29,7 +29,9 @@ For task-oriented walkthroughs, see
 
 A hook that raises, or returns another type than its table names, counts as
 failed: its result is dropped, the turn goes on, and the session says once which
-hook of which plugin failed and why (an `Activity` of kind `file_note`).
+hook of which plugin failed and why (an `Activity` of kind `file_note`). A failure in a
+sub-agent is said in the session of its parent. An `async def` where the table has a plain
+`def` counts as failed too.
 
 ## Blocking
 
@@ -51,6 +53,8 @@ hooks cannot block.
 | `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | After load, during controller wiring. | Mapping of controller command names. |
 | `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | During termination wiring. | Checker function or `None`. |
 
+`context.working_dir`, `context.model` and `context.session_id` are those of this moment,
+also after a switch.
 `PluginContext` gives the plugin access to the host agent, session store,
 memory (`context.scratchpad`), registry, controller, subagent manager, and helper methods like
 `switch_model(...)`, `inject_event(...)`, and `inject_message_before_llm(...)`.
@@ -79,6 +83,10 @@ Clients without a profile may report only the model name. For external creatures
 this reflects KT's selection even while the harness is considering a switch. If
 it rejects the switch, the next read reflects the restored selection.
 This describes the host controller, not a separate sub-agent or compaction call.
+
+`context.room` is the context of the same model. `room.small` is true below 100,000 tokens,
+`room.tokens` is the size (0 when unknown), and `room.of(limit)` is the part of a limit of
+yours that is in proportion to it. A plugin that adds much to the prompt should follow it.
 
 ---
 
@@ -181,6 +189,7 @@ refresh.
 | Hook | Signature | Fired when | Return semantics |
 |---|---|---|---|
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | Once per plugin instance, when the agent is built or the plugin is added, enabled or loaded. | The tools are registered while the plugin is enabled and removed when it is disabled or unregistered. A name already taken raises `PluginToolConflictError`. |
+| `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | When the agent is built, when its working folder changes, and before every model request, then in a thread. | The sub-agents exist as long as they are returned and the plugin is enabled. `folders` are those of the project, the root of the repository first and the working folder last; none with `project_subagents: false`. A sub-agent of the config or of `.kt/subagents` with the same name goes first; tools the agent lacks are left out. |
 
 ---
 
@@ -225,6 +234,11 @@ approval is pending, the invocation is blocked with a retry error rather than
 executed under stale approval. Parent budget accounting, context hooks, and
 lifecycle hooks are not inherited.
 
+A guard with `guards_calls = True`, as `sandbox` and `permgate` have it, is told of when it
+fails: a call of the creature itself goes on when `pre_tool_execute` raises anything but
+`PluginBlockError`, and the user reads for each such call that it was not checked. A call of
+a sub-agent is refused then.
+
 The builtin `sandbox` and `permgate` opt in. `permgate` honors live parent policy,
 and "Always allow" counts for the whole session: parent, sub-agents and the other
 creatures of the graph.
@@ -250,7 +264,7 @@ OS-level sandbox or automatic containment of arbitrary custom tool code.
 | Hook | Signature | Fired when | Return semantics |
 |---|---|---|---|
 | `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | Before a sub-agent is spawned and started. | `None` keeps the task; a returned string replaces it. May raise `PluginBlockError`. `kwargs` include `name`, `job_id`, `is_background`. |
-| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | After a sub-agent completes (its output is about to be delivered as a `subagent_output` event), or was cancelled: `result.cancelled` when the user did it, `result.interrupted` when the agent stopped. | `None` keeps the result; a returned value replaces it, except that of a cancelled one. `kwargs` include `name`, `job_id`. |
+| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | After a sub-agent completes (its result is about to reach the parent), or was cancelled: `result.cancelled` when the user did it, `result.interrupted` when the agent stopped. | `None` keeps the result; a returned value replaces it, except that of a cancelled one. `kwargs` include `name`, `job_id`. |
 
 ---
 
@@ -261,7 +275,7 @@ All callbacks are fire-and-forget. Their return value is ignored.
 | Hook | Signature | Fired when |
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` completed. |
-| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` begins; its background sub-agents have ended. |
+| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` has ended the running turn (its `on_turn_end` came before) and the background sub-agents. `on_unload` follows. |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | Any event is injected into the controller. |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | The turn `event` opened has finished, before `processing_end` is emitted. `interrupted` is true when the user cut it short. |
 | `on_interrupt` | `async on_interrupt() -> None` | The user interrupts the agent. |
@@ -278,18 +292,27 @@ All callbacks are fire-and-forget. Their return value is ignored.
 to the system prompt that `prompt/aggregator.py` assembles:
 
 ```python
-priority: int       # lower = earlier
-name: str
-prompt_renderers: frozenset[str]   # renderer ids whose attach/detach changes the text
-def get_prompt_content(self, context: PluginContext) -> str | None: ...
-def presentation_contribution(self, context: PluginContext) -> str | None: ...
+from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+
+class HouseRules(BasePlugin):
+    name = "house_rules"
+    priority = 50                      # lower = earlier
+    prompt_renderers = frozenset()     # renderer ids whose attach/detach changes the text
+
+    def get_prompt_content(self, context: PluginContext) -> str | dict[str, str] | None:
+        return "Answer in short sentences."
+
+    def presentation_contribution(self, context: PluginContext) -> str | None:
+        return None
 ```
 
-- `get_prompt_content(context) -> str | None`: Return the text block to
+- `get_prompt_content(context) -> str | dict[str, str] | None`: Return the text block to
   insert, or `None` to contribute nothing. KT asks before each request of a
   creature; a text that differs from the one the model has is told beside the newest
   message, and the system prompt has it from its next build on. Return the same text
-  while nothing changed, and answer quickly: the hook is not async.
+  while nothing changed, and answer quickly: the hook is not async. A `dict` holds
+  several parts by name, each told alone when it changes; begin each with a heading of
+  its own.
 - `presentation_contribution(context) -> str | None`: Return this plugin's
   part of `## Presenting your answer`, or `None`.
 - `priority`: ordering key among plugin contributions.

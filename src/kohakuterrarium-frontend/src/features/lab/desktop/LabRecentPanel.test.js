@@ -27,6 +27,7 @@ vi.mock("element-plus", () => ({ ElMessage: toast }))
 import LabRecentPanel from "./LabRecentPanel.vue"
 import { RECENT_LIMIT, useRecentSessions } from "@/features/lab/composables/useRecentSessions"
 import { useHostsStore } from "@/platform/hosts/hosts"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -94,9 +95,10 @@ describe("LabRecentPanel", () => {
     expect(api.list).toHaveBeenCalledWith({
       limit: RECENT_LIMIT,
       sort: "last_active",
+      hidden: false,
       gems: false,
     })
-    expect(w.find("[data-test='lab-recent']").text()).toContain("40")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("40")
     const row = w.find("[data-test='lab-recent-saved_ab12']")
     expect(row.find("[data-test='lab-recent-headline']").text()).toBe("Triaging CI")
     expect(row.find("[data-test='lab-recent-title']").text()).toBe("Nightly triage")
@@ -109,6 +111,31 @@ describe("LabRecentPanel", () => {
     for (const hidden of ["general", "agentCount", "turns", "plain_cd34", "saved_ab12"]) {
       expect(w.find("[data-test='lab-recent']").text()).not.toContain(hidden)
     }
+  })
+
+  it("counts only what it lists, and is not empty without a word when all of them run", async () => {
+    useConversationsStore().rows = ["one", "two"].map((name) => ({
+      saved_name: name,
+      runtime_id: name,
+      is_live: true,
+    }))
+    const sessions = ["one", "two"].map((name) => ({ name, agents: ["a"] }))
+    api.list.mockResolvedValue({ total: 2, sessions })
+    const w = mountPanel()
+    await flushPromises()
+    const panel = w.find("[data-test='lab-recent']")
+    expect(panel.text()).not.toMatch(/2/)
+    expect(w.find("[data-test='lab-recent-running']").text()).toBeTruthy()
+  })
+
+  it("counts the saved sessions, without the one that runs beside it", async () => {
+    useConversationsStore().rows = [
+      { id: "p", is_live: true, runtime_id: "g1", saved_name: "plain_cd34" },
+    ]
+    const w = mountPanel()
+    await flushPromises()
+    expect(w.find("[data-test='lab-recent-plain_cd34']").exists()).toBe(false)
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("39")
   })
 
   it("shows the new name of a session that was renamed elsewhere in the window", async () => {
@@ -236,7 +263,7 @@ describe("LabRecentPanel", () => {
     await flushPromises()
     await w.find("[data-test='lab-recent-resume']").trigger("click")
     await flushPromises()
-    expect(toast.error).toHaveBeenCalledWith("sessions.resumeFailed")
+    expect(toast.error.mock.lastCall[0].message).toBe("sessions.resumeFailed")
     api.list.mockRejectedValue(new Error("offline"))
     key.value = "changed"
     await flushPromises()
@@ -250,7 +277,7 @@ describe("LabRecentPanel", () => {
     api.list.mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
     // Files that the list leaves out, such as converted originals, are on the disk too.
     statsAPI.diskUsage.mockResolvedValueOnce({ count: 80, total_bytes: 2048 })
-    useSessionDeleteStore().completed = { name: "saved_ab12" }
+    useSessionDeleteStore().completed = { names: ["saved_ab12"] }
     await flushPromises()
     expect(w.find("[data-test='lab-recent-saved_ab12']").exists()).toBe(false)
     expect(w.find("[data-test='lab-recent-plain_cd34']").exists()).toBe(true)
@@ -262,7 +289,7 @@ describe("LabRecentPanel", () => {
       sessions: [{ name: "plain_cd34", terrarium_name: "plain", agents: ["a"] }],
     })
     await flushPromises()
-    expect(w.find("[data-test='lab-recent']").text()).toContain("39")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("39")
     expect(w.find("[data-test='lab-recent-plain_cd34']").exists()).toBe(true)
   })
 

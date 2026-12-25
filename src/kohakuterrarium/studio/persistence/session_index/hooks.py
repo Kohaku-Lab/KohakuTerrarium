@@ -13,7 +13,10 @@ from kohakuterrarium.session.run_state import read_run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.exchange import primary_agent
-from kohakuterrarium.studio.persistence.session_index.first_said import first_said_in
+from kohakuterrarium.studio.persistence.session_index.first_said import (
+    first_said_in,
+    heard_before,
+)
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     _has_vector_index,
     _listing_exchange,
@@ -24,17 +27,21 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-def _snapshot_entry(store: SessionStore) -> SessionIndexEntry:
-    """Capture store-owned data before passing it to the index writer."""
+def _snapshot_entry(store: SessionStore, known: dict | None) -> SessionIndexEntry:
+    """Capture store-owned data before passing it to the index writer; ``known`` is the
+    row of the session so far."""
     meta = store.load_meta()
+    heard = heard_before(known, meta)
     # The preview and the exchange come from the same conversation.
     conversation = cache(partial(said_with, store))
-    with SessionReadView(store._path) as reader:
+    # What waits says nothing of vectors and need not be committed for this.
+    with store.soon(), SessionReadView(store._path) as reader:
         vectors = _has_vector_index(reader, Path(store._path))
     return SessionIndexEntry.from_meta(
         path=Path(store._path),
         meta=meta,
-        preview=first_said_in(store, meta, conversation),
+        preview=first_said_in(store, meta, conversation, heard=heard),
+        heard=heard,
         has_vector_index=vectors,
         exchange=_listing_exchange(conversation, meta),
         run=read_run(store, primary_agent(meta)),
@@ -46,7 +53,7 @@ def push_index_update(
 ) -> SessionIndexEntry | None:
     """Synchronously snapshot and upsert an externally owned store."""
     try:
-        entry = _snapshot_entry(store)
+        entry = _snapshot_entry(store, index.stored_row(Path(store.path).name))
         index.upsert(entry)
         return entry
     except Exception as exc:  # noqa: BLE001
@@ -118,7 +125,8 @@ class SessionIndexHook:
     def _schedule_locked(self) -> Future:
         """Queue one immutable snapshot; the caller owns ``_lock``."""
         self._stop_timer_locked()
-        snapshot = self._store.submit(_snapshot_entry, self._store)
+        known = self._index.stored_row(Path(self._store.path).name)
+        snapshot = self._store.submit(_snapshot_entry, self._store, known)
         self._unflushed_events = 0
         pending = self._pending = Future()
         snapshot.add_done_callback(lambda result: self._push(result, pending))

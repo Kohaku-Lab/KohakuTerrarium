@@ -24,7 +24,7 @@ single-user open-host behaviour.
 | Set or replace the admin token | **Admin** → **Security** | `kt admin set-admin-token` |
 | Switch accounts on or off | **Settings** → **Account** | `multi_user` in `config.toml`, `KT_AUTH_MULTI_USER` |
 | Add an account, choose what it may do | **Admin** → **Users** | `kt admin users add`, `trust`, `limit` |
-| Set a new password for somebody who forgot theirs | | `kt admin users reset-password` |
+| Set a new password for somebody who forgot theirs | **Admin** → **Users** → **New password** | `kt admin users reset-password` |
 | Let people make their own account | **Admin** → **Invitations** | `kt admin invitations create` |
 | Connect the app to another server | The server name in the sidebar → **Add a server** | |
 
@@ -76,6 +76,7 @@ loopback_bypass = true            # 127.0.0.1 skips L2 only
 session_expire_hours = 2160       # a login unused for 90 days ends
 session_idle_minutes = 0          # 0 = no idle expiry
 bcrypt_rounds = 12                # password hash cost factor
+contact = ""                      # whom to ask, shown on the login page
 refuse_public_without_login = true  # see "Requests from the internet"
 ```
 
@@ -312,6 +313,7 @@ are not affected.
         ├── projects.json
         ├── gems/
         ├── work/          # the user's own folder
+        ├── project/       # the user's own Studio project
         └── sessions/
             └── <session-name>.kohakutr
 ```
@@ -326,14 +328,24 @@ is chosen, and it comes first in the folder picker. In the session's Files list
 people can create, upload, download, rename and delete files. Without accounts
 new sessions start in the server's working directory.
 
-**Studio project.** Each account has its own open project in Studio, so opening
-one does not change what others see. Two accounts can open the same folder, also
-the local project of the server. A creature or module of an installed package is used by
-everybody, which its editor says, with a button that copies it. For a limited account
-**Make a copy of my own** copies it into the account's own project. The other accounts share
-the local project of the server, so for them the button is **Make a copy to change** and
-everybody sees the copy. A creature that changes a file of a package with its tools is told
+**Studio project.** Each account has a Studio project of its own, ``users/<user_id>/project``,
+and the other accounts do not see what is in it. The
+first administrator has the local project of the server instead. The others open that one too,
+under **The server's project** in Studio; its creatures can be used by everybody, and trusted
+accounts can change them. A creature or module of an installed package is used by
+everybody, which its editor says, with a button that copies it: **Make a copy of my own**
+copies it into one's own project. For the first administrator the button is **Make a copy to
+change**, because everybody sees that copy. A creature that changes a file of a package with its tools is told
 that the file belongs to the package.
+
+**Give a copy.** **Give a copy to…** in the menu of a session under **History**, or on a Pearl,
+gives it to another person of this server, by their user name. A session goes with its whole
+conversation, pictures and files, a Pearl in its newest version without the conversation. The
+copy lands in the History or the Pearls of the other person with your name on it, and is theirs:
+what either of you changes, goes on with or deletes later does not reach the other. Nothing
+stays open between the two. What a session cost before it was given counts for the giver. A
+session whose creature or folder the receiver may not open goes on in the receiver's own
+work folder. The same with the API: ``POST /api/sessions/<name>/give`` with ``{"to": "name"}``.
 
 **Session names.** A session name in a request means the user's own session.
 Operators can also open sessions of the shared session folder by name, after
@@ -370,7 +382,8 @@ when creating it, or in the invitation, and can change it later in the account l
 |---|---|---|
 | Folders | all of them | its own work folder, its own Studio project and the folders you name |
 | Commands, terminal, code of its own | yes | no |
-| Server logs, environment variables | yes | no |
+| The log of the own creatures, environment variables | yes | no |
+| The log of the server, which tells what everybody does | administrators only | no |
 | [Computer use](computer-use.md#accounts), the [shared browser](browser.md#multi-user-hosts) and its logins | administrators only | no |
 
 A trusted account can in effect read everything on the host, because its creatures
@@ -476,6 +489,30 @@ kt admin users add operator --role admin --home-dir /srv/kt
 ```
 
 A server without an administrator prints the complete command in its console.
+
+## When somebody forgets the password or leaves
+
+An administrator gives a **New password** under **Admin** → **Users**. The browsers of that person
+have to log in again; their creatures go on, and API tokens stay. They change it under **Settings** →
+**Account**.
+
+Changing one's own password there ends the logins of all other browsers at once. **Where you are
+logged in** on the same page lists every browser, phone and program with the time it was last
+used, and ends them one by one. API tokens and programs keep getting in with a new password;
+KT says how many there are, and they are ended there too.
+
+**Admin** → **Security** → **Whom to ask** takes one line in your own words, such as a name and a
+phone number. It stands on the login page and wherever KT says that an administrator is needed.
+Everybody who can open the page can read it. In the configuration it is ``contact``.
+
+Logging out removes from the browser what was typed there and not sent, also changes to files and
+Pearls that were not saved, so that nobody who uses the browser next finds it. A login that ran
+out removes nothing.
+
+An account that is switched off stops at once, creatures and Gems with it, and comes back whole. A
+deleted one does not come back, but its sessions and files stay in ``users/<user_id>/``, closed to
+everybody but administrators. **Settings** → **Files** shows administrators what every person uses on
+the disk, with the folders of deleted accounts; delete such a folder yourself when nobody needs it.
 
 ## Migrating an existing single-user host to multi-user
 

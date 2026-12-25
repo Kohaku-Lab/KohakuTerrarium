@@ -22,7 +22,7 @@ tags:
 | 为运行中的一只生物开关插件、改它的选项 | 会话的 **设置** → **工具与插件** | `/plugin` | |
 | 每个新会话的默认 | 设置 → **工具与插件** | | |
 | 为运行中的一只生物关掉某个工具 | 会话的 **设置** → **工具与插件** | `/module` | |
-| 写进生物本身 | **Studio** → 该生物 | | 生物设置的 `plugins:` |
+| 写进生物本身 | **Studio** → 该生物 → **习惯** | | 生物设置的 `plugins:` |
 | 安装包里的插件 | **资源库** → **浏览** | | `kt install @<name>` |
 
 <a id="什么时候该写-plugintool-或-module"></a>
@@ -96,6 +96,7 @@ class ProjectHeaderPlugin(BasePlugin):
 | `contribute_termination_check()` | 返回 callable 或 `None` | 参与决定这次运行是否该停止 |
 | `get_tool_visibility(context)` | 返回 `ToolVisibility \| None` | 限制模型看到的工具目录，包括原生 schema 与提示词（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隐藏指定的工具） |
 | `contribute_tools()` | 返回 `list[BaseTool]` | 加入插件启用期间存在的工具 |
+| `contribute_subagents(folders)` | 返回 `list[SubAgentConfig]` | 加入子代理，也可以依 Agent 工作的项目而定 |
 | `contribute_user_commands()` | 返回 `dict[name, UserCommand]` | 加入给用户的斜线命令 |
 | `runtime_services(context)` | 返回 `dict[str, Any]` | 通过 `ToolContext` 提供工具可以使用的东西 |
 | `get_prompt_content(context)`、`presentation_contribution(context)` | 返回 `str \| None` | [提示词贡献](#提供提示词) |
@@ -140,9 +141,11 @@ class ToolGuard(BasePlugin):
 
 ### 插件的持久状态
 
-`context.get_session_state(key)` / `set_session_state(key, value)` 保存会话里所有生物共享的状态。
+`context.get_session_state(key)` / `set_session_state(key, value)` 保存会话里所有生物共享的状态。团队分布在几台机器上时，每台机器各存一份；用户始终允许的工具（`permgate`）由 KT 保持一致。
 
 要在恢复会话后仍然存在的状态，用 `context.get_state(key)` 与 `context.set_state(key, value)`。写入的内容只属于这个生物名称与这个插件名称，即使多只生物共享一个会话存储。没有连上 store 时，读取返回 `None`，写入不做任何事。
+
+值必须是单纯的数据：文字、数字、列表、字典，也可以是集合、日期、路径与 numpy 数组。自己的类的对象无法读回，请存它的字段。
 
 会话在另一台机器上打开时，这些状态会一起过去。其中的路径或进程编号在那里可能没有意义，或者指向别的东西：使用之前先确认它是你的。
 
@@ -155,6 +158,28 @@ class ToolGuard(BasePlugin):
 `contribute_tools()` 返回属于这个插件的工具实例，每个插件实例只调用一次。插件加载或启用时，这些工具加入 registry、executor 与系统提示词；停用或删除时离开；再次启用会恢复同一批实例。
 
 ```python
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+
+class ShowAppTool(BaseTool):
+    tool_name = "show_app"
+    description = "Show a web app to the user."
+    parameters = {
+        "type": "object",
+        "properties": {"host": {"type": "string", "description": "Where the app is."}},
+        "required": ["host"],
+    }
+
+    def __init__(self, allowed_hosts: list[str]):
+        super().__init__()
+        self.allowed_hosts = allowed_hosts
+
+    async def _execute(self, args: dict, **kwargs) -> ToolResult:
+        if args["host"] not in self.allowed_hosts:
+            return ToolResult(error=f"{args['host']} is not one of the allowed hosts")
+        return ToolResult(output=f"https://{args['host']}/")
+
+
 class AppsPlugin(BasePlugin):
     name = "apps"
 
@@ -206,8 +231,16 @@ class GlossaryPlugin(BasePlugin):
 每次请求都会发送固定消息，所以内容要短；对话进行中时，已发送请求的固定消息保持原样：文字的固定消息新增、改变或删除时，模型在最新一条消息旁边读到，固定消息本身在下一次压缩时才改变。带图片的固定消息有改变时会重新构建系统提示词。
 
 ```python
+from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.modules.plugin.base import PluginContext
+
+
 class Persona(BasePlugin):
     name = "persona"
+
+    def __init__(self, picture: str):
+        super().__init__()
+        self.picture = picture          # 网址或 data: URL
 
     async def on_load(self, context: PluginContext) -> None:
         self.ctx = context
@@ -216,7 +249,7 @@ class Persona(BasePlugin):
         self.ctx.pin_message(
             "persona",
             "user",
-            [TextPart(text="This is your appearance."), ImagePart(url=data_url)],
+            [TextPart(text="This is your appearance."), ImagePart(url=self.picture)],
         )
 ```
 
@@ -272,13 +305,15 @@ plugins:
 class TokenAccountant(BasePlugin):
     name = "token_accountant"
 
+    def __init__(self):
+        super().__init__()
+        self.tokens = {"in": 0, "out": 0, "cached": 0}
+
     async def post_llm_call(self, messages, response, usage, **kwargs):
-        my_db.record(
-            tokens_in=usage.get("prompt_tokens"),
-            tokens_out=usage.get("completion_tokens"),
-            cached=usage.get("cached_tokens", 0),
-        )
-        return None   # 不改写响应
+        self.tokens["in"] += usage.get("prompt_tokens", 0)
+        self.tokens["out"] += usage.get("completion_tokens", 0)
+        self.tokens["cached"] += usage.get("cached_tokens", 0)
+        return None   # 不改写回应
 ```
 
 ## 示例：插件自己的模型与文件
@@ -306,7 +341,7 @@ class TokenAccountant(BasePlugin):
 | `ui.view` | 插件 | `contribute_tools` | Agent 提出对网页某个视图的修改，由你应用。见[参考](../reference/builtin-plugins.md#uiview)。 |
 | `computer` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 默认打开；在设置里打开一个地方之前什么都不显示。给生物工作用的桌面。见[电脑操作](computer-use.md)。 |
 | `browser` | 插件 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 给生物用的浏览器。见[浏览器](browser.md)。 |
-| `goal` | 插件 | `contribute_user_commands`、`get_prompt_content` | `/goal`：跨越许多轮的任务。KT 会自己加入。见 [驱力与 /goal](goal.md)。 |
+| `goal` | 插件 | `contribute_user_commands` | `/goal`：跨越许多轮的任务。KT 会自己加入。见 [驱力与 /goal](goal.md)。 |
 | `gems` | 插件 | `contribute_tools`、`get_tool_visibility`、`get_prompt_content` | 让生物成为 [Gems](gems.md) 的部分。KT 会自己加入。 |
 | `auto-compact` | 插件包 |（无）| 展开为 `compact.auto`。唯一的内置运行时插件包。 |
 
@@ -400,19 +435,22 @@ Sandbox 用两个 hook：
 
 ## 工具来源与关闭工具
 
-每个已注册的工具都带有来源标签，说明是谁把它放进来的：
+每个已注册的工具和子代理都带有来源标签，说明是谁把它放进来的：
 
 | 标签 | 来源 |
 |------|------|
 | `builtin` | 框架工具：配置中声明的内置工具、触发器工具、供应商原生工具，或框架自行注册的工具（`skill`、`send_channel`、`group_*`）。 |
 | `package:<pkg>` | 由已安装包 `<pkg>` 提供的 `package` 或 `custom` 工具（`@<pkg>/...` 模块，或位于该包文件夹内的模块文件）。没有任何已安装包认领的 `package` 模块，以其顶层 Python 模块名称作为标签。 |
 | `custom:<creature>` | 来自所有已安装包之外的模块文件的 `custom` 工具（例如生物自己的 `custom/` 文件夹）。 |
+| `project:<file>` | 项目放在这个文件里的子代理，见[项目的子代理](sub-agents.md#项目的子代理)。 |
 | `plugin:<name>` | 插件 `<name>` 通过 `contribute_tools()` 提供的工具。 |
 | `mcp:<server>` | 以 `ToolOrigin("mcp", "<server>")` 注册的工具，用于转发到 MCP 服务器的工具。 |
 | `runtime` | 从 Python 加入的工具：`Agent.build(tools=...)`，或未指定来源的 `agent.add_tool(tool)`。 |
 
+终端里写成“内置”“插件 browser”“包 demo”这样的字。
+
 `/module` 列出每个工具的来源与状态（`●` 开启，`○` 关闭）。供应商原生工具栏在
-*Native tools* 下，一般工具栏在 *工具* 下。任何工具都可以针对单一 Agent 关闭，
+*供应商原生工具* 下，一般工具列在 *工具* 下，子代理列在 *子代理* 下。任何一个都可以针对单一 Agent 关闭，
 包括插件没有替换掉的工具：
 
 ```
@@ -425,11 +463,11 @@ Sandbox 用两个 hook：
 
 - 从模型看到的目录中移除：原生工具 schema 以及每个列出工具的提示词段落。对话进行中时，模型在下一次请求得知，已发送的系统提示词在下一次压缩时改变。
 - 模型仍然调用时会被拒绝。调用会返回下列工具错误，工具本身不会执行：
-  `Tool 'bash' is turned off for this agent. Use another tool, or turn it on with /module enable bash.`
+  `The user turned 'bash' off. Use another tool, or ask the user to turn it on with /module enable bash.`
 - 以名称保持关闭。被移除后再次注册的工具（插件停用后再启用、以相同名称调用 `add_tool`）仍然是关闭的。
 - 会随会话保存，恢复（resume）时在 Agent 执行任何东西之前再次关闭。
 
-这个开关只作用于该 Agent。子代理依自己的配置建立工具集，保留它列出的每个工具。
+这个开关作用于该 Agent 和它的子代理：子代理的 `tools` 只能在 Agent 已开启的工具中再缩小范围。
 框架工具（`info`、`skill`、`send_channel`、`group_send`）也可以关闭；`/module`
 会显示警告，说明哪些功能会停止运作。`info` 关闭期间，原本需要先读取文档的工具不会被阻挡。
 
@@ -442,6 +480,7 @@ Sandbox 用两个 hook：
 
 放进包：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # my-pack/kohaku.yaml
 name: my-pack
@@ -453,11 +492,12 @@ plugins:
 
 用户在自己的生物中启用它：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_guard
     type: package
-    options: { deny_patterns: [...] }
+    options: { deny_patterns: ["rm -rf /"] }
 ```
 
 详见 [包指南](packages.md)。

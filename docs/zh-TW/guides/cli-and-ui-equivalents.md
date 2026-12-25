@@ -47,9 +47,9 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
 | `kt resume`（清單） | **歷史** | ✅ |
-| `kt resume <session>` | 歷史 → 列 → **恢復** | ✅ |
+| `kt resume <session>` | 歷史 → 列 → **繼續** | ✅ |
 | `kt search <session> <query> --mode --agent -k` | 工作階段檢視 → **搜尋** 分頁 | ✅ |
-| `kt embedding <session> --provider --model --dimensions` | 歷史 → 列的選單 → **建立嵌入向量**（或搜尋分頁裡的提示） | ✅ |
+| `kt embedding <session> --provider --model --dimensions` | 歷史 → 列的選單 → **建立向量索引**（或搜尋分頁裡的提示） | ✅ |
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
 | `kt history rebuild` | 沒有：工作階段必須在各處都關閉 | 🔧 |
 | `kt drive ...` | 開著的工作階段的 **驅力**；已儲存的在 歷史 → **檢視** → **驅力** | ✅ |
@@ -86,9 +86,9 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
-| `kt --version --verbose` | 設定 → **版本與更新** → 詳細資訊 | ✅ |
+| `kt --version --verbose` | 設定 → **版本與更新** → 詳情 | ✅ |
 | `kt serve logs --follow --lines` | 設定 → 版本與更新 → **查看日誌** | ✅ |
-| `kt serve status` | 設定 → 版本與更新 → 詳細資訊 | ✅ |
+| `kt serve status` | 設定 → 版本與更新 → 詳情 | ✅ |
 | `kt serve start/stop/restart` | app **本身就是** daemon；隱式執行 | ✅ |
 | `kt doctor` | 設定 → **安全檢查** 列出對外開放和不問就執行的事；模型與資料夾的檢查只在 CLI | ⚠️ |
 | `kt serve at-login` | 設定 → **啟動** | ✅ |

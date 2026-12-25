@@ -13,6 +13,7 @@ import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -21,6 +22,7 @@ from kohakuterrarium.packages.resolve import package_ref as _package_ref
 from kohakuterrarium.packages.resolve import package_root_map
 from kohakuterrarium.packages.walk import list_packages, manifest_entry_rel_path
 from kohakuterrarium.utils.file.look import one_look
+from kohakuterrarium.utils.language import other_languages
 
 # Repeated dashboard discovery should not reparse every YAML file. A short TTL
 # limits that cost while explicit mutation paths invalidate caches immediately.
@@ -48,10 +50,16 @@ class CatalogEntry:
     type: str  # Restricted to the two catalog entity kinds.
     path: Path
     description: str = ""
+    # The description in other languages, by language.
+    description_i18n: dict[str, str] = field(default_factory=dict)
     model: str = ""
     tools: list[str] = field(default_factory=list)
     creatures: list[str] = field(default_factory=list)  # Populated for terrariums.
     source: str = ""  # Originating package name or the local workspace.
+
+    def described(self, language: str) -> str:
+        """What it is for, in ``language`` where that is known."""
+        return self.description_i18n.get(language) or self.description
 
     def as_registry_dict(self) -> dict:
         """Project the rich registry payload, including discovery origin."""
@@ -59,6 +67,7 @@ class CatalogEntry:
             "name": self.name,
             "type": self.type,
             "description": self.description,
+            "description_i18n": dict(self.description_i18n),
             "model": self.model,
             "tools": list(self.tools),
             "path": str(self.path),
@@ -163,7 +172,7 @@ def _parse_terrarium_detail(config_dir: Path) -> CatalogEntry | None:
         return None
 
 
-def _parse_creature_minimal(config_dir: Path) -> dict:
+def creature_in(config_dir: Path) -> dict:
     """Read minimal creature metadata without validating the full agent config.
 
     The directory name is a stable fallback when YAML is absent or malformed.
@@ -184,7 +193,7 @@ def _parse_creature_minimal(config_dir: Path) -> dict:
         return {"name": config_dir.name, "description": ""}
 
 
-def _parse_terrarium_minimal(config_dir: Path) -> dict:
+def recipe_in(config_dir: Path) -> dict:
     """Raw-YAML-only terrarium parse used by ``api.routes.configs``."""
     config_file = config_dir / "terrarium.yaml"
     if not config_file.exists():
@@ -213,7 +222,7 @@ def scan_catalog() -> list[CatalogEntry]:
     results: list[CatalogEntry] = []
     seen_paths: set[str] = set()
 
-    def _add_creature(config_dir: Path, source: str = "", said: str = "") -> None:
+    def _add_creature(config_dir: Path, source: str = "", listed: Any = None) -> None:
         key = str(config_dir.resolve())
         if key in seen_paths:
             return
@@ -221,10 +230,11 @@ def scan_catalog() -> list[CatalogEntry]:
         entry = _parse_creature_detail(config_dir)
         if entry is not None:
             entry.source = source
-            entry.description = entry.description or said
+            entry.description = entry.description or manifest_entry_description(listed)
+            entry.description_i18n = other_languages(listed)
             results.append(entry)
 
-    def _add_terrarium(config_dir: Path, source: str = "", said: str = "") -> None:
+    def _add_terrarium(config_dir: Path, source: str = "", listed: Any = None) -> None:
         key = str(config_dir.resolve())
         if key in seen_paths:
             return
@@ -232,7 +242,8 @@ def scan_catalog() -> list[CatalogEntry]:
         entry = _parse_terrarium_detail(config_dir)
         if entry is not None:
             entry.source = source
-            entry.description = entry.description or said
+            entry.description = entry.description or manifest_entry_description(listed)
+            entry.description_i18n = other_languages(listed)
             results.append(entry)
 
     # Manifest declarations define package visibility, including editable installs.
@@ -242,13 +253,11 @@ def scan_catalog() -> list[CatalogEntry]:
         for c in pkg.get("creatures", []):
             rel = manifest_entry_rel_path(c, "creatures")
             if rel:
-                said = manifest_entry_description(c)
-                _add_creature(pkg_path / rel, source=pkg_name, said=said)
+                _add_creature(pkg_path / rel, source=pkg_name, listed=c)
         for t in pkg.get("terrariums", []):
             rel = manifest_entry_rel_path(t, "terrariums")
             if rel:
-                said = manifest_entry_description(t)
-                _add_terrarium(pkg_path / rel, source=pkg_name, said=said)
+                _add_terrarium(pkg_path / rel, source=pkg_name, listed=t)
 
     # Conventional workspace directories supplement installed package entries.
     cwd = Path.cwd()
@@ -296,7 +305,7 @@ def scan_creatures_in_dirs(base_dirs: list[Path]) -> list[dict]:
     seen: set[str] = set()
     package_roots = _build_package_root_map()
 
-    def _emit(config_dir: Path, said: str = "") -> None:
+    def _emit(config_dir: Path, listed: Any = None) -> None:
         # Resolved paths unify package declarations, symlinks, and overlapping
         # configured roots under one identity.
         try:
@@ -311,12 +320,14 @@ def scan_creatures_in_dirs(base_dirs: list[Path]) -> list[dict]:
             config_file = config_dir / "config.yml"
         if not config_file.exists():
             return
-        minimal = _parse_creature_minimal(config_dir)
+        minimal = creature_in(config_dir)
         results.append(
             {
                 "name": minimal["name"],
                 "path": to_ref(config_dir, package_roots),
-                "description": minimal["description"] or said,
+                "description": minimal["description"]
+                or manifest_entry_description(listed),
+                "description_i18n": other_languages(listed),
             }
         )
 
@@ -328,7 +339,7 @@ def scan_creatures_in_dirs(base_dirs: list[Path]) -> list[dict]:
             rel = manifest_entry_rel_path(c, "creatures")
             if not rel:
                 continue
-            _emit(pkg_path / rel, manifest_entry_description(c))
+            _emit(pkg_path / rel, c)
 
     # Additional roots support workspace and environment-specific discovery;
     # each direct child is a candidate creature directory.
@@ -361,7 +372,7 @@ def scan_terrariums_in_dirs(base_dirs: list[Path]) -> list[dict]:
     seen: set[str] = set()
     package_roots = _build_package_root_map()
 
-    def _emit(config_dir: Path, said: str = "") -> None:
+    def _emit(config_dir: Path, listed: Any = None) -> None:
         try:
             resolved = str(config_dir.resolve())
         except OSError:
@@ -374,12 +385,14 @@ def scan_terrariums_in_dirs(base_dirs: list[Path]) -> list[dict]:
             config_file = config_dir / "terrarium.yml"
         if not config_file.exists():
             return
-        minimal = _parse_terrarium_minimal(config_dir)
+        minimal = recipe_in(config_dir)
         results.append(
             {
                 "name": minimal["name"],
                 "path": to_ref(config_dir, package_roots),
-                "description": minimal["description"] or said,
+                "description": minimal["description"]
+                or manifest_entry_description(listed),
+                "description_i18n": other_languages(listed),
             }
         )
 
@@ -390,7 +403,7 @@ def scan_terrariums_in_dirs(base_dirs: list[Path]) -> list[dict]:
             rel = manifest_entry_rel_path(t, "terrariums")
             if not rel:
                 continue
-            _emit(pkg_path / rel, manifest_entry_description(t))
+            _emit(pkg_path / rel, t)
 
     # Additional roots supplement package discovery with local terrariums.
     for base_dir in base_dirs:

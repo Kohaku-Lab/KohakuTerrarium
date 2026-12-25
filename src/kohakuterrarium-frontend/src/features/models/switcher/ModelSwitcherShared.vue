@@ -11,11 +11,11 @@
          CSS ``zoom`` on ``<html>`` inflates relative to the visual
          viewport, which pushed the popover off-screen at zoom > 1.
          Drawer positions relative to the viewport itself. -->
-    <button type="button" class="model-pill" :class="{ 'is-disabled': !canPickModel }" :disabled="!canPickModel" :title="currentModel" @click="popoverVisible = !popoverVisible">
+    <button type="button" class="model-pill" :class="{ 'is-disabled': !canPickModel }" :disabled="!canPickModel" :title="currentModel" :aria-label="heardAs" aria-haspopup="dialog" :aria-expanded="popoverVisible" @click="popoverVisible = !popoverVisible">
       <span v-if="loading && !models.length" class="text-warm-400 kt-text-caption">{{ t("switcher.loadingModels") }}</span>
       <template v-else>
         <span class="flex items-center gap-x-2 min-w-0" :class="ctx.setting && 'flex-wrap'">
-          <span class="font-mono kt-text-caption truncate max-w-[18rem]">{{ currentLabel || toValue(ctx.noModel) || t("switcher.noModel") }}</span>
+          <span class="truncate max-w-[18rem]" :class="currentLabel ? 'font-mono kt-text-caption' : 'kt-text-body'">{{ currentLabel || toValue(ctx.noModel) || t("switcher.noModel") }}</span>
           <span v-if="currentVariationSummary" class="model-pill-variation kt-text-micro text-warm-400 shrink-0">
             {{ currentVariationSummary }}
           </span>
@@ -49,6 +49,7 @@
               <button type="button" role="tab" :aria-selected="showSaved" :aria-controls="`${uid}-list`" :tabindex="showSaved ? 0 : -1" :title="t('switcher.savedPresets')" class="source-tab" :class="{ 'is-active': showSaved }" @click="showSaved = true">{{ t("switcher.savedPresets") }}</button>
             </div>
             <div v-else class="model-switcher-heading">{{ t("switcher.savedPresets") }}</div>
+            <OlderPackage v-if="behind" :provider="behind" class="px-2 pb-2" @leave="popoverVisible = false" />
             <div :id="`${uid}-list`" ref="list" :key="[draftProvider, showCatalog].join('/')" :role="catalogBackend ? 'tabpanel' : 'region'" :aria-label="t(showCatalog ? 'switcher.providerModels' : 'switcher.savedPresets')" class="min-h-0 flex-1 overflow-y-auto" @keydown="moveInRows($event, list, { leave: focusSearch, apply: applySelection })">
               <div v-if="providersError" class="text-warm-500 kt-text-caption p-2" role="status">{{ providersError }}</div>
               <div v-if="inventoryError" class="text-coral kt-text-caption p-2" role="alert">{{ t("switcher.savedFailed", { error: inventoryError }) }}</div>
@@ -150,6 +151,7 @@ import { rowSelectable, selectableRows } from "@/features/models/inventory/model
 import { useModelSwitcherContext } from "./modelSwitcherContext"
 import { moveTabFocus } from "@/features/shell/tabs/strip/tabFocus"
 import { enterRows, moveInRows, showChosen } from "./rowKeys"
+import OlderPackage from "@/features/models/inventory/OlderPackage.vue"
 import { useSwitcherCatalog } from "./useSwitcherCatalog"
 
 // The model picker. Which instance it is for, how a switch is sent and which
@@ -196,7 +198,7 @@ watch([draftProvider, searchQuery, popoverVisible], () => {
   catalogLimit.value = 50
   allPresets.value = false
 })
-const { visible: catalogVisible, showSaved, selectedId, busy: catalogBusy, error: catalogError, providersError } = catalog
+const { behind, visible: catalogVisible, showSaved, selectedId, busy: catalogBusy, error: catalogError, providersError } = catalog
 const catalogBackend = computed(() => (catalog.backend.value && rowSelectable(catalog.backend.value, access.value) ? catalog.backend.value : undefined))
 const showCatalog = computed(() => catalogVisible.value && !!catalogBackend.value)
 const filteredCatalog = computed(() => {
@@ -222,6 +224,10 @@ const currentParsed = computed(() => parseSelector(currentModel.value))
 const currentLabel = computed(() => {
   const { provider, name } = currentParsed.value
   return provider && name ? modelName(`${provider}/${name}`, models.value) : name
+})
+const heardAs = computed(() => {
+  const label = currentLabel.value || toValue(ctx.noModel) || t("switcher.noModel")
+  return [`${t("graph.field.model")}: ${label}`, currentVariationSummary.value].filter(Boolean).join(", ")
 })
 const currentVariationSummary = computed(() => {
   const entries = Object.entries(currentParsed.value.selections)
@@ -721,7 +727,7 @@ onUnmounted(() => {
   gap: 0.5rem;
   padding: 0.25rem 0.6rem;
   min-height: 32px;
-  border-radius: 6px;
+  border-radius: 0.5rem;
   border: 1px solid color-mix(in srgb, var(--kt-color-warm-500, #8a8480) 25%, transparent);
   background: transparent;
   color: inherit;

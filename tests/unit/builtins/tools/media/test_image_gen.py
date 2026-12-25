@@ -32,11 +32,11 @@ class _Client:
         self.calls = []
         self.picture = PNG
 
-    async def generate(self, prompt, **options):
+    async def generate(self, prompt, told=None, **options):
         self.calls.append((prompt, None, options))
         return [ImagePart(url=self.picture)]
 
-    async def edit(self, prompt, images, **options):
+    async def edit(self, prompt, images, told=None, **options):
         self.calls.append((prompt, images, options))
         return [ImagePart(url=self.picture)]
 
@@ -172,7 +172,7 @@ def test_who_draws_follows_the_model_of_the_creature(tmp_path, llm, address, key
 async def test_the_model_of_grok_is_named_in_the_call():
     given = []
 
-    async def generate(args):
+    async def generate(args, told=None):
         given.append(args)
         return [ImagePart(url="data:image/jpeg;base64,abc")]
 

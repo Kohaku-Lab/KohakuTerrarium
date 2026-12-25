@@ -1,12 +1,10 @@
 # prompt/
 
-Prompt loading, templating, and system prompt aggregation. Builds the final
-system prompt from components: a base prompt file (agent personality), an
-auto-generated tool list, framework hints (call syntax, commands), environment
-info, and project instructions. Supports compact skill indexes with
-on-demand lookup via `info` / `skill` tools. Prompt
-composition is plugin-based, with each plugin contributing a prioritized
-section.
+Loads prompt files, fills in their variables and puts the system prompt together from
+sections. A section is there only when its subject is: a creature alone in its graph reads
+nothing about a group, and with native tool calls the list of tools goes as schemas and not
+as text. Once a prompt was sent it stays as it is; `core/agent/prompt/` tells the model what
+changed since.
 
 ## Files
 
@@ -15,7 +13,9 @@ section.
 | `__init__.py`     | Re-exports loader, template, and aggregator functions                                                                                                                                          |
 | `loader.py`       | `load_prompt`, `load_prompt_with_fallback`, `load_prompts_folder`: read markdown prompt files                                                                                                  |
 | `template.py`     | `PromptTemplate`, `render_template`, `render_template_safe`: Jinja2-based variable substitution                                                                                                |
-| `aggregator.py`   | `aggregate_system_prompt`, `build_context_message`: compose the gated framework sections                                                                                                        |
+| `aggregator.py`   | `aggregate_system_prompt`: compose the gated framework sections                                                                                                        |
+| `sections.py` | `Section`: one keyed part of a prompt, `compose()` |
+| `presentation.py` | `## Presenting your answer`, from what plugins contribute |
 | `framework_hints.py` | Six canonical, overrideable prose blocks (execution model, call syntax, output model, untrusted content, group model, group growth)                                                          |
 | `tool_contributions.py` | `build_tool_guidance_section`: deterministic `## Tool guidance` from `BaseTool.prompt_contribution()`                                                                                     |
 | `skill_loader.py` | The names of `skill_docs.py` (Markdown documents with YAML frontmatter), for packages that import them here |

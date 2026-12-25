@@ -114,6 +114,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET /api/sessions/active/{session_id}/creatures` | 工作階段在所有機器上的生物。機器離線的生物帶有 `away_since`（從 epoch 起的秒數，不知道時為 0）和 `held`：機器回來後會對它做什麼（`stop`、`kill`、`pause` 或空）。工作階段沒能在自己的機器上恢復的生物帶有 `return_failed`：`{error, again_at, path}`，`again_at` 是從 epoch 起的秒數，不會自動再試時為 `null`。圖以及 `GET /api/sessions` 的各列和 `parts` 也有它。 |
 | `POST /api/sessions/active/{session_id}/creatures` | 加入一隻生物。內容：[`CreatureAdd`](#creatureadd)。沒有回應時與啟動相同，code 為 `add_cut_off` 或 `add_slow`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重新命名生物：`{name}`。 |
+| `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | 替生物換形象：`{look}`，KT 內建形象的 id，或 `GET /api/looks` 裡的一個。沒有這個形象時回 400，並列出有哪些。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到執行中的工作階段：`{config_path}`。 |
 | `GET /api/sessions/restore-state` | 伺服器重新啟動後恢復了哪些工作階段，哪些沒有成功。`rows` 中帶有 `failed`（原因）的沒能恢復；屬於其他機器的還有 `node_id`、生物的 `names` 和 `again_at`。 |
 | `POST /api/sessions/restore-state/retry`、`POST /api/sessions/restore-state/dismiss` | 再試一次其中一個，或不再列出它：`{path}`。 |
@@ -131,7 +132,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {topology}/channels` | 工作階段的頻道。`attendance` 依時間列出誰加入和離開：`{creature_id, name, ts, joined}`。 |
 | `POST {topology}/channels` | 加入一個。內容：[`ChannelAdd`](#channeladd)。 |
 | `GET \| PATCH \| DELETE {topology}/channels/{channel}` | 讀取一個；修改 `description` 或 `closed`；移除。移除或切斷可能把工作階段分成兩個。 |
-| `POST {topology}/channels/{channel}/rename` | 重新命名：`{name}`。 |
+| `POST {topology}/channels/{channel}/rename` | 重新命名：`{name}`，團隊的每台機器上都會改。有機器離線時回傳 409 `machine_away`；名字已被其他頻道或生物使用時回傳 `name_taken`。 |
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的機器，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。 |
@@ -219,14 +220,14 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 路由 | 作用 |
 |---|---|
-| `GET /api/setup` | 設定畫面要顯示的內容；第一個工作階段回答之前、也沒有延後設定時 `fresh` 為真，`logins` 列出 KT 正在讀取的其他應用程式的登入，`practice` 是練習資料夾。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
+| `GET /api/setup` | 設定畫面要顯示的內容；第一個工作階段回答之前、也沒有延後設定時 `fresh` 為真，`logins` 列出 KT 正在讀取的其他應用程式的登入，`practice` 是練習資料夾，`lessons_over` 表示使用者已經上完課。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
 | `POST /api/setup/detect` | 在主機上尋找登入、key 與模型伺服器，再回傳同樣的內容。 |
 | `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, api?, same_computer?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的生物也生效。 |
 | `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時連接的那隻。回傳 `{creature, folder, message}`。 |
 | `GET /api/setup/tutorial` | 練習用的工作階段與目前這一課：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
-| `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束，`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
+| `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束（之後開始下一個工作階段時，練習的工作階段會結束，那次回應裡的 `put_away` 是它的 id；重新啟動後也不會再回來，但留在歷史裡），`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一個問題已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
 | `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
@@ -260,6 +261,8 @@ Query 參數：
 | `creature` | str |（無）| 只列有這個名字的生物的工作階段。 |
 | `gems` | bool | `true` | `false` 會略過 Gems 自己住的工作階段。 |
 | `refresh` | bool | `false` | 強制重建索引。 |
+| `hidden` | bool | `true` | `false` 會略過使用者隱藏、而且沒有在執行也沒有在提問的工作階段。 |
+| `pinned_first` | bool | `false` | 釘選的工作階段排在前面，其中的順序照要求的排序。 |
 | `project` | str | （無） | 只列這個專案 id 的工作階段（見 [專案](#專案-projects)）；`none` = 沒有工作資料夾的工作階段。 |
 
 Response：
@@ -288,6 +291,14 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 或 `null`。啟用多使用者驗證時，列表只讀取目前使用者自己的工作階段目錄。
 
 有 `search` 時，回應帶有 `unread`：還有幾個工作階段說過的話沒有讀過；用 `read=true` 再問，直到它是 0。因為說過的話而找到的列帶有 `said`：`{"text", "agent", "turn"}`，也就是那個地方，否則是 `null`。
+
+`hidden=false` 時，回應帶有 `hidden`：因此略過了幾個工作階段。
+
+### `GET`、`PUT /api/sessions/marks`
+
+目前使用者釘選與隱藏的工作階段，以名稱表示：`{"pinned": [str, ...], "hidden": [str, ...]}`。兩者都回傳它。
+
+- `PUT` 的 Body：`{"names": [str, ...], "pinned": bool, "hidden": bool}`。只會改變有送出的欄位。分布在多台機器上的工作階段，要給出所有部分的名稱。
 
 ### `GET /api/sessions/choices`
 
@@ -322,13 +333,25 @@ Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`G
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
-最多 200 個字元）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。
+最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。
+
+加上 `?since=<mark>` 時，回答是 `{"mark", "whole", "rows", "gone"}`：帶有該 `mark` 的那次回答之後有變化的列，以及已經不在的每一列的 `id`。`mark` 為空或無法辨識時是完整清單（`whole` 為真）。`?told=true` 供剛從 `/ws/changes` 得知變化的一方使用：清單可以和那則通知一樣新。
+
+### `GET /api/sidebar`
+
+網頁側欄顯示的內容，一次回答：`{"open", "projects", "recent"}`，分別與 `GET /api/sessions/open?since=`、`GET /api/projects` 以及 `GET /api/sessions?gems=false` 最新的 `?recent=`（12）列相同。`projects` 無法讀取時是 `null`。
 
 ### `DELETE /api/sessions/{session_name}`
 
 刪掉一個工作階段。接受 stem 或完整檔名。加上 `?artifacts=true` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；預設保留。每台執行過該工作階段的機器上的副本也會刪除，其檔案遵循同一規則：立即刪除，或在該機器回來後刪除。正在恢復到其機器上的工作階段同樣會刪除：先結束恢復，再刪除。
 
 Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（沒有這類檔案）、`kept` 或 `deleted`；`node` 是有副本的機器名稱，多台以逗號分隔（沒有則為空）；`node_waits` 為真時，只列出尚未刪除副本的機器。
+
+### `POST /api/sessions/delete`
+
+一次刪除多個工作階段：`{"names": [...], "artifacts": false}`。每一個都按 `DELETE /api/sessions/{session_name}?team=true` 的方式刪除；其中一個刪不掉，不影響其他的。幾個工作階段都顯示的圖片，不會為了同時被刪除的工作階段而保留。
+
+Response：`{"deleted": [名稱], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答刪除前的確認：把 `GET /api/sessions/{session_name}/deletion` 的內容加總，其中 `files` 與 `bytes` 只計算會被刪除的檔案，`shown_elsewhere` 表示還有其他檔案會保留。
 
 ### `GET /api/sessions/{session_name}/deletion`
 
@@ -462,7 +485,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
-生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；團隊與保留的筆記還可能是 `creature:<name>`，保留的檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session`、`team` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記、放在哪個資料夾：`{"kind": "project" | "creature" | "folder", "name", "path", "unread", "former"}`，不能保留時為 `null`。`unread` 是讀不了的檔名，`former`（`[{"name", "folder", "notes"}]`）是旁邊資料夾已經不在的專案（只在這個專案沒有保留的筆記時），`POST .../memory/take-over` 帶 `{"folder"}` 就接過它的筆記；`team` 為 true 表示圖裡有其他生物會看到團隊筆記。
+生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web", "earlier"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；團隊與保留的筆記還可能是 `creature:<name>`，保留的檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session`、`team` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記、放在哪個資料夾：`{"kind": "project" | "creature" | "folder", "name", "path", "unread", "former"}`，不能保留時為 `null`。`unread` 是讀不了的檔名，`former`（`[{"name", "folder", "notes"}]`）是旁邊資料夾已經不在的專案（只在這個專案沒有保留的筆記時），`POST .../memory/take-over` 帶 `{"folder"}` 就接過它的筆記；`team` 為 true 表示圖裡有其他生物會看到團隊筆記。`earlier` 為 true 表示筆記以前寫過別的內容，`gone`（`[{"name", "where", "by", "at"}]`）是已刪除的筆記；`GET .../memory/earlier?name=&where=` 取得兩者以前的內容，新的在前：`{"texts": [...]}`。`PUT` 的回答裡，`stale`（`[{"words", "name", "where"}]`）是還寫著被換掉內容的其他筆記。
 
 `PUT` 接受 `{"name", "text", "base", "where"}` 並回傳筆記；工作階段的筆記以 `"where": "team"` 或 `"kept"` 儲存就會移過去；`text: null` 刪除該筆記。帶上 `base`（你編輯的那一版的 `change_id`，新筆記用 `""`）時，若筆記在那之後改過就不動它，並放在 `conflict` 回傳；不帶則一律儲存。不能用的名字回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 
@@ -479,6 +502,10 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description` 與／或 `closed`。回傳該頻道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。帶上 `message_id`（訊息應有的 id）時，重複送出的訊息只算一次。回傳 `message_id`，以及還沒收到的機器 `held_for` / `not_delivered_to`。 |
+| `GET /api/sessions/rooms` | 每個執行中的工作階段與頻道：最新一則訊息 `last`、使用者還沒讀的數量 `new` 與從哪則開始 `first_new`，以及 `decisions` 的數量。 |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read` | 使用者讀到了 `message_id`；不給就是全部已讀。 |
+| `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | 決定了事情的訊息，新的在前。對 `…/decisions/{message_id}` 用 `PUT` 加上標記，用 `DELETE` 取消。 |
+| `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | 內容或寫的人含有 `q` 每個詞的最新訊息，最多 `limit` 則。 |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 頻道訊息的一頁；`around=<message_id>` 回傳含有該訊息的那一頁。回覆其他訊息的訊息帶有 `reply_to` 與 `quote`（`sender`、`sender_id` 與前 120 個字元）。 |
 
 ### 執行中生物的 job
@@ -638,6 +665,7 @@ job 不存在時回傳 404。
 | `GET /api/gems/options` | 節奏、可用的時間寫法與預設設定。 |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 讀取（含所有設定）、修改給出的欄位，或移除。工作階段留著。 |
 | `POST /api/gems/{gem_id}/open` | 載入它的工作階段；回傳可對話的 `session_id` 與 `creature_id`。 |
+| `GET /api/gems/{gem_id}/used` | 最近七天的 `days`、`tokens` 與費用：它自己的工作階段和它開的工作階段。 |
 | `POST /api/gems/{gem_id}/wake` | 立刻叫醒。 |
 | `POST /api/gems/{gem_id}/rest` | 休息到隔天早上或 `until`；`end: true` 結束休息。 |
 | `GET /api/gems/{gem_id}/diary` | 每次醒來的記錄，最新的在前。Query：`limit`、`before`。 |
@@ -650,7 +678,7 @@ job 不存在時回傳 404。
 | `POST /api/gems/{gem_id}/chat/links` | 連接機器人：`app`、`token`、`language`。不行時是 400，並用一句話說明該按哪裡。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再問一次應用並重新連線；或移除機器人與它的權杖。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 為 2，`group` 為 10）、`shows_typing`；或忘掉這個地點。 |
-| `GET /api/looks` | 帳號替 Gems 做的圖，`{looks, limits}`：`id`（用在 `look`）、`name`、`color`、`pictures`、`loops`、`version`，以及檔案的大小限制。 |
+| `GET /api/looks` | 帳號替生物和 Gems 做的圖，`{looks, limits}`：`id`（用在 `look`）、`name`、`color`、`pictures`、`loops`、`version`，以及檔案的大小限制。 |
 | `POST /api/looks/drafts` | 開始做一個。內容是放好圖的 zip 檔，或空的。每次回答都是整份草稿：`id`、`parts`（每張圖的 `file`、`fault`、`notes`）、`missing`、`unused`、`look`。`fault`（`code`、`text`）說明 zip 檔為什麼不能用。 |
 | `PUT \| DELETE /api/looks/drafts/{draft}/{part}` | 把內容當成其中一張圖（`still`、`work`、`wait`、`idle`、`sleep`、`face`；`?name=` 是檔名），或把它拿掉。 |
 | `POST /api/looks` | 留下草稿：`{draft, name}`。 |
@@ -712,7 +740,8 @@ Body 與語義：
 - detail/回應形狀是 service 的 `DriveView` 序列化（record + assignment
   + 衍生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態
-  提案，沒有則為 null。`status_change` 是 `{"what", "by", "at"}`：什麼給了
+  提案，沒有則為 null。`goes_on_at` 是最近幾個回合沒有進展的 Drive 何時繼續，
+  沒有則為 null。`status_change` 是 `{"what", "by", "at"}`：什麼給了
   Drive 目前的狀態（`resumed`、`restarted`、`paused`、`interrupted`、
   `cancelled`……）、actor 與時間；較早寫下的記錄沒有它，為 null。
 - `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個
@@ -1081,7 +1110,14 @@ KT 幾天後刪除[自己的日誌](configuration.md#記錄檔-logsjson)：`{"ke
 
 #### `GET /api/settings/mcp`
 
-`{"servers": [...]}`：依儲存的原樣回傳每個條目，`${VAR}` 標記不展開。
+`{"servers": [...]}`：依儲存的原樣回傳每個條目，`${VAR}` 標記不展開。這條和下面的路由都接受 `node`，
+即一台已連線電腦的名稱，指的就是那台電腦的伺服器。
+
+#### `POST /api/settings/mcp/read`
+
+讀懂伺服器的 README 給其他程式的內容。body 為 `{"text"}`；response 為
+`{"servers": [...], "blanks": [{"server", "field", "key", "value"}]}`，`blanks` 是留給使用者填的地方。
+不會儲存任何東西。文字裡沒有伺服器時回傳 400。
 
 #### `POST /api/settings/mcp`
 
@@ -1094,7 +1130,7 @@ body 為 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意欄位�
 
 #### `POST /api/settings/mcp/{name}/test`
 
-連線、列出工具、中斷。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失敗時 `ok: false`。KT 知道原因時，`error` 的第一行說明那是什麼意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接著是細節（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
+連線、列出工具、中斷。可選的 body 和 `PATCH` 的欄位相同，只試用而不儲存。沒有 `connect_timeout` 時，程式有三分鐘，網址有 20 秒。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "tools", "elapsed_ms"}`；失敗時 `ok: false`。KT 知道原因時，`error` 的第一行說明那是什麼意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接著是細節（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1184,7 +1220,8 @@ Response：`{"status": "removed", "name"}`。
 伺服器送出：
 
 - 首先是頻道裡已有的訊息（`history: true`），接著每隻生物各一個 `activity_type: "session_info"` 的 `activity`：模型、上下文
-  大小、Token、`capabilities`，以及正在等待的內容。
+  大小、Token、`capabilities`、正在等待的內容，以及 `given`：模型會收到檔案的哪些部分，即 `pictures`（看不看得到圖片）、
+  `whole_text`、`lines`、`line_chars`（文字在這麼多位元組、行數、每行字元以內給全文）和 `read_bytes`（超過就只告訴它位置）。
 - `user_input`：一則訊息，也包含其他用戶端送的。`input_queued`：它在等執行中的這一輪。`input_waits`：它在等離線的機器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
 - `activity`：工具呼叫、結果、Token 等；見[事件型別](#事件型別)。
@@ -1232,13 +1269,14 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/changes`
 
-告知頁面所顯示的某個清單已變化，頁面隨後重新請求對應的一般路由，不必輪詢。不傳送任何內容。
+告知頁面所顯示的某個清單已變化，頁面隨後重新請求對應的一般路由，不必輪詢。不傳送內容，只有每個清單的戳記；連線中斷後，
+戳記與先前相同的清單不必重新讀取。
 
 - 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）。未知的 kind 不會出現在回應中。
-- 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
-  `{type: "changed", kinds}`；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；任何一台機器上的
+  `session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）、`saved_sessions`（清單中已儲存工作階段的內容，不含最後使用時間）、`pearls`（所有已儲存工作階段的珍珠）、`node`、`nodes`、`remote_access`、`joining`、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（該頁面所顯示的內容）。未知的 kind 不會出現在回應中。
+- 送出：開始關注後傳送 `{type: "watching", kinds, stamps}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
+  `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；工作階段開始、結束或成員改變時，也會讀取 `projects` 和 `saved_sessions`；任何一台機器上的
   輪次開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
 - 清單以連線使用者的身分讀取，存取範圍與各路由相同。
 
@@ -1263,12 +1301,12 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "line", "source", "ts", "level", "module", "text"}`：串流。
 - `{"type": "error", "text"}`。
 
-先重播每個檔案的最後 ~200 行，再開始串流新行。會跟隨最近三個節點程序的檔案，所以當掉的那個最後寫了什麼也看得到。檔案在寫下第一行時才建立，在那之前只送 `meta`。
+先重播每個檔案的最後 ~200 行，再開始串流新行。會跟隨最近三個節點程序的檔案，所以當掉的那個最後寫了什麼也看得到。檔案在寫下第一行時才建立，在那之前只送 `meta`。有帳號時，伺服器的日誌行只送給管理員。
 
 ### `WS /ws/daemon/logs`
 
 背景伺服器的日誌，和 `kt serve logs --follow` 顯示的相同：`{"line"}`。查詢參數：`lines`（500，最多 5000）、`follow`
-（true）、`level`（`INFO`）。受限帳號不能使用。
+（true）、`level`（`INFO`）。有帳號時只有管理員能用。
 
 ### `WS /ws/app/update`
 

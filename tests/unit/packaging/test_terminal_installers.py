@@ -147,7 +147,11 @@ class TestInstallSh:
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text("alias x=y")
         out = machine(SHELL=shell).stdout
-        assert out.rstrip().endswith(f"Start with:  {machine.home}/.local/bin/kt-ui")
+        bin = f"{machine.home}/.local/bin"
+        last = (
+            f"Start with:  {bin}/kt-ui in the terminal, or {bin}/kt web in the browser"
+        )
+        assert out.rstrip().endswith(last)
         assert str(file) in out
         assert "wrote kt\n" in out and "advice" not in out
         machine(SHELL=shell)
@@ -219,7 +223,8 @@ class TestInstallSh:
     def test_the_last_line_is_short_when_the_folder_is_on_path(self, machine):
         path = f"{machine.home}/../commands:{os.environ['PATH']}"
         out = machine(PATH=f"{path}:{machine.home}/.local/bin").stdout
-        assert out.rstrip().endswith("Start with:  kt-ui")
+        last = "Start with:  kt-ui in the terminal, or kt web in the browser"
+        assert out.rstrip().endswith(last)
 
     @pytest.mark.parametrize(
         ("getconf", "ldd", "said"),

@@ -16,6 +16,7 @@ from kohakuterrarium.session.history.page_paths import (
     PathReader,
     common_length,
 )
+from kohakuterrarium.session.history.told import JOB_TOLD
 from kohakuterrarium.session.vault.io import read_values, scan_keys
 
 DEFAULT_LIMIT = 400
@@ -23,8 +24,9 @@ MAX_LIMIT = 400
 MAX_PAGE_BYTES = 4 * 1024 * 1024
 # Earlier messages on a page that is read around one message.
 ROWS_BEFORE_FOUND = 10
-# Diagnostics recorded beside a conversation; the trace viewer reads them.
-UNPAGED_TYPES = frozenset({"plugin_hook_timing"})
+# Diagnostics recorded beside a conversation, which the trace viewer reads, and
+# results a second time, in the words the model had them in.
+UNPAGED_TYPES = frozenset({"plugin_hook_timing", JOB_TOLD})
 # Stands for a branch path while the rest of its record is encoded.
 _PATH_SLOT = f"path-{uuid4().hex}"
 
@@ -477,7 +479,7 @@ def page_channel_store(
     if around is not None:
         found = store.find_channel_message(channel, around)
         kwargs["start"] = _page_around(refs.index(found[0]) if found else None, around)
-    return _page(
+    page = _page(
         refs,
         lambda ref: store.channels[ref],
         stream="channel",
@@ -485,6 +487,8 @@ def page_channel_store(
         session_id=session_id,
         **kwargs,
     )
+    page["items"] = store.with_decisions(page["items"])
+    return page
 
 
 def page_channels(

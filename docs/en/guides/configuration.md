@@ -321,6 +321,7 @@ tools:
 
 Package (from an installed package's `kohaku.yaml`):
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 tools:
   - name: kql
@@ -428,6 +429,12 @@ triggers:
   - type: timer
     options: { interval: 300 }
     prompt: "Check for pending tasks."
+  - type: schedule
+    options: { daily_at: "09:00" }
+    prompt: "Say what is planned for today."
+  - type: schedule
+    options: { daily_at: "17:00", days: [mon, thu] }   # or days: [5, last]
+    prompt: "Write down what is still open."
   - type: channel
     options: { channel: alerts }
   - type: context
@@ -435,11 +442,14 @@ triggers:
     prompt: "Context changed; re-plan if needed."
 ```
 
-Built-ins: `timer`, `context`, `channel`, `custom`, `package`. `prompt`
+Built-ins: `timer`, `schedule`, `context`, `channel`, `custom`, `package`. `prompt`
 is injected as the `TriggerEvent.prompt_override` when the trigger fires.
-For a clock-aligned scheduler, expose `SchedulerTrigger` as a setup tool
-instead; see [How do I add a tool?](#how-do-i-add-a-tool) and the
-`add_schedule` entry in [reference/builtins](../reference/builtins.md#setup-able-triggers-exposed-as-tools-via-type-trigger).
+`schedule` goes by the clock: `daily_at`, `hourly_at` or `every_minutes`. With `days` it
+fires only on some days: weekdays (`mon` to `sun`), days of the month (`1` to `31`) and
+`last`, the last day of the month. A month that does not have the day you name has it on its
+last day, so `31` is 30 April and the end of February. A creature that
+shall set its own times gets the `add_schedule` tool; see [How do I add a tool?](#how-do-i-add-a-tool) and
+[reference/builtins](../reference/builtins.md#setup-able-triggers-exposed-as-tools-via-type-trigger).
 
 ## How do I set up compaction?
 
@@ -515,10 +525,10 @@ Per creature:
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp

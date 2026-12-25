@@ -7,6 +7,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.modules import (
     PLUGIN,
     TOOLS,
 )
+from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from tests.helpers.ktui_settings import hosted
 
 
@@ -116,3 +117,16 @@ async def test_options_without_a_schema_are_one_json_field(tmp_path, monkeypatch
         assert field["label"] == "options (json)" and field["value"] == '{"a": 1}'
         assert shell.wrong[0]["options"].startswith("not JSON")
         assert sent == [{"a": 2}]
+
+
+async def test_a_guard_that_is_on_tells_what_it_does_not_hold(tmp_path):
+    async with _shown(tmp_path) as (_, modules, entry):
+        plugins = entry.agent.plugins
+        plugins.register(SandboxPlugin())
+        await modules.load("alice")
+        told = [row for row in modules.rows(entry, (PLUGIN,)) if row.faint]
+        assert "MCP servers" in {row.label for row in told}
+        assert not any(row.action for row in told)
+        plugins.disable("sandbox")
+        await modules.load("alice")
+        assert not [row for row in modules.rows(entry, (PLUGIN,)) if row.faint]

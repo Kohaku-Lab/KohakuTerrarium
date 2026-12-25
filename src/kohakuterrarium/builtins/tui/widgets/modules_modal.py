@@ -23,10 +23,21 @@ from textual.widgets import (
     TextArea,
 )
 
+from kohakuterrarium.builtins.ktui.words import reason_of, say
+from kohakuterrarium.builtins.module_words import ModuleWords
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
+from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_HINTS = (
+    ("enter", "Edit"),
+    ("t", "on/off"),
+    ("/", "filter"),
+    ("r", "read again"),
+    ("esc", "close"),
+)
 
 
 def _list_modules(agent: Any) -> list[dict[str, Any]]:
@@ -156,11 +167,11 @@ class ModulesModal(ModalScreen[None]):
     """
 
     BINDINGS = [
-        Binding("escape", "close", "Close", show=True),
-        Binding("enter", "open_selected", "Edit", show=True),
-        Binding("t", "toggle_selected", "Toggle", show=True),
-        Binding("slash", "focus_search", "Search", show=True),
-        Binding("r", "reload", "Reload", show=True),
+        Binding("escape", "close", say("Close"), show=True),
+        Binding("enter", "open_selected", say("Edit"), show=True),
+        Binding("t", "toggle_selected", say("on/off"), show=True),
+        Binding("slash", "focus_search", say("filter"), show=True),
+        Binding("r", "reload", say("read again"), show=True),
     ]
 
     def __init__(self, agent: Any) -> None:
@@ -174,24 +185,24 @@ class ModulesModal(ModalScreen[None]):
     def compose(self):
         with Vertical(id="modules-container"):
             with Horizontal(id="modules-search-row"):
-                yield Input(placeholder="Filter modules…", id="modules-search")
+                yield Input(placeholder=say("type to filter"), id="modules-search")
             with TabbedContent(id="modules-tabs"):
-                with TabPane("Plugins", id="tab-plugin"):
+                with TabPane(say("Plugins"), id="tab-plugin"):
                     yield DataTable(id="table-plugin", cursor_type="row")
-                with TabPane("Native tools", id="tab-native_tool"):
+                with TabPane(say("Native tools"), id="tab-native_tool"):
                     yield DataTable(id="table-native_tool", cursor_type="row")
-                with TabPane("Tools", id="tab-tool"):
+                with TabPane(say("Tools"), id="tab-tool"):
                     yield DataTable(id="table-tool", cursor_type="row")
             yield Static(
-                "enter:edit  t:toggle  /:search  r:reload  esc:close",
+                "  ".join(f"{key} {say(does)}" for key, does in _HINTS),
                 classes="hint",
             )
 
     def on_mount(self) -> None:
-        self.query_one("#modules-container", Vertical).border_title = "Modules"
+        self.query_one("#modules-container", Vertical).border_title = say("Modules")
         for tid in ("plugin", "native_tool", "tool"):
             tbl = self.query_one(f"#table-{tid}", DataTable)
-            tbl.add_columns("●", "name", "p", "opts")
+            tbl.add_columns("●", say("name"), "p", say("options"))
         self.reload_modules()
 
     def reload_modules(self) -> None:
@@ -233,11 +244,15 @@ class ModulesModal(ModalScreen[None]):
             self._add_row("tool", m)
 
         tabs = self.query_one("#modules-tabs", TabbedContent)
-        tabs.get_tab("tab-plugin").label = f"Plugins ({len(self._row_index['plugin'])})"
-        tabs.get_tab("tab-native_tool").label = (
-            f"Native tools ({len(self._row_index['native_tool'])})"
+        tabs.get_tab("tab-plugin").label = (
+            f"{say('Plugins')} ({len(self._row_index['plugin'])})"
         )
-        tabs.get_tab("tab-tool").label = f"Tools ({len(self._row_index['tool'])})"
+        tabs.get_tab("tab-native_tool").label = (
+            f"{say('Native tools')} ({len(self._row_index['native_tool'])})"
+        )
+        tabs.get_tab("tab-tool").label = (
+            f"{say('Tools')} ({len(self._row_index['tool'])})"
+        )
 
     def _add_row(self, tid: str, m: dict[str, Any]) -> None:
         tbl = self.query_one(f"#table-{tid}", DataTable)
@@ -276,11 +291,13 @@ class ModulesModal(ModalScreen[None]):
         if mgr is None:
             return
         name = m["name"]
-        if mgr.is_enabled(name):
-            mgr.disable(name)
-        else:
-            mgr.enable(name)
-            self.app.run_worker(mgr.load_pending(), exclusive=False)
+        try:
+            if mgr.is_enabled(name):
+                mgr.disable(name)
+            elif mgr.enable(name):
+                self.app.run_worker(mgr.load_pending(), exclusive=False)
+        except ValueError as exc:  # a locked plugin
+            self.notify(reason_of(exc), severity="warning")
         # Reload after scheduling pending plugin initialization.
         self.reload_modules()
 
@@ -370,8 +387,8 @@ class ModuleEditModal(ModalScreen[bool]):
     """
 
     BINDINGS = [
-        Binding("escape", "cancel", "Cancel", show=True),
-        Binding("ctrl+s", "save", "Save", show=True),
+        Binding("escape", "cancel", say("Cancel"), show=True),
+        Binding("ctrl+s", "save", say("Save"), show=True),
     ]
 
     def __init__(self, agent: Any, module: dict[str, Any]) -> None:
@@ -383,6 +400,7 @@ class ModuleEditModal(ModalScreen[bool]):
         # Widget references preserve schema keys when generated IDs are sanitized.
         self._widgets: dict[str, Any] = {}
         self._status_text = ""
+        self._words = ModuleWords(module, system_language())
 
     def compose(self):
         m = self._module
@@ -397,38 +415,42 @@ class ModuleEditModal(ModalScreen[bool]):
                         else ""
                     ),
                 )
-                if m.get("description"):
-                    yield Static(m["description"], id="edit-description")
+                if self._words.about:
+                    yield Static(self._words.about, id="edit-description")
             with VerticalScroll(id="edit-form"):
                 if not schema:
-                    yield Static("This module has no runtime-mutable options.")
+                    yield Static(say("{name} has no options", name=m["name"]))
                 else:
                     for key, spec in schema.items():
                         yield from self._compose_field(key, spec or {})
             yield Static("", id="edit-status")
             with Horizontal(id="edit-buttons"):
-                yield Button("Cancel", id="btn-cancel", variant="default")
-                yield Button("Save", id="btn-save", variant="primary")
+                yield Button(say("Cancel"), id="btn-cancel", variant="default")
+                yield Button(say("Save"), id="btn-save", variant="primary")
 
     def on_mount(self) -> None:
         self.query_one("#edit-container", Vertical).border_title = (
-            f"Edit {self._module['type']}/{self._module['name']}"
+            f"{say('Edit')} {self._module['type']}/{self._module['name']}"
         )
 
     def _compose_field(self, key: str, spec: dict[str, Any]):
         """Compose the label and editor for one schema entry."""
         kind = spec.get("type", "string")
         current = self._initial.get(key, spec.get("default"))
-        doc = spec.get("doc") or ""
+        words = self._words
+        doc = words.option(key, "doc") or spec.get("doc") or ""
+        label = words.option(key, "label") or key
         with Vertical(classes="field"):
             yield Label(
-                f"[b]{key}[/b]  [dim]({kind})[/dim]",
+                f"[b]{label}[/b]  [dim]({say(kind)})[/dim]",
                 classes="field-label",
             )
             if doc:
                 yield Label(f"[dim]{doc}[/dim]")
             for value, reason in (spec.get("disabled_values") or {}).items():
-                yield Label(f"[yellow]{value} unavailable:[/yellow] {reason}")
+                yield Label(
+                    f"[yellow]{value}:[/yellow] {say('unavailable')} — {reason}"
+                )
             widget = self._make_widget(key, kind, spec, current)
             self._widgets[key] = widget
             yield widget
@@ -486,7 +508,7 @@ class ModuleEditModal(ModalScreen[bool]):
         try:
             payload = self._collect_payload(schema)
         except ValueError as exc:
-            self._set_status(f"[red]{exc}[/red]")
+            self._set_status(f"[red]{reason_of(exc)}[/red]")
             return
         # Persist only values that differ from the opening snapshot.
         diff: dict[str, Any] = {}
@@ -496,15 +518,15 @@ class ModuleEditModal(ModalScreen[bool]):
             ):
                 diff[key] = payload[key]
         if not diff:
-            self._set_status("[dim]No changes[/dim]")
+            self._set_status(f"[dim]{say('nothing changed')}[/dim]")
             return
         try:
             applied = _apply_options(self._agent, self._module, diff)
         except (KeyError, ValueError, RuntimeError) as exc:
-            self._set_status(f"[red]{exc}[/red]")
+            self._set_status(f"[red]{reason_of(exc)}[/red]")
             return
         self._initial = dict(applied)
-        self._set_status(f"[green]Saved {len(diff)} key(s).[/green]")
+        self._set_status(f"[green]{say('Saved')}[/green]")
         # Dismissal lets the parent reload the updated module immediately.
         self.dismiss(True)
 
@@ -537,7 +559,9 @@ class ModuleEditModal(ModalScreen[bool]):
             try:
                 return json.loads(text)
             except (TypeError, ValueError) as exc:
-                raise ValueError(f"{key}: invalid JSON ({exc})") from exc
+                raise ValueError(
+                    f"{key}: {say('this is not valid JSON: {why}', why=exc)}"
+                ) from exc
         if kind == "int":
             text = (widget.value or "").strip()
             if not text:
@@ -545,7 +569,7 @@ class ModuleEditModal(ModalScreen[bool]):
             try:
                 return int(text)
             except ValueError as exc:
-                raise ValueError(f"{key}: not an integer") from exc
+                raise ValueError(f"{key}: {say('takes a whole number')}") from exc
         if kind == "float":
             text = (widget.value or "").strip()
             if not text:
@@ -553,7 +577,7 @@ class ModuleEditModal(ModalScreen[bool]):
             try:
                 return float(text)
             except ValueError as exc:
-                raise ValueError(f"{key}: not a number") from exc
+                raise ValueError(f"{key}: {say('takes a number')}") from exc
         v = widget.value
         return v if v != "" else None
 

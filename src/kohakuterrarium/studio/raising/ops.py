@@ -1,0 +1,91 @@
+"""The raising of creatures for a server: it runs on the node of the creatures.
+
+``at`` says which creature: the arguments of
+:class:`~kohakuterrarium.studio.raising.sessions.Raising`.
+"""
+
+from typing import Any
+
+from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.studio.raising import sessions
+from kohakuterrarium.studio.raising.sessions import KEEPER, TRIAL, Raising
+from kohakuterrarium.terrarium.service.node.registry import node_op
+
+_KINDS = (TRIAL, KEEPER)
+
+
+def _known(kind: str) -> str:
+    if kind not in _KINDS:
+        raise InvalidRequestError(f"There is no session {kind!r} of a creature")
+    return kind
+
+
+@node_op("raising.look")
+async def look(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
+    return await Raising(service, **at).look()
+
+
+@node_op("raising.marks")
+async def marks(service: Any, *, creatures: str) -> dict[str, str]:
+    return await sessions.marks(service, creatures)
+
+
+@node_op("raising.open")
+async def open_session(service: Any, *, at: dict[str, str], kind: str) -> dict:
+    """Load the trial or the keeper; the answer is that of :func:`look`."""
+    raising = Raising(service, **at)
+    await raising.open(_known(kind))
+    return await raising.look()
+
+
+@node_op("raising.start_over")
+async def start_over(service: Any, *, at: dict[str, str], kind: str) -> dict[str, Any]:
+    raising = Raising(service, **at)
+    await raising.start_over(_known(kind))
+    return await raising.look()
+
+
+@node_op("raising.work_in")
+async def work_in(service: Any, *, at: dict[str, str], folder: str) -> dict[str, Any]:
+    raising = Raising(service, **at)
+    await raising.work_in(folder)
+    return await raising.look()
+
+
+@node_op("raising.before")
+async def before(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
+    return await Raising(service, **at).compared()
+
+
+@node_op("raising.restore")
+async def restore(service: Any, *, at: dict[str, str], files: list[str]) -> dict:
+    raising = Raising(service, **at)
+    await raising.restore(files)
+    return await raising.look()
+
+
+@node_op("raising.rename")
+async def rename(
+    service: Any, *, at: dict[str, str], name: str, description: str = ""
+) -> dict[str, Any]:
+    raising = Raising(service, **at)
+    await raising.rename(name, description)
+    return await raising.look()
+
+
+@node_op("raising.forget")
+async def forget(service: Any, *, at: dict[str, str]) -> None:
+    await Raising(service, **at).forget()
+
+
+__all__ = [
+    "before",
+    "forget",
+    "look",
+    "marks",
+    "open_session",
+    "rename",
+    "restore",
+    "start_over",
+    "work_in",
+]

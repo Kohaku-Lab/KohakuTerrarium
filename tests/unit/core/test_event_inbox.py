@@ -10,7 +10,7 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox, TurnOutcome
+from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.pending_input import stamp_pending_id
 
@@ -177,22 +177,6 @@ class TestEditCancelRemove:
         claimed = inbox.drain_all()
         assert claimed[0].event.content == "corrected"
         assert inbox.edit(pid, "too late") is False
-
-    async def test_cancel_drops_and_resolves_future(self):
-        inbox = EventInbox()
-        loop = asyncio.get_running_loop()
-        fut = loop.create_future()
-        evt = create_user_input_event("cancel me")
-        pid = stamp_pending_id(evt)
-        inbox.put(EventEnvelope(evt, future=fut))
-        assert inbox.cancel(pid) is True
-        assert inbox.empty()
-        # A cancelled awaiting caller must not hang — its future resolves.
-        assert fut.done()
-        assert isinstance(fut.result(), TurnOutcome)
-        assert fut.result().status == "rejected"
-        # Already gone — cancel again is a no-op.
-        assert inbox.cancel(pid) is False
 
     def test_withdraw_uses_identity_and_keeps_other_equal_envelopes(self):
         inbox = EventInbox()

@@ -130,6 +130,8 @@ class AgentConfig:
 
     name: str
     version: str = "1.0"
+    # The id of the picture it starts with; empty for one at random.
+    look: str = ""
 
     # LLM profile reference (resolves from ~/.kohakuterrarium/llm_profiles.yaml)
     llm_profile: str = (
@@ -197,6 +199,8 @@ class AgentConfig:
     tools: list[ToolConfigItem] = field(default_factory=list)
     subagents: list[SubAgentConfigItem] = field(default_factory=list)
     fork_enabled: bool = True
+    # Whether it has the sub-agents that the folder it works in keeps.
+    project_subagents: bool = True
     output: OutputConfig = field(default_factory=OutputConfig)
 
     # Provider-native tools to skip, e.g. ``["image_gen"]`` on Codex.
@@ -253,6 +257,10 @@ class AgentConfig:
 
     # Limits on the creatures this one spawns in a terrarium graph.
     spawn: SpawnConfig = field(default_factory=SpawnConfig)
+
+    # The servers for every creature that are among ``mcp_servers``; the creature goes on
+    # following them. None for one that has only its own.
+    mcp_registry: list[dict[str, Any]] | None = field(default=None, kw_only=True)
 
     # The files, and in a recipe the creature, this was read from.
     config_place: str = field(default="", kw_only=True)

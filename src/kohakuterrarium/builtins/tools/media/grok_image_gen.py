@@ -1,10 +1,13 @@
 """Generate and edit Grok Imagine images through the official Images API."""
 
+import asyncio
 from typing import Any
 
 from kohakuterrarium.builtins.tools.media.image_inputs import (
     ImageInputError,
+    local_file,
     pearl_picture,
+    size_of,
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.errors import LLMNotConfiguredError
@@ -14,7 +17,9 @@ from kohakuterrarium.llm.grok.image_gen import (
     GROK_IMAGE_MODEL_SUGGESTIONS,
     GrokImageClient,
 )
-from kohakuterrarium.llm.grok.media import GrokMediaError, said_no
+from kohakuterrarium.llm.grok.media import PROVIDER, GrokMediaError, said_no
+from kohakuterrarium.llm.media.made import MediaMade, usage_in
+from kohakuterrarium.modules.plugin.usage import record_made
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -115,6 +120,12 @@ class GrokImageGenTool(BaseTool):
     def refresh_runtime_options(self, options: dict[str, Any]) -> None:
         self.model = str(options.get("model") or DEFAULT_GROK_IMAGE_MODEL)
 
+    def touches(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> list[tuple[str, Any]]:
+        path = local_file(args.get("image_url"))
+        return [("read", path)] if path else []
+
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None, **kwargs: Any
     ) -> ToolResult:
@@ -131,10 +142,18 @@ class GrokImageGenTool(BaseTool):
             except ImageInputError as exc:
                 return ToolResult(error=str(exc))
         ask = self.client.edit if action == "edit" else self.client.generate
+        answer: dict[str, Any] = {}
         try:
-            parts = await ask(effective)
+            parts = await ask(effective, answer.update)
         except (GrokMediaError, GrokAuthError, LLMNotConfiguredError) as exc:
             return ToolResult(error=said_no(exc))
+        made = MediaMade(
+            effective["model"],
+            pictures=len(parts),
+            size=await asyncio.to_thread(size_of, parts),
+            usage=usage_in(answer),
+        )
+        record_made(getattr(context, "agent", None), self.tool_name, made, PROVIDER)
         return ToolResult(
             output=parts,
             metadata={

@@ -59,6 +59,23 @@ def test_the_feed_keeps_the_newest_releases_and_each_version_once(publish):
     assert releases[0]["artifacts"]
 
 
+def test_macos_files_that_come_later_complete_their_release_where_it_stands(publish):
+    """Put on top, the older release would be offered to everybody as the newest."""
+
+    def release(version, build_id, *artifacts):
+        artifacts = [{"platform": name, "py_abi": "cp313"} for name in artifacts]
+        return {"version": version, "build_id": build_id, "artifacts": artifacts}
+
+    before = [
+        release("9", "20260602030000-b", "linux-x64"),
+        release(VERSION, "20260601030000-abcdef0", "linux-x64"),
+        release("1", "20260529-094832-c", "linux-x64"),
+    ]
+    releases = publish({}, {"platform": "macos-arm64"}, before=before)
+    assert [one["version"] for one in releases] == ["9", VERSION, "1"]
+    assert [len(one["artifacts"]) for one in releases] == [1, 2, 1]
+
+
 @pytest.mark.parametrize(
     ("builds", "reason"),
     [

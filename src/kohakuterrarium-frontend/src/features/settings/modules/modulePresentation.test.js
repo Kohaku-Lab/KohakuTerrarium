@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 
 import { moduleDescription, modulePresentation } from "./modulePresentation"
 import { SUPPORTED_LOCALES } from "@/platform/i18n/locale"
 import { translate } from "@/platform/i18n/i18n"
+import { loadLocale, messages } from "@/platform/i18n/locales"
 import strings from "@/platform/i18n/locales/settingsModules"
+
+beforeAll(() => Promise.all(SUPPORTED_LOCALES.map(loadLocale)))
 
 const tFor = (locale) => (key, params) => translate(locale, key, params)
 
@@ -44,12 +47,14 @@ describe("module settings translations", () => {
       const layout = modulePresentation(module, { backend: "auto" }, t)
       expect(moduleDescription(module, t)).not.toBe(module.description)
       expect(layout.fields.backend.label).toBe(
-        strings[locale]["settings.moduleInfo.plugin.sandbox.backend.label"],
+        messages[locale]["settings.moduleInfo.plugin.sandbox.backend.label"],
       )
       expect(layout.fields.backend.doc).toBe(
-        strings[locale]["settings.moduleInfo.plugin.sandbox.backend.doc"],
+        messages[locale]["settings.moduleInfo.plugin.sandbox.backend.doc"],
       )
-      expect(layout.fields.backend.labels.audit).toBe(strings[locale]["settings.moduleValue.audit"])
+      expect(layout.fields.backend.labels.audit).toBe(
+        messages[locale]["settings.moduleValue.audit"],
+      )
       expect(JSON.stringify(module)).toBe(before)
       expect(layout.fields.future_option).toBeDefined()
     },
@@ -79,10 +84,15 @@ describe("module settings translations", () => {
       ["plugin", "repeat_guard"],
       ["plugin", "ui.view"],
     ]) {
-      const words = strings["zh-CN"][`settings.moduleInfo.${type}.${name}`]
+      const words = messages["zh-CN"][`settings.moduleInfo.${type}.${name}`]
       expect(words, name).toBeTruthy()
       expect(moduleDescription({ type, name, description: "English" }, tFor("zh-CN"))).toBe(words)
     }
+    // A project may call its own sub-agent as a built-in one is called.
+    const critic = { type: "subagent", name: "critic", description: "Checks our recipes" }
+    const from = (kind) => moduleDescription({ ...critic, origin: { kind } }, tFor("zh-CN"))
+    expect(from("builtin")).toBe(messages["zh-CN"]["settings.moduleInfo.subagent.critic"])
+    expect(from("project")).toBe(critic.description)
     expect(layout.fields.backend).toMatchObject({
       label: "Author's label",
       doc: "Author's help",

@@ -8,8 +8,11 @@ const api = vi.hoisted(() => ({
   preflightResume: vi.fn(),
   resume: vi.fn(),
   delete: vi.fn(),
+  deleteSeveral: vi.fn(),
   getExchanges: vi.fn(),
   setTitle: vi.fn(),
+  getMarks: vi.fn(),
+  setMarks: vi.fn(),
   setSummaryText: vi.fn(),
   refreshSummary: vi.fn(),
   indexReading: vi.fn(),
@@ -201,30 +204,73 @@ describe("HistoryPage: a search for what was said", () => {
   })
 })
 
-describe("HistoryPage: several sessions at once", () => {
-  it("deletes the chosen ones after one question and keeps what failed chosen", async () => {
-    const all = ["one", "two", "three"].map((name) => ({ name, title: name }))
-    api.list.mockResolvedValue({ sessions: all, total: 3 })
+describe("HistoryPage: sessions kept on top or put away", () => {
+  const listed = (...names) => names.map((name) => ({ name, title: name }))
+
+  it("puts several away at once, shows them again on request, and a search says so", async () => {
+    api.list.mockResolvedValue({ sessions: listed("one", "two", "three"), total: 3, hidden: 0 })
     const w = mountPage()
     await flushPromises()
+    expect(api.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pinnedFirst: true, hidden: false }),
+    )
+    expect(w.find('[data-test="history-show-hidden"]').exists()).toBe(false)
     await w.find('[data-test="history-choose"]').trigger("click")
     for (const name of ["one", "three"])
-      await row(w, name).find('[data-test="history-pick"]').trigger("change")
-    messages.confirm.mockResolvedValueOnce()
-    api.delete.mockImplementation(async (name) => {
-      if (name === "three") throw new Error("in use")
-      return {}
-    })
-    api.list.mockResolvedValue({ sessions: all.slice(1), total: 2 })
-    await w.find('[data-test="history-delete-chosen"]').trigger("click")
-    await vi.dynamicImportSettled()
+      await row(w, name).find('[data-test="history-pick"]').trigger("click")
+    api.setMarks.mockResolvedValue({ pinned: [], hidden: ["one", "three"] })
+    api.list.mockResolvedValue({ sessions: listed("two"), total: 1, hidden: 2 })
+    await w.find('[data-test="history-hide-chosen"]').trigger("click")
     await flushPromises()
-    expect(messages.confirm).toHaveBeenCalledTimes(1)
-    expect(api.delete.mock.calls.map(([name]) => name)).toEqual(["one", "three"])
+    expect(api.setMarks).toHaveBeenCalledWith(["one", "three"], { hidden: true })
     expect(row(w, "one").exists()).toBe(false)
-    const picked = (name) => row(w, name).find('[data-test="history-pick"]').element.checked
-    expect([picked("two"), picked("three")]).toEqual([false, true])
-    expect(messages.error).toHaveBeenCalled()
+
+    api.list.mockResolvedValue({ sessions: listed("one", "two", "three"), total: 3, hidden: 0 })
+    expect(w.find('[data-test="history-show-hidden"]').text()).toBe("2")
+    await w.find('[data-test="history-show-hidden"]').trigger("click")
+    await flushPromises()
+    expect(api.list.mock.lastCall[0]).toMatchObject({ hidden: true })
+    const says = (name) => row(w, name).find('[data-test="history-hidden"]').exists()
+    expect([says("one"), says("two")]).toEqual([true, false])
+
+    vi.useFakeTimers()
+    await w.find('[data-test="history-search"]').setValue("one")
+    api.list.mockResolvedValue({ sessions: listed("one"), total: 1 })
+    await vi.advanceTimersByTimeAsync(400)
+    expect(api.list.mock.lastCall[0]).not.toHaveProperty("hidden")
+    expect(says("one")).toBe(true)
+  })
+
+  it("does not wait for the server to look through its files", async () => {
+    const looks = []
+    const answer = { sessions: listed("one", "two"), total: 2 }
+    api.list.mockImplementation(({ refresh }) =>
+      refresh ? new Promise((resolve) => looks.push(resolve)) : Promise.resolve(answer),
+    )
+    const w = mountPage()
+    await flushPromises()
+    await w.find('[data-test="history-refresh"]').trigger("click")
+    api.setMarks.mockResolvedValue({ pinned: [], hidden: ["one"] })
+    Object.assign(answer, { sessions: listed("two"), total: 1, hidden: 1 })
+    await row(w, "one").find('[data-cmd="hide"]').trigger("click")
+    await flushPromises()
+    expect(row(w, "one").exists()).toBe(false)
+    looks.at(-1)({ sessions: listed("two", "found"), total: 2, hidden: 1 })
+    await flushPromises()
+    expect(row(w, "found").exists()).toBe(true)
+  })
+
+  it("marks a team under the names of all its parts, from the menu of its row", async () => {
+    const parts = [{ name: "saved" }, { name: "other" }]
+    api.list.mockResolvedValue({ sessions: [{ name: "saved", parts }], total: 1 })
+    const w = mountPage()
+    await flushPromises()
+    api.setMarks.mockResolvedValue({ pinned: ["saved", "other"], hidden: [] })
+    await row(w, "saved").find('[data-cmd="pin"]').trigger("click")
+    await flushPromises()
+    expect(api.setMarks).toHaveBeenCalledWith(["saved", "other"], { pinned: true })
+    expect(row(w, "saved").find('[data-test="history-pinned"]').exists()).toBe(true)
+    expect(row(w, "saved").find('[data-cmd="unpin"]').exists()).toBe(true)
   })
 })
 
@@ -424,7 +470,7 @@ describe("HistoryPage: resume", () => {
     await flushPromises()
     await row(w, "saved").find('[data-test="history-resume"]').trigger("click")
     await flushPromises()
-    expect(messages.error).toHaveBeenCalledWith("sessions.resumeFailed")
+    expect(messages.error.mock.lastCall[0].message).toBe("sessions.resumeFailed")
     expect(row(w, "saved").find('[data-test="history-resume"]').element.disabled).toBe(false)
   })
 })
@@ -667,9 +713,48 @@ describe("HistoryPage: row actions", () => {
     await row(w, "saved").find('[data-cmd="delete"]').trigger("click")
     await vi.dynamicImportSettled()
     await flushPromises()
-    expect(messages.confirm.mock.lastCall[0].props).toMatchObject({ label: "Saved team" })
+    expect(messages.confirm.mock.lastCall[0].props.sessions).toEqual([
+      { name: "saved", label: "Saved team" },
+    ])
     expect(api.delete).toHaveBeenCalledWith("saved", { artifacts: false })
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ refresh: true }))
+  })
+})
+
+describe("HistoryPage: choosing several", () => {
+  const some = (...names) => ({ sessions: names.map((name) => ({ name })), total: names.length })
+  const picked = (w) =>
+    w.findAll('[data-test="history-pick"]').map((box) => Number(box.element.checked))
+
+  it("picks a range, deletes it after one question, and keeps picked what stayed", async () => {
+    api.list.mockResolvedValue(some("a", "b", "c", "d", "e"))
+    const w = mountPage()
+    await flushPromises()
+    expect(picked(w)).toEqual([])
+    await w.find('[data-test="history-choose"]').trigger("click")
+    const boxes = w.findAll('[data-test="history-pick"]')
+    await boxes[1].trigger("click")
+    await boxes[3].trigger("click", { shiftKey: true })
+    expect(picked(w)).toEqual([0, 1, 1, 1, 0])
+    await boxes[2].trigger("click")
+    expect(picked(w)).toEqual([0, 1, 0, 1, 0])
+
+    messages.confirm.mockResolvedValueOnce()
+    api.deleteSeveral.mockResolvedValueOnce({
+      deleted: ["b"],
+      failed: [{ name: "d", error: "in use" }],
+    })
+    api.list.mockResolvedValue(some("a", "c", "d", "e"))
+    await w.find('[data-test="history-delete-chosen"]').trigger("click")
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(messages.confirm).toHaveBeenCalledTimes(1)
+    expect(api.deleteSeveral.mock.calls.map(([names]) => names)).toEqual([["b", "d"]])
+    expect(row(w, "b").exists()).toBe(false)
+    expect(picked(w)).toEqual([0, 0, 1, 0])
+
+    await w.find('[data-test="history"]').trigger("keydown", { key: "Escape" })
+    expect(picked(w)).toEqual([])
   })
 })
 

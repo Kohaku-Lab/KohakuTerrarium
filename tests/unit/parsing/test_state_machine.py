@@ -6,6 +6,9 @@ from kohakuterrarium.parsing import (
     BRACKET_FORMAT,
     XML_FORMAT,
     ParserConfig,
+    StreamParser,
+    TextEvent,
+    ToolCallEvent,
     parse_full,
 )
 from kohakuterrarium.parsing.format import ToolCallFormat
@@ -66,6 +69,33 @@ def test_a_command_without_text_and_a_format_of_ones_own():
     ],
 )
 def test_the_call_as_it_was_written(text, fmt, raw):
-    start, call, end = _parse(text, fmt, emit_block_events=True)
+    (call,) = _parse(text, fmt)
     assert call.raw == (raw or text)
-    assert start.block_type == end.block_type == call.name and end.success
+
+
+@pytest.mark.parametrize("size", [1, 7, 500])
+@pytest.mark.parametrize(
+    "written, args",
+    [
+        ('<bash command="a > b"/>', {"command": "a > b"}),
+        ("<bash command='say \"hi\"'/>", {"command": 'say "hi"'}),
+        ('<bash command="ls /"/>', {"command": "ls /"}),
+        (
+            '<bash cwd="a/b">x && y</bash>',
+            {"cwd": "a/b", "command": "x && y"},
+        ),
+        (
+            '<bash command="a &lt; b &amp;&amp; say &quot;c&quot;"/>',
+            {"command": 'a < b && say "c"'},
+        ),
+    ],
+)
+def test_xml_attributes_hold_what_xml_allows(written, args, size):
+    # Fault: the tag ended at the first ">" or "/" inside a quoted value.
+    parser = StreamParser(ParserConfig(tool_format=XML_FORMAT, known_tools={"bash"}))
+    text = f"Look. {written} Done."
+    pieces = [text[i : i + size] for i in range(0, len(text), size)]
+    events = [e for piece in pieces for e in parser.feed(piece)] + parser.flush()
+    assert [e.args for e in events if isinstance(e, ToolCallEvent)] == [args]
+    said = "".join(e.text for e in events if isinstance(e, TextEvent))
+    assert said == "Look.  Done."

@@ -3,10 +3,11 @@
 The host and the worker are real ``kt`` processes with homes of their own. ktui runs in
 this process on emulated screens, everything it shows comes from the server. The person sees
 the session with its machine, goes on with it there from ktui, from ``kt resume`` and with
-``kt attach``, and renames it. In the launcher a
-saved session is deleted and one that runs is stopped. While the machine is away, or no KT runs, one sentence says so,
+``kt attach``, and renames it. In the launcher a saved session is pinned, one is put away and
+deleted, and one that runs is stopped. While the machine is away, or no KT runs, one sentence says so,
 and the session can go on on the host instead. Where a folder is gone, another one is asked
-for, and only who worked there moves.
+for, and only who worked there moves. In a team on both machines one is added on the worker,
+and the person goes on while that is away, comes back, is started again, or has lost a folder.
 """
 
 import asyncio
@@ -27,11 +28,29 @@ from kohakuterrarium.builtins.ktui import launcher  # noqa: E402
 from kohakuterrarium.cli.resume import resume_cli  # noqa: E402
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_cli  # noqa: E402
 from tests.e2e._terminal import Screen, at_the_terminal  # noqa: E402
+from tests.e2e.test_multinode_comes_back import Cable  # noqa: E402
 
 pytestmark = pytest.mark.timeout(300)
 
 TOKEN = "for-this-test"
 TITLE = "Harbour plan"
+WRITES = "[/write]\n@@path={}\nfrom the desk\n[write/]"
+ASKS_FIRST = """name: {}
+system_prompt: You help.
+tool_format: bracket
+tools: [{{name: write}}]
+plugins: [{{name: permgate}}]
+"""
+# notes that it runs, and ends when there is a file "go"
+WAITS = """import time
+from pathlib import Path
+
+with open("runs", "a") as runs:
+    runs.write("x")
+while not Path("go").exists():
+    time.sleep(0.02)
+print("ended " + "well")
+"""
 
 
 def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
@@ -67,6 +86,14 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         await screen.shows(TITLE, "on desk")
         screen.enter(TITLE)
 
+    async def found_by_what_was_said(screen: Screen) -> None:
+        await screen.shows("message solo")
+        await screen.type("/resume")
+        await screen.shows(TITLE, "on desk")
+        screen.app.inject({"text": "moor"})
+        await screen.shows("Where do we moor?")
+        screen.app.inject({"key": "enter"})
+
     async def asks(screen: Screen) -> None:
         await screen.shows("message bay", "Where do we moor?")
         await screen.type("And at night?")
@@ -82,25 +109,46 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
 
     async def saved(screen: Screen, wanted: str, other: str) -> None:
         """Open the menu of the saved session whose row has ``wanted``."""
-        # From the section of what runs to that of what is saved.
-        screen.app.inject({"key": "left"}, {"key": "down"}, {"key": "right"})
         await screen.shows("nothing said yet")
         rows = "\n".join(screen.app.screen())
         if rows.index(other) < rows.index(wanted):
             screen.app.inject({"key": "down"})
-        screen.app.inject({"key": "enter"})
+        screen.app.inject({"key": "right"})
         await screen.shows("rename", "‹ back")
+
+    async def goes_on(app: App) -> None:
+        screen = Screen(app)
+        await screen.shows("recent", "on desk", "running    2")
+        app.inject({"key": "left"}, {"key": "down"}, {"key": "right"})
+        await saved(screen, TITLE, "nothing said yet")
+        app.inject(*[{"key": "down"}] * 2, {"key": "enter"})
+        await screen.shows("pinned ·")
+        # What was asked in the middle is in no name, and is found in the saved ones.
+        app.inject({"text": "moor night"})
+        found = "pinned · Where do we moor?"
+        await screen.shows(found, "recent     1", "running    0")
+        app.inject({"key": "enter"})
 
     async def renames_and_deletes(app: App) -> None:
         screen = Screen(app)
         await screen.shows("recent", "on desk")
+        # From the section of what runs to that of what is saved.
+        app.inject({"key": "left"}, {"key": "down"}, {"key": "right"})
         await saved(screen, TITLE, "nothing said yet")
         app.inject({"key": "down"}, {"key": "enter"})
         await screen.shows("New title")
         await screen.type("Pier plan")
         await screen.shows("renamed: Pier plan", "type to search")
+        # The list is where it was left.
         await saved(screen, "nothing said yet", "Pier plan")
-        app.inject({"key": "down"}, {"key": "down"}, {"key": "enter"})
+        app.inject(*[{"key": "down"}] * 3, {"key": "enter"})
+        # The list stays among the recent ones; those put away are the section below.
+        await screen.shows("hidden sessions    1", "recent             1")
+        app.inject({"key": "left"}, {"key": "down"}, {"key": "right"})
+        await screen.shows("hidden ·")
+        app.inject({"key": "right"})
+        await screen.shows("unhide", "‹ back")
+        app.inject(*[{"key": "down"}] * 4, {"key": "enter"})
         await screen.shows("This cannot be undone.")
         app.inject({"key": "left"}, {"key": "enter"})
         await screen.shows("deleted ", "running    1", "recent     1")
@@ -109,7 +157,7 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
     async def stops(app: App) -> None:
         screen = Screen(app)
         await screen.shows("Pier plan", "running    1")
-        app.inject({"key": "enter"})
+        app.inject({"key": "right"})
         await screen.shows("attach", "‹ back")
         app.inject({"key": "down"}, {"key": "enter"})
         # Nobody works in it, so nothing is asked.
@@ -155,24 +203,35 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
             with at_the_terminal(reads):
                 assert attach_cli(TITLE) == 0
             [solo_file] = (host.home / "sessions").glob("solo*.kohakutr")
-            with at_the_terminal(from_another_session, reads):
+            # From a computer of its own, which has none of the sessions.
+            for name in ("KT_CONFIG_DIR", "KT_SESSION_DIR"):
+                monkeypatch.setenv(name, str(tmp_path / "laptop" / name))
+            with at_the_terminal(found_by_what_was_said, reads):
                 assert attach_cli(solo_file.stem) == 0
+            for name in ("KT_CONFIG_DIR", "KT_SESSION_DIR"):
+                monkeypatch.setenv(name, host.env[name])
             stop(server, bay)
             with at_the_terminal(reads):
                 assert resume_cli(TITLE, None, "INFO") == 0
             assert homes(server)[bay] == "desk"
 
-            async def in_the_launcher(person: Callable[[App], Awaitable[None]]) -> None:
+            async def in_the_launcher(
+                person: Callable[[App], Awaitable[None]],
+                chosen: tuple[str, str] | None = None,
+            ) -> None:
                 app = App(backend="test", size=(110, 32), interrupt="event")
                 opened = asyncio.ensure_future(launcher.launch(server.url, app))
                 try:
                     await person(app)
-                    assert await finish_within(opened, "the launcher", 40) is None
+                    assert await finish_within(opened, "the launcher", 40) == chosen
                 finally:
                     # A person who gave up leaves no open screen that holds the test.
                     app.stop()
                     opened.cancel()
 
+            # A saved session that the server runs is not opened a second time.
+            running = ("attach", f"{server.url}|{bay}")
+            asyncio.run(in_the_launcher(goes_on, running))
             asyncio.run(in_the_launcher(renames_and_deletes))
             [running] = server.get("/api/sessions/active")
             assert running["name"] == "Pier plan"
@@ -185,13 +244,13 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         wait_until_sync(lambda: not machines(server), what="desk to be away")
         away = host.run("resume", "Pier plan")
         assert away.returncode == 1
-        assert '"Pier plan" is on desk, which is ' in away.stdout
-        assert "once desk is back" in away.stdout
-        assert 'kt resume "Pier plan" --here' in away.stdout
+        assert '"Pier plan" is on desk, which is ' in away.stderr
+        assert "once desk is back" in away.stderr
+        assert 'kt resume "Pier plan" --here' in away.stderr
         assert homes(server) == {}
 
     off = host.run("resume", "Pier plan")
-    assert off.returncode == 1 and "only a running KT reaches desk" in off.stdout
+    assert off.returncode == 1 and "only a running KT reaches desk" in off.stderr
     here = host.run("resume", "Pier plan", "--here", "--pwd", ".", lines="Hello\n")
     assert here.returncode == 0 and "Noted here." in here.stdout, here.stderr
     [row] = [
@@ -277,3 +336,172 @@ def test_a_team_goes_on_though_a_folder_is_gone_on_one_machine(
         resume(".", llm="nobody/has-this")
         assert works_in("bay") == str(Path.cwd())
         stop()
+
+
+def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
+    host = Kt(tmp_path / "host", ["Noted here."])
+    script = [
+        {"match": "first file", "response": WRITES.format("one.txt")},
+        {"match": "second file", "response": WRITES.format("two.txt")},
+        "Noted on the desk.",
+    ]
+    desk = Kt(tmp_path / "desk", script)
+    creatures, berth = tmp_path / "creatures", tmp_path / "berth"
+    berth.mkdir()
+    (berth / "wait.py").write_text(WAITS, encoding="utf-8")
+    for name in ("lead", "bay"):
+        (creatures / name).mkdir(parents=True)
+        config = creatures / name / "config.yaml"
+        config.write_text(ASKS_FIRST.format(name), encoding="utf-8")
+    door = free_port()
+    lab = ("--mode", "lab-host", "--lab-token", TOKEN)
+    lab += ("--lab-bind", f"127.0.0.1:{door}")
+
+    with host.serve("--dev", *lab) as server, Cable(door) as cable:
+        join = ("--host", f"ws://127.0.0.1:{cable.port}", "--token", TOKEN)
+        workers = [desk.start("lab-client", *join, "--name", "desk")]
+
+        def session() -> dict:
+            [row] = server.get("/api/sessions/active")
+            return row
+
+        def rows() -> dict[str, dict]:
+            at = f"/api/sessions/active/{session()['session_id']}/creatures"
+            return {one["name"]: one for one in server.get(at)}
+
+        async def sees(seen: Callable[[], bool], what: str) -> None:
+            await wait_until(seen, what=what, timeout=60)
+
+        async def to(screen: Screen, name: str) -> None:
+            screen.app.inject({"key": "alt+down" if name == "bay" else "alt+up"})
+            await screen.shows(f"message {name}")
+
+        async def answers_the_question(screen: Screen) -> None:
+            await screen.shows("F2 to answer")
+            # A key that was on its way when the question came answers nothing.
+            await asyncio.sleep(1)
+            screen.app.inject({"key": "f2"})
+            await screen.shows("Allow once")
+            screen.app.inject({"key": "down"}, {"key": "enter"})
+
+        def gone_from(screen: Screen, words: str) -> bool:
+            return words not in "\n".join(screen.app.screen())
+
+        async def adds(screen: Screen) -> None:
+            app = screen.app
+            await screen.shows("Settings", "tasks")
+            app.inject({"key": "alt+2"})
+            await sees(lambda: gone_from(screen, "message lead"), "the Graph page")
+            app.inject({"text": "a"})
+            await screen.shows("Where it runs", "the server", "desk")
+            app.inject({"key": "down"}, {"key": "enter"})
+            await screen.shows("a config path")
+            await screen.type("a config path")
+            await screen.shows("Creature config path")
+            await screen.type(str(creatures / "bay"))
+            await screen.shows("Name (empty: the config's)")
+            screen.enter("")
+            await screen.shows("Its folder on desk")
+            app.inject({"key": "ctrl+u"})
+            await screen.type("nowhere")
+            await screen.shows("nowhere is not there", "Its folder on desk")
+            app.inject({"key": "ctrl+u"})
+            await screen.type(str(berth))
+            await screen.shows("added bay")
+            assert session()["name"] == before
+            app.inject({"key": "alt+1"})
+            await to(screen, "bay")
+
+        async def while_it_is_away(screen: Screen) -> None:
+            await screen.type("!python wait.py")
+            await sees((berth / "runs").exists, "the command")
+            await screen.type("The first file, please")
+            await screen.shows("F2 to answer")
+            cable.pull()
+            await screen.shows("waiting for desk", "answer once desk is back")
+            await screen.type("!python wait.py")
+            await screen.shows("not run: desk is away")
+            await screen.type("And good night")
+            await screen.shows("the message arrives there once it is back")
+            await to(screen, "lead")
+            await screen.type("Are you there?")
+            await screen.shows("Noted here.")
+            await to(screen, "bay")
+            (berth / "go").touch()
+            cable.plugged = True
+            await answers_the_question(screen)
+            await sees((berth / "one.txt").exists, "what was allowed")
+            await screen.shows("ended well", "› And good night", "Noted on the desk.")
+            assert (berth / "runs").read_text() == "x"
+
+        async def when_it_is_started_again(screen: Screen) -> None:
+            await screen.type("The second file, please")
+            await screen.shows("F2 to answer")
+            told = []
+
+            def is_back() -> bool:
+                told.append("\n".join(screen.app.screen()))
+                return "away_since" not in rows()["bay"]
+
+            await starts_again()
+            await sees(is_back, "bay to be back")
+            # Its tab was not closed for a moment: the focus is where it was.
+            assert not [one for one in told if "message bay" not in one]
+            assert not [one for one in told if "bay left" in one]
+            await sees(lambda: gone_from(screen, "F2 to answer"), "no old question")
+            await screen.type("Is all well?")
+            await screen.shows("› Is all well?")
+            await sees(lambda: gone_from(screen, "esc esc"), "the answer")
+            assert not (berth / "two.txt").exists()
+
+        async def starts_again() -> None:
+            workers[-1].kill()
+            await sees(lambda: "away_since" in rows()["bay"], "desk to be away")
+            workers.append(desk.start("lab-client", *join, "--name", "desk"))
+
+        async def works(screen: Screen) -> None:
+            await screen.shows("message lead")
+            screen.app.inject({"key": "ctrl+t"})
+            await adds(screen)
+            await while_it_is_away(screen)
+            await when_it_is_started_again(screen)
+            screen.enter("/exit")
+
+        async def loses_its_folder(screen: Screen) -> None:
+            await screen.shows("message lead")
+            screen.app.inject({"key": "ctrl+t"})
+            await screen.shows("Settings", "tasks")
+            await to(screen, "bay")
+            workers[-1].kill()
+            await sees(lambda: "away_since" in rows()["bay"], "desk to be away")
+            berth.rename(tmp_path / "elsewhere")
+            workers.append(desk.start("lab-client", *join, "--name", "desk"))
+            await screen.shows("did not come back on desk")
+            screen.app.inject({"key": "alt+2"})
+            await screen.shows("did not come back")
+            screen.app.inject({"key": "alt+1"})
+            await to(screen, "lead")
+            await screen.type("Then without it")
+            await screen.shows("› Then without it")
+            screen.enter("/exit")
+
+        for name in ("KT_CONFIG_DIR", "KT_SESSION_DIR"):
+            monkeypatch.setenv(name, host.env[name])
+        monkeypatch.setenv("KT_SERVER_URL", server.url)
+        monkeypatch.setenv("LC_ALL", "C.UTF-8")
+        try:
+            wait_until_sync(
+                lambda: server.get("/api/lab/status")["clients"], what="desk to join"
+            )
+            body = {"config_path": str(creatures / "lead"), "pwd": str(host.work)}
+            lead = server.post("/api/sessions/active/creature", body)["session_id"]
+            server.post(f"/api/sessions/topology/{lead}/channels", {"name": "tasks"})
+            before = session()["name"]
+            with at_the_terminal(works):
+                assert attach_cli(lead) == 0
+            # Reached by the id of the part that does not come back.
+            with at_the_terminal(loses_its_folder):
+                assert attach_cli(rows()["bay"]["graph_id"]) == 0
+        finally:
+            for worker in workers:
+                worker.kill()

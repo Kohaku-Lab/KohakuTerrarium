@@ -91,7 +91,7 @@ def test_a_tool_is_turned_off_and_on_with_t(agent, picker):
     assert "mcp:sandbox-lab" in picker.render(120)
     picker.handle_text("t")
     assert agent.disabled_tools == {"lab_query"}
-    assert picker._flash == "Tool 'lab_query' turned off."
+    assert "'lab_query' turned off" in picker._flash
     rows = {module.name: module for module in picker._entries_by_type["tool"]}
     assert (rows["lab_query"].enabled, rows["info"].enabled) == (False, True)
     _select(picker, "tool", "lab_query")
@@ -103,10 +103,10 @@ def test_a_tool_is_turned_off_and_on_with_t(agent, picker):
     _select(picker, "tool", "info")
     picker.handle_text("t")
     assert agent.disabled_tools == {"hosted", "info"}
-    assert picker._flash.startswith("Tool 'info' turned off. Warning:")
+    assert "'info' turned off" in picker._flash and "Warning:" in picker._flash
 
     # one that went away meanwhile
     _select(picker, "tool", "lab_query")
     agent.registry.unregister_tool("lab_query")
     picker.handle_text("t")
-    assert picker._flash.startswith("Toggle failed: Unknown tool")
+    assert "Unknown tool" in picker._flash

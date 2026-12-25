@@ -162,7 +162,7 @@ async def test_a_team_on_the_full_screen_and_again_after_a_resume(
         # A creature that starts while the screen is open gets a tab.
         await screen.open_tab("root")
         await screen.type("Make a helper")
-        await screen.shows("Allow tool: group_add_node?")
+        await screen.shows("Allow it to add the creature extra?")
         await screen.click("Allow once")
         await screen.open_tab("helper")
         await screen.open_tab("root")
@@ -247,13 +247,13 @@ async def test_a_team_in_the_lines_of_the_terminal_and_again_after_a_resume(
 
         # The list of creatures: filter, look into one, answer it from there.
         terminal.press("\x01")
-        await terminal.shows("Filter: (none)")
+        await terminal.shows("filter: -")
         terminal.press("cox")
-        await terminal.shows("No creatures match the filter.")
+        await terminal.shows("No creature fits the filter.")
         terminal.press("\x7f")
         terminal.turn_page()
         terminal.press(" ")
-        await terminal.shows("counter (peek)", "Counted three.")
+        await terminal.shows("What you type below goes to this", "Counted three.")
         await terminal.type("five pears")
         await terminal.shows("Counted five.")
         terminal.turn_page()
@@ -266,6 +266,13 @@ async def test_a_team_in_the_lines_of_the_terminal_and_again_after_a_resume(
         await terminal.shows("Stopped counter")
         await terminal.type("/start counter")
         await terminal.shows("Started counter")
+
+        # Its channels, without the one that only stands for a creature.
+        terminal.turn_page()
+        await terminal.type("/channels")
+        await terminal.shows("listen:", "▸ root")
+        listed = terminal.text().split("Channels for root:")[1].split("▸")[0]
+        assert "tasks" in listed and "counter" not in listed
         await terminal.type("@counter seven plums")
         terminal.press("\t")
         await terminal.shows("Counted seven.")
@@ -307,18 +314,27 @@ async def test_a_message_typed_before_leaving_is_there_after_the_resume(
         await screen.type("/exit")
         assert await finish_within(running, "leaving", 20) == 0
 
+    # A killed process leaves the call of a job without its end.
+    store = SessionStore(session)
+    left = {"name": "explore", "job_id": "agent_explore_1", "task": "look at the pears"}
+    store.append_event("alone", "subagent_call", {**left, "background": True})
+    store.close(update_status=False)
+
     with surface(monkeypatch) as screen:
         resumed = asyncio.create_task(resume._run(session, None, None, io_mode))
         await screen.shows("Tell me a story", "And the pears?")
         if "Four pears." not in screen.text():
             await screen.type("/unsent send")
         await screen.shows("Four pears.")
+        await screen.type("What else?")
+        await screen.shows("Nothing more to say.")
         await screen.type("/exit")
         assert await finish_within(resumed, "leaving", 20) == 0
+    assert str(llm.call_log[-1]).count("sub-agent `explore` (look at the pears)") == 1
 
     store = SessionStore.open_readonly(session)
     said = [
         e["content"] for e in store.get_events("alone") if e["type"] == "user_input"
     ]
     store.close(update_status=False)
-    assert said == ["Tell me a story", "And the pears?"]
+    assert said == ["Tell me a story", "And the pears?", "What else?"]

@@ -31,9 +31,9 @@
             </span>
             <span v-if="pkg.editable && !pkg.local" class="chip-iolite !kt-text-caption" :title="t('library.editable.hint')">{{ t("library.editable") }}</span>
             <span v-if="latestFor(pkg) && pkg.editable" class="kt-text-caption text-warm-500" data-test="newer-than-link">{{ t("library.update.linked", { version: latestFor(pkg) }) }}</span>
-            <span v-else-if="latestFor(pkg)" class="chip-aqua !kt-text-caption" :title="t('library.update.available', { version: latestFor(pkg) })">
+            <span v-else-if="latestFor(pkg) || pkg.newer" class="chip-aqua !kt-text-caption" data-test="newer" :title="updateTitle(pkg)">
               <span class="i-carbon-arrow-up kt-text-body mr-0.5" />
-              {{ t("library.update.to", { version: latestFor(pkg) }) }}
+              {{ latestFor(pkg) ? t("library.update.to", { version: latestFor(pkg) }) : t("library.update.newerState") }}
             </span>
             <span v-if="!pkg.local && pkg.manifest_name && pkg.manifest_name !== pkg.name" class="kt-text-caption text-warm-500 truncate" :title="t('library.manifest', { name: pkg.manifest_name })"> ({{ pkg.manifest_name }}) </span>
             <span v-if="uiRecord(pkg)" class="chip-iolite !kt-text-caption" data-test="ui-chip" :title="uiTitle(uiRecord(pkg))">{{ t("library.ui.chip") }}</span>
@@ -66,8 +66,8 @@
       <!-- Body — contributions grouped by manifest slot.  Shown only
            when expanded (default Element Plus accordion behavior). -->
       <div class="flex flex-col gap-3 px-1 pt-1 pb-2 kt-text-caption">
-        <p v-if="pkg.description" class="text-warm-600 dark:text-warm-400 leading-snug break-words">
-          {{ pkg.description }}
+        <p v-if="describe(pkg)" class="text-warm-600 dark:text-warm-400 leading-snug break-words">
+          {{ describe(pkg) }}
         </p>
 
         <div class="flex items-center gap-1 kt-text-caption font-mono text-warm-500"><span class="i-carbon-folder kt-text-body shrink-0" /><PathText :path="pkg.path" /></div>
@@ -107,7 +107,7 @@ import PathText from "@/design/PathText.vue"
 import { setUiExtensionEnabled } from "@/ext/host/loader"
 import { findPackage } from "@/ext/host/state"
 import { packageName } from "@/features/catalog/packageName"
-import { updateFor } from "@/features/catalog/updates"
+import { plain, updateFor } from "@/features/catalog/updates"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { inPageLanguage } from "@/platform/api/said"
@@ -131,7 +131,7 @@ defineEmits(["update", "uninstall", "edit-files", "open-studio", "run"])
 const auth = useAuthStore()
 // The compact shell has no Studio.
 const { compact } = useShellKind()
-const { t } = useI18n()
+const { t, describe } = useI18n()
 
 // Empty array — accordion starts fully collapsed.  Multi-open mode is
 // the default for el-collapse without :accordion="true", so users can
@@ -200,14 +200,14 @@ function itemSubtitle(item) {
 }
 function itemDescription(item) {
   if (!item || typeof item !== "object") return ""
-  const d = item.description
+  const d = describe(item)
   return typeof d === "string" ? d : ""
 }
 
-/** The tag the marketplace has for a package beyond the installed version, "" without one. It may be installed under another name than its manifest gives. */
+/** The version there is beyond the installed one, "" without one or when a repository has only a newer state. The package may be installed under another name than its manifest gives. */
 function latestFor(pkg) {
   if (pkg.missing) return ""
-  return updateFor(pkg, props.marketplaceByName(pkg.name) || props.marketplaceByName(pkg.manifest_name))
+  return pkg.newer?.version || plain(updateFor(pkg, props.marketplaceByName(pkg.name) || props.marketplaceByName(pkg.manifest_name)))
 }
 /** Whether there is a newer version to ask for, or a library to fetch. */
 function canUpdate(pkg) {

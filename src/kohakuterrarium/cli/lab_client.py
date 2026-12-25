@@ -22,6 +22,7 @@ from typing import Any
 from kohakuterrarium import __version__
 from kohakuterrarium.cli._config_layers import load_layered_config
 from kohakuterrarium.cli.login_service import login_note
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.worker_address import address_meant
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector, LinkChange
@@ -49,12 +50,16 @@ from kohakuterrarium.llm.codex.auth import (
     register_codex_lender,
     register_codex_resolver,
 )
+from kohakuterrarium.packages.installed.newer import keep_looking
 from kohakuterrarium.serving.at_login.here import RunningHere, set_worker
+from kohakuterrarium.serving.ending import end_process_soon
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.studio.node import operations
+from kohakuterrarium.studio.sessions.summary.tracking import track as track_summaries
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.utils.config_dir import config_path, speaks_from
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -73,17 +78,18 @@ def _lacks_settings(args: argparse.Namespace) -> bool:
     missing = [
         flag
         for flag, value in (
-            ("--host (or KT_HOST_URL)", args.host),
-            ("--token (or KT_HOST_TOKEN)", args.token),
-            ("--name (or KT_CLIENT_NAME)", args.name),
+            (("host", "KT_HOST_URL"), args.host),
+            (("token", "KT_HOST_TOKEN"), args.token),
+            (("name", "KT_CLIENT_NAME"), args.name),
         )
         if not value
     ]
     if missing:
-        print(
-            "lab-client: missing required configuration: " + ", ".join(missing),
-            file=sys.stderr,
+        names = ", ".join(
+            say("--{name} (or {variable})", name=name, variable=variable)
+            for name, variable in missing
         )
+        print(say("This worker lacks: {names}", names=names), file=sys.stderr)
     return bool(missing)
 
 
@@ -141,13 +147,14 @@ def lab_client_cli(args: argparse.Namespace) -> int:
     enable_stderr_logging(args.log_level)
     undo = speaks_from("worker")
     try:
-        asyncio.run(_run_worker(args))
+        asyncio.run(_run_process(args))
         return 0
     except KeyboardInterrupt:
-        print("\nworker interrupted, exiting.")
+        print(f"\n{say('The worker is stopped.')}")
         return 0
     except Exception as e:
-        print(f"lab-client failed: {e}", file=sys.stderr)
+        stopped = say("The worker stopped: {reason}", reason=reason(e))
+        print(stopped, file=sys.stderr)
         return 1
     finally:
         undo()
@@ -186,6 +193,7 @@ async def running_worker(
     if drive_kwargs is None:
         drive_kwargs = _drive_settings.resolve_drive_kwargs()
     engine = Terrarium(served=True, **drive_kwargs)
+    engine._runtime_prompt.attach()
     # The runtime adapter needs the attacher at construction time so newly
     # spawned creatures persist locally and mirror events to the controller.
     session_attacher = WorkerSessionAttacher(
@@ -218,6 +226,8 @@ async def running_worker(
         prepare_shared_models=parts.runtime.prepare_shared_models,
     )
     follow_host(parts.runtime.host_compact_model)
+    session_summary.follow_host(parts.runtime.host_summary_settings)
+    track_summaries(engine)
     StudioCatalogAdapter(client)
     # Identity remains node-local because OAuth tokens and provider credentials
     # may be process- or machine-specific.
@@ -246,6 +256,7 @@ async def running_worker(
         except Exception:  # pragma: no cover - defensive
             pass
         follow_host(None)
+        session_summary.follow_host(None)
         set_remote_default("")
         await parts.end_streams()
         await client.stop()
@@ -254,16 +265,18 @@ async def running_worker(
         await engine.shutdown()
 
 
-def _tell(host: str, change: LinkChange, reason: str, *, first: bool) -> None:
+def _tell(host: str, change: LinkChange, why: str, *, first: bool) -> None:
     """Say at the terminal what happened to the connection to ``host``."""
     match change:
         case LinkChange.LOST:
-            text = f"The connection to {host} is lost. What runs here goes on."
+            lost = "The connection to {host} is lost. What runs here goes on."
+            text = say(lost, host=host)
         case LinkChange.NOT_YET:
-            said = f"{reason[:1].upper()}{reason[1:]}".rstrip(".。 ")
-            text = f"{said}. KT tries again until it works; Ctrl+C stops."
+            said = f"{why[:1].upper()}{why[1:]}".rstrip(".。 ")
+            again = "{reason}. KT tries again until it works; Ctrl+C stops."
+            text = say(again, reason=said)
         case LinkChange.CONNECTED if not first:
-            text = f"Connected to {host} again."
+            text = say("Connected to {host} again.", host=host)
         case _:
             return
     print(text, file=sys.stderr, flush=True)
@@ -283,10 +296,20 @@ async def _work(
     async with running_worker(config, session_dir=session_dir, on_change=on_change):
         # ``name`` is reserved by LogRecord, so the context uses client_name.
         logger.info("lab-client connected", client_name=args.name, host=args.host)
-        print(f"lab-client {args.name!r} connected to {args.host}", flush=True)
+        there = "Worker '{name}' is connected to {host}."
+        print(say(there, name=args.name, host=args.host), flush=True)
         if sys.stdout.isatty() and (note := login_note(args.name, bool(args.home_dir))):
             print(note)
-        await asyncio.Event().wait()
+        # For as long as it serves: what is newer than the packages of this machine.
+        await keep_looking()
+
+
+async def _run_process(args: argparse.Namespace) -> None:
+    """The worker and the end of its process."""
+    try:
+        await _run_worker(args)
+    finally:
+        end_process_soon()
 
 
 async def _run_worker(args: argparse.Namespace) -> None:
@@ -328,8 +351,12 @@ async def _run_worker(args: argparse.Namespace) -> None:
 
     if meant := address_meant(args.host):
         print(
-            f"Nothing listens at {args.host}. If this is the computer of the host, "
-            f"use --host {meant}",
+            say(
+                "Nothing listens at {address}. If this is the computer of the host, use "
+                "--host {meant}",
+                address=args.host,
+                meant=meant,
+            ),
             file=sys.stderr,
         )
     watchdog = LoopWatchdog()

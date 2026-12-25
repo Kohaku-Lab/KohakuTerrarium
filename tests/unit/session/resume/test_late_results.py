@@ -3,7 +3,6 @@
 import pytest
 
 from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
-from kohakuterrarium.core.agent.turn.handlers import _BG_PLACEHOLDER
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.conversation.continuation import persist_branch_view
@@ -11,6 +10,12 @@ from kohakuterrarium.core.conversation.elide import ELISION_MARKER, TOOL_FEEDBAC
 from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.session.resume.branch import snapshot_needs_settled_tool_replay
 from kohakuterrarium.session.resume.resume import inject_saved_state
+
+# The answer of older versions to a call that goes on in the background.
+_BG_PLACEHOLDER = (
+    "Running in background — task delegated. Its result comes to you by itself: go "
+    "on with other work or end your response."
+)
 
 VIEW = {1: 1, 2: 2}
 

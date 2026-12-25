@@ -151,8 +151,13 @@ def select_compact_boundary(
     target_tokens: int | None = None,
     prompt_tokens: int = 0,
     summary_tokens: int = 0,
+    unread_limit: int = 0,
 ) -> int:
-    """Select the old turn boundary, tightening it only when over budget."""
+    """Select the old turn boundary, tightening it only when over budget.
+
+    Results at the end, which the model has not read, stay when the request then has at
+    most ``unread_limit`` tokens.
+    """
     n = len(messages)
     boundary = n - count_keep_messages(messages, keep_recent_turns)
     while boundary > 1 and boundary < n and messages[boundary].role == "tool":
@@ -189,10 +194,24 @@ def select_compact_boundary(
     while token_boundary < n and messages[token_boundary].role == "tool":
         token_boundary += 1
 
+    unread = _unread_round_start(messages) if unread_limit else None
+    if unread is not None and unread < token_boundary:
+        kept = sizes[0] + reattached[unread] + sum(sizes[unread:])
+        if fixed_tokens + summary_tokens + kept <= unread_limit:
+            token_boundary = unread
+
     pending_start = _pending_tool_round_start(messages)
     if pending_start is not None:
         token_boundary = min(token_boundary, pending_start)
     return max(boundary, token_boundary)
+
+
+def _unread_round_start(messages: list) -> int | None:
+    """Where the calls begin whose results are the end of the conversation."""
+    index = len(messages) - 1
+    while index > 0 and messages[index].role == "tool":
+        index -= 1
+    return index if 0 < index < len(messages) - 1 else None
 
 
 def _pending_tool_round_start(messages: list) -> int | None:

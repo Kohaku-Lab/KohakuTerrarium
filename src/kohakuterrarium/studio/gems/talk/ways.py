@@ -88,6 +88,8 @@ def ways_page(door: ChatDoor) -> str:
         ]
         for action in app.actions:
             lines += _action_lines(action, to)
+        if held := door.held(place):
+            lines.append(f"- {held.count} of your messages wait: {held.problem.text}")
         if place.names:
             lines.append(f"- emoji by name in a text: {' '.join(place.names)}")
         parts.append("\n".join(lines))

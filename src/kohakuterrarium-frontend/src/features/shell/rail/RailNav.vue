@@ -22,7 +22,6 @@ import { computed, ref } from "vue"
 import EarlyRows from "@/features/shell/rail/EarlyRows.vue"
 import { NewSessionDialog } from "@/features/shell/newSession/lazyDialog"
 import { useGoToApp } from "@/features/shell/rail/useOpenStudio"
-import { openCount } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -37,8 +36,7 @@ const goTo = useGoToApp()
 const newOpen = ref(false)
 const waiting = useWaiting()
 const WAITING = { id: "waiting", tab: { kind: "waiting", id: "waiting" } }
-const open = computed(() => openCount(waiting.all.value))
-const held = computed(() => waiting.items.value.length > 0)
+const { count: open, held } = waiting
 
 function go(item) {
   if (item.id === "lab") goTo("terrarium")

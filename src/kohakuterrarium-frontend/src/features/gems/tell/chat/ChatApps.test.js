@@ -230,6 +230,16 @@ it("tells the steps in the language of the page where the app has it", async () 
   expect(part("gem-chat-connect").text()).not.toContain("Reset Token")
 })
 
+it("says of an app that loses what is written while KT is off, before and after it is connected", async () => {
+  const lossy = { ...APP, catches_up: false }
+  gems.chat.mockResolvedValue({ apps: [lossy], links: [] })
+  await open({ begin: true })
+  expect(part("gem-chat-missed").exists()).toBe(true)
+  gems.chat.mockResolvedValue({ apps: [{ ...APP, catches_up: true }], links: [] })
+  await open({ begin: true })
+  expect(part("gem-chat-missed").exists()).toBe(false)
+})
+
 it("draws only links and bold text of a step", () => {
   expect(stepParts("Press **Copy** in [it](https://a.b/c), not [x](javascript:1)")).toEqual([
     { text: "Press " },
@@ -238,4 +248,35 @@ it("draws only links and bold text of a step", () => {
     { text: "it", href: "https://a.b/c" },
     { text: ", not [x](javascript:1)" },
   ])
+})
+
+it("asks for each part of a token", async () => {
+  const app = { ...APP, name: "qq", title: "QQ", token_parts: ["AppID", "AppSecret"] }
+  gems.chat.mockResolvedValue({ apps: [app], links: [] })
+  gems.addBot.mockResolvedValue({})
+  await open()
+  await part("gem-chat-add").trigger("click")
+  expect(part("gem-chat-token").attributes()).toMatchObject({ type: "text", placeholder: "AppID" })
+  expect(part("gem-chat-token-1").attributes()).toMatchObject({
+    type: "password",
+    placeholder: "AppSecret",
+  })
+  await part("gem-chat-token").setValue(" 1020 ")
+  await part("gem-chat-token-1").setValue(" s3cret ")
+  await part("gem-chat-connect").trigger("submit")
+  await flushPromises()
+  expect(gems.addBot.mock.calls.at(-1)[1]).toMatchObject({ app: "qq", token: "1020:s3cret" })
+})
+
+it("says what waits in a place, and how to link a group", async () => {
+  const why = { text: "Only after you wrote.", key: "window", values: {} }
+  const place = { ...PLACE, waits: { count: 2, why } }
+  gems.chat.mockResolvedValue({
+    apps: [APP],
+    links: [{ ...BOT, place_code: "c0de42", places: [place] }],
+  })
+  await open()
+  expect(part("gem-chat-waits").text()).toContain("to be sent: 2.")
+  expect(part("gem-chat-waits").text()).toContain("Only after you wrote.")
+  expect(part("gem-chat-place-code").text()).toContain(`@${BOT.name} c0de42`)
 })

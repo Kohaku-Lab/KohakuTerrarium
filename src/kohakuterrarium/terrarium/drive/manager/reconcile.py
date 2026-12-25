@@ -14,6 +14,7 @@ topology-validation, and readiness-generation services.
 
 from collections.abc import Mapping
 from dataclasses import replace
+from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.terrarium.drive.acl import DriveOperation, authorize
@@ -29,7 +30,6 @@ from kohakuterrarium.terrarium.drive.manager.admit import (
     recovery_admission_version,
 )
 from kohakuterrarium.terrarium.drive.manager.readiness import (
-    _LIVE_DELIVERY_STATES,
     _PENDING_DELIVERY_STATES,
     ReadinessOutcome,
 )
@@ -53,6 +53,7 @@ from kohakuterrarium.terrarium.drive.repository.repository import (
     new_outbox,
 )
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
+from kohakuterrarium.terrarium.drive.standing import LIVE_DELIVERY_STATES
 
 
 class DriveManagerReconcileMixin:
@@ -152,6 +153,18 @@ class DriveManagerReconcileMixin:
             await self._reconcile_drive(record)
         self._dispatcher.notify()
 
+    async def brings_work_to(self, creature_id: str, *, since: datetime) -> bool:
+        """Whether a Drive has given its work to ``creature_id`` ``since``, or will."""
+        for record in await self._reconcile_targets(creature_id, None, False):
+            for delivery in await self._repo.list_deliveries(record.drive_id):
+                if (
+                    delivery.state in _PENDING_DELIVERY_STATES
+                    or delivery.created_at >= since
+                    or self._dispatcher.is_in_flight(delivery)
+                ):
+                    return True
+        return False
+
     async def _reconcile_targets(
         self, creature_id: str | None, graph_id: str | None, all: bool
     ) -> tuple[DriveRecord, ...]:
@@ -184,7 +197,11 @@ class DriveManagerReconcileMixin:
             return
         now = self._clock()
         deliveries = await self._repo.list_deliveries(record.drive_id)
-        uncertain = [d for d in deliveries if classify_uncertain(d)]
+        uncertain = [
+            d
+            for d in deliveries
+            if classify_uncertain(d) and not self._dispatcher.is_in_flight(d)
+        ]
         if uncertain:
             # Superseding an uncertain attempt and enqueuing its recovery are one
             # transaction so a crash cannot erase recovery intent. Deferred
@@ -298,7 +315,7 @@ class DriveManagerReconcileMixin:
         """Validate recovery admission against transaction-current state.
 
         Admission requires a deliverable drive, a live assignment, no competing
-        live delivery or recovery for the epoch, available graph capacity, and an
+        live delivery for the epoch, available graph capacity, and an
         unexpired readiness token whose version still matches current inputs.
         Failure defers without superseding the uncertain attempt.
         """
@@ -326,16 +343,7 @@ class DriveManagerReconcileMixin:
         ):
             return False
         if any(
-            d.state in _LIVE_DELIVERY_STATES and d.delivery_id not in superseding
-            for d in deliveries
-        ):
-            return False
-        # A drive and lifecycle epoch may have only one non-superseded recovery,
-        # which makes concurrent reconciliation converge on one delivery.
-        if any(
-            d.reason == "recovery"
-            and d.lifecycle_epoch == current.lifecycle_epoch
-            and d.state != "superseded"
+            d.state in LIVE_DELIVERY_STATES and d.delivery_id not in superseding
             for d in deliveries
         ):
             return False

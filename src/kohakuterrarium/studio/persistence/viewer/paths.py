@@ -8,6 +8,7 @@ explicit directory and prefers the highest available format version.
 import os
 from dataclasses import dataclass
 from fnmatch import fnmatch
+from functools import partial
 from glob import escape
 from pathlib import Path
 
@@ -16,9 +17,10 @@ from kohakuterrarium.session.files import (
     normalize_session_stem,
     version_in_name,
 )
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.repair.check import looks_broken
-from kohakuterrarium.utils.file.names import names_starting
+from kohakuterrarium.utils.file.look import once
+from kohakuterrarium.utils.file.names import names_in, names_starting
 
 # Path -> size and time of a file when it was looked at, and what was found.
 _judged: dict[str, tuple[tuple[int, int], bool]] = {}
@@ -127,11 +129,13 @@ def resolve_session_path(
 
 def all_versions_for_session(session_name: str, session_dir: Path) -> list[Path]:
     """Return every version and legacy file for one logical session."""
+    start = session_name.casefold()
     return [
         folder / name
         for folder in (session_dir, session_dir / MIRROR_FOLDER)
-        for name in names_starting(folder, session_name)
-        if is_session_file_name(name)
+        for name in once(("names", str(folder)), partial(names_in, folder))
+        if name.casefold().startswith(start)
+        and is_session_file_name(name)
         and normalize_session_stem(Path(name)) == session_name
     ]
 

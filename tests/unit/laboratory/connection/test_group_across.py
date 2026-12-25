@@ -117,7 +117,7 @@ async def test_a_message_reaches_a_creature_of_another_machine_once():
                 lambda: f"[direct from b] work for {to}" in read_by(a), timeout=10
             )
         lost = await send(b, "nobody", "x")
-        assert "'nobody' is not a creature" in lost.error
+        assert "there is no creature 'nobody'" in lost.error
 
         # The rules hold for creatures of other machines too.
         for one in (a, b):
@@ -264,7 +264,7 @@ async def test_the_sender_is_told_when_the_receiver_was_removed(monkeypatch):
         await wait_until(lambda: "was not delivered" in read_by(b), timeout=10)
         told = read_by(b)
         assert answer["message_id"] in told and "never read" in told
-        assert "'a' is not a creature" in told
+        assert "there is no creature 'a'" in told
         await wait_until(lambda: "no longer listen" in read_by(b), timeout=10)
         assert "wait for a machine" not in await status(b)
 

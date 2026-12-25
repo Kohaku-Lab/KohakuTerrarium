@@ -1,6 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.session.pearls.shelf`."""
 
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.pearls.shelf import EXCERPT, pearls_of_file
 from kohakuterrarium.session.readonly.reader import SessionReader

@@ -214,18 +214,21 @@ test("encoder failures preserve the old manifests and textures", async () => {
       }),
       /cwebp is required/,
     );
-    const brokenEncoder = join(temp, "broken-cwebp");
-    await writeFile(
-      brokenEncoder,
-      `#!${process.execPath}\nimport { writeFileSync } from "node:fs";\nif (!process.argv.includes("-version")) writeFileSync(process.argv[process.argv.indexOf("-o") + 1], "invalid WebP");\n`,
-    );
-    await chmod(brokenEncoder, 0o755);
-    await assert.rejects(
-      prepareTextures(manifest, [source], destination, "fixture", 1, {
-        encoder: brokenEncoder,
-      }),
-      /WebP/,
-    );
+    // A script with a first line for its interpreter is no program on Windows.
+    if (process.platform !== "win32") {
+      const brokenEncoder = join(temp, "broken-cwebp");
+      await writeFile(
+        brokenEncoder,
+        `#!${process.execPath}\nimport { writeFileSync } from "node:fs";\nif (!process.argv.includes("-version")) writeFileSync(process.argv[process.argv.indexOf("-o") + 1], "invalid WebP");\n`,
+      );
+      await chmod(brokenEncoder, 0o755);
+      await assert.rejects(
+        prepareTextures(manifest, [source], destination, "fixture", 1, {
+          encoder: brokenEncoder,
+        }),
+        /WebP/,
+      );
+    }
     assert.equal(
       await readFile(join(destination, "high.model3.json"), "utf8"),
       "old manifest",

@@ -1,7 +1,7 @@
 <template>
   <!-- Above the picture viewer, which covers the whole window. -->
   <div ref="backdropEl" class="fixed inset-0 z-[10001]" @click.stop="emit('close')" @contextmenu.prevent.stop="emit('close')">
-    <div ref="menuEl" class="kt-v2-float kt-v2-edge absolute min-w-48 max-w-72 p-1 rounded-xl border shadow-lg kt-text-body" role="menu" data-test="picture-menu" @click.stop @contextmenu.prevent.stop>
+    <div ref="menuEl" class="kt-v2-float kt-v2-edge absolute min-w-48 max-w-72 p-1 rounded-xl border shadow-lg kt-text-body" :aria-label="picture.alt || t('common.more')" role="menu" data-test="picture-menu" @click.stop @contextmenu.prevent.stop>
       <button v-for="row in ROWS" :key="row.id" type="button" role="menuitem" class="w-full min-h-8 flex items-center gap-2.5 px-2.5 rounded-lg border-0 bg-transparent text-left text-warm-800 dark:text-warm-100 hover:bg-warm-200/60 dark:hover:bg-warm-800" :data-test="`picture-${row.id}`" @click="choose(row)">
         <span :class="row.icon" class="w-4 text-center text-warm-500 shrink-0" /><span class="truncate">{{ t(row.label) }}</span>
       </button>
@@ -18,6 +18,7 @@ import { base64Of, pictureBytes, pictureName } from "@/features/pictures/picture
 import { copyImage, saveBlob } from "@/platform/clipboard/clipboardMedia"
 import { openPictureWindow, savePicture } from "@/platform/desktop/hostBridge"
 import { openImageLightbox } from "@/platform/links/imageLightbox"
+import { wholePicture } from "@/platform/links/smallPicture"
 import { isExternalUrl, openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -42,7 +43,7 @@ useFloatingMenu({ backdropEl, menuEl, anchor: () => props.anchor, onClose: () =>
 
 // Read while the menu opens: the page may take the picture away before a row is chosen.
 const { picture } = props
-const address = picture.currentSrc || picture.src || ""
+const address = wholePicture(picture.currentSrc || picture.src || "")
 const shown = [picture.naturalWidth || picture.width, picture.naturalHeight || picture.height]
 const bytes = pictureBytes(picture)
 bytes.catch(() => {})

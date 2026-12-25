@@ -32,6 +32,8 @@ class SymbiontDesk:
         self._id = symbiont_id
         self._folder = folder
         self._add = add
+        # Whether its last question came back to it, to be asked better.
+        self.sent_back = False
         self._open: dict[str, dict[str, Any]] = {}
         for entry in folder.timeline.after(0):
             if entry["kind"] == ASKED:

@@ -34,7 +34,12 @@ vi.mock("@/features/chat/store/chat", () => ({
   }),
 }))
 vi.mock("@/features/shell/tabs/store/tabs", () => ({
-  useTabsStore: () => ({ tabGroups: {}, focusedGroup: null, detach: vi.fn() }),
+  useTabsStore: () => ({
+    tabGroups: {},
+    focusedGroup: null,
+    detach: vi.fn(),
+    closeDeleted: () => true,
+  }),
 }))
 vi.mock("@/features/cluster/away/MachineNotice.vue", () => ({
   __esModule: true,
@@ -65,6 +70,12 @@ vi.mock("@/features/setup/lessons/SetupBar.vue", () => ({
   default: { props: ["kind"], template: "<div data-test='setup-bar'>{{ kind }}</div>" },
 }))
 
+vi.mock(
+  "@/platform/ws/serverChanges/feed",
+  () => import("@/platform/ws/serverChanges/testing/news"),
+)
+
+import { tellChanged } from "@/platform/ws/serverChanges/testing/news"
 import AttachTab from "./AttachTab.vue"
 import { follow, followedReturns } from "@/features/setup/state"
 import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
@@ -162,6 +173,19 @@ describe("AttachTab", () => {
     expect(w.find("button").exists()).toBe(false)
     w.unmount()
   })
+})
+
+it("says so when another window deletes the stopped session it shows", async () => {
+  pending.load = null
+  useConversationsStore().rows = [{ id: "c", saved_name: "sid", is_live: false }]
+  sessionAPI.describeDeletion.mockResolvedValue({ files: 0 })
+  const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+  await flushPromises()
+  sessionAPI.describeDeletion.mockRejectedValue({ response: { status: 404 } })
+  tellChanged("saved_sessions")
+  await flushPromises()
+  expect(w.text()).toBe(t("touch.session.unsaved"))
+  w.unmount()
 })
 
 describe("AttachTab while the session's machine is away", () => {

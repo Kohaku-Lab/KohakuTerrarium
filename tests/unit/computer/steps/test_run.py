@@ -1,6 +1,7 @@
 """Doing a list: where it ends, what it reports, and what it releases."""
 
 import asyncio
+import json
 
 import pytest
 
@@ -118,6 +119,33 @@ async def test_changed_compares_with_the_screen_before_the_last_step(desktop):
     assert report.stopped
 
 
+@pytest.mark.parametrize(
+    ("keys", "row"),
+    [
+        ("n 7 shift+g", ["n", "7", "shift+g"]),
+        ("ctrl + a  delete", ["ctrl+a", "delete"]),
+        ("ctrl++ + -", ["ctrl++", "+", "-"]),
+        ("+ a +", ["+", "a", "+"]),
+        ("ctrl + +", ["ctrl++"]),
+        (" ", [" "]),
+    ],
+)
+def test_a_row_of_keys_falls_into_its_combinations(keys, row):
+    assert run.combinations(keys) == row
+
+
+async def test_a_row_of_keys_is_pressed_in_order_until_a_window_opens(desktop):
+    row = {"do": "key", "keys": "ctrl+a delete", "count": 2, "ms": 5}
+    report = await go(desktop, row)
+    assert [step["keys"] for step in desktop.steps] == ["ctrl+a", "delete"] * 2
+    assert (report.done, {step["ms"] for step in desktop.steps}) == (1, {5})
+    desktop.steps.clear()
+    desktop.on["key"] = lambda desk, step: desk.open_window("Sure?")
+    report = await go(desktop, row)
+    assert desktop.kinds() == ["key"]
+    assert report.stopped == "after key 1 of 4, a new window opened: Sure?"
+
+
 async def test_keys_are_held_around_the_inner_steps_only(desktop):
     hold = {"do": "hold", "keys": "shift", "steps": [CLICK, CLICK]}
     report = await go(desktop, hold, KEY)
@@ -218,3 +246,39 @@ async def test_pictures_in_between_keep_their_step(desktop):
     report = await go(desktop, CLICK, {"do": "picture", "region": region}, KEY)
     ((where, png, shown),) = report.pictures
     assert (where, shown) == ("2", tuple(region)) and png.startswith(b"\x89PNG")
+
+
+async def test_a_wait_beside_a_part_that_never_stands_still(desktop):
+    class Animated(FakeScreen):
+        """A map of which a part always moves."""
+
+        async def picture(self, region=None, *, pointer=True):
+            self.odd = not getattr(self, "odd", False)
+            desktop.paint((100, 50, 139, 89), "black" if self.odd else "white")
+            return await super().picture(region, pointer=pointer)
+
+    async def wait(seconds, **until):
+        step = {"do": "wait", "until": until, "timeout": seconds}
+        runner = StepRun(Animated(desktop), on_new_window=STOP, gate=lambda: None)
+        return (await runner.go(checked_steps([CLICK, step], SIZE))).stopped
+
+    part = [200, 100, 100, 100]
+    assert await wait(10, still=1, region=part) == ""
+    moves = await wait(0.05, still=1)
+    left, top, width, height = json.loads(moves[moves.rindex("[") :])
+    assert left <= 100 and top <= 50 and left + width >= 140 and top + height >= 90
+    assert left + width <= 200 and top + height <= 120
+    assert await wait(0.05, changed=True, region=part) != ""
+    desktop.on["click"] = lambda desk, step: desk.paint((210, 110, 230, 130), "red")
+    assert await wait(10, changed=True, region=part) == ""
+
+
+async def test_text_without_an_effect_is_in_the_report_and_ends_nothing(desktop):
+    desktop.on["type"] = lambda *_: {"text": "nothing changed"}
+    report = await go(desktop, CLICK, {"do": "type", "text": "a"}, KEY)
+    assert desktop.kinds() == ["click", "type", "key"]
+    assert (report.stopped, report.notes) == ("", ["2 type: nothing changed"])
+    # a repeat says it once and not in every round
+    desktop.on["key"] = lambda *_: {"text": "nothing changed"}
+    report = await go(desktop, {"do": "repeat", "times": 3, "steps": [KEY]})
+    assert report.notes == ["1.1.1 key: nothing changed", "1 repeat: 3 rounds"]

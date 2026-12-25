@@ -20,6 +20,7 @@ from kohakuterrarium.laboratory.node.apart.order import (
 )
 from kohakuterrarium.laboratory.node.directory import ReportingNode
 from kohakuterrarium.laboratory.node.parts import NodeParts
+from kohakuterrarium.serving.ending import end_process_soon
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.hooks import register_group_hooks
@@ -137,6 +138,7 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
         await engine.shutdown()
         close_session_index()
         watchdog.stop()
+        end_process_soon()
 
 
 __all__ = ["run_node"]

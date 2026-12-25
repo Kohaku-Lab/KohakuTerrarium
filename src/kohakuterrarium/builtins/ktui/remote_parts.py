@@ -9,8 +9,10 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
+from kohakuterrarium.builtins.ktui.format import said_at
 from kohakuterrarium.builtins.ktui.remote_line import TRY_SECONDS
 from kohakuterrarium.core.channel import generate_message_id
+from kohakuterrarium.session.store.records.rooms import DECISION
 from kohakuterrarium.terrarium.service.dto import SentToChannel
 
 if TYPE_CHECKING:
@@ -28,7 +30,9 @@ class RemoteTriggers:
         infos = []
         for row in rows:
             try:
-                created = datetime.fromisoformat(str(row.get("created_at")))
+                created = datetime.fromisoformat(
+                    str(row.get("created_at"))
+                ).astimezone()
             except ValueError:
                 created = datetime.now()
             infos.append(
@@ -108,10 +112,12 @@ class RemoteChannel:
         self.history = [
             SimpleNamespace(
                 sender=str(m.get("sender", "")),
+                sender_id=m.get("sender_id"),
                 content=m.get("content", ""),
                 message_id=str(m.get("message_id", "") or ""),
-                timestamp=m.get("timestamp"),
+                timestamp=said_at(m),
                 quote=m.get("quote"),
+                metadata={DECISION: m.get("decided")},
             )
             for m in history
             if isinstance(m, dict)
@@ -126,6 +132,8 @@ class RemoteChannel:
             "sender": message.sender,
             "message_id": generate_message_id(),
         }
+        if message.reply_to:
+            body["reply_to"] = message.reply_to
         with session.outbox.beside(str(message.content)):
             async with session.posting:
                 answer = await session.surely(

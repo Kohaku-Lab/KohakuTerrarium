@@ -221,11 +221,13 @@ kt run @shopkit/creatures/clerk --task "Please reserve three ferns."
 
 生物用 3 呼叫 `reserve`，外掛以 `At most 2 in one call.` 拒絕，模型會把這句話當成結果讀到。它多半會分兩次預訂：這就是模型照著你的規則做事。
 
-要在瀏覽器裡對話：
+要在終端機裡對話：
 
 ```bash
 kt ui @shopkit/creatures/clerk
 ```
+
+在那裡，KT 會在呼叫之前問「允許工具 reserve？」，選**允許一次**。在網頁上，這隻生物在**新工作階段**裡。
 
 ## 步驟 8：不用模型就能測試
 
@@ -276,7 +278,7 @@ __pycache__/
 | 改了 | 從什麼時候生效 |
 |---|---|
 | `config.yaml`、提示詞 | 下一個使用這隻生物的工作階段 |
-| Python 程式碼、`kohaku.yaml` | KT 的程序下次啟動：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；在 app，以及生物有自己程序的伺服器，也可以用「設定」→**生物執行**→**重新啟動生物** |
+| Python 程式碼、`kohaku.yaml` | KT 的程序下次啟動：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；在 app，以及生物有自己程序的伺服器，也可以用「設定」→**行為**→**重新啟動生物** |
 | **工具與外掛**裡的設定 | 這個工作階段的下一次呼叫 |
 
 沒有 `-e` 時，`kt install` 會複製一份：每次修改後都要重新安裝。
@@ -287,14 +289,14 @@ __pycache__/
 
 | 你看到 | 原因 |
 |---|---|
-| `Unknown built-in tool: 'reserve'; the package 'shopkit' has one of that name …` | 少了 `type: package` |
-| `` `reserve` in … is no tool; `class` names … `` | manifest 的 `class` 寫到別的東西，例如沒有加 `@kohakuterrarium.tool` 的函式 |
-| `No installed package has a tool 'reserv'; did you mean 'reserve'?` | 設定檔裡的名稱和 manifest 的不同 |
-| `There is no Python module 'shopkit.tool' in …` | manifest 的 `module` 和資料夾對不上 |
-| `shopkit.tools.reserve needs the Python module 'rapidfuzz', which is not installed …` | 少了一個函式庫，見下文 |
-| `The plugin 'order_limit' has a method pre_tool_exec, which is no hook of KT …` | hook 的名稱打錯了 |
-| `The plugin order_limit failed in pre_tool_execute, so it did nothing there: …` | hook 丟出了 `PluginBlockError` 以外的錯誤。那次呼叫照常執行，沒有經過它 |
-| `ReserveTool._execute returned a coroutine as output; an await is missing` | 工具裡少了一個 `await` |
+| `沒有「reserve」這個內建工具；套件 shopkit 有這個工具 …` | 少了 `type: package` |
+| `` … 裡的 `reserve` 不是工具；`class` 要寫 … `` | manifest 的 `class` 寫到別的東西，例如沒有加 `@kohakuterrarium.tool` 的函式 |
+| `已安裝的套件都沒有「reserv」這個工具；你是不是要寫 reserve？` | 設定檔裡的名稱和 manifest 的不同 |
+| `… 裡沒有 Python 模組 shopkit.tool` | manifest 的 `module` 和資料夾對不上 |
+| `shopkit.tools.reserve 需要 Python 模組 rapidfuzz，但沒有安裝 …` | 少了一個函式庫，見下文 |
+| `` 外掛「order_limit」有個方法 `pre_tool_exec`，但 KT 沒有這個掛鉤 … `` | hook 的名稱打錯了 |
+| `外掛「order_limit」在 pre_tool_execute 出錯，所以沒有起作用：…` | hook 丟出了 `PluginBlockError` 以外的錯誤。那次呼叫照常執行，沒有經過它 |
+| `` ReserveTool._execute 的 `output` 是 coroutine；少了一個 `await` `` | 工具裡少了一個 `await` |
 
 終端機和網頁會用你選的語言顯示這些句子。完整的 traceback 在 `~/.kohakuterrarium/logs/` 底下最新的檔案裡；設了 `KT_LOG_STDERR=1`，紀錄也會出現在終端機。
 

@@ -2,6 +2,7 @@
 
 import pytest
 
+from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     normalize_resumable_events,
@@ -191,7 +192,8 @@ def test_messages_during_a_turn_stand_where_they_were_read(injected, content):
 
 # ── Tool results ──────────────────────────────────────────────────
 
-CANCELLED = "[Tool job1 cancelled]"
+CANCELLED = f"Cancelled: {USER_STOPPED}"
+INTERRUPTED = f"Interrupted: {USER_STOPPED}"
 MISSING = "File not found: a.txt"
 
 
@@ -200,18 +202,18 @@ MISSING = "File not found: a.txt"
     [
         ({"cancelled": True}, CANCELLED),
         ({"cancelled": True, "output": "partial"}, f"{CANCELLED}\npartial"),
-        ({"interrupted": True}, CANCELLED),
-        ({"interrupted": True, "error": "Stopped by the user."}, CANCELLED),
+        ({"interrupted": True}, INTERRUPTED),
+        ({"interrupted": True, "error": "Out of time."}, "Interrupted: Out of time."),
         ({"final_state": "cancelled"}, CANCELLED),
         (
             {"final_state": "INTERRUPTED", "output": [TEXT]},
-            [{"type": "text", "text": CANCELLED}, TEXT],
+            [{"type": "text", "text": f"{INTERRUPTED}\n"}, TEXT],
         ),
         ({"error": MISSING, "final_state": "error"}, f"Error: {MISSING}"),
         ({"error": MISSING, "output": "partial"}, f"Error: {MISSING}\npartial"),
         (
             {"error": MISSING, "output": [TEXT]},
-            [{"type": "text", "text": f"Error: {MISSING}"}, TEXT],
+            [{"type": "text", "text": f"Error: {MISSING}\n"}, TEXT],
         ),
         ({"output": [TEXT, PNG]}, [TEXT, PNG]),
     ],
@@ -570,7 +572,8 @@ def test_calls_are_announced_once_before_their_results(rows, expected):
     messages = replay_conversation(normalized)
     names = {one["id"] for m in messages for one in m.get("tool_calls") or ()}
     results = [m for m in messages if m["role"] == "tool"]
-    assert names == {m["tool_call_id"] for m in results}
+    # A sub-agent that no answer called has a result without a call.
+    assert names == {m["tool_call_id"] for m in results} - {"s1"}
     assert messages[messages.index(results[0]) - 1].get("tool_calls")
 
 
@@ -655,3 +658,100 @@ def test_live_history_does_not_end_a_call_that_still_runs():
         "tool_call",
         "assistant_tool_calls",
     ]
+
+
+@pytest.mark.parametrize("told", [True, False], ids=["told", "older"])
+def test_the_model_finds_its_two_calls_of_one_sub_agent_with_their_answers(told):
+    """Fault: a call without its id gets the answer of the other, or none."""
+    place = {"turn_index": 1, "branch_id": 1}
+    calls = [
+        {
+            "id": f"call_{n}",
+            "type": "function",
+            "function": {"name": "explore", "arguments": f'{{"task": "t{n}"}}'},
+        }
+        for n in (1, 2)
+    ]
+    rows = [
+        {"type": "user_message", "content": "go"},
+        *(
+            {
+                "type": "subagent_call",
+                "name": "explore",
+                "task": f"t{n}",
+                "job_id": f"agent_explore_{n}",
+            }
+            for n in (1, 2)
+        ),
+        {"type": "assistant_tool_calls", "content": "", "tool_calls": calls},
+    ]
+    for n in (2, 1):
+        job, answer = f"agent_explore_{n}", f"answer {n}"
+        rows.append(
+            {
+                "type": "subagent_result",
+                "name": "explore",
+                "job_id": job,
+                "output": answer,
+                "success": True,
+            }
+        )
+        if told:
+            rows.append(
+                {
+                    "type": "job_told",
+                    "role": "tool",
+                    "content": answer,
+                    "metadata": {},
+                    "jobs": [job],
+                    "running": [],
+                    "tool_call_id": f"call_{n}",
+                    "name": "explore",
+                }
+            )
+    events = [{"event_id": i, **place, **row} for i, row in enumerate(rows, 1)]
+    for as_told in (True, False):
+        messages = replay_conversation(events, as_told=as_told)
+        assert [call["id"] for m in messages for call in m.get("tool_calls") or ()] == [
+            "call_1",
+            "call_2",
+        ]
+        answers = {
+            m["tool_call_id"]: m["content"] for m in messages if m["role"] == "tool"
+        }
+        assert answers == {"call_1": "answer 1", "call_2": "answer 2"}
+
+
+@pytest.mark.parametrize("kind", ["tool", "subagent"])
+def test_a_result_that_came_during_the_next_answer_follows_its_call(kind):
+    """Fault: a kill before the result was told loses it, and its call with it."""
+    place = {"turn_index": 1, "branch_id": 1}
+    named = {"name": "helper", "call_id" if kind == "tool" else "job_id": "helper_1"}
+    called = {"name": "helper", "arguments": "{}"}
+    calls = [{"id": "call_1", "type": "function", "function": called}]
+    rows = [
+        {"type": "user_message", "content": "go"},
+        {"type": f"{kind}_call", **named, "tool_call_id": "call_1"},
+        {"type": "assistant_tool_calls", "content": "", "tool_calls": calls},
+        {
+            "type": "job_told",
+            "role": "tool",
+            "content": "helper runs in the background.",
+            "metadata": {},
+            "jobs": [],
+            "running": ["helper_1"],
+            "tool_call_id": "call_1",
+            "name": "helper",
+        },
+        {"type": "assistant_round_start"},
+        {"type": "text_chunk", "content": "Meanwhile"},
+        {"type": f"{kind}_result", **named, "output": "found it"},
+    ]
+    events = [{"event_id": i, **place, **row} for i, row in enumerate(rows, 1)]
+    asked, call, result, text = replay_conversation(
+        events, include_metadata=True, as_told=True
+    )
+    assert (asked["content"], text["content"]) == ("go", "Meanwhile")
+    assert [one["id"] for one in call["tool_calls"]] == ["call_1"]
+    assert (result["tool_call_id"], result["content"]) == ("call_1", "found it")
+    assert result["metadata"]["result_event_id"] == 7

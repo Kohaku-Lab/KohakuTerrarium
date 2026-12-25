@@ -22,7 +22,7 @@ Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/
 | Switch a plugin on or off for a running creature, change its options | The session's **Settings** → **Tools & Plugins** | `/plugin` | |
 | Default for every new session | Settings → **Tools & Plugins** | | |
 | Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | `/module` | |
-| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
 | Install one of a package | **Library** → **Browse** | | `kt install @<name>` |
 
 ## When to write a plugin vs a tool vs a module
@@ -110,6 +110,7 @@ Subclass `BasePlugin` and implement any of these hooks. The `pre_*`, `post_*` an
 | `contribute_termination_check()` | return callable or `None` | Vote on whether the run should stop |
 | `get_tool_visibility(context)` | return `ToolVisibility \| None` | Restrict the tool catalog the model sees, in native schemas and in the prompt (`allowed_tools` / `allowed_subagents`, `None` = unrestricted; `hidden_tools` hides only the named ones) |
 | `contribute_tools()` | return `list[BaseTool]` | Add tools that exist while the plugin is enabled |
+| `contribute_subagents(folders)` | return `list[SubAgentConfig]` | Add sub-agents, also some that depend on the project the agent works in |
 | `contribute_user_commands()` | return `dict[name, UserCommand]` | Add slash commands for the user |
 | `runtime_services(context)` | return `dict[str, Any]` | Give tools something to use, through their `ToolContext` |
 | `get_prompt_content(context)`, `presentation_contribution(context)` | return `str \| None` | [Prompt contributions](#prompt-contributions) |
@@ -162,12 +163,16 @@ class ToolGuard(BasePlugin):
 ### Persistent plugin state
 
 `context.get_session_state(key)` / `set_session_state(key, value)` keep state that all creatures
-of the session share.
+of the session share. In a team on several machines each machine keeps its own; what the user
+always allows (`permgate`) is brought together by KT.
 
 Use `context.get_state(key)` and `context.set_state(key, value)` for state that
 should survive session resume. New writes are private to the creature name and
 plugin name, even when several creatures share one session store. Without an
 attached store, reads return `None` and writes are no-ops.
+
+A value is plain data: texts, numbers, lists, dicts, and also sets, dates, paths and arrays
+of numpy. An object of a class of your own cannot be read back; save its fields.
 
 The state goes along when the session is opened on another machine. A path or a
 process number in it may mean nothing there, or something else: check that it is
@@ -191,6 +196,28 @@ and the system prompt when the plugin is loaded or enabled, and leave when it
 is disabled or removed; enabling it again restores the same instances.
 
 ```python
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+
+class ShowAppTool(BaseTool):
+    tool_name = "show_app"
+    description = "Show a web app to the user."
+    parameters = {
+        "type": "object",
+        "properties": {"host": {"type": "string", "description": "Where the app is."}},
+        "required": ["host"],
+    }
+
+    def __init__(self, allowed_hosts: list[str]):
+        super().__init__()
+        self.allowed_hosts = allowed_hosts
+
+    async def _execute(self, args: dict, **kwargs) -> ToolResult:
+        if args["host"] not in self.allowed_hosts:
+            return ToolResult(error=f"{args['host']} is not one of the allowed hosts")
+        return ToolResult(output=f"https://{args['host']}/")
+
+
 class AppsPlugin(BasePlugin):
     name = "apps"
 
@@ -266,8 +293,16 @@ removed text pin beside its newest message, and the pins themselves change with 
 next compaction. A changed pin with a picture builds the system prompt anew.
 
 ```python
+from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.modules.plugin.base import PluginContext
+
+
 class Persona(BasePlugin):
     name = "persona"
+
+    def __init__(self, picture: str):
+        super().__init__()
+        self.picture = picture          # an address or a data: URL
 
     async def on_load(self, context: PluginContext) -> None:
         self.ctx = context
@@ -276,7 +311,7 @@ class Persona(BasePlugin):
         self.ctx.pin_message(
             "persona",
             "user",
-            [TextPart(text="This is your appearance."), ImagePart(url=data_url)],
+            [TextPart(text="This is your appearance."), ImagePart(url=self.picture)],
         )
 ```
 
@@ -335,12 +370,14 @@ The user reads the reason and the agent waits for the next input. See the
 class TokenAccountant(BasePlugin):
     name = "token_accountant"
 
+    def __init__(self):
+        super().__init__()
+        self.tokens = {"in": 0, "out": 0, "cached": 0}
+
     async def post_llm_call(self, messages, response, usage, **kwargs):
-        my_db.record(
-            tokens_in=usage.get("prompt_tokens"),
-            tokens_out=usage.get("completion_tokens"),
-            cached=usage.get("cached_tokens", 0),
-        )
+        self.tokens["in"] += usage.get("prompt_tokens", 0)
+        self.tokens["out"] += usage.get("completion_tokens", 0)
+        self.tokens["cached"] += usage.get("cached_tokens", 0)
         return None   # don't rewrite the response
 ```
 
@@ -376,7 +413,7 @@ plugins do. Full reference:
 | `ui.view` | plugin | `contribute_tools` | The agent proposes a change to a view of the web page; you apply it. See the [reference](../reference/builtin-plugins.md#uiview). |
 | `computer` | plugin | `contribute_tools`, `contribute_user_commands`, `get_tool_visibility`, `runtime_services`, `get_prompt_content`, `pre_llm_call` | On by default; shows nothing until a place is turned on in the settings. A desktop to work on. See [Computer use](computer-use.md). |
 | `browser` | plugin | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content` | A browser for the creature. See [Browser](browser.md). |
-| `goal` | plugin | `contribute_user_commands`, `get_prompt_content` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Drives and /goal](goal.md). |
+| `goal` | plugin | `contribute_user_commands` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Drives and /goal](goal.md). |
 | `gems` | plugin | `contribute_tools`, `get_tool_visibility`, `get_prompt_content` | What makes a creature a [Gems](gems.md). KT adds it by itself. |
 | `auto-compact` | pack | (none) | Expands to `compact.auto`. The only built-in runtime pack. |
 
@@ -505,20 +542,21 @@ Plugins are loaded once at agent start; enable/disable is a runtime flag, not a 
 
 ## Tool origins and turning tools off
 
-Every registered tool carries an origin label that says who put it there:
+Every registered tool and sub-agent carries an origin label that says who put it there:
 
 | Label | Source |
 |-------|--------|
 | `builtin` | A framework tool: a built-in tool declared in the config, a trigger tool, a provider-native tool, or a tool the framework registers itself (`skill`, `send_channel`, `group_*`). |
 | `package:<pkg>` | A `package` or `custom` tool shipped by the installed package `<pkg>` (a `@<pkg>/...` module, or a module file inside the package's folder). A `package` module that no installed package claims is labelled with its top-level Python module name. |
 | `custom:<creature>` | A `custom` tool from a module file outside every installed package (for example, the creature's own `custom/` folder). |
+| `project:<file>` | A sub-agent that the project keeps in this file; see [sub-agents of a project](sub-agents.md#sub-agents-of-a-project). |
 | `plugin:<name>` | A tool contributed by the plugin `<name>` through `contribute_tools()`. |
 | `mcp:<server>` | A tool registered with `ToolOrigin("mcp", "<server>")`, for a tool that forwards to an MCP server. |
 | `runtime` | A tool added from Python: `Agent.build(tools=...)` or `agent.add_tool(tool)` without an origin. |
 
 `/module` lists every tool with its origin and state (`●` on, `○` off).
 Provider-native tools are listed under *Native tools*; ordinary tools under
-*Tools*. Any tool can be turned off for one agent, including a tool that a
+*Tools*, sub-agents under *Sub-agents*. Any of them can be turned off for one agent, including a tool that a
 plugin did not replace:
 
 ```
@@ -533,15 +571,15 @@ A turned-off tool:
   section that names tools. In a running conversation the model hears of it with its
   next request, and the sent system prompt changes with the next compaction.
 - is refused when the model calls it anyway. The call returns this tool
-  error, and the tool does not run: `Tool 'bash' is turned off for this agent.
-  Use another tool, or turn it on with /module enable bash.`
+  error, and the tool does not run: `The user turned 'bash' off. Use another tool, or ask the
+  user to turn it on with /module enable bash.`
 - stays off by name. A tool that is removed and registered again (a plugin
   disabled and enabled, `add_tool` with the same name) is still off.
 - is saved with the session and turned off again on resume, before the agent
   runs anything.
 
-The switch applies to this agent only. Sub-agents build their own tool set
-from their config and keep every tool they list. Framework tools (`info`,
+The switch applies to this agent and its sub-agents: the `tools` of a sub-agent
+only narrow down what is on for the agent. Framework tools (`info`,
 `skill`, `send_channel`, `group_send`) can be turned off too; `/module`
 prints a warning that says what stops working. While `info` is off, tools
 that would require reading their documentation first are not blocked.
@@ -556,6 +594,7 @@ to `agent.add_tool` to label a tool you register for an MCP server.
 
 Bundle into a package:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # my-pack/kohaku.yaml
 name: my-pack
@@ -567,11 +606,12 @@ plugins:
 
 Consumers enable it in their creature:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_guard
     type: package
-    options: { deny_patterns: [...] }
+    options: { deny_patterns: ["rm -rf /"] }
 ```
 
 See [Packages](packages.md).

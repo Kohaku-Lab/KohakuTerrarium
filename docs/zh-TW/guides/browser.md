@@ -35,7 +35,7 @@ browser 外掛。
 | 登入網站、忘記登入 | 同一處 | | |
 | 為執行中的一隻生物打開、改選項 | 工作階段的 **設定** → **工具與外掛** → **外掛** → `browser` | `/plugin` → `browser` | |
 | 每個新工作階段的預設 | 設定 → **工具與外掛** → **外掛** → `browser` | | |
-| 寫進生物本身 | **Studio** → 該生物 | | 生物設定的 `plugins:` |
+| 寫進生物本身 | **Studio** → 該生物 → **習慣** | | 生物設定的 `plugins:` |
 | 看它、在裡面操作 | 聊天右下角的**畫面**，或卡片上的螢幕按鈕 | | |
 
 ## 開啟
@@ -119,7 +119,7 @@ from kohakuterrarium import Agent
 from kohakuterrarium.builtins.plugins.browser.plugin import BrowserPlugin
 
 agent = await Agent.build(
-    "path/to/creature",
+    "@kt-biome/creatures/general",
     plugins=[BrowserPlugin(options={"headless": False})],
 )
 ```

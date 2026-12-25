@@ -1,7 +1,8 @@
 #!/bin/sh
 # Desks inside one WSL distribution; runs as root in it. Each desk is a layer over
 # the distribution with its own processes, few devices and no rights over the rest.
-#   start ID (NAME, DRIVE, FOLDER in it and NETWORK in the environment)   enter ID
+#   start ID (NAME, DRIVE, FOLDER in it, NETWORK, WRITES and the paths HIDDEN in the
+#   folder, with | between them, in the environment)   enter ID
 #   stop ID   remove ID   list (one line each: id, running, bytes, created, name)
 DESKS=/var/lib/kt-desks
 CAPS=-all,+chown,+dac_override,+fowner,+fsetid,+kill,+setgid,+setuid,+setpcap
@@ -17,6 +18,20 @@ running() {
 
 first() {
     PID=$(cat "$NUMBER" 2>/dev/null) && [ -n "$PID" ] && [ -e "/proc/$PID/ns/mnt" ]
+}
+
+cover() {
+    set -f
+    IFS='|'
+    for name in $HIDDEN; do
+        if [ -d "$1/$name" ]; then
+            mount -t tmpfs -o ro,size=4k,mode=000 tmpfs "$1/$name"
+        elif [ -e "$1/$name" ]; then
+            mount --bind /dev/null "$1/$name"
+        fi
+    done
+    unset IFS
+    set +f
 }
 
 inside() {
@@ -55,6 +70,8 @@ inside() {
         mount -t drvfs "$DRIVE" /mnt -o "uid=$(id -u kt),gid=$(id -g kt)"
         mount --bind "/mnt/$FOLDER" "$ROOT/work"
         umount /mnt
+        cover "$ROOT/work"
+        [ "$WRITES" != no ] || mount -o remount,bind,ro "$ROOT/work"
     fi
     [ "$NETWORK" = no ] && ip link set lo up
     mkdir -p "$ROOT/.old"
@@ -70,7 +87,7 @@ inside() {
     rmdir /.old
     echo "$PID" >&3
     exec 3>&-
-    unset DRIVE FOLDER NETWORK
+    unset DRIVE FOLDER NETWORK WRITES HIDDEN
     exec setpriv --bounding-set "$CAPS" --inh-caps=-all sh /opt/kt-system/desktop.sh
 }
 
@@ -85,7 +102,8 @@ start)
     rm -f "$NUMBER"
     set -- --mount --pid --fork --kill-child --ipc --uts
     [ "$NETWORK" = no ] && set -- "$@" --net
-    exec unshare "$@" sh "$0" inside "${DESK##*/}"
+    # it may use every processor and gives way to what else runs
+    exec nice -n 10 unshare "$@" sh "$0" inside "${DESK##*/}"
     ;;
 inside)
     inside
@@ -96,7 +114,7 @@ enter)
         sleep 0.1
     done
     first || { echo "the desk did not start" >&2; exit 1; }
-    exec nsenter --target "$PID" --mount --pid --ipc --uts --net --wdns=/home/kt \
+    exec nice -n 10 nsenter --target "$PID" --mount --pid --ipc --uts --net --wdns=/home/kt \
         setpriv --bounding-set "$CAPS" --inh-caps=-all \
         --reuid kt --regid kt --init-groups \
         env HOME=/home/kt USER=kt sh /opt/kt-system/hand.sh

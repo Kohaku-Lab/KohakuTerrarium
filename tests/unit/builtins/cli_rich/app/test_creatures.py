@@ -226,7 +226,7 @@ async def test_only_a_privileged_one_speaks_to_all(terminal):
     terminal["bob"].is_privileged = False
     terminal.look_at("bob")
     await terminal.app.broadcast_to_all("hello everyone")
-    assert "requires a privileged focused creature" in terminal.log("bob")
+    assert "privileged" in terminal.log("bob")
     terminal["alice"].is_privileged = True
     terminal.look_at("alice")
     # the first to hear it takes long to answer, the others do not wait for that

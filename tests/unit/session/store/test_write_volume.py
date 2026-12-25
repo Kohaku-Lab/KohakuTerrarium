@@ -1,24 +1,14 @@
 """How many database pages the frequent small writes of a session store add."""
 
-from pathlib import Path
-
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.store import SessionStore
+from tests.helpers.wal import wal_bytes, wal_frames
 
 
-def _wal_frames(store: SessionStore) -> int:
-    """Pages appended to the write-ahead log since the last checkpoint."""
-    wal = Path(f"{store.path}-wal")
-    with open(wal, "rb") as handle:
-        header = handle.read(32)
-    page = int.from_bytes(header[8:12], "big")
-    return (wal.stat().st_size - 32) // (page + 24)
-
-
-def _frames_of(store: SessionStore, write) -> int:
-    before = _wal_frames(store)
+def _frames_of(store: SessionStore, write, measure=wal_frames) -> int:
+    before = measure(store)
     write()
-    return _wal_frames(store) - before
+    return measure(store) - before
 
 
 def test_metadata_is_written_in_one_commit(store):
@@ -102,8 +92,8 @@ def test_events_that_come_together_share_their_pages(open_store):
 
     store.append_event("a", "text_chunk", {"content": text})
     store.flush()
-    frames = _frames_of(store, burst)
-    assert frames * 4096 < 8 * 1000 * len(str({"content": text}))
+    written = _frames_of(store, burst, wal_bytes)
+    assert written < 8 * 1000 * len(str({"content": text}))
     single = _frames_of(
         store, lambda: store.append_event("a", "tool_result", {"output": text})
     )

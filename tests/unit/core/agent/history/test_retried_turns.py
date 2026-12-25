@@ -77,12 +77,12 @@ async def retry(turns, **named):
 
 def rows(store, turn=2, branch=2):
     """What the log holds of one branch of a turn."""
-    return [
+    return comparable(
         (row["type"], row.get("content", row.get("output", row.get("name"))))
         for row in store.get_events("queued")
         if (row.get("turn_index"), row.get("branch_id")) == (turn, branch)
         and ("content" in row or row["type"] in ("tool_call", "tool_result"))
-    ]
+    )
 
 
 @pytest.fixture
@@ -133,37 +133,28 @@ KEPT = {
 }
 
 
-# What the new branch holds in the log between question and answer, and what a
-# rebuild makes of it.
+# What the new branch holds in the log between question and answer, apart from what
+# the model was told of its running jobs.
 RECORDED = {
-    the_user_who_adds_something: (
-        [
-            ("tool_call", "gate"),
-            ("tool_result", "gate opened"),
-            ("user_input_injected", "and this"),
-        ],
-        [("assistant", "gate"), ("tool", "gate opened"), ("user", "and this")],
-    ),
-    the_user_who_is_answered_first: (
-        [
-            ("tool_call", "gate"),
-            ("user_input_injected", "and this"),
-            ("text_chunk", "early"),
-            ("tool_result", "gate opened"),
-        ],
-        [
-            ("assistant", CALL_GATE),
-            ("user", "and this"),
-            ("assistant", "early"),
-            ("tool", "gate opened"),
-        ],
-    ),
+    the_user_who_adds_something: [
+        ("tool_call", "gate"),
+        ("tool_result", "gate opened"),
+        ("job_told", RESULT[1]),
+        ("user_input_injected", "and this"),
+    ],
+    the_user_who_is_answered_first: [
+        ("tool_call", "gate"),
+        ("user_input_injected", "and this"),
+        ("text_chunk", "early"),
+        ("tool_result", "gate opened"),
+        ("job_told", RESULT[1]),
+    ],
 }
 
 
 def spoken(messages):
     """The messages somebody wrote; results of tools have another form in a log."""
-    machine = ("[Tool ", "## Running Jobs")
+    machine = ("[Tool ", "[Still running ")
     return [
         (role, text)
         for role, text in messages
@@ -228,17 +219,12 @@ async def test_the_result_of_a_background_tool_stays_apart_from_the_user(
         assert all(message in said for message in KEPT[turn])
         await retry(turns)
         assert comparable(live(turns)[-3:]) == [*KEPT[turn], ("assistant", "again")]
-        recorded, rebuilt = RECORDED[turn]
-        assert rows(store)[1:] == [
+        assert [row for row in rows(store)[1:] if "[Still running " not in row[1]] == [
             ("user_message", "question"),
-            *recorded,
+            *RECORDED[turn],
             ("text_chunk", "again"),
         ]
-        assert from_log(store)[2:] == [
-            ("user", "question"),
-            *rebuilt,
-            ("assistant", "again"),
-        ]
+        assert from_log(store) == live(turns)
 
 
 async def test_the_result_of_an_older_turn_stays_with_the_retried_one(tmp_path, store):
@@ -255,8 +241,8 @@ async def test_the_result_of_an_older_turn_stays_with_the_retried_one(tmp_path, 
         kinds = [kind for kind, _ in rows(store)]
         assert "tool_result" in kinds and "tool_call" not in kinds
         told = from_log(store)
-        assert told.count(("tool", "gate opened")) == 1
-        assert not any("interrupted" in text for _, text in told)
+        assert told[-2:] == live(turns)[-2:]
+        assert str(told).count("gate opened") == 1
 
 
 async def test_a_retried_turn_can_be_edited_and_retried_again(tmp_path, store):

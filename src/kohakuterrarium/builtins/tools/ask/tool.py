@@ -5,7 +5,12 @@ import sys
 from typing import Any
 
 from kohakuterrarium.builtins.tools.ask.shown import shelf_of
-from kohakuterrarium.builtins.tools.ask.spec import question_event, title_of
+from kohakuterrarium.builtins.tools.ask.spec import (
+    files_of,
+    left_out,
+    question_event,
+    title_of,
+)
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.model import (
@@ -33,6 +38,7 @@ class AskTool(BaseTool):
     """Ask the user, and either wait for the answer or go on until it comes."""
 
     changes_nothing = True
+    asks_the_user = True
     needs_context: bool = True
 
     @property
@@ -67,6 +73,11 @@ class AskTool(BaseTool):
             "question when only the user has the fact or preference."
         )
 
+    def touches(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> list[tuple[str, Any]]:
+        return [("read", path) for path in files_of(args, context)]
+
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> ToolResult:
@@ -89,10 +100,17 @@ class AskTool(BaseTool):
         if router is None:
             return await self._stdin_fallback(title)
 
+        if desk is not None and not desk.sent_back and (said := left_out(args)):
+            desk.sent_back = True
+            return ToolResult(output=said, exit_code=0)
         try:
             event = await question_event(args, former, shelf_of(agent, context))
         except ValueError as error:
+            if desk is not None:
+                desk.sent_back = True
             return ToolResult(error=str(error))
+        if desk is not None:
+            desk.sent_back = False
         spec = event.payload
         if former is not None:
             desk.replaced(former)
@@ -111,7 +129,10 @@ class AskTool(BaseTool):
         """Put the question and return what the user said to it."""
         if not has_interactive_responder(router):
             return ToolResult(
-                output="(no responder: no interactive UI is attached to answer)",
+                output=(
+                    "(no responder: nobody can choose an answer here. Put the question "
+                    "and its choices into your reply)"
+                ),
                 exit_code=0,
             )
         timeout_s = float(timeout) if timeout is not None else None

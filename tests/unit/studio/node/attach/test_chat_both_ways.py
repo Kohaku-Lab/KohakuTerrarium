@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.modules.user_command.base import BaseUserCommand, UserCommandResult
+from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from tests.helpers.node_link import WAYS, node_under_test
 
@@ -113,6 +114,41 @@ async def test_the_introduction_names_every_member_first(node):
             ("session_info", "ann"),
             ("session_info", "bea"),
         ]
+
+
+async def _rest(stream):
+    """The frames until the stream ends by itself."""
+    async with asyncio.timeout(10):
+        return [frame async for frame in stream]
+
+
+async def test_input_waits_while_the_session_is_loaded_again(node):
+    """One that the old creature took would be confirmed and then lost."""
+    ann = node.members[0]
+    engine = node.engine
+    typed = {"type": "input", "content": "/whoami", "confirm": "c1", "event_id": "c1"}
+
+    # Nothing came of it: the creature that is still there takes the input.
+    async with await _open(node) as stream:
+        with reloading(engine, ann.graph_id):
+            await stream.send(typed)
+            with pytest.raises(TimeoutError):
+                async with asyncio.timeout(0.05):
+                    await _until(stream, "user_input")
+        await _until(stream, "command_result")
+
+    # It was replaced: the stream ends, with the input not confirmed.
+    async with await _open(node) as stream:
+        with reloading(engine, ann.graph_id):
+            await stream.send({**typed, "confirm": "c2", "event_id": "c2"})
+            await engine.remove_creature(ann.creature_id)
+            again = AgentConfig(
+                name="ann", system_prompt="hi", agent_path=ann.agent.config.agent_path
+            )
+            await engine.add_creature(again, io="none", creature_id=ann.creature_id)
+        kinds = [frame["type"] for frame in await _rest(stream)]
+    assert "input_taken" not in kinds
+    assert "user_input" not in kinds
 
 
 async def test_input_goes_to_the_named_member_or_is_refused(node):

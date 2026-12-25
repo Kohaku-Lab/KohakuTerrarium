@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any, AsyncIterator, Callable, Protocol, runtime_checkable
 
 from kohakuterrarium.llm.cache_lifetime import UNSTATED
+from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.message import ADDED_TOOLS_KEY, Message
 from kohakuterrarium.llm.recovery.added_tools import (
     AddedToolsRefused,
@@ -35,7 +36,10 @@ from kohakuterrarium.llm.recovery.request_budget import (
     effective_target,
     fit_request,
 )
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.llm.scripted_model import refuse_real_provider
+from kohakuterrarium.llm.served import Served, ask_server
+from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -195,6 +199,7 @@ class OverflowRecoveryState:
 _FORK_FRESH_STATE: dict[str, Callable[[], Any]] = {
     "_last_tool_calls": list,
     "_last_usage": dict,
+    "lost_usage": tuple,
     "_answer_cut": bool,
     "_last_assistant_parts": list,
     "_last_assistant_extra_fields": dict,
@@ -226,8 +231,15 @@ class BaseLLMProvider:
     # A fork uses its origin's SDK client; closing the fork leaves it open.
     _borrowed_client: bool = False
 
-    # The context size that a refusal for length named; 0 until one did.
+    # What the last answer used, and what requests without one used, until it is counted.
+    _last_usage: dict[str, Any] = {}
+    lost_usage: tuple[dict[str, Any], ...] = ()
+    # The context size that a refusal for length named, or that the server of the
+    # model tells; 0 until one did.
     told_window: int = 0
+
+    # Whether the model takes no tools and writes its calls as text.
+    calls_in_text: bool = False
 
     # Configured whole-request byte target for inline images; ``None`` disables it.
     _request_max_bytes: int | None = None
@@ -251,6 +263,10 @@ class BaseLLMProvider:
     def cache_lifetime(self) -> float:
         """Seconds after a request in which its prompt may still be in a cache."""
         return UNSTATED
+
+    def takes_sounds(self) -> bool:
+        """Whether a request may carry sounds, for a model that hears."""
+        return False
 
     def takes_added_tools(self) -> bool:
         """Whether a user message may bring tools, as ``ADDED_TOOLS_KEY`` holds them.
@@ -279,6 +295,19 @@ class BaseLLMProvider:
             for message in messages
         ]
         return plain, [*(tools or ()), *added]
+
+    async def learn_room(self) -> Served | None:
+        """Ask the server of the model how much context it gives; None for others."""
+        return None
+
+    async def _ask_room(self, base_url: str, key: str) -> Served | None:
+        """The answer of a server on this network, whose context holds from now on."""
+        if not is_near(base_url):
+            return None
+        served = await ask_server(base_url, self.config.model, key, load=True)
+        if served is not None:
+            self.told_window = served.room
+        return served
 
     async def close(self) -> None:
         """No-op cleanup for providers without persistent resources."""
@@ -323,7 +352,9 @@ class BaseLLMProvider:
             return None
         if not rescued:
             return None
-        if current is not None and len(rescued) >= len(current):
+        # With a small context the system prompt became shorter instead.
+        shorter = room_of(self).small and current and rescued[0] != current[0]
+        if current is not None and len(rescued) >= len(current) and not shorter:
             logger.warning(
                 "overflow rescue did not shrink the conversation; ignoring",
                 rescued_messages=len(rescued),
@@ -515,7 +546,13 @@ class BaseLLMProvider:
     @property
     def last_usage(self) -> dict[str, int]:
         """Return provider-specific token usage from the last completion."""
-        return getattr(self, "_last_usage", {})
+        return self._last_usage
+
+    def _begin_usage(self) -> None:
+        """A request begins or was given up: what the one before it used is lost."""
+        if self._last_usage:
+            self.lost_usage = (*self.lost_usage, self._last_usage)
+        self._last_usage = {}
 
     @property
     def answer_was_cut(self) -> bool:
@@ -594,8 +631,33 @@ class BaseLLMProvider:
     ) -> AsyncIterator[str]:
         """Normalize messages and delegate streaming or completion to the provider."""
         self._last_tool_calls = []
-        normalized = self._normalize_messages(messages)
+        self._last_usage = {}
+        answered = False
+        try:
+            asked = self._chat_chunks(
+                self._normalize_messages(messages),
+                stream,
+                tools,
+                provider_native_tools,
+                kwargs,
+            )
+            async with closed_after(asked):
+                async for chunk in asked:
+                    yield chunk
+            answered = True
+        finally:
+            if not answered:
+                self._begin_usage()
 
+    async def _chat_chunks(
+        self,
+        normalized: list[dict[str, Any]],
+        stream: bool,
+        tools: list[ToolSchema] | None,
+        provider_native_tools: list[Any] | None,
+        kwargs: dict[str, Any],
+    ) -> AsyncIterator[str]:
+        """Yield the answer, asked again where the endpoint refuses added tools."""
         if not stream:
             yield (await self._complete(normalized, kwargs)).content
             return
@@ -624,7 +686,15 @@ class BaseLLMProvider:
         **kwargs: Any,
     ) -> ChatResponse:
         """Default complete implementation."""
-        return await self._complete(self._normalize_messages(messages), kwargs)
+        self._last_usage = {}
+        answered = False
+        try:
+            answer = await self._complete(self._normalize_messages(messages), kwargs)
+            answered = True
+        finally:
+            if not answered:
+                self._begin_usage()
+        return answer
 
     async def _complete(
         self, messages: list[dict[str, Any]], kwargs: dict[str, Any]

@@ -37,12 +37,13 @@ tags:
 | `name` | str | 文件夹的名称 | 否 | 生物名称。生态瓶的成员必须有名称。 |
 | `description` | str | `""` | 否 | 显示在生物的列表里。 |
 | `version` | str | `"1.0"` | 否 | 信息用。 |
+| `look` | str | 随机 | 否 | 生物一开始的[形象](../guides/settings.md#生物的图片)：`aquamarine`、`black-jade`、`celestite`、`coral`、`fluorite`、`iolite`、`jade`、`kohaku`、`kt`、`lapis`、`moss-agate`、`obsidian`、`onyx`、`opal`、`rubellite`、`sapphire`、`shell`、`sunstone`、`taaffeite`，或你自己做的图的 id（`own-…`）。在会话里换过的优先。 |
 | `base_config` | str | `null` | 否 | 从哪一只生物改起（`@package/path`、`creatures/<name>`，或相对路径）。 |
 | `controller` | dict | `{}` | 否 | LLM/控制器块。见 [控制器](#controller-块)。 |
 | `system_prompt` | str | `"You are a helpful assistant."` | 否 | 行内系统提示词。 |
 | `system_prompt_file` | str | `null` | 否 | Markdown prompt 文件路径，相对于 Agent 文件夹。会沿继承链串接。 |
 | `prompt_context_files` | dict[str,str] | `{}` | 否 | Jinja 变量 → 文件路径；提示词渲染时读进来插入。 |
-| `tool_doc_mode` | str | `"standard"` | 否 | `brief` (只有名称与描述，首次使用前需 `info`)、`standard` (再加完整参数 schema) 或 `full` (内联使用层文档)。单一工具可用 `tools:` 项目的 `doc_mode` 覆盖。 |
+| `tool_doc_mode` | str | `"standard"` | 否 | `brief` (只有名称与描述，首次使用前需 `info`)、`standard` (再加完整参数 schema) 或 `full` (内联使用层文档)。单一工具可用 `tools:` 项目的 `doc_mode` 覆盖。对它的子代理同样有效；没有 `info` 的子代理以 `standard` 代替 `brief`。 |
 | `background_jobs` | bool | `true` | 否 | `false` 时所有工具与子代理调用都在前景运行：工具 schema 不再提供 `run_in_background`，传入也会被忽略，提示词也不再提及后台工作。由用户移到后台的调用（从界面操作，或在调用运行时间发送消息）不受影响。 |
 | `mcp_tool_listing` | str | `"compact"` | 否 | MCP 启动提示词列表：`compact`（有界服务器名称 + instructions 第一个非空行摘要 + 探索指引；细节用 `mcp_list`）或 `full`（旧版完整列出 server / 工具 / 参数）。与 `tool_doc_mode` 独立。 |
 | `include_tools_in_prompt` | bool | `true` | 否 | 是否纳入自动生成的工具栏表。 |
@@ -55,6 +56,7 @@ tags:
 | `tools` | list | `[]` | 否 | 工具条目。见 [工具](#工具)。 |
 | `subagents` | list | `[]` | 否 | 明确的子代理条目；名为 `fork` 的条目会覆盖隐含的 preset。见 [子代理](#子代理)。 |
 | `fork_enabled` | bool | `true` | 否 | 默认注册内置的上下文 `fork`。`false` 会停用它并拒绝 `/btw`；不影响复制会话的 `/fork` 命令。 |
+| `project_subagents` | bool | `true` | 否 | 使用生物工作的[项目里的子代理](../guides/sub-agents.md#项目的子代理)（`.kt/subagents/*.md`）。 |
 | `triggers` | list | `[]` | 否 | 触发器条目。见 [触发器](#触发器)。 |
 | `compact` | dict | `null` | 否 | 压缩设置。见 [压缩](#压缩)。 |
 | `startup_trigger` | dict \| str | `null` | 否 | 启动时触发一次的触发器。`{prompt: "..."}`，或只写文字。 |
@@ -434,24 +436,25 @@ subagents:
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `type` | str |（无）| `timer`、`context`、`channel`、`custom`、`package`。 |
+| `type` | str |（无）| `timer`、`schedule`、`context`、`channel`、`custom`、`package`。 |
 | `name` | str |（无）| 触发器的名称，也是它的 id。子层 config 依它取代继承来的触发器。没有 `module` 的 `type: package` 用已安装包里这个名称的触发器。同一份列表里的名称不能重复。 |
 | `module` | str |（无）| 给 `custom`/`package` 用。 |
 | `class` | str |（无）| 要使用的类。在 Python 里，这个字段叫 `class_name`。 |
 | `prompt` | str |（无）| 触发器触发时注入的默认提示词。 |
 | `options` | dict | `{}` | 触发器专属选项。 |
 
-条目可以只写名称：`triggers: [timer]`，已安装的包提供的触发器也可以。`channel`、`custom` 和 `package` 只写名称不够。
+条目可以只写名称：`triggers: [timer]`，已安装的包提供的触发器也可以。`schedule`、`channel`、`custom` 和 `package` 只写名称不够。
 
 没有写 `name` 时，KT 用类型和类组成 id：`timer_builtin`，第二个是 `timer_builtin_2`。列表里有两个条目的 `name` 相同时，只有最后一个会运作；`kt doctor`、对话上方的一行字和日志都会说出来。
 
 各类型常见选项：
 
 - `timer`：`interval` (秒，默认 `60`)、`immediate` (bool，默认 `false`)。
+- `schedule`：`daily_at`（`"HH:MM"`，24 小时制）、`hourly_at`（第几分，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，从午夜算起）三者择一。三种都可以加上 `days`（可选）：星期（`mon` 到 `sun`）、日期（`1` 到 `31`）和 `last` 的列表，列表里的每一天都触发；不写就是每天。当月没有的日期，算作当月最后一天。
 - `context`：上下文改变时触发，会等 `debounce_ms`（int，默认 `100`）毫秒没有新的变化才触发。
 - `channel`：`channel` (名称)、`filter_sender` (选用)。
 
-要在固定的钟点运行，请在 `tools` 条目里用 `type: trigger, name: add_schedule` 让生物有这个工具 (见 [工具](#工具))，不要写在 `triggers:` list 里。
+要让生物自己定时间，在 `tools` 条目里用 `type: trigger, name: add_schedule` 给它这个工具 (见 [工具](#工具))。
 
 ### 压缩
 
@@ -528,6 +531,7 @@ output_wiring:
 | `command` | str |（无）| stdio 运行文件。 |
 | `args` | list[str] | `[]` | stdio 参数。 |
 | `env` | dict[str,str] | `{}` | stdio 环境变量。 |
+| `cwd` | str | 工作文件夹 | stdio 服务器运行的文件夹；相对路径从工作文件夹算起。 |
 | `url` | str |（无）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 发到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 连接最多花几秒。 |
@@ -721,6 +725,7 @@ KT 的每个进程有东西要记录时，会在 `~/.kohakuterrarium/logs/` 里�
 
 由 `kohakuterrarium.terrarium.config.load_terrarium_config` 加载。
 
+<!-- kt-docs: not run: the fields and their types -->
 ```yaml
 terrarium:
   name: str
@@ -891,10 +896,12 @@ registrations:                    # 省略：这两项；写出：只有写到�
 自己创建引擎时，先设置注册项，再传给 `Terrarium(drive_registrations=[registration])`：
 
 ```python
+from kohakuterrarium.terrarium.drive.config import default_registrations
 from kohakuterrarium.terrarium.drive.registration.options import (
     apply_registration_wake_policy,
 )
 
+registration = default_registrations()[0]
 apply_registration_wake_policy(registration, unconditional_wake=True)
 ```
 
@@ -1040,7 +1047,7 @@ presets:
 
 `subagent_models` 让用户不用修改上游生物包，就能设置各 subagent 的默认模型。键会与最终的 `SubAgentConfig.name` 精确匹配。命中的用户设置会覆盖未设置的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在该 subagent 设置上的具体 selector 仍然优先；没有命中时继承父 LLM。此映射在创建 subagent 时读取，因此修改只影响之后创建的 job。Conversation 与 Inspector Trace 会记录每个新 job 实际绑定的模型，优先显示正规化 profile selector，缺少时 fallback 到 raw model id。
 
-`child_models` 为 `group_add_node` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 与直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 设置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 与 `fallback_reason`。查表时按正规化的 `@pkg/...`，从当前生物到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、派生的 `name` 或本机路径。表内 `default` 是全局 child 默认，与设置哨兵 `default` 不是同一个意思。表中的 selector 不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 与 `llm_fallback_from`。文件在派生时读取，修改只影响之后的派生。
+`child_models` 为 `group_add_node` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 与直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 设置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 与 `fallback_reason`，空的不列。查表时按正规化的 `@pkg/...`，从当前生物到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、派生的 `name` 或本机路径。表内 `default` 是全局 child 默认，与设置哨兵 `default` 不是同一个意思。表中的 selector 不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 与 `llm_fallback_from`。文件在派生时读取，修改只影响之后的派生。
 
 ### 为单一生物覆盖模型设置
 
@@ -1153,10 +1160,10 @@ presets:
 全局 MCP registry。除了自己的 `mcp_servers:` 之外，每只生物都会得到这些 server。
 
 ```yaml
-- name: sqlite
+- name: git
   transport: stdio
-  command: mcp-server-sqlite
-  args: ["/path/to/db"]
+  command: uvx
+  args: ["mcp-server-git"]
   env: {}
 - name: web_api
   transport: streamable_http
@@ -1173,6 +1180,7 @@ presets:
 | `command` | str |（无）| stdio 运行文件。 |
 | `args` | list[str] | `[]` | stdio 参数。 |
 | `env` | dict[str,str] | `{}` | stdio 环境变量。 |
+| `cwd` | str | 工作文件夹 | stdio 服务器运行的文件夹；相对路径从工作文件夹算起。 |
 | `url` | str |（无）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 发到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 连接最多花几秒。 |
@@ -1240,7 +1248,8 @@ python_dependencies:
 |---|---|---|
 | `name` | str | 包名称；会装在 `~/.kohakuterrarium/packages/<name>/`。 |
 | `version` | str | Semver。 |
-| `description` | str | 自由格式。 |
+| `description` | str | 这个包的用途。 |
+| `description_i18n` | dict[str,str] | 其他语言的 `description`，以界面语言为键：`zh-TW`、`zh-CN`、`ja`、`ko`、`de`。下面各列表的每一项也可以在自己的 `description` 旁边写一份。网页和 `kt-ui` 会显示它；没有那个语言时显示 `description`。 |
 | `framework` | str | 作者测试过这个包的 KT 版本。 |
 | `creatures` | list | `[{name, path?, description?}]`：生物 config，没写 `path` 时在 `creatures/<name>/` 下。 |
 | `terrariums` | list | `[{name, path?, description?}]`：生态瓶 config，没写 `path` 时在 `terrariums/<name>/` 下。 |

@@ -372,5 +372,6 @@ node --test examples/packages/live2d_pet/scripts/textures.test.mjs
 npm test --prefix src/kohakuterrarium-frontend -- --run live2dPet overlayStartup
 ```
 
-The tests need no private model. Verify normal/Debug rendering, gestures, quality changes and restart
+The tests need no private model. Those that encode real textures run on macOS with `cwebp` and `dwebp`, and are
+skipped elsewhere. Verify normal/Debug rendering, gestures, quality changes and restart
 restoration in the native KT WebView as well as running automated checks.

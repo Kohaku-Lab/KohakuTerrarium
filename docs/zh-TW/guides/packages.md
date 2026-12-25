@@ -134,10 +134,24 @@ my-pack/
     user_commands/deploy.py
 ```
 
+你的套件以前有、現在沒有的外掛，把它的項目留在清單裡，寫上 `replaced_by: <現在該用的外掛>`。設定裡還寫著它的生物照樣啟動，使用者會讀到該換成哪一個，各處的列表不再列出舊的。
+
+套件或其中一項的 `description`，可以用 `description_i18n` 寫成其他語言；網頁和 `kt-ui` 顯示使用者的那一種：
+
+```yaml
+creatures:
+  - name: researcher
+    description: Looks things up and names its sources
+    description_i18n:
+      zh-TW: 查資料並附上來源
+      de: Schlägt nach und nennt Quellen
+```
+
 Python 模組用點分路徑解析 (`my_pack.tools.my_tool:MyTool`)。設定檔用 `@my-pack/creatures/researcher` 解析。
 
 這個套件或別的套件裡的生物，用 `name` 加上 `type: package` 使用 manifest 列出的東西：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # creatures/researcher/config.yaml
 tools:
@@ -210,6 +224,7 @@ llm_backends:
     description: 設定頁上的一行說明。
     credentials: api_key            # api_key (預設) | external | none
     subscription: false             # 選填：由固定方案支付（預設：只有 external）
+    model_discovery: true           # 選填，讓下面的模型目錄可以列出
 
 llm_presets:
   - name: my-model
@@ -223,6 +238,7 @@ profile 建立實例的類別方法：
 
 ```python
 from kohakuterrarium.llm.base import BaseLLMProvider, LLMConfig
+from kohakuterrarium.llm.discovery import DiscoveredModel
 
 
 class MyProvider(BaseLLMProvider):
@@ -232,6 +248,11 @@ class MyProvider(BaseLLMProvider):
 
     async def _stream_chat(self, messages, *, tools=None, **kwargs):
         yield "..."
+
+    @classmethod
+    async def discover_models(cls, backend) -> list[DiscoveredModel]:
+        rows = await fetch_catalog(backend)  # 你自己的連線和憑證
+        return [DiscoveredModel(id=row["id"], name=row.get("name", "")) for row in rows]
 
     @classmethod
     def doctor(cls) -> str:          # 選填：由 `kt doctor --llm my-transport/my-model` 顯示
@@ -249,9 +270,12 @@ class MyProvider(BaseLLMProvider):
 - 錯誤可以用屬性 `refusal`（一個字典）說明自己是什麼。聊天、終端機和首次設定就會用使用者的語言顯示標題和處理辦法：
 
   ```python
-  error = LLMNotConfiguredError("my-program is not signed in")
-  error.refusal = {"kind": "sign_in", "command": "my-program login"}
-  raise error
+  from kohakuterrarium.errors import LLMNotConfiguredError
+
+  def not_signed_in():
+      error = LLMNotConfiguredError("my-program is not signed in")
+      error.refusal = {"kind": "sign_in", "command": "my-program login"}
+      return error
   ```
 
   `kind` 是 `sign_in`（附上在終端機執行的 `command`）、`program`（沒有安裝、版本太舊或無法啟動）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 裡的其他種類。`said` 是服務的原話，`note` 是套件自己的話。沒有這個屬性的錯誤，按 `status_code` 和文字判斷。用量什麼時候恢復，從 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 讀取。
@@ -265,6 +289,23 @@ class MyProvider(BaseLLMProvider):
   `temperature`、`extra_body`、`provider_native_tools`。使用者從目錄儲存模型時，這些欄位
   優先於 KT 推斷的值 (同一後端上最接近的同系列 preset，或回報的推理檔位)。它們和使用者
   preset 經過同樣的檢查；無效的建議會被丟棄並記錄警告，改用推斷出的草稿。其他鍵會被忽略。
+
+  ```python
+  DiscoveredModel(
+      id="real-model-2",
+      max_context=400000,
+      reasoning_levels=("low", "high"),
+      preset={
+          "reasoning_effort": "high",
+          "variation_groups": {
+              "reasoning": {
+                  "low": {"extra_body.effort": "low"},
+                  "high": {"extra_body.effort": "high"},
+              }
+          },
+      },
+  )
+  ```
 - 與內建後端類型同名的項目會被忽略。兩個套件宣告同一個名稱會報錯。
 
 ## 安裝模式
@@ -273,7 +314,7 @@ class MyProvider(BaseLLMProvider):
 
 ```bash
 kt install @kt-biome              # 最新的未下架版本
-kt install @kt-biome@v1.2.0       # 明確鎖定版本
+kt install @kt-biome@v4.1.0       # 明確鎖定版本
 kt install @myfork/kt-biome       # 限定到特定來源的名稱
 ```
 
@@ -314,6 +355,32 @@ kt install ./my-pack -e
 
 寫一個指向原始目錄的 `~/.kohakuterrarium/packages/my-pack.link`。原始目錄裡的修改立即可見，不用重新安裝。開發迭代時非常好用。
 
+### 有新版的時候
+
+KT 執行時，最多一天一次會查你的套件是不是落後了：市集的套件問市集，從 git 網址裝的問它的儲存庫。
+KT 換成新版後，第一次啟動就會去問。問不到就什麼都不說，也不會自己安裝。落後的套件會在你用到它的地方說出來：
+
+- 第一頁：一行列出所有落後的套件，旁邊是**全部更新**。按**先不要**就收起來，直到又有別的新版。
+  ktui、`kt run` 和 `kt resume` 一天說一次；`kt update --all` 會全部更新。
+- **資源庫** → **已安裝**：那一列寫著「已經有 0.4.8」，旁邊就是**更新**。
+- 聊天的模型清單與 **設定** → **模型**，在這個套件帶來的供應商那裡。如果現在的版本還不能列出供應商自己的模型清單，
+  那一行會說新版可能會帶來。
+- `kt list` 與 `kt doctor`，附上取得新版的指令；ktui 在 **設定** → **套件**。
+
+`kt list` 不會去問任何人，只說已經知道的。連結的資料夾（`-e`）只說出已發布的版本，不提供更新，因為那是你自己的資料夾。
+指定版本安裝的套件也會說；這時按那一列的 **更新** 就會換成最新版。
+
+執行中的 KT 會繼續用已經載入的 Python 程式碼。更新之後，頁面會說哪些套件的新程式碼要等 KT 下次啟動才會用到。
+
+### 更新 KT 之後
+
+`framework:` 只寫了舊版 KT 的套件還是會載入。偶爾有舊套件用到這個 KT 已經沒有的部分：它的生物照樣啟動，
+只是少了那個工具、外掛或觸發器。工作階段、ktui 和 `kt run` 會說出是哪個套件、哪個版本、用到什麼、現在改用什麼。
+有新版時，更新就在旁邊：頁面上是 **更新 my-pack**，終端機裡是指令。你自己的套件要改什麼，見
+[從 2.2 到 3.0](from-2-to-3.md)。
+
+沒有網路時，更新會失敗並說出連不上哪裡；已經安裝的照常運作。
+
 ### 你改過的檔案
 
 **更新會保留它們。** 新版本沒動到的檔案，維持你改過的樣子。兩邊都改了的，用新版本的，你的那份放到 `~/.kohakuterrarium/package-changes/<套件>/<時間>/`，更新時會告訴你資料夾在哪裡。蓋過去重新安裝也一樣；解除安裝後，你改過的檔案也留在那裡。
@@ -348,6 +415,7 @@ kt uninstall my-pack
 `kohakuterrarium.packages` import，它是惰性門面，import 本身
 不會拖進市集 / 安裝器那一疊，碰到那些名稱才載入。
 
+<!-- kt-docs: not run: installs from the network -->
 ```python
 from kohakuterrarium import packages
 
@@ -357,11 +425,11 @@ from kohakuterrarium import packages
 packages.ensure("@kt-biome")
 
 # 明確安裝 (市集 spec / git URL / 本地目錄)：
-packages.install_package_spec("@kt-biome@v1.2.0")
+packages.install_package_spec("@kt-biome@v4.1.0")
 packages.install_package("https://github.com/you/my-pack.git")
+packages.update_package("my-pack")        # git pull --ff-only；鎖定版本會拒絕
 packages.install_package("./my-pack", editable=True)
 
-packages.update_package("my-pack")        # git pull --ff-only；鎖定版本會拒絕
 packages.uninstall_package("my-pack")
 
 # 解析與列舉：
@@ -411,7 +479,7 @@ kt marketplace reset                         # 還原成只剩預設來源
 | 形式 | 解析成 |
 |---|---|
 | `@kt-biome` | 第一個有列出它的來源裡，`kt-biome` 最新的未下架版本，優先選作者標明支援你的 KohakuTerrarium 的版本；都沒標明時安裝最新的並提示 |
-| `@kt-biome@v1.2.0` | 精確的版本鎖定 (為了可重現性，允許已下架的版本) |
+| `@kt-biome@v4.1.0` | 精確的版本鎖定 (為了可重現性，允許已下架的版本) |
 | `@myfork/kt-biome` | 限定到別名 `myfork` 來源的 `kt-biome` |
 
 ### 設定來源
@@ -492,6 +560,8 @@ jobs:
 
 `python_dependencies` 列出的函式庫在那裡也要裝好：檢查之前先執行 `kt install .`。
 
+為 2.2 寫的套件：[從 2.2 到 3.0](from-2-to-3.md) 說明要改什麼，以及怎麼用一個套件同時支援兩個版本。
+
 ## 發佈
 
 1. 把儲存庫推到任何 git 伺服器，並打上版本：`git tag v0.1.0`，再 `git push --tags`。`kohaku.yaml` 裡的 `version:` 寫同一個號碼。
@@ -513,6 +583,7 @@ kt install @my-pack          # the newest one, and `kt update` works again
 
 框架載入生物時，載入器先在生物的本地設定裡找工具 / 外掛名稱，再去已安裝套件的 manifest 找。套件宣告的工具在設定裡用 `type: package` 引用：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 tools:
   - name: my_tool

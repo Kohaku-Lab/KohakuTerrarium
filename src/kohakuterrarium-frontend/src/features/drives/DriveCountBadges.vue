@@ -28,6 +28,7 @@ const badges = computed(() => {
   const c = props.counts || {}
   const all = [
     { key: "active", label: t("count.active"), count: c.active || 0, icon: "i-carbon-play-filled-alt", chip: TONE_CHIP.good },
+    { key: "stopped", label: t("count.stopped"), count: c.stopped || 0, icon: "i-carbon-stop-outline", chip: TONE_CHIP.warn },
     { key: "blocked", label: t("count.blocked"), count: c.blocked || 0, icon: "i-carbon-warning-alt", chip: TONE_CHIP.bad },
     { key: "waiting", label: t("count.waiting"), count: c.waiting || 0, icon: "i-carbon-time", chip: TONE_CHIP.info },
     { key: "paused", label: t("count.paused"), count: c.paused || 0, icon: "i-carbon-pause-filled", chip: TONE_CHIP.warn },

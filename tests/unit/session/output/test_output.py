@@ -131,28 +131,24 @@ class TestText:
             again = record(agent_at(3))
         assert await _texts(again, "turn_index") == [(LONG, 2)]
 
-    async def test_the_copy_beside_the_log_goes_once_the_row_is_on_disk(
-        self, record, monkeypatch
-    ):
+    async def test_the_copy_beside_the_log_goes_with_the_row(self, record, monkeypatch):
         log = record()
-        on_disk, writers = [], set()
+        writers = set()
         tables = type(log.store.state)
-        write = tables.__setitem__
+        write = tables.put_many
 
-        def watch(table, key, value):
-            if key == "alice:open_text":
+        def watch(table, rows):
+            if rows[0][0] == "alice:open_text":
                 writers.add(threading.get_ident())
-                if value == "":
-                    on_disk.append(events_on_disk(log.store.path))
-            write(table, key, value)
+            return write(table, rows)
 
-        monkeypatch.setattr(tables, "__setitem__", watch)
+        monkeypatch.setattr(tables, "put_many", watch)
         await log.out.write_stream(LONG)
         await log.out.drain()
         assert log.store.state["alice:open_text"] == LONG
         await log.out.flush()
         assert log.store.state["alice:open_text"] == ""
-        assert on_disk == [1]
+        assert events_on_disk(log.store.path) == 1
         assert writers == {await log.store.run(threading.get_ident)}
 
     async def test_text_is_recorded_though_its_copy_could_not_be_written(
@@ -160,11 +156,11 @@ class TestText:
     ):
         log = record()
 
-        def fail(table, key, value):
+        def fail(table, rows):
             raise OSError("the file takes nothing")
 
         with monkeypatch.context() as patched:
-            patched.setattr(type(log.store.state), "__setitem__", fail)
+            patched.setattr(type(log.store.state), "put_many", fail)
             await log.out.write_stream(LONG)
             await log.out.drain()
         await log.out.write_stream("end")

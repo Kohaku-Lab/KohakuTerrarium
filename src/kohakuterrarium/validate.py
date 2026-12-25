@@ -40,6 +40,7 @@ from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.external.assembly import ExternalCreature
 from kohakuterrarium.llm.base import BaseLLMProvider, ToolSchema
+from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.profiles.backend_registry import (
     bound_backend,
     ensure_unbound,
@@ -61,6 +62,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# How long a model on this network may take for its first words.
+NEAR_SECONDS = 180.0
+
 _TRIAL_TOOL = ToolSchema(
     "note",
     "Write a line into the notes. Use it when the user asks for a note.",
@@ -76,7 +80,8 @@ _TRIAL_TOOL = ToolSchema(
 class ValidationReport:
     """Result of a successful :func:`creature` dry-run build.
 
-    ``warnings`` names what the config says and KT does not use.
+    ``plugins`` are those that are switched on. ``warnings`` names what the config
+    says and KT does not use.
     """
 
     name: str
@@ -238,7 +243,9 @@ def _report_of(agent: Agent) -> ValidationReport:
             compact_config(cfg.compact)
     plugin_names: list[str] = []
     if agent.plugins is not None:
-        plugin_names = sorted(p.get("name", "") for p in agent.plugins.list_plugins())
+        plugin_names = sorted(
+            one["name"] for one in agent.plugins.list_plugins() if one["enabled"]
+        )
     return ValidationReport(
         name=cfg.name,
         config_path=str(cfg.agent_path),
@@ -313,6 +320,9 @@ async def ping(selector_or_provider: Any = None, *, timeout: float = 30.0) -> st
         if profile is not None:
             ensure_unbound(profile.backend_type, "a ping target")
     provider = coerce_llm_provider(selector_or_provider, cfg)
+    if is_near(getattr(provider, "base_url", "") or ""):
+        # Its server may have to load the model first.
+        timeout = max(timeout, NEAR_SECONDS)
     reply = await asyncio.wait_for(
         provider.chat_complete(
             [{"role": "user", "content": "Reply with exactly: pong"}]

@@ -62,8 +62,8 @@ def test_it_is_listed_last_with_what_its_folders_hold(packages, capsys):
     assert lines[lines.index(f"    {root}") - 1] == "  Local project v0.1.0"
     assert "  biome v2.0.0" in lines
 
-    helper = {"name": "helper", "path": "@/creatures/helper", "description": "Helps"}
-    assert helper in scan_creatures_in_dirs([])
+    [helper] = [c for c in scan_creatures_in_dirs([]) if c["name"] == "helper"]
+    assert (helper["path"], helper["description"]) == ("@/creatures/helper", "Helps")
     assert "@/terrariums/team" in [t["path"] for t in scan_terrariums_in_dirs([])]
     assert {e.name: e.source for e in scan_catalog()}["helper"] == "project"
 

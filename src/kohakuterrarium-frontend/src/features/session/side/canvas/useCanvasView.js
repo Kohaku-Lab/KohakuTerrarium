@@ -9,6 +9,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import { canGive, givePearl } from "@/features/accounts/people/giveCopy"
 import { pointingAttachment } from "@/features/canvas/pointing/pointing"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { canvasPicture } from "@/features/session/model/files/conversationFiles"
@@ -151,6 +152,7 @@ export function useCanvasView() {
         icon: "i-carbon-copy",
         label: t("pearl.copy"),
       },
+      !!entry.pearl && canGive() && { id: "give", icon: "i-carbon-share", label: t("give.action") },
       !!entry.pearl &&
         (canvas.isLive.value || !!canvas.alone) && {
           id: "delete",
@@ -207,11 +209,19 @@ export function useCanvasView() {
     if (id === "alone") return canvas.openAlone(active.value.pearl)
     if (id === "session") return canvas.alone.openSession()
     if (id === "delete") return remove(active.value.pearl)
+    if (id === "give") return give(active.value.pearl)
     try {
       await download()
     } catch (error) {
       ElMessage.error(t("pearl.loadFailed", { error: error?.message || String(error) }))
     }
+  }
+
+  /** Give another person a copy of `pearl`, which is reached by the names it is saved under. */
+  function give({ scope, pearl_id: pearl }) {
+    return givePearl(t, async () =>
+      scope.pearl ? scope : { ...(await pearlsAPI.savedAs(scope)), pearl },
+    )
   }
 
   /** Why something about `pearl` failed, for a sentence that says what did. */

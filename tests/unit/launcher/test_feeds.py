@@ -5,7 +5,7 @@ import urllib.error
 import pytest
 
 from kohakuterrarium.launcher import feeds
-from kohakuterrarium.launcher.feeds import FeedError
+from kohakuterrarium.launcher.feeds import FeedError, OtherPythonError
 from kohakuterrarium.launcher.settings import AppSettings, FeedConfig
 
 FEED = FeedConfig(kind="custom", url="https://m.example/kt/")
@@ -69,6 +69,33 @@ def test_a_pinned_release_is_taken_or_the_reason_told(cfg_home, web, pinned, ver
             feeds.resolve_feed(settings, **HERE)
     else:
         assert feeds.resolve_feed(settings, **HERE).version == version
+
+
+@pytest.mark.parametrize(
+    ("platform", "expected"),
+    [
+        ("linux-x64", "3.0.0"),
+        ("macos-arm64", "2.9.0"),
+        ("macos-x64", FeedError),
+        ("win-x64", OtherPythonError),
+    ],
+    ids=["all files", "its files come later", "no files", "a newer Python"],
+)
+def test_a_system_gets_the_newest_release_with_files_for_it(platform, expected):
+    newest = _release("3.0.0")
+    newest["artifacts"] += _release("3.0.0", "win-x64", "cp314")["artifacts"]
+    older = _release("2.9.0")
+    for one in ("macos-arm64", "win-x64"):
+        older["artifacts"] += _release("2.9.0", one)["artifacts"]
+    here = {"platform_tag": platform, "py_abi_tag": "cp313"}
+    manifest = MANIFEST | {"releases": [newest, older]}
+    if isinstance(expected, str):
+        target = feeds.pick_target(manifest, AppSettings(), **here)
+        assert (target.version, target.platform) == (expected, platform)
+    else:
+        with pytest.raises(expected) as told:
+            feeds.pick_target(manifest, AppSettings(), **here)
+        assert type(told.value) is expected
 
 
 def test_only_releases_for_this_machine_are_listed():

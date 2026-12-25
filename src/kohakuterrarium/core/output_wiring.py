@@ -1,10 +1,10 @@
 """Turn-end event delivery between creatures through configured wiring.
 
 Wiring bypasses graph channels and enters the target through its normal event
-path. Standalone agents use a no-op resolver because no target graph exists.
+path. An agent outside a graph has no resolver and delivers nothing.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.prompt.template import render_template_safe
@@ -28,6 +28,14 @@ DEFAULT_PROMPT_WITHOUT_CONTENT = (
 
 # Follows a turn that ended without a word, for a receiver that expects its words.
 NOTHING_SAID = "[Note: the sender finished this turn without a written answer.]"
+
+# From this round on, creatures wired in a circle are told that they may end it.
+CIRCLE_ROUNDS = 3
+CIRCLE_NOTE = (
+    "[Note: you and the sender are wired in a circle, and this is round {round} of it. "
+    "When nothing is left to do, end your turn without a written answer: it is not "
+    "passed on, and the circle ends.]"
+)
 
 
 @dataclass
@@ -164,7 +172,9 @@ class OutputWiringResolver(Protocol):
 
     ``note`` tells the receiver that the turn did not finish; empty when it did. A
     receiver of the words of a turn that has none is told so.
-    ``failed`` names the creatures that failed on the way to this event.
+    ``failed`` names the creatures that failed on the way to this event, and
+    ``passed`` says how often each creature has passed something on along that way.
+    With ``ends`` the turn had nothing new for those creatures: they get no event.
     """
 
     async def emit(
@@ -177,47 +187,6 @@ class OutputWiringResolver(Protocol):
         entries: list[OutputWiringEntry],
         note: str = "",
         failed: list[str] | None = None,
+        passed: dict[str, int] | None = None,
+        ends: bool = False,
     ) -> None: ...
-
-
-class NoopOutputWiringResolver:
-    """Drop standalone wiring emissions, logging once per source."""
-
-    def __init__(self) -> None:
-        self._logged_sources: set[str] = set()
-
-    async def emit(
-        self,
-        *,
-        source: str,
-        content: str,
-        source_event_type: str,
-        turn_index: int,
-        entries: list[OutputWiringEntry],
-        note: str = "",
-        failed: list[str] | None = None,
-    ) -> None:
-        if source in self._logged_sources:
-            return
-        self._logged_sources.add(source)
-        logger.info(
-            "output_wiring declared but no resolver attached - dropping emissions",
-            source=source,
-            entries=[e.to for e in entries],
-        )
-
-
-def wiring_targets(entries: list[OutputWiringEntry]) -> list[str]:
-    """Return target names in declaration order."""
-    return [e.to for e in entries]
-
-
-@dataclass
-class _EmissionContext:
-    """Bundle resolver inputs for internal callers and tests."""
-
-    source: str
-    content: str
-    source_event_type: str
-    turn_index: int
-    entries: list[OutputWiringEntry] = field(default_factory=list)

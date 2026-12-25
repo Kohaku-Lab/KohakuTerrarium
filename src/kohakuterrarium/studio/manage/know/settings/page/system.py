@@ -1,7 +1,6 @@
 """The account, connected machines, the software and its files."""
 
 import platform
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -14,6 +13,7 @@ from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.identity.llm.default import get_default
 from kohakuterrarium.studio.manage.afar import link
+from kohakuterrarium.studio.manage.clock import minute
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
     NOTHING,
@@ -23,6 +23,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     setting,
 )
 from kohakuterrarium.studio.manage.know.settings.write import running, system
+from kohakuterrarium.studio.manage.views import sessions
 from kohakuterrarium.studio.persistence.leftovers import find_leftovers
 from kohakuterrarium.studio.persistence.old_files import find_old_files
 from kohakuterrarium.studio.persistence.store import disk_usage_of
@@ -196,10 +197,20 @@ def _first_model(here: Here) -> str:
     return f"nothing answers yet (default model: {get_default() or 'none'})"
 
 
-def _asks(here: Here) -> str:
+async def _asks(here: Here) -> str:
+    said = "creatures do not ask"
     if approvals.asks():
-        return "creatures ask before they run a command or change something"
-    return "creatures do not ask"
+        said = "creatures ask before they run a command or change something"
+    waiting = [
+        f"[{view.title}](/?open=session/{view.id}) for {question.tool}"
+        for view in (await sessions(here.service) if here.service else ())
+        for one in view.members
+        for question in one.questions
+        if question.is_approval
+    ]
+    return (
+        f"{said}; now these wait for a yes: {', '.join(waiting)}" if waiting else said
+    )
 
 
 def _tutorial(here: Here) -> str:
@@ -216,7 +227,7 @@ def _config_files(here: Here) -> list[str]:
     found = sorted(p for p in Path(config_path()).glob("*") if p.is_file())
     kinds = (".json", ".yaml", ".yml", ".toml")
     return [
-        f"{p.name}, changed {datetime.fromtimestamp(p.stat().st_mtime):%Y-%m-%d %H:%M}"
+        f"{p.name}, changed {minute(p.stat().st_mtime)}"
         for p in found
         if p.suffix in kinds
     ]
@@ -398,6 +409,7 @@ ENTRIES = (
         "sessions",
         words=("disk", "space", "size", "large", "full"),
         by_user=NOTHING,
+        cards=("people-space",),
     ),
     setting(
         "storage",

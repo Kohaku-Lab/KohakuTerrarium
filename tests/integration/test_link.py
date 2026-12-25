@@ -9,6 +9,7 @@ import json
 import re
 import shlex
 import sys
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -45,6 +46,47 @@ def _script(creature, *answers: str) -> ScriptedLLM:
     llm = ScriptedLLM(list(answers))
     creature.agent.llm = creature.agent.controller.llm = llm
     return llm
+
+
+async def _woken_by_its_hook(agent: Machine, presence, say) -> None:
+    """It ends its turns and never waits by itself; KT says each time whether it hears."""
+
+    async def ends(hook) -> tuple[int, str]:
+        _, said = await asyncio.wait_for(hook.communicate(), 60)
+        return hook.returncode, said.decode("utf-8")
+
+    async def until(**facts) -> None:
+        await wait_until(
+            lambda: facts.items() <= presence().items(), timeout=20, what=str(facts)
+        )
+
+    # Another conversation in the same folder is left alone.
+    assert await ends(await agent.hook("Stop", "talk-2")) == (0, "")
+
+    hook = await agent.hook("Stop", "talk-1")
+    await until(waiting=True)
+    await say(json={"message": "柿子 first"})
+    code, said = await ends(hook)
+    assert code == 2 and "柿子 first" in said and "client.py send user" in said
+    await until(waiting=False, works=True, unheard=None)
+
+    # What was written meanwhile comes as soon as its turn is over, and only once.
+    await say(json={"message": "second"})
+    assert presence()["unheard"]
+    code, said = await ends(await agent.hook("Stop", "talk-1"))
+    assert code == 2 and "second" in said and "first" not in said
+    await until(unheard=None)
+
+    # Closed: at once nobody says that it listens, and what is written is not read.
+    hook = await agent.hook("Stop", "talk-1")
+    await until(waiting=True)
+    hook.kill()
+    await hook.wait()
+    await until(waiting=False, works=False)
+    await say(json={"message": "third"})
+    assert presence()["unheard"]
+    code, said = await ends(await agent.hook("SessionStart", "talk-1"))
+    assert code == 2 and "third" in said
 
 
 class TestLink:
@@ -122,7 +164,9 @@ class TestLink:
             assert code == 0 and "You are claude" in said and "(normal)" in said
             # It is told at once how to talk here, and nothing of managing the whole KT.
             assert "ask NAME" in said and "kt_set" not in said
-            assert "claude  normal  ada  seen 0 min ago" in (await user("list"))[1]
+            assert (
+                "claude  normal  ada  not listening since " in (await user("list"))[1]
+            )
 
             # It is a member everybody sees, marked as a guest.
             shown = (await http.get(f"/active/{graph_id}/creatures")).json()
@@ -141,7 +185,8 @@ class TestLink:
             diff = agent.folder / "fix.diff"
             diff.write_text("+ one\n")
             fix = ("ask", "user", "The fix is ready", "--show", "fix.diff")
-            code, said = await agent.run(*fix, "--yes", "I merge it")
+            merge = ("--yes", "I merge it", "--then", "git merge login-fix")
+            code, said = await agent.run(*fix, *merge)
             fix_id = re.search(r"q_[0-9a-f]{6}", said)[0]
             assert code == 0
             [asked] = await questions()
@@ -150,6 +195,7 @@ class TestLink:
                 await http.get(f"/{graph_id}/creatures/{guest_id}/history")
             ).json()
             [card] = history["questions"]
+            assert "git merge login-fix" in card["payload"]["prompt"]
             copy = await http.get(url + card["payload"]["show"][0]["url"])
             assert copy.content.split() == [b"+", b"one"]
             remark = {"place": "fix.diff:1", "text": "say why"}
@@ -202,6 +248,10 @@ class TestLink:
             assert guest_id not in engine._creatures
             assert (await agent.run("who"))[0] == 1
 
+            # In Claude Code it is woken by a hook that joining puts there.
+            settings = agent.is_claude("talk-1")
+            settings.parent.mkdir()
+            settings.write_text('{"permissions": {"allow": ["Read"]}}')
             code, text = await user("invite", "--privileged")
             [line] = re.findall(r"^  kt-link (join .*)$", text, re.MULTILINE)
             await post(
@@ -219,7 +269,7 @@ class TestLink:
             # It answers just that message; the creatures and it read the quote.
             code, sent = await agent.run("send", "#plans", "seen", "--reply", said_id)
             assert (code, sent.splitlines()[0]) == (0, "Sent to #plans.")
-            assert "Nothing wakes you yet" in sent
+            assert "Nothing wakes you yet" not in sent
             quote = '(in reply to human\'s message: "said while it was away")'
             await wait_until(
                 lambda: any(quote in str(m["content"]) for m in bob_model.call_log[-1]),
@@ -230,10 +280,16 @@ class TestLink:
             sent = (await agent.run("send", "#plans", "x", "--reply", "ffffff"))[1]
             assert "It quotes nothing: there is no message ffffff." in sent
 
-            # Words of the user name the question they may answer.
             [guest_id] = [
                 c.creature_id for c in engine.list_creatures() if c.name == "claude"
             ]
+            await _woken_by_its_hook(
+                agent,
+                engine.get_creature(guest_id).agent.presence,
+                partial(post, f"/{graph_id}/creatures/{guest_id}/chat"),
+            )
+
+            # Words of the user name the question they may answer.
             await agent.run(
                 "ask", "user", "Go on?", "--option", "Yes", "--option", "Later"
             )
@@ -255,6 +311,10 @@ class TestLink:
             await wait_until(lambda: len(engine.list_creatures()) == 3, interval=0.05)
             [again] = [c for c in engine.list_creatures() if c.name == "claude"]
             assert again.is_privileged
+            deadline = asyncio.get_running_loop().time() + 20
+            while not await questions():
+                assert asyncio.get_running_loop().time() < deadline
+                await asyncio.sleep(0.05)
 
             # What it asked before is still open, and answered now.
             guest_id = again.creature_id
@@ -272,9 +332,12 @@ class TestLink:
             await agent.run("ask", "user", "And now?")
             assert [asked["text"] for asked in await questions()] == ["And now?"]
             await wait_until(lambda: again.agent.presence()["waiting"], interval=0.05)
-            assert (await user("remove", "claude"))[1] == "claude is out.\n"
+            assert (await user("remove", "claude"))[1] == "claude is removed.\n"
             out, _ = await asyncio.wait_for(stand_in.communicate(), 60)
             assert stand_in.returncode == 1
+            assert json.loads(settings.read_text()) == {
+                "permissions": {"allow": ["Read"]}
+            }
             assert b"you need a new invitation" in out
             assert len(engine.list_creatures()) == 2
             assert (await user("list"))[1] == "Nobody was invited.\n"

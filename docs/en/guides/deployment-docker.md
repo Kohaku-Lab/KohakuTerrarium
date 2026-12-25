@@ -297,10 +297,13 @@ Generate the secret files on the host before bringing the stack up:
 
 ```bash
 mkdir -p secrets
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/host_token
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/admin_token
+openssl rand -hex 32 > secrets/host_token
+openssl rand -hex 32 > secrets/admin_token
 chmod 600 secrets/*
+sudo chown -R 1000 secrets     # KT runs as this user in the container
 ```
+
+KT has to be able to read these files; otherwise the tokens count as not set, and the log says so.
 
 Then open the page: it asks for the host token and lets you create the first administrator.
 The command line does the same:
@@ -320,7 +323,7 @@ frontend's connection state machine discovers what's enabled.
 ## Troubleshooting
 
 - **A worker is missing** from `/api/nodes` → check the worker
-  container logs for `lab-client: missing required configuration`
+  container logs for `This worker lacks:`
   (no token) or `connection refused` (wrong `KT_HOST_URL`).
 - **Host logs show repeated `rejecting client: auth failed`** → worker tokens diverge
   from the host's. Re-generate, re-distribute the file secret.

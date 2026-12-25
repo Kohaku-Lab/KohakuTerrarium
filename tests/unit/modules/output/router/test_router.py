@@ -1,15 +1,10 @@
-"""Which outputs get what: blocks, named outputs, observers and a router that is cut off."""
-
-import pytest
+"""Which outputs get what: named outputs, observers and a router that is cut off."""
 
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.parsing import (
     AssistantImageEvent,
-    BlockEndEvent,
-    BlockStartEvent,
     OutputCallEvent,
-    TextEvent,
 )
 from kohakuterrarium.testing.output import OutputRecorder
 
@@ -38,33 +33,6 @@ def _router(**kwargs):
     router = OutputRouter(default, **kwargs)
     router.add_secondary(observer)
     return router, default, observer
-
-
-@pytest.mark.parametrize(
-    "block, options, shown",
-    [
-        ("tool", {"suppress_tool_blocks": True}, ""),
-        ("tool", {"suppress_tool_blocks": False}, "inside"),
-        ("subagent", {}, ""),
-        ("subagent", {"suppress_subagent_blocks": False}, "inside"),
-        ("command", {}, ""),
-        ("output_discord", {}, ""),
-    ],
-)
-async def test_the_inside_of_a_block_is_hidden_from_the_user_only(
-    block, options, shown
-):
-    router, default, observer = _router(**options)
-    for event in (
-        TextEvent(text="a"),
-        BlockStartEvent(block_type=block),
-        TextEvent(text="inside"),
-        BlockEndEvent(block_type=block),
-        TextEvent(text="b"),
-    ):
-        await router.route(event)
-    assert default.stream_text == f"a{shown}b"
-    assert observer.stream_text.startswith("a") and observer.stream_text.endswith("b")
 
 
 async def test_a_named_output_gets_its_text_and_the_model_hears_how_it_went():

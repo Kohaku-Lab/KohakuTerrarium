@@ -16,7 +16,7 @@ import FlowHubNode from "@/features/graph/views/flow/FlowHubNode.vue"
 import FlowPrivilegedNode from "@/features/graph/views/flow/FlowPrivilegedNode.vue"
 import FlowStageNode from "@/features/graph/views/flow/FlowStageNode.vue"
 import FlowHost from "@/features/graph/views/shared/FlowHost.vue"
-import { backdropElements, edgeElement } from "@/features/graph/views/shared/elements"
+import { backdropElements, edgeElement, kindsOnce } from "@/features/graph/views/shared/elements"
 import { useLines } from "@/features/graph/live/useLines"
 import { useViewLayout } from "@/features/graph/live/useViewLayout"
 import { groupTitle } from "@/features/graph/graphTheme"
@@ -137,19 +137,21 @@ const nodes = computed(() => {
 })
 
 const edges = computed(() =>
-  lines.value
-    .filter((e) => !e.layoutOnly && boxes.value.has(e.source) && boxes.value.has(e.target))
-    .map((e) =>
-      edgeElement(e, {
-        ...drawnBy(e),
-        selected: props.view.selection?.id === e.id,
-        dimmed: isDim(e.id),
-        lit: !!hoverLit.value && hoverLit.value.has(e.id),
-        label: isLabelled(e) ? flowLabel(e) : "",
-        told: !!flowLabel(e) && !isLabelled(e),
-        menu: true,
-      }),
-    ),
+  kindsOnce(
+    lines.value
+      .filter((e) => !e.layoutOnly && boxes.value.has(e.source) && boxes.value.has(e.target))
+      .map((e) =>
+        edgeElement(e, {
+          ...drawnBy(e),
+          selected: props.view.selection?.id === e.id,
+          dimmed: isDim(e.id),
+          lit: !!hoverLit.value && hoverLit.value.has(e.id),
+          label: isLabelled(e) ? flowLabel(e) : "",
+          told: !!flowLabel(e) && !isLabelled(e),
+          menu: true,
+        }),
+      ),
+  ),
 )
 
 function nameOf(id) {

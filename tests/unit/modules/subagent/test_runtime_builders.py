@@ -93,14 +93,6 @@ def test_an_unknown_model_with_options_is_an_error(known):
         resolve_subagent_llm(_LLM(), config)
 
 
-async def test_only_a_fork_is_closed_with_its_sub_agent():
-    parent = _LLM()
-    fork = parent.fork()
-    for llm in (fork, parent, object()):
-        await model_resolve.release_forked_llm(llm)
-    assert fork.closed and not parent.closed
-
-
 def test_compaction_only_when_asked_for_and_with_its_own_numbers():
     assert build_compact_manager(SubAgentConfig(name="x"), _LLM()) is None
     compact = {

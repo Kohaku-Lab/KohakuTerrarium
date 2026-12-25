@@ -149,7 +149,6 @@ async def test_a_call_without_a_name_counts_too():
         (TriggerEvent(type=EventType.CHANNEL_MESSAGE, content="x"), True),
         (TriggerEvent(type=EventType.TIMER, content="x"), True),
         (create_tool_complete_event("job", "done"), False),
-        (TriggerEvent(type=EventType.SUBAGENT_OUTPUT), False),
         (None, False),
     ],
 )

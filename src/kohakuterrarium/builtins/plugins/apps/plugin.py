@@ -9,10 +9,16 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.apps.gems import GEMS_DOC, GEMS_TOPIC
+from kohakuterrarium.builtins.tools.canvas.call import SURFACES
+from kohakuterrarium.builtins.tools.canvas.hosts import DEFAULT_HOSTS, PRESETS
 from kohakuterrarium.builtins.tools.canvas.page import RENDERER
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.core.tools.gate import router_renderers, visible_tool_names
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+from kohakuterrarium.modules.plugin.option_validation import (
+    PluginOptionError,
+    validate_plugin_options,
+)
 from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 
 FULL_PAGE_PART = (
@@ -24,9 +30,9 @@ FULL_PAGE_PART = (
     "is a version."
 )
 WITH_INLINE_LINE = (
-    "When inline UI is not enough, use `canvas`: a full page, an app you "
-    "will change later, or results the user sends back. A small custom visual "
-    "stays inline as `html`."
+    "When inline UI is not enough, make a page too: an app you will change later, "
+    "or one that sends you what the user did. A small custom visual stays inline "
+    "as `html`."
 )
 
 # The tools whose result may be a drawing that only a file shows.
@@ -47,31 +53,54 @@ class AppsPlugin(BasePlugin):
     prompt_renderers = frozenset({"kt.ui", RENDERER})
     doc_prefix = "canvas"
 
-    def __init__(
-        self,
-        *,
-        allowed_hosts: Any = None,
-        default_surface: str = "canvas",
-        max_document_kb: int = 256,
-        options: dict[str, Any] | None = None,
-    ) -> None:
+    @classmethod
+    def option_schema(cls) -> dict[str, dict[str, Any]]:
+        return {
+            "allowed_hosts": {
+                "type": "list",
+                "item_type": "string",
+                "default": [DEFAULT_HOSTS],
+                "doc": (
+                    "Where pages may load scripts, styles and fonts from: host names, "
+                    f"or the groups {', '.join(PRESETS)}. Empty = from nowhere."
+                ),
+            },
+            "default_surface": {
+                "type": "enum",
+                "values": list(SURFACES),
+                "default": SURFACES[0],
+                "doc": "Where a new page opens: beside the chat, or in it.",
+            },
+            "max_document_kb": {
+                "type": "int",
+                "min": 1,
+                "default": 256,
+                "doc": "The largest page or document, in KB.",
+            },
+        }
+
+    def __init__(self, *, options: dict[str, Any] | None = None, **given: Any) -> None:
         super().__init__()
         self._context: PluginContext | None = None
-        opts = dict(options or {})
-        opts.setdefault("allowed_hosts", allowed_hosts)
-        opts.setdefault("default_surface", default_surface)
-        opts.setdefault("max_document_kb", max_document_kb)
-        self.tool = CanvasTool(
-            always_offered=False,
-            allowed_hosts=opts["allowed_hosts"],
-            default_surface=opts["default_surface"],
-            max_document_kb=opts["max_document_kb"],
-        )
-        self.options = {
-            "allowed_hosts": list(self.tool.allowed_hosts),
-            "default_surface": self.tool.default_surface,
-            "max_document_kb": self.tool.max_document_bytes // 1024,
-        }
+        self.tool = CanvasTool(always_offered=False)
+        self.set_options({**given, **(options or {})})
+
+    def set_options(self, values: dict[str, Any]) -> dict[str, Any]:
+        """Take the options that are usable together, or none of them."""
+        hosts = values.get("allowed_hosts")
+        if isinstance(hosts, str):
+            values = {**values, "allowed_hosts": [hosts]}
+        schema = self.option_schema()
+        cleaned = validate_plugin_options(self.name, values, schema)
+        defaults = {name: spec["default"] for name, spec in schema.items()}
+        chosen = {**defaults, **self.options, **cleaned}
+        chosen = {k: defaults[k] if v is None else v for k, v in chosen.items()}
+        try:
+            self.tool.configure({k: v for k, v in chosen.items() if v != defaults[k]})
+        except ValueError as exc:
+            raise PluginOptionError(str(exc)) from exc
+        self.options = chosen
+        return self.get_options()
 
     async def on_load(self, context: PluginContext) -> None:
         self._context = context

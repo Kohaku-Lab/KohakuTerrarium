@@ -1,12 +1,8 @@
 # builtins/tools/
 
-Built-in tool implementations. Each tool extends `BaseTool` and uses the
-`@register_builtin` decorator for automatic registration in the tool catalog.
-Add default tools to `builtins/tool_manifest.py`; lookup imports only the selected
-implementation. Package-level class exports load lazily, while catalog listing
-loads all default implementations and deferred extensions.
-The `__init__.py` imports every module to trigger registration and re-exports
-the public API from `builtins.tool_catalog`.
+Built-in tool implementations. Each tool extends `BaseTool` and is registered with
+`@register_builtin`. `builtins/tool_manifest.py` says where each one is, so that a lookup
+imports only the tool that is asked for.
 
 ## Layout
 
@@ -15,13 +11,14 @@ stay at the top level.
 
 | Path                         | Registered names / description                                                                                    |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `__init__.py`                | Imports all tools (triggers registration), re-exports catalog API                                                 |
+| `__init__.py` | The classes, loaded at first use; the catalog functions |
 | `registry.py`                | Backward-compatible re-exports from `builtins.tool_catalog`                                                       |
-| `files/`                     | `read`, `write`, `edit` (guard rails; exports `check_edit_guards` / `build_result_diff`), `multi_edit` (atomic or policy-driven batch of ordered edits), `glob`, `grep` (ripgrep-backed), `tree` (.gitignore-aware), `missing` (what they say about a path that is not there) |
+| `files/`                     | `read`, `write`, `edit` (refuses a file that was not read or changed since), `multi_edit` (atomic or policy-driven batch of ordered edits), `glob`, `grep` (ripgrep-backed), `tree` (.gitignore-aware), `missing` (what they say about a path that is not there) |
 | `bash/`                      | `bash` (shell commands) and its Windows backend                                                                   |
 | `notebook/`                  | `notebook_read` / `notebook_edit` (cell-aware Jupyter `.ipynb`), shared parsing and mutation `utils`              |
 | `web/`                       | `web_fetch` (`page/`: the page itself, an empty browser, the reader service; or direct DeepSeek Fetch), `web_search` (DuckDuckGo, Codex subscription, DeepSeek Search / legacy Responses), the DeepSeek adapter |
 | `media/`                     | `image_gen`, `video_gen`, `grok_image_gen`, `canvas_preview`                                                      |
+| `browser/`, `computer/`, `view/` | the tools of the plugins of these names: `browser_*`, `computer_look` / `computer_do`, `adjust_view` |
 | `canvas/`                    | `canvas` (`tool`): its arguments and former ones (`call`), `page`, `picture`, allowed `hosts`                     |
 | `python.py`                  | `python`: subprocess python execution                                                                             |
 | `memory.py`                  | `memory`: named notes that return word for word after compaction                                                  |
@@ -33,9 +30,9 @@ stay at the top level.
 | `search_history.py`           | `search_history`: FTS5 + semantic search over the current session's event log                                      |
 | `skill.py`                   | `skill`: load a named skill's full documentation                                                                  |
 | `delete_trigger.py`          | Remove an installed setup-able trigger                                                                            |
+| `arguments.py`, `network.py`, `waiting.py` | shared: reading arguments as models write them, the sandbox's network rules, a call that waits for the user |
 
-Graph management tools (`send_channel`, `group_send`, and the privileged
-`group_*` surface) are NOT here; they live in `terrarium/tools/`.
+The graph tools (`send_channel`, `group_*`) are in `terrarium/tools/`.
 
 ## Dependency direction
 

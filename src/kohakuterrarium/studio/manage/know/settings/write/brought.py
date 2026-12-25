@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from kohakuterrarium.core.config.mcp_shapes import known_entry
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.packages.installed.report import Report
 from kohakuterrarium.packages.locations import installed_name
@@ -195,6 +196,8 @@ def _add_server(given: Any) -> Changed | None:
     if not isinstance(given, dict) or not given.get("name"):
         raise InvalidRequestError("'add' is an object with the 'name' of the server")
     known = find_server(str(given["name"]))
+    if known is None:
+        given = known_entry(given)
     try:
         server = MCPServerRequest(**{**(known or {}), **given}).model_dump()
     except ValidationError as exc:
@@ -247,12 +250,12 @@ MCP = _actions(
     {
         "add": (
             "an object: name; command and args, or transport (streamable_http, sse) "
-            "and url; env, headers, connect_timeout. For a server that is there it changes these",
+            "and url; env, headers, cwd, connect_timeout. For a server that is there it changes these",
             _add_server,
         ),
         "remove": ("the name of a server", _remove_server),
     },
-    "Creatures that start from now on can use it.",
+    "Running creatures follow with their next message.",
 )
 
 __all__ = ["MARKETPLACES", "MCP", "PACKAGES"]

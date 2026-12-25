@@ -2,7 +2,9 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
-vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
+vi.mock("@/platform/i18n/i18n", () => ({
+  useI18n: () => ({ t: (key) => key, describe: (entry) => entry.description || "" }),
+}))
 
 const { compact } = await vi.hoisted(async () => ({ compact: (await import("vue")).ref(false) }))
 vi.mock("@/platform/device/useShellKind", () => ({ useShellKind: () => ({ compact }) }))
@@ -80,6 +82,26 @@ it("says of a linked folder only that something newer is out", () => {
   expect(mine.text()).not.toContain("library.update.to")
   expect(kept.find("[data-test=newer-than-link]").exists()).toBe(false)
   expect(kept.text()).toContain("library.update.to")
+})
+
+it("offers what the server knows to be newer, a repository without a number", () => {
+  const cloned = { ...PACKAGES[2], newer: { version: "", linked: false } }
+  const listed = { ...PACKAGES[2], name: "listed", newer: { version: "2.0.0", linked: false } }
+  const list = mount(InstalledPackagesAccordion, {
+    props: {
+      packages: [cloned, listed, PACKAGES[2]],
+      marketplaceByName: () => null,
+      updatingSet: new Set(),
+    },
+    global: {
+      stubs: { "el-collapse": { template: "<div><slot /></div>" }, "el-collapse-item": Row },
+    },
+  })
+  const said = list
+    .findAll("section")
+    .map((row) => row.find("[data-test=newer]"))
+    .map((chip) => (chip.exists() ? chip.text() : ""))
+  expect(said).toEqual(["library.update.newerState", "library.update.to", ""])
 })
 
 it("the local project is called that, without the marks of a package", () => {

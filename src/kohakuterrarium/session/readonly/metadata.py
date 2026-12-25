@@ -3,14 +3,15 @@
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
 from kohakuvault.errors import KohakuVaultError
 
 from kohakuterrarium.session.moved import followed_meta, keys_to_follow, only
 from kohakuterrarium.session.occupancy.gate import ResourceReleaseError, acquire_legacy
+from kohakuterrarium.session.store.records.secret_rows import shown_row
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.vault.lenient import is_damage, is_damaged_value
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.session.vault.read import open_read_table
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -115,12 +116,12 @@ class MetaTableRead:
                 for key in dict.fromkeys(self.keys):
                     found = self._selected(vault, key)
                     if found is not None:
-                        selected[key] = found[0]
+                        selected[key] = shown_row(key, found[0])
                 return selected
             rows = read_prefix(
                 vault, what="session metadata", on_unreadable=_without_damage
             )
-            return {key_text(key): value for key, value in rows}
+            return {key_text(key): shown_row(key, value) for key, value in rows}
         finally:
             try:
                 self.released = dispose(vault)

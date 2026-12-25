@@ -8,7 +8,12 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.jobs.label import make_job_label
-from kohakuterrarium.core.turn import Activity, AgentEventStream, TurnCapture
+from kohakuterrarium.core.turn import (
+    Activity,
+    AgentEventStream,
+    ReplyCapture,
+    TurnCapture,
+)
 from kohakuterrarium.core.agent.turn import run as agent_turn
 from kohakuterrarium.errors import TurnError
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
@@ -17,6 +22,7 @@ from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.parsing import SubAgentCallEvent
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 from tests.helpers.waiting import wait_until
@@ -264,6 +270,62 @@ class _BlockingTool(BaseTool):
             self.cancelled.set()
             raise
         return ToolResult(output="released")
+
+
+async def test_a_message_that_joined_a_timed_out_request_is_answered(tmp_path):
+    llm = _GatedLLM(gate_request=2, script=["[/owned_block][owned_block/]", "to both"])
+    agent = await _build(tmp_path, llm)
+    tool = _BlockingTool()
+    agent.add_tool(tool)
+    reply = ReplyCapture()
+    try:
+        slow = asyncio.create_task(
+            agent.run("THE REPORT", timeout=1.0, raise_on_error=False)
+        )
+        await asyncio.wait_for(tool.entered.wait(), 10)
+        agent.post_event(create_user_input_event("WHAT TIME IS IT"), capture=reply)
+        tool.release.set()
+        # Both are in the request that never comes back.
+        await asyncio.wait_for(llm.entered.wait(), 10)
+        assert "WHAT TIME IS IT" in str(llm.requests[-1])
+        assert (await asyncio.wait_for(slow, 10)).status == "timeout"
+        await asyncio.wait_for(agent.wait_until_settled(), 10)
+        assert len(llm.requests) == 3
+        last = llm.requests[-1][-1]["content"]
+        assert "THE REPORT" in last and "WHAT TIME IS IT" in last
+        assert reply.closed
+        said = []
+        while (chunk := reply.chunks.get_nowait()) is not None:
+            said.append(chunk)
+        assert "to both" in "".join(said)
+    finally:
+        tool.release.set()
+        llm.release.set()
+        await agent.stop()
+
+
+async def test_a_timeout_leaves_a_turn_that_is_somebody_elses(tmp_path):
+    llm = _GatedLLM(gate_request=2, script=[BACKGROUND_CALL, "half past two"])
+    agent = await _build(tmp_path, llm)
+    tool = _BlockingTool()
+    agent.add_tool(tool)
+    try:
+        settled = asyncio.create_task(
+            agent.run_until_settled("GO", timeout=1.0, raise_on_error=False)
+        )
+        await asyncio.wait_for(tool.entered.wait(), 10)
+        await wait_until(lambda: agent.is_processing is False, timeout=10)
+        other = asyncio.create_task(agent.inject_input("WHAT TIME IS IT"))
+        await asyncio.wait_for(llm.entered.wait(), 10)
+        assert (await asyncio.wait_for(settled, 20)).status == "timeout"
+        assert not llm.cancelled.is_set()
+        llm.release.set()
+        assert await asyncio.wait_for(other, 10)
+        assert agent.conversation_history[-1]["content"] == "half past two"
+    finally:
+        tool.release.set()
+        llm.release.set()
+        await agent.stop()
 
 
 async def test_queued_request_does_not_promote_active_direct_tool(tmp_path):
@@ -1056,22 +1118,14 @@ class _TurnCounter(BaseOutputModule):
         self.started.append(1)
 
 
-@pytest.mark.parametrize(("background_jobs", "passed"), [(True, None), (False, False)])
+@pytest.mark.parametrize("background_jobs", [True, False])
 async def test_background_jobs_off_starts_sub_agents_in_the_foreground(
-    tmp_path, background_jobs, passed
+    tmp_path, background_jobs
 ):
     agent = await _build(
         tmp_path, ScriptedLLM(["unused"]), background_jobs=background_jobs
     )
-    seen = []
-    pending = asyncio.create_task(asyncio.sleep(30))
-
-    async def spawn(event):
-        seen.append(event.args.get("run_in_background"))
-        agent.subagent_manager._tasks["agent_probe"] = pending
-        return "agent_probe", event.args.get("run_in_background", True)
-
-    agent.subagent_manager.spawn_from_event = spawn
+    agent.subagent_manager.register(SubAgentConfig(name="explore", tools=[]))
     handles, order = {}, []
     try:
         await agent._dispatch_subagent_event(
@@ -1080,11 +1134,7 @@ async def test_background_jobs_off_starts_sub_agents_in_the_foreground(
             handles,
             order,
             {},
-            True,
         )
-        assert seen == [passed]
-        assert ("agent_probe" in handles) is (not background_jobs)
+        assert bool(handles) is not background_jobs
     finally:
-        pending.cancel()
-        await asyncio.gather(pending, return_exceptions=True)
         await agent.stop()

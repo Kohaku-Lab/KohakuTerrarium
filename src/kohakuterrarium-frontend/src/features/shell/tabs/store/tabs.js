@@ -111,6 +111,12 @@ export const useTabsStore = defineStore("tabs", {
       chat: state.byId[`attach:${target}`],
       inspector: state.byId[`inspect:${target}`],
     }),
+    /** Whether the chat of session `target` is on the screen. */
+    showsSession: (state) => (target) =>
+      Boolean(target) &&
+      [state.activeId, ...Object.values(state.tabGroups).map((group) => group.activeId)].some(
+        (id) => state.byId[id]?.kind === "attach" && state.byId[id].target === target,
+      ),
     focusedGroup: (state) => state.tabGroups[state.focusedGroupId] ?? null,
     groupCount: (state) => Object.keys(state.tabGroups).length,
     /** Tab specs in a group, in the group's strip order. */
@@ -663,12 +669,16 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
-    /** Close the tabs of the saved session `name`, which was deleted. */
+    /** Close the tabs of the saved session `name`, which was deleted; whether there was one. */
     closeDeleted(name) {
+      let closed = false
       for (const tab of Object.values(this.byId)) {
         const shown = tab.kind === "session-viewer" ? tab.name : tab.saved_name || tab.target
-        if (SESSION_TABS.includes(tab.kind) && shown === name) this.closeTab(tab.id)
+        if (!SESSION_TABS.includes(tab.kind) || shown !== name) continue
+        this.closeTab(tab.id)
+        closed = true
       }
+      return closed
     },
 
     /** Refresh presentation fields without changing identity, placement, or focus. */

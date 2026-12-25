@@ -1,7 +1,7 @@
 <template>
   <div class="relative" data-project-drop-block :data-test="`project-${project.id}`" @dragover="emit('drag-over', $event, 'block')" @dragleave="emit('drag-leave', $event, 'block')" @drop="emit('drop-on', $event, 'block')">
     <span v-if="dropTarget?.zone === 'project'" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
-    <div class="group relative flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="tooltip" data-test="project-row" :draggable="!editingName" @dragstart="emit('drag-project', $event)" @dragover.stop="emit('drag-over', $event, 'header')" @dragleave.stop="emit('drag-leave', $event, 'header')" @drop.stop="emit('drop-on', $event, 'header')" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
+    <div class="group relative flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" role="group" :aria-label="projectLabel(project)" :title="tooltip" data-test="project-row" :draggable="!editingName" @dragstart="emit('drag-project', $event)" @dragover.stop="emit('drag-over', $event, 'header')" @dragleave.stop="emit('drag-leave', $event, 'header')" @drop.stop="emit('drop-on', $event, 'header')" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
       <span v-if="dropTarget?.zone !== 'project' && lineTarget && !lineTarget.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
       <span class="shrink-0" :class="[icon, project.exists === false ? 'text-coral' : 'text-warm-600 dark:text-warm-400']" />
       <InlineName defer-click class="min-w-0 truncate kt-text-body" :class="[projectAbove && !editingName ? '' : 'flex-1', project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200']" role="button" tabindex="0" :aria-expanded="expanded" data-test="project-name" @keydown.enter.space.self.prevent="projects.toggleExpanded(project.id)" :value="project.name" :rename="(name) => projects.rename(project.id, name)" @activate="projects.toggleExpanded(project.id)" @editing="editingName = $event" />
@@ -9,7 +9,7 @@
       <span v-if="isRemoteProject(project)" class="max-w-[45%] truncate kt-text-caption text-warm-500" data-test="project-machine">{{ project.node }}</span>
       <span v-if="project.pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" data-test="project-pinned" />
       <span v-if="project.running_count" class="shrink-0 flex items-center gap-1 kt-text-micro text-aquamarine-shadow dark:text-aquamarine-light" :title="t('lab.rail.projects.running', { n: project.running_count })" role="img" :aria-label="t('lab.rail.projects.running', { n: project.running_count })" data-test="project-running"><span class="w-1.5 h-1.5 rounded-full bg-aquamarine" />{{ project.running_count }}</span>
-      <span v-if="project.session_count !== project.running_count" class="shrink-0 kt-text-caption text-warm-500 tabular-nums group-hover:hidden group-focus-within:hidden" :title="t('lab.rail.projects.sessions', { n: project.session_count })" role="img" :aria-label="t('lab.rail.projects.sessions', { n: project.session_count })" data-test="project-count">{{ project.session_count }}</span>
+      <span v-if="project.session_count > (project.running_count || 0)" class="shrink-0 kt-text-caption text-warm-500 tabular-nums group-hover:hidden group-focus-within:hidden" :title="t('lab.rail.projects.sessions', { n: project.session_count })" role="img" :aria-label="t('lab.rail.projects.sessions', { n: project.session_count })" data-test="project-count">{{ project.session_count }}</span>
       <button v-if="project.hidden" type="button" class="shrink-0 kt-text-micro px-1 rounded text-iolite hover:bg-iolite/10" data-test="project-unhide" @click.stop="projects.unhide(project.id)">{{ t("lab.rail.projects.unhide") }}</button>
       <button type="button" class="shrink-0 w-4 h-4 project-more flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('lab.rail.projects.more')" data-test="project-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </div>
@@ -22,11 +22,11 @@
         <button type="button" class="underline" @click="projects.loadSessions(project.id, { force: true })">{{ t("common.retry") }}</button>
       </div>
       <div v-else-if="!entry?.loaded && !sessionRows.length" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic">{{ t("sessions.loading") }}</div>
-      <div v-else-if="!sessionRows.length" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic" data-test="project-sessions-empty">{{ t("lab.rail.projects.noSessions") }}</div>
+      <div v-else-if="!sessionRows.length" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic" data-test="project-sessions-empty">{{ hiddenHere ? t("marks.count", { n: hiddenHere }) : t("lab.rail.projects.noSessions") }}</div>
       <div v-for="row in sessionRows" :key="row.key" class="relative" @dragover.stop="emit('drag-over', $event, 'session', row)" @dragleave.stop="emit('drag-leave', $event, 'session', row)" @drop.stop="emit('drop-on', $event, 'session', row)">
         <span v-if="lineTarget?.key === row.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
-        <RailItem v-if="row.live" :instance="row.open" :label="row.label" :data-test="`project-session-${sessionSavedName(row) || row.open.id}`" @dragstart="emit('drag-session', $event, row)" />
-        <RailProjectSession v-else :session="row.session" :conversation="row.open" :deletable="!isRemoteProject(project)" @deleted="removeSession" @dragstart="emit('drag-session', $event, row)" />
+        <RailItem v-if="row.live" :instance="row.open" :session="row.session" :label="row.label" :data-test="`project-session-${sessionSavedName(row) || row.open.id}`" @dragstart="emit('drag-session', $event, row)" />
+        <RailProjectSession v-else :session="row.session" :conversation="row.open" deletable @deleted="removeSession" @dragstart="emit('drag-session', $event, row)" />
       </div>
     </div>
 
@@ -56,6 +56,8 @@ import { projectMenuItems } from "@/features/shell/rail/projectMenu"
 import { projectLabel } from "@/features/shell/store/projectName"
 import { newHereBlocker } from "@/features/shell/store/newHere"
 import { projectRowsFromCache, sessionDropAnchor, sessionSavedName } from "@/features/shell/rail/projectSessions"
+import { useShownMarks } from "@/features/shell/rail/useShownMarks"
+import { isPatient } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { buttonMenuAnchor, contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -88,6 +90,7 @@ const { t } = useI18n()
 const projects = useProjectsStore()
 const conversations = useConversationsStore()
 const cluster = useClusterStore()
+const marks = useShownMarks()
 const tabs = useTabsStore()
 const editingName = ref(false)
 // What tells it from another of its name; its machine stands beside it anyway.
@@ -99,11 +102,12 @@ useFloatingMenu({ backdropEl, menuEl, anchor: () => menuAt.value, onClose: () =>
 
 const expanded = computed(() => projects.isExpanded(props.project.id))
 const entry = computed(() => projects.sessions[props.project.id] || null)
-const sessionRows = computed(() => (expanded.value ? projectRowsFromCache(props.project.id, projects.sessions, conversations.ownRows, cluster.awayOf) : []))
+const sessionRows = computed(() => (expanded.value ? projectRowsFromCache(props.project.id, projects.sessions, conversations.ownRows, cluster.awayOf, marks.value) : []))
+const hiddenHere = computed(() => (entry.value?.rows || []).filter((row) => marks.value.isHidden(row.name)).length)
 const waiting = useWaiting()
 const asks = computed(() => {
   const ids = new Set(conversations.liveRows.filter((row) => row.project?.id === props.project.id).map((row) => row.runtime_id))
-  return waiting.items.value.filter((item) => ids.has(item.sessionId))
+  return waiting.elsewhere.value.filter((item) => !isPatient(item) && ids.has(item.sessionId))
 })
 const lineTarget = computed(() => {
   if (props.dropTarget?.zone !== "block") return props.dropTarget

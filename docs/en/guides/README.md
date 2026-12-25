@@ -23,7 +23,9 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Back up and move](back-up-and-move.md): copy KT, a new computer, folders that are somewhere else now.
 - [Cost](cost.md): what a session spends, and how to spend less.
 - [Terminal commands](terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
+- [KT in scripts](scripts.md): one task from a shell script, CI, cron or PowerShell, its answer and exit code.
 - [Terminal interface](ktui.md): the pages, keys and commands of ktui.
+- [Raise a creature](raising-creatures.md): say in Studio what a creature shall do, try it, say what was wrong, run it.
 - [Creatures](creatures.md): anatomy, inheritance, prompt files, tool/subagent wiring, packaging.
 - [Terrariums](terrariums.md): the runtime engine for solo and multi-creature graphs.
 - [Studio](studio.md): the management layer for catalog, identity, sessions, persistence, attach, and editors.
@@ -42,6 +44,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Browser](browser.md): the `browser` plugin: a real Chromium, its six tools, network policy, sandbox and permgate.
 - [Computer use](computer-use.md): screens for creatures: one of their own in Docker, in WSL or beside yours on Linux, Windows programs in the background, or an Android phone.
 - [Packages](packages.md): `kohaku.yaml` manifests, install modes, publishing.
+- [From 2.2 to 3.0](from-2-to-3.md): what an author changes in a package, creature or program written for 2.2.
 - [UI extensions](ui-extensions.md): package-owned settings/overlays, owner RPC, shared controls and observed session work.
 
 ## Multi-agent and composition
@@ -75,6 +78,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [App update](app-update.md): how the desktop app and the one-line install update themselves.
 - [Frontend layout](frontend-layout.md): the pages of a session in the web dashboard.
 - [Two conversations at once](multi-chat.md): a second conversation beside the first.
+- [Give a creature files](giving-files.md): what the model gets of pictures, documents and other files.
 - [Splitting tabs](split-tabs.md): several tabs side by side.
 - [Slash commands in the web chat](web-chat-slash-commands.md)
 - [CLI and UI equivalents](cli-and-ui-equivalents.md): every `kt` command and its place in the web interface.

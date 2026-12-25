@@ -1274,6 +1274,9 @@ class TestSessionIntegration:
         interrupted_text = "interrupted async response" * 512
         try:
             interrupted_output = SessionOutput("scribe", interrupted, None)
+            for _ in range(40):
+                await interrupted_output.write_stream("an answer that ended" * 30)
+            await interrupted_output.flush()
             for offset in range(0, len(interrupted_text), 512):
                 await interrupted_output.write_stream(
                     interrupted_text[offset : offset + 512]
@@ -1855,7 +1858,7 @@ class TestSessionIntegration:
             await switched.start()
             await switched.run("call echo while it is off")
             refusal = str(switch_llm.call_log[1])
-            assert "Tool 'echo' is turned off for this agent" in refusal
+            assert "The user turned 'echo' off" in refusal
             assert "echoed: while off" not in refusal
             assert switched.set_tool_enabled("echo", True) is True
             assert switched_store.state["plain:disabled_tools"] == "[]"
@@ -1969,7 +1972,9 @@ class TestSessionIntegration:
                     and m.get("tool_call_id") == "provider-bg"
                 ]
                 assert len(settled) == 1
-                assert settled[0]["content"] == "export test failed"
+                assert settled[0]["content"] == (
+                    "Error: Tool exited with code 1\nexport test failed"
+                )
                 assert settled[0]["metadata"]["tool_result_phase"] == "final"
                 await peer_agent.start()
                 assert peer_agent.compact_manager._compact_count == 1

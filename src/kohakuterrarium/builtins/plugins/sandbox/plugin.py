@@ -1,16 +1,14 @@
 """Enforce runtime-configurable file, network, tool, and subprocess policy.
 
-The sandbox remains a plugin: hooks gate known tools and any tool's declared
-``path_arguments`` and network use (``url_arguments``, ``network_hosts``,
-``network_access``), while runtime services provide the same policy boundary
-to subprocess-capable tools and to components that open connections or write
-files outside a tool call.
+The sandbox remains a plugin: hooks gate known tools and what any tool declares
+(``path_arguments``, ``url_arguments``, ``network_hosts``, ``network_access`` and
+``touches``), while runtime services provide the same policy boundary to
+subprocess-capable tools and to components that open connections, write files or
+start programs outside a tool call.
 """
 
-import asyncio
-import contextlib
 import os
-import shlex
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import Any
@@ -21,19 +19,24 @@ from kohakuterrarium.builtins.plugins.sandbox.confine import (
     confine_command,
     confinement_backend,
 )
-from kohakuterrarium.builtins.plugins.sandbox.roots import workspace_roots
-from kohakuterrarium.builtins.tools.files.glob import split_pattern
-from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
-    start_process_tree,
-    terminate_process_tree,
+from kohakuterrarium.builtins.plugins.sandbox.holding import gaps_of, limits_of_folder
+from kohakuterrarium.builtins.plugins.sandbox.policies import (
+    SandboxNetworkPolicy,
+    SandboxWritePolicy,
 )
+from kohakuterrarium.builtins.plugins.sandbox.roots import denied_paths, workspace_roots
+from kohakuterrarium.builtins.plugins.sandbox.running import (
+    may_use_network,
+    run_plain_subprocess as _run_plain_subprocess,
+    spawn_failure,
+)
+from kohakuterrarium.builtins.tools.files.glob import split_pattern
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
     PluginContext,
     PluginLockedError,
 )
-from kohakuterrarium.utils.host_api import ports as host_api_ports
 from kohakuterrarium.modules.sandbox.inherit import child_options
 from kohakuterrarium.modules.sandbox.parse import parse_profile
 from kohakuterrarium.modules.sandbox.presets import WORKSPACE
@@ -44,7 +47,9 @@ from kohakuterrarium.modules.sandbox.profile import (
     SandboxProfile,
     current_syscall,
 )
+from kohakuterrarium.utils.policies import FolderLimits
 from kohakuterrarium.modules.tool.base import resolve_tool_path
+from kohakuterrarium.utils.host_api import ports as host_api_ports
 from kohakuterrarium.utils.file.path import coerce_fs_path, real_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
@@ -75,22 +80,29 @@ NETWORK_TOOLS = {"web_search"}
 
 URL_EDGE_CHARS = "".join(map(chr, range(33)))  # C0 controls and space
 
-_CHUNK = 64 * 1024
+# The commands of an agent outside, which its own program runs.
+COMMAND_ARGS = {"bash": "command"}
 
 NETWORK_DENIED = "network access denied"
 HOST_API_DENIED = "is a KohakuTerrarium API server on this machine"
 DEFAULT_PORTS = {"http": 80, "https": 443, "ws": 80, "wss": 443}
 
 UNLOCK_ENV = SANDBOX_UNLOCK.name
+NO_KERNEL_RULE = "kernel sandbox is unavailable on this host"
 
 
 class SandboxPlugin(BasePlugin):
     """Enforce a hard sandbox policy through plugin hooks."""
 
     name = "sandbox"
-    description = "Hard sandbox policy for file/network/subprocess execution"
-    priority = 1
+    description = "Limits which files, hosts and programs the tools reach."
+    # Judges the arguments that other plugins leave, before permgate asks about them.
+    priority = 90
     inherit_fork_policy = True
+    guards_calls = True
+    # The rules of the creature hold for its sub-agents as they are at each call.
+    copied_to_subagents = False
+    joins_services = True
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
@@ -215,6 +227,7 @@ class SandboxPlugin(BasePlugin):
         self._network_allowlist: set[str] = set()
         self._network_policy = SandboxNetworkPolicy(self)
         self._write_policy = SandboxWritePolicy(self)
+        self._joined: SandboxPlugin | None = None
         self.refresh_options()
 
     async def on_load(self, context: PluginContext) -> None:
@@ -315,7 +328,30 @@ class SandboxPlugin(BasePlugin):
         for path in _iter_tool_paths(tool_name, args, cwd, declared):
             self._check_path(tool_name, path.path, path.operation, cwd)
         self._check_network_tool(tool_name, tool, args)
+        self._check_touches(tool_name, tool, args, context, cwd)
+        if kwargs.get("harness") and tool_name in COMMAND_ARGS:
+            text = str(args.get(COMMAND_ARGS[tool_name]) or "")
+            self._judge_command([tool_name, "-c", text], held=False)
         return None
+
+    def _check_touches(
+        self, tool_name: str, tool: Any, args: dict, context: Any, cwd: Path
+    ) -> None:
+        """Hold what a call says it reaches to the rules of the built-in tools."""
+        touches = getattr(tool, "touches", None)
+        for kind, what in (touches(args, context) or ()) if callable(touches) else ():
+            match kind:
+                case "read" | "write":
+                    self._check_path(tool_name, _resolve(str(what), cwd), kind, cwd)
+                case "url":
+                    self._check_network(tool_name, _network_url(str(what)))
+                case "command":
+                    held = confinement_backend() is not None
+                    self._judge_command(list(what), held=held)
+                case "program":
+                    self._judge_command(list(what))
+                case _:
+                    raise ValueError(f"{tool_name}: touches() has no kind {kind!r}")
 
     def _lookup_tool(self, tool_name: str) -> Any:
         """Find the host agent's tool by name when the hook got no instance."""
@@ -326,14 +362,36 @@ class SandboxPlugin(BasePlugin):
         return registry.get_tool(tool_name)
 
     def runtime_services(self, context: Any) -> dict[str, Any]:
-        """Expose the subprocess runner and the policy services while enabled."""
+        """Expose the subprocess runner and the policy services while enabled.
+
+        In a sub-agent whose creature has a sandbox too, those of both together.
+        """
         if not self._enabled:
             return {}
+        around = getattr(context, "runtime_services", None) or {}
+        outer = around.get("subprocess_runner")
+        if outer is self._joined and outer is not None:
+            return outer.runtime_services(None)
+        if isinstance(outer, SandboxPlugin) and outer is not self:
+            return self._joined_services(outer, context)
         return {
             "subprocess_runner": self,
             "network_policy": self._network_policy,
             "write_policy": self._write_policy,
         }
+
+    def _joined_services(self, outer: "SandboxPlugin", context: Any) -> dict[str, Any]:
+        """The services of a sandbox that holds to the tighter of both on every axis."""
+        if self._audit:
+            return {}
+        if outer._audit:
+            return self.runtime_services(None)
+        folder = str(_context_cwd(context, self._context))
+        options = outer.options_for_child(self.options, folder, active=True)
+        if self._joined is None or self._joined.options != options:
+            self._joined = SandboxPlugin(options)
+        self._joined._context = outer._context
+        return self._joined.runtime_services(None)
 
     async def run_subprocess_exec(
         self,
@@ -360,12 +418,7 @@ class SandboxPlugin(BasePlugin):
                 input_data=input_data,
                 max_output_bytes=max_output_bytes,
             )
-        if self._profile.syscall == "pure":
-            self._violate("syscall", "spawn", "subprocess execution is denied")
-        if self._profile.syscall == "fs" and self._profile.fs_write == "deny":
-            self._violate("syscall", "spawn", "read-only subprocess is denied")
-        if self._profile.network == "deny" and _argv_may_use_network(argv):
-            self._violate("network", " ".join(argv), "network command denied")
+        self._judge_command(argv, shown=" ".join(argv))
         command = self._confine(argv, cwd if workspace is None else workspace)
         try:
             return await _run_plain_subprocess(
@@ -380,20 +433,83 @@ class SandboxPlugin(BasePlugin):
         except OSError as exc:
             if command.backend is None:
                 raise
-            raise PluginBlockError(_spawn_failure(command, exc)) from exc
+            raise PluginBlockError(spawn_failure(command, exc)) from exc
         finally:
             command.close()
 
-    def _confine(self, argv: list[str], folder: str | Path | None) -> ConfinedCommand:
+    def _judge_command(
+        self, argv: list[str], *, shown: str = "", held: bool = True
+    ) -> None:
+        """Hold a command to the rules about programs and the network.
+
+        It is ``held`` unless it runs here where no kernel rule can hold its writes.
+        """
+        if self._profile.syscall == "pure":
+            self._violate("syscall", "spawn", "subprocess execution is denied")
+        if self._profile.syscall == "fs" and self._profile.fs_write == "deny":
+            self._violate("syscall", "spawn", "read-only subprocess is denied")
+        if self._profile.network == "deny" and may_use_network(argv):
+            shown = shown or " ".join(argv[:1])
+            self._violate("network", shown, "network command denied")
+        if not held and self._os_enforce == "require":
+            self._violate("syscall", "spawn", NO_KERNEL_RULE)
+
+    def confined(
+        self,
+        argv: list[str],
+        folder: str | Path | None,
+        *,
+        write_allow: Sequence[str] = (),
+    ) -> list[str]:
+        """See :class:`~kohakuterrarium.utils.policies.ProgramPolicy`."""
+        if not self._enabled:
+            return argv
+        self._judge_command(argv)
+        return self._confine(argv, folder, own=write_allow, started_elsewhere=True).argv
+
+    def limits_for(self, folder: Path | None) -> FolderLimits:
+        """See :class:`~kohakuterrarium.utils.policies.ProgramPolicy`."""
+        if not self._enabled or self._audit:
+            return FolderLimits()
+        cwd = self._live_cwd()
+        denied = [_configured(one, cwd) for one in denied_paths(self._profile)]
+        enforced = self._os_enforce != "off" and confinement_backend() is not None
+        rules = (self._profile.fs_write, *map(str, denied), *self._write_allow, cwd)
+        return limits_of_folder(
+            folder,
+            network=self._profile.network != "deny",
+            refuses=lambda path, operation: self._path_denials(path, operation, cwd),
+            denied=map(real_path, denied),
+            confined=self._os_enforce == "require",
+            rules="\n".join(map(str, rules)) if enforced else "",
+        )
+
+    def gaps(self) -> list[dict[str, Any]]:
+        """What this sandbox does not hold back, for the pages that show it."""
+        if not self._enabled:
+            return []
+        profile = self._profile
+        return gaps_of(
+            self._context.host_agent if self._context is not None else None,
+            commands=profile.syscall != "pure"
+            and not (profile.syscall == "fs" and profile.fs_write == "deny"),
+            writes_free=self.leaves_commands_free(),
+        )
+
+    def _confine(
+        self,
+        argv: list[str],
+        folder: str | Path | None,
+        own: Sequence[str] = (),
+        started_elsewhere: bool = False,
+    ) -> ConfinedCommand:
         """Wrap ``argv`` so the kernel enforces the write policy, when it can."""
         if self._audit or self._os_enforce == "off":
             return ConfinedCommand(argv)
         backend = confinement_backend()
         if backend is None:
             if self._os_enforce == "require":
-                self._violate(
-                    "syscall", "spawn", "kernel sandbox is unavailable on this host"
-                )
+                self._violate("syscall", "spawn", NO_KERNEL_RULE)
             return ConfinedCommand(argv)
         workspace = (
             Path(folder).resolve()
@@ -406,7 +522,9 @@ class SandboxPlugin(BasePlugin):
             self._profile,
             workspace,
             write_allow=self._write_allow,
+            own=tuple(own),
             closed_ports=self._closed_ports(),
+            started_elsewhere=started_elsewhere,
         )
 
     def _closed_ports(self) -> tuple[int, ...]:
@@ -602,64 +720,6 @@ class SandboxPlugin(BasePlugin):
         raise PluginBlockError(full)
 
 
-class SandboxNetworkPolicy:
-    """Live network rules of a sandbox plugin, published as ``network_policy``.
-
-    For components that open connections outside the tool hooks, such as a
-    filtering proxy or a ``network_access`` tool. The plugin publishes this one
-    instance for its life and every access reads its current options, so a
-    held instance follows ``set_options``; a plugin-manager disable leaves it
-    on the last options. ``check(host, port)`` returns ``None`` to allow or a
-    short reason to refuse; in audit mode it logs the violation and allows.
-    ``mode`` is the network level in force; ``judges_hosts`` is false while every
-    host may be reached; ``opens_own_servers`` is the ``host_api`` option.
-    ``requires_os_confinement`` is true while
-    ``os_enforce=require`` is enforced: a process launched outside
-    ``run_subprocess_exec`` would escape the kernel confinement it demands.
-    """
-
-    def __init__(self, plugin: SandboxPlugin) -> None:
-        self._plugin = plugin
-
-    def check(self, host: str, port: int) -> str | None:
-        return self._plugin.check_host(host, port)
-
-    @property
-    def mode(self) -> str:
-        return self._plugin.network_mode()
-
-    @property
-    def judges_hosts(self) -> bool:
-        return self._plugin.judges_hosts()
-
-    @property
-    def opens_own_servers(self) -> bool:
-        return self._plugin.opens_own_servers()
-
-    @property
-    def requires_os_confinement(self) -> bool:
-        return self._plugin.requires_os_confinement()
-
-
-class SandboxWritePolicy:
-    """Live file-write rules of a sandbox plugin, published as ``write_policy``.
-
-    For components that write files outside the tool hooks, such as a browser
-    saving a download. ``check(path)`` gives the decision a write tool's path
-    argument gets, from the current options: ``None`` to allow or a short
-    reason to refuse (audit mode logs and allows). A relative path resolves
-    against the host agent's current working directory, or the directory the
-    plugin was loaded with when the host has no agent. Held like
-    ``network_policy``: one instance for the plugin's life.
-    """
-
-    def __init__(self, plugin: SandboxPlugin) -> None:
-        self._plugin = plugin
-
-    def check(self, path: str | Path) -> str | None:
-        return self._plugin.check_write(path)
-
-
 @dataclass(slots=True)
 class _ToolPath:
     path: Path
@@ -769,104 +829,3 @@ def _is_relative_to(path: Path, base: Path) -> bool:
         return True
     except ValueError:
         return False
-
-
-def _argv_may_use_network(argv: list[str]) -> bool:
-    network_bins = {
-        "curl",
-        "wget",
-        "git",
-        "pip",
-        "pip3",
-        "npm",
-        "pnpm",
-        "yarn",
-        "uv",
-        "python",
-        "python3",
-    }
-    first = Path(argv[0]).name if argv else ""
-    joined = " ".join(shlex.quote(a) for a in argv)
-    return first in network_bins or "://" in joined
-
-
-def _spawn_failure(command: ConfinedCommand, exc: OSError) -> str:
-    """The sandbox error for a confined command the OS refused to start."""
-    grants = (
-        f" with {command.grant_count} write grants"
-        if command.grant_count is not None
-        else ""
-    )
-    return (
-        f"SandboxError[spawn]: cannot start the {command.backend}-confined "
-        f"command{grants}: {exc}"
-    )
-
-
-async def _run_plain_subprocess(
-    argv: list[str],
-    *,
-    cwd: str | Path | None,
-    env: dict[str, str] | None,
-    timeout: float | None,
-    input_data: bytes | None,
-    max_output_bytes: int | None,
-    pass_fds: tuple[int, ...] = (),
-) -> dict[str, Any]:
-    """Run a subprocess and return bounded byte streams and timeout state."""
-    spawn_kwargs: dict[str, Any] = {"pass_fds": pass_fds} if pass_fds else {}
-    process = await start_process_tree(
-        *argv,
-        cwd=str(cwd) if cwd is not None else None,
-        env=env,
-        stdin=asyncio.subprocess.PIPE if input_data is not None else None,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-        **spawn_kwargs,
-    )
-    stdout, stderr = bytearray(), bytearray()
-    late = False
-    try:
-        work = _talk(process, input_data, stdout, stderr)
-        await asyncio.wait_for(work, timeout=timeout if timeout else None)
-    except asyncio.CancelledError:
-        await terminate_process_tree(process)
-        raise
-    except asyncio.TimeoutError:
-        await terminate_process_tree(process)
-        late = True
-    if max_output_bytes and len(stdout) + len(stderr) > max_output_bytes:
-        stdout = stdout[:max_output_bytes]
-        stderr = stderr[: max(0, max_output_bytes - len(stdout))]
-    return {
-        "returncode": 124 if late else process.returncode,
-        "stdout": bytes(stdout),
-        "stderr": bytes(stderr),
-        "timed_out": late,
-    }
-
-
-async def _talk(
-    process: asyncio.subprocess.Process,
-    input_data: bytes | None,
-    stdout: bytearray,
-    stderr: bytearray,
-) -> None:
-    """Give the process its input, and take its output until it ends."""
-
-    async def take(stream: asyncio.StreamReader, into: bytearray) -> None:
-        while chunk := await stream.read(_CHUNK):
-            into += chunk
-
-    async def give() -> None:
-        if process.stdin is None:
-            return
-        with contextlib.suppress(BrokenPipeError, ConnectionResetError):
-            process.stdin.write(input_data or b"")
-            await process.stdin.drain()
-        process.stdin.close()
-
-    await asyncio.gather(
-        give(), take(process.stdout, stdout), take(process.stderr, stderr)
-    )
-    await process.wait()

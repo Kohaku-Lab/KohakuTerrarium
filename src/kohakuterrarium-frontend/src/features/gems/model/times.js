@@ -2,6 +2,7 @@
 
 import { clockTime } from "@/platform/time/clockTime"
 import { dateText } from "@/platform/time/dateText"
+import { WEEKDAYS, daysText } from "@/platform/time/dayNames"
 
 const DAY_MS = 86400000
 
@@ -30,8 +31,8 @@ export function whenNext(seconds, t, locale, now = new Date()) {
 export function ruleText(rule, t, locale, now = new Date()) {
   if (!rule) return ""
   if (rule.kind === "once") return whenNext(rule.at, t, locale, now)
-  if (rule.kind !== "weekly") return t(`gems.rule.${rule.kind}`, { time: rule.at })
-  // 2024-01-01 was a Monday, the server's day 0.
-  const day = dateText(new Date(2024, 0, 1 + (rule.day || 0)), { weekday: "long" }, locale)
-  return t("gems.rule.weekly", { day, time: rule.at })
+  if (!["weekly", "monthly"].includes(rule.kind))
+    return t(`gems.rule.${rule.kind}`, { time: rule.at })
+  const days = rule.days || [WEEKDAYS[rule.day || 0]]
+  return `${daysText(days, t, locale)} ${rule.at}`
 }

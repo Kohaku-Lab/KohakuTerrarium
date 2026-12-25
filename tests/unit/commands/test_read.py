@@ -48,9 +48,9 @@ def jobs():
 
 
 ENDS = [
-    (JobState.DONE, {"output": "at last"}, "## j - DONE\nat last"),
-    (JobState.DONE, {}, "## j - DONE (no output)"),
-    (JobState.ERROR, {"output": "", "error": "broke"}, "## j - ERROR\nbroke"),
+    (JobState.DONE, {"output": "at last"}, "## j - OK\nat last"),
+    (JobState.DONE, {}, "## j - OK"),
+    (JobState.ERROR, {"output": "", "error": "broke"}, "## j - ERROR\nError: broke"),
 ]
 
 

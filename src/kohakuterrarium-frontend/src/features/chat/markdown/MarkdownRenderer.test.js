@@ -1,11 +1,32 @@
 import { mount } from "@vue/test-utils"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { closeImageLightbox } from "@/platform/links/imageLightbox"
 
+import { loadCommon } from "./codeHighlight.js"
 import MarkdownRenderer from "./MarkdownRenderer.vue"
+import { loadMath, mathParts } from "./math.js"
+
+it("colors code and sets formulas once their parts are here, in the texts that have some", async () => {
+  expect(mathParts.value).toBeNull()
+  const shown = (content) => mount(MarkdownRenderer, { props: { content } })
+  const [plain, price, both] = [
+    shown("no formula"),
+    shown("costs $5"),
+    shown("so $x^2$\n\n```js\nconst y = 1\n```"),
+  ]
+  expect(both.text()).toContain("so $x^2$")
+  expect(both.text()).toContain("const y = 1")
+  const kept = plain.find("p").element
+  await vi.waitFor(() => expect(both.find(".katex").exists()).toBe(true), 10000)
+  await vi.waitFor(() => expect(both.find(".hljs-keyword").exists()).toBe(true), 10000)
+  expect(price.text()).toBe("costs $5")
+  expect(plain.find("p").element).toBe(kept)
+})
 
 describe("MarkdownRenderer streaming", () => {
+  beforeAll(() => Promise.all([loadMath(), loadCommon()]))
+
   beforeEach(() => {
     vi.useFakeTimers()
   })
@@ -101,6 +122,30 @@ describe("MarkdownRenderer streaming", () => {
     // The untouched leading paragraph must survive byte-for-byte across the
     // stream — that stability is what keeps incremental rendering correct.
     expect(after).toContain("<p>intro</p>")
+  })
+
+  it("leaves what is finished in the page while the text goes on", async () => {
+    const start = "- a list\n\n![x](/a.png)\n\n```js\nconst a = 1\n```\n\n"
+    const wrapper = mount(MarkdownRenderer, { props: { content: `${start}The last` } })
+    await vi.advanceTimersByTimeAsync(200)
+    const find = (selector) => wrapper.element.querySelector(selector)
+    const [list, picture, code, tail] = ["ul", "img", ".code-block", "p:last-child"].map(find)
+    const words = tail.firstChild
+
+    await wrapper.setProps({ content: `${start}The last words **stay**\n\nand more` })
+    await vi.advanceTimersByTimeAsync(200)
+
+    expect(find("ul")).toBe(list)
+    expect(find("img")).toBe(picture)
+    expect(find(".code-block")).toBe(code)
+    expect(wrapper.element.contains(tail)).toBe(true)
+    expect(tail.firstChild).toBe(words)
+    expect(tail.innerHTML).toBe("The last words <strong>stay</strong>")
+    expect(wrapper.element.lastElementChild.textContent).toBe("and more")
+
+    await wrapper.setProps({ content: "Something else" })
+    await vi.advanceTimersByTimeAsync(200)
+    expect(wrapper.element.innerHTML.trim()).toBe("<p>Something else</p>")
   })
 
   it.each([

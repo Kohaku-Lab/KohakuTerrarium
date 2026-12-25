@@ -70,6 +70,7 @@ _REFUSED = [
     "400 PUT /api/sessions/graph/creatures/alpha/native-tool-options",
     "409 POST /api/sessions/graph/creatures/alpha/messages/0/edit",
     "404 POST /api/sessions/graph/creatures/alpha/tasks/nonexistent/stop",
+    "400 POST /api/sessions/active/graph/creatures/alpha/look",
     "404 DELETE /api/sessions/active/agents/bravo",
     "404 DELETE /api/sessions/active/graph",
 ]
@@ -972,10 +973,21 @@ async def _drive_journey(
             ),
             timeout=OP_TIMEOUT,
         )
+        # Written before the page knows: it sends that again once it came back.
+        early = {"type": "input", "content": "hi", "event_id": "early"}
+        answers = []
         try:
-            await asyncio.wait_for(page.wait_closed(), OP_TIMEOUT)
-        except asyncio.TimeoutError:
+            await page.send(json.dumps({**early, "target": b_name}))
+            async with asyncio.timeout(OP_TIMEOUT):
+                async for frame in page:
+                    answers.append(json.loads(frame))
+        except (asyncio.TimeoutError, ConnectionClosed):
             pass
+    bugs.check(
+        "9 what is written to the part that has just come is not refused",
+        not [one for one in answers if one.get("type") == "error"],
+        str(answers),
+    )
     bugs.check(
         "9 an open chat is told that the session got a part on another machine",
         (page.close_code, page.close_reason) == (1012, "team changed"),
@@ -2996,7 +3008,8 @@ async def _drive_journey(
             f"{rr.status_code} {rr.text[:300]}",
         )
 
-    # === 29c5. The user renames alpha; its machine and the graph follow ===
+    # === 29c5. The user renames alpha and gives it another look; its machine
+    # and the graph follow ===
     async with bugs.step("29c5 rename a creature on a worker"):
         by_id = f"/api/sessions/active/agents/{a_id}/rename"
         in_session = f"/api/sessions/active/{graph_a}/creatures/{a_id}/rename"
@@ -3021,6 +3034,25 @@ async def _drive_journey(
                 and by_name.status_code == 200,
                 f"{rr.status_code} {rr.text[:300]} graph={shown} {by_name.text}",
             )
+
+        in_session = f"/api/sessions/active/{graph_a}/creatures/{a_id}/look"
+        refused = await host.http.post(in_session, json={"look": "nobody"})
+        rr = await host.http.post(in_session, json={"look": "kohaku"})
+        graphs = (await host.http.get("/api/runtime/graph")).json()["graphs"]
+        shown = [
+            c["look"]
+            for graph in graphs
+            for c in graph["creatures"]
+            if c["creature_id"] == a_id
+        ]
+        bugs.check(
+            "29c5 alpha has the look the user chose on its machine and here",
+            refused.status_code == 400
+            and rr.status_code == 200
+            and w1.engine.get_creature(a_id).look == "kohaku"
+            and shown == ["kohaku"],
+            f"{refused.text[:300]} {rr.status_code} {rr.text[:300]} graph={shown}",
+        )
 
     # === 29d. /disconnect via unified topology endpoint ==========
     async with bugs.step("29d unified /disconnect alpha → bravo"):

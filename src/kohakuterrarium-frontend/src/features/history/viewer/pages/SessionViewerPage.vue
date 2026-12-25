@@ -56,14 +56,17 @@
 
 <script setup>
 import { computed, onUnmounted, provide, ref, watch } from "vue"
+import { ElMessage } from "element-plus"
 
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useSessionMachine } from "@/features/cluster/away/useSessionMachine"
+import { forgetSaved } from "@/features/history/list/deletion/forgetSaved"
 import { historyRow } from "@/features/history/list/historyRows"
 import SessionDetail from "@/features/history/viewer/SessionDetail.vue"
 import SessionTreePane from "@/features/history/viewer/SessionTreePane.vue"
 import ResumeBar from "@/features/history/viewer/pages/ResumeBar.vue"
+import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { provideScope } from "@/platform/scope/useScope"
 import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/features/shell/store/useSavedSessionTitle"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
@@ -75,6 +78,7 @@ import { nameList } from "@/platform/i18n/nameList"
 import { dateText } from "@/platform/time/dateText"
 import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const { t } = useI18n()
 const props = defineProps({
@@ -134,6 +138,19 @@ watch(
   () => Boolean(savedRow.value),
   (listed) => listed && gone.value && detail.load(sessionName.value),
 )
+/** What another window did to it: its new name, or that it was deleted, which closes its tab. */
+const openedWith = getRuntimeScope()
+async function readAgain() {
+  const name = sessionName.value
+  const called = displayName.value
+  if (props.live || away.value || openedWith !== getRuntimeScope() || detail.name !== name || !["success", "error"].includes(detail.metaStatus)) return
+  await detail.loadMeta()
+  if (sessionName.value !== name) return
+  if (gone.value) {
+    if (forgetSaved([name])) ElMessage.info(t("sessions.deletedNamed", { name: called }))
+  } else if (displayName.value !== called) useTabsStore().renameSavedViewer(name, displayName.value)
+}
+useServerChanged(["saved_sessions"], readAgain)
 /** How many creatures the head of the page names. */
 const SHOWN = 3
 /** What is not there of a team on several machines. */

@@ -25,6 +25,11 @@ from kohakuterrarium.builtins.ktui.asked.card import (
 )
 from kohakuterrarium.builtins.ktui.change import Line, change_lines
 from kohakuterrarium.builtins.ktui.format import headed, one_line
+from kohakuterrarium.builtins.ktui.questions import (
+    is_approval,
+    said_options,
+    said_prompt,
+)
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent
 
@@ -43,17 +48,6 @@ DECLINING = (
     "skip",
 )
 TITLE_LIMIT = 70
-ALLOW = "Allow tool: {tool}?"
-ALLOW_SUB = "Allow tool: {tool}? (sub-agent {name})"
-# what the answers of a tool approval say, by the id of the option
-ANSWERS = {
-    "allow_once": "Allow once",
-    "allow_session": "Always allow {tool} in this session",
-    "deny": "Deny",
-    "never_ask": "Allow everything, never ask again",
-}
-# what an answer for the session holds for when it is more than one tool
-FAMILIES = {"browser_*": "all browser tools", "computer_*": "all computer tools"}
 
 
 @dataclass
@@ -100,19 +94,12 @@ class Pending:
         payload = self.event.payload or {}
         if self.spec is not None:
             return str(payload.get("title") or "")
-        if self._is_approval:
-            by = payload.get("subagent") or ""
-            return say(ALLOW_SUB if by else ALLOW, tool=payload["tool"], name=by)
-        text = payload.get("prompt") or payload.get("title") or ""
+        text = said_prompt(payload) or payload.get("title") or ""
         return str(text).strip() or self.event.type
 
     @property
     def _is_approval(self) -> bool:
-        payload = self.event.payload or {}
-        offered = payload.get("options") or []
-        return bool(payload.get("tool")) and any(
-            option.get("id") == "allow_once" for option in offered
-        )
+        return is_approval(self.event.payload or {})
 
     @property
     def title(self) -> str:
@@ -183,7 +170,7 @@ class Pending:
         payload = self.event.payload or {}
         match self.event.type:
             case "confirm" if self._is_approval:
-                return [self._approval_option(o) for o in payload["options"]]
+                return said_options(payload)
             case "confirm":
                 return list(payload.get("options") or []) or [
                     {"id": "confirm", "label": say("Yes"), "style": "primary"},
@@ -209,23 +196,12 @@ class Pending:
         picked = chosen if isinstance(chosen, list) else [chosen]
         return ", ".join(labels.get(one, str(one)) for one in picked)
 
-    def _approval_option(self, option: dict) -> dict:
-        payload = self.event.payload or {}
-        said = ANSWERS.get(option.get("id"))
-        if option.get("id") == "allow_session" and payload.get("subagent"):
-            said = say("Always allow {tool} in this run")
-        tool = payload["tool"]
-        if option.get("id") == "allow_session":
-            tool = payload.get("always") or tool
-            tool = say(FAMILIES[tool]) if tool in FAMILIES else tool
-        return {**option, "label": say(said, tool=tool)} if said else option
-
     def hold_call(self, asks: bool) -> None:
         """Whether the call it is about, or the one that asks it, waits for the answer."""
         job = self.view.job(str((self.event.payload or {}).get("job_id") or ""))
         if job is not None and job.ended is None:
             job.now(asks=asks)
-            self.view.render("tool_asks", job.job_id, asks)
+            self.view.tell_wait(job)
 
     def deadline(self) -> str:
         """The time it waits until, such as ``14:02:31``; nothing without a limit."""
@@ -234,16 +210,16 @@ class Pending:
         left = self.event.timeout_s - (time.monotonic() - self.created)
         return f"{datetime.now() + timedelta(seconds=left):%H:%M:%S}"
 
-    def head(self, place: str = "") -> str:
+    def head(self, who: str = "", place: str = "") -> str:
         """The title of its dialog: what is asked, who asks and which one of how many it is."""
-        titled = self.title + (f"  ({self.view.name})" if self.view.name else "")
+        titled = self.title + (f"  ({who})" if who else "")
         return f"{titled} · {place}" if place else titled
 
-    def dialog(self, clipped: bool, place: str = "") -> Card | Picker | Prompt:
+    def dialog(self, clipped: bool, head: str = "") -> Card | Picker | Prompt:
         """The dialog that answers it; ``clipped``: its notice does not show all of it,
-        ``place`` as for :meth:`head`."""
+        ``head`` is what :meth:`head` returned."""
         payload = self.event.payload or {}
-        titled = self.head(place)
+        titled = head or self.head()
         if self.spec is not None and not self.in_words:
             return asked.dialog(self.spec, titled, clipped, len(self.remarks))
         if self.spec is not None:

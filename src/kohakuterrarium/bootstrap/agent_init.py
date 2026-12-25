@@ -12,6 +12,7 @@ from kohakuterrarium.bootstrap.io import create_input, create_output
 from kohakuterrarium.bootstrap.llm import coerce_llm_provider, create_llm_provider
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.bootstrap.subagents import init_subagents
@@ -23,6 +24,8 @@ from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.agent.mcp import CALL_TOOLS, register_mcp_tools
 from kohakuterrarium.core.agent.missing_folder import tell_missing_folder
+from kohakuterrarium.core.agent.prompt.fit import PromptFit, fitted_sections
+from kohakuterrarium.core.agent.tools.told import record_told
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_kind
 from kohakuterrarium.core.config.load import AgentConfig
@@ -380,15 +383,17 @@ class AgentInitMixin:
         self.controller.before_llm_request = getattr(self, "before_model_request", None)
         self.controller.before_send = getattr(self, "open_system_prompt", None)
         self.controller.request_tools = getattr(self, "request_tools", None)
+        self.controller.record_told = partial(record_told, self)
         if getattr(self, "plugins", None):
             self.controller.plugins = self.plugins
 
     def _build_prompt_sections(self) -> list[Section]:
         """The parts of the system prompt for the current registry and runtime context."""
+        self._prompt_room = room_of(self.llm)
         with under(limits_of(self)):
-            return self._compose_prompt()
+            return fitted_sections(self, self._prompt_room, self._compose_prompt)
 
-    def _compose_prompt(self) -> list[Section]:
+    def _compose_prompt(self, fit: PromptFit) -> list[Section]:
         # The aggregator adds tools and framework hints; system.md remains agent-specific.
         base_prompt = self.config.system_prompt
         pending_subagents_prompt = ""
@@ -450,16 +455,15 @@ class AgentInitMixin:
             self.registry,
             include_tools=self.config.include_tools_in_prompt,
             include_hints=self.config.include_hints_in_prompt,
-            tool_doc_mode=self.config.tool_doc_mode,
+            tool_doc_mode=fit.doc_mode,
             background_jobs=self.config.background_jobs,
             tool_format=tool_format_name,
             known_outputs=known_outputs,
             extra_context=prompt_extra_context,
             framework_hint_overrides=hint_overrides or None,
             skill_registry=getattr(self, "skills", None),
-            skill_index_budget_bytes=getattr(
-                self.config, "skill_index_budget_bytes", 4096
-            ),
+            skill_index_budget_bytes=fit.skill_bytes,
+            presentation=fit.presentation,
             runtime_plugins=getattr(self, "plugins", None),
             plugin_context=plugin_context,
             visibility=visibility,
@@ -477,6 +481,13 @@ class AgentInitMixin:
             model=getattr(self.llm, "model", ""),
             _host_agent=self,
         )
+
+    def _ensure_info_tool(self) -> None:
+        """Have what brings back a tool that its context has no room to describe."""
+        if self.registry.get_tool("info") is None:
+            tool = get_builtin_tool("info")
+            self.registry.register_tool(tool)
+            self.executor.register_tool(tool)
 
     def _ensure_skill_tool_registered(self) -> None:
         """Expose procedural skills through the normal tool registry."""

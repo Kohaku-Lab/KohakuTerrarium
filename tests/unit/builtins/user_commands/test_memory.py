@@ -1,6 +1,5 @@
 """``/memory``: the user reads, writes, keeps, shares and deletes the notes of a creature."""
 
-from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -84,7 +83,7 @@ async def test_the_user_keeps_a_note_for_later_sessions(memory):
     assert "no note 'plan'" in await memory("keep plan")
     memory.notes.write("plan", "one", CREATURE)
     assert "later sessions have it too" in await memory("keep plan")
-    assert await memory("") == f"## plan (kept, {date.today()}, you)\none"
+    assert await memory("") == "## plan (kept, you)\none"
     assert await memory("set plan two") == "Saved kept note 'plan'"
     assert await memory("plan") == "two"
     memory.notes.write("own", "x", CREATURE)
@@ -93,7 +92,7 @@ async def test_the_user_keeps_a_note_for_later_sessions(memory):
     assert "says something else already:\ntwo" in await memory("keep plan")
     await memory("delete plan")
     assert await memory("delete plan") == "Deleted kept note 'plan'"
-    assert await memory("") == "The memory is empty"
+    assert (await memory("")).startswith("The memory is empty")
 
 
 async def test_the_user_shares_a_note_with_the_team(memory):
@@ -102,7 +101,7 @@ async def test_the_user_shares_a_note_with_the_team(memory):
     assert memory.notes.get("plan").text == "one"
     team = join_team(memory.agent, memory.notes)
     assert "every creature of the graph has it" in await memory("share plan")
-    assert await memory("") == f"## plan (team, {date.today()}, you)\none"
+    assert await memory("") == "## plan (team, you)\none"
     assert await memory("clear") == "Deleted 0 notes; 1 team note stays"
     assert await memory("delete plan") == "Deleted team note 'plan'"
     assert team.current() == {}

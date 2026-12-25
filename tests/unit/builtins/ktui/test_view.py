@@ -46,6 +46,17 @@ def test_a_sent_message_is_shown_as_a_message(app):
     assert [line.value for line in opened.children] == [args["message"], "It waits."]
 
 
+def test_the_middle_of_a_long_message_is_folded(app):
+    app.set_mode("fullscreen")
+    view = CreatureView(app, "c", "coder")
+    view.focused = True
+    view.render("user_message", "\n".join(f"line {n}." for n in range(300)))
+    app.sync()
+    shown = "\n".join(app.screen())
+    assert "line 0." in shown and "line 299." in shown
+    assert "288 more lines" in shown and "line 150." not in shown
+
+
 @pytest.mark.parametrize("columns", [60, 150])
 def test_a_folded_call_says_as_much_as_one_line_has_room_for(columns):
     size = (columns, 24)
@@ -238,14 +249,38 @@ def test_the_time_of_a_call_leaves_out_what_it_waited(monkeypatch):
     assert job.took() == 5
 
 
-def test_a_call_that_ends_in_the_background_still_says_what_it_did(app):
-    view = CreatureView(app, "c", "coder")
-    view.render("tool_start", "j1", "grep", "notify", False)
-    view.render("promote", "j1", "grep")
-    view.render("tool_end", "j1", "grep", "a\nb", "", 0.1, {"pattern": "notify"})
-    app.sync()
-    (line,) = [row for row in app.screen() if "2 lines" in row]
-    assert "grep" in line and "notify" in line
+FOUND = ("a.py: notify\nb.py: notify", "")
+FAILED = ("", "No such folder.\nLook at src instead.")
+
+
+@pytest.mark.parametrize("kind", ["tool", "subagent"])
+@pytest.mark.parametrize("ended", [FOUND, FAILED], ids=["its output", "its reason"])
+def test_a_call_that_ends_in_the_background_looks_like_one_of_the_turn(kind, ended):
+    output, error = ended
+
+    def shown(background):
+        app = App(backend="test", size=(80, 24)).start()
+        view = CreatureView(app, "c", "coder", collapse_tools=False)
+        view.jobs["j1"] = Job("j1", "grep", kind, "notify")
+        view.render(f"{kind}_start", "j1", "grep", "notify", False)
+        if background:
+            view.render("promote", "j1", "grep")
+        if kind == "tool":
+            args = {"pattern": "notify"}
+            view.render("tool_end", "j1", "grep", output, error, 0.1, args)
+        else:
+            view.render("subagent_end", "j1", "grep", output, error, "3 calls")
+        app.sync()
+        rows = [row.rstrip() for row in app.screen()]
+        app.stop()
+        last = max(i for i, row in enumerate(rows) if "grep" in row)
+        return "\n".join(rows[last:]).strip()
+
+    said = shown(background=True)
+    assert "notify" in said.splitlines()[0]
+    for line in (output or error).splitlines():
+        assert line in said
+    assert said == shown(background=False)
 
 
 def test_only_the_last_finished_calls_are_kept():

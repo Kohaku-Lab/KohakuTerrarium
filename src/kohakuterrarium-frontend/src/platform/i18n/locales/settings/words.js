@@ -78,7 +78,7 @@ export default {
     "settings.words.desktop": "トレイ 起動 ショートカット ターミナル",
     "settings.words.startup": "自動起動 ログイン 再起動 バックグラウンド サーバー",
     "settings.words.remote":
-      "スマホ 携帯 タブレット QR 外出先 リモート 端末 ペアリング ネットワーク",
+      "スマホ 携帯 タブレット QR 外出先 リモート 端末 デバイス ペアリング ネットワーク",
     "settings.words.providers": "キー ログイン サブスク モデル 使用量 料金 高い 費用",
     "settings.words.models": "モデル 既定 別のモデル 変更 安い 高い 費用",
     "settings.words.mcp": "サーバー ツール",

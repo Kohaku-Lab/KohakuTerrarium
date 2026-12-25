@@ -7,8 +7,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
-
 from kohakuterrarium.session.building import (
     building_name,
     copy_artifacts,
@@ -17,12 +15,16 @@ from kohakuterrarium.session.building import (
     fold_in,
     place,
 )
-from kohakuterrarium.session.pearls.record import is_deletion
+from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.store.records.artifacts import is_incoming
 from kohakuterrarium.session.store.records.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
-from kohakuterrarium.session.store.records.questions import OPEN_QUESTIONS
+from kohakuterrarium.session.store.records.guests import GUESTS
+from kohakuterrarium.session.store.records.questions import (
+    OPEN_QUESTIONS,
+    STOPPED_DRIVES,
+)
 from kohakuterrarium.session.store.records.snapshot import (
     clear_checkpoints,
     is_checkpoint_key,
@@ -36,26 +38,30 @@ from kohakuterrarium.session.history.replay import (
     resolve_branch_view_strict,
 )
 from kohakuterrarium.session.store.cut import Cut
+from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
-from kohakuterrarium.session.machines import HEARD_BY_KEY, TEAM_KEY
+from kohakuterrarium.session.given import GIVEN_KEY
+from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
+from kohakuterrarium.session.unread_mail import MAIL_PREFIX
 from kohakuterrarium.session.vault.io import (
     copy_rows,
     read_prefix,
     scan_keys,
     write_rows,
 )
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
-# manager of the whole KT started it, its team on other machines and who of it hears its
-# channels, what it asks the user, and whether it runs.
+# manager of the whole KT started it or who gave it, its team on other machines and who of it hears its
+# channels, who visits it from outside, what it asks the user, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
         "format_version",
@@ -63,10 +69,13 @@ _PARENT_ONLY_META = frozenset(
         "forked_children",
         "resume_successor",
         "started_by",
+        GIVEN_KEY,
         "lent_name",
         TEAM_KEY,
         HEARD_BY_KEY,
+        GUESTS,
         OPEN_QUESTIONS,
+        STOPPED_DRIVES,
         LIFECYCLE_KEY,
     }
 )
@@ -116,15 +125,6 @@ def _decode_key(key_bytes: bytes | str) -> str:
     return key_bytes
 
 
-def _call_id_for(evt: dict[str, Any]) -> str:
-    """Extract a stable identifier for a call event.
-
-    Tool calls prefer ``call_id`` and fall back to ``job_id``; sub-agent calls
-    use ``job_id``. Unidentified calls cannot participate in span matching.
-    """
-    return str(evt.get("call_id") or evt.get("job_id") or "")
-
-
 def check_fork_stability(
     events_in_range: list[tuple[str, dict[str, Any]]],
     *,
@@ -145,11 +145,11 @@ def check_fork_stability(
     for _key, evt in events_in_range:
         etype = evt.get("type", "")
         if etype in _OPEN_CALL_TYPES:
-            call_id = _call_id_for(evt)
+            call_id = job_of(evt)
             if call_id:
                 opened[call_id] = evt
         elif etype in _CLOSE_RESULT_TYPES.values():
-            call_id = _call_id_for(evt)
+            call_id = job_of(evt)
             if call_id:
                 closed.add(call_id)
 
@@ -373,8 +373,8 @@ def _fill_child(
                 fork_point_key = key
                 break
 
-    if any(is_deletion(evt) for _, evt in in_range):
-        dest.note_pearls_deleted(True)
+    if any(is_by_others(evt) for _, evt in in_range):
+        dest.note_pearls_by_others(True)
     if mutate is None or fork_point_event is None:
         write_rows(dest.events, in_range, what="event")
     else:
@@ -403,7 +403,7 @@ def _fill_child(
         and not k.endswith(":branch_view")
         and not stays_when_forked(k)
         # What waits for its turn waits in the parent, and only that one runs.
-        and not k.startswith((TYPED_PREFIX, RUN_PREFIX))
+        and not k.startswith((TYPED_PREFIX, MAIL_PREFIX, RUN_PREFIX))
     ]
     _copy_table(source.state, dest.state, keys=state_keys)
     for agent in saved_agents(source):

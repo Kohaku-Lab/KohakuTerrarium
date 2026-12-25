@@ -124,6 +124,7 @@ export default {
   "sessions.resumeFailed": "Failed to resume: {message}",
   "sessions.deleteConfirm": 'Delete the session "{name}"?',
   "sessions.deleted": "Session deleted",
+  "sessions.deletedNamed": "Session “{name}” was deleted",
   "sessions.deleteFailed": "Failed to delete: {message}",
   "sessions.buildEmbeddings": "Build embeddings",
   "sessions.rebuildEmbeddings": "Rebuild embeddings",
@@ -169,7 +170,8 @@ export default {
   "about.labBind": "Lab bind",
   "about.copy": "Copy diagnostic info",
   "about.copied": "Diagnostic info copied to clipboard",
-  "about.copyFailed": "Clipboard copy not available — selecting + Ctrl-C the panel works too.",
+  "about.copyFailed":
+    "The clipboard is not available. Select the text in the panel and press Ctrl-C instead.",
   "about.viewLogs": "Show the log",
 
   "serverLogs.title": "Server logs",
@@ -206,7 +208,7 @@ export default {
     "Where models come from: your subscriptions and API keys, and how much of them is used.",
   "settings.desc.models": "The model your creatures use, and every other one you can choose.",
   "settings.desc.mcp":
-    "MCP servers give creatures more tools, for example your calendar or a database. A new one works from the next session.",
+    "MCP servers give creatures more tools, for example your calendar or a database. A new one works from the next message.",
   "settings.desc.runtime":
     "When creatures ask you, what they know of your screen, and how large their teams may grow.",
   "settings.desc.account": "Who can sign in to this KohakuTerrarium.",
@@ -413,7 +415,8 @@ export default {
   "settings.mcp.addFailed": "Failed to add MCP server",
   "settings.mcp.removed": 'MCP server "{name}" removed',
   "settings.mcp.editTitle": ({ name }) => `Edit MCP server: ${name}`,
-  "settings.mcp.nameImmutable": "Name is the resource identity — delete and re-add to rename.",
+  "settings.mcp.nameImmutable":
+    "KT knows a server by its name. To rename it, delete it and add it again.",
   "settings.mcp.argsHint": "Whitespace-separated args, same as on a shell.",
   "settings.mcp.env": "Environment variables",
   "settings.mcp.envHint": "One KEY=value per line.",
@@ -556,6 +559,9 @@ export default {
   "chat.processingStreamingBg": "KohakUwUing... (streaming + background jobs: {n})",
   "chat.writingCanvas": "Writing for the canvas… {size}",
   "chat.writingTool": "Writing {tool} arguments… {size}",
+  "chat.writingFile": "Writing {file}…",
+  "chat.writingFileLine": "Writing {file}… line {n}",
+  "chat.processingStreamingFor": "KohakUwUing... (streaming, {n} s so far)",
   "app.reload": "Reload",
   "app.source": "View source",
   "app.sourceTitle": "Source of {title}",
@@ -628,6 +634,20 @@ export default {
   "chat.clearConfirm": "Clear conversation context? Chat history will be preserved in the session.",
   "chat.attachmentTooLarge": ({ name, size, limit }) =>
     `${name} is ${size}, over the ${limit} attachment limit.`,
+  "chat.given.picture": "This model does not see pictures: it gets the name and place of {name}.",
+  "chat.given.sound":
+    "{name}: the creature gets its name and place; it does not see or hear it by itself.",
+  "chat.given.pages": "{name}: of a long PDF the creature reads the pages it needs.",
+  "chat.given.rest": "{name}: the creature gets the beginning and reads on where it needs to.",
+  "chat.given.content": "{name}: the creature gets its name and place, and opens what it needs.",
+  "chat.given.saved":
+    "{name}: too large for the message, so it is saved in the creature's folder “attachments”; the creature opens what it needs.",
+  "chat.given.folder":
+    "{name} is a folder. Attach the files in it, or write its path in the message.",
+  "chat.given.noRoom":
+    "{name} is too large for a channel. Give it to one creature, or write its path in the message.",
+  "chat.given.notSaved":
+    "{name} could not be saved while the connection is away. Your message is still here: send it again when it is back.",
   "chat.attachmentNotImage": ({ name }) => `${name} is not a recognised image.`,
   "chat.disconnected": "Disconnected — reconnecting…",
   "chat.queueShowMore": ({ count }) => `+${count} more queued`,
@@ -647,9 +667,6 @@ export default {
   "chat.toolBatchHeader": ({ count }) => `${count} tool call${count === 1 ? "" : "s"}`,
   "chat.toolBatchExpand": "Expand tool calls",
   "chat.toolBatchCollapse": "Collapse tool calls",
-  "chat.cumulativeInputTokens": "Cumulative input tokens",
-  "chat.cachedInputTokens": "Cached input tokens",
-  "chat.cumulativeOutputTokens": "Cumulative output tokens",
   "chat.contextTitle": "Context: {current} / {limit}",
 
   "modelSwitcher.metadataUnconfirmed":
@@ -862,13 +879,14 @@ export default {
   "studio.creature.validation.title": ({ count }) =>
     `${count} validation ${count === 1 ? "error" : "errors"} — fix before saving`,
 
-  "studio.picker.title": "Pick workspace folder",
+  "studio.picker.title": "Choose a folder",
   "studio.picker.up": "Up",
   "studio.picker.open": "Open {name}",
   "studio.picker.roots": "Places",
   "studio.picker.chooseRoot": "Choose where to look",
   "studio.picker.allowedRoots": "Start from",
   "studio.picker.selectHighlighted": "Select highlighted folder",
+  "studio.picker.use": "Use {name}",
   "studio.picker.loading": "Loading folders…",
   "studio.picker.noRoots": "There is no folder to start from.",
   "studio.picker.noSubdirs": "There are no folders in here.",
@@ -890,7 +908,7 @@ export default {
   "studio.module.warnings": ({ n }) => `${n} warning${n === 1 ? "" : "s"}`,
 
   "studio.module.simpleNotAvailable": ({ kind }) =>
-    `A form-based editor for ${kind} isn't wired up yet.`,
+    `A form-based editor for ${kind} is not available yet.`,
   "studio.module.simpleNotAvailableHint": "Switch to the whole file above to edit it.",
 
   "studio.module.guard.notEditable": ({ kind, name }) => `${kind}/${name} is not editable here.`,
@@ -1056,7 +1074,7 @@ export default {
   "shell.rail.commandPalette": "Search and commands (Cmd/Ctrl+K)",
   "shell.rail.themeToLight": "Switch to light mode",
   "shell.rail.themeToDark": "Switch to dark mode",
-  "shell.rail.cycleLocale": "Cycle locale",
+  "shell.rail.cycleLocale": "Next language",
   "shell.rail.collapse": "Collapse sidebar",
   "shell.rail.expand": "Expand sidebar",
 
@@ -1069,7 +1087,7 @@ export default {
 
   // Tab strip context menu + tooltips
   "shell.tab.refresh": "Refresh content",
-  "shell.tab.refreshTip": "Refresh tab content (no close)",
+  "shell.tab.refreshTip": "Load this tab again",
   "shell.tab.close": "Close",
   "shell.tab.closeTab": "Close tab",
   "shell.tab.closeAll": "Close all tabs",
@@ -1082,7 +1100,7 @@ export default {
   "desktop.chip.notSet": "not set",
   "desktop.firstRun.title": "Set up the desktop app",
   "desktop.firstRun.intro":
-    "These work only in the desktop app. You can change them later under Settings, Desktop app.",
+    "These work only in the desktop app. You can change them later under Settings, Desktop.",
   "desktop.firstRun.openSettings": "All desktop settings",
   "desktop.firstRun.done": "Done",
   "settings.desktop.sectionWindow": "Window",
@@ -1194,7 +1212,7 @@ export default {
   "shell.stats.errors": "Errors",
   "shell.stats.latency": "Latency",
   "shell.stats.latencyWindow": "last 5 min",
-  "shell.stats.latencyEmpty": "No samples yet — fire a turn and refresh.",
+  "shell.stats.latencyEmpty": "No samples yet. Run a turn, then refresh.",
   "shell.stats.tokens": "Tokens",
   "shell.stats.tokensSinceUptime": ({ uptime }) => `since startup · uptime ${uptime}`,
   "shell.stats.tokensEmpty": "No token usage observed yet.",
@@ -1253,7 +1271,6 @@ export default {
   "auth.account.newPassword": "New password",
   "auth.account.confirmPassword": "Confirm new password",
   "auth.account.passwordMismatch": "New passwords do not match.",
-  "auth.account.passwordChanged": "Password changed.",
   "auth.account.passwordWrong": "Current password is incorrect.",
   "auth.account.passwordFailed": ({ error }) => `Could not change password: ${error}`,
   "auth.account.tokens": "API tokens",

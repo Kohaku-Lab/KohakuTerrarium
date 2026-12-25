@@ -59,19 +59,25 @@ class AgentToolGateMixin:
     # Open ``one_prompt_refresh`` blocks.
     _prompt_refresh_holds: int = 0
 
-    def _visible_catalog(self) -> ToolVisibility | None:
-        """The model-visible tool catalog for the current plugins and renderers."""
+    def _visible_catalog(self, *, aside: bool = False) -> ToolVisibility | None:
+        """The model-visible tool catalog for the current plugins and renderers.
+
+        With ``aside`` also what its context has no room to describe.
+        """
         return visible_catalog(
             self.registry,
             getattr(self, "plugins", None),
             getattr(self, "output_router", None),
+            aside=aside,
         )
 
     def _call_refusal(self, name: str) -> str | None:
         """Why the model may not call the tool or sub-agent ``name`` now; None if it may."""
         name = self.registry.current_name(name)
-        visibility = self._visible_catalog()
+        visibility = self._visible_catalog(aside=True)
         if name in self.registry.list_subagents():
+            if not self.registry.is_tool_enabled(name):
+                return tool_turned_off_message(name, "Sub-agent")
             allowed = is_subagent_visible(name, visibility)
         elif self.registry.get_tool(name) is not None:
             if not self.registry.is_tool_enabled(name):

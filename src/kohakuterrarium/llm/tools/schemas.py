@@ -146,7 +146,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
     "notebook_edit": {
         "type": "object",
         "properties": {
-            "path": {"type": "string", "description": "Jupyter .ipynb file path"},
+            "path": {
+                "type": "string",
+                "description": "Jupyter .ipynb file path; inserts alone may name a new file",
+            },
             "cell_id": {
                 "type": "string",
                 "description": "Cell id for single replace/delete or insertion anchor",
@@ -438,7 +441,7 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 100000,
-                "description": "Maximum characters of the page (default 100000)",
+                "description": "Maximum characters of the page; default as many as fit",
             },
             "offset": {
                 "type": "integer",
@@ -452,20 +455,20 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         "properties": {
             "query": {
                 "type": "string",
-                "description": "Search query; deepseek_api accepts 1-128 characters and site:/lang:/after:/before: operators",
+                "description": "What to search for",
             },
             "max_results": {
                 "type": "integer",
                 "minimum": 1,
-                "description": "Max results (default 10; deepseek_api maximum 50)",
+                "description": "Max results (default 10)",
             },
             "need_content": {
                 "type": "boolean",
-                "description": "deepseek_api only: include bounded page content (default false)",
+                "description": "Include page content; default as the user set it",
             },
             "ori_question": {
                 "type": "string",
-                "description": "deepseek_api only: optional original question, 1-128 characters",
+                "description": "The question behind the query, 1-128 characters",
             },
         },
         "required": ["query"],
@@ -660,6 +663,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "string",
                 "description": "Optional message id this is replying to.",
             },
+            "decision": {
+                "type": "boolean",
+                "description": "True when it says what was decided.",
+            },
         },
         "required": ["channel", "message"],
     },
@@ -680,8 +687,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "query": {
                 "type": "string",
                 "description": (
-                    "Search terms matched case-insensitively against server, "
-                    "tool name, and description (all words required)."
+                    "Words to look for in server names, tool names and "
+                    "descriptions. The best matches come first."
                 ),
             },
             "offset": {
@@ -692,8 +699,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "limit": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 50,
-                "description": "Maximum items to return (default 10, max 50).",
+                "maximum": 200,
+                "description": "Maximum items to return (default 50, max 200).",
             },
         },
     },
@@ -727,8 +734,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "limit": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 50,
-                "description": "Maximum items to return (default 10, max 50).",
+                "maximum": 200,
+                "description": "Maximum items to return (default 50, max 200).",
             },
         },
         "required": ["server"],
@@ -787,7 +794,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
             "connect_timeout": {
                 "type": "number",
-                "description": "Seconds to wait for handshake (default 10).",
+                "description": (
+                    "Seconds to wait for its answer (default 20 with url, 180 with "
+                    "command: a first start may download the program)."
+                ),
             },
         },
         "required": ["name"],

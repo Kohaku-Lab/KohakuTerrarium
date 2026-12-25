@@ -80,6 +80,20 @@ def is_diff(entry: Any) -> bool:
     return isinstance(entry, str) and entry.strip().startswith("git diff")
 
 
+def path_of(entry: Any, context: ToolContext | None) -> str:
+    """The file an entry of ``show`` names, or the folder of a diff; "" for neither."""
+    text = str(entry).strip()
+    if context is None or not isinstance(entry, str) or _LINK.fullmatch(text):
+        return ""
+    if is_diff(text):
+        return str(context.working_dir)
+    try:
+        path = resolve_tool_path(text, context)
+        return str(path) if path.is_file() else ""
+    except (OSError, ValueError):
+        return ""
+
+
 async def _item(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
     if _LINK.fullmatch(text):
         return {"kind": "link", "url": text}
@@ -110,7 +124,7 @@ async def _item(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
     if size > MAX_COPIED:
         return item | {"size": size}
     data = await asyncio.to_thread(path.read_bytes)
-    return item | await _copy(name, data, shelf, question_id)
+    return item | await _copy(item, data, shelf, question_id)
 
 
 async def _pearl(agent: Any, text: str) -> dict[str, Any] | None:
@@ -142,30 +156,40 @@ async def _diff(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
         raise ValueError(f"`{text}` cannot be shown: {error}") from error
     if not data:
         raise ValueError(f"`{text}` is empty: nothing differs in {folder}")
-    # The name of a branch is no path: its slashes are part of it.
-    name = f"{branch}.diff"
-    safe = name.replace("/", "_")
-    return {"kind": "file", "name": name} | await _copy(safe, data, shelf, question_id)
+    git = {
+        "folder": folder,
+        "branch": branch,
+        # Changes that are not committed enter the branch they are on.
+        "against": asked[1] or branch,
+    }
+    item = {"kind": "file", "name": f"{branch or 'changes'}.diff", "git": git}
+    return item | await _copy(item, data, shelf, question_id)
 
 
 async def _sent(one: SentFile, shelf: Shelf, question_id: str) -> dict[str, Any]:
     item = {"kind": "file", "path": one.name, "name": one.name}
     if one.data is None:
         return item | {"size": one.size}
-    return item | await _copy(one.name, one.data, shelf, question_id)
+    return item | await _copy(item, one.data, shelf, question_id)
+
+
+def kept_as(item: dict[str, Any], question_id: str) -> str:
+    """The name under which a session keeps the copy of a shown file."""
+    # The name of a branch is no path: its slashes are part of it.
+    parts = [item["name"]] if item.get("git") else re.split(r"[\\/]", item["name"])
+    safe = re.sub(r"[^\w.-]", "_", parts[-1]) or "file"
+    return f"questions/{question_id}/{item['sha256'][:16]}/{safe}"
 
 
 async def _copy(
-    name: str, data: bytes, shelf: Shelf, question_id: str
+    item: dict[str, Any], data: bytes, shelf: Shelf, question_id: str
 ) -> dict[str, Any]:
     """What tells a content from another one, and the address of the copy made of it."""
     digest = hashlib.sha256(data).hexdigest()
     about: dict[str, Any] = {"size": len(data), "sha256": digest}
     if shelf.keep is None:
         return about
-    last = re.split(r"[\\/]", name)[-1]
-    safe = re.sub(r"[^\w.-]", "_", last) or "file"
-    relative = f"questions/{question_id}/{digest[:16]}/{safe}"
+    relative = kept_as(item | about, question_id)
     try:
         about["url"] = await asyncio.to_thread(shelf.keep, relative, data)
     except Exception as error:
@@ -173,4 +197,12 @@ async def _copy(
     return about
 
 
-__all__ = ["SentFile", "Shelf", "is_diff", "shelf_of", "shown_items"]
+__all__ = [
+    "SentFile",
+    "Shelf",
+    "is_diff",
+    "kept_as",
+    "path_of",
+    "shelf_of",
+    "shown_items",
+]

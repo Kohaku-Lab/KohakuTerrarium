@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from kohakuterrarium.errors import MCPConnectionError
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
+from kohakuterrarium.mcp.client import FIRST_START_SECONDS
 from kohakuterrarium.mcp.listing import MAX_LINE_CHARS
 from kohakuterrarium.mcp.tools import (
     MCPCallTool,
@@ -81,11 +82,11 @@ class TestList:
     @pytest.mark.parametrize(
         ("page", "shown", "following"),
         [
-            ({}, range(0, 10), "offset=10 limit=10"),
-            ({"limit": 999}, range(0, 50), "offset=50 limit=50"),
+            ({"limit": 10}, range(0, 10), "offset=10 limit=10"),
+            ({}, range(0, 50), "offset=50 limit=50"),
             ({"offset": 50, "limit": 10}, range(50, 60), None),
         ],
-        ids=["first", "capped", "last"],
+        ids=["asked", "first", "last"],
     )
     async def test_every_list_comes_in_pages(self, args, page, shown, following):
         tools = [{"name": f"t{i:02d}", "description": "common"} for i in range(60)]
@@ -234,6 +235,10 @@ async def test_a_failure_says_which_kind_it_is(tool, error, said):
     assert result.error.startswith(said)
 
 
+# A program that nobody gave a time may download itself first.
+LONG = FIRST_START_SECONDS
+
+
 class TestConnect:
     @pytest.mark.parametrize(
         ("args", "field", "value"),
@@ -243,7 +248,7 @@ class TestConnect:
             ({"url": "http://h", "transport": "sse"}, "transport", "sse"),
             ({"command": "c", "args": "--a --b"}, "args", ["--a", "--b"]),
             ({"command": "c", "connect_timeout": "12.5"}, "connect_timeout", 12.5),
-            ({"command": "c", "connect_timeout": ""}, "connect_timeout", None),
+            ({"command": "c", "connect_timeout": ""}, "connect_timeout", LONG),
             (
                 {"url": "http://h/?k=${KT_UT_SECRET}"},
                 "url",
@@ -272,13 +277,13 @@ class TestConnect:
         await _run(MCPConnectTool, manager, name="s", **args)
         assert getattr(manager.connected[0], field) == value
 
-    async def test_only_the_first_tools_are_named(self):
+    async def test_it_says_which_tools_there_are(self):
         tools = [{"name": f"t{i}"} for i in range(13)]
         manager = _Manager(answer=SimpleNamespace(tools=tools))
         result = await _run(MCPConnectTool, manager, name="big", command="c")
         assert result.output == (
-            "Connected to big (13 tools available): "
-            "t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, ... (3 more)"
+            "Connected to big, 13 tools: "
+            "t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12"
         )
 
 

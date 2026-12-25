@@ -12,6 +12,7 @@ from kohakuterrarium.core.compact.splice import (
 from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.errors import ConversationSealedError
+from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.records.snapshot import snapshot_tag
 from kohakuterrarium.utils.logging import get_logger
 
@@ -138,15 +139,15 @@ def job_origin_pairs(events: list[dict]) -> dict[str, tuple[int, int]]:
     """Map internal tool identities to their issuing turns and branches."""
     origins: dict[str, tuple[int, int]] = {}
     for evt in events:
-        if evt.get("type") != "tool_call":
+        if evt.get("type") not in ("tool_call", "subagent_call"):
             continue
-        identity = evt.get("call_id") or evt.get("job_id")
+        identity = job_of(evt)
         turn = evt.get("turn_index")
         branch = evt.get("branch_id")
         if not identity or not isinstance(turn, int) or not isinstance(branch, int):
             continue
         if turn > 0 and branch > 0:
-            origins.setdefault(str(identity), (turn, branch))
+            origins.setdefault(identity, (turn, branch))
     return origins
 
 
@@ -238,13 +239,15 @@ def _consumed_result_ids(
     """Result identities ``messages`` consumed, from ``(event, event before it)`` pairs."""
     results: dict[str, set[int]] = {}
     for event, before in events:
-        if event.get("type") != "tool_result" or type(event.get("event_id")) is not int:
+        if event.get("type") not in ("tool_result", "subagent_result"):
+            continue
+        if type(event.get("event_id")) is not int:
             continue
         if before is not None and {
             k: v for k, v in event.items() if k not in {"event_id", "ts"}
         } == {k: v for k, v in before.items() if k not in {"event_id", "ts"}}:
             continue
-        job_id = str(event.get("call_id") or event.get("job_id") or "")
+        job_id = job_of(event)
         if job_id:
             results.setdefault(job_id, set()).add(event["event_id"])
     known_ids = set().union(*results.values()) if results else set()

@@ -70,7 +70,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
-from kohakuterrarium.session.unanswered import cut_short
+from kohakuterrarium.session.machines.unanswered import cut_short
 from kohakuterrarium.session.resume.images import (
     MissingResumeImagesError,
     inspect_resume_images,
@@ -1304,10 +1304,11 @@ class TestStudioIntegration:
                 if replies and replies[-1] == "Rerunning the sleeper.":
                     break
                 await asyncio.sleep(0.05)
+            # Told beside the message, so that it stands in the log and not in the chat.
             nudges = [
-                m["content"]
-                for m in history["messages"]
-                if m["role"] == "user" and "were killed" in str(m["content"])
+                str(e)
+                for e in history["events"]
+                if e["type"] == "slip" and "were killed" in str(e)
             ]
             assert len(nudges) == 1
             assert "tool `bash` (command=" in nudges[0]
@@ -1606,6 +1607,7 @@ class TestStudioIntegration:
                 "creator": None,
                 "closed": False,
                 "attendance": [],
+                "former_names": [],
             }
             from kohakuterrarium.studio.sessions import topology as _topology
 
@@ -1753,6 +1755,10 @@ class TestStudioIntegration:
                 "covered_usd": 0,
                 "covered_tokens": 0,
                 "unpriced_tokens": 1370,
+                "pictures": 0,
+                "videos": 0,
+                "covered_media": 0,
+                "unpriced_media": 0,
             }
             assert by_name["worker"]["context_tokens"] == 800
             assert by_name["lead"]["token_usage"]["total"] == 0

@@ -151,9 +151,11 @@ def main() -> int:
     else:
         releases = []
 
-    # A version is unique in the feed, and newest entries remain first.
+    # A version is unique in the feed. A build id starts with the time of the build, so
+    # a release completed after a newer one came out stays below it.
     releases = [r for r in releases if r.get("version") != release["version"]]
     releases.insert(0, release)
+    releases.sort(key=lambda r: r.get("build_id") or "", reverse=True)
     releases = releases[: args.max_releases]
 
     manifest = {

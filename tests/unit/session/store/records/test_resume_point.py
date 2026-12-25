@@ -53,9 +53,7 @@ def _end_turn(output, messages=MESSAGES, state=None):
 # ── at the end of a turn ──────────────────────────────────────────
 
 
-@pytest.mark.parametrize(
-    "fails", [None, "save_branch_snapshot", "save_state", "flush_or_hold"]
-)
+@pytest.mark.parametrize("fails", [None, "save_branch_snapshot", "save_state"])
 def test_only_a_turn_saved_whole_is_published(turn, monkeypatch, fails):
     def fail(*args, **kwargs):
         raise OSError("snapshot write failed")

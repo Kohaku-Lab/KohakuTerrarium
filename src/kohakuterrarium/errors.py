@@ -53,6 +53,14 @@ class ConflictError(KTError):
     """The operation conflicts with existing state."""
 
 
+class EndedMeanwhileError(ConflictError):
+    """A start or a resume ended because its session was stopped or deleted (``how``)."""
+
+    def __init__(self, how: str, what: str = "The session") -> None:
+        super().__init__(f"{what} was {how} meanwhile")
+        self.how = how
+
+
 class ChannelRenameError(ConflictError):
     """A live channel rename conflicts with the session state."""
 
@@ -102,6 +110,10 @@ class ComputerRefusedError(KTError, OSError):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
         self.code = code
+
+
+class NoHomeError(KTError, OSError):
+    """KT has no folder of its own to write in; ``KT_CONFIG_DIR`` names one."""
 
 
 class UnansweredError(KTError, ConnectionError):
@@ -371,6 +383,12 @@ class SessionLockedError(SessionError, ConflictError, RuntimeError):
         self.holder_pid = holder_pid
 
 
+class PluginBlockError(Exception):
+    """Block a tool or sub-agent call and expose the reason as its result."""
+
+    refused = True
+
+
 class ProjectsFileError(KTError, RuntimeError):
     """The saved projects file cannot be read; it is left untouched."""
 
@@ -415,6 +433,10 @@ class MCPConnectionError(MCPError, ConnectionError):
 
 class MCPCommandNotFoundError(MCPConnectionError, FileNotFoundError):
     """A stdio MCP server's command could not be started."""
+
+
+class MCPToolError(MCPError):
+    """A tool of an MCP server failed; the text is what the server said."""
 
 
 class MCPTimeoutError(MCPConnectionError, TimeoutError):

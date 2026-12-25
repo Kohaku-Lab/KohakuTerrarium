@@ -1,6 +1,7 @@
 """``external/turn.py``: harness turns inside the agent's event consumer."""
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -291,3 +292,18 @@ async def test_the_harness_hears_note_changes_and_the_notes_after_its_compaction
     assert heard[0] == "one" and heard[3] == "four"
     assert "The user changed your memory" in heard[1] and heard[1].endswith("two")
     assert heard[2].startswith(PLAIN) and "SHIP" in heard[2]
+
+
+async def test_a_given_file_is_named_with_a_place_the_harness_can_open():
+    file = {"name": "notes.txt", "content": "a list of birds"}
+    creature, _ = build(Plain)
+    async with creature:
+        await creature.run(
+            [{"type": "text", "text": "read"}, {"type": "file", "file": file}]
+        )
+        [[item]] = creature.received
+        head, place = item.text.split("\nPath: ", 1)
+        assert head == "read\nAttached file: notes.txt"
+        assert Path(place).read_text("utf-8") == "a list of birds"
+        mirrored = creature.conversation_history[-2]["content"]
+        assert mirrored[-1]["file"]["name"] == "notes.txt"

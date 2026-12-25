@@ -4,11 +4,13 @@ from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.external.again import LOOK_BACK, told_again
+from kohakuterrarium.external.hearing import WAIT_AT_MOST
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.guest.record import next_messages
-from kohakuterrarium.terrarium.guest.seat import hear_channels, leave, record_of
+from kohakuterrarium.terrarium.guest.seat import give_up, hear_channels, record_of
 from kohakuterrarium.terrarium.guest.talk import (
     ask_user,
     find_channel,
@@ -21,8 +23,6 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 USER = "user"
-#: Longest time one ``wait`` request stays open; the client asks again.
-WAIT_AT_MOST = 25.0
 
 
 def _is_offered(tool: str) -> bool:
@@ -105,8 +105,18 @@ async def _wait(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str,
         cursor,
         timeout,
         lambda: engine._creatures.get(guest.creature_id) is guest,
+        name=str(body.get("name") or ""),
+        stays=bool(body.get("stays")),
+        peek=bool(body.get("peek")),
     )
     return {"messages": messages, "cursor": cursor}
+
+
+async def _hang_up(engine: "Terrarium", guest: "Creature", body: dict) -> dict:
+    """End the ``wait`` with this ``name``, whose client is gone."""
+    guest.agent.hearing.hung_up(str(body["name"]))
+    guest.agent.announce()
+    return {}
 
 
 async def _read(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
@@ -116,6 +126,10 @@ async def _read(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str,
         last=None if last is None else max(1, int(last)),
     )
     return {"messages": messages}
+
+
+async def _again(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
+    return told_again(await record_of(guest).history(last=LOOK_BACK), body)
 
 
 async def _listen(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
@@ -163,7 +177,7 @@ def _follow_folder(engine: "Terrarium", guest: "Creature") -> None:
 
 async def _leave(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
     guest.agent.output_router.widgets.questions.cancel_all()
-    await leave(engine, guest)
+    await give_up(engine, guest)
     return {"left": True}
 
 
@@ -174,7 +188,9 @@ GUEST_VERBS: dict[str, _Handler] = {
     "send": _send,
     "ask_user": _ask_user,
     "wait": _wait,
+    "hang_up": _hang_up,
     "read": _read,
+    "again": _again,
     "listen": _listen,
     "tools": _tools,
     "call": _call,

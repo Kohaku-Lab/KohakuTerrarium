@@ -216,6 +216,7 @@ tools:
 
 套件裡的工具（寫在套件的 `kohaku.yaml`）：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 tools:
   - name: kql
@@ -303,6 +304,12 @@ triggers:
   - type: timer
     options: { interval: 300 }
     prompt: "Check for pending tasks."
+  - type: schedule
+    options: { daily_at: "09:00" }
+    prompt: "Say what is planned for today."
+  - type: schedule
+    options: { daily_at: "17:00", days: [mon, thu] }   # 或 days: [5, last]
+    prompt: "Write down what is still open."
   - type: channel
     options: { channel: alerts }
   - type: context
@@ -310,7 +317,7 @@ triggers:
     prompt: "Context changed; re-plan if needed."
 ```
 
-可以用的種類：`timer`、`context`、`channel`、`custom`、`package`。觸發時，`prompt` 的內容會送給生物。要在固定的鐘點執行，讓生物有 `add_schedule` 工具，見[怎麼加工具？](#怎麼加工具)和[內建功能參考](../reference/builtins.md#可安裝的-trigger以-type-trigger-形式暴露為工具)。
+可以用的種類：`timer`、`schedule`、`context`、`channel`、`custom`、`package`。觸發時，`prompt` 的內容會送給生物。`schedule` 按鐘點觸發：`daily_at`、`hourly_at` 或 `every_minutes`。加上 `days` 就只在某幾天觸發：星期（`mon` 到 `sun`）、日期（`1` 到 `31`）和 `last`（當月最後一天）。沒有那一天的月份，就在當月最後一天觸發，所以 `31` 在四月是 30 日，在二月是月底。要讓生物自己訂時間，給它 `add_schedule` 工具，見[怎麼加工具？](#怎麼加工具)和[內建功能參考](../reference/builtins.md#可安裝的-trigger以-type-trigger-形式暴露為工具)。
 
 ## 怎麼設定壓縮？
 
@@ -389,10 +396,10 @@ plugins:
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp

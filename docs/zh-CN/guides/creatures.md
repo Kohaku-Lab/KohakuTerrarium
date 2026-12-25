@@ -19,9 +19,9 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 做一只新生物 | **Studio** → **新建** → **一只生物** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
+| 做一只新生物 | **Studio** → 说出它要做什么 → **养一只** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
 | 改它的提示词、工具与插件 | **Studio** → 那只生物 | | 文字编辑器；包里的用 `kt edit @<package>/creatures/<name>` |
-| 启动它 | **新会话** → **由配置** | 在会话里 `/spawn <文件夹>` | `kt-ui <文件夹>` |
+| 启动它 | **新会话** → **一只生物** | 在会话里 `/spawn <文件夹>` | `kt-ui <文件夹>` |
 | 只改运行中的这一只 | 会话的**设置** | 全屏（`ctrl+t`）的设置（`alt+5`）的 **这个会话** 部分 | |
 
 <a id="结构"></a>
@@ -177,6 +177,8 @@ prompt_context_files:
 
 生物也可以先找再用：`skill()` 列出打开的技能，`skill(query="...")` 找名称或说明里有这些字的，每个字都要出现，不分大小写。每个一行，用 `offset`（默认 0）和 `limit`（默认 10，最多 50）翻页。隐藏和没打开的不会列出。写上 `name` 就是使用它，还可以加 `arguments`。列表太长、提示词放不下时，会提示生物用这个方法找。
 
+技能里的 `$ARGUMENTS` 是全部的参数，`$0` 是第一个，`$name` 是开头用 `arguments: [name, ...]` 取了名称的那一个；都没写时，参数会接在说明后面。`disable-model-invocation: true` 表示只有用户能用，`user-invocable: false` 表示不列在 `/` 菜单里。
+
 技能写了 `paths`，而工作文件夹符合时，会在你的消息旁边加一小段提示。同样的提示还在对话里时，不会再加一次。
 
 ### 技能的按语言描述
@@ -230,9 +232,9 @@ tools:
     options:
       backend: duckduckgo
   # 让生物可以在运行中自己装上这个触发器：
-  # 它会多一个这个名称的工具，说明前面写着
-  # “**Trigger**: ”，表示装上之后会一直在，
-  # 而不是做一次就结束。
+  # 它会多一个这个名称的工具；装上之后会一直在，
+  # 每次触发都收到 `[Trigger <id> fired]`，
+  # 直到用 `delete_trigger` 拿掉。
   - { name: add_timer, type: trigger }
   - { name: watch_channel, type: trigger }
   - { name: add_schedule, type: trigger }
@@ -272,7 +274,7 @@ triggers:
     class: WebhookTrigger
 ```
 
-可以用的种类：`timer`、`context`、`channel`、`custom`、`package`。要在固定的钟点运行，用 `add_schedule`（见[工具与子代理](#工具与子代理)）。触发器怎么运作，见[概念：触发器](../concepts/modules/trigger.md)。
+可以用的种类：`timer`、`schedule`（按钟点，例如 `daily_at: "09:00"`；只要某几天就加上 `days: [mon, thu]` 或 `days: [5, last]`）、`context`、`channel`、`custom`、`package`。要让生物自己定时间，给它 `add_schedule` 工具（见[工具与子代理](#工具与子代理)）。触发器怎么运作，见[概念：触发器](../concepts/modules/trigger.md)。
 
 ## 启动触发器
 
@@ -376,10 +378,10 @@ output:
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
@@ -404,6 +406,7 @@ compact:
 
 只给这只生物加上插件：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_timer

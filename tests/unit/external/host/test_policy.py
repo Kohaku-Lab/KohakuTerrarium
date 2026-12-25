@@ -5,6 +5,7 @@ import asyncio
 import pytest
 
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
+from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
 from kohakuterrarium.external.types import ApprovalOption
 from kohakuterrarium.modules.output.event import UIReply
@@ -138,3 +139,19 @@ async def test_a_question_that_cannot_be_put(cls, ask, error):
     creature, _ = build(*([cls] if cls else []))
     with pytest.raises(error):
         await ask(creature.host)
+
+
+@pytest.mark.parametrize(
+    ("options", "command", "action"),
+    [
+        ({"network": "deny"}, "curl https://example.invalid", "deny"),
+        ({"syscall": "pure"}, "ls", "deny"),
+        ({"profile": "READ_ONLY"}, "ls", "deny"),
+        ({}, "ls", "allow"),
+    ],
+)
+async def test_commands_it_runs_itself_obey_the_sandbox(options, command, action):
+    creature, _ = build(plugins=[SandboxPlugin(options)])
+    async with creature:
+        decision = await creature.host.pre_tool_hook("bash", {"command": command})
+    assert decision.action == action

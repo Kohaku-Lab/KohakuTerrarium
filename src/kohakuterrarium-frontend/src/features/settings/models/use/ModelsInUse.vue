@@ -1,7 +1,7 @@
 <template>
   <div class="kt-v2-card divide-y divide-[var(--v2-line)]" data-test="models-in-use">
     <SettingsRow :title="t('settings.models.defaultTitle')" :hint="t('settings.models.defaultHint')" :status="problem" tone="warn" data-place="default-model">
-      <KButton v-if="!inUse.standard.value && !usable" variant="primary" data-connect-model @click="connectModel()">{{ t("setup.connect") }}</KButton>
+      <KButton v-if="!inUse.standard.value && !usable" size="sm" variant="primary" data-connect-model @click="connectModel()">{{ t("setup.connect") }}</KButton>
       <ModelPick v-else :value="inUse.standard.value" :save="inUse.saveStandard" :none="t('settings.models.choose')" context />
     </SettingsRow>
     <SettingsRow v-if="usable || inUse.compaction.value" :title="t('compactModel.title')" :hint="t('compactModel.hint')" data-place="compaction-model">

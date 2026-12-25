@@ -7,6 +7,7 @@ the failure modes that ceremony used to invite (free-string
 """
 
 import asyncio
+import errno
 
 import pytest
 
@@ -34,6 +35,18 @@ def _prebuilt(name="alice"):
         config_snapshot=pack_agent_config(AgentConfig(name=name)),
         build_pwd=".",
     )
+
+
+async def test_a_session_that_found_no_room_leaves_no_file(tmp_path, monkeypatch):
+    def full(_store, path, **_kwargs):
+        path.touch()
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(SessionStore, "__init__", full)
+    engine = Terrarium(session_dir=str(tmp_path / "runs"))
+    with pytest.raises(OSError):
+        await engine.add_creature(_prebuilt("alice"), start=False)
+    assert list((tmp_path / "runs").glob("*.kohakutr*")) == []
 
 
 class TestAutosessionViaSessionDir:

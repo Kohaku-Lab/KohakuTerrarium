@@ -67,7 +67,7 @@ def test_a_deleted_provider_leaves_or_takes_its_models(key, kept):
     overlay = _open("Providers", name="relay")
     overlay._list_delete()
     assert "Its models: fast" in overlay._confirm.message
-    assert "[P] Yes, and its models too" in overlay.render(120)
+    assert "p Yes, and its models too" in overlay.render(120)
     overlay.handle_text(key)
     assert "relay" not in load_backends()
     assert (("relay", "fast") in load_presets()) is kept
@@ -80,7 +80,7 @@ def test_a_provider_without_models_offers_no_second_yes():
     save_backend(LLMBackend("relay", "openai"))
     overlay = _open("Providers", name="relay")
     overlay._list_delete()
-    assert "[P]" not in overlay.render(120)
+    assert "its models too" not in overlay.render(120)
     overlay.handle_text("p")
     assert "relay" in load_backends()
     overlay.handle_text("y")
@@ -91,7 +91,7 @@ def test_a_model_of_two_providers_becomes_the_default_of_the_chosen_one():
     chosen = {"name": "claude-opus-4.8", "provider": "anthropic"}
     overlay = _open("Models", **chosen)
     overlay._list_activate()
-    assert "no key configured" in overlay._flash and not get_default_model()
+    assert "no key yet" in overlay._flash and not get_default_model()
 
     save_api_key("anthropic", "sk-test")
     save_api_key("openrouter", "sk-test")
@@ -104,7 +104,7 @@ def test_a_model_of_two_providers_becomes_the_default_of_the_chosen_one():
 
 def test_a_key_for_a_tool_alone_is_listed_and_never_shown():
     save_api_key("deepseek", "ds-very-secret")
-    rows = {row["provider"]: row for row in _open("Keys")._entries["Keys"]}
+    rows = {row["provider"]: row for row in _open("API keys")._entries["API keys"]}
     assert rows["deepseek"]["has_key"] is True
     assert rows["deepseek"]["env"] == "DEEPSEEK_API_KEY"
     assert "ds-very-secret" not in rows["deepseek"]["masked"]

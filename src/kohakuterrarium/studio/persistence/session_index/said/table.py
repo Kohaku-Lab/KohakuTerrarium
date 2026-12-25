@@ -4,10 +4,9 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuvault import KVault, TextVault
-
 from kohakuterrarium.session.search.query import join_words, split_words
 from kohakuterrarium.session.vault.io import key_text, read_prefix
+from kohakuterrarium.session.vault.library import KVault, TextVault
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.studio.persistence.session_index.said.blocks import (
     SaidBlock,

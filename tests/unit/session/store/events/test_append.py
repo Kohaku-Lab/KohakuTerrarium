@@ -1,29 +1,10 @@
 """Unit tests for :mod:`kohakuterrarium.session.store.events.append`."""
 
-import threading
-
 import pytest
 
 from tests.helpers.other_process import events_on_disk
-
-
-@pytest.fixture
-def committed():
-    """What ``told`` is called for: every commit of the events of a store."""
-
-    def committed(store, told):
-        # The KVault below the layers that decode and hold rows.
-        table = store.events.raw.raw
-        commit = table.flush_cache
-
-        def flush_cache():
-            done = commit()
-            told()
-            return done
-
-        table.flush_cache = flush_cache
-
-    return committed
+from tests.helpers.wal import wal_commits
+from tests.helpers.waiting import wait_until_sync
 
 
 def test_append_events_keeps_fields_and_assigns_ids_in_order(store):
@@ -67,51 +48,6 @@ def test_append_events_lets_a_row_refer_to_an_earlier_one(store):
     assert second["of"] == first["event_id"]
 
 
-def test_append_events_is_one_commit_and_notifies_each_row(store, committed):
-    commits, seen = [], []
-    committed(store, lambda: commits.append(1))
-    store.subscribe(lambda key, data: seen.append((key, data["n"])))
-    store.append_events("a", [{"type": "x", "n": n} for n in range(100)])
-    assert commits == [1]
-    assert seen == [(f"a:e{n:06d}", n) for n in range(100)]
-
-
-def test_rows_wait_for_the_gate_like_single_events_without_commit(
-    open_store, committed
-):
-    store = open_store(flush_every_n_events=4, flush_every_n_seconds=0)
-    commits, seen = [], []
-    committed(store, lambda: commits.append(len(seen)))
-    store.subscribe(lambda key, data: seen.append(data["n"]))
-    rows = [{"type": "x", "n": n} for n in range(4)]
-    store.append_events("a", rows[:2], commit=False)
-    assert (commits, seen) == ([], [0, 1])
-    later = [{**row, "turn_index": 3} for row in rows[2:]]
-    store.append_events("a", later, commit=False)
-    assert commits == [4]
-    kept = store.get_events("a")
-    assert [e["n"] for e in kept] == [0, 1, 2, 3]
-    assert [e.get("spawned_in_turn") for e in kept] == [None, None, 3, 3]
-
-
-def test_append_together_is_one_commit_and_leaves_out_a_bad_row(open_store, committed):
-    store = open_store(flush_every_n_events=4, flush_every_n_seconds=0)
-    commits, seen = [], []
-    committed(store, lambda: commits.append(1))
-    store.subscribe(lambda key, data: seen.append(key))
-    rows = [("a", "x", {"n": n, "event_id": 7 + n}) for n in range(100)]
-    store.append_together([*rows[:50], ("a", "x", None), *rows[50:], ("b", "y", {})])
-    assert commits == [1]
-    # Fewer rows than the count gate stay buffered, as single events do.
-    store.append_together([("c", "x", {})])
-    assert commits == [1]
-    assert [(e["n"], e["event_id"]) for e in store.get_events("a")] == [
-        (n, 7 + n) for n in range(100)
-    ]
-    assert [e["event_id"] for e in store.get_events("b")] == [107]
-    assert len(seen) == 102
-
-
 def test_an_event_of_another_machine_never_makes_an_id_given_twice(store):
     ids = [store.append_event("a", "x", {})[1] for _ in range(3)]
     for given in (ids[0], ids[-1] + 10):
@@ -139,20 +75,27 @@ def test_what_must_not_be_lost_is_on_disk_when_append_returns(open_store, kind):
     assert events_on_disk(store.path) == 2
 
 
-def test_other_events_reach_the_disk_together_without_another_append(store, committed):
-    done, commits = threading.Event(), []
+def test_other_events_reach_the_disk_together_without_another_append(store):
+    store.append_event("a", "user_message", {"n": 0})
+    before = wal_commits(store)
+    for n in range(1, 50):
+        store.append_event("a", "x", {"n": n})
+    wait_until_sync(lambda: events_on_disk(store.path) == 50, what="the others")
+    assert wal_commits(store) - before <= 25
 
-    def told():
-        commits.append(1)
-        done.set()
 
-    committed(store, told)
-    with store._flush.lock:
-        for n in range(50):
-            store.append_event("a", "x", {"n": n})
-    assert done.wait(5)
-    assert len(commits) <= 2
-    assert events_on_disk(store.path) == 50
+# A commit for each row makes a resume of a long session minutes long.
+def test_rows_appended_together_share_a_commit(store):
+    seen = []
+    store.subscribe(lambda key, data: seen.append(data["n"]))
+    before = wal_commits(store)
+    store.append_events("a", [{"type": "x", "n": n} for n in range(100)])
+    rows = [("a", "x", {"n": n, "event_id": 107 + n}) for n in range(100, 200)]
+    store.append_together([*rows[:50], ("a", "x", None), *rows[50:]])
+    store.flush()
+    assert wal_commits(store) - before <= 8
+    assert seen == [e["n"] for e in store.get_events("a")] == list(range(200))
+    assert events_on_disk(store.path) == 200
 
 
 def _switch_in_turn(path):

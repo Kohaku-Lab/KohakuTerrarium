@@ -16,11 +16,12 @@ from weakref import WeakKeyDictionary
 from fastapi import HTTPException
 
 from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
+from kohakuterrarium.api.routes.persistence.resume.missed import gave_way
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory.passing import may_pass
 from kohakuterrarium.session.files import same_session
-from kohakuterrarium.session.machines import TEAM_KEY
+from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.one_resume import (
     by_itself,
@@ -35,6 +36,7 @@ from kohakuterrarium.studio.sessions.cluster.members import (
 )
 from kohakuterrarium.terrarium.multi_node.absent import expect_back, not_removed
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
+from kohakuterrarium.terrarium.multi_node.group.returned import settle_told
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
@@ -202,6 +204,10 @@ async def _note_failed(
     One of this computer is in the list of what ran here, with its own reason.
     """
     node, graph_id = place
+    if gave_way(exc) and place not in record_of(service).returns.given_up:
+        # Whoever stopped it does not want it back.
+        record_of(service).returns.settle_graphs({graph_id})
+        return
     path = service.mirror.path_of(graph_id)
     note: FailedReturn | None = None
     if node != HOST_NODE:
@@ -299,16 +305,21 @@ async def _comes_by_itself(service: Any, place: Place) -> bool:
 async def bring_sessions_back(service: Any, node: str) -> None:
     """Resume on a machine what ended with its last process.
 
-    A team with a session of this computer comes back with that one. What does not come
-    back is ``cut off`` until it is resumed or ended; what a new connection interrupts
-    waits.
+    A team with a session of this computer comes back with that one, and what a team
+    misses whose machine came a moment after this one comes back to it. What does not
+    come back is ``cut off`` until it is resumed or ended; what a new connection
+    interrupts waits.
     """
     returns = record_of(service).returns
+    to_teams: set[Place] = set()
     try:
         for place in {o for o in returns.cut_off - returns.given_up if o[0] == node}:
-            by_team = _is_missed_by_team(service, place)
-            if not by_team and await _comes_by_itself(service, place):
+            if _is_missed_by_team(service, place):
+                if place not in returns.failed:
+                    to_teams.add(place)
+            elif await _comes_by_itself(service, place):
                 returns.coming.add(place)
+        returns.rejoining |= to_teams
     finally:
         returns.settling.discard(node)
     for place in sorted(one for one in returns.coming if one[0] == node):
@@ -316,7 +327,18 @@ async def bring_sessions_back(service: Any, node: str) -> None:
             await _bring_one_back(service, place)
         elif node in service.connected_nodes():
             returns.coming.discard(place)
+    if to_teams:
+        try:
+            await bring_members_back(service, node)
+        finally:
+            returns.rejoining -= to_teams
     teams_changed(service)
+
+
+async def follow_teams(service: Any, node: str) -> None:
+    """Part the teams of a machine whose sessions share nothing, now that they are back."""
+    here = [graph for graph, at in graph_homes(service).items() if at == node]
+    await settle_told(service, here, only_apart=True)
 
 
 async def keep_trying(service: Any, node: str) -> None:
@@ -329,6 +351,7 @@ async def keep_trying(service: Any, node: str) -> None:
     while True:
         for place in await returns.due(node):
             await _bring_one_back(service, place, again=True)
+            await follow_teams(service, node)
 
 
 def _is_missed_by_team(service: Any, place: Place) -> bool:
@@ -355,6 +378,7 @@ def missed_sessions(service: Any) -> dict[Place, FailedReturn]:
 async def try_now(service: Any, place: Place) -> FailedReturn | None:
     """Bring a session back because the user asks for it; why it failed again."""
     await _bring_one_back(service, place)
+    await follow_teams(service, place[0])
     return missed_sessions(service).get(place)
 
 
@@ -373,8 +397,14 @@ async def expect_members(
     session_id: str,
     absent: Collection[ClusterMember],
     session_dir: Path,
+    *,
+    resumed: Collection[str] = (),
 ) -> list[dict[str, Any]]:
-    """Keep ``absent`` in the team of a running session; the creatures it misses."""
+    """Keep ``absent`` in the team of a running session; the creatures it misses.
+
+    ``resumed`` are the graphs that came back with it. Some may be joined to it only by
+    an absent one.
+    """
     beside = (graph_homes(service).get(session_id, HOST_NODE), session_id)
     graphs = {session_id}
     for member in absent:
@@ -388,7 +418,8 @@ async def expect_members(
         if expect_back(service, graph_id, creatures, member.on_node, beside):
             graphs.add(graph_id)
     if len(graphs) > 1:
-        await join_channels(service, record_of(service).team_of(service, session_id))
+        team = record_of(service).team_of(service, session_id)
+        await join_channels(service, {*team, *resumed})
         # Its creatures learn whom they work with from the next list.
         await service.list_creatures()
     return absent_members(service, session_id)
@@ -400,6 +431,7 @@ __all__ = [
     "bring_sessions_back",
     "by_presence",
     "expect_members",
+    "follow_teams",
     "is_missed",
     "keep_trying",
     "know_folders",

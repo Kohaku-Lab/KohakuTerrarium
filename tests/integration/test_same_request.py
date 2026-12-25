@@ -4,6 +4,7 @@ The witness is the service: whole request bodies, and over a socket also what th
 service held by itself. A prompt cache applies to the same bytes from the beginning.
 """
 
+import asyncio
 import base64
 import io
 import json
@@ -19,6 +20,9 @@ from kohakuterrarium.llm.anthropic.provider import AnthropicProvider
 from kohakuterrarium.llm.codex import provider as codex
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
+from kohakuterrarium.session.history.paging import page_events
+from kohakuterrarium.session.history.replay import replay_conversation
+from kohakuterrarium.session.search.blocks import extract_blocks
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.import_file import import_session_file
 from tests.helpers.recording_service import (
@@ -26,6 +30,7 @@ from tests.helpers.recording_service import (
     RecordingService,
     recording_service,
 )
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.real_llm_provider
 
@@ -50,6 +55,49 @@ class House(BasePlugin):
     def get_prompt_content(self, context):
         return "## House rules\\n\\nWipe your feet."
 """
+# A tool that ends when it is told to, and a turn that opens with such an end.
+GATE = """
+import asyncio
+
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+
+
+class Gate(BaseTool):
+    tool_name = "gate"
+    description = "Waits at a gate."
+    execution_mode = ExecutionMode.DIRECT
+    supports_background = True
+    gates = {}
+    waiting = None
+
+    def get_parameters_schema(self):
+        return {"type": "object", "properties": {"name": {"type": "string"}}}
+
+    async def _execute(self, args, **kwargs):
+        gate = self.gates.setdefault(args["name"], asyncio.Event())
+        await gate.wait()
+        return ToolResult(output=f"Through {args['name']}.", exit_code=0)
+
+
+class Opener(BasePlugin):
+    name = "opener"
+
+    async def on_event(self, event):
+        for name, gate in Gate.gates.items():
+            if f"Opens {name}" in event.get_text_content():
+                gate.set()
+                while not Gate.waiting():
+                    await asyncio.sleep(0.001)
+"""
+WITH_GATE = CONFIG.replace(
+    "tools: [read, tree]",
+    "tools: [read, tree, {name: gate, type: custom, module: ./gate.py, class: Gate}]",
+).replace(
+    "input:",
+    "  - {name: opener, type: custom, module: ./gate.py, class: Opener}\ninput:",
+)
+NEVER_TOLD = {"one", "two", "stopped"}
 APIS = ["chat", "messages", "responses", "socket"]
 
 
@@ -85,18 +133,22 @@ async def _live(engine: Terrarium, creature: Any) -> None:
     await agent.compact_manager.wait_for_current()
     await turn('CALL explore {"task": "Look around."}')
     shown = {"type": "image_url", "image_url": {"url": _picture(), "detail": "low"}}
-    await turn([{"type": "text", "text": "What is this?"}, shown])
+    note = {"name": "note.txt", "content": "A NOTE\n", "is_inline": True}
+    given = {"type": "file", "file": note}
+    await turn([{"type": "text", "text": "What is this?"}, shown, given])
     await turn('CALL read {"path": "p.png"}')
     await turn("And now?")
 
 
-async def _start(folder: Path, api: str, url: str) -> tuple[Terrarium, Any]:
+async def _start(
+    folder: Path, api: str, url: str, config: str = CONFIG
+) -> tuple[Terrarium, Any]:
     work = folder / "work"
     work.mkdir()
     (work / "a.txt").write_text("CONTENT OF A\n", encoding="utf-8")
     (work / "p.png").write_bytes(base64.b64decode(_picture().partition(",")[2]))
     (folder / "house.py").write_text(PLUGIN, encoding="utf-8")
-    (folder / "keeper.yaml").write_text(CONFIG, encoding="utf-8")
+    (folder / "keeper.yaml").write_text(config, encoding="utf-8")
     other = CONFIG.replace("keeper", "other").replace("keep the house", "look")
     (folder / "other.yaml").write_text(other, encoding="utf-8")
     engine = Terrarium(session_dir=str(folder / "sessions"))
@@ -178,13 +230,18 @@ async def test_a_session_begins_as_before_wherever_it_goes_on(
         whole = _forked(saved, "whole", 6)
         # In a turn that called a tool, after the one with the sub-agent.
         shorter = _forked(saved, "shorter", 4)
+        # Before the oldest saved conversation there is, which has a compaction.
+        after_agent = _forked(_log_alone(saved, "bare"), "after_agent", 3)
         fork_of_a_fork = _forked(whole, "again", 6)
 
         _goes_on(last, await _again(service, api, imported))
+        _goes_on(last, await _again(service, api, _log_alone(saved, "alone")))
         _goes_on(last, await _again(service, api, whole))
         _goes_on(last, await _again(service, api, fork_of_a_fork))
         fourth = next(one for one in mine if "What is this?" in str(one.rows[-1]))
         _goes_on(fourth, await _again(service, api, shorter))
+        third = next(one for one in mine if "completed]" in str(one.rows[-1]))
+        _goes_on(third, await _again(service, api, after_agent))
         _goes_on(last, await _again(service, api, saved))
 
 
@@ -227,3 +284,114 @@ async def test_reasoning_that_the_service_cannot_read_is_left_out(
         assert service.refused == 1
         assert "sealed" not in asked.text()
         assert "CONTENT OF A" in asked.text()
+
+
+def _log_alone(saved: Path, name: str) -> Path:
+    """A copy of the session without a saved conversation."""
+    copy = saved.with_name(f"{name}.kohakutr")
+    copy.write_bytes(saved.read_bytes())
+    store = SessionStore(copy)
+    for key in list(store.conversation.keys()):
+        del store.conversation[key]
+    store.close()
+    return copy
+
+
+def _shown(saved: Path) -> dict[str, str]:
+    """What each reader of the session makes of it, as text."""
+    store = SessionStore.open_to_read(saved)
+    events = store.get_events("keeper")
+    page = page_events(store, "keeper", session_id="s", limit=500)
+
+    def own(rows: list[dict]) -> list[dict]:
+        """Without what a new branch repeats of an earlier one."""
+        return [row for row in rows if not row.get("carried")]
+
+    shown = {
+        "page": own(page["items"]),
+        "export": replay_conversation(events),
+        "search": [block.content for block in extract_blocks("keeper", own(events))],
+    }
+    store.close(update_status=False)
+    return {name: json.dumps(rows, default=str) for name, rows in shown.items()}
+
+
+async def _work(creature: Any, rerun: bool) -> None:
+    """Jobs whose ends reach the model in every way there is."""
+    agent = creature.agent
+    gate = type(agent.registry.get_tool("gate"))
+    gate.waiting, gates = staticmethod(lambda: agent.waiting_events), gate.gates
+
+    def call(**args: Any) -> str:
+        return f"CALL gate {json.dumps(args)}"
+
+    async def opened(name: str) -> None:
+        await wait_until(lambda: name in gates, what=f"gate {name}")
+
+    # In the background, and beside a slower call of the same answer.
+    await agent.run('CALL explore {"task": "Look around."}')
+    await agent.wait_until_settled()
+    look = 'CALL explore {"task": "Look here.", "run_in_background": false}'
+    both = asyncio.create_task(agent.run(f"{call(name='slow')}\n{look}"))
+    await opened("slow")
+    gates["slow"].set()
+    await both
+
+    # Moved to the background by a message, and told in the next turn's first message.
+    moved = asyncio.create_task(agent.run(call(name="moved")))
+    await opened("moved")
+    await agent.inject_input("Meanwhile?")
+    await moved
+    await agent.inject_input("Opens moved, and now?")
+    await agent.wait_until_settled()
+    if rerun:
+        await agent.regenerate_last_response()
+        await agent.wait_until_settled()
+
+    # Told between two calls of a turn, which is then answered again or edited.
+    for beside, last in (("again", "one"), ("edited", "two")) if rerun else ():
+        await agent.run(call(name=beside, run_in_background=True))
+        await opened(beside)
+        turn = asyncio.create_task(agent.run(call(name=last)))
+        await opened(last)
+        gates[beside].set()
+        gates[last].set()
+        await turn
+        await agent.wait_until_settled()
+        if beside == "again":
+            await agent.regenerate_last_response()
+        else:
+            at = agent.controller.conversation.find_last_user_index()
+            await agent.edit_and_rerun(at, "Something else.")
+        await agent.wait_until_settled()
+
+    # Stopped by the user.
+    stopped = asyncio.create_task(agent.run(call(name="stopped")))
+    await opened("stopped")
+    agent.interrupt()
+    await stopped
+    await agent.wait_until_settled()
+    await agent.run("Go on.")
+
+
+@pytest.mark.parametrize("tool_format", ["native", "bracket"])
+async def test_the_log_alone_tells_of_jobs_as_the_model_heard(
+    tmp_path: Path, tool_format: str
+):
+    with recording_service() as service:
+        config = WITH_GATE.replace("native", tool_format)
+        (tmp_path / "gate.py").write_text(GATE, encoding="utf-8")
+        engine, creature = await _start(tmp_path, "chat", service.url, config)
+        await _work(creature, rerun=tool_format == "native")
+        await engine.shutdown()
+        last = service.of("You keep the house")[-1]
+        [saved] = (tmp_path / "sessions").glob("*.kohakutr")
+
+        said = last.text()
+        assert said.index("Through moved.") < said.index("Opens moved")
+        for name in creature.agent.registry.get_tool("gate").gates.keys() - NEVER_TOLD:
+            assert said.count(f"Through {name}.") == 1
+        for reader, text in _shown(saved).items():
+            assert text.count("Through moved.") == 1, reader
+        _goes_on(last, await _again(service, "chat", _log_alone(saved, "alone")))
+        _goes_on(last, await _again(service, "chat", saved))

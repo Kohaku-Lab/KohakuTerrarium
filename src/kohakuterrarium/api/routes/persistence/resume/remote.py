@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.session.machines import MACHINE_KEYS, TEAM_KEY, given_to
+from kohakuterrarium.session.machines.holder import MACHINE_KEYS, TEAM_KEY, given_to
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.held import check_in_use
 from kohakuterrarium.session.resume.target import current_file

@@ -38,6 +38,26 @@ HELPERS = {
         "name: helper\nsystem_prompt: You help.\n"
         "controller: {outage: {first_wait: 0}}\n"
     ),
+    "creatures/helper/prompts/skills/ask.md": "Which $0, please? Which $ARGUMENTS?\n",
+}
+
+# A page whose threads wait for something that never comes, as for a folder on a computer
+# that is off: one in the server and one beside the creatures.
+HOLDS = {
+    "kohaku.yaml": "name: holds\nui: {api: 'holds_page:router', node: holds_node}\n",
+    "holds_node.py": (
+        "import asyncio, threading\n\nasync def hold(engine):\n"
+        "    loop = asyncio.get_running_loop()\n"
+        "    loop.run_in_executor(None, threading.Event().wait)\n"
+        "    return 'held'\n"
+    ),
+    "holds_page.py": (
+        "from fastapi import APIRouter, Depends\n"
+        "from kohakuterrarium.api.ext import package_node\n"
+        "from holds_node import hold\n\nrouter = APIRouter()\n\n"
+        "@router.get('/hold')\nasync def both(node=Depends(package_node)):\n"
+        "    return [await hold(None), await node.call('hold')]\n"
+    ),
 }
 
 
@@ -89,6 +109,13 @@ def test_a_package_is_found_used_and_removed(helpers, said, kt):
     assert "helper" in said("list")
     answer = said("run", HELPER, "--task", "What is new?")
     assert answer.strip() == "The meeting moved to Friday."
+
+    # A task is a line of a chat: a skill gets its words, a command says its result.
+    once = ("run", "@helpers/creatures/helper", "--no-session", "--task")
+    for first_turn_only in ((), ("--task-background-wait", "0")):
+        done = said(*once, "/ask day", *first_turn_only)
+        assert done.strip() == "Friday, as I said."
+    assert "ask" in said(*once, "/skill list")
 
     # The run left one session, and what was said is found in it.
     [saved] = (kt.home / "sessions").glob("*.kohakutr")
@@ -185,6 +212,11 @@ def test_a_server_in_the_background_goes_on_with_a_session(saved, said, kt):
 
 def test_a_server_in_a_terminal_is_found_by_the_same_commands(said, kt):
     # One in a terminal is found by the same commands; a second one leaves it be.
+    page = kt.home / "kt" / "packages" / "holds"
+    (page / "ui").mkdir(parents=True)
+    for name, text in HOLDS.items():
+        (page / name).write_text(text, encoding="utf-8")
+    kt.env["KT_NODE_PROCESS"] = "separate"
     with kt.serve() as server:
         assert server.url in said("serve", "status")
         with kt.serve() as beside:
@@ -194,8 +226,11 @@ def test_a_server_in_a_terminal_is_found_by_the_same_commands(said, kt):
         with kt.start("serve", "start", "-f", "--port", str(server.port)) as moved:
             told = f"Port {server.port} is used"
             wait_until_sync(lambda: told in moved.said(), what=told, timeout=90)
-        said("serve", "stop")
+        # A thread that still waits for something does not hold up the end.
+        assert server.get("/api/ext/holds/hold") == ["held", "held"]
+        assert "did not end" not in said("serve", "stop")
         assert server.process.wait(20) == 0
+    del kt.env["KT_NODE_PROCESS"]
     assert server.url not in said("serve", "status")
 
 

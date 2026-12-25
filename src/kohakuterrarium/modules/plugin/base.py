@@ -3,6 +3,7 @@
 Hooks run linearly by priority; callbacks observe lifecycle events without nesting.
 """
 
+import asyncio
 import json
 import re
 from dataclasses import dataclass
@@ -10,8 +11,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
+from kohakuterrarium.errors import PluginBlockError as PluginBlockError
 from kohakuterrarium.llm.profiles.background import BackgroundModel
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
+from kohakuterrarium.llm.room import Room, room_of
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
@@ -29,6 +32,7 @@ from kohakuterrarium.utils.project_key import project_key
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
+    from kohakuterrarium.modules.subagent.config import SubAgentConfig
     from kohakuterrarium.core.compact.manager import CompactManager
     from kohakuterrarium.core.controller.controller import Controller
     from kohakuterrarium.core.registry import Registry
@@ -40,12 +44,6 @@ if TYPE_CHECKING:
 
 
 logger = get_logger(__name__)
-
-
-class PluginBlockError(Exception):
-    """Block a tool or sub-agent call and expose the reason as its result."""
-
-    refused = True
 
 
 class PluginLockedError(ValueError):
@@ -85,7 +83,10 @@ _SHARED_STATE = "plugin_session_state"
 
 
 class PluginContext:
-    """Expose host runtime state and safe helper operations to a loaded plugin."""
+    """Expose host runtime state and safe helper operations to a loaded plugin.
+
+    ``working_dir``, ``model`` and ``session_id`` are those the creature has now.
+    """
 
     def __init__(
         self,
@@ -98,9 +99,9 @@ class PluginContext:
         _spawn_child_agent_helper: Callable[..., Any] | None = None,
     ) -> None:
         self.agent_name = agent_name
-        self.working_dir = working_dir if working_dir is not None else Path.cwd()
-        self.session_id = session_id
-        self.model = model
+        self._working_dir = working_dir if working_dir is not None else Path.cwd()
+        self._session_id = session_id
+        self._model = model
         self._host_agent = _host_agent
         self._plugin_name = _plugin_name
         # A running agent brings its own, so that every context of it has one.
@@ -114,6 +115,42 @@ class PluginContext:
             f"session_id={self.session_id!r}, model={self.model!r}, "
             f"plugin={self._plugin_name!r})"
         )
+
+    def scoped(self, plugin_name: str) -> "PluginContext":
+        """This context as ``plugin_name`` has it, with the state of that plugin."""
+        return PluginContext(
+            agent_name=self.agent_name,
+            working_dir=self._working_dir,
+            session_id=self._session_id,
+            model=self._model,
+            _host_agent=self._host_agent,
+            _plugin_name=plugin_name,
+            _spawn_child_agent_helper=self._spawn_child_agent_helper,
+        )
+
+    @property
+    def working_dir(self) -> Path:
+        """The folder the creature works in."""
+        executor = getattr(self._host_agent, "executor", None)
+        now = getattr(executor, "_working_dir", None)
+        return Path(now) if isinstance(now, (str, Path)) else self._working_dir
+
+    @property
+    def model(self) -> str:
+        """The id of the model that the creature uses."""
+        now = getattr(getattr(self._host_agent, "llm", None), "model", "")
+        return now if now and isinstance(now, str) else self._model
+
+    @property
+    def session_id(self) -> str:
+        """The id of the saved session, empty while nothing is saved."""
+        if self._session_id or self.session_store is None:
+            return self._session_id
+        try:
+            return str(self.session_store.session_id)
+        except Exception as exc:  # noqa: BLE001 - a session that is being closed
+            logger.debug("The session has no id now", error=str(exc))
+            return ""
 
     @property
     def host_agent(self) -> "Agent | None":
@@ -129,6 +166,12 @@ class PluginContext:
         if llm is None:
             return ModelIdentity(model=self.model or None)
         return model_identity_for(llm)
+
+    @property
+    def room(self) -> Room:
+        """The context of the model, which tells how much a plugin may add to it."""
+        llm = getattr(self.controller, "llm", None)
+        return room_of(llm or getattr(self._host_agent, "llm", None))
 
     @property
     def session_store(self) -> "SessionStore | None":
@@ -356,6 +399,19 @@ class PluginContext:
             self._save_state(row, value)
         elif (state := self._shared_state) is not None:
             state[row] = value
+        self._tell_other_machines()
+
+    def _tell_other_machines(self) -> None:
+        """Have the parts of the team on other machines ask what changed here."""
+        environment = getattr(self._host_agent, "environment", None)
+        host = getattr(getattr(environment, "team_notes", None), "host", None)
+        if host is None:
+            return
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        host.changed()
 
     async def conversation(self) -> list[ConversationRecord]:
         """What happened on the creature's current branch, oldest first.
@@ -417,10 +473,15 @@ class BasePlugin(UIOwnerMixin):
     name: str = "unnamed"
     priority: int = 50
     inherit_fork_policy: bool = False
+    # Whether the user is told of every call that went on because its check failed.
+    guards_calls: bool = False
     # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
     runs_code: bool | None = None
     # Whether a parent's default plugins give each sub-agent an instance of its own.
     copied_to_subagents: bool = True
+    # In a sub-agent, whether its runtime services go before those of the creature,
+    # which it is given in the context.
+    joins_services: bool = False
     # False while it is on only because it is on by default.
     chosen: bool = True
 
@@ -515,6 +576,13 @@ class BasePlugin(UIOwnerMixin):
         words for, or nothing."""
         return ""
 
+    def gaps(self) -> list[dict[str, Any]]:
+        """What this plugin guards and yet cannot hold back, shown beside its switch.
+
+        Each has ``what``, a key that pages have words for, and the ``names`` it is about.
+        """
+        return []
+
     def keeps_awake(self) -> bool:
         """Whether something of this plugin would be missed or lost if KT ended the
         idle process of its creature and brought the session back later.
@@ -563,8 +631,11 @@ class BasePlugin(UIOwnerMixin):
                 return False
         return True
 
-    def get_prompt_content(self, context: PluginContext) -> str | None:
+    def get_prompt_content(self, context: PluginContext) -> str | dict[str, str] | None:
         """Return the plugin's part of the system prompt, or ``None``.
+
+        A dict holds several parts by name, each with a heading of its own: of those
+        only the ones that changed are told again.
 
         KT asks before each model request. When the text differs from the one the
         model has, the new one is told beside the newest message, and the prompt
@@ -618,6 +689,17 @@ class BasePlugin(UIOwnerMixin):
         Called once per plugin instance; the tools join the registry, executor
         and prompt on load or enable and leave on disable or removal. A name
         that clashes with another tool fails the load.
+        """
+        return []
+
+    def contribute_subagents(self, folders: "list[Path]") -> "list[SubAgentConfig]":
+        """Return sub-agents that the agent has while this plugin is enabled.
+
+        ``folders`` are those of the project the agent works in, the root of its
+        repository first and the working folder last; none when its config sets
+        ``project_subagents: false``. Asked in a thread before every model request, so
+        it may read files and should be quick. A sub-agent of the config or of the
+        project with the same name goes first; tools the agent lacks are left out.
         """
         return []
 
@@ -692,7 +774,7 @@ class BasePlugin(UIOwnerMixin):
         """Called after agent.start() completes."""
 
     async def on_agent_stop(self) -> None:
-        """Called before agent.stop() begins."""
+        """Called when agent.stop() has ended the running turn, before on_unload."""
 
     async def on_event(self, event: Any) -> None:
         """Called on incoming trigger event. Observation only."""

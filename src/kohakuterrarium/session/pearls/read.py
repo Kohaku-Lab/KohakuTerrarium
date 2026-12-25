@@ -7,10 +7,11 @@ from typing import Any
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history.branch_paths import _coerce_branch_view
-from kohakuterrarium.session.machines import HIDDEN_PEARLS
+from kohakuterrarium.session.machines.holder import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.fold import fold_pearls, read_pearls
 from kohakuterrarium.session.pearls.record import (
     PICTURES,
+    is_by_others,
     is_deletion,
     own_file,
 )
@@ -60,6 +61,29 @@ def recorded_version(store: Any, agent: str, version_id: str) -> dict[str, Any] 
     return next((row for row in rows if row.get("version_id") == version_id), None)
 
 
+def version_records(store: Any, agent: str) -> dict[str, list[dict[str, Any]]]:
+    """What the shown branch records of each of ``agent``'s pearls, oldest first.
+
+    Each record with the ``number`` its version has; a rename has that of the version
+    before it.
+    """
+    events = _events(store, agent, None, every=False)
+    found: dict[str, list[dict[str, Any]]] = {}
+    for pearl in fold_pearls(events):
+        numbers = {
+            one: version["number"]
+            for version in pearl["versions"]
+            for one in version["ids"]
+        }
+        found[pearl["pearl_id"]] = [
+            {**event, "number": numbers[event["version_id"]]}
+            for event in events
+            if event.get("pearl_id") == pearl["pearl_id"]
+            and event.get("version_id") in numbers
+        ]
+    return found
+
+
 def deletions(store: Any, agent: str) -> list[dict[str, Any]]:
     """The last record of every pearl that is deleted on any branch, oldest first."""
     events = _recorded(store, agent, None, every=True)
@@ -72,19 +96,21 @@ def deletions(store: Any, agent: str) -> list[dict[str, Any]]:
     return list(found.values())
 
 
-def ever_deleted(store: Any) -> bool:
-    """Whether the file records that a pearl was deleted (requires blocking).
+def ever_by_others(store: Any) -> bool:
+    """Whether the file records a change of a pearl by another than its maker.
+
+    Requires blocking.
 
     Every event is read for it once, in a file that does not say so itself.
     """
-    noted = store.pearls_deleted()
+    noted = store.pearls_by_others()
     if noted is None:
         noted = any(
-            is_deletion(event)
+            is_by_others(event)
             for name in store.written_namespaces() or ()
             for event in _recorded(store, name, None, every=True)
         )
-        store.note_pearls_deleted(noted)
+        store.note_pearls_by_others(noted)
     return noted
 
 

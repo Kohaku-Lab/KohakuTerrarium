@@ -1,75 +1,62 @@
-"""Run nested agents with isolated conversations and limited tool access."""
+"""One run of a sub-agent: its own conversation with a model, on a few tools.
+
+It speaks with its model through a ``Controller`` and runs its tools with an
+``Executor``, both as a creature does. How a run lives is told in ``README.md``.
+"""
 
 import asyncio
+import time
 from collections.abc import Callable
-from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass
-from datetime import datetime
+from contextlib import aclosing
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.budget_recovery import (
     apply_context_repair,
     apply_emergency_drop,
-    picture_note,
+    left_out_note,
+    takes_sounds_out,
 )
-from kohakuterrarium.core.budget import (
-    BudgetExhausted,
-    IterationBudget,
-)
-from kohakuterrarium.core.compact.window import (
-    note_request,
-    record_prompt_usage,
-)
-from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.budget import BudgetExhausted, IterationBudget
+from kohakuterrarium.core.controller.command_answers import CommandAnswers
+from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
-from kohakuterrarium.llm.media.reference import session_media_scope, store_media_scope
+from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.core.known_files.handover import task_note, with_note
+from kohakuterrarium.core.known_files.record import KnownFiles
 from kohakuterrarium.core.outage import GO_ON_TEXT, OutageDesk, Tries
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.spoken import SpokenText
-from kohakuterrarium.core.tools.native_calls import read_native_calls
-from kohakuterrarium.core.tools.output import (
-    cut_error,
-    RECORDED_TOOLS,
-    discard_raw_output_file,
-    most_output,
-    normalize_tool_output,
-    render_content_text,
-)
-from kohakuterrarium.core.tools.settle import body_arguments, settled_call
+from kohakuterrarium.core.tools.gate import router_renderers
 from kohakuterrarium.llm.base import LLMProvider, fork_llm
-from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
-from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
+from kohakuterrarium.llm.cost import add_cost, call_cost, identity, no_cost
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.outage import passing_fault
-from kohakuterrarium.llm.stream.closing import closed_after
-from kohakuterrarium.llm.tools.build import build_tool_schemas
-from kohakuterrarium.modules.plugin.base import (
-    BasePlugin,
-    PluginBlockError,
-    PluginContext,
-)
-from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
+from kohakuterrarium.llm.room import room_of
+from kohakuterrarium.llm.usage import take_lost_usage
+from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
+from kohakuterrarium.modules.subagent.calls import ChildCalls
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
-from kohakuterrarium.modules.subagent.model_resolve import release_forked_llm
-from kohakuterrarium.modules.subagent.result import (  # noqa: F401
-    SUBAGENT_FRAMEWORK_HINTS,
-    SubAgentJob,
-    SubAgentResult,
-    build_subagent_framework_hints,
+from kohakuterrarium.modules.subagent.executor import ChildExecutor
+from kohakuterrarium.modules.subagent.fork_policy import ForkToolPolicy
+from kohakuterrarium.modules.subagent.result import SubAgentResult
+from kohakuterrarium.modules.subagent.side import Side
+from kohakuterrarium.modules.tool.doc_mode import DEFAULT_DOC_MODE, DOC_MODE_BRIEF
+from kohakuterrarium.parsing import (
+    AssistantImageEvent,
+    CommandResultEvent,
+    TextEvent,
+    ToolCallEvent,
 )
-from kohakuterrarium.modules.tool.base import BaseTool
-from kohakuterrarium.modules.tool.media_policy import resolve_media_policy
-from kohakuterrarium.parsing import ParserConfig, StreamParser, TextEvent, ToolCallEvent
-from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT, ToolCallFormat
 from kohakuterrarium.prompt.aggregator import (
     aggregate_system_prompt,
     works_in_folder,
 )
 from kohakuterrarium.prompt.framework_hints import working_folder_line
+from kohakuterrarium.session.pearls.generated import keep_answered_picture
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
@@ -79,125 +66,504 @@ from kohakuterrarium.utils.work_clock import within
 refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)
 
-
-@dataclass
-class _BrokenAnswer:
-    """What a model had said when its service failed or the run was stopped."""
-
-    text: str
-    output: list[str]
+_CALL_STOPPED = "The sub-agent was stopped before this call ended."
+_TOKENS = ("total_tokens", "prompt_tokens", "completion_tokens", "cached_tokens")
 
 
 class SubAgent:
-    """Run a nested controller whose tools and output routing are constrained."""
+    """A nested agent that works on one task and returns one result.
+
+    ``host`` is the executor of its creature, ``policy`` what the creature's plugins
+    say to its calls and ``side`` the user's conversation it belongs to, if any.
+    ``store`` gives the session of the creature.
+    """
 
     def __init__(
         self,
         config: SubAgentConfig,
         parent_registry: Registry,
         llm: LLMProvider,
-        agent_path: Any = None,
+        agent_path: Path | None = None,
         tool_format: str | None = None,
         plugin_manager: PluginManager | None = None,
         compact_manager: Any = None,
         snapshot: ContextSnapshot | None = None,
-        audience: str = "controller",
-        continuation: bool = False,
+        *,
+        side: Side | None = None,
+        host: Executor | None = None,
+        policy: ForkToolPolicy | None = None,
+        known_files: KnownFiles | None = None,
+        store: Callable[[], Any] = lambda: None,
     ):
         self.config = config
-        self._snapshot = snapshot
-        self._audience = audience
-        self._continuation = continuation
-        self._task_text = ""
-        self._inherited_message_count = len(snapshot.messages) if snapshot else 0
-        self.parent_registry = parent_registry
         self.llm = llm
         self.agent_path = agent_path
-        self.tool_format = tool_format
         self.plugins = plugin_manager
-        self._plugin_manager = plugin_manager
-        self.compact_manager = compact_manager
-        if self.compact_manager is not None:
-            self.compact_manager._controller = self
-            self.compact_manager.on_used = self._count_tokens
-            self.compact_manager._llm = self.compact_manager._llm or self.llm
-            self.compact_manager._agent_name = config.name
-            self.compact_manager._plugins = plugin_manager
+        self.compact_manager: Any = None
+        # Makes one for a model that turns out to have a small context.
+        self.new_compact_manager: Callable[[LLMProvider], Any] = lambda llm: None
+        self.snapshot = snapshot
+        self.side = side
+        self.task_text = ""
+        self.limits = current_limits()
+        self.registry, self._missing_tools = self._own_tools(parent_registry)
+        self._store = store
 
-        self.on_tool_activity: Any = None
-        self.on_checkpoint: Any = None
+        # Told how each call starts and ends, and what the tokens add up to.
+        self.on_tool_activity: Callable[..., None] | None = None
+        # Told when something was said or done that is worth to be kept.
+        self.on_checkpoint: Callable[[], None] | None = None
         # Hears a line for the user about this run, a dict like that of a ``file_note``.
         self.on_note: Callable[[dict[str, Any]], None] | None = None
-        self._fork_policy: Any = None
-        self._usage_offset: dict[str, int] = {}
-
-        self._build_tool_context: Any = None
-        # Where its tools work now; the parent may move while it runs.
-        self.working_folder: Callable[[], Any] = lambda: None
-        self._told_folder: str = ""
-        # Everything its own conversation and its parent's named.
-        self.known_files: Any = None
-
-        self._session_store: Any = None
-        self._parent_name: str = ""
-        self._run_index: int = 0
-        self._job_id: str = ""
-
         # A shared budget coordinates parent and child iteration limits when configured.
         self.iteration_budget: IterationBudget | None = None
+        # Why it was asked to stop: empty when the user did, None when nobody has.
+        self.stop_reason: str | None = None
 
-        self.limits = current_limits()
-        self.registry = self._create_limited_registry()
-
-        self.executor = Executor()
-        for tool_name in self.registry.list_tools():
-            tool = self.registry.get_tool(tool_name)
-            if tool:
-                self.executor.register_tool(tool)
-
-        self.conversation = Conversation()
-
-        self._measured_prompt: Any = None
+        # Everything its own conversation and its creature's named.
+        self.known_files = KnownFiles(
+            lambda: self.conversation.get_messages(),
+            lambda: self.executor.working_folder,
+            known_files,
+        )
+        self.executor = ChildExecutor(
+            config.name,
+            host,
+            plugins=plugin_manager,
+            policy=policy,
+            known_files=self.known_files,
+            forked=snapshot is not None,
+        )
+        for name in self.registry.list_tools():
+            self.executor.register_tool(self.registry.get_tool(name))
+        self._host_agent = getattr(host, "_agent", None)
+        self.controller = self._make_controller(tool_format or "bracket")
+        self._use_compact_manager(compact_manager)
+        self.calls = ChildCalls(
+            self.controller,
+            self.executor,
+            plugin_manager,
+            self.plugin_context,
+            self._tell,
+        )
         self._wire_recovery()
 
-        # Messages are admitted between turns without changing task completion semantics.
-        self._inbox: asyncio.Queue = asyncio.Queue()
         self._tries: Tries | None = None
         self._new_model: Callable[[], LLMProvider | None] = lambda: None
-        self._broken_answer: _BrokenAnswer | None = None
-
-        self._total_tokens = 0
-        self._prompt_tokens = 0
-        self._completion_tokens = 0
-        self._cached_tokens = 0
-        self._cost = no_cost()
-
-        self._is_native = tool_format == "native"
-        parser_tool_format = self._resolve_parser_format(tool_format)
-
-        self._parser_config = ParserConfig(
-            known_tools=self.registry.callable_names(),
-            tool_format=parser_tool_format,
-            content_arg_map=body_arguments(self.registry),
-        )
-        self._parser = StreamParser(self._parser_config)
-
-        self._running = False
-        self._ended_calls: list[CallEnd] = []
-        self._cancelled = False
-        self.cancel_reason = ""
-        self._tools_used: list[str] = []
+        self._told_folder = ""
         self._said = SpokenText()
-        self._saved = False
-        self._start_time: datetime | None = None
+        self._command_answers = CommandAnswers()
+        self._spent: dict[str, Any] = {**dict.fromkeys(_TOKENS, 0), **no_cost()}
         self._turns = 0
+        self._began_at: float | None = None
+        self._took: float | None = None
+        self._listens = True
 
-        logger.debug(
-            "SubAgent created",
-            subagent_name=config.name,
-            tools=config.tools,
-            tool_format=tool_format or "bracket",
+    # ── what it is made of ──────────────────────────────────────────
+
+    def _own_tools(self, parent: Registry) -> tuple[Registry, list[str]]:
+        """The tools of the config, and those of them that it does not get: the creature
+        does not have them, or the user turned them off."""
+        own, missing, off = Registry(), [], []
+        for name in self.config.tools:
+            if tool := parent.get_tool(name):
+                if parent.is_tool_enabled(name):
+                    own.register_tool(tool, origin=parent.get_origin(name))
+                else:
+                    off.append(name)
+            elif name not in parent.left_out:
+                missing.append(name)
+        if missing:
+            logger.warning(
+                "Tools of a sub-agent not found",
+                subagent=self.config.name,
+                tools=missing,
+            )
+        return own, missing + off
+
+    def _make_controller(self, tool_format: str) -> Controller:
+        controller = Controller(
+            self.llm,
+            ControllerConfig(
+                system_prompt="",
+                include_job_status=False,
+                include_tools_list=False,
+                max_messages=0,
+                tool_format=tool_format,
+                tool_doc_mode=self._tool_doc_mode(),
+                background_jobs=False,
+            ),
+            self.executor,
+            self.registry,
         )
+        creature = self._host_agent
+        controller.conversation = Conversation()
+        controller._context.agent_path = self.agent_path
+        controller.plugins = self.plugins
+        controller.known_files = self.known_files
+        controller.shown_on = getattr(creature, "output_router", None)
+        controller.make_file_reader = getattr(
+            getattr(creature, "controller", None), "make_file_reader", None
+        )
+        if self.snapshot is not None:
+            source = self.snapshot.provenance.get("session_path")
+            controller.media_session_path = source
+        return controller
+
+    def _use_compact_manager(self, manager: Any) -> None:
+        self.compact_manager = manager
+        if manager is None:
+            return
+        manager._controller = self.controller
+        manager._agent_name = self.config.name
+        manager._plugins = self.plugins
+        manager.on_used = self._add_spent
+        self.controller.fit_context = manager.ensure_fits
+
+    async def _learn_room(self) -> None:
+        """Work for the context that the server of the model gives it now."""
+        if callable(learn := getattr(self.llm, "learn_room", None)):
+            await learn()
+        if self.compact_manager is not None:
+            self.compact_manager.follow_room(self.llm)
+        elif (manager := self.new_compact_manager(self.llm)) is not None:
+            self._use_compact_manager(manager)
+            self._wire_recovery()
+
+    @property
+    def conversation(self) -> Conversation:
+        return self.controller.conversation
+
+    @property
+    def audience(self) -> str:
+        """Who reads the result: the ``controller`` of the creature or the ``user``."""
+        return "controller" if self.side is None else "user"
+
+    @property
+    def inherited_message_count(self) -> int:
+        """How many messages at the start are the creature's."""
+        if self.side is not None and self.side.inherited is not None:
+            return self.side.inherited
+        return len(self.snapshot.messages) if self.snapshot else 0
+
+    @property
+    def is_running(self) -> bool:
+        """Whether a message still reaches the model."""
+        return self._listens
+
+    def runs_on(self) -> dict[str, str]:
+        """Its name and its model, as displays and records have them."""
+        return {
+            "subagent": self.config.name,
+            "llm_name": getattr(self.llm, "_llm_identifier", "") or "",
+            "model": identity(self.llm)[1],
+        }
+
+    def plugin_context(self) -> PluginContext:
+        return PluginContext(
+            agent_name=self.config.name,
+            working_dir=self.executor.working_folder,
+            model=identity(self.llm)[1],
+            _host_agent=self,
+        )
+
+    # ── what others do with it ──────────────────────────────────────
+
+    def push_message(self, content: str) -> bool:
+        """Give the model a message with its next request; false when none comes any more.
+
+        A line below it explains the names in it that lead to no file.
+        """
+        if not self._listens:
+            return False
+        if content:
+            content = with_note(content, task_note(content, self.known_files))
+            self.controller.push_event_sync(create_user_input_event(content))
+            if self._tries is not None:
+                self._tries.wake()
+        return True
+
+    def wait_at(
+        self, desk: OutageDesk | None, new_model: Callable[[], LLMProvider | None]
+    ) -> None:
+        """Wait for silent services at the ``desk`` of the creature it works for.
+
+        ``new_model`` gives its model anew when the creature's was changed.
+        """
+        self._new_model = new_model
+        self._tries = desk.tries(self.config.name) if desk is not None else None
+
+    async def take_late_messages(self) -> None:
+        """Put what came too late for the last answer into the conversation."""
+        await self.controller.take_left_events()
+
+    def build_result(
+        self,
+        error: str | None = None,
+        *,
+        interrupted: bool = False,
+        cancelled: bool = False,
+        **metadata: Any,
+    ) -> SubAgentResult:
+        """The result of the run as it stands, with all it said and spent so far."""
+        spent = dict(self._spent)
+        tokens = {name: spent.pop(name) for name in _TOKENS}
+        used = {"tools_used": list(self.calls.used), **self.runs_on()}
+        return SubAgentResult(
+            output=self._said.text.strip(),
+            success=error is None,
+            error=error,
+            interrupted=interrupted,
+            cancelled=cancelled,
+            turns=self._turns,
+            duration=self._duration(),
+            cost=spent,
+            metadata={**used, **metadata},
+            **tokens,
+        )
+
+    def _duration(self) -> float:
+        if self._took is not None:
+            return self._took
+        return time.monotonic() - self._began_at if self._began_at else 0.0
+
+    # ── the run ─────────────────────────────────────────────────────
+
+    async def run(self, task: str) -> SubAgentResult:
+        """Work on ``task`` until the model has no more calls, a limit or a fault.
+
+        Only a cancellation is raised, once every open call has ended.
+        """
+        self._began_at = time.monotonic()
+        limit = self.config.timeout
+        try:
+            work = self._work(task)
+            return await (within(work, limit) if limit > 0 else work)
+        except asyncio.TimeoutError:
+            logger.warning("Sub-agent timed out", subagent=self.config.name)
+            return self.build_result(f"Timed out after {limit}s")
+        finally:
+            self._listens = False
+            self._took = time.monotonic() - self._began_at
+            self.executor.job_store.discard_outputs()
+
+    async def _work(self, task: str) -> SubAgentResult:
+        """The rounds; a stop or a fault in them leaves no call open."""
+        try:
+            self._begin(task)
+            await self._learn_room()
+            return await self._rounds()
+        except asyncio.CancelledError:
+            self.controller.keep_stopped_answer()
+            asked = self.stop_reason is not None
+            await self.calls.stop(self.stop_reason if asked else _CALL_STOPPED)
+            raise
+        except Exception as e:
+            logger.error("Sub-agent failed", subagent=self.config.name, error=str(e))
+            await self.calls.stop(_CALL_STOPPED)
+            return self.build_result(self._why(e))
+
+    def _why(self, exc: Exception) -> str:
+        refusal = refusal_of(exc, self.llm)
+        why = refusal.plain() if refusal is not None else fault_text(exc)
+        back = self._tries.returns_at(exc) if self._tries is not None else None
+        return f"{why}\nThe service answers again at {back}." if back else why
+
+    def _begin(self, task: str) -> None:
+        """Write what the model reads first: its instructions and the task."""
+        self.task_text = task
+        snapshot = self.snapshot
+        self.controller.conversation = (
+            snapshot.conversation() if snapshot else Conversation()
+        )
+        with under(self.limits):
+            prompt = self._system_prompt()
+        folder = self._new_folder()
+        if snapshot is None:
+            self.conversation.append("system", prompt)
+            task = with_note(task, folder and f"[{folder}]")
+        elif self.side is None or self.side.turn == 1:
+            self.conversation.append(
+                "user", f"[Private context fork instructions]\n{prompt}"
+            )
+        self.conversation.append("user", task)
+        # The tools stay what they are, as the prompt does; a hidden one is refused.
+        tools = self.controller.live_tool_schemas()
+        self.controller.request_tools = lambda: tools
+        self._checkpoint()
+
+    def _tool_doc_mode(self) -> str:
+        """How much is said of each tool: as for the creature, but never with a word to
+        look up what the sub-agent has no ``info`` for."""
+        config = getattr(self._host_agent, "config", None)
+        mode = getattr(config, "tool_doc_mode", DEFAULT_DOC_MODE)
+        if mode == DOC_MODE_BRIEF and self.registry.get_tool("info") is None:
+            return DEFAULT_DOC_MODE
+        return mode
+
+    def _system_prompt(self) -> str:
+        prompt = aggregate_system_prompt(
+            self.config.load_prompt(self.agent_path),
+            self.registry,
+            tool_format=self.controller.config.tool_format,
+            tool_doc_mode=self.controller.config.tool_doc_mode,
+            runtime_plugins=self.plugins,
+            plugin_context=self.plugin_context(),
+            visibility=self.controller.tool_visibility(),
+            renderers=router_renderers(self.controller.shown_on),
+            background_jobs=False,
+        )
+        if self._missing_tools:
+            names = ", ".join(f"`{name}`" for name in self._missing_tools)
+            prompt += (
+                "\n\n## Unavailable Tools\n\n"
+                f"The following tools were requested but are not available: {names}\n"
+                "Do NOT attempt to call these tools. Work with what is available."
+            )
+        return prompt
+
+    async def _rounds(self) -> SubAgentResult:
+        try:
+            while not 0 < self.config.max_turns <= self._turns:
+                await self._hear()
+                if (spent := self._budget_is_spent()) is not None:
+                    return spent
+                self._turns += 1
+                await self._ask_model()
+                self._checkpoint()
+                if worked := bool(self.calls):
+                    await self.calls.collect()
+                    self._checkpoint()
+                    stop = await self.calls.stopped_by_plugin()
+                    if stop is not None and not self.controller.has_pending_events():
+                        return self.build_result(
+                            f"Stopped: {stop.reason}; work may be incomplete.",
+                            limit_reached="stopped",
+                        )
+                if to_read := self._command_answers.take():
+                    self.conversation.append("user", to_read)
+                elif not worked and not self.controller.has_pending_events():
+                    return self.build_result()
+            return self.build_result(
+                f"Sub-agent reached its turn limit ({self.config.max_turns}); "
+                "work may be incomplete.",
+                limit_reached="max_turns",
+            )
+        finally:
+            # Nothing is awaited since the queue was last found empty.
+            self._listens = False
+
+    async def _hear(self) -> None:
+        """Put everything that waits for the model into the conversation."""
+        await self.controller.take_left_events()
+        if folder := self._new_folder():
+            self.conversation.append("user", f"[{folder}]")
+
+    def _new_folder(self) -> str:
+        """The line about the working folder when the model has not heard of it."""
+        folder = str(self.executor.working_folder)
+        if folder == self._told_folder:
+            return ""
+        first, self._told_folder = not self._told_folder, folder
+        if first and self.snapshot is not None:
+            return ""
+        if not works_in_folder(self.registry, self.registry.list_tools()):
+            return ""
+        return working_folder_line(folder)
+
+    def _budget_is_spent(self) -> SubAgentResult | None:
+        """Take one iteration of the budget, or the result of a run without any left."""
+        budget = self.iteration_budget
+        try:
+            if budget is not None:
+                budget.consume(1)
+        except BudgetExhausted as exc:
+            return self.build_result(
+                f"BudgetExhausted: {exc}",
+                budget_exhausted=True,
+                budget=budget.snapshot(),
+            )
+        return None
+
+    # ── one answer of the model ─────────────────────────────────────
+
+    async def _ask_model(self) -> None:
+        """Have the model answer; waits while its service does not.
+
+        What was said is kept, also of an answer that broke off, and the calls it
+        wrote out in full before that run.
+        """
+        self._said.part()
+        while True:
+            try:
+                await self._answer()
+            except Exception as exc:
+                if exc is not self.controller.model_fault:
+                    raise
+                if self.calls and passing_fault(exc) is not None:
+                    return
+                if self._tries is None or not await self._tries.again(exc, self.llm):
+                    raise
+                if self.controller.answer_broke_off:
+                    self.conversation.append("user", GO_ON_TEXT)
+                await self._hear()
+                await self._follow_model()
+                continue
+            if self._tries is not None:
+                self._tries.answered()
+            return
+
+    async def _answer(self) -> None:
+        """One request; its calls start as soon as they are written."""
+        controller = self.controller
+        controller.session_store = self._store()
+        # A request is only made for an event; this one says nothing.
+        controller.push_event_sync(TriggerEvent(type="tool_complete", content=""))
+        self.executor.answer_room = room_of(self.llm).shared()
+        self.executor.begin_answer()
+        # The words of the answer; None stands for a call between them.
+        words: list[str | None] = []
+        try:
+            async with aclosing(controller.run_once()) as events:
+                async for event in events:
+                    if isinstance(event, ToolCallEvent):
+                        words.append(None)
+                        await self.calls.start(event)
+                    elif isinstance(event, TextEvent):
+                        words.append(event.text)
+                        self._command_answers.spoke(event.text)
+                    elif isinstance(event, CommandResultEvent):
+                        self._command_answers.heard(event)
+                    elif isinstance(event, AssistantImageEvent):
+                        words += [None, await self._picture(event)]
+            if controller.rewritten_answer is not None:
+                words = [controller.words_of(controller.rewritten_answer)]
+            self._count(controller._last_usage)
+        finally:
+            for lost in take_lost_usage(self.llm):
+                self._count(lost)
+            for piece in words:
+                self._said.part() if piece is None else self._said.add(piece)
+
+    async def _picture(self, picture: AssistantImageEvent) -> str:
+        """The words that show a picture of the answer; empty when nothing keeps it."""
+        if self._host_agent is None or picture.url.startswith("data:"):
+            return ""
+        await keep_answered_picture(self._host_agent, picture)
+        about = " ".join((picture.revised_prompt or "").split())
+        return f"![{about}]({picture.url})"
+
+    async def _follow_model(self) -> None:
+        """Go on with the model that the creature was switched to meanwhile."""
+        new = self._new_model()
+        if new is None:
+            return
+        self.llm = self.controller.llm = new
+        if (manager := self.compact_manager) is not None:
+            await manager.cancel()
+            manager.use_model(fork_llm(new), getattr(new, "_profile_max_context", 0))
+        self._wire_recovery()
+        await self._learn_room()
 
     def _wire_recovery(self) -> None:
         """Keep the conversation in step with what the provider changes in a refused request."""
@@ -213,922 +579,43 @@ class SubAgent:
             self.llm._overflow_rescue = self.compact_manager.rescue_overflow
 
     def _repair_content(self, repair: ContextRepair) -> None:
+        sounds = takes_sounds_out(self.conversation, repair)
         changed = apply_context_repair(self.conversation, repair)
         if changed and repair.kind == "strip_media" and self.on_note is not None:
-            note = picture_note(self.llm, changed, repair.reason)
-            if self._audience == "user":
+            note = left_out_note(self.llm, changed, repair.reason, sounds=sounds)
+            if self.side is not None:
                 note["side"] = True
             self.on_note({**note, "subagent": self.config.name})
 
-    @staticmethod
-    def _resolve_parser_format(tool_format: str | None) -> ToolCallFormat:
-        """Resolve a tool_format string to a ToolCallFormat instance."""
-        match tool_format:
-            case "xml":
-                return XML_FORMAT
-            case "native" | None | "bracket":
-                return BRACKET_FORMAT
-            case _:
-                return BRACKET_FORMAT
+    # ── what others are told ────────────────────────────────────────
 
-    def _create_limited_registry(self) -> Registry:
-        """Create registry with only allowed tools."""
-        limited = Registry()
-        self._missing_tools: list[str] = []
-
-        for tool_name in self.config.tools:
-            tool = self.parent_registry.get_tool(tool_name)
-            if tool:
-                limited.register_tool(
-                    tool, origin=self.parent_registry.get_origin(tool_name)
-                )
-            elif tool_name not in self.parent_registry.left_out:
-                self._missing_tools.append(tool_name)
-                logger.warning(
-                    "Tool not found in parent registry",
-                    tool_name=tool_name,
-                    subagent=self.config.name,
-                )
-
-        return limited
-
-    def _apply_tool_visibility(self, schemas: Any) -> Any:
-        """Apply plugin tool-visibility restrictions to native schemas."""
-        if self.plugins is None:
-            return schemas
-        visibility = self.plugins.collect_tool_visibility()
-        if visibility is None:
-            return schemas
-        return [schema for schema in schemas if visibility.allows_tool(schema.name)]
-
-    def _build_system_prompt(self) -> str:
-        """Build complete system prompt through the shared aggregator."""
-        with under(self.limits):
-            return self._compose_prompt()
-
-    def _compose_prompt(self) -> str:
-        base_prompt = self.config.load_prompt(self.agent_path)
-        plugin_ctx = PluginContext(
-            agent_name=self.config.name,
-            working_dir=self.agent_path,
-            model=getattr(self.llm, "model", ""),
-            _host_agent=self,
-        )
-        result = aggregate_system_prompt(
-            base_prompt=base_prompt,
-            registry=self.registry,
-            include_tools=True,
-            include_hints=True,
-            tool_format=self.tool_format or "bracket",
-            runtime_plugins=self._plugin_manager,
-            plugin_context=plugin_ctx,
-        )
-        if self._missing_tools:
-            missing_note = (
-                "## Unavailable Tools\n\n"
-                "The following tools were requested but are not available: "
-                + ", ".join(f"`{t}`" for t in self._missing_tools)
-                + "\nDo NOT attempt to call these tools. Work with what is available."
-            )
-            result = f"{result}\n\n{missing_note}"
-
-        logger.info(
-            "Sub-agent system prompt built",
-            subagent_name=self.config.name,
-            tool_count=len(self.registry.list_tools()),
-            prompt_length=len(result),
-        )
-        return result
-
-    @property
-    def task_text(self) -> str:
-        """The task as the sub-agent reads it."""
-        return self._task_text
-
-    async def run(self, task: str) -> SubAgentResult:
-        """Execute the sub-agent with a task."""
-        self._running = True
-        self._cancelled = False
-        self.cancel_reason = ""
-        self._saved = False
-        self._tools_used = []
-        self._said = SpokenText()
-        self._start_time = datetime.now()
-        self._turns = 0
-        self._total_tokens = 0
-        self._prompt_tokens = 0
-        self._completion_tokens = 0
-        self._cached_tokens = 0
-        self._cost = no_cost()
-
-        try:
-            if self.config.timeout > 0:
-                result = await within(self._run_internal(task), self.config.timeout)
-            else:
-                result = await self._run_internal(task)
-        except asyncio.TimeoutError:
-            logger.warning(
-                "Sub-agent timed out",
-                subagent_name=self.config.name,
-                timeout=self.config.timeout,
-            )
-            result = self.build_result(f"Timed out after {self.config.timeout}s")
-        except Exception as e:
-            logger.error(
-                "Sub-agent error",
-                subagent_name=self.config.name,
-                error=str(e),
-            )
-            refusal = refusal_of(e, self.llm)
-            why = refusal.plain() if refusal is not None else str(e)
-            returns_at = self._tries.returns_at(e) if self._tries is not None else None
-            later = (
-                f"\nThe service answers again at {returns_at}." if returns_at else ""
-            )
-            result = self.build_result(f"{why}{later}")
-        finally:
-            self._running = False
-            self.executor.job_store.discard_outputs()
-        self.keep(result)
-        return result
-
-    async def _run_internal(self, task: str) -> SubAgentResult:
-        """Internal run logic. Runs conversation loop with tool execution."""
-        self._setup_conversation(task)
-        if self.on_checkpoint:
+    def _checkpoint(self) -> None:
+        if self.on_checkpoint is not None:
             self.on_checkpoint()
 
-        native_tool_schemas = None
-        if self._is_native:
-            native_tool_schemas = self._apply_tool_visibility(
-                build_tool_schemas(self.registry)
-            )
-
-        while self.config.max_turns == 0 or self._turns < self.config.max_turns:
-            if self._cancelled:
-                return self.build_result(
-                    self.cancel_reason or USER_STOPPED,
-                    interrupted=True,
-                )
-            # Admit live messages before spending the next model call.
-            self._drain_inbox_into_conversation()
-            if folder := self._new_folder():
-                self.conversation.append("user", f"[{folder}]")
-            # Budget exhaustion must be visible to the parent as a failed result.
-            exhausted = self._charge_budget_or_fail()
-            if exhausted is not None:
-                return exhausted
-
-            self._turns += 1
-            logger.debug(
-                "Sub-agent turn started",
-                subagent_name=self.config.name,
-                turn=self._turns,
-            )
-
-            with self._media_scope():
-                tool_calls = await self._ask_model(native_tool_schemas)
-            if self.on_checkpoint:
-                self.on_checkpoint()
-
-            if self._cancelled:
-                return self.build_result(
-                    self.cancel_reason or USER_STOPPED,
-                    interrupted=True,
-                )
-
-            if tool_calls:
-                self._tools_used.extend(tc.name for tc in tool_calls)
-                tool_results = await self._execute_and_report_tools(tool_calls)
-                self._append_tool_results(tool_calls, tool_results)
-                stop = await self._stopped_by_plugin()
-                if stop is not None and not self._inbox_has_pending():
-                    return self.build_result(
-                        f"Stopped: {stop.reason}; work may be incomplete.",
-                        limit_reached="stopped",
-                    )
-                continue
-
-            # A message arriving during the turn requires one more response cycle.
-            if self._inbox_has_pending():
-                continue
-            logger.info(
-                "Sub-agent no tools called, finishing",
-                subagent_name=self.config.name,
-            )
-            break
-        else:
-            return self.build_result(
-                f"Sub-agent reached its turn limit ({self.config.max_turns}); work may be incomplete.",
-                limit_reached="max_turns",
-            )
-
-        return self.build_result()
-
-    def _setup_conversation(self, task: str) -> None:
-        """Initialize conversation with system prompt and task."""
-        self._task_text = task
-        self.conversation = (
-            self._snapshot.conversation() if self._snapshot else Conversation()
-        )
-        system_prompt = self._build_system_prompt()
-        if self._snapshot:
-            if not self._continuation:
-                self.conversation.append(
-                    "user", "[Private context fork instructions]\n" + system_prompt
-                )
-        else:
-            self.conversation.append("system", system_prompt)
-        folder = "" if self._snapshot else self._new_folder()
-        self.conversation.append("user", with_note(task, folder and f"[{folder}]"))
-
-    def _new_folder(self) -> str:
-        """The line about the working folder when the model has not heard of it."""
-        folder = str(self.working_folder() or "")
-        if not folder or folder == self._told_folder:
-            return ""
-        first, self._told_folder = not self._told_folder, folder
-        if first and self._snapshot is not None:
-            return ""
-        if not works_in_folder(self.registry, self.registry.list_tools()):
-            return ""
-        return working_folder_line(folder)
-
-    async def _ask_model(self, native_tool_schemas: Any) -> list[ToolCallEvent]:
-        """One model turn, which waits while the model's service does not answer.
-
-        Returns the calls; what was said is kept, also of an answer that broke off.
-        """
-        self._said.part()
-        while not self._cancelled:
-            try:
-                tool_calls, output = await self._run_single_turn(native_tool_schemas)
-            except (Exception, asyncio.CancelledError) as exc:
-                broken, self._broken_answer = self._broken_answer, None
-                if broken is None:
-                    raise
-                begun = bool(broken.text.strip())
-                if begun:
-                    self.conversation.append("assistant", broken.text)
-                    self._say(broken.output)
-                if self._tries is None or isinstance(exc, asyncio.CancelledError):
-                    raise
-                if await self._tries.again(exc, self.llm) is None:
-                    raise
-                if begun:
-                    self.conversation.append("user", GO_ON_TEXT)
-                self._drain_inbox_into_conversation()
-                await self._follow_model()
-                continue
-            if self._tries is not None:
-                self._tries.answered()
-            self._say(output)
-            return tool_calls
-        return []
-
-    def _say(self, pieces: list[str]) -> None:
-        for piece in pieces:
-            self._said.add(piece)
-
-    async def _follow_model(self) -> None:
-        """Go on with the model that the creature was switched to meanwhile."""
-        new = self._new_model()
-        if new is None:
-            return
-        old, self.llm = self.llm, new
-        if (manager := self.compact_manager) is not None:
-            await manager.cancel()
-            if manager._llm is not old:
-                await release_forked_llm(manager._llm)
-            manager.use_model(fork_llm(new), getattr(new, "_profile_max_context", 0))
-        if self._snapshot is not None:
-            await old.close()
-        else:
-            await release_forked_llm(old)
-        self._wire_recovery()
-
-    async def _run_single_turn(
-        self, native_tool_schemas: Any
-    ) -> tuple[list[ToolCallEvent], list[str]]:
-        """Run one model turn and return tool calls with emitted text parts."""
-        if self.compact_manager is not None:
-            await self.compact_manager.ensure_fits()
-        note_request(self)
-        messages = self.conversation.to_messages(
-            slips=True, known_names=self.registry.known_names()
-        )
-        if self.plugins:
-            messages = await self.plugins.run_pre_hooks(
-                "pre_llm_call",
-                messages,
-                model=getattr(self.llm, "model", ""),
-                tools=native_tool_schemas if self._is_native else None,
-            )
-        if self._is_native and native_tool_schemas:
-            tool_calls, output = await self._run_native_turn(
-                messages,
-                native_tool_schemas,
-            )
-        else:
-            tool_calls, output = await self._run_text_turn(messages)
-        record_prompt_usage(
-            self,
-            self.conversation.get_last_message(),
-            getattr(self.llm, "last_usage", None),
-        )
-        output = await self._run_post_llm_plugins(messages, output)
-        return tool_calls, output
-
-    def _media_scope(self) -> AbstractContextManager[None]:
-        """Bind images to the session they were copied from, else the parent's own."""
-        if self._snapshot and (path := self._snapshot.provenance.get("session_path")):
-            return session_media_scope(path)
-        return store_media_scope(self._session_store)
-
-    async def _run_native_turn(
-        self, messages: list[dict], tool_schemas: Any
-    ) -> tuple[list[ToolCallEvent], list[str]]:
-        """Run one native-mode LLM turn."""
-        assistant_content = ""
-        output_parts: list[str] = []
-        tool_calls: list[ToolCallEvent] = []
-
-        stream = self.llm.chat(messages, stream=True, tools=tool_schemas or None)
-        try:
-            async with closed_after(stream):
-                async for chunk in stream:
-                    if self._cancelled:
-                        break
-                    assistant_content += chunk
-                    if chunk:
-                        output_parts.append(chunk)
-        except (Exception, asyncio.CancelledError):
-            self._broken_answer = _BrokenAnswer(assistant_content, output_parts)
-            raise
-
-        native_calls = (
-            self.llm.last_tool_calls if hasattr(self.llm, "last_tool_calls") else []
-        )
-
-        calls, extra_fields = read_native_calls(
-            native_calls,
-            self.conversation,
-            self.registry,
-            getattr(self.llm, "last_assistant_extra_fields", {}) or {},
-        )
-        for call in calls:
-            args = {**call.args, "_tool_call_id": call.id}
-            event = ToolCallEvent(call.name, args, call.arguments, call.fault)
-            tool_calls.append(settled_call(event, self.registry))
-            logger.info(
-                "Sub-agent native tool call",
-                subagent_name=self.config.name,
-                tool_name=call.name,
-            )
-        announced = [call.announced() for call in calls]
-        self.conversation.append(
-            "assistant",
-            assistant_content,
-            extra_fields=extra_fields,
-            **({"tool_calls": announced} if announced else {}),
-        )
-
-        self._log_turn_preview(assistant_content)
-        self._accumulate_tokens()
-        return tool_calls, output_parts
-
-    async def _run_text_turn(
-        self, messages: list[dict]
-    ) -> tuple[list[ToolCallEvent], list[str]]:
-        """Run one custom-format LLM turn with stream parsing."""
-        self._parser = StreamParser(self._parser_config)
-        assistant_content = ""
-        output_parts: list[str] = []
-        tool_calls: list[ToolCallEvent] = []
-
-        try:
-            async with closed_after(self.llm.chat(messages, stream=True)) as stream:
-                async for chunk in stream:
-                    if self._cancelled:
-                        break
-                    assistant_content += chunk
-                    for event in self._parser.feed(chunk):
-                        if isinstance(event, ToolCallEvent):
-                            tool_calls.append(settled_call(event, self.registry))
-                        elif isinstance(event, TextEvent):
-                            output_parts.append(event.text)
-        except (Exception, asyncio.CancelledError) as exc:
-            # Calls that were written out in full are run; the next request waits.
-            if not tool_calls or passing_fault(exc) is None:
-                self._broken_answer = _BrokenAnswer(assistant_content, output_parts)
-                raise
-
-        for event in self._parser.flush():
-            if isinstance(event, ToolCallEvent):
-                tool_calls.append(settled_call(event, self.registry))
-            elif isinstance(event, TextEvent):
-                output_parts.append(event.text)
-
-        self.conversation.append(
-            "assistant",
-            assistant_content,
-            extra_fields=getattr(self.llm, "last_assistant_extra_fields", {}) or {},
-        )
-        self._log_turn_preview(assistant_content)
-        self._accumulate_tokens()
-        return tool_calls, output_parts
-
-    async def _run_post_llm_plugins(
-        self,
-        messages: list[dict],
-        output_parts: list[str],
-    ) -> list[str]:
-        """Run sub-agent post_llm_call hooks after the assistant message lands."""
-        if not self.plugins:
-            return output_parts
-        current = "".join(output_parts)
-        usage = getattr(self.llm, "last_usage", {}) or {}
-        base_method = getattr(BasePlugin, "post_llm_call", None)
-        for plugin in self.plugins._applicable_plugins():
-            method = getattr(type(plugin), "post_llm_call", None)
-            if method is None or method is base_method:
-                continue
-            try:
-                rewritten = await plugin.post_llm_call(
-                    messages,
-                    current,
-                    usage,
-                    model=getattr(self.llm, "model", ""),
-                )
-            except Exception as exc:
-                logger.warning(
-                    "Sub-agent post_llm_call failed",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    error=str(exc),
-                    exc_info=True,
-                )
-                continue
-            if isinstance(rewritten, str) and rewritten != current:
-                current = rewritten
-                last = self.conversation.get_last_assistant_message()
-                if last is not None:
-                    last.content = current
-        return [current] if current else []
-
-    def _accumulate_tokens(self) -> None:
-        """Accumulate token usage from the last LLM call."""
-        usage = getattr(self.llm, "last_usage", None)
-        if usage and isinstance(usage, dict):
-            self._count_tokens({**usage, **call_cost(self.llm, usage)})
-        # Compaction remains opt-in; token totals are still reported to the parent.
-        if self.on_tool_activity and self._total_tokens > 0:
-            self.on_tool_activity(
-                "token_update",
-                "",
-                f"tokens: {self._prompt_tokens} in, {self._completion_tokens} out",
-                {
-                    "prompt_tokens": self._prompt_tokens,
-                    "completion_tokens": self._completion_tokens,
-                    "total_tokens": self._total_tokens,
-                    "cached_tokens": self._cached_tokens,
-                    **self._cost,
-                },
-            )
-
-    def _count_tokens(self, used: dict[str, Any]) -> None:
-        """Add tokens, with the cost they carry, to those of this run."""
-        asked, answered = used.get("prompt_tokens", 0), used.get("completion_tokens", 0)
-        self._prompt_tokens += asked
-        self._completion_tokens += answered
-        self._total_tokens += used.get("total_tokens") or asked + answered
-        self._cached_tokens += used.get("cached_tokens", 0)
-        add_cost(self._cost, used)
-
-    def _log_turn_preview(self, assistant_content: str) -> None:
-        """Log a preview of the LLM response for debugging."""
-        preview = assistant_content[:200].replace("\n", " ")
-        logger.debug(
-            "Sub-agent LLM response",
-            subagent_name=self.config.name,
-            turn=self._turns,
-            preview=preview + ("..." if len(assistant_content) > 200 else ""),
-        )
-
-    async def _execute_and_report_tools(
-        self, tool_calls: list[ToolCallEvent]
-    ) -> list[str | list[ContentPart]]:
-        """Execute tools, notifying parent of start/done via callback."""
-        logger.info(
-            "Sub-agent executing tools",
-            subagent_name=self.config.name,
-            tool_count=len(tool_calls),
-            tools=[tc.name for tc in tool_calls],
-        )
-
-        if self.on_tool_activity:
-            for tc in tool_calls:
-                tc_args = {k: v for k, v in tc.args.items() if not k.startswith("_")}
-                args_preview = ""
-                if tc_args:
-                    parts = [f"{k}={str(v)[:80]}" for k, v in tc_args.items()]
-                    args_preview = " ".join(parts)[:120]
-                self.on_tool_activity("tool_start", tc.name, args_preview)
-
-        return await self._execute_tools(tool_calls)
-
-    def _report_ended(
-        self, call: ToolCallEvent, content: Any, change: dict[str, Any] | None
+    def _tell(
+        self, kind: str, tool: str, detail: str, extra: dict[str, Any] | None = None
     ) -> None:
-        """Tell the parent how one call ended and what it changed in a file."""
-        if not self.on_tool_activity:
-            return
-        result = render_content_text(content)
-        prefix = f"[{call.name}]"
-        extra = [{"change": change}] if change else []
-        if not result.startswith(prefix):
-            self.on_tool_activity("tool_done", call.name, "")
-        elif result.startswith(f"{prefix} Error:"):
-            error_msg = result.split("Error:", 1)[-1].strip()[:100]
-            self.on_tool_activity("tool_error", call.name, error_msg, *extra)
-        else:
-            preview = result[len(prefix) :].strip()[:100]
-            self.on_tool_activity("tool_done", call.name, preview, *extra)
+        if self.on_tool_activity is not None:
+            self.on_tool_activity(kind, tool, detail, extra)
 
-    def _append_tool_results(
-        self,
-        tool_calls: list[ToolCallEvent],
-        tool_results: list[str | list[ContentPart]],
-    ) -> None:
-        """Add tool results to conversation in the appropriate format."""
-        if self._is_native:
-            media: list[ContentPart] = []
-            for tc, content in zip(tool_calls, tool_results):
-                tool_call_id = tc.args.get("_tool_call_id", "")
-                if not content:
-                    content = "(no output)"
-                if tool_call_id:
-                    if isinstance(content, list):
-                        attachments = [
-                            part for part in content if isinstance(part, ImagePart)
-                        ]
-                        if attachments:
-                            media.extend(
-                                [
-                                    TextPart(
-                                        text=f"Tool media from [{tc.name}] ({tool_call_id}):"
-                                    ),
-                                    *attachments,
-                                ]
-                            )
-                        content = render_content_text(content) or "(no output)"
-                    self.conversation.append(
-                        "tool",
-                        content,
-                        tool_call_id=tool_call_id,
-                        name=tc.name,
-                    )
-            if media:
-                self.conversation.append("user", media)
-        elif tool_results:
-            if all(isinstance(result, str) for result in tool_results):
-                self.conversation.append("user", "\n\n".join(tool_results))
-            else:
-                parts: list[ContentPart] = []
-                for index, result in enumerate(tool_results):
-                    if index:
-                        parts.append(TextPart(text="\n\n"))
-                    parts.extend(
-                        [TextPart(text=result)] if isinstance(result, str) else result
-                    )
-                self.conversation.append("user", parts)
+    def _count(self, used: dict[str, Any]) -> None:
+        """Add what a request used, with its price, to what this run spent."""
+        if used:
+            self._add_spent({**used, **call_cost(self.llm, used)})
 
-    def keep(self, result: SubAgentResult) -> None:
-        """Save the run once it is over, however it ended.
+    def _add_spent(self, used: dict[str, Any]) -> None:
+        spent = self._spent
+        for name in _TOKENS:
+            spent[name] += used.get(name) or 0
+        if not used.get("total_tokens"):
+            asked, answered = used.get("prompt_tokens"), used.get("completion_tokens")
+            spent["total_tokens"] += (asked or 0) + (answered or 0)
+        add_cost(spent, used)
+        if spent["total_tokens"]:
+            asked, answered = spent["prompt_tokens"], spent["completion_tokens"]
+            detail = f"tokens: {asked} in, {answered} out"
+            self._tell("token_update", "", detail, dict(spent))
 
-        A message that came too late for the last answer stays in its conversation.
-        """
-        self._drain_inbox_into_conversation()
-        if not self._saved and self.conversation.get_messages():
-            self._save_run(result)
 
-    def _save_run(self, result: SubAgentResult) -> None:
-        """Write the conversation and what is known of the run to the session."""
-        if self._session_store:
-            try:
-                self._session_store.save_subagent(
-                    parent=self._parent_name,
-                    name=self.config.name,
-                    run=self._run_index,
-                    meta={
-                        "job_id": self._job_id,
-                        "task": self._task_text,
-                        "audience": self._audience,
-                        "inherited_message_count": self._inherited_message_count,
-                        "source": self._snapshot.provenance if self._snapshot else None,
-                        "turns": self._turns,
-                        "tools_used": self._tools_used,
-                        "success": result.success,
-                        "error": result.error,
-                        "limit_reached": result.metadata.get("limit_reached"),
-                        "duration": self._calculate_duration(),
-                        "output_preview": result.output[:500],
-                    },
-                    conv_json=self.conversation.to_json(),
-                )
-                self._saved = True
-            except Exception as e:
-                logger.warning(
-                    "Failed to save sub-agent conversation",
-                    subagent=self.config.name,
-                    error=str(e),
-                    exc_info=True,
-                )
-
-    def build_result(
-        self,
-        error: str | None = None,
-        *,
-        interrupted: bool = False,
-        cancelled: bool = False,
-        **metadata: Any,
-    ) -> SubAgentResult:
-        """The result of the run as it stands, with all it said and spent so far."""
-        return SubAgentResult(
-            output=self._said.text.strip(),
-            success=error is None,
-            error=error,
-            interrupted=interrupted,
-            cancelled=cancelled,
-            turns=self._turns,
-            duration=self._calculate_duration(),
-            total_tokens=self._total_tokens,
-            prompt_tokens=self._prompt_tokens,
-            completion_tokens=self._completion_tokens,
-            cached_tokens=self._cached_tokens,
-            cost=dict(self._cost),
-            metadata={"tools_used": list(self._tools_used), **metadata},
-        )
-
-    def _note_call(
-        self, call: ToolCallEvent, error: str = "", *, ran: bool = True
-    ) -> None:
-        if self.plugins is None:
-            return
-        args = {k: v for k, v in call.args.items() if not k.startswith("_")}
-        self._ended_calls.append(
-            CallEnd("tool", call.name, args, ran, not error, error)
-        )
-
-    async def _stopped_by_plugin(self) -> StopTurn | None:
-        """Report the finished calls; a plugin may end the run."""
-        ended, self._ended_calls = self._ended_calls, []
-        stop: StopTurn | None = None
-        for call in ended:
-            stop = await self.plugins.call_ended(call) or stop
-        return stop
-
-    async def _execute_tools(
-        self, tool_calls: list[ToolCallEvent]
-    ) -> list[str | list[ContentPart]]:
-        """Execute the calls of one answer and return one formatted result per call.
-
-        They run at the same time, those that change shared state one after another.
-        Each is reported as it ends: a stop later in the round loses none of them.
-        """
-        in_order = asyncio.Lock()
-
-        async def run(call: ToolCallEvent) -> str | list[ContentPart]:
-            tool = self.registry.get_tool(call.name)
-            ordered = isinstance(tool, BaseTool) and not tool.is_concurrency_safe
-            async with in_order if ordered else nullcontext():
-                content, change = await self._execute_tool(call)
-            self._report_ended(call, content, change)
-            return content
-
-        return await asyncio.gather(*(run(call) for call in tool_calls))
-
-    async def _execute_tool(
-        self, tool_call: ToolCallEvent
-    ) -> tuple[str | list[ContentPart], dict[str, Any] | None]:
-        """The formatted result of one call, and what it changed in a file."""
-        change: dict[str, Any] | None = None
-        if tool_call.fault:
-            self._note_call(tool_call, tool_call.fault, ran=False)
-            return f"[{tool_call.name}] Error: {tool_call.fault}", change
-        tool = self.registry.get_tool(tool_call.name)
-        if tool is None:
-            logger.warning(
-                "Sub-agent tool not available",
-                subagent_name=self.config.name,
-                tool_name=tool_call.name,
-            )
-            content = f"[{tool_call.name}] Error: Tool not available"
-            self._note_call(tool_call, "Tool not available", ran=False)
-            return content, change
-
-        args_preview = str(tool_call.args)[:100]
-        logger.debug(
-            "Sub-agent tool start",
-            subagent_name=self.config.name,
-            tool_name=tool_call.name,
-            tool_args=args_preview,
-        )
-
-        try:
-            context = self._build_tool_context() if self._build_tool_context else None
-            if context is not None:
-                context.subagent = self.config.name
-                context.known_files = self.known_files
-                if context.session is not None:
-                    context.session.scratchpad.notes.tool_used(tool_call.name)
-            # Per-call wrapping prevents child hooks from leaking onto shared tools.
-            exec_fn = (
-                self._fork_policy.wrap(
-                    tool.execute, tool_name=tool_call.name, tool=tool
-                )
-                if self._fork_policy is not None
-                else tool.execute
-            )
-            if self.plugins is not None:
-                exec_fn = self.plugins.wrap_method(
-                    "pre_tool_execute",
-                    "post_tool_execute",
-                    exec_fn,
-                    input_kwarg="args",
-                    extra_kwargs={"tool_name": tool_call.name, "tool": tool},
-                )
-            try:
-                result = await exec_fn(tool_call.args, context=context)
-            except PluginBlockError as block:
-                content = f"[{tool_call.name}] Error: {str(block)}"
-                self._note_call(tool_call, str(block) or "blocked", ran=False)
-                logger.info(
-                    "Sub-agent tool blocked by plugin",
-                    subagent_name=self.config.name,
-                    tool_name=tool_call.name,
-                )
-                return content, change
-            # Preserve compatibility with tools predating the ToolResult contract.
-            if isinstance(result, str):
-                normalized = normalize_tool_output(
-                    result,
-                    max_output=most_output(tool),
-                    tool_name=tool_call.name,
-                )
-                content = f"[{tool_call.name}]\n{normalized.text}"
-                self._note_call(tool_call)
-                return content, change
-            result_metadata = (
-                result.metadata if isinstance(result.metadata, dict) else {}
-            )
-            change = result_metadata.get("change")
-            normalized = normalize_tool_output(
-                result.output,
-                max_output=most_output(tool),
-                tool_name=tool_call.name,
-                saved_to=result_metadata.get("raw_output_path"),
-                media_policy=resolve_media_policy(tool, result_metadata),
-            )
-            if normalized.metadata.get("truncated"):
-                if whole := normalized.metadata.get("raw_output_path"):
-                    if guard := getattr(context, "path_guard", None):
-                        guard.allow_session_path(whole)
-            elif tool_call.name in RECORDED_TOOLS:
-                discard_raw_output_file(result_metadata)
-            self._note_call(
-                tool_call,
-                "" if result.success else result.error or "failed",
-                ran=not result_metadata.get("refused"),
-            )
-            if result.success:
-                text_output = normalized.text
-                output = normalized.output
-                prefix = f"[{tool_call.name}]\n"
-                if isinstance(output, list) and any(
-                    isinstance(part, ImagePart) for part in output
-                ):
-                    parts = [
-                        (
-                            part
-                            if isinstance(part, (TextPart, ImagePart))
-                            else TextPart(text=render_content_text([part]))
-                        )
-                        for part in output
-                    ]
-                    content = [TextPart(text=prefix), *parts]
-                else:
-                    content = prefix + (text_output or "(no output)")
-                logger.debug(
-                    "Sub-agent tool success",
-                    subagent_name=self.config.name,
-                    tool_name=tool_call.name,
-                    output_preview=(text_output or "")[:100].replace("\n", " "),
-                )
-            else:
-                error = cut_error(result.error or "Unknown error", tool)
-                content = f"[{tool_call.name}] Error: {error}"
-                if normalized.text:
-                    content += f"\n{normalized.text}"
-                logger.warning(
-                    "Sub-agent tool failed",
-                    subagent_name=self.config.name,
-                    tool_name=tool_call.name,
-                    error=error,
-                )
-        except (Exception, SystemExit) as e:
-            fault = cut_error(fault_text(e), tool)
-            content = f"[{tool_call.name}] Error: {fault}"
-            self._note_call(tool_call, fault)
-            logger.error(
-                "Sub-agent tool exception",
-                subagent_name=self.config.name,
-                tool_name=tool_call.name,
-                error=fault,
-            )
-
-        return content, change
-
-    def _calculate_duration(self) -> float:
-        """Calculate elapsed time."""
-        if self._start_time:
-            return (datetime.now() - self._start_time).total_seconds()
-        return 0.0
-
-    def _charge_budget_or_fail(self) -> SubAgentResult | None:
-        """Consume one shared iteration or return a budget-exhausted result."""
-        budget = self.iteration_budget
-        if budget is None:
-            return None
-        try:
-            budget.consume(1)
-            return None
-        except BudgetExhausted as exc:
-            logger.info(
-                "Sub-agent hit shared iteration budget",
-                subagent_name=self.config.name,
-                turn=self._turns,
-                remaining=budget.remaining,
-                total=budget.total,
-            )
-            return self.build_result(
-                f"BudgetExhausted: {exc}",
-                budget_exhausted=True,
-                budget=budget.snapshot(),
-            )
-
-    def push_message(self, content: str) -> None:
-        """Queue a live user message, with a line about known files it names."""
-        if content:
-            content = with_note(content, task_note(content, self.known_files))
-            self._inbox.put_nowait({"role": "user", "content": content})
-            if self._tries is not None:
-                self._tries.wake()
-
-    def wait_at(
-        self, desk: OutageDesk | None, new_model: Callable[[], LLMProvider | None]
-    ) -> None:
-        """Wait for silent services at the ``desk`` of the creature it works for.
-
-        ``new_model`` gives its model anew when the creature's was changed.
-        """
-        self._new_model = new_model
-        self._tries = desk.tries(self.config.name) if desk is not None else None
-
-    def _drain_inbox_into_conversation(self) -> int:
-        """Append queued inbox messages as user turns and return their count."""
-        count = 0
-        while True:
-            try:
-                message = self._inbox.get_nowait()
-            except asyncio.QueueEmpty:
-                break
-            content = (
-                message.get("content", "")
-                if isinstance(message, dict)
-                else str(message)
-            )
-            if content:
-                self.conversation.append("user", content)
-                count += 1
-        return count
-
-    def _inbox_has_pending(self) -> bool:
-        return not self._inbox.empty()
-
-    def cancel(self, reason: str = "") -> None:
-        """Request cancellation. Checked during LLM streaming and between turns.
-
-        ``reason`` is what its result says when the user did not ask for it.
-        """
-        if not self._cancelled:
-            self.cancel_reason = reason
-        self._cancelled = True
-        self._running = False
-        if self._tries is not None:
-            self._tries.wake()
-        logger.info("Sub-agent cancel requested", subagent_name=self.config.name)
-
-    @property
-    def is_running(self) -> bool:
-        """Check if sub-agent is currently running."""
-        return self._running
+__all__ = ["SubAgent"]

@@ -46,7 +46,7 @@ async def test_grep_stops_at_the_limit_and_skips_what_is_no_text(run, tmp_path):
     assert "Showing 5 matches from 2 files; more may exist" in result.output
     every = (await run(GrepTool(), **ask, gitignore="false")).output
     assert "drop.log.txt:1: MATCH" in every
-    assert every.endswith("(7 matches in 3 files)")
+    assert every.endswith("(7 matches in 3 of 3 files)")
     named = await run(GrepTool(), pattern="MATCH", path="drop.log.txt")
     assert "MATCH" in named.output
 

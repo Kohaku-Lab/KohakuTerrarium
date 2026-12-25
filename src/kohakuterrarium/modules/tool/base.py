@@ -2,7 +2,7 @@
 
 import inspect
 from abc import abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -10,6 +10,7 @@ from typing import Any, ClassVar, Protocol, runtime_checkable
 
 from kohakuterrarium.builtin_skills import get_builtin_tool_doc
 from kohakuterrarium.llm.message import ContentPart, TextPart
+from kohakuterrarium.llm.room import Room, current_room
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.tool.identity import own_schema, takes_builtin_doc
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
@@ -40,9 +41,22 @@ class DefaultMaxOutput(int):
     An asked-for limit is an ordinary number.
     """
 
+    def fitted(self, room: Room | None = None) -> "DefaultMaxOutput":
+        """This limit for ``room``, else for that of the model that runs the tool now."""
+        room = room or current_room()
+        limit = room.of(self)
+        if room.round is not None:
+            share = room.round.share * int(DEFAULT_MAX_OUTPUT) // OUTPUT_TOKENS
+            limit = min(limit, share)
+        return DefaultMaxOutput(limit)
 
-# About 25,000 tokens of English.
+
+# The tokens that :data:`DEFAULT_MAX_OUTPUT` holds for.
+OUTPUT_TOKENS = 25_000
 DEFAULT_MAX_OUTPUT = DefaultMaxOutput(96 * 1024)
+# Of a text file, so many lines at once, each up to so many characters.
+MAX_DEFAULT_LINES = 2000
+MAX_LINE_CHARS = 2000
 
 
 @dataclass
@@ -323,9 +337,12 @@ class BaseTool(UIOwnerMixin):
     # are not safe either. Calls in the background hold back nobody.
     is_concurrency_safe: bool = True
 
-    # A call only reads, talks to the user or the group, or keeps the agent's own
-    # notes; approvals may let it run without asking.
+    # A call only reads, talks to the user or the group, says who hears whom there, or
+    # keeps the agent's own notes; approvals may let it run without asking.
     changes_nothing: bool = False
+
+    # A call is itself a question that the user answers: approvals ask nothing before it.
+    asks_the_user: ClassVar[bool] = False
 
     # Clients show what :meth:`draft` finds in a call the model still writes.
     shows_draft: ClassVar[bool] = False
@@ -358,6 +375,18 @@ class BaseTool(UIOwnerMixin):
     # The tool picks hosts at run time: network=deny refuses the call, an allowlist
     # cannot; check each host with runtime_services["network_policy"].check().
     network_access: bool = False
+
+    def touches(
+        self, args: dict[str, Any], context: "ToolContext | None" = None
+    ) -> Iterable[tuple[str, Any]]:
+        """What a call reaches that the declared arguments do not say, for the sandbox.
+
+        Pairs of a kind and what it is about: ``("read", path)``, ``("write", path)``,
+        ``("url", address)``, ``("command", argv)`` for a program that the tool starts
+        on this computer by itself, and ``("program", argv)`` for one in a container or
+        on another computer. ``args`` are as the model wrote them, maybe wrong.
+        """
+        return ()
 
     # False for work that has nothing to do with the working directory, as on a screen;
     # an approval then does not name the directory.
@@ -403,8 +432,8 @@ class BaseTool(UIOwnerMixin):
     def output_limit(self) -> int:
         """Bytes of text that a result may hold; 0 for any number."""
         limit = self.config.max_output
-        if self.printed_limit and isinstance(limit, DefaultMaxOutput):
-            return DefaultMaxOutput(self.printed_limit)
+        if isinstance(limit, DefaultMaxOutput):
+            return DefaultMaxOutput(self.printed_limit or limit).fitted()
         return limit
 
     def only_reads(self, args: dict[str, Any]) -> bool:

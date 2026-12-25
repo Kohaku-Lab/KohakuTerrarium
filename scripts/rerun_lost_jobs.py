@@ -12,9 +12,10 @@ from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-WORKFLOWS = ("ci.yml", "release.yml")
-MAX_ATTEMPTS = 4
-WINDOW = timedelta(hours=12)
+# The attempts per workflow. A release is out without its macOS files until a Mac
+# comes, so it is tried for the whole window; GitHub allows 50.
+MAX_ATTEMPTS = {"ci.yml": 4, "release.yml": 45}
+WINDOW = timedelta(hours=24)
 NO_RUNNER = "was not acquired by Runner"
 FINE = {"success", "skipped", "neutral"}
 
@@ -61,13 +62,13 @@ def is_current(api: Api, repo: str, run: dict, runs: list[dict]) -> bool:
     return any(pull["head"]["sha"] == run["head_sha"] for pull in pulls or [])
 
 
-def verdict(api: Api, repo: str, run: dict, runs: list[dict]) -> str:
+def verdict(api: Api, repo: str, run: dict, runs: list[dict], max_attempts: int) -> str:
     """Return ``rerun``, or the reason the run is left alone."""
     if run["status"] != "completed":
         return "still running"
     if run["conclusion"] in FINE:
         return "successful"
-    if run["run_attempt"] >= MAX_ATTEMPTS:
+    if run["run_attempt"] >= max_attempts:
         return f"already tried {run['run_attempt']} times"
     listing = api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")
     bad = [job for job in listing["jobs"] if job["conclusion"] not in FINE]
@@ -85,13 +86,13 @@ def sweep(api: Api, repo: str, now: datetime, dry_run: bool) -> list[str]:
     """Check every recent run once; return one report line per unsuccessful run."""
     since = (now - WINDOW).strftime("%Y-%m-%dT%H:%M:%SZ")
     report = []
-    for workflow in WORKFLOWS:
+    for workflow, max_attempts in MAX_ATTEMPTS.items():
         runs = api(
             f"repos/{repo}/actions/workflows/{workflow}/runs"
             f"?per_page=100&created=%3E%3D{since}"
         )["workflow_runs"]
         for run in runs:
-            result = verdict(api, repo, run, runs)
+            result = verdict(api, repo, run, runs, max_attempts)
             if result in ("still running", "successful"):
                 continue
             if result == "rerun" and not dry_run:

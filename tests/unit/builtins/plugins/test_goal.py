@@ -211,7 +211,7 @@ async def test_the_limit_of_live_goals_says_what_to_do(room):
     [
         ("show", {"service": None}, "terrarium"),
         ("show", {"creature_id": ""}, "creature"),
-        ("show", {"principal": "creature:worker"}, "user actor"),
+        ("show", {"principal": "creature:worker"}, "only the user"),
         ("frobnicate", {}, "Usage:"),
         ("set", {}, "Usage:"),
         ("set policy=vibes Fix it", {}, "invalid goal"),

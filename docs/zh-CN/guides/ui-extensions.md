@@ -117,6 +117,8 @@ export default defineExtension((kt) => {
 })
 ```
 
+下面以 `kt.` 开头的片段，都写在这个函数里面。
+
 ### `kt` 对象（传给 `register(kt)`）
 
 | 成员 | 用途 |
@@ -128,7 +130,7 @@ export default defineExtension((kt) => {
 | `kt.t(key, params)` | 包 i18n 文件里的消息（`{name}` 插值） |
 | `kt.assetUrl(path)` | UI 根目录下某个文件的 URL，带当前有效的令牌（令牌在过期前更新） |
 | `await kt.freshAssetUrl(path)` | 取得新的资源令牌并返回 URL；用于 iframe 导航，或长时间闲置后加载资源。更新失败或扩展／主机改变时会 reject。导航时不要重用 iframe 旧的、带令牌的 URL。 |
-| `kt.api.get/post/put/patch/delete/request` | 原始路由的备用方式，当前主机上的 `/api/ext/<pkg>/<path>` |
+| `kt.api.get/post/put/patch/delete/request` | 原始路由的备用方式，当前主机上的 `/api/ext/<pkg>/<path>`。得到 `{data, status, headers}`；被拒绝时抛出错误，`error.response` 的格式相同。最后一个参数可以带 `params`、`headers`、`timeout`（毫秒）、`signal`、`responseType`（`text`、`blob`、`arraybuffer`）和 `onUploadProgress({loaded, total, progress})` |
 | `kt.ws(path)` | 连到 `/api/ext/<pkg>/<path>` 的 WebSocket（原始路由的备用方式） |
 | `kt.openTab(id)` | 用字符串 id 打开包自己的标签页贡献；设置这类核心标签页请用 SDK 具名导出的 `openTab` |
 | `kt.registerCommand(id, handler, options?)`、`kt.storage` | 提供[命令](#命令与快捷键)的处理函数；每个包自己的[存储](#主机服务) |
@@ -251,6 +253,7 @@ contributes:
 ```
 
 ```js
+const Pet = { template: `<img src="${kt.assetUrl("pet.png")}" alt="Pet">` }
 kt.registerOverlay("pet", Pet, { anchor: "top-left" })   // options override the manifest
 kt.showOverlay("pet"); kt.hideOverlay("pet"); kt.toggleOverlay("pet")
 kt.isOverlayVisible("pet")  // reactive visibility, including a native window still loading
@@ -462,7 +465,7 @@ kt.registerFileView("table", {
 
 ### 图的标记与面板
 
-`graph-badge` 是图节点上的小组件；`graph-panel` 是打开的生物或频道的**详细信息**里的一段，群组则在它的卡片里。两者都通过 `useGraphNode()` 读取节点，并写明适用的节点类型。
+`graph-badge` 是图节点上的小组件；`graph-panel` 是打开的生物或频道的**详情**里的一段，群组则在它的卡片里。两者都通过 `useGraphNode()` 读取节点，并写明适用的节点类型。
 
 ```yaml
 - kind: graph-badge
@@ -546,11 +549,15 @@ ui:
 
 ```js
 // ui/app.js (a classic script)
-const ctx = await kt.ready // { package, id, locale, dark, tokens, subject }
-const data = await kt.api.get("items")       // /api/ext/<package>/items
-const result = await kt.owner.call("reset", {}) // the contribution's owner
-kt.owner.onState((state) => draw(state))
-kt.notify("saved", "success")
+async function start() {
+  const ctx = await kt.ready // { package, id, locale, dark, tokens, subject }
+  const data = await kt.api.get("items") // /api/ext/<package>/items
+  const result = await kt.owner.call("reset", {}) // the contribution's owner
+  const show = (state) => (document.querySelector("#app").textContent = JSON.stringify(state))
+  kt.owner.onState(show)
+  kt.notify("saved", "success")
+}
+start()
 ```
 
 | `window.kt` | 用途 |
@@ -690,8 +697,9 @@ class PackageUI:
 ```python
 from kohakuterrarium.terrarium import host_resources_allowed
 
-if not host_resources_allowed(context):  # ToolContext / PluginContext /
-    raise PermissionError("...")          # bound trigger / Agent
+def use_the_device(context):  # ToolContext / PluginContext / bound trigger / Agent
+    if not host_resources_allowed(context):
+        raise PermissionError("Only an administrator may use the device.")
 ```
 
 答案来自引擎的 `host_resources` 标志（`Terrarium(host_resources=...)`，默认 `True`）。独立的 Agent，或不在任何引擎里的来源，视为允许。在多用户主机上，API 层为每个用户的引擎设置它：管理员是 `True`，其他人与匿名者是 `False`；每次请求都会更新，所以改变角色会应用到运行中的引擎。单一用户的主机、`kt run` 与 CLI 保持 `True`。
@@ -753,7 +761,7 @@ server → {"type": "overflow", "dropped": 12}
 - **启用／停用**：资源库 → 已安装 会显示包有界面，并附开关（`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`，需要管理权限）。已安装的包在关掉之前都是启用的，有没有用户账号都一样。
 - 切换到另一个主机（或用户）会放下那个主机的扩展，加载新主机的。
 - 原始的 `ui.api` router 是所有者 RPC 表达不了时的**备用**（文件下载、流式传输）。它在 `/api/ext/<pkg>/` 下提供，使用主机的认证与状态；主机要求用户账号时，匿名请求在到达包之前就得到 401。请用 `kohakuterrarium.api.ext` 的辅助函数（`current_service`、`package_node`、`current_engine`、`studio`、`current_user`、`require_user`、`require_admin`、`caller_is_admin`、`package_name`），不要导入 `api.auth`。
-- 请通过 `current_service` 或 [`ui.node`](#在生物身边运行的代码uinode) 接触生物。router 里有路由使用 `current_engine` 也可以：生物有自己的进程时，整个 router 都在那个进程里运行，WebSocket 与流式传输也一样。这时它与 `ui.handler` 和服务器（`request.app.state`）不共享内存，也看不到已连接机器上的生物和其他账号的生物（主机有账号时，`call_all` 在那里回答 501）。
+- 请通过 `current_service` 或 [`ui.node`](#在生物身边运行的代码uinode) 接触生物。router 里有路由使用 `current_engine`，或它的模块导入 `LocalTerrariumService`，也可以：生物有自己的进程时，整个 router 都在那个进程里运行，WebSocket 与流式传输也一样。这时它与 `ui.handler` 和服务器（`request.app.state`）不共享内存，也看不到已连接机器上的生物和其他账号的生物（主机有账号时，`call_all` 在那里回答 501）。
 - 给扩展的 Element Plus 在构建时去掉了 `:root`／深色模式的主题变量，所以以网页界面的主题为准。
 
 ## 开发流程

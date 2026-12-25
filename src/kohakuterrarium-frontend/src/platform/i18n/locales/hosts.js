@@ -80,6 +80,9 @@ export default {
     "hosts.login.noAdmin":
       "This server has no administrator yet. Create one on its computer, then log in here:",
     "hosts.login.wrong": "User name or password is not right.",
+    "hosts.login.forgot": "Forgot it? An administrator of this server can give you a new password.",
+    "hosts.login.linkClosed":
+      "This invitation link does not work at the moment: only administrators make accounts here. Tell the person who sent it.",
     "hosts.login.wait": ({ seconds }) =>
       seconds === 1
         ? "Several wrong passwords in a row. You can try again in 1 second."
@@ -160,7 +163,7 @@ export default {
       "在运行那个 KohakuTerrarium 的电脑上，打开“设置 > 手机与远程”，在“允许另一个网页”按“显示代码”，再把代码输入到这里。",
     "hosts.page.label": "代码",
     "hosts.page.otherWays":
-      "在那里设置服务器令牌或必须登录也可以，或在同一个地方按“我自己有保护”。",
+      "在那里设置服务器令牌或必须登录也可以，或在同一个地方按“我已自行保护”。",
     "hosts.page.compare": "那台电脑会问要不要允许这个网页，上面必须显示相同的数字：",
     "hosts.page.wrong": "代码不正确或已经过期，请在那里显示新的代码。",
     "hosts.page.refused": "那台电脑拒绝了这个网页。",
@@ -173,9 +176,12 @@ export default {
     "hosts.login.noAccount": "创建一个账号",
     "hosts.login.haveAccount": "我已有账号",
     "hosts.login.closed": "账号由服务器的管理员创建。",
-    "hosts.login.firstAdmin": "账号已开启，但还没有管理员。这个账号会成为管理员。",
+    "hosts.login.firstAdmin": "已启用账号，但还没有管理员。这个账号会成为管理员。",
     "hosts.login.noAdmin": "这台服务器还没有管理员。请在它的电脑上创建一个，再从这里登录：",
     "hosts.login.wrong": "用户名或密码不正确。",
+    "hosts.login.forgot": "忘记密码了？请这台服务器的管理员给你一个新密码。",
+    "hosts.login.linkClosed":
+      "这条邀请链接现在不能用：这里只有管理员能创建账号。请告诉发链接给你的人。",
     "hosts.login.wait": "连续几次密码不正确。{seconds} 秒后可以再试。",
     "hosts.login.noAnswer": "服务器没有回应。",
     "hosts.login.failed": "登录失败。",
@@ -204,7 +210,7 @@ export default {
     "hosts.nobody": "未登入",
     "hosts.copy": "複製",
     "hosts.copied": "已複製",
-    "hosts.scan": "掃描 QR 碼",
+    "hosts.scan": "掃描 QR code",
     "hosts.status.ok": "已連線",
     "hosts.status.asking": "正在檢查…",
     "hosts.status.token": "需要權杖",
@@ -252,7 +258,7 @@ export default {
       "在執行那個 KohakuTerrarium 的電腦上，打開「設定 > 手機與遠端」，在「允許另一個網頁」按「顯示代碼」，再把代碼輸入到這裡。",
     "hosts.page.label": "代碼",
     "hosts.page.otherWays":
-      "在那裡設定伺服器權杖或必須登入也可以，或在同一個地方按「我自己有擋」。",
+      "在那裡設定伺服器權杖或必須登入也可以，或在同一個地方按「我已自行保護」。",
     "hosts.page.compare": "那台電腦會問要不要允許這個網頁，上面必須顯示相同的數字：",
     "hosts.page.wrong": "代碼不正確或已經過期，請在那裡顯示新的代碼。",
     "hosts.page.refused": "那台電腦拒絕了這個網頁。",
@@ -265,9 +271,12 @@ export default {
     "hosts.login.noAccount": "建立一個帳號",
     "hosts.login.haveAccount": "我已有帳號",
     "hosts.login.closed": "帳號由伺服器的管理員建立。",
-    "hosts.login.firstAdmin": "帳號已開啟，但還沒有管理員。這個帳號會成為管理員。",
+    "hosts.login.firstAdmin": "已啟用帳號，但還沒有管理員。這個帳號會成為管理員。",
     "hosts.login.noAdmin": "這台伺服器還沒有管理員。請在它的電腦上建立一個，再從這裡登入：",
     "hosts.login.wrong": "使用者名稱或密碼不正確。",
+    "hosts.login.forgot": "忘記密碼了？請這台伺服器的管理員給你一個新密碼。",
+    "hosts.login.linkClosed":
+      "這條邀請連結現在不能用：這裡只有管理員能建立帳號。請告訴傳連結給你的人。",
     "hosts.login.wait": "連續幾次密碼不正確。{seconds} 秒後可以再試。",
     "hosts.login.noAnswer": "伺服器沒有回應。",
     "hosts.login.failed": "登入失敗。",
@@ -310,7 +319,7 @@ export default {
       "リンクのトークンは無効になっています。現在のトークンを入力してください。",
     "hosts.problem.camera": "カメラを使えませんでした。アドレスを入力してください。",
     "hosts.problem.unreachable":
-      "応答がありません。サーバーが動いていること、この端末からそのネットワークに届くことを確認してください。",
+      "応答がありません。サーバーが動いていること、このデバイスからそのネットワークに届くことを確認してください。",
     "hosts.problem.mixed":
       "このページは https で開かれているため、ブラウザーは https のサーバーにしか接続できません。そのサーバーのアドレスを直接開くか、サーバーを https にしてください。",
     "hosts.problem.notKt":
@@ -321,7 +330,7 @@ export default {
     "hosts.ownHome": "FOLDER には、このサーバーの起動時に指定したフォルダーを入れてください。",
     "hosts.token.wrong": "トークンが正しくありません。",
     "hosts.token.open": "開く",
-    "hosts.token.saved": "この端末に保存済み",
+    "hosts.token.saved": "このデバイスに保存済み",
     "hosts.token.savedWrong": "保存したトークンが正しくありません",
     "hosts.token.none": "未入力",
     "hosts.token.enter": "入力",
@@ -341,15 +350,15 @@ export default {
     "hosts.gate.again": "もう一度試す",
     "hosts.gate.home": "{name}に戻る",
     "hosts.gate.other": "ほかのサーバー",
-    "hosts.status.page": "このページを知りません",
-    "hosts.gate.page": "{name}はこのページを知りません",
+    "hosts.status.page": "このページは未許可",
+    "hosts.gate.page": "{name}はこのページを許可していません",
     "hosts.page.where":
       "その KohakuTerrarium が動いているコンピューターで「設定 > スマホとリモート」を開き、「別のページを許可」の「コードを表示」を押して、そのコードをここに入力してください。",
     "hosts.page.label": "コード",
     "hosts.page.otherWays":
-      "そこでサーバートークンか必須のログインを設定しても使えます。同じ場所の「自分で保護している」でもかまいません。",
+      "そこでサーバートークンを設定するか、ログインを必須にしても使えます。同じ場所の「自分で保護している」でもかまいません。",
     "hosts.page.compare":
-      "コンピューター側でこのページを許可するか確認されます。同じ番号が表示されている必要があります:",
+      "コンピューター側でこのページを許可するか確認されます。同じ番号が表示されている必要があります：",
     "hosts.page.wrong":
       "コードが違うか、期限が切れています。向こうで新しいコードを表示してください。",
     "hosts.page.refused": "コンピューター側でこのページは拒否されました。",
@@ -365,8 +374,12 @@ export default {
     "hosts.login.firstAdmin":
       "アカウントは有効ですが、管理者がまだいません。このアカウントが管理者になります。",
     "hosts.login.noAdmin":
-      "このサーバーにはまだ管理者がいません。サーバーのコンピューターで作成してから、ここでログインしてください:",
+      "このサーバーにはまだ管理者がいません。サーバーのコンピューターで作成してから、ここでログインしてください：",
     "hosts.login.wrong": "ユーザー名またはパスワードが正しくありません。",
+    "hosts.login.forgot":
+      "忘れた場合は、このサーバーの管理者に新しいパスワードを設定してもらえます。",
+    "hosts.login.linkClosed":
+      "この招待リンクは今は使えません。ここでアカウントを作れるのは管理者だけです。送ってくれた人に伝えてください。",
     "hosts.login.wait": "パスワードの間違いが続きました。{seconds} 秒後にもう一度試せます。",
     "hosts.login.noAnswer": "サーバーが応答しません。",
     "hosts.login.failed": "ログインできませんでした。",
@@ -381,7 +394,7 @@ export default {
     "hosts.add.save": "保存して使う",
     "hosts.remove": "このサーバーを削除",
     "hosts.remove.ask":
-      "アドレスとログイン情報がこの端末から消えます。サーバー自体は変わりません。",
+      "アドレスとログイン情報がこのデバイスから消えます。サーバー自体は変わりません。",
     "hosts.remove.yes": "削除",
   },
   ko: {
@@ -405,11 +418,11 @@ export default {
     "hosts.status.mixed": "브라우저가 차단함",
     "hosts.status.notKt": "KohakuTerrarium 서버가 아님",
     "hosts.problem.notAddress": "주소도 KohakuTerrarium 링크도 아닙니다.",
-    "hosts.problem.same": "이 페이지가 이미 그 서버에서 온 것입니다.",
+    "hosts.problem.same": "이 페이지는 이미 그 서버에서 열렸습니다.",
     "hosts.problem.linkToken": "링크에 든 토큰이 더 이상 맞지 않습니다. 지금 토큰을 입력하세요.",
     "hosts.problem.camera": "카메라를 쓸 수 없습니다. 주소를 입력하세요.",
     "hosts.problem.unreachable":
-      "응답이 없습니다. 서버가 실행 중인지, 이 기기가 그 네트워크에 닿는지 확인하세요.",
+      "응답이 없습니다. 서버가 실행 중인지, 이 기기에서 그 네트워크에 연결할 수 있는지 확인하세요.",
     "hosts.problem.mixed":
       "이 페이지는 https로 열렸으므로 브라우저는 https를 쓰는 서버에만 연결할 수 있습니다. 그 서버의 주소를 직접 열거나 서버에 https를 설정하세요.",
     "hosts.problem.notKt":
@@ -439,8 +452,8 @@ export default {
     "hosts.gate.again": "다시 시도",
     "hosts.gate.home": "돌아가기: {name}",
     "hosts.gate.other": "다른 서버",
-    "hosts.status.page": "이 페이지를 모름",
-    "hosts.gate.page": "{name}: 이 페이지를 모릅니다",
+    "hosts.status.page": "허용되지 않은 페이지",
+    "hosts.gate.page": "{name}: 아직 허용되지 않은 페이지입니다",
     "hosts.page.where":
       "그 KohakuTerrarium이 실행되는 컴퓨터에서 ‘설정 > 휴대폰과 원격’을 열고 ‘다른 페이지 허용’의 ‘코드 표시’를 누른 뒤 그 코드를 여기에 입력하세요.",
     "hosts.page.label": "코드",
@@ -460,10 +473,13 @@ export default {
     "hosts.login.haveAccount": "계정이 있습니다",
     "hosts.login.closed": "계정은 서버 관리자가 만듭니다.",
     "hosts.login.firstAdmin":
-      "계정이 켜져 있지만 아직 관리자가 없습니다. 이 계정이 관리자가 됩니다.",
+      "계정 사용이 켜져 있지만 아직 관리자가 없습니다. 이 계정이 관리자가 됩니다.",
     "hosts.login.noAdmin":
       "이 서버에는 아직 관리자가 없습니다. 서버 컴퓨터에서 만든 다음 여기서 로그인하세요:",
     "hosts.login.wrong": "사용자 이름이나 비밀번호가 맞지 않습니다.",
+    "hosts.login.forgot": "잊었다면 이 서버의 관리자가 새 비밀번호를 정해 줄 수 있습니다.",
+    "hosts.login.linkClosed":
+      "이 초대 링크는 지금 쓸 수 없습니다. 여기서는 관리자만 계정을 만듭니다. 링크를 보낸 사람에게 알려 주세요.",
     "hosts.login.wait": "비밀번호가 여러 번 틀렸습니다. {seconds}초 후에 다시 시도할 수 있습니다.",
     "hosts.login.noAnswer": "서버가 응답하지 않습니다.",
     "hosts.login.failed": "로그인하지 못했습니다.",
@@ -493,7 +509,7 @@ export default {
     "hosts.copied": "Kopiert",
     "hosts.scan": "QR-Code scannen",
     "hosts.status.ok": "Verbunden",
-    "hosts.status.asking": "Wird geprüft …",
+    "hosts.status.asking": "Wird geprüft…",
     "hosts.status.token": "Braucht sein Token",
     "hosts.status.login": "Braucht eine Anmeldung",
     "hosts.status.unreachable": "Keine Antwort",
@@ -525,19 +541,19 @@ export default {
     "hosts.admin.hint": "Nur Änderungen an den Einstellungen des Servers brauchen es.",
     "hosts.admin.go": "Weiter",
     "hosts.gate.token": "{name} braucht sein Token",
-    "hosts.gate.login": "Anmelden: {name}",
-    "hosts.gate.register": "Konto anlegen: {name}",
-    "hosts.gate.firstAdmin": "Administrator anlegen: {name}",
+    "hosts.gate.login": "Bei {name} anmelden",
+    "hosts.gate.register": "Konto bei {name} anlegen",
+    "hosts.gate.firstAdmin": "Administrator für {name} anlegen",
     "hosts.gate.unreachable": "{name} antwortet nicht",
-    "hosts.gate.mixed": "Der Browser blockiert: {name}",
+    "hosts.gate.mixed": "Der Browser blockiert {name}",
     "hosts.gate.notKt": "{name} ist kein KohakuTerrarium-Server",
     "hosts.gate.again": "Erneut versuchen",
-    "hosts.gate.home": "Zurück zu: {name}",
+    "hosts.gate.home": "Zurück zu {name}",
     "hosts.gate.other": "Andere Server",
     "hosts.status.page": "Kennt diese Seite nicht",
     "hosts.gate.page": "{name} kennt diese Seite nicht",
     "hosts.page.where":
-      "Öffne auf dem Computer dieses KohakuTerrariums „Einstellungen > Handy und Fernzugriff“, drücke bei „Weitere Seite erlauben“ auf „Code anzeigen“ und gib den Code hier ein.",
+      "Öffne auf dem Computer dieses KohakuTerrariums „Einstellungen > Handy & Fernzugriff“, drücke bei „Weitere Seite erlauben“ auf „Code anzeigen“ und gib den Code hier ein.",
     "hosts.page.label": "Code",
     "hosts.page.otherWays":
       "Ein Server-Token oder eine Pflicht-Anmeldung dort geht auch, ebenso „Ich schütze es selbst“ an derselben Stelle.",
@@ -547,7 +563,7 @@ export default {
       "Dieser Code stimmt nicht oder ist nicht mehr gültig. Lass dort einen neuen anzeigen.",
     "hosts.page.refused": "Die Seite wurde am Computer abgelehnt.",
     "hosts.page.over": "Niemand hat rechtzeitig geantwortet. Lass dort einen neuen Code anzeigen.",
-    "hosts.login.username": "Benutzername",
+    "hosts.login.username": "Nutzername",
     "hosts.login.password": "Passwort",
     "hosts.login.invitation": "Einladungscode",
     "hosts.login.submit": "Anmelden",
@@ -559,7 +575,11 @@ export default {
       "Konten sind eingeschaltet, aber es gibt noch keinen Administrator. Dieses Konto wird der Administrator.",
     "hosts.login.noAdmin":
       "Dieser Server hat noch keinen Administrator. Lege ihn auf dem Computer des Servers an und melde dich dann hier an:",
-    "hosts.login.wrong": "Benutzername oder Passwort stimmt nicht.",
+    "hosts.login.wrong": "Nutzername oder Passwort stimmt nicht.",
+    "hosts.login.forgot":
+      "Vergessen? Ein Administrator dieses Servers kann dir ein neues Passwort geben.",
+    "hosts.login.linkClosed":
+      "Dieser Einladungslink funktioniert gerade nicht: Hier legen nur Administratoren Konten an. Sag es der Person, die ihn geschickt hat.",
     "hosts.login.wait": ({ seconds }) =>
       seconds === 1
         ? "Mehrmals hintereinander ein falsches Passwort. In 1 Sekunde geht der nächste Versuch."

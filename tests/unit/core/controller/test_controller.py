@@ -34,7 +34,6 @@ from kohakuterrarium.parsing.events import (
 )
 from kohakuterrarium.testing.agent import TestAgentBuilder
 from kohakuterrarium.testing.llm import ScriptedLLM
-from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 
 # ── ControllerConfig / ControllerContext ─────────────────────────
 
@@ -295,237 +294,8 @@ class TestFormatEventsForContext:
     def _ctrl(self):
         return TestAgentBuilder().with_llm_script(["x"]).build().controller
 
-    def test_tool_failure_keeps_only_actionable_error(self):
-        c = self._ctrl()
-        evt = create_tool_complete_event(
-            job_id="bash_x",
-            content="partial output",
-            exit_code=2,
-            error=(
-                "\x1b[31mTraceback (most recent call last):\n"
-                '  File "worker.py", line 9, in run\n'
-                "RuntimeError: background-kaboom\x1b[0m"
-            ),
-        )
-        out = c._format_events_for_context([evt])
-        assert out == (
-            "[Tool bash_x failed, exit 2]\n"
-            "Error: RuntimeError: background-kaboom\n"
-            "partial output"
-        )
-        assert "Traceback" not in out
-        assert "worker.py" not in out
 
-    def test_tool_failure_error_is_bounded(self):
-        c = self._ctrl()
-        evt = create_tool_complete_event(job_id="bash_x", content="", error="x" * 600)
-        out = c._format_events_for_context([evt])
-        summary = out.split("Error: ", 1)[1]
-        assert len(summary) == 512
-        assert summary.endswith("…")
-
-    def test_interrupted_tool_is_cancelled_without_redundant_error(self):
-        c = self._ctrl()
-        evt = create_tool_complete_event(
-            job_id="bash_x",
-            content="",
-            error="User manually interrupted this job.",
-            interrupted=True,
-            final_state="interrupted",
-        )
-        assert c._format_events_for_context([evt]) == "[Tool bash_x cancelled]"
-
-    def test_subagent_output(self):
-        from kohakuterrarium.core.events import EventType
-
-        c = self._ctrl()
-        evt = TriggerEvent(
-            type=EventType.SUBAGENT_OUTPUT,
-            content="sub result",
-            job_id="agent_x",
-        )
-        out = c._format_events_for_context([evt])
-        assert "Sub-agent agent_x" in out
-        assert "sub result" in out
-
-
-class TestMaterializeInlineFile:
-
-    async def test_same_upload_reuses_path_until_controller_cleanup(self):
-        from pathlib import Path
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        part = FilePart(name="notes.txt", content="stable", is_inline=True)
-
-        first = await env.controller._materialize_inline_file(part)
-        second = await env.controller._materialize_inline_file(part)
-
-        assert first == second
-        assert Path(first).is_file()
-
-        env.controller.cleanup_inline_files()
-
-        assert not Path(first).exists()
-
-    @pytest.mark.parametrize("encoded", [False, True])
-    async def test_changed_derived_upload_gets_fresh_path_without_overwrite(
-        self, encoded
-    ):
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        part = FilePart(
-            name="note.txt",
-            is_inline=True,
-            **(
-                {"data_base64": base64.b64encode(b"ORIGINAL").decode()}
-                if encoded
-                else {"content": "ORIGINAL"}
-            ),
-        )
-        first = Path(await env.controller._materialize_inline_file(part))
-        first.write_bytes(b"CHANGED")
-        second = Path(await env.controller._materialize_inline_file(part))
-        assert second.read_bytes() == b"ORIGINAL"
-        assert first.read_bytes() == b"CHANGED"
-        assert first != second
-        assert await env.controller._materialize_inline_file(part) == str(second)
-        env.controller.cleanup_inline_files()
-        assert not first.exists()
-        assert not second.exists()
-
-    async def test_long_upload_name_still_materializes(self):
-        from pathlib import Path
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        part = FilePart(
-            name=f"{'x' * 255}.txt",
-            content="long name",
-            is_inline=True,
-        )
-
-        path = await env.controller._materialize_inline_file(part)
-
-        assert Path(path).read_text(encoding="utf-8") == "long name"
-        assert len(Path(path).name.encode()) <= 255
-
-
-class TestResolveFilePart:
-
-    async def test_no_path_no_content_emits_placeholder(self):
-        from kohakuterrarium.llm.message import FilePart
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        part = FilePart(name="x.txt")
-        out = await env.controller._resolve_file_part(part)
-        assert any("missing" in p.text.lower() for p in out)
-
-    async def test_path_resolution_via_read_tool(self, tmp_path):
-        from kohakuterrarium.llm.message import FilePart
-
-        f = tmp_path / "doc.txt"
-        f.write_text("INLINE-DISK-CONTENT")
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        part = FilePart(name="doc.txt", path=str(f))
-        out = await env.controller._resolve_file_part(part)
-        assert out
-        joined = " ".join(getattr(p, "text", "") for p in out)
-        assert "INLINE-DISK-CONTENT" in joined
-
-    async def test_path_resolution_read_failure(self):
-        from kohakuterrarium.llm.message import FilePart
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        part = FilePart(name="doc.txt", path="/definitely/missing/file.xyz")
-        out = await env.controller._resolve_file_part(part)
-        joined = " ".join(getattr(p, "text", "") for p in out)
-        assert "File read failed" in joined or "missing" in joined.lower()
-
-    async def test_a_large_file_is_named_and_not_read(self, tmp_path, monkeypatch):
-        big = tmp_path / "big.log"
-        big.write_text("LINE\n" * 10)
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        part = FilePart(name="big.log", path=str(big))
-        monkeypatch.setattr(controller_module, "ATTACHMENT_READ_BYTES", 49)
-        (named,) = await env.controller._resolve_file_part(part)
-        assert named.text.startswith(f"Attached file: big.log\nPath: {big}\nSize: ")
-        assert "LINE" not in named.text
-        monkeypatch.setattr(controller_module, "ATTACHMENT_READ_BYTES", 60)
-        (read,) = await env.controller._resolve_file_part(part)
-        assert "LINE" in read.text
-
-    async def test_a_file_that_cannot_be_shown_keeps_its_path(self, tmp_path):
-        data = tmp_path / "data.bin"
-        data.write_bytes(b"\0\1\2")
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        part = FilePart(name="data.bin", path=str(data))
-        (out,) = await env.controller._resolve_file_part(part)
-        assert "File read failed: data.bin" in out.text and str(data) in out.text
-
-    async def test_inline_base64_allows_exact_live_session_copy(self, tmp_path):
-        import base64
-        from pathlib import Path
-
-        from kohakuterrarium.builtins.tools.files.write import WriteTool
-        from kohakuterrarium.utils.file.guard import FileReadState
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        env.executor._file_read_state = FileReadState()
-        guard = PathBoundaryGuard(
-            env.executor._build_tool_context().working_dir, mode="warn"
-        )
-        env.executor._path_guard = guard
-        part = FilePart(
-            name="x.txt",
-            data_base64=base64.b64encode(b"hello world").decode(),
-            is_inline=True,
-        )
-        out = await env.controller._resolve_file_part(part)
-        joined = " ".join(getattr(p, "text", "") for p in out)
-        assert "hello world" in joined
-        path = joined.split("Path: ", 1)[1].split()[0]
-        assert Path(path).is_file()
-        assert guard.session_allowed_paths == frozenset({str(Path(path).resolve())})
-        assert env.executor._build_tool_context().path_guard is guard
-
-        written = await WriteTool().execute(
-            {"path": path, "content": "updated attachment"},
-            context=env.executor._build_tool_context(),
-        )
-        assert written.success
-        reread = await env.controller._resolve_file_part(part)
-        reread_text = " ".join(getattr(p, "text", "") for p in reread)
-        assert "hello world" in reread_text
-        rebuilt_path = reread_text.split("Path: ", 1)[1].split()[0]
-        assert rebuilt_path != path
-        assert Path(path).read_text(encoding="utf-8") == "updated attachment"
-        dynamic = await env.controller._resolve_file_part(
-            FilePart(name="working copy", path=path)
-        )
-        assert "updated attachment" in " ".join(p.text for p in dynamic)
-        assert guard.session_allowed_paths == frozenset(
-            {str(Path(path).resolve()), str(Path(rebuilt_path).resolve())}
-        )
-
-        unrelated = tmp_path / "outside.txt"
-        unrelated.write_text("from elsewhere")
-        named = await env.controller._resolve_file_part(
-            FilePart(name="outside.txt", path=str(unrelated))
-        )
-        assert "from elsewhere" in " ".join(getattr(p, "text", "") for p in named)
-        guard.mode = "block"
-        blocked = await env.controller._resolve_file_part(
-            FilePart(name="outside.txt", path=str(unrelated))
-        )
-        blocked_text = " ".join(getattr(p, "text", "") for p in blocked)
-        assert "outside the working directory" in blocked_text
-        assert "from elsewhere" not in blocked_text
-
-        env.controller.cleanup_inline_files()
-        assert not Path(path).exists()
-        assert not Path(rebuilt_path).exists()
-        assert guard.session_allowed_paths == frozenset()
-
-
-# ── _resolve_message_files multiple files + dispatch ─────────────
+# ── given.resolved multiple files + dispatch ─────────────
 
 
 class TestResolveMessageFilesExtras:
@@ -541,7 +311,7 @@ class TestResolveMessageFilesExtras:
                 ],
             }
         ]
-        out = await env.controller._resolve_message_files(msgs)
+        out = await env.controller.given.resolved(msgs)
         joined = " ".join(
             p.get("text", "") for p in out[0]["content"] if p.get("type") == "text"
         )
@@ -559,7 +329,7 @@ class TestResolveMessageFilesExtras:
                 ],
             }
         ]
-        out = await env.controller._resolve_message_files(msgs)
+        out = await env.controller.given.resolved(msgs)
         joined = " ".join(
             p.get("text", "") for p in out[0]["content"] if p.get("type") == "text"
         )
@@ -801,7 +571,7 @@ class TestTakeEvents:
         assert not c.has_pending_events()
 
 
-# ── _resolve_message_files when no executor (fallback path) ─────
+# ── given.resolved when no executor (fallback path) ─────
 
 
 class TestResolveMessageFilesNoExecutor:
@@ -817,17 +587,11 @@ class TestResolveMessageFilesNoExecutor:
                 ],
             }
         ]
-        out = await env.controller._resolve_message_files(msgs)
+        out = await env.controller.given.resolved(msgs)
         joined = " ".join(
             p.get("text", "") for p in out[0]["content"] if p.get("type") == "text"
         )
-        assert "Unable to resolve" in joined
-
-
-# ── _format_events_for_context image / file in user_input (369, 371) ──
-
-
-# ── _format_events_for_context tool_complete else branch (line 396) ──
+        assert "Attached file: a" in joined and "Not shown here" in joined
 
 
 # ── _run_native_completion interrupted in stream (lines 484-485) ──
@@ -895,7 +659,7 @@ class TestTextCompletionStructuredImage:
 # nothing crashed.
 
 
-# ── _resolve_message_files ───────────────────────────────────────
+# ── given.resolved ───────────────────────────────────────
 
 
 class TestResolveMessageFiles:
@@ -918,7 +682,7 @@ class TestResolveMessageFiles:
                 ],
             }
         ]
-        out = await env.controller._resolve_message_files(msgs)
+        out = await env.controller.given.resolved(msgs)
         parts = out[0]["content"]
         # Image URL preserved through the resolution path.
         assert any(p.get("type") == "image_url" for p in parts)
@@ -942,7 +706,7 @@ class TestBuildTurnContextPartOrder:
     def _ctrl(self):
         return TestAgentBuilder().with_llm_script(["x"]).build().controller
 
-    def test_preserves_ordered_text_file_image_text(self):
+    def test_preserves_ordered_text_file_image_text(self, monkeypatch):
         c = self._ctrl()
         ordered = [
             TextPart(text="before"),
@@ -950,7 +714,9 @@ class TestBuildTurnContextPartOrder:
             ImagePart(url="https://x/i.png"),
             TextPart(text="after"),
         ]
-        c._format_events_for_context = lambda events: ordered  # type: ignore[method-assign]
+        monkeypatch.setattr(
+            controller_module, "format_events_for_context", lambda events: ordered
+        )
         user_content, combined = c._build_turn_context(
             [create_user_input_event("ignored")]
         )
@@ -969,7 +735,7 @@ class TestBuildTurnContextPartOrder:
         assert combined == "before\n\nafter"
         assert user_content[0].text != combined
 
-    def test_job_status_prepended_without_regrouping(self):
+    def test_job_status_prepended_without_regrouping(self, monkeypatch):
         c = self._ctrl()
         c.job_store.register(
             JobStatus(
@@ -985,7 +751,9 @@ class TestBuildTurnContextPartOrder:
             ImagePart(url="https://x/i.png"),
             TextPart(text="after"),
         ]
-        c._format_events_for_context = lambda events: ordered  # type: ignore[method-assign]
+        monkeypatch.setattr(
+            controller_module, "format_events_for_context", lambda events: ordered
+        )
         user_content, combined = c._build_turn_context(
             [create_user_input_event("ignored")]
         )
@@ -1026,7 +794,7 @@ class TestResolveMessageFilesIdentity:
                 ],
             }
         ]
-        out = await c._resolve_message_files(msgs)
+        out = await c.given.resolved(msgs)
         joined = _joined_text(out[0]["content"])
         assert "FILE-A" in joined
         assert "FILE-B" in joined
@@ -1050,7 +818,7 @@ class TestResolveMessageFilesIdentity:
                 ],
             }
         ]
-        out = await c._resolve_message_files(messages)
+        out = await c.given.resolved(messages)
         text = _joined_text(out[0]["content"])
         assert text.index("before") < text.index("ZERO-FILE") < text.index("after")
         assert text.count("ZERO-FILE") == 1
@@ -1067,7 +835,7 @@ class TestResolveMessageFilesIdentity:
                 ],
             }
         ]
-        out = await c._resolve_message_files(messages)
+        out = await c.given.resolved(messages)
         assert _joined_text(out[0]["content"]).count("UNICODE-NAME") == 1
 
     async def test_oversized_numeric_reference_stays_literal(self):
@@ -1082,7 +850,7 @@ class TestResolveMessageFilesIdentity:
                 ],
             }
         ]
-        out = await c._resolve_message_files(messages)
+        out = await c.given.resolved(messages)
         text = _joined_text(out[0]["content"])
         assert placeholder in text
         assert "REAL" in text
@@ -1097,7 +865,7 @@ class TestResolveMessageFilesIdentity:
             _file_item(name="dup.txt", content="FILE-A"),
             _file_item(name=name, content="FILE-B", **({"path": path} if path else {})),
         ]
-        out = await c._resolve_message_files([{"role": "user", "content": content}])
+        out = await c.given.resolved([{"role": "user", "content": content}])
         text = _joined_text(out[0]["content"])
         assert "[[file:dup.txt]]" in text and "FILE-A" in text
         assert ("other.txt" if path else "FILE-B") in text
@@ -1119,7 +887,7 @@ class TestResolveMessageFilesIdentity:
                 ],
             }
         ]
-        out = await c._resolve_message_files(msgs)
+        out = await c.given.resolved(msgs)
         parts = out[0]["content"]
         joined = _joined_text(parts)
         assert "FILE-B" in joined
@@ -1145,7 +913,7 @@ class TestResolveMessageFilesIdentity:
                 ],
             }
         ]
-        out = await c._resolve_message_files(msgs)
+        out = await c.given.resolved(msgs)
         parts = out[0]["content"]
         joined = _joined_text(parts)
         assert joined.count("FILE-A") == 1
@@ -1162,29 +930,14 @@ class TestResolveMessageFilesIdentity:
         end_idx = next(i for i, p in enumerate(parts) if p.get("text") == "end")
         assert a_idx < img_idx < b_idx < end_idx
 
-    async def test_repeat_refs_expand_many_times_materialize_once(self):
+    async def test_repeat_refs_expand_many_times(self):
         c = self._ctrl()
-        calls = {"n": 0}
-        real = c._resolve_file_part
-
-        async def _counted(part):
-            calls["n"] += 1
-            return await real(part)
-
-        c._resolve_file_part = _counted  # type: ignore[method-assign]
-        msgs = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "[[file:0]] and [[file:0]]"},
-                    _file_item(name="once.txt", content="ONCE"),
-                ],
-            }
+        content = [
+            {"type": "text", "text": "[[file:0]] and [[file:0]]"},
+            _file_item(name="once.txt", content="ONCE"),
         ]
-        out = await c._resolve_message_files(msgs)
-        joined = _joined_text(out[0]["content"])
-        assert joined.count("ONCE") == 2
-        assert calls["n"] == 1
+        out = await c.given.resolved([{"role": "user", "content": content}])
+        assert _joined_text(out[0]["content"]).count("ONCE") == 2
 
     async def test_unknown_placeholder_kept_literal(self):
         c = self._ctrl()
@@ -1197,7 +950,7 @@ class TestResolveMessageFilesIdentity:
                 ],
             }
         ]
-        out = await c._resolve_message_files(msgs)
+        out = await c.given.resolved(msgs)
         joined = _joined_text(out[0]["content"])
         assert "[[file:nope]]" in joined
         assert "REAL" in joined
@@ -1218,7 +971,7 @@ class TestResolveMessageFilesIdentity:
             }
         ]
         before = copy.deepcopy(msgs)
-        out = await c._resolve_message_files(msgs)
+        out = await c.given.resolved(msgs)
         assert out[0]["content"][0] == text
         assert out[0]["content"][1] == image
         out[0]["content"][1]["vendor"]["state"] = "changed"
@@ -1238,7 +991,7 @@ class TestResolveMessageFilesIdentity:
             }
         ]
         original = copy.deepcopy(msgs)
-        await c._resolve_message_files(msgs)
+        await c.given.resolved(msgs)
         assert msgs == original
         assert nested["content"] == "AAA"
         assert nested["extra"] == ["keep"]
@@ -1256,7 +1009,7 @@ class TestResolveMessageFilesIdentity:
         original = copy.deepcopy(parts)
         for replacement in ("FILE_B", "FILE_B_REPLACED"):
             parts[2]["file"]["content"] = replacement
-            out = await c._resolve_message_files([{"role": "user", "content": parts}])
+            out = await c.given.resolved([{"role": "user", "content": parts}])
             text = _joined_text(out[0]["content"])
             assert (
                 text.index("Read the referenced attachment:")
@@ -1280,7 +1033,7 @@ class TestResolveMessageFilesIdentity:
                 ],
             }
         ]
-        out = await c._resolve_message_files(msgs)
+        out = await c.given.resolved(msgs)
         joined = _joined_text(out[0]["content"])
         paths = []
         for chunk in joined.split("Path: ")[1:]:

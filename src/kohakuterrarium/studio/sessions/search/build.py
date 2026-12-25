@@ -18,6 +18,10 @@ from kohakuterrarium.utils.logging import get_logger
 create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embedder")
 history_beside = deferred("kohakuterrarium.session.search.beside:history_beside")
 index_stats = deferred("kohakuterrarium.session.search.beside:index_stats")
+record_tokens_in = deferred("kohakuterrarium.session.search.spent:record_tokens_in")
+session_embedding = deferred(
+    "kohakuterrarium.session.search.embedding:session_embedding"
+)
 
 logger = get_logger(__name__)
 
@@ -115,7 +119,8 @@ def build_index(
     embedder ctor (matches the lazy-init behaviour in
     :mod:`session.embedding`).
 
-    The index is a file beside the session, whose own file is only read.
+    The index is a file beside the session, whose own file is only read; what a
+    service counted for the vectors is recorded there.
     """
 
     def emit(phase: str, percent: int, agent: str = "", **extra: Any) -> None:
@@ -136,6 +141,7 @@ def build_index(
             )
 
     emit("scan", 0, blocks_indexed=0, blocks_total=0)
+    embedder, agents = None, []
     store = SessionStore.open_readonly(path)
     try:
         meta = store.load_meta()
@@ -159,7 +165,11 @@ def build_index(
             }
 
         resolved_provider = "model2vec" if provider == "auto" else provider
-        embed_config: dict[str, Any] = {"provider": resolved_provider}
+        # The address of a service is in what the session was searched with so far.
+        kept = session_embedding(store)
+        if kept.get("provider") != resolved_provider:
+            kept = {}
+        embed_config: dict[str, Any] = {**kept, "provider": resolved_provider}
         if model:
             embed_config["model"] = model
         if dimensions:
@@ -220,6 +230,7 @@ def build_index(
             history.close()
     finally:
         store.close(update_status=False)
+        record_tokens_in(path, agents[0] if agents else "", embedder)
 
 
 __all__ = ["index_status", "build_index"]

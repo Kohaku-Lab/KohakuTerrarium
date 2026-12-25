@@ -9,9 +9,11 @@ import sys
 from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
+from kohakuterrarium.cli.editor import edit_file
 from kohakuterrarium.cli.nearby import refs_of, tell_meant
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
+from kohakuterrarium.packages.installed.newer import Newer, newer_packages
 from kohakuterrarium.packages.installed.report import Report
 from kohakuterrarium.packages.locations import (
     is_local_project,
@@ -30,7 +32,6 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     update_package_op,
 )
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.editor import edit_file
 from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.template import values_of
 
@@ -48,15 +49,22 @@ def _refused(text: object) -> None:
     print(say("Error: {error}", error=reason(text)))
 
 
+def _newer_line(newer: Newer) -> str:
+    return say(newer.sentence, version=newer.version, command=newer.command)
+
+
 def list_cli(agents_path: str = "agents") -> int:
     """List installed packages and available agents/terrariums."""
     packages = list_installed_packages()
+    newer = newer_packages(packages)
     if packages:
         print(say("Packages"))
         for pkg in packages:
             linked = pkg["editable"] and not is_local_project(pkg["name"])
             editable_tag = f" ({say('used where it is')})" if linked else ""
             print(f"  {shown_name(pkg['name'])} v{pkg['version']}{editable_tag}")
+            if ahead := newer.get(pkg["name"]):
+                print(f"    {_newer_line(ahead)}")
             print(f"    {pkg['path']}")
             if pkg["description"]:
                 print(f"    {pkg['description']}")
@@ -161,7 +169,7 @@ def install_cli(
     for note in done.notes:
         print(f"- {reason(note)}")
     if not done.complete:
-        again = "Repair that, and install it once more: {command}"
+        again = "Fix that, and install it once more: {command}"
         print(say(again, command=f"kt install {hide_logins(source)}"))
         return 1
     if not ways:

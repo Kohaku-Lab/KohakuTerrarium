@@ -28,6 +28,7 @@ import { getCurrentInstance } from "vue"
 
 import { injectScope, disposeScopeStore, registerScopeDisposer } from "@/platform/scope/useScope"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
+import { standingOf } from "@/features/drives/store/driveStatus"
 
 /** Terminal statuses never re-enter active scheduling. */
 export const TERMINAL_STATUSES = Object.freeze(["completed", "failed", "cancelled", "retired"])
@@ -36,6 +37,9 @@ const WAITING_STATUSES = Object.freeze(["waiting", "draft"])
 const RANK = { active: 0, waiting: 1, blocked: 2, paused: 3, draft: 4 }
 /** Drives at work first, ended ones last. */
 const rankOf = (record) => RANK[record.status] ?? 5
+
+/** What a record counts as: one that rests goes on by itself. */
+const listedAs = (record) => (standingOf(record) === "stopped" ? "stopped" : record.status)
 
 /** Is `a` at least as new as `b`? Orders by (lifecycle_epoch, revision). */
 function atLeastAsNew(a, b) {
@@ -108,7 +112,7 @@ const _drivesOptions = {
       const f = state.filters
       const text = (f.text || "").trim().toLowerCase()
       return this.all.filter((r) => {
-        if (f.status.length && !f.status.includes(r.status)) return false
+        if (f.status.length && !f.status.includes(listedAs(r))) return false
         if (f.kind.length && !f.kind.includes(r.kind)) return false
         if (f.owner && r.owner !== f.owner) return false
         if (f.assignee && r.assignee_creature_id !== f.assignee) return false
@@ -121,11 +125,20 @@ const _drivesOptions = {
       })
     },
     counts(state) {
-      const c = { active: 0, waiting: 0, blocked: 0, paused: 0, terminal: 0, deadLetter: 0 }
+      const c = {
+        active: 0,
+        stopped: 0,
+        waiting: 0,
+        blocked: 0,
+        paused: 0,
+        terminal: 0,
+        deadLetter: 0,
+      }
       for (const id of state.order) {
         const r = state.records[id]
         if (!r) continue
-        if (ACTIVE_STATUSES.includes(r.status)) c.active++
+        if (listedAs(r) === "stopped") c.stopped++
+        else if (ACTIVE_STATUSES.includes(r.status)) c.active++
         else if (WAITING_STATUSES.includes(r.status)) c.waiting++
         else if (r.status === "blocked") c.blocked++
         else if (r.status === "paused") c.paused++
@@ -656,6 +669,8 @@ const _drivesOptions = {
         retrying: kind === "drive_delivery_retrying",
       }
       if (this.selectedId === id) this.loadDeliveries(id)
+      // The record says when it goes on.
+      if (kind === "drive_delivery_acknowledged") this._refetch(id)
     },
 
     _scheduleReconcile() {

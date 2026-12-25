@@ -11,6 +11,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.tools.media.svg import draw_svg
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
+from kohakuterrarium.llm.media.reference import file_reference_path
 from kohakuterrarium.session.pearls.book import pearl_book
 from kohakuterrarium.utils.deferred import deferred_module
 
@@ -30,6 +31,20 @@ _PEARL = re.compile(r"[ip]_[0-9a-f]{12,16}(?:@v?\d+)?")
 
 class ImageInputError(ValueError):
     """An input image that cannot be sent; the message is for the model."""
+
+
+def size_of(parts: Iterable[Any]) -> str:
+    """The pixels of the first inline picture, as "1024x1536"; empty when unreadable."""
+    for part in parts:
+        head, _, encoded = getattr(part, "url", "").partition(";base64,")
+        if not head.startswith("data:image/"):
+            continue
+        try:
+            with Image.open(io.BytesIO(base64.b64decode(encoded))) as picture:
+                return "{}x{}".format(*picture.size)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return ""
+    return ""
 
 
 def png_url(data: bytes) -> str:
@@ -90,6 +105,18 @@ def data_url(data: bytes, name: str) -> str:
 def is_pearl(reference: str) -> bool:
     """Whether ``reference`` is the id of a pearl, with ``@2`` for a version."""
     return bool(_PEARL.fullmatch(reference.strip()))
+
+
+def local_file(reference: Any) -> str:
+    """The path that ``reference`` to an image names on this computer, else ""."""
+    text = str(reference or "").strip()
+    if not text or text.lower() == "latest" or is_pearl(text):
+        return ""
+    if text.startswith("file://"):
+        return str(file_reference_path(text) or "")
+    if text.startswith(("data:", "http://", "https://", "/api/sessions/")):
+        return ""
+    return text
 
 
 async def pearl_picture(reference: str, context: Any) -> tuple[str, str]:

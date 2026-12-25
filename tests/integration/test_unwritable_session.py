@@ -315,6 +315,27 @@ async def test_what_waits_when_kt_is_closed_is_there_at_the_next_start(
     assert _on_disk(path) == [*whole, "after", "four"]
 
 
+async def test_a_session_opened_before_kt_starts_has_what_was_kept_aside(tmp_path):
+    """Also who left the team meanwhile, which is looked at before it is opened."""
+    with ExitStack() as trouble:
+        async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+            alice = await engine.add_creature(
+                _alice(tmp_path), llm=ScriptedLLM(["one", "two"])
+            )
+            bob = await engine.add_creature(
+                _alice(tmp_path, name="bob"), graph=alice.graph_id, llm=ScriptedLLM([])
+            )
+            path = Path(engine._session_stores[alice.graph_id].path)
+            await _say(alice, "before")
+            trouble.enter_context(_full(path))
+            await _say(alice, "meanwhile")
+            await engine.remove_creature(bob)
+    async with Terrarium() as engine:
+        await engine.adopt_session(str(path), llm=ScriptedLLM([]))
+        assert [one.name for one in engine.list_creatures()] == ["alice"]
+    assert _on_disk(path) == ["before", "one", "meanwhile", "two"]
+
+
 async def test_a_session_that_went_on_elsewhere_keeps_what_it_has(tmp_path):
     copy = tmp_path / "copy.kohakutr"
     async with Terrarium(session_dir=tmp_path / "sessions") as engine:

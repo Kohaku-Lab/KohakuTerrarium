@@ -19,8 +19,9 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.push.push import Push
 from kohakuterrarium.api.ws import changes as changes_mod
-from kohakuterrarium.api.ws.changes import Kind
+from kohakuterrarium.api.ws.changes import Caller, Kind
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.utils.file.look import once
 
@@ -59,17 +60,18 @@ def lists(monkeypatch):
         {
             "fast": lists.kind("fast"),
             "slow": lists.kind("slow", beats=3),
-            "one": lists.kind("one", of_session=True),
+            "one": lists.kind("one", of_one=True),
         },
     )
     return lists
 
 
 @pytest.fixture
-def client(lists):
+def client(lists, tmp_path):
     set_service(None)
     app = FastAPI()
     app.state.auth_config = AuthConfig()
+    app.state.push = Push(app, tmp_path)
     app.include_router(changes_mod.router)
     with TestClient(app) as client:
         yield client
@@ -77,9 +79,11 @@ def client(lists):
 
 
 def _told(ws) -> dict:
-    """The next message that says something; a slow computer sends signs of life first."""
+    """The next message that says something, without its stamps; a slow computer sends
+    signs of life first."""
     while (frame := ws.receive_json())["type"] == "alive":
         continue
+    assert set(frame.pop("stamps")) == set(frame["kinds"])
     return frame
 
 
@@ -176,6 +180,22 @@ class TestChanges:
             lists.held.clear()
             assert _told(ws) == {"type": "watching", "kinds": ["slow", "fast"]}
 
+    def test_after_a_gap_a_stamp_says_whether_a_list_is_the_same(self, client, lists):
+        lists.values["one:g1"] = RuntimeError("worker gone")
+
+        def stamps() -> dict:
+            with client.websocket_connect(URL) as ws:
+                ws.send_json({"watch": ["fast", "slow", "one:g1"]})
+                return ws.receive_json()["stamps"]
+
+        before = stamps()
+        lists.values["fast"] = 1
+        after = stamps()
+        assert after["slow"] == before["slow"]
+        assert after["fast"] != before["fast"]
+        # Of one that cannot be read nobody knows.
+        assert after["one:g1"] != before["one:g1"]
+
 
 class TestNews:
     def test_much_news_is_few_readings_and_a_slow_one_is_told_when_it_is_there(
@@ -258,7 +278,7 @@ class TestEveryKind:
             assert made.status_code == 200, made.text
             session_id = made.json()["session_id"]
             names = [
-                f"{name}:{session_id}" if kind.of_session else name
+                f"{name}:{session_id}" if kind.of_one else name
                 for name, kind in changes_mod.KINDS.items()
             ]
             with alice.websocket_connect(URL) as ws:
@@ -350,7 +370,7 @@ async def test_readings_of_one_beat_share_one_look_and_the_next_beat_looks_again
         return 0
 
     monkeypatch.setattr(changes_mod, "KINDS", {"a": Kind(read), "b": Kind(read)})
-    watch = changes_mod.Watch(None, lambda: None)
+    watch = changes_mod.Watch(Caller(None, None, None, ()), lambda: None)
     watch.choose(["a", "b"])
     await watch.settle()
     assert answers == [1, 1]

@@ -9,11 +9,10 @@ renderers and their unit tests stay deterministic.
 from datetime import datetime, timezone
 from typing import Any
 
-from kohakuterrarium.terrarium.drive.status_change import (
-    change_text,
-    change_time,
-    change_to_dict,
-)
+from kohakuterrarium.builtins.command_words.drive import last_change as change_line
+from kohakuterrarium.builtins.command_words.drive import said_change
+from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.terrarium.drive.status_change import change_to_dict
 
 # Labels preserve status meaning when color or glyph rendering is unavailable.
 _STATUS_META: dict[str, tuple[str, str, str]] = {
@@ -26,12 +25,15 @@ _STATUS_META: dict[str, tuple[str, str, str]] = {
     "failed": ("✗", "failed", "bright_red"),
     "cancelled": ("⊘", "cancelled", "bright_black"),
     "retired": ("⊟", "retired", "bright_black"),
+    # An active one that has no turn now; see ``drive.standing``.
+    "stopped": ("■", "stopped", "yellow"),
+    "resting": ("◔", "resting", "cyan"),
 }
 
 _AVAILABILITY_LABEL: dict[str, str] = {
-    "registration_disabled": "registration disabled",
-    "registration_unavailable": "registration unavailable",
-    "registration_incompatible": "registration incompatible",
+    "registration_disabled": "its kind is switched off",
+    "registration_unavailable": "its kind is not there",
+    "registration_incompatible": "its kind does not fit this KT",
 }
 
 TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled", "retired"})
@@ -117,6 +119,8 @@ def project_view(view: Any) -> dict[str, Any]:
         "status": record.status.value,
         "status_reason": record.status_reason,
         "status_change": change if isinstance(change, dict) else change_to_dict(record),
+        "stopped": view.stopped,
+        "goes_on_at": view.goes_on_at,
         "priority": record.priority,
         "scope_type": record.scope_type,
         "owner": record.owner.format(),
@@ -132,18 +136,20 @@ def project_view(view: Any) -> dict[str, Any]:
 def last_change(row: dict[str, Any]) -> str:
     """Who gave the Drive its status, once it moved after it was started."""
     change = row.get("status_change")
-    return "" if not change or change["what"] == "started" else change_text(change)
+    if not change or change["what"] == "started":
+        return ""
+    return said_change(say, change)
 
 
 def last_change_at(row: dict[str, Any]) -> str:
     """:func:`last_change` with its time."""
-    text = last_change(row)
-    return f"{text}, {change_time(row['status_change'])}" if text else ""
+    return change_line(say, row["status_change"]) if last_change(row) else ""
 
 
 def status_meta(status: str) -> tuple[str, str, str]:
     """(icon, label, style) for a status value; unknown -> neutral."""
-    return _STATUS_META.get(status, ("•", status or "?", "white"))
+    icon, label, style = _STATUS_META.get(status, ("•", status or "?", "white"))
+    return icon, say(label), style
 
 
 def status_label(status: str) -> str:
@@ -157,19 +163,19 @@ def warning_badges(view: dict[str, Any]) -> list[tuple[str, str]]:
     badges: list[tuple[str, str]] = []
     availability = view.get("availability", "available")
     if availability and availability != "available":
-        label = _AVAILABILITY_LABEL.get(availability, availability)
+        label = say(_AVAILABILITY_LABEL.get(availability, availability))
         badges.append((label, "yellow"))
     if view.get("assignment_state") == "orphaned":
-        badges.append(("orphaned", "red"))
+        badges.append((say("nobody has it"), "red"))
     if view.get("status") == "blocked":
-        badges.append(("needs attention", "red"))
+        badges.append((say("needs you"), "red"))
     return badges
 
 
 def owner_assignee(view: dict[str, Any]) -> str:
     """``owner -> assignee`` line for a Drive view."""
     owner = view.get("owner", "?")
-    assignee = view.get("assignee_creature_id") or "(unassigned)"
+    assignee = view.get("assignee_creature_id") or f"({say('nobody')})"
     return f"{owner} -> {assignee}"
 
 
@@ -184,19 +190,26 @@ def next_wake(view: dict[str, Any]) -> str:
     now = datetime.now(timezone.utc)
     delta = (dt - now).total_seconds()
     if delta <= 0:
-        return "ready now"
+        return say("now")
     if delta < 60:
-        return f"in {int(delta)}s"
+        return say("in {time}", time=f"{int(delta)}s")
     if delta < 3600:
-        return f"in {int(delta // 60)}m"
+        return say("in {time}", time=f"{int(delta // 60)}m")
     if delta < 86400:
-        return f"in {int(delta // 3600)}h"
-    return f"in {int(delta // 86400)}d"
+        return say("in {time}", time=f"{int(delta // 3600)}h")
+    return say("in {time}", time=f"{int(delta // 86400)}d")
 
 
 def durability_label(view: dict[str, Any]) -> str:
-    """``persistent`` / ``ephemeral`` durability text for a Drive view."""
-    return str(view.get("durability") or "unknown")
+    """Whether a Drive is kept with the session."""
+    return say(str(view.get("durability") or "unknown"))
+
+
+def scope_label(view: dict[str, Any]) -> str:
+    """Whether a Drive belongs to one creature or to the whole graph."""
+    scope = str(view.get("scope_type") or "unknown")
+    of = {"graph": "whole graph", "creature": "of this creature"}
+    return say(of.get(scope, scope))
 
 
 def _parse_dt(raw: Any) -> datetime | None:
@@ -222,6 +235,7 @@ __all__ = [
     "next_wake",
     "owner_assignee",
     "project_view",
+    "scope_label",
     "status_label",
     "status_meta",
     "warning_badges",

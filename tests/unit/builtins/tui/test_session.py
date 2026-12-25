@@ -68,15 +68,15 @@ async def test_the_side_panel_is_about_the_creature_in_view():
                 config_name=f"{name}-config",
                 config_ref=f"creatures/{name}.yaml",
             )
-        alice = "Config: alice-config (creatures/alice.yaml)"
-        await panel(alice, "Model: provider/alice")
+        alice = "config: alice-config (creatures/alice.yaml)"
+        await panel(alice, "model: provider/alice")
         # another model for bob, and news of alice that does not name hers
         screen.tell("bob", "session_info", llm_name="provider/new", agent_name="bob")
         screen.tell("alice", "session_info", agent_name="alice")
         await screen.pilot.pause()
-        await panel(alice, "Model: provider/alice")
+        await panel(alice, "model: provider/alice")
         await _go_to(screen, "bob")
-        await panel("Config: bob-config (creatures/bob.yaml)", "Model: provider/new")
+        await panel("config: bob-config (creatures/bob.yaml)", "model: provider/new")
 
 
 async def test_the_commands_offered_are_those_of_the_creature_in_view():

@@ -18,8 +18,9 @@
       <input v-model="form.invitationToken" type="text" autocomplete="off" spellcheck="false" :class="INPUT" data-test="login-invitation" @input="error = ''" />
     </label>
     <p v-if="error" :class="ERROR" role="alert" data-test="login-error">{{ error }}</p>
+    <p v-if="forgot" :class="HINT" data-test="login-forgot">{{ ask("hosts.login.forgot") }}</p>
     <p v-if="left" :class="HINT" role="status" data-test="login-wait">{{ t("hosts.login.wait", { seconds: left }) }}</p>
-    <p v-else-if="!error && !mayRegister && !missing" :class="HINT">{{ t("hosts.login.closed") }}</p>
+    <p v-else-if="!error && !mayRegister && !missing" :class="HINT" data-test="login-closed">{{ ask(fromLink ? "hosts.login.linkClosed" : "hosts.login.closed") }}</p>
     <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
       <button v-if="mayRegister" type="button" :class="[LINK, 'mr-auto -ml-1']" data-test="login-toggle" @click="toggle">{{ t(registering ? "hosts.login.haveAccount" : "hosts.login.noAccount") }}</button>
       <button v-if="cancellable" type="button" :class="SECONDARY" @click="$emit('cancel')">{{ t("common.cancel") }}</button>
@@ -35,6 +36,7 @@ import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
 import { ADMIN_COMMAND, ERROR, HINT, INPUT, LABEL, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
 import { refusalText } from "@/features/accounts/refusal"
 import { useAuthStore } from "@/platform/hosts/auth"
+import { withContact } from "@/platform/hosts/contact"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useNow } from "@/platform/time/useNow"
 
@@ -46,6 +48,8 @@ const props = defineProps({
   registration: { type: String, default: "" },
   /** What `host` says while it has no administrator: `make` or `ask`. */
   firstAdmin: { type: String, default: "" },
+  /** Whom to ask on `host`, in the words of its administrator. */
+  contact: { type: String, default: "" },
   /** Whether `host` keeps its files in another folder than the usual one. */
   ownHome: { type: Boolean, default: false },
 })
@@ -57,6 +61,7 @@ const auth = useAuthStore()
 const { t } = useI18n()
 
 const first = ref(null)
+const ask = (key) => withContact(t(key), props.host ? props.contact : auth.contact)
 const mode = computed(() => props.registration || auth.registrationMode)
 const invited = computed(() => mode.value === "invite_only")
 const missing = computed(() => (props.host ? props.firstAdmin : auth.firstAdmin))
@@ -68,6 +73,9 @@ const making = computed(() => registering.value && missing.value === "make")
 const form = ref({ username: "", password: "", invitationToken: fromLink.value ? auth.invitation : "" })
 const error = ref("")
 const busy = ref(false)
+/** Whether a password was wrong here, so that whoever forgot theirs reads what to do. */
+const wrong = ref(false)
+const forgot = computed(() => wrong.value && !registering.value)
 
 const now = useNow(1000)
 /** The name whose next try has to wait, for how many seconds, and when that is over. */
@@ -101,6 +109,7 @@ function holdBack(username, seconds) {
 function problem(err) {
   const answer = err?.response
   if (!answer) return t("hosts.login.noAnswer")
+  wrong.value ||= answer.status === 401 || answer.data?.detail?.error === "login_wait"
   if (answer.data?.detail?.error === "login_wait") return ""
   if (answer.status === 401) return t("hosts.login.wrong")
   return refusalText({ response: answer }, t, t("hosts.login.failed"))

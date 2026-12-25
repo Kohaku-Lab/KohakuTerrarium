@@ -22,11 +22,7 @@ class PluginCommandRefreshMixin:
         """Collect active user commands with provenance for collision handling."""
         out: list[Any] = []
         for plugin in self._applicable_plugins():
-            try:
-                contributed = plugin.contribute_user_commands() or {}
-            except Exception as e:
-                self.hook_failed(plugin, "contribute_user_commands", e)
-                continue
+            contributed = self.ask(plugin, "contribute_user_commands") or {}
             origin = getattr(plugin, "name", "?")
             for name, cmd in contributed.items():
                 out.append(
@@ -72,18 +68,22 @@ class PluginCommandRefreshMixin:
             origin = getattr(plugin, "name", "?")
             cached = cache.get(id(plugin))
             if cached is None or cached[0] is not plugin:
-                try:
-                    tools = list(plugin.contribute_tools() or [])
-                except Exception as e:
-                    self.hook_failed(plugin, "contribute_tools", e)
-                    tools = []
-                cached = (plugin, tools)
+                cached = (plugin, list(self.ask(plugin, "contribute_tools") or []))
                 cache[id(plugin)] = cached
             out.extend((origin, tool) for tool in cached[1])
         live = {id(plugin) for plugin in self._plugins}
         for key in [key for key in cache if key not in live]:
             del cache[key]
         return out
+
+    def subagent_givers(self) -> list[Any]:
+        """The active plugins that may contribute sub-agents."""
+        none = BasePlugin.contribute_subagents
+        return [
+            plugin
+            for plugin in self._applicable_plugins()
+            if getattr(type(plugin), "contribute_subagents", none) is not none
+        ]
 
     def unregister(self, name: str) -> bool:
         """Remove same-named plugins, clear toggle state, and refresh inventories."""

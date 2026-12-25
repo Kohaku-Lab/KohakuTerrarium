@@ -150,7 +150,6 @@ describe("chat store — websocket ownership", () => {
       vi.runAllTimers()
 
       expect(sockets).toHaveLength(1)
-      expect(chat._reconnectTimer).toBeNull()
       expect(chat.wsStatus).toBe("closed")
     } finally {
       vi.useRealTimers()
@@ -410,7 +409,6 @@ describe("chat store — websocket ownership", () => {
     expect(onMessage).not.toHaveBeenCalled()
     expect(failOperation).not.toHaveBeenCalled()
     expect(firstReconnect).not.toHaveBeenCalled()
-    expect(chat._reconnectTimer).toBeNull()
     expect(chat._ws).toBe(second)
 
     chat.tabs = ["alice"]
@@ -1542,6 +1540,52 @@ describe("chat store — interrupted task handling", () => {
     expect(pendingJobs.agent_explore_1).toBeTruthy()
   })
 
+  it("gives each call of a sub-agent its own result, live and from the record", () => {
+    const steps = [
+      ["tool_start", "c1", "a.py"],
+      ["tool_start", "c2", "b.py"],
+      ["tool_done", "c2", "found in b"],
+      ["tool_error", "c1", "no such file"],
+    ]
+    const worker = { subagent: "explore", job_id: "agent_explore_1" }
+    const { messages } = _replayEvents(
+      [],
+      [
+        { type: "processing_start" },
+        { type: "tool_call", name: "read", call_id: "own", args: {} },
+        { type: "tool_result", name: "read", call_id: "own", output: "of the creature" },
+        { type: "subagent_call", name: "explore", job_id: "agent_explore_1", task: "look" },
+        ...steps.map(([activity, call, detail]) => ({
+          ...{ type: "subagent_tool", tool_name: "read", ...worker },
+          ...{ activity, call, detail },
+        })),
+        // The end of a call whose start is not here.
+        {
+          ...{ type: "subagent_tool", tool_name: "read", ...worker },
+          ...{ activity: "tool_done", call: "c0", detail: "earlier" },
+        },
+      ],
+    )
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [{ id: "m1", role: "assistant", parts: [] }] }
+    chat.activeTab = "main"
+    chat._handleActivity("main", { activity_type: "subagent_start", name: "explore", ...worker })
+    for (const [step, call, detail] of steps) {
+      chat._handleActivity("main", {
+        ...{ activity_type: `subagent_${step}`, name: "read", tool: "read", ...worker },
+        ...{ call, detail },
+      })
+    }
+    const live = chat._findToolPart("main", chat.messagesByTab.main, "explore", worker.job_id)
+    for (const { children } of [messages[0].parts[1], live]) {
+      expect(children.map((c) => [c.args.info, c.status, c.result])).toEqual([
+        ["a.py", "error", expect.stringContaining("no such file")],
+        ["b.py", "done", "found in b"],
+      ])
+    }
+    expect(messages[0].parts[0].result).toBe("of the creature")
+  })
+
   it("shows a note about the session file between the turns, not inside an answer", () => {
     const { messages } = _replayEvents(
       [],
@@ -1965,6 +2009,13 @@ describe("chat store — interrupted task handling", () => {
     const live = chat._findToolPart("main", chat.messagesByTab.main, "bash", "job_1")
     expect(live.status).toBe("error")
     expect(live.result).toEqual(shown)
+
+    if (typeof output === "string") {
+      const other = { ...activity, job_id: "job_2", result: undefined, output }
+      chat._handleActivity("main", other)
+      const plain = chat._findToolPart("main", chat.messagesByTab.main, "bash", "job_2")
+      expect(plain.result).toEqual(shown)
+    }
 
     const start = { type: "processing_start" }
     const call = { type: "tool_call", name: "bash", call_id: "job_1", args: {} }
@@ -2640,7 +2691,6 @@ describe("chat store — public instance lifecycle", () => {
     chat._instanceId = "runtime-1"
     chat.tabs = ["alpha"]
     chat.activeTab = "alpha"
-    chat._reconnectTimer = setTimeout(() => {}, 60_000)
     chat._ws = { close, onopen: vi.fn(), onmessage: vi.fn(), onclose: vi.fn(), onerror: vi.fn() }
     chat._jobTimer = { stop }
 
@@ -2648,7 +2698,6 @@ describe("chat store — public instance lifecycle", () => {
 
     expect(close).toHaveBeenCalledOnce()
     expect(stop).toHaveBeenCalledOnce()
-    expect(chat._reconnectTimer).toBeNull()
     expect(chat._ws).toBeNull()
     expect(chat.wsStatus).toBe("closed")
     expect(chat._instanceGeneration).toBeGreaterThan(beforeGeneration)
@@ -2720,7 +2769,7 @@ describe("chat store — resetForRouteSwitch", () => {
     expect(chat.sessionInfo.maxContext).toBe(0)
 
     // ``currentMessages`` getter must return an empty list — this is
-    // what ChatPanel reads, and the bug surfaced as "saved messages
+    // what the saved reader reads, and the bug surfaced as "saved messages
     // shown on a live instance" via this exact getter.
     expect(chat.currentMessages).toEqual([])
   })
@@ -3879,7 +3928,7 @@ describe("chat store — per-tab queued messages (Bug 3)", () => {
     expect(chat.queuedMessagesByTab.alice[0].queuedTab).toBe("alice")
     expect(chat.queuedMessagesByTab.bob).toBeUndefined()
 
-    // ``activeQueuedMessages`` is the view ChatPanel binds to. On
+    // ``activeQueuedMessages`` is the view the composer binds to. On
     // alice it surfaces the queued message; switching to bob hides it.
     expect(chat.activeQueuedMessages).toHaveLength(1)
     chat.activeTab = "bob"

@@ -24,8 +24,9 @@ function ordered(models, inUse) {
 
 /**
  * What the Models page lists, as `{ ready, locked, gone }`: the providers that can be used and
- * those that cannot yet, each `{ name, label, models, listed, signIn }`, and the models whose
- * provider was deleted. `listed` says that the provider can be asked for its models. With a
+ * those that cannot yet, each `{ name, label, models, listed, package, newer, signIn }`, and the
+ * models whose provider was deleted. `listed` says that the provider can be asked for its models,
+ * `newer` what there is beyond its `package`. With a
  * `query` only what it finds stays; a provider found by its name keeps all its models.
  */
 export function modelGroups(models, backends, { query = "", inUse = [] } = {}) {
@@ -40,6 +41,8 @@ export function modelGroups(models, backends, { query = "", inUse = [] } = {}) {
         label: providerName(backend.name, backend.built_in !== false, backend.title),
         ready: backend.available !== false,
         listed: Boolean(backend.model_discovery),
+        package: backend.package || "",
+        newer: backend.newer || null,
         signIn: signsIn(backend),
         models: [],
       },

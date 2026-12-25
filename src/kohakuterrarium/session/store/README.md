@@ -54,10 +54,11 @@ store/
 └── records/             keyed record tables
     ├── conversation.py  ConversationRecordsMixin  snapshots, state, rollups
     ├── channels.py      ChannelRecordsMixin
+    ├── rooms.py         RoomRecordsMixin        what is new, decided or said in a channel
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
     ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
-    ├── pearls.py        PearlDeletionsMixin     whether the log records that a pearl was deleted
+    ├── pearls.py        PearlChangesMixin       whether the log records that others changed a pearl
     ├── plugin_state.py                          what plugins keep: keys, and what a fork takes along
     ├── state_rows.py    StateRowsMixin          tells of written rows; which go to a host's copy
     ├── artifacts.py     session-local binary artifacts
@@ -146,8 +147,8 @@ A write that fails for its file (full disk, locked by another program) makes eve
 table of the store keep its rows in memory (`vault/held.py`), so nothing else waits
 for SQLite's five seconds. Reads through the store see these rows; a second handle on
 the file does not. `HeldWrites` tries again every second and writes the tables in one
-order: branch paths, events, then the rest, so that a checkpoint is never ahead of its
-events. Rows put together with `put_many` are committed together. One table keeps at
+order: branch paths, events, conversations, then the rest, so that a checkpoint is never
+ahead of its events, nor its marks ahead of the conversation. Rows put together with `put_many` are committed together. One table keeps at
 most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own
 and raises when it fails; `store.flush_or_hold()` and every read leave the rows waiting. The chat shows one line
 (`session/output/saving.py`). A store that is closed before that writes what waits to a
@@ -172,10 +173,22 @@ dead connection themselves and open the file that is there at the next use.
 ## What a commit costs
 
 Every table is a SQLite connection of its own, and a commit writes each page it
-touches as a whole into the write-ahead log. Files are created with pages of
-4 KB (`session/vault/pages.py`), and `events/flush.py` commits the events of
-0.1 seconds together. The kinds in `WRITTEN_AT_ONCE` (`events/append.py`) are
-committed when they are appended, with everything appended before them.
+touches as a whole into the write-ahead log. Session files are created with pages of
+1 KB (`session/vault/pages.py`): nearly every commit adds a few hundred bytes, and
+reading a long session takes as long as with larger pages.
+
+Every write goes to memory first, where the store's own reads see it, and is committed
+at once. A thread that says so has it wait (`vault/held.py`):
+
+- `store.soon()`: up to 0.1 seconds, for the rows that follow. `SessionOutput` writes
+  everything but running text this way; `events/flush.py` keeps the time. The kinds in `WRITTEN_AT_ONCE`
+  (`events/append.py`) are committed when they are appended, with everything that waits.
+- `store.as_one()`: until the block ends, for the rows of one checkpoint.
+- `store.at_once()`: not at all, inside one of the others.
+
+`flush_or_hold()` does nothing inside either, and a read never commits. Running text
+(`session/output/text_buffer.py`) is kept in rows of about 800 characters, of which only
+the last is written again as the text grows.
 
 ## Record names
 
@@ -195,7 +208,7 @@ name; a read-only open computes the same view and writes nothing.
 
 A file of format 4 keeps conversations in the table `messages`
 (`records/segments.py`). `c:<hash>` is a segment: 32 messages at fixed positions,
-fewer when they are large. `r:<agent>:<slot>` is one saved conversation: the
+fewer when they are over 12 KB. `r:<agent>:<slot>` is one saved conversation: the
 segments it is made of, its unfinished end, and what a checkpoint records about
 it (path, watermark, compact counters). The row written last is the latest
 conversation, so it is not stored a second time. A save writes the segments that

@@ -12,14 +12,14 @@ from kohakuterrarium.session.store.lifecycle.table_policy import (
     TablePolicy,
 )
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
-from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
+from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE, page_size
 from tests.helpers.other_process import events_on_disk, rows_on_disk, run_elsewhere
 
 
 def test_a_new_file_has_the_page_size_of_sessions(store):
     store.meta["k"] = {"packed": True}
     assert store.meta["k"] == {"packed": True}
-    assert page_size(Path(store.path)) == PAGE_SIZE
+    assert page_size(Path(store.path)) == SESSION_PAGE_SIZE
 
 
 def test_a_table_may_get_sizes_of_its_own(open_store):

@@ -5,8 +5,8 @@ export default {
     "chat.refusedTool.key": "Enter it again in the settings.",
     "chat.refusedTool.no_sign_in": "Sign in there in the settings.",
     "chat.refusedTool.sign_in": "Sign in again in the settings.",
-    "chat.refusedTool.credit": "Pay for it there.",
-    "chat.refusedTool.limit": "It comes back later, or you raise it in your account.",
+    "chat.refusedTool.credit": "Add credit there.",
+    "chat.refusedTool.limit": "It resets later, or you can raise it in your account.",
     "chat.refusedTool.wait": "Try again a little later.",
     "chat.refusedTool.unreached": "Check the connection of this computer.",
     "chat.refusedTool.model": "Choose another model.",
@@ -17,8 +17,9 @@ export default {
     "chat.refusedTool.repository":
       "Check the address. For a private one, sign in to Git on this computer first, for example with gh auth login.",
     "chat.refusedTool.choose": "Another service can be chosen in the options of {tool}.",
-    "chat.refusedTool.mcpCommand":
-      "Check its command in the MCP settings. Run by hand, it shows what is wrong.",
+    "chat.refusedTool.mcpCommand": "Check its command in the MCP settings.",
+    "chat.refusedTool.mcpStarting":
+      "Its first start may still be downloading it. Try again in a moment, or give it more seconds in the MCP settings.",
     "chat.refusedTool.mcpAddress": "Check that it runs, and its address in the MCP settings.",
     "chat.refusedTool.mcpSignIn": "Give it a valid token in the MCP settings.",
     "chat.refusedTool.reason": "The reason: {said}",
@@ -42,12 +43,14 @@ export default {
     "chat.refusedTool.repository":
       "檢查網址。私人的要先在這台電腦上登入 Git，例如用 gh auth login。",
     "chat.refusedTool.choose": "也可以在 {tool} 的選項裡換一個服務。",
-    "chat.refusedTool.mcpCommand": "到 MCP 設定檢查它的指令。自己執行一次就會看到哪裡不對。",
+    "chat.refusedTool.mcpCommand": "到 MCP 設定檢查它的指令。",
+    "chat.refusedTool.mcpStarting":
+      "第一次啟動時可能還在下載。過一會兒再試，或到 MCP 設定給它更多秒數。",
     "chat.refusedTool.mcpAddress": "確認它正在執行，並到 MCP 設定檢查它的網址。",
     "chat.refusedTool.mcpSignIn": "到 MCP 設定填入有效的權杖。",
     "chat.refusedTool.reason": "原因：{said}",
     "chat.refusedTool.askHost": "這只有管理這個 KT 的人能改。",
-    "chat.refusedTool.openMcp": "打開 MCP 設定",
+    "chat.refusedTool.openMcp": "開啟 MCP 設定",
   },
   "zh-CN": {
     "chat.refusedTool.no_key": "到设置里输入。",
@@ -66,7 +69,9 @@ export default {
     "chat.refusedTool.repository":
       "检查地址。私有的要先在这台电脑上登录 Git，例如用 gh auth login。",
     "chat.refusedTool.choose": "也可以在 {tool} 的选项里换一个服务。",
-    "chat.refusedTool.mcpCommand": "到 MCP 设置检查它的命令。自己运行一次就会看到哪里不对。",
+    "chat.refusedTool.mcpCommand": "到 MCP 设置检查它的命令。",
+    "chat.refusedTool.mcpStarting":
+      "第一次启动时可能还在下载。过一会儿再试，或到 MCP 设置给它更多秒数。",
     "chat.refusedTool.mcpAddress": "确认它正在运行，并到 MCP 设置检查它的地址。",
     "chat.refusedTool.mcpSignIn": "到 MCP 设置填入有效的令牌。",
     "chat.refusedTool.reason": "原因：{said}",
@@ -76,10 +81,10 @@ export default {
   ja: {
     "chat.refusedTool.no_key": "設定で入力してください。",
     "chat.refusedTool.key": "設定でもう一度入力してください。",
-    "chat.refusedTool.no_sign_in": "設定でサインインしてください。",
-    "chat.refusedTool.sign_in": "設定でもう一度サインインしてください。",
+    "chat.refusedTool.no_sign_in": "設定でログインしてください。",
+    "chat.refusedTool.sign_in": "設定でもう一度ログインしてください。",
     "chat.refusedTool.credit": "そこで支払ってください。",
-    "chat.refusedTool.limit": "あとで戻ります。アカウントで上限を上げることもできます。",
+    "chat.refusedTool.limit": "時間がたつとまた使えます。アカウントで上限を上げることもできます。",
     "chat.refusedTool.wait": "少し待ってからもう一度試してください。",
     "chat.refusedTool.unreached": "このコンピューターの接続を確かめてください。",
     "chat.refusedTool.model": "別のモデルを選んでください。",
@@ -88,14 +93,15 @@ export default {
     "chat.refusedTool.gone": "アドレスを確かめてください。",
     "chat.refusedTool.blocked": "ページを自分で開いて、必要な部分をここに貼ってください。",
     "chat.refusedTool.repository":
-      "アドレスを確かめてください。非公開のものは、先にこのコンピューターで Git にサインインします。たとえば gh auth login です。",
+      "アドレスを確かめてください。非公開のリポジトリなら、先にこのコンピューターで Git へのログインが必要です（例：gh auth login）。",
     "chat.refusedTool.choose": "{tool} のオプションで別のサービスも選べます。",
-    "chat.refusedTool.mcpCommand":
-      "MCP の設定でコマンドを確かめてください。手で実行すると原因がわかります。",
+    "chat.refusedTool.mcpCommand": "MCP の設定でコマンドを確かめてください。",
+    "chat.refusedTool.mcpStarting":
+      "初回の起動ではまだダウンロード中かもしれません。少し待ってもう一度試すか、MCP 設定で秒数を増やしてください。",
     "chat.refusedTool.mcpAddress": "動いていることと、MCP の設定にあるアドレスを確かめてください。",
-    "chat.refusedTool.mcpSignIn": "MCP の設定で有効なトークンを入れてください。",
+    "chat.refusedTool.mcpSignIn": "MCP の設定で有効なトークンを入力してください。",
     "chat.refusedTool.reason": "原因：{said}",
-    "chat.refusedTool.askHost": "これを変えられるのは、この KT を動かしている人だけです。",
+    "chat.refusedTool.askHost": "これを変えられるのは、この KT の管理者だけです。",
     "chat.refusedTool.openMcp": "MCP の設定を開く",
   },
   ko: {
@@ -104,7 +110,7 @@ export default {
     "chat.refusedTool.no_sign_in": "설정에서 로그인하세요.",
     "chat.refusedTool.sign_in": "설정에서 다시 로그인하세요.",
     "chat.refusedTool.credit": "그곳에서 결제하세요.",
-    "chat.refusedTool.limit": "나중에 회복되며, 계정에서 한도를 올릴 수도 있습니다.",
+    "chat.refusedTool.limit": "시간이 지나면 다시 쓸 수 있고, 계정에서 한도를 올릴 수도 있습니다.",
     "chat.refusedTool.wait": "잠시 뒤에 다시 해 보세요.",
     "chat.refusedTool.unreached": "이 컴퓨터의 인터넷 연결을 확인하세요.",
     "chat.refusedTool.model": "다른 모델을 고르세요.",
@@ -115,8 +121,9 @@ export default {
     "chat.refusedTool.repository":
       "주소를 확인하세요. 비공개라면 먼저 이 컴퓨터에서 Git에 로그인하세요. 예: gh auth login",
     "chat.refusedTool.choose": "{tool}의 옵션에서 다른 서비스를 고를 수도 있습니다.",
-    "chat.refusedTool.mcpCommand":
-      "MCP 설정에서 명령을 확인하세요. 직접 실행해 보면 무엇이 문제인지 나옵니다.",
+    "chat.refusedTool.mcpCommand": "MCP 설정에서 명령을 확인하세요.",
+    "chat.refusedTool.mcpStarting":
+      "처음 시작할 때는 아직 내려받는 중일 수 있습니다. 잠시 뒤 다시 시도하거나 MCP 설정에서 시간을 늘리세요.",
     "chat.refusedTool.mcpAddress": "실행 중인지, MCP 설정의 주소가 맞는지 확인하세요.",
     "chat.refusedTool.mcpSignIn": "MCP 설정에 올바른 토큰을 넣으세요.",
     "chat.refusedTool.reason": "이유: {said}",
@@ -138,10 +145,11 @@ export default {
     "chat.refusedTool.gone": "Prüfe die Adresse.",
     "chat.refusedTool.blocked": "Öffne die Seite selbst und füge hier ein, was wichtig ist.",
     "chat.refusedTool.repository":
-      "Prüfe die Adresse. Für ein privates melde dich zuerst auf diesem Computer bei Git an, zum Beispiel mit gh auth login.",
+      "Prüfe die Adresse. Bei einem privaten Repository melde dich zuerst auf diesem Computer bei Git an, zum Beispiel mit gh auth login.",
     "chat.refusedTool.choose": "In den Optionen von {tool} lässt sich ein anderer Dienst wählen.",
-    "chat.refusedTool.mcpCommand":
-      "Prüfe den Befehl in den MCP-Einstellungen. Von Hand ausgeführt zeigt er, was nicht stimmt.",
+    "chat.refusedTool.mcpCommand": "Prüfe den Befehl in den MCP-Einstellungen.",
+    "chat.refusedTool.mcpStarting":
+      "Beim ersten Start wird er vielleicht noch heruntergeladen. Versuche es gleich noch einmal oder gib ihm in den MCP-Einstellungen mehr Sekunden.",
     "chat.refusedTool.mcpAddress":
       "Prüfe, ob er läuft, und seine Adresse in den MCP-Einstellungen.",
     "chat.refusedTool.mcpSignIn": "Gib ihm in den MCP-Einstellungen ein gültiges Token.",

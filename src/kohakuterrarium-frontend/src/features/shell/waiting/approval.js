@@ -4,6 +4,8 @@
  * again and deny.
  */
 
+import { baseName } from "@/design/folders/paths"
+
 export const LONG_LINES = 8
 const LONG_CHARS = 600
 // The part of a long call a card has room for.
@@ -52,10 +54,46 @@ export function approvalOf(message) {
   }
 }
 
-const FAMILIES = { "browser_*": "touch.ask.allBrowser", "computer_*": "touch.ask.allComputer" }
+const FAMILIES = {
+  "browser_*": "touch.ask.allBrowser",
+  "computer_*": "touch.ask.allComputer",
+  group_add_node: "touch.ask.allAdding",
+}
 
-/** What an "always allow" holds for, in words: a family such as `browser_*`, or a tool by its name. */
+/** What an "always allow" holds for, in words: a family such as `browser_*`, adding creatures, or a tool by its name. */
 export const allowedName = (covers, t) => (FAMILIES[covers] ? t(FAMILIES[covers]) : covers)
+
+const value = (args, name) => args?.find((arg) => arg.name === name)?.value || ""
+// Where only the first words of a call are known, they are the path of a file tool.
+const FILE_NAME = /\.\w+$/
+const toFile = (id) => (args, text) => {
+  const path = args ? value(args, "path") : FILE_NAME.test(text) ? text : ""
+  return { id, what: baseName(path) }
+}
+const COMMAND = () => ({ id: "command", what: "" })
+// What a call of a tool is for the user; any other tool is asked about by its name.
+const DEEDS = {
+  write: toFile("write"),
+  edit: toFile("change"),
+  multi_edit: toFile("change"),
+  notebook_edit: toFile("change"),
+  bash: COMMAND,
+  python: COMMAND,
+  group_add_node: (args) => ({ id: "addCreature", what: value(args, "name") }),
+  group_channel: (args) => ({
+    id: value(args, "action") === "create" ? "addChannel" : "",
+    what: value(args, "channel"),
+  }),
+}
+
+/** What a call does, in words such as "write recipes.html"; "" when only the tool can be named. */
+export function deedOf({ tool, args = null, text = "" }, t) {
+  const { id = "", what = "" } = DEEDS[tool]?.(args, text) || {}
+  return id && (what || id === "command") ? t(`touch.ask.do.${id}`, { what }) : ""
+}
+
+/** The deed when it names all that is asked; of a command its beginning says more. */
+export const wholeDeedOf = (ask, t) => (DEEDS[ask.tool] !== COMMAND && deedOf(ask, t)) || ""
 
 const OPTIONS = {
   allow_once: "touch.ask.allow",
@@ -77,11 +115,10 @@ export function confirmWords(payload, t) {
     const named = id === "allow_session" ? allowedName(covers || tool, t) : tool
     return key ? t(key, { tool: named }) : label
   }
+  const what = deedOf(payload, t)
+  const question = `chat.widget.${what ? "allowThat" : "allowTool"}${subagent ? "Sub" : ""}`
   return {
-    prompt: t(subagent ? "chat.widget.allowToolSub" : "chat.widget.allowTool", {
-      tool,
-      name: subagent,
-    }),
+    prompt: t(question, { tool, what, name: subagent }),
     options: options.map((option) => ({ ...option, label: label(option) })),
   }
 }
@@ -129,13 +166,13 @@ export function promptSummary(message) {
 }
 
 /**
- * What `item` asks in short, `{ tool, subagent, text }` with no tool when it
+ * What `item` asks in short, `{ tool, args, subagent, text }` with no tool when it
  * is no approval; null when only who waits is known.
  */
 export function askOf(item) {
   if (!item.message) return item.asked || null
   const { tool = "", subagent = "" } = approvalOf(item.message) || {}
-  return { tool, subagent, text: promptSummary(item.message) }
+  return { tool, args: item.message.payload?.args, subagent, text: promptSummary(item.message) }
 }
 
 /**
@@ -143,8 +180,14 @@ export function askOf(item) {
  * asks unless that is `name` too, or just that someone waits.
  */
 export function waitLine(item, name, t) {
-  const { tool = "", text = "" } = askOf(item) || {}
-  const what = [tool && text ? `${tool}:` : tool, text].filter(Boolean).join(" ")
+  const ask = askOf(item) || {}
+  const { tool = "", text = "" } = ask
+  if (item.drive) {
+    const line = t("drive.stop.line", { status: t("drive.status.stopped"), why: text })
+    return item.who === name ? line : `${item.who} · ${line}`
+  }
+  const what =
+    wholeDeedOf(ask, t) || [tool && text ? `${tool}:` : tool, text].filter(Boolean).join(" ")
   if (what) return item.who === name ? what : `${item.who} · ${what}`
   if (item.who !== name) return t("touch.lab.waits", { who: item.who })
   const waits = t("touch.ask.waits")

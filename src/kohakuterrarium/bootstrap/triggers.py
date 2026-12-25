@@ -28,16 +28,18 @@ from kohakuterrarium.modules.trigger import (
     BaseTrigger,
     ChannelTrigger,
     ContextUpdateTrigger,
+    SchedulerTrigger,
     TimerTrigger,
 )
+from kohakuterrarium.modules.trigger.when import read_when
 from kohakuterrarium.packages.resolve import resolve_package_trigger
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.near_words import close_to
 
 logger = get_logger(__name__)
 
+_TYPES = ("timer", "schedule", "context", "channel", "custom", "package")
 A_TRIGGER = Part("trigger", BaseTrigger, ("wait_for_trigger",))
-_TYPES = ("timer", "context", "channel", "custom", "package")
 
 
 def create_trigger(
@@ -60,6 +62,11 @@ def create_trigger(
                 interval=trigger_config.options.get("interval", 60.0),
                 prompt=trigger_config.prompt,
                 immediate=trigger_config.options.get("immediate", False),
+            )
+
+        case "schedule":
+            return SchedulerTrigger(
+                prompt=trigger_config.prompt, **read_when(trigger_config.options)
             )
 
         case "context":

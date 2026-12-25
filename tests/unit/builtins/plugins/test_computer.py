@@ -35,6 +35,7 @@ def context(tmp_path, session_id="saved-1", model="", engine=None):
         get_state=saved.get,
         set_state=saved.__setitem__,
         session_store=store,
+        host_agent=None,
         creature=SimpleNamespace(called="alice", working_dir=tmp_path),
         model_identity=SimpleNamespace(model=model),
         environment={"terrarium_engine": engine} if engine else None,
@@ -48,10 +49,13 @@ async def plugin(tmp_path):
     return plugin
 
 
+HERE = SimpleNamespace(host_agent=None)
+
+
 def shown(plugin) -> tuple:
     visibility = plugin.get_tool_visibility(None)
     hidden = visibility.hidden_tools if visibility else frozenset()
-    return hidden, plugin.get_prompt_content(None), bool(plugin.runtime_services(None))
+    return hidden, plugin.get_prompt_content(HERE), bool(plugin.runtime_services(None))
 
 
 async def test_choosing_a_place_turns_it_on_for_a_running_creature(plugin):

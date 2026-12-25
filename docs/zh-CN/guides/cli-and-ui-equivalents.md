@@ -47,9 +47,9 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
 | `kt resume`（列表） | **历史** | ✅ |
-| `kt resume <session>` | 历史 → 行 → **恢复** | ✅ |
+| `kt resume <session>` | 历史 → 行 → **继续** | ✅ |
 | `kt search <session> <query> --mode --agent -k` | 会话检视 → **搜索** 标签 | ✅ |
-| `kt embedding <session> --provider --model --dimensions` | 历史 → 行的菜单 → **构建嵌入向量**（或搜索标签里的提示） | ✅ |
+| `kt embedding <session> --provider --model --dimensions` | 历史 → 行的菜单 → **建立向量索引**（或搜索标签里的提示） | ✅ |
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
 | `kt history rebuild` | 没有：会话必须在各处都关闭 | 🔧 |
 | `kt drive ...` | 打开的会话的 **驱力**；已保存的在 历史 → **查看** → **驱力** | ✅ |
@@ -86,9 +86,9 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
-| `kt --version --verbose` | 设置 → **版本与更新** → 详细信息 | ✅ |
+| `kt --version --verbose` | 设置 → **版本与更新** → 详情 | ✅ |
 | `kt serve logs --follow --lines` | 设置 → 版本与更新 → **查看日志** | ✅ |
-| `kt serve status` | 设置 → 版本与更新 → 详细信息 | ✅ |
+| `kt serve status` | 设置 → 版本与更新 → 详情 | ✅ |
 | `kt serve start/stop/restart` | 应用 **本身就是** 守护进程；隐式运行 | ✅ |
 | `kt doctor` | 设置 → **安全检查** 列出对外开放和不问就运行的事；模型与文件夹的检查只在 CLI | ⚠️ |
 | `kt serve at-login` | 设置 → **启动** | ✅ |
@@ -103,8 +103,8 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt host` / `kt serve start --mode lab-host` | 设置 → **机器** → **让别的机器加入** | ✅ |
 | `kt client` / `kt lab-client` | 设置 → 机器 → **复制命令** | ⚠️（你需将其粘贴到 worker 主机的终端） |
 | 断开 worker | 设置 → 机器 → 行的菜单 → **断开连接** | ✅ |
-| 封锁 worker | 设置 → 机器 → 行的菜单 → **封锁** | ✅ |
-| 解除封锁 worker | 设置 → 机器 → 被封锁 worker 的行 → **解除封锁** | ✅ |
+| 封锁 worker | 设置 → 机器 → 行的菜单 → **封禁** | ✅ |
+| 解除封锁 worker | 设置 → 机器 → 被封锁 worker 的行 → **解除封禁** | ✅ |
 | 换新的通行码 | 设置 → 机器 → 更多 → **换一个新的** | ✅ |
 
 ## 部署 / 系统服务

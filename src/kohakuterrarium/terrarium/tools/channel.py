@@ -45,6 +45,7 @@ READ_LIMIT = 20
 @register_builtin("group_channel")
 class GroupChannelTool(GroupTool):
     across = True
+    changes_nothing = True
 
     @property
     def tool_name(self) -> str:
@@ -77,7 +78,11 @@ class GroupChannelTool(GroupTool):
                     "description": "Who to wire or unwire; default you",
                 },
                 "creature_ids": {"type": "array", "items": {"type": "string"}},
-                "direction": {"type": "string", "enum": ["send", "listen", "both"]},
+                "direction": {
+                    "type": "string",
+                    "enum": ["send", "listen", "both"],
+                    "description": "To wire or unwire; default both",
+                },
                 "limit": {"type": "integer", "description": "To read; default 20"},
                 "before": {"type": "string", "description": "Read up to this id"},
                 "around": {"type": "string", "description": "Read near this id"},
@@ -135,7 +140,13 @@ async def _create(gctx: GroupContext, channel: str, args: dict[str, Any]) -> Too
         )
     except Exception as exc:
         return err(f"add_channel failed: {exc}")
-    return ok({**done, "caller_graph_id": gctx.caller.graph_id})
+    return ok(
+        {
+            **done,
+            "note": "Nobody listens on it yet. Action `wire` puts you or "
+            "`creature_ids` on it; `channels` of group_add_node puts a new creature on it.",
+        }
+    )
 
 
 async def _update(gctx: GroupContext, channel: str, args: dict[str, Any]) -> ToolResult:
@@ -183,7 +194,6 @@ async def _delete(gctx: GroupContext, channel: str) -> ToolResult:
     return ok(
         {
             "deleted": channel,
-            "caller_graph_id": gctx.caller.graph_id,
             "delta_kind": done["delta_kind"],
             **({"told": told} if told else {}),
             **({"later": _later(done["waiting"])} if done.get("waiting") else {}),
@@ -235,7 +245,7 @@ async def _rewire(
         if failed is not None:
             return failed
         targets.append(target)
-    directions = _DIRECTIONS.get((args.get("direction") or "").strip())
+    directions = _DIRECTIONS.get((args.get("direction") or "both").strip())
     if directions is None:
         return err("direction must be 'send', 'listen' or 'both'")
     if channel not in gctx.graph.channels:
@@ -294,7 +304,6 @@ async def _rewire(
             "edges": [
                 {key: edge[key] for key in edge if key in _EDGE_KEYS} for edge in done
             ],
-            "caller_graph_id": gctx.caller.graph_id,
         }
     )
 
@@ -346,7 +355,6 @@ async def wire_member(
             "wired": channel,
             "creature_id": target.creature_id,
             "direction": direction,
-            "caller_graph_id": gctx.caller.graph_id,
             **done,
         }
     )
@@ -366,7 +374,6 @@ async def _unwire(
             "unwired": channel,
             "creature_id": target.creature_id,
             "direction": direction,
-            "caller_graph_id": gctx.caller.graph_id,
             "delta_kind": done["delta_kind"],
         }
     )

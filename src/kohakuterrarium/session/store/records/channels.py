@@ -65,6 +65,7 @@ class ChannelRecordsMixin:
             seq = self._next_channel_seq(channel)
             key = f"{channel}:m{seq:06d}"
             self.channels[key] = data
+        self.note_room_message(channel, seq, data)
         self._tell_channels()
         return key
 
@@ -101,7 +102,6 @@ class ChannelRecordsMixin:
 
     def get_channel_message_keys(self, channel: str) -> list[str]:
         """Ordered physical message keys in the channel's current rename view."""
-        self.channels.flush_cache()
         records = self.load_meta().get("channel_renames", [])
 
         def view(name: str, before: int, upto: int | None = None) -> list[str]:

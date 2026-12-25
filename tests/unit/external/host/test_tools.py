@@ -124,7 +124,7 @@ class TestExecuteTool:
         async with creature:
             await creature.run("x")
         off, unknown = creature.results
-        assert off.is_error and "turned off" in off.text
+        assert off.is_error and "turn it on" in off.text
         assert unknown.is_error and "not available" in unknown.text
         assert creature.shouted == []
 

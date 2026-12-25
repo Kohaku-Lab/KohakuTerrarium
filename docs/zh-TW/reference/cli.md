@@ -53,11 +53,12 @@ Positional：
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；recipe 則由 root（或第一隻生物）對話。不給這個選項或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給選項、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非它自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
-| `--task` | str |（無）| 讓一隻生物處理這段輸入，工作完成後結束。見下文。 |
-| `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。UTF-8，否則依系統的編碼。 |
+| `--task` | str |（無）| 讓一隻生物（或 recipe 的 root）處理這段輸入，工作完成後結束。見下文與[在腳本裡使用 KT](../guides/scripts.md)。 |
+| `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。UTF-8，否則依系統的編碼。和 `--task` 一起用時，文字接在它的話後面。 |
 | `--task-foreground` | flag |（無）| 搭配 `--task`：所有工具與子代理呼叫都在前景執行，不向模型提供背景執行。等同於在生物設定裡寫 `background_jobs: false`。 |
 | `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續輪次也計入。沒有人能回答的問題也計入時間。 |
 | `--task-background-wait` | 秒 | 見下文 | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一輪結束後就結束，`inf` 表示不論多久都等每一個工作。 |
+| `--json` | flag |（無）| 搭配任務：把[回答印成 JSON](../guides/scripts.md#json-格式的回答)，附上結束碼、錯誤、工作階段、模型、問題、工具、token 與秒數。 |
 
 行為：
 
@@ -95,14 +96,17 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   只在連接埠上等候、沒有人連上、什麼都沒輸出，stderr 就會寫出它的名字，執行以 `0` 結束，伺服器也一起結束。
   加上 `--task-background-wait inf` 就連它也等，直到你停下它。其他不會自己結束的指令
   （例如監看檔案的）一律會等。
-- stdout 只輸出最後一段有內容的回覆。錯誤與工作階段提示輸出到 stderr。生物設定的輸入與
-  預設輸出不會掛載。
+- 以 `/` 開頭的 `--task` 是指令或技能，和聊天裡一樣：`--task "/release 1.2"`。指令的輸出寫到 stdout。在 Git Bash 裡要先設 `MSYS_NO_PATHCONV=1`，否則 `/release` 會被改成路徑。`--task-file` 的文字不會變成指令。
+- stdout 只輸出最後一段有內容的回覆。錯誤、沒有人能回答的問題與工作階段提示輸出到 stderr。
+  生物設定的輸入與預設輸出不會掛載。
+- recipe 也能執行：root 接下任務，沒有成員還在工作時執行就結束，root 的最後一段回覆就是答案。
+  各項時限算在 root 上，`--task-timeout` 則算整個團隊。
 - 結束碼：`0` 執行完成；`1` 執行失敗（或生物無法啟動，包括模型沒有憑證）；
   `124` `--task-timeout` 或 `--task-background-wait` 逾時；`130` 被中斷；
-  `2` 參數不可用。
+  `143`、`129` 被 `SIGTERM`、`SIGHUP` 結束；`2` 參數不可用。
 - 模型的服務沒有回應時，以 `1` 結束。要改成[等待](configuration.md#服務沒有回應時)，執行
   `kt config provider outage NAME on`，或在生物設定的 `controller:` 下寫 `outage: true`。
-- 只執行單一生物：不能與 recipe 或 `--mode cli|tui|ktui` 一起使用。
+- 不能與 `--mode cli|tui|ktui` 一起使用。
 - 超過時限時，或以 `--task-background-wait 0` 結束執行時，仍在執行的背景工作會
   隨程序一起停止。
 
@@ -128,6 +132,7 @@ Positional：
 | `--log-stderr` | 同 `kt run` | `auto` | `on` 把日誌也顯示在終端機。 |
 | `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` 開 `kt ui` 的前端，`cli` 與 `plain` 開 rich CLI，`tui` 開全螢幕 TUI。沒有終端機時，`plain` 或不給選項會讀標準輸入的每一行，和 `kt run` 一樣。 |
 | `--here` | flag |（無）| worker 上的工作階段改在這台電腦上繼續。不加時會在那個 worker 上繼續。 |
+| `--task`、`--task-file`、`--task-timeout`、`--task-background-wait`、`--json` | 同 `kt run` | | 在這個工作階段裡交給生物一件任務，工作完成後結束。 |
 | `--missing-images` | `ignore\|warn\|error` | 詢問 | 已存對話裡的圖片不見時怎麼處理。 |
 | `--llm` | str | | 這次恢復用哪個模型。可以連選項一起寫。 |
 
@@ -137,12 +142,12 @@ Positional：
 - 有好幾個符合時（例如兩個同名的），會全部列出來讓你選。
 - worker 上的工作階段也在清單裡，並寫出它的機器（`在 bay 上`）。它由這台電腦上執行中的 KT（`kt serve`
   或應用程式）在那個 worker 上恢復，並像 `kt attach` 一樣顯示在 ktui 裡：離開 ktui 後它會繼續執行。
-  `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；不讀標準輸入。`--pwd` 是 worker 上的資料夾。
+  `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；不接任務，也不讀標準輸入。`--pwd` 是 worker 上的資料夾。
   worker 離線或沒有執行 KT 時，會用一句話說明，exit code 為 1。
 
 ### `kt list`
 
-列已安裝的套件與本地 agent。
+列已安裝的套件與本地 agent。落後的套件多一行，寫著新的版本與取得它的指令（[有新版的時候](../guides/packages.md#有新版的時候)）。
 
 ```
 kt list [--path agents]
@@ -241,7 +246,7 @@ kt setup --check [--json]
 
 檢查環境：設定目錄、已安裝套件、KT 自己的函式庫、終端機指令、桌面視窗支援、預設模型。全部通過時結束碼才是 `0`。檢查之後會列出現在開放的事，和 **設定 → 安全檢查** 是同一份清單：讀取這台電腦上正在執行的伺服器；沒有伺服器時，只看這台電腦本身。這份清單不影響結束碼。
 
-KT 的函式庫如果缺少、版本不合或少了檔案，會列出是哪一個，以及修復這份安裝的那一個指令。`PATH` 上有不只一個 KT 時，會全部列出並附上各自的移除指令；`kt --version` 也會列出。
+KT 的函式庫如果缺少、版本不合或少了檔案，會列出是哪一個，以及修復這份安裝的那一個指令。`PATH` 上有不只一個 KT 時，會全部列出並附上各自的移除指令；`kt --version` 也會列出。落後的套件以 `!` 列出。
 
 ```
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
@@ -283,7 +288,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
 - `invite`：印出要交給 agent 的那一行。代碼只能用一次，10 分鐘內有效。
-- `list`：邀請了誰、在哪個工作階段或管理整個 KT，以及最後一次看到的時間。
+- `list`：邀請了誰、在哪個工作階段或管理整個 KT，以及現在有沒有在聽、從什麼時候起沒在聽。
 - `remove`：請 agent 離開；它的金鑰隨即失效。
 - `--privileged`：agent 可以改動整張圖，和你自己加入的生物相同。
 - `--at`：agent 在另一台機器時，它連到這個伺服器的位址。
@@ -514,7 +519,7 @@ kt config llm default [name]
 
 #### `kt config key set`
 
-把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。這台電腦上執行中的 KT 會在下一輪採用。
+把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。這台電腦上執行中的 KT 會在下一輪採用。`<provider>` 也可以是對話裡那一行給出的名稱（如 `session-key:…`），用來補上[工作階段缺少的金鑰](../guides/sessions.md#工作階段裡的金鑰和密碼)。
 
 ```
 kt config key set <provider> [value]
@@ -537,7 +542,8 @@ kt config key delete <provider>
 管理全域 MCP server 目錄 (`~/.kohakuterrarium/mcp_servers.yaml`)。
 
 - `list`：顯示檔案路徑與 server 清單。
-- `add [name]`：會一項一項問：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的舊名稱 `http`）、command、args、env、URL、headers 和連線時限。args、env 和 headers 用 JSON 寫。不認識的 transport 會被拒絕，並列出可以用的。
+- `test <name>`：把伺服器啟動一次並列出它的工具，或說明為什麼不能用。
+- `add [name] [指令 | URL | JSON]`：伺服器的 README 給的內容，例如 `kt config mcp add npx -y @playwright/mcp@latest`（[看得懂哪些](../guides/mcp.md#貼上-readme-給的內容)）。沒有給時，`kt` 會請你貼上。直接按 Enter 就一項一項問：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的舊名稱 `http`）、command、args、env、URL、headers 和連線時限。args、env 和 headers 用 JSON 寫。不認識的 transport 會被拒絕，並列出可以用的。
 - `edit <name>`：互動式編輯。
 - `delete <name>`：移除條目。
 
@@ -629,6 +635,17 @@ kt model show <name>
 
 ---
 
+## 用量與費用：`kt usage`
+
+```bash
+kt usage [days]
+```
+
+這台電腦的工作階段最近幾天（預設 7 天，包含今天）用了多少 token、花了多少錢：總計，以及依日期、模型、用途、
+生物與工作階段分開。下面列出 KT 已登入的訂閱還剩多少。見[費用](../guides/cost.md)。
+
+---
+
 ## 歷史搜尋：`kt history`
 
 `kt search` 與 `kt embedding` 是 `kt history search` 與 `kt history index` 的簡寫。
@@ -649,7 +666,7 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 ### `kt history rebuild`、`kt memory rebuild`
 
-離線重建整個工作階段的搜尋索引（在旁邊的 `.kt-search` 裡），並壓縮工作階段檔案，去掉舊版寫在裡面的索引。舊名 `kt memory rebuild` 仍可使用。
+離線重建整個工作階段的搜尋索引（在旁邊的 `.kt-search` 裡），並壓縮工作階段檔案，去掉舊版寫在裡面的索引。舊格式的檔案保持原樣：工作階段改在旁邊的新檔案裡繼續，指令會說是哪一個。舊名 `kt memory rebuild` 仍可使用。
 
 ```bash
 kt history rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
@@ -748,7 +765,7 @@ kt web [flags]
 | `--host` | str | `127.0.0.1` | 在哪個位址上等連線。 |
 | `--port` | int | `8001` | 綁定 port。被佔用會自動遞增。 |
 | `--dev` | flag |（無）| 不需要先 build 前端（另外執行 `vite dev`）。 |
-| `--log-level` | 同 `kt run` | | |
+| `--log-level` | 同 `kt run` | `INFO`，寫進日誌檔 | 指定後，日誌也會顯示在終端機裡。 |
 
 ### `kt app`
 

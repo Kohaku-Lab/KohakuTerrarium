@@ -10,18 +10,24 @@ from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
-from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
+from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.model import in_full
+from kohakuterrarium.session.file_note import FILE_NOTE
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 trigger_name = deferred("kohakuterrarium.builtins.command_words.trigger:trigger_name")
+file_note_line = deferred("kohakuterrarium.builtins.ktui.file_note:file_note_line")
+many = deferred("kohakuterrarium.builtins.ktui.words:many")
+say = deferred("kohakuterrarium.builtins.ktui.words:say")
 
 _FULL = frozenset({errno.ENOSPC, errno.EDQUOT})
 
@@ -89,7 +95,7 @@ def _group_resume_events(events: list[dict]) -> list[dict]:
                 str(evt.get("trigger_id") or ""), str(evt.get("event_type") or "")
             )
             current = {
-                "user": f"[trigger: {f'{channel} from {sender}' if channel else fired}]",
+                "user": f"[{f'#{channel} · {sender}' if channel else fired}]",
                 "text": "",
                 "tools": [],
             }
@@ -109,7 +115,12 @@ def _group_resume_events(events: list[dict]) -> list[dict]:
 
 
 class StdoutOutput(BaseOutputModule):
-    """Write complete and streamed assistant output to stdout."""
+    """Write complete and streamed assistant output to stdout.
+
+    It shows a question of ``ask``, whose answer is the next line typed.
+    """
+
+    supports_interactive: bool = False
 
     def __init__(
         self,
@@ -181,6 +192,17 @@ class StdoutOutput(BaseOutputModule):
         self._streaming = True
         self._has_output = True
 
+    async def emit(self, event: OutputEvent) -> None:
+        """Write a question as text where somebody sits at the terminal."""
+        asked = event.interactive and (event.payload or {}).get("question_id")
+        if not (asked and is_terminal(sys.stdin)):
+            await super().emit(event)
+            return
+        await self.flush()
+        self._begin()
+        _write_safe(sys.stdout, f"\n? {in_full(event.payload, say)}\n")
+        _flush_safe(sys.stdout)
+
     async def flush(self) -> None:
         """Flush stdout and add suffix if streaming."""
         if self._streaming:
@@ -199,12 +221,14 @@ class StdoutOutput(BaseOutputModule):
         """Present side-conversation notices independently of assistant framing."""
         if activity_type == FILE_NOTE:
             self._begin()
-            _write_safe(sys.stderr, f"\n{detail}\n")
+            note = metadata.get("note")
+            _write_safe(sys.stderr, f"\n{file_note_line(note) if note else detail}\n")
         if activity_type not in ("btw_started", "btw_result"):
             return
         job_id = metadata.get("job_id", "")
-        status = "error" if metadata.get("error") else "side conversation"
-        text = detail or str(metadata.get("error") or "")
+        status = say("error" if metadata.get("error") else "side conversation")
+        started = activity_type == "btw_started"
+        text = say(detail) if started else detail or str(metadata.get("error") or "")
         self._begin()
         _write_safe(sys.stdout, f"\n[btw {job_id} · {status}]\n{text}\n[/btw]\n")
         _flush_safe(sys.stdout)
@@ -220,25 +244,29 @@ class StdoutOutput(BaseOutputModule):
             return
 
         self._begin()
-        _write_safe(sys.stdout, f"\n--- Resumed session ({len(turns)} turns) ---\n")
+        said = many(len(turns), "{n} turn", "{n} turns")
+        _write_safe(sys.stdout, f"\n--- {say('resumed session')} · {said} ---\n")
         for turn in turns:
             if turn["user"]:
                 user_preview = turn["user"][:120]
                 if len(turn["user"]) > 120:
                     user_preview += "..."
-                _write_safe(sys.stdout, f"You: {user_preview}\n")
+                _write_safe(sys.stdout, f"{say('you')}: {user_preview}\n")
             if turn["text"]:
                 text_preview = turn["text"].strip()[:200]
                 if len(turn["text"].strip()) > 200:
                     text_preview += "..."
                 tools_str = ""
                 if turn["tools"]:
-                    tools_str = f" [used {', '.join(turn['tools'])}]"
-                _write_safe(sys.stdout, f"Assistant:{tools_str} {text_preview}\n")
+                    names = ", ".join(turn["tools"])
+                    tools_str = f"[{say('tools: {names}', names=names)}] "
+                _write_safe(
+                    sys.stdout, f"{say('creature')}: {tools_str}{text_preview}\n"
+                )
         for event in events:
             if event.get("type") == FILE_NOTE:
-                _write_safe(sys.stdout, f"{file_note_text(event)}\n")
-        _write_safe(sys.stdout, "--- End of history ---\n\n")
+                _write_safe(sys.stdout, f"{file_note_line(event)}\n")
+        _write_safe(sys.stdout, f"--- {say('it goes on here')} ---\n\n")
         _flush_safe(sys.stdout)
 
 

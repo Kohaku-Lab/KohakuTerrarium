@@ -154,9 +154,10 @@ export function useSetupFlow({ again = false } = {}) {
       if (again) backToBefore()
     })
 
-  /** The question how to begin, with the tutorial as a third answer. */
+  /** The question how to begin, with the tutorial as a third answer for who has not been through it. */
   const beginning = computed(() => {
-    const { start: question, texts } = view.value
+    const { start: question, texts, lessons_over: over } = view.value
+    if (over) return question
     const lessons = { id: "tutorial", title: texts.tutorial_title, detail: texts.tutorial }
     return { ...question, options: [...question.options, lessons] }
   })

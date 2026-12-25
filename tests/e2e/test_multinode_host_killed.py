@@ -32,6 +32,11 @@ import httpx
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.sessions.live.run_classes import (
+    INTERRUPTED,
+    read_run_classes,
+    read_waiting_inputs,
+)
 from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.slow_start import SlowCreature
 from tests.helpers.waiting import wait_until_sync
@@ -258,6 +263,9 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         assert answer["already_running"] and "absent" not in answer
         assert titles(server) == [called]
         they_hear_each_other(server)
+        # The lists call them so too, also now that something was said.
+        in_lists = lambda: [one["title"] for one in server.get("/api/sessions/open")]
+        wait_until_sync(lambda: in_lists() == [called], what=f"{called} in the lists")
 
     with serve() as server, join():
         wait_until_sync(
@@ -537,6 +545,12 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
                 lambda: "Tell me all" in str(server.get(at)), what="solo to begin"
             )
             type_to(server, solo, "And then?")
+            (copy,) = [p for p in host.sessions(".kohakutr") if solo[0] in p.name]
+            wait_until_sync(
+                lambda: read_run_classes(copy) == {"solo": INTERRUPTED}
+                and read_waiting_inputs(copy).get("solo"),
+                what="the turn of solo and what waits for it to be noted",
+            )
             desk.kill()
             here(server, "bay")
             assert server.get(of_solo)["stop_reason"] == "away"
@@ -587,8 +601,12 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
                     what="what was typed to it",
                 )
                 assert team_of(server, tom).keys() == {"tom", "lea"}
+                # What was typed is read with the turn that goes on, or right after it.
                 wait_until_sync(
-                    lambda: said(server, solo)[-1:] == ["Here is the rest."],
+                    lambda: all(
+                        one in str(said(server, solo))
+                        for one in ("Here is the rest.", "And then?")
+                    ),
                     what="solo to go on",
                     timeout=60,
                 )
@@ -636,9 +654,9 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
         made = server.post("/api/sessions/active/creature", {**body, "on_node": node})
         return made["session_id"], made["creatures"][0]["creature_id"]
 
-    def there(server: Server) -> set[str]:
-        """Who is in the team of tom and not away."""
-        answer = server.http.get(f"/api/sessions/active/{tom[0]}")
+    def there(server: Server, session: str = "") -> set[str]:
+        """Who is in the team, that of tom without a ``session``, and not away."""
+        answer = server.http.get(f"/api/sessions/active/{session or tom[0]}")
         rows = answer.json()["creatures"] if answer.status_code == 200 else ()
         return {one["name"] for one in rows if "away_since" not in one}
 
@@ -690,6 +708,17 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
             wait_until_sync(lambda: there(server) == {"tom"}, what="the two away")
             with join(desk, "desk"):
                 hear(server, "lea", "out")
+    # All were ended, and the machine that joins the two comes back last.
+    with serve() as server, join(desk, "desk"):
+        wait_until_sync(
+            lambda: all(n in there(server, at[0]) for n, at in places.items()),
+            what="the two without tom",
+            timeout=30,
+            interval=0.2,
+        )
+        with join(bay, "bay"):
+            hear(server, "lea", "out")
+    with join(bay, "bay"):
         # The host and that machine were ended.
         with join(desk, "desk"):
             with serve() as server:

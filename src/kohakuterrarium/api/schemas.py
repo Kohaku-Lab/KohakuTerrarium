@@ -171,6 +171,12 @@ class RenameRequest(BaseModel):
     name: str
 
 
+class LookRequest(BaseModel):
+    """Request body for the picture of a creature."""
+
+    look: str
+
+
 class ModelSwitch(BaseModel):
     """Request body for switching an agent/creature's LLM model."""
 
@@ -307,3 +313,5 @@ class ForkResponse(BaseModel):
     path: str
     # What the new session is opened by.
     name: str
+    # The machine it goes on at; empty for this computer.
+    on_node: str = ""

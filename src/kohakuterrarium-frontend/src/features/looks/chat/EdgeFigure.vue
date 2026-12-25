@@ -1,23 +1,27 @@
 <template>
   <div ref="edge" class="edge-figure" :style="{ height: `${size * TALLEST}px` }" aria-hidden="true" data-test="edge-figure" :data-up="up">
     <span class="edge-figure__seat" :class="{ 'is-down': !up }" :style="{ right: `${right}px`, width: `${size}px`, height: `${size}px` }">
-      <ActingFigure :look="look" :situation="situation" :rests="!up" :size="size" @greeted="$emit('greeted')" />
+      <ActingFigure ref="figure" :look="look" :situation="situation" :stopped="stopped" :holds="holds" :rests="!up" :size="size" :free="MARGIN" @greeted="$emit('greeted')" />
     </span>
     <HelperAnimals v-if="up" class="edge-figure__helpers" :style="{ right: `${right + size + BESIDE}px` }" :subagents="helpers.subagents" :commands="helpers.commands" :height="animals" />
+    <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="[{ id: 'look', label: t('looks.change'), icon: 'i-carbon-color-palette' }]" @pick="pick" @close="menu = null" />
   </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
 import { behind } from "@/features/looks/chat/behind"
+import { useFigureMenu } from "@/features/looks/chat/figureMenu"
 import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * The creature of a conversation leaning on the upper edge of what lies below
  * the transcript, at the right end, with its helpers beside it. The pointer
- * goes through all of them. The conversation ends above her. She stands left of the dock
+ * goes through all of them; a right click or a long press on her offers another look. The conversation ends above her. She stands left of the dock
  * and of its open window, and goes below the edge while there is no room beside them, the
  * reader is further up, the composer is tall, a panel on it covers her, a greeting reaches behind her or the
  * conversation is too low for her, as above a keyboard.
@@ -25,6 +29,8 @@ import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
 const props = defineProps({
   look: { type: Object, required: true },
   situation: { type: String, required: true },
+  stopped: { type: Boolean, default: false },
+  holds: { type: String, default: "" },
   helpers: { type: Object, required: true },
   size: { type: Number, required: true },
   // The scrolling element of the transcript.
@@ -34,8 +40,11 @@ const props = defineProps({
   reading: { type: Boolean, default: false },
   // Whether a panel stands open on the composer.
   covered: { type: Boolean, default: false },
+  // Whether the user may give her another look.
+  changes: { type: Boolean, default: false },
 })
-defineEmits(["greeted"])
+const emit = defineEmits(["greeted", "change"])
+const { t } = useI18n()
 
 // The height of the largest loop, in sizes of the leaning picture.
 const TALLEST = 1.4
@@ -76,6 +85,17 @@ watch(
   },
   { immediate: true },
 )
+
+const figure = ref(null)
+const menu = ref(null)
+useFigureMenu(
+  (at) => props.changes && up.value && !!figure.value?.meets(at),
+  (at) => (menu.value = at),
+)
+function pick() {
+  menu.value = null
+  emit("change")
+}
 
 let frame = 0
 let since = 0

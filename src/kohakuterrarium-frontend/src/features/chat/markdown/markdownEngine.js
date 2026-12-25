@@ -4,21 +4,18 @@
  */
 
 import MarkdownIt from "markdown-it"
-import markdownItKatex from "@vscode/markdown-it-katex"
 import markdownItCjkFriendly from "markdown-it-cjk-friendly"
 
 import { applyExternalLinkRule } from "../../../platform/links/externalLinks.js"
 import { highlightCode } from "./codeHighlight.js"
-import { applyFileLinkRule } from "./fileLinks.js"
+import { applyFileLinkRule, applyFileNameRule } from "./fileLinks.js"
 import { applyLongCellRule } from "./longCells.js"
+import { applyMathRule } from "./math.js"
 import { applyMentionRule } from "./mentions.js"
 import { cachedMermaid, mermaidFailure, pageTheme } from "./mermaidRender.js"
 import { applyStickerRule } from "./stickers.js"
 import { applySymbolRule } from "./symbols.js"
 import { applyTaskListRule } from "./taskList.js"
-
-const katexPlugin =
-  typeof markdownItKatex === "function" ? markdownItKatex : markdownItKatex?.default
 
 // The kinds of text of one conversation; the one used longest ago goes first.
 const KEPT = 8
@@ -175,12 +172,11 @@ function create({ breaks, pinnable, origin, openFile, mentions, symbols, sticker
   applyTaskListRule(md)
   applyLongCellRule(md)
 
-  if (typeof katexPlugin === "function") {
-    md.use(katexPlugin)
-  }
+  applyMathRule(md)
 
   // Model-authored links must not navigate the shell away from the app.
   applyExternalLinkRule(md, origin)
+  applyFileNameRule(md)
   if (openFile) applyFileLinkRule(md)
   if (mentions) applyMentionRule(md, mentions)
   if (symbols) applySymbolRule(md, symbols)

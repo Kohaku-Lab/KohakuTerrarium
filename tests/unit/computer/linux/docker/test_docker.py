@@ -5,12 +5,13 @@ import csv
 import json
 import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError
-from kohakuterrarium.computer.linux.docker import command, image, place
+from kohakuterrarium.computer.linux.docker import command, image, limits, place
 from kohakuterrarium.computer.linux.docker.command import (
     DockerError,
     DockerMissingError,
@@ -26,6 +27,7 @@ from kohakuterrarium.computer.places.protocol import (
     Desk,
     PlaceState,
 )
+from kohakuterrarium.utils.policies import FolderLimits
 
 OLDER = f"{image.REPOSITORY}:older"
 
@@ -42,6 +44,10 @@ class FakeDocker:
         self.build_fails = self.images_stay = False
         # the last stage of the image cannot be made
         self.reader_fails = False
+        # the network of each container, and what was covered in it
+        self.online: dict[str, bool] = {}
+        self.covered: list[tuple[str, ...]] = []
+        self.covers = True
 
     async def __call__(self, *args, input=None, timeout=None, on_line=None):
         self.asked.append(args)
@@ -75,12 +81,24 @@ class FakeDocker:
                 return self.containers.get(wanted[len("name=^") : -1], "")
             case "create":
                 self.containers[args[args.index("--name") + 1]] = "created"
+                self.online[args[args.index("--name") + 1]] = True
+            case "network":
+                self.online[args[-1]] = args[1] == "connect"
+            case "run":
+                if not self.covers:
+                    raise DockerError("docker run: not permitted")
+                self.covered.append(args[args.index("sh", -8) :])
             case "start":
                 self.containers[args[1]] = "running"
             case "stop":
                 self.containers[args[-1]] = "exited"
             case "rm":
                 del self.containers[args[-1]]
+            case "inspect" if "{{.Image}}" in args:
+                return "sha256:1"
+            case "inspect" if "--format" in args:
+                nets = {"bridge": {}} if self.online[args[-1]] else {}
+                return f"bridge {json.dumps(nets)}"
             case "inspect":
                 return json.dumps(
                     [
@@ -108,6 +126,7 @@ def fake(monkeypatch, tmp_path):
     fake = FakeDocker()
     monkeypatch.setattr(place, "docker", fake)
     monkeypatch.setattr(image, "docker", fake)
+    monkeypatch.setattr(limits, "docker", fake)
 
     async def connect(argv):
         return argv
@@ -215,6 +234,10 @@ async def test_a_desk_is_created_once_and_started_again(fake, tmp_path):
     create = fake.last("create")
     assert f"type=bind,source={tmp_path},target=/work" in create
     assert create[create.index("--network") + 1] == "bridge"
+    # beside other containers it gives way, and alone it may use every processor
+    shares = ("--cpu-shares", "128")
+    assert create[create.index(shares[0]) + 1] == shares[1]
+    assert "--cpus" not in create
     # nothing of the desktop is reachable from the network of this computer
     assert not {"-p", "--publish", "-P", "--privileged"} & set(create)
     zone = next(arg for arg in create if arg.startswith("TZ="))
@@ -226,6 +249,7 @@ async def test_a_desk_is_created_once_and_started_again(fake, tmp_path):
     await docker_place.stop(desk)
     await docker_place.open(desk)
     assert "create" not in fake.verbs()
+    assert fake.last("update")[1:] == (*shares, name)
     # the program is copied before each start, so an update reaches old desktops
     assert fake.verbs().index("cp") < fake.verbs().index("start")
 
@@ -303,3 +327,27 @@ async def test_an_older_image_that_cannot_be_deleted_is_told(fake):
     fake.images, fake.images_stay = [OLDER], True
     with pytest.raises(PlaceUnavailableError, match="being used"):
         await DockerPlace().clear()
+
+
+async def test_a_container_is_held_to_what_the_sandbox_leaves(fake, tmp_path):
+    docker_place = DockerPlace()
+    tight = FolderLimits(network=False, writes=False, hidden=("keys", ".env"))
+    desk = Desk("s1", "alice", folder=tmp_path, limits=tight)
+    name = docker_place.desk_id(desk)
+    await docker_place.open(desk)
+    # offline before it runs, covered once it does
+    verbs = fake.verbs()
+    assert verbs.index("network") < verbs.index("start") < verbs.index("run")
+    assert not fake.online[name]
+    assert fake.covered.pop()[-4:] == ("/work", "read", "keys", ".env")
+    await docker_place.open(desk)
+    assert fake.verbs().count("start") == 1 and not fake.covered
+
+    await docker_place.open(replace(desk, limits=FolderLimits()))
+    assert fake.verbs().count("start") == 2
+    assert fake.online[name] and not fake.covered
+
+    fake.covers = False
+    with pytest.raises((DockerError, PlaceUnavailableError), match="not permitted"):
+        await docker_place.open(replace(desk, limits=FolderLimits(reads=False)))
+    assert fake.containers[name] == "exited"

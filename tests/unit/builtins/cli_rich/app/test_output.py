@@ -84,16 +84,15 @@ async def terminal():
 async def test_what_others_wrote_is_shown_as_they_wrote_it(terminal):
     terminal.tell("command_result", HOSTILE, command="/help", source="cli")
     terminal.tell("command_error", HOSTILE, command="/nope arg", source="cli")
-    terminal.tell("btw_started", HOSTILE, job_id="job")
     terminal.tell("btw_result", HOSTILE, job_id="job", error="oops")
     await terminal.router.emit(
         OutputEvent(type="notification", payload={"title": HOSTILE, "text": HOSTILE})
     )
     await terminal.router.emit(OutputEvent(type="progress", payload={"label": HOSTILE}))
     lines = terminal.lines()
-    assert len(lines) == 6 and all(HOSTILE in line for line in lines)
+    assert len(lines) == 5 and all(HOSTILE in line for line in lines)
     assert "help" in lines[0] and "nope" in lines[1]
-    assert all("side conversation job" in line for line in lines[2:4])
+    assert "side conversation job" in lines[2]
 
     fields = {name: HOSTILE for name in ("title", "subtitle", "body", "footer")}
     fields["fields"] = [{"label": HOSTILE, "value": HOSTILE}]
@@ -105,13 +104,13 @@ async def test_what_others_wrote_is_shown_as_they_wrote_it(terminal):
 async def test_results_that_arrive_together_are_counted_by_tool(terminal):
     labels = ["bash[6ebd80]", "read[fbce44]", "read[0e88b3]"]
     terminal.tell("background_result", "", labels=labels, count=3)
-    assert "3 results delivered: read ×2 · bash ×1" in terminal.lines()[-1]
+    assert "3 results delivered · read ×2 · bash ×1" in terminal.lines()[-1]
 
 
 async def test_a_compaction_is_told_only_when_no_answer_is_being_written(terminal):
     app = terminal.app
     app.on_compact_end(3)
-    assert "3 messages summarized" in terminal.lines()[-1]
+    assert "3 messages" in terminal.lines()[-1]
 
     app.live_region.start_message()
     app.on_text_chunk("The answer is")

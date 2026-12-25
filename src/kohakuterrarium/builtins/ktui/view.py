@@ -40,6 +40,7 @@ from kohakuterrarium.builtins.ktui.format import (
     tokens,
 )
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
+from kohakuterrarium.builtins.ktui.long_message import message_body
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
 from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext
 from kohakuterrarium.builtins.ktui.spent import Usage
@@ -147,6 +148,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._row = row or LiveRow(app)
         # the wait for its model's service, as the creature's ``outage`` tells it
         self.outage: dict[str, Any] | None = None
+        # a sentence that stands below the conversation, and its row while it is shown
+        self._standing: tuple[str, Any] = ("", None)
         self._compacting: Node | None = None
         self._progress: dict[str, Node] = {}
         self._question: Node | None = None
@@ -237,6 +240,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if not focused:
             self._leave()
             self.focused = False
+            self.stand(self._standing[0])
             self.doc.set_printing(False)
             return
 
@@ -253,6 +257,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if self.processing:
             self._status_on()
         self._draw_outage()
+        self.stand(self._standing[0])
 
     def _reply_turn(self, turn: tuple[int, int] | None) -> None:
         self._next_turn = turn
@@ -461,7 +466,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             )
         return Cell(
             role="user",
-            children=[Text(shown_message(text))],
+            children=message_body(shown_message(text)),
             actions=named(actions),
             trailer=trailer,
         )
@@ -492,10 +497,21 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             self._assistant = self.doc.add(Cell(role="assistant", stream_flush=True))
             self._new_message()
             self._reply = ReplyStream(
-                self.app, self._assistant, self.ui, self._next_turn
+                self.app, self._assistant, self.ui, self._next_turn, self._next_cell
             )
             self._next_turn = None
         self._reply.feed(chunk)
+
+    def _next_cell(self) -> Node | None:
+        """The cell a reply goes on in when scrollback may have a part of its present one."""
+        if not self.doc.printed(self._assistant):
+            return None
+        self._reply.freeze()
+        self._assistant.seal()
+        self._assistant = self.doc.add(
+            Cell(role="assistant", icon="", stream_flush=True)
+        )
+        return self._assistant
 
     def _assistant_end(self, end_run: bool = True) -> None:
         self._held = ""
@@ -552,6 +568,17 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             self._row.start()
         elif not self.processing:
             self._row.stop()
+
+    def stand(self, words: str) -> None:
+        """Shows ``words`` below the conversation until others or none are given."""
+        said, node = self._standing
+        if said == words and (node is not None) == bool(words and self.focused):
+            return
+        if node is not None:
+            node.remove()
+        shown = words and self.focused
+        row = self.app.live.add(Text(words, tone="attention")) if shown else None
+        self._standing = (words, row)
 
     def _args_progress(self, name: str, chars: int) -> None:
         self._row.say(
@@ -613,6 +640,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
     def unqueue(self, pending_id: str) -> None:
         """Forgets a queued message that is sent again or was taken back."""
         self._queue_remove(pending_id)
+
+    def unqueue_text(self, text: str) -> bool:
+        """Forgets the first queued message that says ``text``; False when there is none."""
+        said = (one for one, (shown, _) in self._queued.items() if shown == text)
+        pending_id = next(said, None) if text else None
+        if pending_id is not None:
+            self._queue_remove(pending_id)
+        return pending_id is not None
 
     def unqueue_last(self) -> str | None:
         """Forgets the newest queued message and returns its id (the caller cancels it in KT)."""
@@ -680,18 +715,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if background:
             self._promote(job_id, name)
 
-    def _tool_waits(self, job_id: str, waiting_for: str) -> None:
-        """The call waits for another job, or goes on when ``waiting_for`` is empty."""
-        cell = self._cells.get(job_id)
-        if cell is not None:
-            note = say("waiting for {name}", name=waiting_for) if waiting_for else None
-            cell.update(summary=note)
+    def tell_wait(self, job: Job) -> None:
+        """Says at the call of ``job`` what it waits for, or nothing when it goes on."""
+        self.render("tool_waits", job.job_id, job.where if job.waits else "")
 
-    def _tool_asks(self, job_id: str, asks: bool) -> None:
-        """The call waits for the user, or goes on."""
+    def _tool_waits(self, job_id: str, said: str) -> None:
         cell = self._cells.get(job_id)
         if cell is not None:
-            cell.update(summary=say("waiting for your answer") if asks else None)
+            cell.update(summary=said or None)
 
     def _tool_end(
         self,
@@ -715,33 +746,40 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if ended == "not_started":
             status = "interrupted"
             self._runs.not_started(job_id)
-        room = self.room(name if cell is None else "")
+        room = self.room()
         summary = (
             one_line(error, room)
             if error
             else tool_summary(name, args, output, self.media, room)
         )
+        held: list[Any] = []
+        if error:
+            tone = "muted" if plain or ended == "not_started" else "danger"
+            held.append(Text(error, tone=tone))
+        body = None if error else tool_body(name, args, output)
+        if body is not None:
+            held.append(body)
+        elif output.strip() and output.strip() != error.strip():
+            held.append(output_box(output))
         if cell is None:
+            # it ended in the background: the cell of the call was closed before
             self._runs.done(job_id)
-        if cell is None:
-            # backgrounded: the call's cell was never opened
-            about = args_preview(name, args, room // 2)
-            left = room - cell_len(about) - 3 if about else room
-            told = " · ".join(p for p in (about, one_line(summary, left)) if p)
             spec = Cell(
-                role="tool", title=name, status=status, tone="tool", detail=told
+                role="tool",
+                title=name,
+                detail=args_preview(name, args, self.room(name)) or None,
+                children=held,
+                status=status,
+                tone="tool",
+                summary=summary,
+                trailer=duration(took),
+                collapsed=self.collapse_tools or None,
             )
             self._seal_late(spec)
             return
 
-        body = None if error else tool_body(name, args, output)
-        if error:
-            tone = "muted" if plain or ended == "not_started" else "danger"
-            cell.add(Text(error, tone=tone))
-        elif body is not None:
-            cell.add(body)
-        elif output.strip():
-            cell.add(output_box(output))
+        for part in held:
+            cell.add(part)
         cell.update(status=status, summary=summary, trailer=duration(took))
         cell.seal()
         if status == "ok":
@@ -768,6 +806,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         """Seals every still-open call cell (children seal with their parent)."""
         self._assistant_end()
         for job_id, cell in self._cells.items():
+            cell.add(Text(reason, tone="muted"))
             cell.update(status="interrupted", summary=reason)
             cell.seal()
             self._closed.add(job_id)

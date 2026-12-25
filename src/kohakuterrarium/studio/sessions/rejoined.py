@@ -57,6 +57,10 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
                 creatures = await service.list_creatures()
             await _enter(service, node_id, creatures)
             await _join_teams(service, node_id)
+            if service.team_names is not None:
+                homes = graph_homes(service).items()
+                back = [graph_id for graph_id, node in homes if node == node_id]
+                await service.team_names.came_back(back)
             return
         await asyncio.sleep(ASK_AGAIN_SECONDS)
 
@@ -109,7 +113,9 @@ async def follow_sessions(
             continue
         members = sessions.get(session_id)
         if members is None:
-            await _drop_ended(service, session_id, meta)
+            # One that its worker is about to bring back stays known.
+            if not record_of(service).is_expected((node, session_id)):
+                await _drop_ended(service, session_id, meta)
         elif _take_members(meta, members):
             changed.setdefault(node, []).append(session_id)
     for node, session_ids in changed.items():

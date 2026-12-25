@@ -40,6 +40,31 @@
   --kt-shell-tab-active: var(--color-bg);
 }
 
+/* `system-ui` is the font of the computer's language; each page is drawn in the one of its own. */
+:root:lang(ja) {
+  --font-sans:
+    "Inter", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", system-ui,
+    -apple-system, sans-serif;
+}
+:root:lang(ko) {
+  --font-sans:
+    "Inter", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", system-ui,
+    -apple-system, sans-serif;
+  /* Korean breaks between words. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+:root:lang(zh-CN) {
+  --font-sans:
+    "Inter", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", system-ui,
+    -apple-system, sans-serif;
+}
+:root:lang(zh-TW) {
+  --font-sans:
+    "Inter", "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", system-ui,
+    -apple-system, sans-serif;
+}
+
 /*
  * Light-mode muted greys at readable contrast (the stones are too pale on stone surfaces).
  * Same specificity as the utilities and loaded after them, so hover, group and dark
@@ -507,12 +532,18 @@ body {
 .el-button.el-button--small {
   --el-button-size: var(--el-component-size-small);
 }
-/* Its corners are those of the page's own buttons. */
+/* What one presses or fills in has the corners of the page's own buttons, and a label is round. */
 .el-button:not(.is-round, .is-circle) {
   border-radius: 0.5rem;
 }
+:is(.el-input, .el-textarea, .el-select, .el-input-number) {
+  --el-border-radius-base: 0.5rem;
+  --el-input-border-radius: 0.5rem;
+}
+.el-tag--plain {
+  --el-tag-border-radius: 9999px;
+}
 /* Parts that Element Plus writes in fixed pixels grow with the reading size too. */
-.el-segmented,
 .el-select .el-select__wrapper {
   font-size: var(--el-font-size-base);
 }
@@ -545,7 +576,7 @@ body {
     :is(.el-select__wrapper, .el-radio, .el-checkbox, input[type="range"]) {
     min-height: 44px;
   }
-  :is(.kt-tap, .el-dialog, .el-drawer) :is(.el-segmented__item, .el-radio-button__inner) {
+  :is(.kt-tap, .el-dialog, .el-drawer) :is(.kt-segment, .el-radio-button__inner) {
     min-height: 40px;
   }
   :is(.kt-tap, .el-dialog, .el-drawer) .el-switch {
@@ -618,6 +649,19 @@ body {
 /* The bar of a touch page already names the section. */
 .kt-touch-page .kt-section-title {
   display: none;
+}
+/* A plain button of Element Plus in Settings stands on the ground of the page's own. */
+[data-settings-layout]
+  .el-button:not(
+    .el-button--primary,
+    .el-button--danger,
+    .el-button--success,
+    .el-button--warning,
+    .is-link,
+    .is-text
+  ) {
+  --el-button-bg-color: var(--v2-panel);
+  --el-button-border-color: var(--v2-line-strong);
 }
 /* In Settings a button of one short word is still wider than high. */
 @media (pointer: coarse) {
@@ -852,9 +896,6 @@ html.dark
   :is(.el-checkbox__inner, .el-radio__inner),
 html.dark .el-switch.is-checked .el-switch__core {
   background-color: var(--kg-solid-iolite);
-}
-.el-segmented {
-  --el-segmented-item-selected-bg-color: var(--kg-solid-iolite);
 }
 :is(.el-tabs__item, .el-select-dropdown__item):is(.is-active, .is-selected),
 .el-tabs__item:hover,

@@ -62,7 +62,10 @@ def test_a_column_says_what_its_creature_does():
 
 
 def test_an_agent_outside_kt_has_a_mark_and_a_state_of_its_own():
-    away = {"waiting": False, "last_seen": time.time() - 130}
+    away = {
+        "waiting": False,
+        "deaf_since": time.mktime((2026, 1, 5, 9, 7, 0, 0, 0, -1)),
+    }
     here = shell(
         entry("claude", guest={"waiting": True, "last_seen": 0}),
         entry("codex", guest=away, running=False),
@@ -70,5 +73,5 @@ def test_an_agent_outside_kt_has_a_mark_and_a_state_of_its_own():
     drawn = [(c["icon"], c["detail"]) for c in columns(here, read(here))]
     assert drawn == [
         ("◇", "waits for messages\noutside KT"),
-        ("◇", "seen 2m ago\noutside KT"),
+        ("◇", "not listening since 2026-01-05 09:07\noutside KT"),
     ]

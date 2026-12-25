@@ -7,6 +7,7 @@ const openTab = vi.hoisted(() => vi.fn())
 
 vi.mock("@/platform/api/api", () => ({
   configAPI: {
+    beforeStart: vi.fn(),
     getServerInfo: vi.fn(),
     listCreatures: vi.fn(),
     listTerrariums: vi.fn(),
@@ -17,7 +18,9 @@ vi.mock("@/platform/api/api", () => ({
 vi.mock("@/features/shell/tabs/store/tabs", () => ({
   useTabsStore: () => ({ createSession, openTab }),
 }))
-vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (k) => k }) }))
+vi.mock("@/platform/i18n/i18n", () => ({
+  useI18n: () => ({ t: (k) => k, describe: (row) => row.description }),
+}))
 vi.mock("@/features/shell/newSession/randomName", () => ({
   randomNameFor: (kind) => `random-${kind}`,
 }))
@@ -63,6 +66,7 @@ beforeEach(() => {
   localStorage.clear()
   _resetUIPrefsForTests()
   setActivePinia(createPinia())
+  configAPI.beforeStart.mockReset().mockResolvedValue({ description: "", wakes_at: null })
   configAPI.getServerInfo.mockReset().mockResolvedValue({ cwd: "/host" })
   configAPI.listCreatures.mockReset().mockResolvedValue([row("general")])
   configAPI.listTerrariums.mockReset().mockResolvedValue([row("swe_team", "terrariums")])
@@ -111,12 +115,18 @@ describe("NewSessionDialog: creature", () => {
   })
 
   it("asks only for name, machine and folder of a given creature, and starts it when submitted", async () => {
+    configAPI.beforeStart.mockResolvedValue({
+      description: "Put the CSV files there.",
+      wakes_at: 1,
+    })
     const w = mount(NewSessionDialog, {
       props: { initialConfig: "/my/creature", initialName: "alice", initialAttachMode: "chat" },
       attachTo: document.body,
     })
     await flushPromises()
     expect(createSession).not.toHaveBeenCalled()
+    expect(w.text()).toContain("Put the CSV files there.")
+    expect(w.text()).toContain("lab.new.wakes")
     expect(configInput(w).exists()).toBe(false)
     expect(w.find('[data-test="new-open-chat"]').exists()).toBe(false)
     await submit(w).trigger("click")
@@ -429,6 +439,22 @@ describe("NewSessionDialog: what was started last", () => {
     await w.find('[data-testid="site"]').setValue("worker-2")
     await flushPromises()
     expect(pwdInput(w).element.value).toBe("/default/worker-2")
+    w.unmount()
+  })
+
+  it("lets a path replace the folder that arrives while the field is in use", async () => {
+    const host = deferred()
+    configAPI.getServerInfo.mockReturnValue(host.promise)
+    const w = mount(NewSessionDialog, { attachTo: document.body })
+    const field = pwdInput(w).element
+    field.focus()
+    host.resolve({ cwd: "/host" })
+    await flushPromises()
+    expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe("/host")
+    field.setRangeText("/pasted", field.selectionStart, field.selectionEnd, "end")
+    await pwdInput(w).trigger("input")
+    expect(field.value).toBe("/pasted")
+    expect(field.selectionStart).toBe(field.selectionEnd)
     w.unmount()
   })
 

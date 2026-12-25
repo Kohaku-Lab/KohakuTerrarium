@@ -42,7 +42,9 @@ class _Panel:
         return " ".join(ANSI.sub("", self.overlay.render(140)).split())
 
     def titles(self):
-        return re.findall(r"drive-\w+", self.text())
+        """The drives of the list, without the one that was just acted on."""
+        listed = re.sub(r"✓ \w+ · drive-\w+", "", self.text())
+        return re.findall(r"drive-\w+", listed)
 
 
 @pytest.fixture
@@ -98,7 +100,7 @@ async def test_a_drive_is_paused_reported_on_and_started_again(graph):
     assert await status() == "paused"
     assert "Paused by the user" in panel.text()
     await panel.press("p")
-    assert "not available for this Drive" in panel.text()
+    assert "not possible for this drive now" in panel.text()
     assert await status() == "paused"
 
     await panel.press("g", *"did itt", "backspace", "enter")
@@ -116,7 +118,7 @@ async def test_a_new_goal_is_for_the_creature_in_view(graph):
     await panel.press("n", "x", "escape", "n", "enter", "escape")
     assert panel.overlay._rows == []
     await panel.press("m", "n", *"ship itt", "backspace", "enter")
-    assert "drive created" in panel.text() and "ship it" in panel.text()
+    assert "new drive: ship it" in panel.text()
     (row,) = panel.overlay._rows
     goal = await graph.drive(row["drive_id"])
     assert (goal.record.kind, goal.assignee_creature_id) == ("goal", "bob")
@@ -139,12 +141,12 @@ async def test_a_refusal_and_a_missing_engine_are_said(graph):
         is_privileged=True,
     )
     await panel.press("p", "y")
-    assert "conflict" in panel.text()
+    assert "changed meanwhile" in panel.text()
     assert (await graph.drive(drive)).record.status is DriveStatus.CANCELLED
 
     nowhere = _Panel(None)
     await nowhere.settle()
-    assert "not available" in nowhere.text()
+    assert "no drive runtime" in nowhere.text()
 
 
 @pytest.mark.parametrize(
@@ -169,5 +171,5 @@ def test_what_needs_attention_is_written_not_only_coloured():
         "assignment_state": "orphaned",
     }
     badges = {text for text, _ in fmt.warning_badges(row)}
-    assert {"registration disabled", "orphaned", "needs attention"} <= badges
+    assert {"its kind is switched off", "nobody has it", "needs you"} <= badges
     assert fmt.status_meta("blocked")[1] == "blocked"

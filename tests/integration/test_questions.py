@@ -391,7 +391,13 @@ async def test_work_on_a_branch_goes_in_after_one_yes(tmp_path):
     ]
     in_json = json.dumps({"command": into[1]})
     look = {"title": "Take the lamp?", "show": ["git diff main"]}
+    vain = "You can try the lamp. No merge will run."
     await talk.begin(
+        # A yes that does nothing comes back with one word, once.
+        _ask(title="Take the lamp?", yes=vain),
+        _ask(title="Try the lamp?", yes=vain),
+        "Handed in.",
+        _ask(**look, then=[], yes=vain),
         # A yes that brings nothing in, and a choice of one, come back to the creature.
         _ask(**look, yes="It is in main."),
         _ask(title="Take the lamp?", options=["Yes"]),
@@ -406,9 +412,16 @@ async def test_work_on_a_branch_goes_in_after_one_yes(tmp_path):
         "It is in.",
         plugins=[{"name": "permgate", "options": {"gated_tools": ["bash"]}}],
     )
+    await talk.say("a lamp")
+    tried = await talk.asked("Try the lamp?")
+    await talk.rests()
+    assert [one.id for one in talk.questions()] == [tried.id]
+    assert talk.heard().count("Not shown yet") == 1
+    talk.press(tried.id, "no")
     await talk.say("a better lamp")
     question = await talk.asked("Take the lamp?")
     await talk.rests()
+    assert talk.heard().count("Not shown yet") == 2
     assert "`then` is missing" in talk.heard() and "no choice" in talk.heard()
     assert talk.heard().count("cannot be read") == 3
     [card] = talk.open_events()
@@ -433,15 +446,21 @@ async def test_an_answer_in_the_chat_closes_the_question(tmp_path):
     question = await talk.asked("Ship it?")
     await talk.rests()
     name = question.id.split("-")[0]
-    talk.llm.script[2:] = ScriptedLLM([_ask(id=name, close="ship it"), "Fine."]).script
+    talk.llm.script[2:] = ScriptedLLM(
+        ["When?", _ask(id=name, close="ship it"), "Fine."]
+    ).script
+    await talk.say("hm")
+    await talk.hears("When?")
+    assert f"Your question {name}" in str(talk.llm.call_log[2])
+    await talk.rests()
     await talk.say("OK")
     await talk.hears("Fine.")
-    assert f"Your question {name}" in str(talk.llm.call_log[2])
+    assert str(talk.llm.call_log[3]).count(f"Your question {name}") == 1
     assert talk.questions() == []
     await talk.rests()
 
     # A bare no starts no turn; the creature reads it with the next message.
-    talk.llm.script[4:] = ScriptedLLM(
+    talk.llm.script[5:] = ScriptedLLM(
         [_ask(title="Print it?"), "Asked.", "I see.", _ask(title="Bind it?"), "Asked."]
     ).script
     await talk.say("go on")

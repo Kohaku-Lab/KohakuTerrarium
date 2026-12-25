@@ -31,6 +31,7 @@ from kohakuterrarium.studio.sessions.search.build import (
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.limits import keeping_limits
 from kohakuterrarium.utils.logging import get_logger
 
 # What the index puts before the text of a call, a result or a channel message.
@@ -41,6 +42,7 @@ session_embedding = deferred(
     "kohakuterrarium.session.search.embedding:session_embedding"
 )
 history_beside = deferred("kohakuterrarium.session.search.beside:history_beside")
+record_tokens_in = deferred("kohakuterrarium.session.search.spent:record_tokens_in")
 live_history_for_store = deferred(
     "kohakuterrarium.session.search.async_search:live_history_for_store"
 )
@@ -170,6 +172,8 @@ def _search_session_sync(
                 effective_mode = "fts"
 
             results = history.search(query=q, mode=effective_mode, k=k, wanted=wanted)
+        if live_store is None:
+            record_tokens_in(path, names[0] if names else "", embedder)
     except Exception as e:
         # Callers receive a concise typed error while logs retain the traceback.
         logger.exception(
@@ -370,7 +374,9 @@ async def search_session_history(
             history = await live_store.run(live_history_for_store, live_store)
             config = (
                 await live_store.run(
-                    session_embedding, live_store, getattr(live_agent, "config", None)
+                    keeping_limits(session_embedding),
+                    live_store,
+                    getattr(live_agent, "config", None),
                 )
                 if mode != "fts"
                 else None
