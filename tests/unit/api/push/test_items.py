@@ -85,6 +85,10 @@ def test_what_one_restart_cut_off_is_one_notification_for_all_sessions():
     assert (about["id"], about["body"]) == ("cut_off:b1", "3 were cut off")
     body = told(rows[:1], words)["body"]
     assert "ann, bob" in body and body.endswith("was cut off")
+    crash = [_row(id=name, cut_off=[{**cut, "crashed": True}]) for name in "st"]
+    crashed = {**words, "crashedBody": "{target} ended", "crashedMany": "{n} ended"}
+    assert told(crash, crashed)["body"] == "2 ended"
+    assert told(crash[:1], crashed)["body"].endswith("bob ended")
     # A device that signed up before these words were there is told all the same.
     assert told(rows[:1], {"waitingBody": "{target} waits"})["body"].endswith("waits")
 

@@ -161,7 +161,8 @@ def write_run(
 def leave_to_user(store: Any, agent: str, cut_by: dict[str, Any] | None = None) -> None:
     """Note that the turn of ``agent`` that was cut off goes on only when asked to.
 
-    ``cut_by`` = {id, at} names the restart that did it, if the user is to hear of it.
+    ``cut_by`` = {id, at} names the restart that did it, if the user is to hear of it, with
+    ``crashed`` when only the process of the creatures ended.
     The next turn starts a new record without the note.
     """
     record = read_run(store, agent)
@@ -181,7 +182,8 @@ def restart_of(lifecycle: Mapping[str, Any]) -> str:
 
 
 def cut_off_in(record: Any, lifecycle: Mapping[str, Any]) -> dict[str, Any] | None:
-    """What cut off the turn of a saved run ``record``: {id, at, noted}.
+    """What cut off the turn of a saved run ``record``: {id, at, noted}, ``crashed`` as
+    :func:`leave_to_user` noted it.
 
     ``noted`` when it is known to wait for the user; else whoever brings the session back
     decides that.

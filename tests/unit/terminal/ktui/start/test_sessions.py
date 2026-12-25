@@ -5,8 +5,10 @@ import time
 
 import pytest
 
+from kohakuterrarium.session import run_state
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.projects import mark_sessions
+from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terminal.ktui.palette.rank import found
 from kohakuterrarium.terminal.ktui.remote.saved import entry_of
 from kohakuterrarium.terminal.ktui.start import sessions
@@ -150,6 +152,40 @@ def test_a_converted_session_is_listed_once_by_its_new_file(monkeypatch, tmp_pat
     assert [entry.name for entry in left] == ["nameless"]
 
 
+def test_all_that_waits_in_a_session_is_counted(monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    monkeypatch.setattr(run_state, "BOOT_ID", "one")
+    path = tmp_path / "s.kohakutr"
+    store = SessionStore(path)
+    store.init_meta("s", "agent", "creatures/coder", str(tmp_path), ["coder"])
+    run_state.set_lifecycle(store, live=True)
+    run_state.write_run(store, "coder", run_state.STARTED)
+    store.note_open_questions("coder", [{"id": "q", "text": "Which?", "wait": False}])
+    store.note_stopped_drives({"coder": [{"drive_id": "d", "at": "", "title": "Go"}]})
+    store.close(update_status=False)
+    live = live_sessions()
+    live.add(path, session_id="s", session_dir=str(tmp_path), boot_id="one")
+    monkeypatch.setattr(run_state, "BOOT_ID", "two")
+
+    def told(waits=None):
+        (entry,) = saved_sessions(waits=waits)
+        return entry.about.split(" · ")[0]
+
+    # A server that starts goes on with the turn; without that it waits for the user.
+    assert told() == "2 for you to decide"
+    monkeypatch.setenv("KT_AUTO_RESUME", "0")
+    assert told() == "3 for you to decide"
+    # What a server says of the session goes before its file.
+    assert told({"s": 1}) == "1 for you to decide"
+    assert told({"s": 0}) == "coder"
+    monkeypatch.setattr(run_state, "BOOT_ID", "one")
+    store = SessionStore(path)
+    run_state.set_lifecycle(store, live=False, stop_reason=run_state.STOP_USER)
+    store.close(update_status=False)
+    monkeypatch.setattr(run_state, "BOOT_ID", "two")
+    assert told() == "2 for you to decide"
+
+
 HERE, FAR = {"name": "a", "node_id": ""}, {"name": "b", "node_id": "desk"}
 
 
@@ -160,6 +196,7 @@ HERE, FAR = {"name": "a", "node_id": ""}, {"name": "b", "node_id": "desk"}
         ({"parts": [HERE, FAR]}, "2 turns · partly on desk"),
         ({"parts": [FAR]}, "2 turns · on desk"),
         ({"given": {"by": "mika"}}, "from mika · 2 turns"),
+        ({"to_decide": 3, "questions": [{}]}, "3 for you to decide · 2 turns"),
     ],
 )
 def test_a_session_of_a_server_says_who_is_in_it_where_and_from_whom(row, about):

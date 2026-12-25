@@ -7,7 +7,7 @@ import pytest
 from kohakutui import App
 
 from kohakuterrarium.core.jobs.job import USER_STOPPED
-from kohakuterrarium.session.history.inbound import RESTARTED
+from kohakuterrarium.session.history.inbound import CRASHED, RESTARTED
 from kohakuterrarium.terminal.ktui.history.replay import replay
 from kohakuterrarium.terminal.ktui.output import KtuiOutput
 from kohakuterrarium.terminal.ktui.view.inbound import WAITING_ROWS, Inbound
@@ -273,11 +273,13 @@ def test_a_message_that_was_not_sent_says_so_and_can_be_taken_back(app, monkeypa
         [
             _waiting("user", "p1", "are you there", unsent=True),
             _waiting("trigger", "e1", "[The server ...]", **{"from": RESTARTED}),
+            _waiting("trigger", "e2", "[The server ...]", **{"from": CRASHED}),
         ]
     )
     seen = _until(app.screen, lambda s: "The server restarted" in s)
     assert "not sent · are you there" in seen and "[The server" not in seen
+    assert "The creatures' process ended" in seen
     assert view.cancellable == 1
     assert view.take_unsent()["id"] == "p1" and view.take_unsent() is None
     _until(app.screen, lambda s: "are you there" not in s)
-    assert view.cancellable == 0 and view.queued_count == 1
+    assert view.cancellable == 0 and view.queued_count == 2

@@ -683,7 +683,7 @@ job 不存在时返回 404。
 ### `POST /api/sessions/{session_id}/go-on`
 
 让会话里被 KT 某次重启中断的生物全部接着做。Body `{"id"}`：`GET /api/sessions/open` 里 `cut_off`
-其中一条（`{id, creatures, at}`）的 id。Response：`{"going": [名称]}`，已经没有在等的时为空。
+其中一条（`{id, creatures, at, crashed}`，只有运行生物的进程结束时 `crashed` 为 `true`）的 id。Response：`{"going": [名称]}`，已经没有在等的时为空。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 

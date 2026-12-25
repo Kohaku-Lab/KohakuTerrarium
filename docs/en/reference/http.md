@@ -874,7 +874,8 @@ Have a creature go on with the turn that was cut off (its turn status has
 ### `POST /api/sessions/{session_id}/go-on`
 
 Have every creature of the session go on that one restart of KT cut off. Body `{"id"}`: that of
-an entry of `cut_off` (`{id, creatures, at}`) in `GET /api/sessions/open`. Response:
+an entry of `cut_off` (`{id, creatures, at, crashed}`, `crashed` when only the process of the
+creatures ended) in `GET /api/sessions/open`. Response:
 `{"going": [names]}`, empty when nothing of it waits any more.
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`

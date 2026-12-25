@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { _replayEvents } from "@/features/chat/store/chat"
+import { goesOnKey } from "@/features/chat/store/inbound/inboundMessage"
 
 describe("the note of a restart", () => {
   const text = "[The server restarted while you were in the middle of your last turn.]"
@@ -41,6 +42,8 @@ describe("the note of a restart", () => {
     expect(_replayEvents([], [event]).messages).toMatchObject([
       { role: "trigger", triggerName: "server_restart", triggerContent: text },
     ])
+    expect(goesOnKey("server_restart")).toBe("chat.row.serverRestarted")
+    expect(goesOnKey("creatures_crash")).toBe("chat.row.processEnded")
   })
 })
 

@@ -25,6 +25,9 @@ tags:
    会话里回绝的问题）用 `tell_asked(service)` 说。为不在的机器保存的回答，或把它收回，另外以 `held` 这一类说出：打开着的聊天
    会重新读取保存着的内容。
 
+`to_decide` 只在一处计算：`studio/persistence/listed/waiting.py`。`kt` 的列表和 `/resume` 显示这台电脑上的服务器给的数字；
+没有服务器列出的会话，则按文件来算（`to_decide_in_files`）。
+
 客户端听到了才读列表；只有连不上时，才按自己的节拍读。
 
 ## 各处
@@ -76,10 +79,12 @@ Studio 的会话以它所做的生物称呼，不叫饲育员：服务器把名�
 - **“永不再问”**在一个进程里选了，节点进程一秒内会跟上（`studio/node/process.py`），每台工作机器也是（`studio/sessions/cluster/host_settings.py`）。
 
 - **被重启中断的轮次**（崩溃、更新、节点进程结束），只有 KT 不会自己接着做时才算在等。`cut_off` 每次重启一条，
-  `{id, creatures, at}`：一个团队是一行，`id` 指的是那次重启，所以在每个会话里都一样。通知按 id 来：一次重启一条，
+  `{id, creatures, at, crashed}`：一个团队是一行，`id` 指的是那次重启，所以在每个会话里都一样。`crashed` 表示只有节点进程结束了，
+  服务器还在；服务器当下就记在 live 列表里（`studio/sessions/live/after_start.py` 的 `crashed`），每一处于是写“运行生物的进程结束了”，
+  而不是“KT 重启了”。通知按 id 来：一次重启一条，
   写明有几个会话。`POST /api/sessions/{session_id}/go-on` 让它们全部接着做，被生出来的先于等它的。接着做了、有了下一条消息
   或生物被停止时就结束。文件里的运行记录保存着它（`session/run_state.py` 的 `cut_by`），所以睡着的会话也还有；哪些算数由
-  `lists/cut_off.py` 决定。手动停止的、KT 结束时没有开着的，以及 Studio 和 Gems 保管的会话都没有。
+  `studio/persistence/listed/waiting.py` 决定。手动停止的、KT 结束时没有开着的，以及 Studio 和 Gems 保管的会话都没有。
 
 ## 新的位置
 

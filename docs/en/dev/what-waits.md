@@ -29,6 +29,9 @@ clears the others.
    An answer that is held for a machine that is away, or taken back, is told as the kind `held` too: an open chat
    then reads what is held.
 
+`to_decide` is counted in one place, `studio/persistence/listed/waiting.py`. The list of `kt` and `/resume` show the number of
+the servers of this computer, and what the files say of a session that no server lists (`to_decide_in_files`).
+
 A client reads the list when it is told, and only without the line on a beat of its own.
 
 ## The places
@@ -87,11 +90,13 @@ sleeping keeper or trial is loaded for it by `raising.load_saved`, with all that
   (`studio/node/process.py`), and by every worker (`studio/sessions/cluster/host_settings.py`).
 
 - **A turn that a restart cut off** (a crash, an update, a node process that ended) waits only when KT does not go on
-  with it by itself. `cut_off` has one entry for each restart, `{id, creatures, at}`: a team is one row, and `id` names
-  the restart, so it is the same in every session. A notification goes by the id: one for one restart, with the number
+  with it by itself. `cut_off` has one entry for each restart, `{id, creatures, at, crashed}`: a team is one row, and `id` names
+  the restart, so it is the same in every session. `crashed` says that only the node process ended while its server went
+  on; the server notes that in the live list at that moment (`crashed` in `studio/sessions/live/after_start.py`), and every
+  place then says "the creatures' process ended" and not "KT restarted". A notification goes by the id: one for one restart, with the number
   of sessions. `POST /api/sessions/{session_id}/go-on` has all of them go on, who was spawned before who waits for it.
   It is over with that, with the next message, and when the creature is stopped. The run record in the file keeps it
-  (`cut_by` in `session/run_state.py`), so a session that sleeps still has it; `lists/cut_off.py` says which count.
+  (`cut_by` in `session/run_state.py`), so a session that sleeps still has it; `studio/persistence/listed/waiting.py` says which count.
   A session that was stopped by hand, or was not open when KT ended, has none, nor have those that Studio and Gems keep.
 
 ## A new place
