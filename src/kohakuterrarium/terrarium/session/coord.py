@@ -59,7 +59,12 @@ from kohakuterrarium.terrarium.session.successor import stage_successor
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.attach.service import attached_outputs
 from kohakuterrarium.session.machines.holder import TEAM_WAS_KEY
-from kohakuterrarium.session.own.parts import OWN_PARTS, share_seals
+from kohakuterrarium.session.own.parts import (
+    OWN_PARTS,
+    comes_from_elsewhere,
+    is_from_here,
+    share_seals,
+)
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.owners import OWNERS_KEY, add_owners, owners_of
 from kohakuterrarium.session.store.records.guests import places_of
@@ -253,9 +258,14 @@ def _join_guests(store: SessionStore, sources: list[SessionStore]) -> None:
 
 
 def _join_parts(store: SessionStore, sources: list[SessionStore]) -> None:
-    """A merged session knows the parts that any of the sessions in it knew."""
+    """A merged session knows the parts that any of the sessions in it knew.
+
+    With one from elsewhere in it, it is one from elsewhere too.
+    """
     for source in sources:
         share_seals(source, store)
+    if not all(is_from_here(source) for source in sources):
+        comes_from_elsewhere(store)
 
 
 def _join_starters(store: SessionStore, sources: list[SessionStore]) -> None:

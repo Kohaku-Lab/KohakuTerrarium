@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.ktui.around.kt import named
 from kohakuterrarium.builtins.ktui.around.reading import read
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.signs import ASKS
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.machines.holder import HOST_NODE
@@ -38,7 +39,7 @@ def _row(one: dict[str, Any], mark: str) -> Entry:
         about=about,
         kind=say(kind),
         action=one["folder"] + BETWEEN + one["ref"],
-        icon="!" if mark == "asks" or one.get("error") else "●",
+        icon=ASKS if mark == "asks" else "!" if one.get("error") else "●",
     )
 
 

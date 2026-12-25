@@ -42,13 +42,13 @@ _GROUP_LABEL: dict[StatusState, str] = {
 _GROUP_STYLE: dict[StatusState, str] = {
     "waiting": "bold yellow",
     "working": "bold green",
-    "idle": "dim",
+    "idle": "#4C9989",
     "stopped": "dim white",
 }
 _GLYPH: dict[StatusState, str] = {
     "working": "●",
     "idle": "○",
-    "waiting": "⚠",
+    "waiting": "?",
     "stopped": "■",
 }
 

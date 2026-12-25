@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from kohakuterrarium.core.metrics_hook import observe_made, observe_usage
+from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.cost import call_cost, identity, media_cost, selector_of
 from kohakuterrarium.llm.media.made import MediaMade
 from kohakuterrarium.llm.usage import take_lost_usage
@@ -78,6 +79,7 @@ def record_row(agent: Any, row: dict[str, Any]) -> None:
     checker = getattr(agent, "_termination_checker", None)
     if checker is not None:
         checker.count_tokens(row)
+    ledger_for(agent).children.report(row["job_id"], row)
     router.notify_activity(
         "subagent_token_update", f"[{row['subagent']}]", metadata=row
     )

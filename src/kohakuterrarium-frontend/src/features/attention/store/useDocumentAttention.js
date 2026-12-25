@@ -6,16 +6,16 @@ import { useWaiting } from "@/features/shell/waiting/useWaiting"
 
 const BASE_TITLE = "KohakuTerrarium"
 
-/** `(!3 ●2)`: three things wait, somebody stands still for one of them (`?3`: nobody does), and two turns ended unseen. */
-export function attentionDocumentTitle({ waiting = 0, held = false, finished = 0 }) {
-  const marks = [waiting && `${held ? "!" : "?"}${waiting}`, finished && `●${finished}`]
+/** `(?3 ●2)`: three things wait for the user and two turns ended unseen. */
+export function attentionDocumentTitle({ waiting = 0, finished = 0 }) {
+  const marks = [waiting && `?${waiting}`, finished && `●${finished}`]
   const shown = marks.filter(Boolean).join(" ")
   return shown ? `(${shown}) ${BASE_TITLE}` : BASE_TITLE
 }
 
 export function useDocumentAttention() {
   const prefs = useAttentionPrefs()
-  const { count, held } = useWaiting()
+  const { count } = useWaiting()
   let unsubscribe
 
   function updateTitle() {
@@ -23,7 +23,6 @@ export function useDocumentAttention() {
     const title = prefs.state.dynamicTitle
       ? attentionDocumentTitle({
           waiting: count.value,
-          held: held.value,
           finished: attentionOverview().finished,
         })
       : BASE_TITLE
@@ -35,5 +34,5 @@ export function useDocumentAttention() {
     updateTitle()
   })
   onBeforeUnmount(() => unsubscribe?.())
-  watch([() => prefs.state.dynamicTitle, count, held], updateTitle)
+  watch([() => prefs.state.dynamicTitle, count], updateTitle)
 }

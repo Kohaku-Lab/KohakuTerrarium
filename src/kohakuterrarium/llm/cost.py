@@ -33,6 +33,8 @@ COST_FIELDS = (
     "unpriced_media",
 )
 _MILLION = 1_000_000
+# Providers that say with each answer what it cost.
+_TELL_DOLLARS = frozenset({"openrouter"})
 
 
 def _number(value: Any) -> float:
@@ -55,6 +57,30 @@ def cost_fields(record: Mapping[str, Any]) -> dict[str, float]:
     if not any(record.get(name) is not None for name in COST_FIELDS):
         return {}
     return {name: _number(record.get(name)) for name in COST_FIELDS}
+
+
+def paid_usd(cost: Mapping[str, float]) -> float:
+    """The dollars that are paid for it, without what a subscription covers."""
+    return cost["cost_usd"] - cost["covered_usd"]
+
+
+def uncounted_for(llm: Any) -> str:
+    """Why money for requests to ``llm`` cannot be counted: a ``subscription`` pays, or
+    the ``price`` of the model is not known; empty when it can.
+    """
+    provider, model = identity(llm)
+    return uncounted_by(provider, model)
+
+
+def uncounted_by(provider: str, model: str) -> str:
+    """The same for a model by its provider and its API id."""
+    if not model:
+        return ""
+    if is_subscription(provider):
+        return "subscription"
+    if provider in _TELL_DOLLARS or price_of(model) is not None:
+        return ""
+    return "price"
 
 
 def is_covered(cost: Mapping[str, float]) -> bool:
@@ -213,6 +239,9 @@ __all__ = [
     "made_media",
     "media_cost",
     "no_cost",
+    "paid_usd",
     "provider_of",
     "selector_of",
+    "uncounted_by",
+    "uncounted_for",
 ]

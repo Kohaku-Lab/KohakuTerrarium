@@ -48,7 +48,7 @@ function rowOf(wrapper, name, place) {
 function markOf(row) {
   if (row.querySelector(".i-carbon-circle-dash")) return "at work"
   if (row.querySelector(".rounded-full.bg-aquamarine")) return "green dot"
-  if (row.querySelector(".rounded-full.bg-amber")) return "idle"
+  if (row.querySelector(".rounded-full.border-aquamarine")) return "idle"
   if (row.querySelector(".rounded-full.bg-warm-400")) return "stopped"
   return "none"
 }

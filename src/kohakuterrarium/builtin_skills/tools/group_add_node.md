@@ -17,7 +17,7 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 | bud_of | string | this or `config_path` | A creature of your team, or you: the new one begins as its copy |
 | name | string | no | Runtime name; defaults to the config's |
 | task | string | no | First message, sent once it is on its channels |
-| channels | array | no | Existing channels it listens and sends on |
+| channels | array | no | Existing channels to put it on, with those whose work touches its own |
 | spawn_limit | integer | no | Creatures it may have below it; 0 for none. Only lowers its own |
 | llm | string | no | Model selector; defaults to the config's model, else yours |
 | pwd | string | no | Working directory; defaults to yours |
@@ -27,8 +27,7 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 
 - It works while you go on or end your turn. Its prompt tells it to `group_send`
   you its result, which starts your next turn. Its plain text does not reach you.
-- You are told when it fails or ends its first task without writing to you, and in
-  your next turn when a restart of KT cut that task off.
+- You are told when it fails, ends silently or is cut by a restart.
 - It takes your approval, sandbox and other plugin policies, and is never
   privileged.
 - Refused when you, one above you or the group has as many creatures as may be.

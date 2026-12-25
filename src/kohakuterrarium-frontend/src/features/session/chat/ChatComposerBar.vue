@@ -32,7 +32,7 @@
     </div>
 
     <div v-if="pendingCount" class="flex items-center gap-2 px-2.5 py-1.5 kt-v2-b rounded-lg bg-amber/10 border border-amber/30 kt-text-caption">
-      <span class="i-carbon-warning-alt text-amber" />
+      <span :class="ASKS_SIGN" />
       <span class="text-amber-shadow dark:text-amber-light">{{ it("chat.pendingBanner", { count: pendingCount }) }}</span>
       <button class="ml-auto text-amber-shadow dark:text-amber-light hover:underline" @click="emit('show-pending', pending[pending.length - 1].id)">{{ t("composer.pendingShow") }}</button>
     </div>
@@ -71,6 +71,7 @@
 import { ElMessage } from "element-plus"
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, useId, watch } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import PointedName from "@/features/canvas/pointing/PointedName.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vue"

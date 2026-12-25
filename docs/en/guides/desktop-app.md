@@ -65,7 +65,7 @@ commands without hunting for the settings page.
 ## Tray and attention
 
 The installed app puts an icon in the system tray (menu bar on macOS). The icon
-shows a red dot while a creature stands still for you, an amber dot when a turn
+shows an amber question mark while a creature stands still for you, a red dot when a turn
 failed and a blue dot when a question is left open or work has finished; its tooltip says how
 many, and the
 taskbar entry (Windows) or Dock icon (macOS) carries the same indicator plus a

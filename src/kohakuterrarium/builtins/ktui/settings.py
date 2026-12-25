@@ -393,6 +393,8 @@ class Settings:
                 await self.set_logs()
             case "idle":
                 await self.set_idle()
+            case "left":
+                await shell.gone.read(rest)
             case "converter":
                 await shell.converter.settle()
             case "setup":

@@ -18,7 +18,7 @@ KT 的終端機介面是 [ktui](ktui.md)（`kt-ui`），一隻或好幾隻生物
 你正在對話的那一隻排在最前面：
 
 ```
-  ▸clawd ● Edit src/sprite.py   physics ○ idle   power-up ●3 ⚠ ask
+  ▸clawd ● Edit src/sprite.py   physics ○ idle   power-up ●3 ? ask
 ──────────────────────────────────────────────────────────────────────
 › _
 ──────────────────────────────────────────────────────────────────────
@@ -30,7 +30,7 @@ KT 的終端機介面是 [ktui](ktui.md)（`kt-ui`），一隻或好幾隻生物
 |---|---|---|
 | `●` | working | 正在回答，或有工具、子代理在執行 |
 | `○` | idle | 沒有事在做 |
-| `⚠` | waiting | 在等你回答（`ask`、permgate） |
+| `?` | waiting | 在等你回答（`ask`、permgate） |
 | `✗` | failed | 上一輪出錯了 |
 | `■` | stopped | 已經停止 |
 
@@ -43,7 +43,7 @@ KT 的終端機介面是 [ktui](ktui.md)（`kt-ui`），一隻或好幾隻生物
 放不下時，沒事做和停止的生物只顯示數量：
 
 ```
-  ▸power-up ⚠ ask   clawd ● Edit src...   collision ● bash...
+  ▸power-up ? ask   clawd ● Edit src...   collision ● bash...
   +2 idle  +1 stopped
 ```
 
@@ -111,7 +111,7 @@ KT 的終端機介面是 [ktui](ktui.md)（`kt-ui`），一隻或好幾隻生物
 │ 篩選: -                            ││ 最近 30 秒：                     │
 │                                    ││                                  │
 │ 有問題要問你                       ││   The box is hit from below.     │
-│    ⚠  power-up  ask                ││                                  │
+│    ?  power-up  ask                ││                                  │
 │                                    ││ 你在下面打的字會送給這隻生物。   │
 │ 工作中                             │╰──────────────────────────────────╯
 │    ●  clawd     Edit src/sprite.py │

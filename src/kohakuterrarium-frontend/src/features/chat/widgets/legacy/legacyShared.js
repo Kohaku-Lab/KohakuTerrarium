@@ -6,6 +6,7 @@
 import { computed } from "vue"
 
 import "./legacy.css"
+import { ASKS_SIGN } from "@/design/signs"
 import { answerAwaits } from "@/features/questions/answerGiven"
 import { approvalOf, confirmWords, promptSummary } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -109,7 +110,7 @@ export const LEGACY_CHROME = {
     summary: (w, t) => w.spec?.prompt || t("chat.widget.inputRequested"),
   },
   "kt.confirm": {
-    icon: () => "i-carbon-warning-alt text-amber",
+    icon: () => ASKS_SIGN,
     summary: (w, t) => confirmWords(w.spec, t).prompt || t("chat.widget.confirm"),
     folded: foldedApproval,
   },

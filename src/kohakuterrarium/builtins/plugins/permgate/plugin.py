@@ -16,7 +16,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
     describe_args,
     shown_args,
 )
-from kohakuterrarium.builtins.plugins.permgate.inherit import child_options
+from kohakuterrarium.builtins.plugins.permgate.inherit import asks_less, child_options
 from kohakuterrarium.builtins.plugins.permgate.ordered import is_ordered
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -168,6 +168,10 @@ class PermGatePlugin(BasePlugin):
     ) -> dict[str, Any] | None:
         """This gate's options, with what the child's own gate asks about added."""
         return child_options(self.options, configured if active else None)
+
+    def lets_more_through(self, options: dict[str, Any]) -> bool:
+        """Whether some call would run unasked that this gate asks about now."""
+        return asks_less(self.options, options)
 
     def refresh_options(self) -> None:
         """Re-derive cached fields from :attr:`options`."""

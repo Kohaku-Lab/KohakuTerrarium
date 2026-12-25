@@ -282,9 +282,9 @@ class SessionOutput(
         """The agent takes no turns, or takes them again."""
         self._run.paused(paused)
 
-    def mark_first_task(self, owes_answer: bool | None, failure_told: bool) -> None:
+    def mark_first_task(self, known: dict[str, bool | None]) -> None:
         """What the agent owes the creature that spawned it."""
-        self._run.first_task(owes_answer, failure_told)
+        self._run.first_task(known)
 
     def keep_mail(self, waiting: dict[str, str]) -> None:
         """Hold what others sent and waits for a turn (id to text) in the session."""
