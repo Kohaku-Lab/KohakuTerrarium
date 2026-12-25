@@ -25,6 +25,8 @@ from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.files import (
     normalize_session_stem,
+    same_session,
+    session_key,
 )
 from kohakuterrarium.session.open_elsewhere import said_open_in
 from kohakuterrarium.session.resume.held import held_as_it_is
@@ -191,6 +193,23 @@ def _plain(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+def without(current: str, entries: list[SavedEntry]) -> list[SavedEntry]:
+    """``entries`` but the one with the session at ``current``, if there is one. Blocking."""
+    if not current:
+        return entries
+    named = normalize_session_stem(session_key(current))
+
+    def holds(one: SavedEntry) -> bool:
+        first = Path(one.action)
+        return any(
+            os.path.normcase(normalize_session_stem(path)) == named
+            and same_session(path, current)
+            for path in (first, *(first.with_name(file) for file in one.files))
+        )
+
+    return [one for one in entries if not holds(one)]
+
+
 def damage_in(path: str) -> str:
     """How the session file at ``path`` is damaged; "" when it can be read. Blocking."""
     saved = read_entry_from_disk(Path(path))
@@ -264,13 +283,8 @@ class Sessions:
         return next(rows, None)
 
     async def _here(self) -> list[SavedEntry]:
-        path = getattr(self._store(), "path", None)
-        mine = normalize_session_stem(Path(path)) if path else ""
-        return [
-            row
-            for row in await asyncio.to_thread(saved_sessions)
-            if mine not in (normalize_session_stem(Path(one)) for one in row.files)
-        ]
+        path = str(getattr(self._store(), "path", None) or "")
+        return await asyncio.to_thread(lambda: without(path, saved_sessions()))
 
     async def _listed_there(self, there: Any) -> list[SavedEntry]:
         rows, own = await asyncio.gather(
