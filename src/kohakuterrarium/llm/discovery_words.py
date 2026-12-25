@@ -22,7 +22,7 @@ QWEN_ADDRESS = (
 )
 NO_KEY = "There is no key for {name} yet. Enter it in the settings of the provider."
 NO_GROK = "Nobody is signed in to Grok. Sign in, then read the list again."
-UNKNOWN = "There is no provider {name} any more. Choose another one."
+UNKNOWN = "There is no provider {name}. Choose another one."
 NOT_OFFERED = "KT cannot read which models {name} has. Check its address, or add the model by its name."
 PACKAGE_FAILED = "The package of this provider could not read its model list. Update the package, or add the model by its name."
 CODEX_LATER = (
@@ -106,11 +106,11 @@ WORDS: Table = {
         "Bei Grok ist niemand angemeldet. Melde dich an und lies die Liste noch einmal ein.",
     ),
     UNKNOWN: (
-        "已經沒有供應商 {name} 了。請選擇另一個。",
-        "已经没有供应商 {name} 了。请选择另一个。",
-        "プロバイダー {name} はもうありません。別のものを選んでください。",
-        "제공자 {name}이(가) 더 이상 없습니다. 다른 제공자를 선택하세요.",
-        "Den Anbieter {name} gibt es nicht mehr. Wähle einen anderen.",
+        "沒有供應商 {name}。請選擇另一個。",
+        "没有供应商 {name}。请选择另一个。",
+        "プロバイダー {name} はありません。別のものを選んでください。",
+        "제공자 {name}이(가) 없습니다. 다른 제공자를 선택하세요.",
+        "Den Anbieter {name} gibt es nicht. Wähle einen anderen.",
     ),
     NOT_OFFERED: (
         "KT 讀不到 {name} 有哪些模型。檢查它的位址，或直接用名稱新增模型。",

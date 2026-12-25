@@ -2510,6 +2510,8 @@ const _chatStoreOptions = {
     memoryRevision: 0,
     /** @type {string | null} */
     activeTab: null,
+    // The conversation that was read, while its creature is not back yet.
+    _awaitedTab: null,
     /** @type {string | null} The conversation beside the active one, see chatSecondTab.js. */
     secondTab: null,
     secondTabShown: false,
@@ -3007,7 +3009,8 @@ const _chatStoreOptions = {
       // (sorted by creature_id) would yank focus to whichever creature
       // happens to sort first.
       const willReInit = !this._ws || this._instanceId !== instance.id || typeChanged || hostChanged
-      const preservedActiveTab = willReInit && !hostChanged ? this.activeTab : null
+      const preservedActiveTab =
+        willReInit && !hostChanged ? this._awaitedTab || this.activeTab : null
       if (this._instanceId === instance.id && this._ws && !typeChanged && !hostChanged) {
         syncRoster(this, instance)
         if (initialTab && initialTab !== this.activeTab) {
@@ -3143,12 +3146,19 @@ const _chatStoreOptions = {
         }
       }
       if (!this.activeTab) this.activeTab = this.tabs[0] || null
+      // The next start may name another creature first.
+      const kept = keptTabs(this._instanceId)
+      if (this.activeTab && !kept) this._saveTabs()
+      // A team that comes back has the creatures of other machines a moment later.
+      const read = preservedActiveTab || kept?.activeTab
+      if (read && !isStillThere(instance, read)) this._awaitedTab = read
       this._noteAway(instance)
     },
 
     openTab(tabKey) {
       this._addTab(tabKey)
       this._keepSecondTabApart(tabKey)
+      this._awaitedTab = null
       this.activeTab = tabKey
       delete this.unreadCounts[tabKey]
       this._saveTabs()
@@ -3180,6 +3190,7 @@ const _chatStoreOptions = {
 
     setActiveTab(tab) {
       this._keepSecondTabApart(tab)
+      this._awaitedTab = null
       this.activeTab = tab
       if (tab) delete this.unreadCounts[tab]
       this._saveTabs()
@@ -7420,6 +7431,7 @@ const _chatStoreOptions = {
 
     _cleanup() {
       this.activeTab = null
+      this._awaitedTab = null
       this.secondTab = null
       this._historyLoaded = false
       this._wsBuffer = []

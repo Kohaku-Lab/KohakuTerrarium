@@ -25,14 +25,18 @@ export function noteRuns(rows) {
   if (changed) writeLocalJsonPref(KEY, Object.fromEntries(Object.entries(known).slice(-MOST)))
 }
 
-/** Give the run `to` what was open and typed in the last run known by one of `names`. */
-export async function handOver(names, to) {
+/** The id of the last run known by one of `names`, or undefined. */
+export function lastRunOf(names) {
   const known = readLocalJsonPref(KEY, null) || {}
-  const from = names.map((name) => known[name]).find(Boolean)
+  return names.map((name) => known[name]).find(Boolean)
+}
+
+/** Give the run `to` what was open and typed in the run `from`. */
+export async function handOver(from, to) {
   if (!from || from === to) return
   const { moveDrafts } = await import("@/features/session/chat/drafts")
   moveDrafts(from, to)
   // The tab of the last run may still be open and reads its own.
   const tabs = keptTabs(from)
-  if (tabs && !keptTabs(to)) keepTabs(to, tabs)
+  if (tabs) keepTabs(to, tabs)
 }
