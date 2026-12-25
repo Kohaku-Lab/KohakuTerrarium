@@ -1,6 +1,6 @@
 /** What a creature comes to while its page holds changes that are not saved. */
 
-import { SCHEDULE } from "./schedule"
+import { SCHEDULE } from "@/features/triggers/schedule"
 
 const named = (list) => (list || []).map((one) => (typeof one === "string" ? one : one?.name))
 /** A setting as text, its keys in one order. */

@@ -71,7 +71,7 @@ import { computed, onMounted, ref } from "vue"
 
 import FolderPickerDialog from "@/features/studio/common/FolderPickerDialog.vue"
 import KButton from "@/features/studio/common/KButton.vue"
-import KInput from "@/features/studio/common/KInput.vue"
+import KInput from "@/design/form/KInput.vue"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { metaAPI } from "@/features/studio/store/api"
 import { useStudioNav } from "@/features/studio/store/useStudioNav"
