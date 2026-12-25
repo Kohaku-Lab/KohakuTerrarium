@@ -285,12 +285,13 @@ parameter receives the `ToolContext`.
 What the function returns becomes text. Return an `ImagePart`, or a list with
 parts in it (`["Here it is:", ImagePart(url=...)]`), to show the model a picture.
 
-- `tool(fn=None, *, name=None, description=None, execution_mode=ExecutionMode.DIRECT, url_arguments=(), network_hosts=(), network_access=False) -> FunctionTool | decorator`:
+- `tool(fn=None, *, name=None, description=None, execution_mode=ExecutionMode.DIRECT, url_arguments=(), network_hosts=(), network_access=False, changes_nothing=False) -> FunctionTool | decorator`:
   works as `@tool`, `@tool(name=..., description=...)`, or a direct
   call `tool(existing_fn)`. The network keywords set the same-named
   `BaseTool` attributes the sandbox plugin gates on (see
   [Custom modules](../guides/custom-modules.md#network-use)).
-- `FunctionTool(fn, *, name=None, description=None, execution_mode=..., url_arguments=(), network_hosts=(), network_access=False)`: the class behind it.
+  `changes_nothing` is `True`, or a function of the arguments, for calls that need no approval.
+- `FunctionTool(fn, *, name=None, description=None, execution_mode=..., url_arguments=(), network_hosts=(), network_access=False, changes_nothing=False)`: the class behind it.
 
 ```python
 import kohakuterrarium as kt

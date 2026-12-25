@@ -35,7 +35,7 @@ class KeeperTool(BaseTool):
             "required": list(self.required),
         }
 
-    def only_reads(self, args: dict[str, Any]) -> bool:
+    def only_reads(self, args: dict[str, Any], context: Any = None) -> bool:
         return self.reads
 
     async def _execute(
