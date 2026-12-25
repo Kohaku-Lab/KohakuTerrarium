@@ -3,7 +3,7 @@
     ><span class="truncate" :class="deed && !wrap ? 'shrink-0 max-w-[45%]' : 'min-w-0'"
       ><b class="font-semibold">{{ shownWho(item) }}</b
       ><template v-if="ask?.subagent"> ({{ ask.subagent }})</template></span
-    >{{ " " }}<span class="shrink-0">{{ t(says) }}</span
+    >{{ " " }}<span :class="wrap ? 'min-w-0' : 'shrink-0'">{{ t(says) }}</span
     ><template v-if="ask?.tool"
       >{{ " " }}<b class="truncate font-semibold" :class="wrap ? 'shrink-0 max-w-full' : deed ? 'min-w-0' : 'shrink-0 max-w-[70%]'" data-test="prompt-tool">{{ deed || ask.tool }}</b></template
     ><SiteChip v-if="wrap && item.machine" :node-id="item.machine" always-show class="self-center" data-test="prompt-machine"

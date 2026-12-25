@@ -170,7 +170,7 @@ class Board:
         if elsewhere.count:
             more = elsewhere.label()
             label = f"{label} · {more}" if label else f"! {more}"
-            if shell.interactions.current is None:
+            if shell.interactions.current is None and not waiting:
                 label += " · F2"
         if label:
             segments.append({"label": label, "value": "approvals"})

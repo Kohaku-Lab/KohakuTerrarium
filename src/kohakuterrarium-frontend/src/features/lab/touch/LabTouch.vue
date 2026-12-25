@@ -26,7 +26,10 @@
       <EarlyRows touch />
       <template v-if="open.length">
         <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="waiting.count.value" />
-        <WaitingRow v-for="item in open" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
+        <template v-for="item in open" :key="item.key">
+          <CutOffRow v-if="item.cutOff" :item="item" :session="waiting.sessionName(item.sessionId)" @open="pickWaiting(item)" />
+          <WaitingRow v-else :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
+        </template>
       </template>
 
       <template v-if="sessions.length">
@@ -105,6 +108,7 @@ import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { useProjectsStore } from "@/features/shell/store/projects"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
 import { GO } from "@/features/shell/touch/inList"
+import CutOffRow from "@/features/shell/waiting/CutOffRow.vue"
 import PromptSheet from "@/features/shell/waiting/PromptSheet.vue"
 import WaitingRow from "@/features/shell/waiting/WaitingRow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
