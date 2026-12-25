@@ -181,6 +181,16 @@ picture is put together from the windows of the desk alone.
   needs Shift, and between keys and characters without one, it waits until the program
   took what came before. A program that reads the keyboard itself (raw input), such as
   Blender, gets no keys here.
+- **Programs made with Qt** (`hand/qt.py` knows them by the class of a window) are clicked
+  by `hand/own/mouse.py` and not by the driver, which asks them what lies at a point and
+  can wait in vain. A click first makes the window the one its program works in, as
+  Windows does for the user; without that MuseScore gives its keys to nobody. Qt also
+  hears of the user's pointer where it lies over the window, so the two presses of a
+  double click go out together, and after a click it is told of that place again. Its
+  menus and some dialogs name no owner: a menu belongs to the window its program works in,
+  a dialog to the one that takes nothing meanwhile. A dialog that comes to the front is
+  sent back only after 0.4 seconds, as minimising one that still opens can end the
+  program; it comes to the front only when the user has pressed nothing for a while.
 - **Without an effect.** `shared/effect.py` compares the window before and after `type`
   and `key`, here and on a Linux desktop; when nothing changed the creature gets a
   sentence, and the list goes on. On Linux `linux/hand/method.py` switches fcitx or ibus
