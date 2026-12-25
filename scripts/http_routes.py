@@ -32,7 +32,7 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
         ),
         {
             "en": "Running sessions",
-            "zh-TW": "執行中的工作階段",
+            "zh-TW": "執行中的對話",
             "zh-CN": "运行中的会话",
         },
     ),
@@ -60,13 +60,13 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
         ("/api/sessions/{}/guests", "/api/link"),
         {
             "en": "Guests of a session",
-            "zh-TW": "工作階段的訪客",
+            "zh-TW": "對話的訪客",
             "zh-CN": "会话的访客",
         },
     ),
     (
         ("/api/sessions",),
-        {"en": "Saved sessions", "zh-TW": "已保存的工作階段", "zh-CN": "已保存的会话"},
+        {"en": "Saved sessions", "zh-TW": "存下的對話", "zh-CN": "已保存的会话"},
     ),
     (
         ("/api/given",),
@@ -106,7 +106,7 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
     (("/api/audit",), {"en": "What is open", "zh-TW": "檢查", "zh-CN": "检查"}),
     (
         ("/api/auth",),
-        {"en": "Accounts and tokens", "zh-TW": "帳戶與權杖", "zh-CN": "账户与令牌"},
+        {"en": "Accounts and tokens", "zh-TW": "帳號與 token", "zh-CN": "账户与令牌"},
     ),
     (
         ("/api/remote-access",),
@@ -126,7 +126,7 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
     ),
     (
         ("/api/nodes", "/api/node", "/api/lab"),
-        {"en": "Machines", "zh-TW": "機器", "zh-CN": "机器"},
+        {"en": "Machines", "zh-TW": "電腦", "zh-CN": "机器"},
     ),
     (
         ("/api/app",),
@@ -182,20 +182,20 @@ docstring of a route, not this file. **Takes** names the fields of the query
 server shows the types.
 """,
     "zh-TW": """---
-title: HTTP 路由
-summary: 伺服器的每個路由、用途，以及它接受的欄位。
+title: HTTP route
+summary: 伺服器的每個 route、用途和它收哪些欄位。
 tags:
   - reference
   - http
   - api
 ---
 
-# HTTP 路由
+# HTTP route
 
-伺服器會回答的每個位址。怎麼使用、回答的內容、聊天協定與慣例，見 [HTTP API](http.md)。
+伺服器會回應的每個位址。怎麼用、回什麼、聊天協定和慣例看 [HTTP API](http.md)。
 
-這一頁由 `scripts/http_routes.py` 從伺服器自己的 schema 產生，說明文字維持英文；要修改時，請改路由的 docstring，
-不要改這個檔案。**Takes** 是查詢參數（寫在 `?` 之後）與 JSON 內容的欄位；`*` 表示必填。執行中的伺服器在 `/docs` 顯示型別。
+這一頁由 `scripts/http_routes.py` 從伺服器自己的 schema 產生，說明文字維持英文；要改請改 route 的 docstring，
+不要改這個檔案。**Takes** 是查詢參數（寫在 `?` 之後）和 JSON 內容的欄位；`*` 表示必填。跑著的伺服器在 `/docs` 顯示型別。
 """,
     "zh-CN": """---
 title: HTTP 路由

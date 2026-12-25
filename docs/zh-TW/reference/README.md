@@ -16,12 +16,12 @@ tags:
 
 - [命令列](cli.md)：每一個 `kt` 指令和選項。
 - [設定檔](configuration.md)：生物、生態瓶、模型、MCP 伺服器、壓縮、外掛和輸出接線的所有欄位。
-- [內建功能](builtins.md)：內建的工具、子代理、觸發器、輸入和輸出，它們的參數和預設值。
+- [內建功能](builtins.md)：內建的工具、sub-agent、觸發器、輸入和輸出，它們的參數和預設值。
 - [內建外掛](builtin-plugins.md)：sandbox、budget、repeat_guard、permgate、compact.auto 做什麼、有哪些選項。
 - [Python API](python.md)：`Terrarium`、`Creature`、`Studio`、`Agent`、`compose` 和測試用的工具。
 - [外掛 hook](plugin-hooks.md)：每個 hook 什麼時候執行、收到什麼。
 - [HTTP API](http.md)：`kt serve` 的 REST 和 WebSocket，請求和回應長什麼樣子。
-- [HTTP 路由](http-routes.md)：所有路由，以及各自接受的欄位。
+- [HTTP route](http-routes.md)：所有 route，以及各自接受的欄位。
 - [3.0 的模組位置](module-layout-3.0.md)：3.0 搬了哪些模組、哪些不變、哪些行為不同。
 - [2.2 的模組位置](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/module-layout-2.2.md)（英文）：哪些模組搬到哪裡，外掛、工具和套件的 import 要怎麼改。
 - [v1.3.0 發布說明](release-notes-1.3.0.md)：這一版改了什麼、相容性。

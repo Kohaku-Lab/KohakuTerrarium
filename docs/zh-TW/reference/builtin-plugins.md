@@ -22,23 +22,23 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`budget`](#budget) | 5 | `on_request`、`pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 輪次 / 工具呼叫 / 牆鐘 / 金額預算記帳。 |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 阻擋一直以同樣方式失敗的工具呼叫；結束反覆發出被拒絕呼叫的輪次。 |
 | [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：讓 agent 持續處理任務、自行喚醒，直到任務完成的模式。 |
-| [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 Token LLM 呼叫之後觸發 context 壓縮。 |
+| [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 呼叫之後觸發 context 壓縮。 |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互動式使用者核准工具呼叫。 |
 | [`ui.apps`](#uiapps) | 50 | `contribute_tools`、`presentation_contribution` | 加入 `canvas`：聊天旁邊的網頁、文件、程式碼與圖片。 |
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`、`pre_llm_call` | 行內 UI：回答裡的 `<ui>` 元件（渲染器 `kt.ui`）。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六個 `browser_*` 工具驅動的互動式 Chromium。 |
 | [`computer`](#computer) | 50 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 與 `computer_do` 操作。 |
-| `goal` | 50 | `contribute_user_commands` | `/goal`：生物會跨越許多輪持續進行的事。見 [驅力與 /goal](../guides/goal.md)。 |
+| `goal` | 50 | `contribute_user_commands` | `/goal`：生物會跨越許多輪持續進行的事。見 [Drive 與 /goal](../guides/goal.md)。 |
 | `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gems](../guides/gems.md) 的工具（`kt_*`）與提示詞。由 KT server 為 Gems 開啟；在其他生物裡不增加任何東西。 |
 
 priority 低的先執行，`pre_*` 和 `post_*` hook 都一樣。一個工具呼叫依序經過 `browser`、`budget`、`repeat_guard`、你自己的外掛（沒寫就是 50）、`sandbox`，最後是 `permgate`。因此 `sandbox` 判斷的是工具真正收到的參數，前面的外掛改寫過也一樣；而只有其他外掛都沒拒絕的呼叫才會來問你。會改寫參數的外掛請用低於 90 的 priority，只觀察的外掛用高的，例如 1000。
 
-子代理有 `repeat_guard`、它自己那一項裡的外掛，以及父代理 `default_plugins` 裡的外掛。父代理的 `sandbox` 與 `permgate` 也會判斷它的呼叫；父代理其他外掛的提示詞和 hook 不會到它那裡。
+sub-agent 有 `repeat_guard`、它自己那一項裡的外掛，以及父 agent `default_plugins` 裡的外掛。父 agent 的 `sandbox` 與 `permgate` 也會判斷它的呼叫；父 agent 其他外掛的提示詞和 hook 不會到它那裡。
 
 外掛沒有的選項不會有任何作用，啟動時會說出來，並指出你可能想寫的名稱。
 
-`browser`、`computer`、`persistent`、`repeat_guard`、`ui.apps` 與 `ui.declarative` **預設開啟**，生態瓶裡每隻生物的 `goal` 也是；其他外掛預設關閉。`browser` 和 `computer` 在設定裡開啟瀏覽器或一個地方之前不加入任何東西。`persistent` 只有在使用者用 `/persistent on` 開啟模式期間才加入提示詞與工具。`repeat_guard` 不加入提示詞，也不加入工具；兩個 `ui.*` 在連著的用戶端畫得出它們的渲染器之前不加入任何東西，所以無頭的生物不會從它們得到提示詞或工具。在 `plugins:` 裡加一項就能關閉：
+`browser`、`computer`、`persistent`、`repeat_guard`、`ui.apps` 與 `ui.declarative` **預設開啟**，生態瓶裡每隻生物的 `goal` 也是；其他外掛預設關閉。`browser` 和 `computer` 在設定裡開啟瀏覽器或一個地方之前不加入任何東西。`persistent` 只有在使用者用 `/persistent on` 開啟模式期間才加入提示詞與工具。`repeat_guard` 不加入提示詞，也不加入工具；兩個 `ui.*` 在連著的 client 畫得出它們的渲染器之前不加入任何東西，所以無頭的生物不會從它們得到提示詞或工具。在 `plugins:` 裡加一項就能關閉：
 
 ```yaml
 plugins:
@@ -46,7 +46,7 @@ plugins:
     enabled: false
 ```
 
-只因預設而開啟的外掛會讓步：它的某個工具名稱已被設定的工具或另一個外掛使用時，它會關閉並發出警告，不會讓建立失敗。使用者在 工作階段的設定裡的開關隨工作階段儲存，恢復時以它為準。KohakuTerrarium 自己的 MCP 工具伺服器沒有聊天用戶端，啟動時全部關閉。
+只因預設而開啟的外掛會讓步：它的某個工具名稱已被設定的工具或另一個外掛使用時，它會關閉並發出警告，不會讓建立失敗。使用者在 對話的設定裡的開關隨對話儲存，恢復時以它為準。KohakuTerrarium 自己的 MCP 工具伺服器沒有聊天 client，啟動時全部關閉。
 
 ## `sandbox`
 
@@ -66,7 +66,7 @@ plugins:
 | `fs_deny` | list[str] | 路徑 | `[]` | 在內建清單之外再拒絕的路徑（支援環境變數展開）。 |
 | `network_allowlist` | list[str] | 主機名 | `[]` | `network=allow` 時的允許清單。空清單 = 網路允許時全允許。 |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | 子程序的核心寫入限制（macOS `sandbox-exec`、Linux Landlock）。`auto`＝支援時啟用，`require`＝不支援時拒絕啟動，`off`＝只做規則檢查。 |
-| `host_api` | enum | `deny` / `allow` | `deny` | 本機上使用同一設定目錄的 KohakuTerrarium API 伺服器（包括託管該生物的伺服器）是否可達。`deny` = 工具、`network_policy` 服務與子程序都不能連線到這些伺服器監聽的連接埠，生物因而無法透過 HTTP API 修改自己的沙盒或其他工作階段。子程序僅在 macOS 上由核心攔截；在 Linux 上 shell 指令仍可連線。 |
+| `host_api` | enum | `deny` / `allow` | `deny` | 本機上使用同一設定目錄的 KohakuTerrarium API 伺服器（包括託管該生物的伺服器）是否可達。`deny` = 工具、`network_policy` 服務與子程序都不能連線到這些伺服器監聽的連接埠，生物因而無法透過 HTTP API 修改自己的沙盒或其他對話。子程序僅在 macOS 上由核心攔截；在 Linux 上 shell 指令仍可連線。 |
 | `fs_write_allow` | list[str] | 路徑 | `[]` | 你指定的例外：即使在 `fs_deny` 之內也可寫（`fs_write=deny` 時除外）。 |
 | `locked` | bool | true / false | false | 拒絕執行期停用、修改選項與切換工作資料夾（HTTP 回傳 409）。執行期只能開啟不能關閉；以 `KT_SANDBOX_ALLOW_UNLOCK=1` 重啟服務才能解鎖。 |
 | `blocked_tools` | list[str] | 工具名 | `[]` | 不論參數都不允許呼叫的工具。 |
@@ -113,7 +113,7 @@ plugins:
   的拒絕原因，套用 `network` 與 `network_allowlist`；audit 模式下記錄
   後允許。`mode` 為 `"allow"` 或 `"deny"`。`requires_os_confinement`
   在 `os_enforce=require` 生效時為真，表示繞過 `subprocess_runner` 起的
-  程序會逃過它要求的核心約束。每次讀取都跟隨外掛當下的選項。
+  process 會逃過它要求的核心約束。每次讀取都跟隨外掛當下的選項。
 - **寫入政策服務**：啟用時外掛也發布 `write_policy` 服務，供在工具呼叫
   之外寫入檔案的元件（例如瀏覽器儲存下載）使用。`check(path)` 回傳
   `None` 表示允許，否則回傳簡短的拒絕原因（例如 `fs_write=deny`），
@@ -139,19 +139,19 @@ plugins:
   回答，重新啟用後交出的是同一組物件。使用方可以依
   `kohakuterrarium.modules.sandbox` 的 `NetworkPolicy` 與 `WritePolicy`
   介面標注型別。
-- **哪些工具呼叫看得到**：生物與它的子代理的每次工具呼叫。子代理的每次呼叫也會經過
-  生物的 sandbox 檢查。設定在子代理本身的 sandbox 會加上它自己的規則：它的工具拿到的
+- **哪些工具呼叫看得到**：生物與它的 sub-agent 的每次工具呼叫。sub-agent 的每次呼叫也會經過
+  生物的 sandbox 檢查。設定在 sub-agent 本身的 sandbox 會加上它自己的規則：它的工具拿到的
   服務在每個面向都取兩者中較嚴的一方。
 - **子程序閘門**：外掛透過 `runtime_services()` 發布 `subprocess_runner` 服務。需要啟動子程序的工具（`bash` 等）從 `ToolContext.runtime_services` 取用。交給 `asyncio.create_subprocess_exec` 之前，runner 會拒絕：`syscall=pure` 時的一切啟動、`syscall=fs` 且 `fs_write=deny` 時的一切啟動，以及 `network=deny` 時含有網址或啟動已知網路程式（`curl`、`git`、`pip`、`python`……）的指令。指令在生物資料夾以外的地方執行時，工具會傳入 `workspace=<生物的資料夾>`：不論指令在哪裡執行，可寫範圍都屬於那個資料夾。
-- **核心層的寫入限制**（macOS 與 Linux）：runner 啟動每個指令時，讓系統核心限制它與它啟動的所有程序，不論它們做什麼。呼叫 `shutil.rmtree(os.environ["HOME"])` 的腳本會得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允許寫入生物的工作資料夾、系統暫存目錄、使用者快取（`~/.cache`、`~/Library/Caches`、`~/.npm`）、套件執行器的下載資料夾（見[下方](#每條規則管到哪裡)）與 `/dev`；`deny` 只允許 `/dev`；`broad` 全部允許。之後 `fs_deny` 的路徑變成不可寫，它們上層的目錄條目也一樣，所以無法靠改名上層目錄把被拒絕的路徑移走。`fs_write_allow` 的條目重新可寫，所以 `~/.ssh/sockets`（ssh 連線共用）或 `~/.config/gcloud` 這種小範圍的例外，在上層被拒絕時仍然有效。`fs_write=workspace` 時，`write` / `edit` 的檢查接受相同的目錄。
+- **核心層的寫入限制**（macOS 與 Linux）：runner 啟動每個指令時，讓系統核心限制它與它啟動的所有 process，不論它們做什麼。呼叫 `shutil.rmtree(os.environ["HOME"])` 的腳本會得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允許寫入生物的工作資料夾、系統暫存目錄、使用者快取（`~/.cache`、`~/Library/Caches`、`~/.npm`）、套件執行器的下載資料夾（見[下方](#每條規則管到哪裡)）與 `/dev`；`deny` 只允許 `/dev`；`broad` 全部允許。之後 `fs_deny` 的路徑變成不可寫，它們上層的目錄條目也一樣，所以無法靠改名上層目錄把被拒絕的路徑移走。`fs_write_allow` 的條目重新可寫，所以 `~/.ssh/sockets`（ssh 連線共用）或 `~/.config/gcloud` 這種小範圍的例外，在上層被拒絕時仍然有效。`fs_write=workspace` 時，`write` / `edit` 的檢查接受相同的目錄。
   - **macOS** 在 `sandbox-exec` 下以 Seatbelt 設定檔執行指令。會在沙盒外執行工作的啟動器（`open`、`osascript`、`launchctl` 與 LaunchServices / Apple Events 服務）會被拒絕；連到 Docker（Desktop、Colima、OrbStack）、Podman、GNU screen、tmux（包括 `TMUX_TMPDIR`）與 iTerm2 控制 socket 的連線也一樣，因為它們會執行不受限制的指令。這是一份拒絕清單：其他本機 unix socket 仍連得到，因為預設全部拒絕也會切斷 DNS（`mDNSResponder`）與 `ssh-agent`。
   - **Linux** 使用 Landlock（核心 5.13 以上並啟用 Landlock，Ubuntu、Debian、Fedora 與 Arch 的現行核心都是；不需要 root 或額外套件），由一個在指令之前啟動的小程式套用。Landlock 只能授予權限，所以可寫目錄裡的 `fs_deny` 路徑，是改為授予它旁邊的條目來排除的。因此，被拒絕路徑的上層目錄裡不能直接建立新的東西（`fs_write=broad` 加上預設的拒絕清單時，這包括家目錄本身），而且可寫目錄與 `fs_write_allow` 的路徑在指令啟動時必須存在。指令帶著 `no_new_privs` 執行，所以 `sudo` 等 setuid 程式無法取得權限。`truncate(2)` 從核心 6.2（Landlock ABI 3）起受限制；5.19（ABI 2）之前，跨目錄的改名或連結一律被拒絕。Landlock 不管 metadata，所以對使用者擁有的檔案仍可執行 `chmod`、`chown` 與修改擴充屬性（內容與目錄條目仍受保護）。Linux 上不拒絕啟動器與控制 socket：指令仍能透過 socket 使用 `systemd-run --user`、Docker 或 tmux。
 
-  核心不限制讀取與網路，所以密鑰仍讀得到。指令會取得伺服器的全部環境變數（包括 API 金鑰）與系統的暫存目錄。這項限制針對意外的損害（弄錯目標的 `rmtree`、不該有的 `open`）；它不是防止程式刻意逃脫的邊界，例如提交 launchd 或 systemd 工作，或用 `ssh localhost` 再登入一次。那樣啟動的工作不受限制；不可信任的程式請用另一個使用者或在虛擬機裡執行。共用的 `/tmp` 仍可寫，所以生物仍可能損壞其他程序放在那裡的暫存檔；在工作區裡建立的硬連結也能用來寫入原檔。agent 連得到本機 API，所以請設定 `locked: true`，讓它無法關掉沙盒。指令在自己的程序群組裡執行，逾時或取消會結束整棵程序樹。其他平台（Windows）在 `auto` 下不受限制地執行；要改成拒絕，用 `require`。
+  核心不限制讀取與網路，所以密鑰仍讀得到。指令會取得伺服器的全部環境變數（包括 API 金鑰）與系統的暫存目錄。這項限制針對意外的損害（弄錯目標的 `rmtree`、不該有的 `open`）；它不是防止程式刻意逃脫的邊界，例如提交 launchd 或 systemd 工作，或用 `ssh localhost` 再登入一次。那樣啟動的工作不受限制；不可信任的程式請用另一個使用者或在虛擬機裡執行。共用的 `/tmp` 仍可寫，所以生物仍可能損壞其他 process 放在那裡的暫存檔；在工作區裡建立的硬連結也能用來寫入原檔。agent 連得到本機 API，所以請設定 `locked: true`，讓它無法關掉沙盒。指令在自己的 process 群組裡執行，逾時或取消會結束整棵 process 樹。其他平台（Windows）在 `auto` 下不受限制地執行；要改成拒絕，用 `require`。
 - **`backend=audit`**：違規會透過 agent logger 記錄而不拋出。適合
   在新 workload 上做第一輪發現。
 - **熱重設**：呼叫外掛的 `refresh_options()` 會重建內部能力結構；
-  隨後的 `pre_tool_execute` 呼叫看到的就是新政策，無須重啟。
+  隨後的 `pre_tool_execute` 呼叫看到的就是新政策，不用重啟。
 
 ### 每條規則管到哪裡
 
@@ -164,10 +164,10 @@ plugins:
 | `web_fetch`、`web_search`、`browser_*`、圖片與影片工具 | 送出或存下的檔案 | 每個主機 | – |
 | `ask`（展示的檔案）、`group_add_node`（以資料夾當設定）、Gems 送出的檔案 | 路徑 | – | – |
 | 有自己桌面的電腦（Docker、WSL、Android） | Docker 與 WSL 的專案資料夾：`fs_read`、`fs_write`、`fs_deny` | `network`；`open` 步驟裡的網址 | `run` 與 `open`：指令規則 |
-| 使用這台機器的電腦（Windows、Mac、第二個座位、Linux 第二個螢幕） | `open` 步驟裡的檔案；核心能限制時，Mac 上 `run` 寫入的內容，以及 Linux 上的一切寫入 | `network=deny` 時這個地方不會開；步驟裡的網址 | `run` 與 `open`：指令規則 |
+| 使用這台電腦的電腦（Windows、Mac、第二個座位、Linux 第二個螢幕） | `open` 步驟裡的檔案；核心能限制時，Mac 上 `run` 寫入的內容，以及 Linux 上的一切寫入 | `network=deny` 時這個地方不會開；步驟裡的網址 | `run` 與 `open`：指令規則 |
 | MCP 伺服器 | 程式寫入的內容（核心能限制時；`uvx`、`npx` 等套件執行器的快取是開放的）；`file://` 資源 | 網址、重新導向與登入 | 指令規則 |
 | 套件的工具 | 它們宣告的：`path_arguments`、`touches` | `url_arguments`、`network_hosts`、`network_access`、`touches` | `subprocess_runner`、`touches` |
-| 子代理 | 以上全部，依生物的規則與它自己的 sandbox，取較嚴的一方 | 相同 | 相同 |
+| sub-agent | 以上全部，依生物的規則與它自己的 sandbox，取較嚴的一方 | 相同 | 相同 |
 | 衍生的生物 | 以上全部，見「衍生的生物」 | 相同 | 相同 |
 | 外面的 agent（Claude Code、Codex 等） | 它們自己工具的路徑 | 它們自己工具的網址；指令規則 | 指令規則，執行前檢查 |
 
@@ -227,7 +227,7 @@ plugins:
       blocked_tools: ["web_fetch", "web_search", "bash"]
 ```
 
-對 `glob`，讀取規則以工具自己的方式解析並檢查實際的 `path`（預設 `.`），包括本機檔案 URI。樣式開頭的字面部分以那個目錄為準解析。強制模式會拒絕絕對路徑樣式，以及萬用字元之後的上層穿越；請改用明確而允許的 `path`。audit 模式只記錄違規，off 模式略過這些檢查。這些參數檢查不處理遞迴的符號連結，也不提供作業系統層的程序隔離。
+對 `glob`，讀取規則以工具自己的方式解析並檢查實際的 `path`（預設 `.`），包括本機檔案 URI。樣式開頭的字面部分以那個目錄為準解析。強制模式會拒絕絕對路徑樣式，以及萬用字元之後的上層穿越；請改用明確而允許的 `path`。audit 模式只記錄違規，off 模式略過這些檢查。這些參數檢查不處理遞迴的符號連結，也不提供作業系統層的 process 隔離。
 
 ## `budget`
 
@@ -241,19 +241,19 @@ plugins:
 | `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 輪次數上限。soft = 警告；hard = 阻擋。hard 為 `0` 時不阻擋，每 `soft` 個輪次再警告一次；其他軸也一樣。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 總工具呼叫數上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型呼叫所花秒數的上限；不含工具與等待審批的時間。 |
-| `cost_budget` | `{soft, hard}` 或 `[soft, hard]` 美元，或 null | null | 這隻生物的工作階段可以花的錢，含子代理、`/btw`、壓縮和它生出的生物。到 hard 時大家的這一輪都結束。 |
+| `cost_budget` | `{soft, hard}` 或 `[soft, hard]` 美元，或 null | null | 這隻生物的對話可以花的錢，含 sub-agent、`/btw`、壓縮和它生出的生物。到 hard 時大家的這一輪都結束。 |
 
-到達一個軸的 soft 時，模型會在最新的訊息旁邊讀到提醒。到達 hard 之後，每個工具呼叫和子代理都會被拒絕，訊息會說是哪個軸；模型就用手上有的東西回答，它仍然可以被詢問。同一個回答裡的呼叫是一起開始的，所以只要第一個還有額度，就會全部執行。
+到達一個軸的 soft 時，模型會在最新的訊息旁邊讀到提醒。到達 hard 之後，每個工具呼叫和 sub-agent 都會被拒絕，訊息會說是哪個軸；模型就用手上有的東西回答，它仍然可以被詢問。同一個回答裡的呼叫是一起開始的，所以只要第一個還有額度，就會全部執行。
 
-`cost_budget` 涵蓋這隻生物底下的所有生物：它生出的，以及那些生物再生出的，不論在哪台機器上；具有特權的生物各算各的。芽體不算在原本那隻那裡：它自己也有這個上限，從零開始算。被移除的生物花的錢留給接手它孩子的那一隻。每隻被涵蓋的生物都會在系統提示裡讀到自己受誰的上限約束。
+`cost_budget` 涵蓋這隻生物底下的所有生物：它生出的，以及那些生物再生出的，不論在哪台電腦上；具有特權的生物各算各的。芽體不算在原本那隻那裡：它自己也有這個上限，從零開始算。被移除的生物花的錢留給接手它孩子的那一隻。每隻被涵蓋的生物都會在系統提示裡讀到自己受誰的上限約束。
 
-到達 hard 時，大家的這一輪都在下一次請求之前結束，執行中的子代理也一樣。設了上限的生物說一次花了多少，自己和其他生物分開寫，並列出花最多的是誰；其他生物各有一行指出是誰的上限，它們的創造者不會收到失敗的消息。使用者可以讓大家繼續：那一行下面的按鈕、ktui 裡的 `alt+m` 或 `/more` 會把兩個數字各加上 `hard`，直到高過已花的錢，被這個上限停下的生物也都接著做。其中有自己的上限也到了的，會一起提高。這會隨工作階段保存，直到 `cost_budget` 改變。在那之前，每則新訊息都會同樣停下。分叉出來的工作階段裡，這隻生物和它的團隊都從零開始算，也不帶走多准許的部分。
+到達 hard 時，大家的這一輪都在下一次請求之前結束，執行中的 sub-agent 也一樣。設了上限的生物說一次花了多少，自己和其他生物分開寫，並列出花最多的是誰；其他生物各有一行指出是誰的上限，它們的創造者不會收到失敗的消息。使用者可以讓大家繼續：那一行下面的按鈕、ktui 裡的 `alt+m` 或 `/more` 會把兩個數字各加上 `hard`，直到高過已花的錢，被這個上限停下的生物也都接著做。其中有自己的上限也到了的，會一起提高。這會隨對話保存，直到 `cost_budget` 改變。在那之前，每則新訊息都會同樣停下。分叉出來的對話裡，這隻生物和它的團隊都從零開始算，也不帶走多准許的部分。
 
 ### 狀態
 
-用量屬於執行中的外掛實例。修改上限會保留已計入的用量，並為改動的軸重新計算警告；沒有改動的軸保留待發的警告。停用一個軸再啟用時，先前的計數還在，但停用期間的工作不計入。這些計數不隨程序結束或工作階段恢復保存。
+用量屬於執行中的外掛實例。修改上限會保留已計入的用量，並為改動的軸重新計算警告；沒有改動的軸保留待發的警告。停用一個軸再啟用時，先前的計數還在，但停用期間的工作不計入。這些計數不隨 process 結束或對話恢復保存。
 
-金額不在這裡計數：它是 KT 自己對工作階段的記錄，見[費用](../guides/cost.md)，所以之後再繼續時仍然正確，也包含設上限之前花的錢。不知道價格的或由訂閱支付的不在其中；對話裡的一行、設定和面板會說明。子代理裡的那份外掛把 `cost_budget` 留給它的生物。
+金額不在這裡計數：它是 KT 自己對對話的記錄，見[費用](../guides/cost.md)，所以之後再繼續時仍然正確，也包含設上限之前花的錢。不知道價格的或由訂閱支付的不在其中；對話裡的一行、設定和面板會說明。sub-agent 裡的那份外掛把 `cost_budget` 留給它的生物。
 
 ### 範例
 
@@ -285,11 +285,11 @@ plugins:
 
 - **相同呼叫**：工具名加上參數，以正規化 JSON 比較（鍵的順序不影響）。
   忽略呼叫控制參數 `run_in_background` 與舊的 `allow_concurrent`。
-- **失敗**：工具結果帶有錯誤或非零結束碼。只有當錯誤與輸出都和該呼叫上一次
+- **失敗**：工具結果帶有錯誤或非零 exit code。只有當錯誤與輸出都和該呼叫上一次
   失敗相同時才累加；不同的失敗會把計數重設為 1。輸出每次都不同的指令
   （例如會印出耗時的測試）因此不會達到上限。
 - **重設**：同一呼叫成功會結束它的計數，其他呼叫不影響它。新輪次開始時清空
-  全部計數：使用者訊息、頻道訊息、計時器，或任何不是背景工具 / 子代理
+  全部計數：使用者訊息、頻道訊息、計時器，或任何不是背景工具 / sub-agent
   結果的事件。不會跨使用者輪次阻擋。
 - **阻擋**：達到 `repeat_failures` 次相同失敗後，下一次相同呼叫不會執行，
   模型收到以下工具結果：
@@ -300,18 +300,18 @@ plugins:
 
   同一輪內之後的相同呼叫都得到同樣的結果；被阻擋的呼叫不增加計數。
   改變任何一個參數的呼叫照常執行。
-- **範圍**：計數屬於外掛實例。每個 agent、每次子代理執行都有自己的實例，
+- **範圍**：計數屬於外掛實例。每個 agent、每次 sub-agent 執行都有自己的實例，
   共用同一個工具也不會互相影響。被其他外掛（`sandbox`、`budget`、`permgate`）
   阻擋的呼叫沒有執行，不算失敗，而算拒絕；`sandbox`
-  在 `bash` 內部拒絕啟動的指令則兩者都算。計數不隨工作階段保存。
-- **拒絕**：沒有執行的工具或子代理呼叫：被外掛阻擋（包含本外掛）、工具不存在或已
-  關閉，或子代理無法啟動。拒絕按呼叫分別計數：兩個被拒絕的呼叫交替出現時，各自都會
+  在 `bash` 內部拒絕啟動的指令則兩者都算。計數不隨對話保存。
+- **拒絕**：沒有執行的工具或 sub-agent 呼叫：被外掛阻擋（包含本外掛）、工具不存在或已
+  關閉，或 sub-agent 無法啟動。拒絕按呼叫分別計數：兩個被拒絕的呼叫交替出現時，各自都會
   達到上限；使用者拒絕多個不同的請求則不會結束輪次。任何成功的呼叫、每個新輪次都會把
   全部計數歸零；執行了但失敗的呼叫不會。
 - **結束輪次**：達到 `repeat_refusals` 時不再請求模型。使用者會看到
   `Stopped: the same call was refused 10 times (bash): ` 和拒絕的原因，`agent.run()` 回傳
   `status == "stopped"` 的結果，agent 等待下一個輸入。模型會連同該輸入一起讀到被拒絕的
-  結果。子代理會結束該次執行，父 agent 會讀到原因。`/persistent` 會暫停到使用者的
+  結果。sub-agent 會結束該次執行，父 agent 會讀到原因。`/persistent` 會暫停到使用者的
   下一則訊息。
 - **不涵蓋**：每次都改變參數的模型（請設定 `max_iterations`），以及迴圈在
   外部程式中執行的 agent。
@@ -323,7 +323,7 @@ plugins:
   - name: repeat_guard
     options:
       repeat_failures: 5   # 0 表示關閉這項阻擋
-      repeat_refusals: 20  # 0 表示永不結束回合；`enabled: false` 移除外掛
+      repeat_refusals: 20  # 0 表示永不結束那一輪；`enabled: false` 移除外掛
 ```
 
 ## `persistent`
@@ -341,7 +341,7 @@ Persistent 模式：agent 會跨輪持續處理任務直到完成，而不是每
 | `/persistent` 或 `/persistent status` | 顯示是否開啟、是否暫停，以及目前排了什麼。 |
 
 模式沒有選項，沒有時間上限，也沒有輪次上限。只作用在收到指令的那個
-生物，並隨工作階段一起保存。
+生物，並隨對話一起保存。
 
 ### 行為
 
@@ -360,8 +360,8 @@ Persistent 模式：agent 會跨輪持續處理任務直到完成，而不是每
   是否完成。它沒有呼叫工具就回答，之後就不再排任何東西，直到下一輪。
   它繼續做事的話，那段工作結束時會再問一次。
 - **中斷**：中斷 agent 會暫停模式，外掛結束的輪次也一樣（見 [`repeat_guard`](#repeat_guard)）。待觸發的喚醒會保留，但在使用者下一則訊息
-  之前不會觸發；下一則訊息會恢復模式。這與 [驅力與 /goal](../guides/goal.md) 的規則相同。
-- **恢復**：恢復之後模式維持原狀。工作階段關閉期間到期的喚醒，會在 agent
+  之前不會觸發；下一則訊息會恢復模式。這與 [Drive 與 /goal](../guides/goal.md) 的規則相同。
+- **恢復**：恢復之後模式維持原狀。對話關閉期間到期的喚醒，會在 agent
   開始執行後觸發，訊息中會寫明逾期多久。
 
 ### 範例
@@ -374,41 +374,41 @@ plugins:
 
 ## `compact.auto`
 
-在 LLM Token 用量越過 compact manager 設定的門檻時，提前觸發背景 context 壓縮。
+在 LLM token 用量越過 compact manager 設定的門檻時，提前觸發背景 context 壓縮。
 實作：`src/kohakuterrarium/builtins/plugins/compact/auto.py`。
 
 ### 設定
 
 這個外掛沒有外掛專屬 options。請透過 host 的
-[`compact:` 設定區塊](configuration.md#壓縮)設定 manager；SubAgent 的內聯
+[`compact:` 設定區塊](configuration.md#壓縮)設定 manager；SubAgent 的行內
 寫法見 [SubAgent 指南](../guides/sub-agents.md#額度和壓縮)。
 
 ### 行為
 
-每一次 LLM 呼叫之後，`post_llm_call` 都會拿 Token 用量和門檻比較。如
+每一次 LLM 呼叫之後，`post_llm_call` 都會拿 token 用量和門檻比較。如
 果超過，就呼叫 `context.compact_manager.trigger_compact()` 排程非同
 步壓縮：控制器繼續跑，summariser 在背景工作，切換發生在輪次之
 間。見
 [非阻塞壓縮](../concepts/impl-notes/non-blocking-compaction.md)。
 
-對主 Agent 而言，關閉 `compact.auto` 只會移除這個提前觸發 hook；工具結果
+對主 agent 而言，關閉 `compact.auto` 只會移除這個提前觸發 hook；工具結果
 回傳後和 turn 結束時的核心延後檢查仍然保留。SubAgent 沒有獨立的延後
 host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況下，
-`compact.enabled: false` 都會關閉自動觸發；主 Agent 上明確執行的
+`compact.enabled: false` 都會關閉自動觸發；主 agent 上明確執行的
 `/compact` 仍然可用。
 
 ### Pack 別名
 
 `auto-compact` 是一個內建 pack，展開為單一帶預設 options 的
-`compact.auto` 啟用。只要功能開啟即可的 config 可以使用
+`compact.auto` 啟用。只要功能開啟就可以的 config 可以使用
 `default_plugins: ["auto-compact"]`。
 
 ## `permgate`
 
-互動式使用者核准工具呼叫。Agent 在 output bus 上發出確認事件、等使用
+互動式使用者核准工具呼叫。agent 在 output bus 上發出確認事件、等使用
 者回覆，再依答案進行或終止。
 實作：`src/kohakuterrarium/builtins/plugins/permgate/plugin.py`。
-新安裝會為有人看著的工作階段開啟它；見[改東西前先詢問](../guides/asking-before-changes.md)。
+新安裝會為有人看著的對話開啟它；見[改東西前先詢問](../guides/asking-before-changes.md)。
 
 ### Options
 
@@ -423,14 +423,14 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 ### 行為
 
 `pre_tool_execute` 在設定的 `surface` 上發出可互動的 `confirm` 輸出
-事件，然後等待回覆。內容寫明工具（`tool`）、提問的子代理（`subagent`，生物本身時為空）、執行的資料夾（`cwd`）與每一個
+事件，然後等待回覆。內容寫明工具（`tool`）、提問的 sub-agent（`subagent`，生物本身時為空）、執行的資料夾（`cwd`）與每一個
 參數：`detail` 是文字，`args` 是 `{name, value}` 的清單；值是物件清單時
 （例如 `multi_edit` 的 `edits`）另有 `items`，每個物件各一份同樣的清單。看不見的字元與控制
 字元會寫成跳脫序列。超過 64 KB 的值會截斷：該項帶有 `truncated: true` 與
 `size`（整個值的位元組數），`detail` 在那個值的最後一行寫明，整份內容的
 `truncated` 也為 true。選項為 `allow_once`、
-`allow_session`（「這個工作階段都允許」）、`deny` 與 `never_ask`（「全部允許，之後不再問」）。
-`allow_session` 讓整個工作階段不再詢問該工具：其中每隻生物與子代理都算，恢復後也一樣，它們已經在問的也會放行。
+`allow_session`（「這段對話都允許」）、`deny` 與 `never_ask`（「全部允許，之後不再問」）。
+`allow_session` 讓整個對話不再詢問該工具：其中每隻生物與 sub-agent 都算，恢復後也一樣，它們已經在問的也會放行。
 內容裡的 `always` 說明它涵蓋什麼：該工具本身，或工具的 `allowed_as` 樣式，例如每個瀏覽器工具都是 `browser_*`。
 `never_ask` 讓[整個 KT](../guides/asking-before-changes.md) 不再詢問。其他任何結果（拒絕、取消、
 `timeout_s` 內沒有回應、bus 錯誤）都會拋 `PluginBlockError`，讓 agent
@@ -440,13 +440,13 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 直接放行。這發生在它的 `on_load` 執行之前，以及不帶 agent 載入外掛的宿主
 （例如 MCP 工具伺服器）裡。
 
-子代理遵循父 agent 的把關：問題在父 agent 的輸出上出現，並寫明是哪個子代理。
+sub-agent 遵循父 agent 的把關：問題在父 agent 的輸出上出現，並寫明是哪個 sub-agent。
 父 agent 沒有 output router 時會拒絕該呼叫。見
-[父代理的策略](../guides/sub-agents.md#父代理的策略)。
+[父 agent 的策略](../guides/sub-agents.md#父-agent-的策略)。
 
 由帶 permgate 的生物衍生出來的生物（`group_add_node`）也執行 permgate，它再衍生的也一樣。它以衍生當下衍生者的
 選項為起點，即使自身設定沒有啟用 permgate。自身設定只能更嚴格：只有兩邊都放行
-的工具才不詢問，`timeout_s` 取較短的一方。「這個工作階段都允許」屬於工作階段，對它同樣有效。問題出現在
+的工具才不詢問，`timeout_s` 取較短的一方。「這段對話都允許」屬於對話，對它同樣有效。問題出現在
 衍生的生物自己的輸出上，生物清單會顯示它在等待。沒有人能回答時，呼叫
 會等到 `timeout_s` 到時為止。沒有 permgate 的衍生者不傳遞任何設定。由使用者啟動的
 生物不受影響。
@@ -454,7 +454,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 使用者在一隻生物上打開或關掉它時，它把這記成使用者為這隻生物和它衍生的生物所做的選擇：打開時，整個 KT 都不問它也會問，
 直到你再次選擇都不問；關掉時，正在詢問的呼叫也會放行。見[單一生物](../guides/asking-before-changes.md#單一生物)。
 
-網頁 UI 與 TUI 把核准渲染成輸出流上的內聯提示詞；CLI 也透過同一個
+網頁 UI 與 TUI 把核准渲染成輸出流上的行內提示詞；CLI 也透過同一個
 output bus 出場，並經由 input loop 回覆。沒有使用者介面的無頭部署應該
 關掉 permgate 或設 `timeout_s`，讓沒人回應的呼叫被拒絕，而不是一直等。模型會被告知當時沒有人能回答。
 一輪在等待回答時因自己的 `timeout` 結束，`TurnResult.error` 與 `TurnTimeoutError`
@@ -472,7 +472,7 @@ plugins:
 
 ## `ui.apps`
 
-加入 `canvas` 工具：agent 在網頁介面的 canvas 上製作網頁（互動的 HTML）、文件、程式碼與圖片，每次修改都是一個版本。行內 UI 不夠用時，用網頁這個整頁的方式。工具、它的指引與它在 `## Presenting your answer` 裡的部分，只有在連著的用戶端畫得出 `kt.app` 時模型才看得到；在 `tools:` 裡寫一個 `canvas` 項目，工具就在每個用戶端都保留，沒寫的選項沿用這裡的。實作：`src/kohakuterrarium/builtins/plugins/apps/plugin.py` 與 `src/kohakuterrarium/builtins/tools/canvas/tool.py`。
+加入 `canvas` 工具：agent 在網頁介面的 canvas 上製作網頁（互動的 HTML）、文件、程式碼與圖片，每次修改都是一個版本。行內 UI 不夠用時，用網頁這個整頁的方式。工具、它的指引與它在 `## Presenting your answer` 裡的部分，只有在連著的 client 畫得出 `kt.app` 時模型才看得到；在 `tools:` 裡寫一個 `canvas` 項目，工具就在每個 client 都保留，沒寫的選項沿用這裡的。實作：`src/kohakuterrarium/builtins/plugins/apps/plugin.py` 與 `src/kohakuterrarium/builtins/tools/canvas/tool.py`。
 
 ### Options
 
@@ -499,7 +499,7 @@ plugins:
 
 ### 行為
 
-- 連著的用戶端回報 `kt.ui` 時（送出 `client_hello` 後的網頁介面、Rich CLI 與 TUI），外掛在 `## Presenting your answer` 加入行內元件的部分：各元件何時使用、寫法、常用元件的屬性與一個範例。較少用的元件（`accordion`、`timeline`、`tree`、`gallery`、`quiz`、`timer`、`html`……）只用一行列出名稱；`info("ui:<name>")` 回傳它們的屬性與範例。模型不能呼叫 `info` 時，每個元件都會完整寫出。無頭的生物不會得到這個部分。
+- 連著的 client 回報 `kt.ui` 時（送出 `client_hello` 後的網頁介面、Rich CLI 與 TUI），外掛在 `## Presenting your answer` 加入行內元件的部分：各元件何時使用、寫法、常用元件的屬性與一個範例。較少用的元件（`accordion`、`timeline`、`tree`、`gallery`、`quiz`、`timer`、`html`……）只用一行列出名稱；`info("ui:<name>")` 回傳它們的屬性與範例。模型不能呼叫 `info` 時，每個元件都會完整寫出。無頭的生物不會得到這個部分。
 - 區塊的讀法很寬容，一個錯誤只影響它所在的部分（見[區塊可以怎麼寫](../guides/chat-widgets.md#區塊可以怎麼寫)）。有部分沒有送達使用者，或區塊沒有 `</ui>` 時，下一次模型請求會帶一則註記說明，並附上相關元件的屬性（與一個範例）。
 - 按鈕或表單的 `send` 會把文字作為使用者的下一則訊息送出。
 
@@ -514,7 +514,7 @@ plugins:
 
 ## `ui.view`
 
-提供 `adjust_view` 工具：agent 對送出訊息的那個 web UI 視窗中的某個檢視提出修改，例如在 Trace 分頁上「只顯示錯誤」。使用者在該視窗套用之前什麼都不會改變；工具回傳實際發生的結果。只有在已連線的用戶端會渲染 `kt.view` 時，模型才看得到這個工具及其說明。實作：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 與 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
+提供 `adjust_view` 工具：agent 對送出訊息的那個 web UI 視窗中的某個檢視提出修改，例如在 Trace 分頁上「只顯示錯誤」。使用者在該視窗套用之前什麼都不會改變；工具回傳實際發生的結果。只有在已連線的 client 會渲染 `kt.view` 時，模型才看得到這個工具及其說明。實作：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 與 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
 
 此外掛**預設關閉**。在 `plugins:` 中加一項，或在聊天輸入 `/plugin enable ui.view`。
 
@@ -537,9 +537,9 @@ plugins:
 - 兩個視窗的輸入併入同一輪時，兩個視窗都擁有該提議；先回答的生效。
 - 重新生成與編輯開啟的輪次沒有新訊息，工具在那裡回答 `unavailable`。
 - 生物不會得知使用者的「復原」；它的下一個提議會以 `stale` 回答並附上目前狀態。
-- 連線到同一隻生物的視窗彼此信任。發起請求的視窗由用戶端辨識，伺服器並不強制，所以其他已連線的用戶端也可能回答列出或提議。
-- 只要有任何已連線的用戶端會繪製 `kt.view`，工具就會提供。從不繪製它的用戶端（終端機）送出的訊息，會在 5 秒的列出等待後得到 "no window answered"。
-- 列出、提議與回覆像其他 widget 一樣記錄在工作階段中。不保留的是之後再套用某個提議的方式：重播的提議會被隱藏，也無法回答。
+- 連線到同一隻生物的視窗彼此信任。發起請求的視窗由 client 辨識，伺服器並不強制，所以其他已連線的 client 也可能回答列出或提議。
+- 只要有任何已連線的 client 會繪製 `kt.view`，工具就會提供。從不繪製它的 client（終端機）送出的訊息，會在 5 秒的列出等待後得到 "no window answered"。
+- 列出、提議與回覆像其他 widget 一樣記錄在對話中。不保留的是之後再套用某個提議的方式：重播的提議會被隱藏，也無法回答。
 
 ### 範例
 
@@ -568,7 +568,7 @@ slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生�
 每隻生物一個互動式 Chromium，由六個工具驅動（`browser_navigate`、
 `browser_snapshot`、`browser_act`、`browser_screenshot`、`browser_tabs`、
 `browser_eval`；見[內建項目](builtins.md#browser)）。外掛提供這些工具、擁有瀏覽器
-工作階段（與生物的子代理共用），並在生物停止、外掛卸載或在執行期間被停用時關閉它。
+對話（與生物的 sub-agent 共用），並在生物停止、外掛卸載或在執行期間被停用時關閉它。
 所有生物都有這個外掛，在**設定 > 電腦和瀏覽器**開啟瀏覽器後才看得到；見
 [瀏覽器](../guides/browser.md#開啟)。
 實作：`src/kohakuterrarium/builtins/plugins/browser/plugin.py`；執行期在
@@ -604,8 +604,8 @@ slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生�
   `close_browser` 會丟掉它；下一次呼叫會啟動新的，並說明狀態已遺失。停止、卸載與
   執行期停用則會永久關閉：之後的呼叫會失敗，不會重新啟動。外掛放手的瀏覽器（修改
   option、停用）還在關閉時，絕不會啟動新的瀏覽器。不再回應的瀏覽器會連同它啟動的
-  所有程序一起被強制結束。
-- **網路。** 所有流量都經過工作階段擁有的過濾代理，每一跳、每個子資源、彈出視窗與
+  所有 process 一起被強制結束。
+- **網路。** 所有流量都經過對話擁有的過濾代理，每一跳、每個子資源、彈出視窗與
   WebSocket 都會被判斷。loopback 與私有位址預設放行，可用 option 關閉；本機上
   KohakuTerrarium 自己的伺服器埠預設放行，關閉 `allow_host_api` 或啟用沒有
   `host_api: allow` 的 sandbox 時拒絕；link-local 位址
@@ -654,7 +654,7 @@ plugins:
       walltime_budget: [300, 600]
 ```
 
-## 另見
+## 延伸閱讀
 
 - [外掛](../guides/plugins.md)：怎麼寫自己的外掛。
 - [外掛 hook](plugin-hooks.md)：每個 hook 收到什麼、回傳什麼。

@@ -42,7 +42,7 @@ tags:
   `tests/conftest.py` 對每個測試套用 `kohakuterrarium.testing.llm_seam`，
   所有取得供應商的途徑（`LLM_FACTORY_TARGETS`）都給出 `ScriptedLLM`。
   能傳 `llm=` 就傳；測試供應商類別本身的測試標上
-  `@pytest.mark.real_llm_provider`。其他一切都是真的（工作階段儲存、
+  `@pytest.mark.real_llm_provider`。其他一切都是真的（對話儲存、
   引擎、lab client）。
 - **同一個故事的下一步，加進它的 journey。** 不同的故事就寫成另一個
   測試，這樣一處失敗不會蓋住其他的。
@@ -73,7 +73,7 @@ pytest --no-header -q                     # 安靜一點
 
 ## 需要瀏覽器的測試
 
-大多數瀏覽器測試不需要瀏覽器：工作階段由一個實作真實 driver 協定的 scripted
+大多數瀏覽器測試不需要瀏覽器：session 由一個實作真實 driver 協定的 scripted
 driver（`tests/helpers/browser/driver.py`）驅動。少數幾個會透過 Playwright
 跑真正的 Chromium，對象是 loopback 上的 fixture 站台
 （`tests/helpers/browser/site.py`，頁面在 `tests/fixtures/browser/site/`）：
@@ -82,8 +82,8 @@ driver（`tests/helpers/browser/driver.py`）驅動。少數幾個會透過 Play
   外掛與 scripted LLM 的真實 agent，依序導覽、快照、成批動作、回答對話框、在新分頁
   裡操作、上傳、下載、截圖、執行腳本、撞上網路政策、在動作途中被中斷、在執行期間
   停用再啟用，最後停止；測試檢查 fixture 伺服器的狀態、磁碟上的檔案，以及沒有任何
-  Chromium 程序殘留。
-- `tests/unit/browser/driver/test_driver.py`：真實工作階段背後的 Playwright driver。
+  Chromium process 殘留。
+- `tests/unit/browser/driver/test_driver.py`：真實對話背後的 Playwright driver。
   `browser/driver/playwright.py` 的覆蓋率來自這裡。
 - `tests/unit/browser/page/test_hidden.py`：在真實頁面裡跑隱藏文字偵測。
 
@@ -193,7 +193,7 @@ assert "hi" in next(iter(results.values())).get_text_output()
 `executor`、`registry`、`router`、`session`。`env.inject(text)`
 會呼叫模型一次：推一個 user-input 事件進去、從 scripted LLM
 串流、剖析 tool/command 事件、透過 executor 啟動工具、
-其餘的路由到 `OutputRouter`。工具的結果不會送回模型；要跑完整一輪，用
+其餘的 route 到 `OutputRouter`。工具的結果不會送回模型；要跑完整一輪，用
 `Agent.build(config, llm=ScriptedLLM([...]))`。要用原始事件就用
 `env.inject_event(TriggerEvent(...))`。
 
@@ -257,7 +257,7 @@ er.assert_before("tool_complete", "channel_message")
 - **用 `ScriptedLLM`，別用供應商層的 mock。** 不要
   monkey-patch `httpx` 或 OpenAI SDK。Scripted LLM 坐在
   `LLMProvider` 協定的界線上，這正是控制器跟它互動的那個點。
-- **測試裡不要用工作階段儲存，除非你就是在測持久化。**
+- **測試裡不要用對話儲存，除非你就是在測持久化。**
   預設 harness 會跳過 `SessionStore`。如果是 CLI integration
   test 要呼叫 `kt run`，加 `--no-session`（或對應選項）。
 - **清乾淨。** Pytest fixture 應該每個測試建一隻 agent 然後拆掉。
@@ -266,7 +266,7 @@ er.assert_before("tool_complete", "channel_message")
   不同的 `with_session(...)` key，或在 `yield` 風格的 fixture
   裡清掉。
 - **不碰真的網路。** `tests/conftest.py` 會擋住這台電腦以外的所有位址。
-  HTTP 請求請用 loopback 上的伺服器，或用戶端的 transport 來回答。
+  HTTP 請求請用 loopback 上的伺服器，或 client 的 transport 來回答。
 
 ## 測試放在哪
 
@@ -290,19 +290,19 @@ er.assert_before("tool_complete", "channel_message")
 
 - `tests/e2e/machines/test_journey.py`：`{programmatic, HTTP+WS} ×
   多節點`，驅動兩個真實的 lab worker（透過 `RealLabWorker`
-  在程序內）跑完整個網頁介面：衍生、chat、跨節點
+  在 process 內）跑完整個網頁介面：衍生、chat、跨節點
   connect、熱插拔、close、列舉 saved、恢復、cluster resume。
 - `tests/e2e/python/test_studio.py`、`tests/e2e/python/test_terrarium.py`：直接驅動
   Studio + Terrarium API 的程式化 journey。
 - `tests/e2e/page/test_page.py`：在真實伺服器上，用 Chromium 開啟真正的頁面。
 - `tests/e2e/command/test_kt_command.py`：`kt` 指令，從市集一路到得到回答。
-- `tests/e2e/machines/test_host_killed.py`：真正的主機與 worker 程序，途中主機被強制結束。
+- `tests/e2e/machines/test_host_killed.py`：真正的主機與 worker process，途中主機被強制結束。
 - `tests/e2e/server/test_creature.py`：單一生物的網頁介面 HTTP+WS 表面。
 
 ## 測試多節點程式碼
 
 多節點程式碼（Lab adapter、`MultiNodeTerrariumService`、
-工作階段同步、cluster fold）至少需要一個 worker 才有意義。
+對話同步、cluster fold）至少需要一個 worker 才有意義。
 三種 pattern：
 
 ### Unit：`_FakeNode` / `_RecordingNode`
@@ -329,7 +329,7 @@ transport 連到真正的 `HostEngine`。
 雖說「真的 lab」，但它共用測試的 event loop，所以 breakpoint
 仍然會中。
 
-要做完全生產級的隔離（獨立程序），`_lab_harness.py` 也有
+要做完全生產級的隔離（獨立 process），`_lab_harness.py` 也有
 subprocess 啟動的變體，multinode journey 用它來驗證 Win32
 process 邊界與 signal handling。
 
@@ -349,7 +349,7 @@ process 邊界與 signal handling。
   不打真的 LLM），每個都要遠低於一秒。大部分測試都應該長這樣。
 - **Integration tests** 同時跑兩個以上的子系統，例如控制器
   的回饋迴圈配上真的 executor 與真的工具。可以碰檔案系統、用
-  真的工作階段儲存，但還是該在個位數秒內跑完。
+  真的對話儲存，但還是該在個位數秒內跑完。
 - **測量**與打真實服務的執行不屬於測試套件，它們是 `tests/manual/`
   裡的腳本。
 
@@ -370,7 +370,7 @@ Import 順序遵循 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/bl
 
 ## 測量啟動時間
 
-設定 `KT_STARTUP_TRACE=<檔案>.jsonl` 之後，KT 的每個程序都會把啟動過程中的各個時間點寫進自己的檔案
+設定 `KT_STARTUP_TRACE=<檔案>.jsonl` 之後，KT 的每個 process 都會把啟動過程中的各個時間點寫進自己的檔案
 （`<檔案>.<pid>.jsonl`），每行一筆 JSON。沒有設定時什麼都不寫；寫入出錯也不會影響啟動。
 
 ```powershell
@@ -379,11 +379,11 @@ $env:KT_STARTUP_ORIGIN_NS = python -c "import time; print(time.time_ns())"
 kt web
 ```
 
-每行包含 `event`、`surface`、`pid`、`ppid`、同一次啟動的所有程序共用的 `run_id`，以及
-`startup_ms`，也就是從 `KT_STARTUP_ORIGIN_NS` 起算的時間。沒有這個變數時，會從第一個程序載入
+每行包含 `event`、`surface`、`pid`、`ppid`、同一次啟動的所有 process 共用的 `run_id`，以及
+`startup_ms`，也就是從 `KT_STARTUP_ORIGIN_NS` 起算的時間。沒有這個變數時，會從第一個 process 載入
 追蹤模組時起算，不包含 Python 本身的啟動時間。請看該介面的最後一個時間點，例如
 `api_lifespan_ready` 或 `desktop_server_ready`，不要只看 `parser_ready`：移到解析參數之後的
-import 仍然要花時間。只有在同一台機器、相同設定下的結果才能互相比較。
+import 仍然要花時間。只有在同一台電腦、相同設定下的結果才能互相比較。
 
 ## 實作後檢查清單
 

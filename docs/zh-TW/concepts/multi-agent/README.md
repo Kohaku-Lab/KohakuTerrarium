@@ -1,33 +1,33 @@
 ---
-title: 多代理系統
-summary: 什麼時候用子代理，什麼時候用好幾隻生物，以及兩者怎麼運作。
+title: 多 agent 系統
+summary: 什麼時候用 sub-agent，什麼時候用好幾隻生物，以及兩者怎麼運作。
 tags:
   - concepts
   - multi-agent
   - overview
 ---
 
-# 多代理系統
+# 多 agent 系統
 
 要讓好幾個 agent 一起工作有兩種方法，解決的問題不同。用生態瓶之前，先看看你需要的是哪一種。
 
 <a id="縱向-單體式"></a>
 
-## 一隻生物帶著子代理
+## 一隻生物帶著 sub-agent
 
 ```
       主生物
        /   |   \
-    子代理  子代理  子代理
+    sub-agent  sub-agent  sub-agent
     (規劃)  (實作)  (審查)
 ```
 
-一隻生物把工作分給子代理，每個子代理有自己的上下文和提示詞。你只看到一個對話。
+一隻生物把工作分給 sub-agent，每個 sub-agent 有自己的 context 和提示詞。你只看到一個對話。
 
 Claude Code 和大多數寫程式用的 agent 都是這一種。
 
 - **什麼時候用：** 工作可以分成幾步，而你不想讓每一步的細節塞滿同一個對話。
-- **怎麼用：** 寫在設定的 `subagents:` 裡，生物會用名稱呼叫它們。見[子代理](../modules/sub-agent.md)。
+- **怎麼用：** 寫在設定的 `subagents:` 裡，生物會用名稱呼叫它們。見[sub-agent](../modules/sub-agent.md)。
 
 <a id="橫向-模組式"></a>
 
@@ -51,7 +51,7 @@ CrewAI、AutoGen、MetaGPT 是這一種。
 
 ## 怎麼選
 
-**先試子代理。** 大多數時候，你要的只是不讓上下文混在一起，或一個專門的提示詞，子代理就夠了。
+**先試 sub-agent。** 大多數時候，你要的只是不讓 context 混在一起，或一個專門的提示詞，sub-agent 就夠了。
 
 真的需要**不同的生物**合作，而且誰把什麼交給誰已經很清楚時，再用生態瓶。
 
@@ -63,7 +63,7 @@ CrewAI、AutoGen、MetaGPT 是這一種。
 
 什麼時候用接線、什麼時候用頻道，依條件分流怎麼寫比較好，還在摸索，見 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
-KT 不會替你選，兩種也可以混用：生態瓶裡的生物一樣可以有子代理。
+KT 不會替你選，兩種也可以混用：生態瓶裡的生物一樣可以有 sub-agent。
 
 <a id="執行期資源session頻道drive"></a>
 
@@ -73,11 +73,11 @@ KT 不會替你選，兩種也可以混用：生態瓶裡的生物一樣可以�
 
 | 東西 | 引擎負責 | 生物或你的程式負責 |
 |---|---|---|
-| [工作階段](../modules/session-and-environment.md) | 保存歷史，團隊合併或分開時記住來源 | 記下的內容有什麼意義 |
+| [對話](../modules/session-and-environment.md) | 保存歷史，團隊合併或分開時記住來源 | 記下的內容有什麼意義 |
 | [頻道](../modules/channel.md) | 誰聽得到，把訊息送到 | 訊息是什麼意思，要不要做什麼 |
-| [驅力](drive.md) | 是誰的、交給誰、什麼時候可以做、當機後接著送 | 要達成什麼、怎麼做 |
+| [Drive](drive.md) | 是誰的、交給誰、什麼時候可以做、當機後接著送 | 要達成什麼、怎麼做 |
 
-驅力是一件交給生物、要做好幾輪的事。沒有驅力的生物也完全正常。
+Drive 是一件交給生物、要做好幾輪的事。沒有 Drive 的生物也完全正常。
 
 <a id="這一節有什麼"></a>
 
@@ -86,9 +86,9 @@ KT 不會替你選，兩種也可以混用：生態瓶裡的生物一樣可以�
 - [生態瓶](terrarium.md)：執行一組生物的引擎。
 - [特權節點](privileged-node.md)：可以改變整個團隊的生物；配方裡的 `root:` 就是其中一種。
 - [動態圖](dynamic-graph.md)：團隊在執行中合併和分開，以及恢復時會回來什麼。
-- [驅力](drive.md)：怎麼保存、怎麼送給生物、誰能修改。
+- [Drive](drive.md)：怎麼保存、怎麼送給生物、誰能修改。
 
 ## 延伸閱讀
 
-- [子代理](../modules/sub-agent.md)：一隻生物怎麼把事情交出去。
+- [sub-agent](../modules/sub-agent.md)：一隻生物怎麼把事情交出去。
 - [頻道](../modules/channel.md)：生物怎麼互相說話。
