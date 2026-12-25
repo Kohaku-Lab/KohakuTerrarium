@@ -117,9 +117,6 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         note.wait_for(timeout=SHOWN)
         page.set_viewport_size({"width": 1280, "height": 860})
 
-        page.locator("[data-test=creature-copy]").click()
-        note.wait_for(state="hidden", timeout=SHOWN)
-
         def says(what: str) -> None:
             """Write what it is for; the page keeps it by itself."""
             page.locator("[data-test=design-about]").click(timeout=SHOWN)
@@ -128,7 +125,17 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
 
         about = page.locator("[data-test=design-about]")
         assert about.inner_text() == "Helps the crew."
+
+        # What is typed while the copy is made is in the copy.
+        held = []
+        page.route("**/creatures/helper/copy", held.append)
+        page.locator("[data-test=creature-copy]").click()
+        while not held:
+            page.wait_for_timeout(20)
+        made = held[0].fetch()
         says("Helps me.")
+        held[0].fulfill(response=made)
+        note.wait_for(state="hidden", timeout=SHOWN)
 
         mine = project / "creatures" / "helper"
         wait_until_sync(
@@ -136,6 +143,7 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
             what="the saved copy",
             timeout=SHOWN / 1000,
         )
+        assert "Helps the crew." in _read(helper / "config.yaml")
 
         # A save the disk refuses is said, and nothing typed is lost.
         config, kept = mine / "config.yaml", mine / "kept"

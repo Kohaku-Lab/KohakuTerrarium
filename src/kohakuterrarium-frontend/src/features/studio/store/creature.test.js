@@ -290,6 +290,20 @@ describe("creature store — local draft autosave", () => {
     expect(localStorage.getItem("studio:draft:creature:alpha")).toBeNull()
   })
 
+  it("has what was typed just before it was left, also for another creature", async () => {
+    creatureAPI.load.mockImplementation(async (name) => ({ ...FIXTURE, name, path: `/ws/${name}` }))
+    const s = useStudioCreatureStore()
+    await s.load("alpha")
+    s.patch("description", "typed last")
+    const beta = s.load("beta")
+    expect(s.saved).toBeNull()
+    await beta
+    expect(s.config.description).toBe("a test")
+    s.close()
+    await s.load("alpha")
+    expect(s.config.description).toBe("typed last")
+  })
+
   it("keeps the drafts of two creatures of one name apart", async () => {
     const copy = { ...FIXTURE, path: "/home/me/creatures/alpha" }
     const s = useStudioCreatureStore()
