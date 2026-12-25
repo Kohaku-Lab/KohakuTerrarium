@@ -170,9 +170,18 @@ class KtuiOutput(BaseOutputModule):
     def on_widget_close(self, event: OutputEvent) -> None:
         """A legacy widget closed with no legacy event; the payload says why."""
         question, close = event.update_target or event.id, event.payload
+        own = False
+        if said_as := str(close.get("input_id") or ""):
+            own = self.view.is_queued(said_as)
+            self._held.pop(said_as, None)
+            self._shown.add(said_as)
+            self.view.unqueue(said_as)
         if close.get("reason") == "replied" and close.get("action_id"):
             self.shell.interactions.answered(
-                question, str(close["action_id"]), dict(close.get("values") or {})
+                question,
+                str(close["action_id"]),
+                dict(close.get("values") or {}),
+                own=own,
             )
             return
         self.shell.interactions.supersede(
@@ -268,7 +277,6 @@ class KtuiOutput(BaseOutputModule):
     async def on_rejoin(self, events: list[dict]) -> bool:
         """The history read again after the link was gone: draws what is new. True when
         all of it was drawn, since the transcript showed something else."""
-        self.show_open()
         view, running = self.view, is_open(self.agent)
         before = view.usage
         known = {
@@ -299,6 +307,7 @@ class KtuiOutput(BaseOutputModule):
                 self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
             self._keep_children(before)
             self._questions(events)
+            self.show_open()
             return True
         view.versions = recorded.versions
         for method, args in new:
@@ -311,6 +320,7 @@ class KtuiOutput(BaseOutputModule):
             self._to_background(job_id)
         self.follow_machine()
         self._questions(events)
+        self.show_open()
         self.shell.refresh()
         return False
 
@@ -379,10 +389,8 @@ class KtuiOutput(BaseOutputModule):
                 self.shell.refresh()
             case kind if kind in INTERACTIVE:
                 self.shell.interactions.add(event, self._router, self.view)
-                self.shell.attention.approval(_question(payload))
             case "card" if event.interactive and _replyable(payload):
                 self.shell.interactions.add(event, self._router, self.view)
-                self.shell.attention.approval(_question(payload))
             case "card":
                 self.view.render("card", payload.get("title", ""), _card_body(payload))
             case "progress":
@@ -574,7 +582,9 @@ class KtuiOutput(BaseOutputModule):
                 view.render("error", headed(*said))
             case "interrupt":
                 view.traces.interrupted()
-                view.render("close_open", "interrupted")
+                by_user = md.get("stopped_by")
+                why = say("Stopped by you.") if by_user else say("interrupted")
+                view.render("close_open", why)
                 view.render("notice", stop_line(md), "attention", None)
             case "command_result":
                 view.render("markdown_notice", f"/{_command(md)}", detail, False)
@@ -630,12 +640,6 @@ class KtuiOutput(BaseOutputModule):
         value = None if payload.get("indeterminate") else payload.get("value")
         label = str(payload.get("label", "progress"))
         self.view.render("progress_update", key, label, value, payload.get("max"), done)
-
-
-def _question(payload: dict) -> str:
-    return str(
-        payload.get("question") or payload.get("title") or payload.get("text") or ""
-    )
 
 
 def _replyable(payload: dict) -> bool:

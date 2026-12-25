@@ -57,6 +57,7 @@ export const awayActions = {
     if (left.length) this._restTabs(left)
     const back = Object.keys(before).filter((tab) => !away[tab])
     if (left.length || back.length) void this._reviewWaiting()
+    if (back.length) this._sendStatesAgain()
     for (const tab of back) if (present[tab]) this._readAgain(tab)
   },
 
@@ -131,7 +132,9 @@ export const awayActions = {
 
   /** Send `message` to the creature of `tab` without its chat connection. */
   async _sendWithoutChat(tab, message, frame) {
+    const answers = this._answersBefore(tab)
     const { waiting } = await terrariumAPI.sendInput(this._instanceGraphId, tab, {
+      ...(answers.length ? { answers } : {}),
       content: frame.content,
       event_id: message.eventId,
       ...(frame.branch_view ? { branch_view: frame.branch_view } : {}),

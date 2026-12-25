@@ -280,4 +280,4 @@ function interrupt() {
 }
 </script>
 
-<style scoped src="../../chat/panel/chat-panel.css"></style>
+<style scoped src="../../chat/composer/composer-look.css"></style>

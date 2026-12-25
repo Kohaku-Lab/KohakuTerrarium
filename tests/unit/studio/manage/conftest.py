@@ -33,7 +33,7 @@ class NoteBook:
         self.follows[session.path] = always
         return self.hears
 
-    def unfollow(self, session):
+    def unfollow(self, session, *, ends=False):
         self.follows.pop(session.path, None)
 
     def saw(self, session, creatures):

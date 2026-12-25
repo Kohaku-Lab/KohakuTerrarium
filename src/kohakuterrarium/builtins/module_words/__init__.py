@@ -2,7 +2,7 @@
 
 One JSON file per language, read by the terminal UI here and by the web page
 (``scripts/vite-texts.mjs``). ``settings.moduleInfo.<type>.<name>`` says what a module
-does, ``….<option>.label``, ``.doc`` and ``.value.<value>`` speak of an option of it;
+does, a sub-agent only when it is the built-in one, ``….<option>.label``, ``.doc`` and ``.value.<value>`` speak of an option of it;
 ``settings.moduleField.<option>`` and ``settings.moduleValue.<value>`` of one that several
 modules share. English has only what is said better than in the module itself.
 """
@@ -28,11 +28,17 @@ class ModuleWords:
         self._module = module
         self._name = f"settings.moduleInfo.{module.get('type')}.{module.get('name')}"
         self._language = language
-        self._known = self._find(self._name) is not None
+        # A project or a plugin may name a sub-agent as it likes.
+        strange = (
+            module.get("type") == "subagent"
+            and (module.get("origin") or {}).get("kind") != "builtin"
+        )
+        self._known = not strange and self._find(self._name) is not None
 
     @property
     def about(self) -> str:
-        return self._find(self._name) or str(self._module.get("description") or "")
+        own = str(self._module.get("description") or "")
+        return (self._find(self._name) or own) if self._known else own
 
     def option(self, key: str, part: str) -> str | None:
         """The ``label`` or ``doc`` of an option; None: only the module itself says it."""

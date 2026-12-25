@@ -1,7 +1,10 @@
 """Unit tests for :mod:`kohakuterrarium.studio.node.attach.widget_frames`."""
 
 import asyncio
+import errno
 from types import SimpleNamespace
+
+import pytest
 
 from kohakuterrarium.builtins.kt_ui.inline_state import InlineUiStates, block_ids
 from kohakuterrarium.builtins.tools.view.adjust import AdjustViewTool
@@ -19,6 +22,7 @@ from kohakuterrarium.studio.node.attach.widget_frames import (
     handle_widget_state,
 )
 from kohakuterrarium.testing.output import OutputRecorder
+from tests.helpers.waiting import wait_until
 
 
 class _Agent:
@@ -95,6 +99,28 @@ async def test_message_edge_cases():
     assert [s["status"] for s in sent] == ["unknown", "unknown", "accepted"]
     assert agent.injected[0].context["origin"] == "renderer"
     assert agent.injected[0].context["data"] == {}
+
+
+@pytest.mark.parametrize("full", [False, True])
+async def test_a_state_is_confirmed_only_when_the_session_has_it(full):
+    agent, sent, done = _Agent(), [], []
+
+    def flush():
+        done.append(list(sent))
+        if full:
+            raise OSError(errno.ENOSPC, "No space left")
+
+    async def run(fn, *args):
+        return fn(*args)
+
+    agent.session_store = SimpleNamespace(run=run, flush=flush, path="x.kohakutr")
+    frame = {"event_id": "w1", "state": {"a": 1}, "confirm": "c1"}
+    handle_widget_state(frame, agent, None, "alice", sent.append)
+    await wait_until(lambda: done and (full or sent))
+    assert done == [[]]
+    assert [(s["status"], s["confirm"]) for s in sent] == (
+        [] if full else [("accepted", "c1")]
+    )
 
 
 async def test_state_acks_only_failures_and_skips_the_source():

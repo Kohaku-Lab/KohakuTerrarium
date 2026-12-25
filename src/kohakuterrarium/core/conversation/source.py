@@ -76,18 +76,13 @@ class PreparedHistorySource:
             ),
         )
 
-    def adopt(
-        self, agent: Any, *, preserve_identity: bool = True, copy: bool = True
-    ) -> Conversation:
+    def adopt(self, agent: Any, *, copy: bool = True) -> Conversation:
         """Install the prepared history and its coordinates on ``agent``.
 
         ``copy=False`` hands over this source's own messages: the source is used up.
         """
         candidate = copy_conversation(self.conversation) if copy else self.conversation
-        if preserve_identity:
-            agent.controller.conversation.adopt_contents(candidate)
-        else:
-            agent.controller.conversation = candidate
+        agent.controller.conversation.adopt_contents(candidate)
         agent._turn_index = self.turn_index
         agent._branch_id = self.branch_id
         agent._parent_branch_path = list(self.parent_path)

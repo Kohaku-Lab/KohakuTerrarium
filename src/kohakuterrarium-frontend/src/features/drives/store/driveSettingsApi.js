@@ -1,5 +1,5 @@
 /**
- * Drive runtime-settings HTTP wrappers — thin axios pass-throughs to
+ * Drive runtime-settings HTTP wrappers — thin pass-throughs to
  * /api/settings/drives*.
  *
  * The Settings surface is a Studio control-plane concern (design §12.2):
@@ -13,7 +13,7 @@
  * node-specific because packages install per node). Save + apply are
  * distinct operations so ``restart_required`` stays truthful.
  *
- * Re-uses the shared axios instance (per-host baseURL interceptor) via the
+ * Re-uses the shared client (which finds the active host) via the
  * default export from platform/api/api.
  */
 

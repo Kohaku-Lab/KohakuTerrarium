@@ -13,6 +13,12 @@ from kohakuterrarium.serving.desktop import server, shell_process
 from kohakuterrarium.utils import process_identity
 
 
+@pytest.fixture(autouse=True)
+def goes_on(monkeypatch):
+    """The process of these tests is not one that ends with its server."""
+    monkeypatch.setattr(server, "end_process_soon", lambda _code: None)
+
+
 @pytest.fixture
 def child(monkeypatch, tmp_path):
     """Run the child around a server of the test: its exit code and last word."""

@@ -306,5 +306,9 @@ describe("graph live store", () => {
     await live.refresh()
     expect(live.error).toBe("down")
     expect(live.model.creatures).toHaveLength(1)
+
+    // The connection tells the state again.
+    live.handleEvent({ type: "snapshot", snapshot })
+    expect(live.error).toBe("")
   })
 })

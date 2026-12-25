@@ -10,8 +10,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * Lets the answers of the chat below go on in a new session: a copy of the saved session
- * `getName()` up to that answer, which is opened and leaves the first one as it is. There
- * is no such button while `getName()` is "".
+ * `getName()` up to that answer, which is opened on the machine of the first one and leaves
+ * that as it is. There is no such button while `getName()` is "".
  */
 export function provideContinueApart(getName) {
   const { t } = useI18n()
@@ -24,8 +24,13 @@ export function provideContinueApart(getName) {
     if (busy.value || !saved) return
     busy.value = true
     try {
-      const { name } = await sessionAPI.forkAfter(saved, place)
-      const id = await tabs.createSession({ kind: "resume", sessionName: name, attachMode: "chat" })
+      const { name, on_node: onNode } = await sessionAPI.forkAfter(saved, place)
+      const id = await tabs.createSession({
+        kind: "resume",
+        sessionName: name,
+        attachMode: "chat",
+        onNode,
+      })
       if (id) {
         await instances.fetchAll()
         ElMessage.success(t("chat.row.apartDone"))

@@ -14,7 +14,7 @@ from kohakuterrarium.cli.missing_pictures import NotRepaired, ask_about
 from kohakuterrarium.cli.session_file import called, session_dir
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.session.files import normalize_session_stem
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
     request_session,
@@ -68,7 +68,9 @@ def resume_there(
         return None
     if server is None:
         print(_no_server(name, machine, refused), file=told)
-    elif away := _reach.out_of_reach(row, server.status):
+    elif row.here is None and (
+        away := _reach.out_of_reach(row.machines, server.status)
+    ):
         print(_reach.away_words(say, name, away), file=told)
     elif by_script:
         piped = '"{session}" is on {machine}, where you talk to it in a terminal; the input of this command is none.'

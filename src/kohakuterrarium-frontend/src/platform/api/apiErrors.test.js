@@ -2,26 +2,30 @@ import { describe, expect, it } from "vitest"
 
 import { apiErrorDetail } from "./apiErrors"
 
-function axiosError(detail, message = "Request failed with status code 409") {
+function requestError(detail, message = "Request failed with status code 409") {
   return Object.assign(new Error(message), { response: { status: 409, data: { detail } } })
 }
 
 describe("apiErrorDetail", () => {
-  it("prefers a string backend detail over the axios status text", () => {
-    expect(apiErrorDetail(axiosError("harness owns this conversation"))).toBe(
+  it("prefers a string backend detail over the client's status text", () => {
+    expect(apiErrorDetail(requestError("harness owns this conversation"))).toBe(
       "harness owns this conversation",
     )
   })
 
   it("unwraps an object detail via message/error/code only when non-empty strings", () => {
-    expect(apiErrorDetail(axiosError({ message: "conflict" }))).toBe("conflict")
-    expect(apiErrorDetail(axiosError({ error: "stale branch" }))).toBe("stale branch")
-    expect(apiErrorDetail(axiosError({ code: "E_HISTORY" }))).toBe("E_HISTORY")
+    expect(apiErrorDetail(requestError({ message: "conflict" }))).toBe("conflict")
+    expect(apiErrorDetail(requestError({ error: "stale branch" }))).toBe("stale branch")
+    expect(apiErrorDetail(requestError({ code: "E_HISTORY" }))).toBe("E_HISTORY")
     // Never "[object Object]": unusable fields fall back to the error text.
-    expect(apiErrorDetail(axiosError({ message: 42 }))).toBe("Request failed with status code 409")
-    expect(apiErrorDetail(axiosError({ message: "" }))).toBe("Request failed with status code 409")
-    expect(apiErrorDetail(axiosError({}))).toBe("Request failed with status code 409")
-    expect(apiErrorDetail(axiosError({ loc: ["body"], type: "missing" }))).toBe(
+    expect(apiErrorDetail(requestError({ message: 42 }))).toBe(
+      "Request failed with status code 409",
+    )
+    expect(apiErrorDetail(requestError({ message: "" }))).toBe(
+      "Request failed with status code 409",
+    )
+    expect(apiErrorDetail(requestError({}))).toBe("Request failed with status code 409")
+    expect(apiErrorDetail(requestError({ loc: ["body"], type: "missing" }))).toBe(
       "Request failed with status code 409",
     )
   })
@@ -32,18 +36,18 @@ describe("apiErrorDetail", () => {
       { loc: ["body", "turn_index"], msg: "Input should be a valid integer", type: "int_parsing" },
       { loc: ["body"], type: "value_error" },
     ]
-    expect(apiErrorDetail(axiosError(detail))).toBe(
+    expect(apiErrorDetail(requestError(detail))).toBe(
       "Field required; Input should be a valid integer",
     )
-    expect(apiErrorDetail(axiosError([]))).toBe("Request failed with status code 409")
+    expect(apiErrorDetail(requestError([]))).toBe("Request failed with status code 409")
   })
 
   it("falls back to the thrown error's message without a detail", () => {
     expect(apiErrorDetail(new Error("Request failed with status code 500"))).toBe(
       "Request failed with status code 500",
     )
-    expect(apiErrorDetail(axiosError(null))).toBe("Request failed with status code 409")
-    expect(apiErrorDetail(axiosError(""))).toBe("Request failed with status code 409")
+    expect(apiErrorDetail(requestError(null))).toBe("Request failed with status code 409")
+    expect(apiErrorDetail(requestError(""))).toBe("Request failed with status code 409")
   })
 
   it("handles plain strings and non-error values", () => {

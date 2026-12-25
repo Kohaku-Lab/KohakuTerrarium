@@ -11,7 +11,7 @@ from kohakuterrarium.errors import (
     NotFoundError,
     WorkspaceFileError,
 )
-from kohakuterrarium.session.machines import MACHINE_KEYS, workers_of
+from kohakuterrarium.session.machines.holder import MACHINE_KEYS, workers_of
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,

@@ -13,7 +13,7 @@ from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.deleted_channels import DeletedChannel
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts
 from kohakuterrarium.terrarium.multi_node.group.settle import settle
-from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.record import changing_teams, record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
 
@@ -120,7 +120,7 @@ async def remove_channel(
 ) -> TopologyDelta:
     """Remove the channel; parts that only it held together are apart afterwards."""
     record = record_of(service)
-    async with service._cluster_lock():
+    async with changing_teams(service):
         team = record.team_of(service, graph_id)
         absent = team - graph_homes(service).keys() - {graph_id}
         whole = await gather_parts(service, team) if absent else []

@@ -11,7 +11,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Invalid key in {field}: {key}": (
         "`{field}` 裡有不能用的鍵：{key}",
         "`{field}` 里有不能用的键：{key}",
-        "`{field}` に使えないキーがあります: {key}",
+        "`{field}` に使えないキーがあります：{key}",
         "`{field}`에 쓸 수 없는 키가 있습니다: {key}",
         "`{field}` hat einen ungültigen Schlüssel: {key}",
     ),
@@ -32,16 +32,16 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Unknown key in spawn: {names}": (
         "`spawn` 裡有 KT 不認得的鍵：{names}",
         "`spawn` 里有 KT 不认得的键：{names}",
-        "`spawn` に KT の知らないキーがあります: {names}",
+        "`spawn` に KT の知らないキーがあります：{names}",
         "`spawn`에 KT가 모르는 키가 있습니다: {names}",
         "In `spawn` steht etwas, das KT nicht kennt: {names}",
     ),
     "'skill_mode' was replaced by 'tool_doc_mode'.\n  dynamic -> standard   (the default; you can delete the key)\n  static  -> full\nPer-tool override: {example}": (
         "`skill_mode` 現在叫 `tool_doc_mode`。\n  dynamic -> standard   （預設值，可以刪掉這個鍵）\n  static  -> full\n只改一個工具：{example}",
         "`skill_mode` 现在叫 `tool_doc_mode`。\n  dynamic -> standard   （默认值，可以删掉这个键）\n  static  -> full\n只改一个工具：{example}",
-        "`skill_mode` は `tool_doc_mode` に変わりました。\n  dynamic -> standard   （既定値なので、キーを消せます）\n  static  -> full\nツールごとに変えるには: {example}",
+        "`skill_mode` は `tool_doc_mode` に変わりました。\n  dynamic -> standard   （既定値なので、キーを消せます）\n  static  -> full\nツールごとに変えるには：{example}",
         "`skill_mode`는 `tool_doc_mode`로 바뀌었습니다.\n  dynamic -> standard   (기본값이라 키를 지워도 됩니다)\n  static  -> full\n도구 하나만 바꾸려면: {example}",
-        "`skill_mode` heißt jetzt `tool_doc_mode`.\n  dynamic -> standard   (die Vorgabe; der Schlüssel kann weg)\n  static  -> full\nNur für ein Werkzeug: {example}",
+        "`skill_mode` heißt jetzt `tool_doc_mode`.\n  dynamic -> standard   (der Standard; der Schlüssel kann weg)\n  static  -> full\nNur für ein Werkzeug: {example}",
     ),
     "Invalid doc_mode {given} for {place}. Expected one of: {known}": (
         "{place} 的 `doc_mode` 不能是 {given}，可以是 {known}",
@@ -104,7 +104,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Invalid skill-settings.yaml: {why}": (
         "無法解讀 skill-settings.yaml：{why}",
         "无法解读 skill-settings.yaml：{why}",
-        "skill-settings.yaml を読み取れません: {why}",
+        "skill-settings.yaml を読み取れません：{why}",
         "skill-settings.yaml을 읽을 수 없습니다: {why}",
         "skill-settings.yaml ist nicht lesbar: {why}",
     ),

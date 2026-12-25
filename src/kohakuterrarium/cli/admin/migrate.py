@@ -17,8 +17,9 @@ from kohakuterrarium.api.auth.namespace import (
 from kohakuterrarium.api.auth.users import get_user_by_username
 from kohakuterrarium.session.files import is_session_file_name
 from kohakuterrarium.studio.persistence.moved import follow_moved
+from kohakuterrarium.studio.persistence.projects.marks import MARKS_KEY
 from kohakuterrarium.studio.persistence.projects.store import (
-    load_records,
+    load_document,
     projects_path,
     update_document,
 )
@@ -86,7 +87,8 @@ def _add_projects(user_id: int, *, dry_run: bool) -> None:
     if dry_run:
         print(f"  would add projects.json to {projects_path(user_id)}")
         return
-    shared = [one for one in load_records() if not one.get("discovered")]
+    ours = load_document()
+    shared = [one for one in ours["projects"] if not one.get("discovered")]
 
     def add(document: dict[str, Any]) -> None:
         since = [one for one in document["projects"] if not one.get("discovered")]
@@ -95,6 +97,8 @@ def _add_projects(user_id: int, *, dry_run: bool) -> None:
         known |= {one["id"] for one in added}
         found = [one for one in document["projects"] if one["id"] not in known]
         document["projects"] = [*since, *added, *found]
+        if marks := ours.get(MARKS_KEY):
+            document[MARKS_KEY] = {**marks, **(document.get(MARKS_KEY) or {})}
 
     update_document(add, user_id=user_id)
     projects_path().unlink()

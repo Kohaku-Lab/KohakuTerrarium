@@ -479,6 +479,8 @@ class TerrariumService(
         creature_id: str,
         plugin_name: str,
         enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]: ...
 
     # Module catalog (plugin / native_tool / future MCP) — uses a
@@ -784,7 +786,9 @@ class LocalTerrariumService(
             raise KeyError(f"channel {name!r} not in graph {graph_id!r}")
         store = readable_store(self._engine, graph_id) if recorded else None
         if store is not None:
-            rows = await store.run(store.get_channel_messages, name)
+            rows = await store.run(
+                lambda: store.with_decisions(store.get_channel_messages(name))
+            )
             messages = [recorded_channel_message(name, row) for row in rows]
             await add_answers(self._engine, graph_id, store, messages)
         else:
@@ -1070,9 +1074,11 @@ class LocalTerrariumService(
         creature_id: str,
         plugin_name: str,
         enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]:
         result = await _agent_toggle_plugin(
-            self._agent(creature_id), plugin_name, enabled
+            self._agent(creature_id), plugin_name, enabled, by_hand=by_hand
         )
         return {"plugin": result["name"], "enabled": result["enabled"]}
 

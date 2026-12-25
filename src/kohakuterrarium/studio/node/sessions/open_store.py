@@ -1,5 +1,6 @@
 """Find the open store of a running session by the names a client uses for it."""
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,17 @@ def open_store_entry(engine: Any, name: str) -> tuple[str, SessionStore] | None:
     ``name`` is a graph id, or the stem of the session's file. Autosession files
     are named by creature id, so the two differ.
     """
-    stores = getattr(engine, "_session_stores", {}) or {}
+    return _entry_in(getattr(engine, "_session_stores", {}) or {}, name)
+
+
+def restoring_store_entry(engine: Any, name: str) -> tuple[str, SessionStore] | None:
+    """Like :func:`open_store_entry`, of a session that is just being resumed."""
+    return _entry_in(getattr(engine, "_restoring_stores", {}), name)
+
+
+def _entry_in(
+    stores: Mapping[str, SessionStore], name: str
+) -> tuple[str, SessionStore] | None:
     store = stores.get(name)
     if store is not None and not getattr(store, "_closed", False):
         return name, store
@@ -39,4 +50,9 @@ def require_open_store(engine: Any, name: str) -> tuple[str, SessionStore]:
     return entry
 
 
-__all__ = ["SessionNotLiveError", "open_store_entry", "require_open_store"]
+__all__ = [
+    "SessionNotLiveError",
+    "open_store_entry",
+    "require_open_store",
+    "restoring_store_entry",
+]

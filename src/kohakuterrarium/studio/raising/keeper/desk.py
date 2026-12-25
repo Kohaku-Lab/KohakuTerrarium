@@ -17,6 +17,7 @@ SECTION = "raising.keeper"
 RESULT_CHARS = 600
 
 
+_TRIED = "[What the user tried with the creature since, and what it answered:]"
 _IN_USE = (
     "The creature is answering the user right now, and takes changed files when it is "
     "done. Try again when it has answered."
@@ -52,6 +53,13 @@ class KeeperDesk:
     async def keep(self) -> None:
         """Keep its files as they are now, for the user to compare and take back."""
         await self._raising.keep_before()
+
+    async def tried(self) -> str:
+        """What the user tried since the keeper last heard of the trial, or nothing."""
+        lines = []
+        for one in await self._raising.tried():
+            lines += [f"> {one['user']}", one["reply"] or "(it said nothing)", ""]
+        return "\n".join([_TRIED, *lines]).strip() if lines else ""
 
     async def note_made(self) -> None:
         await self._raising.note_made()
@@ -99,18 +107,21 @@ class KeeperDesk:
         """Give the trial one message, and tell what it did and answered."""
         if (await self._raising.look())["trial"]["busy"]:
             return ToolResult(error=_IN_USE)
+        tried = f"{found}\n\n" if (found := await self.tried()) else ""
         if fresh:
             await self._raising.start_over("trial")
         creature = await self._raising.open("trial")
         trial = (await self._raising.look())["trial"]
         if trial["fault"]:
             return ToolResult(
-                error=f"KT cannot load the changed creature: {trial['fault']}"
+                error=f"{tried}KT cannot load the changed creature: {trial['fault']}"
             )
         if not trial["current"]:
-            return ToolResult(error=_IN_USE)
+            return ToolResult(error=tried + _IN_USE)
         result = await creature.run(text, raise_on_error=False)
-        lines = [f"[{_call(one)}]" for one in result.tool_calls]
+        await self._raising.heard()
+        lines = [f"{tried}[Now your message:]"] if tried else []
+        lines += [f"[{_call(one)}]" for one in result.tool_calls]
         lines.append(result.text.strip() or "(it said nothing)")
         if not result.ok:
             lines.append(f"The turn ended with {result.status}: {result.error or ''}")

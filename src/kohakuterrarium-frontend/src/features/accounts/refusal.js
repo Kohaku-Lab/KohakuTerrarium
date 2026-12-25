@@ -1,7 +1,7 @@
 import "@/platform/i18n/accountsTexts"
 
 import { apiErrorDetail } from "@/platform/api/apiErrors"
-import { messages } from "@/platform/i18n/locales"
+import { hasText } from "@/platform/i18n/locales"
 
 /** Codes with the text of another one. */
 const SAME = { invitation_race: "invitation_invalid" }
@@ -16,5 +16,5 @@ function codeOf(detail) {
 export function refusalText(err, t, fallback) {
   const detail = err?.response?.data?.detail
   const key = `refusal.${codeOf(detail)}`
-  return key in messages.en ? t(key, detail) : apiErrorDetail(err, fallback)
+  return hasText(key) ? t(key, detail) : apiErrorDetail(err, fallback)
 }

@@ -7,7 +7,7 @@ export default {
     "driveSettings.notLoaded": "These settings could not be loaded",
     "driveSettings.again": "Try again",
     "driveSettings.broken": "The settings file cannot be read",
-    "driveSettings.broken.hint": "You see the usual values. Changing one writes the file anew.",
+    "driveSettings.broken.hint": "You see the default values. Changing one writes a new file.",
     "driveSettings.on": "Creatures may have Drives",
     "driveSettings.afterRestart": "Saved. It takes effect the next time KohakuTerrarium starts.",
     "driveSettings.notApplied": "Saved, but the creatures at work do not follow it yet.",
@@ -141,10 +141,11 @@ export default {
     "driveSettings.field.evidence_max_bytes": "完了の証拠",
     "driveSettings.wake": "自動で始まる",
     "driveSettings.wake.hint":
-      "開始時刻も待つ相手もない待機中のドライブはすぐに始まります。オフのときは、だれかが再開するまで待ちます。",
+      "開始時刻も待つ相手もない待機中のドライブはすぐに始まります。オフのときは、誰かが再開するまで待ちます。",
     "driveSettings.kind.goal": "目標",
     "driveSettings.kind.generic": "そのほかの作業",
-    "driveSettings.twice": "この種類を複数のパッケージが提供しています。どれかを外すと使えます。",
+    "driveSettings.twice":
+      "この種類を複数のパッケージが提供しています。どれかを削除すると使えます。",
     "driveSettings.loadFailed": "このマシンで読み込めませんでした：{error}",
   },
   ko: {
@@ -159,7 +160,7 @@ export default {
     "driveSettings.afterRestart": "저장했습니다. 다음에 KohakuTerrarium을 시작할 때 적용됩니다.",
     "driveSettings.notApplied": "저장했지만 실행 중인 크리처에는 아직 적용되지 않았습니다.",
     "driveSettings.changedElsewhere":
-      "이 설정이 방금 다른 곳에서 바뀌었습니다. 지금 값을 보여 주니 다시 바꿔 주세요.",
+      "이 설정이 방금 다른 곳에서 바뀌었습니다. 지금 값을 표시했으니 다시 변경하세요.",
     "driveSettings.amounts": "한 번에 몇 개까지",
     "driveSettings.retry": "실패한 뒤",
     "driveSettings.sizes": "최대 크기(바이트)",
@@ -177,7 +178,7 @@ export default {
     "driveSettings.field.evidence_max_bytes": "완료 증거",
     "driveSettings.wake": "스스로 시작",
     "driveSettings.wake.hint":
-      "시작 시각도 기다릴 것도 없는 대기 중 드라이브는 바로 시작합니다. 끄면 누군가 다시 시작할 때까지 기다립니다.",
+      "시작 시각도 기다릴 것도 없는 대기 중 드라이브는 바로 시작합니다. 끄면 누군가 재개할 때까지 기다립니다.",
     "driveSettings.kind.goal": "목표",
     "driveSettings.kind.generic": "다른 작업",
     "driveSettings.twice":

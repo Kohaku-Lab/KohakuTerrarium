@@ -56,6 +56,10 @@ run with an empty environment, because the one WSL gives names the user's own
 desktop, where a program would then open its window. WSL is no wall against a
 program that attacks the Linux kernel.
 
+A desk in Docker or WSL has a sound output that nobody hears (PulseAudio with a null
+sink, `/run/kt/sound`): without one, programs such as MuseScore do not play. A recording
+of the source `default` has what is played.
+
 `linux.docker` makes new desks of the image of this version, or else of the newest one
 there is; a desk keeps its image. `system/reader.sh` is the last stage of the image and
 the last step in WSL, so the desktop is there when only the reader of words cannot be
@@ -180,7 +184,8 @@ picture is put together from the windows of the desk alone.
 - **Without an effect.** `shared/effect.py` compares the window before and after `type`
   and `key`, here and on a Linux desktop; when nothing changed the creature gets a
   sentence, and the list goes on. On Linux `linux/hand/method.py` switches fcitx or ibus
-  to plain letters while keys are pressed.
+  to plain letters while keys are pressed. A phone is asked before `type` whether a text
+  field listens; one that was just tapped gets 0.6 seconds for it.
 - **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
   Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
   (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
@@ -306,10 +311,12 @@ desk, and outlives sessions and KohakuTerrarium.
 - **Graphics cards.** `hand/cards.py` adds up, from the counters of Windows, how long each
   program with a window drew on each card, and names those on another than the one with the
   most memory. The creature gets the two ways to choose the card in `screen.note`.
-
-  A step of one or two pixels within half a second of the user's own movement, whose input
-  Windows tells later than that, is counted and does not stop. After a stop no step is done
-  until the user presses **Go on**.
+- **Typing.** `hand/fields.py` asks UI Automation whether a field for text has the keyboard:
+  it gets characters. Any other program gets keys by their place, as Blender and MuseScore
+  read nothing else. `hand/letters.py` gives the window the keyboard of a language without
+  an input method meanwhile, if the user has one. If not, and the input method composes,
+  characters are sent, which Blender's console ignores. What changed nothing on the screen
+  is told, for `type` and for `key`.
 - **Not reached** are the questions of Windows for an administrator, which show on a desktop
   no program may touch.
 
@@ -329,9 +336,6 @@ desk, and outlives sessions and KohakuTerrarium.
 - **Pictures** of the live view come from comparing the screen. Windows itself brings a 3D
   program in the seat to 26 to 32 new pictures a second, mostly 31 to 32, also with every
   processor of the computer busy. How many of them reach the panel is not measured.
-- **Input times** of Windows come in steps of about 16 ms. With a hand on the mouse the
-  oldest of 9,512 was 62 ms old, and one move of a pixel in another half hour 79 ms.
 - **Not tried on a real seat**: the question for an administrator, the password with this
   holder, its sound switch, signing out, switching seats off, a lock, sleep, monitors that
-  come and go, more than a few minutes of work with this hand, and the watch of the pointer
-  with a hand on the mouse.
+  come and go, and more than a few minutes of work with this hand.

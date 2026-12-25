@@ -15,7 +15,7 @@ export default {
     "remote.addressClosed":
       "這個網址已關閉。要繼續使用，請在電腦上重新開啟「手機與遠端」；如果網址變了，請掃描新的 QR code。",
     "remote.refused.unknownPage":
-      "這個 KT 不認得網站 {page}。如果是你自己的代理通到這裡，請在那台電腦的「設定 > 手機與遠端」按「我自己有擋」，或設定登入。",
+      "這個 KT 不認得網站 {page}。如果是你自己的代理通到這裡，請在那台電腦的「設定 > 手機與遠端」按「我已自行保護」，或設定登入。",
     "remote.refused.foreignPage": "這個請求來自其他網頁，已被拒絕。",
     "remote.refused.loginNeeded": "登入後才能看到這裡。",
     "remote.refused.adminNeeded": "這需要管理員權杖。",
@@ -25,17 +25,17 @@ export default {
     "remote.addressClosed":
       "这个网址已关闭。要继续使用，请在电脑上重新打开“手机与远程”；如果网址变了，请扫描新的二维码。",
     "remote.refused.unknownPage":
-      "这个 KT 不认识网站 {page}。如果是你自己的代理通到这里，请在那台电脑的“设置 > 手机与远程”按“我自己有保护”，或设置登录。",
+      "这个 KT 不认识网站 {page}。如果是你自己的代理通到这里，请在那台电脑的“设置 > 手机与远程”按“我已自行保护”，或设置登录。",
     "remote.refused.foreignPage": "这个请求来自其他网页，已被拒绝。",
     "remote.refused.loginNeeded": "登录后才能看到这里。",
     "remote.refused.adminNeeded": "这需要管理员令牌。",
   },
   ja: {
-    "remote.silent": "KT が応答しません。このページはもう一度試します。",
+    "remote.silent": "KT が応答しません。このページが自動で接続し直します。",
     "remote.addressClosed":
       "このアドレスは閉じられました。続けるには、コンピューターで「スマホとリモート」をもう一度開いてください。アドレスが変わった場合は、新しい QR コードを読み取ってください。",
     "remote.refused.unknownPage":
-      "この KT はサイト {page} を知りません。自分のプロキシがここにつながっている場合は、コンピューターの「設定 > スマホとリモート」で「自分で保護している」を押すか、ログインを設定してください。",
+      "サイト {page} はこの KT に登録されていません。自分のプロキシがここにつながっている場合は、コンピューターの「設定 > スマホとリモート」で「自分で保護している」を押すか、ログインを設定してください。",
     "remote.refused.foreignPage": "別のページからの要求だったため拒否されました。",
     "remote.refused.loginNeeded": "ログインすると表示されます。",
     "remote.refused.adminNeeded": "これには管理者トークンが必要です。",
@@ -51,11 +51,11 @@ export default {
     "remote.refused.adminNeeded": "관리자 토큰이 필요합니다.",
   },
   de: {
-    "remote.silent": "KT antwortet nicht. Diese Seite versucht es wieder.",
+    "remote.silent": "KT antwortet nicht. Diese Seite versucht es weiter.",
     "remote.addressClosed":
-      "Diese Adresse wurde geschlossen. Öffne am Computer „Handy und Fernzugriff“ wieder, um weiterzumachen. Zeigt es dann eine andere Adresse, scanne den neuen Code.",
+      "Diese Adresse wurde geschlossen. Öffne am Computer „Handy & Fernzugriff“ wieder, um weiterzumachen. Zeigt es dann eine andere Adresse, scanne den neuen Code.",
     "remote.refused.unknownPage":
-      "Dieses KT kennt die Website {page} nicht. Führt dein eigener Proxy hierher, drücke am Computer unter „Einstellungen > Handy und Fernzugriff“ auf „Ich schütze es selbst“ oder richte eine Anmeldung ein.",
+      "Dieses KT kennt die Website {page} nicht. Führt dein eigener Proxy hierher, drücke am Computer unter „Einstellungen > Handy & Fernzugriff“ auf „Ich schütze es selbst“ oder richte eine Anmeldung ein.",
     "remote.refused.foreignPage": "Die Anfrage kam von einer anderen Seite und wurde abgelehnt.",
     "remote.refused.loginNeeded": "Melde dich an, um das zu sehen.",
     "remote.refused.adminNeeded": "Dafür braucht es das Admin-Token.",

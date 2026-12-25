@@ -10,7 +10,9 @@ const monaco = vi.hoisted(() => {
     release: () => release(),
     create: vi.fn(() => ({
       onDidChangeModelContent: vi.fn(),
-      addCommand: vi.fn(),
+      onDidDispose: vi.fn(),
+      addAction: vi.fn(),
+      getContainerDomNode: () => document.createElement("div"),
       dispose: vi.fn(),
       focus: vi.fn(),
     })),

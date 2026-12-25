@@ -63,7 +63,7 @@ from kohakuterrarium.builtins.ktui.servers import way_in
 from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.words import said_by_server, say
 from kohakuterrarium.session.history.page_paths import whole_paths
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.attach.io import TEAM_CHANGED
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
@@ -280,11 +280,14 @@ class RemoteSession(FrameDispatch):
         path = f"/api/sessions/{self.session_id}/export?{query}"
         return (await self._request("GET", path, timeout=120)).text
 
+    async def opened(self) -> dict[str, Any]:
+        """What the server's list of open sessions says of this one."""
+        rows = await self.get("/api/sessions/open") or []
+        return next((r for r in rows if r.get("runtime_id") == self.session_id), {})
+
     async def title(self) -> str:
         """The name the session was given; empty when it has none."""
-        rows = await self.get("/api/sessions/open") or []
-        mine = (r for r in rows if r.get("runtime_id") == self.session_id)
-        return str(next(mine, {}).get("title") or "")
+        return str((await self.opened()).get("title") or "")
 
     async def rename(self, title: str) -> None:
         """Gives the session its name, however long the server is away."""

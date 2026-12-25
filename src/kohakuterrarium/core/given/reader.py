@@ -14,12 +14,13 @@ from kohakuterrarium.core.given.files import (
     inline_bytes,
     keep_file,
     keep_given,
+    own_copy,
 )
 from kohakuterrarium.core.given.part import READ_BYTES, is_picture, smaller_picture
 from kohakuterrarium.core.given.unseen import picture_place, picture_text
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.errors import ArtifactDeletedError
-from kohakuterrarium.llm.media.reference import session_media_path
+from kohakuterrarium.llm.media.sounds import ALL_SOUNDS, sound_part
 from kohakuterrarium.llm.message import (
     FilePart,
     ImagePart,
@@ -27,6 +28,7 @@ from kohakuterrarium.llm.message import (
     content_part_from_dict,
     content_parts_to_dicts,
 )
+from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.modules.tool.base import resolve_tool_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
@@ -96,16 +98,20 @@ class GivenFiles:
         self._controller = controller
         self._shelf: _Shelf | None = None
         self._allowed: set[str] = set()
-        # Where each given picture is, by its address.
-        self._pictures: dict[str, str] = {}
+        # Where each given picture is, by its address and the place told before.
+        self._pictures: dict[tuple[str, str | None], str] = {}
 
     async def settle(self, messages: Iterable[Message]) -> None:
-        """Keep with each file part what the model gets of it from now on."""
+        """Keep with each file and given picture what the model gets of it from now on."""
         for message in messages:
             if isinstance(message.content, list):
                 for part in message.content:
                     if isinstance(part, FilePart):
                         await self.shown(part)
+                    elif isinstance(part, ImagePart) and _is_given_picture(
+                        part.url or ""
+                    ):
+                        part.place = await self._find(part) or None
 
     async def resolved(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """``messages`` with what the model gets in the place of each file part, and the
@@ -140,7 +146,7 @@ class GivenFiles:
         if not part.path or part.path.startswith(_LOCAL_ADDRESSES):
             self._allow(path)
         if known is None:
-            part.shown = {"path": path, "parts": await self._read(path)}
+            part.shown = {"path": path, "parts": await self._read(path, label)}
         elif known["path"] != path:
             part.shown = {**known, "path": path}
         head = _text(f"Attached file: {label}\nPath: {path}")
@@ -150,14 +156,19 @@ class GivenFiles:
         """The name and place of a given picture; nothing for any other."""
         if not _is_given_picture(part.url):
             return []
-        if (place := self._pictures.get(part.url)) is None:
-            store = self._controller.session_store
-            place = await asyncio.to_thread(picture_place, part, store)
-            self._pictures[part.url] = place
-        if not place:
+        if not (place := await self._find(part)):
             return []
         self._allow(place)
         return [_text(picture_text(part, place))]
+
+    async def _find(self, part: ImagePart) -> str:
+        """The place told for a picture, as long as it is there; else where it is now."""
+        key = (part.url, part.place)
+        if (place := self._pictures.get(key)) is None:
+            store = self._controller.session_store
+            place = await asyncio.to_thread(picture_place, part, store)
+            self._pictures[key] = place
+        return place
 
     def named(self, part: FilePart) -> str:
         """A file by its name and place, for a harness that opens it itself (blocking)."""
@@ -197,16 +208,28 @@ class GivenFiles:
         """The path of a file on this machine (blocking)."""
         store = self._controller.session_store
         if part.path and store is not None and part.path.startswith(_LOCAL_ADDRESSES):
-            return str(session_media_path(part.path, session_path=Path(store.path)))
+            return str(own_copy(part.path, Path(store.path), unchanged=True))
         if part.path:
             return part.path
         if (raw := inline_bytes(part)) is None:
             return None
-        if store is None and self._shelf is None:
-            self._shelf = _Shelf()
-        return str(keep_file(raw, part.name or "", store or self._shelf)[1])
+        return str(keep_file(raw, part.name or "", store or self._own_shelf())[1])
 
-    async def _read(self, path: str) -> Parts:
+    def _sound(self, where: Path, name: str, instead: str) -> Parts:
+        """A sound as a file that stays what it is, or what stands for it (blocking)."""
+        form = ALL_SOUNDS.get(media_type(where)) if where.is_file() else None
+        if form is None or not 0 < where.stat().st_size <= READ_BYTES:
+            return [_text(instead)]
+        shelf = self._controller.session_store or self._own_shelf()
+        kept, place = keep_file(where.read_bytes(), name, shelf)
+        return [sound_part(artifact_served_url(shelf, kept, place), form, instead)]
+
+    def _own_shelf(self) -> _Shelf:
+        if self._shelf is None:
+            self._shelf = _Shelf()
+        return self._shelf
+
+    async def _read(self, path: str, name: str) -> Parts:
         """The content of a file as the ``read`` tool gives it, or why it is not here."""
         controller = self._controller
         executor = controller.executor
@@ -214,8 +237,10 @@ class GivenFiles:
         guard = getattr(context, "path_guard", None)
         try:
             where = resolve_tool_path(path, context)
-            said = guard.check(str(where)) if guard is not None else None
-            said = said or await asyncio.to_thread(_only_named, where)
+            guarded = guard.check(str(where)) if guard is not None else None
+            said = guarded or await asyncio.to_thread(_only_named, where)
+            if said and guarded is None:
+                return await asyncio.to_thread(self._sound, where, name, said)
             smaller = None if said else await asyncio.to_thread(smaller_picture, where)
         except OSError as exc:
             said, smaller = f"Not shown here: {fault_text(exc)}", None
@@ -246,6 +271,7 @@ class GivenFiles:
         for part in parts:
             if part["type"] == "image_url":
                 out += await self._placed(content_part_from_dict(part))
+                part = _without_place(part)
             if part["type"] != "text":
                 out.append(part)
                 continue
@@ -270,6 +296,15 @@ class GivenFiles:
             index, instead = next(left)
             placed += [] if index in named else instead
         return placed
+
+
+def _without_place(part: dict[str, Any]) -> dict[str, Any]:
+    """A picture as the model gets it; its place is told in words."""
+    if not (part.get("meta") or {}).get("place"):
+        return part
+    meta = {key: said for key, said in part["meta"].items() if key != "place"}
+    rest = {key: value for key, value in part.items() if key != "meta"}
+    return {**rest, "meta": meta} if meta else rest
 
 
 def _is_given_picture(address: str) -> bool:

@@ -30,6 +30,7 @@ from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.pearls.told import NOTED_BY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.persistence import kept_copy
 from kohakuterrarium.studio.sessions import lifecycle
@@ -785,9 +786,11 @@ async def test_what_a_machine_did_meanwhile_arrives_though_its_session_was_not_r
         old = await delete("Old")
         with monkeypatch.context() as broken:
             broken.setattr(Creature, "start", _does_not_start)
-            with pytest.raises(RuntimeError, match="does not start"):
-                await resume("_host")
-            assert "does not start" in (await resume("w2")).json()["detail"]
+            for node, engine in (("_host", as_engine(one.service)), ("w2", second)):
+                failed = await resume(node)
+                assert failed.is_error, failed.text
+                assert "does not start" in failed.json()["detail"]
+                assert not engine.list_creatures()
         assert await titles() == ["Kept"]
         away = LocalTerrariumService(one.engine)
         await away.make_pearl(far, kind="doc", title="Late", content="Late")
@@ -891,7 +894,7 @@ async def test_a_deletion_nobody_told_of_is_told_at_the_next_start(tmp_path, llm
     with closing(SessionStore(path)) as saved:
         drop_slips(saved, "alice", ids["Old"], NOTED_BY)
         if file in ("without the note", "version 3"):
-            saved.forget_pearls_deleted()
+            saved.forget_pearls_by_others()
         if file == "version 3":
             saved.meta["format_version"] = 3
         if file == "fork":
@@ -902,7 +905,7 @@ async def test_a_deletion_nobody_told_of_is_told_at_the_next_start(tmp_path, llm
     (creature,) = engine.list_creatures()
     assert ids["Old"] in creature.agent.waiting_slip("canvas", ids["Old"]).text
     assert creature.agent.waiting_slip("canvas", ids["Kept"]) is None
-    assert creature.agent.session_store.pearls_deleted() is True
+    assert creature.agent.session_store.pearls_by_others() is True
     await engine.shutdown()
 
 

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
-from kohakuterrarium.session.machines import workers_of
+from kohakuterrarium.session.machines.holder import workers_of
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
 from kohakuterrarium.session.search.query import split_words
@@ -74,8 +74,10 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 16 has the vectors of the present history index.
 # Version 17 has the sessions that one records.
 # Version 18 has the line of a skill in place of its instructions.
-# Version 20 has the words of a session only in the table of what was said.
-SCHEMA_VERSION = 20
+# Version 19 has what the user said, for the lists of a terminal.
+# Version 20 has the words of a message with pictures, or their names, without marks.
+# Version 21 has the words of a session only in the table of what was said.
+SCHEMA_VERSION = 22
 
 
 def _present(meta: dict[str, Any]) -> list[str]:

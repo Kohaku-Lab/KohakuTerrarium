@@ -11,7 +11,6 @@ from kohakuterrarium.studio.persistence.projects import store as store_mod
 from kohakuterrarium.studio.persistence.projects.paths import project_id
 from kohakuterrarium.studio.persistence.projects.store import (
     load_document,
-    load_records,
     update_document,
 )
 from kohakuterrarium.utils.file.lock import FileLock
@@ -36,7 +35,7 @@ class TestLoad:
         (config / "projects.json").write_text(
             json.dumps({"version": 1, "projects": [{"id": "stale", "path": "/a/"}]})
         )
-        assert load_records()[0]["id"] == project_id("", "/a")
+        assert load_document()["projects"][0]["id"] == project_id("", "/a")
 
     @pytest.mark.parametrize(
         "content",
@@ -95,14 +94,14 @@ class TestUpdate:
             "projects.json",
             "projects.json.lock",
         ]
-        assert [r["path"] for r in load_records()] == ["/a"]
+        assert [r["path"] for r in load_document()["projects"]] == ["/a"]
 
     def test_users_do_not_share_a_file(self, config):
         update_document(_append("/alice"), user_id=1)
         update_document(_append("/bob"), user_id=2)
-        assert [r["path"] for r in load_records(1)] == ["/alice"]
-        assert [r["path"] for r in load_records(2)] == ["/bob"]
-        assert load_records() == []
+        assert [r["path"] for r in load_document(1)["projects"]] == ["/alice"]
+        assert [r["path"] for r in load_document(2)["projects"]] == ["/bob"]
+        assert load_document()["projects"] == []
 
     def test_concurrent_writers_lose_nothing(self, config):
         threads = [
@@ -113,7 +112,7 @@ class TestUpdate:
             thread.start()
         for thread in threads:
             thread.join()
-        assert sorted(r["path"] for r in load_records()) == sorted(
+        assert sorted(r["path"] for r in load_document()["projects"]) == sorted(
             f"/p{i}" for i in range(16)
         )
 

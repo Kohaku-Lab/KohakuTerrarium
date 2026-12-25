@@ -26,11 +26,11 @@ _FOLDERS = {
 }
 # What each is called in the list; keys of ``cli/words``.
 _TITLES = {
-    "windows.background": "what works in Windows programs",
-    "macos.background": "what works in Mac programs",
+    "windows.background": "what operates Windows programs",
+    "macos.background": "what operates Mac programs",
     "linux.docker": "the image of the Linux desktop in Docker",
     "linux.wsl": "the Linux desktop in WSL",
-    "linux.direct": "what works on virtual Linux screens",
+    "linux.direct": "what operates virtual Linux screens",
     "android": "the virtual Android phone",
     "windows.seat": "the second Windows desktop",
 }

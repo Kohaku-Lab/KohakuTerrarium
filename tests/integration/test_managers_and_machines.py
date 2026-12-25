@@ -260,17 +260,20 @@ async def _outside_agent(shop, word):
     ]
 
     await shop.asks_before_tools(True)
-    turn = asyncio.create_task(creature.run("[direct from x] ask first", timeout=20))
+    line = "[direct from x] change the file"
+    turn = asyncio.create_task(creature.run(line, timeout=20))
 
     def waits_with(tool: str) -> str:
         asks = (creature.turn_status() or {}).get("ask") or {"id": ""}
         return asks["id"] if (asks.get("tool") or "") == tool else ""
 
-    await wait_until(lambda: waits_with("ask"))
+    await wait_until(lambda: waits_with("write"))
     looked = await claude.handle("call", {"tool": "kt_look", "args": {"at": "waiting"}})
-    assert "waits for approval of ask" in looked["text"]
+    assert "waits for approval of write" in looked["text"]
     done = await claude.handle("decide", {"to": word, "allow": True})
-    assert "ask of" in done["text"] and "is allowed" in done["text"]
+    assert "write of" in done["text"] and "is allowed" in done["text"]
+    await turn
+    turn = asyncio.create_task(creature.run("[direct from x] ask first", timeout=20))
     question = await wait_until(lambda: waits_with(""))
     await claude.handle("send", {"to": question, "text": "Red"})
     await turn
@@ -547,7 +550,7 @@ async def _of_a_limited_account(shop, helper, there):
         assert "w2 is no machine" in said, said
         outside = there.parent / "jewel"
         said = await shop.gem("kt_start", **task, machine="w1", project=outside)
-        assert "not open to your account" in said, said
+        assert "our account cannot use this folder" in said, said
         assert shop.there.list_graphs() == []
         word = _word(await shop.gem("kt_start", **task, machine="w1"))
         assert shop.folder_there() == there

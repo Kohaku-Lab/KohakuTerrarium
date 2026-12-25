@@ -18,6 +18,8 @@ def message_line(message: dict[str, Any], *, clock: str = "") -> str:
         head += f" {clock}"
     if message.get("reply_to"):
         head += f", reply to #{short_id(message['reply_to'])}"
+    if message.get("decided"):
+        head += ", decision"
     return f"[{head}] {_body(message.get('content'))}"
 
 

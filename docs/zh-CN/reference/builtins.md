@@ -242,7 +242,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 - **`send_channel`**：把消息广播到调用者已接线为 send 的频道。特权生物能在组的每一条
   频道上发送，包括只有其他机器上的生物在用的频道。
-  参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
+  参数：`channel`（必填）、`message`（必填）、`reply_to`、`decision`、`metadata`。
 - **`group_send`**：绕过频道，直接送消息给一只生物：调用者的创建者、自己的团队
   或特权节点，在其他机器上也可以。那台机器离线时消息会等待（`held_for`）。
   参数：`to`（必填）、`message`（必填）。
@@ -365,7 +365,7 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 | `/fork [event_id] [--name name]` | | 把会话复制成新的 `.kohakutr` 文件，当前这个不变。 |
 | `/btw <question>` | | 带着对话的上下文问一个旁支问题。问题与回答都不会进入对话。 |
 | `/btw --continue\|--open\|--stop <job_id>` | | 继续一个旁支问题（`--continue <job_id> <question>`）、再次显示，或停止它。 |
-| `/memory [name]` | `/scratchpad`, `/pad` | 显示或修改记忆：`set <name> <text>`、`share <name>`、`keep <name>`、`delete <name>`、`clear`、`from <project>`（文件夹改名前的笔记）。 |
+| `/memory [name]` | `/scratchpad`, `/pad` | 显示或修改记忆：`set <name> <text>`、`share <name>`、`keep <name>`、`delete <name>`、`before <name>`（以前写的内容）、`back <name> [number]`（重新存入以前的内容或已删除的笔记）、`clear`、`from <project>`（文件夹改名前的笔记）。 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 列出或切换插件。 |
 | `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | 插件与工具和它们的选项：列出、切换、修改。 |
 | `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | 显示或修改由供应商运行的工具的选项，只对这个会话有效。`--reset` 清除。 |

@@ -13,7 +13,12 @@ from kohakuterrarium.studio.attach.held_inputs import (
     confirmed_as,
     input_message,
 )
-from kohakuterrarium.studio.node.attach.input_ops import CONFIRMS_INPUT, INPUT_TAKEN
+from kohakuterrarium.studio.node.attach.input_ops import (
+    ANSWERS,
+    CONFIRMS_INPUT,
+    INPUT_TAKEN,
+)
+from kohakuterrarium.studio.node.attach.widget_frames import CONFIRMS
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.sending import Message
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
@@ -43,7 +48,9 @@ class TypedInputs:
 
     The client hears when an input waits for a silent machine. An input that is not
     confirmed when the client or the machine leaves is sent on without the client,
-    by the next server process if need be; the machine takes it once.
+    by the next server process if need be; the machine takes it once. It carries the
+    answers to questions that were given before it and are not confirmed either, so
+    that they still count.
 
     A client that puts ``confirm`` in an input gets the frame ``input_taken`` with
     that id once it need not keep the input itself.
@@ -57,6 +64,8 @@ class TypedInputs:
         self._say = say
         self._messages = getattr(service, "messages", None)
         self._open: dict[str, _Open] = {}
+        # The answers that the machine did not acknowledge, by their question.
+        self._answers: dict[str, dict[str, Any]] = {}
         # The ids that the machine confirms and the client waits for.
         self._asked: set[str] = set()
         self._watching: asyncio.Task | None = None
@@ -74,7 +83,7 @@ class TypedInputs:
             return
         if kind == "input":
             # Under the client's own id one that is sent again is known everywhere.
-            frame = confirmed_as(frame, _id_of_client(frame))
+            frame = confirmed_as(self._after_answers(frame), _id_of_client(frame))
             sent_as = frame[CONFIRMS_INPUT]
             message = input_message(self._authority, place, stream.node, frame)
             if self._messages.has_waiting(place.creature_id):
@@ -88,8 +97,16 @@ class TypedInputs:
                 self._watching = asyncio.create_task(self._watch())
         elif kind in ("input_cancel", "input_edit") and frame.get("event_id"):
             self._change(kind, frame)
+        elif kind == "ui_reply" or (kind == "widget_msg" and frame.get(CONFIRMS)):
+            self._answers[str(frame.get("event_id"))] = frame
         await stream.send(frame)
         await self._confirm(asked)
+
+    def _after_answers(self, frame: dict[str, Any]) -> dict[str, Any]:
+        """An input with the open answers to the same creature, unless it has its own."""
+        target = frame.get("target")
+        given = [one for one in self._answers.values() if one.get("target") == target]
+        return {ANSWERS: given, **frame} if given else frame
 
     async def _confirm(self, asked: str | None) -> None:
         if asked:
@@ -109,6 +126,8 @@ class TypedInputs:
 
     def came(self, frame: dict[str, Any]) -> bool:
         """Look at a frame of a machine; True when it is not for the client."""
+        if frame.get("type") in ("ui_reply_ack", "widget_ack"):
+            self._answers.pop(str(frame.get("event_id")), None)
         if frame.get("type") != INPUT_TAKEN:
             return False
         taken = frame.get("id")

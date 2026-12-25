@@ -313,10 +313,10 @@ it("opens each of its views at the top", async () => {
   await open()
   await part("gem-view-settings").trigger("click")
   await flushPromises()
-  wrapper.get("main").element.scrollTop = 300
+  wrapper.get("[data-test=gem-view]").element.scrollTop = 300
   await part("gem-view-diary").trigger("click")
   await flushPromises()
-  expect(wrapper.get("main").element.scrollTop).toBe(0)
+  expect(wrapper.get("[data-test=gem-view]").element.scrollTop).toBe(0)
 })
 
 it("shows the length its conversation is kept at, also one that was set elsewhere", async () => {

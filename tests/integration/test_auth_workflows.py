@@ -1224,6 +1224,10 @@ def _accounts_share_nothing(client, host, door, alice_id, config):
         )
         assert forked.status_code == 201, forked.text
         assert f"{theirs}-copy" in listed("alice")
+        marks = "/api/sessions/marks"
+        pin = {"names": [f"{theirs}-copy"], "pinned": True}
+        assert client.put(marks, json=pin, headers=people["alice"]).is_success
+        assert [get(name, marks)["pinned"] for name in people] == [pin["names"], [], []]
 
         # The audit names what runs in the node of the operator who reads it.
         refused = client.get("/api/audit", headers=people["alice"])

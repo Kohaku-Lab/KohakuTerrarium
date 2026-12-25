@@ -19,7 +19,7 @@ Concept primer: [what is an agent](../concepts/foundations/what-is-an-agent.md),
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Make a new creature | **Studio** → **New** → **A creature** | | `kt setup --start own`, or a folder with a `config.yaml` |
+| Make a new creature | **Studio** → say what it shall do → **Raise it** | | `kt setup --start own`, or a folder with a `config.yaml` |
 | Change its prompt, tools and plugins | **Studio** → the creature | | A text editor; `kt edit @<package>/creatures/<name>` for one of a package |
 | Start it | **New session** → **One creature** | `/spawn <folder>` in a session | `kt-ui <folder>` |
 | Change a running one only | The session's **Settings** | In full screen (`ctrl+t`): Settings (`alt+5`), the part **This session** | |

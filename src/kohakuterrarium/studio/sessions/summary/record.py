@@ -57,11 +57,6 @@ def write_summary(store: Any, text: str, source: str, at_turn: int) -> dict:
     return record
 
 
-def copy_summary(store: Any, record: dict) -> None:
-    """Store the summary that another file of the session has (requires blocking)."""
-    store.meta[SUMMARY_KEY] = {k: v for k, v in record.items() if k != "failed"}
-
-
 def tried_at(store: Any, turn: int) -> None:
     """Note that no better summary could be written at ``turn`` (requires blocking)."""
     held = store.meta.get(SUMMARY_KEY)
