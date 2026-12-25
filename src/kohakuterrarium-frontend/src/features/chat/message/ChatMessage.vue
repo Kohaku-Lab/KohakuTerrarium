@@ -22,7 +22,8 @@ const props = defineProps({
   message: { type: Object, required: true },
   prevMessage: { type: Object, default: null },
   isFirst: { type: Boolean, default: false },
-  messageIdx: { type: Number, default: null },
+  // Its place in the conversation, or what tells it.
+  messageIdx: { type: [Number, Function], default: null },
   isLastAssistant: { type: Boolean, default: false },
   endsAnswer: { type: Boolean, default: true },
   tabId: { type: String, default: "" },

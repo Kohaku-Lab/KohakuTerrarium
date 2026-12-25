@@ -23,8 +23,8 @@
       <div class="kt-tap relative flex shrink-0 items-center gap-2 px-3 py-3">
         <BrandMark class="round-left w-7 h-7 rounded-full shrink-0" />
         <!-- The name is there as a whole or not at all. -->
-        <span class="kt-text-body flex-1 min-w-0 h-6 leading-6 overflow-hidden flex flex-wrap"
-          ><span class="w-0 h-6" /><span class="whitespace-nowrap" data-test="rail-brand"><span class="font-bold text-[var(--kt-color-amber)]">Kohaku</span><span class="font-light text-iolite dark:text-iolite-light">Terrarium</span></span></span
+        <span class="kt-text-body flex-1 min-w-0 h-6 -mr-2 leading-6 overflow-hidden flex flex-wrap"
+          ><span class="w-0 h-6" /><span class="whitespace-nowrap pr-2" data-test="rail-brand"><span class="font-bold text-[var(--kt-color-amber)]">Kohaku</span><span class="font-light text-iolite dark:text-iolite-light">Terrarium</span></span></span
         >
         <SitePill data-test="cluster-pill" @click.stop="togglePopover" />
         <SitePopover class="left-2 right-2" :open="popoverOpen" @close="popoverOpen = false" />

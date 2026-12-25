@@ -353,6 +353,9 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         words.wait_for(timeout=SHOWN)
         open_now = server.get("/api/sessions/open")
         assert [row["to_decide"] for row in open_now] == [1]
+        # It goes by the creature that is being made, not by who makes it.
+        assert open_now[0]["called"] == {"keeper": "tea-friend"}
+        assert open_now[0]["title"] == "tea-friend"
         assert count.count() == 0
         page.locator("[data-test=creature-back]").click()
         count.wait_for(timeout=SHOWN)
@@ -421,6 +424,16 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             timeout=SHOWN / 1000,
         )
         assert "keeps a list" in _read(config)
+
+        # One without a name goes by what the user wished for.
+        raised = "/api/studio/raise/creatures"
+        made = server.post(raised, {"wish": "Sings to me\nevery day"})["name"]
+        server.post(f"{raised}/{made}/open", {"kind": "keeper"})
+        titles = [row["title"] for row in server.get("/api/sessions/open")]
+        assert "Sings to me" in titles
+        server.post(f"{raised}/{made}/name", {"name": "singer"})
+        titles = [row["title"] for row in server.get("/api/sessions/open")]
+        assert "singer" in titles and "Sings to me" not in titles
 
         # On a tablet Studio is in the bar, and every button is large enough for a finger.
         tablet = browser.new_page(**TABLET, locale="en-US")
