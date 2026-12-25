@@ -740,7 +740,8 @@ def test_the_clock_does_not_wake_a_trial_but_a_press_does(studio):
     studio.ask("DELETE", f"/sessions/active/{run['session_id']}")
 
     # So is the conversation that was a trial, once the user goes on with it.
-    ended = studio.raising()["trial"]["session_id"]
+    saved = studio.ask("GET", "/sessions?refresh=true&studio=true")["sessions"]
+    [ended] = [row["name"] for row in saved if row["studio"]]
     studio.raising("/start-over", kind="trial")
     before = len(_Model.told)
     studio.ask("POST", f"/sessions/{ended}/resume")

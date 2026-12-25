@@ -13,9 +13,11 @@ import os
 import secrets
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 from argparse import Namespace
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import httpx
 import pytest
@@ -26,7 +28,10 @@ from kohakuterrarium.builtins.ktui.servers import running_everywhere
 from kohakuterrarium.cli.entry import beside
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.utils import host_api
+from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV
+from kohakuterrarium.utils.file.lock import FileLock
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(240)
@@ -91,6 +96,37 @@ print("looks", flush=True)
 found = beside.opened_running(Namespace(port=None, host=None, dev=False))
 print("found" if found else "starts one", flush=True)
 """
+
+
+class _Page(BaseHTTPRequestHandler):
+    def log_message(self, *_said):
+        pass
+
+    def do_GET(self):
+        self.send_response(200 if self.path == "/" else 404)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+
+
+class _SlowStart:
+    """The clock of a start that waits for another one, which announces its port after
+    half a minute and answers there a moment later."""
+
+    def __init__(self):
+        self._now = 0.0
+        self.server = HTTPServer(("127.0.0.1", 0), _Page, bind_and_activate=False)
+        self.server.server_bind()
+
+    def monotonic(self):
+        return self._now
+
+    def sleep(self, seconds):
+        before, self._now = self._now, self._now + seconds
+        if before < 30 <= self._now:
+            host_api.announce(self.server.server_port)
+        elif before < 31 <= self._now:
+            self.server.server_activate()
+            threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
 
 async def _hear(port, given):
@@ -221,6 +257,17 @@ class TestAppJoinedIntegration:
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
         monkeypatch.setenv("KT_SECRET_STORE", "file")
         monkeypatch.setenv("LC_ALL", "C.UTF-8")
+        # The first one takes long: its port is known before anything answers there.
+        slow = _SlowStart()
+        with monkeypatch.context() as waiting:
+            waiting.setattr(beside, "time", slow)
+            waiting.setattr(beside, "has_browser", lambda: False)
+            with FileLock(server_run_dir() / "web.lock"):
+                assert beside.opened_running(Namespace(port=None, host=None, dev=False))
+        host_api.withdraw(slow.server.server_port)
+        slow.server.shutdown()
+        slow.server.server_close()
+
         first = "import time\n" + SECOND + "time.sleep(600)\n"
         started = []
         app = None

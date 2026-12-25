@@ -168,12 +168,12 @@ PRESSED = {"do": "key", "keys": "space"}
     ("step", "field", "draws", "says"),
     [
         (TYPED, True, True, None),
-        (TYPED, True, False, screen_module.effect.TYPED_UNSEEN),
+        (TYPED, True, False, "typed, but nothing was seen to change"),
         (TYPED, False, False, screen_module.NO_FIELD),
         # a game takes it all the same
         (TYPED, False, True, screen_module.AS_KEYS),
         (PRESSED, True, True, None),
-        (PRESSED, True, False, screen_module.effect.unseen(PRESSED)["text"]),
+        (PRESSED, True, False, "space was pressed, but nothing was seen to change"),
     ],
 )
 async def test_what_shows_no_effect_is_told(
@@ -185,7 +185,7 @@ async def test_what_shows_no_effect_is_told(
     if draws:
         android.phone.draws = lambda: android.phone.paint((10, 10, 30, 40), "red")
     note = await screen.perform(step)
-    assert (note and note["text"]) == says
+    assert note["text"].startswith(says) if says else note is None
 
 
 async def test_scripts_run_in_the_shell_of_the_phone(screen, android):

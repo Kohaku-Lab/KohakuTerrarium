@@ -125,7 +125,8 @@ def test_a_command_has_the_same_rights_by_socket_and_by_endpoint(
                     for f in frames
                     if f.get("activity_type") == "command_result"
                 ]
-                assert results == [f"{principal} {rights} x"]
+                # As the reply and as everybody who watches gets it, under one id.
+                assert set(results) == {f"{principal} {rights} x"}
             assert llm.call_log == []
 
             # A path is no command: the model reads it.
