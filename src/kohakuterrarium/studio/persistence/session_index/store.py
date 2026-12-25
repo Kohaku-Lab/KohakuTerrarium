@@ -430,6 +430,11 @@ class SessionIndex:
                 self._stamped = self._revision, hash(repr(told))
             return (self._stamped[1],)
 
+    @property
+    def revision(self) -> int:
+        """Another number after any change of a row, by whatever process."""
+        return self._scan_revision()
+
     def _scan_revision(self) -> int:
         """Return the process-local mutation watermark for a directory scan."""
         with self._write_lock:

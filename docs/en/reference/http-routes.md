@@ -62,7 +62,7 @@ server shows the types.
 | `DELETE /api/sessions/topology/{session_id}/channels/{channel}` | Remove a shared channel, unwiring every member; the graph may split. |  |
 | `GET /api/sessions/topology/{session_id}/channels/{channel}` | Return one shared channel or distinguish missing sessions and channels. |  |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a shared channel's description, or close or open it. | `{description, closed}` |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel in a local live session. | `{name*}` |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel, on every machine of its session. | `{name*}` |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message to a channel of the session, wherever it runs. | `{content*, sender, reply_to, message_id}` |
 | `POST /api/sessions/topology/{session_id}/connect` | Connect two creatures through a channel, merging graphs when possible. | `{sender*, receiver*, channel, channel_type}` |
 | `DELETE /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Remove a listen / send edge for a creature on an existing channel. | `{channel*, direction*, enabled}` |

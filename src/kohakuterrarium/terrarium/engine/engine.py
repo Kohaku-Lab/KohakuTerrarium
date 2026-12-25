@@ -832,10 +832,19 @@ class Terrarium:
             )
         )
 
-    async def rename_channel(self, graph: GraphRef, old: str, new: str) -> str:
-        """Rename a local channel while retaining its live delivery queues."""
+    async def rename_channel(
+        self, graph: GraphRef, old: str, new: str, *, team: Collection[str] = ()
+    ) -> str:
+        """Rename a local channel while retaining its live delivery queues.
+
+        ``team`` are the graphs, on any machine, that rename it too; without them a
+        channel shared with other machines is refused.
+        """
         gid = self._resolve_graph_id(graph)
-        name = rename_live_channel(self, gid, old, new)
+        name = rename_live_channel(self, gid, old, new, shared=bool(team))
+        broadcast = getattr(self, "_broadcast_adapter", None)
+        if team and broadcast is not None:
+            broadcast.rename({gid, *team}, old, name)
         await _checkpoint.checkpoint(self, gid)
         return name
 

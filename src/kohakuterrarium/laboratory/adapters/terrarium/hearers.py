@@ -49,6 +49,13 @@ class Hearers:
         if self._of(graph_id).get(channel, {}).pop(node, None) is not None:
             self._save(graph_id)
 
+    def rename(self, graph_id: str, old: str, new: str) -> None:
+        """A channel has another name."""
+        heard = self._of(graph_id)
+        if old in heard:
+            heard[new] = heard.pop(old)
+            self._save(graph_id)
+
     def _of(self, graph_id: str) -> dict[str, dict[str, list[str]]]:
         if (store := self._engine._session_stores.get(graph_id)) is None:
             self._known.pop(graph_id, None)

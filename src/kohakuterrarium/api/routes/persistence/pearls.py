@@ -34,6 +34,8 @@ from kohakuterrarium.studio.persistence.session_index import (
 )
 from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
@@ -43,8 +45,8 @@ delete_pearl_of = deferred(
 change_pearl_of = deferred(
     "kohakuterrarium.studio.sessions.pearls.changing:change_pearl_of"
 )
-collect_pearls = deferred(
-    "kohakuterrarium.studio.persistence.session_index.pearls.collect:collect_pearls"
+mark_of_pearls = deferred(
+    "kohakuterrarium.studio.persistence.session_index.pearls.mark:mark_of_pearls"
 )
 give_pearl = deferred("kohakuterrarium.studio.sessions.pearls.giving:give_pearl")
 pearl_file_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_file_of")
@@ -92,20 +94,24 @@ def _list_pearls(
     return search_pearls(JoinedIndex(*parts), seconds=READ_SECONDS, **asked)
 
 
-async def pearls_shown(folders: SessionFolders) -> Any:
-    """Every pearl of the caller's sessions as they are now, with what its session is called."""
+def _files_of_workers(service: TerrariumService) -> set[str]:
+    """The names of the copies here of what runs on other machines."""
+    if (mirror := getattr(service, "mirror", None)) is None:
+        return set()
+    homes = graph_homes(service)
+    return {mirror.path_of(one).name for one in homes if homes[one] != HOST_NODE}
 
-    def read() -> Any:
-        parts = [
-            (get_session_index_default(session_dir), owner)
-            for session_dir, owner in folders.listed()
+
+async def pearls_mark(folders: SessionFolders, service: TerrariumService) -> Any:
+    """Another value once a pearl in the caller's folders, or what its session is
+    called, is another."""
+
+    def read() -> list[int]:
+        written = _files_of_workers(service)
+        return [
+            mark_of_pearls(get_session_index_default(folder), written, READ_SECONDS)
+            for folder, _owner in folders.listed()
         ]
-        shelf = collect_pearls(JoinedIndex(*parts), seconds=READ_SECONDS)
-        names = {
-            name: [row.get(field) for field in ("title", "summary", "pwd")]
-            for name, row in shelf.sessions.items()
-        }
-        return shelf.pearls, names
 
     return await run_in_persistence_executor(read)
 

@@ -30,7 +30,7 @@ DTOs vs live objects:
 """
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
 from contextlib import aclosing
 from typing import Any, Protocol, runtime_checkable
 
@@ -252,7 +252,11 @@ class TerrariumService(
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta: ...
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str: ...
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, team: Collection[str] = ()
+    ) -> str:
+        """Rename a channel; ``team`` are the graphs of its team on all machines."""
+        ...
 
     async def channel_history(
         self,
@@ -763,8 +767,10 @@ class LocalTerrariumService(
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
         return await self._engine.remove_channel(graph_id, name)
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        return await self._engine.rename_channel(graph_id, old, new)
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, team: Collection[str] = ()
+    ) -> str:
+        return await self._engine.rename_channel(graph_id, old, new, team=team)
 
     async def channel_history(
         self,
