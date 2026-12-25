@@ -1,0 +1,84 @@
+"""Copies of the files of KT as a kill at any moment would leave them."""
+
+import shutil
+from pathlib import Path
+
+import kohakuterrarium.studio.sessions.live.registry as registry
+from kohakuterrarium.session.vault.held import HeldTable
+
+_LOGS = "logs"
+# Held by the running KT, and nothing a process that begins would read.
+_NOT_COPIED = shutil.ignore_patterns("*.lock", "*-lock", "*-shm", ".kt-index.*", _LOGS)
+
+
+class Moments:
+    """The folder ``home`` after each row that was written to a file in it.
+
+    The writer stands still while a copy is made, so ``copies[n]`` is what a kill
+    leaves between the write ``n`` and the next one.
+    """
+
+    def __init__(self, home: Path, monkeypatch) -> None:
+        self.home = home
+        self.copies: list[Path] = []
+        # What was written each time, for the message of a failure.
+        self.wrote: list[str] = []
+        # What somebody outside had seen, with the number of copies there were then.
+        self._seen: list[tuple[int, object]] = []
+        self._into: Path | None = None
+        flush, delete = HeldTable._flush, HeldTable._delete_now
+
+        def flushed(table) -> None:
+            waiting = sorted(map(bytes.decode, table._waiting))
+            flush(table)
+            if waiting:
+                self._written(f"{table.name}: {', '.join(waiting)}")
+
+        def deleted(table, key) -> None:
+            delete(table, key)
+            self._written(f"{table.name}: {key!r} deleted")
+
+        monkeypatch.setattr(HeldTable, "_flush", flushed)
+        monkeypatch.setattr(HeldTable, "_delete_now", deleted)
+        for name in ("add", "update", "remove"):
+            monkeypatch.setattr(registry.LiveSessions, name, self._after(name))
+
+    def _after(self, name: str):
+        act = getattr(registry.LiveSessions, name)
+
+        def acted(live, *args, **options):
+            done = act(live, *args, **options)
+            self._written(f"live list: {name}")
+            return done
+
+        return acted
+
+    def _written(self, what: str) -> None:
+        if self._into is not None:
+            copy = self._into / str(len(self.copies))
+            shutil.copytree(self.home, copy, ignore=_NOT_COPIED)
+            self.copies.append(copy)
+            self.wrote.append(what)
+
+    def begin(self, into: Path) -> None:
+        """Copy to ``into`` from now on, and forget the copies made before."""
+        self.copies, self.wrote, self._seen, self._into = [], [], [], into
+        self._written("begin")
+
+    def end(self) -> None:
+        self._into = None
+
+    def saw(self, what: object) -> None:
+        """Somebody outside knows ``what`` now: no later kill may lose it."""
+        self._seen.append((len(self.copies), what))
+
+    def known_at(self, moment: int) -> list:
+        return [what for copies, what in self._seen if copies <= moment + 1]
+
+    def go_back(self, copy: Path) -> None:
+        """Make ``home`` what is in ``copy``."""
+        for one in self.home.rglob("*"):
+            kept = _LOGS in one.parts or _NOT_COPIED(str(one.parent), [one.name])
+            if one.is_file() and not kept:
+                one.unlink()
+        shutil.copytree(copy, self.home, dirs_exist_ok=True)

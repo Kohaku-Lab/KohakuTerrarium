@@ -86,7 +86,7 @@ WSL 系统放在 KohakuTerrarium 自己文件夹的 `computer/wsl` 里，也就�
 | 文件资源管理器 | 点击、快捷键、重命名 |
 | Windows 终端 | 打字、Enter、方向键、Ctrl+C |
 | 计算器 | 按钮；不能用按键 |
-| MuseScore | 点击、用字母键输入音符；有时要你先在里面点一下，按键才有反应 |
+| MuseScore | 点击、用字母键输入音符、打字、菜单、对话框 |
 | Blender | 点击和菜单；不能用按键，因为它只听真正的键盘 |
 | Discord、Slack、Microsoft Office | 没有测试过 |
 

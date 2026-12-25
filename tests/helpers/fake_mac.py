@@ -8,6 +8,7 @@ from typing import Any
 from PIL import Image
 
 from kohakuterrarium.computer.behind.hand.driver import Answer
+from kohakuterrarium.computer.macos.hand import keys
 from kohakuterrarium.computer.macos.hand.desk import MacDesk
 from kohakuterrarium.computer.macos.hand.owners import Owners
 from kohakuterrarium.computer.macos.hand.sight import WINDOW
@@ -20,6 +21,11 @@ PAINT = "/Applications/Paint.app"
 DENSITY = 2
 REFUSED = Answer(False, True, "Background input refused", {"effect": "refused"})
 LOST = Answer(False, text="no answer")
+# The keys of a US keyboard that write signs and digits, by their number.
+US = {
+    (): {28: "8", 24: "=", 44: "/"},
+    ("shift",): {28: "*", 24: "+", 44: "?"},
+}
 
 
 @dataclass(frozen=True)
@@ -36,6 +42,8 @@ class FakeWindow:
     colour: str = "white"
     unsaved: bool = False
     put_away: bool = False
+    # an Open or Save panel, which another program draws
+    panel: bool = False
 
 
 @dataclass
@@ -117,6 +125,12 @@ class FakeMac:
     def ask_to_close(self, window):
         if not self.there[window.id].unsaved:
             self.close(window.id)
+        return True
+
+    def press_in_panel(self, window, key):
+        if not self.there[window.id].panel:
+            return False
+        self.close(window.id)
         return True
 
     def ask_to_quit(self, process):
@@ -264,6 +278,9 @@ class FakeLetters:
         self.name = name
         self.was.append(name)
         return True
+
+    def keys_of(self, sign):
+        return keys.keys_of(sign, US)
 
 
 def desk_on(mac: FakeMac) -> tuple[MacDesk, Owners, UserWatch]:

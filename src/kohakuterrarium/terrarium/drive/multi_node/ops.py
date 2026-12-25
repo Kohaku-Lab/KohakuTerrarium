@@ -9,7 +9,6 @@ revision. The host service supplies remote access, graph-home resolution, and
 the drive route cache.
 """
 
-from collections.abc import Collection
 from dataclasses import replace
 from typing import Any
 
@@ -39,29 +38,29 @@ from kohakuterrarium.terrarium.drive.service.wire import (
     DriveView,
 )
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
-from kohakuterrarium.terrarium.multi_node.channels import (
-    cluster_members_for,
-    part_there,
-)
-
-
-async def _graph_for(
-    service: Any, graph_id: str, creature_ids: Collection[str | None]
-) -> str:
-    """The part of a session that keeps a Drive for these creatures.
-
-    That is the graph of the first one who is in the session, else ``graph_id`` or
-    what runs of its team.
-    """
-    team = {member for _node, member in cluster_members_for(service, graph_id)}
-    for creature_id in filter(None, creature_ids) if len(team) > 1 else ():
-        if (graph := await service._creature_graph_id(creature_id)) in team:
-            return graph
-    return part_there(service, graph_id)
+from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 
 
 class MultiNodeDriveServiceMixin:
     """Route drive reads and mutations to authoritative worker services."""
+
+    async def _parts_of(self, graph_id: str) -> list[tuple[str, str]]:
+        """The connected machines a graph lies on, each with its name there."""
+        if parts := cluster_members_for(self, graph_id):
+            return parts
+        return [(await self._resolve_graph_home(graph_id), graph_id)]
+
+    async def _part_with(
+        self, graph_id: str, creature_id: str | None
+    ) -> tuple[str, str]:
+        """The part of a graph a creature is in; without one, the part of that name."""
+        parts = await self._parts_of(graph_id)
+        if len(parts) > 1 and creature_id is not None:
+            for node_id, part_id in parts:
+                found = await self.service_for(node_id).get_creature_info(creature_id)
+                if found is not None and found.graph_id == part_id:
+                    return node_id, part_id
+        return next((part for part in parts if part[1] == graph_id), parts[0])
 
     async def get_drive(
         self, drive_id: str, *, actor: ActorRef, is_privileged: bool = False
@@ -144,23 +143,20 @@ class MultiNodeDriveServiceMixin:
         actor: ActorRef,
         is_privileged: bool = False,
     ) -> None:
-        """Raise unless one part of the session, whichever has it, holds the Drive."""
-        members = cluster_members_for(self, graph_id)
-        missing = DriveNotFoundError(f"no Drive {drive_id!r} in graph {graph_id!r}")
-        if not members:
-            try:
-                members = [(await self._resolve_graph_home(graph_id), graph_id)]
-            except KeyError as exc:
-                raise missing from exc
-        for node_id, member in members:
+        absent = DriveNotFoundError(f"no Drive {drive_id!r} in graph {graph_id!r}")
+        try:
+            parts = await self._parts_of(graph_id)
+        except KeyError as exc:
+            raise absent from exc
+        for node_id, part_id in parts:
             try:
                 await self.service_for(node_id).assert_drive_in_graph(
-                    drive_id, member, actor=actor, is_privileged=is_privileged
+                    drive_id, part_id, actor=actor, is_privileged=is_privileged
                 )
                 return
-            except DriveNotFoundError as exc:
-                missing = exc
-        raise missing
+            except DriveNotFoundError:
+                continue
+        raise absent
 
     async def list_drive_progress(
         self,
@@ -268,13 +264,14 @@ class MultiNodeDriveServiceMixin:
         operator: bool = False,
     ) -> DriveView:
         owner = request.scope_id if request.scope_type == "creature" else None
-        part = await _graph_for(self, graph_id, [owner, request.assignee_creature_id])
+        node_id, part_id = await self._part_with(
+            graph_id, owner or request.assignee_creature_id
+        )
         if request.scope_type == "graph" and request.scope_id == graph_id:
-            request = replace(request, scope_id=part)
-        node_id = await self._resolve_graph_home(part)
+            request = replace(request, scope_id=part_id)
         return await self.service_for(node_id).create_drive(
             request,
-            graph_id=part,
+            graph_id=part_id,
             actor=actor,
             is_privileged=is_privileged,
             operator=operator,
@@ -317,11 +314,10 @@ class MultiNodeDriveServiceMixin:
         operator: bool = False,
     ) -> DriveView:
         home = await resolve_drive_home(self, drive_id, actor=actor, use_cache=False)
-        assignee_graph_id = await _graph_for(
-            self, assignee_graph_id, [assignee_creature_id]
-        )
         try:
-            assignee_home = await self._resolve_graph_home(assignee_graph_id)
+            assignee_home, assignee_graph_id = await self._part_with(
+                assignee_graph_id, assignee_creature_id
+            )
         except KeyError:
             # Unknown graph placement is delegated to the authoritative worker
             # instead of being misclassified as a cross-node assignment.

@@ -28,9 +28,14 @@ class Rest:
         self._interval = interval
         self._takes = takes
         self._called = asyncio.Event()
+        # By creature, when its next turn is due: as the last round left it, and as
+        # it is told since then.
+        self._left: dict[str, datetime] = {}
+        self._told: dict[str, datetime] = {}
         self._begin()
 
     def _begin(self) -> None:
+        self._left, self._told = self._told, {}
         self._now = False
         self._soon: float | None = None
         self._due: datetime | None = None
@@ -47,11 +52,28 @@ class Rest:
             self._soon = asyncio.get_running_loop().time() + self._interval
             self._called.set()
 
-    def look_at(self, when: datetime) -> None:
-        """End the rest when the clock shows ``when``; soon if that has passed."""
+    def expect(self, creature_id: str, when: datetime) -> None:
+        """Note that the creature gets its next turn at ``when``, or earlier."""
+        known = self._told.get(creature_id)
+        if known is None or when < known:
+            self._told[creature_id] = when
+
+    def expected(self, creature_id: str) -> datetime | None:
+        """When the creature gets its next turn; None while no time is known."""
+        known = (self._left.get(creature_id), self._told.get(creature_id))
+        return min(filter(None, known), default=None)
+
+    def look_at(self, when: datetime, creature_id: str | None = None) -> None:
+        """End the rest when the clock shows ``when``; soon if that has passed.
+
+        ``creature_id`` is who may get a turn then.
+        """
         if when.tzinfo is None or when <= self._clock():
             self.look_soon()
-        elif self._due is None or when < self._due:
+            return
+        if creature_id is not None:
+            self.expect(creature_id, when)
+        if self._due is None or when < self._due:
             self._due = when
             self._called.set()
 
@@ -65,6 +87,7 @@ class Rest:
 
     async def over(self) -> None:
         """Wait for the end of the rest, then forget what the last round left."""
+        self._left = {}
         while not self._is_over():
             self._called.clear()
             try:

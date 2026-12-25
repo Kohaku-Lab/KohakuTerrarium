@@ -34,6 +34,8 @@ from kohakuterrarium.utils.process_name import process_name
 # Byte 0 is the locked anchor; the pid line lives at this offset so the
 # (Windows-mandatory) lock never overlaps the pid payload.
 _PID_OFFSET = 1
+# How often, and how far apart, a lock is tried again that others only look at.
+_LOOKS, _LOOK_SECONDS = 100, 0.002
 
 
 class FileLockBusy(RuntimeError):
@@ -202,10 +204,20 @@ class FileLock:
         else:
             import fcntl
 
-            try:
-                fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError as e:
-                raise FileLockBusy(str(e)) from e
+            for _ in range(_LOOKS):
+                try:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return
+                except OSError as e:
+                    busy = e
+                # Who only looks (``is_taken``) shares it, for a moment.
+                try:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_SH | fcntl.LOCK_NB)
+                except OSError:
+                    break
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                time.sleep(_LOOK_SECONDS)
+            raise FileLockBusy(str(busy)) from busy
 
     @staticmethod
     def _is_locked(fh: IO[bytes]) -> bool:

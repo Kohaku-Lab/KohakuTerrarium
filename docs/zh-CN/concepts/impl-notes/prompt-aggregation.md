@@ -66,7 +66,7 @@ tools:
 | 5 | `## Tool guidance` | 有工具返回 `prompt_contribution()` |
 | 6 | 插件贡献 | 已注册的插件返回内容 |
 | 7 | `## Skills` | 技能 registry 不是空的 |
-| 8 | `## Working with the group` | 生物所在的图有频道或 wire |
+| 8 | `## Working with the group` | 生物与其他生物同在一张图，或有频道或 wire |
 | 9 | `## Your place in the group` | 同 8：它的名字、频道与输出 wire |
 | 10 | `## Your team` | 生物与其他生物同在一张图 |
 | 11 | `## Untrusted content` | `include_hints_in_prompt` |

@@ -222,6 +222,7 @@ def _wired(team: Team, cid: str) -> Rows:
 def session(shell: "KtuiShell", team: Team, started: float) -> list[Section]:
     """Under the picture: the totals of the session, and what was said last."""
     usages = [e.view.usage for e in shell.entries.values()]
+    usages += shell.gone.not_here().values()
     prompt, out = sum(u.tokens_in for u in usages), sum(u.tokens_out for u in usages)
     cached = sum(u.cached for u in usages) * 100 // prompt if prompt else 0
     spent = no_cost()
