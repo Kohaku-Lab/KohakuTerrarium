@@ -3,17 +3,18 @@
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.stickers import PICTURES, shelf
 from kohakuterrarium.stickers.offer import fetch, offer
 
-router = APIRouter(dependencies=[Depends(get_service)])
+router = Router(dependencies=[Depends(get_service)])
 
 WORDS_CHARS = 200
 

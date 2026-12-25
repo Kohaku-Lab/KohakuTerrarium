@@ -40,6 +40,25 @@ HELPERS = {
     "creatures/helper/prompts/skills/ask.md": "Which $0, please? Which $ARGUMENTS?\n",
 }
 
+# A page whose threads wait for something that never comes, as for a folder on a computer
+# that is off: one in the server and one beside the creatures.
+HOLDS = {
+    "kohaku.yaml": "name: holds\nui: {api: 'holds_page:router', node: holds_node}\n",
+    "holds_node.py": (
+        "import asyncio, threading\n\nasync def hold(engine):\n"
+        "    loop = asyncio.get_running_loop()\n"
+        "    loop.run_in_executor(None, threading.Event().wait)\n"
+        "    return 'held'\n"
+    ),
+    "holds_page.py": (
+        "from fastapi import APIRouter, Depends\n"
+        "from kohakuterrarium.api.ext import package_node\n"
+        "from holds_node import hold\n\nrouter = APIRouter()\n\n"
+        "@router.get('/hold')\nasync def both(node=Depends(package_node)):\n"
+        "    return [await hold(None), await node.call('hold')]\n"
+    ),
+}
+
 
 @pytest.fixture
 def market_address(tmp_path):
@@ -169,6 +188,11 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
         httpx.get(f"http://127.0.0.1:{port}/healthz")
 
     # One in a terminal is found by the same commands; a second one leaves it be.
+    page = kt.home / "kt" / "packages" / "holds"
+    (page / "ui").mkdir(parents=True)
+    for name, text in HOLDS.items():
+        (page / name).write_text(text, encoding="utf-8")
+    kt.env["KT_NODE_PROCESS"] = "separate"
     with kt.serve() as server:
         assert server.url in said("serve", "status")
         with kt.serve() as beside:
@@ -178,8 +202,11 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
         with kt.start("serve", "start", "-f", "--port", str(server.port)) as moved:
             told = f"Port {server.port} is used"
             wait_until_sync(lambda: told in moved.said(), what=told, timeout=90)
-        said("serve", "stop")
+        # A thread that still waits for something does not hold up the end.
+        assert server.get("/api/ext/holds/hold") == ["held", "held"]
+        assert "did not end" not in said("serve", "stop")
         assert server.process.wait(20) == 0
+    del kt.env["KT_NODE_PROCESS"]
     assert server.url not in said("serve", "status")
 
     # What stops a run is said once.

@@ -352,8 +352,7 @@ class _SlowBackgroundTool(BaseTool):
 class _FailingTool(BaseTool):
     """DIRECT tool that always returns an error result.
 
-    Drives the executor's error-result path and the error branches of
-    ``_emit_direct_completion_activity``, distinct from a tool that *raises*.
+    Drives the executor's error-result path, distinct from a tool that *raises*.
     """
 
     @property
@@ -1438,7 +1437,7 @@ async def _exercise_settled_media_history(tmp_path):
             assert stored[0]["name"] == prepared[0]["name"] == "slowbg"
             stored_parts, parts = stored[0]["content"], prepared[0]["content"]
             if error:
-                failure = {"type": "text", "text": f"Error: {error}"}
+                failure = {"type": "text", "text": f"Error: {error}\n"}
                 assert stored_parts[0] == parts[0] == failure
                 stored_parts, parts = stored_parts[1:], parts[1:]
             said = [{k: v for k, v in p.items() if k != "shown"} for p in stored_parts]
@@ -2298,7 +2297,7 @@ class TestCoreIntegration:
             await _drain_chat(creature, "please have it written")
             await _settle(lambda: "scribe finished" in _assistant_text(agent))
             assert [e.payload["prompt"] for e in asked] == [
-                "Allow tool: write? (sub-agent scribe)"
+                f"Allow it to write {target.name}? (sub-agent scribe)"
             ]
             assert not target.exists()
 
@@ -3367,8 +3366,8 @@ class TestCoreIntegration:
                 promoted.run("launch", timeout=5, raise_on_error=False)
             )
             await asyncio.wait_for(promoted_tool.started.wait(), 5)
-            job_id, handle = next(iter(promoted_agent._active_handles.items()))
-            assert handle.promote()
+            job_id = next(iter(promoted_agent._active_handles))
+            assert promoted_agent._promote_handle(job_id)
             await promoted_agent.stop()
             await turn
             paired = [
@@ -3377,7 +3376,7 @@ class TestCoreIntegration:
                 if m.get("tool_call_id") == "promoted_call"
             ]
             assert len(paired) == 1
-            assert "Agent stopped" in paired[0]["content"]
+            assert "running in background" in paired[0]["content"]
             results = [
                 event
                 for event in promoted_agent.session_store.get_events("promoted_stop")
@@ -3442,12 +3441,14 @@ class TestCoreIntegration:
                 start=True,
             )
             agent = builder.agent
-            waits = []
+            waits, moved = [], []
             notify = agent.output_router.notify_activity
 
             def seen(kind, detail, metadata=None):
                 if kind == "tool_waiting":
                     waits.append(metadata["waiting_for"])
+                if kind == "task_promoted":
+                    moved.append(metadata["job_id"])
                 notify(kind, detail, metadata)
 
             monkeypatch.setattr(agent.output_router, "notify_activity", seen)
@@ -3464,6 +3465,7 @@ class TestCoreIntegration:
             assert (workspace / "behind.txt").exists()
             assert (workspace / "note.txt").exists()
             assert waits == [job_id, ""]
+            assert moved == [job_id]
             (workspace / "go").touch()
             await wait_until(lambda: agent.llm.call_count == 4, timeout=15)
             assert "built" in str(agent.llm.call_log[3])
@@ -5731,7 +5733,7 @@ class TestCoreIntegration:
 
             # --- multimodal user input through inject_input ------------
             # ``inject_input`` accepts a list of ContentParts; the
-            # controller's ``_format_events_for_context`` keeps the text
+            # controller's ``format_events_for_context`` keeps the text
             # part and threads image parts through as multimodal content.
             mm_llm = ScriptedLLM(
                 [ScriptEntry("saw the picture", match="describe-this")]

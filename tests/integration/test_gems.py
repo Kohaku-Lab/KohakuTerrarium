@@ -20,7 +20,7 @@ from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.looks import own_looks
-from kohakuterrarium.modules.chat_app import ChatMessage, ChatSymbol
+from kohakuterrarium.modules.chat_app import ChatMessage, ChatSymbol, NotNow
 from kohakuterrarium.session.occupancy.registry import (
     register_open_store,
     unregister_open_store,
@@ -641,6 +641,17 @@ class TestGemsIntegration:
         assert "Fake" not in minds.prompts[-1] and "#work" not in minds.prompts[-1]
         assert len(chat.messages["dm"]) == before
         assert not any("status?" in text for text in chat.texts("#work"))
+
+        # The app takes nothing there for now: KT keeps it, and the creature knows.
+        chat.troubles = [NotNow("Only after somebody wrote there.")] * 9
+        minds.gem = [call("kt_send", to="#work", text="Bring coffee."), "It waits."]
+        life.ruby.wake_now()
+        await life.settled()
+        told = [one for one in minds.read if "waits in KT and is sent" in one]
+        assert "Only after somebody wrote there." in told[-1]
+        chat.troubles = []
+        chat.write("#work", "eve", "anybody here?", at=clock.now())
+        await until(lambda: line("#work", "Ruby: Bring coffee."))
 
         await self._emoji(life, minds, chat)
         await self._stickers(life, minds, chat)

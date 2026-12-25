@@ -10,15 +10,17 @@ from kohakuterrarium.terrarium.session.joined_name import (
     is_chosen,
     write_name,
 )
+from kohakuterrarium.terrarium.session.observers import announce_change
 from kohakuterrarium.terrarium.session.shown_name import shown_name
 
 
 @node_op("sessions.name_chosen")
-async def name_chosen_op(service: Any, *, session_id: str) -> None:
-    """Note that a person gave the session the name it has."""
+async def name_chosen_op(service: Any, *, session_id: str, chosen: bool = True) -> None:
+    """Note in its file the name the session has, and whether a person gave it."""
     meta = file_meta(service, session_id)
     if meta is not None:
-        write_name(meta, shown_name(service.engine, session_id), chosen=True)
+        write_name(meta, shown_name(service.engine, session_id), chosen=chosen)
+        announce_change(service.engine, session_id)
 
 
 @node_op("sessions.name_fact")
@@ -50,6 +52,7 @@ async def lend_name_op(
             own = lent["own"]
         meta[LENT_NAME_KEY] = source and {"own": own, "name": name, "source": source}
         write_name(meta, name, chosen=chosen)
+        announce_change(service.engine, session_id)
     _show(service, session_id, name)
     return name
 
@@ -69,6 +72,7 @@ async def own_name_op(service: Any, *, session_id: str, apart_from: list[str]) -
         return ""
     for key, value in lent["own"].items():
         meta[key] = value
+    announce_change(service.engine, session_id)
     name = shown_name(service.engine, session_id)
     _show(service, session_id, name)
     return name

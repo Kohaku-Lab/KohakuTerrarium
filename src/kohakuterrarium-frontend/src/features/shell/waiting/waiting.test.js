@@ -17,6 +17,7 @@ import { reduceAttention } from "@/features/attention/store/attention"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import TabItem from "@/features/shell/tabs/strip/TabItem.vue"
 
 import {
   approvalOf,
@@ -131,6 +132,8 @@ describe("what a call does, in words", () => {
       waitLine({ who: "a", message: null, asked: { tool: "write", text } }, "a", t)
     expect(line("docs/menu.html")).toBe("write menu.html")
     expect(line("Dear all")).toBe("write: Dear all")
+    const asked = { tool: "group_add_node", text: "@b/x", args: [arg("cook", "name")] }
+    expect(waitLine({ who: "a", message: null, asked }, "a", t)).toBe("addCreature cook")
   })
 })
 
@@ -305,6 +308,10 @@ describe("the shared list", () => {
       mount(WaitingRow, { props: { item } }).find("[data-test='waiting-more']"),
     )
     expect(more.map((m) => m.exists() && m.text())).toEqual(["+2", false])
+    // A tab says so too, also of a session that this page has not opened yet.
+    const mark = (target) =>
+      mount(TabItem, { props: { tab: { id: target, kind: "attach", target } } }).text()
+    expect([mark("g9").endsWith("!"), mark("g1").endsWith("!")]).toEqual([true, false])
   })
   afterEach(() => {
     _resetWaitingForTests()

@@ -41,11 +41,7 @@ from kohakuterrarium.parsing import (
     extract_tool_calls,
 )
 from kohakuterrarium.parsing.events import (
-    BlockEndEvent,
-    BlockStartEvent,
     OutputCallEvent,
-    is_action_event,
-    is_text_event,
 )
 from kohakuterrarium.parsing.format import (
     BRACKET_FORMAT,
@@ -53,14 +49,10 @@ from kohakuterrarium.parsing.format import (
     format_tool_call_example,
 )
 from kohakuterrarium.parsing.patterns import (
-    build_tool_args,
     is_command_tag,
     is_output_tag,
     is_subagent_tag,
     is_tool_tag,
-    parse_attributes,
-    parse_closing_tag,
-    parse_opening_tag,
 )
 from kohakuterrarium.parsing.state_machine import parse_full
 from kohakuterrarium.testing.agent import TestAgentBuilder
@@ -210,33 +202,13 @@ class TestParsingIntegration:
         # flush() drained the trailing un-terminated text.
         assert text2.text == "\nAll done."
 
-        # The controller routes events by kind — is_action_event /
-        # is_text_event are the predicates it uses to split the stream.
-        assert [is_text_event(e) for e in events] == [
-            True,
-            False,
-            True,
-            False,
-            True,
-        ]
-        assert [is_action_event(e) for e in events] == [
-            False,
-            True,
-            False,
-            True,
-            False,
-        ]
-
-        # --- a second turn on a FRESH parser: an explicit output block +
-        # block-start/block-end events. ``output_<target>`` blocks route
-        # to a named output module; ``emit_block_events`` is the early-
-        # allocation signal the controller can opt into.
+        # --- a second turn on a FRESH parser: an explicit output block.
+        # ``output_<target>`` blocks route to a named output module.
         out_config = ParserConfig(
             known_tools={"bash"},
             known_commands={"info"},
             known_outputs={"discord"},
             tool_format=BRACKET_FORMAT,
-            emit_block_events=True,
         )
         out_parser = StreamParser(out_config)
         out_full = (
@@ -247,28 +219,15 @@ class TestParsingIntegration:
             "Posted."
         )
         out_events = _feed_chunks(out_parser, _chunk_at_boundaries(out_full, [20, 45]))
-        # text, block-start, output-call, block-end, text — block events
-        # bracket the output block.
         assert [type(e).__name__ for e in out_events] == [
             "TextEvent",
-            "BlockStartEvent",
             "OutputCallEvent",
-            "BlockEndEvent",
             "TextEvent",
         ]
-        block_start = out_events[1]
-        output_call = out_events[2]
-        block_end = out_events[3]
-        assert isinstance(block_start, BlockStartEvent)
-        # BlockStartEvent's first positional field is named ``block_type``
-        # but the parser passes the block NAME — so for an output block it
-        # carries the full ``output_discord`` tag.
-        assert block_start.block_type == "output_discord"
+        output_call = out_events[1]
         assert isinstance(output_call, OutputCallEvent)
         assert output_call.target == "discord"
         assert output_call.content == "hello channel"
-        assert isinstance(block_end, BlockEndEvent)
-        assert block_end.block_type == "output_discord"
 
         # An ``output_`` tag whose target is NOT in known_outputs is not an
         # output block — it falls through to "unknown block" -> raw text.
@@ -323,32 +282,6 @@ class TestParsingIntegration:
             == '<write path="out.txt">\n</write>'
         )
 
-        # --- the ``parsing/patterns`` public predicate + builder API.
-        # ``parse_opening_tag`` on an XML opening tag -> (name, attrs,
-        # self_closing).
-        assert parse_opening_tag('<read path="x.py">') == (
-            "read",
-            {"path": "x.py"},
-            False,
-        )
-        assert parse_opening_tag("<write/>") == ("write", {}, True)
-        assert parse_opening_tag("not a tag") is None
-        # ``parse_closing_tag`` extracts the bare name (or None).
-        assert parse_closing_tag("</read>") == "read"
-        assert parse_closing_tag("<read>") is None
-        # ``parse_attributes`` pulls every key="value" pair.
-        assert parse_attributes(' path="a.py" limit="50"') == {
-            "path": "a.py",
-            "limit": "50",
-        }
-        # ``build_tool_args`` maps the block body onto the tool's content
-        # arg (bash -> command) but never overrides an explicit attribute.
-        assert build_tool_args("bash", {}, "ls -la") == {"command": "ls -la"}
-        assert build_tool_args("read", {"path": "set"}, "ignored body") == {
-            "path": "set"
-        }
-        # A tool with no content-arg-map entry falls back to "content".
-        assert build_tool_args("frob", {}, "stuff") == {"content": "stuff"}
         # ``is_*_tag`` — the registry-driven classification predicates.
         assert is_tool_tag("bash", {"bash", "read"}) is True
         assert is_tool_tag("frob", {"bash"}) is False

@@ -11,6 +11,7 @@ from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.assistant import project_assistant_rounds
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
+from kohakuterrarium.session.store.events.tally import event_failed
 from kohakuterrarium.session.history.replay import (
     _clean_tool_name,
     compact_covered_event_ids,
@@ -339,10 +340,7 @@ class _Builder:
         index = self._calls.get(str(row.get("call_id") or row.get("job_id") or ""))
         if index is None:
             return
-        failed = any(
-            row.get(key) for key in ("error", "exit_code", "interrupted", "cancelled")
-        )
-        self.records[index] = replace(self.records[index], ok=not failed)
+        self.records[index] = replace(self.records[index], ok=not event_failed(row))
 
     def _put(self, row: dict[str, Any], kind: str, **fields: Any) -> int:
         event_id = row["event_id"]

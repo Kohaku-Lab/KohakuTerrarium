@@ -61,14 +61,26 @@ class MessageRefused(ChatRefused):
 
 
 class NotNow(KTError):
-    """Nothing may be sent to this place at present; it is tried again later.
+    """Nothing may be sent to this place at present; KT keeps it and sends it later.
 
-    ``again_in`` is in seconds; without it, after the next message from the place.
+    ``again_in`` is in seconds; without it, after the next message from the place or
+    :class:`Reachable`. ``message`` says why, and what the user can do about it;
+    ``key`` and ``values`` are those of a :class:`ChatProblem`.
     """
 
-    def __init__(self, message: str = "", again_in: float | None = None) -> None:
-        super().__init__(message or "Nothing can be sent there now")
+    def __init__(
+        self,
+        message: str = "",
+        again_in: float | None = None,
+        *,
+        key: str = "",
+        values: dict[str, str] | None = None,
+    ) -> None:
+        super().__init__(message or "The app takes nothing there at present.")
         self.again_in = again_in
+        self.problem = ChatProblem(
+            str(self), key if message else "not_now", dict(values or {})
+        )
 
 
 @dataclass(frozen=True)
@@ -156,6 +168,13 @@ class Moved:
 
 
 @dataclass(frozen=True)
+class Reachable:
+    """A place takes messages again without anybody having written there."""
+
+    place: str
+
+
+@dataclass(frozen=True)
 class Reacted:
     """Somebody has put an emoji on a message, or taken it away.
 
@@ -205,10 +224,16 @@ class Outgoing:
     quiet: bool = False
     # The id of the message it answers; empty for none.
     reply_to: str = ""
+    # The newest message of those who are heard there, and when it came: for an app
+    # that takes answers only for a while.
+    last: str = ""
+    last_at: float = 0
 
 
 # What a connection tells.
-ChatEvent = ChatMessage | Connected | Moved | Reacted | SymbolsChanged | Typing
+ChatEvent = (
+    ChatMessage | Connected | Moved | Reachable | Reacted | SymbolsChanged | Typing
+)
 
 
 class ChatApp(ABC):
@@ -233,6 +258,12 @@ class ChatApp(ABC):
     actions: tuple[ChatAction, ...] = ()
     # Whether a text may appear there that the user wrote in KT.
     shows_user: bool = True
+    # The names of the parts of a token, as the app shows them; KT asks for each and
+    # joins them with ``:``. Empty for a token of one part.
+    token_parts: tuple[str, ...] = ()
+    # Whether a person has another id in every place. The owner then links a further
+    # place by writing a code of KT to the bot there.
+    ids_differ: bool = False
     # What the user does to get a token, one sentence each; links in Markdown.
     steps: tuple[str, ...] = ()
     # The same in other languages of the page, by locale such as ``zh-TW``.
@@ -315,6 +346,13 @@ class ChatApp(ABC):
         """
         raise MessageRefused("This app has no actions.")
 
+    async def pair_link(self, code: str) -> str:
+        """A link that sends ``code`` to the bot when the owner opens it.
+
+        For an app that has to be asked for it; else :attr:`ChatAccount.pair_url`.
+        """
+        return ""
+
     async def private_place(self, owner_id: str) -> str:
         """The place where the owner and the bot are alone, opened if need be.
 
@@ -344,6 +382,7 @@ __all__ = [
     "NotNow",
     "Outgoing",
     "PlaceInfo",
+    "Reachable",
     "Reacted",
     "SymbolsChanged",
     "Typing",

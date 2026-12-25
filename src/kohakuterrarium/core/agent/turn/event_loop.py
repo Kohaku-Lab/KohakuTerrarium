@@ -20,11 +20,10 @@ from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output
 from kohakuterrarium.core.asyncio_compat import cancellation_requested
 from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.context import declare_message_origin
-from kohakuterrarium.core.agent.tools.runtime_tools import _make_job_label
+from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.event_inbox import (
     EventEnvelope,
     EventInbox,
-    TurnOutcome,
     keeps_own_turn,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent, message_source
@@ -400,34 +399,21 @@ class AgentEventLoopMixin:
         the rest folded. Capture-based callers build their ``TurnResult``
         from their own capture and read only ``status`` + interrupt here."""
         for idx, env in enumerate(run):
-            fut = env.future
-            if fut is None or fut.done():
-                continue
-            fut.set_result(
-                TurnOutcome(
-                    status=status,
-                    was_primary=(idx == 0),
-                    interrupted_by_user=interrupted,
-                )
-            )
+            env.resolve(status, was_primary=idx == 0, interrupted_by_user=interrupted)
 
     def _reject_run(
         self, run: list[EventEnvelope], *, status: str = "rejected"
     ) -> None:
         """Resolve a run's futures as non-primary rejection (stop / crash)."""
         for env in run:
-            fut = env.future
-            if fut is not None and not fut.done():
-                fut.set_result(TurnOutcome(status=status, was_primary=False))
+            env.resolve(status)
             self._close_reply_capture(env.capture)
 
     def _drain_and_reject_inbox(self) -> None:
         """On consumer exit, reject every leftover awaiting future so no
         ``run`` / ``run_event`` caller hangs after the agent stopped."""
         for env in self._event_inbox.drain_all():
-            fut = env.future
-            if fut is not None and not fut.done():
-                fut.set_result(TurnOutcome(status="rejected", was_primary=False))
+            env.resolve("rejected")
         self._close_all_reply_captures()
 
     async def _begin_batch(self, events: list) -> None:
@@ -536,13 +522,13 @@ class AgentEventLoopMixin:
         labels: list[str] = []
         kinds: set[str] = set()
         for evt in events:
-            if evt.type != "tool_complete":
+            if evt.type != EventType.TOOL_COMPLETE:
                 continue
             job_id = getattr(evt, "job_id", "") or ""
             if not job_id:
                 continue
             kind = "subagent" if job_id.startswith("agent_") else "tool"
-            _, label = _make_job_label(job_id)
+            _, label = make_job_label(job_id)
             jobs.append({"job_id": job_id, "kind": kind, "label": label})
             labels.append(label)
             kinds.add(kind)
@@ -603,16 +589,11 @@ class AgentEventLoopMixin:
         turn_index, branch_id, _ = output_turn(self)
         if not isinstance(turn_index, int) or not isinstance(branch_id, int):
             return {}
-        pure_feedback = bool(events) and all(
-            getattr(evt, "type", None) == "tool_complete" for evt in events
-        )
-        carries_results = any(
-            getattr(evt, "type", None) == "tool_complete" for evt in events
-        )
+        kinds = {event.type == EventType.TOOL_COMPLETE for event in events}
         return {
             "turn_index": turn_index,
             "branch_id": branch_id,
-            "origin_known": pure_feedback or not carries_results,
+            "origin_known": len(kinds) < 2,
             **inbound_metadata(events),
         }
 

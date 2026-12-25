@@ -3,7 +3,8 @@
 Their session runs in ktui itself. Asked for an agent, ktui lets the session go on in the KT
 server, which it starts, and shows it again there; while that server cannot start, the session
 goes on in ktui, which says so. The agent runs the line it is given, asks,
-and gets its answer from ktui. The server is a real process of its own.
+and gets its answer from ktui. The server is a real process of its own. Once it has ended,
+the session is resumed without one, and what the agent asked last still stands there.
 """
 
 import asyncio
@@ -12,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.e2e._kt import Kt, free_port
+from tests.e2e._kt import Kt, free_port, wait_until_free
 from tests.helpers.outside_agent import Machine
 from tests.helpers.waiting import wait_until
 
@@ -21,6 +22,7 @@ pytest.importorskip("kohakutui")
 from kohakuterrarium.builtins.ktui import interactions  # noqa: E402
 from kohakuterrarium.cli import resume_there  # noqa: E402
 from kohakuterrarium.cli.entry.follow import run_and_follow  # noqa: E402
+from kohakuterrarium.cli.resume import resume_cli  # noqa: E402
 from kohakuterrarium.cli.run import run_agent_cli  # noqa: E402
 from tests.e2e._terminal import Screen, at_the_terminal  # noqa: E402
 
@@ -89,6 +91,20 @@ def test_an_agent_is_invited_from_a_session_in_ktui_itself(tmp_path, monkeypatch
         await screen.shows("1 Yes")
         screen.app.inject({"text": "1"})
         assert "yes" in (await agent.run("wait", "--for", "30"))[1]
+        await agent.run("ask", "user", "Is the pier long?")
+        await screen.shows("Is the pier long?")
+        screen.enter("/exit")
+
+    async def finds_the_question(screen: Screen) -> None:
+        await screen.shows("remember the harbour", "Is the pier long?", "Codex")
+        await asyncio.sleep(interactions.SETTLE_SECONDS + 0.05)
+        screen.app.inject({"key": "f2"})
+        await screen.shows("1 Yes")
+        screen.app.inject({"text": "1"})
+        await wait_until(
+            lambda: "Is the pier long?" not in "\n".join(screen.app.screen()),
+            what="the answered question to go",
+        )
         screen.enter("/exit")
 
     def start() -> int:
@@ -102,6 +118,10 @@ def test_an_agent_is_invited_from_a_session_in_ktui_itself(tmp_path, monkeypatch
         # It goes on without the terminal, as one session.
         listed = kt.run("link", "list")
         assert "Codex" in listed.stdout, listed.stdout + listed.stderr
-        assert len(list(Path(kt.env["KT_SESSION_DIR"]).glob("*.kohakutr*"))) >= 1
     finally:
         kt.run("serve", "stop")
+    files = Path(kt.env["KT_SESSION_DIR"]).glob("*.kohakutr*")
+    [file] = [one for one in files if one.suffix in (".kohakutr", ".kohakutr-v4")]
+    wait_until_free(file)
+    with at_the_terminal(finds_the_question):
+        assert resume_cli(file.stem, None, "INFO", io_mode="ktui") == 0

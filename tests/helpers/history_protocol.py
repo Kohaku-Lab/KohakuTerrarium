@@ -17,6 +17,7 @@ from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
     require_no_running_jobs,
 )
+from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.resume.resume import resume_agent
 from tests.helpers.resumed_context import assert_same_history
@@ -377,11 +378,11 @@ class _Runtime:
         ), "completion must be consumed exactly once"
         if consumed:
             expected_result = (
-                f"[Tool {self.job_id} cancelled]"
+                f"[Tool {self.job_id} cancelled]\\nCancelled: {USER_STOPPED}"
                 if expected_state == "cancelled"
                 else "RESULT_BRANCH_B"
             )
-            assert expected_result in str(self.provider.completion_requests[0])
+            assert expected_result in repr(self.provider.completion_requests[0])
         if state.may_switch:
             agent._ensure_history_mutation_idle()
             require_no_running_jobs(agent)

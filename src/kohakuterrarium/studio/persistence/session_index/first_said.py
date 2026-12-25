@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 from weakref import WeakKeyDictionary
 
-from kohakuterrarium.core.conversation.snapshot import is_summary
+from kohakuterrarium.core.conversation.locator import is_summary
 from kohakuterrarium.session.history.speaker import Said
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.store import SessionStore

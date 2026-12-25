@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.tools.ask.shown import shelf_of
 from kohakuterrarium.builtins.tools.ask.spec import (
+    files_of,
     left_out,
     question_event,
     title_of,
@@ -71,6 +72,11 @@ class AskTool(BaseTool):
             "change right in the files the user works in needs no card. Ask a "
             "question when only the user has the fact or preference."
         )
+
+    def touches(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> list[tuple[str, Any]]:
+        return [("read", path) for path in files_of(args, context)]
 
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None

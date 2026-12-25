@@ -36,10 +36,10 @@ import { useSplitDrag } from "@/features/shell/tabs/strip/useSplitDrag"
 import { extensionTabMeta } from "@/ext/host/registry"
 import { GemIcon } from "@/features/gems/lazy"
 import { attentionForScope, subscribeAttention } from "@/features/attention/store/attention"
-import { asksOf } from "@/features/shell/waiting/asks"
-import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { asksOf } from "@/features/shell/waiting/asks"
+import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { popoutWindowsSupported } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -136,6 +136,7 @@ const badge = computed(() => {
   attentionTick.value
   if (props.tab.kind !== "attach") return ""
   const summary = attentionForScope(props.tab.target)
+  // The page follows a session once it was opened; of the others the server says who waits.
   if (asksOf(waiting.items.value, props.tab.target, props.tab.target).length && prefs.state.inputRequiredBadge) return "!"
   if (summary.completed && prefs.state.completionBadge) return "●"
   return ""
