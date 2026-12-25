@@ -196,7 +196,7 @@ async def test_waiting_wakes_only_after_explicit_conditions_are_ready(
     record = await h.manager.create_drive(
         creature_request(
             kind=kind,
-            spec={"objective": "Honor the wake condition"},
+            spec={"objective": "Honor the wake condition", "autonomy": "manual"},
             not_before=(
                 h.clock() + timedelta(seconds=60)
                 if conditions != "dependency"

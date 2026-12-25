@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.command_words.turn_error import said_in_short
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.compact.aim import IDLE
+from kohakuterrarium.core.compact.shown import skipped_words
 from kohakuterrarium.core.jobs.label import (
     canonical_tool_name,
     delivery_labels,
@@ -39,6 +40,10 @@ _KEY_ARGS: dict[str, tuple[str, ...]] = {
     "web_fetch": ("url",),
     "canvas": ("title", "path", "pearl"),
     "web_search": ("query",),
+    "kt_look": ("search", "at"),
+    "kt_send": ("to",),
+    "kt_start": ("title", "task"),
+    "kt_work": ("what", "note", "state"),
 }
 
 
@@ -267,6 +272,12 @@ def trigger_line(data: dict, name: str = "") -> str:
     return f"⚡ {name or say('trigger')}" + (f": {said}" if said else "")
 
 
+def drive_line(data: dict) -> str:
+    """That a drive gave the creature a turn, and what for."""
+    objective = one_line(str(data.get("objective") or ""), 80)
+    return " · ".join(filter(None, (say("⟳ drive turn"), objective)))
+
+
 def cleared_line(data: dict) -> str:
     """That the context was cleared, and how much of it."""
     count = data.get("messages_cleared", 0)
@@ -296,6 +307,14 @@ def delivered_line(data: dict) -> str:
         "↙ background {n} results delivered · {summary}",
         summary=delivery_summary(names),
     )
+
+
+def skipped_line(data: dict, detail: str = "") -> str | None:
+    """Why a compaction came to nothing; None when an error of the turn has said so."""
+    reason = data.get("reason") or detail
+    if reason == "summary_failed" and not data.get("error"):
+        return None
+    return say(skipped_words(reason))
 
 
 def compacted_how(data: dict) -> str:

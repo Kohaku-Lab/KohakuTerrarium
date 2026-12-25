@@ -281,9 +281,9 @@ class SessionOutput(
         """The agent takes no turns, or takes them again."""
         self._run.paused(paused)
 
-    def mark_first_task(self, owes_answer: bool | None, failure_told: bool) -> None:
+    def mark_first_task(self, known: dict[str, bool | None]) -> None:
         """What the agent owes the creature that spawned it."""
-        self._run.first_task(owes_answer, failure_told)
+        self._run.first_task(known)
 
     def keep_channel_activity(self, activity: dict[str, Any]) -> None:
         """Hold in which of its last turns the agent wrote in a channel."""

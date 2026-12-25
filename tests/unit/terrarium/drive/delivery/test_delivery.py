@@ -587,6 +587,36 @@ class TestUserInterrupt:
         assert await h.manager.resume_user_interrupted("worker") == ()
         assert (await h.repo.get(did)).status is DriveStatus.PAUSED
 
+    async def test_a_stop_holds_every_drive_that_would_start_a_turn(self):
+        # The fault: the user stops an answer, and a resting or queued goal starts
+        # the creature again a moment later.
+        h = build_manager(snapshot=make_snapshot(GoalDriveRegistration()))
+        goes_on = await _create_continuing_goal(h)
+        by_hand = (
+            await h.manager.create_drive(
+                creature_request(
+                    kind="goal", spec=build_goal_spec("once", autonomy="manual")
+                ),
+                actor=WORKER,
+                graph_id="g1",
+            )
+        ).drive_id
+        for _ in range(3):
+            await _round(h)
+        turns = len(h.sink.delivered)
+
+        await h.manager.pause_going_on("worker")
+        await h.manager._scan_ready()
+        await _round(h)
+        assert len(h.sink.delivered) == turns
+        assert (await h.repo.get(goes_on)).status is DriveStatus.PAUSED
+        # A goal that waits for a wake is not one that would go on.
+        assert (await h.repo.get(by_hand)).status is DriveStatus.ACTIVE
+
+        assert await h.manager.resume_user_interrupted("worker") == (goes_on,)
+        await _round(h)
+        assert len(h.sink.delivered) == turns + 1
+
     async def test_a_user_turn_leaves_an_explicit_pause_alone(self):
         h = build_manager(snapshot=make_snapshot(GoalDriveRegistration()))
         did = await _create_continuing_goal(h)

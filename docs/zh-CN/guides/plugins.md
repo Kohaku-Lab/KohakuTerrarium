@@ -102,6 +102,7 @@ class ProjectHeaderPlugin(BasePlugin):
 | `get_prompt_content(context)`、`presentation_contribution(context)` | 返回 `str \| None` | [提示词贡献](#提供提示词) |
 | `doc_topics(context)`、`doc_topic(topic, context)` | 返回 `list[str]`；`str \| None` | [文档主题](#文档主题infoprefixtopic) |
 | `on_call_end(call)` | 返回 `StopTurn \| None` | 每次工具或子代理调用之后；`StopTurn(reason)` 结束这一轮 |
+| `on_request()` | 返回 `StopTurn \| None` | 每次请求模型之前，子代理的也一样；`StopTurn(reason)` 改为结束这一轮 |
 | `on_compact_start(context_length)` | 返回 `bool \| None` | 压缩之前；`False` 阻止这一次 |
 
 `pre_tool_execute` / `post_tool_execute` 收到的关键字参数包含 `tool_name`、`tool`（工具实例），在主代理中还有 `job_id` 与 `context`。请一律接受 `**kwargs`；之后可能加入新的关键字。
@@ -325,6 +326,8 @@ plugins:
 
 插件也可以自己结束该轮：在 `on_call_end` 返回 `StopTurn(reason)`。用户会看到原因，Agent
 等待下一个输入。请见 [hook 参考](../reference/plugin-hooks.md)。
+
+要拦下的是下一次请求本身时，在 `on_request` 返回它。`context.cost()` 会说会话到目前花了多少，含子代理。写在 `kept_by_creature` 里的选项留在生物那里：子代理里的那份插件拿不到。
 
 ## 示例：token accounting
 

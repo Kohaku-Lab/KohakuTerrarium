@@ -24,6 +24,7 @@
 <script setup>
 import { computed, ref, useId } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import AnswerGiven from "@/features/questions/AnswerGiven.vue"
 import QuestionAnswer from "@/features/questions/QuestionAnswer.vue"
 import QuestionText from "@/features/questions/QuestionText.vue"
@@ -54,7 +55,7 @@ const leaves = computed(() => (answerable.value && hasParts(spec.value) ? props.
 const canOpen = computed(() => shown.value.some((item) => item.kind === "file"))
 const mark = computed(() => {
   const { repliedActionId, ended, waits } = resolution.value
-  if (!ending.value) return spec.value.wait === false ? "i-carbon-document-view text-iolite dark:text-iolite-light" : "i-carbon-help text-amber"
+  if (!ending.value) return spec.value.wait === false ? "i-carbon-document-view text-iolite dark:text-iolite-light" : ASKS_SIGN
   if (!repliedActionId || ended === "replaced" || waits) return "i-carbon-time"
   return repliedActionId === "no" ? "i-carbon-close text-warm-500" : "i-carbon-checkmark text-sage"
 })

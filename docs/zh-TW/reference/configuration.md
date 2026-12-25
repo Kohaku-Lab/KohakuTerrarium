@@ -62,7 +62,7 @@ tags:
 | `startup_trigger` | dict \| str | `null` | 否 | 啟動時觸發一次的觸發器。`{prompt: "..."}`，或只寫文字。 |
 | `termination` | dict | `null` | 否 | 終止條件。見 [終止](#終止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 送出歷史給供應商前，移除孤立的 tool-call / tool-result 片段。 |
-| `pwd_guard` | str | `"warn"` | 否 | 工作資料夾之外的檔案存取：`warn` (放行；第一次用到某個路徑時，結果會註明)、`block` (一律拒絕) 或 `off` (不檢查)。工作資料夾只是預設位置，不是沙箱；需要真正的能力限制請用 `sandbox` 外掛。 |
+| `pwd_guard` | str | `"warn"` | 否 | 工作資料夾之外的檔案存取：`warn` (放行；第一次用到某個路徑時，結果會註明)、`block` (一律拒絕) 或 `off` (不檢查)。工作資料夾只是預設位置，不是沙盒；需要真正的能力限制請用 `sandbox` 外掛。 |
 | `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自己定義的格式。用 `native` 時，供應商要支援工具呼叫。 |
 | `mcp_servers` | list | `[]` | 否 | 這隻生物的 MCP 伺服器。見[下面](#生物-config-裡的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 外掛。見 [外掛](#外掛)。 |
@@ -426,7 +426,7 @@ subagents:
 子代理選項欄位還包括執行期與共享預算控制：
 
 - `default_plugins: ["auto-compact"]`：展開為 `compact.auto`；當子代理的 `compact:` 需要自動觸發時使用。
-- `plugins: [{name: budget, options: {...}}]`：統一執行期預算外掛。選項包括 `turn_budget: [soft, hard]`、`tool_call_budget: [soft, hard]`，以及可選的 `walltime_budget: [soft, hard]`（秒）。
+- `plugins: [{name: budget, options: {...}}]`：統一執行期預算外掛。選項包括 `turn_budget: [soft, hard]`、`tool_call_budget: [soft, hard]`，可選的 `walltime_budget: [soft, hard]`（秒），以及可選的 `cost_budget: {soft, hard}`（美元）。
 - `budget_inherit: true`（預設）：如果父級存在共享舊式 iteration budget，子代理會複用它。
 - `budget_allocation: N`：子代理得到一份新的獨立舊式 `N` turn 預算。
 - `budget_inherit: false` 且無 allocation：子代理不使用父級共享舊式預算。

@@ -22,6 +22,7 @@ from kohakuterrarium.core.config.mcp_shapes import (
     server_entries,
     words_of,
 )
+from kohakuterrarium.core.config.secrets.fields import names_secret
 from kohakuterrarium.errors import MCPConfigError
 
 try:
@@ -83,6 +84,10 @@ NOTHING_READ = (
 )
 
 
+# ``ODD_KEY`` or ``<your key>``: what is left to fill in there is a key.
+_A_KEY = re.compile(r"(?<![a-z])keys?[^a-z]*$", re.IGNORECASE)
+
+
 @dataclass(frozen=True)
 class Blank:
     """A place where the README leaves something to fill in."""
@@ -91,6 +96,12 @@ class Blank:
     field: str  # "args", "env", "headers", "url" or "command"
     key: str  # the name of the variable or header, or the number of the argument
     value: str
+
+    @property
+    def secret(self) -> bool:
+        """Whether a key or a login belongs there: by its name, or by what stands there."""
+        said = (self.key, self.value)
+        return any(names_secret(one) or _A_KEY.search(one) for one in said)
 
 
 @dataclass(frozen=True)
@@ -101,7 +112,8 @@ class Pasted:
     blanks: list[Blank] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"servers": self.servers, "blanks": [asdict(one) for one in self.blanks]}
+        blanks = [{**asdict(one), "secret": one.secret} for one in self.blanks]
+        return {"servers": self.servers, "blanks": blanks}
 
 
 def read_pasted(text: str) -> Pasted:

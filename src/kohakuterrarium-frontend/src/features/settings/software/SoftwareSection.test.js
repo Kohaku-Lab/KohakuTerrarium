@@ -1,10 +1,11 @@
 /** Who updates KT: the page itself, or the package manager that installed it. */
 
 import { flushPromises, mount } from "@vue/test-utils"
+import { ElOption, ElSelect } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { expect, it, vi } from "vitest"
 
-const server = vi.hoisted(() => ({ state: {}, probe: {} }))
+const server = vi.hoisted(() => ({ state: {}, probe: {}, saved: null }))
 vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
@@ -15,6 +16,7 @@ vi.mock("@/features/shell/update/appUpdateApi", () => ({
   appUpdateAPI: {
     getState: async () => server.state,
     probeFeed: async () => server.probe,
+    putSettings: async (body) => (server.saved = body),
   },
 }))
 
@@ -66,6 +68,25 @@ it("sends to the website when only a new installation brings the newest version"
   expect(page.find("[data-status]").text()).toContain("3.5.0")
   expect(page.find("[data-reinstall] a").attributes("href")).toBe(site)
   expect(page.find("[data-action='update']").exists()).toBe(false)
+  page.unmount()
+})
+
+it("keeps as many older versions as chosen, whatever else is changed after that", async () => {
+  const settings = { update: { mode: "manual", "check-cache-hours": 12, "keep-versions": 4 } }
+  server.state = { ...launcher, package: null, settings }
+  setActivePinia(createPinia())
+  const components = { ElOption, ElSelect }
+  const page = mount(SoftwareSection, { global: { components } })
+  await flushPromises()
+  const choose = async (name, value) => {
+    const selects = page.findAllComponents(ElSelect)
+    selects.find((one) => one.attributes("data-test") === name).vm.$emit("change", value)
+    await flushPromises()
+  }
+  await choose("update-mode", "notify-on-launch")
+  expect(server.saved.update).toEqual({ ...settings.update, mode: "notify-on-launch" })
+  await choose("update-keep", 2)
+  expect(server.saved.update["keep-versions"]).toBe(2)
   page.unmount()
 })
 

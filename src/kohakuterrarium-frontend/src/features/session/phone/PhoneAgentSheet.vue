@@ -33,6 +33,7 @@
           <span class="text-warm-500">{{ t("phone.tokens") }}</span>
           <span class="font-mono text-warm-700 dark:text-warm-200">{{ formatTokens(row.tokens) }}</span>
         </div>
+        <button v-if="creature && ctx.canRenameCreature(creature)" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left text-warm-500" :disabled="busy" data-test="phone-agent-rename" @click="rename">{{ it("lab.history.rename") }}<span class="i-carbon-chevron-right text-warm-400 shrink-0" /></button>
         <button v-if="creature && ctx.canChangeLook(creature)" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2 border-b text-left" data-test="phone-agent-look" @click="ctx.changeLook(creature)">
           <span class="text-warm-500">{{ it("looks.change") }}</span>
           <span class="flex items-center gap-1"><LookFace chosen :id="creature.look" :size="30" /><span class="i-carbon-chevron-right text-warm-400 shrink-0" /></span>
@@ -62,6 +63,7 @@ import { computed, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import CreatureMark from "@/design/CreatureMark.vue"
+import { askName } from "@/design/dialog/askName"
 import GuestMark from "@/design/GuestMark.vue"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
@@ -74,7 +76,7 @@ import { useV2T } from "@/features/session/model/v2Strings"
 import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** One agent on a phone: status, model (opens the model sheet), tokens, look and job; start or stop it, or open its chat. */
+/** One agent on a phone: status, model (opens the model sheet), tokens, name, look and job; start or stop it, or open its chat. */
 const nameOfModel = useModelNames()
 const props = defineProps({ name: { type: String, required: true } })
 
@@ -105,14 +107,25 @@ const row = computed(
 
 const creature = computed(() => ctx.instance.value?.creatures?.find((one) => one.name === props.name))
 
-async function lifecycle(verb) {
+const lifecycle = (verb) =>
+  change(async () => {
+    if (verb === "start") await terrariumAPI.startCreature(ctx.sessionId.value, props.name)
+    else await terrariumAPI.stopCreature(ctx.sessionId.value, props.name)
+    await ctx.refresh()
+  })
+
+async function rename() {
+  const name = await askName(it, props.name, it("graph.quickAdd.name"))
+  // The sheet is that of the former name.
+  if (name) await change(async () => (await ctx.renameCreature(creature.value, name)) && ctx.backSheet())
+}
+
+async function change(action) {
   if (busy.value) return
   busy.value = true
   error.value = ""
   try {
-    if (verb === "start") await terrariumAPI.startCreature(ctx.sessionId.value, props.name)
-    else await terrariumAPI.stopCreature(ctx.sessionId.value, props.name)
-    await ctx.refresh()
+    await action()
   } catch (err) {
     error.value = err?.response?.data?.detail || err?.message || String(err)
   } finally {

@@ -47,8 +47,12 @@ class SettingsForAll:
         service.messages.on_arrived.append(self._heed_held)
 
     def _now(self) -> HostSettings:
+        file = self._choice_file()
         return HostSettings(
-            asking.is_off(self._choice_file()), load_settings(), load_attention()
+            asking.is_off(file),
+            load_settings(),
+            asking.decision_in(file),
+            load_attention(),
         )
 
     async def tell(self, node: str) -> None:
@@ -63,6 +67,14 @@ class SettingsForAll:
             if now != self._told.get(node):
                 await self._tell(node, now)
             await asyncio.sleep(LOOKS_EVERY)
+
+    async def bring_up_to_date(self, node: str) -> None:
+        """Tell a worker now what changed since it was told last."""
+        if (told := self._told.get(node)) is None:
+            return
+        now = await asyncio.to_thread(self._now)
+        if now != told:
+            await self._tell(node, now)
 
     async def _tell(self, node: str, now: HostSettings) -> None:
         body = {"settings": now.to_dict()}
@@ -89,10 +101,6 @@ class SettingsForAll:
         if message.kind == "input":
             for answer in answers_before(message.body["frame"]):
                 self.heed(message.node, answer)
-
-    def ask_again(self) -> None:
-        """Somebody switched the asking of a worker's creature on."""
-        asking.turned_on_by_hand(self._choice_file())
 
 
 __all__ = ["LOOKS_EVERY", "SettingsForAll"]

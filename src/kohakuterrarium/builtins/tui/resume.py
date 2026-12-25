@@ -270,6 +270,7 @@ def _build_turn_widgets(turn: dict, running: _Open) -> list:
                 str(data.get("error", "")),
                 returns_at=data.get("returns_at"),
                 refusal=data.get("refusal"),
+                stop_parts=data.get("stop_parts"),
             )
             text = ": ".join(said)
             widgets.append(SystemNotice(text, command=say("Error"), error=True))

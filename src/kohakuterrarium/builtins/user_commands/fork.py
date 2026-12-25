@@ -1,6 +1,7 @@
 """Fork the current session into a resumable file at a selected event."""
 
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
 
 from kohakuterrarium.builtins.command_words import Say
@@ -18,7 +19,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-def _parse_args(args: str) -> tuple[int | None, str | None]:
+def parse_fork(args: str) -> tuple[int | None, str | None]:
     """Parse an optional event ID and session name for a fork operation."""
     tokens = (args or "").split()
     event_id: int | None = None
@@ -46,25 +47,33 @@ def _suggest_target_path(parent_path: str, name: str | None) -> str:
     return path_for_version(parent.with_name(child), FORMAT_VERSION)
 
 
-def _latest_event_id(store, agent_name: str) -> int:
-    """Return the highest event ID recorded for ``agent_name``, or 0."""
-    return max(
-        (
-            e.get("event_id", 0)
-            for e in store.get_events(agent_name)
-            if isinstance(e.get("event_id"), int)
-        ),
-        default=0,
-    )
-
-
-def _fork_to_file(store, target_path: str, event_id: int, name: str | None) -> str:
-    """Fork ``store`` at ``event_id``, close the child, and return its path."""
-    child = store.fork(target_path, at_event_id=event_id, name=name)
+def _fork_to_file(
+    store, target_path: str, event_id: int | None, name: str | None
+) -> dict:
+    """Fork ``store`` at ``event_id``, or as it is now, and close the child."""
+    place = {"at_event_id": event_id}
+    if event_id is None:
+        place = {"at_event_id": store.global_max_event_id, "moment": float("inf")}
+    if place["at_event_id"] <= 0:
+        return {}
+    child = store.fork(target_path, name=name, **place)
     try:
-        return child.path
+        return {"path": child.path, **child.load_meta()["lineage"]["fork"]}
     finally:
         child.close(update_status=False)
+
+
+def forked_answer(say: Say, event_id: int, path: str, missing: Sequence[str]) -> str:
+    """What the command answers; ``missing`` was in the team and is not in the fork."""
+    said = say(
+        "Forked at event {event} → {path}\nResume with: kt resume {path}",
+        event=event_id,
+        path=path,
+    )
+    if missing:
+        names = ", ".join(missing)
+        said += "\n" + say("Not in the fork: {names}. It says why.", names=names)
+    return said
 
 
 @register_user_command("fork")
@@ -84,24 +93,16 @@ class ForkCommand(BaseUserCommand):
             return UserCommandResult(
                 error=say("There is no creature here, or no saved session.")
             )
-        event_id, name = _parse_args(args)
+        event_id, name = parse_fork(args)
         store = agent.session_store
-        if event_id is None:
-            event_id = await store.run(_latest_event_id, store, agent.config.name)
-            if event_id <= 0:
-                return UserCommandResult(error=say("No events to fork from."))
         target_path = _suggest_target_path(store.path, name)
         try:
-            child_path = await store.run(
-                _fork_to_file, store, target_path, event_id, name
-            )
+            fork = await store.run(_fork_to_file, store, target_path, event_id, name)
         except Exception as e:
             logger.warning("Fork failed", error=str(e), exc_info=True)
             return UserCommandResult(error=say("Fork failed: {error}", error=e))
-        return UserCommandResult(
-            output=say(
-                "Forked at event {event} → {path}\nResume with: kt resume {path}",
-                event=event_id,
-                path=child_path,
-            )
-        )
+        if not fork:
+            return UserCommandResult(error=say("No events to fork from."))
+        missing = fork.get("missing") or []
+        said = forked_answer(say, fork["fork_point"], fork["path"], missing)
+        return UserCommandResult(output=said)

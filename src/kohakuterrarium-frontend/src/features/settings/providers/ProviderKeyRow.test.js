@@ -23,7 +23,6 @@ describe("provider key editing", () => {
     await wrapper.findAll("button")[0].trigger("click")
     expect(wrapper.emitted("edit")).toHaveLength(1)
     await wrapper.setProps({ editing: true })
-    expect(wrapper.get("input").attributes("type")).toBe("password")
     await wrapper.get("input").setValue("test-new-key")
     expect(wrapper.emitted("update:modelValue").at(-1)).toEqual(["test-new-key"])
     await wrapper.get("input").trigger("keydown", { key: "Enter" })

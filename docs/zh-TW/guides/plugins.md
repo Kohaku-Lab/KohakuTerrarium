@@ -102,6 +102,7 @@ class ProjectHeaderPlugin(BasePlugin):
 | `get_prompt_content(context)`、`presentation_contribution(context)` | 回傳 `str \| None` | [提示詞貢獻](#提供提示詞) |
 | `doc_topics(context)`、`doc_topic(topic, context)` | 回傳 `list[str]`；`str \| None` | [文件主題](#文件主題infoprefixtopic) |
 | `on_call_end(call)` | 回傳 `StopTurn \| None` | 每次工具或子代理呼叫之後；`StopTurn(reason)` 結束這一輪 |
+| `on_request()` | 回傳 `StopTurn \| None` | 每次請求模型之前，子代理的也一樣；`StopTurn(reason)` 改為結束這一輪 |
 | `on_compact_start(context_length)` | 回傳 `bool \| None` | 壓縮之前；`False` 阻止這一次 |
 
 `pre_tool_execute` / `post_tool_execute` 收到的關鍵字參數包含 `tool_name`、`tool`（工具實例），在主代理中還有 `job_id` 與 `context`。請一律接受 `**kwargs`；之後可能加入新的關鍵字。
@@ -326,6 +327,8 @@ plugins:
 
 外掛也可以自己結束該輪：在 `on_call_end` 回傳 `StopTurn(reason)`。使用者會看到原因，agent
 等待下一個輸入。請見 [hook 參考](../reference/plugin-hooks.md)。
+
+要攔下的是下一次請求本身時，在 `on_request` 回傳它。`context.cost()` 會說工作階段到目前花了多少，含子代理。寫在 `kept_by_creature` 裡的選項留在生物那裡：子代理裡的那份外掛拿不到。
 
 ## 範例：token accounting
 

@@ -1,4 +1,4 @@
-"""Memory occupancy spans native initialization, lazy opens and disposal."""
+"""The index keeps its session file taken until every native handle is released."""
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -6,137 +6,166 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 import kohakuterrarium.session.search.index as memory_module
-from kohakuterrarium.session.search.index import HistoryIndex
+import kohakuterrarium.session.search.resources as resources_module
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
+from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.resources import IndexResources
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.handles import dispose, is_disposed
 
 from .former_index import write_former_index
 
+UNCERTAIN = "legacy_release_uncertain"
 
-def assert_idle(path):
+
+def refusal(path):
+    """Why nobody may replace the file now; None when somebody could."""
     attempt = try_fast(path, eligible=True)
-    assert attempt.lease is not None, attempt.reason
+    if attempt.lease is None:
+        return attempt.reason
     attempt.lease.finish(source_released=True)
+    return None
 
 
-def test_memory_only_and_store_can_overlap(tmp_path):
-    path = tmp_path / "memory.kohakutr"
+@pytest.fixture
+def path(tmp_path):
+    return tmp_path / "memory.kohakutr"
+
+
+@pytest.fixture
+def memory(path):
     memory = HistoryIndex(str(path))
+    handles = [memory._keywords._vault, memory._state, memory._vectors._vault]
+    yield memory
+    memory.close()
+    for handle in handles:
+        dispose(handle)
+
+
+def test_an_index_and_a_store_hold_the_file_each_for_itself(path, memory):
     store = SessionStore(path)
     try:
         assert GATE.snapshot(path).legacy_active == 2
         memory.index_events("a", [{"type": "user_input", "content": "needle"}])
         assert memory.search("needle")
-        store.close(update_status=False)
-        assert try_fast(path, eligible=True).reason == "legacy_enrolled"
     finally:
-        memory.close()
         store.close(update_status=False)
-    assert_idle(path)
+    assert refusal(path) == "legacy_enrolled"
+    memory.close()
+    assert refusal(path) is None
 
 
-@pytest.mark.parametrize("operation", ["close", "drop"])
-@pytest.mark.parametrize("error_type", [RuntimeError, KeyboardInterrupt])
-def test_native_drop_faults_keep_memory_uncertain(
-    tmp_path, monkeypatch, operation, error_type
-):
-    path = tmp_path / "drop-fault.kohakutr"
-    memory = HistoryIndex(str(path))
-    table = memory._keywords._vault
-    original = type(table).__delattr__
-
-    def fail_drop(self, attr):
-        if self is table and attr == "_vault":
-            raise error_type("drop failed")
-        return original(self, attr)
-
-    try:
-        with monkeypatch.context() as patched:
-            patched.setattr(type(table), "__delattr__", fail_drop)
-            if operation == "drop":
-                with pytest.raises(error_type):
-                    memory._resources.drop(table)
-            elif error_type is KeyboardInterrupt:
-                with pytest.raises(error_type):
-                    memory.close()
-            else:
-                memory.close()
-        memory.close()
-        assert try_fast(path, eligible=True).reason == "legacy_release_uncertain"
-    finally:
-        for handle in (table, memory._state, memory._vectors._vault):
-            dispose(handle)
-
-
-def test_memory_cannot_reopen_native_tables_after_close(tmp_path):
-    path = tmp_path / "closed.kohakutr"
-    memory = HistoryIndex(str(path))
+def test_nothing_is_opened_after_the_close(path, memory):
     del memory._keywords._vault._vault
     memory.close()
     with pytest.raises(RuntimeError, match="closed"):
         memory._resources.open(memory_module.TextVault, str(path), table="extra")
-    assert_idle(path)
+    assert refusal(path) is None
 
 
-def test_memory_registers_before_first_handle(tmp_path, monkeypatch):
-    path = tmp_path / "before-open.kohakutr"
-    original = memory_module.TextVault
-    seen = []
+@pytest.mark.parametrize("failure", [RuntimeError, KeyboardInterrupt])
+@pytest.mark.parametrize("failed", ["keywords", "state", "vectors", "dropped-alone"])
+def test_a_handle_that_could_not_be_released_is_tried_again(
+    path, memory, monkeypatch, failed, failure
+):
+    tables = [memory._keywords._vault, memory._state, memory._vectors._vault]
+    handle = tables[{"state": 1, "vectors": 2}.get(failed, 0)]
 
-    def open_vault(*args, **kwargs):
-        seen.append(try_fast(path, eligible=True).reason)
-        return original(*args, **kwargs)
+    def failing(asked):
+        if asked is handle:
+            raise failure("dispose failed")
+        return dispose(asked)
 
-    monkeypatch.setattr(memory_module, "TextVault", open_vault)
-    memory = HistoryIndex(str(path))
-    try:
-        assert seen == ["legacy_enrolled"]
-    finally:
+    with monkeypatch.context() as patch:
+        patch.setattr(resources_module, "dispose", failing)
+        if failed == "dropped-alone":
+            with pytest.raises(failure):
+                memory._resources.drop(handle)
+        elif failure is KeyboardInterrupt:
+            with pytest.raises(KeyboardInterrupt):
+                memory.close()
+        else:
+            memory.close()
+    assert not is_disposed(handle)
+    assert refusal(path) is not None
+    memory.close()
+    memory.close()
+    assert all(is_disposed(table) for table in tables)
+    assert refusal(path) == UNCERTAIN
+
+
+@pytest.mark.parametrize("failure", [OSError, KeyboardInterrupt])
+def test_a_table_whose_own_close_fails_leaves_the_file_uncertain(
+    path, memory, monkeypatch, failure
+):
+    close = memory._state.close
+
+    def failing():
+        close()
+        raise failure("state cleanup failed")
+
+    monkeypatch.setattr(memory._state, "close", failing)
+    if failure is KeyboardInterrupt:
+        with pytest.raises(KeyboardInterrupt):
+            memory.close()
+    else:
         memory.close()
-    assert_idle(path)
+    monkeypatch.undo()
+    memory.close()
+    assert is_disposed(memory._state) and is_disposed(memory._keywords._vault)
+    assert refusal(path) == UNCERTAIN
+    assert GATE.snapshot(path).legacy_active == 0
 
 
-def test_partial_native_constructor_failure_stays_uncertain(tmp_path, monkeypatch):
-    path = tmp_path / "partial.kohakutr"
-    original = memory_module.KVault
-    opened = []
+def test_an_index_that_opens_halfway_releases_what_it_had(path, monkeypatch):
+    opened, reasons = [], []
+    make = memory_module.KVault
 
     def open_state(*args, **kwargs):
-        vault = original(*args, **kwargs)
-        opened.append(vault)
-        return vault
+        reasons.append(try_fast(path, eligible=True).reason)
+        opened.append(make(*args, **kwargs))
+        return opened[-1]
 
-    def fail_text(*args, **kwargs):
+    def fail(*args, **kwargs):
         raise OSError("native open failed")
 
     monkeypatch.setattr(memory_module, "KVault", open_state)
-    monkeypatch.setattr(memory_module, "TextVault", fail_text)
+    monkeypatch.setattr(memory_module, "TextVault", fail)
     with pytest.raises(OSError, match="native open failed"):
         HistoryIndex(str(path))
-    assert opened and is_disposed(opened[0])
-    assert try_fast(path, eligible=True).reason == "legacy_release_uncertain"
+    assert reasons == ["legacy_enrolled"]
+    assert is_disposed(opened[0])
+    assert refusal(path) == UNCERTAIN
     assert GATE.snapshot(path).legacy_active == 0
 
 
-def test_swallowed_state_close_failure_keeps_optimization_disabled(tmp_path):
-    path = tmp_path / "close-error.kohakutr"
-    memory = HistoryIndex(str(path))
-    original = memory._state.close
+@pytest.mark.parametrize("cause", ["none", "chained", "itself", "in-a-circle"])
+def test_the_first_error_is_told_when_cleaning_up_fails_too(path, monkeypatch, cause):
+    primary, cleanup = OSError("primary"), KeyboardInterrupt("cleanup")
+    root = primary if cause in ("none", "itself") else ValueError("root")
+    if cause != "none":
+        primary.__cause__ = root
+    if cause == "in-a-circle":
+        root.__cause__ = primary
+    close = IndexResources.close
 
-    def fail_close():
-        original()
-        raise OSError("state cleanup failed")
+    def fail_open(self, db_path):
+        raise primary
 
-    memory._state.close = fail_close
-    memory.close()
-    memory.close()
-    assert try_fast(path, eligible=True).reason == "legacy_release_uncertain"
-    assert GATE.snapshot(path).legacy_active == 0
+    def fail_close(self):
+        close(self)
+        raise cleanup
+
+    monkeypatch.setattr(HistoryIndex, "_open_indexes", fail_open)
+    monkeypatch.setattr(IndexResources, "close", fail_close)
+    with pytest.raises(OSError) as caught:
+        HistoryIndex(str(path))
+    assert caught.value is primary and root.__cause__ is cleanup
+    assert root is primary or primary.__cause__ is root
+    assert not GATE.snapshot(path).registered
 
 
-def test_removing_the_former_index_releases_its_handles(tmp_path):
-    path = tmp_path / "former.kohakutr"
+def test_removing_the_former_index_releases_its_handles(path):
     write_former_index(path, {"a": ["old text"]}, vectors={"old text": [1, 0, 0]})
     memory = HistoryIndex(str(path))
     try:
@@ -149,69 +178,41 @@ def test_removing_the_former_index_releases_its_handles(tmp_path):
         assert len(memory._resources._handles) == own
     finally:
         memory.close()
-    assert_idle(path)
+    assert refusal(path) is None
 
 
-def test_memory_close_cannot_release_during_lazy_open(tmp_path):
-    path = tmp_path / "lazy.kohakutr"
-    memory = HistoryIndex(str(path))
-    entered, release, close_started, close_done = (threading.Event() for _ in range(4))
+@pytest.mark.parametrize("during", ["open", "close"])
+def test_the_file_stays_taken_while_a_handle_is_under_way(path, memory, during):
+    entered, release = threading.Event(), threading.Event()
     opened = []
 
-    def factory(*args, **kwargs):
-        table = memory_module.KVault(*args, **kwargs)
-        opened.append(table)
-        entered.set()
-        assert release.wait(5)
-        return table
+    def held(work):
+        def run(*args, **kwargs):
+            entered.set()
+            assert release.wait(5)
+            return work(*args, **kwargs)
 
-    def close():
-        close_started.set()
-        memory.close()
-        close_done.set()
+        return run
 
     with ThreadPoolExecutor(max_workers=2) as executor:
-        opening = executor.submit(
-            memory._resources.open,
-            factory,
-            str(path),
-            table="lazy",
-        )
-        closing = None
+        if during == "open":
+            make = held(memory_module.KVault)
+            tasks = [
+                executor.submit(memory._resources.open, make, str(path), table="lazy")
+            ]
+            opened = tasks[:]
+        else:
+            memory._state.close = held(memory._state.close)
+            tasks = [executor.submit(memory.close)]
         try:
             assert entered.wait(5)
-            closing = executor.submit(close)
-            assert close_started.wait(5)
-            assert not close_done.wait(0.1)
-            assert try_fast(path, eligible=True).reason == "legacy_enrolled"
+            if during == "open":
+                tasks.append(executor.submit(memory.close))
+            assert refusal(path) == "legacy_enrolled"
+            assert not tasks[-1].done()
         finally:
             release.set()
-            opening.result(timeout=5)
-            if closing is not None:
-                closing.result(timeout=5)
-            for table in opened:
-                dispose(table)
-    assert_idle(path)
-
-
-def test_memory_close_holds_occupancy_through_native_disposal(tmp_path):
-    path = tmp_path / "closing.kohakutr"
-    memory = HistoryIndex(str(path))
-    entered, release = threading.Event(), threading.Event()
-    original = memory._state.close
-
-    def close_state():
-        entered.set()
-        assert release.wait(5)
-        original()
-
-    memory._state.close = close_state
-    with ThreadPoolExecutor(max_workers=1) as executor:
-        future = executor.submit(memory.close)
-        try:
-            assert entered.wait(5)
-            assert try_fast(path, eligible=True).reason == "legacy_enrolled"
-        finally:
-            release.set()
-            future.result(timeout=5)
-    assert_idle(path)
+            for task in tasks:
+                task.result(timeout=5)
+    assert all(is_disposed(task.result()) for task in opened)
+    assert refusal(path) is None

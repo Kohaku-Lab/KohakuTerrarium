@@ -71,12 +71,12 @@ describe("InsideSheet", () => {
     expect(wrapper.text()).not.toMatch(/(Creatures|Channels) 0/)
   })
 
-  it("offers nothing that needs the machine while that is away", async () => {
+  it("says that the machine of a creature is away beside its question, and offers nothing that needs it", async () => {
     const { at, ctx } = open({ instance: awayInstance(PHONE_INSTANCE) })
     ctx.column.actions.value = { compact: vi.fn(), clear: vi.fn() }
     await flushPromises()
-    expect(at("inside-creature-worker").text()).toContain("away")
-    expect(at("inside-creature-worker").text()).not.toContain("waits for you")
+    expect(at("inside-creature-worker").text()).toMatch(/waits for you · .*away/)
+    expect(at("inside-creature-lead").text()).toContain("away")
     expect(at("inside-compact").attributes("disabled")).toBeDefined()
     expect(at("inside-stop").exists()).toBe(false)
   })

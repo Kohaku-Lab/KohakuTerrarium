@@ -1,54 +1,39 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.keys.stack`."""
+"""Where esc leads back to after pages, jumps and details."""
 
 from kohakuterrarium.builtins.ktui.keys.stack import BASE, Place, Stack
 
 DETAIL = Place(area="detail", item="trace:a:1")
 
 
-def test_a_page_opens_over_the_conversation_and_esc_returns():
-    stack = Stack()
-    here = stack.page(BASE, "graph")
-    assert here == Place(page="graph")
-    assert stack.back(here) == BASE
+def test_pages_replace_each_other_over_the_conversation():
+    stack, here = Stack(), BASE
+    for page in ("graph", "work", "debug", "graph"):
+        here = stack.page(here, page)
+        assert here == Place(page=page)
+    assert len(stack) == 1 and stack.back(here) == BASE
     assert stack.back(BASE) is None
 
 
-def test_page_keys_between_pages_replace():
-    stack = Stack()
-    here = BASE
-    for page in ("graph", "work", "debug", "graph"):
-        here = stack.page(here, page)
-    assert len(stack) == 1 and stack.back(here) == BASE
-
-
-def test_a_page_key_in_a_jump_from_a_page_keeps_only_the_base():
-    stack = Stack()
-    work = stack.page(DETAIL, "work")
-    settings = stack.go(work, Place(page="settings"))
-    debug = stack.page(settings, "debug")
-    assert stack.back(debug) == DETAIL
-
-
-def test_a_detail_opened_from_a_page_returns_there():
+def test_a_jump_goes_back_step_by_step_and_a_page_key_ends_it():
     stack = Stack()
     page = stack.page(BASE, "work")
     here = stack.go(page, DETAIL)
-    assert stack.back(here) == page
-    assert stack.back(page) == BASE
+    assert stack.back(here) == page and stack.back(page) == BASE
+
+    settings = stack.go(stack.page(DETAIL, "work"), Place(page="settings"))
+    assert stack.back(stack.page(settings, "debug")) == DETAIL
 
 
-def test_opening_a_conversation_leaves_nothing_to_go_back_to():
+def test_a_conversation_leaves_nothing_to_go_back_to():
     stack = Stack()
     stack.go(stack.page(BASE, "work"), DETAIL)
     assert stack.conversation() == BASE and len(stack) == 0
-    # a detail still beside it closes by itself
-    assert stack.back(DETAIL) == BASE
+    assert stack.back(DETAIL) == BASE, "a detail beside it closes by itself"
 
 
 def test_a_step_that_would_change_nothing_is_skipped():
     stack = Stack()
     page = stack.page(BASE, "work")
     stack.go(page, DETAIL)
-    # the detail was closed some other way: the user is on the page already
-    assert stack.back(page) == BASE
+    assert stack.back(page) == BASE, "the detail was closed some other way"
     assert stack.go(page, page) == page and len(stack) == 0

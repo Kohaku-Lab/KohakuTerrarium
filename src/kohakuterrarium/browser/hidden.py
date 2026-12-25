@@ -13,10 +13,10 @@ text-field value is withheld instead.
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
+from kohakuterrarium.browser.masked import MASKED_JS
 from kohakuterrarium.browser.snapshot import Node, is_interactive, normalize, walk
 
-PROBE_JS = r"""
-() => {
+PROBE_JS = "() => {" + MASKED_JS + r"""
   const MAX_NODES = 20000, MAX_ITEMS = 300, MAX_LEN = 1000, MAX_PASSWORDS = 20;
   const BUDGET_MS = 300;
   const start = performance.now();
@@ -121,7 +121,7 @@ PROBE_JS = r"""
       const st = getComputedStyle(node);
       if (st.display === "none") continue;
       if (node.tagName === "INPUT" && node.value && passwords.length < MAX_PASSWORDS
-          && (node.type === "password" || /password/i.test(node.getAttribute("autocomplete") || "")))
+          && (masked(node) || /password/i.test(node.getAttribute("autocomplete") || "")))
         passwords.push(node.value);
       const flag = inherited || boxHides(st, node);
       const kids = node.shadowRoot ? [...node.shadowRoot.childNodes, ...node.childNodes] : [...node.childNodes];

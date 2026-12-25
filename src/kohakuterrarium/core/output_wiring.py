@@ -201,10 +201,15 @@ class OutputWiringResolver(Protocol):
         entries: list[OutputWiringEntry],
         problem: str = "",
         failed: list[str] | None = None,
+        worked: bool = True,
     ) -> None:
         """Tell the creator of ``source`` of a turn it would otherwise not learn of.
 
         ``problem`` says why the turn did not finish; empty when it did. ``entries``
-        are the wires that carry this turn already.
+        are the wires that carry this turn already. ``worked``: the turn called tools.
         """
+        ...
+
+    async def rests(self) -> None:
+        """A turn is over or a creature is gone: nobody waits for a word of it now."""
         ...

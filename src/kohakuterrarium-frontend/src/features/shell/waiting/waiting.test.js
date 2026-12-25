@@ -33,6 +33,7 @@ import {
 } from "./approval"
 import { isPatient } from "@/features/questions/model"
 import { askedAt, openCount, waitingItems } from "./model"
+import { creaturesOf, shownWho } from "./shownWho"
 import { isOpenPrompt } from "../../questions/open"
 import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"
@@ -306,10 +307,14 @@ describe("what waits", () => {
   })
 
   it("drops a creature from a list that is older than its answer", () => {
-    const at = (time) =>
-      waitingItems({ targets: [], rows: [row("g1", ["lead"], time)], chatOf, settledAt: () => 10 })
+    const at = (time, readAt) => {
+      const rows = [row("g1", ["lead"], time)]
+      return waitingItems({ targets: [], rows, chatOf, settledAt: () => 10, readAt })
+    }
     expect(at(10)).toEqual([])
     expect(at(11)).toHaveLength(1)
+    // It asked again at once: the row stays the same, and the next list says that it holds.
+    expect(at(9, 11)).toHaveLength(1)
   })
 
   it("counts every open question of a session that is not open here", () => {
@@ -330,6 +335,26 @@ describe("what waits", () => {
     expect([isPatient(item), askedAt(item)]).toEqual([false, new Date(60_000)])
     expect(isPatient(of({ ...live, is_live: false })[0])).toBe(true)
     expect(of({ ...live, waiting: ["coder"] })).toHaveLength(1)
+  })
+
+  it("has a team that a restart cut off as one item, before what may wait", () => {
+    const row = {
+      id: "g",
+      runtime_id: "g",
+      called: { bob: "Bobby" },
+      questions: [{ id: "q", creature: "eve", wait: false, text: "Blue?" }],
+      cut_off: [{ id: "cut_off:b1", creatures: ["ann", "bob", "cid", "dan"], at: 5 }],
+    }
+    const [cut, patient] = waitingItems({ targets: [], rows: [row] })
+    expect(patient.who).toBe("eve")
+    expect(isPatient(cut)).toBe(false)
+    expect(creaturesOf(cut)).toEqual(["ann", "bob", "cid", "dan"])
+    expect(shownWho(cut)).toBe("ann, Bobby, cid +1")
+    // An older list does not bring back what was just told to go on.
+    const settledAt = (key) => (key === cut.key ? 9 : 0)
+    const at = (_receivedAt) =>
+      waitingItems({ targets: [], rows: [{ ...row, _receivedAt }], settledAt }).length
+    expect([at(8), at(10)]).toEqual([1, 2])
   })
 
   it("counts only questions that can still be answered", () => {
@@ -360,8 +385,10 @@ describe("the shared list", () => {
     expect(more.map((m) => m.exists() && m.text())).toEqual(["+2", false])
     // A tab says so too, also of a session that this page has not opened yet.
     const mark = (target) =>
-      mount(TabItem, { props: { tab: { id: target, kind: "attach", target } } }).text()
-    expect([mark("g9").endsWith("!"), mark("g1").endsWith("!")]).toEqual([true, false])
+      mount(TabItem, { props: { tab: { id: target, kind: "attach", target } } })
+        .find("[data-test='tab-asks']")
+        .exists()
+    expect([mark("g9"), mark("g1")]).toEqual([true, false])
   })
   afterEach(() => {
     _resetWaitingForTests()

@@ -12,7 +12,7 @@
           <span v-if="stands" class="max-w-full truncate mr-3.5">
             <template v-if="resuming"><span class="i-carbon-circle-dash animate-spin text-aquamarine align-[-2px] mr-1.5" />{{ resumeLabel(t, row.key) }}</template>
             <template v-else-if="asks.length"
-              ><span class="i-carbon-warning-alt text-amber align-[-2px] mr-1.5" /><span class="sr-only">{{ t("touch.ask.waits") }}: </span><span class="font-medium text-amber-shadow dark:text-amber-light" data-test="history-waits">{{ waitLine(asks[0], row.label, t) }}</span>
+              ><span class="align-[-2px] mr-1.5" :class="ASKS_SIGN" /><span class="sr-only">{{ t("touch.ask.waits") }}: </span><span class="font-medium text-amber-shadow dark:text-amber-light" data-test="history-waits">{{ waitLine(asks[0], row.label, t) }}</span>
             </template>
             <template v-else-if="standing"
               ><span v-if="standing.icon" :class="standing.icon" class="text-warm-500 align-[-2px] mr-1.5" /><span v-else :class="standing.dot" class="inline-block w-1.5 h-1.5 rounded-full align-[2px] mr-1.5" /><span class="inline-block align-bottom first-letter:uppercase" :class="[standing.words, standing.words ? 'font-medium' : '']" :data-test="`history-status-${standing.id}`">{{ standing.text ? t(standing.text) : statusText(row, t) }}</span>
@@ -36,6 +36,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import { machineText } from "@/features/history/list/historyRows"
 import SaidHere from "@/features/history/list/SaidHere.vue"
 import { statusText } from "@/features/history/list/statusText"
@@ -43,13 +44,14 @@ import { creaturesOf, standingOf } from "@/features/history/list/touch/rowParts"
 import { recentUnder } from "@/features/lab/model/recentRow"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { waitLine } from "@/features/shell/waiting/approval"
+import { waitersOf } from "@/features/shell/waiting/asks"
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 
 /**
- * One saved session: what it is about, or its name and what was asked first, then what it waits for or where it
- * stands, whether it was put away, when, on which other machine, its name and its project. Where one line is too
+ * One saved session: the name the user gave it and what it is about, or that alone, then what it waits for or where it
+ * stands, whether it was put away, when, on which other machine and its project. Where one line is too
  * short for all, the state goes under the rest. A damaged file is said instead of both, and
  * what was `said` there when the `search` found it by that. A tap emits `open`; the three dots
  * and a held finger `more`. While several are chosen (`choosing`) it shows whether it is.
@@ -70,7 +72,7 @@ const emit = defineEmits(["open", "more"])
 const { t } = useI18n()
 const under = computed(() => recentUnder(props.row))
 const creatures = computed(() => creaturesOf(props.row))
-const waits = computed(() => props.asks.map((ask) => ask.who))
+const waits = computed(() => waitersOf(props.asks))
 const standing = computed(() => (props.row.damage ? null : standingOf(props.row)))
 const stands = computed(() => props.resuming || props.asks.length > 0 || Boolean(standing.value))
 const parts = computed(() => {

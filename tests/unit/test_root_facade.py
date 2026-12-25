@@ -1,3 +1,5 @@
+"""What ``import kohakuterrarium`` loads, and what it does inside an older app shell."""
+
 import json
 import os
 import shutil
@@ -8,8 +10,12 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium as kt
+from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.launcher.paths import package_deps_prefix, scheme_site_dirs
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.studio import Studio
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
@@ -60,25 +66,16 @@ def test_public_terrarium_access_registers_group_hooks():
     assert state == [True, True, True]
 
 
-def test_root_exports_resolve_to_real_objects_and_cache():
-    from kohakuterrarium.core.agent import Agent
-    from kohakuterrarium.session.store import SessionStore
-    from kohakuterrarium.studio.studio import Studio
-    from kohakuterrarium.terrarium.engine.engine import Terrarium
-
-    assert kt.ContextSnapshot is ContextSnapshot
-    assert kt.__dict__["ContextSnapshot"] is ContextSnapshot
-    assert "ContextSnapshot" in kt.__all__
-    assert kt.Agent is Agent
-    assert kt.Studio is Studio
-    assert kt.Terrarium is Terrarium
-    assert kt.SessionStore is SessionStore
-    assert kt.__dict__["Agent"] is Agent
-
-
-def test_root_dir_and_unknown_attribute():
-    assert "Agent" in dir(kt)
-    assert "Studio" in dir(kt)
+def test_root_names_are_the_real_objects():
+    named = {
+        "Agent": Agent,
+        "ContextSnapshot": ContextSnapshot,
+        "SessionStore": SessionStore,
+        "Studio": Studio,
+        "Terrarium": Terrarium,
+    }
+    assert {name: getattr(kt, name) for name in named} == named
+    assert set(named) <= set(dir(kt)) & set(kt.__all__)
     with pytest.raises(AttributeError, match="no attribute 'missing'"):
         kt.missing
 
@@ -154,50 +151,34 @@ def _release_launcher() -> list[str]:
     return [os.path.realpath(SRC / "kohakuterrarium" / "launcher")]
 
 
-def test_release_adopts_its_own_launcher_after_older_shell_handoff(tmp_path):
-    bundle = _bundle(tmp_path / "install")
-    shell = _old_shell(tmp_path, bundle)
-
-    report = _handoff(shell, "kohakuterrarium.launcher.paths")
-
+@pytest.mark.parametrize(
+    "bundled, exported, shell_import",
+    [
+        (True, False, "kohakuterrarium.launcher.paths"),
+        (True, True, "kohakuterrarium.launcher.paths"),
+        (False, False, "kohakuterrarium.launcher.paths"),
+        (False, False, "kohakuterrarium.launcher"),
+    ],
+    ids=["its bundle", "exported bundle first", "no bundle", "paths never loaded"],
+)
+def test_release_adopts_its_own_launcher_after_older_shell_handoff(
+    tmp_path, bundled, exported, shell_import
+):
+    bundle = _bundle(tmp_path / "install") if bundled else None
+    shell, env = _old_shell(tmp_path, bundle), {}
+    if exported:
+        bundle = _bundle(tmp_path / "exported")
+        env["KT_BUNDLED_RELEASE_DIR"] = str(bundle)
+    report = _handoff(shell, shell_import, env)
+    found = report.pop("release_bundle")
     assert report == {
         "launcher_path": _release_launcher(),
         "stub_flag": "--kt-python",
         "terminal_dir": True,
-        "env": str(bundle),
-        "release_bundle": str(bundle),
+        "env": None if bundle is None else str(bundle),
     }
-
-
-def test_shell_exported_bundled_release_dir_is_kept(tmp_path):
-    shell = _old_shell(tmp_path, _bundle(tmp_path / "install"))
-    exported = _bundle(tmp_path / "exported")
-
-    report = _handoff(
-        shell,
-        "kohakuterrarium.launcher.paths",
-        {"KT_BUNDLED_RELEASE_DIR": str(exported)},
-    )
-
-    assert report["env"] == str(exported)
-    assert report["release_bundle"] == str(exported)
-    assert report["launcher_path"] == _release_launcher()
-
-
-@pytest.mark.parametrize(
-    "shell_import",
-    ["kohakuterrarium.launcher.paths", "kohakuterrarium.launcher"],
-    ids=["no-bundle", "paths-never-loaded"],
-)
-def test_shell_without_bundle_still_adopts_release_launcher(tmp_path, shell_import):
-    shell = _old_shell(tmp_path, None)
-
-    report = _handoff(shell, shell_import)
-
-    assert report["env"] is None
-    assert report["launcher_path"] == _release_launcher()
-    assert report["stub_flag"] == "--kt-python"
-    assert report["terminal_dir"] is True
+    if bundle is not None:
+        assert found == str(bundle)
 
 
 def test_current_shell_activate_release_adopts_release_launcher(tmp_path):

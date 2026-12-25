@@ -3,6 +3,8 @@
 from dataclasses import replace
 from types import SimpleNamespace
 
+from kohakuterrarium.builtins.ktui.asks import Asks
+from kohakuterrarium.builtins.ktui.gone import Gone
 from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.core.config.attention import changed_block, without_time
 from kohakuterrarium.core.config.types import SpawnConfig
@@ -73,7 +75,7 @@ def shell(*entries, channels=("review", "tasks"), **graph):
         **graph,
     )
     said = []
-    return SimpleNamespace(
+    here = SimpleNamespace(
         entries=known,
         focus_id=next(iter(known), ""),
         engine=Engine(made),
@@ -84,4 +86,7 @@ def shell(*entries, channels=("review", "tasks"), **graph):
         sync_creatures=lambda: None,
         splits=SimpleNamespace(moved={}),
         kept=SimpleNamespace(now=lambda name: None),
+        spawn=lambda coro: coro.close(),
     )
+    here.asks, here.gone = Asks(here), Gone(here)
+    return here

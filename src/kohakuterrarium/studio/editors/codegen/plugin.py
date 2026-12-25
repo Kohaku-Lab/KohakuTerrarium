@@ -47,6 +47,7 @@ _HOOK_NAMES = {
     "on_agent_start",
     "on_agent_stop",
     "on_call_end",
+    "on_request",
     "on_event",
     "on_interrupt",
     "on_task_promoted",

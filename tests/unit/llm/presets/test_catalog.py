@@ -1,129 +1,67 @@
-"""Presets that installed packages add to the ones KT ships."""
+"""What packages add to the models KT ships."""
 
 import shutil
 
 import pytest
 
-from kohakuterrarium.llm.presets import catalog as presets_mod
+from kohakuterrarium.llm.presets import catalog
 from kohakuterrarium.llm.presets.catalog import get_all_presets
+from kohakuterrarium.llm.presets.packages import merge_package_presets
+
+SHIPPED = dict(get_all_presets())
 
 
-@pytest.fixture(autouse=True)
-def reset_preset_caches():
-    """Clear module-global preset caches before AND after each test."""
-    presets_mod._all_presets_cache = None
-    presets_mod._all_presets_key = None
-    yield
-    presets_mod._all_presets_cache = None
-    presets_mod._all_presets_key = None
+def _package(name, *presets):
+    return {"name": name, "llm_presets": list(presets) or None}
 
 
-class TestPackagePresetMerge:
-    def test_package_preset_added_under_its_provider(self, monkeypatch):
-        monkeypatch.setattr(
-            presets_mod,
-            "list_packages",
-            lambda: [
-                {
-                    "name": "pkg-a",
-                    "llm_presets": [
-                        {
-                            "name": "fancy-model",
-                            "provider": "my-provider",
-                            "model": "fancy-1",
-                            "max_context": 5000,
-                        }
-                    ],
-                }
-            ],
+def _preset(name, model, provider="x"):
+    return {"name": name, "provider": provider, "model": model}
+
+
+def test_what_is_taken_from_a_package():
+    broken = ({"name": "n", "model": "m"}, {"provider": "x", "model": "m"}, "junk")
+    packages = [
+        _package("a", {**_preset("m", "first"), "max_context": 9}, *broken),
+        _package("b", _preset("m", "second"), _preset("k", "of-kt")),
+        _package("empty"),
+    ]
+    merged = merge_package_presets(packages, {("x", "k")})
+    assert merged == {("x", "m"): {"model": "first", "max_context": 9}}
+
+
+@pytest.fixture
+def fresh(monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(catalog, "_all_presets_cache", None)
+    monkeypatch.setattr(catalog, "_all_presets_key", None)
+    yield tmp_path / "packages"
+    catalog._all_presets_cache = catalog._all_presets_key = None
+
+
+def test_the_models_follow_the_packages_that_are_installed(fresh):
+    def install(name, provider, model):
+        (fresh / name).mkdir(parents=True)
+        (fresh / name / "kohaku.yaml").write_text(
+            f"name: {name}\nllm_presets:\n"
+            f"  - {{name: gpt-6-sol, provider: {provider}, model: {model}}}\n"
         )
-        allp = get_all_presets()
-        assert ("my-provider", "fancy-model") in allp
-        entry = allp[("my-provider", "fancy-model")]
-        # provider + name stripped from the stored body
-        assert entry == {"model": "fancy-1", "max_context": 5000}
 
-    def test_package_preset_without_name_or_provider_skipped(self, monkeypatch):
-        monkeypatch.setattr(
-            presets_mod,
-            "list_packages",
-            lambda: [
-                {
-                    "name": "pkg-b",
-                    "llm_presets": [
-                        {"provider": "p", "model": "m"},  # no name
-                        {"name": "n", "model": "m"},  # no provider
-                        "not-a-dict",
-                    ],
-                }
-            ],
-        )
-        allp = get_all_presets()
-        # nothing from pkg-b made it in
-        assert ("p", "n") not in allp
+    install("a", "px", "one")
+    first = get_all_presets()
+    assert first["px", "gpt-6-sol"]["model"] == "one"
+    assert get_all_presets() is first
+    install("b", "codex", "taken over")
+    install("c", "py", "two")
+    assert get_all_presets()["py", "gpt-6-sol"]["model"] == "two"
+    assert get_all_presets()["codex", "gpt-6-sol"]["model"] == "gpt-6-sol"
+    shutil.rmtree(fresh / "a")
+    assert ("px", "gpt-6-sol") not in get_all_presets()
 
-    def test_package_preset_does_not_override_builtin(self, monkeypatch):
-        monkeypatch.setattr(
-            presets_mod,
-            "list_packages",
-            lambda: [
-                {
-                    "name": "pkg-c",
-                    "llm_presets": [
-                        {
-                            "name": "gpt-6-sol",
-                            "provider": "codex",
-                            "model": "HIJACKED",
-                        }
-                    ],
-                }
-            ],
-        )
-        allp = get_all_presets()
-        assert allp[("codex", "gpt-6-sol")]["model"] == "gpt-6-sol"
 
-    def test_duplicate_package_preset_first_wins(self, monkeypatch):
-        monkeypatch.setattr(
-            presets_mod,
-            "list_packages",
-            lambda: [
-                {
-                    "name": "pkg-d",
-                    "llm_presets": [
-                        {"name": "dupe", "provider": "px", "model": "first"},
-                        {"name": "dupe", "provider": "px", "model": "second"},
-                    ],
-                }
-            ],
-        )
-        allp = get_all_presets()
-        assert allp[("px", "dupe")]["model"] == "first"
+def test_packages_that_cannot_be_read_cost_none_of_the_models_of_kt(fresh, monkeypatch):
+    def broken():
+        raise RuntimeError("cannot be read")
 
-    def test_package_scan_failure_is_swallowed(self, monkeypatch):
-        def _boom():
-            raise RuntimeError("package scan exploded")
-
-        monkeypatch.setattr(presets_mod, "list_packages", _boom)
-        # built-in presets still resolve despite the package scan failing
-        allp = get_all_presets()
-        assert ("codex", "gpt-6-sol") in allp
-
-    def test_cache_follows_the_installed_package_set(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-        packages = tmp_path / "packages"
-
-        def install(name, preset, provider, model):
-            (packages / name).mkdir(parents=True)
-            (packages / name / "kohaku.yaml").write_text(
-                f"name: {name}\nllm_presets:\n"
-                f"  - {{name: {preset}, provider: {provider}, model: {model}}}\n"
-            )
-
-        install("a", "m1", "px", "one")
-        first = get_all_presets()
-        assert first[("px", "m1")]["model"] == "one"
-        assert get_all_presets() is first
-        install("b", "m2", "py", "two")
-        assert get_all_presets()[("py", "m2")]["model"] == "two"
-        shutil.rmtree(packages / "a")
-        assert ("px", "m1") not in get_all_presets()
+    monkeypatch.setattr(catalog, "list_packages", broken)
+    assert SHIPPED.keys() <= get_all_presets().keys()

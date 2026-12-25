@@ -572,6 +572,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                     str(error_msg),
                     returns_at=metadata.get("returns_at"),
                     refusal=metadata.get("refusal"),
+                    stop_parts=metadata.get("stop_parts"),
                 )
                 self._tui.add_error_block(*said, target=t)
             case "service_outage" if metadata["outage"]:

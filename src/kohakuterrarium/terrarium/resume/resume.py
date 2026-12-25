@@ -172,6 +172,7 @@ async def resume_new_engine(
     image_repair_confirmation: str | None = None,
     io: str = "none",
     use_all_parts: bool = False,
+    guard_defaults: Mapping[str, Any] | None = None,
 ) -> "Terrarium":
     """Preflight, construct, and adopt into a fresh engine.
 
@@ -208,6 +209,7 @@ async def resume_new_engine(
             "image_repair_confirmation": image_repair_confirmation,
             "io": io,
             "use_all_parts": use_all_parts,
+            "guard_defaults": guard_defaults,
         }
         if workspace_overrides is not None:
             resume_kwargs["workspace_overrides"] = workspace_overrides
@@ -267,6 +269,7 @@ async def resume_into_engine(
     closed_members: Collection[str] = (),
     use_all_parts: bool = False,
     known_parts: Collection[str] = (),
+    guard_defaults: Mapping[str, Any] | None = None,
 ) -> str:
     """Adopt a saved session into ``engine`` and return its graph ID.
 
@@ -274,12 +277,13 @@ async def resume_into_engine(
     ``graph_id`` is the ID to use unless another live graph has it. The saved
     folders of ``closed_members`` may not be used and need a replacement.
     What only its file names, and nothing here, is left out unless ``use_all_parts``;
-    ``known_parts`` are the fingerprints of parts that another machine knows.
+    ``known_parts`` are the fingerprints of parts that another machine knows, and
+    ``guard_defaults`` what the user has new creatures start with, by plugin.
     """
     check_io(io)
     if pwd is not None and workspace_overrides:
         raise ValueError("pwd and workspace_overrides are mutually exclusive")
-    asked = Asked(use_all_parts, known_parts)
+    asked = Asked(use_all_parts, known_parts, guard_defaults)
     await asyncio.to_thread(sweep_session_dir, engine)
     path = _resolve_store_path(store)
     path = await asyncio.to_thread(resolve_resume_path, path)

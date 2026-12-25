@@ -7,7 +7,7 @@ from pathlib import Path
 
 from kohakuterrarium.modules.plugin.base import BasePlugin
 
-HERE = Path(__file__).parent
+HERE = Path({folder!r})
 
 
 class Slow(BasePlugin):
@@ -26,7 +26,9 @@ class SlowCreature:
     def __init__(self, folder: Path, name: str) -> None:
         self.folder = folder
         folder.mkdir()
-        (folder / "slow.py").write_text(_PLUGIN, encoding="utf-8")
+        # A machine that gets the config sent watches the same folder.
+        code = _PLUGIN.replace("{folder!r}", repr(folder.as_posix()))
+        (folder / "slow.py").write_text(code, encoding="utf-8")
         plugin = (folder / "slow.py").as_posix()
         (folder / "config.yaml").write_text(
             f"name: {name}\nsystem_prompt: You help.\ntool_format: bracket\n"

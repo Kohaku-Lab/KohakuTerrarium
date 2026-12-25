@@ -4,6 +4,7 @@ import sys
 
 import pytest
 
+from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.modules.sandbox.inherit import child_options
 from kohakuterrarium.modules.sandbox.presets import READ_ONLY, SHELL, WORKSPACE
 
@@ -149,3 +150,35 @@ class TestChildOptions:
             "/scratch/out",
             "/work/lead/rel/out",
         ]
+
+
+@pytest.mark.parametrize(
+    ("change", "more"),
+    [
+        ({}, False),
+        ({"enabled": False}, True),
+        ({"profile": "SHELL"}, True),
+        ({"profile": "READ_ONLY"}, False),
+        ({"fs_write": "broad"}, True),
+        ({"fs_write": "deny"}, False),
+        ({"network": "allow"}, True),
+        ({"network_allowlist": ["a.org"]}, False),
+        ({"network_allowlist": ["a.org", "b.org"]}, True),
+        ({"network_allowlist": []}, True),
+        ({"fs_deny": []}, True),
+        ({"fs_deny": ["~/secret", "~/more"]}, False),
+        ({"fs_write_allow": ["/etc"]}, True),
+        ({"blocked_tools": []}, True),
+        ({"backend": "off"}, True),
+    ],
+)
+def test_options_that_hold_back_less_let_more_through(change, more):
+    now = {
+        "profile": "WORKSPACE",
+        "network": "deny",
+        "fs_deny": ["~/secret"],
+        "network_allowlist": ["a.org", "c.org"],
+        "blocked_tools": ["bash"],
+    }
+    sandbox = SandboxPlugin(**now)
+    assert sandbox.lets_more_through({**sandbox.options, **change}) is more

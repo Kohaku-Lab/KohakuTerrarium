@@ -23,6 +23,7 @@ from kohakuterrarium.session.machines.holder import NODE_KEY
 from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.own.parts import saved_parts, vouch
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.team.steps import note_step
 from kohakuterrarium.session.vault.io import read_values
 from kohakuterrarium.terrarium.creature.naming import (
     first_name,
@@ -484,33 +485,20 @@ def parse_manifest(raw: object) -> GraphManifest:
 
 def manifest_to_dict(manifest: GraphManifest) -> dict[str, Any]:
     """Serialize a manifest to canonical primitive metadata."""
-    canonical = parse_manifest(
-        {
-            "kind": manifest.kind,
-            "version": manifest.version,
-            "revision": manifest.revision,
-            "max_creatures": manifest.max_creatures,
-            "graph_id": manifest.graph_id,
-            "creatures": [_creature_dict(creature) for creature in manifest.creatures],
-            "channels": [_channel_dict(channel) for channel in manifest.channels],
-            "listen": [list(edge) for edge in manifest.listen],
-            "send": [list(edge) for edge in manifest.send],
-        }
-    )
+    return _as_dict(parse_manifest(_as_dict(manifest)))
+
+
+def _as_dict(manifest: GraphManifest) -> dict[str, Any]:
     return {
-        "kind": canonical.kind,
-        "version": canonical.version,
-        "revision": canonical.revision,
-        "graph_id": canonical.graph_id,
-        "creatures": [_creature_dict(creature) for creature in canonical.creatures],
-        "channels": [_channel_dict(channel) for channel in canonical.channels],
-        "listen": [list(edge) for edge in canonical.listen],
-        "send": [list(edge) for edge in canonical.send],
-        **(
-            {"max_creatures": canonical.max_creatures}
-            if canonical.max_creatures
-            else {}
-        ),
+        "kind": manifest.kind,
+        "version": manifest.version,
+        "revision": manifest.revision,
+        "graph_id": manifest.graph_id,
+        "creatures": [_creature_dict(creature) for creature in manifest.creatures],
+        "channels": [_channel_dict(channel) for channel in manifest.channels],
+        "listen": [list(edge) for edge in manifest.listen],
+        "send": [list(edge) for edge in manifest.send],
+        **({"max_creatures": manifest.max_creatures} if manifest.max_creatures else {}),
     }
 
 
@@ -794,7 +782,9 @@ def save_display_name(store: "SessionStore", creature_id: str, name: str) -> Non
         (_shown_as(item, name) if item.creature_id == creature_id else item)
         for item in manifest.creatures
     )
-    save_manifest(store, replace(manifest, creatures=creatures))
+    renamed = replace(manifest, creatures=creatures)
+    note_step(store, manifest.graph_id, _as_dict(renamed), _as_dict(manifest))
+    save_manifest(store, renamed)
 
 
 def save_manifest(store: "SessionStore", manifest: GraphManifest) -> None:
@@ -822,9 +812,19 @@ def checkpoint_graph(engine: "Terrarium", graph_id: str) -> GraphManifest | None
     manifest = capture_manifest(engine, graph_id, revision=revision)
     if previous is not None:
         _remember_left(store, previous, manifest)
+    before = None if previous is None else _as_dict(previous)
+    note_step(store, graph_id, _as_dict(manifest), before)
     _seal_live(engine, store, manifest)
     save_manifest(store, manifest)
     return manifest
+
+
+def drop_manifest(store: "SessionStore", graph_id: str) -> None:
+    """Take the graph record of a graph without creatures out of its session."""
+    previous = store.meta.get(MANIFEST_KEY)
+    if isinstance(previous, Mapping):
+        note_step(store, graph_id, None, previous)
+    store.meta[MANIFEST_KEY] = None
 
 
 def _seal_live(
@@ -866,6 +866,7 @@ __all__ = [
     "ManifestCreature",
     "capture_manifest",
     "checkpoint_graph",
+    "drop_manifest",
     "load_manifest",
     "manifest_to_dict",
     "parse_manifest",

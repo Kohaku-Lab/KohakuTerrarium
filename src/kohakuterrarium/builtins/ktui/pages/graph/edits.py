@@ -3,9 +3,8 @@ one after another; what can be reversed is on the undo list.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Iterable
 from dataclasses import dataclass
-from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Confirm, Picker
@@ -15,7 +14,7 @@ from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.format import reason_line
 from kohakuterrarium.builtins.ktui.kept import ATTENTION
 from kohakuterrarium.builtins.ktui.pages.graph import adding, attention, growth
-from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team
+from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team, read
 from kohakuterrarium.builtins.ktui.remote_errors import Unanswered
 from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.core.config.attention import said_of
@@ -342,6 +341,19 @@ class GraphEdit:
             shell.app.notify(
                 say("{name}: limits changed", name=entry.view.name), "success"
             )
+
+    async def choose_removed(self) -> None:
+        """Asks which creature is removed."""
+        shell = self.shell
+        if len(shell.entries) < 2:
+            raise Refused(say("the last creature stays (/exit leaves)"))
+        items = [
+            {"value": cid, "label": entry.view.name}
+            for cid, entry in shell.entries.items()
+        ]
+        picker = Picker(items=items, title=say("Remove a creature"))
+        if cid := await shell.panel(picker):
+            await self.remove_creature(str(cid), read(shell))
 
     async def remove_creature(self, cid: str, team: Team) -> None:
         """One that created others: they stay, or they go with it."""

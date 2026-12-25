@@ -1089,7 +1089,12 @@ describe("rail project drag", () => {
       }),
       {
         global: {
-          stubs: { ComposerModelPicker: true, PhoneModelChip: true, ComposerContextMeter: true },
+          stubs: {
+            ComposerModelPicker: true,
+            ComposerAsking: true,
+            PhoneModelChip: true,
+            ComposerContextMeter: true,
+          },
         },
       },
     )

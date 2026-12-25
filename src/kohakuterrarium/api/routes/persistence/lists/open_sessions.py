@@ -5,6 +5,7 @@ import os
 from collections.abc import Collection
 from contextlib import suppress
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,11 @@ from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import say_coming
+from kohakuterrarium.api.routes.persistence.lists.cut_off import (
+    left_in_files,
+    noted_in,
+    of_turns,
+)
 from kohakuterrarium.api.routes.persistence.lists.kept import (
     call_by_creature,
     kept_names,
@@ -40,7 +46,7 @@ from kohakuterrarium.api.routes.persistence.lists.without_process import (
 from kohakuterrarium.api.routes.persistence.lists.worker_rows import judge_worker_rows
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
+from kohakuterrarium.laboratory.node.apart.stopped import NodeStoppedError
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import sent_name
@@ -74,7 +80,7 @@ from kohakuterrarium.studio.sessions.cluster.fold import (
     home_member,
     naming_member,
 )
-from kohakuterrarium.studio.sessions.live.tracking import kept_by
+from kohakuterrarium.studio.sessions.live.tracking import STUDIO, kept_by
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -293,12 +299,19 @@ def _dormant_row(
         "last_active": str(row.get("last_active", "") or ""),
         "pwd_change_pending": row.get("pwd_change_pending", False),
         "pwd_change_error": row.get("pwd_change_error"),
-        "kept_by": kept.get(saved_name),
+        "kept_by": kept.get(saved_name) or _of_studio(row),
         "started_by": str(row.get("started_by") or ""),
         "questions": row.get("questions") or [],
         "stop_reason": row.get("stop_reason"),
         "stopped_drives": row.get("stopped_drives") or [],
+        "cut_off": row.get("cut_off") or [],
     }
+
+
+def _of_studio(row: dict[str, Any]) -> dict[str, str] | None:
+    """Studio as the keeper of a session it began and goes on with no more."""
+    made = row.get("studio")
+    return {"kind": STUDIO, "id": made["folder"]} if made else None
 
 
 def build_open_session_rows(
@@ -578,9 +591,9 @@ async def _node_turns(
 async def _attach_turns(service: TerrariumService, rows: list[dict]) -> dict[str, str]:
     """Add each live row's ``turn``, the creatures ``waiting`` for a person, what
     they ask (``asks``), all open ``questions`` of the tool ``ask``, the
-    ``stopped_drives`` that need the user and when a person last asked one of the
-    creatures for something (``asked_at``). Returns the graphs of other machines that
-    did not answer, each with its machine."""
+    ``stopped_drives`` that need the user, what a restart ``cut_off`` and when a person
+    last asked one of the creatures for something (``asked_at``). Returns the graphs of
+    other machines that did not answer, each with its machine."""
     live = [row for row in rows if row["is_live"]]
     silent: dict[str, str] = {}
     if not live:
@@ -636,10 +649,11 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> dict[str
             for turn in turns
             for drive in (turn or {}).get("stopped_drives") or ()
         ]
+        row["cut_off"] = of_turns(turns)
         asked = [turn["asked_at"] for turn in turns if turn and turn.get("asked_at")]
         row["asked_at"] = max(asked, default=None)
         if row["turn"] is not None:
-            for key in ("ask", "questions", "stopped_drives", "asked_at"):
+            for key in ("ask", "questions", "stopped_drives", "restart", "asked_at"):
                 row["turn"].pop(key, None)
     return silent
 
@@ -674,6 +688,8 @@ async def _say_what_waits(
         if row["is_away"]:
             # Its questions come from the copy of its session; no Drive is decided there now.
             row["questions"], row["stopped_drives"] = [], []
+    away = [row["id"] for row in waiting if row["is_away"]]
+    await run_in_persistence_executor(partial(left_in_files, waiting, away=away))
 
 
 async def open_session_rows(
@@ -706,7 +722,7 @@ async def open_session_rows(
             if row["is_live"]:
                 row["turn"], row["waiting"], row["asks"] = None, [], []
                 row["questions"], row["stopped_drives"] = [], []
-                row["asked_at"] = None
+                row["cut_off"], row["asked_at"] = [], None
     await run_in_persistence_executor(say_what_files_say, service, folders.own, rows)
     await say_what_is_asked_away(service, rows, silent)
     for row in rows:
@@ -721,9 +737,12 @@ async def saved_open_rows(
 
     For a node that is asleep: this does not wake it.
     """
-    return await run_in_persistence_executor(
+    rows = await run_in_persistence_executor(
         build_open_rows_with_projects, service, folders, {}, user_id
     )
+    for row in rows:
+        row["cut_off"] = noted_in(row)
+    return rows
 
 
 def _to_decide(row: dict[str, Any]) -> int:
@@ -736,7 +755,8 @@ def _to_decide(row: dict[str, Any]) -> int:
         if not (one.get("wait") and one.get("creature") in held)
     ]
     stopped = row.get("stopped_drives") or ()
-    return sum(asks.get(name, 1) for name in held) + len(beside) + len(stopped)
+    alone = len(beside) + len(stopped) + len(row.get("cut_off") or ())
+    return sum(asks.get(name, 1) for name in held) + alone
 
 
 def shared_open_list(

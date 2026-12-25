@@ -10,13 +10,20 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 
-def first_look(engine: "Terrarium", creature: Any, graph_id: str) -> str:
-    """The look a new creature of a graph starts with: that of its config, else one at random."""
+def first_look(
+    engine: "Terrarium", creature: Any, graph_id: str, offered: str = ""
+) -> str:
+    """The look a new creature of a graph starts with.
+
+    That of its config, else the one ``offered`` by the host, else one at random.
+    """
     config = getattr(getattr(creature, "agent", None), "config", None)
     if stated := named(getattr(config, "look", "")):
         return stated
+    if offered := named(offered):
+        return offered
     members = engine._topology.graphs[graph_id].creature_ids
-    near, elsewhere = [], []
+    near, elsewhere = map(list, engine.looks_beyond(graph_id))
     for creature_id, other in engine._creatures.items():
         (near if creature_id in members else elsewhere).append(other.look)
     return pick(near, engine.looks_taken(), elsewhere)

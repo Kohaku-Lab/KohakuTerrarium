@@ -63,6 +63,7 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
 )
 from kohakuterrarium.terrarium.output_log import LogEntry, OutputLogCapture
 from kohakuterrarium.terrarium.spawn.budget import spawn_facts
+from kohakuterrarium.terrarium.spawn.duty import Duty
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -103,6 +104,8 @@ class CutOff:
 
     text: str
     shown: str = ""
+    # The restart, {id, at}, when it waits for the user to have it go on.
+    restart: dict[str, Any] | None = None
 
     def event(self) -> TriggerEvent:
         detail = "the server restarted"
@@ -154,6 +157,8 @@ class Creature:
     # Its creator was told that its turns fail or that a restart cut its first task off,
     # and none has ended well since.
     failure_told: bool = False
+    # What that one heard of it on channels.
+    duty: Duty = field(default_factory=Duty, repr=False)
     # How many creators were above it when it was made, a privileged one counting
     # as none, and its spawn limits; read both through ``spawn/budget.py``.
     generation: int = 1
@@ -245,7 +250,8 @@ class Creature:
             return None
         if self.cut_off is not None:
             if self._turn_observer.started_at is None and turn["state"] == "idle":
-                return {**turn, "state": "interrupted", "cut_off": True}
+                by = {"restart": self.cut_off.restart} if self.cut_off.restart else {}
+                return {**turn, "state": "interrupted", "cut_off": True, **by}
             # Another turn has started since.
             self.cut_off = None
         if turn["state"] == "failed" and self._turn_observer.service_failed:
@@ -273,7 +279,8 @@ class Creature:
         asks = widgets.open_asks()
         outage = self.agent.outage.told()
         open_ones = [question["id"] for question in widgets.questions.listed]
-        now = (self._turn_observer.number, in_turn, asks, outage, open_ones)
+        waits = self.cut_off is not None
+        now = (self._turn_observer.number, in_turn, asks, outage, open_ones, waits)
         if now == self._turn_told:
             return
         self._turn_told = now
@@ -300,11 +307,18 @@ class Creature:
         """Know from its run ``record`` whether it still owes its creator an answer."""
         self.owes_answer = record.get("owes_answer")
         self.failure_told = bool(record.get("failure_told"))
+        self.duty.heard = bool(record.get("answer_heard"))
 
     @property
     def goes_on(self) -> bool:
         """Whether it was told to go on with what a restart cut off."""
         return self._going_on is not None
+
+    def stand_cut_off(self, cut_off: CutOff) -> None:
+        """Wait with a turn that was cut off until something has it go on."""
+        self.cut_off = cut_off
+        if self._turn_observer is not None:
+            self._turn_changed()
 
     def go_on(self, unless: Callable[[], Awaitable[bool]] | None = None) -> bool:
         """Have it go on with what was cut off; whether there was something.
@@ -321,6 +335,8 @@ class Creature:
         else:
             return False
         self._going_on = asyncio.create_task(told)
+        if cut_off is not None and observer is not None:
+            self._turn_changed()
         return True
 
     async def _tell_to_go_on(
@@ -939,6 +955,7 @@ class Creature:
         return {
             "agent_id": self.creature_id,
             "creature_id": self.creature_id,
+            "former_ids": list(self.former_ids),
             "turn": self.turn_status(),
             "graph_id": self.graph_id,
             "name": self.name,

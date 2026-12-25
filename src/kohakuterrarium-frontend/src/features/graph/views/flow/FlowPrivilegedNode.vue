@@ -3,7 +3,7 @@
     <div class="kt-graph-head relative h-full flex" :title="t('graph.flow.privilegedHint')" :style="data.open ? { flexBasis: `${data.headHeight}px` } : null">
       <Handle id="in" type="target" :position="Position.Top" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
       <Handle id="out" type="source" :position="Position.Bottom" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
-      <span class="w-1.5 shrink-0" :class="status.dot" />
+      <span class="w-1.5 shrink-0" :class="status.bar || status.dot" />
       <div class="flex-1 min-w-0 flex flex-col justify-center px-2.5">
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="i-carbon-security text-xs text-iolite shrink-0" />

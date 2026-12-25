@@ -98,7 +98,7 @@ def _load_toml(path: Path) -> dict[str, Any]:
         return tomllib.load(f)
 
 
-def _find_config_file(agent_path: Path) -> Path | None:
+def find_config_file(agent_path: Path) -> Path | None:
     """Find config file in agent folder."""
     for name in CONFIG_NAMES:
         path = agent_path / name
@@ -121,13 +121,13 @@ def expanded(data: dict[str, Any], folder: Path) -> dict[str, Any]:
 
 def variables_of(folder: Path) -> list[str]:
     """The ``${VAR}`` without a default that the config in ``folder`` names and gets."""
-    path = _find_config_file(folder)
+    path = find_config_file(folder)
     if path is None or not _sees_variables(folder):
         return []
-    return named_env_vars(_load_config_file(path))
+    return named_env_vars(load_config_file(path))
 
 
-def _load_config_file(path: Path) -> dict[str, Any]:
+def load_config_file(path: Path) -> dict[str, Any]:
     """Load config file based on extension.
 
     Raises ConfigError for a file that cannot be parsed or holds no mapping.
@@ -151,7 +151,7 @@ def _load_config_file(path: Path) -> dict[str, Any]:
     return data
 
 
-def _resolve_base_config_path(base_config: str, child_dir: Path) -> Path | None:
+def resolve_base_config(base_config: str, child_dir: Path) -> Path | None:
     """
     Resolve base_config path to an actual directory.
 
@@ -202,22 +202,6 @@ def _resolve_base_config_path(base_config: str, child_dir: Path) -> Path | None:
     return None
 
 
-def config_folders(agent_path: str | Path) -> list[Path]:
-    """The folder of a config and of each it builds on, up to an installed package."""
-    path = resolve_any_path(agent_path)
-    config_file = path if path.is_file() else _find_config_file(path)
-    folders: list[Path] = []
-    while config_file is not None:
-        folder = config_file.parent.resolve()
-        if folder in folders or package_ref(folder) is not None:
-            break
-        folders.append(folder)
-        base = expanded(_load_config_file(config_file), folder).get("base_config")
-        base_path = _resolve_base_config_path(base, folder) if base else None
-        config_file = _find_config_file(base_path) if base_path is not None else None
-    return folders
-
-
 # The unified merge implementation lives in `core/config/merge.py`.
 # It is re-exported above as `_merge_configs` so existing imports keep working.
 
@@ -251,12 +235,12 @@ def _load_base_config_data(
     ``heirs`` are the folders that inherit from it, the creature's own first. A
     tool that KT had once is not inherited from another package.
     """
-    config_file = _find_config_file(base_path)
+    config_file = find_config_file(base_path)
     if config_file is None:
         logger.warning("No config file in base directory", path=str(base_path))
         return None
 
-    raw = _load_config_file(config_file)
+    raw = load_config_file(config_file)
     data = with_written_names(expanded(raw, base_path))
     move_former_embedding(data)
     place = str(config_file)
@@ -267,7 +251,7 @@ def _load_base_config_data(
     data = with_found_files(data, folders)
 
     if "base_config" in data and data["base_config"]:
-        grandparent_path = _resolve_base_config_path(data["base_config"], base_path)
+        grandparent_path = resolve_base_config(data["base_config"], base_path)
         if grandparent_path:
             grandparent_data = _load_base_config_data(grandparent_path, folders)
             if grandparent_data:
@@ -446,12 +430,12 @@ def load_agent_config(agent_path: str | Path) -> AgentConfig:
         config_file = agent_path
         agent_path = agent_path.parent
     else:
-        config_file = _find_config_file(agent_path)
+        config_file = find_config_file(agent_path)
         if config_file is None:
             raise ConfigNotFoundError(f"No config file found in: {agent_path}")
 
     logger.debug("Loading config", path=str(config_file))
-    raw_config = _load_config_file(config_file)
+    raw_config = load_config_file(config_file)
 
     config_data = expanded(raw_config, agent_path)
 
@@ -483,7 +467,7 @@ def _resolve_inheritance(
     if not base_config_ref:
         return config_data
 
-    base_path = _resolve_base_config_path(base_config_ref, agent_path)
+    base_path = resolve_base_config(base_config_ref, agent_path)
     if not base_path and base_config_ref.startswith("@"):
         try:
             base_path = resolve_package_path(base_config_ref)

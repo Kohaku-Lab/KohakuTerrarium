@@ -31,7 +31,7 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { jobRows } from "@/features/session/model/status/statusModel"
 import { useStopJob } from "@/features/session/model/status/useStopJob"
 import { useV2T } from "@/features/session/model/v2Strings"
-import { elapsedLabel } from "@/features/session/model/widgets/widgetData"
+import { elapsedLabel } from "@/platform/time/elapsedLabel"
 
 /** Running tools and sub-agents of the session with elapsed time; stop one, or open a sub-agent beside the chat. */
 defineProps({ mode: { type: String, default: "widget" } })

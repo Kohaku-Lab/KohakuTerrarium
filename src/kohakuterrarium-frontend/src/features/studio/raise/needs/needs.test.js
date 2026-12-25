@@ -22,7 +22,10 @@ describe("what a creature needs from the user", () => {
     const give = vi.fn().mockRejectedValueOnce(new Error("The disk is full"))
     const w = mount(NeedsBand, { props: { needs: NEEDS, give } })
     expect(at(w, "needs-field-MAIL_HOST").exists()).toBe(false)
-    expect(at(w, "needs-field-MAIL_PASSWORD").attributes("type")).toBe("password")
+    expect(at(w, "needs-field-MAIL_PASSWORD").attributes()).toMatchObject({
+      type: "text",
+      autocomplete: "off",
+    })
     expect(at(w, "needs-save").attributes("disabled")).toBeDefined()
     await at(w, "needs-field-MAIL_PASSWORD").setValue("abcd")
     await at(w, "needs-form").trigger("submit")

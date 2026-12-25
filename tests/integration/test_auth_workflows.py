@@ -76,6 +76,7 @@ from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.laboratory.adapters.studio.deploy import StudioDeployAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
@@ -1042,9 +1043,10 @@ async def _run_creatures_on(worker, session_dir):
     attacher = WorkerSessionAttacher(engine, worker, session_dir=session_dir)
     TerrariumRuntimeAdapter(engine, worker, session_attacher=attacher)
     TerrariumNodeAdapter(engine, worker)
-    TerrariumFilesAdapter(engine, worker)
+    files = TerrariumFilesAdapter(engine, worker)
     TerrariumSessionAdapter(engine, worker)
     TerrariumBroadcastAdapter(engine, worker)
+    StudioDeployAdapter(engine, worker, files_adapter=files)
     return engine, attacher
 
 
@@ -1305,6 +1307,24 @@ def _limited_on_a_worker(client, engine, people, account, root):
     tools = set(creature.agent.executor.list_tools())
     assert "read" in tools and "bash" not in tools
     assert "note" in client.portal.call(read, creature, there).output
+
+    # A recipe takes along the creature beside its folder, which may be read there.
+    team = here / "teams" / "pair.yaml"
+    for file, text in (
+        (here / "kid" / "config.yaml", "name: kid\nsystem_prompt_file: who.md\n"),
+        (here / "kid" / "who.md", "I am the kid."),
+        (team, "creatures:\n  - {name: ann, base_config: ../kid}\n"),
+        (team.with_name("notes.txt"), "not of the recipe"),
+    ):
+        file.parent.mkdir(exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+    body = {"config_path": str(team), "on_node": "w2", "pwd": str(there)}
+    made = client.post(
+        "/api/sessions/active/terrarium", json=body, headers=people["alice"]
+    )
+    assert made.status_code == 200, made.text
+    ann = engine.get_creature(made.json()["creatures"][0]["creature_id"])
+    assert "I am the kid." in ann.agent.config.system_prompt
     assert client.portal.call(read, creature, closed).error
 
 

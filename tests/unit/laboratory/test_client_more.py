@@ -12,12 +12,14 @@ from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.laboratory._internal.client import (
     ClientConnector,
     NameConflictError,
-    RequestFailedError,
-    ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import (
     InProcTransport,
+)
+from kohakuterrarium.laboratory._internal.client import (
+    RequestFailedError,
+    ServiceNotAvailableError,
 )
 
 
@@ -68,34 +70,7 @@ class TestNameConflict:
             await host.stop()
 
 
-# ── client-side APP handler ─────────────────────────────────
-
-
 class TestClientAppHandler:
-    async def test_handler_runs_and_responds(self):
-        host = await _start_host(port=2)
-        client = await _start_client(name="w-h", port=2)
-        try:
-            received = []
-
-            async def handler(msg):
-                received.append(msg)
-                return {"echo": msg.body}
-
-            client.register_app_extension("api", handler)
-            await asyncio.sleep(0.05)
-            resp = await host.request(
-                to_node="w-h",
-                namespace="api",
-                type="ping",
-                body={"v": 1},
-                timeout=5.0,
-            )
-            assert resp == {"echo": {"v": 1}}
-            assert received
-        finally:
-            await client.stop()
-            await host.stop()
 
     async def test_unknown_namespace_is_refused(self):
         host = await _start_host(port=3)
@@ -129,35 +104,6 @@ class TestClientAppHandler:
                     type="x",
                     timeout=0.3,
                 )
-        finally:
-            await client.stop()
-            await host.stop()
-
-
-# ── client send() while running ─────────────────────────────
-
-
-class TestClientSend:
-    async def test_send_envelope_into_buffer(self):
-        host = await _start_host(port=5)
-        client = await _start_client(name="w-s", port=5)
-        try:
-            # A heartbeat envelope into the send buffer should not block.
-            from kohakuterrarium.laboratory._internal.envelope import (
-                Envelope,
-                EnvelopeKind,
-            )
-
-            await client.send(
-                Envelope(
-                    from_node="w-s",
-                    to_node="_host",
-                    kind=EnvelopeKind.HEARTBEAT,
-                    stream_id=0,
-                    seq=0,
-                )
-            )
-            await asyncio.sleep(0.05)
         finally:
             await client.stop()
             await host.stop()

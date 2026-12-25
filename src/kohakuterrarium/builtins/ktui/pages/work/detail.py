@@ -59,14 +59,17 @@ class Gone(Detail):
 
 
 class FarQuestion(Detail):
-    """What waits in another session: answering it goes there, or is done here."""
+    """What waits in another session: answering it goes there, or is done here. Also what a
+    restart cut off, which goes on from here."""
 
     def __init__(self, shell: "KtuiShell", there: "Asked"):
         super().__init__(shell)
         self._there = there
         self.doc.add(Text(there.text or there.creature, bold=True, tone="attention"))
         said = say("asked in {session} · answering goes there", session=there.session)
-        if there.is_made:
+        if there.cut_off:
+            said = f"{there.session} · {there.creature}"
+        elif there.is_made:
             said = f"{say('{name} is made in Studio', name=there.who)} · {there.then}"
         self.doc.add(Text(said, tone="muted"))
 
@@ -118,9 +121,12 @@ class Question(Detail):
         pending = self.pending
         passed = time.monotonic() - pending.created
         name = pending.view.name
-        since = "waiting {waited}" if pending.waits else "asked {waited} ago"
-        # An age of days says "ago" itself.
-        said = age(passed) if passed >= 86400 else say(since, waited=clock(passed))
+        if not pending.waits:
+            said = say("asked {when}", when=age(passed))
+        elif passed < 86400:
+            said = say("waiting {waited}", waited=clock(passed))
+        else:
+            said = age(passed)
         parts = [said] + ([name] if name else [])
         if machine := away_at(pending):
             parts.append(

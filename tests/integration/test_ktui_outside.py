@@ -6,7 +6,6 @@ go in through ``App.inject`` and the screen is read.
 
 import asyncio
 import re
-from collections.abc import Callable
 from pathlib import Path
 
 import httpx
@@ -23,6 +22,7 @@ from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import install_llm_seam
 from tests.helpers.gem_life import CREATURE, Mind, Minds, call
+from tests.helpers.ktui_terminal import Terminal
 from tests.helpers.local_server import serving
 from tests.helpers.outside_agent import Machine
 from tests.helpers.waiting import wait_until
@@ -30,62 +30,6 @@ from tests.helpers.waiting import wait_until
 LAMP = (
     "--- a/lamp\n+++ b/lamp\n@@ -1,2 +1,2 @@\n old wall\n-dim light\n+{light} light\n"
 )
-
-
-class _Terminal:
-    """The screen and the keys of an ``App``."""
-
-    def __init__(self, app: App) -> None:
-        self._app = app
-
-    @property
-    def screen(self) -> str:
-        return "\n".join(self._app.screen())
-
-    def keys(self, *names: str) -> None:
-        self._app.inject(*({"key": name} for name in names))
-
-    def text(self, text: str) -> None:
-        self._app.inject({"text": text})
-
-    async def line(self, text: str) -> None:
-        self.text(text)
-        await asyncio.sleep(0.2)
-        self.keys("enter")
-
-    async def _once(self, seen: Callable[[], bool], what: str) -> None:
-        try:
-            await wait_until(seen, timeout=20, what=what)
-        except AssertionError as late:
-            raise AssertionError(f"{late}\n{self.screen}") from None
-
-    async def shows(self, *texts: str) -> None:
-        for text in texts:
-            await self._once(lambda: text in self.screen, text)
-
-    async def hides(self, text: str) -> None:
-        await self._once(lambda: text not in self.screen, f"no {text}")
-
-    async def answers(self, label: str) -> None:
-        """Opens what waits and presses the number of ``label``."""
-        await asyncio.sleep(interactions.SETTLE_SECONDS + 0.05)
-        self.keys("f2")
-        await self.presses(label)
-
-    async def presses(self, label: str) -> None:
-        offered = re.compile(rf"(\d) {re.escape(label)}")
-        await self._once(lambda: bool(offered.search(self.screen)), label)
-        self.text(offered.search(self.screen)[1])
-
-    async def says(self, words: str) -> None:
-        """Answers what waits, a question with nothing to choose, in words."""
-        await asyncio.sleep(interactions.SETTLE_SECONDS + 0.05)
-        self.keys("f2")
-        await self.shows("answer below")
-        if "In my own words" in self.screen:
-            await self.presses("In my own words")
-            await self.hides("In my own words")
-        await self.line(words)
 
 
 async def _invited(http: httpx.AsyncClient, folder: Path, name: str, path: str):
@@ -155,7 +99,7 @@ async def _story(url: str, folder: Path, minds: Minds, monkeypatch) -> None:
         run = asyncio.create_task(attach_ktui(url, here, renderer="fullscreen"))
         try:
             await wait_until(lambda: apps or run.done(), what="the terminal")
-            terminal = _Terminal(apps[0])
+            terminal = Terminal(apps[0])
             await terminal.shows("message alice")
             await _versions(terminal, boss)
             await _a_part_left_out(terminal, boss)
@@ -164,9 +108,9 @@ async def _story(url: str, folder: Path, minds: Minds, monkeypatch) -> None:
             await _the_list(terminal, boss)
             await _in_another_session(terminal, http, boss)
             await wait_until(lambda: len(apps) > 1, what="the other session")
-            await _answered_there(_Terminal(apps[1]), http, there)
+            await _answered_there(Terminal(apps[1]), http, there)
             await wait_until(lambda: len(apps) > 2, what="the first session again")
-            back = _Terminal(apps[2])
+            back = Terminal(apps[2])
             await back.shows("message alice")
             await back.line("/exit")
             assert await asyncio.wait_for(run, 20) == 0
@@ -176,7 +120,7 @@ async def _story(url: str, folder: Path, minds: Minds, monkeypatch) -> None:
             run.cancel()
 
 
-async def _versions(terminal: _Terminal, boss: Machine) -> None:
+async def _versions(terminal: Terminal, boss: Machine) -> None:
     lamp = boss.folder / "lamp.diff"
     lamp.write_text(LAMP.format(light="bright"), encoding="utf-8")
     code, said = await boss.run("ask", "user", "Take the lamp?", "--yes", "I hang it",
@@ -223,7 +167,7 @@ async def _versions(terminal: _Terminal, boss: Machine) -> None:
     assert "go on" in (await boss.run("wait", "--for", "20"))[1]
 
 
-async def _a_part_left_out(terminal: _Terminal, boss: Machine) -> None:
+async def _a_part_left_out(terminal: Terminal, boss: Machine) -> None:
     (boss.folder / "wall.md").write_text("White walls", encoding="utf-8")
     both = ("--show", "lamp.diff", "--show", "wall.md")
     await boss.run("ask", "user", "Take both?", "--yes", "I do it", *both)
@@ -279,11 +223,14 @@ async def _a_gems(terminal, http: httpx.AsyncClient, minds: Minds, jewel: Path) 
     [row] = (await http.get("/api/gems")).json()
     assert row["questions"] == []
     await terminal.line("/gems")
-    await terminal.shows("Ruby: About 17M tokens")
+    await terminal.shows("◆ Ruby")
     terminal.keys("enter")
+    await terminal.shows("Ruby · ", "about 17M tokens a month", "Its list")
+    terminal.keys("esc")
+    await terminal.hides("Its list")
 
 
-async def _the_list(terminal: _Terminal, boss: Machine) -> None:
+async def _the_list(terminal: Terminal, boss: Machine) -> None:
     await boss.run("send", "user", "All lamps are up")
     await terminal.shows("Boss writes to you: All lamps are up")
     await terminal.line("/invite")
@@ -323,7 +270,7 @@ async def _to_decide(http: httpx.AsyncClient) -> dict[str, int]:
 
 
 async def _in_another_session(
-    terminal: _Terminal, http: httpx.AsyncClient, boss: Machine
+    terminal: Terminal, http: httpx.AsyncClient, boss: Machine
 ) -> None:
     for text in ("hand it in", "ask first"):
         words = f"text=[direct from Boss] {text}"
@@ -335,13 +282,13 @@ async def _in_another_session(
     terminal.keys("alt+3")
     await terminal.shows("needs you in other sessions", "Blue or red?", "Take it in?")
     terminal.keys("alt+1", "f2")
-    await terminal.shows("› ! painter  Blue or red?", "? painter  Take it in?")
+    await terminal.shows("› ? painter  Blue or red?", "? painter  Take it in?")
     await asyncio.sleep(0.2)
     terminal.keys("enter")
 
 
 async def _answered_there(
-    terminal: _Terminal, http: httpx.AsyncClient, session_id: str
+    terminal: Terminal, http: httpx.AsyncClient, session_id: str
 ) -> None:
     await terminal.shows("Blue or red?", "answer below")
     await terminal.line("blue")
@@ -411,8 +358,8 @@ def test_a_question_from_studio_is_answered_where_the_user_is(monkeypatch, tmp_p
 async def _asked_by_studio(url: str, folder: Path, monkeypatch) -> None:
     async with httpx.AsyncClient(base_url=url, timeout=30) as http:
 
-        async def post(path: str, **body) -> dict:
-            answer = await http.post(path, json=body)
+        async def post(at: str, /, **body) -> dict:
+            answer = await http.post(at, json=body)
             assert answer.is_success, answer.text
             return answer.json()
 
@@ -429,10 +376,10 @@ async def _asked_by_studio(url: str, folder: Path, monkeypatch) -> None:
         monkeypatch.setattr(shell, "App", lambda **_given: app)
         run = asyncio.create_task(attach_ktui(url, here, renderer="fullscreen"))
         try:
-            terminal = _Terminal(app)
+            terminal = Terminal(app)
             await terminal.shows("message alice", "1 in another session")
             terminal.keys("alt+3")
-            await terminal.shows(wish, "the rest of the making is on the page")
+            await terminal.shows(wish, "/studio has the rest of the making")
             terminal.keys("alt+1")
             await terminal.says(str(folder))
             await terminal.hides("in another session")

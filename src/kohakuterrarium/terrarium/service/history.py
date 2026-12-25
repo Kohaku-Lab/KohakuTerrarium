@@ -35,7 +35,7 @@ def _chat_snapshot(agent) -> list[dict] | None:
     conversation = getattr(getattr(agent, "controller", None), "conversation", None)
     if conversation is None:
         return getattr(agent, "conversation_history", None)
-    messages = conversation.snapshot_messages()
+    messages = conversation.snapshot_messages(preserve_pending_tail=True)
     for message in messages:
         if message.get("metadata", {}).get("kind") != "workspace_moved":
             message.pop("metadata", None)

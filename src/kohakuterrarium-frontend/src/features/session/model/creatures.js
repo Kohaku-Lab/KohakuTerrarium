@@ -183,6 +183,12 @@ export function creatureState(status, busy) {
   return busy ? "processing" : "idle"
 }
 
+/** Whether a session has creatures and every one of them was stopped. */
+export function allStopped(instance) {
+  const creatures = instance?.creatures || []
+  return creatures.length > 0 && creatures.every((c) => c.running === false)
+}
+
 /** Every screen the creatures of a session have, as `{ creature, place }`. */
 export function screensOf(instance) {
   return (instance?.creatures || []).flatMap((c) =>

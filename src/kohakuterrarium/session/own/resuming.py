@@ -32,11 +32,13 @@ class Asked:
     """What whoever resumes a session says of its parts.
 
     ``everything`` uses all that its file names. ``fingerprints`` are parts that another
-    machine of the same user knows.
+    machine of the same user knows. ``guard_defaults`` are what the user has new
+    creatures start with, by plugin.
     """
 
     everything: bool = False
     fingerprints: Collection[str] = ()
+    guard_defaults: Mapping[str, Any] | None = None
 
 
 def known_of(path: Path, meta: Mapping[str, Any], asked: Asked = Asked()) -> Known:
@@ -44,7 +46,13 @@ def known_of(path: Path, meta: Mapping[str, Any], asked: Asked = Asked()) -> Kno
     if asked.everything:
         return EVERYTHING
     limited = current_limits() is not None
-    return known_in(path, meta, also=asked.fingerprints, limited=limited)
+    return known_in(
+        path,
+        meta,
+        also=asked.fingerprints,
+        limited=limited,
+        guard_defaults=asked.guard_defaults,
+    )
 
 
 # What the creatures of a recipe that is resumed may use; None outside of a resume.

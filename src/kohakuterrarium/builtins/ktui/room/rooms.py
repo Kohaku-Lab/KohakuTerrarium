@@ -4,6 +4,7 @@ The session keeps both, so they are the same here, on the web page and after a r
 """
 
 import asyncio
+import time
 from collections import Counter
 from collections.abc import Awaitable
 from typing import TYPE_CHECKING, Any
@@ -215,7 +216,13 @@ class Rooms:
             return
         if self._server() is None:
             service, args = self._args(name)
-            await here.decide(service, **args, message_id=message_id, decided=decided)
+            await here.decide(
+                service,
+                **args,
+                message_id=message_id,
+                decided=decided,
+                at=time.time(),
+            )
             self.again()
             return
         path = self._path(name, f"decisions/{quote(message_id, safe='')}")

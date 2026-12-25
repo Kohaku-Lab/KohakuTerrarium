@@ -12,13 +12,13 @@ from kohakuterrarium.core.config import load as cfg_mod
 from kohakuterrarium.packages import locations as loc_mod
 from kohakuterrarium.core.config.load import (
     _construct_agent_config,
-    _find_config_file,
+    find_config_file,
     _load_base_config_data,
-    _load_config_file,
+    load_config_file,
     _load_prompt_chain,
     parse_subagent_config,
     _render_prompt_context,
-    _resolve_base_config_path,
+    resolve_base_config,
     _resolve_inheritance,
     build_agent_config,
     load_agent_config,
@@ -81,12 +81,36 @@ def test_duplicate_model_key_after_trimming(tmp_path, field):
         )
 
 
+@pytest.mark.parametrize(
+    "file, text",
+    [
+        ("config.yaml", "name: x\nsystem_prompt_file: p.md\n"),
+        ("config.yml", "name: x\nsystem_prompt_file: p.md\n"),
+        ("config.json", '{"name": "x", "system_prompt_file": "p.md"}'),
+        ("config.toml", 'name = "x"\nsystem_prompt_file = "p.md"\n'),
+    ],
+)
+def test_a_creature_is_read_from_its_folder_or_its_file(
+    tmp_path, monkeypatch, file, text
+):
+    folder = tmp_path / "home" / "x"
+    folder.mkdir(parents=True)
+    (folder / file).write_text(text)
+    (folder / "p.md").write_text("Beside the config.")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    for given in (folder, folder / file, "~/x"):
+        config = load_agent_config(given)
+        assert (config.name, config.agent_path) == ("x", folder)
+        assert config.system_prompt == "Beside the config."
+
+
 class TestFindConfigFile:
 
     def test_yaml_wins_priority(self, tmp_path):
         (tmp_path / "config.yaml").write_text("a: 1")
         (tmp_path / "config.json").write_text("{}")
-        assert _find_config_file(tmp_path).name == "config.yaml"
+        assert find_config_file(tmp_path).name == "config.yaml"
 
 
 class TestLoadConfigFile:
@@ -94,16 +118,16 @@ class TestLoadConfigFile:
     def test_toml(self, tmp_path):
         p = tmp_path / "config.toml"
         p.write_text('a = "v"')
-        assert _load_config_file(p) == {"a": "v"}
+        assert load_config_file(p) == {"a": "v"}
 
     def test_unsupported_format(self, tmp_path):
         p = tmp_path / "config.xml"
         p.write_text("<root/>")
         with pytest.raises(ValueError, match="Unsupported"):
-            _load_config_file(p)
+            load_config_file(p)
 
 
-# ── _resolve_base_config_path ────────────────────────────────────
+# ── resolve_base_config ────────────────────────────────────
 
 
 class TestResolveBaseConfigPath:
@@ -112,14 +136,14 @@ class TestResolveBaseConfigPath:
         target = tmp_path / "x"
         target.mkdir()
         monkeypatch.setattr(cfg_mod, "resolve_package_path", lambda r: target)
-        assert _resolve_base_config_path('"@pkg/x"', tmp_path) == target
+        assert resolve_base_config('"@pkg/x"', tmp_path) == target
 
     def test_package_reference_failure_returns_none(self, monkeypatch, tmp_path):
         def fail(ref):
             raise FileNotFoundError("nope")
 
         monkeypatch.setattr(cfg_mod, "resolve_package_path", fail)
-        assert _resolve_base_config_path("@pkg/x", tmp_path) is None
+        assert resolve_base_config("@pkg/x", tmp_path) is None
 
     def test_creatures_path_resolves_via_walking_up(self, tmp_path):
         # /root/creatures/base and child is /root/sub/child
@@ -127,19 +151,19 @@ class TestResolveBaseConfigPath:
         creatures_dir.mkdir(parents=True)
         child_dir = tmp_path / "sub" / "child"
         child_dir.mkdir(parents=True)
-        out = _resolve_base_config_path("creatures/base", child_dir)
+        out = resolve_base_config("creatures/base", child_dir)
         assert out == creatures_dir
 
     def test_creatures_path_not_found(self, tmp_path):
         child_dir = tmp_path / "x" / "y"
         child_dir.mkdir(parents=True)
         # No creatures/ directory anywhere up the tree.
-        assert _resolve_base_config_path("creatures/base", child_dir) is None
+        assert resolve_base_config("creatures/base", child_dir) is None
 
     def test_relative_missing_returns_none(self, tmp_path):
         child = tmp_path / "child"
         child.mkdir()
-        assert _resolve_base_config_path("../nope", child) is None
+        assert resolve_base_config("../nope", child) is None
 
 
 # ── _parse_*_config ──────────────────────────────────────────────
@@ -545,6 +569,7 @@ class TestBuildAgentConfig:
         )
         assert cfg.name == "inline"
         assert cfg.system_prompt == "hi"
+        assert build_agent_config({"system_prompt": "hi"}).name == "agent"
 
 
 # ── global mcp_servers bridge ────────────────────────────────────

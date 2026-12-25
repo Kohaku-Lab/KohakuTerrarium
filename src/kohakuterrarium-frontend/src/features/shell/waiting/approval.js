@@ -5,8 +5,8 @@
  */
 
 import { baseName } from "@/design/folders/paths"
-import { shownWho } from "@/features/shell/waiting/shownWho"
-import { generationText } from "@/features/studio/raise/compare/generationText"
+import { generationText } from "@/features/shell/waiting/generationText"
+import { creaturesOf, shownWho } from "@/features/shell/waiting/shownWho"
 
 export const LONG_LINES = 8
 const LONG_CHARS = 600
@@ -190,6 +190,11 @@ export const speakerOf = (item, t) =>
 export function waitLine(item, name, t) {
   const ask = askOf(item) || {}
   const { tool = "", text = "" } = ask
+  if (item.cutOff) {
+    const line = t("node.cutOff.line")
+    const isNamed = shownWho(item) === name || creaturesOf(item).includes(name)
+    return isNamed ? line : `${shownWho(item)} · ${line}`
+  }
   const who = item.who === name ? name : speakerOf(item, t)
   if (item.drive) {
     const line = t("drive.stop.line", { status: t("drive.status.stopped"), why: text })

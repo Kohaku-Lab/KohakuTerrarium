@@ -6,47 +6,7 @@ from unittest.mock import Mock
 
 from kohakuterrarium.builtins.ktui.models.picker import ModelPicker
 from kohakuterrarium.builtins.ktui.models.sources import PresetsChanged
-
-PRESET = {"name": "p", "provider": "acme", "model": "p", "available": True}
-
-
-def _row(model: str) -> dict:
-    preset = {"provider": "acme", "name": model, "model": model}
-    return {"id": model, "name": model, "has_preset": False, "preset": preset}
-
-
-class _Source:
-    def __init__(self, **lists):
-        self.lists = lists
-        self.gates = {name: asyncio.Event() for name in lists}
-        self.asked: list[tuple] = []
-        self.saved: list[dict] = []
-        self.refuse_save = 0
-
-    def open(self) -> "_Source":
-        for gate in self.gates.values():
-            gate.set()
-        return self
-
-    async def presets(self):
-        return [PRESET]
-
-    async def providers(self):
-        return [{"name": name} for name in self.lists]
-
-    async def offered(self, provider, **how):
-        self.asked.append((provider, *[key for key, on in how.items() if on]))
-        await self.gates[provider].wait()
-        answer = self.lists[provider]
-        if isinstance(answer, Exception):
-            raise answer
-        return answer[1] if how.get("revalidate") else answer[0]
-
-    async def save(self, preset):
-        if self.refuse_save:
-            self.refuse_save -= 1
-            raise PresetsChanged
-        self.saved.append(preset)
+from tests.unit.builtins.ktui.models.source import Source, row
 
 
 class _Shell:
@@ -81,9 +41,9 @@ def _picker(source, *acts) -> tuple[ModelPicker, _Shell]:
 
 
 async def test_presets_show_at_once_and_each_list_when_it_comes():
-    source = _Source(
-        acme=[{"models": [_row("m1")]}],
-        none=[{"models": []}],
+    source = Source(
+        acme=[row("m1")],
+        none=[],
         closed=ValueError("the key was refused"),
     )
 
@@ -108,21 +68,9 @@ async def test_presets_show_at_once_and_each_list_when_it_comes():
     assert source.saved == []
 
 
-async def test_a_listed_model_is_saved_and_named():
-    source = _Source(acme=[{"models": [_row("m1")]}]).open()
-
-    async def pick(shown):
-        await _settled()
-        return "offer:acme/m1"
-
-    picker, _ = _picker(source, pick)
-    assert await picker.choose() == "acme/m1"
-    assert [preset["name"] for preset in source.saved] == ["m1"]
-
-
 async def test_presets_changed_meanwhile_asks_again_and_saves_nothing_else():
-    source = _Source(acme=[{"models": [_row("m1")]}]).open()
-    source.refuse_save = 1
+    source = Source(acme=[row("m1")]).open()
+    source.save_error = PresetsChanged()
 
     async def pick(shown):
         await _settled()
@@ -138,11 +86,11 @@ async def test_presets_changed_meanwhile_asks_again_and_saves_nothing_else():
 
 
 async def test_an_old_list_shows_first_and_gains_only_what_is_new():
-    source = _Source(
-        acme=[
-            {"models": [_row("m1")], "stale": True},
-            {"models": [_row("m1"), _row("m2")]},
-        ]
+    source = Source(
+        acme={
+            "old": {"models": [row("m1")], "stale": True},
+            "new": {"models": [row("m1"), row("m2")]},
+        }
     ).open()
 
     async def look(shown):
@@ -152,11 +100,12 @@ async def test_an_old_list_shows_first_and_gains_only_what_is_new():
 
     picker, _ = _picker(source, look)
     assert await picker.choose() == "acme/m2"
+    assert source.saved == ["m2"]
     assert source.asked == [("acme",), ("acme", "revalidate")]
 
 
 async def test_reading_again_opens_on_that_list_with_a_new_one():
-    source = _Source(acme=[{"models": [_row("m1")]}], b=[{"models": []}]).open()
+    source = Source(acme=[row("m1")], b=[]).open()
 
     async def again(shown):
         assert shown.spec.section is None
@@ -173,7 +122,7 @@ async def test_reading_again_opens_on_that_list_with_a_new_one():
 
 
 async def test_closing_the_picker_ends_the_reading():
-    source = _Source(acme=[{"models": [_row("m1")]}])
+    source = Source(acme=[row("m1")])
 
     async def leave(shown):
         await _settled()

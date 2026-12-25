@@ -1,7 +1,7 @@
 <template>
   <button type="button" class="room-hit" :title="t('room.jump')" :data-test="`room-hit-${hit.message_id}`" @click="$emit('go')">
     <span class="room-hit__head"
-      ><span v-if="decided" class="i-carbon-checkmark-outline shrink-0 text-aquamarine-shadow dark:text-aquamarine-light" /><b class="truncate">{{ mine ? t("room.you") : hit.sender }}</b
+      ><span v-if="decided" class="i-carbon-checkmark-outline shrink-0 text-aquamarine-shadow dark:text-aquamarine-light" /><b class="truncate">{{ mine ? t("room.you") : sender }}</b
       ><time class="shrink-0">{{ momentOf(at, locale) }}</time></span
     >
     <span class="room-hit__text">{{ inLanguage(plain(hit.text), t) }}</span>
@@ -9,7 +9,7 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, inject } from "vue"
 
 import { inLanguage, isMine, momentOf, plain } from "@/features/room/model/rows"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -24,6 +24,8 @@ defineEmits(["go"])
 
 const t = useV2T()
 const { locale } = useI18n()
+const chat = inject("chatStore", null)
+const sender = computed(() => chat?.creatureNames?.[props.hit.sender_id] || props.hit.sender)
 const mine = computed(() => isMine({ sender: props.hit.sender, senderId: props.hit.sender_id }))
 const at = computed(() => ({ timestamp: new Date(props.hit.ts * 1000).toISOString() }))
 </script>

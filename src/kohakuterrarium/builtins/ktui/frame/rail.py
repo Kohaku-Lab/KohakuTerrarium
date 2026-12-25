@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.ktui.frame.widths import MIN_WIDTH, RAIL, clamped
 from kohakuterrarium.builtins.ktui.pages.graph.picture import state
 from kohakuterrarium.builtins.ktui.pages.work.items import running
 from kohakuterrarium.builtins.ktui.palette.entry import Entry, row
+from kohakuterrarium.builtins.ktui.signs import ASKS, IDLE
 from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
@@ -135,7 +136,8 @@ class Rail:
 
 
 def _tab(entry: Entry, before: str = "") -> dict:
-    mark = "! " if entry.icon == "!" else before
+    marked = entry.icon in (ASKS, IDLE)
+    mark = f"{entry.icon} " if marked else before
     if colourless() and not before:
         # a dot tells how the creature is only by its colour
         return {
@@ -146,6 +148,6 @@ def _tab(entry: Entry, before: str = "") -> dict:
     return {
         "label": f"{mark}{entry.name}",
         "value": entry.action,
-        "dot": None if before else entry.tone,
+        "dot": None if before or entry.icon == IDLE else entry.tone,
         "badge": entry.kind or None,
     }

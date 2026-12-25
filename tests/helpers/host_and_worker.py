@@ -23,7 +23,6 @@ from kohakuterrarium.laboratory._internal import client as lab_client
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters import (
-    AskAgainLink,
     StudioDeployAdapter,
     TerrariumBroadcastAdapter,
     TerrariumGroupAdapter,
@@ -47,7 +46,6 @@ def _serve_as_worker(engine, client, name, folder, *, older=False):
     TerrariumSessionAdapter(engine, client, session_attacher=attacher)
     if not older:
         TerrariumNodeAdapter(engine, client)
-        AskAgainLink(engine, client)
         TerrariumOutputWireAdapter(engine, client)
         TerrariumGroupAdapter(engine, client)
     TerrariumBroadcastAdapter(engine, client)

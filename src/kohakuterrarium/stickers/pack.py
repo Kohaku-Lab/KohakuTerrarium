@@ -3,12 +3,14 @@
 ``stickers.json`` holds ``title``, ``by``, ``license``, ``link``, ``version`` and::
 
     "words": {"happy": ["glad", "smile"]},
+    "names": {"cat": {"en": "The cat"}},
     "stickers": [{"file": "a/cat.webp", "who": ["cat"],
                   "says": {"en": "The cat is happy"}, "find": ["happy", "purr"]}]
 
 ``says`` is a text, or one for each language; it stands in a message for the picture.
 ``find`` are the words it is found by, the best first; one that is in ``words`` stands
-for all of those.
+for all of those. ``names`` says who is meant by an id in ``who``; KT's figures have
+their names already.
 """
 
 import re
@@ -63,6 +65,7 @@ class Pack:
     license: str = ""
     link: str = ""
     version: int = 1
+    names: dict[str, dict[str, str]] = field(default_factory=dict)
     stickers: list[Sticker] = field(default_factory=list)
 
 
@@ -100,6 +103,7 @@ def read_pack(folder: Path, name: str) -> Pack | None:
         license=str(said.get("license") or ""),
         link=_web_address(said.get("link")),
         version=version if isinstance(version, int) else 1,
+        names=_names(said.get("names")),
         stickers=list(found.values()),
     )
 
@@ -111,14 +115,7 @@ def _sticker(
     if file.is_absolute() or ".." in file.parts or ":" in str(file):
         return None
     path = folder / file
-    says = one.get("says")
-    says = says if isinstance(says, dict) else {ANY: says}
-    says = {
-        str(language): words
-        for language, text in says.items()
-        if isinstance(text, str)
-        and (words := _UNFIT.sub(" ", text).strip()[:SAYS_CHARS].strip())
-    }
+    says = _by_language(one.get("says"))
     if not says or path.suffix.lower() not in PICTURES or not path.is_file():
         return None
     find: list[str] = []
@@ -131,6 +128,22 @@ def _sticker(
         says=says,
         find=tuple(dict.fromkeys(find)),
     )
+
+
+def _names(said: Any) -> dict[str, dict[str, str]]:
+    rows = said.items() if isinstance(said, dict) else ()
+    return {who: name for who, text in rows if (name := _by_language(text))}
+
+
+def _by_language(said: Any) -> dict[str, str]:
+    """A text, or one for each language, as it may stand in a message."""
+    rows = said if isinstance(said, dict) else {ANY: said}
+    return {
+        str(language): words
+        for language, text in rows.items()
+        if isinstance(text, str)
+        and (words := _UNFIT.sub(" ", text).strip()[:SAYS_CHARS].strip())
+    }
 
 
 def _texts(value: Any) -> list[str]:

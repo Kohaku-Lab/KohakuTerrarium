@@ -39,7 +39,7 @@ async def read_sidebar(
     ``open`` is what ``/api/sessions/open?since=`` answers, ``projects`` what
     ``/api/projects`` does, or null when that has an error to tell, and ``recent`` the
     ``recent`` latest rows of ``/api/sessions``, without those that Gems live
-    in and those the user put away.
+    in, those of Studio and those the user put away.
     """
     user_id = user.id if user is not None else None
     with one_look():

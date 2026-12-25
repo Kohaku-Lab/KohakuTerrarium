@@ -29,6 +29,7 @@ from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.session.file_note import is_over
+from kohakuterrarium.session.own.allowed import hold_allowed
 from kohakuterrarium.session.own.parts import vouch
 from kohakuterrarium.session.own.resuming import (
     built_known,
@@ -710,7 +711,10 @@ def _vouch_rows(agent: Any, store: SessionStore, agent_name: str) -> None:
         ]
     saved = store.load_triggers(agent_name)
     parts += [one for one in trigger_parts(saved) if left.may_use(one, None)]
-    vouch(store, parts, limited=limits_of(agent) is not None)
+    parts += left.guards.standing_here(agent)
+    limited = limits_of(agent) is not None
+    vouch(store, parts, limited=limited)
+    left.guards.allowed = hold_allowed(store, agent_name, left.may_use, limited=limited)
 
 
 def _allowed_triggers(agent: Any, saved: list[dict]) -> list[dict]:

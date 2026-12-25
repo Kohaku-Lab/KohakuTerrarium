@@ -15,6 +15,7 @@ from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
 from kohakuterrarium.computer.windows.hand.documents import Document, Documents
 from kohakuterrarium.computer.behind.hand.driver import Answer
+from kohakuterrarium.computer.windows.hand.own.pointer import BorrowedPointer
 
 USERS, OURS = 10, 77
 LOST = Answer(False, text="UIA pixel click timeout")
@@ -31,6 +32,8 @@ class FakeWindow:
     enabled: bool = True
     # the name of its class; what lies above ``client`` is the bar with its title
     kind: str = ""
+    # the window it is a part of
+    part_of: int = 0
     client: int = 0
     minimised: bool = False
     # asks about unsaved work instead of closing
@@ -133,6 +136,9 @@ class FakeApi:
     def pointer(self):
         return self.pointer_at
 
+    def put_pointer(self, at):
+        self.pointer_at = at
+
     def button_is_down(self):
         return self.button
 
@@ -153,6 +159,10 @@ class FakeApi:
 
     def class_of(self, window):
         return self.there[window].kind
+
+    def parts_at(self, window, x, y):
+        parts = [part for part, about in self.there.items() if about.part_of == window]
+        return [part for part in parts if self.is_inside(part, x, y)]
 
     def is_inside(self, window, x, y):
         left, top, width, height = self.there[window].box
@@ -431,7 +441,7 @@ def own_ways(api: FakeApi) -> dict[str, Any]:
     """What KT does by itself beside the driver, for a hand."""
     ways = {"keyboard": FakeKeyboard(api), "mouse": FakeMouse()}
     ways |= {"popups": FakePopups(api), "pages": FakePages()}
-    return {**ways, "takes": Takes(Silence)}
+    return {**ways, "takes": Takes(Silence), "pointer": BorrowedPointer(api)}
 
 
 @dataclass

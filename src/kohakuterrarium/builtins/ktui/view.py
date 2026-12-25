@@ -20,6 +20,7 @@ from typing import Any
 from kohakutui import App
 from kohakutui.ui import (
     Cell,
+    Component,
     Node,
     Stack,
     Text,
@@ -32,7 +33,7 @@ from kohakuterrarium.builtins.command_words.silence import silence_line, silence
 from kohakuterrarium.builtins.ktui.asked.card import shown_message
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
-from kohakuterrarium.builtins.ktui.call_ends import plain_end
+from kohakuterrarium.builtins.ktui.call_ends import exit_line, last_line, plain_end
 from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
@@ -152,6 +153,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._row = row or LiveRow(app)
         # the wait for its model's service, as the creature's ``outage`` tells it
         self.outage: dict[str, Any] | None = None
+        # a limit ended its last turn, and the user can let it go on
+        self.more = False
         # the requests a service has not begun to answer, as ``SilenceDesk`` tells them
         self.silence: list[dict[str, Any]] = []
         # a sentence that stands below the conversation, and its row while it is shown
@@ -798,49 +801,49 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             self._closed.discard(job_id)
             return
         cell = self._cells.pop(job_id, None)
-        plain = plain_end(error, user)
-        error = plain or said_service_error(error, name)
+        plain, code = plain_end(error, user), exit_line(error)
+        error = plain or code or said_service_error(error, name)
         status = "error" if error else "ok"
         if plain:
             status = "interrupted"
         if ended == "not_started":
             status = "interrupted"
             self._runs.not_started(job_id)
-        room = self.room()
-        summary = (
-            one_line(error, room)
-            if error
-            else tool_summary(name, args, output, self.media, room)
-        )
-        held: list[Any] = []
+        room = self.room(name if cell is None else "")
+        if code:
+            why = " · ".join(filter(None, (code, last_line(output))))
+            summary = one_line(why, room)
+        elif error:
+            summary = one_line(error, room)
+        else:
+            summary = tool_summary(name, args, output, self.media, room)
+        body = None if error else tool_body(name, args, output)
+        inside: list[Component] = []
         if error:
             tone = "muted" if plain or ended == "not_started" else "danger"
-            held.append(Text(error, tone=tone))
-        body = None if error else tool_body(name, args, output)
+            inside.append(Text(error, tone=tone))
         if body is not None:
-            held.append(body)
-        elif output.strip() and output.strip() != error.strip():
-            held.append(output_box(output))
+            inside.append(body)
+        elif output.strip() and not error.strip().endswith(output.strip()):
+            inside.append(output_box(output))
+        how = {"status": status, "summary": summary, "trailer": duration(took)}
         if cell is None:
-            # it ended in the background: the cell of the call was closed before
+            # backgrounded: the call's cell was never opened, or closed when it moved
             self._runs.done(job_id)
             spec = Cell(
                 role="tool",
                 title=name,
-                detail=args_preview(name, args, self.room(name)) or None,
-                children=held,
-                status=status,
+                detail=args_preview(name, args, room) or None,
                 tone="tool",
-                summary=summary,
-                trailer=duration(took),
                 collapsed=self.collapse_tools or None,
+                children=inside,
+                **how,
             )
             self._seal_late(spec)
             return
-
-        for part in held:
+        for part in inside:
             cell.add(part)
-        cell.update(status=status, summary=summary, trailer=duration(took))
+        cell.update(**how)
         cell.seal()
         if status == "ok":
             self._runs.succeeded(job_id, name, args)

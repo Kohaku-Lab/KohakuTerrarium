@@ -4,6 +4,7 @@ or comes, and a mark wherever something is left out."""
 import pytest
 
 from kohakuterrarium.builtins.ktui.change import change_lines
+from kohakuterrarium.builtins.ktui.questions import said_args
 from kohakuterrarium.builtins.plugins.permgate.arguments import (
     MAX_VALUE_BYTES,
     shown_args,
@@ -19,7 +20,7 @@ LONG = "\n".join("abcdefg")
             "edit",
             {"path": "a.py", "old": LONG, "new": LONG + "\nh", "replace_all": True},
             1,
-            ["path: a.py", "replace_all: True", "⋯", "  g", "+ h"],
+            ["path: a.py", "every occurrence: on", "⋯", "  g", "+ h"],
         ),
         (
             "edit",
@@ -46,7 +47,7 @@ LONG = "\n".join("abcdefg")
                 ],
             },
             0,
-            ["path: a.py", "1/2", "replace_all: True", "- a", "+ b"]
+            ["path: a.py", "1/2", "every occurrence: on", "- a", "+ b"]
             + ["2/2", "- c", "+ d"],
         ),
         ("write", {"path": "a", "content": "x\n"}, 0, ["path: a", "+ x", "+ "]),
@@ -72,3 +73,12 @@ LONG = "\n".join("abcdefg")
 def test_a_change_is_read_line_by_line(tool, args, context, lines):
     found = change_lines(tool, shown_args(args), context)
     assert (found and [text for text, _ in found]) == lines
+
+
+def test_the_arguments_of_a_call_are_named_in_the_language_of_the_user(monkeypatch):
+    monkeypatch.setenv("LC_ALL", "zh_TW.UTF-8")
+    args = {"command": "ls", "run_in_background": True, "replace_all": "path", "ref": 3}
+    said = said_args(shown_args(args)).split("\n")
+    assert said == ["指令: ls", "在背景執行: 開", "每一處都改: path", "ref: 3"]
+    long = said_args(shown_args({"content": "x" * (MAX_VALUE_BYTES + 1)}))
+    assert long.startswith("內容:") and "[已截斷：顯示 65 KB 中的 64 KB]" in long
