@@ -97,6 +97,15 @@ drawn, loaded or scrolled is made there once.
 that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
 `features/session/chat/ChatComposer.vue`.
 
+What a turn changed is one card, `features/session/chat/TurnChanges.vue`, on every surface: whole where there is room, one
+line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
+change. The answer to a command that a person typed is a row of the log (`session/command_answers.py`), so a reloaded and a
+saved conversation show it; until the log is read the page shows its own copy (`chat/store/commandResults.js`).
+
+When a tool fails with a sentence that KT itself wrote, `chat/tools/saidErrors.js` finds the text of the page for it
+(`platform/i18n/locales/toolErrors.js`), and the opened call has what the tool said below. Its test reads the sentences in
+the Python source: who changes one there changes it here. What a program or a service says is never translated.
+
 A row keeps its message object when the log takes the place of the live stream (`chat/store/continuedRows.js`), so what the
 reader opened or marked in it stays. State of a row is therefore never kept under the id of its message.
 
@@ -121,7 +130,10 @@ every stop and expect nothing.
 - `say(text)` from `platform/announce/say.js` waits for its turn, `{ urgent: true }` interrupts: only questions,
   approvals and refusals do.
 - A running reply is told in whole paragraphs, a long one in sentences, code and tables at once
-  (`features/session/chat/spokenPieces.js`). While nothing comes, "still working" is said now and then.
+  (`features/session/chat/spokenPieces.js`). While nothing comes, "still working" is said now and then, but not while
+  the turn waits for the user.
+- What asks is a group whose name is the question and what its answer waits for, so that whoever comes to its first button
+  hears both.
 - Readers say of a button only its name, so no control lies inside another. A row that is pressed as a whole has a
   `RowButton` (`design/`) over it as its first child; the other buttons of the row lie beside that.
 - Where the arrow keys do something of their own, the place that takes the focus is a `toolbar` (the graph) inside an

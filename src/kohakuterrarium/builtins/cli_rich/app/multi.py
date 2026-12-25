@@ -62,6 +62,7 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -686,6 +687,8 @@ class AppMultiCreatureMixin:
         except Exception as e:
             self._commit_text(f"[red]✗[/red] {escape(str(e))}")
             return True
+        if result is not None:
+            keep_answer(self.agent, f"/{name} {args}", result)
         if result is None:
             unknown = say("Unknown command: /{name}", name=name)
             self._commit_text(f"[red]{escape(unknown)}[/red]")

@@ -538,6 +538,7 @@ class TerrariumService(
         is_operator: bool = False,
         folders: OpenFolders | None = None,
         language: str = DEFAULT,
+        typed: str = "",
     ) -> dict[str, Any]: ...
 
     async def wire_creature(

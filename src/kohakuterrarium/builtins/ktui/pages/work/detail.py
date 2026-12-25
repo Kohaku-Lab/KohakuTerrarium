@@ -10,6 +10,7 @@ from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
 from kohakuterrarium.builtins.ktui.asked.card import (
     answers,
+    remark_lines,
     said_lines,
     since_asked,
     whole,
@@ -79,6 +80,7 @@ class Question(Detail):
         self.pending = pending
         # How many remarks of managers it shows; None until all else is there.
         self._said: int | None = None
+        self._remarks: Node | None = None
         self.doc.add(Text(pending.question, bold=True, tone="attention"))
         change, about = pending.change(), pending.about
         if pending.spec is not None:
@@ -101,6 +103,11 @@ class Question(Detail):
     def refresh(self) -> None:
         if self._said is None:
             return
+        remarks = "\n".join(remark_lines(self.pending.remarks))
+        if remarks and self._remarks is None:
+            self._remarks = self.doc.add(Text(remarks, tone="accent"), index=1)
+        elif self._remarks is not None:
+            self._remarks.update(value=remarks, hidden=not remarks)
         for line in said_lines(self.pending.spec or {}, self._said):
             self.doc.add(Text(line))
             self._said += 1

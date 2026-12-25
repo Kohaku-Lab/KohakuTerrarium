@@ -266,5 +266,17 @@
   "settings.moduleValue.webp": "WebP",
   "settings.moduleValue.workspace": "Nur Arbeitsbereich",
   "settings.moduleField.gif.label": "Bewegte Bilder",
-  "settings.moduleField.gif.doc": "Die Kreatur darf ein GIF verlangen. Der Dienst muss das können."
+  "settings.moduleField.gif.doc": "Die Kreatur darf ein GIF verlangen. Der Dienst muss das können.",
+  "settings.moduleGroup.screens.label": "Computer und Browser",
+  "settings.moduleGroup.screens.doc": "Lässt eine Kreatur an einem eigenen Bildschirm arbeiten und Websites benutzen.",
+  "settings.moduleInfo.plugin.computer.part": "Eigener Computer",
+  "settings.moduleInfo.plugin.browser.part": "Browser",
+  "settings.moduleInfo.plugin.computer.standing.open": "Kann an den ausgewählten Computern arbeiten.",
+  "settings.moduleInfo.plugin.browser.standing.shared": "Arbeitet im gemeinsamen Browser, mit den Anmeldungen aus den Einstellungen.",
+  "settings.moduleInfo.plugin.browser.standing.limited": "Benutzt einen eigenen, leeren Browser, weil ihr Netz eingeschränkt ist. Die Anmeldungen aus den Einstellungen gelten dort nicht.",
+  "settings.moduleInfo.plugin.browser.standing.own": "Benutzt einen eigenen Browser, so wie es ihre Optionen sagen. Die Anmeldungen aus den Einstellungen gelten dort nicht.",
+  "settings.moduleInfo.plugin.browser.standing.apart": "Benutzt einen eigenen, leeren Browser, weil ihr Konto die Programme des Computers nicht benutzen darf.",
+  "settings.moduleInfo.plugin.browser.standing.closed": "Der Browser ist nicht eingeschaltet.",
+  "settings.moduleInfo.plugin.browser.standing.missing": "Der Browser ist eingeschaltet, aber es gibt noch keinen.",
+  "settings.moduleInfo.plugin.computer.standing.closed": "Es ist kein Computer zum Arbeiten eingeschaltet."
 }

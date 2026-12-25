@@ -69,7 +69,7 @@ class Pending:
     # whether its dialog takes words now and not one of the answers it offers
     in_words: bool = False
     # what the user said to lines of its files, ``{place, text}``; it goes with the answer
-    remarks: list[dict[str, str]] = field(default_factory=list)
+    remarks: list[dict[str, Any]] = field(default_factory=list)
     # the version before this one, if this ktui saw it
     former: Former | None = None
 
@@ -117,7 +117,7 @@ class Pending:
         """What the question is about: the whole command, file or card."""
         payload = self.event.payload or {}
         if self.spec is not None:
-            return brief(self.spec)
+            return brief(self.spec, self.remarks)
         said = str(payload.get("detail") or payload.get("body") or "").strip("\n")
         if self.event.type != "card":
             return said

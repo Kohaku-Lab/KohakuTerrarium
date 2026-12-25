@@ -629,6 +629,7 @@ class Interactions:
         said = await self.shell.dialog(Prompt(dock="input", question=place, esc=back))
         if said and str(said).strip():
             pending.remarks.append({"place": place, "text": str(said).strip()})
+            self.redraw()
             self.shell.refresh()
 
     async def _leave_out(self, pending: Pending) -> None:
@@ -648,8 +649,8 @@ class Interactions:
         if place in out:
             pending.remarks.remove(out[place])
         else:
-            text = say("Leave this out")
-            pending.remarks.append({"place": place, "text": text, "out": True})
+            pending.remarks.append(asked.left_out(place))
+        self.redraw()
         self.shell.refresh()
 
     def _answer_asked(self, pending: Pending, answer: str) -> None:
@@ -661,7 +662,7 @@ class Interactions:
         action_id, values = asked.reply_of(answer)
         values |= remarks
         self._reply(pending, action_id, values)
-        if action_id == NO and not pending.waits:
+        if action_id == NO and not pending.waits and not away_at(pending):
             text = f"{pending.title} · {pending.answer(action_id, values)}"
             pending.view.render("notice", text, "muted", None)
 
@@ -691,6 +692,10 @@ class Interactions:
             question = str(pending.spec["question_id"])
             self._newest[question].said = pending.answer(action_id, values)
         self._drop(pending)
+        if machine := away_at(pending):
+            waits = say("{machine} gets the answer once it is back", machine=machine)
+            text = f"{pending.title} · {pending.answer(action_id, values)} · {waits}"
+            pending.view.render("notice", text, "muted", None)
         self._send(pending, action_id, values)
         if not isinstance(pending.router, LocalRouter):
             self._answered_at = time.monotonic()

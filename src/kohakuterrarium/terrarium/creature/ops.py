@@ -37,6 +37,7 @@ from kohakuterrarium.core.conversation.continuation import (
 )
 from kohakuterrarium.core.jobs.output import job_output
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
@@ -254,6 +255,7 @@ async def agent_execute_command(
     is_operator: bool = False,
     folders: OpenFolders | None = None,
     language: str = DEFAULT,
+    typed: str = "",
 ) -> dict[str, Any]:
     """Run a slash command against ``agent`` with a trusted context.
 
@@ -264,7 +266,9 @@ async def agent_execute_command(
     act; the caller derives ``principal`` / ``is_operator`` from its authenticated
     context and MUST pass ``is_operator`` explicitly; omission means unprivileged.
     A caller limited to ``folders`` cannot run ``closed_to_limited`` commands.
-    The answer is in ``language``. Raises ``ValueError`` for an unknown command name.
+    The answer is in ``language``; for a line ``typed`` into the conversation it stays
+    in the session, under the ``answer_id`` that comes back. Raises ``ValueError`` for
+    an unknown command name.
     """
     say = command_words.Say(language)
     cmd = find_user_command(agent, command)
@@ -310,6 +314,8 @@ async def agent_execute_command(
     }
     if result.data is not None:
         resp["data"] = result.data
+    if typed and (answer_id := keep_answer(agent, typed, result)):
+        resp["answer_id"] = answer_id
     return resp
 
 

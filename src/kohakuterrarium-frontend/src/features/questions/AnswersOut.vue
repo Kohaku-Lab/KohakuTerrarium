@@ -7,19 +7,21 @@
     >
     <span v-if="answer.ended" class="text-coral-shadow dark:text-coral-light kt-text-caption shrink-0" :title="t('chat.answerEndedHint')" data-test="answer-ended">{{ t("chat.answerEnded") }}</span>
     <span v-else class="text-warm-500 kt-text-caption shrink-0" :title="answer.machine ? t('interaction.getsLater', { machine: answer.machine }) : t('chat.awaitsLinkHint')" data-test="answer-awaits">{{ answerAwaits(answer.machine, t) }}</span>
-    <button type="button" class="i-carbon-close text-warm-400 hover:text-coral kt-text-body shrink-0" :title="t(answer.ended ? 'common.close' : 'question.takeBack')" :aria-label="t(answer.ended ? 'common.close' : 'question.takeBack')" data-test="answer-out-back" @click="chat.takeAnswerBack(answer.id)" />
+    <button type="button" class="i-carbon-close text-warm-400 hover:text-coral kt-text-body shrink-0" :title="t(answer.ended ? 'common.close' : 'question.takeBack')" :aria-label="`${t(answer.ended ? 'common.close' : 'question.takeBack')}: ${wordsOf(answer)}`" data-test="answer-out-back" @click="chat.takeAnswerBack(answer.id)" />
   </div>
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, onBeforeUnmount, watch } from "vue"
 
 import { answerAwaits, answerGiven } from "@/features/questions/answerGiven"
+import { say } from "@/platform/announce/say"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * The answers of the session of `chat` that their creatures do not have yet; each can be taken
  * back until it is sent. One whose question ended first stays, not sent, until the user closes it.
+ * A screen reader is told of each new one.
  */
 const props = defineProps({
   chat: { type: Object, required: true },
@@ -42,4 +44,18 @@ const answers = computed(() =>
     said: answerGiven(spec, resolution, t),
   })),
 )
+const wordsOf = ({ said, about }) => [said, about].filter(Boolean).join(" · ")
+
+/** After how long it is known whether an answer waits, and for which machine, in ms. */
+const KNOWN_MS = 600
+const timers = new Set()
+function tell(id) {
+  const answer = answers.value.find((one) => one.id === id)
+  if (answer && !answer.ended) say([wordsOf(answer), answerAwaits(answer.machine, t)].join(" · "))
+}
+watch(answers, (now, before) => {
+  const had = new Set(before.map(({ id }) => id))
+  for (const { id } of now) if (!had.has(id)) timers.add(setTimeout(tell, KNOWN_MS, id))
+})
+onBeforeUnmount(() => timers.forEach(clearTimeout))
 </script>

@@ -209,5 +209,17 @@
   "settings.moduleValue.webp": "WebP",
   "settings.moduleValue.workspace": "Workspace only",
   "settings.moduleField.gif.label": "Animated pictures",
-  "settings.moduleField.gif.doc": "The creature may ask for a GIF. The service must offer that."
+  "settings.moduleField.gif.doc": "The creature may ask for a GIF. The service must offer that.",
+  "settings.moduleGroup.screens.label": "Computer and browser",
+  "settings.moduleGroup.screens.doc": "Lets a creature work at a screen of its own and use websites.",
+  "settings.moduleInfo.plugin.computer.part": "Its own computer",
+  "settings.moduleInfo.plugin.browser.part": "Browser",
+  "settings.moduleInfo.plugin.computer.standing.open": "Works at the computers chosen for it.",
+  "settings.moduleInfo.plugin.browser.standing.shared": "Works in the shared browser, with the logins from the settings.",
+  "settings.moduleInfo.plugin.browser.standing.limited": "Uses an empty browser of its own, because its network is limited. The logins from the settings are not used there.",
+  "settings.moduleInfo.plugin.browser.standing.own": "Uses a browser of its own, as its options say. The logins from the settings are not used there.",
+  "settings.moduleInfo.plugin.browser.standing.apart": "Uses an empty browser of its own, because its account may not use the programs of the computer.",
+  "settings.moduleInfo.plugin.browser.standing.closed": "The browser is not turned on.",
+  "settings.moduleInfo.plugin.browser.standing.missing": "The browser is turned on, but there is none yet.",
+  "settings.moduleInfo.plugin.computer.standing.closed": "No computer to work at is turned on."
 }

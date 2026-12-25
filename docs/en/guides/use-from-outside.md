@@ -78,9 +78,9 @@ one after each opening, and the icon would lead nowhere.
 ### Notifications while KT is closed
 
 A phone can tell you that a creature waits for your answer, that a turn you asked for has ended,
-or what your [Gems](gems.md#how-it-tells-you) found out, while the page is closed and the phone is locked. On that phone open Settings → **Notifications**
-and switch on **Also when KT is closed**; **Try it** sends one at once. A tap opens the question. **When an answer is finished** and **When a Gems has a result**
-can be switched off by themselves. You answer in KT, not on the notification.
+what your [Gems](gems.md#how-it-tells-you) found out, or that somebody [gave you a copy](give-a-copy.md), while the page is closed and the phone is locked. On that phone open Settings → **Notifications**
+and switch on **Also when KT is closed**; **Try it** sends one at once. A tap opens the question. **When an answer is finished**, **When a Gems has a result**
+and, on a server with other accounts, **When somebody gives you a copy** can be switched off by themselves. You answer in KT, not on the notification.
 
 - The page needs an `https` address: your own domain at Cloudflare, ngrok, or a proxy of your own.
   The browser on the computer KT runs on needs none. The home network has no `https`, so a phone that comes in there gets no

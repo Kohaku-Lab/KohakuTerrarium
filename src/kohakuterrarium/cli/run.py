@@ -281,6 +281,7 @@ async def _run(
     lines = task is None and io_mode in (None, "none", "plain")
     piped = lines and stdin_is_piped()
     typed = lines and not piped and person_at_terminal()
+    asks: TypedAnswers | None = None
     answers: asyncio.Task[None] | None = None
     waiting_members: list[str] = []
     piped_run: PipedRun | None = None
@@ -386,7 +387,8 @@ async def _run(
 
         await approvals.apply_to_graph(engine, graph_id)
         if typed and answers_by_typing(focus := engine.get_creature(focus_creature_id)):
-            answers = asyncio.create_task(TypedAnswers(engine, focus).follow())
+            asks = TypedAnswers(engine, focus)
+            answers = asyncio.create_task(asks.follow())
         if from_recipe and (talk or on_screen or task is not None):
             if piped:
                 waiting_members = member_ids
@@ -483,7 +485,8 @@ async def _run(
                         break
                     await asyncio.sleep(1)
         finally:
-            if answers is not None:
+            if asks is not None and answers is not None:
+                asks.end()
                 answers.cancel()
             if store is not None:
                 removable = session == "__auto__"

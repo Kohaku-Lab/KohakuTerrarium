@@ -32,6 +32,8 @@ raising/
   leaves when it names another place or installs something (`keeper/within.py`). The gate
   asks `keeper/ordered.py` through `builtins/plugins/permgate/ordered.py`. In a folder the
   user picked, both ask.
+- `work_in` of the keeper is what the folder button of the page does. The keeper asks which
+  folder first (`ask` with `folder`); the tool itself asks nothing more.
 - `try_creature` runs in the trial of the user and leaves it alone while it answers them.
   Its messages have the way `keeper` in the record, by which the page says who asked.
 - A generation is kept in `.generations/` of the creature: when the keeper has answered,

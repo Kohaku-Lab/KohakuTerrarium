@@ -536,6 +536,8 @@ class Trial:
         after = [(w.owner, w.title) for w in self.api.windows() if w.layer == 0]
         assert any("letter" in title for _, title in after), after
         assert not any("Small window" in title for _, title in after), after
+        assert any("Untitled" in title for _, title in after), (before, after)
+        await self.pictures("asks-about-the-unsaved-one")
         return {"before": before, "after": after, "s": time.monotonic() - began}
 
     async def run(self) -> int:

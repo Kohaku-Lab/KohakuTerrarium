@@ -25,6 +25,7 @@ account, or in the one node of a server without accounts.
 | `auth/` | Host token, admin token, accounts and their nodes; see `auth/README.md` |
 | `push/` | Notifications for devices on which no page is open (Web Push); see `push/README.md` |
 | `remote_access/` | Use from other devices: entrance, pairing, ways to it; see `remote_access/README.md` |
+| `given/` | A copy of a session or a Pearl for another account: who there is, their folders, and what each account was given (`users/<id>/given.json`); the copy itself is made by `studio/persistence/giving/` and `studio/sessions/pearls/giving.py`, which know folders and no users |
 | `machines/` | Letting other machines join |
 | `ext/` | What a package needs for routes of its own |
 | `schemas.py`  | Pydantic request/response models (`TerrariumCreate`, `AgentChat`, `ChannelSend`, `FileWrite`, ...)                            |
