@@ -27,6 +27,10 @@ from kohakuterrarium.utils.limits import limits_of
 
 _vouch_options = deferred("kohakuterrarium.session.own.parts:vouch_options")
 
+# The kinds of what stands over a creature: a guard that fails, parts left out.
+GUARD = "guard"
+LEFT_OUT = "left_out"
+
 SECTION = "left_out"
 # What a creature can miss; the user hears of everything.
 _FOR_THE_MODEL = {

@@ -2,15 +2,11 @@
 
 from typing import Any
 
-from kohakuterrarium.core.agent.left_out import parts_left_out
+from kohakuterrarium.core.agent.left_out import GUARD, LEFT_OUT, parts_left_out
 from kohakuterrarium.core.agent.part_notes import tell_or_keep
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.installed.at_fault import package_of
 from kohakuterrarium.session.file_note import GUARD_FAILED
-
-# The kinds of what stands.
-GUARD = "guard"
-LEFT_OUT = "left_out"
 
 _WORKS = "The plugin {plugin} works again."
 _OFF = "The plugin {plugin}, which had failed, was switched off."
