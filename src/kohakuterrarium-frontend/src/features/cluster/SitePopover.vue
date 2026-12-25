@@ -1,5 +1,5 @@
 <template>
-  <div v-if="open" class="absolute top-full mt-1 z-50 rounded-md border border-solid border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 shadow-lg" @click.stop>
+  <div v-if="open" ref="listEl" role="group" :aria-label="t('cluster.popover.title')" class="absolute top-full mt-1 z-50 rounded-md border border-solid border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 shadow-lg" @click.stop>
     <div class="px-3 py-2 border-b border-warm-200 dark:border-warm-700 flex items-center justify-between">
       <span class="kt-text-body font-medium text-warm-700 dark:text-warm-200">
         {{ t("cluster.popover.title") }}
@@ -28,6 +28,9 @@
 </template>
 
 <script setup>
+import { ref } from "vue"
+
+import { useLayer } from "@/design/dom/useLayer"
 import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { machineName } from "@/state/machines/machineName"
 import { machineStatus } from "@/state/machines/machineStatus"
@@ -37,7 +40,10 @@ import { useI18n } from "@/platform/i18n/i18n"
 defineProps({
   open: { type: Boolean, default: false },
 })
-defineEmits(["close"])
+const emit = defineEmits(["close"])
+
+const listEl = ref(null)
+useLayer(listEl, { close: () => emit("close"), list: true })
 
 const cluster = useClusterStore()
 const { t } = useI18n()
