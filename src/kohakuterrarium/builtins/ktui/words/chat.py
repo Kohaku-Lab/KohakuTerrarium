@@ -492,6 +492,13 @@ WORDS = {
         "○ 사용자가 중지했습니다",
         "○ Von dir angehalten",
     ),
+    "○ Stopped by {name}": (
+        "○ 由 {name} 停止",
+        "○ 由 {name} 停止",
+        "○ {name} が停止しました",
+        "○ {name}님이 중지했습니다",
+        "○ Von {name} angehalten",
+    ),
     "○ interrupted": ("○ 已中斷", "○ 已中断", "○ 中断", "○ 중단됨", "○ unterbrochen"),
     "⟳ drive turn · {kind} {id}": (
         "⟳ 驅力的一輪 · {kind} {id}",

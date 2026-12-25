@@ -329,7 +329,7 @@ async def give_pearl_copy(
     path, _ = await _find(folders, session_name)
     person = await receiver_of(body.to)
     into = await asyncio.to_thread(folders_of, person, user)
-    shown = partial(media.open_in_folder, session_name, creature)
+    shown = partial(media.find_in_folder, session_name)
     made = await give_pearl(
         service, path, creature, pearl_id, into.sessions, user.username, shown
     )

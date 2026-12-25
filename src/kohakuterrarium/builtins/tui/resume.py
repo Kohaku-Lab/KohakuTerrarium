@@ -33,6 +33,7 @@ from kohakuterrarium.builtins.tui.widgets import (
 from kohakuterrarium.core.compact.shown import signed_summary, skipped_words
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.given import SAID_BY
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -60,6 +61,7 @@ def _group_into_turns(events: list[dict]) -> list[dict]:
                 # Web sessions persist multimodal content-part lists; widgets
                 # require display text.
                 "input": content_display_text(evt.get("content", "")),
+                "said_by": evt.get(SAID_BY, ""),
                 "steps": [],
             }
         elif etype == "trigger_fired":
@@ -159,7 +161,7 @@ def _build_turn_widgets(turn: dict, running: _Open) -> list:
 
     # User/trigger message
     if turn["input_type"] == "user_input":
-        widgets.append(UserMessage(turn["input"]))
+        widgets.append(UserMessage(turn["input"], turn.get("said_by", "")))
     else:
         widgets.append(TriggerMessage(turn["input"], turn.get("trigger_content", "")))
 

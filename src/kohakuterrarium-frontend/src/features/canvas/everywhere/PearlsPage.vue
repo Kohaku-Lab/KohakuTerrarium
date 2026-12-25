@@ -166,9 +166,9 @@ const nameParts = (pearl) => (pearl.title || t("pearl.name")).split(/(?<=[_./-])
 function makerOf(pearl) {
   if (giverOf(pearl)) return ""
   if (pearl.made_by === "user") return t("pearl.byYou")
-  return pearl.creature === sessionOf(pearl) ? "" : pearl.creature
+  return !pearl.by && pearl.creature === sessionOf(pearl) ? "" : pearl.by || pearl.creature
 }
-const madeBy = (pearl) => (giverOf(pearl) ? sessionOf(pearl) : pearl.made_by === "user" ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.creature }))
+const madeBy = (pearl) => (giverOf(pearl) ? sessionOf(pearl) : pearl.made_by === "user" ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.by || pearl.creature }))
 /** The most telling first: a narrow card leaves out the last. */
 const factsOf = (pearl) => [t(`pearl.kind.${pearl.kind}`), whenOf(pearl), pearl.latest > 1 && t("pearl.version", { n: pearl.latest }), makerOf(pearl)].filter(Boolean)
 /** The creature whose folder has the pictures of a pearl, in the running session if there is one. */

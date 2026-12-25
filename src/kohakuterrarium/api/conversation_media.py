@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
-from pathlib import Path, PurePosixPath, PureWindowsPath
+from pathlib import Path
 from typing import Any
 
 from fastapi import Depends
@@ -11,7 +11,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import WorkspaceFileError
-from kohakuterrarium.session.given import FOLDER_FILES, GIVEN_KEY, is_only_a_pearl
+from kohakuterrarium.session.given import GIVEN_KEY, given_in, is_only_a_pearl
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
@@ -21,7 +21,12 @@ from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.attach.workspace.files import find_file
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_here
-from kohakuterrarium.studio.persistence.giving.pictures import place_within
+from kohakuterrarium.studio.node.sessions.here import paths_here
+from kohakuterrarium.studio.persistence.giving.files import (
+    kept_file,
+    path_kind,
+    place_below,
+)
 from kohakuterrarium.studio.persistence.saved_folders import saved_folder_of
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
@@ -65,25 +70,58 @@ class ConversationMedia:
     async def open_in_folder(
         self, session: str, creature: str, name: str
     ) -> FileSource | None:
+        """:meth:`find_in_folder` without the place."""
+        found = await self.find_in_folder(session, creature, name)
+        return found and found[1]
+
+    async def find_in_folder(
+        self, session: str, creature: str, name: str
+    ) -> tuple[str, FileSource] | None:
         """The file ``name`` below the folder the saved ``creature`` worked in.
 
-        A pearl that somebody gave has those it shows with it. ``None`` for a name that
-        leads elsewhere, and for an unknown creature.
+        With its place there. What somebody gave has those that its pearls show with it,
+        for when the folder has none. ``None`` for a name that leads elsewhere and for an
+        unknown creature.
         """
-        within = place_within(name)
         saved = await asyncio.to_thread(self._folders.exact, session)
-        if within is None or saved is None:
+        if saved is None:
             return None
         meta = await asyncio.to_thread(read_session_meta, saved, keys=(GIVEN_KEY,))
         if is_only_a_pearl(meta):
-            file = artifacts_folder(saved) / FOLDER_FILES / within
-            return await asyncio.to_thread(file_here, file) if file.is_file() else None
+            return await self._kept(saved, creature, name)
         folder = await asyncio.to_thread(saved_folder_of, saved, creature)
-        if not folder:
+        place = folder and place_below(folder, name)
+        if not place:
             return None
-        windows = "\\" in folder or PureWindowsPath(folder).drive
-        path = (PureWindowsPath if windows else PurePosixPath)(folder, within)
-        return await self.open(session, creature, str(path))
+        path = path_kind(folder)(folder, place)
+        try:
+            return place, await self.open(session, creature, str(path))
+        except WorkspaceFileError:
+            kept = given_in(meta) and await self._kept(saved, creature, name)
+            if not kept:
+                raise
+            return kept
+
+    async def came_along(
+        self, session: str, creature: str, name: str
+    ) -> FileSource | None:
+        """The file ``name`` that a running ``session`` got with its pearls, if any."""
+        service = self._service()
+        saved = paths_here(service).get(session)
+        if saved is None:
+            return None
+        info = await find_session_creature(service, session, creature)
+        found = await self._kept(saved, info.name if info else creature, name)
+        return found[1] if found else None
+
+    @staticmethod
+    async def _kept(
+        saved: Path, creature: str, name: str
+    ) -> tuple[str, FileSource] | None:
+        file = await asyncio.to_thread(kept_file, saved, creature, name)
+        if file is None:
+            return None
+        return place_below("", name), await asyncio.to_thread(file_here, file)
 
     async def _place(
         self, service: Any, session: str, creature: str

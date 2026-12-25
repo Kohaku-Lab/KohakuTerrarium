@@ -4,14 +4,13 @@ It is kept in a small session file that holds nothing else, see ``session.given`
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable
 from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import uuid4
 
 from kohakuterrarium.builtins.tools.canvas.page import page_spec
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.session.given import FOLDER_FILES, GIVEN_KEY, given_by
+from kohakuterrarium.session.given import GIVEN_KEY, given_by
 from kohakuterrarium.session.pearls.record import (
     EVENT_TYPE,
     PAGE_RENDERER,
@@ -22,7 +21,6 @@ from kohakuterrarium.session.pearls.record import (
 from kohakuterrarium.session.pearls.shelf import pearl_of_file, version_of_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
-from kohakuterrarium.studio.attach.workspace.source import FileSource
 from kohakuterrarium.studio.persistence.artifact_source import artifact_source
 from kohakuterrarium.studio.persistence.giving.copies import (
     Copy,
@@ -30,14 +28,9 @@ from kohakuterrarium.studio.persistence.giving.copies import (
     being_made,
     put_into,
 )
-from kohakuterrarium.studio.persistence.giving.pictures import (
-    pictures_named,
-    place_within,
-)
+from kohakuterrarium.studio.persistence.giving.words import named_event
 from kohakuterrarium.studio.sessions.pearls.reading import bytes_of, source_of
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
+from kohakuterrarium.studio.sessions.pearls.shown import Find, Shown
 
 # Where the picture of a message goes that is a pearl by itself now.
 _PICTURES = "canvas_images"
@@ -50,19 +43,19 @@ async def give_pearl(
     pearl_id: str,
     folder: Path,
     by: str,
-    in_folder: Callable[[str], Awaitable[FileSource | None]],
+    find: Find,
 ) -> Copy:
     """Copy a pearl of the session at ``path`` into ``folder``.
 
     The pictures that its text shows come along: those of a session, and those of the
-    working folder, which ``in_folder`` finds by the names the text has for them.
+    working folder, which ``find`` gives by the names the text has for them.
     """
     found = await asyncio.to_thread(pearl_of_file, path, creature, pearl_id)
     newest = found["pearl"]["versions"][-1]["version_id"]
     asked = path, found["creature"], pearl_id, newest
     pearl, version = await asyncio.to_thread(version_of_file, *asked)
     content = await bytes_of(await source_of(service, path, version))
-    names, files, missing = set(), {}, []
+    names, files, shown = set(), {}, Shown(find)
     if pearl["kind"] not in PICTURES:
         text = content.decode("utf-8", "ignore")
         for name, artifact in addresses_in(text):
@@ -74,16 +67,12 @@ async def give_pearl(
                 source = None
             if source is not None:
                 files[artifact] = await bytes_of(source)
-        for name in pictures_named(text, version.get("data")):
-            within = place_within(name)
-            picture = await _picture(in_folder, name)
-            if within is None or picture is None:
-                missing.append(name)
-            else:
-                files[f"{FOLDER_FILES}/{within}"] = picture
+        said = pearl["kind"], content, version.get("data")
+        content = await shown.look(found["creature"], *said)
     artifact = version["artifact"]
     if not own_file(artifact):
         artifact = f"{_PICTURES}/{PurePosixPath(artifact).name}"
+    files |= shown.files
     files[artifact] = content
     record = new_version(
         pearl_id,
@@ -104,27 +93,17 @@ async def give_pearl(
     return Copy(
         name,
         record["title"],
-        pictures=tuple(missing),
+        pictures=shown.missing,
         creature=found["creature"],
         pearl=pearl_id,
     )
-
-
-async def _picture(in_folder: Callable, name: str) -> bytes | None:
-    """A picture of the working folder, if there is one that the giver may read."""
-    try:
-        found = await in_folder(name)
-        return found and await bytes_of(found)
-    except Exception as exc:  # noqa: BLE001 - the giver is told what is missing
-        logger.debug("A picture of a pearl was not read", path=name, error=str(exc))
-        return None
 
 
 def _write(
     folder: Path,
     creature: str,
     record: dict[str, Any],
-    files: dict[str, bytes],
+    files: dict[str, bytes | Path],
     state: dict[str, Any],
     by: str,
     names: set[str],
@@ -136,12 +115,16 @@ def _write(
         try:
             store.init_meta(name, "agent", "", "", [creature])
             for artifact, content in files.items():
+                if isinstance(content, Path):
+                    content = content.read_bytes()
                 store.write_artifact(artifact, content)
             if record["kind"] == "page":
                 html = files[record["artifact"]].decode("utf-8")
                 page = _page(store, record, html, state)
                 store.append_event(creature, "widget", page)
-            store.append_event(creature, EVENT_TYPE, record)
+            told = named_event({"type": EVENT_TYPE, **record}, by)
+            told.pop("type")
+            store.append_event(creature, EVENT_TYPE, told)
             names.add(artifacts_folder(made).name.removesuffix(".artifacts"))
             store.meta["name"] = record["title"]
             store.meta["conversation_open"] = False

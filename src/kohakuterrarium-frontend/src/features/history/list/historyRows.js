@@ -116,6 +116,12 @@ function notBackIn(session) {
     .map(({ part, why }) => ({ ...why, who: part === session ? "" : whoIs(part) }))
 }
 
+/** Who wrote the last message of a copy, until its user has written one; "" for the user. */
+function writerOfLast(session) {
+  const { turn = 0, by = "" } = session?.given?.last_said || {}
+  return turn >= (session?.turn_count || 0) ? by : ""
+}
+
 /**
  * Display fields of one saved session. `label` is the session's name, else
  * its one-line summary, else what was said first in it, else the recipe/creature it
@@ -181,6 +187,8 @@ export function historyRow(session) {
     startedBy: session?.started_by || "",
     // Who gave this copy, on a server with accounts.
     givenBy: session?.given?.by || "",
+    // Who wrote the last message, when it is another person than the user.
+    lastUserBy: writerOfLast(session),
     forkedFrom: session?.parent_session_id || "",
     forks: session?.forked_children?.length || 0,
     migratedFrom: session?.migrated_from_version || 0,

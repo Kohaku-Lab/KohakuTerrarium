@@ -121,13 +121,18 @@ describe("PearlsPage", () => {
   })
 
   it("says who gave a pearl, which has no conversation to go to", async () => {
-    const found = answer([made("d1", "s1"), made("g1", "pearl_1", { made_by: "user" })])
+    const found = answer([
+      made("d1", "s1"),
+      made("g1", "pearl_1", { made_by: "user" }),
+      made("e1", "s1", { by: "mira" }),
+    ])
     found.sessions.pearl_1 = { name: "pearl_1", given: { kind: "pearl", by: "mira" } }
     pearlsAPI.everywhere.mockResolvedValue(found)
     useGivenStore().people = ["mira"]
     const w = mount(PearlsPage)
     await flushPromises()
     expect(tile(w, "g1").text()).toContain("From mira")
+    expect(tile(w, "e1").text()).toContain("mira")
     const offered = (id) =>
       ["session", "give", "delete"].filter((act) =>
         w.find(`[data-test=pearl-${act}-${id}]`).exists(),

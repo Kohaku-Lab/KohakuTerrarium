@@ -32,10 +32,10 @@ with your name. The copy starts nothing by itself.
 
 | | Copy of a session | Copy of a Pearl |
 | --- | --- | --- |
-| The conversation | All of it, also what tools read and wrote | Stays with you |
+| The conversation | All of it, also what tools read and wrote. What you wrote has your name there; what they write afterwards is theirs. | Stays with you |
 | Pictures and files in the messages | Come along | Stay |
-| Pearls | All, with every version. Pictures that they show from the working folder stay; give such a Pearl by itself to bring them. | This one, its newest version, with what a page keeps |
-| The files of the working folder | Stay. The creatures of the copy work in the other person's own folder and are told so. | Stay, except the pictures the Pearl shows |
+| Pearls | All, with every version and the pictures they show from the working folder | This one, its newest version, with what a page keeps |
+| The files of the working folder | Stay, except the pictures its Pearls show. The creatures of the copy work in the other person's own folder and are told so. | Stay, except the pictures the Pearl shows |
 | The creatures | Come along with their prompt, tools and model | Stay. What a page sends to its creature goes nowhere, and KT says so there. |
 | A creature of a package | Is the one of the package, which everybody on the server has | |
 | Tools, plugins and other parts whose code is in your own folder | Stay. KT names them when you give the copy. | Stay |
@@ -43,7 +43,9 @@ with your name. The copy starts nothing by itself.
 | Drives, invited agents, open questions | Stay | Stay |
 | What it cost so far | Counts for you | Counts for you |
 
-A picture that KT could not find or that lies outside the working folder is named too.
+A page or a document may name a picture by its path in the working folder or by the whole path; in the
+copy it has the path in the folder. KT names a picture that it could not find or that lies outside the
+folder.
 
 What a conversation holds is in the copy: before you give one, think of what the creature read in it.
 

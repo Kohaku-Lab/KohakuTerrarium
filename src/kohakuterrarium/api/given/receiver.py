@@ -27,7 +27,7 @@ class GiveAnswer(BaseModel):
     """What was given: ``to`` is how the person writes their name.
 
     ``left`` names parts of the creatures whose code stayed in the giver's folder, and
-    ``pictures`` those of the working folder that a pearl goes without.
+    ``pictures`` those of the working folder that its pearls go without.
     """
 
     to: str

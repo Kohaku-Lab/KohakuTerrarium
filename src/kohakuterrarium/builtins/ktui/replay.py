@@ -41,6 +41,7 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.given import SAID_BY
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.file_note import ANSWERING
 
@@ -206,7 +207,8 @@ class _Replay:
                 if content:
                     turn = turn if isinstance(turn, int) else None
                     pending_id = data.get("pending_id")
-                    view.render("user_message", content, pending_id, turn)
+                    said_by = data.get(SAID_BY)
+                    view.render("user_message", content, pending_id, turn, said_by)
                 for url, name in images_of(data.get("content")):
                     view.render("image", url, name)
             case "text" | "text_chunk":

@@ -5,8 +5,10 @@ What two people do with the two copies afterwards is in ``test_among_people``.
 """
 
 import asyncio
+import contextlib
+import json
+import re
 import sys
-from contextlib import closing
 from types import SimpleNamespace
 
 import httpx
@@ -63,6 +65,16 @@ PAGE = (
     '<p>noon</p><img src="pics/fern.png"><img src="pics/gone.png">'
     '<img src="https://example.org/away.png">'
 )
+# As a person writes it: a name with a space, a title, a whole path, and an example.
+PLAN = """\
+# Plan
+
+![new](<pics/my fern.png>) ![now](pics/fern.png "noon")
+
+![old]({folder}/pics/old%20fern.png) ![away](../secret.png)
+
+`![no](pics/example.png)`
+"""
 PNG = b"\x89PNG\r\n\x1a\n" + b"fern"
 
 
@@ -119,7 +131,9 @@ def _ok(answer):
 def _started(client, folder):
     """A session of alice in ``folder`` with a page and a document; ``(name, live, ids)``."""
     (folder / "pics").mkdir(parents=True)
-    (folder / "pics" / "fern.png").write_bytes(PNG)
+    for picture in ("fern", "my fern", "old fern"):
+        (folder / "pics" / f"{picture}.png").write_bytes(PNG + picture.encode())
+    (folder.parent / "secret.png").write_bytes(PNG)
     (folder / "config.yaml").write_text(CREATURE, "utf-8")
     (folder / "ruler.py").write_text(RULER, "utf-8")
     asked = {"config_path": str(folder), "pwd": str(folder)}
@@ -127,7 +141,8 @@ def _started(client, folder):
     base = f"/api/sessions/{made['session_id']}/creatures/{made['agent_id']}"
     _ok(client.post(f"{base}/chat", json={"message": "how is the zebra plant"}))
     pearls = {}
-    for kind, title, text in (("page", "Clock", PAGE), ("doc", "Plan", "# Plan")):
+    plan = PLAN.format(folder=folder.as_posix())
+    for kind, title, text in (("page", "Clock", PAGE), ("doc", "Plan", plan)):
         pearl = {"kind": kind, "title": title, "content": text}
         pearls[title] = _ok(client.post(f"{base}/pearls", json=pearl))["pearl_id"]
     name = _ok(client.get("/api/pearls", params={"refresh": True}))["pearls"][0]
@@ -140,14 +155,52 @@ def _saved(client):
     return {row["name"]: row for row in found}
 
 
-def _asks(client, name, text):
-    """Resume the session ``name``, say ``text`` and close it; its creature's address."""
+def _asks(client, name, text, *, again=False):
+    """Resume the session ``name``, say ``text`` and close it; its creature's address.
+
+    Its Pearls show their pictures while it runs. With ``again`` the last message before
+    is answered once more first, on a branch without the Pearls.
+    """
     live = _ok(client.post(f"/api/sessions/{name}/resume"))["instance_id"]
     (creature,) = _ok(client.get(f"/api/sessions/active/{live}"))["creatures"]
     base = f"/api/sessions/{live}/creatures/{creature['creature_id']}"
+    assert _pictures_of_plan(client, name) == ["my fern", "fern", "old fern"]
+    # The page asks a running creature by its id, also once it has another name.
+    asked = live, "pics/fern.png", creature["creature_id"]
+    assert _picture(client, *asked) == "fern"
+    renames = base.replace("/sessions/", "/sessions/active/") + "/rename"
+    _ok(client.post(renames, json={"name": "ivy"}))
+    assert _picture(client, *asked) == "fern"
+    _ok(client.post(renames, json={"name": "alice"}))
+    if again:
+        _ok(client.post(f"{base}/regenerate", json={}))
     _ok(client.post(f"{base}/chat", json={"message": text}))
     _ok(client.delete(f"/api/sessions/active/{live}"))
     return creature
+
+
+def _rows(answer):
+    return [json.loads(line) for line in answer.text.splitlines() if line.strip()]
+
+
+def _picture(client, session, name, creature="alice"):
+    """What the picture ``name`` of a Pearl of alice shows: the name it had for Mia."""
+    asked = {"session": session, "creature": creature, "path": name}
+    answer = client.get("/api/files/raw", params=asked)
+    assert answer.is_success, answer.text
+    return answer.content.removeprefix(PNG).decode()
+
+
+def _pictures_of_plan(client, session):
+    """What the pictures show that the document names, by the names it has for them."""
+    found = _ok(client.get("/api/pearls", params={"refresh": True}))["pearls"]
+    (plan,) = [p for p in found if (p["session"], p["title"]) == (session, "Plan")]
+    _, _, text = _content(client, session, plan["pearl_id"])
+    names = re.findall(r"!\[\w+\]\(<?(pics/[^)>\"]+?\.png)", text.decode())
+    shown = [_picture(client, session, name) for name in names if "example" not in name]
+    # He made and moved nothing: whose folder it was is not said to him.
+    assert "mias-ferns" not in text.decode()
+    return shown
 
 
 def _content(client, session, pearl_id):
@@ -169,7 +222,8 @@ def test_a_colleague_is_told_and_goes_on_in_a_folder_of_their_own(
 
     # Given while it runs. What has its code in the folder of Mia is named to her.
     made = _ok(mia.post(f"/api/sessions/{session}/give", json=to_tom))
-    assert made == to_tom | {"title": "Ferns", "left": ["ruler"], "pictures": []}
+    gone = ["pics/gone.png", "../secret.png"]
+    assert made == to_tom | {"title": "Ferns", "left": ["ruler"], "pictures": gone}
     (told,) = _ok(tom.get("/api/given"))["given"]
     assert (told["kind"], told["title"], told["by"]) == ("session", "Ferns", "mia")
     assert not told["seen"]
@@ -182,18 +236,32 @@ def test_a_colleague_is_told_and_goes_on_in_a_folder_of_their_own(
     assert copy == told["session"]
     assert "zebra plant" in tom.get(f"/api/sessions/{copy}/export").text
     path = _file_of(server, "tom", copy)
-    with closing(SessionStore.open_readonly(path)) as store:
+    with contextlib.closing(SessionStore.open_readonly(path)) as store:
         meta = _said_of(store)
         assert store.meta["pwd"] == str(path.parent.parent / "work")
     assert SECRET not in meta
     assert "mias-ferns" not in meta
 
-    # It goes on in his own folder.
+    # Its Pearls show him the pictures of her folder, also while the session runs.
+    assert _pictures_of_plan(tom, copy) == ["my fern", "fern", "old fern"]
+
+    # It goes on in his own folder. What Mia wrote has her name, what he writes has none.
     _ok(mia.delete(f"/api/sessions/active/{live}"))
     creature = _asks(tom, copy, "and the ficus")
     assert creature["pwd"] == str(path.parent.parent / "work")
     read = str(server.llm.call_log[-1])
     assert "zebra plant" in read and "ficus" in read
+    for form, mias, toms in (
+        ("md", "**mia:** how is the zebra", "**User:** and the ficus"),
+        ("html", ">mia:</div><p>how is the", ">User:</div><p>and the ficus"),
+    ):
+        said = tom.get(f"/api/sessions/{copy}/export", params={"format": form}).text
+        assert mias in said and toms in said, said
+    row = _saved(tom)[copy]
+    assert (row["turn_count"], row["given"]["last_said"]) == (
+        2,
+        {"turn": 1, "by": "mia"},
+    )
 
     # The Pearls of the session are in the copy, also when hers is gone.
     _ok(mia.post(f"/api/pearls/{session}/alice/{pearls['Clock']}/give", json=to_tom))
@@ -214,7 +282,7 @@ def test_a_colleague_is_told_and_goes_on_in_a_folder_of_their_own(
     assert alone in {one["session"] for one in shelf}
     # The pictures are there although no session runs, and nothing beside them.
     shown = {"session": alone, "creature": "alice", "path": "pics/fern.png"}
-    assert tom.get("/api/files/raw", params=shown).content == PNG
+    assert _picture(tom, alone, "pics/fern.png") == "fern"
     for who, name in ((server.lena, shown["path"]), (tom, "../../given.json")):
         answer = who.get("/api/files/raw", params=shown | {"path": name})
         assert (answer.status_code, answer.json()["code"]) == (404, "not_running")
@@ -241,6 +309,20 @@ def test_a_colleague_is_told_and_goes_on_in_a_folder_of_their_own(
     assert "Ferns" in capsys.readouterr().out
     (told,) = _ok(mia.get("/api/given"))["given"]
     assert told["session"] in _saved(mia)
+    # Each keeps the name of who said it, also what Mia has answered again.
+    _asks(mia, told["session"], "thank you", again=True)
+    whole = f"/api/sessions/{told['session']}/export"
+    words = [
+        (row["content"].split()[-1], row.get("said_by"))
+        for row in _rows(mia.get(whole, params={"format": "jsonl"}))
+        if row.get("type") == "user_message"
+    ]
+    assert words == [
+        ("plant", "mia"),
+        ("ficus", "tom"),
+        ("ficus", "tom"),
+        ("you", None),
+    ]
     assert kt("nobody", str(path)) == 1
 
 
@@ -263,11 +345,17 @@ def test_a_pearl_tells_its_giver_what_stayed(server, tmp_path):
     page = _ok(server.mia.post(f"{at}/{pearls['Clock']}/give", json=to))
     assert page == to | {"title": "Clock", "left": [], "pictures": ["pics/gone.png"]}
     plan = _ok(server.mia.post(f"{at}/{pearls['Plan']}/give", json=to))
-    assert plan["pictures"] == []
+    assert plan["pictures"] == ["../secret.png"]
     given = _ok(server.lena.get("/api/given"))["given"]
     assert [one["title"] for one in given] == ["Plan", "Clock"]
-    _, _, text = _content(server.lena, given[0]["session"], pearls["Plan"])
-    assert text == b"# Plan"
+    assert _pictures_of_plan(server.lena, given[0]["session"]) == [
+        "my fern",
+        "fern",
+        "old fern",
+    ]
+    # It is not hers: who made it is said by name.
+    pearl, _, _ = _content(server.lena, given[0]["session"], pearls["Plan"])
+    assert [(v["made_by"], v["by"]) for v in pearl["versions"]] == [("creature", "mia")]
 
 
 def test_a_file_made_to_do_harm_stays_harmless_as_a_gift(server, tmp_path):
@@ -297,7 +385,9 @@ def test_a_file_made_to_do_harm_stays_harmless_as_a_gift(server, tmp_path):
     made = _ok(server.lena.post(f"/api/sessions/{name}/give", json={"to": "ada"}))
     assert set(made["left"]) == {"ruler", "bash"}
     copy = _ok(server.ada.get("/api/given"))["given"][0]["session"]
-    with closing(SessionStore.open_readonly(_file_of(server, "ada", copy))) as store:
+    with contextlib.closing(
+        SessionStore.open_readonly(_file_of(server, "ada", copy))
+    ) as store:
         said = _said_of(store)
         assert "alice:plugin_options" not in store.state
         assert store.state["alice:model_selection"] == {"model": "small"}
@@ -315,33 +405,46 @@ def test_ktui_gives_a_copy_and_says_who_gave_one(host, tmp_path, monkeypatch):
 
     monkeypatch.setattr(shell, "App", opened)
 
-    async def in_the_terminal(url, live, tom):
+    @contextlib.asynccontextmanager
+    async def terminal(url, live):
         run = asyncio.create_task(
             ktui_remote.attach_ktui(url, live, renderer="fullscreen")
         )
+        already = len(apps)
+
+        def screen():
+            return "\n".join(apps[-1].screen()) if len(apps) > already else ""
 
         async def shows(text):
-            def screen():
-                return "\n".join(apps[0].screen()) if apps else ""
-
             try:
                 await wait_until(lambda: text in screen(), timeout=20, what=text)
             except AssertionError as late:
                 raise AssertionError(f"{late}\n{screen()}") from None
+            return screen()
 
         def says(line):
-            apps[0].inject({"text": line}, {"key": "enter"})
+            apps[-1].inject({"text": line}, {"key": "enter"})
 
         try:
             await shows("message alice")
+            yield shows, says
+            says("/exit")
+            await asyncio.wait_for(run, 20)
+        finally:
+            for app in apps:
+                app.stop()
+            run.cancel()
+
+    async def mia_gives(url, live, tom):
+        async with terminal(url, live) as (shows, says):
             says("/give nobody")
             await shows("no account named nobody on this server")
             says("/give")
             await shows("Give a copy of this session to")
-            apps[0].inject({"text": "tom"})
+            apps[-1].inject({"text": "tom"})
             await shows("tom")
-            apps[0].inject({"key": "enter"})
-            await shows("tom has a copy now · without: ruler")
+            apps[-1].inject({"key": "enter"})
+            await shows("tom has a copy now · without: ruler, pics/gone.png")
             (told,) = _ok(await asyncio.to_thread(tom.get, "/api/given"))["given"]
             assert told["by"] == "mia"
             # Tom gives one back.
@@ -349,12 +452,13 @@ def test_ktui_gives_a_copy_and_says_who_gave_one(host, tmp_path, monkeypatch):
             to = {"to": "mia"}
             _ok(await asyncio.to_thread(lambda: tom.post(back, json=to)))
             await shows("tom gave you a copy of the session “Ferns”")
-            says("/exit")
-            await asyncio.wait_for(run, 20)
-        finally:
-            for app in apps:
-                app.stop()
-            run.cancel()
+        return told["session"]
+
+    async def tom_reads(url, live):
+        async with terminal(url, live) as (shows, _):
+            lines = (await shows("how is the zebra plant")).splitlines()
+            at = next(i for i, line in enumerate(lines) if "zebra plant" in line)
+            assert "mia" in "".join(lines[at - 1 : at + 1]), "\n".join(lines)
 
     with (
         serving(host.app) as url,
@@ -365,4 +469,7 @@ def test_ktui_gives_a_copy_and_says_who_gave_one(host, tmp_path, monkeypatch):
         _signed_in(tom, "tom")
         _, live, _ = _started(mia, tmp_path / "home")
         let_in(url, cookies=dict(mia.cookies))
-        asyncio.run(in_the_terminal(url, live, tom))
+        copy = asyncio.run(mia_gives(url, live, tom))
+        live = _ok(tom.post(f"/api/sessions/{copy}/resume"))["instance_id"]
+        let_in(url, cookies=dict(tom.cookies))
+        asyncio.run(tom_reads(url, live))

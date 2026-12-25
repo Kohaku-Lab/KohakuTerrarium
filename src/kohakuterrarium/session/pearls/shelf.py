@@ -8,10 +8,11 @@ from functools import partial
 from pathlib import Path
 from typing import Any, TypeVar
 
-from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.errors import InvalidRequestError, KTError, NotFoundError
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.pearls.read import (
+    every_pearl,
     find_version,
     in_chat,
     listed_pearl,
@@ -29,6 +30,7 @@ _T = TypeVar("_T")
 
 EXCERPT = 280
 _READ_AS_TEXT = ("doc", "code")
+_SHOWS_PICTURES = ("page", "doc")
 
 
 def pearls_of_file(path: Path) -> list[dict[str, Any]]:
@@ -57,6 +59,11 @@ def version_of_file(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """``(pearl, version)`` for one version of a pearl of the session at ``path``."""
     return _read(path, partial(_version, creature, pearl_id, version_id))
+
+
+def texts_of_file(path: Path) -> list[tuple[str, dict[str, Any], bytes]]:
+    """``(creature, version, content)`` of every page and document at ``path``."""
+    return _read(path, _texts)
 
 
 def pearl_stamp(path: Path, creature: str, pearl_id: str) -> Any:
@@ -118,6 +125,23 @@ def _version(
     return find_version(store, creature, pearl_id, version_id)
 
 
+def _texts(store: SessionStore, path: Path) -> list[tuple[str, dict[str, Any], bytes]]:
+    found, folder = [], artifacts_folder(path)
+    for creature in store.load_meta().get("agents") or []:
+        for pearl in every_pearl(store, creature):
+            if pearl["kind"] not in _SHOWS_PICTURES:
+                continue
+            for version in pearl["versions"]:
+                try:
+                    file = resolve_artifact_file(folder, version["artifact"])
+                    content = file.read_bytes()
+                except (OSError, KTError):
+                    # It has not arrived, or was deleted.
+                    continue
+                found.append((creature, {**version, "kind": pearl["kind"]}, content))
+    return found
+
+
 def _rows(store: SessionStore, path: Path) -> list[dict[str, Any]]:
     folder = artifacts_folder(path)
     return [
@@ -138,6 +162,7 @@ def _row(folder: Path, creature: str, pearl: dict[str, Any]) -> dict[str, Any]:
         "version_id": newest["version_id"],
         "made_at": newest["made_at"],
         "made_by": pearl["versions"][0].get("made_by"),
+        "by": pearl["versions"][0].get("by") or "",
         "media_type": newest.get("media_type"),
         "artifact": newest["artifact"],
         "in_chat": in_chat(pearl),

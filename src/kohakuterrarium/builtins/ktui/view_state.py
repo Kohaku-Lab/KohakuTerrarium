@@ -38,6 +38,7 @@ class Message:
     text: str
     turn: int | None
     node: Node
+    said_by: str | None = None  # another person than the user
 
 
 @dataclass

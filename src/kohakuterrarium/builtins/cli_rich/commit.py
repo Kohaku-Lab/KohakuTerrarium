@@ -30,6 +30,7 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.outputs.stdout import _write_safe
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.given import SAID_BY
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
@@ -148,7 +149,9 @@ class ScrollbackCommitter:
         self.ansi(ansi)
         self.blank_line()
 
-    def user_message(self, text: str) -> None:
+    def user_message(self, text: str, said_by: str = "") -> None:
+        """Print a message of the user, or of the other person ``said_by``."""
+        text = f"{said_by}: {text}" if said_by else text
         if not self._record("user_message", (text,)):
             return
         self.flush_block_close()
@@ -296,7 +299,7 @@ class SessionReplay:
             # only accepts str, so render display text first.
             content = content_display_text(data.get("content", ""))
             if content:
-                self._committer.user_message(content)
+                self._committer.user_message(content, data.get(SAID_BY, ""))
                 self._committer.blank_line()
             return
 

@@ -54,7 +54,7 @@ async def give(shell: "KtuiShell", name: str) -> None:
         shell.app.notify(say("not given: {why}", why=why), "error", 8)
         return
     said = [say("{name} has a copy now", name=made["to"])]
-    if left := made["left"]:
+    if left := made["left"] + made["pictures"]:
         said.append(say("without: {parts}", parts=", ".join(left)))
     shell.app.notify(" · ".join(said), "success", 8)
 

@@ -8,7 +8,7 @@ import json
 import re
 import shutil
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
@@ -26,7 +26,7 @@ from kohakuterrarium.session.building import (
     fold_in,
     place,
 )
-from kohakuterrarium.session.given import GIVEN_KEY, given_by
+from kohakuterrarium.session.given import GIVEN_KEY, SAID_BY, given_by
 from kohakuterrarium.session.machines.holder import MACHINE_KEYS
 from kohakuterrarium.session.migrations import path_for_version
 from kohakuterrarium.session.repair.damage import damaged_error, shows_damage
@@ -38,16 +38,28 @@ from kohakuterrarium.session.store.owners import OWNERS_KEY
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
     is_incoming,
+    write_artifact_bytes,
 )
 from kohakuterrarium.session.store.records.secret_rows import MOVED_KEY, is_secret_row
 from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
 from kohakuterrarium.session.store.workspace_move import commit_workspace_move
-from kohakuterrarium.session.vault.io import key_text, scan_keys
+from kohakuterrarium.session.vault.io import (
+    key_text,
+    read_prefix,
+    scan_keys,
+    write_rows,
+)
 from kohakuterrarium.studio.persistence.giving.config import (
     config_for_others,
     without_key_names,
 )
+from kohakuterrarium.studio.persistence.giving.words import (
+    last_said,
+    named_event,
+    named_message,
+)
 from kohakuterrarium.studio.persistence.known_as import title_in
+from kohakuterrarium.studio.persistence.session_index.exchange import primary_agent
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,
@@ -80,8 +92,8 @@ class Copy:
     """What was made: its session name, and what did not come along.
 
     ``left`` names tools and other parts whose code lies in the giver's own folder;
-    ``pictures`` those that a pearl names and nobody found. A copy that is only a pearl
-    says which, and of which ``creature``.
+    ``pictures`` those that its pearls name and nobody found. A copy that is only a
+    pearl says which, and of which ``creature``.
     """
 
     session: str
@@ -105,32 +117,51 @@ class Receiver:
     giver_runs_code: bool = True
 
 
-def give_session(source: Path, to: Receiver, by: str) -> Copy:
+def give_session(
+    source: Path,
+    to: Receiver,
+    by: str,
+    *,
+    writer: str = "",
+    files: Mapping[str, bytes | Path] | None = None,
+) -> Copy:
     """Copy the session at ``source`` for ``to``.
 
     The copy is a session of its own, closed, with the artifacts, and without secrets,
-    Drives or who else was in it. The files of the folder it worked in stay: its
-    creatures go on in the work folder of ``to`` and read so.
+    Drives or who else was in it. What its user wrote has the name ``writer`` there, or
+    ``by`` when they are the same. The files of the folder it worked in stay: its
+    creatures go on in the work folder of ``to`` and read so. Only ``files``, artifacts
+    by their names, come along beside its own.
     """
     source = current_file(source)
     try:
-        return _give_session(source, to, by)
+        return _give_session(source, to, by, writer or by, files or {})
     except Exception as exc:
         if shows_damage(exc):
             raise damaged_error(source) from exc
         raise
 
 
-def _give_session(source: Path, to: Receiver, by: str) -> Copy:
+def _give_session(
+    source: Path,
+    to: Receiver,
+    by: str,
+    writer: str,
+    files: Mapping[str, bytes | Path],
+) -> Copy:
     name = normalize_session_stem(source)
     with ExitStack() as cleanup, being_made(to.sessions, name) as made:
         copy = copy_for_others(source)
         cleanup.callback(discard, copy)
-        names = _copy_conversation(copy, made)
+        names, last = _copy_conversation(copy, made, writer)
         names.add(artifacts_folder(source).name.removesuffix(".artifacts"))
-        given = _make_own(made, given_by(by, "session", names), to)
+        given = _make_own(made, given_by(by, "session", names, last), writer, to)
         beside = Path(f"{made}.coming")
         copy_artifacts(source, made, beside, leave_out=_on_their_way)
+        for artifact, content in files.items():
+            if isinstance(content, Path):
+                content = content.read_bytes()
+            write_artifact_bytes(artifacts_folder(made), artifact, content)
         return replace(given, session=put_into(to.sessions, made, name))
 
 
@@ -182,23 +213,41 @@ def _on_their_way(_folder: str, names: list[str]) -> set[str]:
     return {name for name in names if is_incoming(name)}
 
 
-def _copy_conversation(copy: Path, made: Path) -> set[str]:
-    """Write all that was said in ``copy`` to ``made``; the sessions its addresses name."""
-    store = SessionStore.open_readonly(copy)
+def _copy_conversation(
+    copy: Path, made: Path, writer: str
+) -> tuple[set[str], tuple[int, str] | None]:
+    """Write all that was said in ``copy`` to ``made``, with ``writer`` for the user.
+
+    Returns the sessions its addresses name, and who began the last turn.
+    """
+    store = SessionStore(str(copy))
     try:
-        last, names = 0, set()
-        for _key, event in store.get_all_events():
+        last, names, changed, first = 0, set(), [], []
+        agent = primary_agent(store.load_meta())
+        for key, event in store.get_all_events():
             last = max(last, int(event.get("event_id") or 0))
             names |= {name for name, _artifact in addresses_in(str(event))}
+            told = named_event(event, writer)
+            if told is not event:
+                changed.append((key, told))
+            if told.get(SAID_BY) and key.rpartition(":")[0] == agent:
+                first.append(told)
         if not last:
             raise InvalidRequestError("Nothing was said in this session yet.")
+        write_rows(store.events, changed, what="event of a copy")
+        rows = [
+            (key_text(key), told)
+            for key, row in read_prefix(store.channels, what="channel message")
+            if (told := named_message(row, writer)) is not row
+        ]
+        write_rows(store.channels, rows, what="channel message of a copy")
         store.fork(str(made), at_event_id=last).close(update_status=False)
-        return names
+        return names, last_said(first)
     finally:
         store.close(update_status=False)
 
 
-def _make_own(made: Path, mark: dict[str, Any], to: Receiver) -> Copy:
+def _make_own(made: Path, mark: dict[str, Any], writer: str, to: Receiver) -> Copy:
     """Take out of ``made`` where it came from, and have it work in the folder of ``to``."""
     store = SessionStore(str(made))
     try:
@@ -209,7 +258,7 @@ def _make_own(made: Path, mark: dict[str, Any], to: Receiver) -> Copy:
         _change_state(store, harmless=not to.giver_runs_code)
         store.meta[GIVEN_KEY] = mark
         store.meta["last_active"] = datetime.now(timezone.utc).isoformat()
-        left = _go_to_work_folder(store, meta, to)
+        left = _go_to_work_folder(store, meta, writer, to)
         title = title_in(store)
         store.flush()
         return Copy(made.name, title, tuple(dict.fromkeys(left)))
@@ -217,7 +266,9 @@ def _make_own(made: Path, mark: dict[str, Any], to: Receiver) -> Copy:
         store.close(update_status=False)
 
 
-def _go_to_work_folder(store: Any, meta: dict[str, Any], to: Receiver) -> list[str]:
+def _go_to_work_folder(
+    store: Any, meta: dict[str, Any], writer: str, to: Receiver
+) -> list[str]:
     """Change the creatures of ``store`` for ``to``; the parts of them that stay behind."""
     work, left = str(to.work), []
 
@@ -246,17 +297,18 @@ def _go_to_work_folder(store: Any, meta: dict[str, Any], to: Receiver) -> list[s
     before = before or dict.fromkeys(
         meta.get("agents") or ["agent"], str(meta.get("pwd") or "")
     )
-    notes = {who: _notice(old, work) for who, old in before.items()}
+    notes = {who: _notice(old, work, writer) for who, old in before.items()}
     commit_workspace_move(store, work, updates, notes)
     return left
 
 
-def _notice(before: str, work: str) -> str:
-    """What a creature reads about the folder that its files are not in."""
+def _notice(before: str, work: str, writer: str) -> str:
+    """What a creature reads of whom it talked to, and of the folder without its files."""
     return (
-        "[system] This conversation is a copy that somebody gave the user. The files "
-        f"of its folder {before or '(unknown)'} are not here; the working folder is "
-        f"now {work}"
+        "[system] This conversation is a copy that somebody gave the user. What the "
+        f"user said above was said by {writer}; from here on you talk with somebody "
+        f"else. The files of its folder {before or '(unknown)'} are not here; the "
+        f"working folder is now {work}"
     )
 
 

@@ -8,7 +8,7 @@ export default {
     "give.search": "Search for a name",
     "give.nobody": "Nobody with this name",
     "give.stays.session":
-      "They get a copy of their own: the whole conversation, with what tools read and wrote, its pictures and Pearls. The files of the working folder and your keys stay with you. What you change later does not reach them.",
+      "They get a copy of their own: the whole conversation, with what tools read and wrote, its pictures and Pearls. What you wrote has your name there. The files of the working folder, except pictures that its Pearls show, and your keys stay with you. What you change later does not reach them.",
     "give.stays.pearl":
       "They get a copy of the newest version, with the pictures it shows from your working folder. The conversation, the creature that made it and earlier versions stay with you. What you change later does not reach them.",
     "give.done": "{name} has a copy now",
@@ -29,7 +29,7 @@ export default {
     "give.search": "搜尋名稱",
     "give.nobody": "沒有這個名稱的人",
     "give.stays.session":
-      "對方會得到自己的一份副本：完整的對話，包含工具讀寫過的內容、圖片和珍珠。工作資料夾裡的檔案和你的金鑰都留在你這裡。你之後的變更不會傳給對方。",
+      "對方會得到自己的一份副本：完整的對話，包含工具讀寫過的內容、圖片和珍珠。你寫的內容在那裡會標上你的名稱。工作資料夾裡的檔案（珍珠顯示的圖片除外）和你的金鑰都留在你這裡。你之後的變更不會傳給對方。",
     "give.stays.pearl":
       "對方會得到最新版本的一份副本，連同它從你的工作資料夾顯示的圖片。對話、製作它的生物和先前的版本都留在你這裡。你之後的變更不會傳給對方。",
     "give.done": "{name} 現在有一份副本了",
@@ -49,7 +49,7 @@ export default {
     "give.search": "搜索名称",
     "give.nobody": "没有这个名称的人",
     "give.stays.session":
-      "对方会得到自己的一份副本：完整的对话，包括工具读写过的内容、图片和珍珠。工作文件夹里的文件和你的密钥都留在你这里。你之后的更改不会传给对方。",
+      "对方会得到自己的一份副本：完整的对话，包括工具读写过的内容、图片和珍珠。你写的内容在那里会标上你的名称。工作文件夹里的文件（珍珠显示的图片除外）和你的密钥都留在你这里。你之后的更改不会传给对方。",
     "give.stays.pearl":
       "对方会得到最新版本的一份副本，连同它从你的工作文件夹显示的图片。对话、制作它的生物和之前的版本都留在你这里。你之后的更改不会传给对方。",
     "give.done": "{name} 现在有一份副本了",
@@ -69,7 +69,7 @@ export default {
     "give.search": "名前で検索",
     "give.nobody": "この名前の人はいません",
     "give.stays.session":
-      "相手は自分用のコピーを受け取ります。会話のすべてと、ツールが読み書きした内容、画像、パールが含まれます。作業フォルダーのファイルとあなたのキーは渡りません。あとで変更しても相手には届きません。",
+      "相手は自分用のコピーを受け取ります。会話のすべてと、ツールが読み書きした内容、画像、パールが含まれます。あなたが書いた内容には、あなたの名前が付きます。作業フォルダーのファイル（パールが表示する画像を除く）とあなたのキーは渡りません。あとで変更しても相手には届きません。",
     "give.stays.pearl":
       "相手は最新バージョンのコピーを受け取ります。作業フォルダーから表示している画像も含まれます。会話、作ったクリーチャー、以前のバージョンは渡りません。あとで変更しても相手には届きません。",
     "give.done": "{name} にコピーを渡しました",
@@ -90,7 +90,7 @@ export default {
     "give.search": "이름 검색",
     "give.nobody": "이 이름을 가진 사람이 없습니다",
     "give.stays.session":
-      "상대방은 자신만의 사본을 받습니다. 도구가 읽고 쓴 내용을 포함한 전체 대화와 이미지, 진주가 들어 있습니다. 작업 폴더의 파일과 키는 넘어가지 않습니다. 나중에 바꾼 내용은 상대방에게 전달되지 않습니다.",
+      "상대방은 자신만의 사본을 받습니다. 도구가 읽고 쓴 내용을 포함한 전체 대화와 이미지, 진주가 들어 있습니다. 내가 쓴 내용에는 내 이름이 붙습니다. 작업 폴더의 파일(진주가 보여 주는 이미지 제외)과 키는 넘어가지 않습니다. 나중에 바꾼 내용은 상대방에게 전달되지 않습니다.",
     "give.stays.pearl":
       "상대방은 최신 버전의 사본을 받습니다. 작업 폴더에서 보여 주는 이미지도 포함됩니다. 대화, 만든 크리처, 이전 버전은 넘어가지 않습니다. 나중에 바꾼 내용은 상대방에게 전달되지 않습니다.",
     "give.done": "{name}에게 사본을 주었습니다",
@@ -111,7 +111,7 @@ export default {
     "give.search": "Namen suchen",
     "give.nobody": "Niemand mit diesem Namen",
     "give.stays.session":
-      "Die Person bekommt eine eigene Kopie: das ganze Gespräch, auch was Werkzeuge gelesen und geschrieben haben, mit Bildern und Perlen. Die Dateien des Arbeitsordners und deine Schlüssel bleiben bei dir. Was du später änderst, kommt dort nicht an.",
+      "Die Person bekommt eine eigene Kopie: das ganze Gespräch, auch was Werkzeuge gelesen und geschrieben haben, mit Bildern und Perlen. Was du geschrieben hast, trägt dort deinen Namen. Die Dateien des Arbeitsordners, außer Bildern, die ihre Perlen zeigen, und deine Schlüssel bleiben bei dir. Was du später änderst, kommt dort nicht an.",
     "give.stays.pearl":
       "Die Person bekommt eine Kopie der neuesten Version, mit den Bildern, die sie aus deinem Arbeitsordner zeigt. Das Gespräch, die Kreatur, die sie gemacht hat, und frühere Versionen bleiben bei dir. Was du später änderst, kommt dort nicht an.",
     "give.done": "{name} hat jetzt eine Kopie",

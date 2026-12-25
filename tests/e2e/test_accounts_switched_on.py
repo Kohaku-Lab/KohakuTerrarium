@@ -632,6 +632,9 @@ def _gives_a_copy_and_leaves(browser, server, mira: _Person, jo: _Person) -> Non
     told.locator("[data-test=overview-give]").or_(
         told.get_by_text("gamma")
     ).first.wait_for()
+    # What mira wrote is not shown as jo's own.
+    told.get_by_text("Conversation", exact=True).first.click()
+    told.locator(".kt-conversation-user-bubble", has_text="mira").first.wait_for()
     told.context.close()
 
     session = next(

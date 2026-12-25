@@ -1742,6 +1742,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         rawContent: normalized.rawContent,
         eventId: evt.pending_id || evt.request_id || undefined,
         way: evt.way,
+        saidBy: evt.said_by,
         timestamp: "",
         locator:
           t === "user_message" && typeof evt.event_id === "number"
@@ -1779,6 +1780,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         eventId: evt.pending_id || evt.request_id || undefined,
         turnIndex: typeof evt?.turn_index === "number" ? evt.turn_index : null,
         injectedMidTurn: true,
+        saidBy: evt.said_by,
         timestamp: "",
       }
       addHistoryKey(injected, evt)
@@ -2035,7 +2037,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
     } else if (t === "activity:interrupt" && evt.stopped_by) {
       cur = null
-      pushKeyed({ id: stableId("stop_"), role: "stopped", timestamp: "" }, evt)
+      const saidBy = evt.said_by
+      pushKeyed({ id: stableId("stop_"), role: "stopped", saidBy, timestamp: "" }, evt)
     } else if (t === "activity:page_message") {
       cur = null
       pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
@@ -5383,9 +5386,10 @@ const _chatStoreOptions = {
      * navigator will catch up on resync).
      *
      * ``carriedFrom`` names the branch whose earlier answers and joined
-     * messages (the user's and others') the new one keeps.
+     * messages (the user's and others') the new one keeps. ``saidBy`` is
+     * another person who wrote the message.
      */
-    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId, carriedFrom }) {
+    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId, carriedFrom, saidBy }) {
       if (!tab || typeof turnIndex !== "number" || typeof branchId !== "number") {
         return false
       }
@@ -5418,6 +5422,7 @@ const _chatStoreOptions = {
       const userInput = {
         type: "user_input",
         content,
+        said_by: saidBy,
         request_id: requestId,
         event_id: baseId,
         turn_index: turnIndex,
@@ -5428,6 +5433,7 @@ const _chatStoreOptions = {
       const userMessage = {
         type: "user_message",
         content,
+        said_by: saidBy,
         request_id: requestId,
         event_id: baseId - 1,
         turn_index: turnIndex,
@@ -5787,6 +5793,7 @@ const _chatStoreOptions = {
           content: originalContent,
           requestId: owner.requestId,
           carriedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
+          saidBy: targetUserMsg?.saidBy,
         })
         if (injected) {
           this.branchViewByTab[tab] = {
@@ -6023,6 +6030,7 @@ const _chatStoreOptions = {
           content: normalized.content,
           contentParts: normalized.contentParts,
           rawContent: normalized.rawContent,
+          saidBy: undefined,
         }
         msgs.splice(messageIdx, msgs.length - messageIdx, editedRow)
         if (tab) this._rebuildMessageIndexes(tab)

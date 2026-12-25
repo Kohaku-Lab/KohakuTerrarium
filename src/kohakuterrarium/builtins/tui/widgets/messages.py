@@ -17,9 +17,9 @@ class UserMessage(Static):
     }
     """
 
-    def __init__(self, text: str, **kwargs):
+    def __init__(self, text: str, said_by: str = "", **kwargs):
         super().__init__(plain(text), **kwargs)
-        self.border_title = say("you")
+        self.border_title = said_by or say("you")
 
 
 class QueuedMessage(Static):

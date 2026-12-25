@@ -18,6 +18,7 @@ from kohakuterrarium.core.jobs.label import (
     delivery_summary,
 )
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.given import SAID_BY
 from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.studio.gems.talk.kinds import reason
 
@@ -214,6 +215,8 @@ def cleared_line(data: dict) -> str:
 
 def stop_line(data: dict) -> str:
     """That a turn ended before its end, and that the user stopped it."""
+    if name := data.get(SAID_BY):
+        return say("○ Stopped by {name}", name=name)
     return say("○ Stopped by you" if data.get("stopped_by") else "○ interrupted")
 
 

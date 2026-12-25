@@ -230,9 +230,9 @@ async def read_file_raw(
             here=paths.places(),
         )
     except WorkspaceFileError as exc:
-        if exc.code != "not_running":
-            raise
-        source = await media.open_in_folder(session, creature, path)
+        away = exc.code == "not_running"
+        look = media.open_in_folder if away else media.came_along
+        source = await look(session, creature, path)
         if source is None:
             raise
         if limit is not None and source.size > limit:

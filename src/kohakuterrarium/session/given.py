@@ -5,19 +5,28 @@ from collections.abc import Iterable, Mapping
 from typing import Any, Literal
 
 GIVEN_KEY = "given"
-# Where the artifacts of a pearl have the pictures of the folder it was made in.
-FOLDER_FILES = "folder"
+# In a recorded event: the person who said or did it, when that is not the user.
+SAID_BY = "said_by"
 
 Kind = Literal["session", "pearl"]
 
 
-def given_by(name: str, kind: Kind, names: Iterable[str] = ()) -> dict[str, Any]:
+def given_by(
+    name: str,
+    kind: Kind,
+    names: Iterable[str] = (),
+    last_said: tuple[int, str] | None = None,
+) -> dict[str, Any]:
     """The mark of a copy from ``name``.
 
     A file with a ``pearl`` holds nothing else and is no session of a list. ``names``
     are the sessions whose artifacts the copy has itself, as its addresses name them.
+    ``last_said`` is the last turn of its first creature that a person began, and who.
     """
-    return {"kind": kind, "by": name, "at": time.time(), "names": sorted(set(names))}
+    mark = {"kind": kind, "by": name, "at": time.time(), "names": sorted(set(names))}
+    if last_said is not None:
+        mark["last_said"] = {"turn": last_said[0], "by": last_said[1]}
+    return mark
 
 
 def given_in(meta: Mapping[str, Any]) -> dict[str, Any]:
@@ -31,4 +40,4 @@ def is_only_a_pearl(row: Mapping[str, Any]) -> bool:
     return given_in(row).get("kind") == "pearl"
 
 
-__all__ = ["FOLDER_FILES", "GIVEN_KEY", "given_by", "given_in", "is_only_a_pearl"]
+__all__ = ["GIVEN_KEY", "SAID_BY", "given_by", "given_in", "is_only_a_pearl"]
