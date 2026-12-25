@@ -439,7 +439,8 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     # any inherited value from the operator's shell — the inherited
     # ``KT_CONFIG_DIR`` could itself point at the real config and
     # bypass the autouse intent.
-    home = tmp_path / "kt-config-isolated"
+    # Beside the folder of the test, which is empty when it begins.
+    home = tmp_path.with_name(f"{tmp_path.name}-config")
     monkeypatch.setenv("KT_CONFIG_DIR", str(home))
     # A KT was used with it before, so that the sessions a test puts there are its own.
     earlier = home / "logs" / "earlier.log"
@@ -457,6 +458,7 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     live = sys.modules.get("kohakuterrarium.studio.sessions.live.registry")
     if live is not None:
         live.close_all()
+    shutil.rmtree(home, ignore_errors=True)
 
 
 @pytest.fixture(autouse=True)

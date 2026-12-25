@@ -87,15 +87,16 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 要分好几步做的事，用 `build_agent()` 做一个插件自己的代理：
 
 ```python
-agent = await context.build_agent(
-    AgentConfig(name="watcher", system_prompt=PROMPT, tool_format="native"),
-    role="watcher",
-    llm=llm,
-    tools=[look_up],
-    io="headless",
-)
-async with agent:
-    result = await agent.run("What matters in this?")
+async def watch(context, llm):
+    agent = await context.build_agent(
+        AgentConfig(name="watcher", system_prompt=PROMPT, tool_format="native"),
+        role="watcher",
+        llm=llm,
+        tools=[look_up],
+        io="headless",
+    )
+    async with agent:
+        result = await agent.run("What matters in this?")
 ```
 
 - 从第一轮起，它看到、想到、调用和回答的一切都记在生物的会话里。用户在页面的 Debug > 轨迹，或已保存会话的轨迹标签页里读；在终端则是 Debug 页按 `w`。生物什么都不会察觉，`conversation()` 里也没有。

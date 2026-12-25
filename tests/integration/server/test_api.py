@@ -2623,7 +2623,8 @@ class TestApiIntegration:
         resp = client.get(
             f"/api/sessions/{saved_name}/summary", params={"only": "subagents"}
         )
-        assert resp.json()["totals"] == {"subagents": summary["totals"]["subagents"]}
+        beside = ("subagents", "side_conversations")
+        assert resp.json()["totals"] == {n: summary["totals"][n] for n in beside}
         # Summary scoped to a specific agent still reports that agent.
         resp = client.get(
             f"/api/sessions/{saved_name}/summary", params={"agent": "alice"}

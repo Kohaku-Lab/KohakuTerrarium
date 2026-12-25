@@ -25,6 +25,8 @@ _FILE = "kt_standstill_file"
 _GRACE_SECONDS = float(os.environ.get("KT_TEST_GRACE_SECONDS", 60))
 _END_SECONDS = 180
 _AGAIN_SECONDS = _GRACE_SECONDS / 6
+# Asked once: a test may play another system.
+_HAS_SIGNALS = hasattr(signal, "setitimer")
 
 
 def install(config: pytest.Config) -> None:
@@ -110,7 +112,7 @@ class _Watch:
 
     @staticmethod
     def _come_again() -> None:
-        if sys.platform != "win32":
+        if _HAS_SIGNALS:
             left, again = signal.getitimer(signal.ITIMER_REAL)
             if left and not again:
                 signal.setitimer(signal.ITIMER_REAL, left, _AGAIN_SECONDS)

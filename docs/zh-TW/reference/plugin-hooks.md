@@ -87,15 +87,16 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 要分好幾步做的事，用 `build_agent()` 做一個外掛自己的代理：
 
 ```python
-agent = await context.build_agent(
-    AgentConfig(name="watcher", system_prompt=PROMPT, tool_format="native"),
-    role="watcher",
-    llm=llm,
-    tools=[look_up],
-    io="headless",
-)
-async with agent:
-    result = await agent.run("What matters in this?")
+async def watch(context, llm):
+    agent = await context.build_agent(
+        AgentConfig(name="watcher", system_prompt=PROMPT, tool_format="native"),
+        role="watcher",
+        llm=llm,
+        tools=[look_up],
+        io="headless",
+    )
+    async with agent:
+        result = await agent.run("What matters in this?")
 ```
 
 - 從第一輪起，它看到、想到、呼叫和回答的一切都記在生物的工作階段裡。使用者在頁面的 Debug > 軌跡，或已儲存工作階段的軌跡分頁裡讀；在終端機則是 Debug 頁按 `w`。生物什麼都不會察覺，`conversation()` 裡也沒有。

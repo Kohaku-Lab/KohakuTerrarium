@@ -130,15 +130,16 @@ recorded before KT 3.0 have only a shortened one.
 `build_agent()` makes an agent of the plugin's own, for work that takes several steps:
 
 ```python
-agent = await context.build_agent(
-    AgentConfig(name="watcher", system_prompt=PROMPT, tool_format="native"),
-    role="watcher",
-    llm=llm,
-    tools=[look_up],
-    io="headless",
-)
-async with agent:
-    result = await agent.run("What matters in this?")
+async def watch(context, llm):
+    agent = await context.build_agent(
+        AgentConfig(name="watcher", system_prompt=PROMPT, tool_format="native"),
+        role="watcher",
+        llm=llm,
+        tools=[look_up],
+        io="headless",
+    )
+    async with agent:
+        result = await agent.run("What matters in this?")
 ```
 
 - What it is shown, thinks, calls and answers is recorded in the session of the creature, from its
