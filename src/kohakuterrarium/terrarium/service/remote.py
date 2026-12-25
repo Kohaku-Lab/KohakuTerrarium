@@ -670,6 +670,8 @@ class RemoteTerrariumService(
         creature_id: str,
         plugin_name: str,
         enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]:
         body = _maybe_raise(
             await self._req(
@@ -678,6 +680,7 @@ class RemoteTerrariumService(
                     "creature_id": creature_id,
                     "plugin_name": plugin_name,
                     "enabled": enabled,
+                    "by_hand": by_hand,
                 },
             )
         )

@@ -245,7 +245,7 @@ KEYS = (
     ),
     Key(
         "x",
-        "remove the creature or the channel whose name it is on",
+        "remove the creature or the channel whose name is selected",
         GRAPH,
         (("x", "graph_remove"),),
         _can("remove", "remove"),
@@ -405,7 +405,7 @@ KEYS = (
     ),
     Key(
         "↑ ↓",
-        "the record above, below; on the newest one it follows what comes",
+        "the record above, below; on the newest one, new records are followed",
         DEBUG,
         (("up", "debug_up"), ("down", "debug_down")),
         page="debug",

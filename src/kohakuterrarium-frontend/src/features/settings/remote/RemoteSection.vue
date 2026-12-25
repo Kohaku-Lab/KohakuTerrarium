@@ -7,7 +7,7 @@
         </SettingsRow>
       </SettingsGroup>
       <template v-if="remote.status">
-        <div role="tablist" class="grid grid-cols-2 gap-1 p-1 md:self-start md:min-w-80 rounded-xl bg-warm-200/60 dark:bg-warm-800/70">
+        <div :aria-label="t('settings.section.remote')" role="tablist" class="grid grid-cols-2 gap-1 p-1 md:self-start md:min-w-80 rounded-xl bg-warm-200/60 dark:bg-warm-800/70">
           <button v-for="one in parts" :key="one" type="button" role="tab" :aria-selected="part === one" class="h-8 max-md:h-11 px-4 max-md:px-2 border-none rounded-lg cursor-pointer kt-text-body truncate" :class="part === one ? 'kt-v2-panel shadow-sm font-medium text-warm-800 dark:text-warm-100' : 'bg-transparent text-warm-600 dark:text-warm-400'" :data-part="one" :data-control="{ agents: 'agents.part' }[one]" @click="part = one">
             {{ t(`remote.part.${one}`) }}<span v-if="one === 'agents' && agents" class="ml-1.5 text-warm-500">{{ agents }}</span
             ><span v-if="one === 'agents' && waiting" class="inline-block ml-1.5 w-2 h-2 rounded-full bg-amber" data-waiting />

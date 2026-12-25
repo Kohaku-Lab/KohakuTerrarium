@@ -61,7 +61,7 @@ from kohakuterrarium.builtins.ktui.words import many, reason_of, say, tell
 from kohakuterrarium.computer.desks import delete_desks_of
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.files import normalize_session_stem
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.repair.words import UNREADABLE
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import (

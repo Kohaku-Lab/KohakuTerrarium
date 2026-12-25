@@ -879,7 +879,10 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
                 return await service.toggle_plugin(
-                    cid, msg.body["plugin_name"], bool(msg.body.get("enabled", True))
+                    cid,
+                    msg.body["plugin_name"],
+                    bool(msg.body.get("enabled", True)),
+                    by_hand=bool(msg.body.get("by_hand", True)),
                 )
 
             case "list_output_wiring":

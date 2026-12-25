@@ -1,5 +1,5 @@
 {
-  "description": "在代码旁边和 KohakuTerrarium 的生物一起工作：聊天、graph、画布，还有可以撤销的改动。",
+  "description": "在代码旁边和 KohakuTerrarium 的生物一起工作：聊天、关系图、画布，还有可以撤销的改动。",
   "ask": "问这段",
   "fix": "修好",
   "explain": "解释",

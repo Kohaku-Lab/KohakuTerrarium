@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach

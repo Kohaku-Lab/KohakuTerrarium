@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
+from kohakuterrarium.errors import PluginBlockError as PluginBlockError
 from kohakuterrarium.llm.profiles.background import BackgroundModel
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.llm.room import Room, room_of
@@ -42,12 +43,6 @@ if TYPE_CHECKING:
 
 
 logger = get_logger(__name__)
-
-
-class PluginBlockError(Exception):
-    """Block a tool or sub-agent call and expose the reason as its result."""
-
-    refused = True
 
 
 class PluginLockedError(ValueError):

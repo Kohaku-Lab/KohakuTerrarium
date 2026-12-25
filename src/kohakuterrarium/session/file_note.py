@@ -254,7 +254,7 @@ def file_note_text(note: dict) -> str:
             )
         case "request_cut":
             return (
-                f"This is about {note['size']:,} tokens, and {note['program']} gives "
+                f"The last request was about {note['size']:,} tokens, and {note['program']} gives "
                 f"{note['model']} only {note['room']:,}. It leaves out the rest without "
                 "saying so, so the model has not read everything. A long text is better "
                 "kept in a file, which the creature reads in parts."
