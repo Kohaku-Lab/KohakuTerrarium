@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.modules.output.widgets.question import summarize_question
-from kohakuterrarium.session.run_state import STOP_AWAY
 
 WAITS, ENDED, TOLD = "waits", "ended", "told"
 # Begins the row of an agent outside KT, and of a Gems.
@@ -136,7 +135,7 @@ def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
                 text=str(one.get("text") or ""),
             )
         if not row.get("is_live") or row.get("turn") is None:
-            if row.get("is_live") or row.get("stop_reason") == STOP_AWAY:
+            if row.get("is_live") or row.get("is_away"):
                 unclear.add(row_id)
             if row_id in asked:
                 now[row_id] = asked[row_id]

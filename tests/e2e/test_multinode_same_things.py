@@ -189,3 +189,13 @@ def test_a_session_elsewhere_does_what_one_here_does(tmp_path):
                 return [one["text"] for one in row["questions"]] == ["Which pier?"]
 
             wait_until_sync(asks, what="the question of before")
+            far.stop()
+            wait_until_sync(asks, what="the question of the stopped session")
+
+        def answerable() -> list:
+            return [one["text"] for one in waiting()["questions"]]
+
+        # Stopped by its user, and its machine gone after that.
+        wait_until_sync(lambda: not answerable(), what="nothing to answer there")
+        with desk.start("lab-client", *join):
+            wait_until_sync(answerable, what="the question again", timeout=60)
