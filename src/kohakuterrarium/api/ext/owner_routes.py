@@ -52,6 +52,7 @@ from kohakuterrarium.modules.ui_owner import (
     OwnerHasNoUIError,
     OwnerNotLoadedError,
 )
+from kohakuterrarium.utils.json_text import json_text
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -231,7 +232,7 @@ class OwnerSocketSession:
     async def _pump(self) -> None:
         while True:
             frame = await self.outbox.get()
-            await self.websocket.send_text(json.dumps(frame, default=str))
+            await self.websocket.send_text(json_text(frame, default=str))
 
     async def _drop(self, sub_id: str) -> None:
         leave = self.subscriptions.pop(sub_id, None)

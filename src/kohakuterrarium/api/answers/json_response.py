@@ -7,6 +7,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import Response
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.utils.json_text import json_text
 
 _encode = json.JSONEncoder(
     ensure_ascii=False, allow_nan=False, separators=(",", ":")
@@ -25,7 +26,10 @@ async def json_response(payload: Any) -> Response:
 
 
 def encode_body(payload: Any) -> bytes:
-    """Encode ``payload`` as FastAPI's default JSON response does."""
+    """Encode ``payload`` as FastAPI answers a route that says it returns a dict.
+
+    NaN and the infinities are ``null``.
+    """
     try:
         text = _split_encode(payload, _SPLIT_DEPTH)
         if _DROPPED_KEY not in text:
@@ -33,7 +37,7 @@ def encode_body(payload: Any) -> bytes:
     except (TypeError, ValueError):
         # Values JSON has no form for; the converter below knows some of them.
         pass
-    return _encode(jsonable_encoder(payload)).encode("utf-8")
+    return json_text(jsonable_encoder(payload)).encode("utf-8")
 
 
 def _split_encode(value: Any, depth: int) -> str:
