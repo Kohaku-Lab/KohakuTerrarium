@@ -2051,9 +2051,11 @@ class TestKtuiWorkflow:
             app.inject({"key": "enter"})
             await _until(lambda: "type to filter" in _page_text(app), "the list")
             app.inject({"key": "enter"})
-            await _until(lambda: not KtuiConfig.load().attention["title"], "changed")
+            await _until(lambda: "off · the terminal" in _page_text(app), "changed")
+            assert not KtuiConfig.load().attention["title"]
             app.inject({"key": "enter"})
-            await _until(lambda: KtuiConfig.load().attention["title"], "changed back")
+            await _until(lambda: "on · the terminal" in _page_text(app), "changed back")
+            assert KtuiConfig.load().attention["title"]
             app.inject({"key": "esc"})
             await _until(lambda: "message solo" in _page_text(app), "the input again")
 
