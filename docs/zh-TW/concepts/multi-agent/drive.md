@@ -86,7 +86,7 @@ Drive 還需要一些單一生物的模組拿不到的資訊：生物啟動、�
 
 每一筆紀錄都寫著目前的狀態是誰、什麼時候給的（`status_change`），稽核紀錄保留之前每一次變更。`drive_status` 告訴生物的，就是使用者看到的那一行，例如「Paused by the user, 2026-12-23 10:32 UTC」。
 
-負責的生物、團隊裡在它上面的生物、特權生物和使用者，都可以讓 waiting、blocked、paused 或 cancelled 的 Drive 繼續，不管是誰停的。負責的生物如果沒有擁有權、也沒有特權，除此之外只能做 `active -> waiting` 和 `active`／`waiting -> blocked`；在它上面的生物則和擁有者一樣可以控制狀態。由負責的生物自己恢復的 Drive 仍要看能不能做；由別人恢復或叫醒的，會馬上得到一輪。Drive 停下時，如果它的那一輪還在生物的佇列裡等著，那一輪會取消；已經開始的則做完。
+負責的生物、團隊裡在它上面的生物、特權生物和使用者，都可以讓 waiting、blocked、paused 或 cancelled 的 Drive 繼續，不管是誰停的。負責的生物如果沒有擁有權、也沒有特權，除此之外只能做 `active -> waiting` 和 `active`／`waiting -> blocked`；在它上面的生物則和擁有者一樣可以控制狀態。手動叫醒會略過就緒判斷，需要這種完整的控制權。回報進度和提議結束則照它們自己的權限與檢查器規則。由負責的生物自己恢復的 Drive 仍要看能不能做；由別人恢復或叫醒的，會馬上得到一輪。Drive 停下時，如果它的那一輪還在生物的佇列裡等著，那一輪會取消；已經開始的則做完。
 
 定期掃描只在 `waiting` 的 Drive 寫的 `not_before` 和（或）`dependency_ids` 條件成立時叫醒它。兩者都沒寫的話，它會一直等到有權限的人啟動或叫醒它。外部結果到了，負責的生物可以要求 `waiting -> active`；引擎不會從結果的內容推斷這件事，也絕不從自由文字推斷「可以做了」。
 
@@ -186,4 +186,4 @@ Drive 能保存多久，看它的圖怎麼設定：
 - [頻道](../modules/channel.md)：另一種用廣播送達的執行期資源。
 - [從 Python 使用 Drive](../../guides/programmatic-drive.md)：直接用 Python 操作 Drive。
 - [Drive 與 /goal](../../guides/goal.md)：`/goal` 是建立在 Drive 上的選用組合。
-- [設定參考](../../reference/configuration.md)：`drive-settings.yaml` 的欄位和 manifest 的 `drive_registrations:`。
+- [設定參考](../../reference/configuration.md#drive-設定-drive-settingsyaml)：`drive-settings.yaml` 的欄位和 manifest 的 `drive_registrations:`。
