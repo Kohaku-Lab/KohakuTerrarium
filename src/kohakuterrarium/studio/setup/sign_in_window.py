@@ -14,6 +14,7 @@ from typing import Any
 from starlette.websockets import WebSocket
 
 from kohakuterrarium.studio.attach.bridge import next_frame
+from kohakuterrarium.utils.async_utils import end_tasks
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -55,8 +56,7 @@ class SignInWindow:
     async def stop(self) -> None:
         """End the program."""
         if self.running:
-            self._task.cancel()
-            await asyncio.gather(self._task, return_exceptions=True)
+            await end_tasks(self._task)
 
     async def show(self, client: WebSocket) -> None:
         """Show the program to ``client`` until it ends or the client leaves."""
@@ -71,9 +71,7 @@ class SignInWindow:
         try:
             await asyncio.wait(ways, return_when=asyncio.FIRST_COMPLETED)
         finally:
-            for way in ways:
-                way.cancel()
-            await asyncio.gather(*ways, return_exceptions=True)
+            await end_tasks(*ways)
             self._pages.discard(page)
 
     async def _write(self, client: WebSocket, page: asyncio.Queue) -> None:
