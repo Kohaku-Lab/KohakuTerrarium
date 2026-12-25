@@ -22,7 +22,7 @@
     </div>
     <!-- In a narrow card the button stands below the field, which keeps room for words. -->
     <div class="flex gap-2 items-end flex-wrap" data-kept-typing>
-      <el-input :aria-label="t(remarks.length ? 'question.andMore' : 'question.ownWords')" v-model="text" type="textarea" :autosize="{ minRows: 1, maxRows: 10 }" :placeholder="spec.placeholder || t(remarks.length ? 'question.andMore' : 'question.ownWords')" class="flex-1 !min-w-[min(100%,15rem)]" data-test="question-words" @keydown="onKey" />
+      <AnswerField v-model="text" :aria-label="t(remarks.length ? 'question.andMore' : 'question.ownWords')" :placeholder="spec.placeholder || t(remarks.length ? 'question.andMore' : 'question.ownWords')" class="flex-1 !min-w-[min(100%,15rem)]" data-test="question-words" @send="submit" />
       <el-button :type="spec.takes_yes || spec.options?.length ? '' : 'primary'" :disabled="!text.trim() && !remarks.length" data-test="question-send" @click="submit">{{ remarks.length ? t("question.sendRemarks", { n: remarks.length }) : t("chat.widget.send") }}</el-button>
     </div>
   </div>
@@ -30,8 +30,9 @@
 
 <script setup>
 import { computed, ref, watch } from "vue"
-import { ElButton, ElInput } from "element-plus"
+import { ElButton } from "element-plus"
 
+import AnswerField from "@/features/questions/AnswerField.vue"
 import { keepTypedAnswer, typedAnswer } from "@/features/questions/typedAnswers"
 import { allShown } from "@/features/questions/model"
 import ShownList from "@/features/questions/shown/ShownList.vue"
@@ -87,12 +88,6 @@ function pick(folder) {
 function submit() {
   if (text.value.trim() || remarks.value.length) send("submit")
 }
-
-function onKey(event) {
-  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return
-  event.preventDefault()
-  submit()
-}
 </script>
 
 <style scoped>
@@ -118,10 +113,6 @@ function onKey(event) {
   .kt-question-option,
   .el-button {
     min-height: 44px;
-  }
-  :deep(.el-textarea__inner) {
-    min-height: 44px !important;
-    padding-block: 0.625rem;
   }
 }
 .kt-question-number {

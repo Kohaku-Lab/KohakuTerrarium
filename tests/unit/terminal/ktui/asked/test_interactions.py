@@ -109,6 +109,9 @@ async def shell(monkeypatch):
     app.stop()
 
 
+ONE_LINE = {"multiline": False}
+
+
 def _ask(shell, event_id: str, router=None, detail: str = "ls", **kwargs) -> _Router:
     router = router or _Router()
     options = [{"id": i, "label": i.title()} for i in ("allow", "deny")]
@@ -230,6 +233,23 @@ async def test_the_answer_that_counted_is_named(shell):
         "Which bucket for b? · answered elsewhere: theirs",
         "Which bucket for c? · answered elsewhere: theirs",
     ]
+
+
+async def test_an_answer_may_have_several_lines(shell):
+    """Unless the asker says that it is one line."""
+    newline = {"key": "alt+enter"}
+    for event_id, said, more in (("a", "first\nsecond", {}), ("b", "x", ONE_LINE)):
+        router = _ask_text(shell, event_id, **more)
+        first, *rest = said.split("\n")
+        await _type_answer(shell, first, first)
+        for line in rest:
+            shell.app.inject(newline, {"text": line})
+            await wait_until(lambda: line in _screen(shell), what="the next line")
+        assert ("alt+enter newline" in _screen(shell)) is not bool(more)
+        shell.app.inject({"key": "enter"})
+        await wait_until(lambda: router.replies, what="the reply")
+        assert router.replies[0].values == {"text": said}
+        shell.interactions.answered(event_id, "submit", {"text": said})
 
 
 async def test_a_message_that_became_the_answer_is_not_called_another_ones(shell):

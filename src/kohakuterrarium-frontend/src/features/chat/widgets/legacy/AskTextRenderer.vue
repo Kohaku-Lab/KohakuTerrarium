@@ -7,8 +7,8 @@
     </div>
     <div v-if="spec.prompt" class="ui-event-prompt kt-text-body py-2">{{ spec.prompt }}</div>
     <!-- In a narrow card the buttons stand below the field, which keeps room for words. -->
-    <div v-if="!isResolved" class="flex gap-2 items-stretch flex-wrap" data-kept-typing>
-      <el-input v-model="textValue" :placeholder="spec.placeholder || t('chat.widget.replyPlaceholder')" :type="spec.multiline ? 'textarea' : 'text'" :autosize="spec.multiline ? { minRows: 3, maxRows: 12 } : false" autofocus class="flex-1 !min-w-[min(100%,12rem)]" @keydown.enter.exact.prevent="onSubmit" />
+    <div v-if="!isResolved" class="flex gap-2 items-end flex-wrap" data-kept-typing>
+      <AnswerField v-model="textValue" :placeholder="spec.placeholder || t('chat.widget.replyPlaceholder')" :rows="spec.multiline ? 3 : 1" autofocus class="flex-1 !min-w-[min(100%,12rem)]" @send="onSubmit" />
       <el-button type="primary" :disabled="!textValue.trim()" @click="onSubmit">{{ t("chat.widget.send") }}</el-button>
       <el-button @click="host.send('cancel', {})">{{ t("common.cancel") }}</el-button>
     </div>
@@ -22,9 +22,10 @@
 
 <script setup>
 import { computed, ref, watch } from "vue"
-import { ElButton, ElInput } from "element-plus"
+import { ElButton } from "element-plus"
 
 import { useResolution } from "./legacyShared.js"
+import AnswerField from "@/features/questions/AnswerField.vue"
 import { keepTypedAnswer, typedAnswer } from "@/features/questions/typedAnswers.js"
 import { useI18n } from "@/platform/i18n/i18n"
 
