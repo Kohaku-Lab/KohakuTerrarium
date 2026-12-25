@@ -26,6 +26,7 @@ from kohakuterrarium.utils.logging import (
     enable_file_logging,
     enable_stderr_logging,
     get_logger,
+    print_without_room,
     set_level,
 )
 from kohakuterrarium.utils.process_name import set_process_name
@@ -102,6 +103,7 @@ def main() -> int:
     speaks_from("server")
     set_process_name(order.process_name)
     configure_utf8_stdio(log=True)
+    print_without_room()
     enable_file_logging(order.log_name)
     set_level(order.log_level)
     if LOG_STDERR.read(False):
