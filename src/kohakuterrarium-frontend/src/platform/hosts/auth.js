@@ -75,6 +75,8 @@ export const useAuthStore = defineStore("auth", {
     /** Pending L4 login prompt: { resolve, reject } when an interceptor is
      *  awaiting login. */
     pendingLoginPrompt: null,
+    /** Whether the active host is being asked for the first time how it takes logins. */
+    learning: false,
     /** Settles once the active host has turned accounts on or off, while it does. */
     changing: null,
     /** True after the first check of a host — components can use this to
@@ -146,6 +148,12 @@ export const useAuthStore = defineStore("auth", {
       if (status === "ok") return ""
       if (status === "token" || status === "login") return status
       return this._activeKey === "_same_origin" ? "" : status
+    },
+
+    /** Whether a login is asked for over the page, on a host that also works without one. While
+     *  it is not known whether this is one, no form comes: the gate would put its own in its place. */
+    asksOverPage() {
+      return !!this.pendingLoginPrompt && !this.gate && !this.learning
     },
 
     /** The logged-in user for the active host, or ``null``.  Remote
@@ -451,11 +459,21 @@ export const useAuthStore = defineStore("auth", {
       reject(new Error("admin token prompt cancelled"))
     },
 
+    async _learnAccounts() {
+      if (this.learning) return
+      this.learning = true
+      try {
+        await this.check()
+      } finally {
+        this.learning = false
+      }
+    },
+
     /** Open the login prompt (used by AuthGate / 401 interceptor). */
     requestLogin() {
       if (this.changing) return this.changing
       // Accounts are new to this page, which then has to know how they are made.
-      if (!this.multiUserEnabled) this.check()
+      if (!this.multiUserEnabled) this._learnAccounts()
       // Without a login nothing of this host works, so the gate asks for it.
       if (this.multiUserMode === "required")
         this.statusByHost = { ...this.statusByHost, [this._activeKey]: "login" }

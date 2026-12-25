@@ -50,7 +50,7 @@ class _Endpoint:
         self.folder, self.home = folder, folder / name
         self.store = EndpointStore(self.home)
 
-    def cli(self, command, *extra, attempts=8):
+    def cli(self, command, *extra):
         starts = command in {"start", "restart"}
         completed = subprocess.run(
             [
@@ -82,9 +82,6 @@ class _Endpoint:
         result = text if command == "url" else json.loads(text)
         if completed.returncode and command != "url":
             print(command, completed.returncode, result, completed.stderr)
-        # A busy machine may need longer than ``--wait`` to start Python.
-        if starts and attempts > 1 and "its instance lock" in str(result.get("error")):
-            return self.cli("start", *extra, attempts=attempts - 1)
         return completed.returncode, result
 
     def set_up(self, *options):

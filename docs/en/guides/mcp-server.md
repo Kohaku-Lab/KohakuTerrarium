@@ -233,7 +233,7 @@ When the endpoint configuration is corrupt, `setup`, `start`, `status`, `url` an
 
 ### Local readiness and public readiness
 
-`start` returns as soon as the public address answers. If a fixed address does not answer, it returns after a few failed checks: after some seconds in `external` mode, after about 15 seconds with a tunnel program that KT starts, because the program has to connect first, and earlier if that program ends several times. It then says that the service runs on this computer but the address does not answer yet; the service keeps running and keeps checking. Without `--wait` it never waits longer than 30 seconds, or 120 with a temporary address, whose name takes some seconds to become known. With `--wait`, 1–120 seconds, it waits that whole time for the address. For example:
+`start` returns as soon as the public address answers. If a fixed address does not answer, it returns after a few failed checks: after some seconds in `external` mode, after about 15 seconds with a tunnel program that KT starts, because the program has to connect first, and earlier if that program ends several times. It then says that the service runs on this computer but the address does not answer yet; the service keeps running and keeps checking. Without `--wait` it never waits longer than 30 seconds, or 120 with a temporary address, whose name takes some seconds to become known. With `--wait`, 1–120 seconds, it waits that whole time for the address, counted from when the server is up. For example:
 
 ```powershell
 kt mcp-serve start --wait 60
@@ -258,7 +258,7 @@ Readiness-related fields in `status --json`:
 | `error` | The most recent error message, never containing the secret |
 | `home_dir` / `record_path` | The configuration environment / full path of the `connection.json` endpoint record |
 
-If the supervisor has not taken over the instance when the wait expires, the start command reaps that child process and reports an error. On slow hosts, retry with a longer `--wait`.
+The server gets a minute to come up, or as long as `--wait` says if that is longer. If it has not taken over the instance by then, the start command ends that process and reports an error.
 
 ### One address, two programs
 
