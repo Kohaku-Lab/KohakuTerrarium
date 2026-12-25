@@ -29,6 +29,7 @@ from kohakuterrarium.terrarium.multi_node.group.changes import (
     lost,
 )
 from kohakuterrarium.terrarium.multi_node.group.joined import Member
+from kohakuterrarium.terrarium.multi_node.looks import look_for
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
 from kohakuterrarium.terrarium.service.dto import CreatureInfo
 from kohakuterrarium.terrarium.service.limited import typing_as
@@ -59,6 +60,8 @@ class Reserved:
     machine: str
     parent_id: str
     name: str
+    graph_id: str
+    look: str
     at: float = field(default_factory=time.monotonic)
 
 
@@ -100,18 +103,25 @@ class HostSpawns:
     async def reserve(
         self, machine: str, *, creature_id: str, name: str, channels: list[str]
     ) -> dict[str, Any]:
-        """Hold a place for a child: its ``ticket``, or why it is ``refused``."""
+        """Hold a place and a look for a child: its ``ticket``, or why it is ``refused``."""
         async with self._group.service._cluster_lock():
-            _parts, gctx = await self._group._joined(machine, creature_id)
+            parts, gctx = await self._group._joined(machine, creature_id)
             self._count_starting(gctx)
             refusal = _refusal(gctx, name, channels)
             if refusal:
                 return {"refused": refusal}
             ticket = uuid.uuid4().hex
-            self._places[ticket] = Reserved(machine, creature_id, name)
+            graph_id = parts[0]["graph_id"]
+            look = look_for(self._group.service, graph_id)
+            held = Reserved(machine, creature_id, name, graph_id, look)
+            self._places[ticket] = held
             self._count_starting(gctx)
             size = room_below(gctx.engine, gctx.caller).in_words
-        return {"ticket": ticket, "team_size": size}
+        return {"ticket": ticket, "team_size": size, "look": look}
+
+    def looks_held(self) -> list[tuple[str, str]]:
+        """The graph and the look of every creature that is being started."""
+        return [(place.graph_id, place.look) for place in self._places.values()]
 
     def release(self, machine: str, ticket: str) -> None:
         """Give a place back: the creature runs or was not started."""
@@ -174,7 +184,8 @@ class HostSpawns:
             return held
         ordered = self._begin(machine, order_id)
         try:
-            info = await self._start(machine, creature_id, to, order)
+            dressed = {**order, "look": held["look"]}
+            info = await self._start(machine, creature_id, to, dressed)
             ordered.creature_id = info.creature_id
             if ordered.called_off:
                 await self._take_back(ordered)
@@ -261,6 +272,7 @@ class HostSpawns:
                 "parent_creature_id": creature_id,
                 "creator": Place.of(gctx.caller).to_dict(),
                 "spawn_limit": order["spawn_limit"],
+                "look": order["look"],
             }
             with typing_as(rights):
                 info = await service.service_for(to).spawn_creature(body)

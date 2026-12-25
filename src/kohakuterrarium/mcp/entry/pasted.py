@@ -22,6 +22,7 @@ from kohakuterrarium.core.config.mcp_shapes import (
     server_entries,
     words_of,
 )
+from kohakuterrarium.core.config.secrets.fields import names_secret
 from kohakuterrarium.errors import MCPConfigError
 
 try:
@@ -92,6 +93,11 @@ class Blank:
     key: str  # the name of the variable or header, or the number of the argument
     value: str
 
+    @property
+    def secret(self) -> bool:
+        """Whether a key or a login belongs there: by its name, or by what stands there."""
+        return names_secret(self.key) or names_secret(self.value)
+
 
 @dataclass(frozen=True)
 class Pasted:
@@ -101,7 +107,8 @@ class Pasted:
     blanks: list[Blank] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"servers": self.servers, "blanks": [asdict(one) for one in self.blanks]}
+        blanks = [{**asdict(one), "secret": one.secret} for one in self.blanks]
+        return {"servers": self.servers, "blanks": blanks}
 
 
 def read_pasted(text: str) -> Pasted:

@@ -155,6 +155,19 @@ class DriveManagerOps:
             },
         )
 
+    async def pause_going_on(self, creature_id: str) -> None:
+        """Pause the drives that would give the creature a turn after the user stopped it.
+
+        A turn of a drive that the user stopped pauses that drive when it settles.
+        """
+        query = DriveQuery(
+            statuses=frozenset({DriveStatus.ACTIVE}), assignee_creature_id=creature_id
+        )
+        for record in await self._repo.list_drives(query):
+            if await self._would_go_on(record):
+                await self._on_delivery_user_interrupted(record.drive_id)
+                await self._dispatcher.withdraw(record.drive_id)
+
     async def resume_user_interrupted(self, creature_id: str) -> tuple[str, ...]:
         """Reactivate and redeliver the drives a user interrupt paused.
 

@@ -8,6 +8,11 @@
     <SettingsRow :title="t('software.channel.title')" :hint="channelHint">
       <Segments :model-value="update.form.channel" :options="channelOptions" :label="t('software.channel.title')" data-test="update-channel" @update:model-value="(value) => update.edit({ channel: value })" />
     </SettingsRow>
+    <SettingsRow :title="t('software.keep.title')" :hint="t('software.keep.hint')">
+      <el-select :model-value="update.form.keepVersions" size="small" class="!w-24" data-test="update-keep" @change="(value) => update.edit({ keepVersions: value })">
+        <el-option v-for="count in keepOptions" :key="count" :value="count" :label="String(count)" />
+      </el-select>
+    </SettingsRow>
   </SettingsGroup>
 </template>
 
@@ -24,6 +29,9 @@ const props = defineProps({ update: { type: Object, required: true } })
 const { t } = useI18n()
 
 const channelOptions = computed(() => UPDATE_CHANNELS.map((value) => ({ id: value, label: t(`software.channel.${value}`) })))
+
+// A number written into the settings file is offered too.
+const keepOptions = computed(() => [...new Set([1, 2, 3, 5, props.update.form.keepVersions])].sort((a, b) => a - b))
 
 // The probe reports only the selected channel's latest release.
 const channelHint = computed(() => {

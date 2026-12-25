@@ -17,6 +17,7 @@
  *   virtual:kt-texts/studio/<language>   the topics that only the Studio app shows
  *   virtual:kt-texts/deletion/<language> the topics that only the question before a deletion shows
  *   virtual:kt-texts/modules/<language>  the words for tools and plugins, from the Python package
+ *   virtual:kt-texts/failures/<language> what KT says of a failed tool call, from the Python package
  *   virtual:kt-texts/start/en            the texts of the app the first screen can ask for
  *   virtual:kt-texts/loaders             language → loader of the same of all groups but the session, and of Element Plus's own texts, without English
  *   virtual:kt-texts/later               language → loader of all other texts, for the views opened later
@@ -47,11 +48,14 @@ const TOPICS = {
   studio: `${LOCALES}/studio`,
   deletion: `${LOCALES}/deletion`,
 }
-/** Language → keys and texts, which the terminal UI reads as well. */
-const MODULE_WORDS = posix(
-  fileURLToPath(new URL("../../kohakuterrarium/builtins/module_words", import.meta.url)),
-)
-const wordsFile = (language) => `${MODULE_WORDS}/${language}.json`
+const ofPython = (path) =>
+  posix(fileURLToPath(new URL(`../../kohakuterrarium/${path}`, import.meta.url)))
+/** Folders with a file of keys and texts per language, which the terminals read as well. */
+const SHARED = {
+  modules: ofPython("builtins/module_words"),
+  failures: ofPython("builtins/tool_words"),
+}
+const wordsFile = (folder, language) => `${SHARED[folder]}/${language}.json`
 
 /** Topics whose English comes with their page; another language has them from its start. */
 const LATER = ["settings", "gems", "accounts", "studio", "deletion"]
@@ -93,7 +97,8 @@ function textFiles(group, language, when) {
   const topics = topicFiles(TOPICS[group]).map((file) => `${file}?texts=${language}${query}`)
   if (group !== "app") return topics
   const part = when ? `?when=${when}` : ""
-  return [`${mainFile(language)}${part}`, `${PREFIX}modules/${language}${part}`, ...topics]
+  const shared = Object.keys(SHARED).map((folder) => `${PREFIX}${folder}/${language}${part}`)
+  return [`${mainFile(language)}${part}`, ...shared, ...topics]
 }
 
 const importAll = (files) => `Promise.all([${files.map((file) => `import("${file}")`).join(", ")}])`
@@ -246,22 +251,23 @@ export function texts({ first = null } = {}) {
     },
     configureServer(server) {
       const reload = (file) => {
-        const dirs = [...Object.values(TOPICS), MODULE_WORDS]
+        const dirs = [...Object.values(TOPICS), ...Object.values(SHARED)]
         if (!dirs.some((dir) => posix(file).startsWith(`${dir}/`))) return
         server.moduleGraph.invalidateAll()
         server.ws.send({ type: "full-reload" })
       }
-      server.watcher.add(MODULE_WORDS)
+      server.watcher.add(Object.values(SHARED))
       server.watcher.on("add", reload).on("unlink", reload)
       server.watcher.on("change", (file) => file.endsWith(".json") && reload(file))
     },
     load(id) {
       if (!id.startsWith(`\0${PREFIX}`)) return null
       const name = id.slice(PREFIX.length + 1)
-      const words = /^modules\/([\w-]+)/.exec(name)?.[1]
-      if (LANGUAGES.includes(words)) {
-        this.addWatchFile(wordsFile(words))
-        return `export default ${readFileSync(wordsFile(words), "utf8")}`
+      const [, folder, language] = /^(\w+)\/([\w-]+)/.exec(name) ?? []
+      if (SHARED[folder] && LANGUAGES.includes(language)) {
+        const file = wordsFile(folder, language)
+        this.addWatchFile(file)
+        return `export default ${readFileSync(file, "utf8")}`
       }
       const code = virtualModule(name, Boolean(first))
       if (code === null) this.error(`unknown texts: ${id.slice(1)}`)

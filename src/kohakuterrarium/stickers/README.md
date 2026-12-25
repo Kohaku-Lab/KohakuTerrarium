@@ -13,8 +13,8 @@ Pictures that stand for a mood. In a message a sticker is only its words,
 | `offer.py` | KT's own pack: where it is, its checksum, fetching it |
 
 KT's own pack is not in the repository. `scripts/stickers/build.py PICTURES OUT` makes the
-zip from the pictures, `kohaku.yaml` (who is on each, its words) and `moods.yaml` (the words
-of each mood), and prints the size and checksum for `offer.py`.
+zip from the pictures, `kohaku.yaml` (who is on each, its words), `moods.yaml` (the words
+of each mood) and `names.yaml` (who is no figure of KT), and prints the size and checksum for `offer.py`.
 
 The user picks an exact sticker, so only the exact words of one are drawn or sent as a
 picture. A Gems writes a mood: `studio/gems/talk/prompt.py` tells it so while there is a

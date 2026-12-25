@@ -222,7 +222,7 @@ def _one_row(parts: list[Row]) -> Row:
         "owners": _union(parts, "owners"),
         **{
             key: [one for part in parts for one in part.get(key) or ()]
-            for key in ("questions", "stopped_drives")
+            for key in ("questions", "stopped_drives", "cut_off")
         },
         "last_active": max(str(one.get("last_active") or "") for one in parts),
         "last_turn_failed": any(one.get("last_turn_failed") for one in parts),

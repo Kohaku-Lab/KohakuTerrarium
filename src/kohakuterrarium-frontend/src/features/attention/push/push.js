@@ -61,6 +61,8 @@ const WORDS = {
   waitingBody: "attention.notify.waitingBody",
   waitingBodySummary: "attention.notify.waitingBodySummary",
   allowTool: "chat.widget.allowTool",
+  cutOffBody: "node.cutOff.told",
+  cutOffMany: "node.cutOff.toldMany",
   completedTitle: "attention.notify.completedTitle",
   completedBody: "attention.notify.completedBody",
   completedBodySummary: "attention.notify.completedBodySummary",

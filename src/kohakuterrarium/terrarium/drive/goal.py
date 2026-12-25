@@ -37,7 +37,7 @@ BUDGET_OF: dict[str, str] = {
 BUDGET_KEYS: tuple[str, ...] = tuple(BUDGET_OF.values())
 
 DEFAULT_COMPLETION_POLICY = "self_propose"
-DEFAULT_AUTONOMY = "manual"
+DEFAULT_AUTONOMY = "continue_when_ready"
 
 
 class GoalSpecError(ValueError):
@@ -198,6 +198,16 @@ class GoalDriveRegistration:
         except GoalSpecError as exc:
             raise DriveValidationError(str(exc)) from exc
 
+    def fill_spec(
+        self, spec: dict[str, Any], before: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """The spec with its autonomy written down: that of ``before`` for a change."""
+        if "autonomy" in spec:
+            return spec
+        if before is None:
+            return {**spec, "autonomy": DEFAULT_AUTONOMY}
+        return {**spec, "autonomy": before.get("autonomy", "manual")}
+
     def validate_transition(self, before: Any, proposal: Any, context: Any) -> None:
         return None
 
@@ -218,6 +228,7 @@ class GoalDriveRegistration:
     ) -> Readiness:
         """Compute readiness from autonomy mode and consumed budgets."""
         spec = self._spec(drive)
+        # A stored goal without the field was created with one turn per wake.
         if spec.get("autonomy") != "continue_when_ready":
             # Manual goals receive one initial opportunity and require an
             # authorized wake before any continuation.
