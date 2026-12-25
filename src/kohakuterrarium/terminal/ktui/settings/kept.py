@@ -14,6 +14,7 @@ from kohakuterrarium.llm.codex.image.budget import (
     global_image_count,
     save_image_count,
 )
+from kohakuterrarium.llm.pictures.choice import get_last_pictures, get_picture_model
 from kohakuterrarium.llm.profiles.compaction.idle import (
     DEFAULT_TOKENS,
     get_compact_when_idle,
@@ -21,6 +22,9 @@ from kohakuterrarium.llm.profiles.compaction.idle import (
 )
 from kohakuterrarium.studio.identity import node_settings as node
 from kohakuterrarium.studio.identity import session_summary
+from kohakuterrarium.studio.identity.llm.pictures import (
+    change_settings as change_pictures,
+)
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.terrarium.attention import settings as attention
@@ -45,6 +49,7 @@ PICTURES = "pictures"
 PROCESS = "process"
 LOGS = "logs"
 IDLE = "idle"
+DRAWING = "drawing"
 MEDIA = "media"
 
 _IMAGE_FILE = "/api/settings/config-files/image-context/content"
@@ -137,6 +142,14 @@ _GROUPS = {
         lambda: {"tokens": get_compact_when_idle(), "default": DEFAULT_TOKENS},
         lambda values: set_compact_when_idle(values["tokens"]),
         **_route("compact-idle"),
+    ),
+    DRAWING: _Group(
+        lambda: {
+            "model": get_picture_model(),
+            "last_pictures": get_last_pictures(),
+        },
+        change_pictures,
+        **_route("pictures"),
     ),
     # Changed by ``converter.py``: it is downloaded or deleted, not set.
     MEDIA: _Group(

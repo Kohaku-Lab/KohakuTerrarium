@@ -85,6 +85,7 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
                 "get_codex_token",
                 "get_compact_model",
                 "get_default_model",
+                "get_pictures",
                 "get_session_summary",
             ),
             always,

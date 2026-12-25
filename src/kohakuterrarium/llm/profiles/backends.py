@@ -280,7 +280,7 @@ def _built_in_providers() -> dict[str, LLMBackend]:
             name="grok-subscription",
             backend_type="grok-subscription",
             provider_name="grok-subscription",
-            provider_native_tools=["grok_image_gen", "video_gen"],
+            provider_native_tools=["image_gen", "video_gen"],
         ),
         "openai": LLMBackend(
             name="openai",

@@ -58,7 +58,7 @@ from kohakuterrarium.bootstrap.llm import (
     _create_from_profile,
     create_llm_from_profile_name,
 )
-from kohakuterrarium.builtins.tools.media.grok_image_gen import GrokImageGenTool
+from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.output import normalize_tool_result
@@ -89,6 +89,7 @@ from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.grok.auth import GROK_CLI_BASE_URL, GrokToken, GrokTokens
 from kohakuterrarium.llm.grok.image_gen import GrokImageClient
 from kohakuterrarium.llm.grok.media import GrokMediaClient
+from kohakuterrarium.llm.pictures import draw as drawing
 from kohakuterrarium.llm.message import (
     AssistantMessage,
     FilePart,
@@ -2061,7 +2062,9 @@ class TestLlmIntegration:
         )
         monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: tmp_path)
         media = GrokMediaClient(transport=httpx.MockTransport(respond))
-        tool = GrokImageGenTool(client=GrokImageClient(media=media))
+        client = GrokImageClient(media=media)
+        monkeypatch.setattr(drawing, "GrokImageClient", lambda: client)
+        tool = get_builtin_tool("grok_image_gen")
         generated = await tool.execute({"prompt": "a red square"})
         assert generated.success
         store = SessionStore(tmp_path / "media.kohakutr")

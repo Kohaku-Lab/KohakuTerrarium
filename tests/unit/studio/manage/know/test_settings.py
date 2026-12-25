@@ -113,6 +113,7 @@ ROUTES = {
     "/api/settings/mcp": "mcp",
     "/api/settings/media": "computer-places",
     "/api/settings/module-defaults": "modules",
+    "/api/settings/pictures": "picture-model",
     "/api/settings/node": "node",
     "/api/settings/profiles": "models",
     "/api/settings/session-summary": "session-summary",
@@ -544,6 +545,10 @@ CHANGES = {
     "compaction-model": (
         {"model": "acme/cheap", "when_idle": "on"},
         {"when_idle": "perhaps"},
+    ),
+    "picture-model": (
+        {"model": "gemini/gemini-nano-banana-3", "last_pictures": 3},
+        {"last_pictures": 40},
     ),
     "modules": ({"name": "permgate", "on": False}, {"name": "nothing", "on": True}),
     "mcp": ({"add": {"name": "files", "command": "srv"}}, {"add": {"name": "x"}}),

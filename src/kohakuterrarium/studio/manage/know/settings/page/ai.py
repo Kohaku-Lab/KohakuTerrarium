@@ -4,6 +4,13 @@ from collections import defaultdict
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.llm.pictures.choice import (
+    CREATURE_DECIDES,
+    get_last_pictures,
+    get_picture_model,
+    list_pictures,
+    usual,
+)
 from kohakuterrarium.llm.presets.own_prices import known_price
 from kohakuterrarium.llm.profiles.backends import is_subscription
 from kohakuterrarium.llm.profiles.compaction.idle import get_compact_when_idle
@@ -100,6 +107,32 @@ def _compactions(here: Here) -> str:
     tokens = get_compact_when_idle()
     idle = f"from {tokens} tokens on" if tokens else "off"
     return f"{_compaction_model()}; while a creature is idle: {idle}"
+
+
+def _pictures(here: Here) -> str:
+    chosen, first = get_picture_model(), usual()
+    last = get_last_pictures()
+    going = "as each creature decides" if last == CREATURE_DECIDES else str(last)
+    if chosen:
+        works = {one.selector for one in list_pictures() if one.available}
+        said = chosen if chosen in works else f"{chosen} (not usable now)"
+    else:
+        said = f"none chosen, so {first} draws" if first else "no service that draws"
+    return f"{said}; last pictures that go along: {going}"
+
+
+def _picture_models(here: Here) -> list[str]:
+    """Every picture model by provider, with whether it can be used."""
+    groups: dict[str, list[str]] = defaultdict(list)
+    usable = {}
+    for one in list_pictures():
+        usable.setdefault(one.provider, one.available)
+        groups[one.provider].append(one.model)
+    return [
+        f"{provider} ({'usable' if usable[provider] else 'no sign-in or key'}): "
+        + ", ".join(names)
+        for provider, names in groups.items()
+    ]
 
 
 def _compaction_model() -> str:
@@ -256,6 +289,18 @@ ENTRIES = (
         matters_in=("cost",),
         write=running.COMPACTIONS,
         cards=("compact-idle",),
+    ),
+    setting(
+        "models",
+        "picture-model",
+        "The model that draws when a creature makes a picture, and how many of the last "
+        "pictures go along with each request.",
+        _pictures,
+        "models-and-keys",
+        more=_picture_models,
+        words=("image", "image_gen", "draw", "nano banana", "gpt-image", "reference"),
+        matters_in=("cost", "creatures"),
+        write=running.PICTURES,
     ),
     setting(
         "mcp",

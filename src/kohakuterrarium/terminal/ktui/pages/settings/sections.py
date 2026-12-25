@@ -253,7 +253,21 @@ def _model(source: Source, entry: "Entry") -> Reading:
     current = model_id(entry.agent)
     value = short(current or entry.view.usage.model) or say("no model")
     listed = source.shell.models.listed(entry)
-    return _model_reading(source, value, listed, current)
+    reading = _model_reading(source, value, listed, current)
+    reading.rows[:0] = _drawing(source, entry)
+    return reading
+
+
+def _drawing(source: Source, entry: "Entry") -> list[Row]:
+    """The model that draws, for a creature with the tool for it."""
+    draws = source.shell.draws
+    if absence_of(entry.creature) is not None:
+        return []
+    if draws.now(entry) is None:
+        draws.look(entry)
+    said = draws.words(entry)
+    label = say("Model for pictures")
+    return [Row(label, said, action="draws", enter="choose")] if said else []
 
 
 # -- this session -------------------------------------------------------
@@ -440,7 +454,10 @@ SECTIONS = (
         _model,
         listed="models",
         whose=True,
-        seen=lambda source, entry: model_id(entry.agent),
+        seen=lambda source, entry: (
+            model_id(entry.agent),
+            source.shell.draws.now(entry),
+        ),
     ),
     Section(
         BEFORE,
