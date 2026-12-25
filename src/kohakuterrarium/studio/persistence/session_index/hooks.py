@@ -210,6 +210,14 @@ class SessionIndexHook:
             else:
                 self._start_timer_locked()
 
+    def follows(self, store: SessionStore) -> bool:
+        """Whether it keeps the row of ``store`` now."""
+        return self._attached and self._store is store
+
+    def changed(self) -> None:
+        """Something the row shows changed without an event, as who is in the session."""
+        self._on_event()
+
     def flush(self) -> None:
         """Wait for a snapshot requested after this barrier was entered."""
         with self._lock:
