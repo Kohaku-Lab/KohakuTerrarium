@@ -17,6 +17,7 @@ from kohakuterrarium.studio.persistence.session_index.reconcile import (
 from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.found_at import found_at
 
 logger = get_logger(__name__)
 
@@ -72,12 +73,14 @@ def reconcile_guarded(
     So a burst costs at most two scans of the folder, and each caller still gets the
     changes that made it ask. ``full_rescan`` reads everything again.
 
-    While the files are read behind the lists that are shown nobody waits for it.
+    While the files are read behind the lists that are shown nobody waits for it. That,
+    and a file that is just being made, are told with ``found_at``.
 
     A pass that failed leaves no scan to go by. One that left out the files of
     ``running`` sessions (see ``reconcile``) did not bring up the whole index.
     """
     if index.reads_behind and not full_rescan:
+        found_at()
         return
     key = file_key(session_dir)
     with _folders_lock:
@@ -100,6 +103,8 @@ def reconcile_guarded(
             # The new sessions are in the list this request gives.
             folder.scans += 1
             report = reconcile(index, session_dir, running=running)
+        if report.aborted or report.in_the_making:
+            found_at()
         if report.aborted:
             return
         if not running:

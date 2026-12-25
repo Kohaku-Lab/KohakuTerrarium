@@ -98,6 +98,7 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.found_at import found_at
 
 logger = get_logger(__name__)
 router = Router()
@@ -631,6 +632,7 @@ async def _turns_here(service: TerrariumService) -> dict[str, list]:
     try:
         creatures = await asyncio.wait_for(service.list_creatures(), SOON_SECONDS)
     except Exception:
+        found_at()
         return {}
     return _turns_of(service, creatures)
 
@@ -783,6 +785,7 @@ async def open_session_rows(
         silent = await _attach_turns(service, rows)
     except Exception:
         logger.warning("Failed to attach open session turns", exc_info=True)
+        found_at()
         for row in rows:
             if row["is_live"]:
                 row["turn"], row["waiting"], row["asks"] = None, [], []

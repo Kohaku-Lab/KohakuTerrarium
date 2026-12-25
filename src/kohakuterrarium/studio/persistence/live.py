@@ -6,7 +6,7 @@ their sessions this machine has mirrored files.
 """
 
 import asyncio
-import time
+import math
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -22,6 +22,7 @@ from kohakuterrarium.terrarium.multi_node.own.held_up import unless_held_up
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.found_at import found_at, moment, reading
 
 logger = get_logger(__name__)
 
@@ -111,6 +112,9 @@ class _LastFacts:
     """What a node process said last of its sessions, and the question under way."""
 
     facts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # When the question was asked that ``facts`` answer, and when the last one was.
+    as_of: float = -math.inf
+    asked_at: float = -math.inf
     asking: asyncio.Task | None = None
     # What it had reported of each session when that question was asked, and the
     # reports that a list has waited for.
@@ -118,8 +122,17 @@ class _LastFacts:
     waited_for: dict[str, KnownGraph] = field(default_factory=dict)
 
     def ask(self, service: Any, node: str, reported: dict[str, KnownGraph]) -> None:
-        self.asked_with = reported
+        self.asked_with, self.asked_at = reported, moment()
         self.asking = asyncio.create_task(_ask_for_facts(service, node, self))
+
+    async def wait_until(self, when: float) -> None:
+        """Wait for the answer to the question under way, up to the moment ``when``."""
+        await asyncio.wait({self.asking}, timeout=max(0.0, when - moment()))
+
+    def told(self, directory: OwnDirectory) -> dict[str, dict[str, Any]]:
+        """The last answer, with what the node reported since of others."""
+        found_at(self.as_of)
+        return _with_reported(self.facts, directory)
 
 
 def _same(some: dict[str, KnownGraph], others: dict[str, KnownGraph]) -> bool:
@@ -135,7 +148,8 @@ async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
     """``sessions.live_facts`` of that node; nothing when there is none.
 
     A node process that is held up or stopped holds up no list: then it is what it said
-    last. It gets a little longer once for each change it reports.
+    last, which :func:`found_at` tells. It gets a little longer once for each change it
+    reports.
     """
     node = files_node(service)
     if node is None:
@@ -150,23 +164,24 @@ async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
     if last.asking is None or last.asking.done():
         last.ask(service, node, reported)
     elif directory.is_held_up or (known and not changed):
-        # It has not answered the last one who asked.
-        return _with_reported(last.facts, directory)
+        # Lists that are read together wait for one answer, those after them no more.
+        await last.wait_until(last.asked_at + KNOWN_SECONDS)
+        return last.told(directory)
     if directory.is_held_up:
         patience = KNOWN_SECONDS
     elif not known:
         patience = NEW_SECONDS
     else:
         patience = CHANGED_SECONDS if changed else KNOWN_SECONDS
-    until = time.monotonic() + patience
-    await asyncio.wait({last.asking}, timeout=patience)
+    until = moment() + patience
+    await last.wait_until(until)
     if changed:
         if last.asking.done() and not _same(last.asked_with, reported):
             # That question was asked before the change.
             last.ask(service, node, reported)
-        await asyncio.wait({last.asking}, timeout=max(0.0, until - time.monotonic()))
+        await last.wait_until(until)
         last.waited_for = reported
-    return _with_reported(last.facts, directory)
+    return last.told(directory)
 
 
 def _with_reported(
@@ -184,8 +199,11 @@ def _reported(directory: OwnDirectory, graph_id: str) -> dict[str, Any]:
 
 
 async def _ask_for_facts(service: Any, node: str, last: _LastFacts) -> None:
+    asked_at = last.asked_at
     try:
-        last.facts = await service.node_call("sessions.live_facts", node=node)
+        with reading() as this:
+            last.facts = await service.node_call("sessions.live_facts", node=node)
+        last.as_of = min(asked_at, this.as_of)
     except Exception as exc:
         logger.debug("the node did not say what its sessions are", error=str(exc))
 

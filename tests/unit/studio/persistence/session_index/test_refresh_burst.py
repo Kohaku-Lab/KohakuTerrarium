@@ -1,6 +1,9 @@
 """Many who ask for a fresh list at once are answered by few looks at the folder."""
 
+import math
+import os
 import threading
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -8,6 +11,7 @@ import pytest
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import reconcile, refresh
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
+from kohakuterrarium.utils.timing.found_at import reading
 
 
 @pytest.fixture
@@ -52,7 +56,7 @@ def test_who_waits_is_content_with_a_look_begun_after_it_asked(
         if looks == "raise":
             raise RuntimeError("the disk is away")
         failed = looks == "find no folder"
-        return SimpleNamespace(went_on=[], aborted=failed, scan=None)
+        return SimpleNamespace(went_on=[], in_the_making=[], aborted=failed, scan=None)
 
     monkeypatch.setattr(refresh, "reconcile", look)
 
@@ -128,5 +132,22 @@ def test_who_waits_takes_over_a_scan_and_keeps_what_came_after_it(
             thread.join(5)
         assert index.names() == {"first", "second", "late"}
         assert len(scans) == 2
+    finally:
+        index.close()
+
+
+def test_a_file_that_may_be_in_the_making_is_told_as_not_judged_yet(tmp_path):
+    """Its row comes by the time alone, so who follows the list has to look again."""
+    index = SessionIndex(tmp_path / "index.kvault")
+    file = tmp_path / "torn.kohakutr"
+    file.write_bytes(b"no session")
+    try:
+        seen = []
+        for age in (0, 60):
+            os.utime(file, (time.time() - age,) * 2)
+            with reading() as this:
+                refresh.reconcile_guarded(tmp_path, index, full_rescan=False)
+            seen.append((this.as_of == -math.inf, index.count()))
+        assert seen == [(True, 0), (False, 1)]
     finally:
         index.close()

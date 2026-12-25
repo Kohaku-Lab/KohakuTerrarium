@@ -5,12 +5,15 @@ one that names the ``mark`` of an earlier answer gets the rows that differ since
 """
 
 import asyncio
+import math
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Hashable
 from itertools import count
 from typing import Any
 from weakref import WeakKeyDictionary
+
+from kohakuterrarium.utils.timing.found_at import found_at, reading
 
 Row = dict[str, Any]
 
@@ -40,6 +43,8 @@ class OpenList:
         self._readings = count(1)
         self._newest = 0
         self._read_at = float("-inf")
+        # The moment whose state the rows have for certain.
+        self._as_of = -math.inf
         self._now: asyncio.Task | None = None
         self._next: asyncio.Task | None = None
 
@@ -60,13 +65,14 @@ class OpenList:
         so many seconds.
 
         A reading that began before the call may lack what the caller did, so callers
-        wait for the next one, together.
+        wait for the next one, together. A reading of somebody else is told as what
+        it is, see :func:`found_at`.
         """
-        if time.monotonic() - self._read_at < within:
-            return
-        if self._next is None:
-            self._next = asyncio.create_task(self._turn(read, self._now))
-        await asyncio.shield(self._next)
+        if time.monotonic() - self._read_at >= within:
+            if self._next is None:
+                self._next = asyncio.create_task(self._turn(read, self._now))
+            await asyncio.shield(self._next)
+        found_at(self._as_of)
 
     async def _turn(
         self, read: Callable[[], Awaitable[list[Row]]], before: asyncio.Task | None
@@ -75,17 +81,20 @@ class OpenList:
             await asyncio.wait([before])
         self._now, self._next = self._next, None
         began = self.begin()
-        self.take(await read(), began)
+        with reading() as this:
+            rows = await read()
+        self.take(rows, began, as_of=this.as_of)
 
     def begin(self) -> int:
         """The number of a reading that begins now, for :meth:`take`."""
         return next(self._readings)
 
-    def take(self, rows: list[Row], began: int) -> None:
+    def take(self, rows: list[Row], began: int, *, as_of: float = -math.inf) -> None:
         """Put in what reading ``began`` found; one overtaken by a later one is left."""
         if began < self._newest:
             return
         self._newest, self._read_at = began, time.monotonic()
+        self._as_of = as_of
         fresh = {str(row["id"]): row for row in rows}
         differ = [
             key

@@ -48,6 +48,10 @@ over to `studio/attach/` or to the service.
   (whether a folder is there); one without `of` is read on every beat. `RUNS` is a number that
   the node process counts up (`machines/node/stirring.py`); while other machines are
   connected, or a request is worked on, nobody can tell and every beat reads.
+- A finding is the stamp and the marks it stands for, one value (`Found`). What gives a list
+  something it knew before, because another window has just read it or a process does not
+  answer in time, calls `found_at` (`utils/timing/found_at.py`): such a finding has no marks,
+  and the next beat reads again.
 - A new list that pages show gets a kind there, read by the function its route uses. The
   stamp must be the same for the same content, also after a restart of the server: a page
   that comes back reads only the lists with another stamp.
