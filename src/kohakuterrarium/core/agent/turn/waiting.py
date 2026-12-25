@@ -7,7 +7,7 @@ shown as waiting; it moves into the conversation when a turn takes it.
 import asyncio
 from typing import Any
 
-import kohakuterrarium.session.channel_activity as channel_activity
+import kohakuterrarium.session.store.records.channel_activity as channel_activity
 from kohakuterrarium.core.agent.turn.later import LATER, is_later
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.channel import quoted

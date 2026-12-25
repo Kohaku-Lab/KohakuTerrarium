@@ -38,9 +38,11 @@ class _Reader(ScriptedLLM):
     def __init__(self) -> None:
         super().__init__(["ok"])
         self.read: dict[str, int] = {}
+        self.given = ""
 
     async def chat(self, messages, **kwargs):
         call = self.call_count
+        self.given = str(self._normalize_messages(messages))
         for text in re.findall(r"M\d+", str(self._normalize_messages(messages))):
             self.read.setdefault(text, call)
         async for piece in super().chat(messages, **kwargs):
@@ -92,10 +94,14 @@ async def test_a_team_reads_what_is_for_it_at_once_and_the_rest_later(tmp_path):
         # The user names nobody and nobody was active: it is for everyone.
         await say("M1 good morning")
         await read("M1", *NAMES)
+        # Each is told who else has it, as several may take up the same work.
+        told = "(Big Cem and ann read this now too.)"
+        assert told in models["ben"].given
 
         # A name wakes that one alone, however it is written.
         await say("M2 @Ben look at it, not a@all.example", ann)
         await read("M2", "ben")
+        assert models["ben"].given.count("this now too") == 1
         await wait_until(lambda: _waits(cem) == ["M2"])
 
         # Without a name it is for nobody at once; its words take along nobody.

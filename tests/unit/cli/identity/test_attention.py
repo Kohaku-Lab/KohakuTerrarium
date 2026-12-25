@@ -5,7 +5,7 @@ import argparse
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api.routes.identity.attention import router
+from kohakuterrarium.api.routes.identity.teams.attention import router
 from kohakuterrarium.cli.config.config import config_cli
 from kohakuterrarium.cli.parser.config import add_config_subparser
 from kohakuterrarium.core.config.attention import AttentionRule

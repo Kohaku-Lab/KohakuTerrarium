@@ -30,6 +30,12 @@ the text names or answers somebody unknown here. The machine that receives it th
 again for its own listeners. Machines tell each other their listeners with the message
 `listeners` (`machines/answers/terrarium/listeners.py`).
 
+## Who reads it too
+
+Under a message that names nobody, each creature that reads it at once finds the names of
+the others that do ("scout and writer read this now too"). One that reads alone, or later,
+finds nothing (`also_read_by` in `stamp.py`, `channel_text.py`).
+
 ## Somebody waits for it
 
 A creature whose creator still waits for its answer has nothing else to do between two
