@@ -258,6 +258,8 @@ Query 参数：
 | `creature` | str |（无）| 只列有这个名字的生物的会话。 |
 | `gems` | bool | `true` | `false` 会略过 Gems 自己住的会话。 |
 | `refresh` | bool | `false` | 强制重建索引。 |
+| `hidden` | bool | `true` | `false` 会略过用户隐藏、而且没有在运行也没有在提问的会话。 |
+| `pinned_first` | bool | `false` | 置顶的会话排在前面，其中的顺序照要求的排序。 |
 | `project` | str | （无） | 只列这个项目 id 的会话（见 [项目](#项目-projects)）；`none` = 没有工作文件夹的会话。 |
 
 Response：
@@ -286,6 +288,14 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 或 `null`。启用多用户验证时，列表只读取当前用户自己的会话目录。
 
 有 `search` 时，回应带有 `unread`：还有几个会话说过的话没有读过；用 `read=true` 再问，直到它是 0。因为说过的话而找到的行带有 `said`：`{"text", "agent", "turn"}`，也就是那个地方，否则是 `null`。
+
+`hidden=false` 时，响应带有 `hidden`：因此略过了几个会话。
+
+### `GET`、`PUT /api/sessions/marks`
+
+当前用户置顶与隐藏的会话，以名称表示：`{"pinned": [str, ...], "hidden": [str, ...]}`。两者都返回它。
+
+- `PUT` 的 Body：`{"names": [str, ...], "pinned": bool, "hidden": bool}`。只会改变有送出的字段。分布在多台机器上的会话，要给出所有部分的名称。
 
 ### `GET /api/sessions/choices`
 

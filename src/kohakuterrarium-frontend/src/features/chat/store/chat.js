@@ -7731,10 +7731,11 @@ const _chatStoreOptions = {
       return this.processingByTab[tab] === true && _historyPageMap(this).get(tab)?.kind === "live"
     },
 
-    async prefetchOlderHistory(tab) {
+    /** Read the page before what is there, or on to the one with a record that `until` wants. */
+    async prefetchOlderHistory(tab, until = null) {
       const live = this._readsOlderHistoryLive(tab)
       return (
-        _historyPageMap(this).get(tab)?.prefetchOlder({ live }) ?? {
+        _historyPageMap(this).get(tab)?.prefetchOlder({ live, until }) ?? {
           discarded: false,
           cached: false,
         }

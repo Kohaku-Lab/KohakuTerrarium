@@ -13,7 +13,8 @@ _PARTS = re.compile(r"[^\W_]+")
 def found(entries: Iterable[Entry], query: str) -> list[Entry]:
     """The entries ``query`` finds: every word has to be in one. A name beats what is said
     about it; equals keep the order they came in. A leading ``/`` lists commands only; a word
-    after the command is its own, so then only that command is left."""
+    after the command is its own, so then only that command is left. Without a word all
+    are there but those ``apart``."""
     query = query.lstrip().casefold()
     if query.startswith(SLASH):
         entries = [e for e in entries if e.kind == COMMAND]
@@ -24,7 +25,7 @@ def found(entries: Iterable[Entry], query: str) -> list[Entry]:
     words = query.split()
     query = query.rstrip()
     if not words:
-        return list(entries)
+        return [e for e in entries if not e.apart]
     ranked = [(_rank(e, query, words), e) for e in entries]
     kept = [(rank, e) for rank, e in ranked if rank is not None]
     return [e for _, e in sorted(kept, key=lambda pair: pair[0])]

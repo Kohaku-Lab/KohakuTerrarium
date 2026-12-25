@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Collection, Iterable
 from contextlib import suppress
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +36,11 @@ from kohakuterrarium.studio.manage.views import (
     read_again,
     sessions,
 )
-from kohakuterrarium.studio.persistence.projects import session_scope
+from kohakuterrarium.studio.persistence.projects import (
+    marks_now,
+    out_of_sight,
+    session_scope,
+)
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.session_index.only import Only
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
@@ -401,8 +406,19 @@ def _saved_lines(
     """
     index = saved_sessions(reach)
     view, locations = session_scope(index, project, user_id=reach.user_id)
+    marks = marks_now(index, reach.user_id)
+    only, put_away = Only(since=since), 0
+    if not search and marks.hidden:
+        rows = index.matching(locations=locations, only=only)
+        away = out_of_sight(marks.hidden, rows, ())
+        put_away = sum(row["name"] in away for row in rows)
+        only = replace(only, without=away)
     page = index.list(
-        search=search, limit=LISTED, locations=locations, only=Only(since=since)
+        search=search,
+        limit=LISTED,
+        locations=locations,
+        only=only,
+        first=() if search else marks.pinned,
     )
     lines, passed = [], 0
     for row in page.rows:
@@ -417,9 +433,15 @@ def _saved_lines(
         on = _on(normalize_node(row.get("node_id")))
         where = f" [{place['name']}{on}]" if place.get("name") else ""
         when = minute(str(row.get("last_active") or ""))
-        lines.append(f'{row["name"]} "{title}"{where} {when}: {about}')
+        flags = (("pinned", marks.pinned), ("hidden", marks.hidden))
+        marked = "".join(f" ({flag})" for flag, names in flags if row["name"] in names)
+        lines.append(f'{row["name"]} "{title}"{marked}{where} {when}: {about}')
     if (more := page.total - passed - len(lines)) > 0:
         lines.append(f"({more} more; search for words to find them)")
+    if put_away:
+        lines.append(
+            f"({put_away} more that the user put away; a search finds them, too)"
+        )
     return lines
 
 

@@ -68,6 +68,8 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("GET", "/export"): {},
     ("GET", "/file"): {},
     ("GET", "/diff"): {"params": {"other": "mine-too"}},
+    ("GET", "/questions/since"): {},
+    ("POST", "/questions/{question}/decline"): {"path": "/questions/q/decline"},
     ("GET", "/drives"): {},
     ("GET", "/subagents"): {},
     ("GET", "/subagents/conversation"): {

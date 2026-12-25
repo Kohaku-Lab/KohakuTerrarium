@@ -1099,6 +1099,18 @@ export const sessionAPI = {
     return data
   },
 
+  /** The names of the sessions the user `pinned`, and of those put away (`hidden`). */
+  async getMarks() {
+    const { data } = await api.get("/sessions/marks")
+    return data
+  },
+
+  /** Set `pinned` or `hidden` of the sessions `names`; answers with all marks. */
+  async setMarks(names, changes) {
+    const { data } = await api.put("/sessions/marks", { names, ...changes })
+    return data
+  },
+
   /** How far the server's first look at its session files is, or null. */
   async indexReading() {
     const { data } = await api.get("/sessions/reading")
@@ -1203,8 +1215,12 @@ export const sessionAPI = {
     creature = "",
     gems = true,
     read = false,
+    hidden = true,
+    pinnedFirst = false,
   } = {}) {
     const params = { limit, offset }
+    if (!hidden) params.hidden = false
+    if (pinnedFirst) params.pinned_first = true
     if (after) params.after = after
     if (before) params.before = before
     if (creature) params.creature = creature
