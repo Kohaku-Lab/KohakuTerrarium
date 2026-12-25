@@ -551,6 +551,12 @@ export default {
   "chat.given.sound": "{name}：このモデルは音を聞けません。名前、場所、長さ、音量が届きます。",
   "chat.given.frames": "{name}：このモデルは動画を見られません。そこから取り出した画像が届きます。",
   "chat.given.video": "{name}：このモデルは動画を見られません。名前、場所、長さが届きます。",
+  "chat.given.heard": "{name}：クリーチャーは最初の {time} を聞き、必要なら続きを再生します。",
+  "chat.given.watched": "{name}：クリーチャーは最初の {time} を見て、必要なら続きを再生します。",
+  "chat.given.crowded":
+    "{name}：このモデルにはこれ以上画像が入りません。クリーチャーが自分で開きます。",
+  "chat.given.few":
+    "{name}：このモデルに一度に入る PDF は {count} ページまでです。必要なら続きを読みます。",
   "chat.given.pages": "{name}：長い PDF では、クリーチャーは必要なページだけを読みます。",
   "chat.given.rest": "{name}：クリーチャーには冒頭が届き、必要なら続きを読みます。",
   "chat.given.content": "{name}：クリーチャーには名前と場所が届き、必要なものを自分で開きます。",

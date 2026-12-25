@@ -1485,6 +1485,36 @@ WORDS = {
         "{name}: 이 모델은 동영상을 볼 수 없어 이름, 위치, 길이를 받습니다",
         "{name}: dieses Modell sieht keine Videos; es bekommt Name, Ort und Länge",
     ),
+    "{name}: the creature hears the first {time} and plays more where it needs to": (
+        "{name}：生物會聽到前 {time}，需要時再往下播放",
+        "{name}：生物会听到前 {time}，需要时再往下播放",
+        "{name}：クリーチャーは最初の {time} を聞き、必要なら続きを再生します",
+        "{name}: 크리처는 처음 {time}을 듣고, 필요하면 이어서 재생합니다",
+        "{name}: die Kreatur hört die ersten {time} und spielt weiter, wo sie es braucht",
+    ),
+    "{name}: the creature watches the first {time} and plays more where it needs to": (
+        "{name}：生物會看到前 {time}，需要時再往下播放",
+        "{name}：生物会看到前 {time}，需要时再往下播放",
+        "{name}：クリーチャーは最初の {time} を見て、必要なら続きを再生します",
+        "{name}: 크리처는 처음 {time}을 보고, 필요하면 이어서 재생합니다",
+        "{name}: die Kreatur sieht die ersten {time} und spielt weiter, wo sie es braucht",
+    ),
+    "{name}: this model has no room for more pictures; the creature opens it itself": (
+        "{name}：這個模型放不下更多圖片，由生物自己打開",
+        "{name}：这个模型放不下更多图片，由生物自己打开",
+        "{name}：このモデルにはこれ以上画像が入りません。クリーチャーが自分で開きます",
+        "{name}: 이 모델에는 이미지가 더 들어가지 않아 크리처가 직접 엽니다",
+        "{name}: dieses Modell hat keinen Platz für mehr Bilder; die Kreatur öffnet es selbst",
+    ),
+    "{name}: this model has room for {count} pages of a PDF at once; "
+    "the creature reads on where it needs to": (
+        "{name}：這個模型一次最多放得下 PDF 的 {count} 頁，生物需要時再往下讀",
+        "{name}：这个模型一次最多放得下 PDF 的 {count} 页，生物需要时再往下读",
+        "{name}：このモデルに一度に入る PDF は {count} ページまでです。必要なら続きを読みます",
+        "{name}: 이 모델에는 PDF가 한 번에 {count}쪽까지 들어가며, 크리처는 필요하면 이어서 읽습니다",
+        "{name}: dieses Modell hat Platz für {count} PDF-Seiten auf einmal; "
+        "die Kreatur liest weiter, wo sie es braucht",
+    ),
     "{name}: of a long PDF the creature reads the pages it needs": (
         "{name}：PDF 很長時，生物只讀需要的頁",
         "{name}：PDF 很长时，生物只读需要的页",

@@ -252,8 +252,9 @@ export function useTranscriptViewport({
    * Whether the layout alone explains that a view at the end now has a smaller
    * offset: rows left the render window above it, the last one was replaced
    * (what came live by what was stored), the view got another size,
-   * the content got shorter by at least as much, or rows took their real height
-   * while the view is `arriving` at the end. Never while the reader makes a gesture.
+   * the content got shorter by at least as much, it got shorter and longer again
+   * between two looks, or rows took their real height while the view is `arriving`
+   * at the end. Never while the reader makes a gesture.
    */
   function movedByLayout(el, arriving) {
     if (gesture.acting()) return false
@@ -264,7 +265,9 @@ export function useTranscriptViewport({
     const up = lastScrollTop - el.scrollTop
     // A search in the page makes no gesture; it brings what it found to the middle of the view.
     // The offset may be a fraction of a point, the heights are whole.
-    return shorter > up - 1 || (arriving && shorter !== 0 && up < el.clientHeight / 2)
+    if (shorter > up - 1) return true
+    // What else measures the page while text is short has the browser take the view back at once.
+    return shorter !== 0 && up < (arriving ? el.clientHeight / 2 : NEAR_BOTTOM_PX)
   }
 
   const historyExpander = createChatHistoryExpander({
@@ -800,7 +803,10 @@ export function useTranscriptViewport({
     },
     onWheel(event) {
       if (event.deltaY < 0) onReachUp()
-      else if (event.deltaY > 0) wantEnd()
+      else if (event.deltaY > 0) {
+        gesture.turnDown()
+        wantEnd()
+      }
     },
     onKeydown(event) {
       if (isUpKey(event) && !isWriting(event.target)) onReachUp()

@@ -645,6 +645,14 @@ export default {
   "chat.given.frames": "{name}: this model does not watch videos; it gets pictures from it.",
   "chat.given.video":
     "{name}: this model does not watch videos; it gets the name, place and length.",
+  "chat.given.heard":
+    "{name}: the creature hears the first {time} and plays more where it needs to.",
+  "chat.given.watched":
+    "{name}: the creature watches the first {time} and plays more where it needs to.",
+  "chat.given.crowded":
+    "{name}: this model has no room for more pictures; the creature opens the rest itself.",
+  "chat.given.few": ({ name, count }) =>
+    `${name}: this model has room for ${count} page${count === 1 ? "" : "s"} of a PDF at once; the creature reads on where it needs to.`,
   "chat.given.pages": "{name}: of a long PDF the creature reads the pages it needs.",
   "chat.given.rest": "{name}: the creature gets the beginning and reads on where it needs to.",
   "chat.given.content": "{name}: the creature gets its name and place, and opens what it needs.",

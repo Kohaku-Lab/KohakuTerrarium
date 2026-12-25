@@ -12,7 +12,7 @@
             ><span class="truncate">{{ member.name }}</span
             ><span v-if="member.privileged" class="i-carbon-security kt-text-caption text-iolite/80 shrink-0" /><GuestMark v-if="member.guest" class="kt-text-caption" />
           </span>
-          <small v-if="!asksBy(member.name).length"
+          <small v-if="!openBy(member.name).length"
             ><span :title="member.absence && absentLine(member.absence)" :data-test="member.absence && `member-away-${member.name}`">{{ member.absence ? absentLine(member.absence) : t(`room.mode.${modeOf(member)}`) }}</span
             ><SiteChip v-if="member.site" class="min-w-0" :node-id="member.site"
           /></small>
@@ -20,7 +20,7 @@
       </button>
       <span v-if="people.working.value.has(member.name)" class="room-member__side"><span class="i-carbon-circle-dash animate-spin" /></span>
       <button v-else type="button" class="room-member__side" :title="t('room.options', { name: member.name })" :aria-label="t('room.options', { name: member.name })" :data-test="`member-options-${member.name}`" @click="$emit('options', member.name, $event)"><span class="i-carbon-overflow-menu-horizontal" /></button>
-      <WaitingLine marked :asks="asksBy(member.name)" :name="member.name" class="room-member__asks" @pick="open(member.name)" />
+      <WaitingLine :marked="isAsking(stateOf(member))" :asks="openBy(member.name)" :name="member.name" class="room-member__asks" :class="{ 'is-held': asksBy(member.name).length }" @pick="open(member.name)" />
     </div>
     <h4 v-if="others.length">
       {{ t("room.canJoin") }}<span>{{ others.length }}</span>
@@ -54,6 +54,7 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { creatureState, creatureWork } from "@/state/sessions/members/creatures"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/platform/i18n/sessionTexts"
+import { isAsking } from "@/state/waiting/asks"
 import WaitingLine from "@/features/waiting/WaitingLine.vue"
 
 /**
@@ -73,8 +74,8 @@ const t = useV2T()
 const { absentLine } = useMachineTexts()
 const members = computed(() => props.people.members.value)
 const others = computed(() => props.people.others.value)
-const { asksBy } = useSessionWaits(ctx)
-const stateOf = (creature) => (asksBy(creature.name).length ? "waiting" : creatureState(creature.status, creatureWork(ctx.chat, creature.key)))
+const { asksBy, openBy, markBy } = useSessionWaits(ctx)
+const stateOf = (creature) => markBy(creature.name, creatureState(creature.status, creatureWork(ctx.chat, creature.key)))
 
 function open(name) {
   ctx.chat.openTab(tabKeyFor(name, ctx.chat._rootSourceName))
@@ -138,8 +139,11 @@ function open(name) {
   flex: 0 0 100%;
   margin-top: -0.25rem;
   padding: 0 0.375rem 0.3125rem 2.75rem;
-  color: var(--kg-ink-amber);
+  color: var(--kg-muted);
   font-size: var(--kt-fs-caption);
+}
+.room-members .room-member__asks.is-held {
+  color: var(--kg-ink-amber);
 }
 .room-member--out .room-member__who {
   opacity: 0.8;

@@ -8,12 +8,12 @@
             ><span class="i-carbon-chevron-down text-xs text-warm-400 shrink-0"
           /></span>
           <span class="flex items-center gap-1.5 min-w-0 text-[12.5px] leading-4 text-warm-600 dark:text-warm-400"
-            ><span v-if="waiters.length" class="shrink-0" :class="ASKS_SIGN" /><CreatureMark v-else-if="!about" :state="state" data-test="touch-session-mark" /><span class="truncate" data-test="touch-session-state"><span v-if="about" class="font-semibold text-aquamarine-shadow dark:text-aquamarine-light"># </span>{{ line }}</span></span
+            ><CreatureMark v-if="!about" :state="mark" data-test="touch-session-mark" /><span class="truncate" data-test="touch-session-state"><span v-if="about" class="font-semibold text-aquamarine-shadow dark:text-aquamarine-light"># </span>{{ line }}</span></span
           >
         </button>
       </template>
       <template v-if="room.sideways.value || channel" #actions>
-        <StripBar v-if="room.sideways.value" top :waiting="waiters" />
+        <StripBar v-if="room.sideways.value" top :waiting="waiters" :asked="asked" />
         <button v-if="channel" type="button" class="shrink-0 min-w-11 h-11 px-2.5 flex items-center justify-center gap-1.5 rounded-full text-[14px] font-mono text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="v2t('room.members', { n: members })" data-test="touch-room-members" @click="ctx.openSheet('members', { channel })"><span class="i-carbon-user-multiple text-lg" />{{ members }}</button>
       </template>
     </TouchHeader>
@@ -25,7 +25,7 @@
       <ChatTab class="absolute inset-0">
         <template #above="{ atEnd, find }">
           <ApprovalDock v-model:asking="askingKey" class="kt-v2-canvas" :asks="asks" :tight="room.tight.value" :at-end="atEnd" @find="find" />
-          <StripBar v-if="room.strip.value" :waiting="waiters" />
+          <StripBar v-if="room.strip.value" :waiting="waiters" :asked="asked" />
         </template>
       </ChatTab>
     </div>
@@ -37,7 +37,6 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { ASKS_SIGN } from "@/design/signs"
 import { channelOf } from "@/features/chat/room/rows"
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import CreatureMark from "@/design/marks/CreatureMark.vue"
@@ -54,7 +53,7 @@ import StandingNotes from "@/features/session/StandingNotes.vue"
 import StripBar from "@/features/session/touch/StripBar.vue"
 import TouchLayers from "@/features/session/touch/TouchLayers.vue"
 import ApprovalDock from "@/features/session/touch/ask/ApprovalDock.vue"
-import { waitersOf } from "@/state/waiting/asks"
+import { isAsking, markOf, waitersOf } from "@/state/waiting/asks"
 import { sessionState, stateLine } from "@/features/session/touch/model/inside"
 import { useSessionRoom } from "@/features/session/touch/useSessionRoom"
 import TouchHeader from "@/features/phone/TouchHeader.vue"
@@ -83,13 +82,15 @@ const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () =>
 useSessionDrives(ctx, { poll: true })
 
 const askingKey = ref("")
-const { asks } = useSessionWaits(ctx)
+const { asks, left } = useSessionWaits(ctx)
 /** What is asked in the open conversation stands in it or over the composer. */
 const isHere = (item) => item.key === askingKey.value || (item.sessionId === (ctx.chat._instanceGraphId || ctx.instanceId.value) && item.tab === ctx.chat.activeTab)
 const waiters = computed(() => waitersOf(asks.value))
+const asked = computed(() => waitersOf(left.value))
 const rows = computed(() => conversationRows(ctx.instance.value, ctx.chat))
 const away = computed(() => ctx.instance.value?.status === "away")
 const state = computed(() => (away.value ? "away" : sessionState(rows.value)))
+const mark = computed(() => markOf(state.value, { waits: waiters.value.length > 0, asked: asked.value.length > 0 }))
 const name = title.name
 // The open channel, named under the session while nothing waits for the user.
 const channel = computed(() => channelOf(ctx.chat.activeTab))
@@ -101,5 +102,5 @@ const about = computed(() => {
 })
 // What the open conversation of a team is on, when that is another machine.
 const machineOpen = computed(() => ((ctx.instance.value?.creatures || []).length > 1 ? otherMachine(creatureOfTab(ctx.instance.value, ctx.chat.activeTab, ctx.chat._rootSourceName)) : ""))
-const line = computed(() => about.value || (asks.value.length ? waitLine(asks.value[0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : [besideSoleName(ctx.instance.value, name.value), machineOpen.value, ...stateLine(rows.value).map((part) => t(...part))].filter(Boolean).join(" · ")))
+const line = computed(() => about.value || (isAsking(mark.value) ? waitLine([...asks.value, ...left.value][0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : [besideSoleName(ctx.instance.value, name.value), machineOpen.value, ...stateLine(rows.value).map((part) => t(...part))].filter(Boolean).join(" · ")))
 </script>

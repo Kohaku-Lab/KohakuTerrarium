@@ -3,7 +3,7 @@
     <div ref="scroller" class="kt-strip-tabs h-full flex overflow-x-auto overflow-y-hidden scrollbar-none" :style="{ '--fade-l': marks.left ? '14px' : '0px', '--fade-r': marks.right ? '14px' : '0px' }" role="tablist" :aria-label="t('touch.session.conversations')" @scroll.passive="mark" @wheel="wheelAlong">
       <button v-for="row in tabs" :key="row.creature?.creature_id || row.key" type="button" role="tab" class="kt-strip-tab relative shrink-0 h-11 min-w-11 px-[13px] flex items-center gap-[7px] text-[14.5px] whitespace-nowrap select-none" :class="[row.active ? 'kt-strip-tab--on font-semibold text-warm-800 dark:text-warm-100' : 'text-warm-600 dark:text-warm-400', row.waits && !row.active ? '!text-amber-shadow dark:!text-amber-light' : '']" :aria-selected="row.active" :aria-label="heardAs(row)" :data-test="`strip-tab-${row.key}`" @click="pick(row)" @contextmenu.prevent="hold(row)" @pointerdown="onDown($event, row)" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
         <span v-if="row.kind === 'channel'" class="font-semibold text-aquamarine-shadow dark:text-aquamarine-light">#</span>
-        <span v-else class="kt-strip-mark shrink-0 w-[1em] flex justify-center"><span v-if="row.waits" class="text-[13px]" :class="ASKS_SIGN" /><CreatureMark v-else :state="creatureState(row.status, row.busy)" /></span>
+        <span v-else class="kt-strip-mark shrink-0 w-[1em] flex justify-center"><CreatureMark :state="markOfRow(row)" :class="isAsking(row.mark) ? 'text-[13px]' : ''" /></span>
         <LookFace v-if="row.creature" :id="row.creature.look" :size="22" />
         <span>{{ row.name }}</span>
         <span v-if="row.privileged" class="i-carbon-security text-[13px] text-iolite/80" />
@@ -20,13 +20,13 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 
-import { ASKS_SIGN } from "@/design/signs"
 import { rowWords } from "@/design/stateWords"
 import CreatureMark from "@/design/marks/CreatureMark.vue"
 import LookFace from "@/features/looks/figure/LookFace.vue"
 import GuestMark from "@/design/marks/GuestMark.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import { creatureState } from "@/state/sessions/members/creatures"
+import { isAsking } from "@/state/waiting/asks"
 import { hiddenMarks } from "@/features/chat/who/hiddenMarks"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -43,7 +43,9 @@ const emit = defineEmits(["pick", "hold"])
 
 const { t } = useI18n()
 
-const heardAs = (row) => rowWords(row, { state: row.waits ? "waiting" : creatureState(row.status, row.busy), unread: row.unread, t })
+// The rows of a saved session have no mark of their own.
+const markOfRow = (row) => row.mark || creatureState(row.status, row.busy)
+const heardAs = (row) => rowWords(row, { state: markOfRow(row), unread: row.unread, t })
 
 let held = false
 function hold(row) {

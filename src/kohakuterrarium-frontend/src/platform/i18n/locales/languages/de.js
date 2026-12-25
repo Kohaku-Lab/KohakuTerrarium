@@ -930,6 +930,14 @@ export default {
   "chat.given.sound": "{name}: Dieses Modell hört nicht; es bekommt Name, Ort, Länge und Lautheit.",
   "chat.given.frames": "{name}: Dieses Modell sieht keine Videos; es bekommt Bilder daraus.",
   "chat.given.video": "{name}: Dieses Modell sieht keine Videos; es bekommt Name, Ort und Länge.",
+  "chat.given.heard":
+    "{name}: Die Kreatur hört die ersten {time} und spielt weiter, wo sie es braucht.",
+  "chat.given.watched":
+    "{name}: Die Kreatur sieht die ersten {time} und spielt weiter, wo sie es braucht.",
+  "chat.given.crowded":
+    "{name}: Dieses Modell hat keinen Platz für mehr Bilder; den Rest öffnet die Kreatur selbst.",
+  "chat.given.few": ({ name, count }) =>
+    `${name}: Dieses Modell hat Platz für ${count === 1 ? "eine PDF-Seite" : `${count} PDF-Seiten`} auf einmal; die Kreatur liest weiter, wo sie es braucht.`,
   "chat.given.pages": "{name}: Aus einem langen PDF liest die Kreatur die Seiten, die sie braucht.",
   "chat.given.rest": "{name}: Die Kreatur bekommt den Anfang und liest weiter, wo sie es braucht.",
   "chat.given.content": "{name}: Die Kreatur bekommt Name und Ort und öffnet, was sie braucht.",

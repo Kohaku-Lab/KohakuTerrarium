@@ -44,10 +44,10 @@ defineProps({ narrow: { type: Boolean, default: false } })
 const ctx = useSessionV2()
 const chat = ctx.chat
 const t = useV2T()
-const { asksBy } = useSessionWaits(ctx)
+const { markBy } = useSessionWaits(ctx)
 const options = computed(() => conversationOptions(ctx.instance.value, chat._rootSourceName))
 const { t: it } = useI18n()
-const stateOf = (o) => (asksBy(o.name).length ? "waiting" : creatureState(o.status, creatureWork(chat, o.key)))
+const stateOf = (o) => markBy(o.name, creatureState(o.status, creatureWork(chat, o.key)))
 const heardAs = (o) => rowWords({ name: o.name, kind: o.kind, privileged: o.privileged, beside: otherMachine(o.creature) }, { state: o.kind === "creature" && stateOf(o), unread: o.key !== chat.activeTab && chat.unreadCounts[o.key], t: it })
 
 const stripEl = ref(null)

@@ -539,6 +539,11 @@ export default {
   "chat.given.sound": "{name}: 이 모델은 소리를 들을 수 없어 이름, 위치, 길이, 음량을 받습니다.",
   "chat.given.frames": "{name}: 이 모델은 동영상을 볼 수 없어 그 안에서 뽑은 그림을 받습니다.",
   "chat.given.video": "{name}: 이 모델은 동영상을 볼 수 없어 이름, 위치, 길이를 받습니다.",
+  "chat.given.heard": "{name}: 크리처는 처음 {time}을 듣고, 필요하면 이어서 재생합니다.",
+  "chat.given.watched": "{name}: 크리처는 처음 {time}을 보고, 필요하면 이어서 재생합니다.",
+  "chat.given.crowded": "{name}: 이 모델에는 이미지가 더 들어가지 않아 크리처가 직접 엽니다.",
+  "chat.given.few":
+    "{name}: 이 모델에는 PDF가 한 번에 {count}쪽까지 들어가며, 크리처는 필요하면 이어서 읽습니다.",
   "chat.given.pages": "{name}: 긴 PDF는 크리처가 필요한 쪽만 읽습니다.",
   "chat.given.rest": "{name}: 크리처는 앞부분을 받고, 필요하면 이어서 읽습니다.",
   "chat.given.content": "{name}: 크리처는 이름과 위치를 받고, 필요한 것을 직접 엽니다.",

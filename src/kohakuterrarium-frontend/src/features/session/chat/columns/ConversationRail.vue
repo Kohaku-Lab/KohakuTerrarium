@@ -39,7 +39,7 @@
               <span v-if="unread(o)" class="kt-v2-rail-mark px-1.5 rounded-full bg-amber-shadow text-white kt-text-micro leading-4 font-bold shrink-0">{{ chat.unreadCounts[o.key] }}</span>
             </template>
           </button>
-          <WaitingLine v-if="!collapsed" marked :asks="waitsOf(o)" :name="o.name" class="max-w-full pl-7 pr-2 pb-1 kt-text-caption" @pick="chat.openTab(o.key)" />
+          <WaitingLine v-if="!collapsed" :marked="isAsking(stateOf(o))" :asks="waitsOf(o)" :name="o.name" class="max-w-full pl-7 pr-2 pb-1 kt-text-caption" @pick="chat.openTab(o.key)" />
           <button v-if="!collapsed && hasMore(o)" type="button" class="kt-v2-rail-more absolute right-1 top-1 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:top-0 w-6 h-6 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('dock.more')" :aria-label="`${t('dock.more')}: ${labelOf(o)}`" :data-test="`more-${o.key}`" @click="openMenu(o, buttonMenuAnchor($event), $event)"><span class="i-carbon-overflow-menu-horizontal" /></button>
           <button v-if="!collapsed && (canPair(o) || o.key === beside)" type="button" :class="hasMore(o) ? 'right-7 [@media(pointer:coarse)]:right-11' : 'right-1 [@media(pointer:coarse)]:right-0'" class="kt-v2-rail-pair absolute top-1 [@media(pointer:coarse)]:top-0 w-6 h-6 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')" :aria-label="`${t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')}: ${labelOf(o)}`" :data-test="`beside-${o.key}`" @click="o.key === beside ? emit('close-beside') : emit('open-beside', o.key)"><span :class="o.key === beside ? 'i-carbon-close' : 'i-carbon-split-screen'" /></button>
         </div>
@@ -78,6 +78,7 @@ import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
 import { makeCreature } from "@/state/tabs/studioDoor"
+import { isAsking } from "@/state/waiting/asks"
 import WaitingLine from "@/features/waiting/WaitingLine.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -167,9 +168,9 @@ function badgeTone(o) {
 }
 // Busy while streaming or while the turn waits on this agent's own background
 // jobs; untagged jobs belong to no single agent in the rail.
-const { asksBy } = useSessionWaits(ctx)
-const waitsOf = (o) => (o.kind === "creature" ? asksBy(o.name) : [])
-const stateOf = (o) => (waitsOf(o).length ? "waiting" : creatureState(o.status, creatureWork(chat, o.key)))
+const { openBy, markBy } = useSessionWaits(ctx)
+const waitsOf = (o) => (o.kind === "creature" ? openBy(o.name) : [])
+const stateOf = (o) => markBy(o.name, creatureState(o.status, creatureWork(chat, o.key)))
 const unread = (o) => !!chat.unreadCounts[o.key] && o.key !== chat.activeTab
 </script>
 

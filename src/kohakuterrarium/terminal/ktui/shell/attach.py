@@ -24,8 +24,9 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.given.part import by_path, not_given, part_of
+from kohakuterrarium.core.given.part import by_path, last_not_given, part_of
 from kohakuterrarium.core.incoming.pointing import POINTING_MIME
+from kohakuterrarium.llm.media.played import clock
 from kohakuterrarium.llm.message import FilePart, TextPart
 from kohakuterrarium.terminal.ktui.dropped import dropped_images
 from kohakuterrarium.terminal.ktui.format import size_text
@@ -46,13 +47,18 @@ logger = get_logger(__name__)
 MAX_SUGGESTIONS = 40
 # between two parts of what a console hands over as one piece
 PIECE_SECONDS = 0.1
-# What the creature does not get of a file, as :func:`not_given` names it.
+# What the creature does not get of a file, as :func:`last_not_given` names it.
 NOT_GIVEN = {
     "picture": "{name}: this model does not see pictures; it gets the name and place",
     "sound": "{name}: this model does not hear; it gets the name, place, length and loudness",
     "frames": "{name}: this model does not watch videos; it gets pictures from it",
     "video": "{name}: this model does not watch videos; it gets the name, place and length",
     "converter": "{name}: this computer has nothing yet that opens it; alt+g downloads that",
+    "heard": "{name}: the creature hears the first {time} and plays more where it needs to",
+    "watched": "{name}: the creature watches the first {time} and plays more where it needs to",
+    "crowded": "{name}: this model has no room for more pictures; the creature opens it itself",
+    "few": "{name}: this model has room for {count} pages of a PDF at once; "
+    "the creature reads on where it needs to",
     "pages": "{name}: of a long PDF the creature reads the pages it needs",
     "rest": "{name}: the creature gets the beginning and reads on where it needs to",
     "content": "{name}: the creature gets its name and place and opens what it needs",
@@ -387,19 +393,27 @@ class ComposerHelper:
             return
         if path not in self.files:
             self.files.append(path)
-            self.shell.spawn(self._say_not_given(path, self.shell.focused))
+            self.shell.spawn(self._say_not_given(list(self.files), self.shell.focused))
         self.show()
 
-    async def _say_not_given(self, path: Path, entry: "Entry") -> None:
-        """Tell what of a file the creature will not get, before it is sent."""
+    async def _say_not_given(self, paths: list[Path], entry: "Entry") -> None:
+        """Tell what of the last file the creature will not get, before it is sent."""
         try:
-            missing = await asyncio.to_thread(not_given, path, entry.view.usage.given)
+            missing, fit = await asyncio.to_thread(
+                last_not_given, paths, entry.view.usage.given
+            )
         except OSError:
             return
         if missing:
             entry.view.usage.lacks_converter |= missing == "converter"
             self.shell.keys.refresh()
-            said = say(NOT_GIVEN[missing], name=path.name)
+            most = fit.heard if missing == "heard" else fit.watched
+            said = say(
+                NOT_GIVEN[missing],
+                name=paths[-1].name,
+                time=clock(most or 0),
+                count=fit.pages,
+            )
             self.shell.app.notify(said, "info")
 
     def paste_image(self) -> None:

@@ -38,9 +38,10 @@ import { elapsedLabel } from "@/platform/time/elapsedLabel"
  * A session with one conversation shows its running job instead. A held tab
  * tells about the creature. A creature with a screen adds the way to it at the
  * end. Touching the strip leaves the keyboard open. `top` draws
- * it for a phone on its side, where it stands in the header.
+ * it for a phone on its side, where it stands in the header. `waiting` are the names of the creatures
+ * that stand still for the user, `asked` of those with a question left open.
  */
-const props = defineProps({ waiting: { type: Array, default: () => [] }, top: { type: Boolean, default: false } })
+const props = defineProps({ waiting: { type: Array, default: () => [] }, asked: { type: Array, default: () => [] }, top: { type: Boolean, default: false } })
 
 const ctx = useSessionV2()
 const chat = ctx.chat
@@ -48,7 +49,7 @@ const { t } = useI18n()
 const vt = useV2T()
 const access = useAccessStore()
 
-const tabs = computed(() => stripTabs(ctx.instance.value, chat, props.waiting))
+const tabs = computed(() => stripTabs(ctx.instance.value, chat, props.waiting, props.asked))
 const creatures = computed(() => tabs.value.filter((row) => row.kind === "creature").map((row) => ({ id: row.key, name: row.name, status: insideStatus(row.creature, row.busy) })))
 const hasScreen = computed(() => access.isOpen("screen") && screensOf(ctx.instance.value).length > 0)
 const jobCount = computed(() => Object.keys(chat.runningJobs || {}).length)
