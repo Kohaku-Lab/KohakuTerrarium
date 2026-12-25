@@ -816,6 +816,8 @@ kt serve start [flags]
 | `--lab-token` | str | 自动生成并保存在 `<config dir>/host-token` | `lab-host`：worker 必须出示的共享令牌。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 配置目录；会设置 `KT_CONFIG_DIR`。 |
 
+磁盘满了也能启动，用来看已有的内容。如果连服务器的记录都存不下，命令会说明，并给出结束它的命令，因为 `status` 和 `stop` 找不到它。
+
 #### `kt serve stop`
 
 服务器保存会话后结束；有生物在工作时，命令会写出它们的名字。超过 `--timeout` 秒，服务器不管在做什么都会被结束。

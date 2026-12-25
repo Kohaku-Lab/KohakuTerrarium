@@ -161,6 +161,12 @@ one line in the chat says what is wrong. KT tries again every second and then wr
 everything. Only what was said since is lost if the session or KT is closed before that. A locked file
 holds up the first message for about five seconds, the ones after it not at all.
 
+SQLite reads a database with a write-ahead log through a small file of shared memory,
+which a full disk does not take. A database that nobody has open is then read without it,
+as one that does not change (`immutable=1`). The accounts are read the same way; where
+they lack a migration, a copy in memory gets it. The index of the sessions and the list of
+the open ones go on in memory, and return to their files once there is room.
+
 The same holds for a session folder on a drive that is pulled out or drops off the
 network: the conversation goes on, and everything is written once the drive is back.
 When KT starts while the drive is not there, the sessions that ran wait with the
