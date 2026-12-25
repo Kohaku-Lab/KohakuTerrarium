@@ -870,7 +870,7 @@ class TestMcpIntegration:
                 {"server": "greeter", "uri": "greeter://voice"}, context=ctx
             )
         ).output
-        assert (sound.name, sound.mime) == ("greeter.wav", "audio/wav")
+        assert (sound.name, sound.mime) == ("greeter://voice.wav", "audio/wav")
         assert base64.b64decode(sound.data_base64) == b"RIFF" + bytes(9)
         unknown = await read_resource._execute(
             {"server": "greeter", "uri": "greeter://nope"}, context=ctx

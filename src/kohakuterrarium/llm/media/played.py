@@ -45,10 +45,12 @@ def played_in(messages: Iterable[Part]) -> list[Part]:
 
 
 def clock(seconds: float) -> str:
-    """A time in a recording: ``0:05`` or ``1:02:10``."""
-    minutes, rest = divmod(int(seconds), 60)
+    """A time in a recording: ``0:05``, ``0:05.5`` or ``1:02:10``."""
+    whole, tenth = divmod(round(seconds * 10), 10)
+    minutes, rest = divmod(whole, 60)
     hours, minutes = divmod(minutes, 60)
-    return f"{hours}:{minutes:02}:{rest:02}" if hours else f"{minutes}:{rest:02}"
+    said = f"{hours}:{minutes:02}:{rest:02}" if hours else f"{minutes}:{rest:02}"
+    return f"{said}.{tenth}" if tenth else said
 
 
 def as_taken(

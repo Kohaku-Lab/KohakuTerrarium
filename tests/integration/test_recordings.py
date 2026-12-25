@@ -125,8 +125,14 @@ def test_each_model_gets_of_a_recording_what_it_takes(client, tmp_path):
         again = ask("And now?")
         assert _first_question(again) == _first_question(heard)
 
+        # A page that is open says at once what the other model gets of a file.
+        with client.websocket_connect(f"/ws{ear.removeprefix('/api')}/chat") as page:
+            assert page.receive_json()["given"]["sound"]
+            turn_to("sees")
+            while (told := page.receive_json()).get("activity_type") != "session_info":
+                pass
+            assert (told["given"]["sound"], told["given"]["frames"]) == (False, True)
         # One that only sees is told how long and loud it is.
-        turn_to("sees")
         blind = ask("Still?")
         assert not _parts(blind, "input_audio")
         assert "3.00 s" in _told(blind) and "LUFS" in _told(blind)

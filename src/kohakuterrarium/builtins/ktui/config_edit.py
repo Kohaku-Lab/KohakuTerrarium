@@ -31,7 +31,6 @@ from kohakuterrarium.llm.profiles.backend_registry import MODEL_FIELDS, model_fi
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend
 from kohakuterrarium.llm.profiles.outage import outage_policy, save_outage
 from kohakuterrarium.llm.profiles.removal import presets_of
-from kohakuterrarium.llm.profiles.takes import takes_of, takes_word, takes_words
 from kohakuterrarium.llm.profiles.resolve import (
     delete_profile,
     load_backends,
@@ -39,6 +38,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_backend,
     save_profile,
 )
+from kohakuterrarium.llm.profiles.takes import takes_of, takes_word, takes_words
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.llm.recovery.outage import LIMITS, OutagePolicy
 from kohakuterrarium.mcp.entry.pasted import Blank

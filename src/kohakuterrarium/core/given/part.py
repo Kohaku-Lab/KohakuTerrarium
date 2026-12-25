@@ -68,9 +68,10 @@ def given_rules(agent: Any) -> dict[str, Any]:
     """What a client needs to say before sending what the model will get of a file.
 
     ``pictures``, ``sound`` and ``video``: whether it gets them; ``frames``: whether it
-    gets pictures from a video. ``converts``: whether more than WAV and MP3 can be opened. ``whole_text``: up to how many bytes it gets all
-    of a text, of at most ``lines`` lines of ``line_chars`` characters. ``read_bytes``:
-    from what size on it gets only the place of a file.
+    gets pictures from a video. ``converts``: whether more than WAV and MP3 can be
+    opened. ``whole_text``: up to how many bytes it gets all of a text, of at most
+    ``lines`` lines of ``line_chars`` characters. ``read_bytes``: from what size on it
+    gets only the place of a file.
     """
     senses = agent_senses(agent)
     return {

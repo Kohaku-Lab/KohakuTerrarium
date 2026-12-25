@@ -233,7 +233,8 @@ export default {
       "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過繼續做下去。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過繼續做下去。",
-    "chat.fileNote.recordingLeftOut": "{service} 拒絕了 {count} 段錄音或影片，所以生物略過繼續做下去。",
+    "chat.fileNote.recordingLeftOut":
+      "{service} 拒絕了 {count} 段錄音或影片，所以生物略過繼續做下去。",
     "chat.fileNote.recordingLeftOutBy":
       "{service} 拒絕了 {count} 段錄音或影片，所以子代理 {agent} 略過繼續做下去。",
     "chat.fileNote.recordingLeftOutSide":
@@ -369,7 +370,8 @@ export default {
       "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过继续做下去。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过继续做下去。",
-    "chat.fileNote.recordingLeftOut": "{service} 拒绝了 {count} 段录音或视频，所以生物跳过继续做下去。",
+    "chat.fileNote.recordingLeftOut":
+      "{service} 拒绝了 {count} 段录音或视频，所以生物跳过继续做下去。",
     "chat.fileNote.recordingLeftOutBy":
       "{service} 拒绝了 {count} 段录音或视频，所以子代理 {agent} 跳过继续做下去。",
     "chat.fileNote.recordingLeftOutSide":

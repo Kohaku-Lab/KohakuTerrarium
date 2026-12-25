@@ -630,9 +630,11 @@ export default {
   "chat.attachmentTooLarge": ({ name, size, limit }) =>
     `${name} is ${size}, over the ${limit} attachment limit.`,
   "chat.given.picture": "This model does not see pictures: it gets the name and place of {name}.",
-  "chat.given.sound": "{name}: this model does not hear; it gets the name, place, length and loudness.",
+  "chat.given.sound":
+    "{name}: this model does not hear; it gets the name, place, length and loudness.",
   "chat.given.frames": "{name}: this model does not watch videos; it gets pictures from it.",
-  "chat.given.video": "{name}: this model does not watch videos; it gets the name, place and length.",
+  "chat.given.video":
+    "{name}: this model does not watch videos; it gets the name, place and length.",
   "chat.given.pages": "{name}: of a long PDF the creature reads the pages it needs.",
   "chat.given.rest": "{name}: the creature gets the beginning and reads on where it needs to.",
   "chat.given.content": "{name}: the creature gets its name and place, and opens what it needs.",
