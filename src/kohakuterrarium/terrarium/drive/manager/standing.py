@@ -11,6 +11,7 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveRecord,
     DriveStatus,
 )
+from kohakuterrarium.terrarium.drive.policy import wake_conditions_met
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.standing import (
     LIVE_DELIVERY_STATES,
@@ -70,6 +71,25 @@ class ManagerStandingMixin:
         if stopped or not assigned or not getattr(verdict, "re_arm", False):
             return Standing(stopped=stopped)
         return Standing(goes_on_at=self._next_turn(record, assignment, deliveries))
+
+    async def _would_go_on(self, record: DriveRecord) -> bool:
+        """Whether ``record`` gets a further turn that nobody has to ask for."""
+        deliveries = await self._repo.list_deliveries(record.drive_id)
+        if any(each.state in LIVE_DELIVERY_STATES for each in deliveries):
+            return True
+        if self.pending_proposal_id(record) is not None:
+            return False
+        entry = self._snapshot.for_kind(record.kind) if self._snapshot else None
+        registration = entry.registration if entry and entry.available else None
+        if not callable(getattr(registration, "readiness", None)):
+            return False
+        deps, now = await self._dependency_statuses(record), self._clock()
+        try:
+            verdict = ask_readiness(registration, record, deps, now, deliveries)
+        except Exception:  # The next round blocks the drive for it.
+            return False
+        re_arms = bool(getattr(verdict, "re_arm", False))
+        return re_arms and wake_conditions_met(record, now, deps)
 
     def _next_turn(
         self,

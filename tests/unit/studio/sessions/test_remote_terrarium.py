@@ -60,7 +60,7 @@ class TestStartRemoteTerrarium:
             connected_nodes=lambda: ("worker-1",),
             service_for=lambda node: remote,
         )
-        monkeypatch.setattr(remote_terrarium, "deploy_creature_to_node", deploy)
+        monkeypatch.setattr(remote_terrarium, "push_bundle", deploy)
         monkeypatch.setattr(
             remote_terrarium,
             "load_terrarium_config",
@@ -139,7 +139,7 @@ class TestStartRemoteTerrarium:
             connected_nodes=lambda: ("worker-node",),
             service_for=lambda node: remote,
         )
-        monkeypatch.setattr(remote_terrarium, "deploy_creature_to_node", deploy)
+        monkeypatch.setattr(remote_terrarium, "push_bundle", deploy)
 
         with pytest.raises(ValueError, match="creature_id collision"):
             await remote_terrarium.start_remote_terrarium(
@@ -180,7 +180,7 @@ class TestStartRemoteTerrarium:
                 graph_id = await self.answer
                 return GraphTopology(graph_id=graph_id), []
 
-        monkeypatch.setattr(remote_terrarium, "deploy_creature_to_node", deploy)
+        monkeypatch.setattr(remote_terrarium, "push_bundle", deploy)
         service = SimpleNamespace(
             host=object(),
             _home={},

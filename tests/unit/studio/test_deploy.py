@@ -40,7 +40,7 @@ class _FakeSender:
 class TestDeployCreatureToNode:
 
     async def test_remote_error_raises(self, tmp_path):
-        (tmp_path / "config.yaml").write_text("x")
+        (tmp_path / "config.yaml").write_text("name: x")
         sender = _FakeSender(
             response={"error": {"kind": "invalid", "message": "bad ref"}}
         )
@@ -48,7 +48,7 @@ class TestDeployCreatureToNode:
             await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)
 
     async def test_partial_response_raises(self, tmp_path):
-        (tmp_path / "config.yaml").write_text("x")
+        (tmp_path / "config.yaml").write_text("name: x")
         sender = _FakeSender(
             response={
                 "partial": True,
@@ -63,13 +63,13 @@ class TestDeployCreatureToNode:
     async def test_workspace_walk_runs_off_the_loop(self, tmp_path, monkeypatch):
         (tmp_path / "config.yaml").write_bytes(b"name: alice")
         witness = LoopWitness(asyncio.get_running_loop())
-        walk = deploy_mod.read_folder
+        walk = deploy_mod.carried_creature
 
         def observed_walk(root):
             witness.observe()
             return walk(root)
 
-        monkeypatch.setattr(deploy_mod, "read_folder", observed_walk)
+        monkeypatch.setattr(deploy_mod, "carried_creature", observed_walk)
         sender = _FakeSender(response={"target_path": "/remote/alice"})
 
         out = await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)

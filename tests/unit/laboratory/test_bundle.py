@@ -47,7 +47,7 @@ class TestReadFolder:
     def test_a_file_that_is_too_large(self, tmp_path, monkeypatch):
         (tmp_path / "a.txt").write_text("a" * 60)
         monkeypatch.setattr(bundle_mod, "MAX_BUNDLE_FILE_BYTES", 50)
-        with pytest.raises(DeployError, match=r"file a\.txt exceeds 50 bytes"):
+        with pytest.raises(DeployError, match=r"a\.txt is larger than"):
             read_folder(tmp_path)
 
 

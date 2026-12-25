@@ -7,11 +7,14 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.builtins.tool_words import said_error
 from kohakuterrarium.builtins.tools.files import read as read_module
 from kohakuterrarium.builtins.tools.files import write as write_module
 from kohakuterrarium.builtins.tools.files.write import WriteTool
+from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.utils.file.guard import FileReadState
+from kohakuterrarium.utils.language import LANGUAGES
 
 
 def _context(tmp_path: Path, existing: Path | None = None) -> ToolContext:
@@ -146,3 +149,27 @@ class TestWriteToolAtomicReplace:
         args = {"path": str(path), "content": "replacement"}
         result = await WriteTool().execute(args, context=context)
         assert "modified since last read" in result.error
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the names Windows does not take")
+@pytest.mark.parametrize(
+    "name", ["nul", "a:b", "sub/a:b.txt", "notes.txt:x", "q?.txt", "a\nb.txt"]
+)
+async def test_a_name_windows_refuses_is_told_in_every_language(tmp_path, name):
+    """Fault: "WinError 123" about a temporary file, or an unread file that nobody made."""
+    result = await WriteTool().execute(
+        {"path": name, "content": "x"}, context=_context(tmp_path)
+    )
+    assert "WinError" not in result.error and "read tool" not in result.error
+    assert len(in_all_languages(result.error)) == 5
+    said = {said_error(result.error, "write", one) for one in LANGUAGES}
+    assert len(said) == len(LANGUAGES) and "" not in said
+    assert not [one for one in tmp_path.rglob("*") if one.is_file()]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows leaves the end of a name out")
+async def test_the_name_windows_made_of_it_is_told(tmp_path):
+    result = await WriteTool().execute(
+        {"path": "report.", "content": "x"}, context=_context(tmp_path)
+    )
+    assert f"{tmp_path / 'report'} was written" in result.output

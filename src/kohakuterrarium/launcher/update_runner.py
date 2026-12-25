@@ -41,7 +41,6 @@ from kohakuterrarium.launcher.tree_ops import (
     TreeOpError,
     clear_active_pointer,
     compile_release,
-    gc_old_versions,
     highest_runnable,
     partial_dir_for,
     promote_partial,
@@ -506,15 +505,6 @@ def run_update(
                 cfg.runtime.active_version = result.version
                 cfg.runtime.active_build_id = result.build_id
                 cfg.runtime.last_check_error = None
-                # Collection runs only after activation so the live release is retained.
-                ptr = read_active_pointer()
-                installed = []
-                if ptr is not None:
-                    installed.append(ptr.version)
-                gc_old_versions(
-                    keep=cfg.update.keep_versions,
-                    always_keep=set(installed),
-                )
             elif not result.ok:
                 cfg.runtime.last_check_error = result.error
             else:

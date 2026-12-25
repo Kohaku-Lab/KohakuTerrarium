@@ -19,17 +19,15 @@ CLICK_MS = 30.0
 SETTLE_S = 0.05
 MOVE_STEP_S = 0.008
 
-# How long a window has to show what was typed.
-SEEN_S = 1.5
 # A window that stays the same as long as this has drawn what it got.
 DRAWN_S = 0.12
 SHOWN_CHARS = 20
 NOT_TAKEN = (
-    "nothing in the window in front is seen to have changed from {text!r}, which went "
-    "as text and not with keys. Look whether it is there. Some programs take nothing but "
-    "keys: then put the text on the "
-    "clipboard with a `run` step (Set-Clipboard) and paste it with ctrl+v. If it was "
-    "not in a text field, click there first"
+    "nothing in the window in front was seen to change within {seconds:g} s from "
+    "{text!r}, which went as text and not with keys. Look whether it is there. Some "
+    "programs take nothing but keys: then put the text on the clipboard with a `run` step "
+    "(Set-Clipboard) and paste it with ctrl+v. If it was not in a text field, click there "
+    "first"
 )
 SHIFT_IS_LATE = (
     "typed with keys that the input method of this desktop looks at, and some programs, such "
@@ -240,7 +238,7 @@ class SeatHand:
 
     def _key(self, step: dict[str, Any]) -> dict[str, Any] | None:
         """Press a combination, and say when nothing is seen of it on the whole seat."""
-        before = self._eyes.image()
+        before, seconds = self._eyes.image(), effect.seconds_for(step)
         with self._devices.letters as letters:
             if gives_letter(step["keys"]):
                 letters.make_plain()
@@ -249,7 +247,7 @@ class SeatHand:
                 pressed = self._press(step["keys"])
                 time.sleep(max(CLICK_MS, step.get("ms", 0)) / 1000)
                 self._release(pressed)
-            seen = effect.shows(before, self._eyes.image, effect.seconds_for(step))
+            seen = not seconds or effect.shows(before, self._eyes.image, seconds, step)
         return None if seen else effect.unseen(step)
 
     def _type(self, text: str, gap_ms: float) -> dict[str, Any] | None:
@@ -293,7 +291,7 @@ class SeatHand:
 
     def _end(self, piece: "Piece | None") -> None:
         """Wait until the window shows ``piece``, for a moment at most."""
-        until = time.monotonic() + SEEN_S
+        until = time.monotonic() + effect.TYPED_S
         while piece is not None and not piece.was_seen:
             piece.was_seen = effect.written(piece.before, self._front_picture())
             if time.monotonic() > until:
@@ -302,7 +300,7 @@ class SeatHand:
 
     def _still_picture(self) -> Image.Image:
         """The window in front once it has drawn what was typed, or after a moment."""
-        until = time.monotonic() + SEEN_S
+        until = time.monotonic() + effect.TYPED_S
         now = self._front_picture()
         while time.monotonic() < until:
             time.sleep(DRAWN_S)
@@ -324,10 +322,10 @@ class SeatHand:
 
     def _without_effect(self, pieces: "list[Piece]") -> str:
         if all(piece.by_key for piece in pieces):
-            return effect.TYPED_UNSEEN
+            return effect.TYPED_UNSEEN.format(seconds=effect.TYPED_S)
         kept = next(piece.text for piece in pieces if not piece.by_key)
         shown = kept[:SHOWN_CHARS] + ("..." if len(kept) > SHOWN_CHARS else "")
-        return NOT_TAKEN.format(text=shown)
+        return NOT_TAKEN.format(text=shown, seconds=effect.TYPED_S)
 
     def _code(self, name: str) -> int:
         code = self._devices.code_of(name)

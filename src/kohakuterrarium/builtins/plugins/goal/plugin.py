@@ -69,8 +69,8 @@ _TERMINAL = frozenset(
     }
 )
 _LIVE = frozenset(DriveStatus) - _TERMINAL
-# Resume also covers an active goal: a manual goal that finished its turn is
-# still active and needs a wake for the next one.
+# Resume also covers an active goal: a manual goal that finished its turn, or one
+# whose budget is spent, is still active and needs a wake for the next turn.
 _ELIGIBLE_STATUSES = {
     "pause": frozenset({DriveStatus.ACTIVE, DriveStatus.WAITING, DriveStatus.BLOCKED}),
     "resume": frozenset(
@@ -100,7 +100,7 @@ _TRANSITION_TITLES = {
 }
 _SET_FLAG_KEYS = frozenset({"autonomy", "policy", "criteria"})
 _USAGE = (
-    "/goal [set] [autonomy=manual|continue_when_ready] [policy=...] "
+    "/goal [set] [autonomy=continue_when_ready|manual] [policy=...] "
     "[criteria=a;b] <objective> | show [id] | list | pause [id] | "
     "resume [id] | cancel [id] | complete [id] | assign <id> <creature>"
 )
@@ -433,6 +433,8 @@ def _set_notes(say: Say, spec: dict[str, Any], others: list[Any]) -> list[str]:
     notes: list[str] = []
     if spec.get("autonomy") == "manual":
         notes.append(say("autonomy=manual: one turn now; /goal resume wakes the next"))
+    else:
+        notes.append(say("goes on by itself until it is reached; /goal pause holds it"))
     if others:
         listed = ", ".join(
             f"{v.record.drive_id} [{v.record.status.value}]" for v in others[:5]

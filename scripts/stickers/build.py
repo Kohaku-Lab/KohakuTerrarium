@@ -17,7 +17,7 @@ HERE = Path(__file__).parent
 LANGUAGES = ("en", "zh-TW", "zh-CN", "ja", "ko", "de")
 ABOUT = {
     "title": "Kohaku",
-    "version": 1,
+    "version": 2,
     "by": "Kohaku-Lab",
     "license": "CC BY 4.0",
     "link": "https://creativecommons.org/licenses/by/4.0/",
@@ -41,7 +41,7 @@ def read(name: str) -> dict:
     return yaml.safe_load((HERE / name).read_text(encoding="utf-8"))
 
 
-def pack(stickers: dict, moods: dict) -> dict:
+def pack(stickers: dict, moods: dict, names: dict) -> dict:
     rows, seen = [], {}
     for name, said in stickers.items():
         unknown = set(said["moods"]) - moods.keys()
@@ -59,7 +59,7 @@ def pack(stickers: dict, moods: dict) -> dict:
                 "find": said["moods"],
             }
         )
-    return {**ABOUT, "words": words_of(moods), "stickers": rows}
+    return {**ABOUT, "names": names, "words": words_of(moods), "stickers": rows}
 
 
 def main() -> None:
@@ -67,7 +67,7 @@ def main() -> None:
     parser.add_argument("pictures", type=Path)
     parser.add_argument("out", type=Path)
     args = parser.parse_args()
-    said = pack(read("kohaku.yaml"), read("moods.yaml"))
+    said = pack(read("kohaku.yaml"), read("moods.yaml"), read("names.yaml"))
     files = {
         "stickers.json": json.dumps(said, ensure_ascii=False, indent=1).encode(),
         **{

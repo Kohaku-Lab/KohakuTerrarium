@@ -23,6 +23,27 @@ WORDS = {
         "다른 세션에서 기다리는 항목",
         "wartet in anderen Sitzungen auf dich",
     ),
+    "cut off when KT restarted. Continue?": (
+        "KT 重新啟動時中斷了，要繼續嗎？",
+        "KT 重启时中断了，要继续吗？",
+        "KT の再起動で途切れました。続けますか？",
+        "KT가 다시 시작되면서 끊겼습니다. 계속할까요?",
+        "beim Neustart von KT unterbrochen. Fortsetzen?",
+    ),
+    "{n} sessions were cut off when KT restarted": (
+        "KT 重新啟動時有 {n} 個工作階段中斷了",
+        "KT 重启时有 {n} 个会话中断了",
+        "KT の再起動で {n} 件のセッションが途切れました",
+        "KT가 다시 시작되면서 세션 {n}개가 끊겼습니다",
+        "{n} Sitzungen wurden beim Neustart von KT unterbrochen",
+    ),
+    "goes on: {names}": (
+        "接著做：{names}",
+        "接着做：{names}",
+        "続きを始めました：{names}",
+        "계속 진행: {names}",
+        "macht weiter: {names}",
+    ),
     "needs you in other sessions": (
         "其他工作階段需要你",
         "其他会话需要你",

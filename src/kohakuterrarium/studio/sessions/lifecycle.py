@@ -645,7 +645,12 @@ async def set_look(
     ):
         if is_creature_here(service, creature_id):
             return await ask_here(service, "sessions.set_look", **asked)
-        return await service.node_call("sessions.set_look", asked, creature=creature_id)
+        given = await service.node_call(
+            "sessions.set_look", asked, creature=creature_id
+        )
+        # The host gives nobody else in the team this look.
+        await service.list_creatures()
+        return given
 
 
 async def stop_session(

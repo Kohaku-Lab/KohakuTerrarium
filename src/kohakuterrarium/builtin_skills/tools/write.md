@@ -25,5 +25,7 @@ Writes `content` to `path`, creating parent directories as needed.
 
 ## Limits
 
+- Windows keeps names such as `nul` for devices and does not take `< > : " | ? *` in
+  one; the error says which. A dot or space at the end of a name is left out there.
 - Text only. A new file is UTF-8 with the line endings given; an existing one keeps
   its encoding, and its line endings unless the content has `\r\n` of its own.

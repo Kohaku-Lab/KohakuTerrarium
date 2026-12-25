@@ -25,26 +25,8 @@ def config_folders(module: Path) -> list[Path]:
     return folders[:1]
 
 
-def with_found_files(
-    data: dict[str, Any], folders: Sequence[Path], *, keep_own: bool = True
-) -> dict[str, Any]:
-    """``data`` with the full path of each file that only an inherited folder has.
-
-    ``folders`` go from the creature's own to the one ``data`` was read from; the
-    first that has a file counts. What the creature's own folder has, or none of
-    them, stays as it is written; without ``keep_own`` only the latter does.
-    """
-
-    def found(value: Any) -> Any:
-        if not isinstance(value, str) or not value or value.startswith("@"):
-            return value
-        for folder in folders:
-            path = folder / Path(value).expanduser()
-            if path.is_file():
-                own = keep_own and folder == folders[0]
-                return value if own else str(path.resolve())
-        return value
-
+def with_files(data: dict[str, Any], found: Callable[[Any], Any]) -> dict[str, Any]:
+    """``data`` with ``found(file)`` for each file that the parts of a config name."""
     result = dict(data)
     for key in _LISTS:
         if isinstance(data.get(key), list):
@@ -75,3 +57,26 @@ def with_found_files(
     if isinstance(context, dict):
         result["prompt_context_files"] = _changed(context, list(context), found)
     return result
+
+
+def with_found_files(
+    data: dict[str, Any], folders: Sequence[Path], *, keep_own: bool = True
+) -> dict[str, Any]:
+    """``data`` with the full path of each file that only an inherited folder has.
+
+    ``folders`` go from the creature's own to the one ``data`` was read from; the
+    first that has a file counts. What the creature's own folder has, or none of
+    them, stays as it is written; without ``keep_own`` only the latter does.
+    """
+
+    def found(value: Any) -> Any:
+        if not isinstance(value, str) or not value or value.startswith("@"):
+            return value
+        for folder in folders:
+            path = folder / Path(value).expanduser()
+            if path.is_file():
+                own = keep_own and folder == folders[0]
+                return value if own else str(path.resolve())
+        return value
+
+    return with_files(data, found)
