@@ -31,7 +31,6 @@ from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidSta
 from kohakuterrarium.builtins.ktui.absence import (
     Absence,
     absence_of,
-    is_missed,
     session_away,
 )
 from kohakuterrarium.builtins.ktui.app_pass import AppPass
@@ -78,6 +77,8 @@ MEDIA_MAX_BYTES = 8 * 1024 * 1024
 RETRY_PAUSES = (1.0, 2.0, 4.0, 5.0)
 POLL_SECONDS = 5.0
 SELDOM_SECONDS = 60.0
+# what a server says when it has nothing to say
+_BARE = ("Not Found", "Method Not Allowed", "Internal Server Error")
 # a file goes to the server in pieces of so many bytes
 UPLOAD_PIECE = 64 * 1024
 
@@ -268,16 +269,21 @@ class RemoteSession(FrameDispatch):
             raise RemoteError(say("server not reachable: {why}", why=why)) from exc
         self.line.heard()
         if response.status_code >= 400:
+            status = response.status_code
             try:
                 said = response.json()
                 detail = said.get("detail")
             except Exception:
-                said, detail = {}, response.text
-            if said.get("code") and said.get("machine"):
-                raise Unanswered(said_by_server(str(detail)), response.status_code)
+                said = {}
+                detail = "" if "<" in response.text else response.text
             if isinstance(detail, dict):
                 detail = detail.get("message") or detail
-            raise RemoteError(said_by_server(str(detail)), response.status_code)
+            if not detail or detail in _BARE:
+                told = say("the server answered {code}", code=status)
+            else:
+                told = said_by_server(str(detail))
+            unanswered = said.get("code") and said.get("machine")
+            raise (Unanswered if unanswered else RemoteError)(told, status)
         return response
 
     async def get(self, path: str, **params: Any) -> Any:
@@ -375,16 +381,7 @@ class RemoteSession(FrameDispatch):
         await asyncio.gather(agent.load_commands(), agent.load_state())
 
     async def _members(self) -> list[dict]:
-        """The creatures of the session; of the one it is part of once a merge ended it.
-        The session goes by the id of a part that runs now."""
-        listed = await self._listed()
-        missed = {info.get("graph_id") for info in listed if is_missed(info)}
-        there = {info.get("graph_id") for info in listed} - missed - {None}
-        if self.session_id in missed and there:
-            self.session_id = str(min(there))
-        return listed
-
-    async def _listed(self) -> list[dict]:
+        """The creatures of the session; of the one it is part of once a merge ended it."""
         path = "/api/sessions/active"
         try:
             return await self.get(f"{path}/{self.session_id}/creatures") or []

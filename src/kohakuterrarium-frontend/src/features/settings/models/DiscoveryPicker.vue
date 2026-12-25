@@ -16,7 +16,7 @@
         ><template #prefix><span class="i-carbon-search" /></template
       ></el-input>
       <div class="kt-v2-card overflow-y-auto max-h-72 divide-y divide-[var(--v2-line)]" :aria-busy="busy">
-        <p v-if="busy || error || !matches.length" class="px-4 py-6 text-center whitespace-pre-line kt-text-body" role="status">{{ busy ? t("discovery.loading") : error || t(query ? "settings.models.noMatch" : "discovery.empty") }}</p>
+        <p v-if="busy || error || !matches.length" class="px-4 py-6 text-center whitespace-pre-line break-words kt-text-body" role="status">{{ busy ? t("discovery.loading") : error || t(query ? "settings.models.noMatch" : "discovery.empty") }}</p>
         <button v-for="row in matches.slice(0, limit)" :key="JSON.stringify([row.id, row.preset?.name])" type="button" class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-iolite/10 focus-visible:bg-iolite/10" @click="choose(row)">
           <span class="min-w-0 flex-1 flex flex-col gap-0.5">
             <span class="flex items-center gap-1.5 min-w-0">

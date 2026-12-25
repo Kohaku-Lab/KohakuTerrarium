@@ -12,7 +12,7 @@ from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.vault.lenient import is_damage, is_damaged_value
 from kohakuterrarium.session.vault.library import KVault
-from kohakuterrarium.session.vault.read import open_read_table
+from kohakuterrarium.session.vault.read import open_read_table, uri_for_full_disk
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -79,16 +79,7 @@ class MetaTableRead:
         if self.strict_open:
             self.released = False
             try:
-                vault = KVault(
-                    self.source,
-                    table="meta",
-                    read_only=True,
-                    enable_wal=False,
-                    mmap_size=0,
-                    cache_kb=1024,
-                    reader_cache_kb=1024,
-                    reader_idle_limit=1,
-                )
+                vault = self._open_strictly()
             except Exception as exc:
                 if (
                     type(exc) is KohakuVaultError
@@ -128,6 +119,23 @@ class MetaTableRead:
             except BaseException as exc:
                 self.close_error = exc
                 self.released = False
+
+    def _open_strictly(self) -> KVault:
+        options = {
+            "table": "meta",
+            "read_only": True,
+            "enable_wal": False,
+            "mmap_size": 0,
+            "cache_kb": 1024,
+            "reader_cache_kb": 1024,
+            "reader_idle_limit": 1,
+        }
+        try:
+            return KVault(self.source, **options)
+        except KohakuVaultError as exc:
+            if still := uri_for_full_disk(exc, self.source):
+                return KVault(still, **options)
+            raise
 
     def _selected(self, vault: KVault, key: str) -> tuple[Any] | None:
         """The value of ``key`` in a tuple; None when it is absent or damaged."""

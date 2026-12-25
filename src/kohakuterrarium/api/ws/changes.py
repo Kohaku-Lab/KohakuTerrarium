@@ -47,7 +47,7 @@ from kohakuterrarium.api.push.pages import OpenPage
 from kohakuterrarium.api.routes.gems import get_gems
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.nodes import node_rows, nodes_service
-from kohakuterrarium.api.routes.own_node import node_state
+from kohakuterrarium.api.routes.own_node import shown_state
 from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     refreshed_open_list,
 )
@@ -231,7 +231,7 @@ async def _session_marks(caller: Caller, _: str) -> Any:
 
 
 async def _node(caller: Caller, _: str) -> Any:
-    return node_state(get_node(caller.websocket, caller.user))
+    return await shown_state(get_node(caller.websocket, caller.user))
 
 
 async def _remote_access(caller: Caller, _: str) -> Any:

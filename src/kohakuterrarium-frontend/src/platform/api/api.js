@@ -1763,14 +1763,11 @@ export const settingsAPI = {
     const url = `/settings/backends/${encodeURIComponent(name)}/models`
     const { data } = await api.post(url, undefined, {
       timeout: LLM_CALL_TIMEOUT_MS,
-      ...(refresh || revalidate
-        ? {
-            params: {
-              ...(refresh ? { refresh: true } : {}),
-              ...(revalidate ? { revalidate: true } : {}),
-            },
-          }
-        : {}),
+      params: {
+        lang: useLocaleStore().locale,
+        ...(refresh ? { refresh: true } : {}),
+        ...(revalidate ? { revalidate: true } : {}),
+      },
     })
     return data
   },

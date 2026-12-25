@@ -3,6 +3,7 @@
 The browser of the test has no push service, so the phone gets its address and keys from
 the test, and what KT sends there is opened with them and given to the phone's worker.
 The browser gives the phone another address meanwhile, and a Gems finds something out.
+What nobody answers goes from the phone too: taken back, too late, or let through for ever.
 Two servers that share one KT tell it each thing once, whichever of them runs, sleeps or ends.
 What another person gave is told too, also to somebody whose creatures all rest.
 """
@@ -298,6 +299,114 @@ def test_a_closed_phone_hears_what_waits(tmp_path, browser):
             phone.close()
 
 
+def test_what_ends_unanswered_goes_from_the_phone(tmp_path, browser):
+    sweep = "[/bash]\n@@command=echo swept\n[bash/]"
+    kt = Kt(
+        tmp_path / "home",
+        [
+            {"match": "Paint", "response": ASKS.replace("@@wait=true\n", "")},
+            {
+                "match": "Never mind",
+                "find": r"Never mind (q_[0-9a-f]{6})",
+                "response": "[/ask]\n@@id={found}\n@@close=Not now.\n[ask/]",
+            },
+            {"match": "Sweep", "response": sweep},
+            {"response": "Done."},
+        ],
+    )
+    kt.command = "tests.helpers.kt_push_service"
+    service, mine = PushService(), Subscription("phone")
+    # What the first one asks for is refused when nobody answers in time.
+    for name, limit in (("fern", 5), ("moss", "null"), ("reed", "null")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "config.yaml").write_text(
+            f"name: {name}\nsystem_prompt: You keep a garden.\ntool_format: bracket\n"
+            "tools: [{name: ask, type: builtin}, {name: bash, type: builtin}]\n"
+            "plugins: [{name: permgate, options: {gated_tools: [bash], "
+            f"timeout_s: {limit}}}}}]\n"
+        )
+    with serving(service) as push_url:
+        kt.env["KT_TEST_PUSH_SERVICE"] = push_url
+        with kt.serve() as server:
+            server.post("/api/setup/approvals", {"choice": "ask"})
+            phone = browser.new_context(
+                viewport={"width": 390, "height": 844},
+                locale="en-US",
+                has_touch=True,
+                is_mobile=True,
+            )
+            given = {"endpoint": mine.endpoint, "keys": mine.keys}
+            phone.add_init_script(f"const GIVEN = {json.dumps(given)};{PHONE}")
+            page = phone.new_page()
+            page.goto(f"{server.url}/?open=settings/notifications")
+            page.locator("[data-push-switch]:visible").click(timeout=SHOWN)
+            wait_until_sync(lambda: server.get("/api/push")["devices"], what="it")
+            began = phone.service_workers
+            worker = began[0] if began else phone.wait_for_event("serviceworker")
+            worker.evaluate(SHOWS)
+            page.goto("about:blank")
+
+            made = {}
+            for name in ("fern", "moss", "reed"):
+                body = {"config_path": str(tmp_path / name), "pwd": str(tmp_path)}
+                made[name] = server.post("/api/sessions/active/creature", body)
+
+            def say(name: str, words: str) -> None:
+                one = made[name]["creatures"][0]["creature_id"]
+                chat = f"/api/sessions/{made[name]['session_id']}/creatures/{one}"
+                body = {"content": words, "event_id": f"{name} {words}"}
+                server.post(f"{chat}/input", body)
+
+            asked, shown = [], []
+
+            def notices() -> list[str]:
+                """The questions the phone shows, once it has all that was sent."""
+                while not service.none_came():
+                    sent = json.loads(mine.read(service.next().body))
+                    if sent.get("asks"):
+                        asked.append(sent["id"])
+                    now = worker.evaluate(PUSHED, json.dumps(sent))
+                    shown[:] = [one["data"]["id"] for one in now]
+                return [id for id in shown if id in asked]
+
+            def is_told_and_gone(count: int) -> bool:
+                return not notices() and len(asked) == count
+
+            # The creature asks and goes on, and takes the question back when it is told to.
+            say("fern", "Paint the shed")
+            (question,) = wait_until_sync(notices, what="the question", timeout=30)
+            say("fern", f"Never mind {question}")
+            wait_until_sync(
+                lambda: is_told_and_gone(1), what="the one taken back", timeout=30
+            )
+
+            # Nobody allows the command in time.
+            say("fern", "Sweep the yard")
+            wait_until_sync(
+                lambda: is_told_and_gone(2), what="the one too late", timeout=40
+            )
+
+            # "Never ask again" in one chat lets the command of the other through as well.
+            say("moss", "Sweep the yard")
+            say("reed", "Sweep the yard")
+            wait_until_sync(
+                lambda: len(notices()) == 2, what="both questions", timeout=30
+            )
+            desk = browser.new_context(locale="en-US").new_page()
+            desk.goto(f"{server.url}/?open=session/{made['moss']['session_id']}")
+            never = desk.get_by_role(
+                "button", name="Allow everything, never ask again", exact=True
+            ).last
+            never.wait_for(timeout=SHOWN)
+            # Pressed once it has stood long enough to be meant.
+            desk.wait_for_timeout(700)
+            never.click()
+            wait_until_sync(
+                lambda: is_told_and_gone(4), what="both let through", timeout=30
+            )
+            phone.close()
+
+
 def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
     asks = {"match": "Paint", "response": ASKS}
     kt = Kt(tmp_path / "home", [asks, asks, {"response": "Hello."}])
@@ -586,6 +695,10 @@ def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
             (closed,) = heard(1).items()
             assert (closed[0], closed[1]["do"]) == (asked, "close")
             assert other.said().count("state=starting") == starts
+            # The server whose process knew of it does not show what that said last.
+            assert (
+                session(other)["questions"] == [] and session(other)["to_decide"] == 0
+            )
 
             # The next turn takes the place of the one before.
             say("Paint more")

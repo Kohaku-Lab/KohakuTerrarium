@@ -37,6 +37,7 @@ from kohakuterrarium.session.store.records.rooms import RoomRecordsMixin
 from kohakuterrarium.session.store.records.state_rows import StateRowsMixin
 from kohakuterrarium.session.store.records.subagents import SubagentRecordsMixin
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
+from kohakuterrarium.utils.file.computer import disk_full
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -143,6 +144,13 @@ class SessionStore(
         """Open an existing session for a view of it.
 
         A file of an older format stays as it is, for the KT that wrote it. One of the
-        present format keeps what the view had to work out.
+        present format keeps what the view had to work out, unless the disk is full.
         """
-        return cls(path, read_only=detect_format_version(path) < FORMAT_VERSION)
+        if detect_format_version(path) < FORMAT_VERSION:
+            return cls(path, read_only=True)
+        try:
+            return cls(path)
+        except Exception as exc:
+            if disk_full(exc) is None:
+                raise
+            return cls(path, read_only=True, snapshot=True)
