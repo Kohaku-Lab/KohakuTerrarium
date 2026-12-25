@@ -38,6 +38,8 @@ kt run my-creature --mode ktui         # 從 kt run 啟動，結果相同
 
 `alt+1` 到 `alt+5` 前往頁面，`esc` 返回。
 
+**在 Mac 上**，`alt` 就是 Option 鍵，要終端機肯送出來才有用。「終端機」原本的設定會改成打出 `™` 之類的符號，`alt` 加方向鍵也只剩方向鍵。請在「終端機」勾選**設定 > 描述檔 > 鍵盤 > 使用 Option 鍵作為 Meta 鍵**；iTerm2 則把 **Settings > Profiles > Keys > Left Option key** 設成 **Esc+**。不改設定的話，`ctrl+k` 一樣能前往每個頁面和每個對話。
+
 | 頁面 | 用途 |
 | --- | --- |
 | **聊天** `alt+1` | 對話。 |

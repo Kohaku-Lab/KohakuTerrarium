@@ -83,7 +83,7 @@ terrarium:
 kt ui terrariums/writer-team.yaml
 ```
 
-ktui 裡每隻生物、每個頻道都是一個對話，用 `alt+↑` 與 `alt+↓` 切換。在生物的對話裡輸入 `/channels`，會列出它收聽哪些頻道、能送到哪些頻道，正好拿來檢查接得對不對。
+ktui 裡每隻生物、每個頻道都是一個對話，用 `alt+↑` 與 `alt+↓` 切換（在 Mac 上要先[讓終端機送出 Option 鍵](../guides/ktui.md)，或改用 `ctrl+k`）。在生物的對話裡輸入 `/channels`，會列出它收聽哪些頻道、能送到哪些頻道，正好拿來檢查接得對不對。
 
 ## 步驟 4：給團隊一個任務
 
