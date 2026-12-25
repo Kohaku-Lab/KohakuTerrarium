@@ -113,7 +113,8 @@ class Made:
                 text = say("It does not start any more. Please mend it.")
                 await self._talk(folder, "keeper", f"{text}\n\n{fault}")
             return
-        needs = (await shell.kt.get(f"{RAISE}/creatures/{named(folder)}"))["needs"]
+        raised = await shell.kt.get(f"{RAISE}/creatures/{named(folder)}")
+        needs = raised.get("needs") or []
         rows = [
             ("start", "Start it", "in a session of its own"),
             (
