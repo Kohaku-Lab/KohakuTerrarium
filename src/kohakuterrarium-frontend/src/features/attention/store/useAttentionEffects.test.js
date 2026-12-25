@@ -156,6 +156,30 @@ describe("useAttentionEffects", () => {
     second.unmount()
   })
 
+  it("tells who listens to a conversation what the call is that may run or not", async () => {
+    vi.useFakeTimers()
+    Object.defineProperty(document, "hidden", { configurable: true, value: false })
+    Object.defineProperty(document, "hasFocus", { configurable: true, value: () => true })
+    const leave = heardHere("g", "ada")
+    const w = mountEffects()
+    edgeState.listener({
+      scope: "g",
+      tab: "ada",
+      kind: "waiting-input",
+      eventId: "call-1",
+      tool: "bash",
+      detail: `command: rm notes.md ${"x".repeat(900)}`,
+      options: [{ id: "allow_once", label: "Allow once" }],
+    })
+    await vi.advanceTimersByTimeAsync(200)
+    const told = i18n.t.mock.calls.find(([key]) => key === "said.asks")[1].text
+    expect(told).toContain("rm notes.md")
+    expect(told.length).toBeLessThan(400)
+    leave()
+    w.unmount()
+    vi.useRealTimers()
+  })
+
   it("takes a notification away once its question is answered somewhere, and opens that very one", async () => {
     const shown = []
     class FakeNotification {

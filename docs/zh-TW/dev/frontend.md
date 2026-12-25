@@ -73,7 +73,7 @@ src/kohakuterrarium-frontend/src/
 `provideSessionV2` 把工作階段的 context (`features/session/model/sessionContext.js`) 交給每個部分：instance、目前頁面，以及打開
 小工具或側邊檢視的函式。
 
-## 對話只有一個欄位元件
+## 對話欄只有一個元件
 
 所有顯示對話的地方都用 `features/chat/column/ChatTranscript.vue` 畫訊息，旁邊的 `useConversation.js` 負責載入訊息、較早的頁面和紀錄的
 細節。訊息的顯示、載入或捲動要修，只在這裡修一次。
