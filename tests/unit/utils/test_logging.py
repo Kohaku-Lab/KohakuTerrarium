@@ -485,3 +485,21 @@ class TestUnwritableLogDirectory:
         handlers = logging.getLogger("kohakuterrarium").handlers
         files = [h for h in handlers if isinstance(h, logging.FileHandler)]
         assert files == [ktlog._handler]
+
+    @pytest.mark.parametrize("how", ["the same comes back", "another one is set"])
+    def test_the_log_goes_on_when_there_is_a_place_for_it(
+        self, how, blocker, monkeypatch, tmp_path
+    ):
+        log = get_logger("kohakuterrarium.gl_back")
+        log.info("lost")
+        blocker.unlink()
+        log.info("not tried again at once")
+        assert ktlog.current_log_path() is None
+        if how == "another one is set":
+            monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "other"))
+        else:
+            now = ktlog.time.monotonic() + ktlog.REFUSED_SECONDS
+            monkeypatch.setattr(ktlog.time, "monotonic", lambda: now)
+        log.info("kept")
+        text = ktlog.current_log_path().read_text(encoding="utf-8")
+        assert "kept" in text and text.count("\n") == 1

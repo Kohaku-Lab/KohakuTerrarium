@@ -25,6 +25,7 @@ from kohakuterrarium.studio.node.files.conversation import resolve_from
 from kohakuterrarium.studio.persistence.artifact_source import artifact_source
 from kohakuterrarium.studio.persistence.giving.files import (
     data_with_places,
+    leads_out,
     place_below,
     with_place,
 )
@@ -52,20 +53,25 @@ class Along:
     ``places`` says for each creature which names in the data of its pages the copy writes
     in another way, and how. ``missing`` are pictures that pearls name and that were not
     found, and ``away`` is a machine that has more of them and is not connected.
+    ``outside`` names those that are not from the folder of their creature.
     """
 
     files: dict[str, Path | bytes] = field(default_factory=dict)
     places: dict[str, dict[str, str]] = field(default_factory=dict)
     missing: list[str] = field(default_factory=list)
+    outside: list[str] = field(default_factory=list)
     away: str = ""
 
 
-async def files_along_session(service: Any, path: Path, reach: Reach) -> Along:
+async def files_along_session(
+    service: Any, path: Path, reach: Reach, *, only_look: bool = False
+) -> Along:
     """The files that the answers and the pearls of the session at ``path`` show.
 
-    A pearl that is written in another way in the copy is among them.
+    A pearl that is written in another way in the copy is among them. With ``only_look``
+    those of other machines are found but not fetched.
     """
-    taken = Taken(service, path, reach)
+    taken = Taken(service, path, reach, only_look=only_look)
     said, pearls = await asyncio.to_thread(files_of_session, path)
     for creature, names in said.items():
         for name in sorted(names):
@@ -91,8 +97,11 @@ class Taken:
     Without a ``service`` nothing runs and no machine is connected.
     """
 
-    def __init__(self, service: Any, path: Path, reach: Reach) -> None:
+    def __init__(
+        self, service: Any, path: Path, reach: Reach, *, only_look: bool = False
+    ) -> None:
         self.along = Along()
+        self._only_look = only_look
         self._service, self._path, self._reach = service, path, reach
         self._places: dict[str, _Place] = {}
         self._found: dict[tuple[str, str], bool] = {}
@@ -144,9 +153,12 @@ class Taken:
 
     async def _read(self, place: "_Place", name: str) -> Path | bytes | None:
         """What a copy shows for ``name``; None for what the giver does not see either."""
-        source = None
+        source, outside = None, False
         try:
             source = await place.open(name)
+            outside = bool(source) and await asyncio.to_thread(
+                place.leads_out, name, source
+            )
         except WorkspaceFileError as exc:
             if exc.code == "away":
                 self.along.away = place.machine
@@ -161,7 +173,11 @@ class Taken:
             return None
         if source.size > MAX_SHOWN_BYTES:
             return None
-        return source.path or await bytes_of(source)
+        if outside and name not in self.along.outside:
+            self.along.outside.append(name)
+        if source.path is not None or self._only_look:
+            return source.path or b""
+        return await bytes_of(source)
 
 
 @dataclass(frozen=True)
@@ -198,6 +214,13 @@ class _Place:
         return await NodeFiles(self.service, self.machine, private_closed=closed).open(
             name
         )
+
+    def leads_out(self, name: str, source: FileSource) -> bool:
+        """Whether ``source``, found as ``name``, is not from the folder (blocking)."""
+        if self.folder and source.path is not None and not self.machine:
+            folder = Path(self.folder).resolve()
+            return not source.path.resolve().is_relative_to(folder)
+        return leads_out(self.folder, name)
 
     def _here(self, name: str) -> FileSource | None:
         found = resolve_from(Path(self.folder), name)

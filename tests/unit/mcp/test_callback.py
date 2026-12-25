@@ -6,6 +6,7 @@ import logging
 import os
 import socket
 import threading
+import webbrowser
 from urllib.parse import urlencode, urlsplit
 
 import pytest
@@ -23,7 +24,7 @@ def _refuse_real_browser(monkeypatch):
     def refuse(url):
         raise AssertionError(f"unexpected browser open: {url}")
 
-    monkeypatch.setattr(callback.webbrowser, "open", refuse)
+    monkeypatch.setattr(webbrowser, "open", refuse)
 
 
 class _Browser:
@@ -49,7 +50,7 @@ class _Browser:
 
 def _install_browser(monkeypatch, **kwargs):
     browser = _Browser(**kwargs)
-    monkeypatch.setattr(callback.webbrowser, "open", browser)
+    monkeypatch.setattr(webbrowser, "open", browser)
     return browser
 
 

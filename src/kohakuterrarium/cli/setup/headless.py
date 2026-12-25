@@ -74,7 +74,7 @@ def _request(args: argparse.Namespace) -> ConnectRequest:
 def _print(event: dict[str, Any], prompts: Prompts) -> None:
     match event["type"]:
         case "problem":
-            print_problem(prompts, event["problem"])
+            print_problem(prompts, event["problem"], explained=True)
         case "models":
             models = ", ".join(event["models"])
             prompts.say(prompts.text("cli.needs_model", models=models))

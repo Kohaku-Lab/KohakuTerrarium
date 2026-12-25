@@ -42,12 +42,14 @@ class CompanyNetwork:
     """The proxy at :attr:`address`; ``sites`` maps a host and path to what is there.
 
     ``login`` is ``name:password`` when it wants one, ``closed`` are the hosts it lets
-    nobody to, and ``asked`` lists the hosts that a connection was asked for.
+    nobody to, ``shown`` are the pages that it shows with a 403 in place of a host, and
+    ``asked`` lists the hosts that a connection was asked for.
     """
 
     def __init__(self, folder: Path, sites: dict[str, bytes], login: str = "") -> None:
         self.sites, self.login = sites, login
         self.closed: set[str] = set()
+        self.shown: dict[str, bytes] = {}
         self.asked: list[str] = []
         self.authority = folder / "company.crt"
         self._context = self._certified(folder)
@@ -114,9 +116,18 @@ class CompanyNetwork:
                 self.rfile = self.connection.makefile("rb")
                 self.wfile = self.connection.makefile("wb", buffering=0)
 
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                self.do_GET()
+
             def do_GET(self):
                 found = network.sites.get(f"{self.host}{self.path.partition('?')[0]}")
-                self.send_response(404 if found is None else 200)
+                status = 404 if found is None else 200
+                if self.host in network.shown:
+                    status, found = 403, network.shown[self.host]
+                self.send_response(status)
+                if status == 403:
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(found or b"")))
                 self.send_header("Connection", "close")
                 self.end_headers()

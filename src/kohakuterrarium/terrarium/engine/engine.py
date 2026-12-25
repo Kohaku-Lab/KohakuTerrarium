@@ -92,8 +92,8 @@ from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits, current_limits, limits_of, under
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.terrarium.spawn.host_settings import HostSettings
 from kohakuterrarium.terrarium.drive.store.store import DriveRepositoryClosedError
+from kohakuterrarium.terrarium.spawn.host_settings import HostSettings
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.config import TerrariumConfig
