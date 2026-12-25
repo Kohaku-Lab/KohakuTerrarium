@@ -290,8 +290,8 @@ def _may_run(hold: int | None, pid: int) -> bool:
 
 def _awaiting_reaping(pid: int) -> bool:
     """Whether ``pid`` has exited and only waits to be reaped (a zombie)."""
-    if not _HAS_HOLDS:
-        return _ask_ps([pid]).get(pid, ("", ""))[0].startswith("Z")
+    if not _HAS_HOLDS and (told := _ask_ps([pid])):
+        return told[pid][0].startswith("Z")
     try:
         with open(f"/proc/{pid}/stat", "rb") as stat:
             fields = stat.read().rpartition(b")")[2].split()
