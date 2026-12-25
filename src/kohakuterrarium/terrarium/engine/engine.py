@@ -40,6 +40,7 @@ import kohakuterrarium.terrarium.resume.resume as _resume
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 import kohakuterrarium.terrarium.root as _root
 import kohakuterrarium.terrarium.graph.topology as _topo
+import kohakuterrarium.terrarium.spawn.elsewhere as _elsewhere
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
 import kohakuterrarium.terrarium.drive.runtime as _drive_runtime
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
@@ -1334,6 +1335,7 @@ class Terrarium:
         if not self._creatures and not self._running:
             return
         self._shutting_down = True
+        _elsewhere.stop_asking(self)
         # The stop loop can be cancelled mid-await; run store closure +
         # subscriber teardown in ``finally`` so a leaked writer lock (which
         # blocks any later adopt of the same file) can't outlive shutdown.

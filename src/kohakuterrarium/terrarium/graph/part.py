@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
-from kohakuterrarium.terrarium.spawn.answer import is_expected
+from kohakuterrarium.terrarium.spawn.answer import is_expected, is_working
 from kohakuterrarium.terrarium.spawn.budget import Place, spawn_limit
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moment import moment
@@ -74,6 +74,7 @@ def _member(creature: Any) -> dict[str, Any]:
         "name": creature.name,
         "status": creature.status,
         "idle_for": _idle_for(creature),
+        "works": is_working(creature),
         "owes_answer": is_expected(creature),
         "paused": getattr(creature, "paused", False),
         "killed": getattr(creature, "killed", False),

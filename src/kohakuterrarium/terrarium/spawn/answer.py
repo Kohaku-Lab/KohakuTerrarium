@@ -13,7 +13,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from kohakuterrarium.terrarium.graph.ownership import descendants, kin_elsewhere
-from kohakuterrarium.terrarium.graph.topology import GraphTopology
+from kohakuterrarium.terrarium.spawn.elsewhere import at_work_below, may_write
 
 # The kind of the first task of a creature.
 SPAWN_KIND = "group_add_node"
@@ -36,11 +36,11 @@ HAS_RESULT = (
 def note_task(source: Any, target: Any, kind: str) -> None:
     """``target`` got a message of ``source``; the first of its creator is its task."""
     creator = getattr(target, "parent_creature_id", None)
-    if not creator or not hasattr(target, "owes_answer"):
+    if not creator or not hasattr(target, "duty"):
         return
     if kind != SPAWN_KIND and getattr(source, "creature_id", None) != creator:
         return
-    if target.owes_answer is None:
+    if target.duty.owes is None:
         _note(target, owes=True)
     _is_written_to(target)
 
@@ -52,8 +52,8 @@ def note_answer(engine: Any, creature: Any, reached: str) -> bool:
     """
     if not _is_creator(engine, creature, {reached}):
         return False
-    owed = bool(creature.owes_answer)
-    creature.duty.held = None
+    owed = bool(creature.duty.owes)
+    _hold(creature, None)
     note_answered(creature)
     return owed
 
@@ -98,25 +98,22 @@ def _note(
     heard: bool | None = None,
 ) -> None:
     """Change what ``creature`` owes its creator, here and in the session."""
-    before = _known(creature)
+    duty = creature.duty
+    before = duty.kept()
     if owes is not None:
-        creature.owes_answer = owes
+        duty.owes = owes
     if told is not None:
-        creature.failure_told = told
+        duty.failure_told = told
     if heard is not None:
-        creature.duty.heard = heard
-    after = _known(creature)
+        duty.heard = heard
+    after = duty.kept()
     keep = getattr(creature.agent, "keep_first_task", None)
     if after != before and keep is not None:
         keep(after)
 
 
-def _known(creature: Any) -> dict[str, bool | None]:
-    return {
-        "owes_answer": creature.owes_answer,
-        "failure_told": creature.failure_told,
-        "answer_heard": creature.duty.heard,
-    }
+def _hold(creature: Any, turn: dict[str, Any] | None, elsewhere: bool = False) -> None:
+    creature.duty.held, creature.duty.held_for_elsewhere = turn, elsewhere
 
 
 async def is_told_now(
@@ -127,16 +124,24 @@ async def is_told_now(
     ``problem`` says that the turn was cut short, ``worked`` that it called tools. A
     turn after which others may still write to the creature is kept for :func:`settled`.
     """
-    duty, told_before = creature.duty, creature.failure_told
+    duty, told_before = creature.duty, creature.duty.failure_told
     heard = duty.speaks or (duty.heard and not worked)
-    duty.speaks, duty.held = False, None
+    duty.speaks = False
+    _hold(creature, None)
     _note(creature, told=bool(problem), heard=heard)
     if problem:
         due = not told_before
     else:
         due = await _is_silent(engine, creature)
-        if due and _may_be_written_to(engine, creature):
-            due, duty.held = False, turn
+    if due and not problem:
+        here = _may_be_written_to(engine, creature)
+        elsewhere = not here and await may_write(
+            engine, creature, _hears(engine, creature)
+        )
+        due = bool(duty.owes) and not _has_more_to_do(creature)
+        if due and (here or elsewhere):
+            due = False
+            _hold(creature, turn, elsewhere)
     if due:
         note_answered(creature)
     return due
@@ -147,15 +152,23 @@ async def settled(engine: Any) -> AsyncIterator[dict[str, Any]]:
     for cid, creature in list(engine._creatures.items()):
         duty = getattr(creature, "duty", None)
         turn = getattr(duty, "held", None)
-        if turn is None or _works(creature) or _may_be_written_to(engine, creature):
+        if turn is None or _is_still_held(engine, creature):
             continue
-        silent = await _is_silent(engine, creature)
+        elsewhere = await may_write(engine, creature, _hears(engine, creature))
+        silent = not elsewhere and await _is_silent(engine, creature)
         if duty.held is not turn or engine._creatures.get(cid) is not creature:
             continue
-        duty.held = None
+        if elsewhere or _is_still_held(engine, creature):
+            duty.held_for_elsewhere = elsewhere
+            continue
+        _hold(creature, None)
         if silent:
             note_answered(creature)
             yield turn
+
+
+def _is_still_held(engine: Any, creature: Any) -> bool:
+    return is_working(creature) or _may_be_written_to(engine, creature)
 
 
 async def _is_silent(engine: Any, creature: Any) -> bool:
@@ -164,11 +177,11 @@ async def _is_silent(engine: Any, creature: Any) -> bool:
     One with more to read, with a question open to the user, or with creatures below it
     that work or are waited for themselves, is not done.
     """
-    if not creature.owes_answer or creature.duty.heard:
+    if not creature.duty.owes or creature.duty.heard:
         return False
-    if any(await _at_work_elsewhere(engine, creature)):
+    if any(await at_work_below(engine, creature)):
         return False
-    if not creature.owes_answer or _has_more_to_do(creature):
+    if not creature.duty.owes or _has_more_to_do(creature):
         return False
     return not _team_works(engine, creature)
 
@@ -179,7 +192,8 @@ async def stands_still(engine: Any, creature: Any) -> bool:
     False once its creator was told of that, and while a creature of its team on another
     machine cannot be asked.
     """
-    if not creature.owes_answer or creature.failure_told or creature.status != "idle":
+    duty = creature.duty
+    if not duty.owes or duty.failure_told or creature.status != "idle":
         return False
     if creature.goes_on or _has_more_to_do(creature):
         return False
@@ -188,7 +202,7 @@ async def stands_still(engine: Any, creature: Any) -> bool:
     if _team_works(engine, creature):
         return False
     has_team = kin_elsewhere(engine, creature.creature_id).get("has_team")
-    elsewhere = await _at_work_elsewhere(engine, creature)
+    elsewhere = await at_work_below(engine, creature)
     return not any(elsewhere) and bool(elsewhere or not has_team)
 
 
@@ -207,48 +221,32 @@ def _team_works(engine: Any, creature: Any) -> bool:
     return any(one is not None and _is_at_work(one) for one in others)
 
 
+def _hears(engine: Any, creature: Any) -> set[str]:
+    """The channels ``creature`` listens to."""
+    graph = engine._topology.graphs.get(creature.graph_id)
+    edges = graph.listen_edges if graph is not None else {}
+    return set(edges.get(creature.creature_id, ()))
+
+
 def _may_be_written_to(engine: Any, creature: Any) -> bool:
-    """Whether another member of a channel that ``creature`` hears is at work.
+    """Whether another member here of a channel that ``creature`` hears is at work.
 
     Its creator does not count.
     """
     graph = engine._topology.graphs.get(creature.graph_id)
     if graph is None:
         return False
-    hears = set(graph.listen_edges.get(creature.creature_id, ()))
+    hears = _hears(engine, creature)
     itself = (creature.creature_id, creature.parent_creature_id)
     others = (
         engine._creatures.get(cid)
         for cid, on in graph.send_edges.items()
         if cid not in itself and hears & set(on)
     )
-    return any(one is not None and _works(one) for one in others)
+    return any(one is not None and is_working(one) for one in others)
 
 
-async def _at_work_elsewhere(engine: Any, creature: Any) -> list[bool]:
-    """Whether each creature below this one on another machine is at work.
-
-    One on a machine that is away or does not answer is left out.
-    """
-    link = getattr(engine, "_group_link", None)
-    kin = kin_elsewhere(engine, creature.creature_id)
-    if link is None or not kin.get("has_team"):
-        return []
-    parts = await link.parts(creature.creature_id) or ()
-    known = {one["creature_id"]: one for part in parts for one in part["creatures"]}
-    team = GraphTopology(
-        creature.graph_id,
-        creature_ids=set(known),
-        parent_links={cid: one["parent_id"] for cid, one in known.items()},
-    )
-    below = (known[cid] for cid in descendants(team, creature.creature_id))
-    return [
-        one["status"] == "busy" or (one["status"] == "idle" and one["owes_answer"])
-        for one in below
-    ]
-
-
-def _works(creature: Any) -> bool:
+def is_working(creature: Any) -> bool:
     """Whether a creature is in a turn that is not over, or has something to read."""
     agent = creature.agent
     return creature.is_running and (
@@ -258,16 +256,15 @@ def _works(creature: Any) -> bool:
 
 def _is_at_work(creature: Any) -> bool:
     """Whether a creature works, or its creator still has to hear of its work."""
-    if creature.status == "busy" or _works(creature):
+    if creature.status == "busy" or is_working(creature):
         return True
     return creature.is_running and is_expected(creature)
 
 
 def is_expected(creature: Any) -> bool:
     """Whether its creator may count on a word: it owes one, and is not stuck."""
-    if not getattr(creature, "owes_answer", False) or creature.failure_told:
-        return False
-    return not creature.duty.heard
+    duty = creature.duty
+    return bool(duty.owes and not duty.failure_told and not duty.heard)
 
 
 __all__ = [
@@ -277,6 +274,7 @@ __all__ = [
     "UNANSWERED_SILENT",
     "is_expected",
     "is_told_now",
+    "is_working",
     "note_answer",
     "note_answered",
     "note_said",

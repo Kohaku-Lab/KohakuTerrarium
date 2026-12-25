@@ -152,12 +152,7 @@ class Creature:
     # The creature that spawned this one, or took it over when its creator was
     # removed; None for creatures the user or a recipe added.
     parent_creature_id: str | None = None
-    # Whether its creator still waits for its first answer; None before a task of it.
-    owes_answer: bool | None = None
-    # Its creator was told that its turns fail or that a restart cut its first task off,
-    # and none has ended well since.
-    failure_told: bool = False
-    # What that one heard of it on channels.
+    # What it owes that one, and what that one knows of it.
     duty: Duty = field(default_factory=Duty, repr=False)
     # How many creators were above it when it was made, a privileged one counting
     # as none, and its spawn limits; read both through ``spawn/budget.py``.
@@ -303,9 +298,7 @@ class Creature:
 
     def recall_first_task(self, record: dict[str, Any]) -> None:
         """Know from its run ``record`` whether it still owes its creator an answer."""
-        self.owes_answer = record.get("owes_answer")
-        self.failure_told = bool(record.get("failure_told"))
-        self.duty.heard = bool(record.get("answer_heard"))
+        self.duty.recall(record)
 
     @property
     def goes_on(self) -> bool:

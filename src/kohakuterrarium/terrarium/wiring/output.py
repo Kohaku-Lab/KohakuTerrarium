@@ -41,6 +41,7 @@ from kohakuterrarium.terrarium.spawn.answer import (
     is_told_now,
     settled,
 )
+from kohakuterrarium.terrarium.spawn.elsewhere import ask_again
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -415,6 +416,7 @@ class TerrariumOutputWiringResolver:
         if self._engine is not None:
             async for turn in settled(self._engine):
                 await self._tell(**turn)
+            ask_again(self._engine, self.rests)
 
     async def _tell(
         self,

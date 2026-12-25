@@ -49,7 +49,7 @@ async def tell_creator(engine: Any, creature: Any) -> None:
 async def take_back(engine: Any, creature: Any) -> None:
     """``creature`` goes on: nobody above it is to read any more that it stands still."""
     creator_id = creature.parent_creature_id
-    if not creator_id or not creature.failure_told:
+    if not creator_id or not creature.duty.failure_told:
         return
     note_told(creature, False)
     creator = engine._creatures.get(creator_id)
