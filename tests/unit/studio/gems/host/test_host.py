@@ -127,9 +127,28 @@ async def test_one_process_at_a_time_lets_it_live(life, ruby):
     assert [gem.name for gem in second.elsewhere()] == ["Ruby"]
     with pytest.raises(ConflictError):
         second.get("ruby")
+    with pytest.raises(ConflictError):
+        await second.create({"name": "ruby"})
+    # What is said of Ruby, now Opal, never reaches another one that is called Ruby.
+    life.host.change("ruby", {"name": "Opal"})
+    other = await second.create({"name": "Ruby"})
+    await life.settled()
+    for name in ("ruby", "opal"):
+        with pytest.raises(ConflictError):
+            second.get(name)
+    with pytest.raises(ConflictError):
+        await second.remove("ruby")
+    assert second.get("ruby-2") is second.get("RUBY") is other
+    await second.remove("ruby-2")
+
     await life.host.stop()
     await second.tend()
-    assert [g.name for g in second.living()] == ["Ruby"] and not second.elsewhere()
+    assert [g.name for g in second.living()] == ["Opal"] and not second.elsewhere()
+    await life.host.tend()
+    assert [gem.name for gem in life.host.elsewhere()] == ["Opal"]
+    await second.remove("Opal")
+    await life.host.tend()
+    assert life.host.elsewhere() == []
     await second.stop()
 
 

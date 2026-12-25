@@ -137,11 +137,14 @@ def test_each_model_gets_of_a_recording_what_it_takes(client, tmp_path):
         blind = ask("Still?")
         assert not _parts(blind, "input_audio")
         assert "3.00 s" in _told(blind) and "LUFS" in _told(blind)
+        # and shown its tones, in a picture that is the same in every later request
+        (drawn,) = _parts(blind, "image_url")
 
         # A video that the read tool opens: pictures from it, all of it, or its sound too.
         look = Answer(call=("read", {"path": str(video), "offset": 1, "limit": 2}))
         seen = ask("Look at the walk.", look)
-        frames = _parts(seen, "image_url")
+        first, *frames = _parts(seen, "image_url")
+        assert first == drawn
         assert len(frames) > 1 and not _parts(seen, "video_url")
         turn_to("watches")
         (whole,) = _parts(watched := ask("Watch it."), "video_url")
@@ -162,7 +165,14 @@ def test_each_model_gets_of_a_recording_what_it_takes(client, tmp_path):
 
         # A model that KT was told hears, and does not: it goes on without, and once.
         turn_to("deaf")
-        without = ask("Really?", Answer(status=400, error=REFUSAL))
+        with client.websocket_connect(f"/ws{ear.removeprefix('/api')}/chat") as page:
+            assert page.receive_json()["given"]["sound"]
+            without = ask("Really?", Answer(status=400, error=REFUSAL))
+            # The page says so of the next sound, before that is sent.
+            while (told := page.receive_json()).get("activity_type") != "session_info":
+                pass
+            assert (told["given"]["sound"], told["given"]["frames"]) == (False, True)
+        assert drawn in _parts(without, "image_url")
         assert not _parts(without, "input_audio") and "LUFS" in _told(without)
         history = client.get(f"{ear}/history").json()["events"]
         (note,) = [
@@ -249,7 +259,9 @@ def test_a_computer_without_a_converter_gets_one_when_asked(
         note = tmp_path / "note.wav"
         note.write_bytes(tone(3))
         listen = {"type": "text", "text": "Listen."}
-        (part,) = _parts(ask(listen, given(note, "audio/wav")), "input_audio")
+        plain = ask(listen, given(note, "audio/wav"))
+        (part,) = _parts(plain, "input_audio")
+        assert "LUFS" in _told(plain)
         assert base64.b64decode(part["input_audio"]["data"]) == note.read_bytes()
         assert not needs()
 

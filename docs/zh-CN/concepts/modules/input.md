@@ -43,7 +43,7 @@ tags:
 
 音频/ASR 实现不会由核心包导入。请参考 `examples/agent-apps/conversational/custom/` 下 opt-in 的 ASR 与 Whisper 输入模块，并通过 `type: custom` 加载。
 
-自订输入可通过生物配置中的 `type: custom` 或 `type: package`
+自定义输入可通过生物配置中的 `type: custom` 或 `type: package`
 注册。它们必须实现 `InputModule`，并由 `bootstrap/io.py` 加载。
 
 ## 因此你可以做什么

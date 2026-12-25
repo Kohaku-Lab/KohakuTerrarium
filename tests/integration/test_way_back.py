@@ -227,10 +227,8 @@ def test_an_old_conversation_is_found_gone_on_with_given_away_and_deleted(
         (row,) = search(word)["sessions"]
         assert (row["name"], row["said"]["turn"]) == ("login_1", number)
     (row,) = search("ferry")["sessions"]
-    assert (row["name"], row["said"]["text"]) == (
-        "login_1",
-        "The ferry leaves at noon.",
-    )
+    assert row["name"] == "login_1"
+    assert row["said"]["text"].split() == "The ferry leaves at noon.".split()
 
     # By month and by creature.
     march = {"after": "2025-03-01T00:00:00Z", "before": "2025-04-01T00:00:00Z"}

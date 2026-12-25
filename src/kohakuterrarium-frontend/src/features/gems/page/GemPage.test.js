@@ -57,6 +57,25 @@ afterEach(() => {
   _resetWaitingForTests()
 })
 
+it("says that it lives in another KT, and shows it once it came here", async () => {
+  const here = gems.get
+  gems.list = vi.fn(async () => [gemRow({ id: "ruby", state: "elsewhere", next_wake: null })])
+  gems.get = vi.fn(async () => {
+    throw Object.assign(new Error("409"), { response: { status: 409, data: { detail: "No." } } })
+  })
+  await open()
+  expect(part("gem-view").text()).toBe(
+    "This Gems lives in another KT that runs on this computer. Look there.",
+  )
+  expect(part("gem-wake").exists()).toBe(false)
+  gems.list = vi.fn(async () => [gemRow({ id: "ruby" })])
+  gems.get = here
+  await useGemsStore().load()
+  await flushPromises()
+  await flushPromises()
+  expect(part("gem-wake").exists()).toBe(true)
+})
+
 it("says what it used in the last days", async () => {
   gems.used = vi.fn(async () => ({
     days: 7,

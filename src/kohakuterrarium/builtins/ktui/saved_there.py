@@ -12,7 +12,7 @@ from kohakuterrarium.builtins.ktui.said_search import Look, SavedEntry
 from kohakuterrarium.builtins.ktui.servers import client_of, refusal
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.session.machines.holder import HOST_NODE
-from kohakuterrarium.session.run_state import STOP_AWAY, STOP_COMING
+from kohakuterrarium.session.run_state import STOP_AWAY, STOP_COMING, STOP_ELSEWHERE
 from kohakuterrarium.session.search.query import searched_words
 from kohakuterrarium.studio.persistence.listed.reach import away_words, out_of_reach
 from kohakuterrarium.studio.persistence.projects import SessionMarks, out_of_sight
@@ -80,6 +80,8 @@ def machines_of(row: Row) -> list[str]:
 
 
 def _where(row: Row) -> str:
+    if row.get("stop_reason") == STOP_ELSEWHERE:
+        return say("open in another KT")
     machines = ", ".join(machines_of(row))
     if not machines:
         return ""

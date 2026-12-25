@@ -6,7 +6,7 @@
       <span class="flex-1">{{ t("studioApp.nav.creatures") }}</span>
     </div>
     <p v-if="ws.isOpen && !ws.creatures.length" :class="EMPTY">{{ t("studioApp.nav.noCreatures") }}</p>
-    <button v-for="c in ws.creatures" :key="c.path" type="button" v-bind="itemLook(route.view === 'creature' && route.name === folderOf(c))" :data-test="`studio-rail-creature-${c.name}`" @click="goStudio({ view: 'creature', name: folderOf(c) })">
+    <button v-for="c in ws.creatures" :key="c.path" type="button" v-bind="itemLook(route.view === 'creature' && route.name === folderOf(c))" :title="c.name" :data-test="`studio-rail-creature-${c.name}`" @click="goStudio({ view: 'creature', name: folderOf(c) })">
       <span :class="CREATURE_ICON" class="shrink-0 text-iolite" /><span class="truncate">{{ c.name }}</span>
       <SideMark :mark="marks[folderOf(c)]" class="shrink-0" />
     </button>
@@ -28,7 +28,7 @@
     <p v-if="ws.isOpen && !modules.length" :class="EMPTY">{{ t("raise.start.noParts") }}</p>
     <template v-for="group in groups" :key="group.kind">
       <div class="px-3 pt-1.5 pb-0.5 flex items-center gap-1.5 kt-text-caption text-warm-500"><span :class="[group.icon, group.accent]" />{{ t(`studioApp.kind.${group.kind}.noun`) }}</div>
-      <button v-for="m in group.items" :key="m.name" type="button" v-bind="itemLook(route.view === 'module' && route.kind === m.kind && route.name === m.name)" class="!pl-7" :data-test="`studio-rail-module-${m.kind}-${m.name}`" @click="goStudio({ view: 'module', kind: m.kind, name: m.name })">
+      <button v-for="m in group.items" :key="m.name" type="button" v-bind="itemLook(route.view === 'module' && route.kind === m.kind && route.name === m.name)" class="!pl-7" :title="m.name" :data-test="`studio-rail-module-${m.kind}-${m.name}`" @click="goStudio({ view: 'module', kind: m.kind, name: m.name })">
         <span class="truncate">{{ m.name }}</span>
         <span v-if="m.users && !m.users.length" class="ml-auto w-1.5 h-1.5 rounded-full bg-amber shrink-0" :title="t('studioApp.overview.unused')" />
       </button>

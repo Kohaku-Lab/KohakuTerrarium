@@ -404,6 +404,10 @@ async def _a_team_from_inside(url: str, session_id: str, folder: Path) -> None:
         await _until(lambda: shows(0, "message alice"), "alice's chat")
         apps[0].inject({"key": "ctrl+k"})
         await _until(lambda: shows(0, "a name, a command"), "the palette")
+        # what the server keeps is found by name before the Settings page was ever open
+        apps[0].inject({"text": "log files"})
+        await _until(lambda: shows(0, "≡ Log files"), "a setting of the server")
+        apps[0].inject({"key": "ctrl+u"})
         await _type(apps[0], "start team")
         await _until(lambda: shows(0, "▦ pair"), "what there is to start")
         await _type(apps[0], "pair")
@@ -1838,6 +1842,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "›   /gems " in screen(), "the command found first")
             app.inject({"key": "enter"})
             await _until(lambda: "kt gems connect Ruby" in screen(), "what to type")
+            assert "17M tokens" in screen(), "and what it uses in a month"
             app.inject({"key": "enter"})
             await _until(lambda: "message solo" in screen(), "the input box again")
             # the former name of the command leads there too
@@ -2036,6 +2041,20 @@ class TestKtuiWorkflow:
             app.inject({"key": "backspace"}, {"text": "0"}, {"key": "enter"})
             await _until(lambda: log_files.load_settings().keep_days == 20, "saved")
             await _until(lambda: "message solo" in _page_text(app), "the input back")
+
+            # ctrl+k finds one by its name and opens the list on it
+            app.inject({"key": "ctrl+k"})
+            await _until(lambda: "esc close" in _page_text(app), "the palette")
+            app.inject({"text": "window title"})
+            await _until(lambda: "≡ Window title" in _page_text(app), "the setting")
+            app.inject({"key": "enter"})
+            await _until(lambda: "type to filter" in _page_text(app), "the list")
+            app.inject({"key": "enter"})
+            await _until(lambda: not KtuiConfig.load().attention["title"], "changed")
+            app.inject({"key": "enter"})
+            await _until(lambda: KtuiConfig.load().attention["title"], "changed back")
+            app.inject({"key": "esc"})
+            await _until(lambda: "message solo" in _page_text(app), "the input again")
 
             await _type(app, "/config")
             await _until(

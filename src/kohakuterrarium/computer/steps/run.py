@@ -123,6 +123,7 @@ class StepRun:
         except StepStopped as exc:
             report.stopped = str(exc)
         except ScreenLostError:
+            await self._listening.drop()
             raise
         except ScreenError as exc:
             report.stopped = str(exc)
@@ -148,8 +149,10 @@ class StepRun:
         return report
 
     async def _let_all_go(self) -> None:
-        await self._screen.let_go()
-        await self._listening.drop()
+        try:
+            await self._screen.let_go()
+        finally:
+            await self._listening.drop()
 
     async def _take_sounds(self) -> None:
         """Keep what was recorded; what a list that stopped began is given as far as it
