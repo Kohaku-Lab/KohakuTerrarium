@@ -24,8 +24,8 @@ For task-oriented walkthroughs, see
 - **Transform hooks** (`pre_*`, `post_*`): return `None` to keep the
   value unchanged, or return a new value to replace the input going
   into the next plugin / the framework.
-- **Callback hooks** (`on_*`): return value is ignored; they are
-  fire-and-forget.
+- **Callback hooks** (`on_*`): they only notify, and their return value is ignored
+  except where the tables below say.
 
 A hook that raises, or returns another type than its table names, counts as
 failed: its result is dropped, the turn goes on, and the session says once which
@@ -360,7 +360,7 @@ OS-level sandbox or automatic containment of arbitrary custom tool code.
 
 ## Callback hooks
 
-All callbacks are fire-and-forget. Their return value is ignored.
+A callback only notifies. Its return value is ignored except where the table says.
 
 | Hook | Signature | Fired when |
 |---|---|---|

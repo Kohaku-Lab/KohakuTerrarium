@@ -36,13 +36,13 @@ abstraction.
 
 A trigger implements:
 
-- an async generator `fire()` that yields `TriggerEvent`s;
+- an async `wait_for_trigger()` that returns the next `TriggerEvent`, or `None`;
 - `to_resume_dict()` / `from_resume_dict()` so the trigger can be
   persisted and restored across sessions;
 - a `trigger_id` for addressability (so tools can list / cancel it).
 
 The trigger manager starts one background task per registered trigger.
-Each task loops over `fire()` and queues every event at once, also while a
+Each task calls `wait_for_trigger()` in a loop and queues every event at once, also while a
 turn runs. A trigger class with `waits_for_turn = True` (`timer`,
 `scheduler`, `context`) starts its next wait only after the turn that
 answered the last firing, so a slow turn does not pile up ticks.
@@ -94,7 +94,7 @@ and programmatically via `agent.add_trigger(...)`.
 - **Runtime scheduling.** The `add_schedule` setup tool lets the agent
   install a clock-aligned recurring wake-up without hard-coding that
   schedule in `triggers:`.
-- **Adaptive watchers.** A custom trigger whose `fire()` runs a small
+- **Adaptive watchers.** A custom trigger whose `wait_for_trigger()` runs a small
   nested agent can decide *when* to wake the outer creature based on
   judgement, not a fixed rule. See [patterns](../patterns.md).
 
