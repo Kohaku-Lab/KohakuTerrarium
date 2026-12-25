@@ -65,6 +65,17 @@ tags:
 
 import hygiene lint 會根據 stdlib、必要依賴、可選依賴、平台限定模組與 `scripts/dep_graph_allowlist.json` 來分類函式內匯入。每個 allowlist 條目都要寫明 reason。
 
+### 別人的模組
+
+原始碼裡匯入、用 `deferred` 延後或用 `import_module` 載入的每個第三方模組，在
+`pip install kohakuterrarium` 之後都必須存在，否則 KT 必須知道它可能不在。由 `pyproject.toml` 決定：
+
+- **一定在**：列在 `dependencies`，適用於所有系統，Android 應用也保留。
+- **可能不在**：在某個 extra 裡、`dependencies` 中只給部分系統、被 `packaging/android/postcreate.py`
+  去掉，或來自別處（腳本裡的 `FROM_ELSEWHERE` 寫明來源）。它要在 `try`/`except ImportError`
+  或函式裡匯入。任何模組的頂層匯入都不能一路走到它，只有 `PARTS_FOR` 裡的部分例外，例如 `terminal/ktui`。
+- **不允許**：哪裡都沒列，或只在 `dev` 裡；使用者沒有 `dev`。
+
 ### 指令
 
 ```bash

@@ -621,7 +621,7 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
         log_level=args.log_level,
         given=given,
     )
-    if not recorded and (url := address_without_record(pid)):
+    if not recorded and (url := address_without_record(pid, args.host, args.port)):
         print(say("The KT server runs in the background now."))
         _print_facts(("address", url), ("process", pid))
         print(say(sentences.NOT_RECORDED, command=_by_hand(pid)))

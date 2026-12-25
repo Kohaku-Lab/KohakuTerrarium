@@ -61,18 +61,13 @@ from kohakuterrarium.packages.resolve import (
     resolve_any_path,
     resolve_package_path,
 )
-
-try:
-    import tomllib
-except ImportError:  # pragma: no cover - Python <3.11 fallback
-    import tomli as tomllib  # type: ignore
-
 from kohakuterrarium.prompt.template import render_template_safe
 from kohakuterrarium.utils.env_interp import (
     interpolate_env_vars as _interpolate_env_vars,
     named_env_vars,
     without_env_vars,
 )
+from kohakuterrarium.utils.file.text.toml import tomllib
 from kohakuterrarium.utils.limits import current_limits, is_open, require_open
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.tool_names import REMOVED_TOOLS

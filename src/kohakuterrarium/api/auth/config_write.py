@@ -7,10 +7,9 @@ rather than being discarded during a rewrite.
 
 from pathlib import Path
 
-import tomllib
-
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
+from kohakuterrarium.utils.file.text.toml import tomllib
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

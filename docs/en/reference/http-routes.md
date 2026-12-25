@@ -713,7 +713,7 @@ server shows the types.
 | `GET /api/attach/session_policies/{session_id}` | Return attachment policy codes for a local or worker-hosted graph. |  |
 | `GET /api/metrics/snapshot` | Return aggregator metrics augmented with current runtime gauges. |  |
 | `GET /api/runtime/graph` | Return normalized live graphs from all services. |  |
-| `GET /healthz` | Liveness: process is up and serving HTTP; `model` tells a scripted server. |  |
+| `GET /healthz` | Liveness: process is up and serving HTTP; `model` tells a scripted server. | `?process` |
 | `GET /readyz` | Report whether all mode-specific services can accept work. |  |
 
 ## WebSockets
@@ -826,6 +826,7 @@ server shows the types.
 | `POST /api/studio/modules/{kind}/{name}/view` | Unsaved edits as source and as form: what a save would write, not written. | `{mode, form, execute_body, raw_source}` |
 | `GET /api/studio/modules/{kind}/{name}/wiring` | How a creature config loads this module, and which creatures do. |  |
 | `POST /api/studio/raise/creatures` | Make an empty creature under a name that is free, for the keeper to fill. | `{wish}` |
+| `GET /api/studio/raise/faces` | The id of the picture of every creature of the workspace, by their folders. |  |
 | `GET /api/studio/raise/sessions/{session_id}` | The name its team would be saved under, and whether that is taken. |  |
 | `POST /api/studio/raise/sessions/{session_id}/creature` | Make a creature of one in the session, with a file of what was said. | `{creature_id*}` |
 | `POST /api/studio/raise/sessions/{session_id}/team` | Save the team as a recipe; 409 for a name that has one, without `replace`. | `{name*, replace}` |
