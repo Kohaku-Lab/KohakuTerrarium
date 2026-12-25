@@ -12,7 +12,7 @@ import {
   savedSessionLabel,
   writtenSummary,
 } from "@/state/sessions/names/sessionLabels"
-import { quotedAnswer } from "@/features/questions/model"
+import { quotedAnswer } from "@/state/message/pressed"
 import { projectLabel } from "@/state/sessions/projects/projectName"
 import { dateText } from "@/platform/time/dateText"
 

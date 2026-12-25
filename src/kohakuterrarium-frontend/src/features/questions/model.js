@@ -4,6 +4,7 @@
  * `q_1a2b3c-2`: a message each. Pure functions.
  */
 
+import { pressedIn } from "@/state/message/pressed"
 import { isOpenQuestion } from "@/state/message/widgetModel"
 import { fileKind } from "@/features/files/fileKind"
 import { baseName } from "@/features/files/languageOf"
@@ -108,25 +109,12 @@ export function endOf(spec, resolution, t) {
 
 const ANSWER = /^\[answer to q_[0-9a-f]{6} "([^\n]*?)"(?: from ([^\n\]]*))?\] /
 
-// What the creature is told of its calls stands behind the yes, up to the end of the line.
-const PRESSED =
-  /^(?:(yes)(?:(?:\. (?:The calls|Now run the commands) you listed|, with what is said below\. )[^\n]*)?|(no), or not now|picked "([^\n]*)")(?=\n|$)/
-
-/** `said`, as a list of sessions quotes the user, with a pressed yes or no in the words of `t`. */
-export function quotedAnswer(said, t) {
-  const [pressed, yes, no] = PRESSED.exec(said) || [""]
-  const word = (yes && t("question.saidYes")) || (no && t("question.saidNo"))
-  return word ? [word, said.slice(pressed.length).trim()].filter(Boolean).join(" · ") : said
-}
-
 /** `{title, by, text}` of a message that brings an answer, or null for any other text. */
 export function answerIn(text, t) {
   const found = ANSWER.exec(typeof text === "string" ? text : "")
   if (!found) return null
   const said = text.slice(found[0].length)
-  const [pressed, yes, no, picked] = PRESSED.exec(said) || [""]
-  const word = (yes && t("question.saidYes")) || (no && t("question.saidNo")) || picked
-  const rest = said.slice(pressed.length).trim()
+  const { word, rest } = pressedIn(said, t)
   const isList = rest.startsWith("- ") && (word || rest.includes("\n- "))
   // Remarks are a list of their own, one alone is a sentence.
   const words = isList
