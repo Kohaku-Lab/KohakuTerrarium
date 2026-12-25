@@ -650,7 +650,7 @@ class PackageUI(UIOwnerMixin):                     # referenced by ui.handler
 
 ### 在生物身邊執行的程式碼（`ui.node`）
 
-生物跑在伺服器裡，或在[自己的 process](../reference/configuration.md#節點程序-nodejson) 裡。`ui.handler` 一定在伺服器裡跑，`ui.api` 只要沒用 `current_engine` 也是。所以要看跑著的生物，或看外掛、工具放在記憶體裡的東西，請把程式碼放進 `ui.node` 指定的模組。兩種情況寫法一樣：
+生物跑在伺服器裡，或在[自己的 process](../reference/configuration.md#節點-process-nodejson) 裡。`ui.handler` 一定在伺服器裡跑，`ui.api` 只要沒用 `current_engine` 也是。所以要看跑著的生物，或看外掛、工具放在記憶體裡的東西，請把程式碼放進 `ui.node` 指定的模組。兩種情況寫法一樣：
 
 ```python
 # my_pkg/node.py                       (ui.node: my_pkg.node)

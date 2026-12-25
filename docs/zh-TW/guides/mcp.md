@@ -266,7 +266,7 @@ await manager.disconnect("git")
 | `HTTP 5xx ...; server error: check the MCP server's logs` | 伺服器自己出錯，看它的 log。 |
 | `cannot connect to <url>: <reason>` | 那個位址和埠沒東西在跑，或找不到網域。 |
 | `TLS handshake with <url> failed: <reason>` | 憑證或 TLS 有問題。 |
-| `timed out after Ns; last HTTP response was ...` | 伺服器有回應，但沒完成 MCP 連線程序。 |
+| `timed out after Ns; last HTTP response was ...` | 伺服器有回應，但沒完成 MCP 連線 process。 |
 | `command not found: <command>` | 找不到 `command` 寫的程式。確認裝好而且在 `PATH`。 |
 | `the server process exited before the handshake finished` | 伺服器一啟動就結束。它最後寫的話就在下面。 |
 | `timed out after Ns ...; it wrote so far: ...` | 程式還沒回應。第一次啟動可能還在下載：再測一次，或把 `connect_timeout` 設長。 |

@@ -154,7 +154,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 ## 讓生物在自己的 process 裡執行
 
-伺服器只管頁面，每個帳號的生物在旁邊另一個 process 跑。想全放在伺服器裡，設 [`node.process: same`](../reference/configuration.md#節點程序-nodejson)。分開跑時：
+伺服器只管頁面，每個帳號的生物在旁邊另一個 process 跑。想全放在伺服器裡，設 [`node.process: same`](../reference/configuration.md#節點-process-nodejson)。分開跑時：
 
 - **它很忙。** 生物讓 process 卡超過 3 秒時，頁面顯示忙碌，清單上是最後知道的內容；你的訊息等那一步做完才讀。70 秒後（比 `KT_LOOP_END_SECONDS` 多 10 秒），每個頁面上面出現一條提示，說從幾點起沒回應，並給**重新啟動生物**：它結束那一步，那一輪等你決定。終端機介面在輸入框上面說明，按 `alt+n` 重啟；`kt web` 的終端機也會說，`kt serve logs` 有紀錄。KT 不會自己做，因為那一步可能還在跑。
 - **它結束了。** KT 重啟它、打開原本的對話。做到一半的那一輪會標出來，按**繼續**或傳訊息才接著做。在那之前它列在**等你決定**，一個團隊一列，按那裡的**繼續**讓團隊的生物都接著做；不管幾段對話，通知只有一則。排隊的訊息送出。生物正在跑的指令跟著結束；已經跑完的指令留下的程式繼續跑。整個伺服器被強制結束時也一樣，再啟動後就是這樣。當時還在啟動的對話用原本設定再啟動；連生物都還沒建的話什麼都不留。
@@ -162,7 +162,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - **十分鐘內結束三次，又找不出是哪段對話。** KT 先停下，10 分鐘後再試，之後一小時一次，直到能好好跑十分鐘。頁面寫下次什麼時候試，按**重新啟動**馬上試。存下的對話都還在清單。伺服器 log 寫每次結束時它在做什麼，例如正在打開哪段對話或哪隻 Gems。
 - **你重啟它**：設定 → **行為** → **重新啟動生物**。頁面不受影響，工作中的生物自己接著做。
 
-有[帳號](authentication.md)時，某帳號的 process 15 分鐘沒人用就結束（[`idle_minutes`](../reference/configuration.md#節點程序-nodejson)），把記憶體讓出來。那個人再打開頁面時重啟，對話照舊。下面任一項成立時不結束：
+有[帳號](authentication.md)時，某帳號的 process 15 分鐘沒人用就結束（[`idle_minutes`](../reference/configuration.md#節點-process-nodejson)），把記憶體讓出來。那個人再打開頁面時重啟，對話照舊。下面任一項成立時不結束：
 
 - 這個帳號開著的頁面、終端機或連著的電腦
 - 工作中的生物、還在跑的 job、等待中的訊息或壓縮

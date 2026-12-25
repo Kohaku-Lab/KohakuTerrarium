@@ -144,7 +144,7 @@ kt gems connect Ruby
 ```
 
 1. 開 [Discord 的機器人頁面](https://discord.com/developers/applications)，登入後按 **New Application**。這裡取的名字就是大家看到的名字。
-2. 左側選 **Bot**，按 **Reset Token**，再按 **Copy**。
+2. 左側選 **Bot**，按 **Reset token**，再按 **Copy**。
 3. 把 token 貼進 KT。它存在 KT 的金鑰庫裡；KT 會替機器人打開「Message Content Intent」，它才讀得到你寫的內容。
 4. 打開 KT 顯示的邀請連結，把機器人加進你的伺服器。只有你一個人的伺服器也行。
 5. Gems 會在 Discord 私訊你打招呼，直接回它就行。在頻道裡寫 `@Ruby 你好`。
@@ -262,7 +262,7 @@ kt gems connect Ruby --app qq
 
 開了帳號功能時，每個帳號有自己的 Gems。在[多台電腦](laboratory.md)的 host 上它們住在 host，照看它的所有對話，包括在 worker 上跑的：讀內容、傳訊息過去、回答問題，一輪結束時也知道。worker 離線時，給它那邊對話的訊息等它回來才送；沒有在跑的對話在原本的 worker 上接著做。
 
-## 另見
+## 延伸閱讀
 
 - [`kt gems`](../reference/cli.md#gemskt-gems)
 - [HTTP API](../reference/http.md#gems)

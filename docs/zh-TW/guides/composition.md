@@ -318,7 +318,7 @@ print(await pipeline("Write a haiku about coding."))
 - **重試沒有重試。** `* N` 由例外觸發；agent 這一步的輪失敗時丟 `TurnError`。用 `.fails_when(pred)` 把樣子不對的成功轉成例外。
 - **步驟之間型別不合。** 每一步的輸出是下一步輸入。插一個 `pure` 函式（或 lambda）轉接。
 
-## 另見
+## 延伸閱讀
 
 - [從 Python 使用](programmatic-usage.md)：底層的 `Agent` / `Terrarium` / `Creature` API。
 - [概念：組合代數](../concepts/python-native/composition-algebra.md)：設計想法。

@@ -66,7 +66,7 @@ class ProjectHeaderPlugin(BasePlugin):
 
 文字可以在生物跑著時改。KT 每次請求前問，模型在最新訊息旁讀到新版；外掛不用通知任何人。每次請求都不同的文字（例如時間）改用 `context.inject_message_before_llm("user", text)`。
 
-提示詞聚合器按 priority 收這些，放在系統提示詞的 `## Plugin contributions`，父代理和 sub-agent 都一樣。工具清單、工具指引、skills、團隊、執行方式這些段落是框架的，不是外掛，見[提示詞聚合](../concepts/impl-notes/prompt-aggregation.md)。
+提示詞聚合器按 priority 收這些，放在系統提示詞的 `## Plugin contributions`，父 agent 和 sub-agent 都一樣。工具清單、工具指引、skills、團隊、執行方式這些段落是框架的，不是外掛，見[提示詞聚合](../concepts/impl-notes/prompt-aggregation.md)。
 
 教模型一種回答形式的外掛（行內元件、整頁應用）改實作 `presentation_contribution(context) -> str | None`。內容按 priority 收進 `## Presenting your answer`，緊接生物基礎提示詞；沒有外掛回內容就沒這段。內容取決於連著的 client 能畫什麼時，把 renderer id 列在類別屬性 `prompt_renderers`（`frozenset({"kt.ui"})`）：其中一個出現或離開時 KT 重問，跟用 `requires_renderers` 限制的工具一樣，並在最新訊息旁告訴模型差異。
 
@@ -254,7 +254,7 @@ class GlossaryPlugin(BasePlugin):
 - 壓縮不摘要也不丟它；壓縮後順序是系統提示詞、固定訊息、摘要、近期輪次；
 - edit、regenerate、rewind、切分支和 `/clear` 都保留，這些操作用的訊息索引也不算它；
 - 存在 session state，接著做和複製出的對話裡各恢復一次；
-- fork 的 sub-agent 和旁支對話繼承它，作為父代理 context 一部分。
+- fork 的 sub-agent 和旁支對話繼承它，作為父 agent context 一部分。
 
 每次請求都送，所以要短；對話進行中已送出請求的固定訊息不變：文字固定訊息新增、改、刪時模型在最新訊息旁讀到，訊息本身下次壓縮才改。帶圖的有改會重建系統提示詞。
 

@@ -71,16 +71,16 @@ src/kohakuterrarium-frontend/src/
 └── public/chat/                     # what the shared chat package offers to other apps
 ```
 
-## 工作階段的版面
+## 對話的版面
 
-`features/session/SessionShellV2.vue` 畫出工作階段的六個頁面。`features/session/model/registry.js` 記錄每個部分由哪個元件
+`features/session/SessionShellV2.vue` 畫出對話的六個頁面。`features/session/model/registry.js` 記錄每個部分由哪個元件
 負責，元件在第一次使用時才載入：
 
-- `TABS`：工作階段的一整頁。
+- `TABS`：對話的一整頁。
 - `WIDGETS`：工具列的視窗，浮在聊天上；釘住後放在側邊檢視。
 - `SIDES`：聊天旁邊的檢視。
 
-`provideSessionV2` 把工作階段的 context (`features/session/model/sessionContext.js`) 交給每個部分：instance、目前頁面，以及打開
+`provideSessionV2` 把對話的 context (`features/session/model/sessionContext.js`) 交給每個部分：instance、目前頁面，以及打開
 小工具或側邊檢視的函式。
 
 ## 對話欄只有一個元件
@@ -90,12 +90,12 @@ src/kohakuterrarium-frontend/src/
 
 | 部分 | 用途 |
 | --- | --- |
-| `ChatColumn.vue` | 開著的工作階段：對話、問題、佇列和輸入框。工作階段頁面、兩欄聊天、工作區、圖上的節點、Studio 的對話、手機和 VS Code 都用它 |
-| `SavedConversation.vue` | 歷史裡的工作階段，只能閱讀，桌面和手機共用。圖片、改動和珍珠由 `features/history/viewer/saved/` 找出來 |
+| `ChatColumn.vue` | 開著的對話：對話、問題、佇列和輸入框。對話頁面、兩欄聊天、工作區、圖上的節點、Studio 的對話、手機和 VS Code 都用它 |
+| `SavedConversation.vue` | 歷史裡的對話，只能閱讀，桌面和手機共用。圖片、改動和珍珠由 `features/history/viewer/saved/` 找出來 |
 | `features/session/side/ConversationPeekSide.vue` | 在聊天旁邊看另一段對話 |
 
 `features/chat/transcript/` 決定掛載哪些列、怎麼跟著結尾、讀到哪裡，以及怎麼載入較早的訊息。某一處的列需要不同的樣子時，傳入
-`draw(row, message, context)`，不加開關。工作階段的輸入框是 `features/chat/composer/ChatComposer.vue`。
+`draw(row, message, context)`，不加開關。對話的輸入框是 `features/chat/composer/ChatComposer.vue`。
 
 對話持續幾個小時時，頁面只留最新的一段（`features/chat/store/history/held.js`），往上捲動時再把前面的讀回來。讀者停在結尾上方，或離開時停在
 那裡，就什麼都不會放掉。所以 `messagesByTab` 不一定是整段對話，要整段就問伺服器。
@@ -143,7 +143,7 @@ feature 互相 import。如果要顯示排在後面的 feature 的某個部分�
 ## 文字大小
 
 文字的大小由它的角色決定，用尺度裡的 class（在 `uno.config.js`；大小本身是 `style.css` 裡的 `--kt-fs-*`，手機與平板另有一組）。
-樣式表裡用 Token。
+樣式表裡用 token。
 
 | Class | 大小 | 用在 |
 | --- | --- | --- |
@@ -191,7 +191,7 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 `dir="ltr"`。路徑切掉前面、留下結尾：用 `design/PathText.vue`。被切掉的字，全文會是它的提示
 （`design/dom/cutWords.js`）。
 
-## 金鑰、權杖和登入
+## 金鑰、token 和登入
 
 這類欄位一律用 `design/settings/SecretInput.vue`：內容顯示成圓點，瀏覽器也不會提議把它存成 KT 的密碼。`password` 類型只用在
 使用者登入 KT 的地方（`features/accounts/`），別處用了 `npm run lint` 不會通過。
@@ -215,13 +215,13 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 ### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)
 
-由 `features/chat/store/chat.js` 管理。串流文字 chunk、工具的開始與結束、Token 用量、session info 與壓縮事件。頁面以 `?groups=1` 開啟它：同時準備好的 frame 合成一則訊息 `{type: "frames", frames: [...]}`，
+由 `features/chat/store/chat.js` 管理。串流文字 chunk、工具的開始與結束、token 用量、session info 與壓縮事件。頁面以 `?groups=1` 開啟它：同時準備好的 frame 合成一則訊息 `{type: "frames", frames: [...]}`，
 一個接一個處理（`_takeFrame`）。
 
-上游模型的恢復以暫時的 `type: "model_recovery"` frame 表示，帶有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 與 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本機與遠端接上時，`session_info.model_recovery` 欄位帶有目前的快照。`features/chat/store/sending/recovery.js` 拒絕過時的 request / sequence 標記，並在一輪結束時清除；chat store 只在所看的分支上顯示。這些 frame 不進入工作階段的對話記錄。它們描述的是與模型的連線，與瀏覽器的 `wsStatus` 無關。
+上游模型的恢復以暫時的 `type: "model_recovery"` frame 表示，帶有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 與 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本機與遠端接上時，`session_info.model_recovery` 欄位帶有目前的快照。`features/chat/store/sending/recovery.js` 拒絕過時的 request / sequence 標記，並在一輪結束時清除；chat store 只在所看的分支上顯示。這些 frame 不進入對話的對話記錄。它們描述的是與模型的連線，與瀏覽器的 `wsStatus` 無關。
 
 ### Logs (`/ws/logs`)
-Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line 會解析成 `{source, ts, level, module, text}`。
+Server process 的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line 會解析成 `{source, ts, level, module, text}`。
 
 ### Terminal (`/ws/sessions/{session_id}/creatures/{creature_id}/pty`)
 agent 工作資料夾下的 PTY shell。訊息：
@@ -231,7 +231,7 @@ agent 工作資料夾下的 PTY shell。訊息：
 ### Files (`/ws/files/{agent_id}`)
 檔案系統 watcher (watchfiles)。訊息：`{type: "ready"|"change"|"error", ...}`。Change 會帶 path + action (added/modified/deleted)。目前在 Windows 上不太可靠。
 
-## 為工作階段加一個檢視
+## 為對話加一個檢視
 
 1. 在 `features/session/` 下建立元件 (`features/session/dock/widgets/`、`features/session/side/`，或一個頁面自己的資料夾)。
 2. 在 `features/session/model/registry.js` 的 `WIDGETS`、`SIDES` 或 `TABS` 登記它。
@@ -256,13 +256,13 @@ agent 工作資料夾下的 PTY shell。訊息：
 - `ViewProposalBar.vue` 顯示待處理的提議（套用 / 取消），套用後提供本地復原。檢視把它放在自己的控制項上方。
 - `register.js` 註冊 renderer。由 `main.js` 呼叫，所以網頁介面會宣告 `kt.view`，共用 chat 套件不會。renderer 在所有視窗中都是 `hidden`：檢視上的提議列就是介面，工具呼叫區塊是聊天中的紀錄。
 
-目前唯一的檢視是 Trace 分頁（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only, agent}`，target 是選擇器目前顯示的 agent，action `set_errors_only`。任何 Trace 篩選條件（包括選擇器）變動或重新綁定工作階段時 revision 都會前進。選擇器的值是 session namespace，等於作為 chat 分頁名稱的生物名稱；附加 agent 的 namespace 不會對應到任何分頁，所以不會提供。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和生物走同一條路。
+目前唯一的檢視是 Trace 分頁（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only, agent}`，target 是選擇器目前顯示的 agent，action `set_errors_only`。任何 Trace 篩選條件（包括選擇器）變動或重新綁定對話時 revision 都會前進。選擇器的值是 session namespace，等於作為 chat 分頁名稱的生物名稱；附加 agent 的 namespace 不會對應到任何分頁，所以不會提供。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和生物走同一條路。
 
 ## 主題
 
 `platform/prefs/theme.js` 管 dark/light 模式。元件用 `useThemeStore().dark` 反應式讀取。CSS 以 `html.dark` class 做暗色覆寫。UnoCSS 的 `dark:` prefix 整個 app 都通。
 
-Studio 在它的 `ChatTranscriptSection` 實例上加 `kt-conversation-host`，提供共用的對話配色。共用的對話元件沿用宿主的 Token，不自己建立另一個配色範圍。
+Studio 在它的 `ChatTranscriptSection` 實例上加 `kt-conversation-host`，提供共用的對話配色。共用的對話元件沿用宿主的 token，不自己建立另一個配色範圍。
 
 在 scoped 的 Vue 樣式裡使用全域暗色選擇器時，把完整的選擇器放進 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 組合起來，可能編譯成單獨的 `.dark` 規則而失去目標元件的選擇器。
 

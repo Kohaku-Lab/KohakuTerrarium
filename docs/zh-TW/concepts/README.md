@@ -37,7 +37,7 @@ KT 是什麼，適不適合你。
 
 1. 上面那幾篇
 2. [模組](modules/README.md)，用到哪個再看哪個
-3. [Agent 作為 Python 物件](python-native/agent-as-python-object.md)
+3. [agent 作為 Python 物件](python-native/agent-as-python-object.md)
 4. [用法模式](patterns.md)
 5. [組合代數](python-native/composition-algebra.md)（想用程式把 agent 串起來時）
 
@@ -48,12 +48,12 @@ KT 是什麼，適不適合你。
 讓一組生物合作。
 
 1. 先看上面「想自己做一隻生物」的幾篇。
-2. [多代理系統](multi-agent/README.md)
+2. [多 agent 系統](multi-agent/README.md)
 3. [生態瓶](multi-agent/terrarium.md)
 4. [特權節點](multi-agent/privileged-node.md)
 5. [動態圖](multi-agent/dynamic-graph.md)（執行中會增加或減少成員時）
 6. [頻道](modules/channel.md)（它們怎麼互相說話）
-7. [驅力](multi-agent/drive.md)（要做好幾輪的事）
+7. [Drive](multi-agent/drive.md)（要做好幾輪的事）
 
 <a id="嵌入或做介面的人"></a>
 
@@ -63,19 +63,19 @@ KT 是什麼，適不適合你。
 
 1. [生態瓶](multi-agent/terrarium.md)：執行生物的引擎。
 2. [Studio](studio.md)：引擎上面的管理層。
-3. [Agent 作為 Python 物件](python-native/agent-as-python-object.md)：一隻生物在程式裡是什麼。
-4. [工作階段與環境](modules/session-and-environment.md)：哪些是自己的，哪些是大家共用的。
+3. [agent 作為 Python 物件](python-native/agent-as-python-object.md)：一隻生物在程式裡是什麼。
+4. [對話與環境](modules/session-and-environment.md)：哪些是自己的，哪些是大家共用的。
 
 <a id="跨機器部署"></a>
 
-### 想用好幾台機器
+### 想用好幾台電腦
 
 網頁在一台，生物在另一台（GPU 伺服器、虛擬機、雲端）。
 
-1. [生態瓶](multi-agent/terrarium.md)：每台機器上執行生物的引擎。
+1. [生態瓶](multi-agent/terrarium.md)：每台電腦上執行生物的引擎。
 2. [Studio](studio.md)：一台或好幾台，管理方式都一樣。
-3. [多台機器怎麼連在一起](laboratory.md)：機器之間怎麼連線、怎麼同步和恢復工作階段。
-4. 怎麼設定：[使用多台機器](../guides/laboratory.md)。
+3. [多台電腦怎麼連在一起](laboratory.md)：電腦之間怎麼連線、怎麼同步和恢復對話。
+4. 怎麼設定：[使用多台電腦](../guides/laboratory.md)。
 
 <a id="貢獻者--深入閱讀"></a>
 

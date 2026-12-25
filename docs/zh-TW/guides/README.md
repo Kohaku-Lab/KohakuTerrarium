@@ -55,7 +55,7 @@ tags:
 ## 加新能力
 
 - [外掛](plugins.md)：不用改工具，就能在呼叫前後加自己的規則，或在提示詞裡加內容。
-- [子代理](sub-agents.md)：內建的和自己寫的 sub-agent、它們的額度和壓縮。
+- [sub-agent](sub-agents.md)：內建的和自己寫的 sub-agent、它們的額度和壓縮。
 - [連接 Claude Code、Codex、agy 等](connect-agents.md)：讓 KT 把它們啟動進團隊、讓它進某段對話，或讓它管理 KT；什麼時候用哪一種。
 - [外部生物](external-creatures.md)：把別的 agent 程式當成 KT 的生物。
 - [共生者](symbionts.md)：用 `kt-link` 邀請 Claude Code、Codex 或其他 KT 外面的 agent 進某段對話，或讓它管理整個 KT。
@@ -78,8 +78,8 @@ tags:
 - [套件](packages.md)：安裝套件，以及發布自己的。
 - [用伺服器提供 KT](serving.md)：用 `kt web`、`kt app` 或 `kt serve` 打開網頁和 API。
 - [在外面使用](use-from-outside.md)：手機掃 QR code，就能用你的 KT。
-- [登入與權杖](authentication.md)：誰能用、誰能改設定：host token、管理員 token 和使用者帳號。
-- [使用多台機器](laboratory.md)：讓一個 KT 用好幾台電腦，不同電腦上的生物可以一起工作。
+- [登入與 token](authentication.md)：誰能用、誰能改設定：host token、管理員 token 和使用者帳號。
+- [使用多台電腦](laboratory.md)：讓一個 KT 用好幾台電腦，不同電腦上的生物可以一起工作。
 - [用 Docker 部署](deployment-docker.md)：三種現成的 compose 設定，用官方的 image。
 - [用 systemd 部署](deployment-systemd.md)：用 `kt service install` 裝成系統服務。
 - [反向代理與 TLS](deployment-reverse-proxy.md)：用 nginx 或 Cloudflare Tunnel 加 HTTPS。

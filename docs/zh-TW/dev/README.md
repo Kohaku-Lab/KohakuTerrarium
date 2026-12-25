@@ -14,7 +14,7 @@ tags:
 
 ## 有哪些文件
 
-- [內部結構](internals.md)：執行時各部分怎麼接在一起：事件佇列、控制器、工具、子代理和外掛。
+- [內部結構](internals.md)：執行時各部分怎麼接在一起：事件佇列、控制器、工具、sub-agent 和外掛。
 - [相依圖](dependency-graph.md)：哪個模組可以匯入哪個，以及檢查它的測試。
 - [前端](frontend.md)：Vue 3 網頁介面怎麼分、狀態放在哪裡、怎麼連 WebSocket。
 - [什麼在等使用者](what-waits.md)：頁面、ktui 和外面每一個「有問題沒回答」的標記背後的同一份狀態。
@@ -26,7 +26,7 @@ tags:
 
 ## 參與專案
 
-- 行為準則和貢獻方式在儲存庫的根目錄。
+- 行為準則和貢獻方式在 repository 的根目錄。
 - 做完了什麼、接下來做什麼，見 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 <a id="什麼時候讀什麼"></a>
@@ -36,7 +36,7 @@ tags:
 - 第一次來：先看 [CONTRIBUTING.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CONTRIBUTING.md)，再把[內部結構](internals.md)看過一遍。
 - 要加工具、觸發器或別的模組：先看[模組的概念](../concepts/modules/README.md)，知道為什麼這樣設計，再看這裡說程式碼在哪裡。
 - 要改 agent 怎麼啟動、執行和停止：看[內部結構](internals.md)，以及[非阻塞壓縮](../concepts/impl-notes/non-blocking-compaction.md)和[串流剖析器](../concepts/impl-notes/stream-parser.md)。
-- 要改存檔：先看[工作階段持久化](../concepts/impl-notes/session-persistence.md)。
+- 要改存檔：先看[對話持久化](../concepts/impl-notes/session-persistence.md)。
 
 ## 程式碼旁邊的文件
 

@@ -406,7 +406,7 @@ await agent.stop()
 - **`TypeError: 'coroutine' object does not support the asynchronous context manager protocol`。** 少一個 `await`：`async with await Terrarium.from_recipe(...)`、`agent = await agent.build(...)`。
 - **`object async_generator can't be used in 'await' expression`。** `run_stream` 用 `async for` 讀，`run` 用 `await`。
 
-## 另見
+## 延伸閱讀
 
 - [組合](composition.md)：跟一個請求一樣長的 pipeline。
 - [對話](sessions.md)：持久化、接著做、`SessionReader`。

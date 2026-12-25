@@ -72,7 +72,7 @@ stickers:
 
 KT 的貼圖採用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。
 
-## 另見
+## 延伸閱讀
 
 - [Gems](gems.md)
 - [套件](packages.md)

@@ -76,7 +76,7 @@ tags:
 - **它在你資料夾裡改過的東西。** 刪對話不動這些。
 - **它的圖片、影片和其他檔案**，除非你勾了一起刪：設定 → **檔案**裡列得出。
 - **你之前另外留的**：從中間開的新對話、匯出的紀錄檔或網頁，或整個 KT 資料夾的[備份](back-up-and-move.md)。
-- **外掛寫在自己檔案的內容**，到那外掛下次跑。外掛來問時 KT 告訴它你刪了這段，它就能[忘掉](../reference/plugin-hooks.md#外掛記著的工作階段)。為此紀錄資料夾有個檔案只留對話 id 指紋。
+- **外掛寫在自己檔案的內容**，到那外掛下次跑。外掛來問時 KT 告訴它你刪了這段，它就能[忘掉](../reference/plugin-hooks.md#外掛記著的對話)。為此紀錄資料夾有個檔案只留對話 id 指紋。
 
 只是關掉的沒被刪，在**歷史**裡。
 
@@ -171,7 +171,7 @@ tags:
 
 其他走一般恢復：壓縮過、有圖、有外掛、有觸發器、用 MCP、是團隊、或舊版寫的。結果一樣只是慢一點。
 
-能不能走這條路由 KT 關閉時寫的一小筆紀錄決定。之後有新內容、改過歷史或打開寫過，這紀錄就不用、下次走一般恢復。只檢視不影響。
+能不能走這條 route KT 關閉時寫的一小筆紀錄決定。之後有新內容、改過歷史或打開寫過，這紀錄就不用、下次走一般恢復。只檢視不影響。
 
 這條路不讀歷史**內容**，但打開檔案本身可能仍花時間、也不讓歷史顯示更快。新舊版本輪流寫同一檔不保證能用。
 
@@ -655,5 +655,5 @@ kt run @kt-biome/creatures/swe --no-session
 - [歷史搜尋](history-search.md)：怎麼搜講過的話。
 - [設定檔](configuration.md)：壓縮和對話設定。
 - [從 Python 使用](programmatic-usage.md)：在程式裡用 agent 和引擎。
-- [Python API](../reference/python.md#工作階段)：`SessionReader`、`SessionStore`。
+- [Python API](../reference/python.md#對話)：`SessionReader`、`SessionStore`。
 - [概念：歷史與壓縮](../concepts/modules/history-and-compaction.md)：壓縮怎麼運作。

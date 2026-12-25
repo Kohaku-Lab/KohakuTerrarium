@@ -11,7 +11,7 @@ tags:
 
 這一頁講怎麼裝別人做的生物、工具和外掛，以及怎麼做自己的套件。
 
-一個 KohakuTerrarium 套件就是帶 `kohaku.yaml` manifest 的資料夾。裡面可以放生物、生態瓶、自訂工具、外掛、觸發器、I/O 模組、程序性 skill、控制器指令、使用者斜線指令、提示詞片段、framework-hint 覆寫和 LLM preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，之後就能用 `@<name>/path` 指到裡面的東西。
+一個 KohakuTerrarium 套件就是帶 `kohaku.yaml` manifest 的資料夾。裡面可以放生物、生態瓶、自訂工具、外掛、觸發器、I/O 模組、process 性 skill、控制器指令、使用者斜線指令、提示詞片段、framework-hint 覆寫和 LLM preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，之後就能用 `@<name>/path` 指到裡面的東西。
 
 概念入門：[適用範圍](../concepts/boundaries.md)，套件是框架讓「分享可重用元件」變便宜的方式。
 
@@ -223,7 +223,7 @@ manifest 沒寫 `creatures:` 或 `terrariums:` 時，`creatures/`、`terrariums/
 - `chat_apps:`：聯絡 Gems 的聊天應用程式（[自訂模組](custom-modules.md#聊天應用程式)）
 - `stickers:`：[貼圖包](stickers.md#自己的貼圖包)，寫 `name` 和資料夾 `path`
 - `triggers:`：套件解析的觸發器類別
-- `skills:`：生物能發現的程序性 skill（`SKILL.md`）
+- `skills:`：生物能發現的 process 性 skill（`SKILL.md`）
 - `commands:`：控制器的 `##name##` 指令
 - `user_commands:`：人能打的斜線指令
 - `prompts:` / `templates:`：提示詞用的可重用 Jinja include 片段
@@ -232,7 +232,7 @@ manifest 沒寫 `creatures:` 或 `terrariums:` 時，`creatures/`、`terrariums/
 衝突政策刻意分兩種：
 
 - 工具 / 外掛 / I/O / 觸發器 / 使用者指令 / 控制器指令共用一個名稱空間，撞名視為錯誤或必須明確覆寫；
-- 程序性 skill 是例外：後者勝（last-wins），範圍較窄的（專案 / 使用者 / 生物）蓋掉套件附的版本。
+- process 性 skill 是例外：後者勝（last-wins），範圍較窄的（專案 / 使用者 / 生物）蓋掉套件附的版本。
 
 ### 網頁介面的 UI（`ui:`）
 

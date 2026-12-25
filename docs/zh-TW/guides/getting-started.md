@@ -129,7 +129,7 @@ kt login codex
 kt model default codex/gpt-6.2-sol
 ```
 
-瀏覽器會打開 ChatGPT 的登入頁，登入完自己跳回 KT；登入資料存在 `~/.kohakuterrarium/codex-auth.json`。透過 SSH 連線、或機器沒有桌面時，會給你一個網址和一組代碼，在任何裝置上輸入都行；`kt login codex --device-auth` 直接用這種方式。
+瀏覽器會打開 ChatGPT 的登入頁，登入完自己跳回 KT；登入資料存在 `~/.kohakuterrarium/codex-auth.json`。透過 SSH 連線、或電腦沒有桌面時，會給你一個網址和一組代碼，在任何裝置上輸入都行；`kt login codex --device-auth` 直接用這種方式。
 
 **相容 OpenAI 的供應商（用 API 金鑰）**
 ```bash

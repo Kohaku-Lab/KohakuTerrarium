@@ -135,7 +135,7 @@ OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/sec
 | 模式 | 你需要準備 | KT 負責的部分 |
 | --- | --- | --- |
 | `cloudflare-quick` | 不需要準備，適合先試試。[臨時網址](#先試試臨時網址)，每次啟動都是新的 | 詢問後取得 `cloudflared`，並啟動、監督與回收它 |
-| `ngrok` | 已安裝並完成驗證設定的 ngrok、帳號與固定 HTTPS 網域 | 啟動、監督與回收 ngrok 通道程序 |
+| `ngrok` | 已安裝並完成驗證設定的 ngrok、帳號與固定 HTTPS 網域 | 啟動、監督與回收 ngrok 通道 process |
 | `cloudflare-fixed`，也可寫成 `cloudflare` | 已安裝的 cloudflared、一個本機管理的通道（locally managed tunnel）、它的 UUID 與憑證檔，以及指向該通道的固定主機名稱 | 產生專用的本機 ingress 設定，並監督 cloudflared |
 | `external` | 自行維護的穩定 HTTPS 入口，並將請求轉送至本機回送連接埠 | 只管理本機 MCP 服務，不啟動或停止外部通道 |
 | `openai` | OpenAI 的 `tunnel-client`，以及在 OpenAI 建立的通道與金鑰；只供 ChatGPT 與其他 OpenAI 產品使用。見 [OpenAI 自己的通道](#不需要公開網址openai-自己的通道) | 啟動、監督與回收 `tunnel-client` |
@@ -183,7 +183,7 @@ kt mcp-serve url
 
 `workspace add` 以 `myproject` 為名稱註冊一個已存在的目錄，client 之後用這個名稱作為 `workspace_id`。可以註冊多個工作區；詳細規則見 [註冊與管理工作區](#註冊與管理工作區)。`start` 會自動註冊執行時所在的目錄，所以在專案目錄裡可以省略這條指令。沒有註冊任何工作區時，endpoint 也能啟動，但 client 除了 `workspaces` 以外沒有可操作的目錄。
 
-`start` 使用已儲存的設定啟動服務，沒有儲存設定時則使用臨時網址，並等待公開就緒檢查。exit code 0 表示已透過公開 endpoint 完成具驗證的初始化，並確認連到目前實例；非零 exit code 不一定表示本機程序未啟動，見 [區分本機就緒與公開就緒](#區分本機就緒與公開就緒)。
+`start` 使用已儲存的設定啟動服務，沒有儲存設定時則使用臨時網址，並等待公開就緒檢查。exit code 0 表示已透過公開 endpoint 完成具驗證的初始化，並確認連到目前實例；非零 exit code 不一定表示本機 process 未啟動，見 [區分本機就緒與公開就緒](#區分本機就緒與公開就緒)。
 
 ### 新增至 client
 
@@ -217,7 +217,7 @@ kt mcp-serve stop
 
 `restart` 先檢查已存的本機設定，再在同一把生命週期鎖下停掉、啟動。它會取消執行中的任務和對話、造成停機，啟動失敗也不會復原。endpoint 本來就停著時直接啟動。臨時網址的實例重啟後仍是臨時網址，但網址是新的。`--wait`、就緒和 exit code 的行為跟 `start` 一樣；它用跑這個指令的 Python 環境啟動，不會更新裝好的軟體，也不會重啟外部 tunnel。
 
-監督程序不是開機服務。當機或重開機後要再跑一次 `start`。
+監督 process 不是開機服務。當機或重開機後要再跑一次 `start`。
 
 ### 選擇設定環境
 
@@ -246,7 +246,7 @@ kt mcp-serve status --json
 
 | 欄位 | 取值與含義 |
 | --- | --- |
-| `state` | `starting` 啟動中；`ready` 本機已監聽，且最近一次公開檢查通過；`offline` 本機已執行，但公開檢查未通過或通道未執行；`degraded` 服務在執行，但本機管理通道異常，見 `management`；`failed` 啟動或執行出錯，原因見 `error`；`stopped` 未執行；`unresponsive` 程序仍持有實例鎖，但執行狀態超過 30 秒未更新或無法讀取 |
+| `state` | `starting` 啟動中；`ready` 本機已監聽，且最近一次公開檢查通過；`offline` 本機已執行，但公開檢查未通過或通道未執行；`degraded` 服務在執行，但本機管理通道異常，見 `management`；`failed` 啟動或執行出錯，原因見 `error`；`stopped` 未執行；`unresponsive` process 仍持有實例鎖，但執行狀態超過 30 秒未更新或無法讀取 |
 | `local_ready` / `public_ready` | 本機監聽是否就緒 / 最近一次公開檢查是否通過。在 `openai` 模式下，後者表示 `tunnel-client` 是否連到這個伺服器並得到 OpenAI 的回應 |
 | `tunnel_state` | 在 `external` 以外的託管模式下為 `starting`、`connecting`、`online`、`reconnecting` 或 `stopped`；`external` 模式下固定為 `external` |
 | `public_checked_at` | 最近一次公開檢查的 Unix 時間戳記（秒）。檢查通過後約每 10 秒複查一次，未通過時約每 2 秒重試，通道程式啟動後的前 15 秒內則每半秒一次 |
@@ -410,7 +410,7 @@ MCP 工具設定最上層不收 `workspace`、控制器通知設定、LLM 設定
 
 ## 委派給本機生物或 sub-agent
 
-本節是選用能力。只使用直接工具時，無須準備模型設定或註冊委派目標。
+本節是選用能力。只使用直接工具時，不用準備模型設定或註冊委派目標。
 
 > 委派目標共享工作區檔案，但使用自己的工具與外掛策略。直接 MCP 工具允許清單不會限制委派能力；啟用前請核對目標定義中的權限與執行限制，詳見 [存取與隔離邊界](#存取與隔離邊界)。
 
@@ -419,7 +419,7 @@ MCP 工具設定最上層不收 `workspace`、控制器通知設定、LLM 設定
 | 類型 | 適用方式 | 對話生命週期 |
 | --- | --- | --- |
 | `creature` | 需要多輪延續，或使用生物的工具、外掛與自動觸發器 | 可用 `session_id` 延續；已關閉的對話不能延續 |
-| `subagent` | 一次性任務，無須父生物 | 執行中可補充輸入，完成後不能在同一對話繼續；新任務會建立新 sub-agent |
+| `subagent` | 一次性任務，不用父生物 | 執行中可補充輸入，完成後不能在同一對話繼續；新任務會建立新 sub-agent |
 
 目標只從本機設定中註冊，並對每個工作區都可用。client 可以選擇別名，但不能提交設定路徑、內嵌定義，或覆寫模型與工具設定。僅註冊目標不會立即建立實例或啟動模型。
 
@@ -574,11 +574,11 @@ kt mcp-serve url
 
 ## 疑難排解
 
-監督程序和 tunnel 的診斷資訊在 `<設定環境>/mcp-serve/endpoint/` 底下的 `server.log`、`tunnel.log`。查連線問題時先看 `kt mcp-serve status --json`，再配 log 判斷。
+監督 process 和 tunnel 的診斷資訊在 `<設定環境>/mcp-serve/endpoint/` 底下的 `server.log`、`tunnel.log`。查連線問題時先看 `kt mcp-serve status --json`，再配 log 判斷。
 
 | 現象 | 檢查與處理 |
 | --- | --- |
-| `start` 回非零，但本機服務看起來跑了 | 看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和最近一次公開檢查時間；分清楚是公開 endpoint 還沒通、管理通道有問題，還是本機啟動失敗。監督程序還沒接手就逾時的話，加大 `--wait` 再試 |
+| `start` 回非零，但本機服務看起來跑了 | 看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和最近一次公開檢查時間；分清楚是公開 endpoint 還沒通、管理通道有問題，還是本機啟動失敗。監督 process 還沒接手就逾時的話，加大 `--wait` 再試 |
 | `setup` 成功但 client 連不上 | `setup` 不驗證公開連通。確認入口轉到選的回送連接埠、服務公開就緒，而且 client 填的是完整連線 URL，不是 origin |
 | 本機連接埠被占用 | 查誰占的，或用 `setup --port` 換一個；`external` 入口的轉送目標也要跟著改，再啟動。多個設定環境要用不同連接埠 |
 | 錯誤 `工具設定檔對所有工作區都有效，裡面不能有 workspace。把它刪掉，再用 kt mcp-serve workspace add 加入資料夾。` | 工具設定檔現在是全域的，刪掉裡面的 `workspace` 欄位，改用 `workspace add` 註冊資料夾 |
@@ -591,7 +591,7 @@ kt mcp-serve url
 | 加了委派目標，client 找不到工具 | 改目標清單後要重啟伺服器，並重新整理 client 工具清單 |
 | 背景工作做完沒收到回覆 | 背景完成不會自動叫醒 client 對話；主動呼叫 `job_status` 或 `job_wait` |
 | 委派回 busy，但沒有進行中的 MCP 委派 job ID | 生物可能在處理自動觸發的輪次；看 `delegation_sessions` 的即時狀態和 `delegation_history` |
-| 狀態是 `unresponsive` | 執行狀態超過 30 秒沒更新，不一定代表工具停了；配 log 判斷，原因看[程序與通道復原機制](#程序與通道復原機制) |
+| 狀態是 `unresponsive` | 執行狀態超過 30 秒沒更新，不一定代表工具停了；配 log 判斷，原因看[process 與通道復原機制](#process-與通道復原機制) |
 | 回 `Invalid saved endpoint` | endpoint 紀錄壞了，看[密鑰外洩或 endpoint 紀錄損毀](#密鑰外洩或-endpoint-紀錄損毀) |
 | `rotate` 回 `MCP instance lock is busy` | 服務還在跑，先 `stop`；已經停了就等一下再試 |
 | 重啟後舊的 `job_id` / `session_id` 不能用 | 伺服器重啟是新實例，不會自動還原舊任務和對話；持久化的檔案和固定的連線 URL 不會延長舊 MCP 控制代碼的有效期 |
@@ -672,13 +672,13 @@ kt mcp-serve setup --non-interactive --mode external --origin https://your-domai
 
 存之前會檢查 origin 和本機相依項目：解析工具設定、確認找得到所選的託管 tunnel 執行檔、確認明確指定的 ngrok 設定檔讀得到、確認 Cloudflare 憑證和 tunnel UUID 對得上，以及 OpenAI 金鑰檔是純文字放一把金鑰。ngrok 設定檔的內容由 ngrok 啟動時自己驗，本機連接埠有沒有被占也在啟動時查。
 
-### 程序與通道復原機制
+### process 與通道復原機制
 
-背景監督程序替每個設定環境拿一個作業系統檔案鎖，不會只靠舊 PID 就認定 process 是誰的。停止請求和 `workspace` 管理指令都透過私密的本機檔案帶目前的執行識別碼，不走遠端管理介面；舊請求對新一輪實例沒作用。管理指令的結果會在本機確認，沒確認的指令不會自動重放。
+背景監督 process 替每個設定環境拿一個作業系統檔案鎖，不會只靠舊 PID 就認定 process 是誰的。停止請求和 `workspace` 管理指令都透過私密的本機檔案帶目前的執行識別碼，不走遠端管理介面；舊請求對新一輪實例沒作用。管理指令的結果會在本機確認，沒確認的指令不會自動重放。
 
-公開連線故障不會退回隨機網域，也不會建新的工具實例。只有臨時網址在它的 `cloudflared` 結束時換成另一個；任務和對話不受影響。託管 tunnel 結束後用 1–30 秒的有界退避重試；還在跑的 tunnel 自己處理網路重連。監督程序定期檢查公開 endpoint 的實例身分，不下載任務內容。
+公開連線故障不會退回隨機網域，也不會建新的工具實例。只有臨時網址在它的 `cloudflared` 結束時換成另一個；任務和對話不受影響。託管 tunnel 結束後用 1–30 秒的有界退避重試；還在跑的 tunnel 自己處理網路重連。監督 process 定期檢查公開 endpoint 的實例身分，不下載任務內容。
 
-ngrok 子程序不繼承 HTTP proxy 環境變數；cloudflared 保留它們，但不繼承會衝突的 tunnel token 或憑證環境變數；`tunnel-client` 保留連往 OpenAI 的 proxy，但不從環境繼承金鑰、目標或監聽位址。系統 proxy 不會改。歸屬管線讓 tunnel 守護程序能在監督程序意外結束時收掉自己的子程序。
+ngrok 子程序不繼承 HTTP proxy 環境變數；cloudflared 保留它們，但不繼承會衝突的 tunnel token 或憑證環境變數；`tunnel-client` 保留連往 OpenAI 的 proxy，但不從環境繼承金鑰、目標或監聽位址。系統 proxy 不會改。歸屬管線讓 tunnel 守護 process 能在監督 process 意外結束時收掉自己的子程序。
 
 Windows 上短暫占住檔案的讀取者可能讓狀態檔的原子更新變慢。這種診斷寫入失敗不會停掉工具執行；執行狀態超過 30 秒沒更新會顯示 `unresponsive`，仍被持有的歸屬鎖則擋住重複啟動。
 

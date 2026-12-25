@@ -170,7 +170,7 @@ await engine.connect(alice, bob, channel="a_to_b")
 - 加 `io="headless"` 生物才不會讀終端機。沒加的話，2.2.7 的程式可能跑完了也不結束。
 - `Terrarium.resume` 接著做另一台電腦帶來的紀錄檔時，不會用[只有檔案提到的](sessions.md#從別處來的對話)工具、程式和位址。`use_all_parts=True`（3.0 才有）就會用。
 
-用 HTTP 呼叫伺服器的程式：2.2 的 REST 路由都還在，只少了列出可安裝套件的兩個（`registry/remote` 和 `catalog/registry`）；那些套件現在在 `GET /api/catalog/marketplace/packages`。
+用 HTTP 呼叫伺服器的程式：2.2 的 REST route 都還在，只少了列出可安裝套件的兩個（`registry/remote` 和 `catalog/registry`）；那些套件現在在 `GET /api/catalog/marketplace/packages`。
 
 ## 一個套件支援 2.2 和 3.0
 

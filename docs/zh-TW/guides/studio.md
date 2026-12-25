@@ -448,9 +448,9 @@ async with Studio() as studio:
 - **把 Studio 當成 agent。** Studio 裡沒有模型，它只做管理。會思考的是引擎裡的生物。
 - **只給生物的 id。** 對某隻生物做事，要同時給 `session_id` 和 `creature_id`。
 - **程式結束時沒關掉。** 用 `async with Studio()`，或呼叫 `await studio.shutdown()`。
-- **在自己的介面裡把設定、套件或對話的規則重寫一遍。** 呼叫 Studio 或 KT 的 HTTP 路由就好。
+- **在自己的介面裡把設定、套件或對話的規則重寫一遍。** 呼叫 Studio 或 KT 的 HTTP route 就好。
 
-## 另見
+## 延伸閱讀
 
 - [從 Python 使用](programmatic-usage.md)：完整的說明。
 - [生態瓶](terrariums.md)：配方，以及執行中怎麼改團隊。

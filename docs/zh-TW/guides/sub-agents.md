@@ -103,7 +103,7 @@ subagents:
 
 `fork` 只有 `read`、`glob`、`grep`、`tree`：不能寫檔、不能跑指令、不能管團隊，也不能再叫別的 sub-agent。它和生物用同一個模型，但走另一條連線，供應商不支援就不能用。提醒和 `explore` 一樣，不自動壓縮，不占生物的額度。副本裡看得到生物有哪些工具，但它不能用。
 
-和所有 sub-agent 一樣，`fork` 也[照生物的規則走](#父代理的策略)。
+和所有 sub-agent 一樣，`fork` 也[照生物的規則走](#父-agent-的策略)。
 
 不要這個 sub-agent 和 `/btw` 的話，在生物裡關掉：
 
@@ -210,22 +210,22 @@ tools: [read, grep, glob]
 - 新增或改過的檔案從下一次問模型起生效，進行中的對話也是。生物換資料夾就用那裡的。
 - 同名時生物自己設定裡的優先。
 - 不能用的檔案略過，並告訴生物和你原因。
-- 這種檔案不跑自己的程式碼，[父代理的策略](#父代理的策略)跟其他 sub-agent 一樣有效。
+- 這種檔案不跑自己的程式碼，[父 agent 的策略](#父-agent-的策略)跟其他 sub-agent 一樣有效。
 
 設定寫 `project_subagents: false` 就不用。[kt-biome](https://github.com/Kohaku-Lab/kt-biome) 的外掛 `project_agents` 還會讀專案給 Claude Code（`.claude/agents`）和 Codex（`.codex/agents`）的 agent；它的生物 `general` 預設開啟。
 
-## 父代理的策略
+## 父 agent 的策略
 
 每個 sub-agent 都照生物的規則：內建的、自己寫的、`fork`、`/btw`、外掛或指令啟動的都是。規則指 `sandbox`、`permgate` 這類外掛，每次用工具時檢查。sub-agent 自己的外掛只能加限制，不能放寬。生物的額度和其他外掛不會跟過去。
 
 生物開著 `permgate` 時：
 
 - sub-agent 要問的事出現在生物平常問你的地方，寫哪個 sub-agent：`允許它寫入 notes.md？（sub-agent worker）`。
-- **這段對話裡都允許**對整段對話有效：父代理問題上允許的工具 sub-agent 不再問，反過來也一樣。
+- **這段對話裡都允許**對整段對話有效：父 agent 問題上允許的工具 sub-agent 不再問，反過來也一樣。
 - 背景 sub-agent 等回答時生物繼續工作。沒人回時一直等到 `timeout_s` 到期（呼叫被拒）或工作被停掉；執行中有問題等回答時，它自己的 `timeout` 暫停計時。沒人能回答的環境（`kt run --task`、沒 UI 的腳本）`timeout` 照常計時並結束等待；在那裡請設 `timeout_s` 或 `allowlist`。
-- `default_plugins` 裡的 `permgate` 只留在父代理；sub-agent 遵循父代理那一個，不拿自己的副本。寫在 sub-agent 自己 `plugins:` 的 `permgate` 沒人可問：要問的工具一律拒絕，啟動時 log 會說。請寫在生物身上。
+- `default_plugins` 裡的 `permgate` 只留在父 agent；sub-agent 遵循父 agent 那一個，不拿自己的副本。寫在 sub-agent 自己 `plugins:` 的 `permgate` 沒人可問：要問的工具一律拒絕，啟動時 log 會說。請寫在生物身上。
 
-等你回答時規則改了，那次呼叫會被擋，可以再試。自己寫的外掛要加入就設 `inherit_fork_policy = True`，見 [sub-agent 的授權策略](../reference/plugin-hooks.md#子代理的授權策略)。這些檢查只管 KT 認得的工具，不是作業系統沙盒，擋不住工具自己的程式想做的事。
+等你回答時規則改了，那次呼叫會被擋，可以再試。自己寫的外掛要加入就設 `inherit_fork_policy = True`，見 [sub-agent 的授權策略](../reference/plugin-hooks.md#sub-agent-的授權策略)。這些檢查只管 KT 認得的工具，不是作業系統沙盒，擋不住工具自己的程式想做的事。
 
 <a id="父代理預算與壓縮"></a>
 
