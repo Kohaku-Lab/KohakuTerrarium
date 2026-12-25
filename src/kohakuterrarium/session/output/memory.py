@@ -1,4 +1,4 @@
-"""Record what the model reads beside the talk: notes, slips and the ends of jobs."""
+"""Record what stands beside the talk: notes, slips, the ends of jobs, answers of commands."""
 
 from typing import Any
 
@@ -37,3 +37,7 @@ class SessionMemoryMixin:
         self._recover_open_text()
         self._flush_text_segment()
         self._append_event(JOB_TOLD, row)
+
+    def record_answer(self, kind: str, row: dict[str, Any]) -> None:
+        """Record what a command answered, behind what is said so far."""
+        self._record(kind, row)

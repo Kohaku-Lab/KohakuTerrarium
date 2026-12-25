@@ -95,7 +95,6 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/history/list/historyRows"
 import { useFirstMessage } from "@/features/shell/newSession/firstMessage"
-import TurnFiles from "@/features/session/touch/files/TurnFiles.vue"
 import { endsTurn } from "@/features/session/touch/files/changes"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
@@ -119,7 +118,7 @@ import { serverSilent } from "@/platform/ws/serverSilent"
  * conversation chips above it where no rail lists them. On a phone the
  * `above` slot (props `atEnd`, `find(messageId)`) lies on the composer, which
  * stays at the bottom, an approval it shows is only noted in the transcript, and
- * the card at the end of a turn that wrote files leads to their pages. While the session's machine
+ * the card at the end of a turn that wrote files leads to their changes. While the session's machine
  * is missing, the notice above says so and the reconnect line stays away.
  */
 const props = defineProps({
@@ -290,13 +289,16 @@ provide(
 )
 provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
+// The phone has a page for one change, with the others of its turn beside it.
+const showChange = (list, at) => ctx.openSide("diff", { ...list[at], list, at })
+
 function draw(drawn, message, context) {
   // One line stands for all that are answered there.
   if (answeredBelow(message)) return message === waitingBelow.value.at(-1) ? h(WaitsBelow, { count: waitingBelow.value.length }) : h("span", { hidden: true })
   const row = withSenderFiles(message, drawn)
   const messages = viewport.messages.value
   if (!endsTurn(messages, context.absoluteIndex, viewport.processing.value)) return row
-  return [row, h(slots.above ? TurnFiles : TurnChanges, { class: "kt-below-answer", messages, index: context.absoluteIndex, creature: writer() })]
+  return [row, h(TurnChanges, { class: "kt-below-answer", messages, index: context.absoluteIndex, creature: writer(), folded: props.narrow, show: slots.above ? showChange : null })]
 }
 
 const {

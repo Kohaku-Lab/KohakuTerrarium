@@ -161,7 +161,7 @@ class Forecast(BasePlugin):
 - `group_order` 決定這一項裡開關的順序，小的在前。
 - `settings_at` 寫設定頁裡有這個外掛所需東西的那一節，KT 的或套件加上的都可以，也可寫成 `section/card`；這一項會有一個打開它的按鈕。
 - 不列出只是不顯示。設定檔、`/plugin enable <name>`、`/module show <name>` 和 API 照樣認得它；生物自己的設定寫到的外掛，Studio 都會顯示。
-- 套件可以在 `kohaku.yaml` 的項目寫同樣三個 key，以那裡寫的為準。那裡有 `gone` 或 `replaced_by` 的外掛不會列出。
+- 套件可以在 `kohaku.yaml` 的項目寫同樣三個 key，以那裡寫的為準。那裡有 `gone` 或 `replaced_by` 的外掛不會列出。manifest 裡不列出的，Library 與 `kt extension` 也不顯示。
 - `standing()` 回傳一個字，說明外掛現在為它的生物做什麼。KT 有對應文字時就會顯示。
 
 KT 自己的外掛裡，`computer` 與 `browser` 是一項，`sandbox` 與 `budget` 各一項。`permgate`、`compact.auto`、`repeat_guard`、`goal`、`persistent`、`gems`、`ui.apps`、`ui.declarative` 與 `ui.view` 不列出。
