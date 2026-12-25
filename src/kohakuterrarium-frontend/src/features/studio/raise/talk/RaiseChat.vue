@@ -4,7 +4,7 @@
       <button v-if="mendable" type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 text-iolite dark:text-iolite-light hover:underline" data-test="raise-mend-notes" @click="$emit('mend', said)">{{ t("raise.talk.mend") }}</button>
     </ConfigNotes>
     <div v-if="instance && tab" class="flex-1 min-h-0">
-      <ChatColumn :strip="false" narrow />
+      <ChatColumn :strip="false" :place="false" narrow />
     </div>
     <p v-else class="h-full flex items-center justify-center kt-text-caption text-warm-500">{{ t("studio.common.loading") }}</p>
   </div>

@@ -830,7 +830,7 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "取代原本生物的提示詞",
 
   "studio.creature.modules.title": "它用的東西",
-  "studio.creature.modules.empty": "還沒有。點左邊的項目就能加入。",
+  "studio.creature.modules.empty": "還沒有。點「{add}」下面的項目，就會放到這裡。",
   "studio.creature.modules.remove": "移除",
   "studio.creature.modules.convertOverride": "為這隻生物單獨設定",
   "studio.creature.modules.inheritedFrom": "來自它所依據的生物",
@@ -1109,7 +1109,7 @@ export default {
   "shell.tab.suffix.workspace": "工作區",
 
   "shell.stats.title": "統計",
-  "shell.stats.subtitle": "KT 整體狀態一覽。這個分頁開著時，數字會即時更新。",
+  "shell.stats.subtitle": "KT 整體狀態一覽，包括其他機器。這個分頁開著時，數字會即時更新。",
   "shell.stats.refresh": "重新整理",
   "shell.stats.storage": "儲存",
   "shell.stats.savedSessions": "已儲存的工作階段",

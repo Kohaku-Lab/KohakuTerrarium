@@ -21,7 +21,7 @@ tags:
    机器离开或回来时也会听到。
 3. **服务器有一份列表。** `GET /api/sessions/open` 为每个会话给出 `waiting`、`asks`、`questions`、`stopped_drives`，
    以及总数 `to_decide`。KT 外面的 Agent 不在任何会话里问的，在 `GET /api/symbionts`。一个问题在各处的 id 都一样。
-4. **`/ws/changes` 说它变了**（`open_sessions`、`symbionts`），一秒最多两次。没有引擎事件的（共生体的问题、在睡着的
+4. **`/ws/changes` 说它变了**（`open_sessions`、`symbionts`），一秒最多两次。没有引擎事件的（共生者的问题、在睡着的
    会话里回绝的问题）用 `tell_asked(service)` 说。
 
 客户端听到了才读列表；只有连不上时，才按自己的节拍读。

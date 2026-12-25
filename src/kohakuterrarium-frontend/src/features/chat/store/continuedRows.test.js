@@ -43,6 +43,7 @@ it.each([
     [logged("h1", "user"), logged("h2", "assistant", { parts: [call("j9")] })],
     {},
   ],
+  ["nothing in a conversation that is emptied", [live("a1", "assistant")], [], {}],
   [
     "no row the log already has",
     [logged("h1", "assistant"), logged("h2", "assistant")],

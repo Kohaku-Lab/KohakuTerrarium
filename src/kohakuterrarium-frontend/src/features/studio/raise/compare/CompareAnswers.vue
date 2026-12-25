@@ -1,7 +1,7 @@
 <template>
   <div class="contents">
     <div v-if="instance" class="min-w-0" :style="{ gridRow: 1, gridColumn: column }"><ConfigNotes /></div>
-    <SideRounds v-if="instance && tab" :tab-key="tab" :column="column" :second="second" @questions="$emit('questions', $event)" />
+    <SideRounds v-if="instance && tab" :tab-key="tab" :column="column" @questions="$emit('questions', $event)" />
   </div>
 </template>
 
@@ -18,8 +18,6 @@ const props = defineProps({
   sessionId: { type: String, required: true },
   /** Column of the grid, from 1. */
   column: { type: Number, required: true },
-  /** Whether another side stands left of it. */
-  second: { type: Boolean, default: false },
   /** Whether this side is on the screen. */
   visible: { type: Boolean, default: true },
 })

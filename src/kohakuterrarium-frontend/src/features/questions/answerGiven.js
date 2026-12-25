@@ -3,6 +3,10 @@
 import { confirmWords } from "@/features/shell/waiting/approval"
 import { endOf } from "@/features/questions/model"
 
+/** What an answer that was not told to its creature yet waits for: its `machine`, or the server. */
+export const answerAwaits = (machine, t) =>
+  machine ? t("interaction.waitsFor", { machine }) : t("chat.awaitsLink")
+
 /** The first thing typed or chosen in the fields of a form; "" for none. */
 function firstField(values) {
   const given = Object.values(values || {})

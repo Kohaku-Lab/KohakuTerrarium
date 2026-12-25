@@ -71,20 +71,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{address}에는 통행 코드가 있는 컴퓨터만 들어올 수 있습니다. 그러면 크리처가 대화와 필요한 모델 로그인을 가지고 그곳에서 실행될 수 있습니다. 지금 다른 컴퓨터에 있는 크리처: {creatures}. 꺼도 그곳에서 계속 실행됩니다.",
         "Unter {address} kommt eine Maschine nur mit dem Zugangscode herein. Kreaturen können dann dort laufen, mit ihren Gesprächen und den Modell-Anmeldungen, die sie brauchen. Kreaturen auf anderen Maschinen jetzt: {creatures}; sie machen dort weiter, wenn du das ausschaltest.",
     ),
-    "The disk is full: {count} logins are not saved": (
-        "磁碟滿了：{count} 個登入沒有存下來",
-        "磁盘满了：{count} 个登录没有保存",
-        "ディスクがいっぱいです：{count} 件のログインを保存できていません",
-        "디스크가 가득 찼습니다: 로그인 {count}건이 저장되지 않았습니다",
-        "Der Datenträger ist voll: Nicht gespeicherte Anmeldungen: {count}",
-    ),
-    "They work until KohakuTerrarium stops; after that these people log in again. Free some space, then they are saved by themselves.": (
-        "它們在 KohakuTerrarium 停止前都有效，之後這些人要重新登入。清出一些空間，它們就會自動存下來。",
-        "它们在 KohakuTerrarium 停止前都有效，之后这些人要重新登录。清出一些空间，它们就会自动保存。",
-        "KohakuTerrarium を止めるまでは有効ですが、その後は再ログインが必要です。空き容量を作ると、自動で保存されます。",
-        "KohakuTerrarium이 멈출 때까지는 유효하지만, 그 뒤에는 다시 로그인해야 합니다. 공간을 비우면 자동으로 저장됩니다.",
-        "Sie gelten, bis KohakuTerrarium beendet wird; danach melden sich diese Personen neu an. Schaffe Platz, dann werden sie von selbst gespeichert.",
-    ),
     "Paired devices not used for {days} days": (
         "{days} 天沒有用過的配對裝置",
         "{days} 天没有用过的配对设备",

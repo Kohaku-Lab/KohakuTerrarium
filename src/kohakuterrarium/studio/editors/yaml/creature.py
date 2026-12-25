@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 
+from kohakuterrarium.core.config.check.wording import not_valid
 from kohakuterrarium.core.config.history import move_former_embedding
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.atomic import open_to_read, write_user_file
@@ -43,6 +44,8 @@ def _parsed(source: Any) -> Any:
     """The document in ``source``."""
     try:
         doc = _yaml().load(source)
+    except yaml_error.MarkedYAMLError as e:
+        raise InvalidConfig(not_valid("YAML", e)) from e
     except yaml_error.YAMLError as e:
         raise InvalidConfig(str(e)) from e
     if doc is not None and not isinstance(doc, dict):

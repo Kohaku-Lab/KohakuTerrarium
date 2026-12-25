@@ -106,6 +106,8 @@ async def test_prefix_is_relative_to_explicit_base(paths):
         "../outside/*.txt",
         "*/../../*.txt",
         "**/../*.txt",
+        "{nested,../outside}/*.txt",
+        "{nested,/tmp}/*.txt",
         "/tmp/*.txt",
         "C:/outside/*.txt",
         "C:*.txt",

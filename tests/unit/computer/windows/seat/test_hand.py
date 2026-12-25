@@ -11,8 +11,9 @@ if sys.platform != "win32":
     pytest.skip("the hand in the seat of Windows", allow_module_level=True)
 
 from kohakuterrarium.computer.windows.seat.hand.eyes import Eyes
+from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.seat.hand.hand import HandError, SeatHand, split
-from tests.helpers.fake_windows import USERS, FakeApi
+from tests.helpers.fake_windows import USERS, FakeApi, Silence
 
 
 class Key(tuple):
@@ -100,7 +101,7 @@ def seat():
         return Image.new("RGB", box[2:], colours[box[:2]])
 
     eyes = Eyes(devices, lambda image, left, top: [], grab)
-    hand = SeatHand(api, devices, eyes, None, None, stop)
+    hand = SeatHand(api, devices, eyes, None, None, stop, Takes(Silence))
     hand.screen = colours
     hand.shows = lambda image: setattr(
         eyes, "_grab", lambda box: image.crop((0, 0, *box[2:]))

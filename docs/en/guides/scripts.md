@@ -10,7 +10,8 @@ tags:
 # KT in scripts
 
 `kt run --task` gives a creature one task, waits until all of its work is done and exits.
-`kt resume --task` does the same in a session that is already there.
+`kt resume --task` does the same in a session that is already there. When a KT has that session
+open, in the page for example, the task is done there and shown there too.
 
 ```bash
 kt run @kt-biome/creatures/general --task "Summarise the README in five lines." > summary.md
@@ -322,6 +323,10 @@ of its own, listed by `kt resume`; `--no-session` saves none.
 
 To look at it yourself: `kt resume diary.kohakutr`.
 
+It may stay open in a KT that runs on this computer, in the page for example: that KT then works
+on the task, you see it there, and the script gets its answer as usual. A question waits there
+for you, as in any session that is open; give the run a `--task-timeout` when nobody may come.
+
 ## The answer as JSON
 
 ```bash
@@ -377,7 +382,7 @@ TASK = (
 
 
 def ask(text: str, tries: int = 2) -> dict | None:
-    """The report of `kt run`; None when no answer came in time."""
+    """The report of the run; None when no answer came in time."""
     command = [KT, "run", ".kt/writer", "--no-session", "--json"]
     command += ["--task-timeout", "60", "--task", TASK, "--task-file", "-"]
     for _ in range(tries):

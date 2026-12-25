@@ -160,11 +160,12 @@ class Raising:
                 "fault": self._fault(place, files),
             },
             "keeper": _facts(self.live(record.keeper), record.keeper),
-            # Another one for every state the keeper changed; "" when nothing differs.
+            # Another one for every state the keeper changed; "" when nothing differs,
+            # and after the first build, before which there was no creature.
             "before": (
                 record.before
                 if record.before != files
-                and any(one.state == record.before for one in known)
+                and any(one.state == record.before and one.offered for one in known)
                 else ""
             ),
             # Whether there is another generation to compare the present one with.

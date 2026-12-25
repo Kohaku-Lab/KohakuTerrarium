@@ -333,7 +333,8 @@ def test_what_ends_unanswered_goes_from_the_phone(tmp_path, browser):
             page.goto(f"{server.url}/?open=settings/notifications")
             page.locator("[data-push-switch]:visible").click(timeout=SHOWN)
             wait_until_sync(lambda: server.get("/api/push")["devices"], what="it")
-            (worker,) = phone.service_workers
+            began = phone.service_workers
+            worker = began[0] if began else phone.wait_for_event("serviceworker")
             worker.evaluate(SHOWS)
             page.goto("about:blank")
 

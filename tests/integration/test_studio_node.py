@@ -441,9 +441,11 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     said = sent.message_id
     assert await ask("rooms.decide", **room, message_id=said, decided=True)
     assert [m["message_id"] for m in await ask("rooms.decisions", **room)] == [said]
+    assert await ask("rooms.stop", **room) == 0
     found = await ask("rooms.find", **room, words="tiles", limit=5)
     assert [m["message_id"] for m in found["messages"]] == [said]
     await ask("rooms.read", **room, message_id=said)
+    assert await ask("rooms.stop", **room) == 0
     states = await ask("rooms.states")
     assert states[part["graph_id"]]["talk"]["decisions"] == 1
     # A creator on another machine, then again none.

@@ -233,12 +233,17 @@ describe("what waits", () => {
     expect([item.asked.text, item.scope, more.length]).toEqual(["Which?", "s", 0])
   })
 
-  it("leaves out who can be answered only once their machine is back", () => {
+  it("asks for one whose machine is away only what is known here", () => {
     const away = { ...chat, machineAwayAt: (tab) => (tab === "root" ? "desk" : "") }
     const targets = [{ scope: "s", tab: "root" }]
     const rows = [row("g1", ["lead", "coder"])]
-    const items = waitingItems({ targets, rows, chatOf: () => away })
-    expect(items.map((i) => i.who)).toEqual(["coder"])
+    const itemsOf = (one) =>
+      waitingItems({ targets, rows, chatOf: () => one }).map((i) => [i.who, i.awayAt || ""])
+    expect(itemsOf(away)).toEqual([
+      ["lead", "desk"],
+      ["coder", ""],
+    ])
+    expect(itemsOf({ ...away, messagesByTab: {} })).toEqual([["coder", ""]])
   })
 
   it.each([

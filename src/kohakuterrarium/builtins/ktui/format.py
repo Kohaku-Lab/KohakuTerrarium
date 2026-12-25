@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.command_words.turn_error import said_in_short
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.constants import NO_MODEL
+from kohakuterrarium.core.compact.shown import because_words
 from kohakuterrarium.core.jobs.label import (
     canonical_tool_name,
     delivery_labels,
@@ -239,6 +240,12 @@ def delivered_line(data: dict) -> str:
         "↙ background {n} results delivered · {summary}",
         summary=delivery_summary(names),
     )
+
+
+def compacted_how(data: dict) -> str:
+    """Why a compaction began, where that is not plain, and who wrote its summary."""
+    why = because_words(data)
+    return " · ".join(filter(None, (say(why) if why else "", written_by(data))))
 
 
 def written_by(data: dict) -> str:

@@ -44,6 +44,12 @@ export function fakeGemsAPI() {
         { id: "steady", slots: ["09:00", "21:00"] },
       ],
     })),
+    month: vi.fn(async () => ({
+      measured: false,
+      rhythms: Object.fromEntries(
+        ["patrol", "day", "steady"].map((id) => [id, { tokens: 17e6, usd: "22" }]),
+      ),
+    })),
     get: vi.fn(async () => gemRow()),
     create: vi.fn(async (values) => gemRow({ ...values, id: "new" })),
     change: vi.fn(async (id, values) => gemRow({ ...values, id })),
