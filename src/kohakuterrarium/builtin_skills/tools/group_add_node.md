@@ -29,9 +29,8 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 - You are told when it fails or ends its first task without writing to you.
 - It takes your approval, sandbox and other plugin policies, and is never
   privileged.
-- Refused when as many creatures live below you, or below one above you, as may,
-  or when the group is full. Remove a finished member to make room, or ask your
-  creator or the user for more and say how many you need.
+- Refused when you, one above you or the group has as many creatures as may be.
+  Remove a finished member, or ask your creator or the user for more.
 - The result says how many live below you (`team_size`) and how many may live
   below the new one (`spawn_limit`).
 
