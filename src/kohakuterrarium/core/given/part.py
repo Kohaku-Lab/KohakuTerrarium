@@ -4,7 +4,7 @@ import base64
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.given.unseen import agent_sees
+from kohakuterrarium.core.given.unseen import agent_sees, llm_hears
 from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.message import FilePart, ImagePart
 from kohakuterrarium.modules.tool.base import (
@@ -64,11 +64,12 @@ def smaller_picture(path: Path) -> ImagePart | None:
 def given_rules(agent: Any) -> dict[str, Any]:
     """What a client needs to say before sending what the model will get of a file.
 
-    ``pictures``: whether it gets them. ``whole_text``: up to how many bytes it gets all
+    ``pictures``: whether it gets them. ``sounds``: the types of those it hears. ``whole_text``: up to how many bytes it gets all
     of a text, of at most ``lines`` lines of ``line_chars`` characters. ``read_bytes``: from what size on it gets only the place of a file.
     """
     return {
         "pictures": agent_sees(agent),
+        "sounds": sorted(llm_hears(getattr(agent, "llm", None))),
         "whole_text": int(DEFAULT_MAX_OUTPUT),
         "lines": MAX_DEFAULT_LINES,
         "line_chars": MAX_LINE_CHARS,
@@ -96,10 +97,13 @@ def not_given(path: Path, rules: dict[str, Any]) -> str:
         return "content"
     if is_picture(path):
         return "" if rules.get("pictures", True) else "picture"
-    if kind.startswith(("video/", "audio/")):
+    is_heard = kind in rules.get("sounds", ())
+    if kind.startswith(("video/", "audio/")) and not is_heard:
         return "sound"
     if path.stat().st_size > rules.get("read_bytes", READ_BYTES):
         return "content"
+    if is_heard:
+        return ""
     if kind == "application/pdf":
         return "pages"
     if is_binary_file(path):

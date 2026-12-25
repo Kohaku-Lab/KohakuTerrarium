@@ -2,7 +2,7 @@
 
 import os
 from contextlib import closing
-from decimal import Decimal
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -165,8 +165,8 @@ async def test_a_message_passes_a_large_row(tmp_path, at_host):
 
 @pytest.mark.parametrize(
     "stays",
-    [lambda: {"price": Decimal("1.5")}, lambda: "x" * MOST_BYTES],
-    ids=["no text for it", "too large"],
+    [lambda: date(2026, 1, 1), lambda: "x" * MOST_BYTES],
+    ids=["no plain value", "too large"],
 )
 async def test_what_cannot_be_sent_is_told_and_keeps_nothing_else(
     tmp_path, at_host, caplog, stays
