@@ -29,6 +29,7 @@ tasks and blocking calls.
 | `wording/plain.py` | `plain_text`: what a text written in Markdown says, for places that draw plain text |
 | `wording/sentences.py` | `speaker`: says the sentences of a table in the language of the user |
 | `install/` | This KT as something installed: how it got here and its commands (`kind`), what is wrong with its libraries (`health`), what a command says then (`trouble`) |
+| `json_text.py` | `json_text`: JSON as a browser reads it too; NaN and the infinities are `null` |
 | `media_types.py` | `media_type`: the media type of a file by its name, the same on every machine; the only module that uses `mimetypes` |
 | `former/` | Where a module or name of an older KohakuTerrarium is now: the one table `places.json`, asked only for a part that is not found; what is there works under its former path, with one line in the log, and a message about what is gone names what took its place |
 | `file/ignore.py` | Per-search directory-scoped `.gitignore` rules, ancestor inheritance and excluded-parent caching |
