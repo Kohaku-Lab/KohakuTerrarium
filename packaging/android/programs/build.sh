@@ -8,7 +8,14 @@ work=/work
 jobs=$(nproc); [ "$jobs" -gt 12 ] && jobs=12
 pages="-Wl,-z,max-page-size=16384"
 
-apk add -q build-base clang lld llvm make perl python3 patch bash bison autoconf automake cmake file linux-headers
+# The packages are signed, so any mirror will do.
+packages="build-base clang lld llvm make perl python3 patch bash bison autoconf automake cmake file linux-headers"
+for mirror in cdn.alpinelinux.org mirrors.edge.kernel.org/alpine mirror.leaseweb.com/alpine none; do
+    [ $mirror != none ] || { echo "Alpine Linux: no mirror gives its packages"; exit 1; }
+    sed -i "s|//.*/v|//$mirror/v|" /etc/apk/repositories
+    apk add -q $packages && break
+    sleep 20
+done
 mkdir -p $work $root/etc/apk
 cp -r /etc/apk/keys /etc/apk/repositories $root/etc/apk/
 # The scripts of a foreign architecture cannot run here, and are not needed.
