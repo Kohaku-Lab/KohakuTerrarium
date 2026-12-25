@@ -53,6 +53,11 @@ suite("the words for a creature", () => {
     expect(excerpt(prompt)).toBe(words)
   })
 
+  it("says the name where a prompt has a place for it", () => {
+    const facts = { config: { name: "Wren" }, prompt: "You are {{ agent_name }}, a bird.", t }
+    expect(describe(facts).find((one) => one.id === "who").lead).toBe("You are Wren, a bird.")
+  })
+
   it("cuts a long prompt between two words", () => {
     expect(excerpt("alpha beta gamma", 12)).toBe("alpha beta…")
   })
