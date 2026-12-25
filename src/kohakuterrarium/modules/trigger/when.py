@@ -48,4 +48,58 @@ def read_when(options: dict[str, Any]) -> dict[str, Any]:
     return when
 
 
-__all__ = ["read_when"]
+_TYPED = re.compile(
+    r"(?:every\s+(?P<every>\d+)\s*(?P<unit>m|min|minutes?|h|hours?)?"
+    r"|hourly\s+(?P<minute>\d+)|daily\s+(?P<clock>\d+:\d+))"
+    r"(?:\s+on\s+(?P<days>[a-z0-9]+(?:\s*,\s*[a-z0-9]+)*))?(?=\s|$)",
+    re.IGNORECASE,
+)
+
+
+def read_typed(text: str) -> tuple[dict[str, Any], str]:
+    """The schedule that ``text`` begins with, as a user types it, and what follows it.
+
+    ``every 30m``, ``every 2h``, ``hourly 15`` or ``daily 09:00``, each also with
+    ``on mon,thu`` behind it. Anything else is a ConfigError.
+    """
+    text = text.strip()
+    if (found := _TYPED.match(text)) is None:
+        raise ConfigError(f"No time is said in {text!r}")
+    given: dict[str, Any] = {}
+    end = found.end()
+    if found["every"]:
+        hours = (found["unit"] or "m").lower().startswith("h")
+        given["every_minutes"] = int(found["every"]) * (60 if hours else 1)
+    elif found["minute"]:
+        given["hourly_at"] = int(found["minute"])
+    else:
+        given["daily_at"] = found["clock"]
+    if found["days"]:
+        try:
+            given["days"] = read_days(found["days"])
+        except ValueError:
+            # The text begins with "on".
+            end = text.lower().rindex("on", 0, found.start("days"))
+    return read_when(given), text[end:].strip()
+
+
+def typed_form(when: dict[str, Any]) -> str:
+    """A time as :func:`read_typed` reads it; empty for one it has no words for."""
+    minutes = when.get("every_minutes")
+    if minutes is None and (seconds := when.get("interval")) is not None:
+        minutes = seconds / 60 if seconds and seconds % 60 == 0 else None
+    if when.get("daily_at"):
+        said = f"daily {when['daily_at']}"
+    elif when.get("hourly_at") is not None:
+        said = f"hourly {when['hourly_at']}"
+    elif minutes:
+        said = (
+            f"every {minutes / 60:g}h" if minutes % 60 == 0 else f"every {minutes:g}m"
+        )
+    else:
+        return ""
+    days = ",".join(map(str, when.get("days") or ()))
+    return f"{said} on {days}" if days else said
+
+
+__all__ = ["read_typed", "read_when", "typed_form"]

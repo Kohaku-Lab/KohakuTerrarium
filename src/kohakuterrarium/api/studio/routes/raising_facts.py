@@ -15,7 +15,7 @@ from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.studio.routes.raising import raised_creature
+from kohakuterrarium.api.studio.routes.raising import has_files, raised_creature
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.utils.deferred import deferred
 
@@ -29,17 +29,19 @@ PRESENT = "now"
 
 class ArgsBody(BaseModel):
     args: dict[str, Any] = Field(default_factory=dict)
+    # Whose tool it is, in a team.
+    creature: str = ""
 
 
 def present_creature(at: dict[str, str] = Depends(raised_creature)) -> dict[str, str]:
     """That of :func:`raised_creature`, 404 when it has no files."""
-    folder = Path(at["folder"])
-    if not folder.is_dir():
-        raise HTTPException(404, {"code": "not_found", "message": folder.name})
+    if not has_files(at):
+        name = Path(at["folder"]).name
+        raise HTTPException(404, {"code": "not_found", "message": name})
     return at
 
 
-@router.get("/creatures/{name}/generations/{generation}/changes")
+@router.get("/{of}/{name}/generations/{generation}/changes")
 async def changes(
     generation: str,
     since: str | None = None,
@@ -56,7 +58,7 @@ async def changes(
     )
 
 
-@router.get("/creatures/{name}/trials")
+@router.get("/{of}/{name}/trials")
 async def trials(
     count: int = Query(20, ge=0, le=200),
     said: int = Query(3, ge=1, le=20),
@@ -69,23 +71,27 @@ async def trials(
     )
 
 
-@router.get("/creatures/{name}/sizes")
+@router.get("/{of}/{name}/sizes")
 async def sizes(
-    at: dict[str, str] = Depends(present_creature), service: Any = Depends(get_service)
+    creature: str = "",
+    at: dict[str, str] = Depends(present_creature),
+    service: Any = Depends(get_service),
 ) -> dict:
     """Tokens of each part that the loaded trial reads with every request."""
-    return await ask_here(service, "raising.sizes", at=at)
+    return await ask_here(service, "raising.sizes", at=at, creature=creature)
 
 
-@router.get("/creatures/{name}/skills")
+@router.get("/{of}/{name}/skills")
 async def skills(
-    at: dict[str, str] = Depends(present_creature), service: Any = Depends(get_service)
+    creature: str = "",
+    at: dict[str, str] = Depends(present_creature),
+    service: Any = Depends(get_service),
 ) -> list[dict]:
     """The skills of a creature with their text."""
-    return await ask_here(service, "raising.skills", at=at)
+    return await ask_here(service, "raising.skills", at=at, creature=creature)
 
 
-@router.post("/creatures/{name}/tools/{tool}/try")
+@router.post("/{of}/{name}/tools/{tool}/try")
 async def try_tool(
     tool: str,
     body: ArgsBody | None = None,
@@ -93,8 +99,15 @@ async def try_tool(
     service: Any = Depends(get_service),
 ) -> dict:
     """Call a tool once as the creature on trial; ``{ok, output, error, line, seconds}``."""
-    args = body.args if body is not None else {}
-    return await ask_here(service, "raising.use_tool", at=at, tool=tool, args=args)
+    body = body or ArgsBody()
+    return await ask_here(
+        service,
+        "raising.use_tool",
+        at=at,
+        tool=tool,
+        args=body.args,
+        creature=body.creature,
+    )
 
 
 __all__ = ["router"]

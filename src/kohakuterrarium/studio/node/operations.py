@@ -141,6 +141,8 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
     "kohakuterrarium.studio.raising.ops": (
         (
+            "raising.add_creature",
+            "raising.back_to_one",
             "raising.before",
             "raising.begun",
             "raising.compare",
@@ -153,6 +155,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "raising.look",
             "raising.marks",
             "raising.open",
+            "raising.remove_creature",
             "raising.rename",
             "raising.restore",
             "raising.say_to_both",
@@ -267,10 +270,13 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
     "kohakuterrarium.studio.node.sessions.rooms": (
         (
+            "rooms.attention_join",
+            "rooms.attention_read",
             "rooms.decide",
             "rooms.decisions",
             "rooms.find",
             "rooms.read",
+            "rooms.read_now",
             "rooms.states",
             "rooms.stop",
             "rooms.team_join",

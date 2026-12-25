@@ -33,9 +33,9 @@ async def test_a_message_is_unread_or_in_the_log_at_every_moment(tmp_path, monke
 
     def watched(store, name, waiting):
         keep(store, name, waiting)
-        there = unread_mail.logged_ids(store, name) | waiting.keys()
-        lost.extend(seen - there)
-        seen.update(waiting)
+        ids = {one["id"] for one in waiting}
+        lost.extend(seen - ids - unread_mail.logged_ids(store, name))
+        seen.update(ids)
 
     async def send():
         message = TriggerEvent(

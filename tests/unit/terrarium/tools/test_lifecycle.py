@@ -113,7 +113,9 @@ async def test_an_unknown_action_is_answered_with_the_known_ones(engine, action)
 async def test_without_the_host_an_unknown_creature_may_be_elsewhere(engine):
     _, alone = await _control(engine, "root", "stop", "bravo")
     assert "there is no creature 'bravo'" in alone and "kid" in alone
-    engine._broadcast_adapter = SimpleNamespace(links_of=lambda _graph: {"w2": {"x"}})
+    engine._broadcast_adapter = SimpleNamespace(
+        links_of=lambda _graph: {"w2": {"x"}}, listeners_changed=lambda: None
+    )
     _, member = await _control(engine, "root", "stop", "bravo")
     assert member.startswith(alone)
     assert "other machines cannot be reached" in member

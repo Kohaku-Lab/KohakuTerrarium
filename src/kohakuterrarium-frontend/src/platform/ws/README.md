@@ -3,15 +3,15 @@
 How a page stays in touch with its server. Every socket is opened by `openSocket` (`wsUrl.js`), which knows the
 host and the login; everything else is one of these:
 
-| Socket                           | Opened by                                       | Closed by                        | While the page is hidden | After a gap                              |
-| -------------------------------- | ----------------------------------------------- | -------------------------------- | ------------------------ | ---------------------------------------- |
-| `/ws/changes`                    | the first list that is shown (`serverChanges/`) | the last one                     | what waits, if shown     | asks only for lists with another stamp   |
-| chat of a creature               | its chat store                                  | its last view                    | stays                    | reads the history, then sends what waits |
-| `/ws/runtime/graph`              | the first graph (`graph/store/live.js`)         | the last one                     | closed                   | begins with a snapshot                   |
-| `/ws/page`                       | a Gem, a Symbiont or a guide (`pointing/`)      | when there is none               | stays                    | tells again where the user is            |
-| `/ws/extensions/owner`           | the first extension that listens                | the last one                     | stays                    | each extension reads its state           |
-| `/ws/logs`, session events       | the open view                                   | the view                         | stays                    | logs come whole, events go on            |
-| screen, terminal, builds, update | what the user opened                            | the view, or the end of the work | stays                    | its view says so                         |
+| Socket                           | Opened by                                        | Closed by                        | While the page is hidden | After a gap                              |
+| -------------------------------- | ------------------------------------------------ | -------------------------------- | ------------------------ | ---------------------------------------- |
+| `/ws/changes`                    | the first list that is shown (`serverChanges/`)  | the last one                     | what waits, if shown     | asks only for lists with another stamp   |
+| chat of a creature               | its chat store                                   | its last view                    | stays                    | reads the history, then sends what waits |
+| `/ws/runtime/graph`              | the first graph (`features/graph/store/live.js`) | the last one                     | closed                   | begins with a snapshot                   |
+| `/ws/page`                       | a Gem, a Symbiont or a guide (`pointing/`)       | when there is none               | stays                    | tells again where the user is            |
+| `/ws/extensions/owner`           | the first extension that listens                 | the last one                     | stays                    | each extension reads its state           |
+| `/ws/logs`, session events       | the open view                                    | the view                         | stays                    | logs come whole, events go on            |
+| screen, terminal, builds, update | what the user opened                             | the view, or the end of the work | stays                    | its view says so                         |
 
 - **Lists** never have a timer of their own. `createChangePoller(kind, read, beat)` reads once, then when the server
   says that `kind` changed, and every 5 minutes. Only without the feed it asks on its beat, after a minute every
@@ -30,10 +30,10 @@ host and the login; everything else is one of these:
 - **The server was restarted, or is another version**: the feed fires `SERVER_BACK`, and `pageVersion` looks whether
   the page is still the one that is served.
 - **Hidden pages** ask for nothing, but for what they show outside themselves: what waits for the user, which the feed
-  tells them on (`hearHidden`; without it `shell/waiting/notices.js` looks every 30 s, and on a phone the feed is
-  closed), and results of Gems (`gems/notices/`, every minute).
+  tells them on (`hearHidden`; without it `features/waiting/notices.js` looks every 30 s, and on a phone the feed is
+  closed), and results of Gems (`features/gems/stay/notices.js`, every minute).
 
-The feed also carries where the user is (`tellHere`, read by `features/attention/push/useHere.js`): whether this page is
+The feed also carries where the user is (`tellHere`, read by `features/attention/push/usePush.js`): whether this page is
 in front, and the sessions it shows. `api/push/` sends no notification to a device whose page is in front.
 
 Two windows are two pages: each has its own sockets, and both hear of a change from the server. ktui goes the same way

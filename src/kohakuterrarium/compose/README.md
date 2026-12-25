@@ -84,5 +84,5 @@ Imports: `terrarium` (`Terrarium`, `Creature`), `core/config/types`,
 ## See also
 
 - `../terrarium/creature/host.py`: `Creature.run`, the turn every agent step drives
-- `docs/concepts/python-native/`: philosophy + examples of the algebra
+- `docs/en/concepts/python-native/`: philosophy + examples of the algebra
 - `examples/code/`: runnable pipeline demos

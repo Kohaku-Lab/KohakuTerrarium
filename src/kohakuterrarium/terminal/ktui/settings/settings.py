@@ -39,6 +39,7 @@ from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.frame.look import CHOICES, paint
 from kohakuterrarium.terminal.ktui.settings.kept import (
     ASKING,
+    ATTENTION,
     IDLE,
     LOGS,
     MEDIA,
@@ -50,6 +51,7 @@ from kohakuterrarium.terminal.ktui.settings.kept import (
 from kohakuterrarium.terminal.ktui.models.items import model_id
 from kohakuterrarium.terminal.ktui.models.picker import ModelPicker
 from kohakuterrarium.terminal.ktui.models.sources import LocalModels, source_for
+from kohakuterrarium.terminal.ktui.pages.graph import attention
 from kohakuterrarium.terminal.ktui.pages.graph import growth
 from kohakuterrarium.terminal.ktui.pages.settings.options import parse
 from kohakuterrarium.terminal.ktui.pages.settings.rows import option_name
@@ -261,6 +263,9 @@ class Settings:
         if told := kept.now(SPAWNING):
             limits = say("below each: {limits}", limits=_by_generation(told))
             items.append(_item(say("Spawned creatures"), limits, "spawning:"))
+        if told := kept.now(ATTENTION):
+            reads = attention.in_words(told)
+            items.append(_item(say("Channel messages"), reads, "attention:"))
         if told := kept.now(SUMMARIES):
             items.append(
                 _item(say("Session summaries"), _summaries(told), "summaries:")
@@ -394,6 +399,8 @@ class Settings:
                 await self.switch(rest)
             case "spawning":
                 await self.set_spawning()
+            case "attention":
+                await self.set_attention()
             case "summaries":
                 await self.set_summaries()
             case "pictures":
@@ -450,6 +457,15 @@ class Settings:
         if limits:
             now = await self.shell.kept.save(SPAWNING, limits)
             said = say("below each: {limits}", limits=_by_generation(now))
+            self.shell.app.notify(said, "success")
+
+    async def set_attention(self) -> None:
+        """Who reads a channel message at once, and when the others do."""
+        fields = attention.fields(self.shell.kept.now(ATTENTION), None)
+        values = await self.shell.forms.ask(say("Channel messages"), fields)
+        if values and (new := attention.changed(fields, values)):
+            now = await self.shell.kept.save(ATTENTION, new)
+            said = say("read at once by {words}", words=attention.in_words(now))
             self.shell.app.notify(said, "success")
 
     async def set_summaries(self) -> None:

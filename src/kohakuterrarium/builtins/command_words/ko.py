@@ -83,7 +83,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "이 세션의 제공자 기본 도구 옵션 확인 또는 재정의(예: /tool_options <tool> <option>=<value>)"
     ),
-    "List active triggers (read-only).": "활성 트리거 나열(읽기 전용).",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "크리처를 깨우는 것을 보거나 정해진 시각에 알려 주기: every 30m <글> | hourly 15 <글> | daily 09:00 <글> | remove <번호>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "보내지 않은 메시지: 나열, send [NUMBER]로 보내기, drop [NUMBER]으로 버리기"
     ),
@@ -431,6 +431,20 @@ WORDS = {
     "Failed to list triggers: {error}": "트리거를 나열할 수 없습니다: {error}",
     "No active triggers.": "활성 트리거가 없습니다.",
     "Active triggers ({n}):": "활성 트리거({n}):",
+    "every day at {time}": "매일 {time}",
+    "every hour at minute {n}": "매시 {n}분",
+    "every second": "매초",
+    "every {n:g} seconds": "{n:g}초마다",
+    "every minute": "매분",
+    "every {n} minutes": "{n}분마다",
+    "every hour": "매시간",
+    "every {n} hours": "{n}시간마다",
+    "{when}, only on {days}": "{when}, {days}에만",
+    "next {when}": "다음 {when}",
+    "A time that comes while it works is left out.": "작업 중에 온 시각은 건너뜁니다.",
+    "No timed check {which}; /triggers shows them": "정해진 알림 {which}이(가) 없습니다. /triggers로 볼 수 있습니다",
+    "Removed: {what}": "삭제함: {what}",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <글> | hourly 15 <글> | daily 09:00 on mon,thu <글> | remove <번호>",
     "timer": "타이머",
     "schedule": "예약",
     "channel": "채널",

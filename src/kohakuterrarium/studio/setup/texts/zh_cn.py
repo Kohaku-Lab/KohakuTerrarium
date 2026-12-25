@@ -333,5 +333,6 @@ TEXTS: dict[str, str] = {
     "lesson.step.meanwhile": "等的时候问别的事",
     "lesson.step.session": "停掉，再回来",
     "chat.restarted": "服务器重启了，生物会接着做下去。",
+    "chat.crashed": "运行生物的进程结束了，生物会接着做下去。",
     "chat.unsent": "未发送 · {said}  （ctrl+x 放回输入框）",
 }

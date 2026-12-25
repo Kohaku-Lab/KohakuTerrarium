@@ -94,25 +94,25 @@ src/kohakuterrarium-frontend/src/
 | `features/session/side/ConversationPeekSide.vue` | 在聊天旁边看另一段对话 |
 
 `features/chat/transcript/` 决定挂载哪些行、怎么跟着结尾、读到哪里，以及怎么加载较早的消息。某一处的行需要不同的样子时，传入
-`draw(row, message, context)`，不加开关。会话的输入框是 `features/session/chat/ChatComposer.vue`。
+`draw(row, message, context)`，不加开关。会话的输入框是 `features/chat/composer/ChatComposer.vue`。
 
-对话持续几个小时时，页面只留最新的一段（`chat/store/history/held.js`），往上滚动时再把前面的读回来。读者停在结尾上方，或离开时停在
+对话持续几个小时时，页面只留最新的一段（`features/chat/store/history/held.js`），往上滚动时再把前面的读回来。读者停在结尾上方，或离开时停在
 那里，就什么都不会放掉。所以 `messagesByTab` 不一定是整段对话，要整段就问服务器。
 
 一轮改了哪些文件，在每个地方都是同一张卡片 `features/chat/changes/TurnChanges.vue`：地方够大时整张显示，加上 `folded`
 （图上的节点、工作区侧栏）时是可以打开的一行，手机有单独看一个改动的页面，所以传入 `show`。用户输入的命令得到的回答是记录里的一行
-（`session/command_answers.py`），重新加载和已保存的对话都看得到。它同时发给所有开着这个对话的窗口，各窗口以 `answer_id` 认出已经有的那份；读到记录之前，页面显示自己留的那份（`chat/store/commandResults.js`）。
+（`session/command_answers.py`），重新加载和已保存的对话都看得到。它同时发给所有开着这个对话的窗口，各窗口以 `answer_id` 认出已经有的那份；读到记录之前，页面显示自己留的那份（`features/chat/store/commandResults.js`）。
 
-工具失败时，如果那句话是 KT 自己写的，`chat/tools/saidErrors.js` 会找到页面语言的文字，
+工具失败时，如果那句话是 KT 自己写的，`features/chat/tools/saidErrors.js` 会找到页面语言的文字，
 打开那次调用，下面就是工具的原文。句子和各语言的文字都在 Python 包的 `builtins/tool_words/`，终端界面也读这里。测试会对照各工具的源码：在工具里改了一句，这个文件夹也要改。程序或服务说的话不翻译。
 
-记录接替实时流时，每一行沿用原来的消息对象（`chat/store/continuedRows.js`），读者打开或选中的东西都留着。所以行的状态不要用消息的
+记录接替实时流时，每一行沿用原来的消息对象（`features/chat/store/continuedRows.js`），读者打开或选中的东西都留着。所以行的状态不要用消息的
 id 来存。
 
 往上滚动很长的对话时之所以流畅，是因为没有变化的行不会重画：
 
 - `keptRows` 在一行的消息、或 `draw` 读过的响应式数据变化之前，一直把同一个 vnode 交给 Vue。所以 `draw` 不要读整个列表；
-  一行需要从列表得知的事经过 `perMessage`（`transcript/places.js`），只有这条消息的答案变了才会通知这一行。
+  一行需要从列表得知的事经过 `perMessage`（`features/chat/transcript/places.js`），只有这条消息的答案变了才会通知这一行。
 - 只在指针下出现的部分（`useLaterParts`）等各行静止之后才画；指针或键盘到了那一行则立刻画。
 - 列表每次绘制时要向每一行问的事经过 `rowFacts`，一条消息在变化之前只读一次。
 - 两帧之间只挂载一批行，慢的电脑一批更少。读者往上滚动时，上方来了新的行，下方离得远的行就离开；停下来时，两边离得远的行每帧离开几行。
@@ -221,7 +221,7 @@ Agent 工作文件夹下的 PTY shell。消息格式如下：
 
 ## 为会话加一个视图
 
-1. 在 `features/session/` 下创建组件 (`dock/widgets/`、`side/`，或一个页面自己的文件夹)。
+1. 在 `features/session/` 下创建组件 (`features/session/dock/widgets/`、`features/session/side/`，或一个页面自己的文件夹)。
 2. 在 `features/session/model/registry.js` 的 `WIDGETS`、`SIDES` 或 `TABS` 登记它。
 3. 在 `features/session/model/sessionModel.js` 加上按钮 (`MORE_ITEMS`、`dockItems` 或 `SESSION_TABS`)。
 4. 在 `platform/i18n/locales/session/` 加上每种语言的文字 (`widget.<id>.title`、`side.<id>.title` 或 `tab.<id>`)。

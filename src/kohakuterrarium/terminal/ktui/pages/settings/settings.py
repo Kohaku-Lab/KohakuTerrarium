@@ -39,6 +39,7 @@ from kohakuterrarium.terminal.ktui.pages.settings.sections import (
     Source,
     with_variation,
 )
+from kohakuterrarium.terminal.ktui.pages.settings.times import open_time
 from kohakuterrarium.terminal.ktui.palette.entry import Entry as ListEntry
 from kohakuterrarium.terminal.ktui.shell.attach import shown_folder
 from kohakuterrarium.terminal.ktui.words import reason_of, say
@@ -389,6 +390,8 @@ class SettingsPage:
                 self._start(self.modules.options(entry, which))
             case "folder":
                 self._start(self._folder(entry))
+            case "time":
+                self._start(open_time(self.shell, entry, which))
             case "asks":
                 self._start(self.shell.asks.choose(entry, which))
             case "use":

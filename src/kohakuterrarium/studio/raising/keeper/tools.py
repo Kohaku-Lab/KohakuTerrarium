@@ -19,6 +19,9 @@ class KeeperTool(BaseTool):
     reads = False
     # What looks at the creature or runs it waits for the files written before it.
     is_concurrency_safe = False
+    # Whether what is raised may be a team, and how the tool is told which member.
+    of_a_team = False
+    one_of: dict[str, Any] = {}
 
     @property
     def tool_name(self) -> str:
@@ -31,11 +34,14 @@ class KeeperTool(BaseTool):
     def get_parameters_schema(self) -> dict[str, Any]:
         return {
             "type": "object",
-            "properties": self.properties,
+            "properties": {
+                **self.properties,
+                **(self.one_of if self.of_a_team else {}),
+            },
             "required": list(self.required),
         }
 
-    def only_reads(self, args: dict[str, Any]) -> bool:
+    def only_reads(self, args: dict[str, Any], context: Any = None) -> bool:
         return self.reads
 
     async def _execute(
@@ -55,6 +61,10 @@ class KeeperTool(BaseTool):
         raise NotImplementedError
 
 
+def _member(about: str) -> dict[str, Any]:
+    return {"creature": {"type": "string", "description": f"In a team: {about}"}}
+
+
 class LookAtCreature(KeeperTool):
     name = "look_at_creature"
     about = (
@@ -62,9 +72,10 @@ class LookAtCreature(KeeperTool):
         "wrong. Use it before the first change and after every one."
     )
     reads = True
+    one_of = _member("the one to see; without it the team and its files")
 
     async def use(self, desk: KeeperDesk, args: dict[str, Any]) -> str:
-        return await desk.look()
+        return await desk.look(_text(args, "creature"))
 
 
 class FindParts(KeeperTool):
@@ -102,12 +113,13 @@ class TryCreature(KeeperTool):
         },
     }
     required = ("message",)
+    one_of = _member("who gets the message; without it the first one")
 
     async def use(self, desk: KeeperDesk, args: dict[str, Any]) -> ToolResult:
-        message = str(args.get("message") or "").strip()
+        message, creature = _text(args, "message"), _text(args, "creature")
         if not message:
             return ToolResult(error="message is empty")
-        return await desk.say(message, fresh=args.get("fresh") is True)
+        return await desk.say(message, creature, fresh=args.get("fresh") is True)
 
 
 class TryTool(KeeperTool):
@@ -121,13 +133,16 @@ class TryTool(KeeperTool):
         "args": {"type": "object", "description": "The arguments of the call"},
     }
     required = ("tool",)
+    one_of = _member("whose tool it is; without it that of the first one")
     runs_code = True
 
     async def use(self, desk: KeeperDesk, args: dict[str, Any]) -> ToolResult:
         given = args.get("args") or {}
         if not isinstance(given, dict):
             return ToolResult(error="args is an object")
-        return await desk.use_tool(str(args.get("tool") or ""), given)
+        return await desk.use_tool(
+            str(args.get("tool") or ""), given, _text(args, "creature")
+        )
 
 
 class WorkIn(KeeperTool):
@@ -163,12 +178,71 @@ class NameCreature(KeeperTool):
         },
     }
     required = ("name", "description")
+    one_of = _member("the one to name; without it the team")
 
     async def use(self, desk: KeeperDesk, args: dict[str, Any]) -> str:
         return await desk.rename(
-            str(args.get("name") or "").strip(),
-            str(args.get("description") or "").strip(),
+            _text(args, "name"), _text(args, "description"), _text(args, "creature")
         )
+
+
+class AddCreature(KeeperTool):
+    name = "add_creature"
+    about = (
+        "Raise one creature more beside the others, as a team with them. Use it when a "
+        "wish is work of its own: done at the same time, or by one that is not to see "
+        "what the others see. Not for one more skill - give the creature a tool"
+    )
+    properties = {
+        "name": {
+            "type": "string",
+            "description": "By what it does: short, lower case, words joined with -",
+        },
+        "description": {
+            "type": "string",
+            "description": "What it does in one line, in the language of the user",
+        },
+        "uses": {
+            "type": "string",
+            "description": (
+                "A creature that is there already, as `find_parts` names it; without it "
+                "an empty one is made"
+            ),
+        },
+        "channels": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": (
+                "Where it listens and writes; a new name makes a channel for all. "
+                "Without it, where the first one writes"
+            ),
+        },
+    }
+    required = ("name", "description")
+
+    async def use(self, desk: KeeperDesk, args: dict[str, Any]) -> ToolResult | str:
+        channels = args.get("channels") or []
+        if not isinstance(channels, list):
+            return ToolResult(error="channels is a list of names")
+        return await desk.add(
+            _text(args, "name"),
+            _text(args, "description"),
+            _text(args, "uses"),
+            [str(one) for one in channels],
+        )
+
+
+class RemoveCreature(KeeperTool):
+    name = "remove_creature"
+    about = (
+        "Take a creature out of the team. Use it when the user does not want it or "
+        "another one does its work. Its files stay in the workspace."
+    )
+    properties = {"name": {"type": "string", "description": "Its name in the team"}}
+    required = ("name",)
+
+    async def use(self, desk: KeeperDesk, args: dict[str, Any]) -> str:
+        return await desk.remove(_text(args, "name"))
 
 
 class ReadGuide(KeeperTool):
@@ -190,12 +264,18 @@ class ReadGuide(KeeperTool):
         )
 
 
+def _text(args: dict[str, Any], name: str) -> str:
+    return str(args.get(name) or "").strip()
+
+
 __all__ = [
+    "AddCreature",
     "FindParts",
     "KeeperTool",
     "LookAtCreature",
     "NameCreature",
     "ReadGuide",
+    "RemoveCreature",
     "TryCreature",
     "TryTool",
     "WorkIn",

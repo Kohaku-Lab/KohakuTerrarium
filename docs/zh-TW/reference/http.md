@@ -129,9 +129,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路徑 | 用途 |
 |---|---|
-| `GET {topology}/channels` | 工作階段的頻道。`attendance` 依時間列出誰加入和離開：`{creature_id, name, ts, joined}`。 |
+| `GET {topology}/channels` | 工作階段的頻道。`attention` 是為它設定的[訊息什麼時候讀](configuration.md#頻道訊息什麼時候讀)，沒有就是 `null`；`members` 用生物的 id。`attendance` 依時間列出誰加入和離開：`{creature_id, name, ts, joined}`。 |
 | `POST {topology}/channels` | 加入一個。內容：[`ChannelAdd`](#channeladd)。 |
-| `GET \| PATCH \| DELETE {topology}/channels/{channel}` | 讀取一個；修改 `description` 或 `closed`；移除。移除或切斷可能把工作階段分成兩個。 |
+| `GET \| PATCH \| DELETE {topology}/channels/{channel}` | 讀取一個；修改 `description`、`closed` 或 `attention`；移除。移除或切斷可能把工作階段分成兩個。 |
 | `POST {topology}/channels/{channel}/rename` | 重新命名：`{name}`，團隊的每台機器上都會改，離線的機器回來後再改。名字已被其他頻道或生物使用時回傳 409 `name_taken`。 |
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的機器，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
@@ -210,7 +210,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET \| PUT {creature}/working-dir` | 工作資料夾：`{path, with_unused}`。 `with_unused` 讓旁邊在同一資料夾、還沒開始工作的生物一起換。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 外掛，以及打開或關閉其中一個：`{enabled}`。[模組](#執行中生物的模組)同時涵蓋外掛與工具。 |
 | `GET \| PUT {creature}/native-tool-options` | 由供應商執行的工具的選項：`{tool, values}`。 |
-| `GET {creature}/triggers` | 作用中的觸發器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
+| `GET {creature}/triggers` | 作用中的觸發器：`trigger_id`、`trigger_type`、`running`、`created_at`、`prompt`、`next_at`（秒）和 `time`：觸發的時間，寫法和設定檔相同；不看時鐘的是 `null`。 |
+| `POST {creature}/triggers` | [定時提醒](../guides/creatures.md#定時提醒)：`{prompt, every_minutes \| hourly_at \| daily_at, days}`。回傳 `{id, when, at, prompt}`。 |
+| `PUT \| DELETE {creature}/triggers/{trigger_id}` | 換掉其中一個的時間或內容（內容格式相同），或移除它。 |
 | `GET {creature}/system-prompt` | 模型實際收到的系統提示詞：`{"text"}`。 |
 | `GET {creature}/env` | 它的機器的 `{"pwd", "env"}`，不含看起來像憑證的值。受限帳號不能使用。 |
 | `GET \| PATCH {creature}/scratchpad` | [記憶](#get--put-apisessionssession_idcreaturescreature_idmemory)，格式是 `{key: value}`；`null` 刪除一個鍵。 |
@@ -344,7 +346,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
 （`{"id", "name", "above"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
-Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。`also_in` 是團隊在其他機器上的生物所在的其他專案的 id：這樣的專案不會再算一次、也不會再列一次這個工作階段。那裡的列還有 `studio`：Studio 養生物用的工作階段是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它繼續；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼工作階段，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、
+Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。`also_in` 是團隊在其他機器上的生物所在的其他專案的 id：這樣的專案不會再算一次、也不會再列一次這個工作階段。那裡的列還有 `studio`：Studio 養生物或團隊用的工作階段是 `{"creature", "folder", "part", "now", "team"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它繼續，`team` 表示 `creature` 是團隊的名稱；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼工作階段，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
@@ -515,10 +517,11 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 |---|---|
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一隻生物。它的孩子與頻道交給它的建立者；加上 `?subtree=true` 會把它底下的全部一起移除。回應中的 `waiting` 列出要等機器回來才會移除的生物（`name`、`machine`）。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
-| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description` 與／或 `closed`。回傳該頻道。 |
+| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description`、`closed` 與／或 `attention`。`attention` 只改寫到的欄位，成員也是；`null` 拿掉一個。回傳該頻道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。帶上 `message_id`（訊息應有的 id）時，重複送出的訊息只算一次。回傳 `message_id`，以及還沒收到的機器 `held_for` / `not_delivered_to`。 |
 | `GET /api/sessions/rooms` | 每個執行中的工作階段與頻道：最新一則訊息 `last`、使用者還沒讀的數量 `new` 與從哪則開始 `first_new`，以及 `decisions` 的數量。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | 使用者讀到了 `message_id`；不給就是全部已讀。 |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read-now` | 讓生物現在就讀在頻道裡等著它們的訊息：body 為 `creatures`（它們的 id）；沒寫就是所有生物。回傳 `readers`，也就是有東西可讀的生物名字。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | 一次停下全部成員。它們在那之前互相說的話，會等到下一則不是隊友寫的訊息才讀。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | 決定了事情的訊息，新的在前。對 `…/decisions/{message_id}` 用 `PUT` 加上標記，用 `DELETE` 取消。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | 內容或寫的人含有 `q` 每個詞的最新訊息，最多 `limit` 則。 |
@@ -685,7 +688,7 @@ job 不存在時回傳 404。
 ### `POST /api/sessions/{session_id}/go-on`
 
 讓工作階段裡被 KT 某次重新啟動中斷的生物全部接著做。Body `{"id"}`：`GET /api/sessions/open` 裡 `cut_off`
-其中一筆（`{id, creatures, at}`）的 id。Response：`{"going": [名稱]}`，已經沒有在等的時為空。
+其中一筆（`{id, creatures, at, crashed}`，只有執行生物的程序結束時 `crashed` 為 `true`）的 id。Response：`{"going": [名稱]}`，已經沒有在等的時為空。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
@@ -1108,6 +1111,12 @@ Response：`{"status": "deleted", "name"}`。
 
 整個 KT 的[生成上限](configuration.md#生成上限)：`{"first": 16, "ratio": 0.5}`。body 放要變更
 的值；`null` 恢復預設。變更立刻對執行中的生物生效。設有管理權杖時，`PUT` 需要它。
+
+#### `GET /api/settings/attention`、`PUT /api/settings/attention`
+
+整個 KT 裡[頻道訊息什麼時候讀](configuration.md#頻道訊息什麼時候讀)：
+`{"mode", "quiet_seconds", "messages", "pause_seconds", "active_turns"}`。body 放要改的值，
+`null` 回到預設。設了管理 token 時，`PUT` 需要它。
 
 #### `GET /api/settings/node`、`PUT /api/settings/node`
 

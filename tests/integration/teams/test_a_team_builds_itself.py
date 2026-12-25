@@ -1,5 +1,7 @@
 """A creature shares out its work: it spawns members, hears of each, and lets them go."""
 
+import asyncio
+
 import pytest
 
 import kohakuterrarium.session.run_state as run_state
@@ -10,6 +12,8 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_whole_run,
 )
+from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.guest.talk import send
@@ -73,8 +77,15 @@ MEMBERS = {
         ScriptEntry("told it"),
     ],
     "stuck": [ScriptEntry("half", delay_per_chunk=600), ScriptEntry("found it")],
+    "slow": [
+        call("group_send", to="lead", message="RESULT of slow"),
+        ScriptEntry("told it"),
+    ],
+    "silent": [ScriptEntry("text of silent")],
     "lead": [],
 }
+# Those that work until the test lets them go.
+HELD = ("slow", "silent")
 DIRECT = ("writes", "forgets", "breaks", "leads")
 
 # Members whose parts touch: what each does with what it reads, then its last text.
@@ -119,6 +130,17 @@ class Reader(ScriptedLLM):
         return read(messages)
 
 
+class Held(ScriptedLLM):
+    def __init__(self, script):
+        super().__init__(script)
+        self.free = asyncio.Event()
+
+    async def chat(self, messages, **kwargs):
+        await self.free.wait()
+        async for chunk in super().chat(messages, **kwargs):
+            yield chunk
+
+
 class Broken(ScriptedLLM):
     async def chat(self, messages, **kwargs):
         raise ValueError("no such model")
@@ -143,6 +165,7 @@ def models(monkeypatch, tmp_path):
     def create(config, llm=None):
         kind = Reader if config.name in TALKING else ScriptedLLM
         kind = Broken if config.name == "breaks" else kind
+        kind = Held if config.name in HELD else kind
         return built.setdefault(config.name, kind(scripts[config.name]))
 
     monkeypatch.setattr(bootstrap_llm, "create_llm_provider", create)
@@ -210,6 +233,50 @@ async def test_a_lead_hears_of_every_member_and_lets_them_go(models, tmp_path):
         assert set(left) == {"below", *DIRECT}
         assert left["writes"] == {"prompt": 200, "completion": 20, "cached": 0}
         assert left["below"] == {"prompt": 100, "completion": 10, "cached": 0}
+
+
+async def test_a_goal_waits_for_the_members_that_work(models, tmp_path):
+    script = [ScriptEntry(calls=[spawn(tmp_path, name) for name in HELD])]
+    model = ScriptedLLM([*script, *[ScriptEntry("I wait")] * 12])
+    async with Terrarium(
+        pwd=str(tmp_path), session_dir=tmp_path / "sessions"
+    ) as engine:
+        lead = await engine.add_creature(
+            lead_config(tmp_path), llm=model, is_privileged=True, io="headless"
+        )
+        user = ActorRef("user", "anna")
+        await engine.drives.manager_for(lead.graph_id).create_drive(
+            CreateDriveRequest(
+                kind="goal",
+                title="the wall",
+                spec={"objective": "a wall"},
+                scope_type="graph",
+                scope_id=lead.graph_id,
+                owner=user,
+                owner_scope="graph",
+                created_by=user,
+                assignee_creature_id=lead.creature_id,
+            ),
+            actor=user,
+            graph_id=lead.graph_id,
+            is_privileged=True,
+        )
+        await wait_until(
+            lambda: models.keys() >= set(HELD) and lead.status == "idle",
+            what="both to have their work",
+        )
+        models["slow"].free.set()
+        await wait_until(
+            lambda: "RESULT of slow" in read_by(model) and lead.status == "idle",
+            what="the word of the first",
+        )
+        # The other one still works.
+        assert read_by(model).count("Goal ID:") == 1
+        models["silent"].free.set()
+        await wait_until(
+            lambda: read_by(model).count("Goal ID:") > 1, what="the goal to go on"
+        )
+        assert "text of silent" in read_by(model)
 
 
 async def test_members_ask_each_other_and_the_lead_hears_the_end_of_each(

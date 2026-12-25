@@ -47,6 +47,19 @@ async def stop(
     return sum(await asyncio.gather(*members))
 
 
+@node_op("rooms.read_now")
+async def read_now(
+    service: Any, *, graphs: list[str], room: str, creatures: list[str] | None = None
+) -> list[str]:
+    """Have members of a room read what waits for them there; the names of those who do."""
+    found = []
+    for one in service.engine.list_creatures():
+        wanted = creatures is None or one.creature_id in creatures
+        if wanted and one.graph_id in graphs and one.agent.reads_later.read_now({room}):
+            found.append(one.name)
+    return found
+
+
 @node_op("rooms.states")
 async def states(service: Any) -> dict[str, dict[str, Any]]:
     """Per graph and room what a list of sessions says of it."""
@@ -116,6 +129,21 @@ async def team_join(
     for _graph_id, store, _names in _rooms(service.engine, [graph_id]):
         return await store.run(store.take_marks, marks)
     return False
+
+
+@node_op("rooms.attention_read")
+async def attention_read(service: Any, *, graph_id: str) -> dict[str, dict[str, Any]]:
+    """What the channels of the part of a team that runs here say of when they are read."""
+    graph = service.engine.get_graph(graph_id)
+    return {one.name: one.attention for one in graph.channels.values() if one.attention}
+
+
+@node_op("rooms.attention_join")
+async def attention_join(
+    service: Any, *, graph_id: str, channels: dict[str, dict[str, Any]]
+) -> None:
+    """Take in what the other parts of a team say of that, where it was said later."""
+    await service.engine.take_attention(graph_id, channels)
 
 
 @node_op("rooms.find")

@@ -279,6 +279,41 @@ async def test_a_folder_that_is_not_there_is_refused_in_the_form(tmp_path):
         assert page.row().detail == str(tmp_path)
 
 
+async def test_a_creature_is_told_something_at_set_times_until_that_is_removed(
+    tmp_path,
+):
+    engine, shell, page = await _shown(
+        tmp_path,
+        inside("triggers"),
+        answers=[
+            {"when": "soon", "prompt": ""},
+            {"when": "hourly 15", "prompt": "Read your rules."},
+            {"when": "daily 09:00 on mon"},
+        ],
+        choices=["edit", "delete"],
+    )
+    manager = shell.focused.agent.trigger_manager
+
+    def times():
+        return [
+            (one.daily_at, one.hourly_at, one.days, one.prompt)
+            for one in manager.sources()
+        ]
+
+    try:
+        page.picked(page._tree.id, page.row().key)
+        await shell.settle()
+        assert set(shell.wrong[0]) == {"when", "prompt"}
+        assert times() == [(None, 15, None, "Read your rules.")]
+        for left in ([("09:00", None, ["mon"], "Read your rules.")], []):
+            page.show(inside("triggers", f"time:{manager.list()[0].trigger_id}"))
+            page.picked(page._tree.id, page.row().key)
+            await shell.settle()
+            assert times() == left
+    finally:
+        await engine.shutdown()
+
+
 async def test_what_changes_elsewhere_is_followed_and_a_form_is_not_drawn_over(
     tmp_path,
 ):

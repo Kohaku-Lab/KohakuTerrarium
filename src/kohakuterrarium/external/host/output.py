@@ -34,11 +34,12 @@ _USAGE_KEYS = (
 )
 
 
-def _short_id(call_id: Any) -> str:
-    """The end of a job id for a call of the harness: always the same for its ``call_id``."""
+def job_of(name: str, call_id: Any) -> str:
+    """The job id of the call that the harness knows as ``name`` and ``call_id``: always
+    the same for the two."""
     if not call_id:
-        return uuid.uuid4().hex[:8]
-    return hashlib.sha256(str(call_id).encode()).hexdigest()[:12]
+        return f"{name}_{uuid.uuid4().hex[:8]}"
+    return f"{name}_{hashlib.sha256(str(call_id).encode()).hexdigest()[:12]}"
 
 
 class HostOutputMixin:
@@ -167,7 +168,7 @@ class HostOutputMixin:
         await self.creature._flush_output()
         self._turn_text.note(kind)
         name = str(payload.get("name") or "tool")
-        job_id = f"{name}_{_short_id(payload.get('id'))}"
+        job_id = job_of(name, payload.get("id"))
         _, label = make_job_label(job_id)
         router = self.creature.output_router
         match kind:

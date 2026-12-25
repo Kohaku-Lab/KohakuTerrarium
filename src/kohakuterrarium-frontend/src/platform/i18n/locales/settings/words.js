@@ -15,7 +15,7 @@ export default {
     "settings.words.mcp": "server tools",
     "settings.words.modules": "tools plugins search backend defaults",
     "settings.words.runtime":
-      "ask approval permission asking open file session summary drive spawn limits restart stuck hang runtime reboot",
+      "ask approval permission asking open file session summary drive spawn limits channel messages turns restart stuck hang runtime reboot",
     "settings.words.computer": "computer use desktop mouse keyboard docker wsl browser",
     "settings.words.account": "login password user family share people",
     "settings.words.sites": "site cluster node lab machine worker",
@@ -38,7 +38,7 @@ export default {
     "settings.words.mcp": "伺服器 工具",
     "settings.words.modules": "工具 外掛 搜尋",
     "settings.words.runtime":
-      "詢問 一直問 允許 許可 權限 開著的檔案 摘要 驅力 數量 上限 重新啟動 卡住 生物執行 重啟 重開",
+      "詢問 一直問 允許 許可 權限 開著的檔案 摘要 驅力 數量 上限 頻道 訊息 回合 重新啟動 卡住 生物執行 重啟 重開",
     "settings.words.computer": "桌面 滑鼠 鍵盤 瀏覽器 螢幕",
     "settings.words.account": "登入 密碼 使用者 家人 分享 別人",
     "settings.words.sites": "機器 電腦 叢集 節點 站點",
@@ -61,7 +61,7 @@ export default {
     "settings.words.mcp": "服务器 工具",
     "settings.words.modules": "工具 插件 搜索",
     "settings.words.runtime":
-      "询问 一直问 允许 许可 权限 打开的文件 摘要 驱力 数量 上限 重启 卡住 生物运行 重新启动 重开",
+      "询问 一直问 允许 许可 权限 打开的文件 摘要 驱力 数量 上限 频道 消息 回合 重启 卡住 生物运行 重新启动 重开",
     "settings.words.computer": "桌面 鼠标 键盘 浏览器 屏幕",
     "settings.words.account": "登录 密码 用户 家人 分享 别人",
     "settings.words.sites": "机器 电脑 集群 节点 站点",
@@ -84,7 +84,7 @@ export default {
     "settings.words.mcp": "サーバー ツール",
     "settings.words.modules": "ツール プラグイン 検索",
     "settings.words.runtime":
-      "確認 許可 聞かない 開いているファイル 要約 ドライブ 上限 再起動 止まった リスタート",
+      "確認 許可 聞かない 開いているファイル 要約 ドライブ 上限 チャンネル メッセージ 再起動 止まった リスタート",
     "settings.words.computer": "デスクトップ マウス キーボード ブラウザー 画面",
     "settings.words.account": "ログイン パスワード ユーザー 家族 共有",
     "settings.words.sites": "マシン コンピューター クラスター ノード サイト",
@@ -106,7 +106,7 @@ export default {
     "settings.words.mcp": "서버 도구",
     "settings.words.modules": "도구 플러그인 검색",
     "settings.words.runtime":
-      "묻기 확인 허락 권한 열린 파일 요약 드라이브 제한 다시 시작 멈춤 재시작",
+      "묻기 확인 허락 권한 열린 파일 요약 드라이브 제한 채널 메시지 다시 시작 멈춤 재시작",
     "settings.words.computer": "바탕화면 마우스 키보드 브라우저 화면",
     "settings.words.account": "로그인 비밀번호 사용자 가족 공유",
     "settings.words.sites": "기계 컴퓨터 클러스터 노드 사이트",
@@ -128,7 +128,7 @@ export default {
     "settings.words.mcp": "server werkzeuge",
     "settings.words.modules": "werkzeuge plugins suche",
     "settings.words.runtime":
-      "fragen erlauben erlaubnis offene datei zusammenfassung drive grenzen neustart hängt neu starten",
+      "fragen erlauben erlaubnis offene datei zusammenfassung drive grenzen kanal nachrichten neustart hängt neu starten",
     "settings.words.computer": "bildschirm maus tastatur browser",
     "settings.words.account": "anmelden passwort benutzer familie teilen",
     "settings.words.sites": "rechner maschine cluster knoten standort",

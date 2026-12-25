@@ -694,6 +694,19 @@ follows a change from its next spawn on.
 kt config spawn {show | set first <number|unlimited|default> | set ratio <0-1|default>}
 ```
 
+### `kt config attention`
+
+Show or set when creatures read the messages of a channel, for the whole KT
+([When a channel message is read](configuration.md#when-a-channel-message-is-read)).
+A running KT follows a change with the next message.
+
+```
+kt config attention {show | set <field> <value|default>}
+```
+
+`<field>` is `mode` (`addressed`, `everyone`, `named`), `quiet_seconds`, `messages`,
+`pause_seconds` or `active_turns`.
+
 ### `kt config node`
 
 Show or choose where the creatures of a server run

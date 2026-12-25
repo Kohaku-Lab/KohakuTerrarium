@@ -18,6 +18,8 @@ from kohakuterrarium.machines.answers import (
     StudioIdentityAdapter,
     StudioManageHostAdapter,
     StudioManageLink,
+    StudioSessionsHostAdapter,
+    StudioSessionsLink,
     TeamNotesEar,
     TeamNotesLink,
     TerrariumBroadcastAdapter,
@@ -103,6 +105,7 @@ class HostNode:
             TerrariumGroupHostAdapter(self.service.group, self.laboratory),
             TeamNotesEar(self.laboratory, self.service.team_sync.wake),
             StudioForkHostAdapter(self.service, self.session_dir, self.laboratory),
+            StudioSessionsHostAdapter(self.session_dir, self.laboratory),
             self.managers,
             wires,
         )
@@ -113,7 +116,8 @@ class HostNode:
             self._senders = (channels, wires, group)
             link = StudioManageLink(engine, self.laboratory)
             forks = StudioForkLink(engine, self.laboratory)
-            self._adapters += (channels, group, notes, link, forks)
+            sessions = StudioSessionsLink(engine, self.laboratory)
+            self._adapters += (channels, group, notes, link, forks, sessions)
         # What brings in the parts of sessions that machines recorded alone.
         self.parts: PartsProtocol | None = None
         self._on_join = on_join

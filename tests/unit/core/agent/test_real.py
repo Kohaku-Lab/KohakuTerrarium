@@ -1963,7 +1963,7 @@ class TestMidTurnBatchDrain:
         agent.executor.register_tool(tool)
         await agent.start()
 
-        async def no_drain(controller):
+        async def no_drain(controller, **how):
             return 0
 
         real_drain = agent._drain_mid_turn_pending_inputs

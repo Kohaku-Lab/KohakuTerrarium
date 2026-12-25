@@ -1,9 +1,15 @@
 import { describe, expect, it, vi } from "vitest"
 
 import { fitPicture } from "../message/pictureFit.js"
+import { fits, playTime } from "./fitting.js"
 import { givenNotes, whatIsMissing } from "./whatIsGiven.js"
 
 vi.mock("../message/pictureFit.js", () => ({ fitPicture: vi.fn(async (file) => file) }))
+// jsdom plays nothing: the length of a recording is in its name.
+vi.mock("./fitting.js", async (original) => ({
+  ...(await original()),
+  lengthOf: async (file) => Number(file.name.match(/\d+/)?.[0] || 0),
+}))
 
 const KB = 1024
 const MB = 1024 * KB
@@ -24,6 +30,50 @@ function file(name, type, content = "text", size = null) {
   if (size !== null) Object.defineProperty(made, "size", { value: size })
   return made
 }
+
+const FITS = { tokens: 0, picture: 800, heard: [1200, 32], watched: [180, 300] }
+const SMALL = { ...RULES, sound: true, video: true, fits: { ...FITS, tokens: 4000 } }
+
+describe("how much of the files of a message fits", () => {
+  // The same table is in tests/unit/core/given/test_fitting.py.
+  it.each([
+    [0, 1, 9, true, [1200, 180, Infinity, Infinity]],
+    [4000, 1, 0, true, [125, 13, 5, 0]],
+    [4000, 0, 8, true, [62, 6, 2, 5]],
+    [4000, 2, 3, true, [37, 4, 1, 2]],
+    [4000, 2, 3, false, [62, 6, Infinity, Infinity]],
+    [100_000, 1, 2, true, [1200, 180, 123, 2]],
+  ])("%i tokens, %i files, %i pictures, seen: %s", (tokens, files, pictures, sees, known) => {
+    const fit = fits({ pictures: sees, fits: { ...FITS, tokens } }, files, pictures)
+    expect([fit.heard, fit.watched, fit.pages, fit.pictures]).toEqual(known)
+  })
+
+  it("says what is only begun, and which pictures have no place", async () => {
+    const pictures = [1, 2, 3].map((n) => file(`${n}.png`, "image/png"))
+    const given = [file("38.mp3", "audio/mpeg"), file("a.pdf", "application/pdf"), ...pictures]
+    const notes = await givenNotes(
+      given.map((one) => ({ file: one })),
+      SMALL,
+    )
+    expect(notes).toEqual([
+      { missing: "heard", names: ["38.mp3"], time: "0:37" },
+      { missing: "few", names: ["a.pdf"], count: 1 },
+      { missing: "crowded", names: ["3.png"] },
+    ])
+    // Alone each has more room.
+    expect(await givenNotes([{ file: given[0] }], SMALL)).toEqual([])
+    expect(await whatIsMissing(file("1300.mp3", "audio/mpeg"), { ...SMALL, fits: FITS })).toBe(
+      "heard",
+    )
+    expect([playTime(5), playTime(1200), playTime(3730)]).toEqual(["0:05", "20:00", "1:02:10"])
+  })
+
+  it("asks for a converter only for what cannot be cut without one", async () => {
+    const none = { ...SMALL, fits: FITS, converts: false, converter_mb: 28, played_bytes: 8 * MB }
+    expect(await whatIsMissing(file("1300.wav", "audio/x-wav"), none)).toBe("heard")
+    expect(await whatIsMissing(file("1300.mp3", "audio/mpeg"), none)).toBe("converter")
+  })
+})
 
 describe("what the model will not get of a file", () => {
   const BLIND = { ...RULES, pictures: false, frames: false }

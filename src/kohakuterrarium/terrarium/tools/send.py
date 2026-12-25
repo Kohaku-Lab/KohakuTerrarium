@@ -26,9 +26,10 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.store.records.rooms import DECISION
 from kohakuterrarium.session.unread_mail import until_kept
+from kohakuterrarium.terrarium.attention.stamp import misnamed
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.graph.ownership import channel_users
-from kohakuterrarium.terrarium.spawn.answer import HAS_RESULT, note_answer, note_said
+from kohakuterrarium.terrarium.spawn.answer import HAS_RESULT, note_answer
 from kohakuterrarium.terrarium.tools.across import host_link, link_of
 from kohakuterrarium.terrarium.tools.common import (
     HOST_SILENT,
@@ -276,12 +277,13 @@ class SendChannelTool(BaseTool):
             reply_to=reply_to,
         )
         hears = {cid for cid, on in graph.listen_edges.items() if channel_name in on}
-        note_said(gctx.engine, gctx.caller, hears)
         sent = await send_and_confirm(ch, msg)
         result = {
             "channel": channel_name,
             **sent.to_dict(),
         }
+        if unmet := misnamed(gctx.engine, graph.graph_id, channel_name, message):
+            result["not_named"] = unmet
         if sent.held_for:
             result["note"] = (
                 "These machines are away. The message waits until they are back; "

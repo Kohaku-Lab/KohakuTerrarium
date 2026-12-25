@@ -183,6 +183,11 @@ def _step_back(s: KeyState) -> str:
     return "clear" if s.draft else ""
 
 
+def _node(s: KeyState) -> str:
+    words = {"hangs": "restart the creatures", "stopped": "start again"}
+    return words.get(s.node, "") if _free(s) else ""
+
+
 def _stop(s: KeyState) -> str:
     base = s.typing and not (s.opened or s.editing or s.answering or s.draft)
     return "stop" if base and s.stops else ""
@@ -190,6 +195,14 @@ def _stop(s: KeyState) -> str:
 
 # in the order the key line fills up: what fits is shown from the first on
 KEYS = (
+    Key(
+        "alt+n",
+        "when all creatures of the server do not answer: restart them",
+        EVERYWHERE,
+        (("alt+n", "restart_node"),),
+        _node,
+        rare=True,
+    ),
     Key(
         "alt+t",
         "while the service of a model does not answer: ask it now",
@@ -284,7 +297,7 @@ KEYS = (
     ),
     Key(
         "e",
-        "change the channel, or how many the creature may spawn",
+        "change the channel, when a creature reads it, or how many it may spawn",
         GRAPH,
         (("e", "graph_change"),),
         lambda s: _can("edit", "edit")(s) or _can("limits", "limits")(s),

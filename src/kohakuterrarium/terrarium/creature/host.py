@@ -48,7 +48,7 @@ from kohakuterrarium.packages.installed.at_fault import package_in
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
-from kohakuterrarium.session.history.inbound import RESTARTED
+from kohakuterrarium.session.history.inbound import CRASHED, RESTARTED
 from kohakuterrarium.session.own.resuming import sifted_config
 from kohakuterrarium.terrarium.child_model import names_own_model
 from kohakuterrarium.terrarium.config import CreatureConfig
@@ -107,10 +107,14 @@ class CutOff:
     shown: str = ""
     # The restart, {id, at}, when it waits for the user to have it go on.
     restart: dict[str, Any] | None = None
+    # Whether only the process of the creatures ended, and not all of KT.
+    crashed: bool = False
 
     def event(self) -> TriggerEvent:
-        detail = "the server restarted"
-        return go_on_event(RESTARTED, self.text, detail, shown=self.shown)
+        trigger, detail = RESTARTED, "the server restarted"
+        if self.crashed:
+            trigger, detail = CRASHED, "the process of the creatures ended"
+        return go_on_event(trigger, self.text, detail, shown=self.shown)
 
 
 @dataclass
@@ -167,6 +171,8 @@ class Creature:
     # Creature_id of the privileged root created by the same recipe; None
     # for that root itself and for creatures not made by a rooted recipe.
     recipe_root_id: str | None = None
+    # It listens to every channel to follow the team, as ``assign_root`` has it.
+    follows_team: bool = False
     # What the recipe that added it and its team says in vain; one of them has it.
     recipe_notes: list[str] = field(default_factory=list)
     # Names shown before a rename, oldest first; they still resolve to this

@@ -159,9 +159,9 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 
 | Method + path | Purpose |
 |---|---|
-| `GET {topology}/channels` | The channels of the session. `attendance` lists who joined and left each, oldest first: `{creature_id, name, ts, joined}`. |
+| `GET {topology}/channels` | The channels of the session. `attention` is what is set of [when its messages are read](configuration.md#when-a-channel-message-is-read), or `null`; its `members` are under their creature ids. `attendance` lists who joined and left each, oldest first: `{creature_id, name, ts, joined}`. |
 | `POST {topology}/channels` | Add one. Body: [`ChannelAdd`](#channeladd). |
-| `GET \| PATCH \| DELETE {topology}/channels/{channel}` | Read one; change its `description` or `closed`; remove it. Removing or cutting may split the session in two. |
+| `GET \| PATCH \| DELETE {topology}/channels/{channel}` | Read one; change its `description`, `closed` or `attention`; remove it. Removing or cutting may split the session in two. |
 | `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`, on every machine of the team; one that is away does it when it is back. 409 `name_taken` for a name of another channel or creature. |
 | `POST {topology}/channels/{channel}/send` | Send a message. Body: [`ChannelSend`](#channelsend). Returns `{"message_id", "status": "sent"}`. `held_for` names machines that are away and get it when they are back, `not_delivered_to` those it did not reach. |
 | `POST {topology}/creatures/{creature_id}/wire` | Let a creature listen to a channel or send on it. Body: [`WireChannel`](#wirechannel). |
@@ -248,7 +248,9 @@ Cut the conversation off at a message without answering. Returns
 | `GET \| PUT {creature}/working-dir` | The working directory: `{path, with_unused}`. `with_unused` takes along the creatures beside it in the same folder that have not worked yet. |
 | `GET {creature}/plugins`, `POST {creature}/plugins/{plugin_name}/toggle` | The plugins, and turning one on or off: `{enabled}`. [Modules](#live-creature-modules) cover plugins and tools together. |
 | `GET \| PUT {creature}/native-tool-options` | Options of the tools the provider runs: `{tool, values}`. |
-| `GET {creature}/triggers` | The active triggers: `trigger_id`, `trigger_type`, `running`, `created_at`. |
+| `GET {creature}/triggers` | The active triggers: `trigger_id`, `trigger_type`, `running`, `created_at`, `prompt`, `next_at` (seconds) and `time`: when it fires, as a config writes it, or `null` for one without a clock. |
+| `POST {creature}/triggers` | A [timed check](../guides/creatures.md#timed-checks): `{prompt, every_minutes \| hourly_at \| daily_at, days}`. Answers `{id, when, at, prompt}`. |
+| `PUT \| DELETE {creature}/triggers/{trigger_id}` | Another time or text for one of its times (same body), or none any more. |
 | `GET {creature}/system-prompt` | The system prompt as the model gets it: `{"text"}`. |
 | `GET {creature}/env` | `{"pwd", "env"}` of its machine, without values that look like credentials. Not for limited accounts. |
 | `GET \| PATCH {creature}/scratchpad` | The [memory](#get--put-apisessionssession_idcreaturescreature_idmemory) as `{key: value}`; `null` deletes a key. |
@@ -342,8 +344,9 @@ Side effects: the index is rebuilt on first request or after 30 seconds.
 Each row also has `"project": {"id", "name", "above"}` (the session's project, see
 [Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
 the session a [Gems](../guides/gems.md) lives in, else `null`. A session in which Studio raises a
-creature has `"studio": {"creature", "folder", "part", "now"}`: `part` is `trial`,
-`keeper` or `compared`, and `now` says that Studio goes on with it; other rows have `null`. Under multi-user auth
+creature or a team has `"studio": {"creature", "folder", "part", "now", "team"}`: `part` is
+`trial`, `keeper` or `compared`, `now` says that Studio goes on with it, and `team` that
+`creature` is the name of a team; other rows have `null`. Under multi-user auth
 the list reads the calling user's session folder only.
 
 The answer to a `search` has `unread`: in how many sessions what was said is not read yet;
@@ -688,10 +691,11 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 |---|---|
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. `waiting` in the answer lists each one (`name`, `machine`) that goes only when its machine is back. |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
-| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
+| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description`, `closed` and/or `attention`. Of `attention` only the fields named change, of a member too; `null` takes one away. Returns the channel. |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. With `message_id`, the id it shall have, a message that is sent again counts once. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
 | `GET /api/sessions/rooms` | Per running session and channel: the `last` message, how many are `new` to the user from `first_new` on, and how many `decisions` there are. |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read up to `message_id`; without it, everything. |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read-now` | Creatures read now what waits for them in the channel: body `creatures`, their ids; without it everyone. Returns `readers`, the names of those who had something to read. |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members at once. What they told each other until then waits for the next message that is not a teammate's. |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | The messages that settled something, newest first. `PUT` or `DELETE` on `…/decisions/{message_id}` sets or takes the mark. |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | The newest messages with every word of `q` in them or their sender; at most `limit`. |
@@ -873,7 +877,8 @@ Have a creature go on with the turn that was cut off (its turn status has
 ### `POST /api/sessions/{session_id}/go-on`
 
 Have every creature of the session go on that one restart of KT cut off. Body `{"id"}`: that of
-an entry of `cut_off` (`{id, creatures, at}`) in `GET /api/sessions/open`. Response:
+an entry of `cut_off` (`{id, creatures, at, crashed}`, `crashed` when only the process of the
+creatures ended) in `GET /api/sessions/open`. Response:
 `{"going": [names]}`, empty when nothing of it waits any more.
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
@@ -1375,6 +1380,13 @@ The [spawn limits](configuration.md#spawn-limits) of the whole KT:
 `{"first": 16, "ratio": 0.5}`. The body holds the values to change; `null` brings
 a default back. A change counts at once for running creatures. `PUT` needs the
 admin token when one is set.
+
+#### `GET /api/settings/attention`, `PUT /api/settings/attention`
+
+[When channel messages are read](configuration.md#when-a-channel-message-is-read) in the
+whole KT: `{"mode", "quiet_seconds", "messages", "pause_seconds", "active_turns"}`. The
+body holds the values to change; `null` brings a default back. `PUT` needs the admin
+token when one is set.
 
 #### `GET /api/settings/node`, `PUT /api/settings/node`
 

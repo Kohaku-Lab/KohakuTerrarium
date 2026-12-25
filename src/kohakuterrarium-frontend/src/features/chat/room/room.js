@@ -9,7 +9,7 @@ import { computed, inject, provide, reactive, ref, shallowRef, watch } from "vue
 
 import { provideMentions } from "@/features/markdown/mentions"
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
-import { isCreatureBusy } from "@/state/sessions/members/creatures"
+import { creatureOfTab, isCreatureBusy } from "@/state/sessions/members/creatures"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import {
   answeredApart,
@@ -19,6 +19,7 @@ import {
   copyableOf,
   findRow,
   isMine,
+  laterReaders,
   machineOfSender,
   messageId,
   reaches,
@@ -27,6 +28,7 @@ import {
 import { useRoomMembers } from "@/features/chat/room/useRoomMembers"
 import { useRoomReading } from "@/features/chat/room/useRoomReading"
 import { useRoomsStore } from "@/state/rooms/rooms"
+import { roomsAPI } from "@/state/rooms/roomsApi"
 import { isPatient } from "@/features/questions/model"
 import { useNotificationsStore } from "@/state/attention/notifications"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -271,6 +273,34 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     return messageId(last)
   })
 
+  // ── Who reads a message later ────────────────────────────────────
+  const later = computed(() => {
+    if (!channel.value) return new Map()
+    const waits = people.members.value.map((member) => ({
+      member,
+      waiting: chat.waitingByTab?.[member.key] || [],
+    }))
+    return laterReaders(rows.value, waits, channel.value)
+  })
+  async function letRead(channels, ids) {
+    const session = ctx.sessionId.value
+    try {
+      await Promise.all([...new Set(channels)].map((name) => roomsAPI.readNow(session, name, ids)))
+    } catch (error) {
+      notes.push({ level: "error", title: apiErrorDetail(error) })
+    }
+  }
+  const readNow = (members) =>
+    letRead(
+      [channel.value],
+      members.map((member) => member.id),
+    )
+  /** The creature of this conversation reads now what waits for it in `channels`. */
+  function readHere(channels) {
+    const one = creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName)
+    if (one) void letRead(channels, [one.creature_id || one.id || one.name])
+  }
+
   const room = {
     ...people,
     channel,
@@ -309,6 +339,10 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     isDecided: (row) => decidedIds.value.has(messageId(row)),
     decide,
     unheard,
+    /** The members that read `row` later, where that is said. */
+    laterOf: (row) => later.value.get(messageId(row)) || [],
+    readNow,
+    readHere,
     comings,
     firstFromServer,
     /** The parts of the column the room works with: `{ focus, insertName }` and its viewport. */

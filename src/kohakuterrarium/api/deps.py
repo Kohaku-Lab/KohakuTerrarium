@@ -134,6 +134,13 @@ def live_services(state: Any) -> list[TerrariumService]:
     return [] if _service is None else [_service]
 
 
+def live_nodes(state: Any) -> dict[int | None, HostNode]:
+    """The nodes that run now, by account; None for a server without accounts."""
+    if has_accounts(state):
+        return state.scopes.live_nodes()
+    return {} if _node is None else {None: _node}
+
+
 def awake_services(state: Any) -> list[TerrariumService]:
     """Those of :func:`live_services` whose node is not asleep.
 

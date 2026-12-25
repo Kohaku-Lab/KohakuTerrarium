@@ -31,6 +31,8 @@ from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.machines.answers.telling import tell_sender
 from kohakuterrarium.machines.answers.terrarium.hearers import Hearers
+from kohakuterrarium.machines.answers.terrarium.listeners import PeerListeners
+from kohakuterrarium.terrarium.attention.hearers import Listener
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import (
     GROUP_NAMESPACE,
@@ -125,6 +127,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         )
         self._seen = SeenMessages()
         self._hearers = Hearers(engine)
+        self._listeners = PeerListeners(engine, self._heard_here, self._ask_peer)
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         # Engine discovery avoids an import cycle in the persistence hook.
         engine._broadcast_adapter = self
@@ -135,6 +138,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             self._engine._broadcast_adapter = None
         self._node.unregister_app_extension(self.NAMESPACE)
         self._held.close()
+        self._listeners.close()
         self._subs.clear()
         self._my_subs.clear()
         self._heard_in.clear()
@@ -157,6 +161,28 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 found = dict.fromkeys(peers, own) | found
         before = self._hearers.of(graph_id, channel) - {self._own_node()}
         return dict.fromkeys(before, graph_id) | found
+
+    def _heard_here(self) -> list[tuple[Key, set[str]]]:
+        """Each channel of a peer that is heard here, and the graphs that hear it."""
+        return [
+            (key, set().union(*(self._fed(*one, key[2]) for one in targets.items())))
+            for key, targets in list(self._targets.items())
+        ]
+
+    def listeners_changed(self) -> None:
+        """Somebody here may listen, be called or be active otherwise than before."""
+        self._listeners.look()
+
+    def listeners_elsewhere(self, graph_id: str, channel: str) -> list[Listener]:
+        """Who hears a channel of a graph on other machines. Of a machine that is out of
+        reach nobody is active."""
+        found = []
+        for peer, known_as in self._heard_as(graph_id, channel).items():
+            key = (peer, known_as, channel)
+            away = any(one.waited for one in self._held.waiting(key))
+            for one in self._listeners.at(key):
+                found.append(replace(one, active=one.active and not away))
+        return found
 
     def _own_node(self) -> str:
         return getattr(self._node, "client_id", None) or HOST_NODE_ID
@@ -210,7 +236,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
 
         for by_graph in (self._subs, self._my_subs, self._heard_of, self._heard_in):
             _rekey(by_graph, partial(now, at=0))
-        for by_peer in (self._targets, self._times, self._moved):
+        known_listeners = self._listeners.known
+        for by_peer in (self._targets, self._times, self._moved, known_listeners):
             _rekey(by_peer, now)
         for key in self._heard:
             if now(key) != key:
@@ -502,6 +529,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
     def _unsubscribe(self, peer: str, graph_id: str, channel: str) -> None:
         """Send a peer no more messages of a channel."""
         self._hearers.forget(graph_id, channel, peer)
+        self._listeners.forget((peer, graph_id, channel))
         self._heard_in.pop((graph_id, channel, peer), None)
         key = (peer, graph_id, channel)
         if self._held.has_waiting(key) and key not in self._moved:
@@ -656,6 +684,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 self._drop_target(key, target_graph_id)
             raise
         self._my_subs.setdefault((graph_id, channel), set()).add(peer_node)
+        self._listeners.tell_anew(key)
 
     async def unsubscribe_remote(
         self,
@@ -738,6 +767,11 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 if msg.sender_node in self._subs.get(where[1:], ()):
                     self._note_hearers(*where, body["now_in"], body["not_in"])
                 return {"noted": True}
+            case "listeners":
+                body = msg.body
+                if msg.sender_node in self.peers_for(body["graph_id"], body["channel"]):
+                    self._listeners.heed(self._subscriber(msg), body["listeners"])
+                return {"noted": True}
             case "unsubscribe":
                 self._unsubscribe(
                     msg.sender_node, msg.body["graph_id"], msg.body["channel"]
@@ -777,6 +811,10 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                         "message": f"unsupported terrarium.broadcast type: {msg.type!r}",
                     }
                 }
+
+    @staticmethod
+    def _subscriber(msg: AppMessage) -> Key:
+        return msg.sender_node, msg.body["graph_id"], msg.body["channel"]
 
     def _place_of(self, msg: AppMessage) -> Key:
         """The channel of a peer that a message is of, by the name it has now."""
@@ -875,6 +913,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 metadata=dict(message.get("metadata") or {}),
                 reply_to=message.get("reply_to"),
                 quote=message.get("quote"),
+                attention=message.get("attention"),
             )
             if message.get("message_id"):
                 msg.message_id = message["message_id"]

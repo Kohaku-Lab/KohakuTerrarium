@@ -147,6 +147,24 @@ it("sees everything unless its account is limited, and folders are only an extra
   expect(wrapper.text()).not.toContain("anywhere on this machine")
 })
 
+it("shows each part as soon as its own list is there", async () => {
+  let told
+  gems.options.mockReturnValue(new Promise((resolve) => (told = resolve)))
+  await open()
+  expect(part("gem-name").exists()).toBe(true)
+  await step(2)
+  expect(part("gem-attention").exists()).toBe(true)
+  expect(part("gem-rhythm-day").exists()).toBe(false)
+  expect(part("loading-line").exists()).toBe(true)
+  // How far it sees is not said before it is known.
+  expect(wrapper.text()).not.toContain("anywhere on this machine")
+  told({ rhythms: [], everywhere: true })
+  await flushPromises()
+  expect(part("gem-rhythm-day").exists()).toBe(true)
+  expect(part("loading-line").exists()).toBe(false)
+  expect(wrapper.text()).toContain("anywhere on this machine")
+})
+
 it("asks where to begin when KT knows no project", async () => {
   config.projects = []
   await open()

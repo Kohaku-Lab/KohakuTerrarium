@@ -59,11 +59,13 @@ def new_version(
     data: Any = None,
     allowed_hosts: list[str] | None = None,
     surface: str = "canvas",
+    job_id: str = "",
 ) -> dict[str, Any]:
     """The record of one version; ``artifact`` is relative to the session's artifacts.
 
     ``by`` names the creature that made it when that is not the maker of the pearl, or
-    the person when it is not the user whose session this is.
+    the person when it is not the user whose session this is. ``job_id`` is the tool call
+    that made it.
     """
     version = {
         "pearl_id": pearl_id,
@@ -78,6 +80,8 @@ def new_version(
     }
     if by:
         version["by"] = by
+    if job_id:
+        version["job_id"] = job_id
     if kind == "page":
         version["data"] = data
         version["allowed_hosts"] = list(allowed_hosts or [])

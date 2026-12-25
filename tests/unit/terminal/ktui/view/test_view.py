@@ -105,6 +105,21 @@ def test_a_refused_or_stopped_call_reads_as_one_plain_line(app, error, said, sub
     assert not any(word in shown for word in ("ERROR", "permgate", "INTERRUPTED"))
 
 
+@pytest.mark.parametrize("kind", ["tool_start", "subagent_start"])
+def test_a_call_that_runs_is_no_longer_being_written(app, kind):
+    app.set_mode("fullscreen")
+    view = CreatureView(app, "c", "coder")
+    view.set_focused(True)
+    view.render("status_on")
+    view.render("args_progress", "explore", 66)
+    app.sync()
+    assert "writing explore" in "\n".join(app.screen())
+    view.render(kind, "j1", "explore", "the tides", False)
+    app.sync()
+    shown = "\n".join(app.screen())
+    assert "explore" in shown and "writing" not in shown
+
+
 @pytest.mark.parametrize(
     "error, user, said",
     [

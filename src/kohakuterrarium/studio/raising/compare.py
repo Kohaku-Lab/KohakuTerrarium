@@ -12,14 +12,11 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.permgate.ordered import ORDERED
-from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.core.incoming.pending import PENDING_ID_KEY, new_pending_id
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.manage.targets import session_path
 from kohakuterrarium.studio.manage.unattended import mark_started
-from kohakuterrarium.studio.node.sessions.start import start_creature
-from kohakuterrarium.studio.raising.generations import Generations
 from kohakuterrarium.studio.raising.keeper.ordered import by_trial
 from kohakuterrarium.studio.sessions.live.tracking import GENERATION, STUDIO, keep
 from kohakuterrarium.utils.logging import get_logger
@@ -62,7 +59,7 @@ async def start_pair(
     folder the trial works in."""
     if keys[0] == keys[1]:
         raise InvalidRequestError("Choose two different generations")
-    generations = Generations(raising.folder)
+    generations = raising.files.generations
     base = raising.own_name()
     places = [home / "trials" / f"{base}-{key}" for key in keys]
     copied = await asyncio.to_thread(_copies, source, places)
@@ -84,27 +81,18 @@ async def start_pair(
 async def _start(
     raising: Any, key: str, folder: Path, works_in: Path, copied: bool
 ) -> Side:
-    config = await asyncio.to_thread(load_agent_config, folder)
-    # It is compared by what it answers, not by when it wakes.
-    config.triggers = []
-    session = await start_creature(
-        raising.service,
-        config=config,
-        pwd=str(works_in),
-        watched=True,
-        comes_back=False,
-    )
+    session = await raising.files.start_copy(raising.service, folder, works_in)
     store = raising.engine._session_stores[session.session_id]
-    about = {GENERATION: key}
+    about = {**raising.mark(), GENERATION: key}
     await mark_started(store, STUDIO, str(raising.folder), COMPARED, about=about)
     path = session_path(raising.service, session.session_id)
     await asyncio.to_thread(keep, path, raising.mark())
-    creature = raising.live(path)
-    own = {one.name for one in config.tools if one.type == "custom"}
+    own = raising.own_tools(path)
     given = works_in if copied else None
-    environment = raising.engine._environments[creature.graph_id]
+    environment = raising.engine._environments[session.session_id]
     environment.register(ORDERED, by_trial(lambda: given, lambda: own))
-    creature.agent.output_router.look_nearby(lambda: True)
+    for creature in raising.members(path):
+        creature.agent.output_router.look_nearby(lambda: True)
     return Side(key, path, works_in)
 
 

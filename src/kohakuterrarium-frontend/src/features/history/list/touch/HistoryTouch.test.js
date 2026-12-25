@@ -40,7 +40,7 @@ vi.mock("@/features/history/search/BuildEmbeddingsModal.vue", () => ({
 }))
 const items = vi.hoisted(() => ({ value: [] }))
 const openCreature = vi.hoisted(() => vi.fn(async () => true))
-vi.mock("@/features/waiting/useWaiting", () => ({ useWaiting: () => ({ items }) }))
+vi.mock("@/features/waiting/useWaiting", () => ({ useWaiting: () => ({ items, all: items }) }))
 
 import HistoryTouch from "./HistoryTouch.vue"
 import { useClusterStore } from "@/state/machines/cluster"
@@ -167,11 +167,13 @@ describe("a row of the History list", () => {
         session("gone", { node_id: "laptop", stop_reason: "away" }),
         session("part", { kept_from: "laptop" }),
         session("cut", { stop_reason: "crash" }),
+        session("open"),
       ],
-      total: 4,
+      total: 5,
     })
     useConversationsStore().rows = [
       { saved_name: "asks", runtime_id: "g1", is_live: true, node_id: "desk", creatures: [] },
+      { saved_name: "open", runtime_id: "g2", is_live: true, creatures: [] },
     ]
     items.value = [
       {
@@ -181,11 +183,14 @@ describe("a row of the History list", () => {
         message: null,
         asked: { tool: "bash", text: "ls" },
       },
+      { key: "l", sessionId: "g2", who: "lead", asked: { text: "Blue?", wait: false } },
     ]
     await mountPage()
     expect(row("asks").get('[data-test="history-waits"]').text()).toBe("lead · bash: ls")
     expect(row("asks").find('[data-test="history-status-running"]').exists()).toBe(false)
     expect(row("asks").find('[role="img"] .i-carbon-help').exists()).toBe(true)
+    expect(row("open").get('[data-test="history-left"]').text()).toContain("Blue?")
+    expect(row("open").find('[data-test="history-waits"]').exists()).toBe(false)
     expect(under("asks")).toContain("on desk")
     expect(row("gone").find('[data-test="history-status-away"]').exists()).toBe(true)
     expect(under("gone")).toContain("on laptop")

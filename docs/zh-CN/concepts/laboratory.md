@@ -118,7 +118,7 @@ gRPC、不是裸 TCP，也不是 QUIC。三个原因：
 WebSocket 并不是设计上的承重墙：[传输层](#四层) 是一
 个小型 Protocol，`InProcTransport` 也实现了它（每个测试都在
 用）。换成 QUIC 或 Unix socket 就只是再写一个
-`_internal/transport_*.py`。
+`laboratory/_internal/transport_*.py`。
 
 ## Packet 系统
 
@@ -153,10 +153,10 @@ Header 是 msgpack（小、schema 灵活、快）。Payload 是任意字节，
 
 | 层 | 关注点 | 关键文件 |
 |----|--------|----------|
-| **L1** Transport | 节点之间的字节流（WebSocket 或 in-proc） | `_internal/transport/ws.py`、`_internal/transport/inproc.py` |
-| **L2** Envelope | framing、路由元信息、签名 | `_internal/envelope.py` |
-| **L3** Connection | 握手、心跳、寻址、成员关系 | `_internal/host.py`、`_internal/client.py`、`_internal/protocol.py` |
-| **L4** Verbs | 面向用户的投递原语 + APP 命名空间 | `verbs.py`（`Channel`、`Topic`）、`_internal/app/`（`AppMessage`） |
+| **L1** Transport | 节点之间的字节流（WebSocket 或 in-proc） | `laboratory/_internal/transport/ws.py`、`laboratory/_internal/transport/inproc.py` |
+| **L2** Envelope | framing、路由元信息、签名 | `laboratory/_internal/envelope.py` |
+| **L3** Connection | 握手、心跳、寻址、成员关系 | `laboratory/_internal/host.py`、`laboratory/_internal/client.py`、`laboratory/_internal/protocol.py` |
+| **L4** Verbs | 面向用户的投递原语 + APP 命名空间 | `laboratory/verbs.py`（`Channel`、`Topic`）、`laboratory/_internal/app/`（`AppMessage`） |
 
 ### Envelope 种类
 
@@ -254,6 +254,8 @@ Studio 永远不知道某只生物是跑在进程内、还是远程机器上。
 
 `/fork` 不论在哪里输入，也会询问主机（`studio.fork`）。主机有每一部分的副本，所以复制的
 是整个团队，新会话保存在主机上。全部都在主机上的会话，则在它运行的地方复制。
+
+任何节点上的插件想知道它记着的会话后来怎么样了（例如用户删掉了它），也由主机回答（`studio.sessions`），因为列表在主机上。
 
 - 变更需要的节点离线时，什么都不会变更，回答会说明它从何时起离线；之后也不会补做。
   `group_send` 消息则会等待。

@@ -88,6 +88,7 @@ than 15 minutes.
 | `alt+v` | Attach the picture or files on the clipboard. `/attach <path>` attaches a file or a folder. An image dropped on the terminal, or its path pasted, is attached too. See [Give a creature files](giving-files.md). |
 | `ctrl+g` | Write the message in `$EDITOR`. |
 | `alt+t`, `alt+x` | While the service of a model does not answer: ask it now, or stop trying. |
+| `alt+n` | When all creatures of the server have not answered for more than a minute, or their process is stopped: [restart them](serving.md#creatures-in-a-process-of-their-own). |
 | `alt+m` | When a money limit ended the turn: go on with more. |
 | `alt+g` | Download what [opens every kind of sound and video](giving-files.md#sound-and-video), where the creature runs. |
 | `esc` | One step back: close, leave a page, clear the draft. |
@@ -165,7 +166,7 @@ Every creature has a conversation, a draft and a queue of its own.
 - `alt+↑` and `alt+↓` step through the conversations, channels included. `/focus <name>` goes to a creature.
 - `@name message` sends one message to another creature and keeps you where you are.
 - In a channel, what you write is sent to it as `human`. `ctrl+↑` picks a message: `r` answers it, `d` marks it as a
-  decision or takes the mark away, `c` copies it. `/find` shows what was decided and finds messages by their words or writer.
+  decision or takes the mark away, `c` copies it, `n` has those who read it later read it now (`/now`: all that waits in the channel). `/find` shows what was decided and finds messages by their words or writer.
 - `ctrl+k` and **Stop …** beside a channel stops one creature that works; the others go on. `esc` twice stops everybody who works there.
 - `ctrl+b` lists creatures, sub-agents, jobs and approvals.
 
@@ -177,7 +178,7 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | `n`, `a` | A new channel, on which everyone sends and listens at first; a new creature. |
 | `m`, `b`, `t` | The creature's model; whether it asks before changes; stop it or start it again. |
 | `d`, `g` | The creature [becomes two](become-two.md); one that came out of another gives back what it learned and leaves. |
-| `e` | Change the channel, or how many creatures this one may spawn. |
+| `e` | Change the channel and when its messages are read; on a crossing, when this creature reads them there; on a creature, how many it may spawn. |
 | `x` | Remove the creature or the channel. |
 | `i` | Connect [Claude Code, Codex, agy and others](connect-agents.md): as a creature of this team, into the session, or to manage KT. |
 | `u` | Undo the last change to a channel or to who sends or listens. |

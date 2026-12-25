@@ -52,6 +52,7 @@ from kohakuterrarium.terminal.ktui.models.book import ModelBook
 from kohakuterrarium.terminal.ktui.models.items import model_id
 from kohakuterrarium.terminal.ktui.output import KtuiOutput
 from kohakuterrarium.terminal.ktui.palette.palette import Palette
+from kohakuterrarium.terminal.ktui.shell.node_row import NodeRow
 from kohakuterrarium.terminal.ktui.shell.prompt_history import PromptHistory
 from kohakuterrarium.terminal.ktui.pages.teaching import Teaching
 from kohakuterrarium.terminal.ktui.updates import notice as update_notice
@@ -60,7 +61,7 @@ from kohakuterrarium.terminal.ktui.room.lines import called
 from kohakuterrarium.terminal.ktui.start.sessions import Sessions
 from kohakuterrarium.terminal.ktui.setup.setup import Setup
 from kohakuterrarium.terminal.ktui.splits import Splits
-from kohakuterrarium.terminal.ktui.standing import Standing
+from kohakuterrarium.terminal.ktui.standing import Standing, notes_to_tell
 from kohakuterrarium.terminal.ktui.start.starting import Starting
 from kohakuterrarium.terminal.ktui.settings.sign_in import SignIn
 from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import MediaPlace
@@ -150,6 +151,7 @@ class KtuiShell(ShellInput):
         self.asks = Asks(self)
         self.gone = Gone(self)
         self.converter = ConverterOffer(self)
+        self.node_row = NodeRow(self)
         self.settings = Settings(self)
         self.messages = MessageActions(self)
         self.composing = ComposerHelper(self)
@@ -504,7 +506,7 @@ class KtuiShell(ShellInput):
 
     def tell_config_notes(self, entry: Entry) -> None:
         """What its config says in vain, below what its transcript shows."""
-        notes = list(getattr(entry.creature, "config_notes", ()))
+        notes = notes_to_tell(entry.creature)
         for note in notes:
             entry.view.render("notice", f"! {said_reason(note)}", "attention", None)
         for name, new in updates_for(notes).items():
@@ -525,6 +527,7 @@ class KtuiShell(ShellInput):
     def _mount(self) -> None:
         app = self.app
         self.history = PromptHistory(self.focused.creature.name)
+        self.node_row.build()
         self.composer = app.bottom.add(
             Composer(
                 placeholder=self.placeholder(),
@@ -651,6 +654,8 @@ class KtuiShell(ShellInput):
                     self.interactions.open_current()
             case "next_approval":
                 self.interactions.next()
+            case "restart_node":
+                self.node_row.start_again()
             case "outage_now":
                 self.focused.agent.outage.try_now()
             case "outage_stop":
@@ -821,6 +826,7 @@ class KtuiShell(ShellInput):
         for entry in self.entries.values():
             entry.view.stand(unheard_words(entry.creature))
         self.chrome.refresh()
+        self.node_row.refresh()
         self.keys.refresh()
         self.teaching.look()
         self.attention.update()

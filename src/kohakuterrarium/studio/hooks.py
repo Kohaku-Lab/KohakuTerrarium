@@ -2,6 +2,10 @@
 
 import importlib
 
+from kohakuterrarium.utils.deferred import deferred
+
+known_sessions = deferred("kohakuterrarium.studio.persistence.known:known_sessions")
+
 
 async def store_attach_hook(engine, creature, *, config_path="", config_type="agent"):
     from kohakuterrarium.studio.sessions.lifecycle import (
@@ -46,3 +50,4 @@ def register_group_hooks() -> None:
     group_hooks.register_name_apply(name_apply_hook)
     group_hooks.register_spawnable(spawnable_hook)
     group_hooks.register_workspace_resolver(resolve_workspace_hook)
+    group_hooks.register_known_sessions(known_sessions)

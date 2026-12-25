@@ -100,6 +100,7 @@ class AgentStartupMixin:
         self._consumer_task = asyncio.create_task(
             self._run_event_consumer(), name=f"event_consumer_{self.config.name}"
         )
+        self.reads_later.look()
 
         if self._termination_checker:
             self._termination_checker.attach_waits(self._turn_waits, self.outage.waits)
@@ -123,16 +124,17 @@ class AgentStartupMixin:
             ctx = event.context or {}
             channel = ctx.get("channel", "")
             sender = ctx.get("sender", "")
-            content = content_display_text(ctx.get("raw_content", ""))
+            trigger = self.trigger_manager.get_trigger(trigger_id)
+            # What came, else what the trigger tells by itself.
+            said = ctx.get("raw_content") or getattr(trigger, "prompt", None) or ""
+            content = content_display_text(said)
             detail = f"[{trigger_id}] channel={channel} sender={sender}"
             event.notice = EventNotice(
                 "trigger_fired",
                 detail,
                 {
                     "trigger_id": trigger_id,
-                    "ui_name": getattr(
-                        self.trigger_manager.get_trigger(trigger_id), "ui_name", ""
-                    ),
+                    "ui_name": getattr(trigger, "ui_name", ""),
                     "event_type": event.type,
                     "channel": channel,
                     "sender": sender,

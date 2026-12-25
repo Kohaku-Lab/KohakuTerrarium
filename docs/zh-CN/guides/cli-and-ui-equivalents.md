@@ -34,6 +34,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt config mcp list/add/delete` | 设置 → **MCP 服务器** | ✅ |
 | `kt config mcp edit` | 设置 → MCP 服务器 → 行 **编辑** 按钮 → 弹窗 | ✅ |
 | `kt config spawn show/set` | 设置 → **行为** → 生物能生成多少生物 | ✅ |
+| `kt config attention show/set` | 设置 → **行为** → 频道里的消息 | ✅ |
 | `kt config node show/set` | 设置 → **行为** → **高级** → 生物在哪里运行 | ✅ |
 | `kt config logs show/set` | 设置 → **文件** → 日志 | ✅ |
 | `kt config compaction show/set` | 设置 → **模型** → 压缩用的模型、闲置时压缩 | ✅ |
