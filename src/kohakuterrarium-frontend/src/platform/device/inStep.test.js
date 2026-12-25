@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 
-import { BEAT_MS, beatAfter, installInStep } from "./inStep"
+import { BEAT_MS, installInStep } from "./inStep"
 
 const animation = (startTime, iterations) => ({
   startTime,
@@ -22,9 +22,4 @@ it("has what turns without end begin on a beat, and leaves the rest as it is", (
   expect(line.startTime).toBeCloseTo(2 * BEAT_MS)
   expect(once.startTime).toBe(1010)
   el.remove()
-})
-
-it("takes a time on a beat for that beat, however it was rounded", () => {
-  for (let n = 0; n < 5000; n++) expect(beatAfter(n * BEAT_MS)).toBeCloseTo(n * BEAT_MS, 6)
-  expect(beatAfter(1001)).toBeCloseTo(1000 + BEAT_MS)
 })

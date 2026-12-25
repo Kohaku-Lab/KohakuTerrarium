@@ -305,7 +305,7 @@ export function createTempo(
         for (const { ms } of playing.steps) if (sum <= through) sum += ms
         return Math.min(pause, playing.from + sum / playing.speed)
       }
-      if (breath) pause = Math.min(pause, now + breathGoesOn(now + early, breath))
+      if (breath) pause = Math.min(pause, now + breathGoesOn(now + early))
       if (refused) return Math.min(pause, (Math.floor(now / TURN) + 1) * TURN)
       const from = answer && ["idle", "fail"].includes(situation) ? answer.from : rest
       return Math.min(pause, from > now ? from : now + LATER)

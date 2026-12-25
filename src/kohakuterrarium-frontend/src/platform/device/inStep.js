@@ -1,15 +1,12 @@
 /**
- * The small endless animations (a ring that turns, a line that breathes) change 30 times a second.
- * Here all of them change at the same moments, the beats, so that the window is drawn anew once for
- * all of them and not once for each.
+ * The small endless animations that stand as long as something works (a ring that turns, a line that
+ * breathes) go in steps, 30 a second. Here all of them step at the same moments, the beats, so that
+ * the window is drawn anew once for all of them and not once for each.
  */
 
 export const BEAT_MS = 1000 / 30
 
-/** The beat at or before `at`, on the clock of `performance.now()` and of the animations. */
-export const beatBefore = (at) => Math.floor(at / BEAT_MS) * BEAT_MS
-/** The first beat at or after `at`. */
-export const beatAfter = (at) => Math.ceil(at / BEAT_MS - 1e-6) * BEAT_MS
+const beatBefore = (at) => Math.floor(at / BEAT_MS) * BEAT_MS
 
 function fallIn({ target, pseudoElement }) {
   for (const one of target.getAnimations?.({ subtree: !!pseudoElement }) || []) {
