@@ -4,6 +4,7 @@ not bring them back."""
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.persistence.listed.reach import left_at
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -108,6 +109,12 @@ def session_away(machines: list[dict[str, Any]], session_id: str) -> Absence | N
             held = str((one.get("stopping") or {}).get(session_id) or "")
             return Absence(str(one["node_id"]), float(one.get("last_seen") or 0), held)
     return None
+
+
+def machine_of(creature: Any) -> str:
+    """The other machine it runs on; empty for that of its session."""
+    home = getattr(creature, "home", HOST_NODE)
+    return "" if home == HOST_NODE else home
 
 
 def absence_of(creature: Any) -> Absence | None:

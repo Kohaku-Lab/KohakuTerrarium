@@ -59,7 +59,7 @@
       <span v-if="message.triggerContent" class="i-carbon-chevron-down text-amber/50 kt-text-micro transition-transform" :class="{ 'rotate-180': expandedTools.trig }" />
     </div>
     <div v-if="expandedTools.trig && message.triggerContent" class="px-3 py-2 border-t border-amber/10 dark:border-amber/15 kt-text-caption max-h-32 overflow-y-auto">
-      <div v-if="message.fromPage" class="whitespace-pre-wrap break-words">{{ message.triggerContent }}</div>
+      <div v-if="message.fromPage || goesOnKey(message.triggerName)" class="whitespace-pre-wrap break-words">{{ message.triggerContent }}</div>
       <MarkdownRenderer v-else :content="message.triggerContent" :origin="markdownOrigin" />
     </div>
   </div>

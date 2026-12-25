@@ -226,6 +226,11 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     }
   }
 
+  // ── Who has not got a message yet ────────────────────────────────
+  const waitsFor = computed(
+    () => rooms.stateOf(ctx.sessionId.value, channel.value)?.waits_for || {},
+  )
+
   // ── Who joined and left ──────────────────────────────────────────
   const comings = computed(() => {
     const known = (ctx.instance.value?.channels || []).find((c) => c.name === channel.value)
@@ -342,6 +347,8 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     /** The members that read `row` later, where that is said. */
     laterOf: (row) => later.value.get(messageId(row)) || [],
     readNow,
+    /** The machines that are away and get `row` once they are back. */
+    machinesWithout: (row) => waitsFor.value[messageId(row)] || [],
     readHere,
     comings,
     firstFromServer,

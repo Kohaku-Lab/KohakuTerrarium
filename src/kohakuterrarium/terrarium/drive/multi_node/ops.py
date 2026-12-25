@@ -37,8 +37,14 @@ from kohakuterrarium.terrarium.drive.service.wire import (
     DriveRuntimeStatus,
     DriveView,
 )
-from kohakuterrarium.terrarium.multi_node.asking import ask_each
-from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.channels.reading import (
+    ask_members,
+    cluster_members_for,
+)
+from kohakuterrarium.terrarium.multi_node.soon import ask_soon
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class MultiNodeDriveServiceMixin:
@@ -56,7 +62,8 @@ class MultiNodeDriveServiceMixin:
         """The part of a graph a creature is in; without one, the part of that name."""
         parts = await self._parts_of(graph_id)
         if len(parts) > 1 and creature_id is not None:
-            for node_id, part_id in parts:
+            home = self.home_of(creature_id)
+            for node_id, part_id in sorted(parts, key=lambda part: part[0] != home):
                 found = await self.service_for(node_id).get_creature_info(creature_id)
                 if found is not None and found.graph_id == part_id:
                     return node_id, part_id
@@ -87,33 +94,33 @@ class MultiNodeDriveServiceMixin:
         include_terminal: bool = True,
         is_privileged: bool = False,
     ) -> tuple[DriveView, ...]:
-        def call(svc: Any) -> Any:
-            return svc.list_drives(
-                actor=actor,
-                graph_id=graph_id,
-                statuses=statuses,
-                kinds=kinds,
-                assignee_creature_id=assignee_creature_id,
-                owner=owner,
-                include_terminal=include_terminal,
-                is_privileged=is_privileged,
-            )
+        asked = {
+            "actor": actor,
+            "statuses": statuses,
+            "kinds": kinds,
+            "assignee_creature_id": assignee_creature_id,
+            "owner": owner,
+            "include_terminal": include_terminal,
+            "is_privileged": is_privileged,
+        }
+        what = ("drives", *map(repr, asked.values()))
+
+        def call(svc: Any, graph_id: str | None = graph_id) -> Any:
+            return svc.list_drives(graph_id=graph_id, **asked)
 
         if graph_id is not None:
             if members := cluster_members_for(self, graph_id):
                 views = []
                 seen: set[str] = set()
-                for node_id, member_graph_id in members:
-                    rows = await self.service_for(node_id).list_drives(
-                        actor=actor,
-                        graph_id=member_graph_id,
-                        statuses=statuses,
-                        kinds=kinds,
-                        assignee_creature_id=assignee_creature_id,
-                        owner=owner,
-                        include_terminal=include_terminal,
-                        is_privileged=is_privileged,
-                    )
+                answers = await ask_members(
+                    self, members, what, lambda svc, sid: call(svc, graph_id=sid)
+                )
+                if all(isinstance(rows, BaseException) for _part, rows in answers):
+                    raise answers[0][1]
+                for part, rows in answers:
+                    if isinstance(rows, BaseException):
+                        logger.info("Drives not listed", part=part, error=str(rows))
+                        continue
                     for view in rows:
                         if view.record.drive_id not in seen:
                             seen.add(view.record.drive_id)
@@ -123,17 +130,8 @@ class MultiNodeDriveServiceMixin:
                 node_id = await self._resolve_graph_home(graph_id)
             except KeyError:
                 return ()
-            return await self.service_for(node_id).list_drives(
-                actor=actor,
-                graph_id=graph_id,
-                statuses=statuses,
-                kinds=kinds,
-                assignee_creature_id=assignee_creature_id,
-                owner=owner,
-                include_terminal=include_terminal,
-                is_privileged=is_privileged,
-            )
-        return await fanout_list_views(self, call)
+            return await call(self.service_for(node_id))
+        return await fanout_list_views(self, call, what)
 
     async def assert_drive_in_graph(
         self,
@@ -213,9 +211,12 @@ class MultiNodeDriveServiceMixin:
         counts: dict[str, int] = {}
         registrations: list[dict[str, Any]] = []
         seen_regs: set[str] = set()
-        for _node_id, status in await ask_each(
-            (node_id, svc.drive_runtime_status())
-            for node_id, svc in self._remotes.items()
+        for _node_id, status in await ask_soon(
+            self,
+            [
+                (node_id, "drive status", svc.drive_runtime_status)
+                for node_id, svc in self._remotes.items()
+            ],
         ):
             if isinstance(status, BaseException):
                 continue
@@ -241,9 +242,12 @@ class MultiNodeDriveServiceMixin:
     async def list_drive_registrations(self) -> tuple[dict[str, Any], ...]:
         merged: list[dict[str, Any]] = []
         seen: set[str] = set()
-        for _node_id, regs in await ask_each(
-            (node_id, svc.list_drive_registrations())
-            for node_id, svc in self._remotes.items()
+        for _node_id, regs in await ask_soon(
+            self,
+            [
+                (node_id, "drive registrations", svc.list_drive_registrations)
+                for node_id, svc in self._remotes.items()
+            ],
         ):
             if isinstance(regs, BaseException):
                 continue

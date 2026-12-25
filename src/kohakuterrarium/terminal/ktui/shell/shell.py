@@ -21,7 +21,7 @@ from kohakutui import App, Event
 from kohakutui.ui import Button, Card, Component, Composer, Node, Stack
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
-from kohakuterrarium.terminal.ktui.remote.absence import absence_of
+from kohakuterrarium.terminal.ktui.remote.absence import absence_of, machine_of
 from kohakuterrarium.terminal.ktui.around.gems.gems import Gems
 from kohakuterrarium.terminal.ktui.around.kt import Kt
 from kohakuterrarium.terminal.ktui.around.looks import Pictures
@@ -773,6 +773,8 @@ class KtuiShell(ShellInput):
         if self.mode == "fullscreen" and is_narrow(self.size[0]):
             # the tabs above the input name it
             name = ""
+        if channel is None and (machine := machine_of(self.focused.creature)):
+            name = f"{name} · {machine}" if name else machine
         if channel is not None:
             if channel.answering is not None:
                 name = f"{name} ↳ {called(channel.answering)}".strip()

@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
+from kohakuterrarium.terrarium.multi_node.routing import graph_there
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -37,8 +38,8 @@ async def session_channel_observer(
 
     # Validate cluster-wide existence first so a missing session produces an
     # explicit error instead of an indefinitely idle subscription.
-    graph = await service.get_graph(session_id)
-    if graph is None:
+    graph_id = await graph_there(service, session_id)
+    if graph_id is None:
         try:
             await websocket.send_json(
                 {"type": "error", "content": f"session {session_id!r} not found"}
@@ -50,7 +51,7 @@ async def session_channel_observer(
 
     flt = EventFilter(
         kinds={EventKind.CHANNEL_MESSAGE},
-        graph_ids={graph.graph_id},
+        graph_ids={graph_id},
     )
     try:
         async for event in service.subscribe(flt):

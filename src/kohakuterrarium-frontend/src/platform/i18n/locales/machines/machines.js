@@ -69,6 +69,7 @@ export default {
     "machine.takeover.onReturn":
       "When {machine} returns, its copy stops; what it did alone becomes a branch of this session.",
     "machine.status.online": "connected",
+    "machine.lastKnown": "last known",
     "machine.status.silent": "does not answer",
     "machine.status.unknown": "unknown",
     "machine.copy.chip": "kept from {machine}",
@@ -159,6 +160,7 @@ export default {
     "machine.takeover.onReturn":
       "{machine} 回來後，它那一份會停止；它獨自做過的事會成為這個工作階段的一個分支。",
     "machine.status.online": "已連線",
+    "machine.lastKnown": "上次得知的狀態",
     "machine.status.silent": "沒有回應",
     "machine.status.unknown": "未知",
     "machine.copy.chip": "保留自 {machine}",
@@ -247,6 +249,7 @@ export default {
     "machine.takeover.onReturn":
       "{machine} 回来后，它那一份会停止；它独自做过的事会成为这个会话的一个分支。",
     "machine.status.online": "已连接",
+    "machine.lastKnown": "上次得知的状态",
     "machine.status.silent": "没有回应",
     "machine.status.unknown": "未知",
     "machine.copy.chip": "保留自 {machine}",
@@ -344,6 +347,7 @@ export default {
     "machine.takeover.onReturn":
       "{machine} が戻ると、そちらのコピーは停止し、単独で行った分はこのセッションの分岐になります。",
     "machine.status.online": "接続中",
+    "machine.lastKnown": "前回の情報",
     "machine.status.silent": "応答なし",
     "machine.status.unknown": "不明",
     "machine.copy.chip": "{machine} の分",
@@ -445,6 +449,7 @@ export default {
     "machine.takeover.onReturn":
       "{machine}이(가) 돌아오면 그쪽 사본은 멈추고, 혼자 한 일은 이 세션의 분기가 됩니다.",
     "machine.status.online": "연결됨",
+    "machine.lastKnown": "마지막으로 확인된 상태",
     "machine.status.silent": "응답 없음",
     "machine.status.unknown": "알 수 없음",
     "machine.copy.chip": "{machine}에서 보존",
@@ -548,6 +553,7 @@ export default {
     "machine.takeover.onReturn":
       "Kommt {machine} zurück, wird ihre Kopie angehalten; was sie allein getan hat, wird ein Zweig dieser Sitzung.",
     "machine.status.online": "verbunden",
+    "machine.lastKnown": "zuletzt bekannt",
     "machine.status.silent": "antwortet nicht",
     "machine.status.unknown": "unbekannt",
     "machine.copy.chip": "von {machine} behalten",

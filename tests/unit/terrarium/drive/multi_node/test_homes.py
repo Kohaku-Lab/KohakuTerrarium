@@ -306,7 +306,7 @@ class TestRouteDriveWrite:
         assert svc._drive_routes.last_drive_home("d1") == "A"
 
         # a list fan-out sees d1 on B; it must NOT rewrite active/sticky to B
-        await fanout_list_views(svc, lambda s: s.list_drives())
+        await fanout_list_views(svc, lambda s: s.list_drives(), "drives")
         assert svc._drive_routes.get_drive_home("d1") is None  # active NOT B
         assert svc._drive_routes.last_drive_home("d1") == "A"  # sticky stays A
 
@@ -338,7 +338,7 @@ class TestFanoutListViews:
         svc = _FakeService()
         svc.add("A", {"d1": _view("d1")})
         svc.add("B", {"d2": _view("d2")})
-        views = await fanout_list_views(svc, lambda s: s.list_drives())
+        views = await fanout_list_views(svc, lambda s: s.list_drives(), "drives")
         ids = sorted(v.record.drive_id for v in views)
         assert ids == ["d1", "d2"]
         # cache warmed by the fan-out
@@ -350,7 +350,7 @@ class TestFanoutListViews:
         svc.add("A", {"d1": _view("d1")})
         svc.add("B", {"d1": _view("d1")})
         with pytest.raises(DriveRouteIntegrityError):
-            await fanout_list_views(svc, lambda s: s.list_drives())
+            await fanout_list_views(svc, lambda s: s.list_drives(), "drives")
 
     async def test_duplicate_home_fanout_leaves_no_trusted_route(self):
         # R3b: collection must fully validate BEFORE any cache mutation. Pre-fix
@@ -363,7 +363,7 @@ class TestFanoutListViews:
         svc.add("B", {"d1": _view("d1")})
 
         with pytest.raises(DriveRouteIntegrityError):
-            await fanout_list_views(svc, lambda s: s.list_drives())
+            await fanout_list_views(svc, lambda s: s.list_drives(), "drives")
 
         # The duplicated Drive is NOT cached: active stays None (pre-fix it was A),
         # and the sticky last-home never learned A either.
@@ -395,7 +395,7 @@ class TestFanoutListViews:
         assert svc._drive_routes.get_drive_home("d1") == "A"
 
         with pytest.raises(DriveRouteIntegrityError):
-            await fanout_list_views(svc, lambda s: s.list_drives())
+            await fanout_list_views(svc, lambda s: s.list_drives(), "drives")
 
         # The pre-warmed route is cleared and the id quarantined (pre-fix: stays A).
         assert svc._drive_routes.get_drive_home("d1") is None
@@ -422,5 +422,5 @@ class TestFanoutListViews:
             raise RuntimeError("worker down")
 
         broken.list_drives = boom
-        views = await fanout_list_views(svc, lambda s: s.list_drives())
+        views = await fanout_list_views(svc, lambda s: s.list_drives(), "drives")
         assert [v.record.drive_id for v in views] == ["d1"]

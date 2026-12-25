@@ -275,7 +275,7 @@ def _home(parts: list[Row]) -> Row | None:
         parts,
         key=lambda one: (
             str(one.get("node_id") or "") not in ("", "_host"),
-            str(one.get("created_at") or "~"),
+            _began(one),
         ),
         default=None,
     )
@@ -284,9 +284,17 @@ def _home(parts: list[Row]) -> Row | None:
 def _gives_place(
     name: str, by_name: Mapping[str, Row], teams: Mapping[str, tuple[str, ...]]
 ) -> bool:
-    """Whether its folder is one of its listed row; of a team only that of its home."""
+    """Whether its folder is one of its listed row: of a team that of its home, and those
+    in which a part began before the home did."""
     team = teams.get(name)
-    return team is None or _home([by_name[one] for one in team]) is by_name[name]
+    if team is None:
+        return True
+    row, home = by_name[name], _home([by_name[one] for one in team])
+    return row is home or _began(row) < _began(home)
+
+
+def _began(row: Row) -> str:
+    return str(row.get("created_at") or "~")
 
 
 def _place_of(row: Row) -> Place:

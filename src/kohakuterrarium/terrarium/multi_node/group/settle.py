@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.multi_node.channels.replication import (
 )
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, is_there
+from kohakuterrarium.terrarium.multi_node.soon import list_now
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     Bridge,
@@ -61,12 +62,13 @@ async def settle(
     old: Collection[Part],
     changed: Iterable[str],
     held: dict[str, str] | None = None,
+    needed: Collection[str] | None = None,
 ) -> Settled:
     """Adjust links and subscriptions after a change.
 
     ``old`` are the parts before it, ``changed`` the graph ids it left on the
     machines where it happened. ``held`` are the member groups from before it, when
-    ``old`` was not one team.
+    ``old`` was not one team. ``needed`` is as for :func:`gather_parts`.
     """
     old = as_known(service, old)
     held = joined_graph(old).member_groups if held is None else held
@@ -74,7 +76,7 @@ async def settle(
     known = before.keys()
     parts = [
         part if is_there(part) else _as_before(part, before.get(part["graph_id"]))
-        for part in await gather_parts(service, known | set(changed))
+        for part in await gather_parts(service, known | set(changed), needed=needed)
     ]
     found = {part["graph_id"] for part in parts}
     parts += [
@@ -89,7 +91,13 @@ async def settle(
         settled.failures += await _join(service, group)
     await _drop_subscriptions(service, old, settled)
     gone = known - {part["graph_id"] for part in parts}
-    forget_graphs(service, gone - service._record.removed_creatures.graphs())
+    gone -= service._record.removed_creatures.graphs()
+    forget_graphs(service, gone)
+    # Whoever still knows such a part by its id is led to the rest of the team.
+    left = max(settled.groups, key=len, default=[])
+    if there := [part["graph_id"] for part in left if is_there(part)]:
+        for graph_id in gone:
+            service._record.went_on.setdefault(graph_id, min(there))
     return settled
 
 
@@ -100,18 +108,21 @@ async def change_and_settle(
 ) -> T:
     """Carry out a change of the teams of ``creature_ids`` on their machines.
 
-    The links between the machines follow when it splits or merges their graphs.
+    The links between the machines follow when it splits or merges their graphs. The
+    machines of those creatures are waited for; others are taken as known when late.
     """
     if not (service._cluster_links or service._record.links):
         return await change()
     old = await _teams_of(service, creature_ids)
-    if len({part["machine"] for part in old}) < 2:
+    machines = {part["machine"] for part in old}
+    if len(machines) < 2:
         return await change()
     done = await change()
     members = {c["creature_id"] for part in old for c in part["creatures"]}
-    listed = await service.list_creatures(nodes={part["machine"] for part in old})
+    needed = _machines_of(service, creature_ids)
+    listed = await list_now(service, machines, needed)
     changed = {one.graph_id for one in listed if one.creature_id in members}
-    for failure in (await settle(service, old, changed)).failures:
+    for failure in (await settle(service, old, changed, needed=needed)).failures:
         logger.warning("a channel between machines is not heard", reason=failure)
     return done
 
@@ -142,14 +153,28 @@ async def _teams_of(
         info = await service.get_creature_info(creature_id)
         if info is not None:
             graphs |= service._record.team_of(service, info.graph_id)
-    return as_known(service, await gather_parts(service, graphs))
+    needed = _machines_of(service, creature_ids)
+    return as_known(service, await gather_parts(service, graphs, needed=needed))
+
+
+def _machines_of(
+    service: "MultiNodeTerrariumService", creature_ids: Collection[str]
+) -> set[str]:
+    return {home for one in creature_ids if (home := service.home_of(one))}
 
 
 async def join_channels(
-    service: "MultiNodeTerrariumService", graph_ids: Iterable[str]
+    service: "MultiNodeTerrariumService",
+    graph_ids: Iterable[str],
+    needed: Collection[str] | None = None,
 ) -> None:
-    """Have the parts of one team hear each other on the channels they share."""
-    for failure in await _join(service, await gather_parts(service, graph_ids)):
+    """Have the parts of one team hear each other on the channels they share.
+
+    ``needed`` is as for :func:`gather_parts`; one that is late hears the others, and
+    they it, once it answers.
+    """
+    parts = await gather_parts(service, graph_ids, needed=needed)
+    for failure in await _join(service, parts):
         logger.warning("a channel of a team is not heard", reason=failure)
 
 

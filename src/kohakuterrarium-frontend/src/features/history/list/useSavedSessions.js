@@ -102,12 +102,11 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     }),
   )
   const filtered = computed(() => !!search.value.trim())
-  /** Whether the whole list of a project is shown in which teams of others work. */
-  const teamsHere = computed(
-    () =>
-      !filtered.value &&
-      !narrowing.narrowed.value &&
-      conversations.teamsIn(project.value).length > 0,
+  /** The teams of others that work in a project, while its whole list is shown. */
+  const teamsHere = computed(() =>
+    filtered.value || narrowing.narrowed.value
+      ? []
+      : conversations.teamsIn(project.value, sessions.value),
   )
   const sorts = computed(() => (filtered.value ? [...SORTS, BEST] : SORTS))
   const size = computed(() => (endless && grouped.value ? WHOLE : PAGE))

@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import re
 from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import MISSING, Field, asdict, dataclass, field, fields
@@ -20,6 +21,8 @@ WHOSE = "creature"
 TEAMS = "terrariums"
 # In place of the reason of a generation: the user made a team one creature again.
 ONE_AGAIN = "one creature again"
+# So many folders on other machines are known as those of one creature.
+MOST_SENT = 50
 # What a file says of one creature, without what is empty; and which state it is in.
 Row = dict[str, Any]
 Stamp = tuple[int, int, int] | None
@@ -75,6 +78,8 @@ class Raised:
     went_into: str = ""
     # Which picture stands for it, by ""; in a team for each member by its name.
     looks: dict[str, str] = field(default_factory=dict)
+    # The folders its files went to other machines in, the newest last.
+    sent_as: list[str] = field(default_factory=list)
     # Of a team: the folder of the creature it grew from, and the generation that one
     # was in then.
     grown_from: str = ""
@@ -167,6 +172,21 @@ class Records:
         if self.of(folder).moved_to:  # Another creature had the name before.
             self.forget(folder)
         self.of(folder).looks[name] = look
+
+    def went_out(self, folder: str | Path, name: str) -> bool:
+        """Note that what is raised in ``folder`` is in a folder ``name`` on another
+        machine; whether that is new."""
+        one = self._known.get(folder_key(folder))
+        if one is None or name in one.sent_as:
+            return False
+        one.sent_as = [*one.sent_as, name][-MOST_SENT:]
+        return True
+
+    def sent_from(self, place: str) -> Path | None:
+        """The folder here that ``place`` of another machine is a copy of."""
+        parts = set(re.split(r"[\\/]", place))
+        found = (one for one in self._known.values() if parts & {*one.sent_as})
+        return next((Path(one.folder) for one in found), None)
 
     def rename(self, old: str | Path, new: str | Path) -> Raised:
         """The record goes along to ``new``; ``old`` says where it went."""

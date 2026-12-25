@@ -1109,6 +1109,7 @@ export default {
 
   // ─── Cluster (lab-host 多节点界面) ──────────────────────────────
   "cluster.pill.sites": ({ n }) => `LAB · ${n} 台机器`,
+  "cluster.pill.away": ({ n }) => `LAB · ${n} 台不在线`,
   "cluster.pill.tooltip": ({ n }) => `已连接 ${n} 台机器 — 点击查看详情`,
   "cluster.popover.title": "已连接的机器",
   "cluster.popover.close": "关闭",

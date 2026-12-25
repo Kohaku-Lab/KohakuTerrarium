@@ -4,11 +4,13 @@ A caller names the creature, the graph or the node the call belongs to. On one
 machine the call is a plain function call; a multi-node service finds the node.
 """
 
-import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
+from functools import partial
 from typing import Any, Protocol
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
+from kohakuterrarium.terrarium.multi_node.soon import ask_soon
 from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.terrarium.service.node.jobs import (
     MAX_WAIT_SECONDS,
@@ -76,9 +78,17 @@ class NodeCallsProtocol(Protocol):
     async def cancel_job(self, job_id: str) -> dict[str, Any]: ...
 
     async def node_call_each(
-        self, name: str, args: dict[str, Any] | None = None, *, timeout: float = 5.0
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        nodes: Collection[str] | None = None,
+        timeout: float = 5.0,
+        soon: bool = False,
     ) -> dict[str, Any]:
-        """Ask every node; the answers by node, without the nodes that gave none."""
+        """Ask every node, or ``nodes``; the answers by node, without the nodes that
+        gave none. With ``soon``, for what is only read, a late node is there with what
+        it said last."""
         ...
 
 
@@ -213,7 +223,13 @@ class LocalNodeCallsMixin(OwnJobsMixin):
         return await LocalNodeStream.open(stream_handler(name), self, dict(args or {}))
 
     async def node_call_each(
-        self, name: str, args: dict[str, Any] | None = None, *, timeout: float = 5.0
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        nodes: Collection[str] | None = None,
+        timeout: float = 5.0,
+        soon: bool = False,
     ) -> dict[str, Any]:
         return {self._node_id: await self.node_call(name, args)}
 
@@ -230,7 +246,13 @@ class RemoteNodeCallsMixin:
     files_node: str | None = None
 
     async def node_call_each(
-        self, name: str, args: dict[str, Any] | None = None, *, timeout: float = 5.0
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        nodes: Collection[str] | None = None,
+        timeout: float = 5.0,
+        soon: bool = False,
     ) -> dict[str, Any]:
         answer = await self.node_call(name, args, timeout=timeout)
         return {self._target_node: answer}
@@ -334,19 +356,30 @@ class MultiNodeCallsMixin:
         return self.node_id if self.node_id in self._remotes else None
 
     async def node_call_each(
-        self, name: str, args: dict[str, Any] | None = None, *, timeout: float = 5.0
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        nodes: Collection[str] | None = None,
+        timeout: float = 5.0,
+        soon: bool = False,
     ) -> dict[str, Any]:
-        nodes = tuple(self._remotes)
-        answers = await asyncio.gather(
-            *(self.node_call(name, args, node=node, timeout=timeout) for node in nodes),
-            return_exceptions=True,
-        )
-        for node, answer in zip(nodes, answers):
+        asked = {
+            node: partial(self.node_call, name, args, node=node, timeout=timeout)
+            for node in self._remotes
+            if nodes is None or node in nodes
+        }
+        if soon:
+            what = (name, repr(args))
+            answers = await ask_soon(self, [(n, what, ask) for n, ask in asked.items()])
+        else:
+            answers = await ask_each((node, ask()) for node, ask in asked.items())
+        for node, answer in answers:
             if isinstance(answer, BaseException):
                 logger.debug("node did not answer", node=node, error=str(answer))
         return {
             node: answer
-            for node, answer in zip(nodes, answers)
+            for node, answer in answers
             if not isinstance(answer, BaseException)
         }
 

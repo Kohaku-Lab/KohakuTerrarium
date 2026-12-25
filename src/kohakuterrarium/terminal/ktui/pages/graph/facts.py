@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any
 import kohakuterrarium.terminal.ktui.frame.data as data
 from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.llm.cost import add_cost, no_cost
-from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.terminal.ktui.format import clock, headed, one_line, tokens
 from kohakuterrarium.terminal.ktui.guests import guest_of
 from kohakuterrarium.terminal.ktui.history.spent import money
@@ -19,7 +18,7 @@ from kohakuterrarium.terminal.ktui.pages.graph.picture import state
 from kohakuterrarium.terminal.ktui.pages.graph.team import LISTEN, SEND, Spot, Team
 from kohakuterrarium.terminal.ktui.pages.sections import Section
 from kohakuterrarium.terminal.ktui.pages.work.memory import notes_in
-from kohakuterrarium.terminal.ktui.remote.absence import absence_of
+from kohakuterrarium.terminal.ktui.remote.absence import absence_of, machine_of
 from kohakuterrarium.terminal.ktui.words import many, say
 
 if TYPE_CHECKING:
@@ -221,8 +220,8 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
 
 def _machine(entry: Any) -> Rows:
     """Where it runs, when that is not the server itself."""
-    home = getattr(entry.creature, "home", HOST_NODE)
-    return [] if home == HOST_NODE else [(say("machine"), home)]
+    machine = machine_of(entry.creature)
+    return [(say("machine"), machine)] if machine else []
 
 
 def _wired(team: Team, cid: str) -> Rows:

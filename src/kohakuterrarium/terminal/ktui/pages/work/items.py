@@ -7,6 +7,7 @@ from kohakuterrarium.terminal.rich.dialogs.drive.format import TERMINAL_STATUSES
 from kohakuterrarium.terrarium.drive.words import said_change
 from kohakuterrarium.terminal.ktui.format import clock, one_line, waited
 from kohakuterrarium.terminal.ktui.pages.work.memory import day_of, notes_in
+from kohakuterrarium.terminal.ktui.remote.absence import MARK as AWAY, absence_of
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
@@ -91,17 +92,19 @@ def running(shell: "KtuiShell", of: str = "") -> list[Entry]:
     for cid, entry in shell.entries.items():
         if of and cid != of:
             continue
+        away = absence_of(entry.creature) is not None
         for job in entry.view.jobs.values():
             if job.asks:
                 continue
             agent = job.kind == "subagent"
             made = Entry(
                 name=job.name,
-                about=one_line(job.told or job.detail, 120),
-                kind=clock(job.so_far()),
+                about=one_line(job.detail if away else job.told or job.detail, 120),
+                # nobody knows how long it runs there, or whether it still does
+                kind=say("away") if away else clock(job.so_far()),
                 action=f"{'trace' if agent else 'job'}:{cid}:{job.job_id}",
-                icon="◆" if agent else WORKS,
-                tone="running",
+                icon=AWAY if away else "◆" if agent else WORKS,
+                tone="muted" if away else "running",
             )
             found.append((job.started, made))
     return [made for _, made in sorted(found, key=lambda f: f[0])]

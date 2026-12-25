@@ -11,6 +11,7 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.looks import named
 from kohakuterrarium.packages.installed.at_fault import package_at
 from kohakuterrarium.packages.locations import is_local_project
+from kohakuterrarium.packages.resolve import package_ref
 from kohakuterrarium.studio.editors.yaml.creature import (
     load_creature_file,
     save_creature_merged,
@@ -79,8 +80,50 @@ async def pick_face(engine: Any, creature: Any, look: str) -> None:
     records = await records_of(engine)
     if not look or (own := await _own_folder(records, creature)) is None:
         return
-    home, name = _home_of(creature), creature.name
-    limits = limits_of(creature)
+    member = _home_of(creature), own, creature.name
+    await _keep(engine, *member, look, limits_of(creature), besides=creature)
+
+
+def made_of(creature: Any) -> str:
+    """What the creature is made of, as another machine can find it: the reference into
+    a package, else the folder here (requires blocking)."""
+    if (home := _home_of(creature)) is None:
+        return ""
+    ref = package_ref(home)
+    return ref if ref and ref.partition("/")[0] != "@" else str(home)
+
+
+async def picked_there(engine: Any, place: str, name: str, look: str) -> None:
+    """As :func:`pick_face`, for the creature ``name`` of another machine that is made of
+    ``place``, see :func:`made_of`."""
+    records = await records_of(engine)
+    if place.startswith("@"):
+        found = await asyncio.to_thread(own_folder, place, Path())
+    else:
+        found = records.sent_from(place)
+    home = found.parent if found and found.is_file() else found
+    if not look or home is None:
+        return
+    own = home
+    if (recipe := recipe_file(home)).is_file():
+        team = await asyncio.to_thread(lambda: members_in(read_recipe(recipe), home))
+        own = next((one.folder for one in team if one.name == name), None) or home
+    if own := next((one for one in (own, home) if records.look(one)), None):
+        await _keep(engine, home, own, name, look, None)
+
+
+async def _keep(
+    engine: Any,
+    home: Path,
+    own: Path,
+    name: str,
+    look: str,
+    limits: Limits | None,
+    besides: Any = None,
+) -> None:
+    """Keep the picture for the creature in ``own``, or for the member ``name`` of the team
+    in ``home``; everybody else made of the same wears it, ``besides`` does already."""
+    records = await records_of(engine)
     try:
         twice = await asyncio.to_thread(_is_twice, home, own)
         written = await asyncio.to_thread(
@@ -95,7 +138,7 @@ async def pick_face(engine: Any, creature: Any, look: str) -> None:
         return
     if home != own:
         records.keep_look(home, look, name)
-    await change_faces(engine, {} if twice else {own: look}, besides=creature)
+    await change_faces(engine, {} if twice else {own: look}, besides=besides)
 
 
 def _is_twice(home: Path, own: Path) -> bool:
@@ -170,4 +213,12 @@ def _others(creatures: Iterable[Any], besides: Any) -> list[Any]:
     return [one for one in creatures if one is not besides]
 
 
-__all__ = ["change_faces", "face_of", "faces_given", "pick_face", "records_of"]
+__all__ = [
+    "change_faces",
+    "face_of",
+    "faces_given",
+    "made_of",
+    "pick_face",
+    "picked_there",
+    "records_of",
+]

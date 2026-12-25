@@ -54,9 +54,17 @@ export const useConversationsStore = defineStore("conversations", {
     liveRows: (state) => state.rows.filter((row) => row.is_live),
     /** Without the sessions a Gem lives in, whose own row stands for those. */
     ownRows: (state) => state.rows.filter((row) => !row.kept_by),
-    /** The teams that have creatures at work in a project other than their own. */
-    teamsIn: (state) => (projectId) =>
-      state.rows.filter((row) => !row.kept_by && row.also_in?.includes(projectId)),
+    /** The teams that have creatures at work in a project other than their own, without those among its `listed` sessions. */
+    teamsIn:
+      (state) =>
+      (projectId, listed = []) => {
+        const names = new Set(
+          listed.flatMap((one) => [one, ...(one.parts || [])]).map((one) => one.name),
+        )
+        return state.rows.filter(
+          (row) => !row.kept_by && row.also_in?.includes(projectId) && !names.has(row.saved_name),
+        )
+      },
     ownLiveRows: (state) => state.rows.filter((row) => row.is_live && !row.kept_by),
     keptRuntimeIds: (state) =>
       new Set(state.rows.filter((row) => row.is_live && row.kept_by).map((row) => row.runtime_id)),
@@ -469,6 +477,7 @@ function mapConversation(data, hostScope) {
     return_failed: data.return_failed || [],
     stopped_drives: data.stopped_drives || [],
     parts_away: data.parts_away || [],
+    last_known: data.last_known || [],
     cut_off: data.cut_off || [],
     pwd_change_pending: Boolean(data.pwd_change_pending),
     pwd_change_error: data.pwd_change_error || null,

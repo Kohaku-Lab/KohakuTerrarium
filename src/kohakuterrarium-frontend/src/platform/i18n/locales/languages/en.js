@@ -1192,6 +1192,7 @@ export default {
 
   // ─── Cluster (lab-host multi-node UI surface) ───────────────────
   "cluster.pill.sites": ({ n }) => `LAB · ${n} machine${n === 1 ? "" : "s"}`,
+  "cluster.pill.away": ({ n }) => `LAB · ${n} away`,
   "cluster.pill.tooltip": ({ n }) =>
     `${n} machine${n === 1 ? "" : "s"} connected to this lab — click for details`,
   "cluster.popover.title": "Connected machines",

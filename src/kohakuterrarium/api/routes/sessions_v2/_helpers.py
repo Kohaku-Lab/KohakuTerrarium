@@ -1,8 +1,10 @@
 """Resolve display names to canonical creature identifiers for session routes."""
 
+from functools import partial
+
 from fastapi import HTTPException
 
-from kohakuterrarium.studio.attach.session_creature import earlier_names
+from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_creature
 from kohakuterrarium.studio.persistence.artifacts.kept_copy import KeptCopy, kept_copy
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import (
@@ -60,7 +62,8 @@ async def resolve_creature_id(
     try:
         if session_id:
             scope = record_of(service).team_of(service, session_id)
-            creatures = await creatures_in(service, scope)
+            called = partial(pick_creature, name_or_id=name_or_id)
+            creatures = await creatures_in(service, scope, called)
         else:
             creatures = await creatures_called(service, name_or_id)
     except Exception as exc:  # noqa: BLE001 — all service failures map to 503

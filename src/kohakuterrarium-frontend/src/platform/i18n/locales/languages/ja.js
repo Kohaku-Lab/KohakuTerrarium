@@ -1156,6 +1156,7 @@ export default {
 
   // ─── Cluster (lab-host マルチノード UI) ──────────────────────────
   "cluster.pill.sites": ({ n }) => `LAB · マシン ${n} 台`,
+  "cluster.pill.away": ({ n }) => `LAB · ${n} 台が未接続`,
   "cluster.pill.tooltip": ({ n }) => `マシン ${n} 台が接続中 — クリックで詳細`,
   "cluster.popover.title": "接続中のマシン",
   "cluster.popover.close": "閉じる",

@@ -27,6 +27,8 @@ export const useAuditStore = defineStore("audit", {
     host: "",
     findings: [],
     silent: [],
+    /** Machines whose answer is still on its way. */
+    coming: [],
     /** Keys of lasting findings that were not there at the last look. */
     fresh: [],
   }),
@@ -34,9 +36,9 @@ export const useAuditStore = defineStore("audit", {
   actions: {
     async load() {
       const host = useHostsStore().activeHostId || "_same_origin"
-      const { findings, silent } = await auditAPI.read()
+      const { findings, silent, coming = [] } = await auditAPI.read()
       if (host !== (useHostsStore().activeHostId || "_same_origin")) return
-      Object.assign(this, { host, findings, silent })
+      Object.assign(this, { host, findings, silent, coming })
       this._compare()
     },
 
