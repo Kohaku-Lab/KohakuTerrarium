@@ -29,6 +29,7 @@ from kohakuterrarium.session.building import (
 from kohakuterrarium.session.given import GIVEN_KEY, given_by
 from kohakuterrarium.session.machines.holder import MACHINE_KEYS
 from kohakuterrarium.session.migrations import path_for_version
+from kohakuterrarium.session.pearls.record import EVENT_TYPE, PAGE_RENDERER
 from kohakuterrarium.session.repair.damage import damaged_error, shows_damage
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.run_sync.leave_out import copy_for_others
@@ -43,12 +44,18 @@ from kohakuterrarium.session.store.records.artifacts import (
 from kohakuterrarium.session.store.records.secret_rows import MOVED_KEY, is_secret_row
 from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
 from kohakuterrarium.session.store.workspace_move import commit_workspace_move
-from kohakuterrarium.session.vault.io import key_text, scan_keys
+from kohakuterrarium.session.vault.io import (
+    key_text,
+    read_prefix,
+    scan_keys,
+    write_rows,
+)
 from kohakuterrarium.session.written_by import sign
 from kohakuterrarium.studio.persistence.giving.config import (
     config_for_others,
     without_key_names,
 )
+from kohakuterrarium.studio.persistence.giving.files import data_with_places
 from kohakuterrarium.studio.persistence.known_as import title_in
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
@@ -116,6 +123,7 @@ def give_session(
     *,
     writer: str = "",
     files: Mapping[str, bytes | Path] | None = None,
+    places: Mapping[str, Mapping[str, str]] | None = None,
 ) -> Copy:
     """Copy the session at ``source`` for ``to``.
 
@@ -123,11 +131,12 @@ def give_session(
     Drives or who else was in it. What its user wrote has the name ``writer`` there, or
     ``by`` when they are the same. The files of the folder it worked in stay: its
     creatures go on in the work folder of ``to`` and read so. Only ``files``, artifacts
-    by their names, come along beside its own.
+    by their names, come along beside its own; ``places`` says for each creature how the
+    data of its pages names them.
     """
     source = current_file(source)
     try:
-        return _give_session(source, to, by, writer or by, files or {})
+        return _give_session(source, to, by, writer or by, files or {}, places or {})
     except Exception as exc:
         if shows_damage(exc):
             raise damaged_error(source) from exc
@@ -140,12 +149,13 @@ def _give_session(
     by: str,
     writer: str,
     files: Mapping[str, bytes | Path],
+    places: Mapping[str, Mapping[str, str]],
 ) -> Copy:
     name = normalize_session_stem(source)
     with ExitStack() as cleanup, being_made(to.sessions, name) as made:
         copy = copy_for_others(source)
         cleanup.callback(discard, copy)
-        names, turns = _copy_conversation(copy, made, writer)
+        names, turns = _copy_conversation(copy, made, writer, places)
         names.add(artifacts_folder(source).name.removesuffix(".artifacts"))
         given = _make_own(made, given_by(by, "session", names, turns), writer, to)
         beside = Path(f"{made}.coming")
@@ -206,7 +216,7 @@ def _on_their_way(_folder: str, names: list[str]) -> set[str]:
 
 
 def _copy_conversation(
-    copy: Path, made: Path, writer: str
+    copy: Path, made: Path, writer: str, places: Mapping[str, Mapping[str, str]]
 ) -> tuple[set[str], dict[str, dict[str, Any]]]:
     """Write all that was said in ``copy`` to ``made``, with ``writer`` for the user.
 
@@ -222,11 +232,46 @@ def _copy_conversation(
             raise InvalidRequestError("Nothing was said in this session yet.")
         child = store.fork(str(made), at_event_id=last)
         try:
+            if places:
+                _name_places(child, places)
             return names, sign(child, writer)
         finally:
             child.close(update_status=False)
     finally:
         store.close(update_status=False)
+
+
+def _name_places(store: Any, places: Mapping[str, Mapping[str, str]]) -> None:
+    """Write the ``places`` of pictures into the data of the pages of each creature."""
+    changed = []
+    for key, event in read_prefix(store.events, what="page to give"):
+        if named := places.get(key_text(key).rpartition(":")[0]):
+            if (told := _page_with(event, named)) != event:
+                changed.append((key, told))
+    write_rows(store.events, changed, what="given page")
+
+
+def _page_with(event: dict[str, Any], places: Mapping[str, str]) -> dict[str, Any]:
+    """``event`` with the ``places``, if it is a version of a page or shows one."""
+    match event:
+        case {"type": kind, "data": data} if kind == EVENT_TYPE:
+            return {**event, "data": data_with_places(data, places)}
+        case {
+            "type": "widget",
+            "renderer": renderer,
+            "spec": {"data": data} as spec,
+        } if (
+            renderer == PAGE_RENDERER
+        ):
+            told = {**spec, "data": data_with_places(data, places)}
+            return {**event, "spec": told}
+        case {
+            "type": "widget_update",
+            "patch": {"spec": {"data": data} as spec} as patch,
+        }:
+            told = {**spec, "data": data_with_places(data, places)}
+            return {**event, "patch": {**patch, "spec": told}}
+    return event
 
 
 def _make_own(made: Path, mark: dict[str, Any], writer: str, to: Receiver) -> Copy:

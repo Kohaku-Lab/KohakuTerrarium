@@ -23,6 +23,9 @@ MANIFEST_KEYS: dict[str, str] = {
     "outputs": "io",
 }
 
+# What tells of a plugin that is one entry with others; one that stands alone has none.
+OF_AN_ENTRY = ("group", "group_order", "settings_at")
+
 
 def load_workspace_manifest(ws: Any) -> dict:
     """Return a workspace manifest, treating absence or invalid YAML as empty."""
@@ -51,6 +54,7 @@ def manifest_entry(raw: dict, *, source: str, entry_type: str) -> dict:
         "type": entry_type,
         "module": raw.get("module"),
         "class_name": raw.get("class") or raw.get("class_name"),
+        **{key: raw[key] for key in OF_AN_ENTRY if key in raw},
     }
 
 

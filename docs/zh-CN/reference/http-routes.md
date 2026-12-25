@@ -447,7 +447,7 @@ tags:
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
 | `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
 | `POST /api/settings/backends/{name}/look` | Say whether the address, the key and a model of a provider are right. | `?lang` `{model}` |
-| `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate` |
+| `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate, lang` |
 | `PUT /api/settings/backends/{name}/outage` | Change how a provider that does not answer is asked again. | `{enabled, tries, first_wait}` |
 | `GET /api/settings/browser` | The switch, the state of the program, and what is kept of logins. | `?node` |
 | `PUT /api/settings/browser` | Open the browser for every creature, or close it. | `?node` `{open*}` |
@@ -618,7 +618,7 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/push` | The key a browser subscribes with, the devices that get notifications and the ids of those that were switched off. |  |
-| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, told, preview, was}` |
+| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, told, given, preview, was}` |
 | `DELETE /api/push/devices/{device_id}` | Send a device of the caller nothing any more. |  |
 | `POST /api/push/devices/{device_id}/try` | Send a device a notification now; `trouble` says why that did not work. |  |
 

@@ -15,16 +15,6 @@ export default {
   "settings.modules.groupByOrigin": "依來源分組",
   "settings.modules.originHint":
     "標為 builtin 的工具在這台機器上執行。有別的來源取代同名工具時，清單顯示正在用的那個。關掉的工具，子代理也不能用。",
-  "settings.modules.standing.browser.shared": "使用共用的瀏覽器，有設定裡的登入。",
-  "settings.modules.standing.browser.limited":
-    "使用自己的空白瀏覽器，因為它的網路受到限制。設定裡的登入對它無效。",
-  "settings.modules.standing.browser.own":
-    "依照自己的選項，使用自己的瀏覽器。設定裡的登入對它無效。",
-  "settings.modules.standing.browser.apart":
-    "使用自己的空白瀏覽器，因為它的帳號不能使用這台電腦的程式。",
-  "settings.modules.standing.browser.closed": "瀏覽器沒有開啟。",
-  "settings.modules.standing.browser.missing": "瀏覽器已經開啟，但這裡還沒有瀏覽器程式。",
-  "settings.modules.standing.computer.closed": "還沒有開啟任何可供它使用的電腦。",
   "settings.modules.standing.on": "這隻生物在 {machine} 上執行，以那台機器的開關為準。",
   "settings.modules.standing.open": "開啟設定",
   "settings.modules.off": "已關閉",
