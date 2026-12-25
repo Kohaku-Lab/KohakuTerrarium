@@ -914,6 +914,7 @@ class Creature:
         return {
             "agent_id": self.creature_id,
             "creature_id": self.creature_id,
+            "former_ids": list(self.former_ids),
             "turn": self.turn_status(),
             "graph_id": self.graph_id,
             "name": self.name,

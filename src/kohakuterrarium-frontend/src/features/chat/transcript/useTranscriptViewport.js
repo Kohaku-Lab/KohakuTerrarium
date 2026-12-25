@@ -58,6 +58,7 @@ import {
 } from "@/features/chat/transcript/keptPlaces"
 import { createReaderGesture, isUpKey, isWriting } from "@/features/chat/transcript/readerGesture"
 import { createRowsAround, idOf, placeOf } from "@/features/chat/transcript/rowsAround"
+import { noteView } from "@/features/chat/store/history/held"
 import { smoothScroll } from "@/platform/device/motion"
 
 const NEAR_BOTTOM_PX = 80
@@ -180,6 +181,11 @@ export function useTranscriptViewport({
   }
 
   const keepsFew = () => fewRows || kept.slowSteps > 1
+  const viewEnds = noteView(chat, {
+    tab: () => tabKey.value,
+    above: () => isHistoryMode.value || !isNearBottom.value || returning !== "",
+    few: keepsFew,
+  })
   /** How many rows above a view at the end can be mounted ahead of the reader. */
   const canGrow = () => {
     const list = messages.value
@@ -971,6 +977,7 @@ export function useTranscriptViewport({
   onBeforeUnmount(() => savePosition())
   onUnmounted(() => {
     disposed = true
+    viewEnds()
     readingEpoch += 1
     scrollScheduler.dispose()
     historyExpander.dispose()

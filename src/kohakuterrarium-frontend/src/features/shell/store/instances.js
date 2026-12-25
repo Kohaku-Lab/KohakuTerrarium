@@ -308,6 +308,8 @@ function _mapSession(data) {
     config_name: c.config_name || "",
     config_ref: c.config_ref || "",
     creature_id: c.creature_id || c.agent_id || "",
+    // Its ids in earlier runs, which old messages of a channel carry.
+    former_ids: c.former_ids || [],
     status: absenceOf(c) ? "away" : c.running ? "running" : "idle",
     running: !!c.running,
     running_since: c.running_since || null,

@@ -80,6 +80,7 @@ from kohakuterrarium.terrarium.multi_node.group.settle import (
     join_channels,
 )
 from kohakuterrarium.terrarium.multi_node.joining import wire_from_elsewhere
+from kohakuterrarium.terrarium.multi_node.looks import look_for, looks_beyond
 from kohakuterrarium.terrarium.multi_node.names import NodeNames
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
@@ -204,6 +205,7 @@ class MultiNodeTerrariumService(
         self.on_machines: list[Callable[[], None]] = []
         if self.local is not None:
             self._remotes[HOST_NODE] = self.local
+            self.local.engine.looks_beyond = partial(looks_beyond, self)
         self.messages = MessagesToWorkers(
             host,
             self._remotes,
@@ -466,6 +468,8 @@ class MultiNodeTerrariumService(
         more = {"defaults": defaults} if defaults else {}
         if deployed:
             more["deployed"] = deployed
+        if on_node != HOST_NODE:
+            more["look"] = look_for(self, graph_id or "")
         info = await svc.add_creature(
             config,
             graph_id=graph_id,

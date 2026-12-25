@@ -56,8 +56,8 @@
     display: none;
   }
 }
-/* Lower still, as with large text: its heading is one line, its parts stand close. */
-@container (max-height: 20rem) {
+/* Lower still, as in a node of the graph or with large text: its heading is one line, its parts stand close. */
+@container (max-height: 26rem) {
   .kt-v2-transcript :deep(.ui-event-open) {
     margin-block: 0.25rem;
     padding-block: 0.375rem;

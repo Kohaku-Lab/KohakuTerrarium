@@ -186,6 +186,10 @@ class Terrarium:
         self._session_dir_swept = False
         # The looks a new creature leaves to others while it can.
         self.looks_taken: Callable[[], Iterable[str]] = tuple
+        # The looks on other machines: in the team of a graph, and in others.
+        self.looks_beyond: Callable[[str], tuple[Iterable[str], Iterable[str]]] = (
+            lambda _graph_id: ((), ())
+        )
         # Told the id of a creature and the look the user chose for it.
         self.look_chosen: Callable[[str, str], None] = lambda _id, _look: None
         # Where splits put new session files when there is no session dir.
@@ -452,6 +456,7 @@ class Terrarium:
         _generation: int | None = None,
         _creator: Place | None = None,
         _admit: Callable[[], None] | None = None,
+        _look: str = "",
         settings: "_engine_creature_add.CreatureSettings | None" = None,
     ) -> Creature:
         """Build and insert one creature into the engine.
@@ -492,6 +497,7 @@ class Terrarium:
                 plugins=plugins,
                 identity_reserved=_identity_reserved,
                 admit=_admit,
+                look=_look,
                 settings=settings,
                 builder=build_creature,
                 sync_tools=sync_group_tools,

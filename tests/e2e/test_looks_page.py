@@ -131,6 +131,11 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
         phone.locator("[data-test=inside-sheet]").wait_for()
         about = "[data-test=phone-agent-look]"
         lands(phone, "[data-test=inside-about-critic]", about)
+        # It gets another name there, and is offered under it.
+        lands(phone, "[data-test=phone-agent-rename]", ".el-message-box input")
+        phone.locator(".el-message-box input").fill("judge")
+        phone.get_by_role("button", name="Save").tap()
+        lands(phone, "[data-test=inside-about-judge]", about)
         for look in ("onyx", "own-pip"):
             lands(phone, about, f"[data-test=look-choice-{look}]")
             picks(phone, look)
@@ -149,7 +154,7 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
         picks(phone, "kt")
         shows(page, "kt")
 
-    chosen = {"writer": "kt", "critic": "own-pip"}
+    chosen = {"writer": "kt", "judge": "own-pip"}
     with kt.serve(port=server.port) as server:
 
         def runs(session: str) -> bool:
@@ -168,7 +173,7 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
 
         page = open_page(server, session)
         shows(page, "own-pip")
-        page.locator("[data-test=more-critic]").click()
+        page.locator("[data-test=more-judge]").click()
         page.get_by_role("menuitem", name="Change look").click()
         page.locator("[data-test=look-choice-remove]").click()
         page.get_by_role("button", name="Delete", exact=True).click()
@@ -178,7 +183,7 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
 
         page.evaluate("localStorage.setItem('kt.looks', '0')")
         page.reload()
-        page.locator("[data-test=more-critic]").click()
+        page.locator("[data-test=more-judge]").click()
         page.get_by_role("menuitem", name="Remove").wait_for()
         assert not page.get_by_role("menuitem", name="Change look").count()
         assert not page.locator("[data-look]").count()

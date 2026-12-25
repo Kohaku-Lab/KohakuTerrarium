@@ -97,6 +97,10 @@ drawn, loaded or scrolled is made there once.
 that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
 `features/session/chat/ChatComposer.vue`.
 
+Of a conversation that goes on for hours the page holds the newest part (`chat/store/history/held.js`); what comes before
+it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
+conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.
+
 A row keeps its message object when the log takes the place of the live stream (`chat/store/continuedRows.js`), so what the
 reader opened or marked in it stays. State of a row is therefore never kept under the id of its message.
 

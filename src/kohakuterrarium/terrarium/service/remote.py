@@ -321,11 +321,13 @@ class RemoteTerrariumService(
         enroll: bool = False,
         defaults: dict[str, Any] | None = None,
         deployed: str = "",
+        look: str = "",
     ) -> CreatureInfo:
         """Add a creature there and start it, with the module ``defaults`` first.
 
         A worker too old for them leaves it stopped, and ``prepared`` is not set.
-        ``deployed`` is the folder there that was sent for it.
+        ``deployed`` is the folder there that was sent for it, ``look`` what it wears
+        when its config names none.
         """
         if isinstance(config, Creature):
             raise TypeError(
@@ -362,6 +364,8 @@ class RemoteTerrariumService(
             payload["enroll"] = True
         if deployed:
             payload["deployed"] = deployed
+        if look:
+            payload["look"] = look
         if defaults:
             payload |= with_defaults(defaults, start)
         body = await self._making_req("add_creature", payload, SPAWN_TIMEOUT)

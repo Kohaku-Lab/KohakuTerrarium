@@ -86,6 +86,9 @@ src/kohakuterrarium-frontend/src/
 `features/chat/transcript/` 决定挂载哪些行、怎么跟着结尾、读到哪里，以及怎么加载较早的消息。某一处的行需要不同的样子时，传入
 `draw(row, message, context)`，不加开关。会话的输入框是 `features/session/chat/ChatComposer.vue`。
 
+对话持续几个小时时，页面只留最新的一段（`chat/store/history/held.js`），往上滚动时再把前面的读回来。读者停在结尾上方，或离开时停在
+那里，就什么都不会放掉。所以 `messagesByTab` 不一定是整段对话，要整段就问服务器。
+
 记录接替实时流时，每一行沿用原来的消息对象（`chat/store/continuedRows.js`），读者打开或选中的东西都留着。所以行的状态不要用消息的
 id 来存。
 

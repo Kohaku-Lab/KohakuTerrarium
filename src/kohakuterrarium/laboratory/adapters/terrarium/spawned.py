@@ -57,6 +57,7 @@ async def spawn_creature(
             session=False,
             settings={"plugins": body["plugins"]},
             _creator=Place.from_dict(body["creator"]),
+            _look=body.get("look", ""),
         )
     except BaseException:
         _drop_empty(engine, graph_id)
