@@ -8,16 +8,16 @@
     <p v-if="ws.isOpen && !ws.creatures.length" :class="EMPTY">{{ t("studioApp.nav.noCreatures") }}</p>
     <button v-for="c in ws.creatures" :key="c.path" type="button" v-bind="itemLook(route.view === 'creature' && route.name === folderOf(c))" :title="c.name" :data-test="`studio-rail-creature-${c.name}`" @click="goStudio({ view: 'creature', name: folderOf(c) })">
       <span :class="CREATURE_ICON" class="shrink-0 text-iolite" /><span class="truncate">{{ c.name }}</span>
-      <SideMark :mark="marks[folderOf(c)]" class="shrink-0" />
+      <SideMark :mark="marks.creatures[folderOf(c)]" class="shrink-0" />
     </button>
 
     <template v-if="terrariums.length">
       <div :class="HEAD">
         <span class="flex-1">{{ t("raise.start.teams") }}</span>
       </div>
-      <button v-for="tr in terrariums" :key="tr.name" type="button" v-bind="itemLook(false)" :title="t('studioApp.run.terrarium', { name: tr.name })" :data-test="`studio-rail-terrarium-${tr.name}`" @click="runRecipe = tr.ref">
+      <button v-for="tr in terrariums" :key="tr.name" type="button" v-bind="itemLook(route.view === 'team' && route.name === teamFolderOf(tr))" :title="tr.name" :data-test="`studio-rail-terrarium-${tr.name}`" @click="goStudio({ view: 'team', name: teamFolderOf(tr) })">
         <span :class="TERRARIUM_ICON" class="shrink-0 text-taaffeite" /><span class="truncate">{{ tr.name }}</span>
-        <span class="i-carbon-play ml-auto text-warm-400 shrink-0" />
+        <SideMark :mark="marks.teams[teamFolderOf(tr)]" class="shrink-0" />
       </button>
     </template>
 
@@ -33,17 +33,14 @@
         <span v-if="m.users && !m.users.length" class="ml-auto w-1.5 h-1.5 rounded-full bg-amber shrink-0" :title="t('studioApp.overview.unused')" />
       </button>
     </template>
-    <NewSessionDialog v-if="runRecipe" mode="terrarium" :initial-config="runRecipe" @started="(run) => run.opened && setAppMode('terrarium')" @close="runRecipe = ''" />
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed } from "vue"
 
-import NewSessionDialog from "@/features/newSession/NewSessionDialog.vue"
-import { setAppMode } from "@/state/tabs/useAppMode"
 import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.vue"
-import { CREATURE_ICON, MODULE_KINDS, TERRARIUM_ICON, folderOf, workspaceModules } from "@/features/studio/app/studioKinds"
+import { CREATURE_ICON, MODULE_KINDS, TERRARIUM_ICON, folderOf, teamFolderOf, workspaceModules } from "@/features/studio/app/studioKinds"
 import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
 import SideMark from "@/features/studio/design/frame/SideMark.vue"
 import { useMarks } from "@/features/studio/raise/useMarks"
@@ -63,7 +60,6 @@ const marks = useMarks()
 
 const modules = computed(() => workspaceModules(ws.summary))
 const terrariums = computed(() => ws.summary?.terrariums || [])
-const runRecipe = ref("")
 const groups = computed(() => MODULE_KINDS.map((k) => ({ ...k, items: modules.value.filter((m) => m.kind === k.kind) })).filter((g) => g.items.length))
 
 function begin() {

@@ -27,16 +27,18 @@ import KInput from "@/design/form/KInput.vue"
 import PartHead from "@/features/studio/design/part/PartHead.vue"
 import { useDesign } from "@/features/studio/design/useDesign"
 import CompareAnswers from "@/features/studio/raise/compare/CompareAnswers.vue"
+import { useBoth } from "@/features/studio/raise/compare/useBoth"
 import { raiseAPI } from "@/features/studio/store/api"
 import { costIn, toPay } from "@/platform/cost/cost"
 import { useCostWords } from "@/platform/cost/costWords"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** Asks the creature the same once without the plugin and once with it, and shows both answers beside each other. */
+/** Asks the creature, by itself also when it is in a team, the same once without the plugin and once with it, and shows both answers beside each other. */
 const props = defineProps({ name: { type: String, required: true } })
 
 const { t } = useI18n()
-const { name: folder, raised } = useDesign()
+const { creature, name: folder, raised: whole } = useDesign()
+const raised = useBoth({ raised: whole, member: () => (folder().member ? creature.name : "") })
 
 const busy = computed(() => raised.busy.value)
 /** Only a comparison about this plugin belongs here. */

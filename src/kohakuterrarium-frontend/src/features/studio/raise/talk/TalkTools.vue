@@ -5,7 +5,9 @@
     >
     <template v-else>
       <TrialFolder :folder="here.works_in" :apart="here.apart" :disabled="resting" @pick="raised.workIn" />
-      <button v-for="one in here.wakes" :key="one.id" type="button" :class="TOOL" :title="t('raise.wakes.rests')" :disabled="resting" :data-test="`raise-wake-${one.id}`" @click="raised.wake(one.id)"><span class="i-carbon-alarm shrink-0" aria-hidden="true" />{{ t("raise.wakes.now", { time: clockTime(one.at) }) }}</button>
+      <button v-for="one in here.wakes" :key="`${one.creature || ''}/${one.id}`" type="button" :class="TOOL" :title="t('raise.wakes.rests')" :disabled="resting" :data-test="`raise-wake-${one.id}`" @click="raised.wake(one.id, one.creature)">
+        <span class="i-carbon-alarm shrink-0" aria-hidden="true" />{{ t("raise.wakes.now", { time: clockTime(one.at) }) }}<template v-if="one.creature"> · {{ one.creature }}</template>
+      </button>
       <span class="flex-1" />
       <span v-if="here.session_id && !here.current && !here.fault" class="min-w-0 truncate kt-text-caption text-warm-500" data-test="raise-note">{{ t("raise.talk.later") }}</span>
       <button v-if="here.session_id && here.exists" type="button" :class="TOOL" :title="t('design.wrong.hint')" :disabled="resting" data-test="raise-wrong" @click="raised.tellKeeper(t('design.wrong.tell'))"><span class="i-carbon-edit shrink-0" aria-hidden="true" />{{ t("design.wrong.label") }}</button>

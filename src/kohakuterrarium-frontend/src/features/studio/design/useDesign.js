@@ -7,6 +7,7 @@ import { madeOf } from "@/features/studio/design/creature/madeOf"
 import { readSkill } from "@/features/studio/design/creature/skillText"
 import { skillFile, skillOf } from "@/features/studio/design/kinds"
 import { withDraft } from "@/features/studio/raise/anatomy/draft"
+import { keyOf } from "@/features/studio/raise/address"
 import { leavePart, takePart } from "@/features/studio/raise/openPart"
 import { raiseAPI } from "@/features/studio/store/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
@@ -17,8 +18,11 @@ const DESIGN = Symbol("design")
 
 export const useDesign = () => inject(DESIGN)
 
-/** `name()` is the folder of the creature, `raised` what `useRaised` returns. */
-export function provideDesign({ name, raised }) {
+/**
+ * `name()` is what `raiseAPI` calls what is raised, `folder()` the folder of the creature that is
+ * open, "" for none, and `raised` what `useRaised` returns. `team` is that of `useTeam`.
+ */
+export function provideDesign({ name, folder = name, raised, team = null }) {
   const { t, describe } = useI18n()
   const creature = useStudioCreatureStore()
   const catalog = useStudioCatalogStore()
@@ -27,6 +31,7 @@ export function provideDesign({ name, raised }) {
     withDraft(creature.effective, creature.saved?.config, creature.draft?.config),
   )
   const units = useUnits({
+    name,
     beforeId: () => raised.state.value?.before || "",
     busy: () => !!raised.state.value?.keeper?.busy,
     save: raised.save,
@@ -40,10 +45,10 @@ export function provideDesign({ name, raised }) {
     () => creature.saved,
     async (saved) => {
       if (!saved) return
-      const of = name()
+      const of = folder()
       try {
-        const found = await raiseAPI.skills(of)
-        if (of === name()) others.value = found.filter((one) => one.origin !== "creature")
+        const found = await raiseAPI.skills(name())
+        if (of === folder()) others.value = found.filter((one) => one.origin !== "creature")
       } catch {
         // Its own are known all the same.
         others.value ||= []
@@ -89,8 +94,9 @@ export function provideDesign({ name, raised }) {
 
   // ── the part that is open ──
 
-  const opened = ref(takePart(name()))
-  watch(opened, (id) => leavePart(name(), id))
+  const opened = ref(takePart(folder()))
+  watch(opened, (id) => leavePart(folder(), id))
+  watch(folder, () => (opened.value = ""), { flush: "sync" })
   const part = computed(() => {
     if (!opened.value) return null
     const [kind, ...rest] = opened.value.split(":")
@@ -102,15 +108,24 @@ export function provideDesign({ name, raised }) {
   const open = ({ kind, name: id }) => (opened.value = `${kind}:${id}`)
   const close = () => (opened.value = "")
   // The keeper hears of it with the next message.
+  const shown = () => {
+    const { kind, name: id } = part.value || {}
+    const member = name()?.member
+    return [member && `the creature ${member}`, kind && `${kind.replace(/s$/, "")} ${id}`]
+      .filter(Boolean)
+      .join(", ")
+  }
   watch(
-    () => part.value && `${part.value.kind.replace(/s$/, "")} ${part.value.name}`,
-    (what) => void raiseAPI.show(name(), what || "").catch(() => {}),
+    [shown, () => keyOf(name())],
+    ([what]) => void raiseAPI.show(name(), what).catch(() => {}),
     { immediate: true },
   )
 
   const design = {
     name,
     raised,
+    /** Who it is raised together with; null for a creature by itself. */
+    team,
     creature,
     effective,
     units,

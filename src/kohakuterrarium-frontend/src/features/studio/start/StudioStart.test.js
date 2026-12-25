@@ -117,10 +117,7 @@ describe("StudioStart", () => {
     await at(w, "studio-creature-Post").trigger("click")
     expect(route.value).toEqual({ view: "creature", name: "post" })
     await at(w, "studio-terrarium-morning").trigger("click")
-    expect(w.findComponent({ name: "NewSessionDialog" }).props()).toMatchObject({
-      mode: "terrarium",
-      initialConfig: "@/terrariums/morning",
-    })
+    expect(route.value).toEqual({ view: "team", name: "morning" })
     w.unmount()
   })
 

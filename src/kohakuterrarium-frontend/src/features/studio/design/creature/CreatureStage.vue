@@ -14,6 +14,7 @@
         </el-popover>
         <StagePort v-else still :icon="iconOf(one)" :name="whenOf(one)" :about="one.prompt || ''" />
       </li>
+      <li v-for="one in hears" :key="one.name"><StagePort still :icon="one.icon" :name="one.name" :about="one.about" :on="busy" /></li>
       <li v-for="name in effective.wakers || []" :key="name"><StagePort still icon="i-carbon-alarm" :name="setsItself(name)" :about="t('design.wakes.itself')" /></li>
     </template>
 
@@ -73,12 +74,14 @@ const LookDialog = lazyView(() => import("@/features/looks/choose/LookDialog.vue
 
 /** A turn of the creature: what wakes it, itself with its model, and where its result goes. */
 const { t } = useI18n()
-const { creature, effective, raised, tell, title, units } = useDesign()
+const { creature, effective, name: raisedAs, raised, team, tell, title, units } = useDesign()
 const catalog = useStudioCatalogStore()
 
 /** The height of its place in design.css. */
 const FIGURE = 168
-const look = computed(() => lookOf(raised.state.value?.looks?.[""] || ""))
+/** Its name in the team, "" for one by itself. */
+const member = computed(() => raisedAs()?.member || "")
+const look = computed(() => lookOf(raised.state.value?.looks?.[member.value] || ""))
 /** The look its config names; without one it was given any. */
 const stated = computed(() => lookOf(String(creature.config.look || "").toLowerCase()))
 const choosing = ref(false)
@@ -87,7 +90,13 @@ function pick(id) {
   creature.patch("look", id || undefined)
 }
 const mind = computed(() => modelText({ config: creature.config, effective: effective.value, models: catalog.loaded ? catalog.models : null, t }))
-const outs = computed(() => outsOf(creature.config, t))
+const outs = computed(() => (member.value ? [...goesTo.value, ...outsOf({ output: creature.config.output }, t)] : outsOf(creature.config, t)))
+
+// ── how it talks in a team ──
+
+const facts = computed(() => (member.value && team?.facts.value) || { channels: [], wires: [] })
+const hears = computed(() => [...facts.value.channels.filter((one) => one.listens.includes(member.value)).map((one) => ({ icon: "i-carbon-hashtag", name: `# ${one.name}`, about: t("design.team.port.hears") })), ...facts.value.wires.filter((one) => one.to === member.value).map((one) => ({ icon: "i-carbon-bee", name: one.from, about: t("design.team.port.gets") }))])
+const goesTo = computed(() => [...facts.value.wires.filter((one) => one.from === member.value).map((one) => ({ icon: "i-carbon-bee", name: one.to, about: t("design.gives.wired"), always: true })), ...facts.value.channels.filter((one) => one.sends.includes(member.value)).map((one) => ({ icon: "i-carbon-hashtag", name: `# ${one.name}`, about: t("design.gives.named"), always: false }))])
 
 // ── what wakes it ──
 
@@ -124,7 +133,7 @@ function addTrigger(trigger) {
 
 // ── what runs ──
 
-const trial = computed(() => raised.state.value?.trial)
+const trial = computed(() => (member.value ? team.members.value.find((one) => one.name === member.value) : raised.state.value?.trial))
 const busy = computed(() => !!trial.value?.busy && !trial.value.asks)
 const byClock = computed(() => raised.woken.value)
 const answered = ref(false)
@@ -137,5 +146,5 @@ watch(busy, (now, before) => {
 })
 onBeforeUnmount(() => clearTimeout(timer))
 
-const of = computed(() => JSON.stringify([busy.value, byClock.value, answered.value, inherited.value, own.value, outs.value.length, title.value, creature.config.description, mind.value, !!look.value]))
+const of = computed(() => JSON.stringify([busy.value, byClock.value, answered.value, inherited.value, own.value, hears.value, outs.value.length, title.value, creature.config.description, mind.value, !!look.value]))
 </script>

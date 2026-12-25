@@ -12,7 +12,7 @@
         <p v-if="refusal" class="mt-2 kt-text-body text-coral" role="alert" data-test="studio-refusal">{{ refusal }}</p>
       </section>
 
-      <OwnThings v-if="ws.creatures.length || teams.length || parts.length" :creatures="ws.creatures" :teams="teams" :parts="parts" @creature="goStudio({ view: 'creature', name: folderOf($event) })" @team="running = $event.ref" @part="goStudio({ view: 'module', kind: $event.kind, name: $event.name })" />
+      <OwnThings v-if="ws.creatures.length || teams.length || parts.length" :creatures="ws.creatures" :teams="teams" :parts="parts" @creature="goStudio({ view: 'creature', name: folderOf($event) })" @team="goStudio({ view: 'team', name: teamFolderOf($event) })" @part="goStudio({ view: 'module', kind: $event.kind, name: $event.name })" />
 
       <div class="flex flex-col gap-6">
         <MakePart />
@@ -23,7 +23,6 @@
         </div>
       </div>
     </div>
-    <NewSessionDialog v-if="running" mode="terrarium" :initial-config="running" @started="(started) => started.opened && setAppMode('terrarium')" @close="running = ''" />
   </div>
 </template>
 
@@ -33,12 +32,10 @@ import { ElMessage } from "element-plus"
 
 import PathText from "@/design/PathText.vue"
 import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
-import NewSessionDialog from "@/features/newSession/NewSessionDialog.vue"
-import { setAppMode } from "@/state/tabs/useAppMode"
 import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.vue"
 import ElsewhereSection from "@/features/studio/app/package/ElsewhereSection.vue"
 import { isInstalled, toOwnProject } from "@/features/studio/app/ownProject"
-import { folderOf, workspaceModules } from "@/features/studio/app/studioKinds"
+import { folderOf, teamFolderOf, workspaceModules } from "@/features/studio/app/studioKinds"
 import { goStudio } from "@/features/studio/app/useStudioRoute"
 import { beginWith } from "@/features/studio/raise/beginWith"
 import MakePart from "@/features/studio/start/MakePart.vue"
@@ -65,8 +62,6 @@ const busy = ref(false)
 const installed = computed(() => isInstalled(ws))
 /** Why none could be made. */
 const refusal = ref("")
-/** The team that shall run. */
-const running = ref("")
 
 /** Make a creature and open it; the keeper builds what the sentence says. */
 async function begin(said) {

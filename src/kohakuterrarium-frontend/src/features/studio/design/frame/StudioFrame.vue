@@ -4,6 +4,10 @@
       <button type="button" class="st-plus !ml-0 shrink-0" :title="backTitle" :aria-label="backTitle" data-test="creature-back" @click="$emit('back')"><span class="i-carbon-arrow-left kt-text-emphasis" /></button>
       <span class="st-face is-small"><slot name="face" /></span>
       <h1 class="st-crumbs kt-text-emphasis font-semibold">
+        <template v-if="above">
+          <button type="button" class="st-crumb tight:hidden" data-test="raise-team-back" @click="$emit('top')">{{ above }}</button>
+          <span class="i-carbon-chevron-right tight:hidden shrink-0 st-mute kt-text-caption" aria-hidden="true" />
+        </template>
         <template v-if="within">
           <button type="button" class="st-crumb tight:hidden" data-test="raise-parts-back" @click="$emit('up')">{{ name }}</button>
           <span class="i-carbon-chevron-right tight:hidden shrink-0 st-mute kt-text-caption" aria-hidden="true" />
@@ -62,6 +66,8 @@ import { useI18n } from "@/platform/i18n/i18n"
  */
 const props = defineProps({
   name: { type: String, required: true },
+  /** The team it is open in, "" for none. */
+  above: { type: String, default: "" },
   /** The part of it that is open, "" for none. */
   within: { type: String, default: "" },
   /** `(name) => Promise`; false or an error leaves the name as it was. */
@@ -75,7 +81,7 @@ const props = defineProps({
   /** Changed whenever the design did; null while that is not known. */
   changed: { type: String, default: null },
 })
-const emit = defineEmits(["update:side", "back", "up"])
+const emit = defineEmits(["update:side", "back", "up", "top"])
 
 /** Narrower than this (rem) the design has no room beside a conversation. */
 const NARROW = 58.75
@@ -92,7 +98,7 @@ const design = ref(null)
 const narrow = useNarrow(body, NARROW)
 const { width, dragging, grip } = useResizableWidth({ key: "kt.studio.talkWidth", min: 340, max: 640, initial: 420, edge: "left" })
 
-const backTitle = computed(() => (props.within ? t("design.up", { name: props.name }) : t("raise.back")))
+const backTitle = computed(() => (props.within ? t("design.up", { name: props.name }) : props.above ? t("design.up", { name: props.above }) : t("raise.back")))
 const talks = computed(() => [
   { id: "build", control: { "data-control": "studio.keeper" }, icon: "i-carbon-chat", label: t("raise.talk.keeper.name"), about: t("design.keeper.about") },
   { id: "try", control: { "data-control": "studio.try" }, icon: "i-carbon-play", label: t("raise.side.try"), about: t("design.try.about", { name: props.name }) },
@@ -134,7 +140,7 @@ function toNextTab(event) {
 /** A part begins at its top, and the way back leads to where one was. */
 let left = 0
 watch(
-  () => props.within,
+  () => [props.above && props.name, props.within].filter(Boolean).join("/"),
   async (now, before) => {
     if (!before) left = design.value.scrollTop
     await nextTick()

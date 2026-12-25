@@ -4,6 +4,7 @@
  */
 
 import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue"
+import { ElMessage } from "element-plus"
 
 import { raiseAPI } from "@/features/studio/store/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
@@ -11,6 +12,7 @@ import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 
+import { isTeam, keyOf, wholeOf } from "./address"
 import { takeForKeeper } from "./begun"
 import { useRaising } from "./useRaising"
 
@@ -23,16 +25,17 @@ function keepSide(name, side) {
 }
 
 /**
- * `name()` is the folder of the creature. `moved(name)` runs when it got another name;
- * the page goes there. `side` ("build" or "try") is where something waits for the user or
- * runs when the page opens, else where they were last.
+ * `name()` is what `raiseAPI` calls it, and `folder()` the folder of the creature that is open:
+ * of a team the member's, "" for none. `moved(name)` runs when it got another name and
+ * `became(address, first)` as `onBecame` of `useRaising`; the page goes there. `side` ("build" or
+ * "try") is where something waits for the user or runs when the page opens, else where they were last.
  */
-export function useRaised(name, { moved }) {
+export function useRaised(name, { folder = name, moved, became }) {
   const ws = useStudioWorkspaceStore()
   const creature = useStudioCreatureStore()
   const catalog = useStudioCatalogStore()
 
-  const side = ref(sides.get(name()) || "build")
+  const side = ref(sides.get(keyOf(name())) || "build")
   const forward = ref(0)
   const words = shallowRef(null)
   const woken = ref(false)
@@ -41,7 +44,7 @@ export function useRaised(name, { moved }) {
   const busy = ref(false)
   const errors = reactive({ trial: "", keeper: "" })
   let chosen = false
-  const raising = useRaising(name, { onMoved, onFiles, onFirst })
+  const raising = useRaising(name, { onMoved, onFiles, onFirst, onBecame })
 
   watch(
     () => raising.state.value?.trial?.busy,
@@ -52,7 +55,7 @@ export function useRaised(name, { moved }) {
     chosen = true
     side.value = which
     forward.value += 1
-    keepSide(name(), which)
+    keepSide(keyOf(name()), which)
   }
 
   /** Put `text` into the box of the keeper, in front of the user, who goes on writing. */
@@ -68,7 +71,7 @@ export function useRaised(name, { moved }) {
       (trial.asks && "try") ||
       (keeper.busy && "build") ||
       (trial.busy && "try") ||
-      sides.get(name()) ||
+      sides.get(keyOf(name())) ||
       (keeper.exists && "build")
     if (at) side.value = at
     if (keeper.asks || trial.asks || keeper.busy || trial.busy) forward.value += 1
@@ -76,7 +79,7 @@ export function useRaised(name, { moved }) {
 
   async function onFiles() {
     try {
-      differs.value = (await creature.refresh()) === "differs"
+      if (creature.name) differs.value = (await creature.refresh()) === "differs"
     } catch {
       return
     }
@@ -87,17 +90,25 @@ export function useRaised(name, { moved }) {
   /** The changes that are not saved go along to the new name. */
   function onMoved(to) {
     const { dirty, draft, saved } = creature
-    if (dirty) creature.leaveDraft(saved.path.replace(/[^\\/]+$/, to), draft)
-    sides.delete(name())
-    keepSide(to, side.value)
+    if (dirty && !isTeam(name())) creature.leaveDraft(saved.path.replace(/[^\\/]+$/, to), draft)
+    sides.delete(keyOf(name()))
+    keepSide(isTeam(name()) ? keyOf({ of: "teams", name: to }) : to, side.value)
     void ws.refresh().catch(() => {})
     moved(to)
+  }
+
+  /** Both conversations go on where it is raised now. */
+  function onBecame(at, first) {
+    keepSide(keyOf(at), side.value)
+    void ws.refresh().catch(() => {})
+    became?.(at, first)
   }
 
   async function reload() {
     saves.value = 0
     differs.value = false
-    await creature.load(name())
+    if (folder()) await creature.load(folder())
+    else creature.close()
   }
 
   /** Take the files as they are and leave what was changed here. */
@@ -154,12 +165,12 @@ export function useRaised(name, { moved }) {
   const startOver = (kind) => during(kind, () => raising.startOver(kind))
   const workIn = (folder) => during("trial", () => raising.workIn(folder))
   /** Wake the creature as its clock would, in front of the user. */
-  const wake = (trigger) => {
+  const wake = (trigger, whose = "") => {
     show("try")
     return during("trial", async () => {
       if (!(await save())) return
       woken.value = true
-      await raising.wake(trigger)
+      await raising.wake(trigger, whose)
     })
   }
 
@@ -184,6 +195,23 @@ export function useRaised(name, { moved }) {
   const goBack = (generation) =>
     during("trial", () => raising.change((asked) => raiseAPI.goBack(asked, generation)))
 
+  /** Change who is in the team by `work(address)`, one of `raiseAPI`; the page goes where it leads. */
+  async function regroup(work) {
+    if (busy.value || !(await save())) return
+    const asked = name()
+    busy.value = true
+    try {
+      const { of, name: now } = await work(wholeOf(asked))
+      if (keyOf(asked) !== keyOf(name())) return
+      if (of === "creatures") onBecame(now, false)
+      else await raising.look()
+    } catch (err) {
+      ElMessage.error(err?.message || String(err))
+    } finally {
+      busy.value = false
+    }
+  }
+
   /** Say `text` to the keeper, in front of the user. */
   function askKeeper(text) {
     show("build")
@@ -191,13 +219,13 @@ export function useRaised(name, { moved }) {
   }
 
   onMounted(() => {
-    const begun = takeForKeeper(name())
+    const begun = isTeam(name()) ? "" : takeForKeeper(name())
     if (begun) void askKeeper(begun)
   })
 
   return {
     /** What it is called, also while its config cannot be read. */
-    title: computed(() => creature.config.name || name()),
+    title: computed(() => name().member || creature.config.name || name().name || name()),
     state: raising.state,
     look: raising.look,
     side,
@@ -233,6 +261,7 @@ export function useRaised(name, { moved }) {
     sayToBoth,
     endComparison,
     goBack,
+    regroup,
     askKeeper,
   }
 }

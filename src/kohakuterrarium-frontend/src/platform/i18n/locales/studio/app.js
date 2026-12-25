@@ -78,7 +78,6 @@ export default {
     "studioApp.create.preview": "What it writes",
     "studioApp.create.pickSource": "Pick the creature to start from.",
     "studioApp.create.forkNote": "Copies {source} into this workspace as {name}, prompts and all.",
-    "studioApp.run.terrarium": "Start a session from {name}",
     "studioApp.run.label": "Run",
     "studioApp.run.hint": "Start a session from this creature",
     "studioApp.creature.more": "More settings",
@@ -200,7 +199,6 @@ export default {
     "studioApp.create.preview": "會寫入的內容",
     "studioApp.create.pickSource": "選擇作為起點的生物。",
     "studioApp.create.forkNote": "將 {source} 連同提示詞複製到這個工作區，命名為 {name}。",
-    "studioApp.run.terrarium": "以 {name} 啟動工作階段",
     "studioApp.run.label": "執行",
     "studioApp.run.hint": "以這隻生物啟動工作階段",
     "studioApp.creature.more": "更多設定",
@@ -317,7 +315,6 @@ export default {
     "studioApp.create.preview": "将写入的内容",
     "studioApp.create.pickSource": "选择作为起点的生物。",
     "studioApp.create.forkNote": "将 {source} 连同提示词复制到这个工作区，命名为 {name}。",
-    "studioApp.run.terrarium": "以 {name} 启动会话",
     "studioApp.run.label": "运行",
     "studioApp.run.hint": "以这只生物启动会话",
     "studioApp.creature.more": "更多设置",
@@ -438,7 +435,6 @@ export default {
     "studioApp.create.pickSource": "出発点にするクリーチャーを選んでください。",
     "studioApp.create.forkNote":
       "{source} をプロンプトごとこのワークスペースにコピーし、{name} と名付けます。",
-    "studioApp.run.terrarium": "{name} でセッションを開始",
     "studioApp.run.label": "実行",
     "studioApp.run.hint": "このクリーチャーでセッションを開始",
     "studioApp.creature.more": "その他の設定",
@@ -564,7 +560,6 @@ export default {
     "studioApp.create.pickSource": "시작점이 될 크리처를 고르세요.",
     "studioApp.create.forkNote":
       "{source}을(를) 프롬프트까지 이 작업 공간에 {name}(으)로 복사합니다.",
-    "studioApp.run.terrarium": "{name}(으)로 세션 시작",
     "studioApp.run.label": "실행",
     "studioApp.run.hint": "이 크리처로 세션 시작",
     "studioApp.creature.more": "추가 설정",
@@ -688,7 +683,6 @@ export default {
     "studioApp.create.pickSource": "Wähle die Kreatur, mit der du beginnst.",
     "studioApp.create.forkNote":
       "Kopiert {source} samt Prompts als {name} in diesen Arbeitsbereich.",
-    "studioApp.run.terrarium": "Sitzung mit {name} starten",
     "studioApp.run.label": "Starten",
     "studioApp.run.hint": "Eine Sitzung mit dieser Kreatur starten",
     "studioApp.creature.more": "Weitere Einstellungen",
