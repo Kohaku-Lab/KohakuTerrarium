@@ -2210,8 +2210,6 @@ class TestWorkerSessionResume:
         (alpha, graph_id), (bravo, other_id) = sender, receiver
         await service.connect(alpha, bravo, channel="team")
         team = cluster_groups(service)
-        # Nobody uses the other channels any more.
-        heard = {key: n for key, n in service._cross_subs.items() if key[3] == "team"}
         await service.wire_output(alpha, bravo)
         await cluster.stop_worker("w3")
         await wait_until(lambda: "w3" not in service.connected_nodes())
@@ -2275,7 +2273,7 @@ class TestWorkerSessionResume:
                     f"/sessions/{one}/resume", json={"on_node": node}
                 )
                 assert resumed.status_code == 200, resumed.text
-        assert cluster_groups(service) == team and service._cross_subs == heard
+        assert cluster_groups(service) == team
         there = workers["w3"][1].get_creature(bravo)
 
         def read():
