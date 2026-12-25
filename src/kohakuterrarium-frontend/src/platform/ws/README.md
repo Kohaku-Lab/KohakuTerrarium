@@ -19,9 +19,12 @@ host and the login; everything else is one of these:
   `api/ws/changes.py`. On opening, a list is read at once and once more when the server begins to watch it, for what
   changed between the two. The conversation of an open sub-agent is asked for every 1.5 s while it runs, and comes only
   when it is another one (`api/unchanged.py`); a lesson and texts that wait for a machine have a beat of their own.
-- **A socket that is to stay** is a `lastingSocket`: it alone knows when to try again (after 1 s, at most 30 s; at once
-  when the server answers, the user signed in or looks at the page), and takes another socket for another host or
-  login. The chat has its own way, for the messages under way (`socketWatch.js` finds out that it is dead).
+- **When to try again** is decided in `comeBack.js` for every socket: each wait is twice as long as the one before, and
+  it ends at once when the server answers or the user signed in.
+- **A socket that is to stay** is a `lastingSocket` (after 1 s, at most 30 s; at once when the page is looked at), and
+  takes another socket for another host or login. The chat holds its socket itself (after 0.5 s, at most 10 s): it also
+  waits for the machine of its session, goes another way when the team changes, and knows which messages went over which
+  socket. `socketWatch.js` finds out that it is dead.
 - **`serverSilent.js`** is the one place that says whether the server answers. Who loses a socket doubts it
   (`doubtServer`); when it answers, `linkChecks` lets every socket try or prove itself.
 - **The server was restarted, or is another version**: the feed fires `SERVER_BACK`, and `pageVersion` looks whether

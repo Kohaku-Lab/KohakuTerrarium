@@ -10,6 +10,7 @@ import { lazyView } from "@/platform/pageVersion/lazyView"
 export { default as StudioLink } from "@/features/studio/app/StudioLink.vue"
 export { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
 export { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
+export { useLeaving } from "@/features/studio/raise/useLeaving"
 
 export const StudioApp = lazyView(() => import("@/features/studio/app/StudioApp.vue"), {
   prefetch: false,

@@ -1,22 +1,18 @@
 /**
- * A socket that is to stay until its owner closes it. It is opened again after every gap,
- * sooner at first and more seldom later, and at once when the reason to wait is over: the
- * server answers again, the user signed in, the page is looked at again. Another host or
- * login gets a socket of its own. See `README.md`.
+ * A socket that is to stay until its owner closes it. It is opened again after every gap
+ * (`comeBack.js`), and at once when the page is looked at again. Another host or login gets
+ * a socket of its own. See `README.md`.
  */
 
 import { effectScope, ref, watch } from "vue"
 
-import { useAuthStore } from "@/platform/hosts/auth"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
-import { linkChecks, serverSilent } from "@/platform/ws/serverSilent"
+import { comeBack } from "@/platform/ws/comeBack"
+import { serverSilent } from "@/platform/ws/serverSilent"
 
-const RETRY_MIN_MS = 1000
-const RETRY_MAX_MS = 30000
+const WAIT = { least: 1000, most: 30000 }
 /** One that does not open in this time is lost. */
 const OPENING_MS = 15000
-/** One that ends sooner without a word was not good, so the next one waits longer. */
-const STEADY_MS = 5000
 
 /**
  * @param {() => WebSocket} connect  opens a socket to where it should go now
@@ -34,20 +30,14 @@ export function lastingSocket(connect, { opened, message, closed, rests = false 
   let begunAt = 0
   let openedAt = 0
   let opening = null
-  let retry = null
-  let retryMs = RETRY_MIN_MS
   let doubted = null
   let scope = null
 
+  const retry = comeBack(begin, WAIT)
   const asleep = () => rests && document.visibilityState === "hidden"
 
-  function stopWaiting() {
-    clearTimeout(retry)
-    retry = null
-  }
-
   function begin() {
-    stopWaiting()
+    retry.stop()
     if (!wanted || socket || asleep() || typeof WebSocket === "undefined") return
     if (status.value === "closed") status.value = "connecting"
     begunAt = Date.now()
@@ -69,17 +59,16 @@ export function lastingSocket(connect, { opened, message, closed, rests = false 
     }
     current.onmessage = (event) => {
       if (current !== socket) return
-      retryMs = RETRY_MIN_MS
+      retry.good()
       message?.(event)
     }
     current.onclose = () => lose(current)
   }
 
   function later() {
-    if (retry || !wanted || asleep()) return
+    if (!wanted || asleep()) return
     status.value = "reconnecting"
-    retry = setTimeout(begin, retryMs)
-    retryMs = Math.min(retryMs * 2, RETRY_MAX_MS)
+    retry.later()
   }
 
   function part() {
@@ -92,15 +81,15 @@ export function lastingSocket(connect, { opened, message, closed, rests = false 
   /** The socket carries nothing any more, whether it tells so or not. */
   function lose(current = socket) {
     if (!current || current !== socket) return
-    if (openedAt && Date.now() - openedAt >= STEADY_MS) retryMs = RETRY_MIN_MS
+    retry.ended(openedAt)
     part()
     later()
     closed?.("lost")
   }
 
   function rest(why) {
-    stopWaiting()
-    retryMs = RETRY_MIN_MS
+    retry.stop()
+    retry.good()
     part()
     status.value = "closed"
     closed?.(why)
@@ -122,14 +111,7 @@ export function lastingSocket(connect, { opened, message, closed, rests = false 
     wanted = true
     scope = effectScope(true)
     scope.run(() => {
-      const auth = useAuthStore()
-      const again = () => retry && begin()
-      watch(linkChecks, again, { flush: "sync" })
       watch(serverSilent, onSilence, { flush: "sync" })
-      watch(
-        () => auth.gate,
-        (gate) => gate || again(),
-      )
       watch(
         getRuntimeScope,
         () => {
@@ -161,6 +143,6 @@ export function lastingSocket(connect, { opened, message, closed, rests = false 
       if (socket && openedAt) socket.send(JSON.stringify(frame))
     },
     /** Whether it is on its way: about to begin, or begun less than `ms` ago. */
-    comes: (ms) => wanted && !retry && !asleep() && (!socket || Date.now() - begunAt < ms),
+    comes: (ms) => wanted && !retry.waits() && !asleep() && (!socket || Date.now() - begunAt < ms),
   }
 }
