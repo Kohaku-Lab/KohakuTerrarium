@@ -38,7 +38,7 @@ tags:
 | utils | `utils` | 不属于任何主题的工具代码。 |
 | ground | `errors`, `link`, `launcher` | 完全独立；其他程序和安装器不带其余部分就能用它们。 |
 
-路径长的优先于路径短的：`core/agent` 是装配好的 agent，层级在 `builtins` 之上，`core` 的其余部分则在下面。`session/resume` 同理。
+路径长的优先于路径短的：`core/agent` 是装配好的 Agent，层级在 `builtins` 之上，`core` 的其余部分则在下面。`session/resume` 同理。
 
 `browser`、`computer`、`screen`、`launcher`、`link` 和 `errors` 是独立的：JSON 文件里的 `only` 条目列出了它们能导入的全部内容，类型注解的导入也算。
 

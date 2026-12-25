@@ -1,6 +1,6 @@
 ---
 title: 配置文件参考
-summary: 生物、生态瓶、LLM profile、MCP server、压缩、插件、输出转发的每一个配置字段。
+summary: 生物、生态瓶、LLM profile、MCP 服务器、压缩、插件、输出转发的每一个配置字段。
 tags:
   - reference
   - config
@@ -8,9 +8,9 @@ tags:
 
 # 配置文件参考
 
-生物、生态瓶、LLM profile、MCP server 和包 manifest 的所有配置字段。文件格式是 YAML（推荐）、JSON 或 TOML；生态瓶的配方只能用 YAML。
+生物、生态瓶、LLM profile、MCP 服务器和包 manifest 的所有配置字段。文件格式是 YAML（推荐）、JSON 或 TOML；生态瓶的配方只能用 YAML。
 
-加载生物配置或配方时，`${VAR}` 和 `${VAR:default}` 会换成环境变量的值。在 Studio 里填过值的（见[只有你有的东西](../guides/raising-creatures.md#只有你有的东西)）优先用 Studio 的，它以 `variable:<name>` 的名字存在 `api_keys.yaml` 里。没设置、也没有默认值的变量会变成空字符串。在 MCP server 里，这条规则适用于 `command`、`args`、`env`、`url` 和 `headers`；而在 `mcp_servers.yaml` 里，没设置又没有默认值的变量算错误，那个 server 不会连接。`llm_profiles.yaml` 里只有 `base_url` 会替换，`api_keys.yaml` 里是密钥。其他设置文件的内容按原样读取。
+加载生物配置或配方时，`${VAR}` 和 `${VAR:default}` 会换成环境变量的值。在 Studio 里填过值的（见[只有你有的东西](../guides/raising-creatures.md#只有你有的东西)）优先用 Studio 的，它以 `variable:<name>` 的名字存在 `api_keys.yaml` 里。没设置、也没有默认值的变量会变成空字符串。在 MCP 服务器里，这条规则适用于 `command`、`args`、`env`、`url` 和 `headers`；而在 `mcp_servers.yaml` 里，没设置又没有默认值的变量算错误，那个 server 不会连接。`llm_profiles.yaml` 里只有 `base_url` 会替换，`api_keys.yaml` 里是密钥。其他设置文件的内容按原样读取。
 
 生物和生态瓶是什么关系，见[适用范围](../concepts/boundaries.md)。动手的例子见[配置文件](../guides/configuration.md)和[做一只生物](../guides/creatures.md)。
 
@@ -47,7 +47,7 @@ tags:
 | `prompt_context_files` | dict[str,str] | `{}` | 否 | Jinja 变量 → 文件路径；渲染提示词时读入并插进去。 |
 | `tool_doc_mode` | str | `"standard"` | 否 | `brief`（只有名字和描述，用之前要先 `info`）、`standard`（再加完整的参数 schema）或 `full`（把用法说明直接写进提示词）。单个工具可以在 `tools:` 条目里用 `doc_mode` 覆盖。子代理同样适用；没有 `info` 的子代理用 `standard` 代替 `brief`。 |
 | `background_jobs` | bool | `true` | 否 | `false` 时所有工具和子代理调用都在前台运行：工具 schema 里不再有 `run_in_background`，传了也忽略，提示词也不提后台任务。用户手动移到后台的调用（在界面上操作，或在它运行时发消息）不受影响。 |
-| `mcp_tool_listing` | str | `"compact"` | 否 | 启动时提示词里怎么列 MCP：`compact`（server 名字有数量上限 + 说明里第一个非空行 + 怎么查找的提示，细节用 `mcp_list` 看）或 `full`（旧格式，server、工具、参数全部列出）。和 `tool_doc_mode` 无关。 |
+| `mcp_tool_listing` | str | `"compact"` | 否 | 启动时提示词里怎么列 MCP：`compact`（服务器名字有数量上限 + 说明里第一个非空行 + 怎么查找的提示，细节用 `mcp_list` 看）或 `full`（旧格式，server、工具、参数全部列出）。和 `tool_doc_mode` 无关。 |
 | `include_tools_in_prompt` | bool | `true` | 否 | 是否放入自动生成的工具列表。 |
 | `include_hints_in_prompt` | bool | `true` | 否 | 是否放入框架提示（工具调用语法，以及 `info`／`read_job`／`jobs`／`wait` 命令的示例）。 |
 | `max_messages` | int | `0` | 否 | 聊天记录最多多少条消息。`0` = 不限。 |
@@ -64,7 +64,7 @@ tags:
 | `startup_trigger` | dict \| str | `null` | 否 | 启动时触发一次的触发器。写 `{prompt: "..."}`，或只写那段文字。 |
 | `termination` | dict | `null` | 否 | 终止条件。见[终止](#终止)。 |
 | `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自定义格式的 dict。用 `native` 时，配置的 LLM 供应商要支持结构化工具调用。 |
-| `mcp_servers` | list | `[]` | 否 | 这只生物自己的 MCP server。见[生物配置里的 MCP server](#生物-config-里的-mcp-server)。 |
+| `mcp_servers` | list | `[]` | 否 | 这只生物自己的 MCP 服务器。见[生物配置里的 MCP 服务器](#生物-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 插件。见[插件](#插件)。 |
 | `default_plugins` | list[str] | `[]` | 否 | 内置插件的名字，或 `auto-compact`；生物和它所有的子代理都用。 |
 | `no_inherit` | list[str] | `[]` | 否 | 这些 key 直接取代父配置的值，不做合并。例如 `[tools, subagents]`。 |
@@ -536,18 +536,20 @@ output_wiring:
 
 <a id="生物-config-里的-mcp-server"></a>
 
-### 生物配置里的 MCP server
+<a id="生物配置里的-mcp-server"></a>
 
-这只生物自己的 MCP server，启动时连接。全局目录 `~/.kohakuterrarium/mcp_servers.yaml`（由 `kt config mcp` 管理）结构相同，每只生物也都会带上里面的 server。这里有同名条目时，以这里为准。
+### 生物配置里的 MCP 服务器
+
+这只生物自己的 MCP 服务器，启动时连接。全局目录 `~/.kohakuterrarium/mcp_servers.yaml`（由 `kt config mcp` 管理）结构相同，每只生物也都会带上里面的 server。这里有同名条目时，以这里为准。
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `name` | str | （无） | server 标识。 |
+| `name` | str | （无） | 服务器标识。 |
 | `transport` | `stdio` \| `streamable_http` \| `http` \| `sse` | `stdio` | 传输方式。新的 HTTP MCP 推荐 `streamable_http`；`http`／`sse` 是旧的 SSE 别名。 |
 | `command` | str | （无） | stdio 可执行文件。 |
 | `args` | list[str] | `[]` | stdio 参数。 |
 | `env` | dict[str,str] | `{}` | stdio 环境变量，加在 KT 自己的环境变量之上（不含 KT 的密钥）。 |
-| `cwd` | str | 工作目录 | stdio server 运行的文件夹；相对路径从工作目录算起。 |
+| `cwd` | str | 工作目录 | stdio 服务器运行的文件夹；相对路径从工作目录算起。 |
 | `url` | str | （无） | `streamable_http`、`http`、`sse` 用的 URL。 |
 | `headers` | dict[str,str] | `{}` | 发给 `url` 的 HTTP 请求头，如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 连接最多花几秒。 |
@@ -1008,7 +1010,7 @@ presets:
     max_context: int           # default 256000
     max_output: int            # default 65536
     temperature: float         # optional
-    reasoning_effort: str      # none | minimal | low | medium | high | xhigh
+    reasoning_effort: str      # none | minimal | low | medium | high | xhigh | max
     service_tier: str          # priority | flex
     extra_body: dict
     retry_policy: dict         # optional; see OpenAI-compatible retries
@@ -1190,7 +1192,9 @@ presets:
 
 ---
 
-## MCP server 目录 (`~/.kohakuterrarium/mcp_servers.yaml`)
+<a id="mcp-server-目录-kohakuterrariummcp_serversyaml"></a>
+
+## MCP 服务器目录 (`~/.kohakuterrarium/mcp_servers.yaml`)
 
 全局的 MCP 注册表。每只生物除了自己 [`mcp_servers:`](#生物-config-里的-mcp-server) 里的，还会带上这里的 server。
 
@@ -1215,7 +1219,7 @@ presets:
 | `command` | str | （无） | stdio 可执行文件。 |
 | `args` | list[str] | `[]` | stdio 参数。 |
 | `env` | dict[str,str] | `{}` | stdio 环境变量，加在 KT 自己的环境变量之上（不含 KT 的密钥）。 |
-| `cwd` | str | 工作目录 | stdio server 运行的文件夹；相对路径从工作目录算起。 |
+| `cwd` | str | 工作目录 | stdio 服务器运行的文件夹；相对路径从工作目录算起。 |
 | `url` | str | （无） | `streamable_http`、`http`、`sse` 用的 URL。 |
 | `headers` | dict[str,str] | `{}` | 发给 `url` 的 HTTP 请求头，如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 连接最多花几秒。 |

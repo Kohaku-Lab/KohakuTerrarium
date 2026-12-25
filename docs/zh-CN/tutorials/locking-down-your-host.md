@@ -9,17 +9,13 @@ tags:
 
 # 给你的主机加锁
 
-**问题：** 你想在别的设备上用 KT，于是用 `kt serve start --host 0.0.0.0` 启动了它。
-结果局域网里谁都能打开 `http://你的IP:8001`，用你的模型，花你的钱。
-不加 `--host` 的话，只有跑着它的那台电脑能访问。
+**问题：** 你想在别的设备上用 KT，于是用 `kt serve start --host 0.0.0.0` 启动了它。结果局域网里谁都能打开 `http://你的IP:8001`，用你的模型，花你的钱。不加 `--host` 的话，只有跑着它的那台电脑能访问。
 
-**做完之后：** 只有你允许的人能用这台主机。一共四个级别，一级比一级严，
-每一级都只要复制几条命令。挑适合你的那一级就行。
+**做完之后：** 只有你允许的人能用这台主机。一共四个级别，一级比一级严，每一级都只要复制几条命令。挑适合你的那一级就行。
 
 **前提：** 装好了 `kt`，并且已经能运行 `kt serve start`。
 
-如果只想查参考文档（四层模型、威胁模型、密码学），看[登录与 Token](../guides/authentication.md)。
-这篇教程不讲原理，只给命令。
+如果只想查参考文档（四层模型、威胁模型、密码学），看[登录与 Token](../guides/authentication.md)。这篇教程不讲原理，只给命令。
 
 ---
 
@@ -38,8 +34,7 @@ tags:
 
 ## Level 0：桌面应用，默认就够了
 
-**什么都不用做。** 桌面应用只监听 `127.0.0.1`，网络上的任何东西都连不到它。
-信任边界就是你的操作系统账号。
+**什么都不用做。** 桌面应用只监听 `127.0.0.1`，网络上的任何东西都连不到它。信任边界就是你的操作系统账号。
 
 试一下：
 
@@ -56,8 +51,7 @@ curl http://YOUR_LAN_IP:8001/api/auth/capabilities
 
 ## Level 1：主机 Token（5 分钟）
 
-这一级开始，主机要求每个 API 请求都带上 `Authorization: Bearer <token>`。
-本机回环地址（`127.0.0.1`）默认仍然放行，所以桌面应用不用输 Token 也照常能用。
+这一级开始，主机要求每个 API 请求都带上 `Authorization: Bearer <token>`。本机回环地址（`127.0.0.1`）默认仍然放行，所以桌面应用不用输 Token 也照常能用。
 
 ### 第 1 步：生成 Token
 
@@ -67,8 +61,7 @@ kt admin set-host-token
 # Written to /home/you/.kohakuterrarium/config.toml
 ```
 
-这条命令生成 32 个随机字节，写进 `config.toml` 的 `[auth]
-host_token`。
+这条命令生成 32 个随机字节，写进 `config.toml` 的 `[auth] host_token`。
 
 ### 第 2 步：重启服务器
 
@@ -77,8 +70,7 @@ kt serve restart
 # (or just kt serve start --host 0.0.0.0 if not running yet)
 ```
 
-重启会沿用服务器启动时的地址。如果当时没加 `--host`，别的电脑访问不到它：先 `kt serve stop`，
-再 `kt serve start --host 0.0.0.0`。
+重启会沿用服务器启动时的地址。如果当时没加 `--host`，别的电脑访问不到它：先 `kt serve stop`，再 `kt serve start --host 0.0.0.0`。
 
 ### 第 3 步：验证
 
@@ -99,13 +91,11 @@ curl -H "Authorization: Bearer $TOKEN" http://YOUR_LAN_IP:8001/api/sessions/acti
 
 ### 第 4 步：把 Token 发给朋友
 
-用安全的渠道把 `$TOKEN` 发给对方（比如 Signal 消息或 1Password 分享）。
-拿到 Token 的人就能用网页端或 `curl` 连进来，网页端要的是**服务器 Token**。
+用安全的渠道把 `$TOKEN` 发给对方（比如 Signal 消息或 1Password 分享）。拿到 Token 的人就能用网页端或 `curl` 连进来，网页端要的是**服务器 Token**。
 
 ### 关掉回环地址放行（生产环境，前面有反向代理）
 
-如果前面挂着 nginx / Caddy，那些看起来来自“回环地址”的流量其实是从互联网转进来的。
-编辑 `~/.kohakuterrarium/config.toml`：
+如果前面挂着 nginx / Caddy，那些看起来来自“回环地址”的流量其实是从互联网转进来的。编辑 `~/.kohakuterrarium/config.toml`：
 
 ```toml
 [auth]
@@ -126,8 +116,7 @@ kt serve restart             # existing clients drop, need the new token
 
 ## Level 2：管理员密码（再花 5 分钟）
 
-拿着主机 Token 的朋友现在能聊天了，但也能打开设置，改掉你的 OpenAI 密钥。
-所以再加一个密码，只有改设置时才会要它。
+拿着主机 Token 的朋友现在能聊天了，但也能打开设置，改掉你的 OpenAI 密钥。所以再加一个密码，只有改设置时才会要它。
 
 ### 第 1 步：生成管理员 Token
 
@@ -178,18 +167,15 @@ curl -X POST http://localhost:8001/api/settings/keys \
 
 ### 第 4 步：主机 Token 给朋友，管理员 Token 自己留着
 
-把 `$HOST` 给朋友，别把 `$ADMIN` 给他们。网页端要**服务器 Token** 时，他们粘贴主机 Token；
-保存设置时网页会要管理员 Token，而这个只有你有。
+把 `$HOST` 给朋友，别把 `$ADMIN` 给他们。网页端要**服务器 Token** 时，他们粘贴主机 Token；保存设置时网页会要管理员 Token，而这个只有你有。
 
 ---
 
 ## Level 3：多用户（再花 10 分钟）
 
-现在每个人用自己的用户名和密码登录。对话、标签页和界面偏好都归到各自的账号下。
-共享资源（模型密钥、模型配置、MCP 服务器、装好的包）仍然大家共用，由管理员统一管一份。
+现在每个人用自己的用户名和密码登录。对话、标签页和界面偏好都归到各自的账号下。共享资源（模型密钥、模型配置、MCP 服务器、装好的包）仍然大家共用，由管理员统一管一份。
 
-**设置** → **账号** → **多人共用这个 KT** 可以在网页上完成第 1、2 步，而且不用重启，见
-[在网页上启用账号](../guides/authentication.md#在网页上启用账户)。改文件的做法如下。
+**设置** → **账号** → **多人共用这个 KT** 可以在网页上完成第 1、2 步，而且不用重启，见[在网页上启用账号](../guides/authentication.md#在网页上启用账户)。改文件的做法如下。
 
 ### 第 1 步：编辑 config.toml
 
@@ -243,9 +229,7 @@ kt admin invitations create --role user --expires-in-hours 168
 http://YOUR_HOST:8001/#invite=9f3a8b...
 ```
 
-打开后是注册页面，在这里起用户名、设密码。页面会先要主机 Token（那里叫**服务器 Token**）。
-之后他们就用这组用户名和密码在这里登录。你也可以直接在网页上创建邀请：点左下角设置旁边的
-**管理**图标，再点**邀请**，页面会显示拼好的链接。
+打开后是注册页面，在这里起用户名、设密码。页面会先要主机 Token（那里叫**服务器 Token**）。之后他们就用这组用户名和密码在这里登录。你也可以直接在网页上创建邀请：点左下角设置旁边的**管理**图标，再点**邀请**，页面会显示拼好的链接。
 
 脚本则用 `curl` 注册和登录：
 
@@ -262,8 +246,7 @@ curl -X POST http://YOUR_HOST:8001/api/auth/login \
   -c alice-cookies.txt
 ```
 
-这样创建的账号可以执行命令，而通过命令能读到主机上的一切。创建邀请时加上 `--limited`，
-得到的就是不能执行命令的账号；见[账号能做什么](../guides/authentication.md#第-4-层用户账户)。
+这样创建的账号可以执行命令，而通过命令能读到主机上的一切。创建邀请时加上 `--limited`，得到的就是不能执行命令的账号；见[账号能做什么](../guides/authentication.md#第-4-层用户账户)。
 
 <a id="步骤-5验证隔离"></a>
 
@@ -423,8 +406,7 @@ KT 得能读到这些文件，否则就当没设置 Token，日志里会写明�
 
 ### systemd：用 `LoadCredential=` 传 secrets
 
-下面是在 `sudo kt service install --host --home-dir /var/lib/kohakuterrarium/host`
-装好的服务上追加配置；装服务这第一步见 [用 systemd 部署](../guides/deployment-systemd.md)。
+下面是在 `sudo kt service install --host --home-dir /var/lib/kohakuterrarium/host` 装好的服务上追加配置；装服务这第一步见 [用 systemd 部署](../guides/deployment-systemd.md)。
 
 ```bash
 sudo mkdir -p /etc/systemd/system/kohakuterrarium-host.service.d
@@ -444,8 +426,7 @@ sudo systemctl restart kohakuterrarium-host
 sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrarium/host
 ```
 
-这个 drop-in 用的是 `LoadCredential=`，所以 secrets 不会出现在
-`/proc/<pid>/environ` 里。见 [用 systemd 部署](../guides/deployment-systemd.md)。
+这个 drop-in 用的是 `LoadCredential=`，所以 secrets 不会出现在 `/proc/<pid>/environ` 里。见 [用 systemd 部署](../guides/deployment-systemd.md)。
 
 ---
 
@@ -505,8 +486,6 @@ curl http://YOUR_HOST:8001/api/auth/capabilities
 
 ## 接下来
 
-- 上面这些层级网页端全都支持：服务器要求时，它会让你登录或输入管理员 Token，
-  主机列表会记住每台主机的 Token。脚本用 `curl` 加 cookie，或者用
-  `Authorization: Bearer` 带 API Token。
+- 上面这些层级网页端全都支持：服务器要求时，它会让你登录或输入管理员 Token，主机列表会记住每台主机的 Token。脚本用 `curl` 加 cookie，或者用 `Authorization: Bearer` 带 API Token。
 
 想看架构、威胁模型和这么设计的原因，读[登录与 Token](../guides/authentication.md)。

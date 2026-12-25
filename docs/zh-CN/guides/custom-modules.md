@@ -366,7 +366,7 @@ triggers:
     prompt: "Check the dashboard."
 ```
 
-每个注册的触发器都通过 `bind_host(creature_id, agent_name, agent)` 知道自己的宿主是谁。触发器管理器添加触发器时调用它（不管触发器来自配置、运行时添加、setup 工具还是继续对话），宿主身份变了再调一次。默认实现保存 `self.host_creature_id`、`self.host_agent_name` 和 Agent 的弱引用，用 `self.host_agent` 读（Agent 没了就是 `None`）。Agent 由 Terrarium 托管时，`host_creature_id` 是引擎里的生物 id；单独运行的 Agent 则是它配置里的名称；同一份配置建出的两只生物 id 不同。游标这类每只生物各一份的键就用它。覆盖这个方法时要调用 `super().bind_host(...)`。
+每个注册的触发器都通过 `bind_host(creature_id, agent_name, agent)` 知道自己的宿主是谁。触发器管理器添加触发器时调用它（不管触发器来自配置、运行时添加、setup 工具还是继续对话），宿主身份变了再调一次。默认实现保存 `self.host_creature_id`、`self.host_agent_name` 和 Agent 的弱引用，用 `self.host_agent` 读（Agent 没了就是 `None`）。Agent 由生态瓶托管时，`host_creature_id` 是引擎里的生物 id；单独运行的 Agent 则是它配置里的名称；同一份配置建出的两只生物 id 不同。游标这类每只生物各一份的键就用它。覆盖这个方法时要调用 `super().bind_host(...)`。
 
 `universal: True` 表示 Agent 可以自己安装这种触发器。在类上填好 `setup_tool_name`、`setup_description`、`setup_param_schema`（`setup_full_doc` 可选）；在生物配置的 `tools:` 下加一项，`type: trigger`、`name: <setup_tool_name>`。框架会把这个类包装成一个名为 `setup_tool_name` 的工具，调用它就通过 Agent 的 `TriggerManager` 在后台装上触发器。
 

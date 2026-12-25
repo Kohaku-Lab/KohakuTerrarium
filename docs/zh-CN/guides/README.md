@@ -10,9 +10,7 @@ tags:
 
 这里的文档按你要做的事来组织，给运行 KohakuTerrarium、用它开发和扩展它的人看。
 
-想弄懂背后的思路，看[概念](../concepts/README.md)。
-要查确切的字段、命令行选项和函数签名，看[参考](../reference/README.md)。
-想有人带着走第一遍，看[教程](../tutorials/README.md)。
+想弄懂背后的思路，看[概念](../concepts/README.md)。要查确切的字段、命令行选项和函数签名，看[参考](../reference/README.md)。想有人带着走第一遍，看[教程](../tutorials/README.md)。
 
 <a id="入门"></a>
 
@@ -33,8 +31,7 @@ tags:
 - [Studio](studio.md)：管理层，管包目录、身份、对话、持久化、连接和编辑器。
 - [对话与继续](sessions.md)：`.kohakutr` 文件、继续对话、压缩。
 
-<a id="编写"></a>
-<a id="扩展"></a>
+<a id="编写"></a> <a id="扩展"></a>
 
 ## 编写与配置
 

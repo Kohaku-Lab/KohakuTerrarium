@@ -56,11 +56,11 @@ Studio 替你保管的对话，按它在做的那只生物称呼，而不是按�
 ## 这份状态的边界
 
 - **隐藏的页面**只有在页面之外还要显示东西时（标题、图标、托盘、通知）才保留连接，而且只听上面两份列表（`platform/ws/serverChanges/feed.js` 里的 `hearHidden`）。服务器在有变化时为它读一次，没变化时每 32 秒读一次。手机会让隐藏的页面休眠，这时由 web push 顶上。
-- **离线的机器**没有引擎可问，它的问题从对话记录的副本里读（`studio/attach/asked_away.py`），并用 `away_at` 标出是哪台机器。它们和别的问题一样被列出、计数、通知，每个地方都会说明这台机器回来后才能收到回答。回答由 host 暂存（`studio/attach/held_inputs.py`）；从这时起这个问题不再等任何人，回答被撤回时又重新出现。要被停止的、或已经在另一台机器上继续的，什么都不问。
+- **离线的机器**没有引擎可问，它的问题从对话记录的副本里读（`studio/attach/asked_away.py`），并用 `away_at` 标出是哪台机器。它们和别的问题一样被列出、计数、通知，每个地方都会说明这台机器回来后才能收到回答。回答由主机暂存（`studio/attach/held_inputs.py`）；从这时起这个问题不再等任何人，回答被撤回时又重新出现。要被停止的、或已经在另一台机器上继续的，什么都不问。
 - **停止的对话**保留它没回答的问题，回答它会把对话带回来。生物被移除时，它的问题一起带走。
 - **节点进程在休眠或正在启动的账号**（`OwnDirectory.is_current` 为 false），列表按它各个对话的记录文件来列（`api/routes/persistence/lists/without_process.py`），所以这期间回绝掉的问题不会再列出来。
 - **KT 重启后**，`ask` 没回答的问题会从记录里恢复。权限确认属于被打断的那次调用，跟着一起没了。
-- **“全部允许，以后不再问”**在一个进程里点了，节点进程一秒内跟上（`studio/node/process.py`），每台 worker 也一样（`studio/sessions/cluster/host_settings.py`）。
+- “**全部允许，以后不再问**”在一个进程里点了，节点进程一秒内跟上（`studio/node/process.py`），每台 worker 也一样（`studio/sessions/cluster/host_settings.py`）。
 
 - **被重启打断的一轮**（崩溃、更新、节点进程结束），只有 KT 不会自己接着做时才算在等。按正常顺序结束后它会自己接着做，崩溃之后一律不会（`studio/sessions/live/run_classes.py` 里的 `left_in_order`）。`cut_off` 每次重启一条，`{id, creatures, at, crashed}`：一个团队占一行，`id` 指的是那次重启，所以在每个对话里都相同。`crashed` 表示只有节点进程结束了、服务器还在；服务器当时就把这一点记进 live 列表（`studio/sessions/live/after_start.py` 里的 `crashed`），之后各处写的就是“运行生物的进程退出时中断”，而不是“KT 重启时中断”。通知按 id 发：一次重启一条，带上对话数量。`POST /api/sessions/{session_id}/go-on` 让它们全部接着做，帮手排在等它的生物前面。接着做了、来了下一条消息，或生物被停止，这件事就结束。记录文件里的运行记录保存着它（`session/run_state.py` 里的 `cut_by`），所以休眠的对话也还有；哪些算数由 `studio/persistence/listed/waiting.py` 决定。手动停止的对话、KT 结束时没开着的对话，以及 Studio 和 Gems 保管的对话，都没有这一项。
 

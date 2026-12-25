@@ -98,7 +98,7 @@ KT 外部的 Agent 只有在有东西替它监听时才收得到消息，所以 
 
 它在的时候，侧边栏有它一行。点进去是一条时间线：你们彼此说过的话、它做过和听到的事，下面有输入框可以给它写。30 分钟没有联系，这一行消失，下一条命令又回来。**请它离开**结束这次做客；它做过的事在**连接 Claude Code、Codex、agy…** → **管理整个 KT** 下面还能查看，直到你删除记录，删除后几秒内可以撤销。
 
-只有当你放心让一个 Agent 直接在那台电脑上干活时，才这样邀请它：它能借某个对话运行任何命令。在[多台机器](laboratory.md)的 host 上，它管理 host 上的对话，也管理各 worker 上运行的对话。
+只有当你放心让一个 Agent 直接在那台电脑上干活时，才这样邀请它：它能借某个对话运行任何命令。在[多台机器](laboratory.md)的主机上，它管理主机上的对话，也管理各 worker 上运行的对话。
 
 ## Agent 能做什么
 
@@ -156,7 +156,7 @@ kt-link ask user --id q_1a2b3c --close "take the blue one"
 - 它加进来的生物在它离开后仍然留着。
 - KT 不统计也不限制共生者和生物之间的消息数。两个有消息就回的 Agent 能一直互相忙下去，告诉它们什么时候停。
 
-要移出某个共生者，用**连接 Claude Code、Codex、agy…**下面的列表、ktui 的 `/invite`，或 `kt link list` 加 `kt link remove NAME`。之后它的密钥再也打不开任何东西。
+要移出某个共生者，用**连接 Claude Code、Codex、agy…** 下面的列表、ktui 的 `/invite`，或 `kt link list` 加 `kt link remove NAME`。之后它的密钥再也打不开任何东西。
 
 ## 做客结束了，或看起来结束了
 

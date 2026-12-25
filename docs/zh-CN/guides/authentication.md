@@ -247,7 +247,7 @@ LLM 密钥、profile 和 MCP 服务器是**全员共享**的（管理员管一�
 
 **对话名称。** 请求里写的对话名称指用户自己的对话。运维者还能按名称打开共享记录文件夹里的对话，查找顺序排在自己的后面。保存的对话列表里，运维者能看到这些全部。lab 主机上的用户能看到并打开自己启动的共享对话，看不到别的账号启动的。没记录账号的旧对话，用完整名称打开。合并过的对话，启动过其中任何一部分的人都算有份。任何模式下，用户的新对话都存在用户自己的目录里。
 
-**账号的 worker。** 接受 worker 的主机上（设置 → **机器**，或 ``kt serve start --mode lab-host``），每个 worker 属于一个账号，只有这个账号看得到它、它上面的生物和对话。归谁由 worker 出示的 Token 决定：主 Token（``--lab-token``）属于第一个启用中的管理员。要给别的账号的机器配命令，管理员在设置 → **机器** 的**名称与启动…**里复制，或用 ``POST /api/lab/pairing-tokens/rotate?account=<user_id>`` 生成那个账号的 Token，它存在 ``users/<user_id>/worker-token``。换新 Token 不会断开已经连上的 worker。``GET /api/lab/status`` 和 ``/api/lab/clients/…`` 也支持 ``?account=<user_id>``，管理员由此可以查看、断开和封锁每个账号的 worker。
+**账号的 worker。** 接受 worker 的主机上（设置 → **机器**，或 ``kt serve start --mode lab-host``），每个 worker 属于一个账号，只有这个账号看得到它、它上面的生物和对话。归谁由 worker 出示的 Token 决定：主 Token（``--lab-token``）属于第一个启用中的管理员。要给别的账号的机器配命令，管理员在设置 → **机器** 的**名称与启动…** 里复制，或用 ``POST /api/lab/pairing-tokens/rotate?account=<user_id>`` 生成那个账号的 Token，它存在 ``users/<user_id>/worker-token``。换新 Token 不会断开已经连上的 worker。``GET /api/lab/status`` 和 ``/api/lab/clients/…`` 也支持 ``?account=<user_id>``，管理员由此可以查看、断开和封锁每个账号的 worker。
 
 **请求里的路径。** 账号启用时，没有管理员角色、也没有管理员 Token 的用户，不能在请求里指定 ``<config_dir>``、记录文件夹或账号数据库里的路径：在那里读、写、列目录、监视、移动、启动生物都会被拒绝（403 ``host_path_refused``）。可以用的是用户自己的 ``users/<user_id>/``、本地项目、默认工作目录，以及读取已安装的包。主机文件系统的其余部分，对受信任的账号仍然开放。
 

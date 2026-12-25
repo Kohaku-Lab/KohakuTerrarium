@@ -242,7 +242,7 @@ plugins:
 - **问一个问题。** `await context.widgets.ask(renderer, spec, names={...}, timeout_s=..., **open_options)` 打开小组件，返回第一条名称在 `names` 里的消息（超时或关闭时返回 `None`），并且无论从哪条路径退出（取消也算）都会关掉小组件。小组件刚送到就发出的回答也不会丢。用它，别自己写 `open` + `wait` + `close`。
 - **可见性。** 依赖某个渲染器的工具要声明 `requires_renderers = frozenset({"pkg.board"})`；没有连着的客户端能渲染它时，模型看不到这个工具，提示词里也没有。
 - **前端。** 用一条 `kind: widget` 贡献加 `kt.registerWidgetRenderer(id, component, {version, surfaces})` 注册渲染器（见 [UI 扩展](ui-extensions.md)）。组件拿到 `widget`（`id`、`spec`、`state`、`surface` 等）和 `host`（`send`、`setState`、`openInCanvas`、`theme`）。
-- **渲染器钩子。** 在应用自身里注册的渲染器（`src/ext/kinds/chat/widgets.js` 的 `registerWidgetRenderer`，共享聊天包也导出它）还能接收几个可选函数。下面前三个以 `{widget, store, tab}` 调用。`store` 是送来这个小组件的那条连接所属的聊天 store；它的 `submitWidgetMessage(tab, widget.id, name, data)` 回复生物，`ownsInput(ids)` 回答给定的输入 id 里有没有这个 store 发出的。
+- **渲染器 hook。** 在应用自身里注册的渲染器（`src/ext/kinds/chat/widgets.js` 的 `registerWidgetRenderer`，共享聊天包也导出它）还能接收几个可选函数。下面前三个以 `{widget, store, tab}` 调用。`store` 是送来这个小组件的那条连接所属的聊天 store；它的 `submitWidgetMessage(tab, widget.id, name, data)` 回复生物，`ownsInput(ids)` 回答给定的输入 id 里有没有这个 store 发出的。
   - `onOpen`：每个小组件运行一次，在它的 open 帧从实时连接到达时，不管聊天里是否已经有它那一行。
   - `onClose`：对实时打开过的小组件运行一次：收到 close 帧时（`ctx.reason` 是服务器给的原因），或者 store 放弃连接时（socket 关闭且不再重连，或 store 解绑、换绑），此时 `ctx.reason = "disconnected"`。短暂的重连不会关掉小组件。
   - `onAck`：这类小组件每收到一个实时的 `widget_ack` 就运行，刚关闭后的一小段时间里也会；`ctx.status` 是 `accepted`、`dropped`、`unknown` 或 `rate_limited`，`ctx.kind` 是 `message` 或 `state`。

@@ -128,15 +128,17 @@ LLM 在一轮中途可以发出的行内指示，用来和框架对话，不用�
 
 ## Privileged node / 特权生物
 
-可以用[组工具](#group-tools--组工具)改整个[团队](#graph--图)的生物：所有本身没有特权的生物，以及所有频道。普通生物只能改自己下面那支队伍，也就是它创建的帮手和帮手们再创建的。用户加进来的生物有特权；由别的生物创建的没有，而且帮手数量有上限；配方里的 [`root:`](#root--root-关键字) 节点和标了 `privileged: true` 的成员有特权。特权是运行时生物句柄的属性，不属于底层的 Agent 配置；同一份配置可以在一个生态瓶里带特权运行，在另一个里不带。完整说明：[特权生物](multi-agent/privileged-node.md)。
+可以用[团队工具](#group-tools--组工具)改整个[团队](#graph--图)的生物：所有本身没有特权的生物，以及所有频道。普通生物只能改自己下面那支队伍，也就是它创建的帮手和帮手们再创建的。用户加进来的生物有特权；由别的生物创建的没有，而且帮手数量有上限；配方里的 [`root:`](#root--root-关键字) 节点和标了 `privileged: true` 的成员有特权。特权是运行时生物句柄的属性，不属于底层的 Agent 配置；同一份配置可以在一个生态瓶里带特权运行，在另一个里不带。完整说明：[特权生物](multi-agent/privileged-node.md)。
 
-## Group tools / 组工具
+<a id="group-tools--组工具"></a>
+
+## Group tools / 团队工具
 
 从[团队](#graph--图)内部查看或修改团队的内置工具：`group_status`、`group_send`、`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。每只生物都有，用在自己那支队伍上；[特权生物](#privileged-node--特权节点)用在整个团队上。帮手名额为 0 的生物没有 `group_add_node`。每次改动都发一个 `EngineEvent`，让旁观者和运行时提示词保持同步。完整说明：[内置功能](../reference/builtins.md)。
 
 ## Hot-plug / 热插拔
 
-在运行中的[生态瓶](#terrarium--生态瓶)里加减生物、频道或输出转发，**不用重启**。后续的事引擎处理：新加的东西注入触发器、挂上持久化；移除的拆掉触发器，必要时[自动拆分](#auto-split--auto-merge--自动分裂--自动合并)。可以在代码里直接调（`Terrarium.add_creature`、`connect`、`disconnect`），也可以由生物调用[组工具](#group-tools--组工具)。
+在运行中的[生态瓶](#terrarium--生态瓶)里加减生物、频道或输出转发，**不用重启**。后续的事引擎处理：新加的东西注入触发器、挂上持久化；移除的拆掉触发器，必要时[自动拆分](#auto-split--auto-merge--自动分裂--自动合并)。可以在代码里直接调（`Terrarium.add_creature`、`connect`、`disconnect`），也可以由生物调用[团队工具](#group-tools--组工具)。
 
 ## Bud / 芽体
 
@@ -146,7 +148,7 @@ LLM 在一轮中途可以发出的行内指示，用来和框架对话，不用�
 
 ## Auto-split / Auto-merge / 自动拆分 / 自动合并
 
-拓扑变化影响到连通性时，引擎的应对。`connect` 跨了两个团队时，引擎合并它们：把两边的 environment 并起来，两份对话记录复制进一个合并后的 store，用 `parent_session_ids` 记血缘。`disconnect`，或移除生物 / 频道，切断了两半之间唯一的路径时，引擎拆开团队：每一边分配一个新 environment，把频道触发器对着新 env 重新注入，对话记录复制给每一边。这些全自动完成；旁观者会在 `EngineEvent` 通知里看到新的 graph id 出现。
+拓扑变化影响到连通性时，引擎的应对。`connect` 跨了两个团队时，引擎合并它们：把两边的 environment 并起来，两份对话记录复制进一个合并后的 store，用 `parent_session_ids` 记血缘。`disconnect`，或移除生物 / 频道，切断了两半之间唯一的路径时，引擎拆开团队：每一边分配一个新 environment，把频道触发器对着新 env 重新注入，对话记录复制给每一边。这些全自动完成；旁观者会在 `EngineEvent` 通知里看到新的团队 id 出现。
 
 <a id="package--套件"></a>
 
@@ -176,7 +178,7 @@ Model Context Protocol，把工具开放给 LLM 的一个外部协议。KohakuTe
 
 ## Laboratory (Lab) / 实验室
 
-Studio 和 Terrarium 之间的网络层，让一台主机能协调远程 worker 上的生物。基于 WebSocket，用自定义的二进制信封，文件内容和对话事件原样传输。按设计，Studio 和 Terrarium 察觉不到 Lab 的存在。完整说明：[多台机器怎么连在一起](laboratory.md)。
+Studio 和生态瓶之间的网络层，让一台主机能协调远程 worker 上的生物。基于 WebSocket，用自定义的二进制信封，文件内容和对话事件原样传输。按设计，Studio 和生态瓶察觉不到 Lab 的存在。完整说明：[多台机器怎么连在一起](laboratory.md)。
 
 ## Host / 主机
 
