@@ -1247,11 +1247,12 @@ deleted (`400`).
 
 #### `GET /api/settings/profiles`
 
-`{"profiles": [...]}` with fields `name, model, provider, backend_type, base_url, api_key_env, max_context, max_output, temperature, reasoning_effort, service_tier, extra_body`.
+`{"profiles": [...]}` with fields `name, model, provider, backend_type, base_url, api_key_env, max_context, max_output, temperature, reasoning_effort, service_tier, extra_body, takes`.
 
 #### `POST /api/settings/profiles`
 
-- Body: `ProfileRequest`.
+- Body: `ProfileRequest`. `takes` is a list of `image`, `audio` and `video`, what the model gets
+  beside text; `null`: KT finds out. Left out, it stays as it is.
 - Response: `{"status": "saved", "name"}`.
 
 #### `DELETE /api/settings/profiles/{provider}/{name}`
@@ -1490,7 +1491,9 @@ From the server:
 - First the messages the channels already had (`history: true`), then an `activity`
   with `activity_type: "session_info"` for each creature: model, context size,
   tokens, `capabilities`, what waits, and `given`: what the model gets of files: `pictures`
-  (whether it sees them), `whole_text`, `lines`, `line_chars` (up to so many bytes,
+  (whether it sees them), `sound`, `video` (whether it gets the recording itself), `frames`
+  (whether it gets pictures from a video), `converts` (whether more than WAV and MP3 can be
+  opened), `whole_text`, `lines`, `line_chars` (up to so many bytes,
   lines and characters in a line it gets all of a text) and
   `read_bytes` (above it only the place of a file is told).
 - `user_input`: a message, also of another client. `input_queued`: it waits

@@ -236,6 +236,7 @@ URL_REF_PACKAGES: frozenset[str] = frozenset(
 DROPPED_PACKAGES: frozenset[str] = frozenset(
     {
         "pymupdf",
+        "av",
         "gitpython",
         "bcrypt",
         "pywebview",

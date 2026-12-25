@@ -1,7 +1,7 @@
 """Field validation for presets a user, an editor or a package supplies."""
 
 from kohakuterrarium.llm.profiles.context import context_aliases
-from kohakuterrarium.llm.profiles.types import LLMPreset
+from kohakuterrarium.llm.profiles.types import TAKES, LLMPreset
 from kohakuterrarium.llm.profiles.variations import check_variation_groups
 
 
@@ -33,6 +33,11 @@ def check_preset(preset: LLMPreset) -> None:
         not isinstance(tools, list) or not all(isinstance(t, str) for t in tools)
     ):
         raise ValueError("provider_native_tools must be a list of tool names")
+    takes = preset.takes
+    if takes is not None and (
+        not isinstance(takes, list) or not all(kind in TAKES for kind in takes)
+    ):
+        raise ValueError(f"takes must be a list of {', '.join(TAKES)}, or empty")
     aliases = preset.context_aliases
     if not isinstance(aliases, dict) or context_aliases(aliases) != aliases:
         raise ValueError("context_aliases must map names to positive whole numbers")

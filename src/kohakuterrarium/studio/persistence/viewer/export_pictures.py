@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
-from kohakuterrarium.core.given.files import FILES, inline_bytes
+from kohakuterrarium.core.given.shelf import FILES, inline_bytes
 from kohakuterrarium.core.pointing import is_pointing
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.media.reference import resolve_media_url, session_media_path

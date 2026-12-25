@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.core.agent.observability import open_text
 from kohakuterrarium.core.given.part import part_of
 from kohakuterrarium.core.given.unseen import agent_sees
 from kohakuterrarium.llm.media.reference import session_media_path
@@ -36,9 +37,17 @@ logger = get_logger(__name__)
 LATE_S = 300
 LOOK_AGAIN_S = 3600
 AGAIN = "!again"
+# How often a place gets more of an answer that is being written.
+WRITES_EVERY_S = 0.6
 # Events after which the conversation is read on.
 TELLING = frozenset(
-    {"user_input", "user_input_injected", "assistant_message", "processing_end"}
+    {
+        "user_input",
+        "user_input_injected",
+        "text_chunk",
+        "assistant_message",
+        "processing_end",
+    }
 )
 GO_ON = (
     "[KT] The answer to the last message was cut off, so its writer waits for it. "
@@ -72,6 +81,9 @@ class GemPlaces:
         self._last_ts = 0.0
         # The events read last that carry that time, without their numbers.
         self._last: list[dict[str, Any]] = []
+        # Shows an answer while it is written, and whether the log has more by now.
+        self._along: asyncio.Task | None = None
+        self._is_behind = False
 
     @property
     def figure(self) -> str:
@@ -93,7 +105,7 @@ class GemPlaces:
         task, self._task = self._task, None
         if task is None:
             return
-        tasks = [task, *self._turns]
+        tasks = [task, *self._turns, *([self._along] if self._along else [])]
         for one in tasks:
             one.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -127,6 +139,7 @@ class GemPlaces:
             times = [self._clock.now() + LOOK_AGAIN_S]
             try:
                 await self._read_on()
+                self._write_along()
                 self._tell_wait()
                 times += self._tell_results()
             except Exception:  # noqa: BLE001 - the next look may do better
@@ -136,6 +149,7 @@ class GemPlaces:
     async def _read_on(self) -> None:
         """Hand everything said since the last time to the door."""
         async with self._reading:
+            self._is_behind = False
             creature = self._gem.session.creature
             store = creature.agent.session_store if creature is not None else None
             self._listen(store)
@@ -169,6 +183,34 @@ class GemPlaces:
                 position.update(self._conversation.settled, path=path)
                 self.door.record.save()
 
+    def _write_along(self) -> None:
+        """Show answers while they are written, as long as a turn is for the user."""
+        wanted = self._conversation is not None and self._conversation.with_user
+        if wanted and self.door.readers():
+            if self._along is None or self._along.done():
+                self._along = asyncio.create_task(self._show_answers())
+        elif self._along is not None:
+            self._along.cancel()
+            self._along = None
+
+    async def _show_answers(self) -> None:
+        """A text that two looks have found growing is worth to be shown."""
+        before = ""
+        while True:
+            await asyncio.sleep(WRITES_EVERY_S)
+            text = self._written()
+            if before and text != before and text.startswith(before):
+                self.door.writes(text)
+            before = text
+
+    def _written(self) -> str:
+        creature = self._gem.session.creature
+        if creature is None or self._is_behind or self._reading.locked():
+            return ""
+        text = self._conversation.written(open_text(creature.agent))
+        # The reaction says it already.
+        return "" if self._put and _bare(text) == self._put else text
+
     def _not_read(
         self, events: list[dict[str, Any]], after: float
     ) -> list[dict[str, Any]]:
@@ -194,6 +236,7 @@ class GemPlaces:
             return
         if isinstance(found, TurnOver):
             self._put = ""
+            self.door.wrote()
             if found.stopped and not live:
                 self.door.inbox.cut()
             else:
@@ -264,6 +307,7 @@ class GemPlaces:
 
     def _heard_event(self, _key: str, event: dict[str, Any]) -> None:
         if event.get("type") in TELLING:
+            self._is_behind = True
             self._loop.call_soon_threadsafe(self._changed.set)
 
     # Results

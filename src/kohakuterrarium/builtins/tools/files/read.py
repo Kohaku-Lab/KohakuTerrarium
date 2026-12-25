@@ -1,4 +1,4 @@
-"""Read text, images, and PDFs into tool-result content."""
+"""Read text, images, PDFs, sounds and videos into tool-result content."""
 
 import asyncio
 import base64
@@ -12,8 +12,14 @@ from typing import Any, TextIO
 from kohakuterrarium.builtins.tools.files.binary import is_not_text, not_text
 from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.core.given.played.recording import (
+    NotPlayable,
+    may_be_played,
+    recording_of,
+)
 from kohakuterrarium.core.tools.output_size import beginning, output_size
-from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.llm.media.played import clock
+from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import (
     MAX_DEFAULT_LINES,
     MAX_LINE_CHARS,
@@ -27,6 +33,7 @@ from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.encoding import Encoding, read_with, shown
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.media_types import media_type
 from kohakuterrarium.utils.pdf.text import page_text
 
 aiofiles = deferred_module("aiofiles")
@@ -116,6 +123,26 @@ def _remarks(lines: _Lines, first: int, count: int) -> str:
     return f"({' '.join(said)})" if said else ""
 
 
+def _recording(path: Path, start: int, seconds: int) -> ToolResult | None:
+    """A sound or a video from ``start`` on, as the part of a message that is played to
+    the model; None for a file that is none (blocking)."""
+    try:
+        whole = recording_of(path).seconds
+    except NotPlayable as e:
+        logger.debug("Not a recording", file_path=str(path), error=str(e))
+        return None
+    if whole and start >= whole:
+        return ToolResult(error=f"It is only {whole:.1f} s ({clock(whole)}) long.")
+    part = FilePart(
+        path=str(path),
+        name=path.name,
+        mime=media_type(path),
+        start=start or None,
+        seconds=seconds or None,
+    )
+    return ToolResult(output=[part], exit_code=0)
+
+
 def _whole_number(given: Any, name: str) -> int:
     """What was given as the argument ``name``; 0 for nothing."""
     try:
@@ -140,7 +167,7 @@ class ReadTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Read a file: text with line numbers, images or PDF pages. Use it to "
+            "Read a file: numbered text, images, PDFs, sound, video. Use it to "
             "inspect any file, and before write or multi_edit. Not for notebooks - use "
             "notebook_read."
         )
@@ -182,6 +209,11 @@ class ReadTool(BaseTool):
 
         if not file_path.is_file():
             return ToolResult(error=f"Not a file: {path}")
+
+        if may_be_played(file_path):
+            played = await asyncio.to_thread(_recording, file_path, offset, limit)
+            if played is not None:
+                return played
 
         if is_not_text(file_path):
             return ToolResult(error=not_text(file_path))

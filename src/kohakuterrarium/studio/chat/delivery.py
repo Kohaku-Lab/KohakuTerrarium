@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.modules.chat_app.abilities import FILES
@@ -17,7 +18,8 @@ from kohakuterrarium.stickers import shelf
 from kohakuterrarium.stickers.picture import file_to_send
 from kohakuterrarium.studio.chat.pieces import outgoing
 from kohakuterrarium.studio.chat.record import ChatRecord, Link, Place
-from kohakuterrarium.studio.chat.texts import NOT_ACCEPTED, language_of
+from kohakuterrarium.studio.chat.texts import MORE_WAITS, NOT_ACCEPTED, language_of
+from kohakuterrarium.studio.chat.writing import Writing
 from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.logging import get_logger
 
@@ -28,6 +30,8 @@ LONGEST_WAIT_S = 300.0
 REFUSED_WAIT_S = 600.0
 # What waited longer than this says when it was written.
 LATE_S = 600.0
+# So long the end of an answer that breaks off may take when KT stops.
+LEAVE_OFF_S = 3.0
 
 
 class Delivery:
@@ -64,10 +68,24 @@ class Delivery:
         self._failed = False
         # Whether the next entry goes out without those after it.
         self._alone = False
+        # The answer that is being written, and whether nothing more comes of it.
+        self._writing = Writing(app, place)
+        self._over = False
         self._task = asyncio.create_task(self._run(), name=f"chat_send_{place.key}")
 
     def look(self) -> None:
         """There may be something to send, or the place may take messages again."""
+        self._look.set()
+
+    def writes(self, text: str) -> None:
+        """An answer is being written; it appears when nothing stands before it."""
+        self._writing.grows(text)
+        self._look.set()
+
+    def leave_off(self) -> None:
+        """The turn is over: what is shown and was not completed ends as it is."""
+        self._over = True
+        self._writing.over()
         self._look.set()
 
     async def tried(self, seq: int) -> None:
@@ -90,6 +108,10 @@ class Delivery:
     async def stop(self) -> None:
         self._task.cancel()
         await asyncio.gather(self._task, return_exceptions=True)
+        try:
+            await asyncio.wait_for(self._end_writing(), LEAVE_OFF_S)
+        except asyncio.TimeoutError:
+            logger.debug("An answer that broke off was not ended")
 
     async def _run(self) -> None:
         wait = FIRST_WAIT_S
@@ -98,6 +120,9 @@ class Delivery:
             entry = self._next()
             if entry is None:
                 self._tried.set()
+                if self._over:
+                    await self._end_writing()
+                await self._writing.show()
                 await self._look.wait()
                 continue
             again: float | None = None
@@ -158,12 +183,14 @@ class Delivery:
             place.batch = {"until": until, "dated": before}
         if not (batch := place.batch):
             return first
-        texts = [
-            _dated(entry, batch["dated"])
-            for entry in waiting
-            if entry["seq"] <= batch["until"]
-        ]
-        return {**first, "text": "\n\n".join(texts), "until": batch["until"]}
+        together = [entry for entry in waiting if entry["seq"] <= batch["until"]]
+        texts = [_dated(entry, batch["dated"]) for entry in together]
+        return {
+            **first,
+            "text": "\n\n".join(texts),
+            "quiet": together[-1].get("quiet", False),
+            "until": batch["until"],
+        }
 
     def _together(self, waiting: list[dict[str, Any]], before: float) -> int:
         """The last one of the plain texts at the front that fit into one message."""
@@ -184,7 +211,25 @@ class Delivery:
         place.sent, place.parts = entry.get("until", entry["seq"]), 0
         place.sending = place.batch = None
         self._alone = False
+        if not self._writing.id:
+            self._writing = Writing(self._app, place)
         self._record.save()
+
+    async def _end_writing(self) -> None:
+        """Nothing completes the answer that is shown: it ends where it is."""
+        writing, place = self._writing, self.place
+        self._writing, self._over = writing.following(), False
+        if not writing.id:
+            return
+        message = Outgoing(
+            writing.text, last=place.heard, last_at=place.heard_at, draft=writing.id
+        )
+        try:
+            key = f"{self._link.id}-{writing.id}"
+            self.newest = await self._app.send(place.target, message, key)
+            place.has_said(self.newest, message.text)
+        except Exception as exc:  # noqa: BLE001 - it is there, only not ended
+            logger.debug("An answer that broke off was not ended", error=str(exc))
 
     async def _send(self, entry: dict[str, Any]) -> None:
         place, seq = self.place, entry["seq"]
@@ -193,6 +238,8 @@ class Delivery:
             self._done(entry)
             return
         text, pictures = await self._stickers(entry)
+        writing, waiting = self._writing, self.waiting()
+        answers = not (entry["user"] or entry.get("reply_to") or place.parts)
         messages = outgoing(
             self._app,
             text,
@@ -203,9 +250,19 @@ class Delivery:
             last=place.heard,
             last_at=place.heard_at,
             whole=self._record.path.parent / "long" / f"message-{seq}.md",
+            begun=writing.text if answers else "",
         )
+        if answers and writing.id and messages[:1]:
+            if messages[0].text.startswith(writing.text):
+                messages[0] = replace(messages[0], draft=writing.id)
+        until = entry.get("until", seq)
+        later = any(one["seq"] > until for one in waiting)
+        interim = all(one.get("quiet") for one in waiting)
+        more = MORE_WAITS[language_of(text, self._link.language)]
         while place.parts < len(messages):
             message, part = messages[place.parts], place.parts
+            waits = later or part + 1 < len(messages)
+            message = replace(message, interim=interim, if_last=more if waits else "")
             unclear = place.sending
             sent = ""
             if unclear and (unclear["seq"], unclear["part"]) == (seq, part):
@@ -217,6 +274,8 @@ class Delivery:
                 sent = await self._app.send(place.target, message, key)
             self.newest, place.sending = sent, None
             place.has_said(sent, message.text)
+            if message.draft:
+                self._writing, self._over = Writing(self._app, place), False
             place.parts += 1
             if place.parts >= len(messages):
                 break

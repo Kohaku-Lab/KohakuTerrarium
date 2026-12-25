@@ -141,8 +141,7 @@ export default {
     "gems.chat.pairQr": "配對連結的 QR code",
     "gems.chat.pairLink": "或打開這個連結",
     "gems.chat.write": "現在到 {app} 寫給它：私訊，或在頻道、群組裡寫 @{name}。",
-    "gems.chat.missed":
-      "KT 關著時你寫的話，{app} 不會保留。KT 開著時請再寫一次。",
+    "gems.chat.missed": "KT 關著時你寫的話，{app} 不會保留。KT 開著時請再寫一次。",
     "gems.chat.invite": "加到伺服器或群組",
     "gems.chat.disconnect": "中斷連接",
     "gems.chat.forget": "移除 {place}",
@@ -215,8 +214,7 @@ export default {
     "gems.chat.pairQr": "配对链接的二维码",
     "gems.chat.pairLink": "或打开这个链接",
     "gems.chat.write": "现在到 {app} 写给它：私信，或在频道、群组里写 @{name}。",
-    "gems.chat.missed":
-      "KT 关着时你写的话，{app} 不会保留。KT 开着时请再写一次。",
+    "gems.chat.missed": "KT 关着时你写的话，{app} 不会保留。KT 开着时请再写一次。",
     "gems.chat.invite": "加到服务器或群",
     "gems.chat.disconnect": "断开连接",
     "gems.chat.forget": "移除 {place}",
