@@ -53,6 +53,11 @@ def _lasting(error: PermissionError) -> bool:
     return False
 
 
+def wait_until_free(path: str | Path) -> None:
+    """Return once ``path`` can be written, or raise why not (requires blocking)."""
+    patiently(lambda: open(path, "r+b").close())
+
+
 def write_atomic(path: Path, data: bytes, *, keep_access: bool = False) -> None:
     """Replace ``path`` with ``data`` (requires blocking).
 
@@ -189,6 +194,7 @@ __all__ = [
     "read_json_to_change",
     "remove_file",
     "replace_file",
+    "wait_until_free",
     "write_atomic",
     "write_json",
     "write_user_file",

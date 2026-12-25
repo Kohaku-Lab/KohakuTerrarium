@@ -30,6 +30,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.file.atomic import wait_until_free
 from kohakuterrarium.utils.file.guard import check_read_before_write
 from kohakuterrarium.utils.file.change import text_change
 from kohakuterrarium.utils.logging import get_logger
@@ -358,6 +359,8 @@ class NotebookEditTool(BaseTool):
                 change = await asyncio.to_thread(
                     text_change, file_path, None if is_new else original, final_content
                 )
+                if not is_new:
+                    await asyncio.to_thread(wait_until_free, file_path)
                 if stale := _check_notebook_edit_guards(file_path, context):
                     return stale
                 file_path.parent.mkdir(parents=True, exist_ok=True)

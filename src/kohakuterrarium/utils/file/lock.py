@@ -29,6 +29,7 @@ import time
 from pathlib import Path
 from typing import IO
 
+from kohakuterrarium.utils.file.atomic import patiently
 from kohakuterrarium.utils.process_name import process_name
 
 # Byte 0 is the locked anchor; the pid line lives at this offset so the
@@ -112,7 +113,7 @@ class FileLock:
         fh, self._idle = self._idle, None
         if fh is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            fh = open(self.path, "ab+")
+            fh = patiently(lambda: open(self.path, "ab+"))
         try:
             self._acquire(fh)
         except FileLockBusy as exc:

@@ -5,6 +5,7 @@ import ctypes
 import json
 import os
 import threading
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,8 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.utils.file.long_path import allow_long_paths
 
@@ -66,10 +69,11 @@ def _hold(path: Path, seconds: float) -> threading.Timer:
     return letting_go
 
 
-def test_the_page_changes_its_files(tmp_path):
+def test_the_page_changes_its_files(tmp_path_factory):
     """Faults: every line of a file changed by saving it; a refusal while a program
     holds the file for a moment; one that no language of the page has."""
-    file, moved = tmp_path / FILE, tmp_path / "moved & #2.txt"
+    project = tmp_path_factory.mktemp("project")
+    file, moved = project / FILE, project / "moved & #2.txt"
 
     def ask(what, **body):
         return client.post(f"/api/files/{what}", json=body)
@@ -91,19 +95,46 @@ def test_the_page_changes_its_files(tmp_path):
             assert ask(what, **body).status_code == 200, what
             if holding:
                 holding.join()
-        assert list(tmp_path.iterdir()) == []
+        assert list(project.iterdir()) == []
 
         if os.name != "nt" and os.geteuid() == 0:
             return
         file.write_text("kept", "utf-8")
         file.chmod(0o444)
-        tmp_path.chmod(0o555)
+        project.chmod(0o555)
         try:
             refused = ask("write", path=str(file), content="lost")
         finally:
-            tmp_path.chmod(0o755)
+            project.chmod(0o755)
             file.chmod(0o644)
         said = refused.json()
         assert (refused.status_code, said["code"]) == (403, "denied")
         assert FILE in said["detail"] and len({*said["said"].values()}) == 5
         assert file.read_text("utf-8") == "kept"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows refuses a file in use")
+async def test_a_session_comes_back_while_a_program_syncs_its_files(tmp_path):
+    """Faults: a lock file held for a moment that keeps the session from coming back; a
+    session file held while it is opened, which SQLite then only reads until the end."""
+    creature, sessions = tmp_path / "creature", tmp_path / "sessions"
+    creature.mkdir()
+    (creature / "config.yaml").write_text("name: a\nsystem_prompt: hello\n", "utf-8")
+    async with Terrarium(session_dir=sessions) as engine:
+        made = await engine.add_creature(str(creature), llm=ScriptedLLM(["one"]))
+        await made.agent.run("an apple")
+    [file] = sessions.glob("*.kohakutr")
+
+    holding = _hold(Path(f"{file}.lock"), 0.3)
+    store = SessionStore(file, writer_lock=True)
+    holding.join()
+    store.close(update_status=False)
+
+    file.chmod(0o444)
+    store = SessionStore(file)
+    file.chmod(0o666)
+    store.append_event("a", "text_chunk", {"content": "a pear"})
+    store.flush()
+    with closing(SessionStore(file)) as other:
+        assert "a pear" in str(other.get_events("a"))
+    store.close(update_status=False)
