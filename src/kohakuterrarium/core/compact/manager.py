@@ -16,6 +16,7 @@ from kohakuterrarium.core.compact.window import (
     never_counted,
     request_again,
     request_tokens,
+    sizes_beside_text,
     summary_tokens,
 )
 from kohakuterrarium.core.memory.compaction import notes_reserve
@@ -155,7 +156,7 @@ class CompactManager:
             renewed = callable(follow) and follow()
         given = getattr(host, "given", None)
         messages = host.conversation.get_messages()
-        fitted = given is not None and await given.fit_texts(messages)
+        fitted = given is not None and await given.fit(messages)
         # A compaction that ended while the request was out has made it smaller.
         if not self.is_compacting and not compacted_since_sent(host):
             if not self.config.enabled or not self.trigger_compact():
@@ -211,13 +212,15 @@ class CompactManager:
         """Before which message the summary would end; 1 or less: nothing to cut."""
         host = self._controller
         room = room_of(getattr(host, "llm", None))
+        messages = host.conversation.get_messages()
         return select_compact_boundary(
-            host.conversation.get_messages(),
+            messages,
             self.config.keep_recent_turns,
             target_tokens=aim.target,
             prompt_tokens=size,
             summary_tokens=self.added_by(aim),
             unread_limit=min(room.request, self.config.max_tokens) if room.small else 0,
+            beside_text=sizes_beside_text(host, messages),
         )
 
     def added_by(self, aim: Aim) -> int:

@@ -1,8 +1,10 @@
 """Where a conversation is cut, and how the summary takes the place of what is before."""
 
 import asyncio
+from collections.abc import Sequence
 from copy import deepcopy
 from datetime import datetime
+from itertools import zip_longest
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import estimate_message_tokens
@@ -152,8 +154,11 @@ def select_compact_boundary(
     prompt_tokens: int = 0,
     summary_tokens: int = 0,
     unread_limit: int = 0,
+    beside_text: Sequence[int] = (),
 ) -> int:
     """Select the old turn boundary, tightening it only when over budget.
+
+    ``beside_text`` are the tokens that each message takes beside its text.
 
     Results at the end, which the model has not read, stay when the request then has at
     most ``unread_limit`` tokens.
@@ -166,7 +171,10 @@ def select_compact_boundary(
     if target_tokens is None:
         return boundary
 
-    sizes = [estimate_message_tokens(msg) for msg in messages]
+    sizes = [
+        estimate_message_tokens(msg) + more
+        for msg, more in zip_longest(messages, beside_text, fillvalue=0)
+    ]
     estimated_history = sum(sizes)
     fixed_tokens = max(0, prompt_tokens - estimated_history)
     if fixed_tokens + summary_tokens >= target_tokens:
