@@ -9,6 +9,9 @@ name: Android
 #     The sandbox-fetch + briefcase build + test passes still run.
 #     Aimed at a tag it signs and adds the files to that release, which
 #     repeats a build that failed on the release day.
+#     With ``trial`` it builds "KT 測試", an app of its own beside the
+#     installed KT (``packaging/android/trial.py``), and offers the APK
+#     itself, not zipped, at an address the summary of the run names.
 #
 # Steps:
 #   1. Set up Python + Briefcase Android prerequisites (JDK, Android SDK)
@@ -47,6 +50,10 @@ on:
         description: "Stamp this nightly version before building (X.Y.Z.devYYYYmmdd)"
         type: string
         default: ""
+      trial:
+        description: "Build KT 測試 to try on a phone: beside the installed KT, with a key of its own"
+        type: boolean
+        default: false
   # release.yml calls this: it builds ``ref``, stamped as ``version`` (and the
   # matching version code) for a nightly, signed, and adds the result to the
   # release ``release_tag``.
@@ -90,8 +97,9 @@ jobs:
     # (``workflow_dispatch`` without ``sign=true``) still run — the
     # ``Sign + package`` step short-circuits when the secrets aren't
     # present, so the environment association is a no-op for the
-    # debug-APK path.
-    environment: release
+    # debug-APK path.  A trial build has no environment, so it has none of these
+    # secrets.
+    environment: ${{ !inputs.trial && 'release' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,6 +115,10 @@ jobs:
       - name: Stamp the nightly version and version code
         if: inputs.version != ''
         run: python scripts/set_pyproject_version.py android "${{ inputs.version }}"
+
+      - name: Make it the trial app
+        if: inputs.trial
+        run: python packaging/android/trial.py name
 
       - name: Set up JDK 17
         # Briefcase Android currently builds against JDK 17 — newer
@@ -236,7 +248,7 @@ jobs:
         # signing secrets are absent the ``Sign release artifacts``
         # step below short-circuits and the unsigned APK / AAB still
         # land on the release for inspection.
-        if: github.ref_type == 'tag' || inputs.sign
+        if: "!inputs.trial && (github.ref_type == 'tag' || inputs.sign)"
         run: |
           briefcase package android -p apk --adhoc-sign
           briefcase package android -p aab --adhoc-sign
@@ -244,7 +256,7 @@ jobs:
           ls -la dist/ || true
 
       - name: Sign release artifacts
-        if: github.ref_type == 'tag' || inputs.sign
+        if: "!inputs.trial && (github.ref_type == 'tag' || inputs.sign)"
         env:
           # Four secrets read from the ``release`` environment
           # (see ``environment: release`` on this job above).
@@ -323,6 +335,43 @@ jobs:
           echo "=== signed dist/ ==="
           ls -la dist/
 
+      - name: Package and sign the trial app
+        if: inputs.trial
+        run: |
+          briefcase package android -p apk --adhoc-sign
+          python packaging/android/trial.py sign dist/trial/KT-trial-arm64.apk
+          # bash and git are under the GPL: their sources stand beside the app.
+          cp build/android-programs-sources.tar dist/trial/KT-trial-programs-sources.tar
+
+      # ``archive: false`` offers the file itself: a phone downloads an .apk that opens.
+      - name: Upload the trial app
+        id: trial
+        if: inputs.trial
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/trial/KT-trial-arm64.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the sources of its programs
+        if: inputs.trial
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/trial/KT-trial-programs-sources.tar
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Say where the trial app is
+        if: inputs.trial
+        run: |
+          {
+            echo "KT 測試: ${{ steps.trial.outputs.artifact-url }}"
+            echo
+            echo "Open it in the browser of the phone, signed in to GitHub. An earlier KT 測試 is removed first."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Stage + rename artifacts
         # Two source roots:
         #
@@ -348,6 +397,7 @@ jobs:
         # ``pyproject`` otherwise.  Debug builds keep the ``-debug``
         # suffix; release builds emit clean unsuffixed names.
         id: stage
+        if: "!inputs.trial"
         shell: bash
         run: |
           set -euo pipefail
@@ -406,6 +456,7 @@ jobs:
           ls -la dist/android/
 
       - name: Upload artifacts
+        if: "!inputs.trial"
         uses: actions/upload-artifact@v4
         with:
           name: android-${{ steps.stage.outputs.version }}-${{ github.sha }}
@@ -414,7 +465,7 @@ jobs:
           retention-days: 30
 
       - name: Add to the release
-        if: inputs.release_tag != '' || github.ref_type == 'tag'
+        if: "!inputs.trial && (inputs.release_tag != '' || github.ref_type == 'tag')"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
