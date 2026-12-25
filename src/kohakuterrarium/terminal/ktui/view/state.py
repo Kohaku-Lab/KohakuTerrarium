@@ -10,14 +10,17 @@ from kohakutui.ui import Node
 from kohakuterrarium.builtins.command_words.silence import silence_line
 from kohakuterrarium.terminal.ktui.words import say
 
-# keys on a message in full-screen navigation (ctrl+↑ or a click): copy, edit, retry, versions
+# keys on a message in full-screen navigation (ctrl+↑ or a click): copy, answer, edit, retry, versions
+ANSWER = {"key": "a", "label": "answer", "value": "msg:answer"}
 USER_ACTIONS = [
     {"key": "c", "label": "copy", "value": "msg:copy"},
+    ANSWER,
     {"key": "e", "label": "edit", "value": "msg:edit"},
     {"key": "r", "label": "retry", "value": "msg:retry"},
 ]
 REPLY_ACTIONS = [
     {"key": "c", "label": "copy", "value": "msg:copy"},
+    ANSWER,
     {"key": "r", "label": "retry", "value": "msg:retry"},
 ]
 VERSION_ACTIONS = [
@@ -55,6 +58,8 @@ class Message:
     node: Node
     # Who was the user then, when that was somebody else.
     by: str | None = None
+    # The earlier message that this one answers.
+    quote: dict[str, Any] | None = None
 
 
 @dataclass

@@ -1925,6 +1925,12 @@ points at on the canvas. Its `content` is the JSON object
 every field of `place` is optional, and `box` holds shares of the width and height
 from 0 to 1 of what `of` names (`page`, `canvas`, `img` or `video`).
 
+The same kind of part, first in the message, says which earlier message of the chat it answers:
+`{"target": "message", "by": "creature"|"user", "turn", "text", "chosen", "name", "files", "tools", "after"}`.
+`text` is how that message begins (160 characters are enough), or with `chosen: true` the part of it that is meant.
+All but `target` and `by` are optional: `name` is another person who wrote it, `files` and `tools` name what is in one
+without words, `after` is how the user's message before it begins. The model reads one line made of it.
+
 ### `ScratchpadPatch`
 
 | Field | Type | Required |

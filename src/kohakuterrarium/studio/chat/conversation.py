@@ -11,6 +11,7 @@ from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.session.history.inbound import MORE_ALLOWED, as_shown
 from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.session.store.events.digest import job_of
+from kohakuterrarium.utils.wording.answered import answered_in, answered_line
 
 # Stands for a block that only KT can draw.
 SHOWN_IN_KT = "[→ KT]"
@@ -227,6 +228,8 @@ def user_words(content: Any) -> str:
         match part.get("type"):
             case "text":
                 lines.append(str(part.get("text") or ""))
+            case "file" if (said := answered_in(part)) is not None:
+                lines.append(answered_line(said))
             case "file":
                 name = (part.get("file") or {}).get("name") or "file"
                 lines.append(f"[file: {name}]")

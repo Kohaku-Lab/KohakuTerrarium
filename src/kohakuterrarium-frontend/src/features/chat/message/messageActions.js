@@ -13,6 +13,9 @@ export const CONTINUE_APART = "ktContinueApart"
 // Where a running session provides {offered(agent), from({turn, branch, agent, answer})}: the
 // creature becomes two, the second one knowing everything up to that answer.
 export const BECOME_TWO = "ktBecomeTwo"
+// Where the conversation around a row can go to the message it answers: (said, row), `said` as
+// `state/message/answered.js` has it.
+export const GO_TO_ANSWERED = "ktGoToAnswered"
 
 export function provideMessageActions(actions) {
   provide(MESSAGE_ACTIONS_KEY, actions)

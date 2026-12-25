@@ -174,6 +174,24 @@ describe("messages", () => {
     expect(toasts()).toHaveLength(1)
   })
 
+  it("goes to what an answer to a creature quotes and back, and says when it is gone", async () => {
+    const said = (id, role, turnIndex, content) => ({ id, role, turnIndex, content })
+    const rows = [
+      said("q1", "user", 1, "Where is the kettle?"),
+      said("a1", "assistant", 1, "On the stove."),
+      said("q2", "user", 2, "Thank you"),
+    ]
+    const { room, viewport } = mountInRoom(null, {
+      chat: { activeTab: "ann", messagesByTab: { ann: rows } },
+    })
+    await room.goToAnswered({ by: "creature", turn: 1, text: "On the stove." }, rows[2])
+    expect(room.flash.value).toBe("a1")
+    room.goBack()
+    expect(viewport.shown).toEqual(["a1", "q2"])
+    await room.goToAnswered({ by: "creature", turn: 7, text: "Elsewhere" })
+    expect(toasts()).toMatchObject([{ title: "That message is no longer in this chat" }])
+  })
+
   it("forgets a search when the reader opens something else", async () => {
     const { room, viewport, chat } = mountInRoom(null, { rows: rows() })
     let found
