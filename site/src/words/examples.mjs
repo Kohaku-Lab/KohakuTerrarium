@@ -4,8 +4,8 @@ export default {
   'ex.h': ['Eight to run today', '今天就能養的八種', '今天就能养的八种'],
   'ex.p': [
     'Five teams and three creatures that work alone, each drawn from its real config. Six of them replay a recorded session.',
-    '五個團隊，三隻自己做事的生物，每一個都照真的設定畫成。其中六個會重播一段錄下來的 session。',
-    '五个团队，三只自己做事的生物，每一个都照真的配置画成。其中六个会重播一段录下来的 session。',
+    '五個團隊，三隻自己做事的生物，每一個都照真的設定畫成。其中六個會重播錄好的工作階段。',
+    '五个团队，三只自己做事的生物，每一个都照真的配置画成。其中六个会重播录好的会话。',
   ],
   'ex.who': ['Who is in it', '裡面有誰', '里面有谁'],
   'ex.has': ['What it has', '它有什麼', '它有什么'],

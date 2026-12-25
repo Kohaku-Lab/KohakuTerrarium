@@ -1,6 +1,6 @@
 /** The words of the session page: English, Traditional Chinese, Simplified Chinese. */
 export default {
-  'ses.title': ['One session, from start to end', '一段 session，從頭到尾', '一段 session，从头到尾'],
+  'ses.title': ['One session, from start to end', '一個工作階段，從頭到尾', '一个会话，从头到尾'],
   'ses.lead': [
     'One piece of work by five creatures, laid out in time. A thick line is work, a thin one is rest. In the middle two terrariums become one, and later part again.',
     '五隻生物的一段工作，攤成一條時間線。粗的是在工作，細的是閒著。中間兩個生態瓶接成一個，後來又分開。',
@@ -10,15 +10,15 @@ export default {
   'ses.stage': ['Five creatures over time: who worked when, and who wrote to whom', '五隻生物的時間線：誰什麼時候在工作，誰寫給誰', '五只生物的时间线：谁什么时候在工作，谁写给谁'],
   'mark.one': ['One', '一隻', '一只'],
   'mark.two': ['It spawns two', '生出兩隻', '生出两只'],
-  'mark.join': ['One session', '接成一個 session', '接成一个 session'],
+  'mark.join': ['One session', '接成一個工作階段', '接成一个会话'],
   'mark.part': ['Apart again', '分開', '分开'],
   'mark.leave': ['They leave', '離開', '离开'],
   'ses.h.a': ['Start it in a terminal.', '在終端機開始，', '在终端开始，'],
   'ses.h.b': ['Say yes from your phone.', '用手機點頭', '用手机点头'],
   'ses.p': [
     'The session lives on your own computer, so the terminal, the browser, the desktop app and your phone all show the same one. This one is real and took about a minute.',
-    'Session 住在你自己的電腦上，所以終端機、瀏覽器、桌面程式和手機看到的都是同一個。這一段是真的，大約一分鐘。',
-    'Session 住在你自己的电脑上，所以终端、浏览器、桌面应用和手机看到的都是同一个。这一段是真的，大约一分钟。',
+    '工作階段住在你自己的電腦上，所以終端機、瀏覽器、桌面程式和手機看到的都是同一個。這一段是真的，大約一分鐘。',
+    '会话住在你自己的电脑上，所以终端、浏览器、桌面应用和手机看到的都是同一个。这一段是真的，大约一分钟。',
   ],
   'ses.1': ['You ask', '你開口', '你开口'],
   'ses.1.p': [
@@ -29,8 +29,8 @@ export default {
   'ses.2': ['It becomes work for three', '變成三隻生物的工作', '变成三只生物的工作'],
   'ses.2.p': [
     '`root` posts the task on #tasks and `swe` picks it up. The same session in a browser, as a graph: the thin lines run through channels, the thick blue ones are wires, which carry each answer to the next creature.',
-    '`root` 把工作貼到 #tasks，`swe` 接手。同一個 session 在瀏覽器裡畫成關係圖：細線連著頻道，粗藍線是接線，把每次的回答送給下一隻。',
-    '`root` 把工作贴到 #tasks，`swe` 接手。同一个 session 在浏览器里画成关系图：细线连着频道，粗蓝线是接线，把每次的回答送给下一只。',
+    '`root` 把工作貼到 #tasks，`swe` 接手。同一個工作階段在瀏覽器裡畫成關係圖：細線連著頻道，粗藍線是接線，把每次的回答送給下一隻。',
+    '`root` 把工作贴到 #tasks，`swe` 接手。同一个会话在浏览器里画成关系图：细线连着频道，粗蓝线是接线，把每次的回答送给下一只。',
   ],
   'ses.2.c': [
     'Taken at +13 s: `root` is idle again and `swe` waits for your answer.',
@@ -70,14 +70,14 @@ export default {
   'ses.6': ['After the server was stopped', '伺服器關掉之後', '服务器关掉之后'],
   'ses.6.p': [
     'The session is a file. One command brings back the three creatures and everything they said.',
-    'Session 是一個檔案。一行指令，三隻生物和它們說過的話都回來了。',
-    'Session 是一个文件。一行指令，三只生物和它们说过的话都回来了。',
+    '工作階段是一個檔案。一行指令，三隻生物和它們說過的話都回來了。',
+    '会话是一个文件。一行指令，三只生物和它们说过的话都回来了。',
   ],
   'ses.7': ['You want to try it yourself', '你想自己試試看', '你想自己试试看'],
   'ses.7.p': [
     'The session goes on where it stopped. `root` puts a small page on the canvas beside the chat, and you type into it right there. Every change of the page is a version you can go back to.',
-    'Session 從停下的地方繼續。`root` 在對話旁邊的畫布放上一個小網頁，你可以直接在裡面輸入。網頁每改一次就是一個版本，隨時能回到之前的。',
-    'Session 从停下的地方继续。`root` 在对话旁边的画布放上一个小网页，你可以直接在里面输入。网页每改一次就是一个版本，随时能回到之前的。',
+    '工作階段從停下的地方繼續。`root` 在對話旁邊的畫布放上一個小網頁，你可以直接在裡面輸入。網頁每改一次就是一個版本，隨時能回到之前的。',
+    '会话从停下的地方继续。`root` 在对话旁边的画布放上一个小网页，你可以直接在里面输入。网页每改一次就是一个版本，随时能回到之前的。',
   ],
   'ses.later': ['later', '後來', '后来'],
   'ses.note': [
@@ -90,8 +90,8 @@ export default {
   'alt.graph': ['The session as a graph in the web page: three creatures, five channels and three wires', '網頁裡的關係圖：三隻生物、五個頻道、三條接線', '网页里的关系图：三只生物、五个频道、三条接线'],
   'alt.chat': [
     'The same session as a conversation in the web page, ending with the report of root',
-    '同一個 session 在網頁裡的對話，最後是 root 的回報',
-    '同一个 session 在网页里的对话，最后是 root 的汇报',
+    '同一個工作階段在網頁裡的對話，最後是 root 的回報',
+    '同一个会话在网页里的对话，最后是 root 的汇报',
   ],
   'alt.gate': [
     'Phone screen: swe wants to run the tests, with Deny, Allow once and Allow everything, never ask again',
@@ -117,5 +117,5 @@ export default {
     '对话旁边的画布上有一个网页：输入客户名称，看修改前后导出的那一行',
   ],
   'alt.tty.ask': ['The terminal, with the question just sent', '終端機，剛把問題送出', '终端，刚把问题送出'],
-  'alt.tty.back': ['The terminal, with the session resumed', '終端機，session 已經接回來', '终端，session 已经接回来'],
+  'alt.tty.back': ['The terminal, with the session resumed', '終端機，工作階段已經接回來', '终端，会话已经接回来'],
 }

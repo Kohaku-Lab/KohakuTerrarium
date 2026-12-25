@@ -3,8 +3,8 @@ export default {
   'dl.title': ['Download KohakuTerrarium', '下載 KohakuTerrarium', '下载 KohakuTerrarium'],
   'dl.lead': [
     'It comes in two forms. They keep their settings, sessions and creatures in the same place, so you can also have both.',
-    '它有兩種裝法。設定、session 和生物都放在同一個地方，所以兩種都裝也可以。',
-    '它有两种装法。设置、session 和生物都放在同一个地方，所以两种都装也可以。',
+    '它有兩種裝法。設定、工作階段和生物都放在同一個地方，所以兩種都裝也可以。',
+    '它有两种装法。设置、会话和生物都放在同一个地方，所以两种都装也可以。',
   ],
   'dl.version': ['Version {version}, {date}. [What changed]({notes})', '{version} 版，{date}。[改了什麼]({notes})', '{version} 版，{date}。[改了什么]({notes})'],
 
@@ -30,7 +30,7 @@ export default {
   'term.ui': ['opens the terminal front end', '打開終端機介面', '打开终端界面'],
   'term.serve': ['keeps a server running; its web page is at `127.0.0.1:8001`', '讓伺服器在背景跑，網頁在 `127.0.0.1:8001`', '让服务器在后台运行，网页在 `127.0.0.1:8001`'],
   'term.update': ['installs the newest version', '裝上最新版', '装上最新版'],
-  'term.remove': ['removes it and leaves your sessions', '移除，但留下你的 session', '卸载，但留下你的 session'],
+  'term.remove': ['removes it and leaves your sessions', '移除，但留下你的工作階段', '卸载，但留下你的会话'],
   'term.needs': [
     'Runs on Windows x64, macOS on Apple silicon, and Linux x64 or arm64 with glibc 2.28 or newer (not Alpine).',
     '支援 Windows x64、Apple 晶片的 macOS，以及 glibc 2.28 以上的 Linux x64 與 arm64（不含 Alpine）。',

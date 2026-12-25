@@ -30,8 +30,8 @@ export default {
   'thing.phone.h': ['When you are out', '出門也看得到', '出门也看得到'],
   'thing.phone.p': [
     'The phone connects to your computer, shows the same session, and you can answer right there.',
-    '手機連回你的電腦，看到的是同一個 session，可以直接回話。',
-    '手机连回你的电脑，看到的是同一个 session，可以直接回话。',
+    '手機連回你的電腦，看到的是同一個工作階段，可以直接回話。',
+    '手机连回你的电脑，看到的是同一个会话，可以直接回话。',
   ],
   'thing.phone.go': ['[How to connect](/docs/guides/use-from-outside)', '[怎麼連](/docs/guides/use-from-outside)', '[怎么连](/docs/guides/use-from-outside)'],
   'thing.vscode': ['VS Code', 'VS Code', 'VS Code'],
@@ -79,7 +79,7 @@ export default {
   'thing.script.p': ['A script that asks one question does not even need a terrarium.', '寫個腳本問一句話，連生態瓶都不用開。', '写个脚本问一句话，连生态瓶都不用开。'],
   'thing.script.go': ['[See the code](#job-ask)', '[看程式](#job-ask)', '[看代码](#job-ask)'],
   'layer.studio': ['Studio', 'Studio', 'Studio'],
-  'layer.studio.p': ['Installed creatures, settings, saved sessions', '裝了哪些生物、設定、存好的 session', '装了哪些生物、配置、存好的 session'],
+  'layer.studio.p': ['Installed creatures, settings, saved sessions', '裝了哪些生物、設定、存好的工作階段', '装了哪些生物、配置、存好的会话'],
   'layer.terrarium': ['Terrarium', '生態瓶', '生态瓶'],
   'layer.terrarium.p': [
     'Where creatures live: who is connected to whom, what was said, on which computer',
@@ -99,7 +99,7 @@ export default {
   ],
   'life.any': ['Add or remove any time', '隨時加一隻，或拿掉', '随时加一只，或拿掉'],
   'life.else': ['Another computer', '另一台電腦', '另一台电脑'],
-  'life.file': ['session file', 'session 檔', 'session 文件'],
+  'life.file': ['session file', '工作階段檔', '会话文件'],
   'body.h': ['The body of a creature', '一隻生物的身體', '一只生物的身体'],
   'body.p': ['Every part is a few lines. Write them and it is there, take them out and it is gone.', '每個部分都是幾行字。加上去就有，拿掉就沒有。', '每个部分都是几行字。加上去就有，拿掉就没有。'],
   'body.alt': ['A creature. Each part of its body stands for one part of its setup', '一隻生物，身上每個部分對應一種設定', '一只生物，身上每个部分对应一种配置'],
@@ -155,8 +155,8 @@ export default {
   'part.memory.on': ['hair', '頭髮', '头发'],
   'part.memory.p': [
     'When the conversation is eighty percent full, the old part is condensed, and it keeps working meanwhile. The last rounds stay word for word, and so do the notes it wrote for itself. It can keep a note for later sessions of the same project.',
-    '對話裝到八成滿，就把舊的部分濃縮，它不用停下來。最近幾輪和它自己寫的筆記，一字不改。筆記也可以留給同一個專案以後的 session。',
-    '对话装到八成满，就把旧的部分浓缩，它不用停下来。最近几轮和它自己写的笔记，一字不改。笔记也可以留给同一个项目以后的 session。',
+    '對話裝到八成滿，就把舊的部分濃縮，它不用停下來。最近幾輪和它自己寫的筆記，一字不改。筆記也可以留給同一個專案以後的工作階段。',
+    '对话装到八成满，就把旧的部分浓缩，它不用停下来。最近几轮和它自己写的笔记，一字不改。笔记也可以留给同一个项目以后的会话。',
   ],
   'part.session': ['Session', 'session', 'session'],
   'part.session.on': ['the book', '書', '书'],
@@ -225,8 +225,8 @@ export default {
   'job.later': ['Go on tomorrow', '明天接著做', '明天接着做'],
   'job.later.p': [
     'Name a file for the session. After a restart it resumes from there, and it remembers.',
-    '給 session 一個檔名，重開機之後從檔案接回來，它還記得。',
-    '给 session 一个文件名，重启之后从文件接回来，它还记得。',
+    '給工作階段一個檔名，重開機之後從檔案接回來，它還記得。',
+    '给会话一个文件名，重启之后从文件接回来，它还记得。',
   ],
   'job.service': ['Put it in your service', '放進你的服務', '放进你的服务'],
   'job.service.p': [
