@@ -55,7 +55,10 @@ def _lasting(error: PermissionError) -> bool:
 
 def wait_until_free(path: str | Path) -> None:
     """Return once ``path`` can be written, or raise why not (requires blocking)."""
-    patiently(lambda: open(path, "r+b").close())
+    if os.access(path, os.W_OK):
+        patiently(lambda: open(path, "r+b").close())
+    else:
+        open(path, "r+b").close()
 
 
 def write_atomic(path: Path, data: bytes, *, keep_access: bool = False) -> None:

@@ -96,7 +96,7 @@ class FileLock:
         if self._fh is not None:
             return True
         try:
-            with open(self.path, "rb", buffering=0) as fh:
+            with patiently(lambda: open(self.path, "rb", buffering=0)) as fh:
                 return self._is_locked(fh)
         except FileNotFoundError:
             return False
