@@ -64,6 +64,23 @@ async def test_a_channel_is_read_when_quiet_or_full_with_a_pause_between(clock):
     assert one.opened(2001) == ["g", "h", "i"]
 
 
+async def test_who_is_waited_for_reads_at_once_but_not_twice_in_a_row(clock):
+    """Faults: a creator waited out the quiet time; two creatures that both are waited
+    for answered each other for ever."""
+    one = _Desk(clock, {"shop": Pace(60, 9, 180), "yard": Pace(math.inf, math.inf)})
+    one.desk.is_awaited = lambda: True
+    one.come("a", "yard")
+    assert one.opened(1001) == []
+    one.come("b")
+    assert one.opened(1001) == ["b"]
+    one.come("c")
+    assert one.opened(1002) == [] and one.opened(1061) == ["c"]
+    one.inbox.put(EventEnvelope(TriggerEvent(type="user_input", content="hello")))
+    assert one.opened(1062) == ["a", "hello"]
+    one.come("d")
+    assert one.opened(1063) == ["d"]
+
+
 async def test_what_waits_for_a_name_opens_no_turn_but_joins_one(clock):
     one = _Desk(clock, {"shop": Pace(math.inf, math.inf)})
     for text in "abc":

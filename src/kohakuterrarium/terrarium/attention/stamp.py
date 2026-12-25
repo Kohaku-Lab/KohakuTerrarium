@@ -5,8 +5,9 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.core.channel import ChannelMessage, plain_text
 from kohakuterrarium.terrarium.attention.hearers import Listener, listeners_of
 from kohakuterrarium.terrarium.attention.named import EVERYBODY, meant_by, names_in
-from kohakuterrarium.terrarium.attention.rule import ALL
+from kohakuterrarium.terrarium.attention.rule import ALL, reads_at_once
 from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.spawn.answer import creator_ids, note_said
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -22,7 +23,8 @@ def stamp(
 
     It says so for a channel that is read in the usual way; how each listener reads the
     channel is applied where it listens. A name that only another machine may know is left
-    to that one. The sender is known to have written.
+    to that one. The sender is known to have written, to its creator too when that one
+    reads it at once.
     """
     sender = engine._creatures.get(message.sender_id or "")
     if message.attention is None or message.attention.get(OPEN):
@@ -30,6 +32,10 @@ def stamp(
     desk = getattr(sender.agent, "reads_later", None) if sender is not None else None
     if desk is not None:
         desk.wrote_in(channel)
+        graph = engine._topology.graphs[graph_id]
+        hears = {cid for cid, on in graph.listen_edges.items() if channel in on}
+        at_once = who_reads_at_once(engine, graph_id, channel, message)
+        note_said(engine, sender, hears, at_once)
         link = getattr(engine, "_broadcast_adapter", None)
         if link is not None:
             link.listeners_changed()
@@ -53,7 +59,38 @@ def _attention(
         if not active and len(listeners) == 1:
             return {"named": [], "now": _only_one(listeners)}
         return {"named": [], "now": active or ALL}
-    return {"named": [], "now": _only_one(listeners)}
+    return {
+        "named": [],
+        "now": _only_one(listeners) or _who_waits(engine, message, listeners),
+    }
+
+
+def _who_waits(
+    engine: "Terrarium", message: ChannelMessage, listeners: list[Listener]
+) -> list[str]:
+    """The creator of the sender while that one still owes it an answer."""
+    sender = engine._creatures.get(message.sender_id)
+    if not getattr(sender, "owes_answer", False):
+        return []
+    creator = creator_ids(engine, sender)
+    return [one.id for one in listeners if one.id in creator]
+
+
+def who_reads_at_once(
+    engine: "Terrarium", graph_id: str, channel: str, message: ChannelMessage
+) -> set[str]:
+    """The ids of those who read a stamped ``message`` at once."""
+    marks = [(message.attention or {}).get(key) for key in ("named", "now")]
+    found = set()
+    for one in listeners_of(engine, graph_id, channel):
+        here = engine._creatures.get(one.id)
+        if (
+            reads_at_once(engine, here, channel, message)
+            if here is not None
+            else ALL in marks or any(one.id in (mark or ()) for mark in marks)
+        ):
+            found.add(one.id)
+    return found
 
 
 def _only_one(listeners: list[Listener]) -> list[str] | str:
@@ -105,4 +142,4 @@ def misnamed(engine: "Terrarium", graph_id: str, channel: str, content: Any) -> 
     return " ".join(lines)
 
 
-__all__ = ["misnamed", "stamp"]
+__all__ = ["misnamed", "stamp", "who_reads_at_once"]

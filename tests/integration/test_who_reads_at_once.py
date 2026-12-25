@@ -13,7 +13,7 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.terrarium.tools.send import GroupSendTool
+from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.waiting import wait_until
 
@@ -198,9 +198,38 @@ class _Slow(_Reader):
             yield piece
 
 
-async def test_who_still_has_an_answer_to_read_is_not_told_as_finished(tmp_path):
-    """Fault: the answer that a creature waits for came without its name, so it reads it
-    later; its creator heard before that it had ended without a word."""
+class _Writes(ScriptedLLM):
+    """Writes M3 on the channel in its first turn."""
+
+    def __init__(self, folder) -> None:
+        super().__init__(["ok"])
+        self.folder, self.engine, self.creature = folder, None, None
+
+    async def chat(self, messages, **kwargs):
+        if self.call_count == 0:
+            context = _as(self.engine, self.creature, self.folder)
+            said = {"channel": "crew", "message": "M3 it is large"}
+            sent = await SendChannelTool()._execute(said, context=context)
+            assert sent.success, sent.error
+        async for piece in super().chat(messages, **kwargs):
+            yield piece
+
+
+def _as(engine, creature, folder):
+    """What a tool is called with by ``creature``."""
+    return ToolContext(
+        agent_name=creature.name,
+        creature_id=creature.creature_id,
+        session=None,
+        working_dir=folder,
+        environment=engine.environment(creature.graph_id),
+    )
+
+
+async def test_a_creator_hears_of_its_creature_without_waiting_for_silence(tmp_path):
+    """Faults: an answer that came to a creature without its name lay unread while its
+    creator waited, or heard that it had ended without a word; what others had yet to
+    read kept the creator waiting; a word to it on a channel was read later."""
     lead_reads, slow, model = _Reader(), _Slow(), _Reader()
     async with Terrarium(session_dir=str(tmp_path)) as engine:
 
@@ -216,31 +245,35 @@ async def test_who_still_has_an_answer_to_read_is_not_told_as_finished(tmp_path)
         ann = await add("ann", slow, graph=graph_id)
         ben = await add("ben", _Reader(), graph=graph_id)
         await engine.add_channel(graph_id, "crew", attention=RULE)
-        for one, other in ((ann, helper), (helper, ben)):
+        for one, other in ((ann, helper), (helper, ben), (ben, ann)):
             await engine.connect(one, other, channel="crew")
 
         at_work = asyncio.create_task(ann.agent.run("Look for the colour."))
         await wait_until(lambda: slow.call_count == 1)
-        context = ToolContext(
-            agent_name=lead.name,
-            creature_id=lead.creature_id,
-            session=None,
-            working_dir=tmp_path,
-            environment=engine.environment(graph_id),
-        )
-        sent = await GroupSendTool()._execute(
-            {"to": helper.creature_id, "message": "Ask the crew: M1"}, context=context
-        )
+        task = {"to": helper.creature_id, "message": "Ask the crew: M1"}
+        context = _as(engine, lead, tmp_path)
+        sent = await GroupSendTool()._execute(task, context=context)
         assert sent.success, sent.error
         await wait_until(lambda: "M1" in model.read and helper.agent.turn_over)
         await _say(engine, graph_id, "crew", "M2 it is red", ann)
-        await wait_until(lambda: _waits(helper) == ["M2"])
+        await wait_until(lambda: "M2" in model.read and helper.agent.turn_over)
+        # Ann, who still works, may write more.
+        assert lead_reads.call_count == 0
         slow.may.set()
         await at_work
-        await wait_until(lambda: ann.agent.turn_over and not ann.agent.is_processing)
-        assert helper.owes_answer and lead_reads.call_count == 0
-
-        # It has read all now and says nothing to its creator, who hears of that.
-        await _say(engine, graph_id, "crew", "M3 @all red", ann)
         await wait_until(lambda: lead_reads.call_count == 1)
-        assert {"M2", "M3"} <= model.read.keys()
+        assert _waits(ben) == ["M2"]
+
+        # A second one, that writes its answer on a channel on which others listen too.
+        writes = _Writes(tmp_path)
+        second = await add(
+            "second", writes, graph=graph_id, parent_creature_id=lead.creature_id
+        )
+        writes.engine, writes.creature = engine, second
+        for one, other in ((second, lead), (lead, second)):
+            await engine.connect(one, other, channel="crew")
+        task = {"to": second.creature_id, "message": "Look for the size."}
+        sent = await GroupSendTool()._execute(task, context=context)
+        assert sent.success, sent.error
+        await wait_until(lambda: "M3" in lead_reads.read)
+        assert "M3" in _waits(ben)
