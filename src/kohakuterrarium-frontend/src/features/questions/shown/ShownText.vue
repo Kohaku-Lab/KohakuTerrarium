@@ -7,7 +7,7 @@
 <script setup>
 import { onBeforeUnmount, ref, watch } from "vue"
 
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { lineOfWords } from "@/features/questions/shown/textPlace"
 
 /** A Markdown text; with `markable` a paragraph, or the words marked in it, emits `pick` with `{line, words}`. It stays marked while it is `picked`. */

@@ -23,12 +23,12 @@ from kohakuterrarium.builtins.kt_ui.inline_state import InlineUiStates
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.agent.mcp import CALL_TOOLS, register_mcp_tools
-from kohakuterrarium.core.agent.missing_folder import tell_missing_folder
+from kohakuterrarium.core.recovery.missing_folder import tell_missing_folder
 from kohakuterrarium.core.agent.model_room import tell_long_message
 from kohakuterrarium.core.agent.prompt.fit import PromptFit, fitted_sections
 from kohakuterrarium.core.agent.tools.told import record_told
 from kohakuterrarium.core.budget import IterationBudget
-from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_kind
+from kohakuterrarium.utils.wording.config_values import A_NAME, is_name, wrong_kind
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
 from kohakuterrarium.core.jobs.executor import Executor
@@ -79,7 +79,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from kohakuterrarium.utils.limits import limits_of, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.wording.language import system_language
 
 get_builtin_user_command = deferred(
     "kohakuterrarium.builtins.user_commands:get_builtin_user_command"

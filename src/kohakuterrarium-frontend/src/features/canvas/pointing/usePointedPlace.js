@@ -3,9 +3,9 @@
 import { computed, toValue } from "vue"
 
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
-import { pointedFile } from "@/features/canvas/pointing/fileReference"
-import { pointedPearl } from "@/features/canvas/pointing/pointing"
-import { useFileLinks } from "@/features/chat/markdown/fileLinks"
+import { pointedFile } from "@/features/files/reference/fileReference"
+import { pointedPearl } from "@/features/files/reference/pointing"
+import { useFileLinks } from "@/features/markdown/fileLinks"
 
 /** `part` and `tab`, the conversation it belongs to, are values, refs or getters. */
 export function usePointedPlace(part, tab) {

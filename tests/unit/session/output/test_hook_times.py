@@ -1,6 +1,6 @@
 """The calls of plugin hooks are one row a turn; a call that blocked is its own."""
 
-from tests.helpers.recording import agent_at
+from tests.helpers.creatures.recording import agent_at
 
 
 def _call(log, hook, ms=1, plugin="p", blocked=False):

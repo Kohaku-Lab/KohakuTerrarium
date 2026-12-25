@@ -31,7 +31,7 @@ MARKS = {
     "win-x64": {"manager": "winget", "package": "KohakuLab.kt"},
     "macos-arm64": {"manager": "brew", "package": "kt"},
 }
-# the commands of kohakuterrarium.cli.shims
+# the commands of kohakuterrarium.hosting.installs.shims
 COMMANDS = {
     "kt": "",
     "kt-ui": "ui",

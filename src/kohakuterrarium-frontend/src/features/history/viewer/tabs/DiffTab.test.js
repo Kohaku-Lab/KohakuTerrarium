@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { expect, it, vi } from "vitest"
 
 import DiffTab from "@/features/history/viewer/tabs/DiffTab.vue"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
 
 it("compares a fork at once with what it was forked from, told apart by more than the title they share", async () => {

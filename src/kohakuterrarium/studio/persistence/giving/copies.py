@@ -33,12 +33,12 @@ from kohakuterrarium.session.migrations import path_for_version
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, PAGE_RENDERER
 from kohakuterrarium.session.own.parts import OWN_PARTS, vouch
 from kohakuterrarium.session.repair.damage import damaged_error, shows_damage
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.run_sync.leave_out import copy_for_others
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.owners import OWNERS_KEY
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     artifacts_folder,
     is_incoming,
     write_artifact_bytes,
@@ -53,13 +53,13 @@ from kohakuterrarium.session.vault.io import (
     scan_keys,
     write_rows,
 )
-from kohakuterrarium.session.written_by import sign
+from kohakuterrarium.session.conversation.written_by import sign
 from kohakuterrarium.studio.persistence.giving.config import (
     config_for_others,
     without_key_names,
 )
 from kohakuterrarium.studio.persistence.giving.files import data_with_places
-from kohakuterrarium.studio.persistence.known_as import title_in
+from kohakuterrarium.studio.persistence.files.known_as import title_in
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,

@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.resume.target import resolve_resume_path
+from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.utils.progress import progress_sink
 

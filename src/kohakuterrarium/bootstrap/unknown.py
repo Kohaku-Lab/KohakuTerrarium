@@ -6,10 +6,10 @@ from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
-from kohakuterrarium.core.config.check.wording import did_you_mean
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.resolve import declared_by, declared_names
-from kohakuterrarium.utils.near_words import close_to
+from kohakuterrarium.utils.wording.config_values import did_you_mean
+from kohakuterrarium.utils.wording.near_words import close_to
 
 TOOL_TYPES = "builtin, package, custom, trigger"
 _HOOK_PREFIXES = ("pre_", "post_")

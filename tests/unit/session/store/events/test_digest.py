@@ -9,8 +9,8 @@ from kohakuvault import KVault
 
 import kohakuterrarium.session.store.events.digest as digest_mod
 import kohakuterrarium.session.store.events.digest_store as digest_store
-from kohakuterrarium.core.agent.history.message_history import indexed_live_path
 from kohakuterrarium.core.compact.branch import compute_replaced_range
+from kohakuterrarium.session.conversation.message_history import indexed_live_path
 from kohakuterrarium.session.history.replay import (
     index_parent_paths,
     resolve_live_path,

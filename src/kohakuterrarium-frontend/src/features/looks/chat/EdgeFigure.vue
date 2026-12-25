@@ -12,7 +12,7 @@
 import { ElMessage } from "element-plus"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
+import GraphContextMenu from "@/design/menu/GraphContextMenu.vue"
 import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
 import { behind } from "@/features/looks/chat/behind"
 import { useFigureMenu } from "@/features/looks/chat/figureMenu"

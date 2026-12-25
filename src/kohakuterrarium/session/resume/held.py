@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from kohakuterrarium.errors import SessionLockedError
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
     release_writer_lock,

@@ -17,6 +17,10 @@ from urllib.parse import unquote
 
 from fastapi import Depends, HTTPException, Request
 
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.gems.coming import say_gems_coming
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import say_coming
@@ -28,7 +32,6 @@ from kohakuterrarium.api.routes.persistence.saved_parts import (
     read_whole,
 )
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import (
     ConflictError,
     NotFoundError,
@@ -47,14 +50,14 @@ from kohakuterrarium.studio.persistence.history import (
     history_index_payload,
     history_page_from_store,
 )
-from kohakuterrarium.studio.persistence.team_history import (
+from kohakuterrarium.studio.persistence.teams.history import (
     CHANNEL,
     join_indexes,
     places_of,
     team_channel_detail,
     team_channel_page,
 )
-from kohakuterrarium.studio.persistence.teams import Part
+from kohakuterrarium.studio.persistence.teams.teams import Part
 from kohakuterrarium.studio.sessions.deleting import is_connected
 from kohakuterrarium.terrarium.service.service import TerrariumService
 

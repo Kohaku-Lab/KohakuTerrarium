@@ -12,12 +12,12 @@ import pytest
 
 from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import (
     EventType,
     TriggerEvent,
     create_user_input_event,
 )
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
 from kohakuterrarium.core.jobs.job import JobStatus, JobType
 from kohakuterrarium.errors import HistoryMutationConflictError
 from kohakuterrarium.modules.trigger.base import BaseTrigger

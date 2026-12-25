@@ -28,7 +28,7 @@ _EXPORTS = {
     "TopologyDelta": "kohakuterrarium.terrarium.graph.topology",
     "TopologyState": "kohakuterrarium.terrarium.graph.topology",
     "build_creature": "kohakuterrarium.terrarium.creature.host",
-    "host_resources_allowed": "kohakuterrarium.terrarium.creature.host_resources",
+    "host_resources_allowed": "kohakuterrarium.core.host_resources",
     "load_terrarium_config": "kohakuterrarium.terrarium.config",
 }
 

@@ -248,7 +248,7 @@ _ANDROID_DROP_PACKAGES: tuple[str, ...] = (
     # Chaquopy curated index tops out at 3.2.2 and we pin the
     # framework at ``>=4.0.0`` in pyproject.  Android doesn't run
     # the L4 multi-user auth surface (a phone is single-tenant),
-    # so dropping the dep + lazy-importing in api/auth/crypto.py
+    # so dropping the dep + lazy-importing in api/auth/accounts/crypto.py
     # is the chosen carve-out instead of building bcrypt as a
     # fourth maturin wheel.  Importing :mod:`kohakuterrarium.api.auth`
     # without bcrypt is fine — only ``hash_password`` /

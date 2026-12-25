@@ -275,7 +275,7 @@ profile 建立實例的類別方法：
 
 ```python
 from kohakuterrarium.llm.base import BaseLLMProvider, LLMConfig
-from kohakuterrarium.llm.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
 
 
 class MyProvider(BaseLLMProvider):
@@ -329,7 +329,7 @@ class MyProvider(BaseLLMProvider):
 - 探索階段只讀取 manifest；模組在第一次建立該後端的 profile 時才匯入。
 - 在後端項目裡寫 `model_discovery: true`，並在類別上提供非同步類別方法
   `discover_models(cls, backend) -> list[DiscoveredModel]`
-  (`kohakuterrarium.llm.discovery.DiscoveredModel`)，設定頁和 CLI 就能列出該後端的模型。
+  (`kohakuterrarium.llm.discovery.discovery.DiscoveredModel`)，設定頁和 CLI 就能列出該後端的模型。
   `DiscoveredModel` 可以帶 `preset=`，也就是建議的 preset 欄位字典：`variation_groups`、
   `reasoning_effort`、`service_tier`、`max_context`、`max_output`、`context_window`、
   `temperature`、`extra_body`、`provider_native_tools`。使用者從目錄儲存模型時，這些欄位

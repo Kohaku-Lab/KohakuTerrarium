@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from pathlib import Path
 
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     INCOMING_FOLDER,
     FileState,
     is_incoming,

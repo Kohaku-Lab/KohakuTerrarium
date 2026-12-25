@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.utils.gitview import process
-from tests.helpers.git_tree import Tree
+from tests.helpers.packages.git_tree import Tree
 
 
 @pytest.fixture

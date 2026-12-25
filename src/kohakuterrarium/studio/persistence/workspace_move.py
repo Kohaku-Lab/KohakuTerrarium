@@ -6,8 +6,8 @@ from pathlib import Path
 
 from kohakuterrarium.core.config.foreign.parts import folder_part
 from kohakuterrarium.errors import WorkspaceMoveError
-from kohakuterrarium.core.conversation.continuation import compact_in_flight
-from kohakuterrarium.core.conversation.source import copy_conversation
+from kohakuterrarium.session.conversation.continuation import compact_in_flight
+from kohakuterrarium.session.conversation.source import copy_conversation
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.session.own.parts import vouch
 from kohakuterrarium.session.store.workspace_move import (

@@ -19,6 +19,8 @@ from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.tokens import create_token
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
@@ -31,18 +33,16 @@ from kohakuterrarium.api.auth.host_paths import (
     HostPathMiddleware,
     HostPaths,
 )
-from kohakuterrarium.api.auth.tokens import create_token
-from kohakuterrarium.api.auth.users import create_user
-from kohakuterrarium.api.conversation_media import ConversationMedia
+from kohakuterrarium.api.caller.conversation_media import ConversationMedia
+from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.attach import files as files_routes
-from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.api.ws.files import _AllowedChanges
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.packages import locations
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.one_loop_client import one_loop_client
+from tests.helpers.network.one_loop_client import one_loop_client
 
 ROUNDS = 4
 PASSED = 418

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest"
 import { effectScope, nextTick, ref } from "vue"
 
-import { mathParts } from "@/features/chat/markdown/math"
+import { mathParts } from "@/features/markdown/math"
 import { useMathAhead } from "./mathAhead"
 
 const said = (content) => ({ role: "assistant", parts: [{ type: "text", content }] })

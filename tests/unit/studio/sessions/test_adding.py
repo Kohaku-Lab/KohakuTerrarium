@@ -13,7 +13,7 @@ from kohakuterrarium.terrarium.service.service import (
     LocalTerrariumService,
 )
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.node_link import remote_service
+from tests.helpers.machines.node_link import remote_service
 
 
 class TestAddCreatureSuccess:

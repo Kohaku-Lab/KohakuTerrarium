@@ -36,7 +36,7 @@ from kohakuterrarium.errors import (
     UnusableResponseError,
 )
 from kohakuterrarium.core.compact.config import compact_config
-from kohakuterrarium.core.config.check.wording import told_with
+from kohakuterrarium.utils.wording.config_values import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.external.assembly import ExternalCreature
 from kohakuterrarium.llm.base import BaseLLMProvider, ToolSchema

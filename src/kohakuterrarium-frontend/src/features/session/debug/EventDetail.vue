@@ -40,7 +40,7 @@ import { computed, ref, watch } from "vue"
 
 import { rowPayload, safeJson } from "@/features/session/model/debug/debugModel"
 import { lineDiff } from "@/design/diff/lineDiff"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useCopy } from "@/platform/clipboard/useCopy"
 
 /** Detail pane of the Debug tab: the selected row as pretty JSON, or the system prompt with a diff against the previous fetch. */

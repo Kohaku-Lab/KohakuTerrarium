@@ -4,7 +4,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.agent.left_out import parts_left_out, parts_to_allow
+from kohakuterrarium.core.config.foreign.left_out import parts_left_out, parts_to_allow
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.own.parts import add_seals, sealed_in
 from kohakuterrarium.session.own.seals import whose
@@ -12,8 +12,8 @@ from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
 from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
-from kohakuterrarium.studio.persistence.one_resume import one_resume
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_resume
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger

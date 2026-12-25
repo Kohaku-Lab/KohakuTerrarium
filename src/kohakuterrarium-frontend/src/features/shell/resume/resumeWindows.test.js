@@ -7,8 +7,8 @@ import { _resetTouchHistoryForTests } from "@/platform/navigation/touchHistory"
 import "@/platform/navigation/dialogBack"
 import { ElementDialog } from "@/design/dialog/laterDialogs"
 import { loadView } from "@/platform/pageVersion/lazyView"
-import { resumeWithImageChoices } from "@/features/shell/resume/resumeImages"
-import { prepareWorkspaceResume } from "@/features/shell/newSession/workdirPrompt"
+import { resumeWithImageChoices } from "@/state/resume/resumeImages"
+import { prepareWorkspaceResume } from "@/state/resume/workdirPrompt"
 
 const preflightResume = vi.hoisted(() => vi.fn())
 vi.mock("@/platform/api/api", () => ({

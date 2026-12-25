@@ -9,17 +9,17 @@ from pathlib import Path
 from typing import Literal
 
 from kohakuterrarium.errors import SessionNotResumableError
-from kohakuterrarium.core.conversation.media import (
+from kohakuterrarium.session.conversation.media import (
     MissingHistoryImage,
     inspect_history_images,
     replace_missing_images,
     unavailable_images,
 )
-from kohakuterrarium.session.resume.checkpoint import verified_text_checkpoint
+from kohakuterrarium.session.output.checkpoint import verified_text_checkpoint
 from kohakuterrarium.session.resume.count import RestoreCount
 from kohakuterrarium.session.resume.open import open_store_with_migration
 from kohakuterrarium.session.resume.resume import SavedConversation
-from kohakuterrarium.session.resume.target import resolve_resume_path
+from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.progress import ProgressSink
 

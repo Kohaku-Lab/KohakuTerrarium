@@ -4,7 +4,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.core.agent.history.selection import persist_plugin_selection
-from kohakuterrarium.core.agent.part_notes import check_lost_limits
+from kohakuterrarium.core.agent.notes.parts import check_lost_limits
 from kohakuterrarium.core.agent.tools.enablement import switch_tool
 from kohakuterrarium.core.agent.tools.options import (
     agent_set_tool_options,
@@ -16,7 +16,7 @@ from kohakuterrarium.core.tools.switch import (
     switch_subagent,
 )
 from kohakuterrarium.modules.plugin.listing import same_place
-from kohakuterrarium.utils.language import with_words
+from kohakuterrarium.utils.wording.language import with_words
 
 
 def agent_get_native_tool_options(agent: Any) -> dict[str, dict[str, Any]]:

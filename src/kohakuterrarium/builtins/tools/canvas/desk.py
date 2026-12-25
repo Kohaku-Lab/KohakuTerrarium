@@ -4,10 +4,10 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from kohakuterrarium.builtins.tools.canvas.page import NO_PICTURE
+from kohakuterrarium.core.host_resources import engine_of
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.pearls.book import KeptVersion, pearl_book
 from kohakuterrarium.session.pearls.told import tell_change
-from kohakuterrarium.terrarium.creature.host_resources import engine_of
 
 
 @dataclass(frozen=True)

@@ -68,7 +68,7 @@ from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
     agent_workspace_diff,
 )
-from kohakuterrarium.terrarium.creature.memory import (
+from kohakuterrarium.core.memory.as_user import (
     agent_patch_scratchpad as _agent_patch_scratchpad,
     agent_scratchpad as _agent_scratchpad,
 )
@@ -126,7 +126,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     TopologyDelta,
 )
-from kohakuterrarium.utils.language import DEFAULT
+from kohakuterrarium.utils.wording.language import DEFAULT
 
 _normalize_command_args = normalize_command_args
 

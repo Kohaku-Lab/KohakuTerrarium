@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.jobs.job import JobStatus, JobStore
-from kohakuterrarium.utils.command_output import decode_output
+from kohakuterrarium.utils.process.command_output import decode_output
 
 # one read brings at most this much, from the end
 LINES = 2000

@@ -12,7 +12,7 @@ vi.mock("@/platform/api/api", () => ({
   terrariumAPI: {},
 }))
 
-import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { useNotificationsStore } from "@/state/attention/notifications"
 import { usePearlStore } from "@/features/canvas/store/pearls"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { deliverTexts } from "@/features/canvas/waiting/deliver"

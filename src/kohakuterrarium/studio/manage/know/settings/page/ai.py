@@ -6,8 +6,8 @@ from typing import Any
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.presets.prices import price_of
 from kohakuterrarium.llm.profiles.backends import is_subscription
-from kohakuterrarium.llm.profiles.compact_idle import get_compact_when_idle
-from kohakuterrarium.llm.profiles.compact_model import get_compact_model
+from kohakuterrarium.llm.profiles.compaction.idle import get_compact_when_idle
+from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.resolve import list_all
 from kohakuterrarium.studio.identity.api_keys import key_provider_names

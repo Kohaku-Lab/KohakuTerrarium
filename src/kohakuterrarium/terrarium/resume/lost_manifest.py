@@ -10,17 +10,17 @@ from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.session.creature_ids import (
+    _clean_creature_name,
+    _decode_creature_name,
+    _safe_creature_id,
+)
 from kohakuterrarium.session.own.parts import Known
 from kohakuterrarium.session.own.resuming import building_known, readable
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.terrarium.config import load_terrarium_config
-from kohakuterrarium.terrarium.creature.ids import (
-    _clean_creature_name,
-    _decode_creature_name,
-    _safe_creature_id,
-)
 from kohakuterrarium.terrarium.graph.manifest import (
     MANIFEST_KEY,
     MANIFEST_KIND,

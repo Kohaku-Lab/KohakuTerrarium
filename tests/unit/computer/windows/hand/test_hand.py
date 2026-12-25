@@ -9,7 +9,7 @@ from PIL import Image
 
 from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.windows.hand import hand as module
-from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
+from kohakuterrarium.computer.windows.hand.desk.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.entrance.pipe import EntranceSlowError
 from kohakuterrarium.computer.windows.hand.hand import (
     Hand,
@@ -18,8 +18,8 @@ from kohakuterrarium.computer.windows.hand.hand import (
 )
 from kohakuterrarium.computer.windows.hand.menus import Entry, Menus
 from kohakuterrarium.computer.windows.hand.opening.opener import Opener
-from kohakuterrarium.computer.windows.hand.user import FrontGuard, UserWatch
-from tests.helpers.fake_windows import (
+from kohakuterrarium.computer.windows.hand.desk.user import FrontGuard, UserWatch
+from tests.helpers.computer.fake_windows import (
     LOST,
     REFUSED,
     USERS,

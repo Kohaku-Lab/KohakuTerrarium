@@ -7,7 +7,7 @@ does when their ``tools`` or earlier messages have changed.
 import pytest
 
 from kohakuterrarium.llm.anthropic.format import KT_CONTENT_KEY
-from tests.helpers.anthropic_stream import ANSWER, anthropic_provider
+from tests.helpers.models.anthropic_stream import ANSWER, anthropic_provider
 
 pytestmark = pytest.mark.real_llm_provider
 

@@ -13,7 +13,7 @@ vi.mock("@/platform/ws/wsUrl", () => ({
   },
 }))
 const settings = vi.hoisted(() => ({ openSettingsSection: vi.fn() }))
-vi.mock("@/features/settings/store/settingsNav", () => settings)
+vi.mock("@/state/settings/settingsNav", () => settings)
 
 import { useChatStore } from "@/features/chat/store/chat"
 import { _resetSoftKeyboardForTests } from "@/platform/device/useSoftKeyboard"

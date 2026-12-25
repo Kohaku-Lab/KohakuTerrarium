@@ -4,8 +4,8 @@ import json
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from kohakuterrarium.core.agent.held_guards import ROW
 from kohakuterrarium.core.agent.history.selection import PLUGINS_KNOWN_STATE_KEY
+from kohakuterrarium.core.config.foreign.held_guards import ROW
 from kohakuterrarium.core.config.foreign.parts import Part, off_part, wider_part
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 

@@ -5,8 +5,8 @@
  * tiles. Pure.
  */
 
-import { asksUser } from "@/features/session/model/creatureStatus"
-import { HOST_SITE, sortHosts } from "@/features/cluster/hosts"
+import { asksUser } from "@/state/sessions/members/creatureStatus"
+import { HOST_SITE, sortHosts } from "@/state/machines/hosts"
 
 const STATUS_RANK = { error: 5, busy: 4, paused: 3, idle: 2, stopped: 1, away: 0 }
 

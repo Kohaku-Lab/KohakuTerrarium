@@ -12,7 +12,7 @@
 </template>
 
 <script setup>
-import BrandMark from "@/features/shell/macro/BrandMark.vue"
+import BrandMark from "@/design/marks/BrandMark.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

@@ -22,7 +22,7 @@ until your next message, `/goal pause` until you resume it.
 `/goal` needs no setup: it is on in the page, the desktop app, ktui, `kt run` and
 a `Terrarium` of your own. It is a composition on top of the generic
 [Drive](../concepts/multi-agent/drive.md) runtime: `GoalPlugin`
-(`kohakuterrarium.builtins.plugins.goal`) adds the command, and
+(`kohakuterrarium.terrarium.drive.goal_plugin`) adds the command, and
 `GoalDriveRegistration` (`kohakuterrarium.terrarium.drive.goal`) the kind of Drive
 called `goal`. Everything `/goal` does is also reachable through the Drive tools
 and APIs in the [programmatic guide](programmatic-drive.md).
@@ -326,6 +326,6 @@ boundary.
   service APIs `/goal` calls under the hood.
 - The built-in implementation: `GoalDriveRegistration` + the GoalSpec
   helpers in `kohakuterrarium.terrarium.drive.goal`; `GoalPlugin` + the
-  `/goal` command in `kohakuterrarium.builtins.plugins.goal`.
+  `/goal` command in `kohakuterrarium.terrarium.drive.goal_plugin`.
 - [Configuration reference](../reference/configuration.md#drive-settings-drive-settingsyaml):
   enabling the registration in `drive-settings.yaml`.

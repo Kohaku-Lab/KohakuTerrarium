@@ -1,6 +1,6 @@
 """Addresses of places in the KT page, such as ``/?open=settings/models/models``.
 
-The page opens them itself (``features/shell/places/places.js``). Where no page is, a
+The page opens them itself (``features/places/places.js``). Where no page is, a
 link to one is only its words.
 """
 

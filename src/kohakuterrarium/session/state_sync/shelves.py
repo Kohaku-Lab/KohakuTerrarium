@@ -12,7 +12,7 @@ from kohakuterrarium.session.drives.rows import (
 )
 from kohakuterrarium.session.state_sync.values import MOST_BYTES
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.conversation_rows import (
+from kohakuterrarium.session.store.records.conversation.rows import (
     delete_conversation_rows,
     is_conversation_row,
     keeps_conversation_rows,

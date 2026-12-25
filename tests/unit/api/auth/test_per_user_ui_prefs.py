@@ -5,13 +5,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.auth import router as auth_router
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
     _reset_migration_state_for_tests,
 )
-from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.routes.identity.ui_prefs import router as ui_prefs_router
 
 _TEST_ROUNDS = 4

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 
 _KEYS = (

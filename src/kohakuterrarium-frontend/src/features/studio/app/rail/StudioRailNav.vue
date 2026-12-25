@@ -40,8 +40,8 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
-import { setAppMode } from "@/features/shell/rail/useAppMode"
+import NewSessionDialog from "@/features/newSession/NewSessionDialog.vue"
+import { setAppMode } from "@/state/tabs/useAppMode"
 import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.vue"
 import { CREATURE_ICON, MODULE_KINDS, TERRARIUM_ICON, folderOf, workspaceModules } from "@/features/studio/app/studioKinds"
 import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"

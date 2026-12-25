@@ -31,7 +31,7 @@ from kohakuterrarium.modules.output.widgets.page_notice import page_notice
 from kohakuterrarium.modules.output.widgets.question import summarize_question
 from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.work_clock import waiting_for_person
+from kohakuterrarium.utils.timing.work_clock import waiting_for_person
 
 logger = get_logger(__name__)
 

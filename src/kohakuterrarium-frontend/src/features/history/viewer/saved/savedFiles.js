@@ -1,14 +1,11 @@
 /** The files a saved session names: they are where its creatures worked, whether they still run or not. */
 
 import { provideChangeHost } from "@/features/chat/tools/change/changeHost"
-import { provideUiFiles } from "@/features/chat/widgets/ktui/uiFiles"
-import { provideMediaResolver, safeArtifactUrl } from "@/features/chat/markdown/mediaResolver"
-import { useAwayMedia } from "@/features/session/model/files/awayMedia"
-import { fullPath, pathBelow } from "@/features/session/model/files/paths"
-import {
-  createConversationMedia,
-  createUiFiles,
-} from "@/features/session/model/files/workspaceMedia"
+import { provideUiFiles } from "@/features/files/uiFiles"
+import { provideMediaResolver, safeArtifactUrl } from "@/features/markdown/media/mediaResolver"
+import { useAwayMedia } from "@/features/files/awayMedia"
+import { fullPath, pathBelow } from "@/features/files/paths"
+import { createConversationMedia, createUiFiles } from "@/features/files/workspaceMedia"
 import { useI18n } from "@/platform/i18n/i18n"
 import {
   imageUrl,

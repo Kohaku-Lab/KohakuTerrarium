@@ -5,8 +5,8 @@ import sys
 import pytest
 
 from kohakuterrarium import validate
-from kohakuterrarium.cli import doctor
-from kohakuterrarium.cli.doctor import doctor_cli
+from kohakuterrarium.cli.doctor import doctor
+from kohakuterrarium.cli.doctor.doctor import doctor_cli
 from kohakuterrarium.errors import (
     ConfigError,
     ConfigNotFoundError,

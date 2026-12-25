@@ -8,7 +8,7 @@ from PIL import Image
 
 from kohakuterrarium.computer.windows.hand import view as module
 from kohakuterrarium.computer.windows.hand.view import DeskView
-from tests.helpers.fake_windows import FakeApi, FakeDriver, FakePrint, desk_of
+from tests.helpers.computer.fake_windows import FakeApi, FakeDriver, FakePrint, desk_of
 
 RED, BLUE, GREEN = (255, 0, 0), (0, 0, 255), (0, 128, 0)
 GRAY = (128, 128, 128)

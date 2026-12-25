@@ -7,6 +7,10 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
@@ -15,7 +19,6 @@ from kohakuterrarium.api.routes.persistence.projects_call import user_id_of
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved import delete_named, session_names
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.sessions.deleting import describe_several, shared_after
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress

@@ -15,7 +15,7 @@ from kohakuterrarium.session.store.identity import (
 from kohakuterrarium.session.store.joined.names import JoinedNames
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.session.store.records.storage import SEGMENTS_SINCE
+from kohakuterrarium.session.store.records.conversation.storage import SEGMENTS_SINCE
 from kohakuterrarium.utils.limits import current_limits
 
 

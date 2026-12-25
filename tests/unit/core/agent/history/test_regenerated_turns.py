@@ -5,7 +5,7 @@ import pytest
 from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.session.resume.branch import prepare_saved_snapshot
 from kohakuterrarium.session.store import SessionStore
-from tests.helpers.queued_turns import CALL_GATE, queued_turns, typed_contents
+from tests.helpers.creatures.queued_turns import CALL_GATE, queued_turns, typed_contents
 from tests.unit.core.agent.turn.test_inbound import deliver, message_from
 
 

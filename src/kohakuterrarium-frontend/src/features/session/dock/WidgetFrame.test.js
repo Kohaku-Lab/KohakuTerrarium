@@ -5,7 +5,7 @@ import { defineComponent, h, reactive, ref } from "vue"
 
 import WidgetFrame from "./WidgetFrame.vue"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
-import { clearDockPanels, registerDockPanel } from "@/ext/kinds/dockPanels"
+import { clearDockPanels, registerDockPanel } from "@/ext/kinds/panels/dockPanels"
 
 const ID = "ext:alpha/board"
 

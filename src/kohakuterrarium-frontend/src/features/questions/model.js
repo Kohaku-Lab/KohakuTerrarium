@@ -4,9 +4,9 @@
  * `q_1a2b3c-2`: a message each. Pure functions.
  */
 
-import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
-import { fileKind } from "@/features/session/model/files/fileKind"
-import { baseName } from "@/features/session/model/workspace/languageOf"
+import { isOpenQuestion } from "@/state/message/widgetModel"
+import { fileKind } from "@/features/files/fileKind"
+import { baseName } from "@/features/files/languageOf"
 
 /** Whether `message` was put with `ask`. */
 export const isAsked = (message) => !!message?.payload?.question_id

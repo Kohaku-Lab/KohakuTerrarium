@@ -131,7 +131,7 @@ states nothing). A resumed session goes on with the prompt it was saved with.
 
 ### Schema construction
 
-`llm/tools/build.py` states framework semantics once rather than per tool:
+`core/tools/schemas.py` states framework semantics once rather than per tool:
 
 - `run_in_background` appears only on tools declaring `supports_background`.
   Mid-flight promotion (`core/jobs/backgroundify.py`) covers a direct call that turns
@@ -175,14 +175,14 @@ than written by hand, so they cannot drift from what the parser accepts.
 ## Invariants preserved
 
 - **The sent beginning stays.** What was sent once goes out byte for byte again until
-  the prompt is built anew (`tests/integration/test_sent_prompt.py`).
+  the prompt is built anew (`tests/integration/creature/test_sent_prompt.py`).
 - **Deterministic.** Same config plus registry plus plugin set yields a
   byte-stable prompt.
 - **No duplication across payloads.** Anything the provider already carries as
   schema is not repeated in prose.
 - **Gates are two-way.** Each section's presence *and* absence is asserted in
   `tests/unit/prompt/test_aggregator.py`.
-- **Budgeted.** `tests/integration/test_prompt_budget.py` fails the build if the
+- **Budgeted.** `tests/integration/creature/test_prompt_budget.py` fails the build if the
   framework payload for the reference creature exceeds its target.
 - **Documentation cannot drift.** `tests/unit/test_tool_doc_shape.py` asserts
   each tool's class description equals its file's, and that every schema-backed
@@ -193,7 +193,7 @@ than written by hand, so they cannot drift from what the parser accepts.
 - `src/kohakuterrarium/prompt/aggregator.py` — the composition function.
 - `src/kohakuterrarium/prompt/framework_hints.py` — the canonical blocks.
 - `src/kohakuterrarium/prompt/tool_contributions.py` — `## Tool guidance`.
-- `src/kohakuterrarium/llm/tools/build.py` — native schema construction.
+- `src/kohakuterrarium/core/tools/schemas.py` — native schema construction.
 - `src/kohakuterrarium/modules/tool/doc_mode.py` — tier resolution.
 - `src/kohakuterrarium/terrarium/runtime_prompt.py` — the live graph block.
 - `src/kohakuterrarium/builtin_skills/` — the tiered documentation corpus.

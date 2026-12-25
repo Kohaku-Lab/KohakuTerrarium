@@ -5,7 +5,7 @@ import shutil
 import time
 from pathlib import Path
 
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.names import names_in
 from kohakuterrarium.utils.logging import get_logger

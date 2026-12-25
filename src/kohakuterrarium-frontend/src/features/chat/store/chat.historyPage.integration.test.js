@@ -15,8 +15,8 @@ import {
   clearAttentionRegistry,
   subscribeAttention,
   workForScope,
-} from "@/features/attention/store/attention"
-import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
+} from "@/state/attention/attention"
+import { _resetWaitingForTests } from "@/features/waiting/useWaiting"
 import api, { agentAPI, sessionAPI, terrariumAPI } from "@/platform/api/api"
 
 function event(id, type = "user_message", extra = {}) {

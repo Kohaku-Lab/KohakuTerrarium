@@ -13,11 +13,11 @@ from kohakuterrarium.cli.task.given import Task
 from kohakuterrarium.cli.task.news import TaskNews
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.stdin_line import next_line, piped_text
+from kohakuterrarium.utils.wording.language import system_language
 
 httpx = deferred_module("httpx")
-_servers = deferred_module("kohakuterrarium.builtins.ktui.servers")
+_servers = deferred_module("kohakuterrarium.terminal.ktui.remote.servers")
 
 _EXIT = ("/exit", "/quit")
 # A KT that works on a task gives a sign more often than this.

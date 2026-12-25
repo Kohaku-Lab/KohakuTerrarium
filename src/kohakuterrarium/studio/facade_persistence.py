@@ -13,10 +13,10 @@ from kohakuterrarium.studio.persistence import (
     fork as _persistence_fork,
     history as _persistence_history,
     projects as _projects,
-    resume as _persistence_resume,
     store as _persistence_store,
     deletion as _persistence_deletion,
 )
+from kohakuterrarium.studio.persistence.resume import resume as _persistence_resume
 from kohakuterrarium.studio.persistence.session_index import (
     aggregate_stats as _persistence_aggregate_stats,
     get_session_index_default as _persistence_get_index,

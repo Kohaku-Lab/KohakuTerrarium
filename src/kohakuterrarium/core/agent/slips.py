@@ -3,7 +3,7 @@
 from dataclasses import replace
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
+from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.conversation.locator import turn_opening_index
 from kohakuterrarium.core.conversation.slips import (
     mentioned,
@@ -23,8 +23,8 @@ from kohakuterrarium.core.slips.model import (
     slip_from_info,
 )
 from kohakuterrarium.core.slips.saved import save_rows, slip_row, unread_rows
-from kohakuterrarium.core.viewing import VIEWING
-from kohakuterrarium.core.ways import WAY
+from kohakuterrarium.core.incoming.viewing import VIEWING
+from kohakuterrarium.core.incoming.ways import WAY
 from kohakuterrarium.modules.plugin.repeats import Repeats
 
 

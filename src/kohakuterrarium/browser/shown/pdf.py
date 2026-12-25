@@ -7,7 +7,7 @@ from typing import Any
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
-from kohakuterrarium.browser.snapshot import Node, normalize
+from kohakuterrarium.browser.page.snapshot import Node, normalize
 from kohakuterrarium.utils.pdf.text import page_parts
 
 PDF_TYPE = "application/pdf"

@@ -22,7 +22,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import { useMediaResource } from "@/features/chat/markdown/mediaResolver.js"
+import { useMediaResource } from "@/features/markdown/media/mediaResolver.js"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

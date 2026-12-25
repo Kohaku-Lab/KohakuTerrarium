@@ -9,8 +9,8 @@ the answer.
 import asyncio
 from dataclasses import dataclass, field
 
+from kohakuterrarium.browser.driver.protocol import DialogDriver
 from kohakuterrarium.browser.errors import ActionFailedError, DialogPendingError
-from kohakuterrarium.browser.protocol import DialogDriver
 from kohakuterrarium.browser.tasks import discard
 from kohakuterrarium.utils.logging import get_logger
 

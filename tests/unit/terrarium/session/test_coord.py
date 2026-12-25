@@ -24,7 +24,7 @@ from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.session.precopy import PreparedCopies
 from kohakuterrarium.terrarium.session.session_copy import SessionCopy
 from kohakuterrarium.testing.llm import ScriptedLLM
-from tests.helpers.event_copy import copy_events_into
+from tests.helpers.sessions.event_copy import copy_events_into
 
 # ── copy_events_into ──────────────────────────────────────────
 

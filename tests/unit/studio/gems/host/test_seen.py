@@ -7,7 +7,7 @@ import pytest
 
 from kohakuterrarium.studio.manage.targets import session_path
 
-from tests.helpers.gem_life import call
+from tests.helpers.managers.gem_life import call
 from tests.helpers.waiting import wait_until
 
 

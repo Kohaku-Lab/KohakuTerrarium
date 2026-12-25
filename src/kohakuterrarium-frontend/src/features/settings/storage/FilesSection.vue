@@ -16,7 +16,7 @@
 <script setup>
 import { ref } from "vue"
 
-import SectionShell from "@/features/session/settings/SectionShell.vue"
+import SectionShell from "@/design/settings/SectionShell.vue"
 import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import AdvancedPanel from "@/features/settings/sections/AdvancedPanel.vue"
 import FoldersGroup from "@/features/settings/storage/FoldersGroup.vue"

@@ -23,7 +23,7 @@ vi.mock("@/platform/desktop/hostBridge", () => ({
 vi.mock("@/features/attention/attentionNavigation", () => ({
   openSessionScope: mocks.openSessionScope,
 }))
-vi.mock("@/features/shell/store/instances", () => ({ useInstancesStore: () => mocks.instances }))
+vi.mock("@/state/sessions/instances", () => ({ useInstancesStore: () => mocks.instances }))
 
 import { OPEN_WORKSPACE_EVENT } from "@/features/shell/desktop/useDesktopOpen"
 import {
@@ -35,9 +35,9 @@ import {
   clearAttentionRegistry,
   createAttentionState,
   publishAttention,
-} from "@/features/attention/store/attention"
-import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+} from "@/state/attention/attention"
+import { _resetWaitingForTests } from "@/features/waiting/useWaiting"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { messages } from "@/platform/i18n/locales"
 

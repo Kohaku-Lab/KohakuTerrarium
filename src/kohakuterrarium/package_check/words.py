@@ -7,8 +7,8 @@ from typing import Any
 from kohakuterrarium.package_check.fault import Faults
 from kohakuterrarium.package_check.places import Lines
 from kohakuterrarium.packages.words import FOLDER, about_key, places, read_words
-from kohakuterrarium.utils.language import LANGUAGES
-from kohakuterrarium.utils.near_words import close_to
+from kohakuterrarium.utils.wording.language import LANGUAGES
+from kohakuterrarium.utils.wording.near_words import close_to
 
 _SHARED = ("settings.moduleField.", "settings.moduleValue.")
 

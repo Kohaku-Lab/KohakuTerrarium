@@ -30,8 +30,8 @@ import { computed, ref } from "vue"
 
 import { moveTabToWindow } from "@/features/shell/popout/useDesktopPopout"
 import { useFloatingMenu } from "@/design/menu/useFloatingMenu"
-import ActionButtons from "@/ext/kinds/ActionButtons.vue"
-import { actionsFor } from "@/ext/kinds/actions"
+import ActionButtons from "@/ext/kinds/actions/ActionButtons.vue"
+import { actionsFor } from "@/ext/kinds/actions/actions"
 import { popoutWindowsSupported } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
 

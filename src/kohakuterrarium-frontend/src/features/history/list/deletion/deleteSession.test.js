@@ -16,8 +16,8 @@ vi.mock("element-plus", () => ({
 }))
 
 import { useI18n } from "@/platform/i18n/i18n"
-import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useSessionDeleteStore } from "@/state/sessions/saved/sessionDelete"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { keepText, readTexts } from "@/features/canvas/waiting/waitingTexts"
 import { deleteSession, deleteSessions } from "./deleteSession"
 

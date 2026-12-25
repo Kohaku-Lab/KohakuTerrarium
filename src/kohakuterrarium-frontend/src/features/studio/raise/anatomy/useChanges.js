@@ -3,7 +3,7 @@
 import { computed, ref, shallowRef, watch } from "vue"
 import { ElMessage } from "element-plus"
 
-import { raiseAPI } from "@/features/studio/api/api"
+import { raiseAPI } from "@/features/studio/store/api"
 import { changedParts, takenBack } from "@/features/studio/raise/anatomy/change"
 import { useStudioCreatureStore, withNamedEntries } from "@/features/studio/store/creature"
 

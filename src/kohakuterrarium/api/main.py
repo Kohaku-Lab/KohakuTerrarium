@@ -3,13 +3,13 @@
 import uvicorn
 
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.serving.ending import REQUESTS_SECONDS
-from kohakuterrarium.serving.interpreter import tune_server_interpreter
-from kohakuterrarium.serving.page_socket import PageSocket
+from kohakuterrarium.hosting.ending import REQUESTS_SECONDS
+from kohakuterrarium.hosting.interpreter import tune_server_interpreter
+from kohakuterrarium.hosting.page_socket import PageSocket
 from kohakuterrarium.api.started import config_dirs, server_address_lines
 from kohakuterrarium.utils.logging import configure_utf8_stdio
-from kohakuterrarium.utils.host_api import announce as announce_host_api
-from kohakuterrarium.utils.process_limits import lift_process_limits
+from kohakuterrarium.utils.network.host_api import announce as announce_host_api
+from kohakuterrarium.utils.process.limits import lift_process_limits
 
 configure_utf8_stdio(log=True)
 lift_process_limits(log=True)

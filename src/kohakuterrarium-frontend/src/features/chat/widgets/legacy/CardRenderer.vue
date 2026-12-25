@@ -37,7 +37,7 @@ import { ElButton, ElLink } from "element-plus"
 
 import { confirmButtonType, optionLabel, useResolution } from "./legacyShared.js"
 import { resolvePlatformLink } from "@/platform/links/externalLinks.js"
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 
 const props = defineProps({

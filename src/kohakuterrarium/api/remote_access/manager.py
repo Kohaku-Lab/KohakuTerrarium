@@ -10,7 +10,7 @@ from starlette.types import ASGIApp
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.public_requests import PublicRequests
+from kohakuterrarium.api.auth.gates.public_requests import PublicRequests
 from kohakuterrarium.api.remote_access.agents.agents import Agents
 from kohakuterrarium.api.remote_access.audience import Audience, Devices
 from kohakuterrarium.api.remote_access.check.outside import try_to_get_in

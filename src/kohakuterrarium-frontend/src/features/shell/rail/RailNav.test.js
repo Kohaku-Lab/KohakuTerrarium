@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 const workspace = vi.hoisted(() => ({ isOpen: false, root: "" }))
 vi.mock("@/features/studio/store/workspace", () => ({ useStudioWorkspaceStore: () => workspace }))
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (k) => k }) }))
-vi.mock("@/features/shell/newSession/NewSessionDialog.vue", () => ({
+vi.mock("@/features/newSession/NewSessionDialog.vue", () => ({
   default: {
     name: "NewSessionDialog",
     emits: ["close"],
@@ -15,10 +15,10 @@ vi.mock("@/features/shell/newSession/NewSessionDialog.vue", () => ({
 
 import RailAppSwitch from "./RailAppSwitch.vue"
 import RailNav from "./RailNav.vue"
-import { _resetAppModeForTests, setAppMode, useAppMode } from "./useAppMode"
+import { _resetAppModeForTests, setAppMode, useAppMode } from "@/state/tabs/useAppMode"
 import { GemRows } from "@/features/gems/lazy"
 import { SymbiontRows } from "@/features/symbionts/lazy"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { loadView } from "@/platform/pageVersion/lazyView"
 
 beforeAll(() => Promise.all([loadView(GemRows), loadView(SymbiontRows)]), 60_000)

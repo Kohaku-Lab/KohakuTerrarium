@@ -6,7 +6,7 @@ from kohakuterrarium.session.history.assistant import (
     project_assistant_rounds,
     replay_assistant_event,
 )
-from tests.helpers.log_rows import row
+from tests.helpers.sessions.log_rows import row
 
 
 def start(event_id, at=(1, 1), path=()):

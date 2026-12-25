@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.builtins.user_commands.spawn import SpawnCommand
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.studio.sessions.lifecycle import (
@@ -20,6 +19,7 @@ from kohakuterrarium.studio.sessions.lifecycle import (
 )
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.commands.spawn import SpawnCommand
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool

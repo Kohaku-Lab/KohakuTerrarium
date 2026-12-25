@@ -19,10 +19,10 @@ import { computed, onBeforeUnmount, onMounted } from "vue"
 
 import { buildSessions } from "@/features/lab/model/labSessions"
 import LabMiniGraph from "@/features/lab/shared/LabMiniGraph.vue"
-import SessionJar from "@/features/lab/touch/SessionJar.vue"
-import { useSessionNames } from "@/features/shell/store/useSessionNames"
+import SessionJar from "@/features/history/list/touch/SessionJar.vue"
+import { useSessionNames } from "@/state/sessions/names/useSessionNames"
 import { useGraphLiveStore } from "@/features/graph/store/live"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Every running session with its small graph, on a phone; a tap opens the session. */

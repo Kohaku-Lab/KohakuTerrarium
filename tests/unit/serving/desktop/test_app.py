@@ -13,10 +13,10 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.hosting.desktop_launch import LAUNCH_ENV, launch_url
 from kohakuterrarium.serving import web
 from kohakuterrarium.serving.desktop import desktop, server
 from kohakuterrarium.serving.desktop.stay.record import records_folder
-from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV, launch_url
 
 READY = {"status": "ready", "port": 8002}
 

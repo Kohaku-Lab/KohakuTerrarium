@@ -40,8 +40,8 @@ vi.mock("@/platform/api/api", () => ({
   sessionAPI: api,
   projectsAPI: projectsApi,
 }))
-vi.mock("@/features/shell/store/instances", () => ({ useInstancesStore: () => instances }))
-vi.mock("@/features/cluster/store/cluster", () => ({
+vi.mock("@/state/sessions/instances", () => ({ useInstancesStore: () => instances }))
+vi.mock("@/state/machines/cluster", () => ({
   readsRunning: () => {},
   useClusterStore: () => cluster,
 }))
@@ -55,7 +55,7 @@ vi.mock("element-plus", () => ({
   ElMessage: { success: messages.success, error: messages.error },
   ElMessageBox: { confirm: messages.confirm, prompt: messages.prompt },
 }))
-vi.mock("@/features/history/viewer/modals/BuildEmbeddingsModal.vue", () => ({
+vi.mock("@/features/history/search/BuildEmbeddingsModal.vue", () => ({
   default: {
     name: "BuildEmbeddingsModal",
     props: ["modelValue", "sessionName", "rebuild"],
@@ -64,9 +64,9 @@ vi.mock("@/features/history/viewer/modals/BuildEmbeddingsModal.vue", () => ({
 }))
 
 import HistoryPage from "./HistoryPage.vue"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { installWorkspaceResumeResolver } from "@/features/shell/newSession/workdirPrompt"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { installWorkspaceResumeResolver } from "@/state/resume/workdirPrompt"
 
 const stubs = {
   ElDropdown: {

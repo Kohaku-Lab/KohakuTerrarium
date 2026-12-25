@@ -29,7 +29,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.stdin_line import next_line
-from kohakuterrarium.utils.work_clock import waiting_for_person
+from kohakuterrarium.utils.timing.work_clock import waiting_for_person
 
 logger = get_logger(__name__)
 

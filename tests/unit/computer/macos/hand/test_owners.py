@@ -6,7 +6,7 @@ from kohakuterrarium.computer.macos.hand.leaving import close_programs
 from kohakuterrarium.computer.macos.hand.names import names_in
 from kohakuterrarium.computer.macos.hand.playing import Playing
 from kohakuterrarium.computer.macos.hand.user import FrontGuard
-from tests.helpers.fake_mac import OURS, PAINT, USERS, FakeMac, desk_on
+from tests.helpers.computer.fake_mac import OURS, PAINT, USERS, FakeMac, desk_on
 
 BOX = (100, 100, 400, 300)
 

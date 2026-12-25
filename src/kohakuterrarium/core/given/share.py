@@ -11,7 +11,7 @@ from typing import Any
 
 from kohakuterrarium.core.conversation.text_size import closer_tokens
 from kohakuterrarium.core.given.long_text import ends
-from kohakuterrarium.core.pointing import is_pointing
+from kohakuterrarium.core.incoming.pointing import is_pointing
 from kohakuterrarium.llm.message import FilePart, ImagePart, Message
 from kohakuterrarium.llm.room import PICTURE_TOKENS, Room
 

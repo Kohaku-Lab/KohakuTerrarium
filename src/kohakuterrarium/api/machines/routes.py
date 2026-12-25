@@ -6,13 +6,13 @@ from typing import Any
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     require_operator,
     verify_admin_token,
 )
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.worker_tokens import WorkerTokens
+from kohakuterrarium.api.auth.nodes.worker_tokens import WorkerTokens
 from kohakuterrarium.api.machines.choice import Place
 from kohakuterrarium.api.machines.joining import Joining, JoiningError
 from kohakuterrarium.api.routing import Router

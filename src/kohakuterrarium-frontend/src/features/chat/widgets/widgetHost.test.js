@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import CanvasWidgetView from "./CanvasWidgetView.vue"
 import { makeWidgetHost } from "./widgetHost.js"
-import { widgetFromMessage } from "./widgetModel.js"
+import { widgetFromMessage } from "@/state/message/widgetModel.js"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 
 function chatStore(messages) {

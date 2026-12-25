@@ -5,10 +5,10 @@ import json
 import pytest
 from kohakuvault import KVault
 
-from kohakuterrarium.api.auth.kinds import pack_folders, unpack_folders
-from kohakuterrarium.cli.doctor import doctor_cli
+from kohakuterrarium.api.auth.accounts.kinds import pack_folders, unpack_folders
+from kohakuterrarium.cli.doctor.doctor import doctor_cli
 from kohakuterrarium.packages.locations import missing_links
-from kohakuterrarium.studio.persistence.moved import follow_home
+from kohakuterrarium.studio.persistence.files.moved import follow_home
 from kohakuterrarium.studio.sessions.live.registry import (
     live_sessions,
     registry_file,

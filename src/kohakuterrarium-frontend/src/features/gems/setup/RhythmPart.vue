@@ -16,12 +16,12 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import { gemsAPI } from "@/features/gems/api"
+import { gemsAPI } from "@/state/gems/api"
 import { RHYTHMS, timesOf } from "@/features/gems/model/rhythm"
 import ChoiceRow from "@/features/gems/setup/ChoiceRow.vue"
 import DayLine from "@/features/gems/setup/DayLine.vue"
-import { HINT, LABEL } from "@/features/gems/setup/words"
-import { formatTokens } from "@/design/format/usage"
+import { HINT, LABEL } from "@/design/settings/formText"
+import { formatTokens } from "@/platform/cost/usage"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** How the Gem spends its day, and what that uses in a month, about. */

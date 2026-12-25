@@ -11,25 +11,25 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import KTError, WorkspaceFileError
-from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     artifacts_folder,
     carried_file,
     carried_name,
 )
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
 from kohakuterrarium.studio.attach.workspace.scoped import MAX_SHOWN_BYTES, open_file
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_here
 from kohakuterrarium.studio.node.files import access
 from kohakuterrarium.studio.node.files.conversation import resolve_from
-from kohakuterrarium.studio.persistence.artifact_source import artifact_source
+from kohakuterrarium.studio.persistence.artifacts.source import artifact_source
 from kohakuterrarium.studio.persistence.giving.files import (
     data_with_places,
     leads_out,
     place_below,
     with_place,
 )
-from kohakuterrarium.studio.persistence.saved_folders import saved_folder_of
+from kohakuterrarium.studio.persistence.resume.folders import saved_folder_of
 from kohakuterrarium.studio.sessions.deleting import is_connected
 from kohakuterrarium.studio.sessions.giving.reach import Reach
 from kohakuterrarium.studio.sessions.giving.shown import (

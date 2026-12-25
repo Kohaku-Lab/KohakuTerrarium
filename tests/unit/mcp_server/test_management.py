@@ -6,13 +6,13 @@ from contextlib import asynccontextmanager
 
 import pytest
 
+from kohakuterrarium.hosting.records import read_json, write_json
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig
 from kohakuterrarium.mcp_server.management import (
     manage,
     management_snapshot,
     serve_management,
 )
-from kohakuterrarium.mcp_server.records import read_json, write_json
 from kohakuterrarium.mcp_server.service import is_running
 from kohakuterrarium.mcp_server.workspaces import WorkspacePool
 from tests.helpers.waiting import wait_until

@@ -29,9 +29,9 @@ from pathlib import Path
 from typing import IO, Any, cast
 
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.file.room import tells_full
 from kohakuterrarium.utils.kt_logger import KTLogger
 from kohakuterrarium.utils.line_writer import LineWriter
+from kohakuterrarium.utils.platform.disk_room import tells_full
 from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.switches import LOG_STDERR
 
