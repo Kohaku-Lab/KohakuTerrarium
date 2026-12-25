@@ -129,6 +129,7 @@ class AgentCallEndsMixin:
             self._outside_input = True
         if any(map(is_asked_by_person, events)):
             self.person_asked_at = datetime.now(timezone.utc).isoformat()
+        if any(event.type == EventType.USER_INPUT for event in events):
             self._limit_told = ()
 
     @property

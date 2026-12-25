@@ -334,6 +334,7 @@ class AgentEventLoopMixin:
             run,
             status="interrupted" if ending.stopped else "ok",
             interrupted=bool(primary.context.get("interrupted_by_user")),
+            stopped="" if self.ended_itself else self._turn_stopped,
         )
 
     async def _run_turn(self, run: list[EventEnvelope]) -> TurnEnding:
@@ -406,15 +407,25 @@ class AgentEventLoopMixin:
             await self._keep_waiting_given()
 
     def _resolve_run(
-        self, run: list[EventEnvelope], *, status: str, interrupted: bool = False
+        self,
+        run: list[EventEnvelope],
+        *,
+        status: str,
+        interrupted: bool = False,
+        stopped: str = "",
     ) -> None:
         """Resolve every awaiting envelope's future at turn end.
 
         The first envelope of a fresh run is the primary (``was_primary``);
         the rest folded. Capture-based callers build their ``TurnResult``
-        from their own capture and read only ``status`` + interrupt here."""
+        from their own capture and read only ``status``, interrupt and stop here."""
         for idx, env in enumerate(run):
-            env.resolve(status, was_primary=idx == 0, interrupted_by_user=interrupted)
+            env.resolve(
+                status,
+                was_primary=idx == 0,
+                interrupted_by_user=interrupted,
+                stopped=stopped,
+            )
 
     def _reject_run(
         self, run: list[EventEnvelope], *, status: str = "rejected"

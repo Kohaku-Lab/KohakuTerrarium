@@ -20,11 +20,15 @@ from kohakuterrarium.llm.message import clean_content
 
 @dataclass
 class TurnOutcome:
-    """Describe how an awaited envelope participated in its consuming turn."""
+    """Describe how an awaited envelope participated in its consuming turn.
+
+    ``stopped`` says why a plugin ended that turn, and is empty for any other end.
+    """
 
     status: str = "ok"
     was_primary: bool = True
     interrupted_by_user: bool = False
+    stopped: str = ""
 
 
 @dataclass
@@ -49,11 +53,12 @@ class EventEnvelope:
         *,
         was_primary: bool = False,
         interrupted_by_user: bool = False,
+        stopped: str = "",
     ) -> None:
         """Tell whoever waits for the event how it ended; the first word counts."""
         if self.future is not None and not self.future.done():
             self.future.set_result(
-                TurnOutcome(status, was_primary, interrupted_by_user)
+                TurnOutcome(status, was_primary, interrupted_by_user, stopped)
             )
 
 
