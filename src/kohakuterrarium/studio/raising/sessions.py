@@ -38,7 +38,7 @@ from kohakuterrarium.studio.raising.keeper.desk import DESK_KEY, SECTION, Keeper
 from kohakuterrarium.studio.raising.keeper.ordered import by_keeper, by_trial
 from kohakuterrarium.studio.raising.needs import give_all, needs_of
 from kohakuterrarium.studio.raising.record import Raised, Records
-from kohakuterrarium.studio.sessions.live.tracking import STUDIO, keep, release
+from kohakuterrarium.studio.sessions.live.tracking import STUDIO, keep
 from kohakuterrarium.studio.sessions.stop.marks import mark_copies, stopped_mark
 from kohakuterrarium.terrarium.creature.ops import agent_working_dir
 from kohakuterrarium.terrarium.session.autosession import default_session_dir
@@ -165,11 +165,12 @@ class Raising:
                 "fault": self._fault(place, files),
             },
             "keeper": _facts(self.live(record.keeper), record.keeper),
-            # Another one for every state the keeper changed; "" when nothing differs.
+            # Another one for every state the keeper changed; "" when nothing differs,
+            # and after the first build, before which there was no creature.
             "before": (
                 record.before
                 if record.before != files
-                and any(one.state == record.before for one in known)
+                and any(one.state == record.before and one.offered for one in known)
                 else ""
             ),
             # Whether there is another generation to compare the present one with.
@@ -544,7 +545,6 @@ class Raising:
         elif path:
             ended = stopped_mark(end_conversation=True)
             await asyncio.to_thread(mark_copies, [current_file(path)], ended)
-        release(path)
 
     async def _unload(self, path: str) -> None:
         creature = self.live(path)

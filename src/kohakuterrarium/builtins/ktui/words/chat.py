@@ -844,6 +844,13 @@ WORDS = {
         "{machine} 연결 끊김",
         "{machine} ist nicht verbunden",
     ),
+    "open in another KT": (
+        "在另一個 KT 中開啟",
+        "在另一个 KT 中打开",
+        "別の KT で開いています",
+        "다른 KT에서 열려 있음",
+        "in einem anderen KT offen",
+    ),
     "comes back on {machine}": (
         "正在 {machine} 上恢復",
         "正在 {machine} 上恢复",

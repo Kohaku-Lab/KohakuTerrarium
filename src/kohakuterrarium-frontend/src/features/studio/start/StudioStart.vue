@@ -31,8 +31,9 @@ import PathText from "@/design/PathText.vue"
 import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import ElsewhereSection from "@/features/studio/app/package/ElsewhereSection.vue"
+import { isInstalled, toOwnProject } from "@/features/studio/app/ownProject"
 import { folderOf, workspaceModules } from "@/features/studio/app/studioKinds"
-import { PROJECT_REF, goStudio, rememberWorkspace } from "@/features/studio/app/useStudioRoute"
+import { goStudio } from "@/features/studio/app/useStudioRoute"
 import { beginWith } from "@/features/studio/raise/beginWith"
 import MakePart from "@/features/studio/start/MakePart.vue"
 import OwnThings from "@/features/studio/start/OwnThings.vue"
@@ -51,7 +52,7 @@ const teams = computed(() => ws.summary?.terrariums || [])
 /** A creature is being made. */
 const busy = ref(false)
 /** Whether an installed package is open: what is made there goes into the user's project. */
-const installed = computed(() => !!ws.summary?.package && !ws.summary.package.linked)
+const installed = computed(() => isInstalled(ws))
 /** Why none could be made. */
 const refusal = ref("")
 /** The team that shall run. */
@@ -63,10 +64,7 @@ async function begin(said) {
   busy.value = true
   refusal.value = ""
   try {
-    if (installed.value) {
-      await ws.open(PROJECT_REF)
-      rememberWorkspace(PROJECT_REF)
-    }
+    await toOwnProject(ws)
     const name = await beginWith(said, t)
     if (said) sentence.value = ""
     void ws.refresh().catch(() => {})

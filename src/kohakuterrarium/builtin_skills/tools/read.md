@@ -55,8 +55,9 @@ you get its length, loudness and pictures.
 
 `offset=90, limit=30` plays from 1:30 to 2:00. The first line of the answer has the length,
 the size of the picture, channels, sample rate, loudness (LUFS) and true peak (dBFS) of the
-part you asked for, so you can also measure a mix you cannot hear. A shorter part of a video
-gives pictures that lie closer together.
+part you asked for, so you can also measure a mix you cannot hear. A model that sees and
+does not hear gets a spectrogram of that part: which tones are in it, how strong and when.
+A shorter part shows more, of a video pictures that lie closer together.
 
 ### Dependencies
 

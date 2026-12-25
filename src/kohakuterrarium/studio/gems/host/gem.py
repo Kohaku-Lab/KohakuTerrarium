@@ -21,6 +21,7 @@ from kohakuterrarium.studio.gems.rhythm.plan import (
     WEEK,
     Cause,
     due,
+    is_early,
     next_morning,
     next_wake,
 )
@@ -36,7 +37,7 @@ from kohakuterrarium.studio.gems.talk.reasons import (
     heard,
     is_letter,
 )
-from kohakuterrarium.studio.gems.talk.wake_text import wake_text
+from kohakuterrarium.studio.gems.talk.wake_text import shorter, wake_text
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.change.change import interrupt
 from kohakuterrarium.studio.manage.clock import clock_of
@@ -422,6 +423,8 @@ class LivingGem:
         reasons = list(dict.fromkeys(reasons)) or [cause.reason]
         state.rest_until = state.rest_from = None
         state.figure = ""
+        if any(c.slot for c in found) and is_early(self.gem.settings, now):
+            state.early_at = now
         state.last_wake, state.used_until = now, now + merge
         state.news_tried = self.folder.news.last_seq
         state.open_wake = {"at": now, "reasons": reasons}
@@ -444,7 +447,7 @@ class LivingGem:
         try:
             creature = await self.session.ready()
             if now - max(state.last_end or 0, self.desk.talked_at) >= CACHE_KEPT_S:
-                shortened = creature.agent.shorten_old_results(keep=NOTES)
+                shortened = creature.agent.shorten_old_results(NOTES, shorter)
             replaced = self.session.take_replaced()
             # News alone do not have it look at everything.
             looks = not news or not OF_ITS_DAY.isdisjoint(reasons)

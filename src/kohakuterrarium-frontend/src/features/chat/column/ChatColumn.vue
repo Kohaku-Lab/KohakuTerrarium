@@ -132,6 +132,8 @@ const props = defineProps({
   fewRows: { type: Boolean, default: false },
   narrow: { type: Boolean, default: false },
   strip: { type: Boolean, default: true },
+  // Whether the beginning of the conversation names the folder it works in.
+  place: { type: Boolean, default: true },
   // Size of the figure on the composer in px, 0 for none; by itself one for the width of the page.
   figureSize: { type: Number, default: undefined },
   // The place whose text size it has (`platform/textSize/places.js`).
@@ -167,7 +169,7 @@ useStickerMarks(() => (keptBy.value?.kind === "gem" ? { look: creature.value?.lo
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
 const creature = computed(() => creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName))
 // Nobody gives the rest of the messages of a creature that left; the composer says that it did.
-const conversation = useConversation({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow"), fewRows: props.fewRows, gone: () => composer.gone.value, folder: () => baseName(creature.value?.pwd) })
+const conversation = useConversation({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow"), fewRows: props.fewRows, gone: () => composer.gone.value, folder: () => (props.place ? baseName(creature.value?.pwd) : "") })
 const { viewport, empty } = conversation
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })

@@ -81,8 +81,9 @@ keeper mend it** beside it has that repaired.
 
 Every change makes a new generation, and the earlier ones are kept. **Try both** loads the
 creature as it was before the last change beside the one you have now. What you write in the
-box below goes to both. The messages you tried last stand above the box: press one to ask it
-again, or **Ask all again**.
+box below goes to both; it stands once, with both answers beside each other below it. How an
+answer came about, its thinking and its tools, is one line that opens. The messages you tried
+last stand above the box: press one to ask it again, or **Ask all again**.
 
 At the top of each side you choose which generation it is. **Keep this one** makes the creature
 what that side is; what it was until then stays in the list, so you can go back again.

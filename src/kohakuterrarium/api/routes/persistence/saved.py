@@ -43,7 +43,11 @@ from kohakuterrarium.api.routes.persistence._executor import (
 from kohakuterrarium.api.gems.coming import say_gems_coming
 from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import say_coming
-from kohakuterrarium.api.routes.persistence.lists.kept import kept_names, raised_in
+from kohakuterrarium.api.routes.persistence.lists.kept import (
+    kept_names,
+    raised_in,
+    raised_now,
+)
 from kohakuterrarium.api.routes.persistence.lists.open_sessions import running_names
 from kohakuterrarium.api.routes.persistence.projects_call import user_id_of
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
@@ -269,6 +273,7 @@ def _list_via_index(
     offset = max(0, offset)
     parts = []
     kept: dict[str, dict[str, str]] = {}
+    raised: dict[str, str] = {}
     for session_dir, owner in reversed(listed):
         index = get_session_index_default(session_dir)
         if refresh or full_rescan:
@@ -278,6 +283,8 @@ def _list_via_index(
         taken = index.names() if kept else set()
         kept = {name: by for name, by in kept.items() if name not in taken}
         kept |= kept_names(session_dir)
+        raised = {name: at for name, at in raised.items() if name not in taken}
+        raised |= raised_now(session_dir)
     index = as_one_index(*parts)
     search = search.strip()
     unread = collect_said(JoinedIndex(*parts), seconds=read_seconds) if search else None
@@ -322,7 +329,7 @@ def _list_via_index(
     for row in result.get("sessions", []):
         row.pop("owners", None)
         row["kept_by"] = kept.get(row["name"])
-        row["studio"] = raised_in(row.get("studio"), row["kept_by"])
+        row["studio"] = raised_in(row.get("studio"), raised.get(row["name"]))
         if row.get("node_id"):
             continue
         pwd = row.get("pwd") or ""
